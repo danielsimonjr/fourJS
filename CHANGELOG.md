@@ -57,6 +57,41 @@ specification; until then, entries are grouped by date under **Unreleased**.
   `hhea`/`maxp`/`cmap` (and TrueType `hmtx`) refuse with
   `UNTRUSTED_INPUT_REJECTED` and `context.table`. Ledger stays 815 of 819.
 
+### 2026-12-04 — OBJ write-then-read round trip compared with r187 (#1408d)
+
+- `packages/fourjs/tests/obj-roundtrip-r187.test.mjs` writes one asymmetric
+  triangle under a parent that is rotated about an off-axis, scaled by three
+  different factors and translated, then reads the text back with both the
+  native `createObjLoader()` and the r187 add-on `OBJLoader.parse`. A second
+  row writes the same scene through r187 `OBJExporter.parse` and reads it back
+  with both loaders, and a third writes, reads, re-instantiates through
+  `instantiateObj` and writes again. Challenger rows cover line segments, line
+  draw ranges, line texture coordinates and `g`/`o` ordering against the pinned
+  `three@0.187.0` add-ons.
+- Every row compares the vertex count and each of the three world-space
+  positions, plus the object name, the material name and the three `vn`
+  directions, against the other engine and against an arithmetic oracle
+  written in the fixture. The oracle applies the authored quaternion, scale
+  and translation from the rotation-matrix form, with no fourJS or r187 matrix
+  class, so two readers agreeing on a wrong file cannot pass. The parent is
+  asymmetric — the three corners share no x value — so a transposed rotation,
+  a swapped corner or a dropped scale factor changes the numbers. Both writers
+  emit world-space positions and world-space normals (fourJS through the
+  inverse transpose of the linear part, r187 through `Matrix3.getNormalMatrix`),
+  so the reloaded normals are the authored directions transformed rather than
+  face normals.
+- Seven r187 `OBJExporter`/`OBJLoader` behaviours are recorded divergences, not
+  copied, and each is asserted on both sides: `parseMesh` and `parseLine` never
+  read `geometry.drawRange`; mirrored meshes keep authored winding in
+  `parseMesh`; `parsePoints` writes one polyline `p` record; `parseMesh` omits
+  `usemtl` when the material has no name; `OBJExporter.parse` has no `mtllib`
+  path; `parseLine` never writes `usemtl`; and `parseLine` drops line `vt`/`l`
+  uv references while `OBJLoader` only sets `hasUVIndices` in `addFace`, so
+  line geometry never gains a `uv` attribute.
+- No package behaviour changed. Ledger delta **0** — the `OBJExporter.parse`
+  and `OBJLoader.js` rows now record the comparison, and the documented lower
+  bound stays **815 of 819**.
+
 ### 2026-12-04 — One shared fract(sin(dot)) hash helper across render and materials (#1517)
 
 - `shaderCoordinateRandom` in `@fourjs/materials` now takes an explicit

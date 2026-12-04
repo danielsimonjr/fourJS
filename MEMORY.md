@@ -26,6 +26,35 @@ readable; never delete the pointer itself.
   subsets. Browser oracle `CURVE_SUBDIVISIONS` is **512**, not the generator count.
   Ledger stays **815 of 819**.
 
+- 2026-12-04 — **#1408d OBJ round trip (closes #1408, ledger delta 0).** r187
+  `OBJExporter.parse` transforms positions by `matrixWorld` and normals by
+  `Matrix3.getNormalMatrix( mesh.matrixWorld )` then `normalize()`, so its `v`
+  and `vn` records are **world space**; fourJS `exportObj` does the same with
+  `linear.invert().transpose()`. Text equality holds for `v` records (both
+  print the float64 world position with `String`), but fourJS rounds normals to
+  float32 first (`objNumber`) and r187 does not, so `vn` records agree only to
+  the float32 rounding; compare normals at 1e-7 and their float32 roundings
+  exactly. Attribute block order also differs: fourJS interleaves `v`/`vt`/`vn`
+  per vertex, r187 writes the vertex block, then UVs, then normals — compare
+  records, never line by line. `exportObj` emits `g` before `o` so r187
+  `OBJLoader.startObject` keeps the authored object name when group metadata
+  precedes the object declaration.
+- 2026-12-04 — **#1408d divergences (assert both sides, do not copy).** Pin
+  `three@0.187.0` `examples/jsm/exporters/OBJExporter.js` and
+  `examples/jsm/loaders/OBJLoader.js`. Seven behaviours: `parseMesh` and
+  `parseLine` ignore `geometry.drawRange`; `parseMesh` keeps mirrored winding;
+  `parsePoints` writes one polyline `p` record; `parseMesh` skips unnamed
+  `usemtl`; `parse` has no `mtllib`; `parseLine` never writes `usemtl`; and
+  `parseLine` drops line `vt`/`l` uv refs while only `addFace` sets
+  `hasUVIndices`, so r187 attaches no `uv` to lines even when `addUVLine` ran.
+- 2026-12-04 — **`Group.rotation.set(x, y, z)` is not Euler angles.** In fourJS
+  `Node.rotation` is the live `Quaternion`, so `rotation.set(x, y, z)` leaves
+  `w` at 0 and the local matrix becomes all-NaN, which
+  `exportMeshSceneObj` then refuses with "OBJ mesh transforms must be finite
+  and affine." Author a rotated parent with `rotation.fromArray([x, y, z, w])`
+  or `rotation.setFromEuler(...)`; the r187 equivalent is
+  `object.quaternion.set(...)`.
+
 - 2026-12-04 — **Fill-pass complexity guards are counts, not clocks (#1516).**
   `packages/geometry/tests/path-bowtie.test.ts` used wall-clock budgets for
   `fillRings` (100 ms convex 2000-gon, 1 s 200-vertex star) and flaked on shared
