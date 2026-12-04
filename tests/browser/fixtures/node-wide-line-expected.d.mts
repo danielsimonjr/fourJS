@@ -42,8 +42,12 @@ export interface WideLineRow {
   readonly kind: string;
   /** Sets `colorNode` to the comparison colour when true. */
   readonly color?: boolean;
-  /** Sets `opacityNode` to the comparison opacity when true. */
-  readonly opacity?: boolean;
+  /** Sets r187 `opacityNode` when true. */
+  readonly shaderOpacity?: boolean;
+  /** Sets fourJS `Material.opacity` when true. */
+  readonly materialOpacity?: boolean;
+  /** Graph alpha (fourJS `vec4` w, r187 `colorNode` as `vec4`). */
+  readonly graphAlpha?: number;
   /** Sets r187's plain `material.color` (no `colorNode`) when true. */
   readonly materialColor?: boolean;
 }
@@ -53,16 +57,19 @@ export const ROWS: readonly WideLineRow[];
 
 /** The row's raw fragment RGBA: the override, the control colour, or white. */
 export function rowColor(row: WideLineRow): number[];
-/** Whether the fourJS butt-ended ribbon covers a pixel center. */
-export function bandCovered(px: number, py: number): boolean;
-/** Whether r187's stadium (band plus elliptical caps) covers a pixel center. */
+/** Whether the rectangular band covers a pixel center. */
+export function bandCovered(
+  px: number,
+  py: number,
+  pixelWidth?: number,
+): boolean;
+/** Whether r187's stadium (band plus circular caps) covers a pixel center. */
 export function referenceCovered(px: number, py: number): boolean;
-/** The texels r187's endcaps draw and fourJS's butt end does not, `[bx, by]`. */
+/** The texels the endcaps draw beyond the rectangular band, `[bx, by]`. */
 export function capTexels(): readonly (readonly [number, number])[];
-/** Expected RGBA of one texel as target-space floats for one engine's shape. */
+/** Expected RGBA of one texel as target-space floats. */
 export function expectedTexel(
   row: WideLineRow,
   bx: number,
   by: number,
-  side?: "fourjs" | "reference",
 ): number[];
