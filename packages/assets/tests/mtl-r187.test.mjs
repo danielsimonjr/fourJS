@@ -94,9 +94,9 @@ it("decodes diffuse and specular exactly as r187's MeshPhongMaterial does", asyn
   // `ColorManagement.colorSpaceToWorking(new Color().fromArray(value), SRGB)`.
   expect(material.color.toArray()).toEqual(info.kd.map(r187SrgbToLinear));
   expect(material.specular.toArray()).toEqual(info.ks.map(r187SrgbToLinear));
-  // The two decoders differ only by r187's seven-significant-digit constants:
-  // at most a few parts in 10^11 per channel, far below a half-float step and
-  // far below the change the decode itself makes.
+  // Away from 0.04045 the decoders differ only by r187's seven-significant-digit
+  // constants (a few parts in 10^11). At exactly 0.04045, r187 uses `<` and the
+  // IEC curve uses `<=`, which leaves a ~2.3e-9 gap; see the dedicated row below.
   four.diffuse.forEach((channel, index) => {
     expect(
       Math.abs(exactSrgbToLinear(channel) - material.color.toArray()[index]),
@@ -244,6 +244,18 @@ map_d mask.png
 // that the packet rows above did not reach, and ties the decode oracle to the
 // decoder fourJS actually ships.
 // ---------------------------------------------------------------------------
+
+it("pins the ~2.3e-9 gap at the 0.04045 sRGB breakpoint", async () => {
+  const channel = 0.04045;
+  const { material } = await compare(`newmtl paint\nKd ${channel} 0 0\n`);
+  const r187Decoded = r187SrgbToLinear(channel);
+  const iecDecoded = exactSrgbToLinear(channel);
+  const gap = Math.abs(r187Decoded - iecDecoded);
+  expect(gap).toBeGreaterThan(2e-9);
+  expect(gap).toBeLessThan(3e-9);
+  expect(material.color.toArray()[0]).toBe(r187Decoded);
+  expect(srgbToLinear(channel)).toBe(iecDecoded);
+});
 
 it("decodes through @fourjs/math's own srgbToLinear, including the linear segment", async () => {
   // The packet colour sits in the power segment only. These channels are all
