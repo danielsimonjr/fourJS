@@ -287,12 +287,6 @@ function requireFinite(name: string, value: number): number {
  * that introduces a transcendental — a rotation, an italic shear, a
  * `Math.round` to whole texels — breaks this *stated tier*, not merely a number.
  */
-
-/** World-space left of a cell whose atlas origin sits `leftBearing` texels left of the pen. */
-function cellOriginX(penX: number, atlas: GlyphAtlas, scale: number): number {
-  return penX - (atlas.leftBearing ?? 0) * scale;
-}
-
 export function layoutText(
   text: string,
   atlas: GlyphAtlas,
@@ -452,6 +446,10 @@ function resolveWrapWidth(value: number | undefined): number | undefined {
 
 interface IdentityWrapItem extends Wrappable {
   readonly entry: GlyphAtlasEntry;
+}
+
+function cellOriginX(penX: number, atlas: GlyphAtlas, scale: number): number {
+  return penX - (atlas.leftBearing ?? 0) * scale;
 }
 
 function applyAlignment(
