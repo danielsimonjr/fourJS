@@ -225,3 +225,114 @@ it("passes fixtures that use one graph, or cite three/src only in prose", () => 
     ),
   ).toEqual(["three/src/nodes/display/ScreenNode.js"]);
 });
+
+// --- Challenger additions (#1486) -------------------------------------------
+// Each `it` below states the behavior the guard must have; a failing one is a
+// defect left in place for the fixer, not a flake.
+
+it("catches a re-export statement that loads three/src beside the graph", () => {
+  // `export ... from` binds the re-exported module at runtime exactly like an
+  // import: the plan counts static imports, and this is one.
+  expect(
+    secondGraphImports(
+      "reexport-page.ts",
+      'import { vec4 } from "three/tsl";\nexport { ScreenNode } from "three/src/nodes/display/ScreenNode.js";',
+    ),
+  ).toEqual(["three/src/nodes/display/ScreenNode.js"]);
+});
+
+it("catches an `export * from` that loads three/src beside the graph", () => {
+  expect(
+    secondGraphImports(
+      "reexport-star-page.mjs",
+      'import * as T from "three/webgpu";\nexport * from "three/src/nodes/display/RenderOutputNode.js";',
+    ),
+  ).toEqual(["three/src/nodes/display/RenderOutputNode.js"]);
+});
+
+it("catches a dynamic import whose specifier sits in a template literal", () => {
+  // A template literal without `${}` is a plain string; `import()` accepts it
+  // and loads the module the same way a quoted one would.
+  expect(
+    secondGraphImports(
+      "template-page.ts",
+      'import { vec4 } from "three/tsl";\nawait import(`three/src/nodes/display/ScreenNode.js`);',
+    ),
+  ).toEqual(["three/src/nodes/display/ScreenNode.js"]);
+});
+
+it("does not let a `//` or `/*` inside a string hide a real import", () => {
+  // The stripper spares `https://` and a `//` right after a quote, but a `//`
+  // that starts mid-string strips the rest of the line, and a `/*` inside a
+  // string pairs with the next `*/`, swallowing the lines between. An import
+  // that really follows either must still be caught.
+  expect(
+    secondGraphImports(
+      "string-hash-page.ts",
+      'const marker = "a//b"; import { vec4 } from "three/tsl"; import ScreenNode from "three/src/nodes/display/ScreenNode.js";',
+    ),
+  ).toEqual(["three/src/nodes/display/ScreenNode.js"]);
+  expect(
+    secondGraphImports(
+      "url-hash-page.ts",
+      'const url = "https://example.com//path"; import { vec4 } from "three/tsl"; import ScreenNode from "three/src/nodes/display/ScreenNode.js";',
+    ),
+  ).toEqual(["three/src/nodes/display/ScreenNode.js"]);
+  expect(
+    secondGraphImports(
+      "block-in-string-page.ts",
+      'const note = "a/*b"; import { vec4 } from "three/tsl"; import ScreenNode from "three/src/nodes/display/ScreenNode.js"; /* tail */',
+    ),
+  ).toEqual(["three/src/nodes/display/ScreenNode.js"]);
+});
+
+it("scans every module fixture file, including any nested subfolder", () => {
+  // `readdirSync(FIXTURES)` is top-level only; this pins the scanned set to
+  // the full recursive set so a fixture subfolder cannot silently escape.
+  const recursive = readdirSync(FIXTURES, { recursive: true })
+    .filter((file) => /\.(?:ts|mts|js|mjs)$/.test(file))
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  expect(fixtureFiles, "the guard must not skip nested fixtures").toEqual(
+    recursive,
+  );
+  // The scan is not vacuous: the two files this packet turns on are in it.
+  expect(fixtureFiles).toContain("screen-coordinate-page.ts");
+  expect(fixtureFiles).toContain("storage-image-page.mjs");
+  // Everything unscanned is a recorded non-module format (today: GLSL only),
+  // so a new fixture format fails here instead of escaping the guard.
+  const scanned = new Set(fixtureFiles),
+    unscanned = readdirSync(FIXTURES).filter((file) => !scanned.has(file));
+  expect(
+    unscanned.every((file) => file.endsWith(".glsl")),
+    `unscanned non-module fixtures: ${unscanned.join(", ")}`,
+  ).toBe(true);
+});
+
+it("leaves three/src beside bare three or three/addons to the plan's scope", () => {
+  // build/three.module.js and the addons bundle do not carry the node core
+  // (`ScreenNode` is not an export of bare `three`), so a three/src node
+  // import beside them starts the only node core, not a second one. The plan
+  // scopes the guard to the `three/tsl` / `three/webgpu` entry points.
+  expect(
+    secondGraphImports(
+      "bare-page.ts",
+      'import { Mesh } from "three";\nimport ScreenNode from "three/src/nodes/display/ScreenNode.js";',
+    ),
+  ).toEqual([]);
+  expect(
+    secondGraphImports(
+      "addons-page.ts",
+      'import { OrbitControls } from "three/addons/controls/OrbitControls.js";\nimport ScreenNode from "three/src/nodes/display/ScreenNode.js";',
+    ),
+  ).toEqual([]);
+});
+
+it("does not let the allowlisted file import a second three/src module", () => {
+  const [entry] = ALLOWED;
+  expect(
+    secondGraphImports(
+      entry.file,
+      `import * as T from "three/webgpu";\nimport { NodeAccess } from "${entry.specifier}";\nimport { Node } from "three/src/nodes/core/Node.js";`,
+    ),
+  ).toEqual(["three/src/nodes/core/Node.js"]);
+});
