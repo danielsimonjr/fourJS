@@ -11,21 +11,17 @@ float fxaaR187Luma(vec2 uv) {
   return dot(textureLod(source, uv, 0.0).rgb, FXAA_LUMA);
 }
 
-float fxaaR187LumaOffset(vec2 texSize, vec2 uv, float uo, float vo) {
-  return fxaaR187Luma(uv + texSize * vec2(uo, vo));
-}
-
 vec3 fxaaR187(vec2 uv) {
   vec2 texSize = vec2(1.0) / vec2(textureSize(source, 0));
   float m = fxaaR187Luma(uv);
-  float n = fxaaR187LumaOffset(texSize, uv, 0.0, 1.0);
-  float e = fxaaR187LumaOffset(texSize, uv, 1.0, 0.0);
-  float s = fxaaR187LumaOffset(texSize, uv, 0.0, -1.0);
-  float w = fxaaR187LumaOffset(texSize, uv, -1.0, 0.0);
-  float ne = fxaaR187LumaOffset(texSize, uv, 1.0, 1.0);
-  float nw = fxaaR187LumaOffset(texSize, uv, -1.0, 1.0);
-  float se = fxaaR187LumaOffset(texSize, uv, 1.0, -1.0);
-  float sw = fxaaR187LumaOffset(texSize, uv, -1.0, -1.0);
+  float n = fxaaR187Luma(uv + vec2(0.0, texSize.y));
+  float e = fxaaR187Luma(uv + vec2(texSize.x, 0.0));
+  float s = fxaaR187Luma(uv - vec2(0.0, texSize.y));
+  float w = fxaaR187Luma(uv - vec2(texSize.x, 0.0));
+  float ne = fxaaR187Luma(uv + texSize);
+  float nw = fxaaR187Luma(uv + vec2(-texSize.x, texSize.y));
+  float se = fxaaR187Luma(uv + vec2(texSize.x, -texSize.y));
+  float sw = fxaaR187Luma(uv - texSize);
   float highest = max(max(max(max(n, e), s), w), m);
   float lowest = min(min(min(min(n, e), s), w), m);
   float contrast = highest - lowest;
