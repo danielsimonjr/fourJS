@@ -437,6 +437,11 @@ Check all of these before you push.
   and show the texel where the two results differ. #1409d-b's note that
   native FXAA diverges was that kind of sentence. The #1409e FXAA packet
   checks `FXAAShader.js` before it repeats the claim.
+- **Bokeh default packing is not GTAO depth.** r187 `BokehShader.js` sets
+  `DEPTH_PACKING` to **1** (RGBA `unpackRGBAToDepth`). r187 `GTAOShader.js`
+  `getDepth` reads `textureLod(tDepth, uv, 0).r` (window depth in red). A
+  harness that invents one packing for both without setting Bokeh's define
+  to `0` is wrong. Copy those two functions; do not guess.
 
 ## Definition of done
 
