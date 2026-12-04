@@ -61,6 +61,20 @@ export const OVERRIDE_OPACITY = 0.5;
 /** The `positionNode` offset: 0.25 world units along X. */
 export const POSITION_OFFSET = [0.25, 0, 0];
 
+/**
+ * The object-transform rows' `Object3D.position.x` (challenger). r187 reads
+ * the node's model matrix, so a translated node moves; the packaged sprite
+ * helper composes `viewProjection * (center + corner)` and never sees it.
+ */
+export const OBJECT_OFFSET_X = 0.5;
+
+/**
+ * The object-transform rows' `Object3D.scale` on X and Y (challenger). r187
+ * multiplies a sprite's corner by the object's own scale, and a point's center
+ * — but never its pixel size — by the model matrix.
+ */
+export const OBJECT_SCALE = 2;
+
 /** The `material.color` control value — red, with no `colorNode` set. */
 export const MATERIAL_COLOR = [1, 0, 0];
 
@@ -76,6 +90,15 @@ export const POINT_CENTERS = [-1.25, 0.25, 0, 0, -0.25, 0, 1.25, 0.5, 0];
  * these positions (the opacity row must not stack two blended quads).
  */
 export const SPRITE_CENTERS = [-1.25, 0.25, 0, 1.25, -0.25, 0];
+
+/**
+ * Centers for the object-transform rows (challenger). They sit near the origin
+ * so an `Object3D.scale` of `OBJECT_SCALE` keeps every quad inside the frame —
+ * which is what lets the oracle assert the scaled footprint rather than a
+ * clipped one.
+ */
+export const OBJECT_POINT_CENTERS = [-0.5, 0, 0, 0, 0, 0, 0.5, 0, 0];
+export const OBJECT_SPRITE_CENTERS = [-0.5, 0, 0, 0.5, 0, 0];
 
 /** One comparison row, shared verbatim by both engines and the oracle. */
 export const ROWS = [
@@ -93,6 +116,36 @@ export const ROWS = [
   { family: "sprites", kind: "color", color: true },
   { family: "sprites", kind: "opacity", color: true, opacity: true },
   { family: "sprites", kind: "material-color", materialColor: true },
+  /**
+   * Object-transform rows (challenger). r187's sprite and point materials read
+   * the object's own transform, so the harness must vary it instead of holding
+   * it at identity: `object-move` translates the node by `OBJECT_OFFSET_X`,
+   * and `object-scale` scales it by `OBJECT_SCALE` with no `scaleNode`.
+   */
+  {
+    family: "points",
+    kind: "object-move",
+    objectOffset: true,
+    objectTransform: true,
+  },
+  {
+    family: "points",
+    kind: "object-scale",
+    objectScale: OBJECT_SCALE,
+    objectTransform: true,
+  },
+  {
+    family: "sprites",
+    kind: "object-move",
+    objectOffset: true,
+    objectTransform: true,
+  },
+  {
+    family: "sprites",
+    kind: "object-scale",
+    objectScale: OBJECT_SCALE,
+    objectTransform: true,
+  },
 ];
 
 /** Continuous pixel coordinate of a world x, measured from the left edge. */
@@ -105,24 +158,45 @@ function pixelY(y) {
   return (y + HALF_HEIGHT) * UNIT;
 }
 
-/** The row's per-point world centers, with the `positionNode` offset applied. */
+/**
+ * The row's per-point world centers, with the `positionNode` offset and the
+ * object transform applied. r187 reads the node's model matrix, so an
+ * `Object3D.position` translates every center and an `Object3D.scale`
+ * multiplies it — the packaged helpers must reproduce both or the row fails.
+ */
 export function rowCenters(row) {
-  const base = row.family === "points" ? POINT_CENTERS : SPRITE_CENTERS;
+  const base =
+    row.objectTransform === true
+      ? row.family === "points"
+        ? OBJECT_POINT_CENTERS
+        : OBJECT_SPRITE_CENTERS
+      : row.family === "points"
+        ? POINT_CENTERS
+        : SPRITE_CENTERS;
+  const scale = row.objectScale ?? 1;
+  const translate = row.objectOffset ? OBJECT_OFFSET_X : 0;
   const centers = [];
   for (let i = 0; i < base.length; i += 3) {
     centers.push([
-      base[i] + (row.offset ? POSITION_OFFSET[0] : 0),
-      base[i + 1],
+      base[i] * scale + translate + (row.offset ? POSITION_OFFSET[0] : 0),
+      base[i + 1] * scale,
       base[i + 2],
     ]);
   }
   return centers;
 }
 
-/** The row's covered-quad half extent in pixels. */
+/**
+ * The row's covered-quad half extent in pixels.
+ *
+ * A point's pixel size is a screen-space constant in r187: the model matrix
+ * moves the center but never `sizeNode`. A sprite's corner, by contrast, is
+ * scaled by the object's own scale inside r187's `setupPositionView`.
+ */
 export function rowHalfExtent(row) {
   const base = row.family === "points" ? POINT_PIXEL_SIZE / 2 : 0.5 * UNIT;
-  return base * (row.scale ?? 1);
+  const object = row.family === "sprites" ? (row.objectScale ?? 1) : 1;
+  return base * object * (row.scale ?? 1);
 }
 
 /** The row's covered-texel RGBA: the override result over the background. */

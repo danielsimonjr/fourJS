@@ -26,6 +26,14 @@ export const MATERIAL_COLOR: readonly number[];
 export const POINT_CENTERS: readonly number[];
 /** Per-sprite world-space centers, xyz triplets. */
 export const SPRITE_CENTERS: readonly number[];
+/** Centers for the object-transform rows. */
+export const OBJECT_POINT_CENTERS: readonly number[];
+/** Centers for the object-transform rows. */
+export const OBJECT_SPRITE_CENTERS: readonly number[];
+/** The object-transform rows' `Object3D.position.x`. */
+export const OBJECT_OFFSET_X: number;
+/** The object-transform rows' `Object3D.scale` on X and Y. */
+export const OBJECT_SCALE: number;
 
 /** One comparison row's authored overrides, shared by both engines. */
 export interface PointsSpriteRow {
@@ -41,6 +49,12 @@ export interface PointsSpriteRow {
   readonly opacity?: boolean;
   /** Sets r187's plain `material.color` (no `colorNode`) when true. */
   readonly materialColor?: boolean;
+  /** Translates the node by `OBJECT_OFFSET_X` through `Object3D.position`. */
+  readonly objectOffset?: boolean;
+  /** Scales the node by `OBJECT_SCALE` through `Object3D.scale`. */
+  readonly objectScale?: number;
+  /** Uses the object-transform rows' near-origin centers. */
+  readonly objectTransform?: boolean;
 }
 
 /** The comparison rows, in probe order. */

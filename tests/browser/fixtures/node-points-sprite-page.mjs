@@ -61,6 +61,9 @@ import {
   HALF_WIDTH,
   HEIGHT,
   MATERIAL_COLOR,
+  OBJECT_OFFSET_X,
+  OBJECT_POINT_CENTERS,
+  OBJECT_SPRITE_CENTERS,
   OVERRIDE_COLOR,
   OVERRIDE_OPACITY,
   POINT_CENTERS,
@@ -71,8 +74,16 @@ import {
   WIDTH,
 } from "./node-points-sprite-expected.mjs";
 
-const centersFor = (family) =>
-  Float32Array.of(...(family === "points" ? POINT_CENTERS : SPRITE_CENTERS));
+const centersFor = (row) =>
+  Float32Array.of(
+    ...(row.objectTransform === true
+      ? row.family === "points"
+        ? OBJECT_POINT_CENTERS
+        : OBJECT_SPRITE_CENTERS
+      : row.family === "points"
+        ? POINT_CENTERS
+        : SPRITE_CENTERS),
+  );
 
 /** The row's fragment colour: the override, the control colour, or white. */
 function rowColor(row) {
@@ -90,7 +101,7 @@ function nativeMaterial(row, geometry) {
     builder,
     geometry,
     "particleCenter",
-    new BufferAttribute(centersFor(row.family), 3, false, "instance"),
+    new BufferAttribute(centersFor(row), 3, false, "instance"),
   );
   const positionNode = row.offset ? center.add(POSITION_OFFSET) : undefined;
   const color = rowColor(row);
@@ -136,7 +147,7 @@ function referenceRow(row) {
         })
       : new T.SpriteNodeMaterial();
   if (row.family === "points") material.sizeNode = float(POINT_PIXEL_SIZE);
-  const attribute = new T.InstancedBufferAttribute(centersFor(row.family), 3);
+  const attribute = new T.InstancedBufferAttribute(centersFor(row), 3);
   let positionNode = instancedBufferAttribute(attribute, "vec3");
   if (row.offset) positionNode = positionNode.add(vec3(...POSITION_OFFSET));
   material.positionNode = positionNode;
@@ -159,6 +170,12 @@ function referenceRow(row) {
   sprite.geometry.setAttribute("particleCenter", attribute);
   sprite.count = row.family === "points" ? 3 : 2;
   sprite.frustumCulled = false;
+  // r187 reads the object's own transform: `positionNode` replaces the
+  // *local* center and the model matrix then moves it, and a sprite's corner
+  // is multiplied by the object's scale inside `setupPositionView`.
+  const objectScale = row.objectScale ?? 1;
+  sprite.scale.set(objectScale, objectScale, 1);
+  sprite.position.x = row.objectOffset ? OBJECT_OFFSET_X : 0;
   return { material, sprite };
 }
 
@@ -209,6 +226,9 @@ window.pointsSpriteProbe = async (gpu) => {
       setGeometryInstanceCount(geometry, row.family === "points" ? 3 : 2);
       const material = nativeMaterial(row, geometry);
       const mesh = new Mesh(geometry, material);
+      const objectScale = row.objectScale ?? 1;
+      mesh.transform.scale.set(objectScale, objectScale, 1);
+      mesh.transform.position.set(row.objectOffset ? OBJECT_OFFSET_X : 0, 0, 0);
       scene.add(mesh);
       const { material: refMaterial, sprite } = referenceRow(row);
       refScene.add(sprite);
