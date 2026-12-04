@@ -3,14 +3,14 @@
 The §79 scene file has two spellings. `*.four.json` is the shipped one: canonical
 JSON text that [`@fourjs/serialization`](../../packages/serialization/README.md)
 produces with `encodeSceneDocument` and validates with `decodeSceneDocument`.
-`*.four` is the binary package. **Its layout is specified here and versioned here;
-no code in this repository writes or reads one yet** — the writer is tracked as
-#1407b and the reader as #1407c, and both build on this page and on the constants
-this page is pinned to.
+`*.four` is the binary package. **Its layout is specified here and versioned
+here; the writer implements it and no reader does yet** — the writer is #1407b
+and the reader is #1407c, and both build on this page and on the constants this
+page is pinned to.
 
 | Written by | Ships today | Where the contract lives                               |
 | ---------- | ----------- | ------------------------------------------------------ |
-| #1407b     | no          | this page + `FOUR_BINARY_*` in `@fourjs/serialization` |
+| #1407b     | yes         | this page + `FOUR_BINARY_*` in `@fourjs/serialization` |
 | #1407c     | no          | this page + the same constants                         |
 
 The constants are a live declaration, not a copy of this page:
@@ -107,6 +107,34 @@ prefix cannot name a key longer than `FOUR_BINARY_MAXIMUM_BLOB_KEY_BYTES` =
 package budget. A writer refuses a longer key rather than truncating it. A
 `payloadBytes` smaller than `2 + keyLength`, or a key that is not valid UTF-8,
 fails rule 4 or 5 below.
+
+**Well-formed manifest and `BLOB` keys.** Every manifest key and every `BLOB`
+key must be well-formed Unicode: no lone surrogate code units. The writer refuses
+ill-formed keys with `INVALID_SCENE_GRAPH` rather than letting `TextEncoder`
+replace a surrogate with U+FFFD (bytes `EF BF BD`), which would let two distinct
+JavaScript strings share the same UTF-8 bytes and break ascending-key order and
+determinism. Accepted keys are sorted and written by their UTF-8 bytes; that
+order is total because well-formed strings encode injectively. `MANI` `url` and
+`hash` values, and the `SCEN` document, are not UTF-8-encoded as raw strings:
+they pass through `JSON.stringify`, which escapes a lone surrogate as `\udXXX`,
+so those fields round-trip without U+FFFD substitution. Empty `BLOB` keys are
+refused as empty, not as ill-formed — the empty string is well-formed Unicode.
+
+## Writer (#1407b)
+
+`encodeFourBinaryPackage({ document, manifest?, blobs? })` in
+[`@fourjs/serialization`](../../packages/serialization/README.md) emits exactly
+the bytes above: the header, a `SCEN` chunk whose payload is
+`encodeSceneDocument(document)`'s UTF-8 bytes, an optional `MANI` chunk in
+canonical key order, and one `BLOB` chunk per embedded asset in the same order.
+It writes `PHYS`, `ANIM` and `REPL` never, and it refuses with
+`INVALID_SCENE_GRAPH` a manifest or `BLOB` key that is not well-formed Unicode,
+a `blobs` argument that is not an array, a `BLOB` whose key the manifest does
+not declare, a key that repeats, and a key longer than the `u16` prefix. A
+package past the §96
+byte or chunk ceiling is refused with `UNTRUSTED_INPUT_REJECTED`, naming the
+limit and the measurement that broke it — a writer does not emit a file its own
+reader must reject.
 
 ## Reader semantics (#1407c)
 
