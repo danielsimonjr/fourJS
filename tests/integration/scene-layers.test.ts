@@ -54,17 +54,29 @@ import {
   viewLayerMask,
   type RenderItem,
 } from "@fourjs/render";
+import { isFourError } from "@fourjs/core";
+import { Vector2, Vector3 } from "@fourjs/math";
 import { WebglRenderer, registerStandardPipeline } from "@fourjs/render-webgl";
+import {
+  ALL_COLLISION_GROUPS,
+  Collider,
+  PhysicsWorld,
+  RigidBody,
+  type CollisionEvent,
+} from "@fourjs/physics";
+import { Rapier2dAdapter, packInteractionGroups } from "@fourjs/physics-rapier";
 import {
   ALL_LAYERS,
   DEFAULT_LAYER_MASK,
   DEFAULT_LAYER_NAME,
   DirectionalLight,
+  Group,
   OrthographicCamera,
   Scene,
   applyLayers,
   createFullscreenViewport,
   defineLayer,
+  layerIndex,
   layerMask,
   layerMaskNames,
   layerNames,
@@ -475,5 +487,298 @@ describe("R-38 — §46's names survive the round trip a scene file needs", () =
       restored |= layerMask(name);
     }
     expect(layerMaskNames(restored >>> 0)).toEqual(savedNodeMask);
+  });
+});
+
+/**
+ * #1412a — §46's named layers reach §24's collision filtering, driven through a
+ * real Rapier 2D solver (2026-12-04).
+ *
+ * The claims above are about the render side of §46. These are about the
+ * physics side, and they are checked the way the specification states the
+ * mapping: **a named layer becomes a stable bit**, that bit becomes a collider's
+ * membership and filter, and Rapier's mutual interaction rule decides the pair.
+ * The bodies are real `Group`s carrying `RigidBody` and `Collider` components and
+ * stepped by `PhysicsWorld`, so nothing here tests a mask in isolation — a
+ * filtering bug that leaves the collider fields right and the solver wrong
+ * fails these.
+ *
+ * The last two cases pin the limit the §46 registry does not have: Rapier packs
+ * two 16-bit halves, so a layer at index 15 survives the packing and index 16 is
+ * refused rather than truncated.
+ */
+
+/** One fixed step (§10), the value the physics helpers use. */
+const LAYER_STEP = 1 / 60;
+
+/** The world every case in this block builds: gravity down, floor top at y = 0. */
+async function openLayerWorld(): Promise<PhysicsWorld> {
+  const world = new PhysicsWorld({
+    dimension: "2d",
+    adapter: new Rapier2dAdapter(),
+  });
+  await world.initialize();
+
+  const floor = new Group();
+  floor.name = "floor";
+  floor.transform.position.set(0, -0.5, 0);
+  // The floor is explicitly on the default layer and accepts every layer,
+  // rather than relying on `ALL_COLLISION_GROUPS` for membership: a case that
+  // narrows a ball to one named layer must be blocked by *that* layer, not by a
+  // floor that happens to belong to all 32.
+  floor.layers = layerMask(DEFAULT_LAYER_NAME);
+  floor.addComponent(new RigidBody({ type: "static" }));
+  floor.addComponent(
+    new Collider({
+      shape: { type: "rectangle", halfExtents: new Vector2(10, 0.5) },
+      collisionGroups: layerMask(DEFAULT_LAYER_NAME),
+      collisionMask: ALL_LAYERS,
+    }),
+  );
+  world.addBody(floor);
+  return world;
+}
+
+/**
+ * A dynamic ball on `layer`, accepted by `accepts` — both §46 named layers, both
+ * compiled through the registry so a case names layers and not bits.
+ */
+function dropLayerBall(
+  world: PhysicsWorld,
+  name: string,
+  layer: string,
+  accepts: readonly string[],
+  x: number,
+): { node: Group; collider: Collider } {
+  const node = new Group();
+  node.name = name;
+  node.transform.position.set(x, 3, 0);
+  node.transformAuthority = "physics";
+  node.layers = layerMask(layer);
+  node.addComponent(new RigidBody({ type: "dynamic" }));
+  const collider = node.addComponent(
+    new Collider({ shape: { type: "circle", radius: 0.3 } }),
+  );
+  collider.enableLayerFiltering(layerMask(...accepts));
+  world.addBody(node);
+  return { node, collider };
+}
+
+/** Every `collisionstart` naming `node`, counted over `steps` fixed steps. */
+function countCollisions(
+  world: PhysicsWorld,
+  node: Group,
+  steps: number,
+): number {
+  let starts = 0;
+  const body = node.getComponent(RigidBody) as RigidBody;
+  body.on("collisionstart", (event: CollisionEvent<RigidBody, Collider>) => {
+    if (event.bodyA === body || event.bodyB === body) {
+      starts += 1;
+    }
+  });
+  for (let i = 0; i < steps; i += 1) {
+    world.step(LAYER_STEP);
+    world.dispatchEvents();
+  }
+  return starts;
+}
+
+describe("R-38/#1412a — named layers drive §24 collision filtering", () => {
+  it("maps a named layer to a stable bit and derives the collider's fields", () => {
+    const index = defineLayer("layer-collision-alpha");
+    // The default layer holds index 0, so a freshly named layer is past it.
+    expect(index).toBeGreaterThan(0);
+    expect(layerMask("layer-collision-alpha")).toBe(1 << index);
+    // The same name is the same bit on every call, forever.
+    expect(layerMask("layer-collision-alpha")).toBe(1 << index);
+    expect(layerIndex("layer-collision-alpha")).toBe(index);
+
+    const node = new Group();
+    node.layers = layerMask("layer-collision-alpha");
+    node.addComponent(new RigidBody({ type: "dynamic" }));
+    const collider = node.addComponent(
+      new Collider({ shape: { type: "circle", radius: 0.2 } }),
+    );
+    collider.enableLayerFiltering(layerMask("layer-collision-alpha"));
+
+    expect(collider.collisionGroups).toBe(layerMask("layer-collision-alpha"));
+    expect(collider.collisionMask).toBe(layerMask("layer-collision-alpha"));
+  });
+
+  it("collides exactly once when a membership bit and a filter bit overlap", async () => {
+    const world = await openLayerWorld();
+    const ball = dropLayerBall(
+      world,
+      "overlapping",
+      "layer-collision-alpha",
+      ["layer-collision-alpha", DEFAULT_LAYER_NAME],
+      0,
+    );
+
+    const starts = countCollisions(world, ball.node, 90);
+
+    // On the floor, not through it: one contact opened and never re-opened.
+    expect(starts).toBe(1);
+    expect(ball.node.transform.position.y).toBeGreaterThan(0.25);
+    expect(ball.node.transform.position.y).toBeLessThan(0.35);
+    // Membership survived registration as the *named* layer's bit, so the
+    // collision above happened on the derived values and not on a default.
+    expect(ball.collider.collisionGroups).toBe(
+      layerMask("layer-collision-alpha"),
+    );
+    expect(ball.collider.collisionGroups).not.toBe(ALL_COLLISION_GROUPS);
+    // The control that makes the case above mean something: the same ball
+    // accepts the floor's bit, so a second world with an identical ball that
+    // does not accept it falls through. Both ran the same solver, so the
+    // difference is the filter and nothing else.
+    const control = await openLayerWorld();
+    const unaccepted = dropLayerBall(
+      control,
+      "unaccepted",
+      "layer-collision-alpha",
+      ["layer-collision-beta"],
+      0,
+    );
+    expect(countCollisions(control, unaccepted.node, 90)).toBe(0);
+    expect(unaccepted.node.transform.position.y).toBeLessThan(0);
+  });
+
+  it("does not collide when the two bodies are on disjoint bits", async () => {
+    const world = await openLayerWorld();
+    defineLayer("layer-collision-alpha");
+    defineLayer("layer-collision-beta");
+    const ball = dropLayerBall(
+      world,
+      "disjoint",
+      "layer-collision-beta",
+      // Accepts only its own layer; the floor is on the default layer, so the
+      // mutual rule fails on the ball's side.
+      ["layer-collision-beta"],
+      1,
+    );
+
+    const starts = countCollisions(world, ball.node, 120);
+
+    expect(starts).toBe(0);
+    // It kept falling through the floor instead of resting on it: the filter
+    // removed the pair, it did not merely stop reporting it.
+    expect(ball.node.transform.position.y).toBeLessThan(-2);
+    expect(ball.collider.collisionGroups).toBe(
+      layerMask("layer-collision-beta"),
+    );
+  });
+
+  it("keeps two bodies on the same layer colliding when nothing else shares the bit", async () => {
+    const world = await openLayerWorld();
+    defineLayer("layer-collision-alpha");
+    defineLayer("layer-collision-beta");
+    // Both on alpha and mutually accepting alpha, launched at each other from
+    // 3 units apart. The floor is on the default layer, so neither ball ever
+    // reaches it — the only pair that can open a contact is the two alpha
+    // bodies, which meet in mid-air after about three quarters of a second.
+    const left = dropLayerBall(
+      world,
+      "left",
+      "layer-collision-alpha",
+      ["layer-collision-alpha"],
+      -1.5,
+    );
+    const right = dropLayerBall(
+      world,
+      "right",
+      "layer-collision-alpha",
+      ["layer-collision-alpha"],
+      1.5,
+    );
+
+    let leftStarts = 0;
+    let rightStarts = 0;
+    const leftBody = left.node.getComponent(RigidBody) as RigidBody;
+    const rightBody = right.node.getComponent(RigidBody) as RigidBody;
+    leftBody.on("collisionstart", () => (leftStarts += 1));
+    rightBody.on("collisionstart", () => (rightStarts += 1));
+
+    expect(world.setLinearVelocity(left.node, new Vector3(2, 0, 0))).toBe(true);
+    expect(world.setLinearVelocity(right.node, new Vector3(-2, 0, 0))).toBe(
+      true,
+    );
+    for (let i = 0; i < 60; i += 1) {
+      world.step(LAYER_STEP);
+      world.dispatchEvents();
+    }
+
+    // Exactly one pair opened, reported once on each body's emitter — not zero
+    // (same layer must collide) and not two (one pair is one event per side).
+    expect(leftStarts).toBe(1);
+    expect(rightStarts).toBe(1);
+    // They met, pushed apart, and are no longer closing: the contact is a real
+    // solve, not a reported overlap. Both are still airborne, so nothing here
+    // is a floor contact that slipped through the filter.
+    expect(left.node.transform.position.x).toBeLessThan(0);
+    expect(right.node.transform.position.x).toBeGreaterThan(0);
+    expect(Math.abs(left.node.transform.position.x)).toBeLessThan(1.5);
+    expect(Math.abs(right.node.transform.position.x)).toBeLessThan(1.5);
+    expect(left.node.transform.position.y).toBeLessThan(1);
+    expect(right.node.transform.position.y).toBeLessThan(1);
+    expect(left.collider.collisionGroups).toBe(
+      layerMask("layer-collision-alpha"),
+    );
+    expect(right.collider.collisionGroups).toBe(
+      layerMask("layer-collision-alpha"),
+    );
+  });
+
+  it("round-trips layer index 15 through the 16-bit interaction packing", () => {
+    // Index 15's bit value, computed from the registry rather than hard-coded.
+    while (layerNames().length < 15) {
+      defineLayer(`layer-filler-${String(layerNames().length)}`);
+    }
+    const index = defineLayer("layer-collision-high");
+    expect(index).toBe(15);
+    const bit = layerMask("layer-collision-high");
+    expect(bit).toBe(32768);
+
+    const packed = packInteractionGroups(bit, bit);
+    // Membership in the high half, filter in the low half, nothing truncated.
+    expect(packed).toBe(0x80008000);
+    expect(packed >>> 16).toBe(32768);
+    expect(packed & 0xffff).toBe(32768);
+  });
+
+  it("refuses layer index 16 with the packer's message instead of truncating", () => {
+    while (layerNames().length < 15) {
+      defineLayer(`layer-filler-${String(layerNames().length)}`);
+    }
+    // The highest index a Rapier half can carry, defined beside the one that
+    // cannot, so the two bits are compared on the same registry state.
+    expect(defineLayer("layer-collision-high")).toBe(15);
+    const index = defineLayer("layer-collision-overflow");
+    expect(index).toBe(16);
+    const bit = layerMask("layer-collision-overflow");
+    expect(bit).toBe(65536);
+
+    let caught: unknown;
+    try {
+      packInteractionGroups(bit, bit);
+    } catch (error) {
+      caught = error;
+    }
+    // The exact class, the code, and the message — dropping the high bit and
+    // returning 0 would make a body on layer 16 collide with nothing at all.
+    expect(isFourError(caught)).toBe(true);
+    const error = caught as Error & { code: string; name: string };
+    expect(error.name).toBe("FourError");
+    expect(error.code).toBe("INVALID_APPLICATION_STATE");
+    expect(error.message).toContain(
+      "collisionGroups must be an integer in [0, 65535]",
+    );
+    expect(error.message).toContain("got 65536");
+    expect(error.message).toContain("16 bits each");
+    // And the layer above is still a real, distinct engine bit.
+    expect(layerMask("layer-collision-high")).toBe(32768);
+    expect(layerMask("layer-collision-overflow")).not.toBe(
+      layerMask("layer-collision-high"),
+    );
   });
 });

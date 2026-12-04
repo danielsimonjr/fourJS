@@ -10,6 +10,36 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-04 — **#1412a named layers → §24 collision filtering (Part of #1412,
+  ledger delta 0).** Decision: layer propagation into collision filtering is
+  **opt-in per collider** (`Collider.layerFiltering`, default false), not
+  automatic. Automatic would break every existing scene that sets
+  `collisionGroups`/`collisionMask` by hand or leaves them at
+  `ALL_COLLISION_GROUPS`, because a node's default layer is bit 0 — the first
+  real `addBody` with a `layerMask("world")` node would silently narrow a
+  filter nobody asked to narrow. Opt-in also keeps §46's "compile to masks
+  internally" honest: the mapping is visible at the call site
+  (`enableLayerFiltering(layerMask(...))`) rather than implied.
+  `collisionGroups ← node.layers`, `collisionMask ← layerFilter` used as
+  authored (`undefined` = every layer; a mask that omits the collider's own
+  layer is a real one-way configuration, not a bug to paper over).
+  `syncLayerFilter()` is idempotent, returns whether the pair changed, and is
+  invoked from `addBody`, `addCollider` and `refreshCollider` — the third is
+  what makes moving a node between layers work without re-registration, and it
+  must run **before** the `registration.dirty` short-circuit or a pending
+  refresh would skip it. Gotcha: `Collider.host` is a `ComponentHost`, not a
+  `Node`, so membership is read through `host instanceof Node` and a bare
+  `ComponentRegistry` host derives nothing (an invented mask would collide the
+  collider with everything). Rapier's half is 16 bits: bit 15 (`32768`) packs,
+  bit 16 (`65536`) throws — and the throw is a `FourError`
+  (`INVALID_APPLICATION_STATE`), **not** a `RangeError`, even though the
+  plan's prose says `RangeError`; the test asserts the concrete class and names
+  the divergence. The integration cases prove filtering by stepping bodies (0
+  vs 1 vs 1 `collisionstart` per emitter, plus a fall-through control that
+  differs only in the accepted layer), never by reading a mask;
+  `docs/AUDIT-120.md` is untouched because only the packet that closes #1412
+  edits it.
+
 - 2026-12-04 — **#1408a MTL comparison (Part of #1408, ledger delta 0).** r187
   `MTLLoader` keeps every non-colour directive as the raw line remainder, so
   `materialsInfo.<name>.ns` is the string `"32"`; the number appears only when

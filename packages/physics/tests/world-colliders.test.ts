@@ -32,6 +32,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { CollisionEvent, PhysicsWorldInit } from "../src/index.js";
 import {
+  ALL_COLLISION_GROUPS,
   Collider,
   PhysicsWorld,
   RigidBody,
@@ -596,5 +597,91 @@ describe("runtime collider changes and §33/§34 (PH-5)", () => {
     }
 
     expect(await run(false)).toEqual(await run(true));
+  });
+});
+
+describe("§46 layer filtering at registration (#1412a, 2026-12-04)", () => {
+  it("derives addBody's collider descriptor from the node's layer", async () => {
+    const { adapter, world } = await readyWorld({
+      adapter: new FakeTuningSolverAdapter(),
+    });
+    const node = bodyNode();
+    node.layers = 0b0100;
+    const collider = node.getComponent(Collider)!;
+    collider.enableLayerFiltering(0b0110);
+    // A direct write before registration: the world's own scan is what makes
+    // the *solver* see the derived pair, not the earlier enable call. Moving
+    // the node afterwards is the realistic version — the collider was built
+    // before its node knew which layer it would be on.
+    collider.collisionGroups = ALL_COLLISION_GROUPS;
+    collider.collisionMask = ALL_COLLISION_GROUPS;
+
+    world.addBody(node);
+
+    // The values the solver was handed, read back from the adapter's record of
+    // the descriptor passed to `createCollider`.
+    const created = adapter.colliders.get(1);
+    expect(created?.descriptor.collisionGroups).toBe(0b0100);
+    expect(created?.descriptor.collisionMask).toBe(0b0110);
+    expect(collider.collisionGroups).toBe(0b0100);
+    expect(collider.collisionMask).toBe(0b0110);
+
+    // And the same pair reaches the live-property seam on refresh.
+    adapter.calls.length = 0;
+    world.refreshCollider(collider);
+    world.step(1 / 60);
+    const filtered = adapter.callsOf("setColliderFilter");
+    expect(filtered).toHaveLength(1);
+    // The collider is solid, on layer 2, and accepts layers 1 and 2.
+    expect(filtered[0].args).toEqual([false, 0b0100, 0b0110]);
+  });
+
+  it("derives addCollider's runtime filter from the node's layer", async () => {
+    const { adapter, world } = await readyWorld();
+    const node = bodyNode();
+    world.addBody(node);
+    const late = makeCollider();
+    const child = attachChild(node, late);
+    // The collider is authored while its node is still on the default layer,
+    // and the node is moved afterwards — the common order, where a prefab is
+    // built first and placed second.
+    late.setLayerFilter(0b1001);
+    child.layers = 0b1000;
+    expect(late.collisionGroups).toBe(1);
+
+    world.addCollider(late);
+
+    expect(late.collisionGroups).toBe(0b1000);
+    expect(late.collisionMask).toBe(0b1001);
+    // `createCollider`'s recorded argument is the shape tag, so the descriptor
+    // is read back from the adapter's own collider record.
+    const stored = adapter.colliders.get(2);
+    expect(stored?.descriptor.collisionGroups).toBe(0b1000);
+    expect(stored?.descriptor.collisionMask).toBe(0b1001);
+  });
+
+  it("re-derives on refreshCollider after the node moves, even when already dirty", async () => {
+    const { adapter, world } = await readyWorld({
+      adapter: new FakeTuningSolverAdapter(),
+    });
+    const node = bodyNode();
+    node.layers = 0b0001;
+    const collider = node.getComponent(Collider)!;
+    collider.enableLayerFiltering(0b0011);
+    world.addBody(node);
+
+    node.layers = 0b0010;
+    world.refreshCollider(collider);
+    // A second request while the first is still pending must re-read the layer,
+    // not short-circuit past the sync.
+    node.layers = 0b0100;
+    world.refreshCollider(collider);
+    expect(collider.collisionGroups).toBe(0b0100);
+
+    adapter.calls.length = 0;
+    world.step(1 / 60);
+    const filtered = adapter.callsOf("setColliderFilter");
+    expect(filtered).toHaveLength(1);
+    expect(filtered[0].args).toEqual([false, 0b0100, 0b0011]);
   });
 });

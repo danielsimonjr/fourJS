@@ -40,6 +40,36 @@ specification; until then, entries are grouped by date under **Unreleased**.
   records the comparison in `docs/guides/three-loader-modules.md`, and the
   bound stays **815 of 819**.
 
+### 2026-12-04 — Named layers drive collision filtering (#1412a)
+
+- `Collider` gained opt-in §46 layer propagation:
+  `enableLayerFiltering(filter?)` / `setLayerFilter(filter)` write
+  `collisionGroups` from the host node's `layers` mask and `collisionMask` from
+  a layer mask the author names, `syncLayerFilter()` re-derives the pair and
+  reports whether it changed, and `disableLayerFiltering()` leaves the last
+  derived values in place. Filtering is **off** by default, so every collider
+  that never asks behaves exactly as it did.
+- `PhysicsWorld.addBody`, `addCollider` and `refreshCollider` call
+  `syncLayerFilter` before the descriptor reaches the solver, so a collider
+  authored before its node was placed on a layer still registers the right
+  pair, and moving a node between layers takes effect on `refreshCollider`.
+- `tests/integration/scene-layers.test.ts` appends six cases that drive **real
+  Rapier colliders** rather than asserting masks: a membership/filter overlap
+  collides exactly once and rests on the floor, disjoint bits fall straight
+  through (0 events, `y < -2`), and two bodies alone on one layer meet in
+  mid-air and report one `collisionstart` each. Layer index 15 (`32768`)
+  round-trips `packInteractionGroups` as `0x80008000`; index 16 (`65536`)
+  throws, with the test asserting the concrete class, code and message.
+- `packages/physics-rapier/src/conversions2d.ts` documents the 16-bit limit
+  beside the throw: bit 15 is the highest a Rapier half carries, bit 16 is
+  refused rather than truncated, and layers 16–31 still work for camera
+  visibility, viewport masks, picking and post-processing. The refusal is the
+  existing `FourError` (`INVALID_APPLICATION_STATE`) — not a `RangeError`, which
+  is what the plan's prose says and what the test records as a divergence —
+  unchanged in behaviour.
+- Ledger delta **0** — no `three/tsl` name. §46's post-processing inclusion is
+  still open.
+
 ### 2026-12-04 — First scene-input shader add-on comparisons: Bokeh and depth-limited blur (#1409e-1)
 
 - `tests/browser/fixtures/addon-scene-dof-page.mjs`, its renderer-free CPU

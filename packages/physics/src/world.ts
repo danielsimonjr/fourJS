@@ -1311,6 +1311,7 @@ export class PhysicsWorld {
     this.#collectColliders(node, body, colliders);
     body.validateFor(this.#dimension);
     for (const collider of colliders) {
+      collider.syncLayerFilter();
       collider.validateFor(this.#dimension);
     }
 
@@ -1500,6 +1501,7 @@ export class PhysicsWorld {
         },
       );
     }
+    collider.syncLayerFilter();
     collider.validateFor(this.#dimension);
 
     const handle = this.#adapter.createCollider(
@@ -1687,6 +1689,11 @@ export class PhysicsWorld {
    * hold is **refused**, rather than silently doing nothing: passing the wrong
    * one is the mistake this call exists to make visible.
    *
+   * A collider with §46 layer filtering on ({@link Collider.layerFiltering})
+   * also has its two §24 bit sets recomputed from its node's layer by
+   * {@link Collider.syncLayerFilter} here, which is the call an author makes
+   * after moving a node to another layer without re-registering its body.
+   *
    * On an adapter without the §37 property seam
    * ({@link PhysicsWorld.supportsLiveProperties} `false`) the request is
    * accepted and consumed but reaches no solver; the collider's values still
@@ -1705,6 +1712,7 @@ export class PhysicsWorld {
         { context: { adapter: this.#adapter.name } },
       );
     }
+    collider.syncLayerFilter();
     if (registration.dirty) {
       return;
     }

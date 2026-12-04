@@ -165,6 +165,58 @@ describe("interaction group packing (§24)", () => {
       /collisionMask must be an integer/u,
     );
   });
+
+  // #1412a: a §46 layer at index i is bit value 1 << i, so index 15 is the last
+  // one Rapier's 16-bit half carries and index 16 is the first it cannot.
+  it("round-trips layer index 15 (bit 32768) through both halves", () => {
+    const bit = 1 << 15;
+    expect(bit).toBe(32768);
+    const packed = packInteractionGroups(bit, bit);
+    expect(packed).toBe(0x80008000);
+    expect(packed >>> 16).toBe(32768);
+    expect(packed & 0xffff).toBe(32768);
+    // The two halves are independent: a membership on 15 with a filter on 0
+    // still packs, and a filter on 15 with a membership on 0 does too.
+    expect(packInteractionGroups(bit, 1)).toBe(0x80000001);
+    expect(packInteractionGroups(1, bit)).toBe(0x00018000);
+  });
+
+  it("refuses layer index 16 (bit 65536) instead of dropping the high bit", () => {
+    const bit = 1 << 16;
+    expect(bit).toBe(65536);
+
+    let caught: unknown;
+    try {
+      packInteractionGroups(bit, bit);
+    } catch (error) {
+      caught = error;
+    }
+    // The existing throw is what #1412a documents at the call site, and it is a
+    // FourError, not a RangeError: every input refusal in this adapter is the
+    // §89 code. A truncating implementation would have returned 0 here.
+    expect(caught).toBeInstanceOf(FourError);
+    const error = caught as FourError;
+    expect(error.name).toBe("FourError");
+    expect(error.code).toBe("INVALID_APPLICATION_STATE");
+    expect(error.message).toBe(
+      "Rapier 2D packs collision groups and masks into one 32-bit value, " +
+        "16 bits each, so collisionGroups must be an integer in [0, 65535] " +
+        "(or ALL_COLLISION_GROUPS); got 65536 (§24, §37).",
+    );
+    expect(error.context).toEqual({
+      dimension: "2d",
+      field: "collisionGroups",
+      value: 65536,
+    });
+
+    // The filter half refuses the same value under its own field name, so the
+    // message tells an author which of the two to fix.
+    expect(() => packInteractionGroups(1, bit)).toThrowError(
+      /collisionMask must be an integer in \[0, 65535\].*got 65536/u,
+    );
+    // Bit 15 and bit 16 are different values, and only the former packs.
+    expect(packInteractionGroups(1 << 15, 1) >>> 16).toBe(32768);
+  });
 });
 
 describe("shape mapping (§24 2D list, PH-22a)", () => {
