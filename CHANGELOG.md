@@ -9,6 +9,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ## [Unreleased]
 
 ### 2026-12-03 — Remaining shader add-on per-uniform comparisons (#1409d-b)
+
 - `tests/browser/fixtures/addon-rest-b-page.mjs` and its renderer-free CPU
   oracle `addon-rest-b-expected.mjs` compare the last seven screen-space and
   output r187 shader add-on modules per uniform on WebGL2 and WebGPU:
@@ -68,7 +69,8 @@ specification; until then, entries are grouped by date under **Unreleased**.
   emits the `DataTexture` `flipY`/`unpackAlignment` shape rather than r187's
   host-image `Texture` defaults, and a cube keeps `unpackAlignment: 4` as
   r187's `CubeTexture` does.
->>>>>>> origin/main
+
+> > > > > > > origin/main
 
 ### 2026-12-03 — Shadow bias and normalBias as raw addends (#1454)
 
