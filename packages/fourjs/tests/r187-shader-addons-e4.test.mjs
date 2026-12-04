@@ -69,6 +69,11 @@ it("holds fourJS against r187 to engineTolerance for every gate row", () => {
   expect(check).toContain("engineTolerance(prediction[channel])");
   expect(check).not.toContain("POISSON_MEASURED_DELTA");
   expect(check).toContain("row.frame");
+  expect(check).toContain("whole-image SSAO differs");
+  expect(check).toContain("excluded corner (0,0) is clear-depth");
+  expect(check).not.toContain("passthrough");
+  const poisson = read("packages/render/src/poisson-denoise.ts");
+  expect(poisson).toContain("b.output.coverage = keep");
   const expected = read("tests/browser/fixtures/addon-scene-ssao-expected.mjs");
   expect(expected).not.toContain("POISSON_MEASURED_DELTA");
   expect(expected).toContain("export function singleSurfaceFootprint");

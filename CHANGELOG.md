@@ -34,8 +34,9 @@ specification; until then, entries are grouped by date under **Unreleased**.
   with `SAMPLES` left at the module's 16 and `SAMPLE_VECTORS` injected from
   the oracle's recorded disk). SSAO is bit-exact between the engines at every
   gate and over the whole frame on both projects; Poisson rows use the same
-  half-float write-unit bound, with clear-depth texels pinning r187's discard
-  against fourJS's source passthrough. Ledger
+  half-float write-unit bound. Clear-depth fragments discard on both engines
+  (`ShaderGraph.coverage` matches r187 `PoissonDenoiseShader`'s `discard`), so
+  the destination clear colour survives. Ledger
   delta 0 — crediting is #1409e-9's.
 
 ### 2026-12-04 — Volume node-material sampling graphs compared with r187 (#1404)
