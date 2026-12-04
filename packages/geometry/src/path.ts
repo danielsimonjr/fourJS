@@ -1699,9 +1699,7 @@ function clampOffsetJoinPoint(
 ): Point2D {
   const limit = Math.abs(distance);
   const tolerance = Math.max(1e-12, limit * 1e-12);
-  if (
-    distanceToPolyline(source, closed, candidate) <= limit + tolerance
-  ) {
+  if (distanceToPolyline(source, closed, candidate) <= limit + tolerance) {
     return candidate;
   }
   let low = 0;
@@ -1971,16 +1969,9 @@ function offsetChain(
         let tip = intersection(vertex, incoming, outgoing);
         if (
           swallowBand &&
-          distanceToPolyline(points, closed, tip) >
-            Math.abs(distance) + 1e-9
+          distanceToPolyline(points, closed, tip) > Math.abs(distance) + 1e-9
         ) {
-          tip = clampOffsetJoinPoint(
-            vertex,
-            tip,
-            points,
-            closed,
-            distance,
-          );
+          tip = clampOffsetJoinPoint(vertex, tip, points, closed, distance);
         }
         push(applySwallowCap(tip));
         continue;
