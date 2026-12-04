@@ -439,9 +439,9 @@ export function registerAddonSceneMotionTest(): void {
     }
 
     // --- the measured terms the rows carry are measurements --------------
-    // `HALFTONE_EXACT_MEASURED` (4.8e-3) is the enclosing bound of the measured
-    // 4.612e-3 gap between the closed form at texel centres and ShaderPass's
-    // sampled output; `HALFTONE_SCATTER_DELTA` is the scatter-row hash term.
+    // `HALFTONE_EXACT_MEASURED` (1.3e-4) encloses the half-float store after
+    // the port models SwiftShader's sin/cos. `HALFTONE_SCATTER_DELTA` (6e-5)
+    // is the same residual on the scatter row.
     expect(
       worstExact.delta,
       "the zero-scatter rows match the port within the documented measurement",

@@ -20,17 +20,18 @@ specification; until then, entries are grouped by date under **Unreleased**.
   `tests/browser/fixtures/addon-scene-motion-expected.mjs`
   (#1409e-6, Part of #1409).
 - Every Halftone row samples texels where all twenty-seven of its gather taps
-  lie on one uniform colour, which is the condition that takes the module's
-  float32 `rand()` disc angle off the pixel: the zero-scatter rows then match
-  the CPU port to a measured worst 4.612e-3 (bound 4.8e-3) on the line-shape
-  rows at `grid-d`/`grid-b`. Isolated highp GLSL of that branch at the texel
-  centre matches the CPU port to 4e-6 (`pow` itself to 2e-8); the 4.6e-3 is
-  the full ShaderPass residual, not a missing `pow` step. Both engines agree
-  with each other bit for bit. The `scatter` row ports
-  `fract(sin(dot(seed, vec2(12.9898, 78.233))) * 43758.5453)` through
-  `Math.fround` and carries the measured 0.035 hash-portability term; a hash
-  replaced by zero, by the unhashed grid position or by a random stand-in moves
-  the sampled texels by 0.05 to 0.22, so the bound still catches it.
+  lie on one uniform colour, which takes the disc-angle hash off the pixel.
+  The CPU port evaluates `sin`/`cos` with SwiftShader's order-5 polynomial
+  (`ShaderCore.cpp`), the same function the pinned ANGLE and Dawn adapters run
+  on a uniform. Host `cos(π/4)` is `0.707106769`; the uniform on that adapter
+  is `0.707151353`, and the line shape's two in-slope corners turn the
+  `0.00285` texel phase error into the old `4.612e-3` (a constant-folded
+  probe matched libm to 4e-6 and hid this). With the polynomial in the port,
+  float32 ShaderPass output matches to `2.2e-6` and the half-float store is
+  the rest: measured worst `1.20e-4` (bound `1.3e-4`) on the zero-scatter
+  rows and `3.0e-5` (bound `6e-5`) on `scatter = 0.5`. A hash replaced by
+  zero, by the unhashed grid position, or by a random stand-in still moves
+  the sampled texels by 0.05 to 0.22. Both engines agree with each other.
 - `VelocityShader` is a vertex-stage material, not a screen filter. Its
   `modelMatrixPrev`, `currentProjectionViewMatrix` and
   `previousProjectionViewMatrix` are published, fourJS `MotionVectorPass`

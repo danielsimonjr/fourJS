@@ -6281,6 +6281,24 @@ depthWrite: false` or they cover the receiver in the color pass; and
 
 ## 2026-12-04
 
+- 2026-12-04 — **#1409e-6 escalation (supersedes the closer below on the
+  Halftone bound).** The 4.612e-3 gap is SwiftShader's runtime `sin`/`cos`,
+  not half-float storage and not a 0.003-texel UV guess. Experiment on
+  ANGLE/SwiftShader, RGBA32F readback, line shape, clear-blue ink, texel
+  `(26, 5)`: `vUV * size` and `gl_FragCoord` are both `(26.5, 5.5)`; forcing
+  `p = vec2(26.5, 5.5)` still returns coverage `0.149300`. `cos` of the
+  rotate uniform is `0.707151353` (`sin²+cos² = 1.000126`); the same bits as
+  a GLSL literal constant-fold to libm `0.707106769`. That is SwiftShader
+  `Sin5` (`A x^5 + B x^3 + C x` on `sin(2πx)`, `pi2 = 1/(2*3.1415926535)`).
+  `mod(length(n·p), 2.5)` becomes `0.130270` instead of `0.127417`. Two
+  corners sit in `|rad−dist|/1.25`, so coverage moves by
+  `2*0.002853/1.25 = 0.004565` (0.153904 → 0.149300). The GPU half-float is
+  `0.149292`. Across every zero-scatter row texel the float32 pass matches
+  the port to `2.2e-6`; the `rgba16float` store's worst is `1.20e-4` (bound
+  **1.3e-4**). The scatter row, with `rand`'s `sin` on the same polynomial,
+  worst is `3.0e-5` (bound **6e-5**). Ledger stays **815 of 819**. Do not
+  write a closing keyword for #1409.
+
 - 2026-12-04 — **#1409e-6 closer (PR #1515).** The 4.612e-3 zero-scatter
   CPU gap on Halftone **line** is not a missing `pow(1.5)` step and not
   float32 vs float64 `pow`: SwiftShader highp GLSL of

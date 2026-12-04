@@ -20,14 +20,15 @@
  * Three facts decide the schedule:
  *
  * - The module's `rand()` is `fract(sin(dot(seed, vec2(12.9898, 78.233))) *
- *   43758.5453)` in **float32**. It is called when `scatter != 0` (to displace
- *   a cell corner) and inside `getSample()` (to start the nine-tap disc), and a
- *   GPU `sin` and a CPU `sin` are not bit-reproducible. Each row therefore
- *   samples texels where **every** texel its twenty-seven taps can reach lies
- *   on one uniform colour: a disc over nine identical texels is that texel
- *   whatever angle the hash picks, so the hash cancels and the row is the
- *   screen arithmetic alone. {@link halftoneUniformFootprint} states that
- *   condition and the check asserts it on each engine's own image.
+ *   43758.5453)` in **float32**, and every `sin`/`cos` of a uniform is
+ *   SwiftShader's order-5 polynomial ({@link swiftShaderSin}), not host libm.
+ *   It is called when `scatter != 0` (to displace a cell corner) and inside
+ *   `getSample()` (to start the nine-tap disc). Each row samples texels where
+ *   **every** texel its twenty-seven taps can reach lies on one uniform
+ *   colour: a disc over nine identical texels is that texel whatever angle
+ *   the hash picks, so the hash cancels and the row is the screen arithmetic
+ *   alone. {@link halftoneUniformFootprint} states that condition and the
+ *   check asserts it on each engine's own image.
  * - Linear rows keep `blending` at 1 so `blendColour()` reduces to the
  *   screened value (`blend(a, b, 1.0 - 1.0) = a`). The `blending` pair also
  *   draws 0.5, and the `blendingMode` rows use multiply/add at blending 1 and
@@ -201,16 +202,71 @@ const fract = (value) => value - Math.floor(value);
 const glslMod = (value, period) => value - period * Math.floor(value / period);
 
 /**
- * r187 `HalftoneShader.js`'s `rand()`, ported in float32:
- * `fract(sin(dot(seed.xy, vec2(12.9898, 78.233))) * 43758.5453)`. Every step
- * rounds through `Math.fround` because the fragment evaluates the chain in
- * float32; the GPU's `sin` and this one are still not bit-reproducible, which
- * is what {@link HALFTONE_SCATTER_DELTA} measures.
+ * SwiftShader's runtime `sin`/`cos` (`src/Pipeline/ShaderCore.cpp`).
+ *
+ * Playwright pins ANGLE and Dawn to SwiftShader. A GLSL `cos(literal)` is
+ * constant-folded with host libm, but `cos`/`sin` of a **uniform** — the
+ * grid angle, the scatter angle, the disc angle, and `rand`'s `sin(dot)` —
+ * run this order-5 polynomial of `sin(2πx)` on `[-1/4, 1/4]`, in float32,
+ * after the same range reduction. At `rotateB = π/4` it returns
+ * `0.707151353` where libm returns `0.707106769`. That `4.46e-5` normal
+ * error moves the line-shape grid phase by `0.00287` texels, and the two
+ * corners that sit in `|rad − dist| / aa` turn it into `0.00459` of
+ * coverage — the whole of the old `4.612e-3` gap. Isolated highp of the
+ * line branch matched libm only because that probe folded the angle.
+ */
+const SWIFT_SQRT3 = Math.fround(Math.sqrt(3));
+const SWIFT_SIN_A = Math.fround((36288 - 20736 * SWIFT_SQRT3) / 5);
+const SWIFT_SIN_B = Math.fround(288 * SWIFT_SQRT3 - 540);
+const SWIFT_SIN_C = Math.fround((47 - 9 * SWIFT_SQRT3) / 5);
+const SWIFT_QUARTER = Math.fround(0.25);
+const SWIFT_INV_TAU = Math.fround(
+  1 / Math.fround(2 * Math.fround(3.1415926535)),
+);
+
+function swiftRound(value) {
+  const rounded = Math.fround(value);
+  const floor = Math.floor(rounded);
+  const fraction = rounded - floor;
+  if (fraction > 0.5) return floor + 1;
+  if (fraction < 0.5) return floor;
+  return floor % 2 === 0 ? floor : floor + 1;
+}
+
+function swiftSin5(x) {
+  const f = Math.fround;
+  const reduced = f(x);
+  const square = f(reduced * reduced);
+  return f(
+    f(f(f(SWIFT_SIN_A * square) + SWIFT_SIN_B) * square + SWIFT_SIN_C) *
+      reduced,
+  );
+}
+
+/** SwiftShader `Sin`: range-reduce then {@link swiftSin5}. */
+export function swiftShaderSin(angle) {
+  const f = Math.fround;
+  const scaled = f(f(f(angle) * f(-SWIFT_INV_TAU)) + SWIFT_QUARTER);
+  const z = f(SWIFT_QUARTER - Math.abs(f(scaled - f(swiftRound(scaled)))));
+  return swiftSin5(z);
+}
+
+/** SwiftShader `Cos`: the same polynomial, phase-shifted by a quarter turn. */
+export function swiftShaderCos(angle) {
+  const f = Math.fround;
+  const scaled = f(f(angle) * SWIFT_INV_TAU);
+  const z = f(SWIFT_QUARTER - Math.abs(f(scaled - f(swiftRound(scaled)))));
+  return swiftSin5(z);
+}
+
+/**
+ * r187 `HalftoneShader.js`'s `rand()`, ported in float32 with SwiftShader's
+ * `sin`: `fract(sin(dot(seed.xy, vec2(12.9898, 78.233))) * 43758.5453)`.
  */
 export function halftoneRand(seed) {
   const f = Math.fround;
   const dot = f(f(f(seed[0]) * f(12.9898)) + f(f(seed[1]) * f(78.233)));
-  return fract(f(f(Math.sin(dot)) * f(43758.5453)));
+  return fract(f(f(swiftShaderSin(dot)) * f(43758.5453)));
 }
 
 /** The clear colour quantised as the harness RGBA8 colour target stores it. */
@@ -296,7 +352,7 @@ function bilinearFootprint(x, y) {
  * and the grid normal `n = vec2(cos(grid_angle), sin(grid_angle))`.
  */
 function referenceCell(p, gridAngle, step, scatter) {
-  const normal = [Math.cos(gridAngle), Math.sin(gridAngle)];
+  const normal = [swiftShaderCos(gridAngle), swiftShaderSin(gridAngle)];
   const threshold = step * 0.5;
   const dotNormal = normal[0] * p[0] + normal[1] * p[1];
   const dotLine = -normal[1] * p[0] + normal[0] * p[1];
@@ -319,8 +375,8 @@ function referenceCell(p, gridAngle, step, scatter) {
   if (scatter !== 0) {
     const magnitude = scatter * threshold * 0.5;
     const angle = halftoneRand([Math.floor(p1x), Math.floor(p1y)]) * PI2;
-    p1x += Math.cos(angle) * magnitude;
-    p1y += Math.sin(angle) * magnitude;
+    p1x += swiftShaderCos(angle) * magnitude;
+    p1y += swiftShaderSin(angle) * magnitude;
   }
   const normalStep = normalDir * (offsetNormal < threshold ? step : -step);
   const lineStep = lineDir * (offsetLine < threshold ? step : -step);
@@ -352,8 +408,8 @@ function cellSample(bytes, point, radius) {
     const angle = base + stepAngle * index;
     const tap = sampleImage(
       bytes,
-      point[0] + Math.cos(angle) * distance,
-      point[1] + Math.sin(angle) * distance,
+      point[0] + swiftShaderCos(angle) * distance,
+      point[1] + swiftShaderSin(angle) * distance,
     );
     for (let channel = 0; channel < 4; channel++) sum[channel] += tap[channel];
   }
@@ -384,8 +440,8 @@ function halftoneFootprintPoints(bx, by, settings) {
       for (let index = 0; index < 8; index++) {
         const angle = base + (PI2 / 8) * index;
         points.push([
-          corner[0] + Math.cos(angle) * distance,
-          corner[1] + Math.sin(angle) * distance,
+          corner[0] + swiftShaderCos(angle) * distance,
+          corner[1] + swiftShaderSin(angle) * distance,
         ]);
       }
     }
@@ -419,8 +475,8 @@ function distanceToDotRadius(channel, coord, normal, p, angle, radMax, shape) {
   } else if (shape === "square" || shape === "diamond") {
     let theta = Math.atan2(p[1] - coord[1], p[0] - coord[0]) - angle;
     if (shape === "diamond") theta -= Math.PI / 4;
-    const sinT = Math.abs(Math.sin(theta));
-    const cosT = Math.abs(Math.cos(theta));
+    const sinT = Math.abs(swiftShaderSin(theta));
+    const cosT = Math.abs(swiftShaderCos(theta));
     rad = Math.pow(Math.abs(rad), 1.4);
     rad = radMax * (rad + (sinT > cosT ? rad - sinT * rad : rad - cosT * rad));
   } else {
@@ -1158,39 +1214,43 @@ export function halftoneTolerance(value) {
 
 /**
  * The measured worst gap between a zero-scatter Halftone **pass** and this
- * file's closed form, at the packet's sampled texels: **4.612e-3** on
- * `halftone-shape-line` texel `grid-d` / `grid-b` channel 2 (CPU 0.153904,
- * GPU half-float 0.149292) on both Playwright projects.
+ * file's closed form, at the packet's sampled texels, once the form uses
+ * SwiftShader's `sin`/`cos`.
  *
- * That gap is **not** `float32` vs `float64` `pow(x, 1.5)`. A SwiftShader
- * highp GLSL pass that rebuilds the module's line branch at the texel centre
- * `p = (26.5, 5.5)` with ink `0.2` returns 0.153908 — 4e-6 from this port,
- * and `pow(0.2, 1.5)` itself differs from `Math.pow` by 2e-8. Interpreting
- * fourJS's RGB-halftone graph in IEEE JS matches this port bit-for-bit at
- * that texel. The 4.612e-3 is the residual of the **full** ShaderPass /
- * `createRgbHalftonePasses` path (interpolated `vUV`, nine hashed taps, half-
- * float store) against the closed form at integer centres. On the line shape
- * two corners sit in the `|rad − dist| / aa` slope, so 0.003 texels of
- * equivalent normal offset becomes 2 × 0.003 / 1.25 = 4.8e-3 of coverage;
- * a wrong `1.5` exponent, a Euclidean dist instead of the projected line
- * dist, or an `aa` of `radius * 0.5` without the 1.25 cap still moves a
- * pixel by 4e-2 to 3e-1, an order of magnitude past this bound.
+ * Decomposition at `halftone-shape-line` `grid-d` / `grid-b`, blue, with the
+ * pass forced to `p = (26.5, 5.5)` (so it is not a fragment-coordinate, Y-flip,
+ * or resolution-uniform error — `vUV * size` and `gl_FragCoord` are both
+ * `26.5, 5.5`):
+ *
+ * - host `cos(π/4)` is `0.707106769`; `cos` of the **uniform** on SwiftShader
+ *   is `0.707151353` (`sin²+cos² = 1.000126`). The same bits from a GLSL
+ *   literal constant-fold back to libm, which is why an isolated line-branch
+ *   probe at this centre matched the old port to 4e-6;
+ * - that normal error makes `mod(length(n·p), radius)` `0.130270` instead of
+ *   `0.127417`. Two corners lie in the `|rad−dist|/aa` slope (`aa = 1.25`),
+ *   so the coverage moves by `2 × 0.002853 / 1.25 = 0.004565`. The old port
+ *   read `0.153904`; the GPU half-float is `0.149292`. This port reads
+ *   `0.149300`;
+ * - over every zero-scatter row texel, float32 ShaderPass output matches this
+ *   port to `2.2e-6`. The half-float store (`rgba16float`) is the rest:
+ *   measured worst `1.20e-4`. **1.3e-4** encloses it. WebGPU on the same
+ *   SwiftShader `Sin`/`Cos` (`src/Pipeline/ShaderCore.cpp`, shared by the GL
+ *   and Vulkan pipelines) is the same polynomial, which is why both projects
+ *   previously shared the `4.612e-3` figure.
  */
-export const HALFTONE_EXACT_MEASURED = 4.8e-3;
+export const HALFTONE_EXACT_MEASURED = 1.3e-4;
 
 /**
- * The `scatter = 0.5` row's extra term: **0.04**, the enclosing hundredth above
- * the measured worst gap to the CPU port (0.0350 at `screen-left`, blue).
+ * The `scatter = 0.5` row's bound against this port: **6e-5**, above the
+ * measured worst `3.0e-5` (half-float store) once `rand`'s `sin` is
+ * {@link swiftShaderSin}.
  *
- * The module's hash calls a GPU `sin`, whose last bits differ from the CPU's,
- * and both the corner displacement (`scatter * threshold * 0.5`, up to a
- * quarter of a cell) and the disc's start angle are `rand() * 2π`. The term is
- * a measurement of that portability on the row's own sampled texels, not a
- * widened window: a port that replaced the hash with 0, with the corner's
- * unhashed grid position, or with a random-number stand-in moves these texels by 0.05 to
- * 0.22, past this bound.
+ * A port that replaced the hash with 0, with the corner's unhashed grid
+ * position, or with a random-number stand-in still moves these texels by
+ * 0.05 to 0.22, past this bound. The polynomial is what the pinned adapter
+ * runs; it is not a widened window around host `Math.sin`.
  */
-export const HALFTONE_SCATTER_DELTA = 0.04;
+export const HALFTONE_SCATTER_DELTA = 6e-5;
 
 /** A Halftone row's per-channel bound, by whether its `rand` term is on the pixel. */
 export function halftoneRowBound(row, value) {

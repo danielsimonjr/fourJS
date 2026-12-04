@@ -224,18 +224,18 @@ describe("#1409e-6 oracle arithmetic (pinned, renderer-free)", () => {
   });
 
   it("hashes with the module's constants and float32 rounding", () => {
-    // The values are exact float32 results of
-    // `fract(sin(dot(seed, vec2(12.9898, 78.233))) * 43758.5453)`; each seed is
-    // an integer pair, so `fround` passes it through and the chain is the
-    // module's own. A constant edited by a thousandth, a dropped `fround` or a
-    // swapped constant pair moves at least one of these far past 1e-6.
+    // The values are float32 results of the module hash with SwiftShader's
+    // `sin` (the pinned adapter), not host `Math.sin`. Each seed is an integer
+    // pair, so `fround` passes it through. A constant edited by a thousandth,
+    // a dropped `fround`, a swapped constant pair, or host `Math.sin` in place
+    // of `swiftShaderSin` moves at least one of these far past 1e-6.
     const PINS = [
       [[0, 0], 0],
-      [[1, 2], 0.5263671875],
-      [[3, 7], 0.46484375],
-      [[12, 31], 0.55078125],
-      [[-4, 9], 0.42578125],
-      [[16, 27], 0.1328125],
+      [[1, 2], 0.1044921875],
+      [[3, 7], 0.80859375],
+      [[12, 31], 0.8203125],
+      [[-4, 9], 0.3828125],
+      [[16, 27], 0.75390625],
     ];
     for (const [seed, value] of PINS)
       expect(
@@ -268,17 +268,17 @@ describe("#1409e-6 oracle arithmetic (pinned, renderer-free)", () => {
     expect(outside).toEqual([0, 0, 0, 1]);
     for (let channel = 0; channel < 3; channel++)
       expect(
-        Math.abs(edge[channel] - [0.4444626624524878, 0, 0][channel]),
+        Math.abs(edge[channel] - [0.44642295995648507, 0, 0][channel]),
         `synthetic edge channel ${String(channel)}`,
       ).toBeLessThan(1e-6);
     expect(edge[3]).toBe(1);
   });
 
-  it("keeps line-shape pow(1.5) as IEEE arithmetic, not a 4e-3 f32 gap", () => {
-    // Isolated: the closed form at the measured grid-d centre with clear-blue
-    // ink is 0.153904. SwiftShader highp GLSL of the same branch at the same
-    // p is 0.153908. Math.pow vs fround(pow) is 2e-8. The browser bound of
-    // 4.8e-3 is the full pass residual, documented on HALFTONE_EXACT_MEASURED.
+  it("keeps the line-shape screen on SwiftShader's grid angle", () => {
+    // Clear-blue ink at grid-d. Host cos(π/4) screens this texel to 0.153904.
+    // SwiftShader cos of the uniform screens it to 0.149300, and the pass's
+    // half-float store is 0.149292. The 1.3e-4 bound is that store, documented
+    // on HALFTONE_EXACT_MEASURED.
     const bytes = new Uint8Array(32 * 32 * 4);
     for (let index = 0; index < 32 * 32; index++)
       bytes.set([13, 13, 51, 255], index * 4);
@@ -291,12 +291,13 @@ describe("#1409e-6 oracle arithmetic (pinned, renderer-free)", () => {
       blending: 1,
     };
     const pixel = oracle.halftoneExpected(bytes, 26, 5, settings);
-    expect(Math.abs(pixel[2] - 0.1539036796487322)).toBeLessThan(1e-12);
+    expect(Math.abs(pixel[2] - 0.14929992765486055)).toBeLessThan(1e-12);
     expect(pixel[0]).toBe(0);
     expect(pixel[1]).toBe(0);
     const f32Pow = Math.fround(Math.pow(Math.fround(0.2), Math.fround(1.5)));
     expect(Math.abs(Math.pow(0.2, 1.5) - f32Pow)).toBeLessThan(1e-7);
-    expect(oracle.HALFTONE_EXACT_MEASURED).toBe(4.8e-3);
+    expect(oracle.HALFTONE_EXACT_MEASURED).toBe(1.3e-4);
+    expect(oracle.HALFTONE_SCATTER_DELTA).toBe(6e-5);
   });
 });
 
