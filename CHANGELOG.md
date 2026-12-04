@@ -28,8 +28,9 @@ specification; until then, entries are grouped by date under **Unreleased**.
   oracle](tests/browser/fixtures/msdf-text-expected.mjs)
 - Review on #1410a rebuilt the fixture field on three edge subsets (median
   shifted to match the analytic distance), refused invalid `channels` values on
-  `SdfTextMaterial`, deduplicated field encoding via `buildMsdfFixtureField` and
-  `encodeSignedDistanceByte`, and kept the integrated-ink and challenger gates.
+  `SdfTextMaterial`, shared `encodeSignedDistanceByte` inside `@fourjs/text`
+  without adding it to the package barrel, and kept the integrated-ink and
+  challenger gates.
 
 ### 2026-12-04 — BokehShader2 and DOFMipMapShader compared on the shared scene inputs (#1409e-2)
 

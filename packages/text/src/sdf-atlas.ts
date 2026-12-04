@@ -2,7 +2,8 @@ import type { GlyphAtlas } from "./glyph-atlas.js";
 
 /**
  * Maps one signed distance in atlas texels to an 8-bit encoded channel value
- * (0.5 is the zero contour).
+ * (0.5 is the zero contour). Shared by {@link createSdfGlyphAtlas} and
+ * `createMsdfGlyphAtlas`; not re-exported from the package barrel.
  *
  * @param distance - Signed distance in atlas texels.
  * @param distanceRange - Distance from zero to either encoded extreme.

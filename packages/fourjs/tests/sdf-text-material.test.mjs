@@ -72,7 +72,7 @@ it("builds a median-of-three combine for multi-channel atlases", () => {
   expect(ops.filter((op) => op === "max")).toHaveLength(3);
 });
 
-it("accepts only the two declared channels values", () => {
+it("refuses a channels value outside the union rather than falling back to alpha", () => {
   const metrics = buildGlyphAtlas();
   const atlas = createSdfGlyphAtlas(
     metrics,
@@ -80,16 +80,31 @@ it("accepts only the two declared channels values", () => {
     4,
   );
   const texture = new Texture({ ...atlas, filter: "linear" });
-  // §85: an option value outside the declared union is refused, never
-  // silently coerced. `channels: "xyz"` currently builds the *alpha* graph and
-  // stores "xyz" on the material, so a caller who typos the option gets
-  // single-channel text with no warning.
-  for (const bad of ["xyz", "RGB", "rgba", ""]) {
+  // Same refusal shape as `requireAlign` on `Text`: RangeError, no error
+  // code, and the message lists the allowed values then the received one.
+  for (const bad of ["xyz", "RGB", ""]) {
+    const message = `SdfTextMaterial channels must be one of "alpha", "rgb"; got ${JSON.stringify(bad)} (§85).`;
     expect(
       () => new SdfTextMaterial(texture, { channels: bad }),
       `channels ${JSON.stringify(bad)}`,
-    ).toThrow(/channels/i);
+    ).toThrow(RangeError);
+    expect(
+      () => new SdfTextMaterial(texture, { channels: bad }),
+      `channels ${JSON.stringify(bad)} message`,
+    ).toThrow(message);
+    try {
+      new SdfTextMaterial(texture, { channels: bad });
+      expect.fail(`expected RangeError for ${JSON.stringify(bad)}`);
+    } catch (error) {
+      expect(error).toBeInstanceOf(RangeError);
+      expect(error).not.toHaveProperty("code");
+      expect(error.message).toBe(message);
+    }
   }
+  const rgb = new SdfTextMaterial(texture, { channels: "rgb" });
+  expect(rgb.channels).toBe("rgb");
+  const alpha = new SdfTextMaterial(texture);
+  expect(alpha.channels).toBe("alpha");
 });
 
 /**

@@ -16,10 +16,10 @@ readable; never delete the pointer itself.
   analytic signed distance (integrated-ink gate) while channels stay pairwise
   different over most of the cell. Contamination zones on channels 0 and 1 are
   unchanged. `SdfTextMaterial.channels` validates only `"alpha"` and `"rgb"` (§85).
-  `encodeSignedDistanceByte` is shared by single- and multi-channel encoders.
-  `buildMsdfFixtureField` lives in `msdf-text-expected.mjs` for the page, package
-  tests, and the `fourjs` fixture-integrity gates. Ledger **815 of 819**; Part of
-  #1410 only.
+  `encodeSignedDistanceByte` is a sibling-module helper in `sdf-atlas.ts`, not a
+  barrel export. `buildMsdfFixtureField` lives in `msdf-text-expected.mjs` for
+  the page, package tests, and the `fourjs` fixture-integrity gates — not a
+  package API. Ledger **815 of 819**; Part of #1410 only.
 
 - 2026-12-04 — #1409e-2 closer (PR #1497): merged `origin/main` (brought in
   #1408a). No ledger change. Bound stays **815 of 819** (526 + 289). Independent

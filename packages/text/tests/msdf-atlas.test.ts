@@ -3,11 +3,18 @@ import { buildMsdfFixtureField } from "../../../tests/browser/fixtures/msdf-text
 import {
   buildGlyphAtlas,
   createMsdfGlyphAtlas,
-  encodeSignedDistanceByte,
   medianOfThree,
 } from "../src/index.js";
+import * as textPublic from "../src/index.js";
+import { encodeSignedDistanceByte } from "../src/sdf-atlas.js";
 
 describe("multi-channel glyph distances", () => {
+  it("keeps the shared encoder off the package barrel", () => {
+    expect(textPublic).not.toHaveProperty("encodeSignedDistanceByte");
+    expect(textPublic).toHaveProperty("createMsdfGlyphAtlas");
+    expect(textPublic).toHaveProperty("medianOfThree");
+  });
+
   it("takes the middle of three channels where the mean would land elsewhere", () => {
     expect(medianOfThree(0.2, 0.8, 0.5)).toBe(0.5);
     expect(medianOfThree(0.1, 0.2, 0.9)).toBe(0.2);

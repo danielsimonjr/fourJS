@@ -52,8 +52,12 @@ export class SdfTextMaterial extends NodeMaterial {
 
   /** Creates the distance shader and binds the caller's atlas and ink. */
   constructor(map: MaterialTexture, options: SdfTextMaterialOptions = {}) {
-    const { color = [1, 1, 1, 1], ...state } = options;
-    const channels = requireSdfTextChannels(options.channels ?? "alpha");
+    const {
+      color = [1, 1, 1, 1],
+      channels: channelsOption,
+      ...state
+    } = options;
+    const channels = requireSdfTextChannels(channelsOption ?? "alpha");
     const b = new NodeMaterialBuilder();
     const sampled = b.sampler("glyphAtlas");
     let contour = sampled.swizzle("w");

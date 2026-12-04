@@ -18,13 +18,9 @@ import {
  * single channel, or a plain single-channel SDF — every such combine decodes
  * the same bytes, and the browser check passes whatever the material does.
  *
- * These gates fail on a degenerate field, which is what the packet ships
- * today: `channelDistance` contaminates only channel 1 (the whole notch
- * column) and channel 0 (within `CONTAMINATION_RADIUS` of the foot's convex
- * corner), so channel 0 and channel 2 are byte-identical in 66 of the cell's
- * 72 texels. With r === b, `median(r, g, b)` is r for *every* g, so the median
- * decode equals the red channel and the blue channel everywhere in the cell;
- * only one texel of 72 has three distinct values.
+ * These gates fail on a degenerate field: if the three channels coincide,
+ * `median(r, g, b)` equals each of them and also min, max, and the mean, so
+ * the browser check cannot tell a median shader from a single-channel SDF.
  */
 function fixtureAtlas() {
   const layout = buildGlyphAtlas();
@@ -111,11 +107,9 @@ it("the fixture field's median decode is not the red, green or blue channel", ()
       if (differing(meanDistance(channels, MSDF_RANGE))) unlikeMean += 1;
     }
   }
-  // Reading one channel (a plain single-channel SDF, or a channel-order slip
-  // that swaps red and blue) and averaging the channels are excluded only
-  // where the median decodes differently from them. A field whose red and
-  // blue channels coincide — this packet's field — excludes neither: the
-  // median of `r, g, r` is `r` for every `g`.
+  // Reading one channel (a plain single-channel SDF, or a channel-order slip)
+  // and averaging the channels are excluded only where the median decodes
+  // differently from them. The round-robin edge subsets keep those texels.
   expect(
     unlikeRed,
     "texels where the median != the red decode",

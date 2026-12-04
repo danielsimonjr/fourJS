@@ -96,11 +96,7 @@ export {
   type TypefaceLayoutOptions,
   type TypefaceGeometryOptions,
 } from "./typeface.js";
-export {
-  createSdfGlyphAtlas,
-  encodeSignedDistanceByte,
-  type SdfGlyphAtlas,
-} from "./sdf-atlas.js";
+export { createSdfGlyphAtlas, type SdfGlyphAtlas } from "./sdf-atlas.js";
 export {
   createMsdfGlyphAtlas,
   medianOfThree,
