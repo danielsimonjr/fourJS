@@ -133,6 +133,36 @@ it("transfers only distinct requested layers and falls back when subimage suppor
   cache.dispose();
 });
 
+it("sets UNPACK_PREMULTIPLY_ALPHA_WEBGL and skips generateMipmap when authored", () => {
+  const { gl } = createRecordingGl();
+  const mipmap = vi.fn();
+  const pixelStore = vi.fn();
+  gl.generateMipmap = mipmap;
+  gl.pixelStorei = pixelStore;
+  vi.spyOn(gl, "getParameter").mockReturnValue(0);
+  const cache = new TextureCache(gl);
+  const premultiplied = new Texture({
+    width: 2,
+    height: 2,
+    data: new Uint8Array(16),
+    premultiplyAlpha: true,
+  });
+  cache.acquire(premultiplied);
+  expect(pixelStore).toHaveBeenCalledWith(0x9241, 1);
+  const frozen = new Texture({
+    width: 2,
+    height: 2,
+    data: new Uint8Array(16),
+    mipmaps: true,
+    mipmapsAutoUpdate: false,
+  });
+  cache.acquire(frozen);
+  expect(mipmap).not.toHaveBeenCalled();
+  premultiplied.dispose();
+  frozen.dispose();
+  cache.dispose();
+});
+
 it("reuses painted element storage, restores GL unpack state and reports mismatched canvas ownership", () => {
   const { gl } = createRecordingGl();
   const canvas = {},

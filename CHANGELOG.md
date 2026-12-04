@@ -8,6 +8,16 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-04 — Three texture JSON sampler flags on import and upload (#1402a audit)
+
+- An omitted JSON `colorSpace` key still imports as working-space `linear`
+  (re-exported `srgb-linear`). Only an explicit r187 `""` (`NoColorSpace`) sets
+  `TextureSource.colorSpaceJson`.
+- WebGL and WebGPU honour `premultiplyAlpha` on upload and `mipmapsAutoUpdate`
+  when generating mip chains. `normalized` remains JSON metadata; GPU layout
+  stays `Texture.format`. The first-3d-scene gzip budget is 60.63 kB for the
+  added upload helpers (measured 60.627 kB gzipped).
+
 ### 2026-12-04 — `.four` binary package: layout specified, version row generated (#1407a)
 
 - `docs/guides/four-binary.md` fixes the §79 `.four` binary container: a
@@ -95,8 +105,6 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - `renderOutput` (the factory) enters the TSL parity score; `RenderOutputNode` (the
   class) was already credited and is unchanged. Ledger **814 → 815 of 819**
   (526 inventory + 289 outside).
-
-> > > > > > > origin/main
 
 ### 2026-12-04 — Three texture JSON writer, sampler and format fields (#1402a)
 

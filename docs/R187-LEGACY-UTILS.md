@@ -25,7 +25,7 @@ for **18 rows**: **6** map to a real fourJS export and **12** record a
 documented no-equivalent reason. Deprecated TSL helpers
 (`directionToColor`, `label`, `cache`, …) belong to the `three/tsl` route
 audit, not this table. No `three/tsl` name is credited here and
-`docs/parity-score.json` stays at **814 of 819** (ledger delta 0).
+`docs/parity-score.json` stays at **815 of 819** (ledger delta 0).
 
 ## Module-level helpers
 

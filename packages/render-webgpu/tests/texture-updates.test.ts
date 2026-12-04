@@ -166,6 +166,47 @@ it("uploads drawable snapshots through a flipped base level, reuses the destinat
   cache.dispose();
 });
 
+it("premultiplies RGBA8 uploads and skips mip blits when auto-update is off", () => {
+  const gpu = createRecordingGpu(),
+    cache = new WgpuTextureCache(gpu.device!);
+  const t = new Texture({
+    width: 1,
+    height: 1,
+    data: Uint8Array.of(255, 128, 0, 128),
+    premultiplyAlpha: true,
+    mipmaps: true,
+    mipmapsAutoUpdate: false,
+  });
+  cache.acquire(t);
+  const uploaded = gpu.callsOf("queue.writeTexture").at(0)?.args[1];
+  expect(uploaded).toEqual([128, 64, 0, 128]);
+  expect(gpu.countOf("pass.draw")).toBe(0);
+  const integer = new Texture({
+    width: 1,
+    height: 1,
+    format: "rgba8uint",
+    data: Uint8Array.of(255, 128, 0, 128),
+    premultiplyAlpha: true,
+  });
+  cache.acquireResource(integer);
+  expect(gpu.callsOf("queue.writeTexture").at(-1)?.args[1]).toEqual([
+    255, 128, 0, 128,
+  ]);
+  const narrow = new Texture({
+    width: 1,
+    height: 1,
+    format: "r8unorm",
+    data: Uint8Array.of(200),
+    premultiplyAlpha: true,
+  });
+  cache.acquire(narrow);
+  expect(gpu.callsOf("queue.writeTexture").at(-1)?.args[1]).toEqual([200]);
+  t.dispose();
+  integer.dispose();
+  narrow.dispose();
+  cache.dispose();
+});
+
 it("uses bottom-first host pixels on a software device without importing a compositor image", () => {
   const gpu = createRecordingGpu(),
     device = gpu.device!;

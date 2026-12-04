@@ -752,7 +752,7 @@ export class WgpuTextureCache {
         for (const [layer, bytes] of layers)
           this.#device.queue.writeTexture(
             { texture: existing.texture, origin: [0, 0, layer] },
-            bytes,
+            premultipliedUpload(texture, bytes),
             {
               bytesPerRow: texture.width * bytesPerTexel,
               rowsPerImage: texture.height,
@@ -762,7 +762,7 @@ export class WgpuTextureCache {
       } else if (region) {
         this.#device.queue.writeTexture(
           { texture: existing.texture, origin: [region.x, region.y, 0] },
-          texture.data,
+          premultipliedUpload(texture, texture.data),
           {
             offset: (region.y * texture.width + region.x) * bytesPerTexel,
             bytesPerRow: texture.width * bytesPerTexel,
@@ -771,7 +771,7 @@ export class WgpuTextureCache {
           [region.width, region.height],
         );
       }
-      if (existing.levels > 1)
+      if (existing.levels > 1 && texture.mipmapsAutoUpdate !== false)
         this.#generateMipmaps(
           existing.texture,
           uncompressedFormat(texture.format, texture.colorSpace === "srgb"),
@@ -1029,7 +1029,11 @@ export class WgpuTextureCache {
     // and readable; a volume's chain is filtered on the CPU (a volume cannot
     // be a 2D blit source), and a one-level texture is neither.
     const generate =
-      levels > 1 && data !== null && !volume && cubeMips === undefined;
+      levels > 1 &&
+      data !== null &&
+      !volume &&
+      cubeMips === undefined &&
+      texture.mipmapsAutoUpdate !== false;
     const handle = device.createTexture({
       label: `fourJS:texture:${texture.id}`,
       size: dimension === "2d" ? [width, height] : [width, height, layers],
@@ -1074,7 +1078,7 @@ export class WgpuTextureCache {
     } else if (data !== null) {
       device.queue.writeTexture(
         { texture: handle },
-        data,
+        premultipliedUpload(texture, data),
         {
           offset: 0,
           bytesPerRow: width * bytesPerTexel,
@@ -1103,7 +1107,11 @@ export class WgpuTextureCache {
         levels,
         dimension === "2d" ? 1 : layers,
       );
-    } else if (levels > 1 && data !== null) {
+    } else if (
+      levels > 1 &&
+      data !== null &&
+      texture.mipmapsAutoUpdate !== false
+    ) {
       let level = data;
       let lw = width;
       let lh = height;
@@ -1218,11 +1226,11 @@ export class WgpuTextureCache {
           );
         device.queue.writeTexture(
           { texture: target },
-          drawable.readPixels(),
+          premultipliedUpload(source, drawable.readPixels()),
           { bytesPerRow: source.width * 4 },
           [source.width, source.height],
         );
-        if (levels > 1)
+        if (levels > 1 && source.mipmapsAutoUpdate !== false)
           this.#generateMipmaps(
             target,
             format,
@@ -1245,7 +1253,7 @@ export class WgpuTextureCache {
         {
           texture: staging,
           size: [source.width, source.height],
-          premultipliedAlpha: false,
+          premultipliedAlpha: source.premultiplyAlpha === true,
         },
       );
       this.#generateMipmaps(
@@ -1253,7 +1261,7 @@ export class WgpuTextureCache {
         format,
         source.width,
         source.height,
-        levels,
+        source.mipmapsAutoUpdate !== false ? levels : 1,
         1,
         undefined,
         staging,
@@ -1411,7 +1419,40 @@ function textureState(texture: WgpuCacheableTexture): string {
     texture.wrapR ?? texture.wrap,
     texture.mipmaps,
     texture.anisotropy,
+    texture.premultiplyAlpha === true,
+    texture.mipmapsAutoUpdate !== false,
   ].join("|");
+}
+
+function premultipliedUpload(
+  texture: WgpuCacheableTexture,
+  data: Uint8Array,
+): Uint8Array {
+  if (
+    texture.premultiplyAlpha !== true ||
+    integerSampleType(texture.format) !== undefined ||
+    (texture.format !== undefined && texture.format !== "rgba8unorm")
+  )
+    return data;
+  const out = new Uint8Array(data);
+  const length = out.length - (out.length % 4);
+  for (let i = 0; i < length; i += 4) {
+    const a = out.at(i + 3);
+    const r = out.at(i);
+    const g = out.at(i + 1);
+    const b = out.at(i + 2);
+    if (
+      a === undefined ||
+      r === undefined ||
+      g === undefined ||
+      b === undefined
+    )
+      break;
+    out[i] = Math.round((r * a) / 255);
+    out[i + 1] = Math.round((g * a) / 255);
+    out[i + 2] = Math.round((b * a) / 255);
+  }
+  return out;
 }
 
 function uncompressedFormat(format: string | undefined, srgb: boolean): string {
