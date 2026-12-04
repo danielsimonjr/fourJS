@@ -262,6 +262,7 @@ function textureSource(image: ImagePixels, doc: RecordData): TextureSource {
   const color = doc.colorSpace;
   const options: TextureSource = {
     ...source,
+    ...(typeof doc.name === "string" && doc.name ? { name: doc.name } : {}),
     wrapS: wraps[integer(s, 1000, 1002, "wrapS") - 1000],
     wrapT: wraps[integer(t, 1000, 1002, "wrapT") - 1000],
     minFilter: filters[min - 1003],

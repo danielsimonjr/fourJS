@@ -812,41 +812,107 @@ it("round-trips a narrow-channel cube through both readers at the alignment it w
   }
 });
 
-it("reloads its own array and 3D image records instead of rejecting them", () => {
-  // `threeImageURL` accepts every format in `jsonImageFormats` on any
-  // dimension, so an array or 3D source is embedded. r187's `serializeImage`
-  // drops `depth` and writes width/height only, which is fine for r187 because
-  // its reader does not validate the length. fourJS's `readImage` does: it
-  // rejects `values.length > width * height * 4`. The helper's own doc-comment
-  // promises "the same records `parseThreeTextureResources` and r187's
-  // `ObjectLoader` read back", so a written array/3D record has to reload
-  // through the fourJS reader, or the writer has to refuse the dimension the
-  // way it refuses a cube mip chain. (`origin/main` has the same gap — the
-  // writer there also embeds these and the reader rejects them — but the
-  // packet's own helper now owns the refusal decision, so this is the row that
-  // pins it.)
-  for (const [dimension, depth] of [
-    ["array", 2],
-    ["3d", 2],
-  ]) {
+it("matches r187 DataArrayTexture and Data3DTexture JSON and still loads in ObjectLoader", () => {
+  // r187 `serializeImage` writes `{ data, width, height, type }` and drops
+  // `depth`. fourJS keeps those four keys identical, then adds `depth` so
+  // `readImage` can accept `width×height×depth×channels` bytes and a
+  // fourJS-only `dimension` so array and 3D reload as the right kind. Extra
+  // keys must not break r187 `ObjectLoader`: `deserializeImage` copies only
+  // `data`/`width`/`height`/`type`.
+  const layers = 2;
+  const bytes = Uint8Array.from(
+    { length: 2 * 2 * layers * 4 },
+    (_, i) => (i * 17) % 251,
+  );
+  const Reference = {
+    array: T.DataArrayTexture,
+    "3d": T.Data3DTexture,
+  };
+  for (const dimension of ["array", "3d"]) {
+    const reference = new Reference[dimension](bytes, 2, 2, layers);
+    reference.colorSpace = T.LinearSRGBColorSpace;
+    const refMeta = { textures: {}, images: {} };
+    const refRecord = reference.toJSON(refMeta);
+    const refUrl = refMeta.images[refRecord.image].url;
+    expect(Object.keys(refUrl)).toEqual(["data", "width", "height", "type"]);
+
     const texture = new Texture({
       width: 2,
       height: 2,
       dimension,
-      depth,
-      data: new Uint8Array(2 * 2 * depth * 4).fill(4),
+      depth: layers,
+      data: bytes,
+      colorSpace: "linear",
       filter: "nearest",
       minFilter: "nearest",
     });
     const meta = { textures: {}, images: {} };
     const record = writeThreeTexture(texture, meta);
-    expect(() => {
-      const resources = parseThreeTextureResources({
-        textures: [record],
-        images: [meta.images[record.image]],
-      });
+    const url = meta.images[record.image].url;
+    expectSameTexture(record, refRecord);
+    expect(url.data).toEqual(refUrl.data);
+    expect(url.width).toBe(refUrl.width);
+    expect(url.height).toBe(refUrl.height);
+    expect(url.type).toBe(refUrl.type);
+    expect(url.depth).toBe(layers);
+    expect(url.dimension).toBe(dimension);
+    expect(Object.keys(url)).toEqual([
+      "data",
+      "width",
+      "height",
+      "type",
+      "depth",
+      "dimension",
+    ]);
+
+    vi.stubGlobal("HTMLImageElement", class {});
+    const doc = {
+      metadata: { version: 4.7, type: "Object", generator: "fourJS" },
+      object: {
+        uuid: "root",
+        type: "Scene",
+        children: [
+          { uuid: "mesh", type: "Mesh", geometry: "geo", material: "mat" },
+        ],
+      },
+      geometries: [
+        {
+          uuid: "geo",
+          type: "BufferGeometry",
+          data: {
+            attributes: {
+              position: {
+                itemSize: 3,
+                type: "Float32Array",
+                array: [0, 0, 0, 1, 0, 0, 0, 1, 0],
+                normalized: false,
+              },
+            },
+          },
+        },
+      ],
+      materials: [{ uuid: "mat", type: "MeshBasicMaterial", map: record.uuid }],
+      textures: [record],
+      images: [meta.images[record.image]],
+    };
+    const loaded = new T.ObjectLoader().parse(doc);
+    const map = loaded.children[0].material.map;
+    expect(map.isDataTexture).toBe(true);
+    expect([...map.source.data.data]).toEqual(Array.from(bytes));
+
+    const resources = parseThreeTextureResources({
+      textures: [record],
+      images: [meta.images[record.image]],
+    });
+    try {
+      const back = resources.resolveTexture(record.uuid);
+      expect(back.dimension).toBe(dimension);
+      expect(back.depth).toBe(layers);
+      expect([...back.source.data]).toEqual(Array.from(bytes));
+    } finally {
       resources.dispose();
-    }).not.toThrow();
+      texture.dispose();
+    }
   }
 });
 
@@ -885,6 +951,20 @@ it("matches r187's texture `name`, or names the omission in R187-TEXTURES.md", (
     minFilter: "nearest",
   });
   const namedActual = writeThreeTexture(namedNative);
+  expect(namedActual.name).toBe("albedo-map");
+  const namedMeta = { textures: {}, images: {} };
+  const namedDoc = writeThreeTexture(namedNative, namedMeta);
+  const namedResources = parseThreeTextureResources({
+    textures: [namedDoc],
+    images: [namedMeta.images[namedDoc.image]],
+  });
+  try {
+    expect(namedResources.resolveTexture(namedDoc.uuid).name).toBe(
+      "albedo-map",
+    );
+  } finally {
+    namedResources.dispose();
+  }
   const docs = readFileSync(
     new URL("../../../docs/R187-TEXTURES.md", import.meta.url),
     "utf8",
