@@ -54,19 +54,43 @@ it("refuses a scattering tint that is not exactly three finite channels", () => 
     // then multiplies one channel by NaN, so the texel silently goes black or
     // undefined instead of raising the documented "finite scattering tint".
     expect(
-      () => scalarVolumeParameters({ ...volume, scattering: [1, 2] }, camera),
+      () =>
+        scalarVolumeParameters(
+          {
+            ...volume,
+            scattering: [1, 2] as unknown as readonly [number, number, number],
+          },
+          camera,
+        ),
       "a two-channel scattering tint must be refused",
     ).toThrow(RangeError);
     // A four-channel tuple drops the fourth value on the floor, so the caller's
     // intent is silently truncated rather than rejected.
     expect(
       () =>
-        scalarVolumeParameters({ ...volume, scattering: [1, 2, 3, 4] }, camera),
+        scalarVolumeParameters(
+          {
+            ...volume,
+            scattering: [1, 2, 3, 4] as unknown as readonly [
+              number,
+              number,
+              number,
+            ],
+          },
+          camera,
+        ),
       "a four-channel scattering tint must be refused",
     ).toThrow(RangeError);
     // An empty tuple packs `[NaN, NaN, NaN]`.
     expect(
-      () => scalarVolumeParameters({ ...volume, scattering: [] }, camera),
+      () =>
+        scalarVolumeParameters(
+          {
+            ...volume,
+            scattering: [] as unknown as readonly [number, number, number],
+          },
+          camera,
+        ),
       "an empty scattering tint must be refused",
     ).toThrow(RangeError);
     // Non-iterable values reach `.every` and throw a TypeError, not the
@@ -74,7 +98,10 @@ it("refuses a scattering tint that is not exactly three finite channels", () => 
     expect(
       () =>
         scalarVolumeParameters(
-          { ...volume, scattering: "red" as unknown as readonly number[] },
+          {
+            ...volume,
+            scattering: "red" as unknown as readonly [number, number, number],
+          },
           camera,
         ),
       "a non-array scattering tint must be refused as a RangeError",
@@ -84,7 +111,7 @@ it("refuses a scattering tint that is not exactly three finite channels", () => 
         scalarVolumeParameters(
           {
             ...volume,
-            scattering: null as unknown as readonly number[],
+            scattering: null as unknown as readonly [number, number, number],
           },
           camera,
         ),
