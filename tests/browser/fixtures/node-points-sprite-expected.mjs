@@ -58,13 +58,16 @@ export const OVERRIDE_COLOR = [0.2, 0.4, 0.6];
 /** The `opacityNode` override value. */
 export const OVERRIDE_OPACITY = 0.5;
 
+/** The sprite `rotationNode` override value, in radians. */
+export const OVERRIDE_ROTATION = Math.PI / 4;
+
 /** The `positionNode` offset: 0.25 world units along X. */
 export const POSITION_OFFSET = [0.25, 0, 0];
 
 /**
  * The object-transform rows' `Object3D.position.x` (challenger). r187 reads
- * the node's model matrix, so a translated node moves; the packaged sprite
- * helper composes `viewProjection * (center + corner)` and never sees it.
+ * the node's model matrix, so a translated node moves the center through
+ * `modelViewMatrix` and the corner through `modelWorldMatrix` column lengths.
  */
 export const OBJECT_OFFSET_X = 0.5;
 
@@ -116,6 +119,7 @@ export const ROWS = [
   { family: "sprites", kind: "color", color: true },
   { family: "sprites", kind: "opacity", color: true, opacity: true },
   { family: "sprites", kind: "material-color", materialColor: true },
+  { family: "sprites", kind: "rotation", rotation: true },
   /**
    * Object-transform rows (challenger). r187's sprite and point materials read
    * the object's own transform, so the harness must vary it instead of holding
@@ -216,14 +220,24 @@ export function rowColor(row) {
  * Expected RGBA of one texel as a float in the target's linear space — the
  * value a half-float readback decodes to within one rounding step.
  */
+function texelCovered(row, px, py) {
+  const half = rowHalfExtent(row);
+  return rowCenters(row).some(([cx, cy]) => {
+    const lx = px - pixelX(cx);
+    const ly = py - pixelY(cy);
+    if (!row.rotation)
+      return Math.abs(lx) < half && Math.abs(ly) < half;
+    const c = Math.cos(-OVERRIDE_ROTATION);
+    const s = Math.sin(-OVERRIDE_ROTATION);
+    const rx = c * lx - s * ly;
+    const ry = s * lx + c * ly;
+    return Math.abs(rx) < half && Math.abs(ry) < half;
+  });
+}
+
 export function expectedTexel(row, bx, by) {
   const px = bx + 0.5;
   const py = by + 0.5;
-  const half = rowHalfExtent(row);
-  const covered = rowCenters(row).some(
-    ([cx, cy]) =>
-      Math.abs(px - pixelX(cx)) < half && Math.abs(py - pixelY(cy)) < half,
-  );
-  if (!covered) return [...BACKGROUND];
+  if (!texelCovered(row, px, py)) return [...BACKGROUND];
   return [...rowColor(row), 1];
 }

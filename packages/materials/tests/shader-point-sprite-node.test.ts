@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import {
   NodeMaterialBuilder,
+  rotateShaderPosition,
   shaderPointSpriteClipPosition,
   shaderPointSpriteNodeClipPosition,
   shaderSpriteNodeClipPosition,
@@ -77,17 +78,27 @@ function spriteViaHelper(spec: OverrideSpec) {
   return b.graph();
 }
 
-/** The same graph written from the documented world-space form. */
+/** The same graph written from r187 `setupPositionView` (orthographic). */
 function spriteDirect(spec: OverrideSpec) {
   const b = new NodeMaterialBuilder();
   const center = b.uniform("center", "vec3");
-  const corner = b.attribute("position").swizzle("xy");
-  const offset =
-    spec.scale === undefined
-      ? corner
-      : corner.multiply(b.expression(spec.scale));
-  const world = center.add(b.vec3(offset, 0));
-  b.output.clipPosition = b.viewProjection().multiply(b.vec4(world, 1));
+  const position: ShaderExpression = spec.offset
+    ? center.add([0.25, 0, 0])
+    : center;
+  const model = b.modelMatrix();
+  const column = (matrix: ShaderExpression, axis: readonly number[]) =>
+    matrix.multiply(axis).swizzle("xyz");
+  let scale = b.vec2(
+    column(model, [1, 0, 0, 0]).length(),
+    column(model, [0, 1, 0, 0]).length(),
+  );
+  if (spec.scale !== undefined)
+    scale = scale.multiply(b.expression(spec.scale));
+  let aligned = b.attribute("position").swizzle("xy").multiply(scale);
+  aligned = rotateShaderPosition(b, aligned, 0);
+  const centerClip = b.modelViewProjection().multiply(b.vec4(position, 1));
+  const cornerClip = b.viewProjection().multiply(b.vec4(aligned, 0, 0));
+  b.output.clipPosition = centerClip.add(cornerClip);
   b.output.color = b.vec4(1, 1, 1, 1);
   return b.graph();
 }

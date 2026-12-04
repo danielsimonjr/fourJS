@@ -66,6 +66,7 @@ import {
   OBJECT_SPRITE_CENTERS,
   OVERRIDE_COLOR,
   OVERRIDE_OPACITY,
+  OVERRIDE_ROTATION,
   POINT_CENTERS,
   POINT_PIXEL_SIZE,
   POSITION_OFFSET,
@@ -130,6 +131,7 @@ function nativeMaterial(row, geometry) {
   builder.output.clipPosition = shaderSpriteNodeClipPosition(builder, center, {
     positionNode,
     scaleNode: row.scale,
+    rotationNode: row.rotation ? OVERRIDE_ROTATION : undefined,
   });
   return builder.build({
     transparent: true,
@@ -165,6 +167,7 @@ function referenceRow(row) {
       MATERIAL_COLOR[1],
       MATERIAL_COLOR[2],
     );
+  if (row.rotation) material.rotationNode = float(OVERRIDE_ROTATION);
   const sprite = new T.Sprite(material);
   sprite.geometry = sprite.geometry.clone();
   sprite.geometry.setAttribute("particleCenter", attribute);

@@ -54,6 +54,7 @@ import type {
   ShaderGraphBuilder,
   ShaderOperand,
 } from "./node-material-builder.js";
+import { rotateShaderPosition } from "./shader-uv.js";
 
 /**
  * The read surface of a texture, as a sprite material and a rendering backend
@@ -273,20 +274,21 @@ export interface ShaderSpriteNodeOverrides {
   positionNode?: ShaderOperand;
   /** Sprite-scale multiplier — r187's `scaleNode` field. */
   scaleNode?: ShaderOperand;
+  /** Corner rotation in radians — r187's `rotationNode` field. */
+  rotationNode?: ShaderOperand;
+  /** Fallback when `rotationNode` is unset — r187's `materialRotation`. */
+  materialRotation?: ShaderOperand;
 }
 
 /**
  * Builds r187 `SpriteNodeMaterial`'s vertex position for an axis-aligned
- * orthographic view with the per-node overrides applied. r187 replaces the
- * sprite center with `positionNode`, multiplies the object scale — the model
- * matrix's first two column lengths, unit here — by `vec2(scaleNode)`, and
- * adds the geometry's ±½ quad corner, scaled, in view space before
- * projection; the z component is never scaled because the scale is `vec2`.
- * With a translation-only model and an axis-aligned orthographic camera the
- * world-space sum here is exactly r187's view-space sum, because both
- * transforms are translations and commute with the corner offset. r187's
- * object `center` stays at its (0.5, 0.5) default, which leaves the corner
- * unadjusted, and `rotationNode` stays unset so the corner is unrotated.
+ * orthographic view with the per-node overrides applied. r187's
+ * `setupPositionView` multiplies `modelViewMatrix` by `vec3(positionNode ||
+ * 0)` for the center, scales the geometry corner by `modelWorldMatrix`
+ * column lengths and `vec2(scaleNode)`, rotates with `rotationNode ||
+ * materialRotation`, and adds the corner in view space before projection.
+ * Perspective size attenuation (`sizeAttenuation === false` on a perspective
+ * camera) is out of scope for this orthographic fixture family.
  */
 export function shaderSpriteNodeClipPosition(
   builder: ShaderGraphBuilder,
@@ -294,11 +296,29 @@ export function shaderSpriteNodeClipPosition(
   overrides: ShaderSpriteNodeOverrides = {},
 ): ShaderExpression {
   const position = overrides.positionNode ?? center;
-  const corner = builder.attribute("position").swizzle("xy");
-  const offset =
-    overrides.scaleNode === undefined
-      ? corner
-      : corner.multiply(builder.expression(overrides.scaleNode));
-  const world = builder.expression(position).add(builder.vec3(offset, 0));
-  return builder.viewProjection().multiply(builder.vec4(world, 1));
+  const model = builder.modelMatrix();
+  const column = (matrix: ShaderExpression, axis: readonly number[]) =>
+    matrix.multiply(axis).swizzle("xyz");
+  let scale = builder.vec2(
+    column(model, [1, 0, 0, 0]).length(),
+    column(model, [0, 1, 0, 0]).length(),
+  );
+  if (overrides.scaleNode !== undefined) {
+    scale = scale.multiply(builder.expression(overrides.scaleNode));
+  }
+  let aligned = builder.attribute("position").swizzle("xy").multiply(scale);
+  const rotation =
+    overrides.rotationNode !== undefined
+      ? builder.expression(overrides.rotationNode)
+      : overrides.materialRotation !== undefined
+        ? builder.expression(overrides.materialRotation)
+        : builder.constant(0);
+  aligned = rotateShaderPosition(builder, aligned, rotation);
+  const centerClip = builder
+    .modelViewProjection()
+    .multiply(builder.vec4(position, 1));
+  const cornerClip = builder
+    .viewProjection()
+    .multiply(builder.vec4(aligned, 0, 0));
+  return centerClip.add(cornerClip);
 }

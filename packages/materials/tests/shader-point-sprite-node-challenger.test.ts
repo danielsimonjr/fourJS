@@ -52,8 +52,10 @@ function broadcast(
 interface Environment {
   readonly position: readonly [number, number, number];
   readonly uniform: (name: string) => number[];
-  /** A column-major 4×4 for `modelViewProjection` / `viewProjection`. */
-  readonly matrix: (kind: "modelViewProjection" | "viewProjection") => Matrix;
+  /** Column-major 4×4 scene matrices. */
+  readonly matrix: (
+    kind: "modelViewProjection" | "viewProjection" | "modelMatrix",
+  ) => Matrix;
 }
 
 function evaluateNode(
@@ -72,6 +74,7 @@ function evaluateNode(
         : [0, 0, 0, 0];
     case "modelViewProjection":
     case "viewProjection":
+    case "modelMatrix":
       return [...environment.matrix(node.kind)];
     case "swizzle": {
       const index: Record<string, number> = { x: 0, y: 1, z: 2, w: 3 };
@@ -80,9 +83,10 @@ function evaluateNode(
     }
     case "compose": {
       const parts = node.parts.flatMap((id) => values[id]);
-      return node.type === "vec4"
-        ? [parts[0], parts[1], parts[2], parts[3]]
-        : [parts[0], parts[1], parts[2]];
+      if (node.type === "vec4")
+        return [parts[0], parts[1], parts[2], parts[3]];
+      if (node.type === "vec2") return [parts[0], parts[1]];
+      return [parts[0], parts[1], parts[2]];
     }
     case "binary": {
       const left = values[node.left];
@@ -96,6 +100,21 @@ function evaluateNode(
         return broadcast(left, right, (x, y) => x * y);
       if (node.op === "divide") return broadcast(left, right, (x, y) => x / y);
       throw new Error(`unexpected binary ${node.op}`);
+    }
+    case "unary": {
+      const source = values[node.source];
+      switch (node.op) {
+        case "length":
+          return [Math.hypot(...source)];
+        case "cos":
+          return [Math.cos(source[0])];
+        case "sin":
+          return [Math.sin(source[0])];
+        case "negate":
+          return source.map((value) => -value);
+        default:
+          throw new Error(`unexpected unary ${node.op}`);
+      }
     }
     default:
       throw new Error(`unexpected node ${node.kind}`);
@@ -114,7 +133,26 @@ function affine({ sx = 1, sy = 1, tx = 0, ty = 0 } = {}): Matrix {
   return [sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, 1, 0, tx, ty, 0, 1];
 }
 
+/** Column-major mat4 product (column vectors). */
+function multiply(a: Matrix, b: Matrix): Matrix {
+  const out = new Array<number>(16).fill(0);
+  for (let col = 0; col < 4; col++)
+    for (let row = 0; row < 4; row++)
+      out[col * 4 + row] =
+        a[row] * b[col * 4] +
+        a[4 + row] * b[col * 4 + 1] +
+        a[8 + row] * b[col * 4 + 2] +
+        a[12 + row] * b[col * 4 + 3];
+  return out;
+}
+
 const IDENTITY = affine();
+
+const matrices = (model: Matrix, viewProjection: Matrix = IDENTITY) => ({
+  modelViewProjection: multiply(viewProjection, model),
+  viewProjection,
+  modelMatrix: model,
+});
 
 /** A projective matrix whose w is not 1, so a dropped `.w` compensation shows. */
 const PERSPECTIVE = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, -0.5, 0, 0, 0, 4];
@@ -152,7 +190,10 @@ function pointClip(
       // viewport is (x, y, width, height); the helper reads `.zw`.
       return [0, 0, viewport[0], viewport[1]];
     },
-    matrix: () => matrix,
+    matrix: (kind) => {
+      if (kind === "modelViewProjection") return matrix;
+      return IDENTITY;
+    },
   });
 }
 
@@ -172,7 +213,10 @@ function spriteClip(
   return evaluate(b.graph(), {
     position: [corner[0], corner[1], 0],
     uniform: () => [...center],
-    matrix: () => matrix,
+    matrix: (kind) => {
+      const table = matrices(matrix);
+      return table[kind];
+    },
   });
 }
 
@@ -280,6 +324,21 @@ it("sprite positionNode replaces the center and keeps the corner's z at zero", (
  * This row asserts the model matrix reaches the helper, which is what r187
  * does; it fails until the helper projects through `modelViewProjection`.
  */
+it("sprite rotationNode rotates the corner before the view offset", () => {
+  const plain = spriteClip([0, 0, 0], {});
+  const rotated = spriteClip([0, 0, 0], { rotationNode: Math.PI / 2 });
+  expect(rotated[0]).toBeCloseTo(-0.5, 10);
+  expect(rotated[1]).toBeCloseTo(0.5, 10);
+  expect(rotated[0]).not.toBeCloseTo(plain[0], 6);
+});
+
+it("sprite corner scales with modelWorldMatrix column lengths", () => {
+  const model = affine({ sx: 2, sy: 2 });
+  const base = spriteClip([0, 0, 0], {}, { matrix: model });
+  expect(base[0]).toBeCloseTo(1, 12);
+  expect(base[1]).toBeCloseTo(1, 12);
+});
+
 it("sprite helper projects through the model matrix, as r187 does", () => {
   const b = new NodeMaterialBuilder();
   const center = b.uniform("center", "vec3");

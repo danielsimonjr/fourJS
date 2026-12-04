@@ -33,6 +33,33 @@ specification; until then, entries are grouped by date under **Unreleased**.
   keys, so the bound stays **815 of 819**. `Line2NodeMaterial` node overrides
   stay open for #1403b.
 
+### 2026-12-04 — Shared scene-input harness for the scene-input add-on packets (#1409e-0)
+
+- `tests/browser/fixtures/addon-scene-inputs-page.mjs` and its renderer-free
+  CPU oracle `addon-scene-inputs-expected.mjs` build the 32×32 scene the
+  remaining #1409e packets sample: a unit box at the origin and a sphere of
+  radius 0.4 at `(0.8, 0.4, 0.2)` under one perspective camera (fov 50°, near
+  0.1, far 20), rendered by fourJS and r187 into the scene colour (RGBA8),
+  window depth (red channel of a half-float target) and packed view-space
+  normals. The camera pose is computed once in the oracle file and uploaded to
+  both engines; neither engine runs its own `lookAt`. Later packets import
+  `createAddonSceneInputs` from the page rather than rebuilding the scene.
+- Review on #1491: the colour and normal-pass targets keep the default depth
+  buffer so box-front occlusion is depth-tested (texel `19,14` gates as
+  `box-occludes-sphere`). The depth-copy target stays `depth: false`: it is a
+  full-screen graph pass that samples `colorTarget.depthTexture`, matching
+  `readPackedDepth`.
+- The harness's own spec (`tests/browser/addon-scene-inputs.spec.ts` plus the
+  WebGPU project twin) holds gate texels — box front, box top, sphere
+  interior, background, plus the box-occludes-sphere occlusion row — to fourJS
+  equals r187 equals the CPU oracle per
+  channel, proves the three inputs are not constants, and prints the
+  silhouette texels ungated. Depth is window depth, **not** RGBA-packed
+  depth: r187 `BokehShader` rows must set `defines.DEPTH_PACKING = 0` to read
+  `.x` (recorded in the oracle file). Colour and depth gates compare exactly;
+  the sphere gate's normals carry the measured `SPHERE_NORMAL_DEVIATION`
+  term. No shader add-on module's state changes in this packet.
+
 ### 2026-12-04 — Three texture JSON writer, image source and userData (#1402b)
 
 - `writeThreeTexture` now completes the r187 `Texture.toJSON` record: `image`
