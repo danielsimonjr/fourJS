@@ -204,12 +204,18 @@ export function wideLineGeometry(
     uvB: readonly [number, number],
     uvC: readonly [number, number],
   ) {
-    const verts = negativeDeterminant ? [a, b, c] : [a, c, b];
-    const uvs3 = negativeDeterminant ? [uvA, uvB, uvC] : [uvA, uvC, uvB];
-    for (let i = 0; i < 3; i++) {
-      const v = verts[i],
-        u = uvs3[i];
-      if (!v || !u) continue;
+    const corners = negativeDeterminant
+      ? [
+          [a, uvA],
+          [b, uvB],
+          [c, uvC],
+        ]
+      : [
+          [a, uvA],
+          [c, uvC],
+          [b, uvB],
+        ];
+    for (const [v, u] of corners) {
       positions.push(v[0], v[1], v[2]);
       uvs?.push(u[0], u[1]);
     }
@@ -224,25 +230,23 @@ export function wideLineGeometry(
     const arcSteps = WIDE_LINE_ROUND_CAP_SEGMENTS / 2;
     const centerUv: [number, number] = [alongDistance, 0.5];
     const center = vertexAt(p, [0, 0], 0, alongDistance, centerUv[1]);
-    const arc: (readonly [number, number, number])[] = [];
-    const arcUv: (readonly [number, number])[] = [];
-    for (let i = 0; i <= arcSteps; i++) {
+    const sample = (i: number) => {
       const t = (i / arcSteps) * Math.PI - Math.PI / 2;
       const off: Offset = [
         along[0] * outward * Math.cos(t) + perp[0] * Math.sin(t),
         along[1] * outward * Math.cos(t) + perp[1] * Math.sin(t),
       ];
       const across = 0.5 + 0.5 * Math.sin(t);
-      arc.push(vertexAt(p, off, 1, alongDistance, across));
-      arcUv.push([alongDistance, across]);
-    }
-    for (let i = 0; i < arcSteps; i++) {
-      const a = arc[i],
-        b = arc[i + 1],
-        ua = arcUv[i],
-        ub = arcUv[i + 1];
-      if (!a || !b || !ua || !ub) continue;
-      pushCapTriangle(center, a, b, centerUv, ua, ub);
+      return {
+        pos: vertexAt(p, off, 1, alongDistance, across),
+        uv: [alongDistance, across] as const,
+      };
+    };
+    let prev = sample(0);
+    for (let i = 1; i <= arcSteps; i++) {
+      const next = sample(i);
+      pushCapTriangle(center, prev.pos, next.pos, centerUv, prev.uv, next.uv);
+      prev = next;
     }
   }
   if (!segments) {
@@ -290,7 +294,7 @@ export function wideLineGeometry(
     const dx = (b.x / b.w - a.x / a.w) * w,
       dy = (b.y / b.w - a.y / a.w) * h;
     const len = Math.hypot(dx, dy);
-    const along: Offset = len === 0 ? [1, 0] : [dx / len, dy / len];
+    const along: Offset = [dx / len, dy / len];
     const perp = normal;
     vertex(a, s, 1, edge.startDistance);
     vertex(a, s, -1, edge.startDistance);
@@ -299,16 +303,10 @@ export function wideLineGeometry(
     vertex(a, s, -1, edge.startDistance);
     vertex(b, e, -1, edge.endDistance);
     if (cap === "round") {
-      const drawStartCap =
-        (!segments && index === firstEdge) || segments
-          ? !edge.clippedStart
-          : false;
-      const drawEndCap =
-        (!segments && index === lastEdge) || segments
-          ? !edge.clippedEnd
-          : false;
-      if (drawStartCap) appendRoundCap(a, along, perp, -1, edge.startDistance);
-      if (drawEndCap) appendRoundCap(b, along, perp, 1, edge.endDistance);
+      if ((segments || index === firstEdge) && !edge.clippedStart)
+        appendRoundCap(a, along, perp, -1, edge.startDistance);
+      if ((segments || index === lastEdge) && !edge.clippedEnd)
+        appendRoundCap(b, along, perp, 1, edge.endDistance);
     }
   });
   return new BufferGeometry({
