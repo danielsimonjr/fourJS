@@ -8,6 +8,31 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-04 — First scene-input shader add-on comparisons: Bokeh and depth-limited blur (#1409e-1)
+
+- `tests/browser/fixtures/addon-scene-dof-page.mjs`, its renderer-free CPU
+  oracle `addon-scene-dof-expected.mjs`, the shared check and both Playwright
+  specs compare r187 `BokehShader` (focus, aperture, maxblur — six rows) and
+  `DepthLimitedBlurShader` (sampleWeights at gaussian standard deviations 1
+  and 2, depthCutoff at 0.095 and 0.5 — four rows) per uniform against the
+  native fourJS passes and the CPU oracle, over the #1409e-0 shared
+  scene-input harness on WebGL2 and WebGPU. Both modules draw with
+  `defines.DEPTH_PACKING = 0` (the harness depth is window depth in the red
+  channel, not RGBA-packed); `KERNEL_RADIUS` stays at the shader's default 4.
+- Both engines consume the same harness textures, whose gate texels the
+  #1409e-0 check proved equal on both engines and against the oracle, so the
+  defocus radii and depth-break decisions are bit-identical: the oracle
+  defocuses from the half-float-rounded analytic depth the engines store
+  (asserted per texel against the nearest half-float midpoint), and the rows
+  keep every tap support at least 0.05 texels from a silhouette — measured
+  once, both engines cover the box's top-corner texel `(11, 8)` that the
+  analytic ray misses by 0.005 texels.
+- `createBokehPass` and `createDepthLimitedBlurPass` gained an optional
+  explicit red-channel `depthTexture` input so the native passes defocus from
+  the same stored depth the r187 shaders read instead of the unrounded depth
+  attachment. The far-plane discard row holds the clear colour at the
+  background gate on both engines.
+
 ### 2026-12-04 — Point and sprite node-material overrides match r187 (#1403a)
 
 - `tests/browser/fixtures/node-points-sprite-page.mjs` and its renderer-free

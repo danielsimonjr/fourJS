@@ -2,8 +2,9 @@ import { expect, it } from "vitest";
 import { ShaderGraphBuilder, analyzeShaderGraph } from "@fourjs/materials";
 import { PerspectiveCamera } from "@fourjs/scene";
 import { createDepthLimitedBlurPass } from "../src/depth-limited-blur.js";
-import { RenderTarget } from "../src/render-target.js";
 import { validateEffectRenderPass } from "../src/effect-pass.js";
+import { RenderTarget } from "../src/render-target.js";
+import { Texture } from "../src/texture.js";
 it("makes scalar screen coverage a reachable shader output", () => {
   const b = new ShaderGraphBuilder("screen");
   b.output.color = b.vec4(1, 1, 1, 1);
@@ -67,5 +68,49 @@ it("validates custom offsets and weights and reloads view-dependent uniforms", (
   } finally {
     source.dispose();
     plain.dispose();
+  }
+});
+it("samples an explicit red-channel depth texture instead of the attachment", () => {
+  const source = new RenderTarget({ width: 4, height: 2, depthTexture: true }),
+    copy = new RenderTarget({
+      width: 4,
+      height: 2,
+      format: "rgba16float",
+      depth: false,
+    }),
+    camera = new PerspectiveCamera();
+  try {
+    const pass = createDepthLimitedBlurPass({
+      source,
+      camera,
+      weights: [1, 0.5, 0.25],
+      offsets: [
+        [1, 0],
+        [2, 0],
+      ],
+      depthCutoff: 1,
+      depthTexture: copy.colorTexture,
+    });
+    validateEffectRenderPass(pass);
+    if (pass.effect.kind !== "graph") throw new Error();
+    expect(pass.effect.sourceDepth).toBeUndefined();
+    expect(pass.effect.textures?.sourceDepth).toBe(copy.colorTexture);
+    for (const depthTexture of [
+      new Texture({ width: 1, height: 1, dimension: "cube" }),
+      new Texture({ width: 1, height: 1, dimension: "3d", depth: 1 }),
+    ]) {
+      const rejected = createDepthLimitedBlurPass({
+        source,
+        camera,
+        weights: [1],
+        offsets: [],
+        depthCutoff: 1,
+        depthTexture,
+      });
+      expect(() => validateEffectRenderPass(rejected)).toThrow(RangeError);
+    }
+  } finally {
+    source.dispose();
+    copy.dispose();
   }
 });
