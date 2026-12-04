@@ -1325,43 +1325,62 @@ export class PhysicsWorld {
     }
     const usesPlane = body.space === "local-plane";
     this.#applyAuthoringToSolverDescriptor(descriptor, usesPlane);
-    const handle = this.#adapter.createBody(descriptor);
-    const id = this.#adapter.getBodyId(handle);
 
     const tracked =
       this.#poses !== undefined &&
       shouldTrackPose(body.type, node.transformAuthority);
-    const registration: BodyRegistration = {
-      node,
-      body,
-      handle,
-      id,
-      type: body.type,
-      colliders: [],
-      tracked,
-      localPlane: usesPlane,
-      publishPending: true,
-      publishedAuthority: null,
-    };
 
-    for (const collider of colliders) {
-      const colliderHandle = this.#adapter.createCollider(
-        collider.toDescriptor(handle),
-      );
-      const colliderRegistration: ColliderRegistration = {
-        collider,
-        handle: colliderHandle,
-        id: this.#adapter.getColliderId(colliderHandle),
-        body: registration,
-        dirty: false,
+    let bodyHandle: PhysicsBodyHandle | undefined;
+    let registration!: BodyRegistration;
+    const createdColliderHandles: PhysicsColliderHandle[] = [];
+    try {
+      bodyHandle = this.#adapter.createBody(descriptor);
+      const id = this.#adapter.getBodyId(bodyHandle);
+      const pending: BodyRegistration = {
+        node,
+        body,
+        handle: bodyHandle,
+        id,
+        type: body.type,
+        colliders: [],
+        tracked,
+        localPlane: usesPlane,
+        publishPending: true,
+        publishedAuthority: null,
       };
-      registration.colliders.push(colliderRegistration);
+
+      for (const collider of colliders) {
+        const colliderHandle = this.#adapter.createCollider(
+          collider.toDescriptor(bodyHandle),
+        );
+        createdColliderHandles.push(colliderHandle);
+        pending.colliders.push({
+          collider,
+          handle: colliderHandle,
+          id: this.#adapter.getColliderId(colliderHandle),
+          body: pending,
+          dirty: false,
+        });
+        noteSolverCollider(1);
+      }
+      registration = pending;
+    } catch (error) {
+      for (let index = createdColliderHandles.length - 1; index >= 0; index--) {
+        this.#adapter.destroyCollider(createdColliderHandles[index]);
+        noteSolverCollider(-1);
+      }
+      if (bodyHandle !== undefined) {
+        this.#adapter.destroyBody(bodyHandle);
+      }
+      throw error;
+    }
+
+    for (const colliderRegistration of registration.colliders) {
       this.#collidersById.set(colliderRegistration.id, colliderRegistration);
-      noteSolverCollider(1);
     }
 
     this.#bodiesByNode.set(node, registration);
-    this.#bodiesById.set(id, registration);
+    this.#bodiesById.set(registration.id, registration);
     this.#bodiesByComponent.set(body, registration);
     for (const colliderRegistration of registration.colliders) {
       this.#collidersByComponent.set(

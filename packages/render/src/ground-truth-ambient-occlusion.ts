@@ -10,7 +10,7 @@ import {
   resolveWorldTransform,
   type Camera,
 } from "@fourjs/scene";
-import type { EffectRenderPass } from "./effect-pass.js";
+import type { EffectRenderPass, GraphEffect } from "./effect-pass.js";
 import type { RenderTarget, RenderTargetTexture } from "./render-target.js";
 import type { Texture } from "./texture.js";
 
@@ -50,6 +50,28 @@ export interface GroundTruthAmbientOcclusionOptions {
   readonly depthPhi?: number;
   readonly normalPhi?: number;
   readonly lumaPhi?: number;
+  /**
+   * Optional red-channel window-depth texture sampled in place of the
+   * source's own depth attachment. The #1409e scene-input harness stores
+   * window depth in the red channel of a half-float copy, and r187
+   * `GTAOShader.getDepth` reads that copy (`textureLod(tDepth, uv, 0).r`).
+   * Feeding the same copy here is a wiring choice, not a shader difference.
+   */
+  readonly depthTexture?: Texture | RenderTargetTexture;
+}
+
+function bindSourceDepth(
+  depthTexture: Texture | RenderTargetTexture | undefined,
+  textures?: GraphEffect["textures"],
+): Pick<GraphEffect, "sourceDepth" | "textures"> {
+  const merged = {
+    ...(depthTexture ? { sourceDepth: depthTexture } : {}),
+    ...textures,
+  };
+  return {
+    ...(depthTexture ? {} : { sourceDepth: true as const }),
+    ...(Object.keys(merged).length > 0 ? { textures: merged } : {}),
+  };
 }
 
 const cache = new Map<string, ShaderGraph>();
@@ -335,9 +357,10 @@ export function createGroundTruthAmbientOcclusionPasses(
     lumaPhi = 10,
     depthPhi = 2,
     normalPhi = 3,
+    depthTexture,
   } = options;
   if (
-    !source.depthTexture ||
+    !(source.depthTexture || depthTexture) ||
     new Set([source, ...scratch, target]).size !== 4 ||
     scratch.some(
       (t) => t.width !== source.width || t.height !== source.height,
@@ -436,9 +459,10 @@ export function createGroundTruthAmbientOcclusionPasses(
         effect: {
           kind: "graph",
           graph,
-          sourceDepth: !mapped,
           uniforms,
-          ...(mapped ? { textures: { normals } } : {}),
+          ...(mapped
+            ? { textures: { normals } }
+            : bindSourceDepth(depthTexture)),
         },
       },
     ];
@@ -460,11 +484,10 @@ export function createGroundTruthAmbientOcclusionPasses(
       effect: {
         kind: "graph",
         graph,
-        sourceDepth: true,
-        textures: {
+        ...bindSourceDepth(depthTexture, {
           previous: previous.colorTexture,
           ...(normals ? { normals } : {}),
-        },
+        }),
         uniforms: Object.defineProperties(
           {
             get inverse() {
@@ -550,11 +573,10 @@ export function createGroundTruthAmbientOcclusionPasses(
     effect: {
       kind: "graph",
       graph: final,
-      sourceDepth: true,
-      textures: {
+      ...bindSourceDepth(depthTexture, {
         ao: previous.colorTexture,
         ...(filter && denoiseNoise ? { noise: denoiseNoise } : {}),
-      },
+      }),
       uniforms,
     },
   });

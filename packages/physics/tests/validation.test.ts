@@ -472,7 +472,7 @@ describe("validateColliderDescriptor (§24, §25)", () => {
   );
 
   it.each(["collisionGroups", "collisionMask"] as const)(
-    "rejects a %s that is not a 32-bit bit set",
+    "rejects a %s outside the solver's 16-bit half",
     (field) => {
       expect(
         expectFourError(() => {
@@ -482,9 +482,13 @@ describe("validateColliderDescriptor (§24, §25)", () => {
       expectFourError(() => {
         validateColliderDescriptor(collider({ [field]: -1 }), "2d");
       });
-      expectFourError(() => {
-        validateColliderDescriptor(collider({ [field]: 0x1_0000_0000 }), "2d");
+      const overflow = expectFourError(() => {
+        validateColliderDescriptor(collider({ [field]: 0x1_0000 }), "2d");
       });
+      expect(overflow.message).toContain(
+        "must be an integer in [0, 65535]",
+      );
+      expect(overflow.message).toContain("65536");
     },
   );
 

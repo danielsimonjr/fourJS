@@ -135,3 +135,57 @@ it("rejects feedback, invalid scratch dimensions, empty sampling ranges and inva
       createGroundTruthAmbientOcclusionPasses({ ...o, ...opts }),
     ).toThrow(RangeError);
 });
+it("samples an explicit red-channel depth texture instead of the attachment", () => {
+  const options = setup(),
+    copy = new RenderTarget({
+      width: 24,
+      height: 16,
+      format: "rgba16float",
+      depth: false,
+    });
+  try {
+    const passes = createGroundTruthAmbientOcclusionPasses({
+      ...options,
+      depthTexture: copy.colorTexture,
+      denoiseRadius: 0,
+      output: "raw",
+    });
+    expect(passes.length).toBeGreaterThan(0);
+    for (const p of passes) {
+      validateEffectRenderPass(p);
+      if (p.effect.kind !== "graph") throw new Error();
+      expect(p.effect.sourceDepth).toBeUndefined();
+      expect(p.effect.textures?.sourceDepth).toBe(copy.colorTexture);
+    }
+    const source = new RenderTarget({ width: 24, height: 16 });
+    const withoutAttachment = createGroundTruthAmbientOcclusionPasses({
+      source,
+      camera: options.camera,
+      scratch: options.scratch,
+      target: options.target,
+      depthTexture: copy.colorTexture,
+      denoiseRadius: 0,
+      output: "raw",
+    });
+    for (const p of withoutAttachment) validateEffectRenderPass(p);
+    source.dispose();
+    for (const depthTexture of [
+      new Texture({ width: 1, height: 1, dimension: "cube" }),
+      new Texture({ width: 1, height: 1, dimension: "3d", depth: 1 }),
+    ]) {
+      const rejected = createGroundTruthAmbientOcclusionPasses({
+        ...options,
+        depthTexture,
+        denoiseRadius: 0,
+        output: "raw",
+      });
+      expect(() => validateEffectRenderPass(rejected[0])).toThrow(RangeError);
+    }
+  } finally {
+    copy.dispose();
+    options.source.dispose();
+    options.scratch[0].dispose();
+    options.scratch[1].dispose();
+    options.target?.dispose();
+  }
+});
