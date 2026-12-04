@@ -72,7 +72,7 @@ it("builds a median-of-three combine for multi-channel atlases", () => {
   expect(ops.filter((op) => op === "max")).toHaveLength(3);
 });
 
-it("refuses an unknown channels value instead of silently sampling alpha", () => {
+it("accepts only the two declared channels values", () => {
   const metrics = buildGlyphAtlas();
   const atlas = createSdfGlyphAtlas(
     metrics,
