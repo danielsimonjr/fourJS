@@ -2,7 +2,7 @@ import { ShaderGraphBuilder, type ShaderGraph } from "@fourjs/materials";
 import type { Camera } from "@fourjs/scene";
 import { projectionUniform } from "./depth-projection.js";
 import type { EffectRenderPass } from "./effect-pass.js";
-import type { RenderTarget } from "./render-target.js";
+import type { RenderTarget, RenderTargetTexture } from "./render-target.js";
 import type { Texture } from "./texture.js";
 
 /** Source camera, focus plane and image-space aperture settings for a depth-of-field pass. */
@@ -128,7 +128,7 @@ export interface BokehOptions extends Omit<
    * and shift the 41 taps a fraction of a texel across colour edges. The
    * texture must hold window depth in the source's own depth convention.
    */
-  readonly depthTexture?: Texture;
+  readonly depthTexture?: RenderTargetTexture | Texture;
 }
 
 let bokeh: ShaderGraph | undefined;

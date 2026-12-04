@@ -2,7 +2,7 @@ import { ShaderGraphBuilder, type ShaderGraph } from "@fourjs/materials";
 import type { Camera } from "@fourjs/scene";
 import { projectionUniform } from "./depth-projection.js";
 import type { EffectRenderPass } from "./effect-pass.js";
-import type { RenderTarget } from "./render-target.js";
+import type { RenderTarget, RenderTargetTexture } from "./render-target.js";
 import type { Texture } from "./texture.js";
 /** A symmetric RGBA kernel with offsets in source pixels and a depth cutoff in scene units. */
 export interface DepthLimitedBlurOptions {
@@ -23,7 +23,7 @@ export interface DepthLimitedBlurOptions {
    * other side of a cutoff the reference does not. The texture must hold
    * window depth in the source's own depth convention.
    */
-  readonly depthTexture?: Texture;
+  readonly depthTexture?: RenderTargetTexture | Texture;
 }
 const kernels = new Map<number, ShaderGraph>();
 function kernel(radius: number): ShaderGraph {
