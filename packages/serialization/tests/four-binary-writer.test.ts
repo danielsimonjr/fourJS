@@ -1074,7 +1074,7 @@ describe("container guards cover manifest, entries, blobs, and blob entries", ()
           encodeFourBinaryPackage({
             document,
             manifest: { robot: { url: "/robot.glb" } },
-            blobs: blobs as unknown as readonly FourBinaryBlob[],
+            blobs: blobs as readonly FourBinaryBlob[],
           }),
         "INVALID_SCENE_GRAPH",
       );
