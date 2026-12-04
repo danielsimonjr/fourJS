@@ -427,15 +427,18 @@ async function probe(gpu) {
           ? Array.from(aligned, (byte) => byte / 255)
           : Array.from(aligned, (word) => THREE.DataUtils.fromHalfFloat(word));
 
+      const actualImage =
+        pass.texture === "color"
+          ? Array.from(nativePixels, (byte) => byte / 255)
+          : nativePixels;
       rows.push({
         texture: pass.texture,
-        texels: texelRows(
-          pass.texture === "color"
-            ? Array.from(nativePixels, (byte) => byte / 255)
-            : nativePixels,
-          referencePixels,
-          4,
-        ),
+        texels: texelRows(actualImage, referencePixels, 4),
+        // The whole image, not only the sampled texels. The harness gates four
+        // texels and prints five; the challenger coverage probe compares every
+        // one of the 32x32, which is the only place an occlusion mistake (one
+        // surface writing through another) becomes visible.
+        image: { actual: actualImage, reference: referencePixels },
       });
     }
   } finally {
