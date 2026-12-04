@@ -35,8 +35,8 @@ fn fxaaR187(uv: vec2<f32>) -> vec3<f32> {
   f *= 1.0 / 12.0;
   f = abs(f - m);
   f = clamp(f / contrast, 0.0, 1.0);
-  let blendFactor = f * f * (3.0 - 2.0 * f);
-  let pixelBlend = blendFactor * blendFactor;
+  f = f * f * (3.0 - 2.0 * f);
+  let pixelBlend = f * f;
   let horizontal = abs(n + s - 2.0 * m) * 2.0 + abs(ne + se - 2.0 * e) + abs(nw + sw - 2.0 * w);
   let vertical = abs(e + w - 2.0 * m) * 2.0 + abs(ne + nw - 2.0 * n) + abs(se + sw - 2.0 * s);
   let isHorizontal = horizontal >= vertical;
