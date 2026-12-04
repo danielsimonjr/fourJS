@@ -20,10 +20,12 @@ import { exportMeshSceneObj } from "../src/obj-scene.js";
  * checked against an arithmetic oracle computed in this file, so two readers
  * agreeing on a wrong file cannot pass.
  *
- * Divergences are asserted on both sides and quoted from the pinned
- * `three@0.187.0` add-on rather than papered over: draw ranges, mirrored
- * winding, the single-`p` point record, and the missing `usemtl` for an
- * unnamed material.
+ * Seven divergences are asserted on both sides and quoted from the pinned
+ * `three@0.187.0` add-ons rather than papered over: draw ranges in
+ * `parseMesh`/`parseLine`, mirrored mesh winding, the single-`p` point
+ * record, unnamed mesh `usemtl`, missing `mtllib`, line export without
+ * `usemtl`, and line `vt`/`l` uv handling where only `addFace` sets
+ * `hasUVIndices`.
  */
 
 /**

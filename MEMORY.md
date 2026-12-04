@@ -20,17 +20,17 @@ readable; never delete the pointer itself.
   the float32 rounding; compare normals at 1e-7 and their float32 roundings
   exactly. Attribute block order also differs: fourJS interleaves `v`/`vt`/`vn`
   per vertex, r187 writes the vertex block, then UVs, then normals — compare
-  records, never line by line.
-- 2026-12-04 — **#1408d divergences (assert both sides, do not copy).** r187
-  `OBJExporter` ignores `geometry.drawRange` (loops run to `vertices.count` /
-  `indices.count`); keeps a mirrored mesh's authored winding (face record is
-  `indices.getX( i + m ) + 1`, no determinant test) while fourJS reverses the
-  corner order on a negative determinant; writes every point index on **one**
-  `p` record (a polyline to Wavefront) where fourJS writes one per point, even
-  though r187's own `OBJLoader.addPointGeometry` still decodes one point per
-  index; guards `usemtl` with `if ( mesh.material && mesh.material.name )` and
-  has no id fallback; and cannot write `mtllib` at all (`output` starts empty
-  and only `parseMesh`/`parseLine`/`parsePoints` append).
+  records, never line by line. `exportObj` emits `g` before `o` so r187
+  `OBJLoader.startObject` keeps the authored object name when group metadata
+  precedes the object declaration.
+- 2026-12-04 — **#1408d divergences (assert both sides, do not copy).** Pin
+  `three@0.187.0` `examples/jsm/exporters/OBJExporter.js` and
+  `examples/jsm/loaders/OBJLoader.js`. Seven behaviours: `parseMesh` and
+  `parseLine` ignore `geometry.drawRange`; `parseMesh` keeps mirrored winding;
+  `parsePoints` writes one polyline `p` record; `parseMesh` skips unnamed
+  `usemtl`; `parse` has no `mtllib`; `parseLine` never writes `usemtl`; and
+  `parseLine` drops line `vt`/`l` uv refs while only `addFace` sets
+  `hasUVIndices`, so r187 attaches no `uv` to lines even when `addUVLine` ran.
 - 2026-12-04 — **`Group.rotation.set(x, y, z)` is not Euler angles.** In fourJS
   `Node.rotation` is the live `Quaternion`, so `rotation.set(x, y, z)` leaves
   `w` at 0 and the local matrix becomes all-NaN, which
@@ -38,7 +38,40 @@ readable; never delete the pointer itself.
   and affine." Author a rotated parent with `rotation.fromArray([x, y, z, w])`
   or `rotation.setFromEuler(...)`; the r187 equivalent is
   `object.quaternion.set(...)`.
-
+- 2026-12-04 — **#1407c closer (PR #1518):** `manifestPayloadBytes` is a
+  byte-identical shortcut for the _same_ live rows only. Editing, adding, or
+  removing a `manifest` row rebuilds canonical `MANI` text. `headerExtensionBytes`
+  pads after a rewritten 16-byte header (`chunkCount`/`byteLength` are never
+  copied from the previous package). `cloneJsonValue` cannot decode `MANI`
+  because it refuses `__proto__`; `parseAssetManifest` is in `@fourjs/assets`
+  and uses `Object.create(null)`. Duplicate `MANI` keys after JSON unescape
+  (`"a"` vs `"\\u0061"`) are refused; nested keys and keys inside string
+  values are not. Ledger stays **815 of 819**.
+- 2026-12-04 — **#1407c `.four` binary reader (closes #1407, ledger delta 0).**
+  `decodeFourBinaryPackage` in `packages/serialization/src/four-binary-reader.ts`
+  parses the guide's layout with these facts worth keeping: (1) the §96 checks
+  run in the guide's own order — input length, then `headerBytes` (< 16,
+  short input, past the package's own `byteLength`), then `byteLength` == the
+  bytes handed in, then the chunk walk (record header and payload bounded, walk
+  ending exactly at the last byte) — all `UNTRUSTED_INPUT_REJECTED` with
+  `limitName`/`limit`/`observed` context, the same code `decodeSceneDocument`
+  uses, never a container-specific second code; (2) bad magic is
+  `UNTRUSTED_INPUT_REJECTED` too, version mismatch keeps
+  `SERIALIZATION_VERSION_MISMATCH` with `{ expected, found }`; (3) written-
+  section structure — no `SCEN`, second `SCEN`/`MANI`, out-of-canonical-order,
+  zero-length `SCEN`/`MANI`/`BLOB`, `BLOB` key not declared, duplicate or
+  out-of-order keys, an empty `{}` `MANI` object — is `INVALID_SCENE_GRAPH`;
+  the empty-`MANI` refusal is a reader-side rule the guide now states, because
+  the writer canonical form writes no `MANI` chunk for an empty manifest and
+  the load/save cycle must stay byte-identical; (4) preserved chunks come back
+  as `{ id, bytes, position }` where `position` counts the written sections
+  that preceded them — the writer's new optional `preserved` input re-emits
+  them at that position, which is what makes write → read → write byte-
+  identical and satisfies §80 preservation without interpreting a byte;
+  (5) `FOUR_BINARY_STATUS.reads` is now `[1]`, so the generated §90 row shows
+  Writes `1`, Reads `1` — `binary-format.test.ts` and
+  `tools/generate-compatibility.test.mjs` pin the two-`1` shape. Bound stays
+  **815 of 819** (526 + 289).
 - 2026-12-04 — #1409e-5 closer: `createScreenSpaceReflectionPass` takes an
   explicit `kernel: "r187" | "view-space"` (default `"view-space"`). The
   screen-space r187 march is never selected from normal-map size. Parity
@@ -6488,6 +6521,9 @@ noiseResolution` scales **per pixel**; fourJS's existing
 - 2026-12-04 — #1413b closer: the stitch-and-centroid-probe arrangement over-counted extra painted faces and dropped skinny painted lobes on 5/200 seeded polygons. Independent grid sampling and a dense y-scan on the original edges agreed with the y-banded scanline oracle, not the stitch. Crossing fill now emits convex triangles from those same y-bands (event ys at vertices and proper crossings, winding along each band). Nesting for non-crossing rings is unchanged. Ledger delta **0**; **815 of 819**. Do not write `Closes #1413`.
 - 2026-12-04 — #1413b (`Path.fillRings` crossing contours, ledger delta 0): `groupPathRings` now takes an **arrangement** path when any two ring edges meet off a shared vertex. The plain nesting pass is unchanged and still answers every non-crossing path exactly as before (its probes, zero-shoelace drop and hole ownership are all still there). Crossing fill is the y-banded painted set of the flattened rings (not a centroid-classified stitch). Geometry facts worth keeping: the bowtie (0,0)-(1,1)-(0,1)-(1,0) winds +1/−1 in its lobes, so **both** rules fill both lobes (plan's original "empty even-odd" sentence was wrong, corrected in the plan); the regular pentagram's centre pentagon winds 2 (nonzero `1.122570`, even-odd `0.775677`, centre `0.346893`); same-direction overlapping squares are 7/6, opposite-direction 6/6. Performance guards that must stay: the pass returns `{crossing:false}` without building edges when no ring bounds overlap and every ring is `isRingConvex` **with turning number 1** — the turning-number half is not optional, a pentagram is convex-turning but winds twice and would otherwise skip the pass. `tests/determinism/golden/path.json` fillRings half moved deliberately. The render `Polygon` no longer refuses a self-intersecting outline.
 - 2026-12-04 — #1388 (contact shadows, ledger delta 0): contact shadows are a **documented r187 absence**, not an open fourJS build row. The pinned `three@0.187.0` ships no contact-shadow module in `examples/jsm/postprocessing` (30 modules, none matching /contact/i) and no contact-shadow export anywhere in the package; the word appears only in comment lines in `examples/jsm/tsl/display/SSSNode.js`, `examples/jsm/lighting/vxgi/VXGIVolume.js` and `examples/jsm/lighting/vxgi/VXGINode.js`. r187's contact-shadow _example_ composes the effect from existing pieces (orthographic depth render + HorizontalBlurShader/VerticalBlurShader), so there is no r187 module name to map, no `ContactShadowsNode` to invent, and SSAO/GTAO must not be renamed or linked as the comparison. fourJS has native equivalents for the composing pieces (graph scene/depth pass + the #725 nine-tap horizontal/vertical blur) — the composition is expressible, but no pixel parity is claimed for the composed effect. Enforced by `packages/render/tests/r187-contact-shadow-absence.test.ts` (pins the 30-module listing by name, so deleting the directory check fails; scans the whole installed package for /contact/i filenames and export statements).
+- 2026-12-04 — #1407c closer (PR #1518): preserved `MANI` bytes go stale if a caller edits `decoded.manifest` and still passes `manifestPayloadBytes`; the writer now compares canonical rows and rebuilds when they differ. Header pad is kept; header words are rewritten. Duplicate-key scan covers unicode escapes, nested objects, and string values. Ledger **815 of 819**.
+- 2026-12-04 — #1407c review (#1518): closed the nine challenger defects without weakening tests. `assertPackageKey` is the shared empty/well-formed gate on write and read; duplicate top-level `MANI` keys are refused by `assertManifestTextHasNoDuplicateKeys` after `parseUntrustedJson`; `__proto__` manifest rows use `Object.defineProperty` on `{}` so they stay ordinary enumerable keys; `decodeFourBinaryPackage` carries `manifestPayloadBytes` and `headerExtensionBytes` so valid on-disk `MANI` text and widened headers re-save byte-identically. Ledger delta **0**; bound **815 of 819**.
+- 2026-12-04 — #1407c challenger (`test(challenger)` on the PR branch, tests only, ledger delta **0**, bound stays **815 of 819**): nine defects left failing on purpose in `packages/serialization/tests/four-binary-challenger.test.ts`. (1) `decodeManifest` writes rows into `{}` keyed by untrusted `MANI` names; a `__proto__` own key from `JSON.parse` replaces the _prototype_ rather than creating a row, so the row vanishes from `Object.keys`, `manifest.url` answers `/evil`, and the re-save is 28 bytes shorter — the `@fourjs/core` `cloneJsonValue` gate and `@fourjs/assets` `parseAssetManifest`'s `Object.create(null)` are the two precedents that already refuse this. (2) The same hole on the writer side: `prepareManifest` iterates `Object.keys(manifest)` and emits `__proto__`, so `encodeFourBinaryPackage` writes a package its own reader refuses — a lone `{ "__proto__": … }` is written and then rejected as "declares no key", and a `__proto__` BLOB key is written and then rejected as undeclared. Fix both halves by refusing `__proto__` as a manifest/BLOB key (the writer's own gate) _and_ rebuilding into `Object.create(null)`. (3) The load/save byte-identity claim only holds for text the writer itself produced: unsorted `MANI` keys, duplicate `MANI` keys (last wins), whitespace in `MANI`, and `headerBytes > 16` (skipped on read, re-emitted as 16) all decode fine and re-save to different bytes — so either refuse non-canonical `MANI`/wide headers or carry the original bytes. (4) `BLOB` key `""` decodes (key length 0) but `prepareBlobs` refuses it, so an accepted package cannot be re-saved; the reader needs the same empty-key refusal the writer has. Targets the code does satisfy and the new `holds:` tests now pin: `0xffffffff`/`0xfffffffc`/`0xfffffff8` `payloadBytes` (a 32-bit `offset + 8 + len` would wrap; the comparison against the remaining bytes catches it), exactly-32-MiB accepted / +1 refused, aliased and overlapping records, `byteOffset` 1/7/13 and `SharedArrayBuffer` windows reading only their own bytes, overlong UTF-8 and a surrogate half in a `BLOB` key or `SCEN`, UTF-8-byte (not UTF-16-code-unit) BLOB key order (`U+FFFD` before `U+10000`), adjacent and zero-length unknown chunks, opaque `PHYS`/`ANIM`/`REPL` (script text in a payload is never evaluated), and truncation inside the `SCEN` payload throwing the JSON reader's `UNTRUSTED_INPUT_REJECTED`. `bun run lint` and `tsc --noEmit -p packages/serialization` are clean; the 9 failures are the defects, not test bugs.
 - 2026-12-04 — #1409e-5 (SSR/FXAA trace packet, ledger delta 0): the #1409e-0 harness scene has **no possible screen-space reflection** — the box's front face reflects downward toward the camera, its top face rises over the box, and the sphere's visible cap turns every ray away, so the r187 `SSRShader` port and the fourJS native kernel both write nowhere over all 1024 texels at any `maxDistance`/`thickness`. The e-5 rows therefore pin the miss path as a three-way agreement instead of pretending uniform sensitivity, and the packet test pins the trace profile (16 box-top origins reach r187's backfaces-as-opaque break at `maxDistance` 8 on far-plane samples whose unpacked background normal is exactly `(0.5,0.5,0.5) → (0,0,0)` — structural, tolerance-free; a wrong `tNormal` binding lights 845 texels). Two r187 facts worth keeping: `SSRShader`'s `MAX_STEP` default is 0 (a march that never runs; `SSRPass` sets the resolution's larger side), and the module leaves `gl_FragColor` unassigned on the miss path — undefined GLSL, transparent black on the pinned SwiftShader runner — so the well-defined comparison is r187 `SSRPass`'s own `OUTPUT.Default` composite (transparent `SrcAlpha`/`OneMinusSrcAlpha` copy of the SSR scratch over the beauty prefill), which turns the transparent-black miss into the source texel exactly as fourJS's zero-strength inline mix does. Also re-confirmed: fourJS `readPixels` on an `rgba16float` target returns **decoded** float32 (r187's `readRenderTargetPixelsAsync` returns raw half bits — double-decoding with `fromHalfFloat` silently zeroes every texel; caught here before review, worth re-checking in later e-packets). The #1409d-b FXAA divergence claim is now measured: r187's catlikecoding port (luma 0.3/0.59/0.11, thresholds 0.0312/0.063, steps 1/1.5/2/2/2/4, guess 8) vs fourJS's quality variant (luma 0.2126/0.7152/0.0722, corner samples, skip `max(0.0312, high·0.125)`, ±8-clamped direction) — identical on flat interiors, per-channel deltas 0.0702/0.2526/0.5706 at the three harness edges; both algorithms are legitimate, so the delta is documented, not "fixed".
 - 2026-12-04 — #1409e-6 review (PR #1515): expanded Halftone rows to all five r187 `shape` values (`line`/`diamond` grid texels) and the four non-linear `blendingMode` values (`multiply`/`add` at `blending` 1, `lighter`/`darker` at 0.5 on the radius screen texels — r187 names `LIGHTER`/`DARKER`, not min/max). Both engines still agree bit for bit; worst zero-scatter CPU gap on both projects is **4.612e-3** at line-shape `pow(1.5)` (bound raised to **4.8e-3**). Shared hash: `shaderCoordinateRandom` in `packages/materials/src/shader-uv.ts` uses `mod(π)` before `sin`; Halftone and several render passes inline the Halftone `rand()` without that fold — follow-up dedupe only. Ledger **815 of 819** unchanged.
 - 2026-12-04 — #1409e-6 (HalftoneShader + VelocityShader per-uniform comparison, Part of #1409, ledger delta **0**): two keepable findings. (1) r187 `HalftoneShader`'s `rand()` is called _inside_ `getSample()` for the nine-tap disc's start angle, not only for the `scatter` corner displacement, so "`scatter = 0` turns `rand` off" is false in general — it cancels only when every tap's bilinear footprint lies on one uniform colour, and the packet samples such texels (asserted per engine by `halftoneUniformFootprint`). With that, the zero-scatter rows match the CPU port to 3.1e-3 and the `scatter = 0.5` row still pins the hash to a 0.035 measured term (zero / unhashed / random stand-ins move 0.05–0.22). (2) r187 `VelocityShader` divides each clip position by its **own** `w`, and fourJS `MotionVectorPass` does the same (`ndc(current) - ndc(previous)` then `* 0.5`), so the two agree whenever `w` is unchanged; the published matrix pairs keep the camera's view depth fixed and the r187 packed RGBA matches to 9.6e-3 (`packDepthToRG` low byte) while fourJS signed UV matches to 1.3e-4. `createAddonSceneInputs` now also returns the harness `box`/`sphere` meshes. Bound **815 of 819**.
