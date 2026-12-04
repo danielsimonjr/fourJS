@@ -476,7 +476,9 @@ async function probe(gpu) {
       const refTarget = session.reference[texture];
       const nativePixels =
         texture === "color"
-          ? new Uint8Array(await session.native.renderer.readPixels(nativeTarget))
+          ? new Uint8Array(
+              await session.native.renderer.readPixels(nativeTarget),
+            )
           : new Float32Array(
               await session.native.renderer.readPixels(nativeTarget),
             );
