@@ -236,6 +236,10 @@ function texelRows(actualImage, referenceImage, channels) {
  *   half-float target. Not RGBA-packed depth. Bokeh rows must set
  *   `defines.DEPTH_PACKING = 0`.
  * - `native.normal` / `reference.normal`: packed view-space normals.
+ * - `native.box` / `native.sphere` and `reference.box` / `reference.sphere`:
+ *   the meshes themselves, for the packets that draw one of them — the
+ *   motion-vector rows of #1409e-6 need the box alone, so the sphere must be
+ *   hideable by name. They are the same meshes every pass above rendered.
  *
  * Call `dispose()` when finished. Do not dispose the individual targets.
  *
@@ -450,6 +454,8 @@ export async function createAddonSceneInputs(gpu) {
       renderer: native,
       scene,
       camera,
+      box,
+      sphere,
       color: colorTarget,
       depth: depthTarget,
       normal: normalTarget,
@@ -458,6 +464,8 @@ export async function createAddonSceneInputs(gpu) {
       renderer: reference,
       scene: referenceSceneParts.scene,
       camera: referenceSceneParts.camera,
+      box: referenceSceneParts.box,
+      sphere: referenceSceneParts.sphere,
       color: refColorTarget,
       depth: refDepthTarget,
       normal: refNormalTarget,

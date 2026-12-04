@@ -6315,6 +6315,51 @@ depthWrite: false` or they cover the receiver in the color pass; and
 
 ## 2026-12-04
 
+- 2026-12-04 — **#1409e-6 escalation (supersedes the closer below on the
+  Halftone bound).** The 4.612e-3 gap is SwiftShader's runtime `sin`/`cos`,
+  not half-float storage and not a 0.003-texel UV guess. Experiment on
+  ANGLE/SwiftShader, RGBA32F readback, line shape, clear-blue ink, texel
+  `(26, 5)`: `vUV * size` and `gl_FragCoord` are both `(26.5, 5.5)`; forcing
+  `p = vec2(26.5, 5.5)` still returns coverage `0.149300`. `cos` of the
+  rotate uniform is `0.707151353` (`sin²+cos² = 1.000126`); the same bits as
+  a GLSL literal constant-fold to libm `0.707106769`. That is SwiftShader
+  `Sin5` (`A x^5 + B x^3 + C x` on `sin(2πx)`, `pi2 = 1/(2*3.1415926535)`).
+  `mod(length(n·p), 2.5)` becomes `0.130270` instead of `0.127417`. Two
+  corners sit in `|rad−dist|/1.25`, so coverage moves by
+  `2*0.002853/1.25 = 0.004565` (0.153904 → 0.149300). The GPU half-float is
+  `0.149292`. Across every zero-scatter row texel the float32 pass matches
+  the port to `2.2e-6`; the `rgba16float` store's worst is `1.20e-4` (bound
+  **1.3e-4**). The scatter row, with `rand`'s `sin` on the same polynomial,
+  worst is `3.0e-5` (bound **6e-5**). Ledger stays **815 of 819**. Do not
+  write a closing keyword for #1409.
+
+- 2026-12-04 — **#1409e-6 review (PR #1515), shared sampler.** The
+  clamp-to-edge bilinear sample and its four-texel footprint now live once,
+  as `bilinearSample` / `bilinearFootprint` in
+  `addon-scene-inputs-expected.mjs`. The DOF2 oracle's exported
+  `sampleImage(x, y)` and `bilinearFootprint(x, y)` are wrappers over that
+  pair (same two-argument behaviour); its mip sample uses the same function
+  at the level's size. The motion oracle's byte-image sample is a lookup
+  passed into the same function. The DOF v1 UV field sample and the film
+  `sampleSource` are the same weights after `u * width`. The blur fixture's
+  UV sampler stays local. `swiftShaderSin` / `swiftShaderCos` moved to the
+  same harness module so a later `fract(sin(dot))` hash imports them.
+  Tolerances stay `1.3e-4` and `6e-5`. Ledger **815 of 819**.
+
+- 2026-12-04 — **#1409e-6 closer (PR #1515).** The 4.612e-3 zero-scatter
+  CPU gap on Halftone **line** is not a missing `pow(1.5)` step and not
+  float32 vs float64 `pow`: SwiftShader highp GLSL of
+  `pow(abs(0.2),1.5)*2.5 − hypot(n·(p−c))` at `p=(26.5,5.5)` returns
+  0.153908 against the CPU port's 0.153904 (delta 4e-6); `Math.pow(0.2,1.5)`
+  vs `fround` is 2e-8; fourJS's RGB-halftone graph interpreted in IEEE JS
+  matches the port at that texel. The 4.8e-3 bound is the measured residual
+  of the **full** ShaderPass / `createRgbHalftonePasses` path (half-float
+  0.149292 at `grid-d`/`grid-b`) against that closed form — two line
+  corners sit in the `|rad−dist|/aa` slope, so ~0.003 texels of equivalent
+  normal offset becomes 4.8e-3 of coverage. Do not lower the bound without
+  a new full-pass measurement. Ledger **815 of 819**. Do not write
+  `Closes #1409`.
+
 - 2026-12-04 — **#1409e-4 closer (after PR #1510 merge).** r187
   `PoissonDenoiseShader.js` lines 162–164 discard when
   `depth == 1. || dot(viewNormal, viewNormal) == 0.` so the destination
@@ -6406,3 +6451,5 @@ noiseResolution` scales **per pixel**; fourJS's existing
 - 2026-12-04 — #1407c closer (PR #1518): preserved `MANI` bytes go stale if a caller edits `decoded.manifest` and still passes `manifestPayloadBytes`; the writer now compares canonical rows and rebuilds when they differ. Header pad is kept; header words are rewritten. Duplicate-key scan covers unicode escapes, nested objects, and string values. Ledger **815 of 819**.
 - 2026-12-04 — #1407c review (#1518): closed the nine challenger defects without weakening tests. `assertPackageKey` is the shared empty/well-formed gate on write and read; duplicate top-level `MANI` keys are refused by `assertManifestTextHasNoDuplicateKeys` after `parseUntrustedJson`; `__proto__` manifest rows use `Object.defineProperty` on `{}` so they stay ordinary enumerable keys; `decodeFourBinaryPackage` carries `manifestPayloadBytes` and `headerExtensionBytes` so valid on-disk `MANI` text and widened headers re-save byte-identically. Ledger delta **0**; bound **815 of 819**.
 - 2026-12-04 — #1407c challenger (`test(challenger)` on the PR branch, tests only, ledger delta **0**, bound stays **815 of 819**): nine defects left failing on purpose in `packages/serialization/tests/four-binary-challenger.test.ts`. (1) `decodeManifest` writes rows into `{}` keyed by untrusted `MANI` names; a `__proto__` own key from `JSON.parse` replaces the _prototype_ rather than creating a row, so the row vanishes from `Object.keys`, `manifest.url` answers `/evil`, and the re-save is 28 bytes shorter — the `@fourjs/core` `cloneJsonValue` gate and `@fourjs/assets` `parseAssetManifest`'s `Object.create(null)` are the two precedents that already refuse this. (2) The same hole on the writer side: `prepareManifest` iterates `Object.keys(manifest)` and emits `__proto__`, so `encodeFourBinaryPackage` writes a package its own reader refuses — a lone `{ "__proto__": … }` is written and then rejected as "declares no key", and a `__proto__` BLOB key is written and then rejected as undeclared. Fix both halves by refusing `__proto__` as a manifest/BLOB key (the writer's own gate) _and_ rebuilding into `Object.create(null)`. (3) The load/save byte-identity claim only holds for text the writer itself produced: unsorted `MANI` keys, duplicate `MANI` keys (last wins), whitespace in `MANI`, and `headerBytes > 16` (skipped on read, re-emitted as 16) all decode fine and re-save to different bytes — so either refuse non-canonical `MANI`/wide headers or carry the original bytes. (4) `BLOB` key `""` decodes (key length 0) but `prepareBlobs` refuses it, so an accepted package cannot be re-saved; the reader needs the same empty-key refusal the writer has. Targets the code does satisfy and the new `holds:` tests now pin: `0xffffffff`/`0xfffffffc`/`0xfffffff8` `payloadBytes` (a 32-bit `offset + 8 + len` would wrap; the comparison against the remaining bytes catches it), exactly-32-MiB accepted / +1 refused, aliased and overlapping records, `byteOffset` 1/7/13 and `SharedArrayBuffer` windows reading only their own bytes, overlong UTF-8 and a surrogate half in a `BLOB` key or `SCEN`, UTF-8-byte (not UTF-16-code-unit) BLOB key order (`U+FFFD` before `U+10000`), adjacent and zero-length unknown chunks, opaque `PHYS`/`ANIM`/`REPL` (script text in a payload is never evaluated), and truncation inside the `SCEN` payload throwing the JSON reader's `UNTRUSTED_INPUT_REJECTED`. `bun run lint` and `tsc --noEmit -p packages/serialization` are clean; the 9 failures are the defects, not test bugs.
+- 2026-12-04 — #1409e-6 review (PR #1515): expanded Halftone rows to all five r187 `shape` values (`line`/`diamond` grid texels) and the four non-linear `blendingMode` values (`multiply`/`add` at `blending` 1, `lighter`/`darker` at 0.5 on the radius screen texels — r187 names `LIGHTER`/`DARKER`, not min/max). Both engines still agree bit for bit; worst zero-scatter CPU gap on both projects is **4.612e-3** at line-shape `pow(1.5)` (bound raised to **4.8e-3**). Shared hash: `shaderCoordinateRandom` in `packages/materials/src/shader-uv.ts` uses `mod(π)` before `sin`; Halftone and several render passes inline the Halftone `rand()` without that fold — follow-up dedupe only. Ledger **815 of 819** unchanged.
+- 2026-12-04 — #1409e-6 (HalftoneShader + VelocityShader per-uniform comparison, Part of #1409, ledger delta **0**): two keepable findings. (1) r187 `HalftoneShader`'s `rand()` is called _inside_ `getSample()` for the nine-tap disc's start angle, not only for the `scatter` corner displacement, so "`scatter = 0` turns `rand` off" is false in general — it cancels only when every tap's bilinear footprint lies on one uniform colour, and the packet samples such texels (asserted per engine by `halftoneUniformFootprint`). With that, the zero-scatter rows match the CPU port to 3.1e-3 and the `scatter = 0.5` row still pins the hash to a 0.035 measured term (zero / unhashed / random stand-ins move 0.05–0.22). (2) r187 `VelocityShader` divides each clip position by its **own** `w`, and fourJS `MotionVectorPass` does the same (`ndc(current) - ndc(previous)` then `* 0.5`), so the two agree whenever `w` is unchanged; the published matrix pairs keep the camera's view depth fixed and the r187 packed RGBA matches to 9.6e-3 (`packDepthToRG` low byte) while fourJS signed UV matches to 1.3e-4. `createAddonSceneInputs` now also returns the harness `box`/`sphere` meshes. Bound **815 of 819**.

@@ -68,6 +68,35 @@ export function packNormalToRGB(normal: readonly [number, number, number]): Rgb;
 export function unpackRGBToNormal(rgb: readonly [number, number, number]): Rgb;
 export function windowDepth(distance: number): number;
 export function sceneTexel(bx: number, by: number): SceneTexel;
+/** One texel's channels, as {@link bilinearSample}'s lookup returns them. */
+export type TexelLookup = (bx: number, by: number) => readonly number[];
+
+/**
+ * Bilinear sample at a continuous texel coordinate, clamp-to-edge.
+ * `(0.5, 0.5)` is the centre of texel `(0, 0)`.
+ */
+export function bilinearSample(
+  texel: TexelLookup,
+  x: number,
+  y: number,
+  width?: number,
+  height?: number,
+): number[];
+
+/** The texels a bilinear sample at `(x, y)` mixes, clamped into the image. */
+export function bilinearFootprint(
+  x: number,
+  y: number,
+  width?: number,
+  height?: number,
+): number[][];
+
+/** SwiftShader's runtime `sin`, float32, for uniform-driven GLSL `sin`. */
+export function swiftShaderSin(angle: number): number;
+
+/** SwiftShader's runtime `cos`, float32, for uniform-driven GLSL `cos`. */
+export function swiftShaderCos(angle: number): number;
+
 export function halfFloatUnit(value: number): number;
 export function floatTolerance(value: number): number;
 export const MIN_GATE_DEPTH_GAP: number;

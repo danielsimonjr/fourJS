@@ -89,6 +89,52 @@ zero-length unknown chunks, and opaque reserved payloads). Nine tests are left
   the decoded package (`A BLOB key must be a non-empty string`), so the package
   cannot complete the load/save cycle the empty-`MANI` refusal exists to protect.
 
+### 2026-12-04 — Halftone and velocity scene-input add-ons compared per uniform
+
+- Eighteen `HalftoneShader` rows (two per uniform: plan `radius`, `rotateR` and
+  `scatter`, plus `blending`, `greyscale`, all five `shape` values including
+  `line`/`diamond`, and `multiply`/`add`/`lighter`/`darker` blending modes) and
+  four `VelocityShader` rows (a camera pan and a model
+  translation, each at two published matrix pairs) now draw on the shared
+  #1409e-0 32×32 scene-input harness, on WebGL2 and WebGPU, against a
+  renderer-free CPU port of both pinned sources in
+  `tests/browser/fixtures/addon-scene-motion-expected.mjs`
+  (#1409e-6, Part of #1409).
+- Every Halftone row samples texels where all twenty-seven of its gather taps
+  lie on one uniform colour, which takes the disc-angle hash off the pixel.
+  The CPU port evaluates `sin`/`cos` with SwiftShader's order-5 polynomial
+  (`ShaderCore.cpp`), the same function the pinned ANGLE and Dawn adapters run
+  on a uniform. Host `cos(π/4)` is `0.707106769`; the uniform on that adapter
+  is `0.707151353`, and the line shape's two in-slope corners turn the
+  `0.00285` texel phase error into the old `4.612e-3` (a constant-folded
+  probe matched libm to 4e-6 and hid this). With the polynomial in the port,
+  float32 ShaderPass output matches to `2.2e-6` and the half-float store is
+  the rest: measured worst `1.20e-4` (bound `1.3e-4`) on the zero-scatter
+  rows and `3.0e-5` (bound `6e-5`) on `scatter = 0.5`. A hash replaced by
+  zero, by the unhashed grid position, or by a random stand-in still moves
+  the sampled texels by 0.05 to 0.22. Both engines agree with each other.
+- The clamp-to-edge bilinear sampler and its footprint, and SwiftShader's
+  `sin`/`cos`, now live once in `addon-scene-inputs-expected.mjs`. The DOF2
+  and motion oracles import them; the DOF v1 field sample and the film
+  source sample use the same weights. Bounds stay `1.3e-4` and `6e-5`.
+- `VelocityShader` is a vertex-stage material, not a screen filter. Its
+  `modelMatrixPrev`, `currentProjectionViewMatrix` and
+  `previousProjectionViewMatrix` are published, fourJS `MotionVectorPass`
+  reproduces the same pair across two renders of the harness box, and the
+  oracle is the NDC delta of a box-interior vertex. r187's packed
+  `packDepthToRG` output matches to a measured 9.6e-3 and fourJS's signed-UV
+  output to 1.3e-4. The published matrix pairs keep the camera's view depth
+  unchanged, so `w` is equal on both sides of the subtraction and the two
+  encodings are comparable.
+- `createAddonSceneInputs` also returns the harness's `box` and `sphere`
+  meshes, so a later packet can draw one of them without rebuilding the scene.
+- Both Playwright projects run
+  (`tests/browser/addon-scene-motion.spec.ts` and
+  `tests/browser/webgpu/addon-scene-motion.spec.ts`), the packet's scope test is
+  `packages/fourjs/tests/r187-shader-addons-e6.test.mjs`, and the parity ledger
+  delta is 0 — crediting is #1409e-9's. `docs/R187-SHADER-ADDONS.md` and the
+  shared scope test are untouched.
+
 ### 2026-12-04 — TGA decoder compared with r187 TGALoader (#1408c)
 
 - `packages/assets/tests/tga-r187.test.mjs` decodes the same bytes with the
