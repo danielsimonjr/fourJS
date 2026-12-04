@@ -3596,7 +3596,11 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       textureBound = true;
 
       if (effect.kind === "fxaa") {
-        effectProgram.setFxaa();
+        const fxaaVariant =
+          (effect as { variant?: "standard" | "r187" }).variant === "r187"
+            ? "r187"
+            : "standard";
+        effectProgram.setFxaa(fxaaVariant);
       } else if (effect.kind === "grade") {
         effectProgram.setGrade(
           effect.exposure ?? COLOR_GRADE_DEFAULTS.exposure,

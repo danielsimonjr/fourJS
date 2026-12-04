@@ -3336,9 +3336,15 @@ export class WebgpuRenderer implements Renderer {
       effectGradeScratch[3] = 0;
     }
 
+    const pipelineKind: WgpuEffectKind =
+      kind === "fxaa" && effect.variant === "r187"
+        ? "fxaa-r187"
+        : tone
+          ? "tone-map"
+          : kind;
     const pipeline = pipelines.acquire(
       this.#effectDescriptor(
-        tone ? "tone-map" : kind,
+        pipelineKind,
         destinationRecord === null
           ? this.#format
           : destinationRecord.colorFormat,
