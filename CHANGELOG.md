@@ -8,6 +8,26 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-04 — Shared scene-input harness for the scene-input add-on packets (#1409e-0)
+
+- `tests/browser/fixtures/addon-scene-inputs-page.mjs` and its renderer-free
+  CPU oracle `addon-scene-inputs-expected.mjs` build the 32×32 scene the
+  remaining #1409e packets sample: a unit box at the origin and a sphere of
+  radius 0.4 at `(0.8, 0.4, 0.2)` under one perspective camera (fov 50°, near
+  0.1, far 20), rendered by fourJS and r187 into the scene colour (RGBA8),
+  window depth (red channel of a half-float target) and packed view-space
+  normals. The camera pose is computed once in the oracle file and uploaded to
+  both engines; neither engine runs its own `lookAt`.
+- The harness's own spec (`tests/browser/addon-scene-inputs.spec.ts` plus the
+  WebGPU project twin) holds gate texels — box front, box top, sphere
+  interior, background — to fourJS equals r187 equals the CPU oracle per
+  channel, proves the three inputs are not constants, and prints the
+  silhouette texels ungated. Depth is window depth, **not** RGBA-packed
+  depth: r187 `BokehShader` rows must set `defines.DEPTH_PACKING = 0` to read
+  `.x` (recorded in the oracle file). Colour and depth gates compare exactly;
+  the sphere gate's normals carry the measured `SPHERE_NORMAL_DEVIATION`
+  term. No shader add-on module's state changes in this packet.
+
 ### 2026-12-04 — Three texture JSON sampler flags on import and upload (#1402a audit)
 
 - An omitted JSON `colorSpace` key still imports as working-space `linear`

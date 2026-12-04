@@ -10,6 +10,33 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-04 — #1409e-0 shared scene-input harness (Part of #1409, ledger
+  delta 0). Facts worth keeping: (1) the harness's `tDepth` is **window depth
+  in the red channel** of an `rgba16float` target — r187 `BokehShader`'s
+  module default `'DEPTH_PACKING': 1` expects RGBA-packed depth instead, so
+  every Bokeh row in #1409e-1 must set `defines.DEPTH_PACKING = 0`; the note
+  lives in `addon-scene-inputs-expected.mjs`. (2) fourJS's WebGL backend
+  **refuses `rgba32float` render targets** (`gl-render-target.ts` returns
+  null without `EXT_color_buffer_float` promotion) — half-float targets are
+  the portable choice for comparison readbacks. (3) The camera pose is
+  decomposed once in the oracle file and uploaded to both engines; calling
+  each engine's `lookAt` separately is what the plan forbids. (4) Window
+  depth is a function of the **axial** camera-space distance (the view ray's
+  z component is −1, so the ray parameter t _is_ the axial distance) — an
+  oracle that multiplies by the ray's euclidean length is wrong by up to
+  ~0.3 half-float units at these gates. (5) The engines' per-fragment sphere
+  normals trail the analytic ray normal by ~1e-3–2.4e-3 packed at the
+  sphere's ~7-texel screen size — invariant across tessellation (64→512) and
+  across the interpolated-vs-analytic normal paths, bit-identical between
+  fourJS and r187 at the gate — carried as the measured
+  `SPHERE_NORMAL_DEVIATION` (2^-8); flat box faces and the fixed-function
+  depth stay exact. (6) r187's WebGPU-class renderer `readRenderTargetPixelsAsync`
+  **returns** a typed array (no destination buffer parameter, unlike
+  `WebGLRenderer`), half-float targets come back as raw half bits, and its
+  rows are top-down under WebGPU (flip when `gpu`). (7) fourJS's `packNormalToRGB`
+  graph method does **not** normalize (r187's chunk does) — normalize before
+  packing when the input is an interpolated normal.
+
 - 2026-12-04 — #1409d-b merge of `origin/main` at `c50395f6` (#1485,
   `renderOutput` at DPR 2, Closes #1428). This packet still adds no TSL credit.
   The documented lower bound is **815 of 819** (526 + 289). The seventeen
