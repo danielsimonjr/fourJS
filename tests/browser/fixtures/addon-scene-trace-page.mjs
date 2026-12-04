@@ -8,13 +8,7 @@ import { RenderTarget, createScreenSpaceReflectionPass } from "@fourjs/render";
 import { registerEffectPipeline } from "@fourjs/render-webgl";
 import { PerspectiveCamera } from "@fourjs/scene";
 import { createAddonSceneInputs } from "./addon-scene-inputs-page.mjs";
-import {
-  FAR,
-  NEAR,
-  SIZE,
-  TARGET,
-  cameraPose,
-} from "./addon-scene-inputs-expected.mjs";
+import { FAR, NEAR, SIZE } from "./addon-scene-inputs-expected.mjs";
 import {
   FXAA_ROWS,
   FXAA_TEXELS,
@@ -471,11 +465,55 @@ async function probe(gpu) {
   };
 
   const rows = [];
+  const fxaaResults = [];
   let reflectiveColourImage = null;
   let reflectiveDepth24 = null;
   let reflectiveDepthImage = null;
   let reflectiveNormalImage = null;
   try {
+    readTarget.texture = textures.colour;
+    for (const row of FXAA_ROWS) {
+      fxaa.uniforms.tDiffuse.value = textures.colour;
+      fxaa.render(reference, writeTarget, readTarget, 0, false);
+      native.renderEffect({
+        kind: "effect",
+        source: session.native.color.colorTexture,
+        target: fxaaDestination,
+        effect: { kind: "fxaa", variant: "r187" },
+      });
+      const words = new Uint16Array(SIZE * SIZE * 4);
+      await reference.readRenderTargetPixelsAsync(
+        writeTarget,
+        0,
+        0,
+        SIZE,
+        SIZE,
+        words,
+      );
+      const drawn = Array.from(words, (word) =>
+        THREE.DataUtils.fromHalfFloat(word),
+      );
+      const actual = Array.from(
+        new Float32Array(await native.readPixels(fxaaDestination)),
+      );
+      fxaaResults.push({
+        id: row.id,
+        module: row.module,
+        uniform: row.uniform,
+        values: row.values,
+        settings: row.settings,
+        texels: FXAA_TEXELS.map(({ name, bx, by }) => {
+          const offset = 4 * (by * SIZE + bx);
+          return {
+            name,
+            bx,
+            by,
+            actual: actual.slice(offset, offset + 4),
+            reference: drawn.slice(offset, offset + 4),
+          };
+        }),
+      });
+    }
     let harnessTextures = referenceTextures(
       colourBytes,
       depthWords,
@@ -534,55 +572,7 @@ async function probe(gpu) {
         ),
       );
     }
-    const harnessPose = cameraPose();
-    await session.rerenderAtLookAt(
-      harnessPose.position,
-      TARGET,
-      harnessPose.quaternion,
-    );
-    readTarget.texture = textures.colour;
-    for (const row of FXAA_ROWS) {
-      fxaa.uniforms.tDiffuse.value = textures.colour;
-      fxaa.render(reference, writeTarget, readTarget, 0, false);
-      native.renderEffect({
-        kind: "effect",
-        source: session.native.color.colorTexture,
-        target: fxaaDestination,
-        effect: { kind: "fxaa", variant: "r187" },
-      });
-      const words = new Uint16Array(SIZE * SIZE * 4);
-      await reference.readRenderTargetPixelsAsync(
-        writeTarget,
-        0,
-        0,
-        SIZE,
-        SIZE,
-        words,
-      );
-      const drawn = Array.from(words, (word) =>
-        THREE.DataUtils.fromHalfFloat(word),
-      );
-      const actual = Array.from(
-        new Float32Array(await native.readPixels(fxaaDestination)),
-      );
-      rows.push({
-        id: row.id,
-        module: row.module,
-        uniform: row.uniform,
-        values: row.values,
-        settings: row.settings,
-        texels: FXAA_TEXELS.map(({ name, bx, by }) => {
-          const offset = 4 * (by * SIZE + bx);
-          return {
-            name,
-            bx,
-            by,
-            actual: actual.slice(offset, offset + 4),
-            reference: drawn.slice(offset, offset + 4),
-          };
-        }),
-      });
-    }
+    rows.push(...fxaaResults);
   } finally {
     ssr.dispose();
     fxaa.dispose();
