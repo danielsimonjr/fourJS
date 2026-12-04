@@ -2323,12 +2323,12 @@ export interface PolygonOptions<
  * });
  * ```
  *
- * Concave outlines are fine — that is what §52's tessellator is for. **Self-
- * intersecting ones are refused** at rebuild time with the tessellator's own
- * `RangeError`, because filling one needs a planar-subdivision pass that §52
- * stages rather than an approximation that quietly draws a shape the author did
- * not describe. The refusal surfaces on the read of `geometry`, not on the
- * write of `points`, since it is a property of the ring as a whole.
+ * Concave outlines are fine — that is what §52's tessellator is for. A **self-
+ * intersecting** ring is also fine now: the shape's geometry is built through
+ * `Path.fillRings`, which resolves a crossing contour into the regions its fill
+ * rule paints, so a pentagram draws (its centre pentagon filled under the
+ * default nonzero rule, cut out under even-odd). That resolution lives in
+ * `@fourjs/geometry`; this node simply receives simple polygons back.
  *
  * Holes belong to {@link PathShape}: a polygon is one ring by §50's own
  * wording, and a path expresses any number of them under either fill rule.

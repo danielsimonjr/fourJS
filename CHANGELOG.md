@@ -41,6 +41,57 @@ specification; until then, entries are grouped by date under **Unreleased**.
   the `TGALoader.js` loader-guide row now records the comparison, and the
   documented lower bound stays **815 of 819**.
 
+### 2026-12-04 — USDZ tangent morph offsets recorded as a documented non-goal (#1386)
+
+- `docs/R187-EXPORTERS.md` marks the USDZ row's tangent blend-shape offsets as
+  a documented non-goal, verified against the pinned three@0.187.0 sources:
+  `examples/jsm/exporters/USDZExporter.js` writes no blend shapes at all — its
+  mesh properties are `faceVertexCounts`, `faceVertexIndices`, `normals` and
+  `points` — and `examples/jsm/loaders/usd` (`USDAParser`, `USDComposer`,
+  `USDCParser`) defines no blend-shape tangent token, so no USD attribute was
+  invented. The same decision is recorded in the asset-interchange bullet of
+  `docs/R187-PARITY-STATUS.md`, and `TODO.md` drops the open "tangent morph
+  streams remain unsupported" wording. `packages/assets/src/gltf.ts` (import)
+  and `packages/geometry/src/glb-export.ts` (export) already handle morph
+  `TANGENT` streams and are untouched.
+- `packages/fourjs/tests/usdz-blend-shapes.test.ts` keeps the existing
+  `RangeError` "tangent offsets" guard unchanged, adds explicit position-only
+  and normal-only export round-trips, and adds a source pin that reads the
+  installed `node_modules/three/examples/jsm/exporters/USDZExporter.js` (and
+  the `loaders/usd` directory) and fails if a future three bump writes a
+  tangent blend-shape attribute. Ledger delta 0; no package behaviour changed.
+
+### 2026-12-04 — Screen-space occlusion and Poisson denoise shader add-ons
+
+- Add `createHemisphereAmbientOcclusionPass` to `@fourjs/render`: r187
+  `SSAOShader`'s tangent-frame hemisphere kernel. A constant view-space kernel
+  is reoriented by `mat3(tangent, bitangent, viewNormal)` from the sampled
+  normal and rotation tile, each sample is projected back to the screen, and a
+  sample counts when its linear-depth gap lies inside
+  `(minDistance, maxDistance)`. The output is the module's own
+  `vec4(vec3(1 - occlusion), 1)` visibility buffer, and `vec4(1)` on the clear
+  depth. `kernelRadius` is a view-space reach and the two thresholds are
+  absolute linear-depth gaps, so this is not an option on
+  `createAmbientOcclusionPass` (paired horizons) or
+  `createScalableObscurancePasses` (SAO's scaled spiral).
+- `createPoissonDenoisePass` accepts an optional red-channel `depthTexture`, so
+  a caller can sample a half-float window-depth copy in place of the source's
+  24-bit attachment — the same wiring `createBokehPass` and
+  `createDepthLimitedBlurPass` gained in #1409e-1 — and its `noise` option
+  accepts a render-target texture as well as a plain one.
+- Compare both modules per uniform against r187 on WebGL 2 and WebGPU over the
+  shared #1409e scene-input harness: four `SSAOShader` rows (`kernelRadius`
+  0.985/1.1918 at a fixed `minDistance`; `minDistance` 0.0005/0.012 at a fixed
+  radius, with an eight-entry constant kernel and a fixed 4×4 rotation tile)
+  and four `PoissonDenoiseShader` rows (`lumaPhi` 0.5/30; `depthPhi` 0.02/2,
+  with `SAMPLES` left at the module's 16 and `SAMPLE_VECTORS` injected from
+  the oracle's recorded disk). SSAO is bit-exact between the engines at every
+  gate and over the whole frame on both projects; Poisson rows use the same
+  half-float write-unit bound. Clear-depth fragments discard on both engines
+  (`ShaderGraph.coverage` matches r187 `PoissonDenoiseShader`'s `discard`), so
+  the destination clear colour survives. Ledger
+  delta 0 — crediting is #1409e-9's.
+
 ### 2026-12-04 — Volume node-material sampling graphs compared with r187 (#1404)
 
 - `packages/render` `ScalarVolume` gained an emission–absorption march
@@ -199,6 +250,57 @@ specification; until then, entries are grouped by date under **Unreleased**.
   cannot express the 5-periodic rotation field fourJS's GTAO computes
   procedurally). `packages/fourjs/tests/r187-shader-addons-e3.test.mjs` pins
   the packet scope. Ledger delta 0.
+
+### 2026-12-04 — Crossing and touching contours filled by their fill rule (#1413b, Part of #1413)
+
+- `@fourjs/geometry`'s `Path.fillRings` now answers §51's fill rules for a
+  contour whose edges **cross or touch**, instead of grouping it as one nesting
+  ring and letting the tessellator refuse the result. The painted set is still
+  measured in y-bands (event ordinates at vertices and proper crossings), then
+  adjacent painted tiles are dissolved into the fill rule's **maximal simple
+  outlines and holes**. A y-band quad is not a region: `extrudeGeometry` and
+  typeface extrusion build a side wall per ring edge, so tile output was an
+  internal wall. Non-crossing rings still take the nesting pass. A few
+  adversarial rings whose hole only touches the outline, which
+  `triangulatePolygon` refuses, fall back to the convex tiles of that same
+  fill so the area stays exact. A stitch-and-centroid-probe of painted-boundary
+  pieces over-counted extra faces and dropped skinny painted lobes against a
+  200-seed scanline oracle.
+- The bowtie `(0,0)-(1,1)-(0,1)-(1,0)` is **not** a fill-rule discriminator, and
+  the plan's original sentence said it was. Its lobes wind `+1` and `−1`;
+  neither rule reads the sign, so **both rules paint both lobes** and the total
+  area is `0.5` either way. The fixtures that do separate the rules:
+  - a **pentagram** drawn as one self-crossing contour, whose centre pentagon
+    winds twice — `1.122570` under nonzero (one 10-vertex decagon, no hole),
+    `0.775677` under even-odd (five tip triangles; they meet only at vertices,
+    so this is not one outer ring plus a pentagon hole), the difference being
+    the `0.346893` centre;
+  - two **overlapping same-direction squares** in one path — `7` under nonzero
+    (one staircase octagon) and `6` under even-odd (two L hexagons);
+  - the **opposite-direction** pair — `6` under both, two L hexagons, overlap empty.
+- Two squares sharing a vertex stay two regions. Two squares sharing an edge
+  cancel that edge and become one rectangle (total area `2` either way), so the
+  shared edge is not an internal wall.
+- r187 `ShapePath.toShapes` classifies each subpath by one interior sample and
+  does not split a self-crossing contour; `ExtrudeGeometry` ear-clips the raw
+  curves. A bowtie has shoelace zero and is dropped. fourJS reports the fill-rule
+  region as simple rings instead. That divergence is intentional.
+- Every area and interior point is asserted from the **triangulated output**;
+  the r187 anchors are `ShapeUtils.area` for the pieces and `ShapePath.toShapes`
+  for the nesting cases (r187 `triangulateShape` refuses a self-crossing
+  outline, so it is not the crossing reference). `tests/browser/path-bowtie.spec.ts`
+  (chromium/WebGL2) paints the pentagram under both rules and probes the centre
+  pixel — painted nonzero, clear even-odd — plus a tip and a gap.
+- The arrangement pass is skipped entirely when no two rings' bounds overlap and
+  every ring is convex, so a page of disjoint glyph outlines still costs what it
+  did before. The 200-vertex self-crossing star (step 97) fills in well under a
+  second under coverage; the bound in the test is 1 second, not a loosened
+  30 second ceiling. The 200-seed scanline oracle stays at tolerance `1e-6`.
+- `tests/determinism/golden/path.json`'s `fillRings` half moved as a deliberate
+  semantic change; the note in the golden file records why, and flattening,
+  subdivision, reversal and simplification still produce the same numbers.
+  `docs/AUDIT-120.md` is untouched (it updates in #1413d). Ledger delta **0** —
+  no `three/tsl` name is credited and `docs/parity-score.json` is unchanged.
 
 ### 2026-12-04 — `Path.offset` lands (#1413a, Part of #1413)
 

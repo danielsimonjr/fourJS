@@ -19,6 +19,7 @@ it("binds a standalone signal, depth and normal guides and follows camera and ta
   expect(first.source).toBe(source.colorTexture);
   if (first.effect.kind !== "graph") throw Error("Expected graph");
   expect(first.effect.sourceDepth).toBe(true);
+  expect(Number.isInteger(first.effect.graph.coverage)).toBe(true);
   expect(first.effect.uniforms!.texel).toEqual([1 / 16, 1 / 8]);
   const before = first.effect.uniforms!.inverse;
   camera.zoom = 2;
@@ -58,4 +59,71 @@ it("binds a standalone signal, depth and normal guides and follows camera and ta
   target.dispose();
   normals.dispose();
   signal.dispose();
+});
+
+it("keeps the attachment-bound default and accepts an explicit red-channel depth copy", () => {
+  const camera = new OrthographicCamera(),
+    source = new RenderTarget({ width: 16, height: 8, depthTexture: true }),
+    target = new RenderTarget({ width: 16, height: 8 }),
+    normals = new Texture({
+      width: 1,
+      height: 1,
+      data: Uint8Array.of(128, 128, 255, 255),
+    });
+  const options = { source, camera, normals, target };
+
+  // Without the option the effect binds the source's own depth attachment,
+  // exactly the pre-#1409e-4 shape: `sourceDepth: true`, no texture entry.
+  const plain = createPoissonDenoisePass(options);
+  if (plain.effect.kind !== "graph") throw Error("Expected graph");
+  expect(plain.effect.sourceDepth).toBe(true);
+  expect(plain.effect.textures).not.toHaveProperty("sourceDepth");
+
+  // With the option the copy replaces the attachment, and the attachment
+  // binding disappears — the two forms are mutually exclusive.
+  const depth = new Texture({ width: 16, height: 8 });
+  const copied = createPoissonDenoisePass({ ...options, depthTexture: depth });
+  if (copied.effect.kind !== "graph") throw Error("Expected graph");
+  expect(copied.effect.sourceDepth).toBeUndefined();
+  expect(copied.effect.textures).toMatchObject({ sourceDepth: depth });
+  expect(copied.effect.uniforms!.radius).toBe(4);
+  expect(copied.effect.uniforms!.phi).toEqual([5, 5, 5]);
+
+  // A render-target texture may now carry the rotation tile too — but like
+  // the signal, normal and depth guides, it must not alias the output target
+  // the pass writes while sampling it.
+  expect(() =>
+    createPoissonDenoisePass({ ...options, noise: target.colorTexture }),
+  ).toThrow();
+
+  source.dispose();
+  target.dispose();
+  normals.dispose();
+  depth.dispose();
+});
+
+it("accepts an explicit depth copy when the source has no depth attachment", () => {
+  const camera = new OrthographicCamera(),
+    source = new RenderTarget({ width: 16, height: 8 }),
+    target = new RenderTarget({ width: 16, height: 8 }),
+    normals = new Texture({
+      width: 1,
+      height: 1,
+      data: Uint8Array.of(128, 128, 255, 255),
+    });
+  const depth = new Texture({ width: 16, height: 8 });
+  const pass = createPoissonDenoisePass({
+    source,
+    camera,
+    normals,
+    target,
+    depthTexture: depth,
+  });
+  if (pass.effect.kind !== "graph") throw Error("Expected graph");
+  expect(pass.effect.sourceDepth).toBeUndefined();
+  expect(pass.effect.textures).toMatchObject({ sourceDepth: depth });
+  source.dispose();
+  target.dispose();
+  normals.dispose();
+  depth.dispose();
 });

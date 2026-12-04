@@ -16,7 +16,7 @@ export interface PoissonDenoiseOptions {
   readonly normals: Texture | RenderTargetTexture;
   readonly signal?: Texture | RenderTargetTexture;
   readonly target?: RenderTarget | null;
-  readonly noise?: Texture;
+  readonly noise?: Texture | RenderTargetTexture;
   readonly noiseChannel?: 0 | 1 | 2 | 3;
   readonly radius?: number;
   readonly samples?: number;
@@ -25,9 +25,31 @@ export interface PoissonDenoiseOptions {
   readonly lumaPhi?: number;
   readonly normalPhi?: number;
   readonly depthPhi?: number;
+  /**
+   * Optional red-channel window-depth texture sampled in place of the
+   * source's own depth attachment. r187 `PoissonDenoiseShader.getDepth` is
+   * `textureLod(tDepth, uv.xy, 0.0).r`, and the #1409e scene-input harness
+   * holds window depth in exactly that channel of a half-float copy, so
+   * passing it here makes both sides sample one depth image instead of the
+   * attachment's 24-bit fixed-point staircase.
+   */
+  readonly depthTexture?: Texture | RenderTargetTexture;
 }
 
-/** Filters linear RGB using luminance, view-space plane distance and encoded view normals. Preserves center alpha and clear-depth pixels. */
+/**
+ * Filters linear RGB using luminance, view-space plane distance and encoded
+ * view normals. Preserves centre alpha. Fragments whose window depth is the
+ * clear value, or whose packed view normal is the zero vector, **discard** —
+ * the destination texel is left unchanged — matching r187
+ * `PoissonDenoiseShader.js`:
+ *
+ * `if (depth == 1. || dot(viewNormal, viewNormal) == 0.) { discard; }`
+ *
+ * (`depth == 1.` is the forward-buffer spelling; this pass uses the `clear`
+ * uniform so a reversed attachment discards at 0). Writing the source colour
+ * there would be a different operator: r187's discard is destination-preserve,
+ * not source passthrough.
+ */
 export function createPoissonDenoisePass(
   options: PoissonDenoiseOptions,
 ): EffectRenderPass {
@@ -47,8 +69,10 @@ export function createPoissonDenoisePass(
     normalPhi = 5,
     depthPhi = 5,
   } = options;
+  const depthTexture = options.depthTexture;
   if (
-    !source.depthTexture ||
+    !(source.depthTexture || depthTexture) ||
+    source === target ||
     ![
       radius,
       samples,
@@ -75,8 +99,7 @@ export function createPoissonDenoisePass(
       "Expected sampleable scene depth and valid Poisson denoising parameters.",
     );
   if (
-    source === target ||
-    [signal, normals].some(
+    [signal, normals, depthTexture, noise].some(
       (t) => t && "renderTarget" in t && t.renderTarget === target,
     )
   )
@@ -143,11 +166,13 @@ export function createPoissonDenoisePass(
     sum = sum.add(c.multiply(w));
     total = total.add(w);
   }
-  b.output.color = b.vec4(
-    rgb.mix(sum.divide(total), occupied(center).multiply(small.step(n.dot(n)))),
-    base.swizzle("w"),
-  );
+  // r187 discards rather than writing. Coverage ≤ 0 is the graph equivalent
+  // (`ShaderGraph.coverage`): nonpositive fragments leave the destination.
+  const keep = occupied(center).multiply(small.step(n.dot(n)));
+  b.output.coverage = keep;
+  b.output.color = b.vec4(rgb.mix(sum.divide(total), keep), base.swizzle("w"));
   const m = new Matrix4();
+  const depthInput = depthTexture;
   const pass: EffectRenderPass = {
     kind: "effect",
     source: source.colorTexture,
@@ -155,8 +180,9 @@ export function createPoissonDenoisePass(
     effect: {
       kind: "graph",
       graph: b.graph(),
-      sourceDepth: true,
+      ...(depthInput ? {} : { sourceDepth: true as const }),
       textures: {
+        ...(depthInput ? { sourceDepth: depthInput } : {}),
         normals,
         ...(signal ? { signal } : {}),
         ...(noise ? { noise } : {}),
