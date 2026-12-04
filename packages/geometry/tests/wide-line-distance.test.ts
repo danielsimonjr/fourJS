@@ -8,6 +8,7 @@ const options = {
   viewportHeight: 100,
   width: 3,
   pathUvs: true,
+  cap: "butt" as const,
 };
 
 it("interpolates untransformed path distance at both depth clipping planes", () => {
