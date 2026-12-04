@@ -48,6 +48,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
   `packages/fourjs/tests/r187-shader-addons-e6.test.mjs`, and the parity ledger
   delta is 0 — crediting is #1409e-9's. `docs/R187-SHADER-ADDONS.md` and the
   shared scope test are untouched.
+
 ### 2026-12-04 — TGA decoder compared with r187 TGALoader (#1408c)
 
 - `packages/assets/tests/tga-r187.test.mjs` decodes the same bytes with the
