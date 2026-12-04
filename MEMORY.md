@@ -10,6 +10,23 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-04 — **Fill-pass complexity guards are counts, not clocks (#1516).**
+  `packages/geometry/tests/path-bowtie.test.ts` used wall-clock budgets for
+  `fillRings` (100 ms convex 2000-gon, 1 s 200-vertex star) and flaked on shared
+  CI runners at 110 ms (#1513) and 165 ms (#1515, #1516), passing on re-run. A
+  duration on a shared host measures the host; the property actually wanted was
+  _which loop runs_. `packages/geometry/src/fill-work.ts` is the internal probe
+  (`measureFillRingsWork`, counters including `points`, `vertexPairs`,
+  `retraceChecks`, `ringPairChecks`, `corners`, `pairChecks`, `predicates`,
+  `bandEdges`, `tileOps`), each tick one comparison against an `undefined`
+  module-level probe, **never exported from the barrel**. Convex rings assert
+  `pairChecks === 0` and `bandEdges === 0`; linear governed work scales ≤ 4.5×
+  from n to 4n; the star sets arrangement counters non-zero; concave sawtooth
+  pays > 10⁶ `pairChecks`. The old `concaveMs > convexMs * 3` is restated in
+  operations (whole-fill total still clears 3×). **#1509** widened budgets with
+  no root cause — do not reintroduce timing assertions. The repeated-vertex
+  pre-pass is Θ(n²) for every input, convex included; `benchmarks/fill-rings.mjs`
+  records wall-clock only.
 - 2026-12-04 — **#1407c closer (PR #1518):** `manifestPayloadBytes` is a
   byte-identical shortcut for the _same_ live rows only. Editing, adding, or
   removing a `manifest` row rebuilds canonical `MANI` text. `headerExtensionBytes`

@@ -25,24 +25,25 @@ node benchmarks/harness.mjs  # prints the suite index and how to run it
 the module loads. The whole suite takes about **77 s** on the recorded host, dominated by
 `physics-step.mjs` (~40 s) and `particles-100k.mjs` (~15 s).
 
-| script                                                                                        | what it measures                                                                | §86 row                                                                                   |
-| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| [`shader-uniform-block.mjs`](shader-uniform-block.mjs)                                        | RFC 0001: individual versus std140 upload calls and payload bytes               | instrumented calls, no GPU timing claim                                                   |
-| [`path-planning.mjs`](path-planning.mjs)                                                      | RFC 0007: A* on open and serpentine 65,536-node waypoint graphs                 | CPU planning; construction excluded                                                       |
-| [`text-shaping-init.mjs`](text-shaping-init.mjs)                                              | RFC 0008: explicit WASM initialization and warm real-font shaping               | CPU initialization and shaping; no rasterization claim                                    |
-| [`geometry-updates.mjs`](#geometry-updatesmjs--dynamic-webgl-geometry)                        | Geometry-cache GL call/object counts and CPU preparation, dirty/static controls | no GPU or FPS claim                                                                       |
-| [`math-ops.mjs`](#math-opsmjs--7b-math-throughput-and-allocation)                             | `Vector3`/`Quaternion`/`Matrix4` throughput **and per-operation allocation**    | none — the foundation the rows sit on                                                     |
-| [`scene-propagation.mjs`](#scene-propagationmjs--7-world-transform-resolution)                | `resolveWorldTransforms` over deep and wide trees, dirty and clean              | _idle scene_, for the scene graph                                                         |
-| [`physics-step.mjs`](#physics-stepmjs--86s-5-000-active-rigid-bodies)                         | Rapier 3D fixed step at 500–5 000 **active** bodies                             | **active rigid bodies: 5 000 simple bodies baseline**                                     |
-| [`animation-sampling.mjs`](#animation-samplingmjs--17-mixer-sampling)                         | `AnimationMixer.advance` over N instances of a 4-track clip                     | none — _animated glyphs_ is a text row, not a mixer row                                   |
-| [`particles-100k.mjs`](#particles-100kmjs--112s-particle-budget-wp-94-phase-9)                | 100 000 CPU particles under a 3-field §27 stack                                 | **CPU particles** (at 4× §86's 25 000 baseline, per §112)                                 |
-| [`ui-layout.mjs`](#ui-layoutmjs--86s-5-000-retained-ui-nodes-cpu-half)                        | `Panel.layout()` over 500–5 000 retained widgets, cold/incremental/warm         | **retained UI nodes: 5 000** — the layout-and-state half                                  |
-| [`text-layout.mjs`](#text-layoutmjs--86s-20-000-animated-glyphs-cpu-half)                     | `layoutText` and §49 `Text` geometry at 1 000–50 000 drawn glyphs per frame     | **animated glyphs: 20 000** — both CPU halves (R-28, 2026-08-13)                          |
-| [`text-layout.mjs`](#text-layoutmjs--86s-20-000-animated-glyphs-cpu-half)                     | `layoutText` at 1 000–50 000 drawn glyphs per frame                             | **animated glyphs: 20 000** — the layout half                                             |
-| [`render-batching.mjs`](#render-batchingmjs--86s-batched-sprites-and-shapes-preparation-half) | render-list build plus §65 batch assembly at 5 000–100 000 nodes                | **batched sprites: 100 000** and **simple batched shapes: 50 000** — the preparation half |
-| [`view-culling.mjs`](#view-cullingmjs--64s-per-view-lists-and-87s-frustum-cull)               | per-view list derivation and §87 culling at 10 000–100 000 nodes × 1–4 views    | none — §86 has no culling row; this measures a design decision                            |
-| [`skinning-resolve.mjs`](#skinning-resolvemjs--rfc-0003-bones-as-nodes-and-180-channels)      | 60-bone resolve vs Groups (×1 / ×10) and 180-channel controller vs mixer        | **none yet** — proposes a skinned-mesh row from the measurement                           |
-| [`pick-latency.mjs`](#pick-latencymjs--rfc-0005-id-pass-and-fence-vs-stall-pick)              | id-pass vs list (flagship-order + R-8) and fence-vs-stall pick                  | **none yet** — proposes the RFC 0005 §86 picking row                                      |
+| script                                                                                        | what it measures                                                                 | §86 row                                                                                   |
+| --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| [`shader-uniform-block.mjs`](shader-uniform-block.mjs)                                        | RFC 0001: individual versus std140 upload calls and payload bytes                | instrumented calls, no GPU timing claim                                                   |
+| [`path-planning.mjs`](path-planning.mjs)                                                      | RFC 0007: A* on open and serpentine 65,536-node waypoint graphs                  | CPU planning; construction excluded                                                       |
+| [`text-shaping-init.mjs`](text-shaping-init.mjs)                                              | RFC 0008: explicit WASM initialization and warm real-font shaping                | CPU initialization and shaping; no rasterization claim                                    |
+| [`geometry-updates.mjs`](#geometry-updatesmjs--dynamic-webgl-geometry)                        | Geometry-cache GL call/object counts and CPU preparation, dirty/static controls  | no GPU or FPS claim                                                                       |
+| [`math-ops.mjs`](#math-opsmjs--7b-math-throughput-and-allocation)                             | `Vector3`/`Quaternion`/`Matrix4` throughput **and per-operation allocation**     | none — the foundation the rows sit on                                                     |
+| [`scene-propagation.mjs`](#scene-propagationmjs--7-world-transform-resolution)                | `resolveWorldTransforms` over deep and wide trees, dirty and clean               | _idle scene_, for the scene graph                                                         |
+| [`physics-step.mjs`](#physics-stepmjs--86s-5-000-active-rigid-bodies)                         | Rapier 3D fixed step at 500–5 000 **active** bodies                              | **active rigid bodies: 5 000 simple bodies baseline**                                     |
+| [`animation-sampling.mjs`](#animation-samplingmjs--17-mixer-sampling)                         | `AnimationMixer.advance` over N instances of a 4-track clip                      | none — _animated glyphs_ is a text row, not a mixer row                                   |
+| [`particles-100k.mjs`](#particles-100kmjs--112s-particle-budget-wp-94-phase-9)                | 100 000 CPU particles under a 3-field §27 stack                                  | **CPU particles** (at 4× §86's 25 000 baseline, per §112)                                 |
+| [`ui-layout.mjs`](#ui-layoutmjs--86s-5-000-retained-ui-nodes-cpu-half)                        | `Panel.layout()` over 500–5 000 retained widgets, cold/incremental/warm          | **retained UI nodes: 5 000** — the layout-and-state half                                  |
+| [`text-layout.mjs`](#text-layoutmjs--86s-20-000-animated-glyphs-cpu-half)                     | `layoutText` and §49 `Text` geometry at 1 000–50 000 drawn glyphs per frame      | **animated glyphs: 20 000** — both CPU halves (R-28, 2026-08-13)                          |
+| [`text-layout.mjs`](#text-layoutmjs--86s-20-000-animated-glyphs-cpu-half)                     | `layoutText` at 1 000–50 000 drawn glyphs per frame                              | **animated glyphs: 20 000** — the layout half                                             |
+| [`render-batching.mjs`](#render-batchingmjs--86s-batched-sprites-and-shapes-preparation-half) | render-list build plus §65 batch assembly at 5 000–100 000 nodes                 | **batched sprites: 100 000** and **simple batched shapes: 50 000** — the preparation half |
+| [`view-culling.mjs`](#view-cullingmjs--64s-per-view-lists-and-87s-frustum-cull)               | per-view list derivation and §87 culling at 10 000–100 000 nodes × 1–4 views     | none — §86 has no culling row; this measures a design decision                            |
+| [`skinning-resolve.mjs`](#skinning-resolvemjs--rfc-0003-bones-as-nodes-and-180-channels)      | 60-bone resolve vs Groups (×1 / ×10) and 180-channel controller vs mixer         | **none yet** — proposes a skinned-mesh row from the measurement                           |
+| [`pick-latency.mjs`](#pick-latencymjs--rfc-0005-id-pass-and-fence-vs-stall-pick)              | id-pass vs list (flagship-order + R-8) and fence-vs-stall pick                   | **none yet** — proposes the RFC 0005 §86 picking row                                      |
+| [`fill-rings.mjs`](#fill-ringsmjs--51-pathfillrings-complexity-by-input-size)                 | `Path.fillRings` counts (crossing pairs, pre-pass vertex pairs) and cost by size | none — §86 has no path-fill row; the count columns are the result                         |
 
 Six §86 rows have honest headless numbers today — active rigid bodies, CPU particles, and
 the CPU halves of retained UI nodes, animated glyphs, batched sprites and batched shapes.
@@ -157,7 +158,7 @@ check before quoting anything above it.
 name: no configuration, no new dependency, no scheduling beyond a `for` loop.
 
 ```sh
-bun run bench                        # all eight, in SUITE order
+bun run bench                        # every registered benchmark, in SUITE order
 bun run bench ui-layout text-layout  # a subset, named by record or by filename
 bun run bench --list                 # what would run, and which record each writes
 ```
@@ -647,3 +648,40 @@ not a driver or GPU; they are **not FPS or GPU-time measurements**.
 regression: old and new versions are drawn into adjacent viewports before any
 readback, then compared pixel-for-pixel against independent fresh allocations.
 Resizing, index widening/narrowing and attribute add/remove are exercised.
+
+### `fill-rings.mjs` — §51 `Path.fillRings` complexity by input size
+
+```sh
+bun run build
+node benchmarks/fill-rings.mjs
+```
+
+Three input shapes are filled at 250, 500, 1 000, 2 000 and 4 000 vertices:
+
+| row       | input                                                         | path taken                          |
+| --------- | ------------------------------------------------------------- | ----------------------------------- |
+| `convex`  | a regular n-gon                                               | nesting pass; crossing scan skipped |
+| `concave` | a sawtooth star, radius alternating 10 and 5                  | crossing scan, Θ(n²)                |
+| `star`    | a regular n-gon visited in step-97 order (every edge crosses) | the y-band arrangement              |
+
+**The count columns are the result and the timing columns are context.** The
+`convex` row asserts `pairChecks === 0` — the convexity fast path, stated as a
+count — and the `concave` and `star` rows assert `pairChecks > 0`, so the zero
+cannot pass vacuously. Every millisecond in the record is recorded, never
+gated, like the rest of this directory.
+
+This script exists because the fill pass's only scaling guard used to be a
+wall-clock budget in `packages/geometry/tests/path-bowtie.test.ts`
+(`fillRings` on a convex 2000-gon "within 100 ms"), which flaked on shared CI
+runners (#1513, #1515, #1516) and measured the host rather than the algorithm.
+That unit test now asserts on counts through the internal `fill-work` probe —
+deterministic, integer, host-independent — and this benchmark carries the
+absolute cost and real scaling a clock is actually good for.
+
+**A recorded finding, not fixed here:** the `convex` row is quadratic in
+wall-clock on this host even though its crossing scan is skipped. The cause is
+the repeated-vertex pre-pass (`splitInputRingAtRepeatedVertices`), which
+compares every vertex pair before the convexity question is asked — its count
+is the `vertexPairs` column, and it is Θ(n²) for any input. That is a separate
+performance issue; this script records it so the next reader does not mistake
+the millisecond column for the fast path working.
