@@ -3634,20 +3634,9 @@ function scanlineTiles(
   const open: Span[] = [];
   const closeOpen = (y1: number): void => {
     for (const run of open) {
-      if (!(y1 > run.y0)) continue;
       const xL1 = xAt(run.left, y1);
       const xR1 = xAt(run.right, y1);
-      if ((run.xL0 - run.xR0) * (xL1 - xR1) < 0) {
-        const denom = xL1 - run.xL0 - (xR1 - run.xR0);
-        const yCross =
-          denom === 0
-            ? (run.y0 + y1) / 2
-            : run.y0 + ((run.xR0 - run.xL0) / denom) * (y1 - run.y0);
-        const t = (yCross - run.y0) / (y1 - run.y0);
-        const xCross = run.xL0 + t * (xL1 - run.xL0);
-        pushTile(segments, run.xL0, run.y0, run.xR0, run.y0, xCross, yCross);
-        pushTile(segments, xL1, y1, xCross, yCross, xR1, y1);
-      } else if (!solid) {
+      if (!solid) {
         spans.push({
           y0: run.y0,
           y1,
@@ -3665,7 +3654,6 @@ function scanlineTiles(
   for (let k = 0; k + 1 < bands.length; k += 1) {
     const yLow = bands[k];
     const yHigh = bands[k + 1];
-    if (!(yHigh > yLow)) continue;
     const y = (yLow + yHigh) / 2;
     let removed = false;
     if (endpointAt.has(yKey(yLow))) {
@@ -3871,7 +3859,7 @@ function emitSpanBoundary(
     pieces.sort((a, b) => Math.max(b.y0, b.y1) - Math.max(a.y0, a.y1));
     let run = pieces[0];
     const flush = (): void => {
-      if (run === undefined || Math.abs(run.y0 - run.y1) <= snap) return;
+      if (Math.abs(run.y0 - run.y1) <= snap) return;
       out.push({ x1: run.x0, y1: run.y0, x2: run.x1, y2: run.y1, tile });
       tile += 1;
     };
@@ -3907,7 +3895,6 @@ function emitSpanBoundary(
     if (list === undefined) return [];
     const ranges: [number, number][] = [];
     for (const span of list) {
-      if ((atLow ? span.y0 : span.y1) !== y) continue;
       const a = atLow ? span.xL0 : span.xL1;
       const b = atLow ? span.xR0 : span.xR1;
       const lo = a < b ? a : b;
@@ -3938,7 +3925,6 @@ function emitSpanBoundary(
           pieces = next;
         }
         for (const [lo, hi] of pieces) {
-          if (hi - lo <= snap) continue;
           out.push(
             leftToRight
               ? { x1: lo, y1: y, x2: hi, y2: y, tile }
@@ -4134,8 +4120,7 @@ function dissolvePaintedTiles(
         let steps = 0;
         while (current !== start && steps < guard) {
           cycle.push(current);
-          const next = takeNextEdge(prev, current, outgoing, verts);
-          if (next === undefined) break;
+          const next = takeNextEdge(prev, current, outgoing, verts) as number;
           prev = current;
           current = next;
           steps += 1;
@@ -4295,27 +4280,48 @@ function takeNextEdge(
   const options = outgoing.get(at);
   if (options === undefined || options.length === 0) return undefined;
   if (options.length === 1) return options.pop();
-  const back = Math.atan2(
-    verts[previous].y - verts[at].y,
-    verts[previous].x - verts[at].x,
-  );
+  const bx = verts[previous].x - verts[at].x;
+  const by = verts[previous].y - verts[at].y;
   let best = 0;
-  let bestDelta = Infinity;
-  for (let i = 0; i < options.length; i += 1) {
-    const to = options[i];
-    const angle = Math.atan2(
-      verts[to].y - verts[at].y,
-      verts[to].x - verts[at].x,
-    );
-    let delta = back - angle;
-    delta %= Math.PI * 2;
-    if (delta <= 0) delta += Math.PI * 2;
-    if (delta < bestDelta) {
-      bestDelta = delta;
+  for (let i = 1; i < options.length; i += 1) {
+    if (
+      smallerClockwiseTurn(
+        bx,
+        by,
+        verts[options[i]].x - verts[at].x,
+        verts[options[i]].y - verts[at].y,
+        verts[options[best]].x - verts[at].x,
+        verts[options[best]].y - verts[at].y,
+      )
+    ) {
       best = i;
     }
   }
   return options.splice(best, 1)[0];
+}
+
+/**
+ * Whether `v` turns clockwise off `back` by a smaller positive angle than `w`.
+ * `+`, `-` and `*` only, so the choice does not depend on `Math.atan2` (§33).
+ */
+function smallerClockwiseTurn(
+  bx: number,
+  by: number,
+  vx: number,
+  vy: number,
+  wx: number,
+  wy: number,
+): boolean {
+  const vDot = vx * bx + vy * by;
+  const vCross = bx * vy - by * vx;
+  const wDot = wx * bx + wy * by;
+  const wCross = bx * wy - by * wx;
+  const rank = (cross: number, dot: number): number =>
+    cross < 0 ? 0 : cross > 0 ? 2 : dot < 0 ? 1 : 3;
+  const vRank = rank(vCross, vDot);
+  const wRank = rank(wCross, wDot);
+  if (vRank !== wRank) return vRank < wRank;
+  return vDot * wCross - vCross * wDot < 0;
 }
 
 /** A point strictly inside a simple ring: midpoint of the first ray span. */
