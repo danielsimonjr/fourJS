@@ -1,5 +1,5 @@
-/** Bounded scalar raymarch with four subvoxel refinements per candidate. */
-export const scalarVolumeWgsl = `@group(0) @binding(0) var<uniform> p:array<vec4f,9>;
+/** Bounded scalar raymarch with four subvoxel refinements per candidate, plus an emission–absorption march. */
+export const scalarVolumeWgsl = `@group(0) @binding(0) var<uniform> p:array<vec4f,11>;
 @group(0) @binding(1) var scalarData:texture_3d<f32>;
 @group(0) @binding(2) var scalarSampler:sampler;
 @group(0) @binding(3) var colorMap:texture_2d<f32>;
@@ -26,6 +26,27 @@ fn march(uv:vec2f,depth:ptr<function,f32>)->vec4f {
  if(exitAt<0.0 || exitAt<=entry || (far.w>0.0 && exitAt*far.w>dot(far.xyz-origin*far.w,dir))){return vec4f(0.0);}
  let exitPoint=vec4f(origin+exitAt*dir,1.0);
  *depth=0.5*(dot(p[6],exitPoint)/dot(p[7],exitPoint)+1.0);
+ if(p[4].w==2.0){
+  // Emission-absorption march over the camera-to-exit ray, matching r187's VolumetricLightingModel:
+  // each sample's tinted density attenuates the accumulated radiance and adds emission per unit length.
+  let count=i32(p[8].y);
+  let back=dot(origin-p[10].xyz,dir);
+  let delta=(exitAt-entry+back)/f32(count);
+  let worldStep=delta*p[8].z;
+  let texel=dir*(delta/size);
+  var walk=(origin+dir*exitAt)/size;
+  var outgoing=vec3f(0.0);
+  for(var j=0;j<887;j++){
+   if(j>=count){break;}
+   let pos=walk*size;
+   // A half-texel slack keeps boundary samples that clamped sampling still covers inside the medium.
+   let inside=f32(pos.x>=-0.501 && pos.x<=size.x-0.499 && pos.y>=-0.501 && pos.y<=size.y-0.499 && pos.z>=-0.501 && pos.z<=size.z-0.499);
+   let density=p[9].xyz*(sampleScalar(walk)*inside);
+   outgoing=outgoing*exp(-density*worldStep)+density*worldStep;
+   walk-=texel;
+  }
+  return vec4f(outgoing,1.0);
+ }
  var count=i32(floor(exitAt-entry+0.5));
  if(count<1){return vec4f(0.0);}
  var step=dir*((exitAt-entry)/f32(count))/size;

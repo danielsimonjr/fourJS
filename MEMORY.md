@@ -10,6 +10,39 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-04 — #1404 (volume node materials, ledger delta 0). The native
+  scalar-volume pass marches its emission–absorption mode over the
+  **camera-to-exit ray**, not the near-plane clip origin: the packed uniform
+  block now carries the camera position in voxel space (p[10]) and the
+  emission branch rebases `span = exitAt − entry + back` with
+  `back = dot(origin − camObj, dir)`. This matters because r187's
+  `VolumetricLightingModel` always marches cameraPosition→fragment — the
+  step grid aligns with the native march only when both span the same segment.
+  With the camera on the box's entry-face plane both engines sample
+  camera + i·(camera−exit)/steps and the sums agree; r187's front-to-back
+  versus back-to-front branch depends on the camera sitting within twice the
+  mesh's `modelRadius`, and the two branches weight samples differently for
+  varying density, so pin the compared geometry instead of relying on the
+  branch. r187's volumetric density is `0.01 · lightColor ·
+scatteringNode` (a decay-0 point light has attenuation exactly 1), so an
+  intensity-50 white light reproduces the native grey density 0.5 and
+  intensity 100 with a `vec3(1,0,0)·0.5` graph reproduces the red one. The
+  r187 material renders nothing at all without a qualifying light
+  (`distance !== undefined`) — `DirectionalLight` is ignored by its
+  `direct()`.
+  `scalarVolumeParameters` rejects emission `scattering` unless it is
+  array-like with exactly three finite numbers, and rejects a sheared
+  `matrixWorld` even when column lengths match: the emission shader carries
+  one voxel world-scale scalar, so the matrix must be a uniform-scale similarity
+  (same orthogonality test as sculpt picking).
+- 2026-12-04 — #1404 closer: r187 `VolumetricLightingModel` marches
+  camera→fragment in world space (`stepSize = length(endPos − startPos) /
+steps`, samples at `startPos + rayDir * distTravelled`). That handles a
+  sheared or non-uniformly scaled mesh. fourJS emission uses one scalar
+  `worldStep = delta * p[8].z`, so the similarity refusal stays. General
+  affine is [#1508](https://github.com/danielsimonjr/fourJS/issues/1508),
+  not this packet: the comparison is a uniformly scaled unit box and the
+  challenger tests pin the refusal. Ledger still **815 of 819**.
 - 2026-12-04 — **#1407b `.four` binary writer.** `encodeFourBinaryPackage`
   lives in `packages/serialization/src/four-binary-writer.ts` and is the only
   thing that emits a package; the layout is still `docs/guides/four-binary.md`
