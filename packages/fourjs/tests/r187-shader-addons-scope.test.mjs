@@ -64,6 +64,41 @@ const REST_A_FAMILY = [
   "VignetteShader",
 ];
 
+/** The screen-space and output family #1409d-b owns. */
+const REST_B_FAMILY = [
+  "FocusShader",
+  "FreiChenShader",
+  "SobelOperatorShader",
+  "NormalMapShader",
+  "TriangleBlurShader",
+  "ACESFilmicToneMappingShader",
+  "OutputShader",
+];
+
+/**
+ * The seventeen modules #1409d-b does not draw, each keeping its merged
+ * dedicated fixture. A row for one of these must not cite the rest-b page.
+ */
+const SCENE_FAMILY = [
+  "BokehShader",
+  "BokehShader2",
+  "DOFMipMapShader",
+  "DepthLimitedBlurShader",
+  "FXAAShader",
+  "GTAOShader",
+  "HalftoneShader",
+  "PoissonDenoiseShader",
+  "SAOShader",
+  "SMAAShader",
+  "SSAOShader",
+  "SSRShader",
+  "SubsurfaceScatteringShader",
+  "ToonShader",
+  "VelocityShader",
+  "VolumeShader",
+  "WaterRefractionShader",
+];
+
 /** `[Module](url) ... | Regression cell |` -> `{ name, regression }`. */
 function parseRow(line) {
   const name = /^\| \[(\w+)\]/.exec(line)?.[1];
@@ -179,6 +214,55 @@ it("has a credited rest-a page that names each screen-space module it is cited f
     expect(source, `${name} is imported by the page`).toContain(name);
 });
 
+it("gives every rest-b module exactly one row pointing at the rest-b page", () => {
+  for (const name of REST_B_FAMILY) {
+    const matching = parsed.filter((row) => row.name === name);
+    expect(matching.length, `${name} has exactly one row`).toBe(1);
+    expect(
+      matching[0].regression,
+      `${name} cites the rest-b comparison`,
+    ).toContain("addon-rest-b-page.mjs");
+  }
+});
+
+it("does not let the rest-b page stand in for any other module", () => {
+  const restB = new Set(REST_B_FAMILY);
+  const outsiders = parsed.filter(
+    (row) =>
+      !restB.has(row.name) && row.regression.includes("addon-rest-b-page.mjs"),
+  );
+  expect(
+    outsiders.map((row) => row.name),
+    "only the rest-b family points at addon-rest-b-page.mjs",
+  ).toEqual([]);
+});
+
+it("keeps every undrawn scene-simulation module on its merged fixture", () => {
+  for (const name of SCENE_FAMILY) {
+    const row = parsed.find((candidate) => candidate.name === name);
+    expect(row, `${name} has a row`).toBeDefined();
+    expect(
+      row.regression,
+      `${name} keeps a dedicated merged fixture, not the rest-b page`,
+    ).not.toContain("addon-rest-b-page.mjs");
+    expect(row.regression, `${name} cites a fixture`).toMatch(/\.(ts|mjs)/);
+  }
+  // Fifty-two rows: thirty-one per-uniform add-on pages, four no-uniform notes,
+  // seventeen scene-simulation fixtures.
+  expect(REST_B_FAMILY.length + SCENE_FAMILY.length).toBe(24);
+});
+
+it("has a credited rest-b page that names each module it is cited for", () => {
+  const page = read("tests/browser/fixtures/addon-rest-b-page.mjs");
+  for (const name of REST_B_FAMILY) {
+    // `OutputShader` and `ACESFilmicToneMappingShader` are driven through
+    // three's `OutputPass` and `ACESFilmicToneMappingShader` passes; the rest
+    // are imported by name from the addons directory.
+    const imported = name === "OutputShader" ? "OutputPass" : name;
+    expect(page, `${name} is imported by the page`).toContain(imported);
+  }
+});
+
 it("still covers every shader module in the pinned r187 package", () => {
   const installed = readdirSync(
     new URL(
@@ -194,4 +278,36 @@ it("still covers every shader module in the pinned r187 package", () => {
     expect(names.has(file.replace(/\.js$/, "")), `${file} has a row`).toBe(
       true,
     );
+});
+
+it("documents NormalMapShader.scale as unread against the pinned r187 source", () => {
+  // The rest-b table says `NormalMapShader.scale` is declared by the module
+  // but never read by the r187 fragment, so no row is drawn for it. Pin that
+  // against the installed source: if a three.js revision started reading
+  // `scale` (or stopped declaring it), the documented "unread" note — and the
+  // decision not to draw a row that would be constant by construction — has
+  // to be revisited, and this fails until it is.
+  const source = read(
+    "node_modules/three/examples/jsm/shaders/NormalMapShader.js",
+  );
+  const fragment = /fragmentShader:[^`]*`([^`]*)`/.exec(source)?.[1] ?? "";
+  expect(fragment, "the fragment source was found").not.toBe("");
+  expect(fragment, "the r187 fragment reads height").toContain("height");
+  expect(fragment, "the r187 fragment reads resolution").toContain(
+    "resolution",
+  );
+  expect(
+    /\bscale\b/.test(fragment),
+    "the r187 fragment never reads scale",
+  ).toBe(false);
+  expect(source, "the module still declares the scale uniform").toContain(
+    "'scale'",
+  );
+  const line = doc
+    .split("\n")
+    .find((candidate) => candidate.startsWith("| [NormalMapShader]"));
+  expect(line, "NormalMapShader has a table row").toBeDefined();
+  expect(line, "the table documents the unread scale uniform").toContain(
+    "scale",
+  );
 });
