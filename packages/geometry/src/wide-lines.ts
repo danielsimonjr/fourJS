@@ -1,6 +1,11 @@
 import { Vector4, type DepthRange, type Matrix4 } from "@fourjs/math";
 import { BufferGeometry } from "./buffer-geometry.js";
 import type { Point3D } from "./primitives-3d.js";
+import {
+  WIDE_LINE_ROUND_CAP_SEGMENTS,
+  defaultWideLineCap,
+  type WideLineCap,
+} from "./wide-line-caps.js";
 
 /** Pixel dimensions and local-to-clip projection for a wide-line mesh. */
 export interface WideLineOptions {
@@ -17,6 +22,8 @@ export interface WideLineOptions {
   readonly pathUvs?: boolean;
   /** Maximum miter length in half-widths before switching to a bevel. Defaults to four. */
   readonly miterLimit?: number;
+  /** Defaults to round on solid polylines and butt when only pairs are drawn. */
+  readonly cap?: WideLineCap;
 }
 type Offset = readonly [number, number];
 interface Edge {
@@ -32,8 +39,10 @@ interface Edge {
 }
 
 /** Expands a 3D polyline into local-space triangles with constant pixel width.
- * Rebuild after camera, world-transform or viewport changes. The mesh has butt ends,
- * bounded miter joins and exact near/far clipping before the perspective divide.
+ * Rebuild after camera, world-transform or viewport changes. Round endcaps tessellate
+ * the same outward semicircle r187 draws through its screen-space line discard;
+ * butt ends stop at the segment endpoint. Bounded miter joins and exact near/far
+ * clipping run before the perspective divide.
  */
 export function wideLineGeometry(
   points: readonly Point3D[],
@@ -48,6 +57,7 @@ export function wideLineGeometry(
     segments = false,
     closed = false,
     miterLimit = 4,
+    cap = defaultWideLineCap(segments),
   } = options;
   if (
     ![w, h, width, miterLimit].every((n) => Number.isFinite(n) && n > 0) ||
@@ -65,7 +75,8 @@ export function wideLineGeometry(
     clipFromLocal.determinant() === 0
   )
     throw new RangeError("Wide lines require an invertible finite projection.");
-  const inverse = clipFromLocal.clone().invert();
+  const inverse = clipFromLocal.clone().invert(),
+    negativeDeterminant = clipFromLocal.determinant() < 0;
   const projected: Vector4[] = [];
   const distances: number[] | undefined = options.pathUvs ? [] : undefined;
   let distance = 0;
@@ -167,6 +178,70 @@ export function wideLineGeometry(
     uvs?.push(along, 0.5 * (side + 1));
     positions.push(local.x / local.w, local.y / local.w, local.z / local.w);
   }
+  function vertexAt(
+    p: Vector4,
+    off: Offset,
+    side: number,
+    alongDistance: number,
+    across: number,
+  ) {
+    local
+      .set(
+        p.x + (off[0] * side * width * p.w) / w,
+        p.y + (off[1] * side * width * p.w) / h,
+        p.z,
+        p.w,
+      )
+      .applyMatrix4(inverse);
+    return [local.x / local.w, local.y / local.w, local.z / local.w] as const;
+  }
+  function pushCapTriangle(
+    a: readonly [number, number, number],
+    b: readonly [number, number, number],
+    c: readonly [number, number, number],
+    uvA: readonly [number, number],
+    uvB: readonly [number, number],
+    uvC: readonly [number, number],
+  ) {
+    const verts = negativeDeterminant ? [a, b, c] : [a, c, b];
+    const uvs3 = negativeDeterminant ? [uvA, uvB, uvC] : [uvA, uvC, uvB];
+    for (let i = 0; i < 3; i++) {
+      positions.push(verts[i]![0], verts[i]![1], verts[i]![2]);
+      uvs?.push(uvs3[i]![0], uvs3[i]![1]);
+    }
+  }
+  function appendRoundCap(
+    p: Vector4,
+    along: Offset,
+    perp: Offset,
+    outward: 1 | -1,
+    alongDistance: number,
+  ) {
+    const arcSteps = WIDE_LINE_ROUND_CAP_SEGMENTS / 2;
+    const centerUv: [number, number] = [alongDistance, 0.5];
+    const center = vertexAt(p, [0, 0], 0, alongDistance, centerUv[1]);
+    const arc: (readonly [number, number, number])[] = [];
+    const arcUv: (readonly [number, number])[] = [];
+    for (let i = 0; i <= arcSteps; i++) {
+      const t = (i / arcSteps) * Math.PI - Math.PI / 2;
+      const off: Offset = [
+        along[0] * outward * Math.cos(t) + perp[0] * Math.sin(t),
+        along[1] * outward * Math.cos(t) + perp[1] * Math.sin(t),
+      ];
+      const across = 0.5 + 0.5 * Math.sin(t);
+      arc.push(vertexAt(p, off, 1, alongDistance, across));
+      arcUv.push([alongDistance, across]);
+    }
+    for (let i = 0; i < arcSteps; i++)
+      pushCapTriangle(
+        center,
+        arc[i]!,
+        arc[i + 1]!,
+        centerUv,
+        arcUv[i]!,
+        arcUv[i + 1]!,
+      );
+  }
   if (!segments) {
     const count =
       closed && projected.length > 2 ? edges.length : edges.length - 1;
@@ -203,16 +278,36 @@ export function wideLineGeometry(
       }
     }
   }
-  for (const edge of edges) {
-    if (!edge) continue;
-    const { a, b, startOffset: s, endOffset: e } = edge;
+  const firstEdge = edges.findIndex((edge) => edge !== null);
+  const lastEdge =
+    edges.length - 1 - [...edges].reverse().findIndex((edge) => edge !== null);
+  edges.forEach((edge, index) => {
+    if (!edge) return;
+    const { a, b, startOffset: s, endOffset: e, normal } = edge;
+    const dx = (b.x / b.w - a.x / a.w) * w,
+      dy = (b.y / b.w - a.y / a.w) * h;
+    const len = Math.hypot(dx, dy);
+    const along: Offset = len === 0 ? [1, 0] : [dx / len, dy / len];
+    const perp = normal;
     vertex(a, s, 1, edge.startDistance);
     vertex(a, s, -1, edge.startDistance);
     vertex(b, e, 1, edge.endDistance);
     vertex(b, e, 1, edge.endDistance);
     vertex(a, s, -1, edge.startDistance);
     vertex(b, e, -1, edge.endDistance);
-  }
+    if (cap === "round") {
+      const drawStartCap =
+        (!segments && index === firstEdge) || segments
+          ? !edge.clippedStart
+          : false;
+      const drawEndCap =
+        (!segments && index === lastEdge) || segments
+          ? !edge.clippedEnd
+          : false;
+      if (drawStartCap) appendRoundCap(a, along, perp, -1, edge.startDistance);
+      if (drawEndCap) appendRoundCap(b, along, perp, 1, edge.endDistance);
+    }
+  });
   return new BufferGeometry({
     positions: new Float32Array(positions),
     ...(uvs && { uvs: Float32Array.from(uvs) }),

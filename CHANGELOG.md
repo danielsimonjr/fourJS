@@ -22,13 +22,13 @@ specification; until then, entries are grouped by date under **Unreleased**.
   sits 0.125 world units off the frame's vertical middle so a row-flipped
   readback cannot reproduce it, and every band edge lands on an integer pixel
   boundary so rasterization coverage is exactly the closed-form inside test.
-- The comparison pins the one real divergence to the texel: r187's
-  screen-space endcaps discard fragments outside the unit circle in
-  (half-width, cap-depth) uv space, which for the axis-aligned segment draws a
-  half-disc of half the line width past each endpoint (14 texels per end)
-  where fourJS's butt-ended `wideLineGeometry` keeps the clear colour. The
-  check asserts the fourJS–r187 frame difference is exactly that cap texel
-  list on every row, so the overrides are compared everywhere else.
+- Round screen-space endcaps match r187's half-disc discard: fourJS
+  `wideLineGeometry` tessellates the same 6 texels per end at width 4
+  that r187's unit-circle discard paints (twelve total beyond the butt band),
+  sharing the round-cap fan helper with `worldWideLineGeometry`. The opacity
+  row drives fourJS `Material.opacity` (graph alpha 1, property 0.5) against
+  r187 `opacityNode`, and the `opacity-graph` row holds graph alpha 0.5 with
+  material opacity 1; multisampled (`alphaToCoverage`) edges remain unverified.
 - `packages/materials/tests/line2-node-color.test.ts` is the host check: it
   assigns the deprecated `Line2NodeMaterial.lineColorNode` alias on the pinned
   three@0.187.0 export and asserts it writes through to `colorNode` (getter

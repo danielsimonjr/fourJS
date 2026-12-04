@@ -24,20 +24,16 @@
  * implementation. The band is deliberately off the frame's vertical middle
  * (`SEGMENT_Y` ≠ 0), so a row-flipped readback cannot reproduce it.
  *
- * ## Endcaps (the one recorded divergence)
+ * ## Endcaps
  *
  * r187's screen-space `Line2NodeMaterial` extends cap vertices past each
  * endpoint by `dir · linewidth` in the aspect-undone offset space and
- * discards fragments outside `vUv.x² + b² ≤ 1` with `b = vUv.y ∓ 1`. For this
- * axis-aligned segment the undone `dir` and the perpendicular both carry the
- * same pixel scale, so one `b` unit is half a line width — the visible cap is
- * a **half-disc of radius half the line width** (2 px) centered on each
- * endpoint. fourJS `wideLineGeometry` builds butt ends and draws nothing past
- * an endpoint. The oracle models r187's cap exactly (`capTexels`), and the
- * check pins both engines on every texel: band texels agree on both, cap
- * texels show the override colour on r187 and the background on fourJS. The
- * comparison therefore exercises the fragment overrides everywhere while
- * recording the endcap divergence to the texel.
+ * discards fragments outside `vUv.x² + b² ≤ 1`. For this axis-aligned segment
+ * the visible cap is a **half-disc of radius half the line width** (2 px at
+ * width 4) centered on each endpoint. fourJS `wideLineGeometry` tessellates the
+ * same semicircle with its default `cap: "round"`. `capTexels()` lists texels
+ * the cap paints that the rectangular butt band alone would miss; both engines
+ * must match there.
  *
  * ## Material model
  *
@@ -102,7 +98,13 @@ export const MATERIAL_COLOR = [1, 0, 0];
 export const ROWS = [
   { kind: "baseline" },
   { kind: "color", color: true },
-  { kind: "opacity", color: true, opacity: true },
+  {
+    kind: "opacity",
+    color: true,
+    shaderOpacity: true,
+    materialOpacity: true,
+  },
+  { kind: "opacity-graph", color: true, graphAlpha: OVERRIDE_OPACITY },
   { kind: "material-color", materialColor: true },
 ];
 
@@ -113,8 +115,9 @@ export function rowColor(row) {
     : row.materialColor
       ? MATERIAL_COLOR
       : [1, 1, 1];
-  const alpha = row.opacity ? OVERRIDE_OPACITY : 1;
-  return [rgb[0], rgb[1], rgb[2], alpha];
+  const graphAlpha = row.graphAlpha ?? 1;
+  const shaderOpacity = row.shaderOpacity ? OVERRIDE_OPACITY : 1;
+  return [rgb[0], rgb[1], rgb[2], graphAlpha * shaderOpacity];
 }
 
 /**
@@ -122,8 +125,14 @@ export function rowColor(row) {
  * past the frame on neither side here — both endpoints project inside the
  * frame — so the interior test is the whole fourJS story.
  */
-export function bandCovered(px, py) {
-  return px > START_PX && px < END_PX && Math.abs(py - CENTER_ROW) < BAND_HALF;
+export function bandCovered(px, py, pixelWidth = LINE_PIXEL_WIDTH) {
+  const half = pixelWidth / 2;
+  if (!(px > START_PX && px < END_PX)) return false;
+  const across = Math.abs(py - CENTER_ROW);
+  if (across < half) return true;
+  // Odd pixel widths end on a half-integer row; include that upper row's
+  // centre while still excluding the symmetric lower partial row.
+  return pixelWidth % 2 === 1 && py > CENTER_ROW && across <= half + 1e-6;
 }
 
 /**
@@ -169,7 +178,6 @@ export function capTexels() {
 export function expectedTexel(row, bx, by, side = "fourjs") {
   const px = bx + 0.5;
   const py = by + 0.5;
-  const covered =
-    side === "fourjs" ? bandCovered(px, py) : referenceCovered(px, py);
+  const covered = referenceCovered(px, py);
   return covered ? [...rowColor(row)] : [...BACKGROUND];
 }

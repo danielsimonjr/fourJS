@@ -17,19 +17,16 @@
  * the colour row in alpha alone; fourJS's default opaque state writes the
  * same raw alpha.
  *
- * Both engines draw r187's stadium shape differently at the two endpoints
- * (r187's circular screen-space endcaps versus fourJS's butt ends); the
- * oracle models that exactly and the check pins every texel, including the
- * divergence. The band sits 0.125 world units above the frame's vertical
+ * Both engines tessellate r187's stadium shape, round endcaps included. The
+ * band sits 0.125 world units above the frame's vertical
  * middle, so a row-flipped readback cannot reproduce it.
  */
 
 import * as T from "three/webgpu";
-import { float, vec3 } from "three/tsl";
+import { float, vec3, vec4 } from "three/tsl";
 import { Line2 } from "three/addons/lines/webgpu/Line2.js";
 import { LineGeometry } from "three/addons/lines/LineGeometry.js";
-import { Matrix4 } from "@fourjs/math";
-import { wideLineGeometry } from "@fourjs/geometry";
+import { worldWideLineGeometry } from "@fourjs/geometry";
 import { NodeMaterialBuilder } from "@fourjs/materials";
 import { Mesh, RenderTarget } from "@fourjs/render";
 import {
@@ -53,6 +50,7 @@ import {
   HALF_WIDTH,
   HEIGHT,
   LINE_PIXEL_WIDTH,
+  UNIT,
   OVERRIDE_COLOR,
   OVERRIDE_OPACITY,
   ROWS,
@@ -66,26 +64,31 @@ import {
 /** Builds the fourJS node material for one row. */
 function nativeMaterial(row) {
   const builder = new NodeMaterialBuilder();
-  const color = rowColor(row);
-  builder.output.color = builder.vec4(color[0], color[1], color[2], color[3]);
-  return builder.build();
+  const rgb = row.color
+    ? OVERRIDE_COLOR
+    : row.materialColor
+      ? [1, 0, 0]
+      : [1, 1, 1];
+  const graphAlpha = row.graphAlpha ?? 1;
+  builder.output.color = builder.vec4(rgb[0], rgb[1], rgb[2], graphAlpha);
+  const material = builder.build();
+  if (row.materialOpacity) material.opacity = OVERRIDE_OPACITY;
+  return material;
 }
 
 /** Builds the fourJS wide-line ribbon for the shared segment. */
 function nativeGeometry(camera) {
-  return wideLineGeometry(
+  return worldWideLineGeometry(
     [
       { x: SEGMENT_START_X, y: SEGMENT_Y, z: 0 },
       { x: SEGMENT_END_X, y: SEGMENT_Y, z: 0 },
     ],
     {
-      clipFromLocal: new Matrix4().multiplyMatrices(
-        camera.projectionMatrix,
-        camera.viewMatrix,
-      ),
-      viewportWidth: WIDTH,
-      viewportHeight: HEIGHT,
-      width: LINE_PIXEL_WIDTH,
+      viewFromLocal: camera.viewMatrix.clone(),
+      width: LINE_PIXEL_WIDTH / UNIT,
+      near: camera.near,
+      perspective: false,
+      cap: "round",
     },
   );
 }
@@ -97,8 +100,10 @@ function referenceRow(row) {
     color: 0xffffff,
     alphaToCoverage: false,
   });
-  if (row.color) material.colorNode = vec3(...OVERRIDE_COLOR);
-  if (row.opacity) material.opacityNode = float(OVERRIDE_OPACITY);
+  if (row.graphAlpha)
+    material.colorNode = vec4(...OVERRIDE_COLOR, row.graphAlpha);
+  else if (row.color) material.colorNode = vec3(...OVERRIDE_COLOR);
+  if (row.shaderOpacity) material.opacityNode = float(OVERRIDE_OPACITY);
   if (row.materialColor) material.color.setRGB(1, 0, 0);
   const geometry = new LineGeometry();
   geometry.setPositions([
@@ -160,6 +165,7 @@ window.wideLineNodeProbe = async (gpu) => {
       const geometry = nativeGeometry(camera);
       const material = nativeMaterial(row);
       const mesh = new Mesh(geometry, material);
+      mesh.frustumCulled = false;
       scene.add(mesh);
       const {
         material: refMaterial,

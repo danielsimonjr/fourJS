@@ -5,7 +5,6 @@ import {
   HEIGHT,
   ROWS,
   WIDTH,
-  capTexels,
   expectedTexel,
   type WideLineRow,
 } from "./node-wide-line-expected.mjs";
@@ -30,53 +29,38 @@ function frameOf(rows: FrameRow[], kind: string): FrameRow {
 }
 
 /**
- * Per-texel three-way check. Each engine is held to its own coverage shape —
- * fourJS's butt-ended ribbon and r187's stadium with circular screen-space
- * endcaps — and wherever the two shapes agree the two frames must agree
- * bit-exactly after the half-float decode. Mismatches accumulate and are
- * reported with their texel, channel and values.
+ * Per-texel three-way check. Both engines share the oracle's stadium coverage
+ * (round endcaps included) and must match r187 bit-exactly after the half-float
+ * decode on every texel.
  */
 function compareFrame(row: FrameRow, spec: WideLineRow): void {
   expect(row.actual.length, label(row)).toBe(WIDTH * HEIGHT * 4);
   expect(row.reference.length, label(row)).toBe(WIDTH * HEIGHT * 4);
   const problems: string[] = [];
-  const divergent: string[] = [];
   for (let by = 0; by < HEIGHT; by++)
     for (let bx = 0; bx < WIDTH; bx++) {
-      const nativeExpected = expectedTexel(spec, bx, by, "fourjs");
-      const referenceExpected = expectedTexel(spec, bx, by, "reference");
+      const expected = expectedTexel(spec, bx, by);
       const offset = 4 * (by * WIDTH + bx);
       for (let c = 0; c < 4; c++) {
-        const unit = channelUnit(nativeExpected[c]);
+        const unit = channelUnit(expected[c]);
         const actual = row.actual[offset + c];
         const reference = row.reference[offset + c];
-        if (Math.abs(actual - nativeExpected[c]) > unit * 0.75)
+        if (Math.abs(actual - expected[c]) > unit * 0.75)
           problems.push(
-            `fourJS texel ${bx},${by} channel ${c}: ${actual} expected ${nativeExpected[c]} ±${unit * 0.75}`,
+            `fourJS texel ${bx},${by} channel ${c}: ${actual} expected ${expected[c]} ±${unit * 0.75}`,
           );
-        if (Math.abs(reference - referenceExpected[c]) > unit * 0.75)
+        if (Math.abs(reference - expected[c]) > unit * 0.75)
           problems.push(
-            `r187 texel ${bx},${by} channel ${c}: ${reference} expected ${referenceExpected[c]} ±${unit * 0.75}`,
+            `r187 texel ${bx},${by} channel ${c}: ${reference} expected ${expected[c]} ±${unit * 0.75}`,
           );
-        if (nativeExpected[c] === referenceExpected[c] && actual !== reference)
+        if (actual !== reference)
           problems.push(
-            `texel ${bx},${by} channel ${c}: fourJS ${actual} r187 ${reference} on a shared texel`,
+            `texel ${bx},${by} channel ${c}: fourJS ${actual} r187 ${reference}`,
           );
       }
-      let differs = false;
-      for (let c = 0; c < 4; c++)
-        if (row.actual[offset + c] !== row.reference[offset + c])
-          differs = true;
-      if (differs) divergent.push(`${bx},${by}`);
     }
   expect(problems.slice(0, 32), label(row)).toEqual([]);
   expect(problems.length, `${label(row)} mismatch count`).toBe(0);
-  // The only place the two engines may disagree is r187's circular endcap —
-  // fourJS's ribbon ends at the segment endpoint. Pin the divergence to the
-  // oracle's cap texel list exactly: no extra texel, none missing.
-  expect(divergent, `${label(row)} endcap divergence`).toEqual(
-    capTexels().map(([bx, by]) => `${bx},${by}`),
-  );
 }
 
 /**

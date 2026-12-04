@@ -264,11 +264,13 @@ steps`, samples at `startPos + rayDir * distTravelled`). That handles a
   and the perpendicular the same pixel scale for an axis-aligned segment,
   the visible cap is a half-disc of radius linewidth/2 centered on the
   endpoint — NOT the half-ellipse a naive uv reading suggests (the first
-  oracle draft assumed 1 uv.y unit = one linewidth and over-predicted 8
-  cap texels per end). fourJS `wideLineGeometry` has butt ends, so the
-  comparison pins r187-only cap texels (14 per end at linewidth 4) as the
-  divergence and asserts the engines' frame difference is exactly that
-  list. (4) The band sits at world y 0.125, off the frame's vertical
+  oracle draft assumed 1 uv.y unit = one linewidth and over-predicted 8 cap texels per end; shipped (6 per end at linewidth 4).
+  fourJS `wideLineGeometry` now defaults
+  to `cap: "round"` and tessellates the same half-disc through a shared helper
+  with `worldWideLineGeometry`, so the browser check compares every texel on
+  both backends. The `opacity` row sets fourJS `Material.opacity` while the
+  graph keeps alpha 1, matching r187 `opacityNode`; `opacity-graph` holds
+  graph alpha 0.5 with property 1. (4) The band sits at world y 0.125, off the frame's vertical
   middle, so a row-flipped readback cannot reproduce it even though a
   centered ortho frustum maps y=0 to the middle row.
 

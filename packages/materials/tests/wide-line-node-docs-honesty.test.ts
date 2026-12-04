@@ -228,7 +228,7 @@ it("the opacity row differs from the colour row in alpha alone", () => {
   expect(opacity, "opacity row").toBeDefined();
   const c = rowColor(color!),
     o = rowColor(opacity!),
-    atOne = rowColor({ ...opacity!, opacity: false });
+    atOne = rowColor({ ...opacity!, shaderOpacity: false });
   expect(c.slice(0, 3)).toEqual(o.slice(0, 3));
   expect(o[3]).toBe(OVERRIDE_OPACITY);
   expect(OVERRIDE_OPACITY).toBeGreaterThan(0);
@@ -434,7 +434,7 @@ it("the opacity row exercises fourJS's material opacity, not only the graph", ()
   expect(
     page,
     "the opacity row must set the fourJS material's own opacity for a property-level comparison",
-  ).toMatch(/\bopacity\s*:/);
+  ).toMatch(/material\.opacity\s*=/);
 });
 
 /**
@@ -443,18 +443,20 @@ it("the opacity row exercises fourJS's material opacity, not only the graph", ()
  * were edited to claim the caps match, the narrowing would become a false
  * parity claim that no test would otherwise catch.
  */
-it("the docs record the endcaps as a divergence, not a match", () => {
+it("the docs record round endcaps as compared scope, not a divergence", () => {
   const materials = read("docs/R187-MATERIALS.md")
     .split("\n")
     .find((line) =>
       line.startsWith("| LineBasicNodeMaterial, LineDashedNodeMaterial"),
     );
   expect(materials, "the line materials row").toBeDefined();
-  expect(materials).toMatch(/endcaps/i);
-  expect(materials).toMatch(/divergence|butt/i);
+  expect(materials).toMatch(/endcaps?/i);
+  expect(materials).toMatch(/cap:\s*"round"|tessellates/i);
+  expect(materials).not.toMatch(/butt-ended ribbon keeps the clear/i);
   const status = read("docs/R187-PARITY-STATUS.md");
   expect(status).toMatch(/#1403b/);
-  expect(status).toMatch(/endcaps pinned|endcaps? .*divergence|butt ends/i);
+  expect(status).toMatch(/endcaps match|round screen-space endcaps match/i);
+  expect(status).not.toMatch(/butt ends/i);
 });
 
 /**
@@ -467,18 +469,13 @@ it("the docs record the endcaps as a divergence, not a match", () => {
  * records where the code to reuse already lives, so closing the gap does not
  * mean writing a second cap routine.
  */
-it("a round-cap implementation already exists in the geometry package", () => {
+it("screen- and world-space wide lines share the round-cap helper", () => {
+  const shared = read("packages/geometry/src/wide-line-caps.ts");
+  expect(shared).toMatch(/type WideLineCap = "round" \| "butt"/);
   const world = read("packages/geometry/src/world-wide-lines.ts");
-  expect(world, "the cap option").toMatch(/cap\?:\s*"round"\s*\|\s*"butt"/);
-  expect(world, "a default of round on solid lines").toMatch(
-    /cap\s*=\s*dash\s*\?\s*"butt"\s*:\s*"round"/,
-  );
   expect(world, "the sphere-fan cap builder").toMatch(/function sphere\(/);
   expect(world, "the round branch").toMatch(/cap === "round" && !clipped/);
-  // The screen-space builder the fixture uses offers no cap at all.
   const screen = read("packages/geometry/src/wide-lines.ts");
-  expect(screen, "wideLineGeometry has no cap option").not.toMatch(
-    /\bcap\??\s*:/,
-  );
-  expect(screen, "and documents its butt ends").toMatch(/butt ends/);
+  expect(screen, "wideLineGeometry cap option").toMatch(/cap\?:\s*WideLineCap/);
+  expect(screen, "round cap tessellation").toMatch(/appendRoundCap/);
 });

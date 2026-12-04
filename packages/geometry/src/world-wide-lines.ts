@@ -2,6 +2,11 @@ import { Matrix4, Vector3 } from "@fourjs/math";
 import { BufferGeometry } from "./buffer-geometry.js";
 import { dashedLineGeometry, type DashedLineOptions } from "./dashed-line.js";
 import type { Point3D } from "./primitives-3d.js";
+import {
+  WIDE_LINE_ROUND_CAP_SEGMENTS,
+  defaultWideLineCap,
+  type WideLineCap,
+} from "./wide-line-caps.js";
 
 /** Physical stroke dimensions and camera-space projection for one view. */
 export interface WorldWideLineOptions {
@@ -14,7 +19,7 @@ export interface WorldWideLineOptions {
   readonly segments?: boolean;
   readonly closed?: boolean;
   /** Defaults to round on solid lines and butt on dashed lines. */
-  readonly cap?: "round" | "butt";
+  readonly cap?: WideLineCap;
   readonly dash?: Omit<
     DashedLineOptions,
     "closed" | "segments" | "continuousSegments"
@@ -61,7 +66,7 @@ export function worldWideLineGeometry(
     segments = false,
     closed = false,
     dash,
-    cap = dash ? "butt" : "round",
+    cap = defaultWideLineCap(!!dash),
   } = options;
   const determinant = viewFromLocal.determinant();
   if (
@@ -107,8 +112,8 @@ export function worldWideLineGeometry(
     const origin = center.clone().multiplyScalar(1 - ratio * ratio);
     const r = radius * Math.sqrt(1 - ratio * ratio);
     const ring: ProjectedVertex[] = [];
-    for (let j = 0; j < 32; j++) {
-      const angle = (j * Math.PI) / 16;
+    for (let j = 0; j < WIDE_LINE_ROUND_CAP_SEGMENTS; j++) {
+      const angle = (j * Math.PI) / (WIDE_LINE_ROUND_CAP_SEGMENTS / 2);
       const p = origin
         .clone()
         .addScaled(tangent, r * Math.cos(angle))

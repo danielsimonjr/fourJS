@@ -43,14 +43,10 @@ function texel(frame: number[], bx: number, by: number): number[] {
 /**
  * The endcap texels r187 paints and fourJS leaves at the background.
  *
- * The plan's #1403b scope is "compared, or narrowed with exact remaining
- * scope", and the packet ships as the closer for #1403. Narrowing is only
- * honest if the narrowed region is recorded as an open parity gap, not as a
- * match — so this file holds fourJS to r187's own coverage shape at the caps:
- * every texel r187 fills with the row's colour must carry the same colour in
- * fourJS's frame on both engines. It is expected to fail until fourJS's
- * `wideLineGeometry` grows a round cap, which is a real gap the PR's ledger
- * text currently records only as a "divergence".
+ * Holds fourJS to r187's coverage shape at the screen-space endcaps: every
+ * texel r187 fills with the row's colour must carry the same colour in
+ * fourJS's frame on both engines after `wideLineGeometry` tessellates the
+ * shared round-cap fan.
  */
 export function registerWideLineCapParityTest(): void {
   test("the fourJS wide line fills r187's endcap texels on both backends", async ({
