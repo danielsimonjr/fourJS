@@ -101,6 +101,8 @@ function flag(value: unknown, fallback: boolean) {
 interface ImagePixels {
   width: number;
   height: number;
+  depth: number;
+  dimension?: "array" | "3d";
   data: Pixels;
   host: boolean;
   type: number;
@@ -127,6 +129,7 @@ function readImage(
     return {
       width,
       height,
+      depth: 1,
       data: new Uint8Array(raster.data),
       host,
       type: 1009,
@@ -135,11 +138,18 @@ function readImage(
   const src = record(source.url, "DataTexture image");
   const width = integer(src.width, 1, 0x7fffffff, "width"),
     height = integer(src.height, 1, 0x7fffffff, "height");
+  const depth =
+    src.depth === undefined ? 1 : integer(src.depth, 1, 0x7fffffff, "depth");
+  const dimension =
+    src.dimension === "array" || src.dimension === "3d"
+      ? src.dimension
+      : undefined;
   const values = src.data;
+  const maxBytes = width * height * depth * 4;
   if (
     !Array.isArray(values) ||
     !values.length ||
-    values.length > width * height * 4 ||
+    values.length > maxBytes ||
     values.length < width * height
   )
     bad("image data length");
@@ -149,7 +159,15 @@ function readImage(
         bad("Float32 component outside finite binary16 range");
       return encodeFloat16(v);
     });
-    return { width, height, data, host, type: 1015 };
+    return {
+      width,
+      height,
+      depth,
+      dimension,
+      data,
+      host,
+      type: 1015,
+    };
   }
   const half = src.type === "Uint16Array";
   if (!half && src.type !== "Uint8Array" && src.type !== "Uint8ClampedArray")
@@ -158,6 +176,8 @@ function readImage(
   return {
     width,
     height,
+    depth,
+    dimension,
     data: half ? Uint16Array.from(values, read) : Uint8Array.from(values, read),
     host,
     type: half ? 1016 : 1009,
@@ -176,9 +196,10 @@ function storage(image: ImagePixels, doc: RecordData) {
             ? 1
             : bad("pixel format");
   const half = image.data instanceof Uint16Array;
+  const texels = image.width * image.height * image.depth;
   if (
     (doc.type ?? 1009) !== image.type ||
-    image.data.length !== image.width * image.height * channels ||
+    image.data.length !== texels * channels ||
     (half && channels !== 4) ||
     doc.internalFormat != null ||
     doc.compareFunction != null
@@ -186,25 +207,30 @@ function storage(image: ImagePixels, doc: RecordData) {
     bad("storage");
   const flip = flag(doc.flipY, image.host);
   const stride = image.width * channels,
-    outChannels = channels === 3 ? 4 : channels;
+    outChannels = channels === 3 ? 4 : channels,
+    layerStride = image.width * image.height * outChannels;
   let pixels = image.data;
   if (flip || channels === 3) {
     pixels = half
-      ? new Uint16Array(image.data.length)
-      : new Uint8Array(image.width * image.height * outChannels);
-    for (let y = 0; y < image.height; y++) {
-      const from = (flip ? image.height - 1 - y : y) * stride,
-        to = y * image.width * outChannels;
-      if (channels !== 3)
-        pixels.set(image.data.subarray(from, from + stride), to);
-      else
-        for (let x = 0; x < image.width; x++) {
-          pixels.set(
-            image.data.subarray(from + x * 3, from + x * 3 + 3),
-            to + x * 4,
-          );
-          pixels[to + x * 4 + 3] = 255;
-        }
+      ? new Uint16Array(texels * outChannels)
+      : new Uint8Array(texels * outChannels);
+    for (let layer = 0; layer < image.depth; layer++) {
+      const layerFrom = layer * image.width * image.height * channels,
+        layerTo = layer * layerStride;
+      for (let y = 0; y < image.height; y++) {
+        const from = layerFrom + (flip ? image.height - 1 - y : y) * stride,
+          to = layerTo + y * image.width * outChannels;
+        if (channels !== 3)
+          pixels.set(image.data.subarray(from, from + stride), to);
+        else
+          for (let x = 0; x < image.width; x++) {
+            pixels.set(
+              image.data.subarray(from + x * 3, from + x * 3 + 3),
+              to + x * 4,
+            );
+            pixels[to + x * 4 + 3] = 255;
+          }
+      }
     }
   }
   const nativeFormat = half
@@ -217,6 +243,8 @@ function storage(image: ImagePixels, doc: RecordData) {
   return {
     width: image.width,
     height: image.height,
+    ...(image.depth > 1 ? { depth: image.depth } : {}),
+    ...(image.dimension ? { dimension: image.dimension } : {}),
     format: nativeFormat,
     data: new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.byteLength),
   } as const;
@@ -305,6 +333,11 @@ function sourceId(source: TextureSource): string {
   return id;
 }
 
+/** Stable image-table UUID for a shared {@link TextureSource}, as r187's `TextureSource` UUID. */
+export function threeImageSourceUuid(source: TextureSource): string {
+  return sourceId(source);
+}
+
 /**
  * Native formats whose texels serialise into an r187 image table that both
  * the Three reader and fourJS's own reader restore with the same texels,
@@ -341,20 +374,30 @@ export function threeImageURL(texture: Texture): Fields | Fields[] {
     !data ||
     !jsonImageFormats.has(texture.format) ||
     source.levels ||
-    source.cubeMips?.length
+    source.cubeMips?.length ||
+    source.radianceMips?.length ||
+    texture.cubeMips?.length
   )
     throw new RangeError(
       "Supply an external Three texture for this image format or storage.",
     );
-  const image = (bytes: Uint8Array) => {
+  const depth = texture.dimension === "cube" ? 1 : texture.depth;
+  const image = (bytes: Uint8Array, perFace = false) => {
     const pixels =
       texture.format === "rgba16float" ? float16Words(bytes) : bytes;
-    return {
+    const table: Fields = {
       data: Array.from(pixels),
       width,
       height,
       type: pixels.constructor.name,
     };
+    if (!perFace && depth > 1) table.depth = depth;
+    if (
+      !perFace &&
+      (texture.dimension === "array" || texture.dimension === "3d")
+    )
+      table.dimension = texture.dimension;
+    return table;
   };
   if (texture.dimension !== "cube") return image(data);
   const stride = data.length / 6;
@@ -366,7 +409,7 @@ export function threeImageURL(texture: Texture): Fields | Fields[] {
   }));
   const packed = packThreeCubeFaces(faces);
   return faces.map((_, i) =>
-    image(packed.subarray(i * stride, (i + 1) * stride)),
+    image(packed.subarray(i * stride, (i + 1) * stride), true),
   );
 }
 
@@ -539,7 +582,7 @@ export function writeThreeTextureRecord(
   const uv = options.uv;
   return {
     uuid: texture.id,
-    name: "",
+    name: texture.name,
     mapping: options.mapping ?? (texture.dimension === "cube" ? 301 : 300),
     channel: options.channel ?? 0,
     repeat: uv ? [...uv.repeat] : [1, 1],

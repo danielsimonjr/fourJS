@@ -27,6 +27,9 @@ specification; until then, entries are grouped by date under **Unreleased**.
   `rgba32float` (the reader restores embedded float32 texels at binary16
   precision), no CPU-side texels, and authored cube mip levels — throw and ask
   for external records; each refusal is documented in `docs/R187-TEXTURES.md`.
+  Review on PR #1488 also refuses `radianceMips`, keys the environment writer's
+  image cache on the shared `TextureSource`, round-trips array/3D embedded
+  tables with `depth`, and writes `name` from `Texture.name`.
 - `userData` is written from a new binding option (fourJS textures carry no
   user data of their own), only when non-empty as r187's guard does, as the
   record's last key, and as a copy the caller cannot mutate afterwards.

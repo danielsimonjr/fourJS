@@ -7,16 +7,19 @@ import {
   getSceneBackgroundDefaults,
   getSceneTextureBackground,
   type Texture,
+  type TextureSource,
 } from "@fourjs/render";
-import type { Scene } from "@fourjs/scene";
 import { writeThreeColor } from "./three-color.js";
 import {
+  threeImageSourceUuid,
   threeImageURL,
   writeThreeTextureRecord,
   type ThreeTextureUv,
 } from "./three-texture.js";
 
 type Fields = Record<string, unknown>;
+
+import type { Scene } from "@fourjs/scene";
 
 /** Recovers a screen background's authored offset, repeat and rotation from its affine UV matrix. */
 function textureTransform(matrix: Matrix4): ThreeTextureUv {
@@ -46,7 +49,7 @@ export function createThreeEnvironmentWriter(
   images: Map<unknown, Fields>,
   external?: (source: Texture) => string | undefined,
 ) {
-  const imageIds = new Map<Texture, string>();
+  const imageIds = new Map<TextureSource, string>();
   const cubeIds = new Map<Texture, string>();
   function textureId(
     scene: Scene,
@@ -79,11 +82,11 @@ export function createThreeEnvironmentWriter(
       textures,
       transform ? source.id + "-" + scene.id + "-background" : source.id,
     );
-    let image = imageIds.get(source);
+    let image = imageIds.get(source.source);
     if (!image) {
-      image = unusedId(images, source.id + "-image");
+      image = threeImageSourceUuid(source.source);
       images.set(image, { uuid: image, url: threeImageURL(source) });
-      imageIds.set(source, image);
+      imageIds.set(source.source, image);
     }
     if (!transform) cubeIds.set(source, uuid);
     const {

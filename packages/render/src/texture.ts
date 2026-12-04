@@ -301,6 +301,9 @@ export interface TextureSource {
   /** Height in texels. A finite integer ≥ 1. */
   readonly height: number;
 
+  /** Optional display name for export and debugging; defaults to empty. */
+  readonly name?: string;
+
   /**
    * §77 target kind. Defaults to `"2d"`.
    *
@@ -1038,6 +1041,11 @@ export class Texture implements Disposable, SpriteTexture {
   /** Height in texels. */
   get height(): number {
     return this.#source.height;
+  }
+
+  /** Display name; empty when the source names none. */
+  get name(): string {
+    return this.#source.name ?? "";
   }
 
   /**

@@ -878,6 +878,13 @@ it("matches r187's texture `name`, or names the omission in R187-TEXTURES.md", (
   // mention elsewhere is not documentation of the omission.
   reference.name = "albedo-map";
   const namedRef = reference.toJSON();
+  const namedNative = nativeTexture({
+    data: texelBytes(),
+    name: "albedo-map",
+    filter: "nearest",
+    minFilter: "nearest",
+  });
+  const namedActual = writeThreeTexture(namedNative);
   const docs = readFileSync(
     new URL("../../../docs/R187-TEXTURES.md", import.meta.url),
     "utf8",
@@ -887,5 +894,5 @@ it("matches r187's texture `name`, or names the omission in R187-TEXTURES.md", (
   // Field names in this doc are quoted in backticks (`flipY`, `userData`); the
   // bare word "name" also appears as a verb, so match the quoted form only.
   const documented = /`name`/.test(divergences);
-  expect(actual.name === namedRef.name || documented).toBe(true);
+  expect(namedActual.name === namedRef.name || documented).toBe(true);
 });

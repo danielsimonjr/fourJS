@@ -82,7 +82,9 @@ compares it the same way:
   document, exactly as r187's construction-time UUID does.
 - a document call serialises the source into `meta.images` — `uuid` plus a
   `url` of the data-texture pixel-table shape (`data` as a plain array,
-  `width`, `height` and the typed-array name), or six of them for a cube, in
+  `width`, `height`, the typed-array name, and for array or 3D storage also
+  `depth` plus a fourJS-only `dimension` key r187 ignores), or six of them for
+  a cube, in
   three's face order and orientation — and writes one record per **shared**
   source: two textures holding the same source object get two texture records
   pointing at one image entry, and a second write never replaces the cached
@@ -145,5 +147,6 @@ name the reason rather than omissions made to pass a test:
   at binary16 precision and rejects components outside the finite binary16
   range, so an embedded record would not reload as the same pixels.
 - a texture with no CPU-side texels has nothing to embed, and a cube with
-  authored `cubeMips` would embed only its base faces; both throw and ask for
-  external records.
+  authored `cubeMips` or `radianceMips` (including a GGX-prefiltered
+  environment whose chain `Texture.cubeMips` reports) would embed only its base
+  faces; both throw and ask for external records.
