@@ -5,7 +5,6 @@ import {
   AO_ROWS,
   AO_TEXELS,
   GTAO_MEASURED_DELTA,
-  SAO_MEASURED_DELTA,
   SAO_SEED_GROUPS,
   aoExpected,
   aoTolerance,
@@ -53,14 +52,9 @@ const label = (row: AoRow, texel: TexelRow) =>
 
 /** The comparison bound for one module: the measured deltas, or the tight
  * input-exact bound where the row's transcription is hash-free. */
-function bound(
-  row: AoRow,
-  value: number,
-  kind: "exact-reference" | "general",
-): number {
-  if (row.module === "GTAOShader" && kind === "exact-reference")
-    return aoTolerance(value);
-  return row.module === "GTAOShader" ? GTAO_MEASURED_DELTA : SAO_MEASURED_DELTA;
+function bound(value: number, kind: "exact-reference" | "general"): number {
+  if (kind === "exact-reference") return aoTolerance(value);
+  return GTAO_MEASURED_DELTA;
 }
 
 /**
@@ -77,9 +71,10 @@ function bound(
  *    own texture values, which proves the transcription of the pinned
  *    `GTAOShader.js` fragment; everywhere else the per-module measured delta
  *    bounds apply (their causes and exact maxima are documented on the
- *    constants — the SAO spiral hash and the two engines' differing depth
- *    quantisation);
- * 2. **fourJS equals r187** within the same measured bounds;
+ *    constants — fourJS 24-bit attachment vs r187 half-float copy);
+ * 2. **GTAO fourJS equals r187** within the measured 0.016 envelope; SAO
+ *    does not compare engines in this loop (GPU `rand` makes any 0.31
+ *    envelope vacuous);
  * 3. the row is **off the clear colour** on both engines, so neither can pass
  *    by drawing nothing;
  * 4. the row is **not constant** across the sampled gate texels on either
@@ -150,7 +145,7 @@ export function registerAddonSceneAoTest(): void {
             expect(
               Math.abs(texel[side][c] - texel[side][0]),
               `${label(row, texel)} grey channel ${String(c)} (${side})`,
-            ).toBeLessThanOrEqual(bound(row, texel[side][0], "general"));
+            ).toBeLessThanOrEqual(1e-5);
           expect(
             [texel[side][0], texel[side][1], texel[side][2]],
             `${label(row, texel)} off the clear colour (${side})`,
@@ -190,12 +185,7 @@ export function registerAddonSceneAoTest(): void {
                 ["fourJS vs analytic CPU", texel.actual, analytic, "general"],
                 ["fourJS vs r187", texel.actual, texel.reference, "general"],
               ]
-            : [
-                // SAO CPU rows cannot use the 0.31 envelope: it spans the
-                // output range as the spiral start sweeps. Engine-vs-engine and
-                // the hash-free reconstruction below carry the packet.
-                ["fourJS vs r187", texel.actual, texel.reference, "general"],
-              ];
+            : [];
         for (const [what, pixels, prediction, kind] of comparisons) {
           if (prediction.length === 0)
             throw new Error(
@@ -208,7 +198,7 @@ export function registerAddonSceneAoTest(): void {
             expect(
               delta,
               `${label(row, texel)} channel ${String(c)} ${what}`,
-            ).toBeLessThanOrEqual(bound(row, prediction[c], kind));
+            ).toBeLessThanOrEqual(bound(prediction[c], kind));
           }
           expect(
             Math.abs(pixels[3] - prediction[3]),
@@ -258,10 +248,9 @@ export function registerAddonSceneAoTest(): void {
     ).toEqual(AO_TEXELS.map(({ name, bx, by }) => [name, bx, by]));
 
     // --- the hash-free SAO reconstruction -------------------------------
-    // SAO rows in the main loop only compare fourJS vs r187 inside the 0.31
-    // measured envelope. That envelope spans the output as the spiral start
-    // sweeps and cannot prove transcription by itself. Per seed group, per
-    // engine, these checks replace the vacuous per-texel SAO-vs-CPU rows:
+    // The main loop does not compare SAO fourJS vs r187: any envelope that
+    // covers independent GPU `rand` draws (~0.31) also covers a broken
+    // shader. Per seed group, per engine, these checks are the SAO gate:
     //
     //   (1) r187's rows must be reproduced by the transcribed fragment when
     //       the *one* unknown — the spiral start — is fitted on the group's
@@ -274,13 +263,11 @@ export function registerAddonSceneAoTest(): void {
     //       asserted: the two shaders read different depth staircases, so the
     //       optimal spiral start differs even when both run the same formula.
     // --- the two depth sources -------------------------------------------------
-    // The claim the packet makes for its GTAO delta is that fourJS reconstructs
-    // from a 24-bit fixed-point attachment while r187 samples a half-float
-    // copy, and that this — not a shader difference — is the 0.0151. The
-    // oracle can only attribute a delta to a depth source if the two images it
-    // is handed really are those two precisions, so assert it: fourJS's own
-    // attachment resolves the gate depths finer than one half-float unit,
-    // while the exported copy is quantised to them.
+    // fourJS GTAO samples the 24-bit attachment; r187 samples the half-float
+    // copy. Feeding fourJS that copy (optional `depthTexture`) does not
+    // tighten Chromium engine-against-engine and collapses the radius pair,
+    // so the comparison keeps the attachment. The two images still have to
+    // be those two precisions:
     expect(
       result.nativeSampledDepthImage.length,
       "the 24-bit depth readback covers the target",

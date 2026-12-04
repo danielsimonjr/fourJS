@@ -10,6 +10,16 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-04 — #1409e-3 closer: (1) Dropped the SAO fourJS-vs-r187 0.31
+  main-loop assertion; that envelope is the output range as the spiral start
+  sweeps and cannot fail. The per-engine hash-free spiral-angle fit remains
+  the SAO gate. (2) GTAO fourJS sampling the 24-bit attachment while r187
+  reads the harness half-float copy is how each pass reads depth. Binding
+  the copy as fourJS `depthTexture` (nearest) tightens WebGPU but on
+  Chromium SwiftShader the engine-against-engine worst stays 0.0151 and the
+  radius pair stops moving, so the comparison keeps the attachment path.
+  Optional `depthTexture` remains on GTAO and SAO for production, matching
+  Bokeh/DLB. Ledger still **815 of 819**. Do not write `Closes #1409`.
 - 2026-12-04 — #1409e-3 AO comparisons (Part of #1409, ledger delta 0). Facts
   worth keeping: (1) **three's WebGPURenderer rewrites the camera's
   projectionMatrix in place** to the [0,1] depth convention while rendering —

@@ -645,8 +645,9 @@ export function aoExpected(row, bx, by, images) {
  * horizons dominate. Measured on both Playwright projects the **r187** GTAO
  * rows' worst **r187-vs-input-exact** error is 2.3e-4, far inside the bound.
  * fourJS GTAO rows use {@link GTAO_MEASURED_DELTA} against input-exact
- * predictions (0.0149 worst — the 24-bit depth staircase); SAO rows cannot
- * use this bound (the spiral hash below).
+ * predictions (0.0149 worst — the 24-bit depth staircase). Feeding fourJS
+ * the harness half-float copy does not tighten that on both backends. SAO
+ * rows cannot use this bound (the spiral hash below).
  */
 export function aoTolerance(value) {
   return 8 * halfFloatUnit(value);
@@ -702,8 +703,9 @@ export const GTAO_R187_INPUT_EXACT_WORST = 2.3e-4;
 /**
  * Worst fourJS GTAO row vs its input-exact CPU prediction (both projects):
  * **0.0149** at `gtao-scale-double` box-front — the oracle fed fourJS's own
- * 24-bit sampled depths, so this isolates depth-staircase error from shader
- * transcription.
+ * 24-bit sampled depths. Wiring the harness half-float copy into fourJS
+ * instead does not reduce the engine-against-engine worst on Chromium and
+ * collapses the radius row pair there.
  */
 export const GTAO_FOURJS_INPUT_EXACT_WORST = 0.0149;
 
@@ -712,15 +714,13 @@ export const GTAO_FOURJS_INPUT_EXACT_WORST = 0.0149;
  * CPU prediction, or r187 against the analytic CPU — across both Playwright
  * projects and every GTAO row: **0.0149** worst fourJS-vs-input-exact at
  * `gtao-scale-double` box-front; **0.0151** engine-against-engine at the same
- * texel. The cause is the depth source,
- * not the shader: fourJS's passes reconstruct sample positions from the
- * render's own `DEPTH_COMPONENT24` attachment (24-bit fixed point) while
- * r187 samples the harness's half-float window-depth copy, and on surfaces
- * whose per-texel depth gradient is below one half-float ulp the two
- * quantisations place the per-texel depth staircase steps at different
- * texels. A horizon step then reads a same-depth neighbour on one engine and
- * a one-step-deeper neighbour on the other, which moves the visibility by
- * hundredths. Deterministic on both projects (bit-identical run to run).
+ * texel. The cause is how each engine's pass reads depth, not a harness
+ * texture the comparison forgot to share: fourJS GTAO samples the render's
+ * `DEPTH_COMPONENT24` attachment; r187 `getDepth` samples the harness
+ * half-float window-depth copy. Binding that copy as fourJS `depthTexture`
+ * is supported (same optional input as Bokeh/DLB) but on Chromium SwiftShader
+ * the engine-against-engine worst stays 0.0151 and the radius pair stops
+ * moving, so the comparison keeps the production attachment path.
  */
 export const GTAO_MEASURED_DELTA = 0.016;
 

@@ -49,6 +49,13 @@ import {
  * depth attachment is unfilterable (per-texel reads), while the normals keep
  * the linear filtering both engines' colour targets use.
  *
+ * Feeding fourJS the harness half-float copy through the optional
+ * `depthTexture` (as #1409e-1 does for Bokeh) is a wiring choice the
+ * production pass supports, but it does not tighten this comparison on both
+ * backends: on Chromium SwiftShader the engine-against-engine GTAO worst
+ * stays 0.0151 and the radius row pair stops moving. The GTAO graph is
+ * written against the 24-bit attachment.
+ *
  * `tNoise` is the fixed magic-square rotation the oracle file transcribes —
  * the bytes are constants, not a random source — uploaded to r187 while
  * fourJS recomputes the same rotation procedurally. The r187 passes never
@@ -389,9 +396,8 @@ async function probe(gpu) {
         // fourJS's SAO pass samples `sourceDepth` on the colour render — a
         // 24-bit fixed-point attachment, finer than the half-float copy this
         // harness exports — and r187 samples the half-float copy uploaded as
-        // `tDepth`. The challenger's hash-free reconstruction is evaluated on
-        // exactly these images, so a wrong depth source cannot hide inside an
-        // angle tolerance.
+        // `tDepth`. The hash-free reconstruction is evaluated on exactly
+        // these images.
         depthImages: {
           actual: nativeActualDepth,
           reference: depthImage.filter((_, index) => index % 4 === 0),

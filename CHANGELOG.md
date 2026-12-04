@@ -19,12 +19,15 @@ specification; until then, entries are grouped by date under **Unreleased**.
   against a renderer-free oracle transcribing the pinned shader sources.
 - r187 GTAO rows match the input-exact CPU prediction within eight half-float
   write units (measured worst **r187-vs-input-exact** 2.3e-4). fourJS GTAO
-  rows versus input-exact CPU worst 0.0149 at the same depth-staircase texel
-  (`gtao-scale-double` box-front). Remaining engine deltas are measured
-  constants: GTAO 0.015 envelope and SAO 0.3052 worst (GPU spiral hash plus
-  `getOcclusion` division on quantisation rungs). SAO per-texel CPU checks use
-  hash-free spiral-angle reconstruction instead of the 0.31 output envelope.
-  Both projects bit-stable.
+  versus input-exact CPU worst 0.0149 (`gtao-scale-double` box-front).
+  Engine-against-engine GTAO stays **0.0151** because fourJS samples the
+  24-bit attachment and r187 `getDepth` samples the harness half-float copy;
+  the optional `depthTexture` input (same pattern as Bokeh/DLB) can bind that
+  copy, but on Chromium it does not reduce the worst delta and the radius
+  pair stops moving. SAO is gated by a hash-free spiral-angle reconstruction
+  per engine (10 half-float units); the 0.31 fourJS-vs-r187 envelope is not
+  asserted because it spans the output as the spiral start sweeps. Both
+  projects bit-stable.
 - `tNoise` is the transcribed r187 magic-square noise (5×5 — a 4×4 tile
   cannot express the 5-periodic rotation field fourJS's GTAO computes
   procedurally). `packages/fourjs/tests/r187-shader-addons-e3.test.mjs` pins
