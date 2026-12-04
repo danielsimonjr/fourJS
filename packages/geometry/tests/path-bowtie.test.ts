@@ -1214,12 +1214,17 @@ describe("challenger — complexity of the fill pipeline (#1413b target 5, #1516
     expect(large.work.bandEdges).toBe(0);
 
     // The convexity test and the winding probes are linear per ring: 4× the
-    // vertices → 4× the count (measured ≈ 4.0 here). Bound 4.5× leaves room for
-    // fixed overhead; a sparse quadratic tick (e.g. every 512 pairs) would land
-    // ≈ 5.3× and fail this bound, while true linear still passes.
+    // vertices → exactly 4× the count (500 + 500 → 2000 + 2000). Counts are
+    // deterministic, so the ratio is pinned at 4, not a slack window. Bound
+    // 4.5× is the ceiling that still fails a sparse quadratic (one tick per
+    // 512 pairs on this pair of sizes lands ≈ 6.3×) while true linear is 4×.
     const linearSmall = small.work.corners + small.work.predicates;
     const linearLarge = large.work.corners + large.work.predicates;
-    expect(linearLarge).toBeGreaterThan(linearSmall);
+    expect(small.work.corners).toBe(500);
+    expect(large.work.corners).toBe(2000);
+    expect(small.work.predicates).toBe(500);
+    expect(large.work.predicates).toBe(2000);
+    expect(linearLarge).toBe(linearSmall * 4);
     expect(linearLarge / linearSmall).toBeLessThanOrEqual(4.5);
     // Flattening is linear too, and is counted separately from the ring probes.
     expect(large.work.points).toBeLessThanOrEqual(4 * 2000 + 8);
@@ -1616,7 +1621,9 @@ describe("challenger — the fill-work probe itself (#1516)", () => {
     const { work } = measureFillRingsWork(() =>
       contours("nonzero", ring).fillRings(),
     );
-    // Outer scan 28 pairs + inner recursive scan 18 pairs on the split pieces.
+    // First pairwise scan finds [1,1] at indices 2 and 6 after 17 compares
+    // (7+6+4), then the pending walk repeats that 17 on the same ring and
+    // pays 6+6 on the two 4-vertex pieces: 17+17+6+6 = 46.
     expect(work.vertexPairs).toBe(46);
   });
 

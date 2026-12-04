@@ -189,33 +189,38 @@ zero-length unknown chunks, and opaque reserved payloads). Nine tests are left
   `> convexMs * 3` to `> convexMs`. All three are gone; the discriminations they
   stood for now run in operations and are stricter than the originals.
 - `@fourjs/geometry` gained an **internal** `src/fill-work.ts` probe —
-  `measureFillRingsWork(run)` plus six counters — that counts the operations a
+  `measureFillRingsWork(run)` plus nine counters — that counts the operations a
   complexity guard is about: flattened commands and ring points (`points`),
-  repeated-vertex pre-pass pairs (`vertexPairs`), convexity corners (`corners`),
-  crossing-scan edge pairs (`pairChecks`), geometric predicates (`predicates`)
-  and active edges per y-band (`bandEdges`). Each tick is one comparison against
+  repeated-vertex pre-pass pairs (`vertexPairs`), retrace-lap trials
+  (`retraceChecks`), ring-bounds overlap candidates (`ringPairChecks`),
+  convexity corners (`corners`), crossing-scan edge pairs (`pairChecks`),
+  geometric predicates (`predicates`), active edges per y-band (`bandEdges`)
+  and arrangement-tail steps (`tileOps`). Each tick is one comparison against
   an `undefined` probe, so production pays a predicted branch and no allocation;
   the module is **not** exported from the package barrel, and no simulation or
   public API reads it.
 - The replacements assert **counts**, which are identical on every host:
   a regular 500- and 2000-gon report `pairChecks === 0` and
   `bandEdges === 0` (the convex fast path, as a count rather than a duration),
-  linear counters grow by less than 8× from n to 4n while a quadratic step
-  would give 16×, the 200-vertex step-97 star enters the arrangement
-  (`pairChecks > 0`, `bandEdges > 0`), and a same-size concave sawtooth still
-  pays the Θ(n²) scan (`pairChecks` > 10⁶, ratio > 8 from n to 4n).
+  governed linear counters (`corners` + `predicates`) are exactly 4× from n to
+  4n (ceiling 4.5×; a quadratic step would give 16×), the 200-vertex step-97
+  star enters the arrangement (`pairChecks > 0`, `bandEdges > 0`, `tileOps > 0`),
+  and a same-size concave sawtooth still pays the Θ(n²) scan
+  (`pairChecks` > 10⁶, ratio > 8 from n to 4n).
 - The old `concaveMs > convexMs * 3` comparison is restated in operations, at
   both of the honest totals: the fast path's _governed_ work (`corners` +
   `pairChecks` + `predicates`) is 1 591× smaller on the convex ring than on the
   concave one, and the _whole_ fill (every counter, the shared pre-pass
   included — what a timer actually measured) is 4.17× smaller, clearing the
   original 3× with the shared cost kept in rather than factored out.
-- Mutation checks confirm the new tests are not vacuous: an O(n²) loop injected
-  on the convex fast path fails the growth bound (ratio 15.9 vs 8); removing the
-  self-scan skip fails the zero `pairChecks` assertion (374 750 vs 0); skipping
-  the self-scan for _every_ ring fails `concaveTotal > convexTotal * 3`
-  (6 003 005 vs 6 021 003) as well as the area oracles; and making the convexity
-  test accept every ring fails thirteen tests.
+- Mutation checks confirm the new tests are not vacuous: an extra
+  `overlappingRingPairs` pass fails the pinned `ringPairChecks` (128 vs 64); an
+  extra nested loop in `decomposeRetracedLaps` fails `retraceChecks === 261`
+  (125 261 vs 261); a doubled vertex-pair tick fails the shared-corner pin
+  (63 vs 46); an O(n²) loop on the convex fast path fails the exact 4× linear
+  ratio; removing the self-scan skip fails `pairChecks === 0`; skipping the
+  self-scan for _every_ ring fails `concaveTotal > convexTotal * 3`; and making
+  the convexity test accept every ring fails the concave-scan guards.
 - `benchmarks/fill-rings.mjs` (registered in `harness.mjs`'s `SUITE`) records
   the absolute cost and real scaling a clock is good for: convex, concave and
   crossing-star inputs at 250–4 000 vertices, with the count columns as the
