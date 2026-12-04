@@ -3,7 +3,12 @@ import { type AssetLoader, jsonLoader } from "@fourjs/assets";
 import type { MaterialTexture } from "@fourjs/materials";
 import { packThreeCubeFaces } from "./three-cube-faces.js";
 import { Matrix3 } from "@fourjs/math";
-import { Texture, encodeFloat16, type TextureSource } from "@fourjs/render";
+import {
+  Texture,
+  encodeFloat16,
+  float16Words,
+  type TextureSource,
+} from "@fourjs/render";
 
 type RecordData = Readonly<Record<string, unknown>>;
 type Pixels = Uint8Array | Uint16Array;
@@ -283,6 +288,87 @@ function createResource(
 type Fields = Record<string, unknown>;
 
 /**
+ * r187 mints a `TextureSource` UUID at construction, so a source's identity
+ * outlives any one document. fourJS sources are anonymous structural objects,
+ * so the writer assigns a UUID the first time a source is exported and keeps
+ * it for the object's lifetime — two textures sharing one source write one
+ * image record, in this document and the next, exactly as r187 does.
+ */
+const sourceIds = new WeakMap<object, string>();
+let nextSourceId = 0;
+function sourceId(source: TextureSource): string {
+  let id = sourceIds.get(source);
+  if (id === undefined)
+    sourceIds.set(source, (id = "source-" + nextSourceId++));
+  return id;
+}
+
+/**
+ * Native formats whose texels serialise into an r187 image table that both
+ * the Three reader and fourJS's own reader restore with the same texels,
+ * with each format's r187 `format` constant. `rgba8uint`, `rgba8sint` and
+ * `rgba32float` stay out: see `docs/R187-TEXTURES.md`.
+ */
+const jsonImageFormats = new Map<string, number>([
+  ["r8unorm", 1028],
+  ["rg8unorm", 1030],
+  ["rgba8unorm", 1023],
+  ["rgba16float", 1023],
+]);
+
+/**
+ * Serialises a native texture's CPU texels as r187 `TextureSource.toJSON`'s
+ * `url`: one data-texture pixel table (`data` as a plain array, `width`,
+ * `height` and the typed-array name), or six of them for a cube, in three's
+ * face order and orientation — the same records
+ * {@link parseThreeTextureResources} and r187's `ObjectLoader` read back.
+ *
+ * Shared by `writeThreeTexture` and the environment writer so scene
+ * backdrops and standalone records embed sources the same way.
+ *
+ * @param texture native texture whose current texels are embedded
+ * @returns the r187 `url` value for the texture's source
+ * @throws when the texture carries no CPU-side texels, has authored or
+ * compressed mip levels, or its format has no image-table layout both
+ * readers restore — supply external texture and image records instead.
+ */
+export function threeImageURL(texture: Texture): Fields | Fields[] {
+  const source = texture.source,
+    { width, height, data } = source;
+  if (
+    !data ||
+    !jsonImageFormats.has(texture.format) ||
+    source.levels ||
+    source.cubeMips?.length
+  )
+    throw new RangeError(
+      "Supply an external Three texture for this image format or storage.",
+    );
+  const image = (bytes: Uint8Array) => {
+    const pixels =
+      texture.format === "rgba16float" ? float16Words(bytes) : bytes;
+    return {
+      data: Array.from(pixels),
+      width,
+      height,
+      type: pixels.constructor.name,
+    };
+  };
+  if (texture.dimension !== "cube") return image(data);
+  const stride = data.length / 6;
+  // The face swap and pixel reflection are their own inverse.
+  const faces = Array.from({ length: 6 }, (_, i) => ({
+    width,
+    height,
+    data: data.subarray(i * stride, (i + 1) * stride),
+  }));
+  const packed = packThreeCubeFaces(faces);
+  return faces.map((_, i) =>
+    image(packed.subarray(i * stride, (i + 1) * stride)),
+  );
+}
+
+/**
  * r187 `Texture.toJSON` storage constants by native {@link Texture.format}:
  * `format` (RGBA/RG/R/Red and the packed integer form) and `type`.
  */
@@ -318,7 +404,7 @@ export interface ThreeTextureUv {
   readonly center?: readonly [number, number];
 }
 
-/** r187 `Texture.toJSON` fields fourJS holds outside the texture: mapping, UV set and binding transform. */
+/** r187 `Texture.toJSON` fields fourJS holds outside the texture: mapping, UV set, binding transform and user data. */
 export interface ThreeTextureWriteOptions {
   /** r187 mapping constant. Defaults to 301 (`CubeReflectionMapping`) for a cube and 300 (`UVMapping`) otherwise. */
   mapping?: number;
@@ -326,31 +412,42 @@ export interface ThreeTextureWriteOptions {
   channel?: number;
   /** The binding's authored UV parameters. Defaults to no offset, unit repeat and no rotation. */
   uv?: ThreeTextureUv;
+  /**
+   * r187 `Texture.userData`, written only when non-empty, as r187 does.
+   * fourJS textures carry no user data of their own, so an importing caller
+   * replays the `userData` a Three document carried here.
+   */
+  userData?: Record<string, unknown>;
 }
 
-/** The document cache r187 `Texture.toJSON` shares across one export, keyed by texture UUID. */
+/** The document cache r187 `Texture.toJSON` shares across one export, keyed by UUID. */
 export interface ThreeTextureJSONMeta {
-  /** Texture records already written for this document. */
+  /** Texture records already written for this document, keyed by texture UUID. */
   textures: Record<string, Fields>;
+  /** Image source records already written for this document, keyed by source UUID — r187's `meta.images`. */
+  images: Record<string, Fields>;
 }
 
 /**
- * Writes the sampler and format fields of an r187 `Texture.toJSON` record.
+ * Writes an r187 `Texture.toJSON` record for a native texture.
  *
  * A **root call** — `meta` omitted or a string, matching r187's
  * `meta === undefined || typeof meta === "string"` test — writes the
  * `metadata` header (version 4.7, type `"Texture"`, generator
- * `"Texture.toJSON"`). A document call records the result in `meta.textures`
- * and returns that same object on a second call for the same texture, so one
- * texture shared by several materials is one record and callers that compare
- * identity agree with r187.
+ * `"Texture.toJSON"`) and the texture's `image` source UUID, but no image
+ * table. A document call records the result in `meta.textures` and the
+ * texture's source in `meta.images` — one record per shared source — and
+ * returns that same texture object on a second call for the same texture, so
+ * one texture shared by several materials is one record and callers that
+ * compare identity agree with r187.
  *
- * `image` (the image source UUID) and `userData` are not written yet; both
- * arrive with the image-table half of the writer (#1402b).
+ * The embedded `url` carries the texture's current CPU texels (see
+ * {@link threeImageURL}); a format or mip layout the readers cannot restore
+ * throws rather than writing a record that would reload as different pixels.
  *
  * @param texture native texture to describe
  * @param meta document cache, or a string/path for a root call
- * @param options mapping constant, UV channel and the binding's UV parameters
+ * @param options mapping constant, UV channel, the binding's UV parameters and texture user data
  */
 export function writeThreeTexture(
   texture: Texture,
@@ -358,16 +455,32 @@ export function writeThreeTexture(
   options: ThreeTextureWriteOptions = {},
 ): Fields {
   if (typeof meta === "object") {
+    if (!meta.images)
+      throw new TypeError(
+        "Three texture JSON meta requires an images table alongside textures.",
+      );
     const cached = meta.textures[texture.id];
     if (cached !== undefined) return cached;
   }
   // r187 writes the header on every call, root or not; the cache is what keeps
   // a shared texture to one object, not a branch on the header.
+  const { uuid, name, ...fields } = writeThreeTextureRecord(texture, options);
+  const image = sourceId(texture.source);
   const record: Fields = {
     metadata: { version: 4.7, type: "Texture", generator: "Texture.toJSON" },
-    ...writeThreeTextureRecord(texture, options),
+    uuid,
+    name,
+    image,
+    ...fields,
   };
-  if (typeof meta === "object") meta.textures[texture.id] = record;
+  if (typeof meta === "object") {
+    // r187 evaluates `this.source.toJSON(meta)` before caching the texture
+    // record, so a source the readers cannot restore leaves the document
+    // untouched rather than half-written.
+    if (meta.images[image] === undefined)
+      meta.images[image] = { uuid: image, url: threeImageURL(texture) };
+    meta.textures[texture.id] = record;
+  }
   return record;
 }
 
@@ -392,21 +505,23 @@ function colorSpaceTag(texture: Texture): string {
 }
 
 /**
- * The sampler and format half of an r187 `Texture.toJSON` record, without the
- * `metadata` header, `image` UUID or `userData`.
+ * An r187 `Texture.toJSON` record without the `metadata` header and `image`
+ * UUID: the sampler and format half plus `userData` when non-empty.
  *
  * Every field r187 writes for these concerns is present and shaped the way
  * r187 shapes it: `wrap` is the two-element `[wrapS, wrapT]` array rather than
  * two keys, `rotation` is radians, and `internalFormat` is written as `null`
  * (fourJS names no GL internal format) instead of being dropped — `ObjectLoader`
  * reads a missing key and `null` the same, but a field comparison does not.
+ * `userData` is written only when the caller supplies a non-empty object,
+ * matching r187's `Object.keys(this.userData).length > 0` guard.
  *
- * Exported for `three-environment-writer.ts` only (it has to splice an `image`
+ * Exported for `three-environment-writer.ts` only (it splices its own `image`
  * UUID into r187's key order); it is not part of the package's public surface.
  * Prefer {@link writeThreeTexture}.
  *
  * @param texture native texture to describe
- * @param options mapping constant, UV channel and the binding's UV parameters
+ * @param options mapping constant, UV channel, the binding's UV parameters and texture user data
  */
 export function writeThreeTextureRecord(
   texture: Texture,
@@ -450,6 +565,9 @@ export function writeThreeTextureRecord(
     // is always RGBA8 or RGBA16F, so its row bytes are a multiple of 4 and the
     // aligned value describes it exactly.
     unpackAlignment: texture.dimension === "cube" ? 4 : 1,
+    ...(options.userData && Object.keys(options.userData).length > 0
+      ? { userData: structuredClone(options.userData) }
+      : {}),
   };
 }
 

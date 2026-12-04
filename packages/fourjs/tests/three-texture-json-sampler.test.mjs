@@ -13,13 +13,14 @@ import { writeThreeObject, writeThreeTexture } from "../src/index.ts";
  * records are compared both field by field and as `JSON.stringify` output, so a
  * key fourJS drops or reorders fails even though a key-by-key `toEqual` passes.
  *
- * Two fields are deliberately outside this packet: `image` (the image source
- * UUID) and `userData`, both of which arrive with #1402b. `uuid` is an opaque
- * identifier, so a row checks whose identity it reports rather than the string —
- * fourJS mints `texture-<n>`, r187 a random UUID.
+ * Two fields are compared by the companion image-table suite instead:
+ * `image` (the embedded source record) and `userData` in
+ * `three-texture-json-image.test.mjs`. `uuid` is an opaque identifier, so a
+ * row checks whose identity it reports rather than the string — fourJS mints
+ * `texture-<n>`, r187 a random UUID.
  */
 
-/** r187 `Texture.toJSON` keys this packet compares; `image` and `userData` belong to #1402b. */
+/** The record fields the image-table suite compares; this file filters them out. */
 const IGNORED = ["uuid", "image", "userData"];
 
 /** The record under comparison, without the fields #1402a does not write. */
@@ -244,7 +245,7 @@ it("writes the metadata header r187 writes, including on a document call", () =>
   const native = nativeTexture();
   const template = new T.DataTexture(new Uint8Array(8), 2, 1).toJSON();
   expect(writeThreeTexture(native).metadata).toEqual(template.metadata);
-  const meta = { textures: {} };
+  const meta = { textures: {}, images: {} };
   expect(writeThreeTexture(native, meta).metadata).toEqual(template.metadata);
   // A string is r187's other root form, so it writes a fresh record too.
   expect(writeThreeTexture(native, "scene.json").metadata).toEqual(
@@ -253,7 +254,7 @@ it("writes the metadata header r187 writes, including on a document call", () =>
 });
 
 it("returns the cached texture record on a second document call", () => {
-  const meta = { textures: {} };
+  const meta = { textures: {}, images: {} };
   const native = nativeTexture();
   const first = writeThreeTexture(native, meta);
   const second = writeThreeTexture(native, meta);
@@ -263,7 +264,9 @@ it("returns the cached texture record on a second document call", () => {
   expect(Object.keys(meta.textures)).toEqual([native.id]);
   expect(meta.textures[native.id]).toBe(first);
   // A different document is a different cache, and a root call never caches.
-  expect(writeThreeTexture(native, { textures: {} })).not.toBe(first);
+  expect(writeThreeTexture(native, { textures: {}, images: {} })).not.toBe(
+    first,
+  );
   expect(writeThreeTexture(native)).not.toBe(writeThreeTexture(native));
 });
 

@@ -1,6 +1,5 @@
 import type { Matrix4 } from "@fourjs/math";
 import {
-  float16Words,
   getCubeBackgroundSettings,
   getEnvironmentIntensity,
   getEnvironmentLight,
@@ -11,20 +10,14 @@ import {
 } from "@fourjs/render";
 import type { Scene } from "@fourjs/scene";
 import { writeThreeColor } from "./three-color.js";
-import { packThreeCubeFaces } from "./three-cube-faces.js";
 import {
+  threeImageURL,
   writeThreeTextureRecord,
   type ThreeTextureUv,
 } from "./three-texture.js";
 
 type Fields = Record<string, unknown>;
 
-const formats = new Map([
-  ["r8unorm", 1028],
-  ["rg8unorm", 1030],
-  ["rgba8unorm", 1023],
-  ["rgba16float", 1023],
-]);
 /** Recovers a screen background's authored offset, repeat and rotation from its affine UV matrix. */
 function textureTransform(matrix: Matrix4): ThreeTextureUv {
   const m = matrix.elements;
@@ -38,42 +31,6 @@ function textureTransform(matrix: Matrix4): ThreeTextureUv {
       "Three background textures cannot encode a sheared UV transform.",
     );
   return { offset: [m[12], m[13]], repeat: [sx, sy], rotation };
-}
-
-/** Builds an embedded Three data image from the texture's current pixels. */
-function imageURL(source: Texture) {
-  const { width, height, data } = source;
-  if (
-    !data ||
-    !formats.has(source.format) ||
-    source.levels ||
-    source.cubeMips?.length
-  )
-    throw new RangeError(
-      "Supply an external Three texture for this scene image format or storage.",
-    );
-  const image = (bytes: Uint8Array) => {
-    const pixels =
-      source.format === "rgba16float" ? float16Words(bytes) : bytes;
-    return {
-      width,
-      height,
-      data: Array.from(pixels),
-      type: pixels.constructor.name,
-    };
-  };
-  if (source.dimension !== "cube") return image(data);
-  const stride = data.length / 6;
-  // The face swap and pixel reflection are their own inverse.
-  const faces = Array.from({ length: 6 }, (_, i) => ({
-    width,
-    height,
-    data: data.subarray(i * stride, (i + 1) * stride),
-  }));
-  const packed = packThreeCubeFaces(faces);
-  return faces.map((_, i) =>
-    image(packed.subarray(i * stride, (i + 1) * stride)),
-  );
 }
 
 /** Retains caller-supplied records when their IDs overlap with generated texture or image IDs. */
@@ -125,7 +82,7 @@ export function createThreeEnvironmentWriter(
     let image = imageIds.get(source);
     if (!image) {
       image = unusedId(images, source.id + "-image");
-      images.set(image, { uuid: image, url: imageURL(source) });
+      images.set(image, { uuid: image, url: threeImageURL(source) });
       imageIds.set(source, image);
     }
     if (!transform) cubeIds.set(source, uuid);
