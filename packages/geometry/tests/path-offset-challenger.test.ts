@@ -736,19 +736,21 @@ function rotatePoint(point: Point2D, angle: number, origin: Point2D): Point2D {
 
 function rotatePath(path: Path, angle: number, origin: Point2D): Path {
   const rotated = new Path({ fillRule: path.fillRule });
-  for (const command of path.commands) {
-    if (command.kind === "close") {
-      rotated.close();
-      continue;
+  const [points] = path.flatten();
+  const first = rotatePoint(points[0], angle, origin);
+  rotated.moveTo(first.x, first.y);
+  for (let i = 1; i < points.length; i += 1) {
+    if (
+      i === points.length - 1 &&
+      points[i].x === points[0].x &&
+      points[i].y === points[0].y
+    ) {
+      break;
     }
-    const point = rotatePoint({ x: command.x, y: command.y }, angle, origin);
-    if (command.kind === "move") {
-      rotated.moveTo(point.x, point.y);
-    } else {
-      rotated.lineTo(point.x, point.y);
-    }
+    const point = rotatePoint(points[i], angle, origin);
+    rotated.lineTo(point.x, point.y);
   }
-  return rotated;
+  return rotated.close();
 }
 
 function orient(a: Point2D, b: Point2D, c: Point2D): number {
