@@ -8,6 +8,34 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-04 — Wide-line node-material overrides match r187 (#1403b)
+
+- `tests/browser/fixtures/node-wide-line-page.mjs` compares r187
+  `Line2NodeMaterial` per-node overrides with fourJS's node-material surface
+  on a 4-pixel solid segment behind an orthographic camera, texel by texel on
+  WebGL 2 and WebGPU against a renderer-free CPU oracle
+  (`node-wide-line-expected.mjs`). The rows are the un-overridden baseline,
+  `colorNode = vec3(0.2, 0.4, 0.6)`, `colorNode` plus `opacityNode = 0.5`
+  (r187's line material defaults to `NoBlending`, so the raw alpha lands in
+  the target and the row differs from the colour row in alpha alone), and the
+  plain `material.color` control (red) that fails the colour row. The band
+  sits 0.125 world units off the frame's vertical middle so a row-flipped
+  readback cannot reproduce it, and every band edge lands on an integer pixel
+  boundary so rasterization coverage is exactly the closed-form inside test.
+- The comparison pins the one real divergence to the texel: r187's
+  screen-space endcaps discard fragments outside the unit circle in
+  (half-width, cap-depth) uv space, which for the axis-aligned segment draws a
+  half-disc of half the line width past each endpoint (14 texels per end)
+  where fourJS's butt-ended `wideLineGeometry` keeps the clear colour. The
+  check asserts the fourJS–r187 frame difference is exactly that cap texel
+  list on every row, so the overrides are compared everywhere else.
+- `packages/materials/tests/line2-node-color.test.ts` is the host check: it
+  assigns the deprecated `Line2NodeMaterial.lineColorNode` alias on the pinned
+  three@0.187.0 export and asserts it writes through to `colorNode` (getter
+  and setter, one output, `NoBlending` default), and that a fourJS override
+  graph is not the plain-colour graph. Ledger delta 0 (815 of 819):
+  `Line2NodeMaterial` is not a `three/tsl` key.
+
 ### 2026-12-04 — USDZ tangent morph offsets recorded as a documented non-goal (#1386)
 
 - `docs/R187-EXPORTERS.md` marks the USDZ row's tangent blend-shape offsets as

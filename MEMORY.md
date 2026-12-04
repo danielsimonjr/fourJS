@@ -246,6 +246,32 @@ steps`, samples at `startPos + rayDir * distTravelled`). That handles a
   size-attenuation branch). Do not write `Closes #1403` in #1403a; #1403b
   owns the wide-line packet and the close.
 
+- 2026-12-04 — #1403b wide-line node-override comparison (closes #1403,
+  ledger delta 0). Facts worth keeping: (1) r187's `Line2NodeMaterial`
+  inherits `colorNode`/`opacityNode` from `NodeMaterial`
+  (`setupDiffuseColor`: `colorNode ? vec4(colorNode) : materialColor`, then
+  `diffuseColor.a *= opacityNode ?? materialOpacity`) and defaults to
+  `NoBlending`, so an override writes its alpha into the target raw — the
+  opacity row differs from the colour row in alpha alone, and fourJS's
+  default opaque node material (`fragColor = vec4(c.rgb, c.a * opacity)`,
+  blending disabled) reproduces that exactly; no new materials symbol was
+  needed, `NodeMaterialBuilder.output.color` is the override.
+  (2) The deprecated `lineColorNode` alias (since r185) writes through to
+  `colorNode` — getter reads it, setter warns once and assigns — pinned by
+  `packages/materials/tests/line2-node-color.test.ts` against the
+  `three/webgpu` export. (3) r187's screen-space endcap discard keeps
+  `vUv.x² + b² ≤ 1`; because the offset's aspect-undo gives the cap-depth
+  and the perpendicular the same pixel scale for an axis-aligned segment,
+  the visible cap is a half-disc of radius linewidth/2 centered on the
+  endpoint — NOT the half-ellipse a naive uv reading suggests (the first
+  oracle draft assumed 1 uv.y unit = one linewidth and over-predicted 8
+  cap texels per end). fourJS `wideLineGeometry` has butt ends, so the
+  comparison pins r187-only cap texels (14 per end at linewidth 4) as the
+  divergence and asserts the engines' frame difference is exactly that
+  list. (4) The band sits at world y 0.125, off the frame's vertical
+  middle, so a row-flipped readback cannot reproduce it even though a
+  centered ortho frustum maps y=0 to the middle row.
+
 - 2026-12-04 — **#1407a closer pins (follow-up to merged #1492).** Unknown
   four-character ids and reserved `PHYS`/`ANIM`/`REPL` may appear before,
   between, or after `SCEN`/`MANI`/`BLOB`; they do not enter the canonical-order
