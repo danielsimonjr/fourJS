@@ -8,6 +8,15 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-04 — Three texture JSON sampler flags on import and upload (#1402a audit)
+
+- An omitted JSON `colorSpace` key still imports as working-space `linear`
+  (re-exported `srgb-linear`). Only an explicit r187 `""` (`NoColorSpace`) sets
+  `TextureSource.colorSpaceJson`.
+- WebGL and WebGPU honour `premultiplyAlpha` on upload and `mipmapsAutoUpdate`
+  when generating mip chains. `normalized` remains JSON metadata; GPU layout
+  stays `Texture.format`.
+
 ### 2026-12-04 — Three texture JSON writer, sampler and format fields (#1402a)
 
 - `writeThreeTexture` (`packages/fourjs/src/three-texture.ts`, exported from

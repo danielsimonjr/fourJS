@@ -166,6 +166,26 @@ it("uploads drawable snapshots through a flipped base level, reuses the destinat
   cache.dispose();
 });
 
+it("premultiplies RGBA8 uploads and skips mip blits when auto-update is off", () => {
+  const gpu = createRecordingGpu(),
+    cache = new WgpuTextureCache(gpu.device!);
+  const t = new Texture({
+    width: 1,
+    height: 1,
+    data: Uint8Array.of(255, 128, 0, 128),
+    premultiplyAlpha: true,
+    mipmaps: true,
+    mipmapsAutoUpdate: false,
+  });
+  cache.acquire(t);
+  expect(gpu.callsOf("queue.writeTexture")[0]!.args[1]).toEqual([
+    128, 64, 0, 128,
+  ]);
+  expect(gpu.countOf("pass.draw")).toBe(0);
+  t.dispose();
+  cache.dispose();
+});
+
 it("uses bottom-first host pixels on a software device without importing a compositor image", () => {
   const gpu = createRecordingGpu(),
     device = gpu.device!;
