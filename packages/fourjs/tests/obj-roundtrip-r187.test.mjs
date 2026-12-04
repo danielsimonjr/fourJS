@@ -624,3 +624,242 @@ it("names an unnamed material where r187 omits the record", async () => {
   );
   expect(records(named, "usemtl")).toEqual(["usemtl paint"]);
 });
+
+// ---------------------------------------------------------------------------
+// Challenger rows: the line-segment and group paths the rows above leave
+// unexercised. Each quotes the pinned `three@0.187.0` add-on and asserts the
+// behaviour on both engines, so the row fails if either side changes.
+// ---------------------------------------------------------------------------
+
+it("exports line segments r187's OBJExporter writes, naming the material where r187 omits it", async () => {
+  const corners = [0, 0, 0, 2, 0.5, 0.25, 1, 2, -0.5, 3, 1.5, 1];
+  const wires = new Renderable(
+    new BufferGeometry({
+      mode: "lines",
+      positions: Float32Array.from(corners),
+    }),
+    new UnlitMaterial(),
+  );
+  wires.name = "wires";
+  const root = new Group();
+  root.add(wires);
+  const text = exportMeshSceneObj(root, () => "paint");
+
+  const r187Geometry = new T.BufferGeometry();
+  r187Geometry.setAttribute(
+    "position",
+    new T.Float32BufferAttribute(corners.slice(), 3),
+  );
+  const r187Line = new T.LineSegments(r187Geometry, new T.LineBasicMaterial());
+  r187Line.name = "wires";
+  r187Line.material.name = "paint";
+  r187Line.updateMatrixWorld(true);
+  const referenceText = new OBJExporter().parse(r187Line);
+
+  // Both writers emit the same four world-space `v` records and the same two
+  // pair records: r187 `OBJExporter.parseLine` walks `vertices.count` in steps
+  // of two without indices (`for ( let j = 1, k = j + 1, l = vertices.count;
+  // j < l; j += 2, k = j + 1 )`), the pairing fourJS writes.
+  expect(vertexRecords(text)).toEqual(vertexRecords(referenceText));
+  expect(vertexRecords(text)).toHaveLength(4);
+  expect(records(text, "l")).toEqual(["l 1 2", "l 3 4"]);
+  expect(records(referenceText, "l")).toEqual(["l 1 2", "l 3 4"]);
+
+  // Divergence, r187 `OBJExporter.parseLine`: the function appends only `o`,
+  // `v` and `l` records and never reads `line.material`, so r187's line export
+  // drops `usemtl` where fourJS names it.
+  expect(records(referenceText, "usemtl")).toEqual([]);
+  expect(records(text, "usemtl")).toEqual(["usemtl paint"]);
+
+  const asset = await loadNative(text);
+  expect(
+    asset.lines.ranges.map((range) => [
+      range.objectName,
+      range.material,
+      range.firstVertex,
+      range.vertexCount,
+    ]),
+  ).toEqual([["wires", "paint", 0, 4]]);
+  expect(normaliseZero([...asset.lines.positions])).toEqual(
+    normaliseZero([...corners]),
+  );
+
+  const fromNative = new OBJLoader().parse(text);
+  expect(fromNative.children[0].type).toBe("LineSegments");
+  expect(fromNative.children[0].name).toBe("wires");
+  expect(fromNative.children[0].material.name).toBe("paint");
+  expect(
+    normaliseZero([
+      ...fromNative.children[0].geometry.attributes.position.array,
+    ]),
+  ).toEqual(normaliseZero([...asset.lines.positions]));
+
+  // Reading r187's own text back, the material name is gone because the
+  // exporter never wrote the record: r187's loader `_finalize` pushes the
+  // fallback `{ name: '' }` material for an object with no `usemtl`.
+  const fromReference = new OBJLoader().parse(referenceText);
+  expect(fromReference.children[0].material.name).toBe("");
+  const referenceAsset = await loadNative(referenceText);
+  expect(referenceAsset.lines.ranges[0].material).toBe("");
+});
+
+it("honours line draw ranges where r187's OBJExporter writes every element", async () => {
+  const corners = [0, 0, 0, 2, 0.5, 0.25, 1, 2, -0.5, 3, 1.5, 1];
+  const geometry = new BufferGeometry({
+    mode: "lines",
+    positions: Float32Array.from(corners),
+  });
+  geometry.setDrawRange(2, 2);
+  const wires = new Renderable(geometry, new UnlitMaterial());
+  wires.name = "partial";
+  const root = new Group();
+  root.add(wires);
+  const text = exportMeshSceneObj(root, () => "paint");
+  expect(records(text, "l")).toEqual(["l 3 4"]);
+
+  // Divergence, r187 `OBJExporter.parseLine`: like `parseMesh`, the vertex
+  // loop runs to `vertices.count` and the unindexed line loop runs to
+  // `vertices.count` in steps of two, never reading `geometry.drawRange`, so
+  // the skipped segment is written too.
+  const r187Geometry = new T.BufferGeometry();
+  r187Geometry.setAttribute(
+    "position",
+    new T.Float32BufferAttribute(corners.slice(), 3),
+  );
+  r187Geometry.setDrawRange(2, 2);
+  const r187Line = new T.LineSegments(r187Geometry, new T.LineBasicMaterial());
+  r187Line.material.name = "paint";
+  r187Line.name = "partial";
+  r187Line.updateMatrixWorld(true);
+  const referenceText = new OBJExporter().parse(r187Line);
+  expect(records(referenceText, "l")).toEqual(["l 1 2", "l 3 4"]);
+
+  // Both writers name the same four positions; they disagree on the segments
+  // and therefore on the line vertex count a reader sees.
+  expect(vertexRecords(text)).toEqual(vertexRecords(referenceText));
+  expect((await loadNative(text)).lines.positions.length / 3).toBe(2);
+  expect((await loadNative(referenceText)).lines.positions.length / 3).toBe(4);
+});
+
+it("keeps line uv references where r187 drops them on both sides", async () => {
+  const corners = [0, 0, 0, 2, 0.5, 0.25, 1, 2, -0.5, 3, 1.5, 1];
+  const uvs = [0, 0, 1, 0, 0.5, 1, 1, 1];
+  const wires = new Renderable(
+    new BufferGeometry({
+      mode: "lines",
+      positions: Float32Array.from(corners),
+      uvs: Float32Array.from(uvs),
+    }),
+    new UnlitMaterial(),
+  );
+  wires.name = "textured";
+  const root = new Group();
+  root.add(wires);
+  const text = exportMeshSceneObj(root, () => "paint");
+
+  // fourJS writes the line's texels and references them on the `l` records.
+  expect(records(text, "vt")).toEqual([
+    "vt 0 0",
+    "vt 1 0",
+    "vt 0.5 1",
+    "vt 1 1",
+  ]);
+  expect(records(text, "l")).toEqual(["l 1/1 2/2", "l 3/3 4/4"]);
+  const asset = await loadNative(text);
+  expect([...asset.lines.uvs]).toEqual(uvs.map(Math.fround));
+
+  // Divergence, r187 `OBJExporter.parseLine`: it appends only `v` and `l`
+  // records — `output += ( indexVertex + j ) + ' '` with no uv term and no
+  // `vt` loop — so r187's own export drops the line's texture coordinates
+  // even though the geometry carries a uv attribute.
+  const r187Geometry = new T.BufferGeometry();
+  r187Geometry.setAttribute(
+    "position",
+    new T.Float32BufferAttribute(corners.slice(), 3),
+  );
+  r187Geometry.setAttribute("uv", new T.Float32BufferAttribute(uvs.slice(), 2));
+  const r187Line = new T.LineSegments(r187Geometry, new T.LineBasicMaterial());
+  r187Line.material.name = "paint";
+  r187Line.name = "textured";
+  r187Line.updateMatrixWorld(true);
+  const referenceText = new OBJExporter().parse(r187Line);
+  expect(records(referenceText, "vt")).toEqual([]);
+  expect(records(referenceText, "l")).toEqual(["l 1 2", "l 3 4"]);
+
+  // Divergence, r187 `OBJLoader`: `addUVLine` appends to
+  // `object.geometry.uvs` but only `addFace` sets `hasUVIndices = true`, and
+  // `buildGeometry` attaches the `uv` attribute only when that flag is set,
+  // so r187 decodes no line uvs even from fourJS's text.
+  const fromNative = new OBJLoader().parse(text);
+  expect(fromNative.children[0].geometry.attributes.uv).toBeUndefined();
+  const fromReference = new OBJLoader().parse(referenceText);
+  expect(fromReference.children[0].geometry.attributes.uv).toBeUndefined();
+});
+
+it("keeps the uv stream through instantiateObj and the second export", async () => {
+  const { parent } = nativeScene();
+  const asset = await loadNative(exportMeshSceneObj(parent, () => "paint"));
+  const instance = instantiateObj(asset);
+  try {
+    const second = exportMeshSceneObj(instance.scene, () => "paint");
+    const reloaded = await loadNative(second);
+    // The round-trip row above compares only positions and normals on the
+    // second reload; the uv stream must survive instantiation and re-export
+    // unchanged too, or a dropped uv attribute would pass unnoticed.
+    expect([...(reloaded.uvs ?? [])]).toEqual(UVS.map(Math.fround));
+    expect(reloaded.ranges[0].material).toBe("paint");
+    expect(reloaded.ranges[0].objectName).toBe("hull");
+  } finally {
+    instance.dispose();
+  }
+});
+
+it("keeps group records as group metadata where r187's OBJLoader renames the object", async () => {
+  // fourJS's exporter order: `g` first, `o` last.
+  const grouped = [
+    "g frame",
+    "o hull",
+    "v 0 0 0",
+    "v 1.6 0.2 0.1",
+    "v 0.3 1.4 -0.2",
+    "f 1 2 3",
+    "",
+  ].join("\n");
+  const asset = await loadNative(grouped);
+  expect(
+    asset.ranges.map((range) => [range.objectName, [...range.groups]]),
+  ).toEqual([["hull", ["frame"]]]);
+
+  // r187 `OBJLoader`: `_object_pattern` matches both `o` and `g`, and
+  // `startObject` is called for each, but the `g` object holds no vertices
+  // when `o hull` restarts and `buildGeometry` skips "o/g line declarations
+  // that did not follow with any faces" — so the child keeps the `o` name.
+  const reference = new OBJLoader().parse(grouped);
+  expect(reference.children[0].name).toBe("hull");
+
+  // In the other order r187 lets the `g` rename the object: `startObject`
+  // finalises the empty "hull" and the faces land in a new object named
+  // "frame", while fourJS keeps the authored object name and records the
+  // group. The exporter's `g` before `o` order is what keeps the two readers
+  // in agreement.
+  const renamed = [
+    "o hull",
+    "g frame",
+    "v 0 0 0",
+    "v 1.6 0.2 0.1",
+    "v 0.3 1.4 -0.2",
+    "f 1 2 3",
+    "",
+  ].join("\n");
+  const renamedAsset = await loadNative(renamed);
+  expect(
+    renamedAsset.ranges.map((range) => [range.objectName, [...range.groups]]),
+  ).toEqual([["hull", ["frame"]]]);
+  const renamedReference = new OBJLoader().parse(renamed);
+  expect(renamedReference.children.map((child) => child.name)).toEqual([
+    "frame",
+  ]);
+  expect(renamedReference.children[0].geometry.attributes.position.count).toBe(
+    3,
+  );
+});
