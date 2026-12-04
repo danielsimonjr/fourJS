@@ -279,3 +279,35 @@ it("still covers every shader module in the pinned r187 package", () => {
       true,
     );
 });
+
+it("documents NormalMapShader.scale as unread against the pinned r187 source", () => {
+  // The rest-b table says `NormalMapShader.scale` is declared by the module
+  // but never read by the r187 fragment, so no row is drawn for it. Pin that
+  // against the installed source: if a three.js revision started reading
+  // `scale` (or stopped declaring it), the documented "unread" note — and the
+  // decision not to draw a row that would be constant by construction — has
+  // to be revisited, and this fails until it is.
+  const source = read(
+    "node_modules/three/examples/jsm/shaders/NormalMapShader.js",
+  );
+  const fragment = /fragmentShader:[^`]*`([^`]*)`/.exec(source)?.[1] ?? "";
+  expect(fragment, "the fragment source was found").not.toBe("");
+  expect(fragment, "the r187 fragment reads height").toContain("height");
+  expect(fragment, "the r187 fragment reads resolution").toContain(
+    "resolution",
+  );
+  expect(
+    /\bscale\b/.test(fragment),
+    "the r187 fragment never reads scale",
+  ).toBe(false);
+  expect(source, "the module still declares the scale uniform").toContain(
+    "'scale'",
+  );
+  const line = doc
+    .split("\n")
+    .find((candidate) => candidate.startsWith("| [NormalMapShader]"));
+  expect(line, "NormalMapShader has a table row").toBeDefined();
+  expect(line, "the table documents the unread scale uniform").toContain(
+    "scale",
+  );
+});

@@ -11,10 +11,12 @@ import {
   normalMapExpected,
   outputShaderExpected,
   outputShaderTolerance,
+  outputSrgbEncode,
   REST_B_ROWS,
   SCENE_MODULES,
   sobelExpected,
   sourceTexel,
+  SRGB_EXPONENT_DEVIATION,
   texelUv,
   tolerance,
   triangleNormalisedPosition,
@@ -388,13 +390,29 @@ export function registerAddonRestBTest(): void {
     // zero gradient. The palette's grey texel is surrounded by coloured
     // texels, so the sampled grey corner must be *above* zero here, while the
     // two 16x8 rows (whose finer resolution samples more neighbours per unit
-    // uv) must stay finite.
-    for (const side of ["actual", "reference"] as const)
-      for (const texel of get("sobel-8x4").texels)
+    // uv) must stay finite. The nonzero bound is engine-level — it does not
+    // consult the oracle — so a Sobel whose `resolution` tap collapsed onto one
+    // texel (gradient identically zero) fails here even if the oracle drifted
+    // the same way. The oracle's own magnitude at these texels is at least
+    // 0.39, so the bound sits far below the true value and far above the
+    // half-float write unit.
+    for (const side of ["actual", "reference"] as const) {
+      for (const texel of get("sobel-8x4").texels) {
         expect(
           Number.isFinite(texel[side][0]),
           `sobel finite at ${texel.name} (${side})`,
         ).toBe(true);
+        expect(
+          texel[side][0],
+          `sobel gradient nonzero at ${texel.name} (${side})`,
+        ).toBeGreaterThan(8 * tolerance(texel[side][0]));
+      }
+      for (const texel of get("sobel-16x8").texels)
+        expect(
+          Number.isFinite(texel[side][0]),
+          `sobel 16x8 finite at ${texel.name} (${side})`,
+        ).toBe(true);
+    }
 
     // `FreiChenShader`'s ratio is `sqrt(M / S)` with `M <= S`, so it lies in
     // `[0, 1]` everywhere — an implementation that summed the masks wrongly
@@ -498,6 +516,22 @@ export function registerAddonRestBTest(): void {
             `${id} fourJS is the sRGB encode of r187 at ${texel.name} channel ${String(c)}`,
           ).toBeLessThanOrEqual(tolerance(texel.actual[c]));
 
+    // The r187 side really is *unencoded*: an sRGB encode of a linear value in
+    // (0, 1) is strictly the brighter of the two, by at least the gap below —
+    // the smallest gap the palette's tone-mapped values produce is `0.14`. If
+    // r187's pass ever encoded (or the readback picked up an encode the pass
+    // did not draw), the relation above could survive only with fourJS
+    // unencoded too; this pins the r187 side alone. A channel at or below the
+    // 0.0031308 breakpoint would reverse the sign of the gap, but the palette's
+    // tone-mapped minimum is `0.127`, far above it.
+    for (const id of ["aces-exposure-half", "aces-exposure-one"] as const)
+      for (const texel of get(id).texels)
+        for (let c = 0; c < 3; c++)
+          expect(
+            fourSrgbEncode(texel.reference[c]) - texel.reference[c],
+            `${id} r187 stays unencoded at ${texel.name} channel ${String(c)}`,
+          ).toBeGreaterThan(0.05);
+
     // The ACES exposure moves the picture: the brighter exposure must lift at
     // least one sampled channel on both engines, so an exposure that was
     // ignored could not pass.
@@ -531,6 +565,33 @@ export function registerAddonRestBTest(): void {
             ).toBeGreaterThanOrEqual(pairs[i - 1].out - 1e-4);
         }
       }
+    }
+
+    // The `SRGB_EXPONENT_DEVIATION` term the `OutputShader` rows carry is a
+    // *measurement*, not a convenience: the worst difference between r187's
+    // literal `0.41666` exponent and fourJS's `1 / 2.4` over `(0, 1]` must sit
+    // within its power of two — strictly above the next lower one, so an
+    // inflated constant could not quietly admit a larger real divergence, and
+    // at or below `2 ** -17`, so the term cannot grow beyond the documented
+    // value. This is pure CPU arithmetic over the two encodes the oracle
+    // itself defines, so it pins the constant against both drift directions.
+    {
+      let worst = 0;
+      for (let i = 1; i <= 4096; i++) {
+        const value = i / 4096;
+        worst = Math.max(
+          worst,
+          Math.abs(outputSrgbEncode(value) - fourSrgbEncode(value)),
+        );
+      }
+      expect(
+        worst,
+        "the measured sRGB exponent difference stays within 2^-17",
+      ).toBeLessThanOrEqual(SRGB_EXPONENT_DEVIATION);
+      expect(
+        worst,
+        "the measured sRGB exponent difference uses more than half of 2^-17",
+      ).toBeGreaterThan(SRGB_EXPONENT_DEVIATION / 2);
     }
 
     // `TriangleBlurShader` hashes the sampled coordinate with r187's `rand()`,
