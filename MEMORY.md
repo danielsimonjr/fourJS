@@ -10,6 +10,28 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-04 — #1403a point/sprite node-override comparison (Part of #1403,
+  ledger delta 0). Facts worth keeping: (1) r187's `PointsNodeMaterial`
+  point path (`setupVertexSprite`) builds its quad from the raw
+  `positionGeometry` corner, not from the sprite's `alignedPosition`, and
+  `scaleNode` multiplies the computed point size — while the same field on
+  `SpriteNodeMaterial` multiplies the sprite scale; both were pinned against
+  fourJS's packaged helpers (`shaderPointSpriteNodeClipPosition`,
+  `shaderSpriteNodeClipPosition`) texel by texel on a half-float target.
+  (2) r187's non-premultiplied normal blending weights the ALPHA channel by
+  `ONE`, not `SRC_ALPHA`; fourJS's `"normal"` preset applies `SRC_ALPHA` to
+  all four channels, so the fixture materials declare
+  `blendMode: "source-over"`, whose separate alpha factors are exactly
+  r187's — without it the opacity row's alpha reads 0.75 against r187's 1.
+  (3) r187's WebGPU readback rows run top-first while fourJS's `readPixels`
+  and r187's WebGL readback both run bottom-first; the page flips r187's rows
+  on the WebGPU project only, and the CPU oracle speaks bottom-first.
+  (4) The sprite path adds the scaled corner after the model-view transform;
+  with a translation-only model and an axis-aligned orthographic camera the
+  world-space form matches exactly, which is what the packaged helper relies
+  on. Do not write `Closes #1403` in #1403a; #1403b owns the wide-line
+  packet and the close.
+
 - 2026-12-04 — #1409d-b merge of `origin/main` at `c50395f6` (#1485,
   `renderOutput` at DPR 2, Closes #1428). This packet still adds no TSL credit.
   The documented lower bound is **815 of 819** (526 + 289). The seventeen

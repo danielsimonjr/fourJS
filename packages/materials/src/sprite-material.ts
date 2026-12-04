@@ -49,6 +49,11 @@
 import { Material, type MaterialOptions } from "./material.js";
 import type { MaterialTexture } from "./texture.js";
 import type { ColorRGBA } from "./unlit-material.js";
+import type {
+  ShaderExpression,
+  ShaderGraphBuilder,
+  ShaderOperand,
+} from "./node-material-builder.js";
 
 /**
  * The read surface of a texture, as a sprite material and a rendering backend
@@ -254,4 +259,46 @@ export class SpriteMaterial extends Material {
     this.markDirty();
     return this;
   }
+}
+
+/**
+ * r187 `SpriteNodeMaterial`'s per-node overrides, as `setupPositionView`
+ * applies them. `positionNode` replaces the sprite center (r187's default
+ * projects the object position through the model-view matrix), and
+ * `scaleNode` multiplies the sprite's scale — r187 splats the override to
+ * `vec2`, so a scalar scales both axes alike.
+ */
+export interface ShaderSpriteNodeOverrides {
+  /** Sprite-center replacement — r187's `positionNode` field. */
+  positionNode?: ShaderOperand;
+  /** Sprite-scale multiplier — r187's `scaleNode` field. */
+  scaleNode?: ShaderOperand;
+}
+
+/**
+ * Builds r187 `SpriteNodeMaterial`'s vertex position for an axis-aligned
+ * orthographic view with the per-node overrides applied. r187 replaces the
+ * sprite center with `positionNode`, multiplies the object scale — the model
+ * matrix's first two column lengths, unit here — by `vec2(scaleNode)`, and
+ * adds the geometry's ±½ quad corner, scaled, in view space before
+ * projection; the z component is never scaled because the scale is `vec2`.
+ * With a translation-only model and an axis-aligned orthographic camera the
+ * world-space sum here is exactly r187's view-space sum, because both
+ * transforms are translations and commute with the corner offset. r187's
+ * object `center` stays at its (0.5, 0.5) default, which leaves the corner
+ * unadjusted, and `rotationNode` stays unset so the corner is unrotated.
+ */
+export function shaderSpriteNodeClipPosition(
+  builder: ShaderGraphBuilder,
+  center: ShaderOperand,
+  overrides: ShaderSpriteNodeOverrides = {},
+): ShaderExpression {
+  const position = overrides.positionNode ?? center;
+  const corner = builder.attribute("position").swizzle("xy");
+  const offset =
+    overrides.scaleNode === undefined
+      ? corner
+      : corner.multiply(builder.expression(overrides.scaleNode));
+  const world = builder.expression(position).add(builder.vec3(offset, 0));
+  return builder.viewProjection().multiply(builder.vec4(world, 1));
 }

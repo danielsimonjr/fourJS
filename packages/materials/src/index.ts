@@ -192,10 +192,14 @@ export {
   createShaderComponentArray,
 } from "./shader-storage.js";
 export type {
+  ShaderSpriteNodeOverrides,
   SpriteMaterialOptions,
   SpriteTexture,
 } from "./sprite-material.js";
-export { SpriteMaterial } from "./sprite-material.js";
+export {
+  SpriteMaterial,
+  shaderSpriteNodeClipPosition,
+} from "./sprite-material.js";
 export type {
   StencilFunc,
   StencilOp,
@@ -351,7 +355,9 @@ export {
   PointMaterial,
   ShaderPointMaterial,
   shaderPointSpriteClipPosition,
+  shaderPointSpriteNodeClipPosition,
   type PointMaterialOptions,
+  type ShaderPointNodeOverrides,
 } from "./point-material.js";
 
 export type { ShaderInputContext } from "./shader-input-overrides.js";
