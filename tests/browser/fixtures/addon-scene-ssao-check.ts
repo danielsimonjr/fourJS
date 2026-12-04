@@ -11,6 +11,7 @@ import {
   ssaoThresholdMargins,
   tolerance,
 } from "./addon-scene-ssao-expected.mjs";
+import type { SsaoSettings } from "./addon-scene-ssao-expected.d.mts";
 
 interface TexelRow {
   readonly name: string;
@@ -245,10 +246,15 @@ export function registerAddonSceneSsaoTest(): void {
         // half-float depth copy; the SSAO frame comparison below guards the
         // whole image, not only these gates.
         if (row.module === "SSAOShader") {
+          const ssaoSettings: SsaoSettings = {
+            kernelRadius: schedule.settings.kernelRadius,
+            minDistance: schedule.settings.minDistance,
+            maxDistance: schedule.settings.maxDistance,
+          };
           const margins = ssaoThresholdMargins(
             texel.bx,
             texel.by,
-            schedule.settings,
+            ssaoSettings,
           );
           if (margins === null)
             throw new Error(
