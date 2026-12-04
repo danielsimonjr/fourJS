@@ -10,6 +10,37 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-04 — **#1407c reader semantics (guide contract, Tom/owner).** Missing
+  `SCEN`, a second `SCEN`/`MANI`, or known written sections (`SCEN`/`MANI`/`BLOB`)
+  out of `FOUR_BINARY_SECTION_ORDER` → `INVALID_SCENE_GRAPH` (strict; unknown
+  chunk positions are still preserved). Zero-length `payloadBytes` is allowed
+  only for unknown or preserved-not-interpreted ids; never for `SCEN`/`MANI`/`BLOB`.
+  Truncation under bounded-decoding rules 2–4 → `UNTRUSTED_INPUT_REJECTED`
+  (same §96 code as `decodeSceneDocument` length refusal, not a new code).
+  `docs/plans/THREEJS-PARITY-PLAN.md` #1407 defers to `docs/guides/four-binary.md`
+  only — the old uint32/numeric-tag sketch is retired.
+
+- 2026-12-04 — **`.four` binary package layout (#1407a, part of #1407).** The
+  container is specified in `docs/guides/four-binary.md` and declared as
+  `FOUR_BINARY_*` in `@fourjs/serialization/src/binary.ts`. Facts to keep:
+  (1) **little-endian everywhere, no padding between chunks** — a writer that
+  used host byte order or aligned payloads would break §79 determinism, and two
+  writers could disagree about bytes no reader consults; (2) the header is fixed
+  at 16 bytes and _carries its own width_ (`headerBytes`), so a later version can
+  widen it without moving the first chunk, and non-zero `flags` is refused with
+  `UNTRUSTED_INPUT_REJECTED` rather than ignored; (3) the `SCEN` payload is
+  exactly `encodeSceneDocument`'s bytes — the container adds no schema, so the
+  binary and JSON spellings cannot validate differently; (4) `PHYS`/`ANIM`/`REPL`
+  ids are reserved and version 1 neither writes nor interprets them, but a reader
+  must **preserve** an unknown chunk (§79 extension data) without executing it;
+  (5) `FOUR_BINARY_STATUS` has empty `writes`/`reads` lists, which is why the
+  generated §90 row shows `—` — do **not** put `1` in either cell until #1407b /
+  #1407c actually exists, and do not hand-edit that table, which is now a
+  generated block; (6) the `docs/COMPATIBILITY.md` format table became a third
+  generated block and `node --test tools/generate-compatibility.test.mjs` (CI,
+  after `bun run check-compat`) fails on a hand edit. Ledger delta **0**; bound
+  stays **815 of 819**.
+
 - 2026-12-04 — #1409d-b merge of `origin/main` at `c50395f6` (#1485,
   `renderOutput` at DPR 2, Closes #1428). This packet still adds no TSL credit.
   The documented lower bound is **815 of 819** (526 + 289). The seventeen

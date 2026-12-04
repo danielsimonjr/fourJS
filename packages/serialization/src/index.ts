@@ -1,10 +1,12 @@
 /**
- * `@fourjs/serialization` — the §79 scene document and its §80 migrations.
+ * `@fourjs/serialization` — the §79 scene document, its §80 migrations, and the
+ * `.four` binary package's declared layout.
  *
- * Three modules: `format.ts` is the document (types, canonical validation, JSON
+ * Four modules: `format.ts` is the document (types, canonical validation, JSON
  * text), `serializer.ts` turns a live scene graph into one and back through a
- * per-type component-serializer registry, and `migration.ts` upgrades older
- * documents.
+ * per-type component-serializer registry, `migration.ts` upgrades older
+ * documents, and `binary.ts` declares the binary container's constants without
+ * writing or reading one (the writer and reader are staged, #1407b/#1407c).
  *
  * ```ts
  * const registry = createDefaultComponentSerializers();
@@ -28,6 +30,25 @@ export const PACKAGE_NAME = "@fourjs/serialization";
 // Declaring a token does not reach the §96 plugin host — `capabilities.ts`
 // states the boundary argument.
 export { COMPONENT_SERIALIZERS, SCENE_MIGRATIONS } from "./capabilities.js";
+
+// The `.four` binary package's declared layout (§79). Constants only: no writer
+// and no reader in this release — see `binary.ts` and `docs/guides/four-binary.md`.
+export type { FourBinaryFormatStatus, FourBinarySectionId } from "./binary.js";
+export {
+  FOUR_BINARY_CHUNK_HEADER_BYTES,
+  FOUR_BINARY_FORMAT_VERSION,
+  FOUR_BINARY_HEADER_BYTES,
+  FOUR_BINARY_MAGIC,
+  FOUR_BINARY_MAGIC_BYTES,
+  FOUR_BINARY_MAXIMUM_BYTES,
+  FOUR_BINARY_MAXIMUM_CHUNKS,
+  FOUR_BINARY_RESERVED_SECTION_IDS,
+  FOUR_BINARY_RULES,
+  FOUR_BINARY_SECTION_IDS,
+  FOUR_BINARY_SECTION_ORDER,
+  FOUR_BINARY_STATUS,
+  isFourBinarySectionId,
+} from "./binary.js";
 
 export type {
   ComponentDocument,

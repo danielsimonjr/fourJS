@@ -17,7 +17,7 @@
     "blending:build": "bunx vite build examples/blending",
     "build": "bun run --filter './packages/*' --sequential build",
     "character:build": "bunx vite build examples/character-controller",
-    "check-compat": "bun tools/generate-compatibility.mjs --check",
+    "check-compat": "bun tools/generate-compatibility.mjs --check && node --test tools/generate-compatibility.test.mjs",
     "check-docs": "bun tools/check-docs.mjs",
     "check-parity-score": "node tools/check-parity-score.mjs",
     "check-spec": "bun tools/check-spec.mjs",

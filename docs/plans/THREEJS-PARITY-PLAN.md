@@ -2219,23 +2219,17 @@ format independently of package semver. Template: the JSON round trip in
 `packages/fourjs/tests/three-scene-writing.test.mjs` (structure only; the
 new tests are binary).
 
-Byte layout, little-endian, copied into `docs/guides/four-binary.md` by
-#1407a and implemented by the later packets. Do not invent a second layout.
+**Contract (owner decision, Tom):** the byte layout lives only in
+[`docs/guides/four-binary.md`](../guides/four-binary.md) and in
+`FOUR_BINARY_*` in `@fourjs/serialization`. It is a 16-byte little-endian
+header (`FOUR`, format version, flags, `headerBytes`, chunk count,
+`byteLength`), 8-byte chunk records (`SCEN` / `MANI` / `BLOB` / reserved ids),
+and a `SCEN` payload that is exactly `encodeSceneDocument` bytes — not the
+older numeric-tag sketch that used `uint32` section counts and tags `1`/`2`/`3`.
+#1407b and #1407c implement that guide; do not invent a second layout.
 
-- Magic `FOUR` (`0x46 0x4F 0x55 0x52`).
-- `uint32` format version `1`.
-- `uint32` flags `0`.
-- `uint32` section count.
-- Each section: `uint32` tag, `uint32` payload byte length, payload.
-- Tag `1` nodes: `uint32` count, then count times (`uint32` id, UTF-8 name
-  with a `uint32` byte length).
-- Tag `2` transforms: `uint32` node id, nine `float32`s
-  (position xyz, quaternion xyzw, scale xyz).
-- Tag `3` mesh: `uint32` node id, `uint32` vertex count, then
-  `vertex count * 3` `float32` positions.
-
-**#1407a** — `Part of #1407`. Create `docs/guides/four-binary.md` with that
-layout. Change `tools/generate-compatibility.mjs` so the generated
+**#1407a** — `Part of #1407`. Create `docs/guides/four-binary.md` with the
+contract above. Change `tools/generate-compatibility.mjs` so the generated
 compatibility row names version `1` instead of "not implemented (A-16)".
 Regenerate `docs/COMPATIBILITY.md`. Do not hand-edit the generated block.
 No writer. `bun run check-compat` stays green.
