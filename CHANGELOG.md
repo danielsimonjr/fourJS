@@ -8,6 +8,27 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-04 — `renderOutput` credited at pixel ratio 2 (#1428)
+
+- The r187 `RenderOutputNode` comparison could only be credited at pixel ratio 1:
+  after `setPixelRatio(2)` the r187 side read black. The cause was the harness, not
+  r187 and not fourJS: `tests/browser/fixtures/screen-coordinate-page.ts` imported
+  `RenderOutputNode` from `three/src/nodes/display/RenderOutputNode.js`, and that
+  specifier resolves to a second module graph — its default export is not the same
+  class as `three/tsl`'s `RenderOutputNode`, so the page carried two copies of
+  three's node core. With that import present the fixture's second pass throws
+  `RangeError: Maximum call stack size exceeded` inside `Node.build()` and r187's
+  readback comes back black; importing every r187 node from `three/tsl` instead
+  matches the CPU curve at both ratios with no console error. A new page therefore
+  imports both `renderOutput` and `RenderOutputNode` from `three/tsl` and compares
+  them at pixel ratios 2 and 1 against fourJS `shaderRenderOutput` and a
+  renderer-free Reinhard-then-sRGB curve over two authored HDR swatches (the
+  right-hand swatch has alpha 0.4 so the default premultiplied path is not a
+  no-op), on WebGL2 and WebGPU.
+- `renderOutput` (the factory) enters the TSL parity score; `RenderOutputNode` (the
+  class) was already credited and is unchanged. Ledger **814 → 815 of 819**
+  (526 inventory + 289 outside).
+
 ### 2026-12-04 — Three texture JSON writer, sampler and format fields (#1402a)
 
 - `writeThreeTexture` (`packages/fourjs/src/three-texture.ts`, exported from
