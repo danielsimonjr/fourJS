@@ -26,7 +26,8 @@ import {
  * The #1409e-5 trace comparison over the shared #1409e scene-input harness:
  * r187 `SSRShader` and `FXAAShader` drawn over the harness's `tColor` /
  * `tDepth` / `tNormal`, against the native fourJS passes
- * (`createScreenSpaceReflectionPass` and the `{kind: "fxaa"}` effect) and
+ * (`createScreenSpaceReflectionPass({ kernel: "r187" })` and
+ * `{kind: "fxaa", variant: "r187"}`) and
  * the renderer-free CPU ports in `addon-scene-trace-expected.mjs`.
  *
  * ## Inputs
@@ -59,21 +60,22 @@ import {
  *
  * The module assigns `gl_FragColor` **only where the ray hits** and leaves
  * the output unassigned elsewhere — undefined GLSL, transparent black on the
- * pinned SwiftShader runner (measured). Its production pipeline makes that
- * well-defined, and the page reproduces exactly the composite r187
- * `SSRPass`'s `OUTPUT.Default` performs: the destination is prefilled with
- * the harness colour (the module's own `tDiffuse`, copied with blending
- * off), the module renders into a scratch target, and the scratch is then
- * copied over the destination with `SSRPass`'s own `copyMaterial` blend
- * (`transparent: true`, `SrcAlpha`/`OneMinusSrcAlpha` on both the colour and
- * the alpha pair). A transparent-black miss therefore leaves the source
- * texel — the same pixel fourJS's zero-strength inline mix produces — and a
- * hit's `(reflectColor, op)` composites straight-alpha over it; with the
+ * pinned SwiftShader runner (measured). Parity readback compares the
+ * **unblurred scratch buffer**, which is r187 `SSRPass` `OUTPUT.SSR`, not
+ * `OUTPUT.Default`. Default (`this.blur = true`) composites `blurRenderTarget2`
+ * after two `SSRBlurShader` passes; blurring transparent miss texels bleeds
+ * non-zero alpha and is a different image. The page still builds that blur
+ * chain so wiring matches `SSRPass`, then composites the scratch over a
+ * beauty prefill with `copyMaterial`'s blend (`transparent: true`,
+ * `SrcAlpha`/`OneMinusSrcAlpha`) so a transparent-black miss leaves the
+ * source texel — the same pixel fourJS's zero-strength inline mix produces.
+ * A hit's `(reflectColor, op)` composites straight-alpha over it; with the
  * pinned `SSR_OPACITY` of 1 both engines' hit conventions coincide too
  * (`addon-scene-trace-expected.mjs` derives the shared predicted pixel).
- * fourJS's native pass runs `createScreenSpaceReflectionPass` over the
- * harness colour target, its sampleable depth attachment and the harness
- * normal target, with `distanceFalloff: false` to match the defines.
+ * fourJS's native pass runs `createScreenSpaceReflectionPass` with
+ * `kernel: "r187"` over the harness colour target, its sampleable depth
+ * attachment and the harness normal target, with `distanceFalloff: false`
+ * to match the defines.
  *
  * The harness scene's visible surfaces reflect into empty space under the
  * harness camera — the expected file's module header measures this over the
@@ -88,11 +90,9 @@ import {
  * r187's `FXAAShader` runs through a `ShaderPass` whose only uniforms are
  * `tDiffuse` (the harness colour) and `resolution` (the harness texel size,
  * `1/SIZE` per axis — the module's own convention). fourJS runs the
- * `{kind: "fxaa"}` effect over the same source. The two implementations are
- * different algorithms (luma weights, thresholds, blend arithmetic); the
- * expected file ports both, and the check holds each engine to its own port
- * and measures the edge-texel delta between them instead of repeating the
- * #1409d-b sentence.
+ * `{kind: "fxaa", variant: "r187"}` effect over the same source. That
+ * variant is the catlikecoding `FXAAShader` kernel; `{kind: "fxaa"}` without
+ * a variant remains the quality filter and is not this row.
  *
  * ## Readback conventions
  *
@@ -198,11 +198,9 @@ void main() {
 }
 
 /**
- * The composite r187 `SSRPass`'s `OUTPUT.Default` performs over the beauty
- * pass: a transparent copy of the SSR buffer with `copyMaterial`'s exact
- * blend setup — `transparent: true`, `SrcAlpha`/`OneMinusSrcAlpha` on both
- * the colour and the alpha pair. A transparent-black miss leaves the
- * destination untouched; a hit's `(reflectColor, op)` composites over it.
+ * Straight-alpha copy of the unblurred SSR scratch (`OUTPUT.SSR`) over the
+ * beauty prefill. `OUTPUT.Default` would sample `blurRenderTarget2` instead;
+ * this packet does not claim Default parity.
  */
 function compositeQuad() {
   const material = new THREE.ShaderMaterial({
@@ -337,12 +335,8 @@ async function probe(gpu) {
     },
   });
   blurPass2.uniforms.tDiffuse.value = blurRenderTarget.texture;
-  // Parity rows compare the SSR scratch buffer (OUTPUT.SSR) against the CPU
-  // oracle; blurring transparent miss texels bleeds non-zero alpha from
-  // shader-executed fragments that never wrote colour, which breaks the
-  // harness miss path. The blur chain mirrors SSRPass (OUTPUT.Default) wiring
-  // for package checks; composite readback uses the scratch target so both
-  // engines match the CPU ports.
+  // Compared image is OUTPUT.SSR (unblurred scratch). OUTPUT.Default would
+  // bind blurRenderTarget2; that blurred composite is not compared.
   composite.material.uniforms.tDiffuse.value = scratchTarget.texture;
 
   const ssrDestination = new RenderTarget({
@@ -394,6 +388,7 @@ async function probe(gpu) {
         camera: session.native.camera,
         target: ssrDestination,
         normals: session.native.normal.colorTexture,
+        kernel: "r187",
         maxDistance: row.settings.maxDistance,
         thickness: row.settings.thickness,
         opacity: SSR_OPACITY,

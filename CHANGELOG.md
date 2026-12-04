@@ -19,10 +19,14 @@ specification; until then, entries are grouped by date under **Unreleased**.
   visible surfaces reflect into empty space under the harness camera, so
   the renderer-free port traces zero writes over all 1024 texels on either
   engine's images and the rows hold the miss path three-way. Reflective-camera
-  rows exercise landed hits. The comparison composites the unblurred scratch
-  buffer — r187 `OUTPUT.SSR`, not `OUTPUT.Default` (Default is the blurred
-  composite). FXAA adds `{ kind: "fxaa", variant: "r187" }` for the r187
-  kernel; `{ kind: "fxaa" }` stays the quality variant. Ledger delta 0;
+  rows exercise landed hits. `createScreenSpaceReflectionPass` selects the
+  r187 screen-space march with `kernel: "r187"`; the default `"view-space"`
+  kernel keeps the original fourJS path (including packed mask normals) and
+  is never inferred from texture size. The comparison composites the
+  unblurred scratch buffer — r187 `OUTPUT.SSR`, not `OUTPUT.Default` (Default
+  is the blurred composite). FXAA adds `{ kind: "fxaa", variant: "r187" }`
+  for the r187 kernel; `{ kind: "fxaa" }` stays the quality variant. Ledger
+  delta 0;
   `docs/R187-SHADER-ADDONS.md` and the shared scope test are untouched.
 
 ### 2026-12-04 — Screen-space occlusion and Poisson denoise shader add-ons
@@ -54,7 +58,8 @@ specification; until then, entries are grouped by date under **Unreleased**.
   half-float write-unit bound, with clear-depth texels pinning r187's discard
   against fourJS's source passthrough. Ledger
   delta 0 — crediting is #1409e-9's.
->>>>>>> origin/main
+
+> > > > > > > origin/main
 
 ### 2026-12-04 — Volume node-material sampling graphs compared with r187 (#1404)
 

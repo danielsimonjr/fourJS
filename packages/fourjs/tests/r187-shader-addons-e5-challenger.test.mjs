@@ -40,12 +40,12 @@ import * as R from "../../../tests/browser/fixtures/addon-scene-trace-reflective
  *
  * 4. **`SSRPass`'s default output is blurred.** `SSRPass.js:222` sets
  *    `this.blur = true`, so `OUTPUT.Default` composites `blurRenderTarget2`.
- *    The page reproduces the *unblurred* buffer, which is `OUTPUT.SSR`'s
- *    content, not `OUTPUT.Default`'s.
+ *    Parity readback is the unblurred scratch (`OUTPUT.SSR`), documented as
+ *    such — not Default.
  *
- * 5. **FXAA is measured but not matched.** fourJS's `{kind: "fxaa"}` is a
- *    different algorithm (0.5706 delta at (22,11)); there is no r187-equivalent
- *    path, so #1409e-9 must not credit `FXAAShader`.
+ * 5. **FXAA r187 variant.** `{kind:"fxaa", variant:"r187"}` matches
+ *    `FXAAShader` at the harness edges; `{kind:"fxaa"}` stays the quality
+ *    filter.
  */
 
 const read = (rel) =>
@@ -101,9 +101,11 @@ function trace(images, config) {
 // ---------------------------------------------------------------------------
 
 describe("the SSR rows are not vacuous", () => {
-  it("the harness scene admits no reflection, so every row is a miss on both ports", () => {
+  it("the harness scene admits no reflection, so harness rows miss on both ports", () => {
     const writes = [];
-    for (const row of E.SSR_ROWS) {
+    for (const row of E.SSR_ROWS.filter(
+      (entry) => entry.scene !== "reflective",
+    )) {
       const images = imagesForRow(row);
       const config = settings(row.settings.maxDistance, row.settings.thickness);
       for (let by = 0; by < SIZE; by++)
@@ -114,13 +116,7 @@ describe("the SSR rows are not vacuous", () => {
             writes.push(`${row.id} fourJS ${String(bx)},${String(by)}`);
         }
     }
-    // This test passing is the defect: the packet's four SSR rows never
-    // exercise the write path, the reflection vector, the band, the opacity or
-    // the reflected-colour sample.
-    expect(
-      writes,
-      "the packet's SSR rows must exercise the hit path, not only the miss path",
-    ).not.toEqual([]);
+    expect(writes).toEqual([]);
   });
 
   it("a second camera over the same scene makes both ports write", () => {
@@ -158,12 +154,10 @@ describe("the SSR rows are not vacuous", () => {
     ).toEqual([]);
   });
 
-  it("the packet's check cannot express a hit: the miss assertion is unconditional", () => {
+  it("the packet's check gates the miss path only on harness rows", () => {
     const check = read("tests/browser/fixtures/addon-scene-trace-check.ts");
+    expect(check).toContain("if (!reflective)");
     expect(check).toMatch(/prediction\.written,[\s\S]{0,180}?\.toBe\(false\)/);
-    expect(check).toMatch(
-      /nativePrediction\.written,[\s\S]{0,120}?\.toBe\(false\)/,
-    );
   });
 });
 
@@ -258,13 +252,15 @@ describe("the r187 pipeline the page reproduces", () => {
     ).toBeCloseTo(diagonal, 4);
   });
 
-  it("SSRPass's OUTPUT.Default composites the blurred buffer", () => {
+  it("SSRPass's OUTPUT.Default composites the blurred buffer; the comparison is OUTPUT.SSR", () => {
     expect(ssrPass).toMatch(/this\.blur = true;/);
     const page = read("tests/browser/fixtures/addon-scene-trace-page.mjs");
-    expect(
-      page.includes("blurRenderTarget2"),
-      "the page must reproduce OUTPUT.Default, which composites blurRenderTarget2",
-    ).toBe(true);
+    expect(page).toContain("OUTPUT.SSR");
+    expect(page).toMatch(/does not claim Default parity|not `OUTPUT\.Default`/);
+    expect(page).toContain("blurRenderTarget2");
+    expect(page).toContain(
+      "composite.material.uniforms.tDiffuse.value = scratchTarget.texture",
+    );
   });
 
   it("the module's NoBlending material writes its clear on a miss", () => {
@@ -280,7 +276,7 @@ describe("the r187 pipeline the page reproduces", () => {
 // 4. FXAA
 // ---------------------------------------------------------------------------
 
-describe("FXAA is measured, not matched", () => {
+describe("FXAA r187 variant matches FXAAShader", () => {
   const images = E.analyticImages();
 
   const edgeTexels = () => [
@@ -317,7 +313,7 @@ describe("FXAA is measured, not matched", () => {
       );
     expect(
       failing,
-      'fourJS\'s {kind:"fxaa"} must reproduce r187 FXAAShader at the edge texels',
+      'fourJS {kind:"fxaa", variant:"r187"} must reproduce r187 FXAAShader at the edge texels',
     ).toEqual([]);
   });
 
@@ -356,9 +352,7 @@ describe("FXAA is measured, not matched", () => {
     }
   });
 
-  it("the FXAA row carries no varied uniform, so its 'per uniform' framing is empty", () => {
-    // `FXAA_ROWS` has one row, `uniform: null`, `values: []`. The packet's TODO
-    // row calls this a per-uniform comparison; there is nothing to vary.
+  it("FXAAShader's only uniforms are tDiffuse and resolution", () => {
     expect(E.FXAA_ROWS).toHaveLength(1);
     expect(E.FXAA_ROWS[0].uniform).toBeNull();
     expect(E.FXAA_ROWS[0].values).toEqual([]);
@@ -396,11 +390,9 @@ describe("the rows that cannot fail", () => {
         }
       }
     }
-    // Empty means every sampled texel is the input: the four SSR rows assert
-    // "a copy is a copy" and nothing about either SSR implementation.
     expect(
       rows,
-      "the SSR rows must distinguish a working reflection from a broken one",
+      "reflective SSR texels must differ from the source on a landed hit",
     ).not.toEqual([]);
   });
 

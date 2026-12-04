@@ -540,12 +540,23 @@ it("validates reflection attachments and updates projection and image-size unifo
   });
   validateEffectRenderPass(mappedPass);
   const mappedUniforms = (mappedPass.effect as GraphEffect).uniforms!;
-  expect(mappedUniforms.near).toBe(camera.near);
-  expect(mappedUniforms.maxStep).toBe(Math.ceil(Math.hypot(20, 12)));
+  expect(mappedUniforms.maxStep).toBeUndefined();
+  expect(mappedUniforms.near).toBeUndefined();
+  const r187Pass = createScreenSpaceReflectionPass({
+    ...options,
+    kernel: "r187",
+    target: destination,
+    normals: normalTarget.colorTexture,
+  });
+  validateEffectRenderPass(r187Pass);
+  const r187Uniforms = (r187Pass.effect as GraphEffect).uniforms!;
+  expect(r187Uniforms.near).toBe(camera.near);
+  expect(r187Uniforms.maxStep).toBe(Math.ceil(Math.hypot(20, 12)));
   expect(
     (
       createScreenSpaceReflectionPass({
         ...options,
+        kernel: "r187",
         target: destination,
         normals: normalTarget.colorTexture,
         maxStep: 7.5,
@@ -555,6 +566,15 @@ it("validates reflection attachments and updates projection and image-size unifo
   expect((mappedPass.effect as GraphEffect).graph).not.toBe(
     (pass.effect as GraphEffect).graph,
   );
+  expect((r187Pass.effect as GraphEffect).graph).not.toBe(
+    (mappedPass.effect as GraphEffect).graph,
+  );
+  expect(() =>
+    createScreenSpaceReflectionPass({
+      ...options,
+      kernel: "screen" as "r187",
+    }),
+  ).toThrow(RangeError);
   for (const invalid of [
     { source: destination },
     { target: source },
@@ -589,6 +609,7 @@ it("unrolls the reflection march as far as the shader graph node budget allows",
     createScreenSpaceReflectionPass({
       source,
       camera: new PerspectiveCamera(),
+      kernel: "r187",
       normals: target().colorTexture,
     }).effect as GraphEffect
   ).graph;

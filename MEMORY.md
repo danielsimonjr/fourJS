@@ -10,6 +10,14 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-04 — #1409e-5 closer: `createScreenSpaceReflectionPass` takes an
+  explicit `kernel: "r187" | "view-space"` (default `"view-space"`). The
+  screen-space r187 march is never selected from normal-map size. Parity
+  readback is `OUTPUT.SSR` (unblurred scratch); `OUTPUT.Default` is the
+  blurred composite and is not compared. `{kind:"fxaa", variant:"r187"}`
+  matches `FXAAShader`; `{kind:"fxaa"}` is the quality filter. Ledger stays
+  **815 of 819**. Do not write `Closes #1409`.
+
 - 2026-12-04 — #1404 (volume node materials, ledger delta 0). The native
   scalar-volume pass marches its emission–absorption mode over the
   **camera-to-exit ray**, not the near-plane clip origin: the packed uniform

@@ -21,11 +21,7 @@ import {
   nativeSsrExpected,
   ssrShaderExpected,
 } from "./addon-scene-trace-expected.mjs";
-import {
-  REFLECTIVE_EYE,
-  REFLECTIVE_TARGET,
-  reflectiveImages,
-} from "./addon-scene-trace-reflective-expected.mjs";
+import { reflectiveImages as cpuReflectiveImages } from "./addon-scene-trace-reflective-expected.mjs";
 
 interface TexelRow {
   readonly name: string;
@@ -95,26 +91,22 @@ const nativeImages = (result: ProbeResult): TraceImages => ({
  * the page, against the renderer-free CPU ports in
  * `addon-scene-trace-expected.mjs`.
  *
- * The SSR rows pin the **miss path** as a three-way agreement. The harness's
- * visible surfaces reflect into empty space under the harness camera (the
- * expected file's header measures the full trace), so every SSR row's
- * predicted pixel is the source texel on both engines — under the page's
- * prefilled-destination convention for r187 and the zero-strength inline mix
- * for fourJS — and the assertions are:
+ * Harness SSR rows pin the **miss path**. Reflective-camera rows pin landed
+ * hits against the renderer-free CPU images. Compared r187 output is
+ * `OUTPUT.SSR` (unblurred scratch), not `OUTPUT.Default` (blurred).
+ * Assertions:
  *
  * 1. every SSR texel on both engines equals its port's predicted pixel
  *    within two half-float write units, and the port reports no write;
  * 2. the SSR rows are off the clear colour at the object gates and vary
  *    across the sampled texels (the prefilled source varies), so the rows
  *    cannot pass by drawing nothing;
- * 3. every FXAA texel on each engine equals that engine's own port — r187
- *    against the transcribed `FXAAShader.js`, fourJS against the
- *    transcribed `{kind: "fxaa"}` effect — and the flat interiors return
- *    the input texel exactly;
- * 4. at the three edge texels the engines' measured delta is held to the
- *    two ports' derived delta on the shared image (within four write units
- *    per side and nonzero) — the #1409d-b divergence claim, now a measured
- *    quantity, is asserted rather than assumed;
+ * 3. every FXAA texel on each engine equals the transcribed `FXAAShader.js`
+ *    (`{kind:"fxaa", variant:"r187"}` on fourJS) within two half-float write
+ *    units, and the flat interiors return the input texel exactly;
+ * 4. the three edge texels (22,11), (12,7) and (19,15) agree between engines
+ *    within four write units — the quality `{kind:"fxaa"}` path is not this
+ *    row;
  * 5. alphas are 1 everywhere: the harness colour's alpha, the fourJS
  *    mix's preserved alpha and r187's prefilled alpha agree.
  */
@@ -160,23 +152,18 @@ export function registerAddonSceneTraceTest(): void {
     expect(ssrRows.length, "the SSR rows exist").toBe(SSR_ROWS.length);
     const harnessImages = sharedImages(result);
     const harnessEngineImages = nativeImages(result);
-    const reflectiveImages = (result: ProbeResult): TraceImages => ({
-      colour: result.reflectiveColourImage ?? [],
-      depth: result.reflectiveDepthImage ?? [],
-      normal: result.reflectiveNormalImage ?? [],
-    });
-    const reflectiveEngineImages = (result: ProbeResult): TraceImages => ({
-      colour: result.reflectiveColourImage ?? [],
-      depth: result.reflectiveDepth24Image ?? [],
-      normal: result.reflectiveNormalImage ?? [],
+    const capturedReflectiveEngineImages = (
+      probe: ProbeResult,
+    ): TraceImages => ({
+      colour: probe.reflectiveColourImage ?? [],
+      depth: probe.reflectiveDepth24Image ?? [],
+      normal: probe.reflectiveNormalImage ?? [],
     });
     for (const row of ssrRows) {
       const reflective = row.scene === "reflective";
-      const oracleImages = reflective
-        ? reflectiveImages(REFLECTIVE_EYE, REFLECTIVE_TARGET)
-        : harnessImages;
+      const oracleImages = reflective ? cpuReflectiveImages() : harnessImages;
       const engineImages = reflective
-        ? reflectiveEngineImages(result)
+        ? capturedReflectiveEngineImages(result)
         : harnessEngineImages;
       const settings = {
         maxDistance: row.settings.maxDistance,
@@ -353,10 +340,10 @@ export function registerAddonSceneTraceTest(): void {
     for (const row of ssrRows) {
       const reflective = row.scene === "reflective";
       const rowOracleImages = reflective
-        ? reflectiveImages(REFLECTIVE_EYE, REFLECTIVE_TARGET)
+        ? cpuReflectiveImages()
         : harnessImages;
       const rowEngineImages = reflective
-        ? reflectiveEngineImages(result)
+        ? capturedReflectiveEngineImages(result)
         : harnessEngineImages;
       const settings = {
         maxDistance: row.settings.maxDistance,

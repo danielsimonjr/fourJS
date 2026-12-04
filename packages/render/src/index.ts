@@ -114,6 +114,7 @@ export {
 export {
   createScreenSpaceReflectionPass,
   screenSpaceReflectionSteps,
+  type ScreenSpaceReflectionKernel,
   type ScreenSpaceReflectionOptions,
 } from "./screen-space-reflection.js";
 export {

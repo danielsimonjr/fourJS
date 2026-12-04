@@ -10,6 +10,19 @@ import type { EffectRenderPass } from "./effect-pass.js";
 import type { RenderTarget, RenderTargetTexture } from "./render-target.js";
 import type { Texture } from "./texture.js";
 
+/**
+ * Which reflection march to unroll.
+ *
+ * - `"view-space"` — original fourJS fractional view-space samples (the
+ *   browser SSR probe and packed 1×1 mask normals). This is the default so
+ *   existing callers keep the kernel they already render.
+ * - `"r187"` — three.js r187 `SSRShader`: project the reflected segment to
+ *   screen space and march one pixel per step with a
+ *   `max(3 × pixel view-space width, thickness)` hit band. Size of `normals`
+ *   is not consulted; pass this explicitly for the parity comparison.
+ */
+export type ScreenSpaceReflectionKernel = "r187" | "view-space";
+
 /** Scene-space ray controls and inputs for reflection of visible geometry. */
 export interface ScreenSpaceReflectionOptions {
   readonly source: RenderTarget;
@@ -17,6 +30,12 @@ export interface ScreenSpaceReflectionOptions {
   readonly target?: RenderTarget | null;
   /** Optional screen-aligned linear texture encoding view normal XYZ as RGB * 2 - 1 and reflectivity in alpha. */
   readonly normals?: RenderTargetTexture | Texture;
+  /**
+   * March kernel. Defaults to `"view-space"` (legacy fourJS path). Set
+   * `"r187"` for the screen-space `SSRShader` march; do not infer it from
+   * normal-map dimensions.
+   */
+  readonly kernel?: ScreenSpaceReflectionKernel;
   /** Positive traversal distance in view-space units. Defaults to four. */
   readonly maxDistance?: number;
   /** Maximum separation behind the nearest visible surface in view-space units. Defaults to 0.12. */
@@ -29,6 +48,7 @@ export interface ScreenSpaceReflectionOptions {
    * Upper bound on one-pixel march steps, like r187's `MAX_STEP`. Defaults to the source diagonal,
    * `Math.ceil(Math.sqrt(width * width + height * height))`, tracking resizes. The unrolled march
    * covers at most `screenSpaceReflectionSteps()` samples whatever this allows.
+   * Used only when {@link ScreenSpaceReflectionOptions.kernel} is `"r187"`.
    */
   readonly maxStep?: number;
 }
@@ -41,15 +61,9 @@ const TARGET_STEPS = 46;
 /** View-space fractional steps for SSR without a normal map (pre-r187 parity path). */
 const LEGACY_VIEW_STEPS = 16;
 
-function textureSize(texture: RenderTargetTexture | Texture): [number, number] {
-  if ("renderTarget" in texture)
-    return [texture.renderTarget.width, texture.renderTarget.height];
-  return [texture.width, texture.height];
-}
-
 /**
- * Original fourJS view-space march. Screen-space r187 parity applies only
- * when a full-screen normal map is bound (as in `SSRShader` / `SSRPass`).
+ * Original fourJS view-space march. Selected by `kernel: "view-space"`
+ * (the default), including when a packed mask-sized normal map is bound.
  */
 function legacyReflectionKernel(withNormals: boolean): ShaderGraph {
   const b = new ShaderGraphBuilder("screen"),
@@ -300,14 +314,15 @@ function reflectionKernel(mapped: boolean): {
 type KernelKind = "legacy" | "legacy-mapped" | "r187";
 
 function resolveKernelKind(
+  kernel: ScreenSpaceReflectionKernel | undefined,
   normals: ScreenSpaceReflectionOptions["normals"],
-  source: RenderTarget,
 ): KernelKind {
-  if (!normals) return "legacy";
-  const [width, height] = textureSize(normals);
-  return width === source.width && height === source.height
-    ? "r187"
-    : "legacy-mapped";
+  if (kernel === "r187") return "r187";
+  if (kernel !== undefined && kernel !== "view-space")
+    throw new RangeError(
+      'Screen-space reflection kernel must be "r187" or "view-space".',
+    );
+  return normals ? "legacy-mapped" : "legacy";
 }
 
 function kernelFor(kind: KernelKind): { graph: ShaderGraph; steps: number } {
@@ -343,6 +358,7 @@ export function createScreenSpaceReflectionPass(
     opacity = 0.5,
     distanceFalloff = true,
     maxStep,
+    kernel = "view-space",
   } = options;
   if (
     !source.depthTexture ||
@@ -366,7 +382,7 @@ export function createScreenSpaceReflectionPass(
     throw new RangeError(
       "Invalid screen-space reflection distance, thickness, opacity or step limit.",
     );
-  const kind = resolveKernelKind(normals, source);
+  const kind = resolveKernelKind(kernel, normals);
   const { graph } = kernelFor(kind);
   const matrix = new Matrix4();
   const current = () =>
