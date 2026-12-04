@@ -377,7 +377,7 @@ function requireGutter(value: number): number {
 
 /**
  * Flattens one glyph's OpenType path commands to texel polylines. Quadratics
- * and cubics subdivide into {@link CURVE_SUBDIVISIONS} equal segments each;
+ * and cubics subdivide into {@link curveSubdivisionsForPixelsPerEm} segments each;
  * contours close implicitly from their last point back to their first. Y is
  * up (§7a): font units scale by `scale`, then the baseline sits `baseline`
  * texels above the cell floor.

@@ -32,6 +32,16 @@ specification; until then, entries are grouped by date under **Unreleased**.
   checks live in `packages/text/tests/opentype-sdf.test.mjs`. Ledger delta 0
   (no r187 text SDF export); the documented lower bound stays at 815 of 819.
 
+### 2026-12-04 — challenger review of #1410b (PR #1521)
+
+- `createOpenTypeMsdfAtlas` wraps vendor glyph parse/flatten failures in
+  `FourError` `UNTRUSTED_INPUT_REJECTED`, requires `head`/`hhea`/`maxp`/`cmap`
+  (and `hmtx` on TrueType) in the SFNT directory, scales Bézier subdivisions
+  with texels/em, sizes cells from full ink bounds (`leftBearing`), floors
+  `cellHeight`, tightens the fallback inset so the box reaches full ink, and
+  assigns edge subsets by direction wedge so smooth glyphs keep channel spread.
+  The browser oracle flattens at 512 segments (independent of the generator).
+
 ### 2026-12-04 — `.four` binary closer: stale MANI bytes and duplicate-key scan (#1407c)
 
 - `encodeFourBinaryPackage` re-emits `manifestPayloadBytes` only when the live
