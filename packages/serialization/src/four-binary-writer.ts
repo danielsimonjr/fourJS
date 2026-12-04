@@ -669,7 +669,7 @@ export function encodeFourBinaryPackage(
   const scene = encoder.encode(encodeSceneDocument(input.document));
 
   // Preserved on-disk MANI bytes are only a byte-identical shortcut for the
-  // same rows. An edited, added, or removed live row must rebuild canonical
+  // same live rows. An edited, added, or removed row must rebuild canonical
   // text — never re-emit stale payload bytes beside a different `manifest`.
   let maniPayload: Uint8Array | null =
     manifest === null ? null : manifest.payload;
