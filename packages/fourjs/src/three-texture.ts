@@ -276,6 +276,173 @@ function createResource(
   });
 }
 
+type Fields = Record<string, unknown>;
+
+/**
+ * r187 `Texture.toJSON` storage constants by native {@link Texture.format}:
+ * `format` (RGBA/RG/R/Red and the packed integer form) and `type`.
+ */
+const jsonFormats = new Map<string, { format: number; type: number }>([
+  ["rgba8unorm", { format: 1023, type: 1009 }],
+  ["r8unorm", { format: 1028, type: 1009 }],
+  ["rg8unorm", { format: 1030, type: 1009 }],
+  ["rgba8uint", { format: 1033, type: 1009 }],
+  ["rgba8sint", { format: 1033, type: 1010 }],
+  ["rgba16float", { format: 1023, type: 1016 }],
+  ["rgba32float", { format: 1023, type: 1015 }],
+]);
+
+/**
+ * r187's `offset`, `repeat` and `rotation` for one texture binding.
+ *
+ * fourJS keeps a material slot's UVs as an affine matrix
+ * ({@link ThreeTextureBinding.matrix}), while r187 keeps the parameters the
+ * centered transform was built from. The parameters are the authoritative
+ * form here: a signed or zero `repeat` cannot be recovered from the matrix
+ * (`setUvTransform` folds the magnitudes into `repeat` and the sign into the
+ * rotation), so a caller passes the authored triple and the writer stores it
+ * unchanged.
+ */
+export interface ThreeTextureUv {
+  /** Texel-space translation, r187 `offset`. */
+  readonly offset: readonly [number, number];
+  /** Signed scale, r187 `repeat`. */
+  readonly repeat: readonly [number, number];
+  /** Counterclockwise angle in **radians**, r187 `rotation`. */
+  readonly rotation: number;
+  /** Pivot the scale and rotation act about, r187 `center`. Defaults to the origin. */
+  readonly center?: readonly [number, number];
+}
+
+/** r187 `Texture.toJSON` fields fourJS holds outside the texture: mapping, UV set and binding transform. */
+export interface ThreeTextureWriteOptions {
+  /** r187 mapping constant. Defaults to 301 (`CubeReflectionMapping`) for a cube and 300 (`UVMapping`) otherwise. */
+  mapping?: number;
+  /** UV attribute index. Defaults to 0. */
+  channel?: number;
+  /** The binding's authored UV parameters. Defaults to no offset, unit repeat and no rotation. */
+  uv?: ThreeTextureUv;
+}
+
+/** The document cache r187 `Texture.toJSON` shares across one export, keyed by texture UUID. */
+export interface ThreeTextureJSONMeta {
+  /** Texture records already written for this document. */
+  textures: Record<string, Fields>;
+}
+
+/**
+ * Writes the sampler and format fields of an r187 `Texture.toJSON` record.
+ *
+ * A **root call** — `meta` omitted or a string, matching r187's
+ * `meta === undefined || typeof meta === "string"` test — writes the
+ * `metadata` header (version 4.7, type `"Texture"`, generator
+ * `"Texture.toJSON"`). A document call records the result in `meta.textures`
+ * and returns that same object on a second call for the same texture, so one
+ * texture shared by several materials is one record and callers that compare
+ * identity agree with r187.
+ *
+ * `image` (the image source UUID) and `userData` are not written yet; both
+ * arrive with the image-table half of the writer (#1402b).
+ *
+ * @param texture native texture to describe
+ * @param meta document cache, or a string/path for a root call
+ * @param options mapping constant, UV channel and the binding's UV parameters
+ */
+export function writeThreeTexture(
+  texture: Texture,
+  meta?: ThreeTextureJSONMeta | string,
+  options: ThreeTextureWriteOptions = {},
+): Fields {
+  if (typeof meta === "object") {
+    const cached = meta.textures[texture.id];
+    if (cached !== undefined) return cached;
+  }
+  // r187 writes the header on every call, root or not; the cache is what keeps
+  // a shared texture to one object, not a branch on the header.
+  const record: Fields = {
+    metadata: { version: 4.7, type: "Texture", generator: "Texture.toJSON" },
+    ...writeThreeTextureRecord(texture, options),
+  };
+  if (typeof meta === "object") meta.textures[texture.id] = record;
+  return record;
+}
+
+/**
+ * r187's `colorSpace` string for a native texture.
+ *
+ * fourJS spells the working space `"linear"`; r187 spells it `"srgb-linear"`,
+ * and a texture with no authored tag is r187's empty `NoColorSpace` string. A
+ * `"color"` role with no authored tag resolves to sRGB, exactly as
+ * {@link Texture.colorSpace} does.
+ */
+function colorSpaceTag(texture: Texture): string {
+  if (texture.source.colorSpace === undefined)
+    return texture.role === "color" ? "srgb" : "";
+  return texture.colorSpace === "srgb" ? "srgb" : "srgb-linear";
+}
+
+/**
+ * The sampler and format half of an r187 `Texture.toJSON` record, without the
+ * `metadata` header, `image` UUID or `userData`.
+ *
+ * Every field r187 writes for these concerns is present and shaped the way
+ * r187 shapes it: `wrap` is the two-element `[wrapS, wrapT]` array rather than
+ * two keys, `rotation` is radians, and `internalFormat` is written as `null`
+ * (fourJS names no GL internal format) instead of being dropped — `ObjectLoader`
+ * reads a missing key and `null` the same, but a field comparison does not.
+ *
+ * Exported for `three-environment-writer.ts` only (it has to splice an `image`
+ * UUID into r187's key order); it is not part of the package's public surface.
+ * Prefer {@link writeThreeTexture}.
+ *
+ * @param texture native texture to describe
+ * @param options mapping constant, UV channel and the binding's UV parameters
+ */
+export function writeThreeTextureRecord(
+  texture: Texture,
+  options: ThreeTextureWriteOptions = {},
+): Fields {
+  const storage = jsonFormats.get(texture.format);
+  if (!storage)
+    throw new RangeError(
+      "Three texture JSON cannot represent " +
+        texture.format +
+        " storage; supply the record and its compressed image.",
+    );
+  const uv = options.uv;
+  return {
+    uuid: texture.id,
+    name: "",
+    mapping: options.mapping ?? (texture.dimension === "cube" ? 301 : 300),
+    channel: options.channel ?? 0,
+    repeat: uv ? [...uv.repeat] : [1, 1],
+    offset: uv ? [...uv.offset] : [0, 0],
+    center: uv?.center ? [...uv.center] : [0, 0],
+    rotation: uv?.rotation ?? 0,
+    wrap: [
+      1000 + wraps.indexOf(texture.wrapS),
+      1000 + wraps.indexOf(texture.wrapT),
+    ],
+    format: storage.format,
+    internalFormat: null,
+    type: storage.type,
+    normalized: false,
+    colorSpace: colorSpaceTag(texture),
+    minFilter: 1003 + filters.indexOf(texture.minFilter),
+    magFilter: texture.filter === "linear" ? 1006 : 1003,
+    anisotropy: texture.anisotropy,
+    flipY: false,
+    generateMipmaps: texture.mipmaps,
+    mipmapsAutoUpdate: true,
+    premultiplyAlpha: false,
+    // r187's `CubeTexture` overrides only `flipY`; `unpackAlignment` keeps the
+    // base `Texture` default of 4, where a `DataTexture` sets 1. A fourJS cube
+    // is always RGBA8 or RGBA16F, so its row bytes are a multiple of 4 and the
+    // aligned value describes it exactly.
+    unpackAlignment: texture.dimension === "cube" ? 4 : 1,
+  };
+}
+
 /** Reads Object3D or material JSON texture/image tables. Host image decoding is supplied explicitly. */
 export function parseThreeTextureResources(
   input: unknown,

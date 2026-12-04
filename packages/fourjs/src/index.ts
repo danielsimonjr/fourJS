@@ -299,10 +299,14 @@ export {
 export {
   createThreeTextureLoader,
   parseThreeTextureResources,
+  writeThreeTexture,
   type ThreeHostImage,
   type ThreeTextureBinding,
   type ThreeTextureImportOptions,
+  type ThreeTextureJSONMeta,
   type ThreeTextureResources,
+  type ThreeTextureUv,
+  type ThreeTextureWriteOptions,
 } from "./three-texture.js";
 export { instantiateObj, type ObjTextureResolver } from "./obj-import.js";
 export {
