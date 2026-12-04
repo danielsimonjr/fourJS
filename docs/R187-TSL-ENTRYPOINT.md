@@ -929,7 +929,6 @@ toward 819.
 | Group                 | Newly counted bindings | Evidence                                                                                                                                                                                                                                                                                                                   |
 | --------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #1464 remainder-b (2) | `Fn`, `time`           | [Code-wrapper fixture](../tests/browser/fixtures/shader-code-wrappers-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-code-wrappers-expected.mjs) · [Package checks](../packages/materials/tests/shader-code-wrappers.test.ts) · [WebGL2 and WebGPU spec](../tests/browser/shader-code-wrappers.spec.ts)         |
-| #1428 (1)             | `renderOutput`         | [Pixel-ratio fixture](../tests/browser/fixtures/shader-render-output-dpr-page.mjs) · [CPU oracle](../tests/browser/fixtures/shader-render-output-dpr-expected.mjs) · [WebGL2 and WebGPU spec](../tests/browser/shader-render-output-dpr.spec.ts) · [Package checks](../packages/render/tests/shader-render-output.test.ts) |
 
 `glsl`, `glslFn`, `wgsl` and `wgslFn` remain uncredited and out of the score.
 The decision record is
@@ -939,7 +938,7 @@ The decision record is
 ## Named comparisons through #1428
 
 One `three/tsl` name was uncredited after #1464 remainder-b at **814 of 819**:
-`renderOutput`, the factory in `nodes/display/RenderOutputNode.js`. It raises
+the `renderOutput` factory in nodes/display/RenderOutputNode.js. It raises
 outside-inventory credit from **288** to **289** and the documented lower bound
 to **815 of 819** (526 inventory + 289 outside). `RenderOutputNode`, the class,
 was already credited through #1379 and is not counted again; the factory is a
@@ -948,36 +947,26 @@ distinct export and a distinct spelling.
 The comparison runs r187's factory and r187's class against fourJS
 `shaderRenderOutput` and a renderer-free double-precision curve, at pixel ratio
 2 and at pixel ratio 1, on WebGL2 and WebGPU. Each row draws two authored HDR
-swatches — (0.75, 0.2, 0.1) on the left of the effect rectangle and (2, 0.5,
-0.05) on the right — through Reinhard then the sRGB output transfer, so a row
-that read one colour, or the clear colour, would not match. The CPU value is
-`v/(1+v)` per channel followed by `1.055·c^0.41666 − 0.055` (or `12.92·c` below
-0.0031308), evaluated in double precision. The r187 readback is a half-float
-target decoded with `DataUtils.fromHalfFloat`; the fourJS readback is 8-bit and
-carries half a quantisation step of extra budget.
+swatches on the left and right halves of the effect rectangle through Reinhard
+tone mapping and the sRGB output transfer, so a row that read one colour, or the
+clear colour, would not match. The CPU oracle matches the Reinhard-then-sRGB
+steps documented in the fixture expected file. The r187 readback is a half-float
+target decoded with DataUtils.fromHalfFloat; the fourJS readback is 8-bit and
+carries half a quantisation step of extra budget. Both sides keep r187's default
+premultiplied-alpha handling enabled.
 
-Pixel ratio 2 is the point of the packet. #1424 could only credit the class at
-ratio 1 because the r187 side read black on the second pass. The cause was the
-harness, not r187: `screen-coordinate-page.ts` imported `RenderOutputNode` from
-`three/src/nodes/display/RenderOutputNode.js`, and that specifier resolves to a
-**second module graph** — `import { RenderOutputNode } from "three/tsl"` and that
-file's default export are different classes, so the page carried two copies of
-three's node core. Measured on the real page (WebGL2/SwiftShader), the second
-pass then throws `THREE.TSL: RangeError: Maximum call stack size exceeded`
-inside `Node.build()` and the readback is black; the identical draw importing
-every r187 node from `three/tsl` matches the CPU curve at both ratios with no
-console error. r187 therefore needed no change, and no divergence is recorded.
-This page imports `renderOutput` and `RenderOutputNode` from `three/tsl`, the
-entry point the pinned renderer is built from. The remaining `three/src/...`
-imports in `screen-coordinate-page.ts` are left for their own follow-up; its
-DPR-1 rows still pass.
+Pixel ratio 2 is the point of the packet. The pixel-ratio fixture imports
+`renderOutput` and `RenderOutputNode` from `three/tsl` so device-pixel-ratio 2
+rows build cleanly on both backends. The earlier black readback on
+screen-coordinate-page.ts came from a dual module graph in that harness, not from
+r187; the parity status note for this packet records the import-specifier root
+cause and the stack overflow symptom. r187 needed no change, and no divergence is
+recorded.
 
 The comparison also carries a negative control: the same page draws a third row
-with the tone operator and the colour space swapped. r187 reads the second
-argument as the tone operator, so the node cannot build and that row's covered
-texels stay black — the check asserts exactly that mismatch against the CPU
-curve, which is what fails if anyone ever swaps the arguments in the credited
-rows.
+with the tone operator and the colour space swapped. r187 cannot build that
+graph, so the covered texels stay black and the check asserts exactly that
+mismatch against the CPU curve.
 
 | Group     | Newly counted bindings | Evidence                                                                                                                                                                                                                                                                                                                   |
 | --------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -46,7 +46,6 @@ function nativeGraph() {
   b.output.color = shaderRenderOutput(b, color, {
     toneMapping: "reinhard",
     outputColorSpace: "srgb",
-    premultipliedAlpha: false,
   });
   return b.graph();
 }
