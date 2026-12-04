@@ -8,6 +8,40 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-03 — Remaining shader add-on per-uniform comparisons (#1409d-b)
+
+- `tests/browser/fixtures/addon-rest-b-page.mjs` and its renderer-free CPU
+  oracle `addon-rest-b-expected.mjs` compare the last seven screen-space and
+  output r187 shader add-on modules per uniform on WebGL2 and WebGPU:
+  `FocusShader` (`screenWidth`, `screenHeight`, `sampleDistance`,
+  `waveFactor`), `FreiChenShader` (`aspect`), `SobelOperatorShader`
+  (`resolution`), `NormalMapShader` (`resolution`, `height`),
+  `TriangleBlurShader` (`delta`), `ACESFilmicToneMappingShader` (`exposure`)
+  and `OutputShader` (`toneMappingExposure`).
+- Six of the seven compare bit-for-bit between fourJS and r187.
+  `TriangleBlurShader` hashes each texel with r187's `rand()`, which no CPU
+  function reproduces, so its oracle fits each engine's own tap offset from its
+  rendered palette pixel and predicts all four channels from that one offset;
+  the 21 taps, their triangular weights and their normalisation are still
+  pinned exactly. `OutputShader` encodes with r187's literal `0.41666`
+  exponent where fourJS uses `1 / 2.4`, carried as the measured
+  `SRGB_EXPONENT_DEVIATION` (2^-17). `ACESFilmicToneMappingShader` writes its
+  tone map unencoded while fourJS's `aces-filmic` operator appends the sRGB
+  encode, so each side is predicted by its own curve and fourJS is asserted to
+  be the sRGB encode of r187.
+- `NormalMapShader.scale` is declared but unread by the r187 fragment, so it
+  varies nothing and is documented rather than drawn.
+- The seventeen remaining scene-simulation modules (`BokehShader`,
+  `BokehShader2`, `DepthLimitedBlurShader`, `DOFMipMapShader`, `FXAAShader`,
+  `GTAOShader`, `HalftoneShader`, `PoissonDenoiseShader`, `SAOShader`,
+  `SMAAShader`, `SSAOShader`, `SSRShader`, `SubsurfaceScatteringShader`,
+  `ToonShader`, `VelocityShader`, `VolumeShader`, `WaterRefractionShader`)
+  consume depth, normal, noise, cubemap, camera-matrix, lit-material or
+  3D-volume inputs outside the screen-effect pipeline; their rows keep the
+  merged dedicated fixture and the reason is recorded in
+  `docs/R187-SHADER-ADDONS.md`. The TSL score stays **814 of 819** (ledger
+  delta 0).
+
 ### 2026-12-03 — Screen-space shader add-on per-uniform comparisons (#1409d-a)
 
 - `tests/browser/fixtures/addon-rest-a-page.mjs` and its renderer-free CPU

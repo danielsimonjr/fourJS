@@ -10,6 +10,26 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-03 — #1409d-b remaining add-on comparisons (7 modules, 22 rows, 11
+  uniforms, ledger delta 0; closes #1409). Facts worth keeping: (1) r187
+  `TriangleBlurShader`'s `rand()` and fourJS's `createTriangleBlurEffect` hash
+  genuinely differ — fourJS folds the sine argument to `mod(pi)` and `sin` is
+  pi-*anti*periodic, so the hash moves by up to 1 at some texels (measured
+  0.777 at palette texel (3,1)); do not compare those two pixels directly and do
+  not call fourJS wrong. The oracle fits each engine's own tap offset from its
+  palette pixel instead, which still pins all 21 weights exactly. (2) r187
+  `ACESFilmicToneMappingShader` writes its tone map **unencoded**; fourJS has no
+  tone-map-only screen effect, and its `aces-filmic` operator lives inside the
+  output transform which always appends sRGB. Compare each side to its own curve
+  and assert fourJS equals the sRGB encode of r187. (3) r187 `OutputShader`'s
+  sRGB chunk prints `0.41666`, not `1/2.4`; the difference is `6.2e-6` at
+  worst — carried as `SRGB_EXPONENT_DEVIATION` (2^-17). (4) `NormalMapShader.scale`
+  is declared but unread by the r187 fragment. (5) A ramp-based hash recovery
+  from a 16-bit target does **not** work — the half-float quantisation loses the
+  hash's low bits; fit against the palette instead. (6) `OutputPass.render`
+  overwrites `toneMappingExposure` from the renderer, so configure renderer
+  `toneMapping`/`toneMappingExposure`/`outputColorSpace`, not the pass uniforms.
+
 - 2026-12-03 — #1409d-a screen-space add-on comparisons (10 modules, 36 rows,
   17 uniforms, ledger delta 0). Facts worth keeping: (1) with dyadic uniform
   values every row of these ten one-tap modules compares **bit-for-bit**
