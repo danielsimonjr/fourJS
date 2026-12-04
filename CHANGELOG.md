@@ -8,6 +8,40 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-03 — Remaining shader add-on per-uniform comparisons (#1409d-b)
+
+- `tests/browser/fixtures/addon-rest-b-page.mjs` and its renderer-free CPU
+  oracle `addon-rest-b-expected.mjs` compare the last seven screen-space and
+  output r187 shader add-on modules per uniform on WebGL2 and WebGPU:
+  `FocusShader` (`screenWidth`, `screenHeight`, `sampleDistance`,
+  `waveFactor`), `FreiChenShader` (`aspect`), `SobelOperatorShader`
+  (`resolution`), `NormalMapShader` (`resolution`, `height`),
+  `TriangleBlurShader` (`delta`), `ACESFilmicToneMappingShader` (`exposure`)
+  and `OutputShader` (`toneMappingExposure`).
+- Five filter modules plus `TriangleBlurShader` compare bit-for-bit between
+  fourJS and r187 on all 23 rows (eleven uniforms; `TriangleBlurShader.delta`
+  includes the `delta = 0` identity row). fourJS's triangle-blur hash matches
+  r187's `rand()`; the CPU oracle fits each engine's tap offset from its
+  rendered pixel to pin the 21-tap kernel because GPU sine is not replayable on
+  the CPU. `OutputShader` documents r187's literal `0.41666` versus fourJS's
+  `1 / 2.4` as `SRGB_EXPONENT_DEVIATION` (2^-17), a source-level gap below
+  half-float pixel resolution. `ACESFilmicToneMappingShader` writes its
+  tone map unencoded while fourJS's `aces-filmic` operator appends the sRGB
+  encode, so each side is predicted by its own curve and fourJS is asserted to
+  be the sRGB encode of r187.
+- `NormalMapShader.scale` is declared but unread by the r187 fragment, so it
+  varies nothing and is documented rather than drawn.
+- The seventeen remaining scene-simulation modules (`BokehShader`,
+  `BokehShader2`, `DepthLimitedBlurShader`, `DOFMipMapShader`, `FXAAShader`,
+  `GTAOShader`, `HalftoneShader`, `PoissonDenoiseShader`, `SAOShader`,
+  `SMAAShader`, `SSAOShader`, `SSRShader`, `SubsurfaceScatteringShader`,
+  `ToonShader`, `VelocityShader`, `VolumeShader`, `WaterRefractionShader`)
+  consume depth, normal, noise, cubemap, camera-matrix, lit-material or
+  3D-volume inputs outside the screen-effect pipeline; their rows keep the
+  merged dedicated fixture and the reason is recorded in
+  `docs/R187-SHADER-ADDONS.md`. Ledger delta **0**; after #1428 the bound is
+  **815 of 819**.
+
 ### 2026-12-04 — `renderOutput` credited at pixel ratio 2 (#1428)
 
 - The r187 `RenderOutputNode` comparison could only be credited at pixel ratio 1:
@@ -28,6 +62,8 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - `renderOutput` (the factory) enters the TSL parity score; `RenderOutputNode` (the
   class) was already credited and is unchanged. Ledger **814 → 815 of 819**
   (526 inventory + 289 outside).
+
+> > > > > > > origin/main
 
 ### 2026-12-04 — Three texture JSON writer, sampler and format fields (#1402a)
 
@@ -56,6 +92,8 @@ specification; until then, entries are grouped by date under **Unreleased**.
   emits the `DataTexture` `flipY`/`unpackAlignment` shape rather than r187's
   host-image `Texture` defaults, and a cube keeps `unpackAlignment: 4` as
   r187's `CubeTexture` does.
+
+> > > > > > > origin/main
 
 ### 2026-12-03 — Shadow bias and normalBias as raw addends (#1454)
 
