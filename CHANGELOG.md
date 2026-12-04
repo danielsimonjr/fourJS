@@ -27,6 +27,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
   cannot express the 5-periodic rotation field fourJS's GTAO computes
   procedurally). `packages/fourjs/tests/r187-shader-addons-e3.test.mjs` pins
   the packet scope. Ledger delta 0.
+
 ### 2026-12-04 — First scene-input shader add-on comparisons: Bokeh and depth-limited blur (#1409e-1)
 
 - `tests/browser/fixtures/addon-scene-dof-page.mjs`, its renderer-free CPU
