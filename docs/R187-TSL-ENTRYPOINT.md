@@ -599,11 +599,15 @@ depth against the stored cube texel's rasterized perspective depth (the hit
 view Z from the texel-center ray's largest absolute component, not euclidean
 length). An off-axis point light row catches an oracle that multiplies those
 together. These rows set shadow bias to zero; they do not credit bias-dependent
-behavior. fourJS atlas shaders scale punctual and directional bias by the clip range
-(`shadowReceiverDepth` in `gl-shadow-atlas.ts`) while r187's
-`getPointShadowDepthFn` adds the shadow record's bias as a raw depth addend —
-a behavioral gap that needs a tracking issue before non-zero bias can be
-compared. The fourJS engine's punctual and directional visibility applies its
+behavior. When they landed, fourJS atlas shaders scaled punctual and directional
+bias by the clip range (`shadowReceiverDepth` in `gl-shadow-atlas.ts`) while
+r187's `getPointShadowDepthFn` adds the shadow record's bias as a raw depth
+addend — a behavioral gap that needed a tracking issue before non-zero bias
+could be compared. #1454 closed it: fourJS now applies the bias as the same raw
+addend (and the normalBias as the same world-space offset), and the
+`shadow-bias` fixture compares non-zero values for directional, spot and point
+lights on both backends, so this is no longer a divergence. The fourJS engine's
+punctual and directional visibility applies its
 own tile tap filter, whose transition band around a shadow edge is
 partial-valued and slightly displaced, so the fourJS equality asserts skip
 samples within `EDGE_MARGIN` of a CPU mask edge and the band itself is an

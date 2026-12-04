@@ -59,8 +59,7 @@ float shadowTileTaps(float tile, vec2 uv, float receiver) {
 }
 
 float shadowReceiverDepth(float z, float near, float far, float bias) {
-  float zb = max(z - bias * (far - near), near);
-  return far * (zb - near) / ((far - near) * zb);
+  return far * (z - near) / ((far - near) * z) + bias;
 }
 
 float sampleDirectionalCascade(int cascade, vec3 worldPosition, vec3 n) {
@@ -69,7 +68,7 @@ float sampleDirectionalCascade(int cascade, vec3 worldPosition, vec3 n) {
   if (any(lessThan(c, vec3(0.0))) || any(greaterThan(c, vec3(1.0)))) {
     return 1.0;
   }
-  return shadowTileTaps(float(cascade), c.xy, c.z - shadowBias);
+  return shadowTileTaps(float(cascade), c.xy, c.z + shadowBias);
 }
 
 float directionalShadowAtlas(vec3 worldPosition, vec3 n) {
@@ -110,7 +109,7 @@ float sampleExtraSun(int k, vec3 position, vec3 n) {
   vec4 clip = shadowSpotMatrix[k] * vec4(position + n * params.z, 1.0);
   vec3 c = clip.xyz / clip.w * 0.5 + 0.5;
   if (any(lessThan(c, vec3(0))) || any(greaterThan(c, vec3(1)))) return 1.0;
-  return mix(shadowTileTaps(params.x, c.xy, c.z - params.y), 1.0, shadowPunctualRange[k].w);
+  return mix(shadowTileTaps(params.x, c.xy, c.z + params.y), 1.0, shadowPunctualRange[k].w);
 }
 
 float extraSunVisibility(vec3 settings, int first, vec3 position, vec3 n) {
