@@ -1,5 +1,5 @@
 import * as T from "three/webgpu";
-import { Fn, vec3 } from "three/tsl";
+import { Fn, clamp, float, vec3 } from "three/tsl";
 import { Matrix4, Vector3 } from "@fourjs/math";
 import { RenderTarget, Texture } from "@fourjs/render";
 import { WebglScalarVolumePass, WebglRenderer } from "@fourjs/render-webgl";
@@ -10,6 +10,8 @@ import {
   DENSITY,
   FIELD_OF_VIEW,
   OFF_AXIS_TEXELS,
+  RAMP_A,
+  RAMP_B,
   SIZE,
   TARGET,
   VOLUME_ROWS,
@@ -71,6 +73,26 @@ async function probe(gpu) {
     filter: "linear",
     data: new Uint8Array(SIZE ** 3 * 8),
   });
+  // A ramp along z: texel k holds RAMP_A + RAMP_B*k, constant in x and y.
+  const rampData = new Uint8Array(SIZE ** 3 * 8);
+  for (let k = 0; k < SIZE; k++) {
+    const value = T.DataUtils.toHalfFloat(RAMP_A + RAMP_B * k);
+    for (let y = 0; y < SIZE; y++)
+      for (let x = 0; x < SIZE; x++) {
+        const i = x + SIZE * (y + SIZE * k);
+        rampData[i * 8] = value & 0xff;
+        rampData[i * 8 + 1] = (value >> 8) & 0xff;
+      }
+  }
+  const ramped = new Texture({
+    dimension: "3d",
+    width: SIZE,
+    height: SIZE,
+    depth: SIZE,
+    format: "rgba16float",
+    filter: "linear",
+    data: rampData,
+  });
   const colorMap = new Texture({
     width: 1,
     height: 1,
@@ -130,13 +152,21 @@ async function probe(gpu) {
     for (const row of VOLUME_ROWS) {
       volume.steps = row.steps;
       volume.scattering = [...row.tint];
-      volume.data = row.density > 0 ? filled : empty;
+      volume.data = row.ramp ? ramped : row.density > 0 ? filled : empty;
       pass.render(native, target, volume, camera);
       const pixels = new Float32Array(await native.readPixels(target));
 
       const material = new T.VolumeNodeMaterial();
       material.steps = row.steps;
-      if (row.scatteringNode)
+      if (row.ramp)
+        // The identical clamped field the native sampler reads: texel index
+        // clamp(16*worldZ + 7, 0, 15) at the r187 mesh's world z. See the ramp
+        // note in `volume-sampling-graph-expected.mjs`.
+        material.scatteringNode = Fn(({ positionRay }) => {
+          const k = clamp(positionRay.z.mul(SIZE).add(7), 0, SIZE - 1);
+          return vec3(float(RAMP_A).add(k.mul(RAMP_B)));
+        });
+      else if (row.scatteringNode)
         material.scatteringNode = Fn(() =>
           vec3(...row.scatteringNode).mul(DENSITY),
         );
@@ -167,6 +197,7 @@ async function probe(gpu) {
         tint: [...row.tint],
         lightIntensity: row.lightIntensity,
         scatteringNode: row.scatteringNode ? [...row.scatteringNode] : null,
+        ramp: Boolean(row.ramp),
         center: {
           actual: readTexel(pixels, cx, cy),
           reference: reference(cx, cy),
@@ -188,6 +219,7 @@ async function probe(gpu) {
   } finally {
     colorMap.dispose();
     empty.dispose();
+    ramped.dispose();
     filled.dispose();
     target.dispose();
     rt.dispose();

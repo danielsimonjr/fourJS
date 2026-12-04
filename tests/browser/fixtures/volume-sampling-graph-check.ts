@@ -8,6 +8,8 @@ import {
   texelRayLength,
   volumeMarchClosedForm,
   volumeMarchExpected,
+  volumeRampMarchExpected,
+  volumeRampMarchFrontToBack,
   volumeTransmittance,
 } from "./volume-sampling-graph-expected.mjs";
 
@@ -23,6 +25,7 @@ interface Row {
   readonly tint: number[];
   readonly lightIntensity: number;
   readonly scatteringNode: number[] | null;
+  readonly ramp: boolean;
   readonly center: Texel;
   readonly offA: Texel;
   readonly offB: Texel;
@@ -56,8 +59,42 @@ function unit(value: number): number {
 const label = (row: Row, texel: string, channel: number, side: string) =>
   `${row.id} ${texel} channel ${channel} ${side}`;
 
-/** Compares one texel's pair of engine readbacks against the CPU oracle. */
+/** Compares one texel's pair of engine readbacks against the CPU oracle.
+ *
+ * A constant-density row uses the per-channel march and its geometric series.
+ * A `ramp` row uses the varying-density march, whose value is a single number:
+ * that recurrence is **not** invariant under a reversed sample order, so the
+ * comparison pins the back-to-front accumulation the implementation claims.
+ */
 function expectTexel(row: Row, name: string, texel: Texel, rayLength: number) {
+  if (row.ramp) {
+    const expected = volumeRampMarchExpected({ steps: row.steps, rayLength });
+    // The front-to-back sum disagrees with the back-to-front march on a ramp;
+    // if it did not, the row could not tell the two orders apart.
+    expect(
+      Math.abs(
+        expected - volumeRampMarchFrontToBack({ steps: row.steps, rayLength }),
+      ),
+      `${row.id} ${name} ramp march must be order-sensitive`,
+    ).toBeGreaterThan(unit(expected) * 8);
+    for (const [side, values] of [
+      ["fourJS", texel.actual],
+      ["r187", texel.reference],
+    ] as const)
+      for (let channel = 0; channel < 3; channel++)
+        expect(
+          Math.abs(values[channel] - expected),
+          label(row, name, channel, side) + ` vs ramp CPU ${expected}`,
+        ).toBeLessThanOrEqual(unit(expected) * 2 + 1e-7);
+    for (let channel = 0; channel < 3; channel++)
+      expect(
+        Math.abs(texel.actual[channel] - texel.reference[channel]),
+        label(row, name, channel, "fourJS vs r187"),
+      ).toBeLessThanOrEqual(
+        unit(Math.max(Math.abs(texel.actual[channel]), 1e-6)) * 4,
+      );
+    return [expected, expected, expected];
+  }
   const expected = volumeMarchExpected({
     steps: row.steps,
     tint: row.tint,
@@ -207,7 +244,7 @@ export function registerVolumeSamplingGraphTest(): void {
       ).toBeLessThanOrEqual(0.02);
 
     // --- the empty-density boundary leaves the clear colour -------------
-    const empty = probe.rows[3];
+    const empty = probe.rows.find((row) => row.density === 0 && !row.ramp)!;
     for (const [name, texel] of [
       ["center", empty.center],
       ["offA", empty.offA],
@@ -222,5 +259,28 @@ export function registerVolumeSamplingGraphTest(): void {
             values[channel],
             `${empty.id} ${name} ${side} must equal the clear colour`,
           ).toBeLessThanOrEqual(1e-6);
+
+    // --- the varying-density rows ---------------------------------------
+    // A constant field cannot distinguish back-to-front from front-to-back
+    // accumulation, nor a frozen sample position from a walk. The ramp rows can,
+    // so they carry the accumulation-order and sample-placement claims the
+    // constant rows in this fixture cannot.
+    const rampRows = probe.rows.filter((row) => row.ramp);
+    expect(rampRows.map((row) => row.steps)).toEqual([8, 32]);
+    for (const row of rampRows)
+      for (const [texel, values] of [
+        ["fourJS", row.center.actual],
+        ["r187", row.center.reference],
+      ] as const)
+        expect(
+          values[0],
+          `${row.id} centre ${texel} must not be the clear colour`,
+        ).toBeGreaterThan(0.3);
+    const ramp8 = expectedCenter.get("ramp-steps-8")![0];
+    const ramp32 = expectedCenter.get("ramp-steps-32")![0];
+    expect(
+      Math.abs(ramp8 - ramp32),
+      "ramp step count must change the march",
+    ).toBeGreaterThan(unit(ramp8) * 8);
   });
 }

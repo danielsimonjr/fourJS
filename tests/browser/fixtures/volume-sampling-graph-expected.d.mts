@@ -18,6 +18,10 @@ export const FIELD_OF_VIEW: 45;
 /** The constant field density inside the unit box. */
 export const DENSITY: 0.5;
 
+/** The varying-density row's linear table: texel `k` holds `RAMP_A + RAMP_B*k`. */
+export const RAMP_A: 0.14;
+export const RAMP_B: 0.22;
+
 /** One marched configuration, naming both engines' driving parameters. */
 export interface VolumeRow {
   readonly id: string;
@@ -26,6 +30,8 @@ export interface VolumeRow {
   readonly density: number;
   readonly lightIntensity: number;
   readonly scatteringNode: readonly [number, number, number] | null;
+  /** Fill the field from the linear ramp instead of a constant density. */
+  readonly ramp?: boolean;
 }
 
 /** The marched configurations, in order. */
@@ -52,3 +58,21 @@ export function volumeMarchClosedForm(row: {
   density: number;
   rayLength: number;
 }): [number, number, number];
+
+/** The varying-density field's texel value, `RAMP_A + RAMP_B * k`. */
+export function volumeRampTexel(k: number): number;
+
+/** The texel index sample `j` of `steps` reads on the centre ray, before clamping. */
+export function volumeRampSampleIndex(j: number, steps: number): number;
+
+/** The ramp march accumulated back to front over the indices the shader reads. */
+export function volumeRampMarchExpected(row: {
+  steps: number;
+  rayLength: number;
+}): number;
+
+/** The same ramp samples accumulated front to back. */
+export function volumeRampMarchFrontToBack(row: {
+  steps: number;
+  rayLength: number;
+}): number;
