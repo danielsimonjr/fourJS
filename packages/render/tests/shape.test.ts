@@ -241,6 +241,9 @@ describe("Shape2D — the family's shared half", () => {
     expect(nonzero - evenOdd).toBeCloseTo(0.3469, 3);
     // The shape node builds from the same outline, so the render tier agrees.
     const pentagram = new Polygon({ points, material: material() });
+    if (pentagram.geometry.indices === undefined) {
+      throw new Error("expected pentagram triangulation indices");
+    }
     expect(pentagram.geometry.indices.length).toBeGreaterThan(0);
   });
 

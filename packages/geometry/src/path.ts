@@ -179,6 +179,7 @@ import { booleanPolygons, type BooleanOp } from "./path-boolean.js";
 import { requirePositive } from "./primitive-support.js";
 import {
   DEFAULT_MITER_LIMIT,
+  triangulatePolygon,
   type Point2D,
   type Polyline2D,
 } from "./tessellation.js";
@@ -2781,9 +2782,18 @@ export function groupPathRings(
   if (prepared.rings.length === 0) {
     return [];
   }
-  const cuts = cutRingEdges(prepared.rings, prepared.bounds);
+  const cuts = cutRingEdges(
+    prepared.rings,
+    prepared.bounds,
+    prepared.ringWeights,
+  );
   if (cuts.crossing) {
-    return arrangementFill(prepared.rings, cuts, fillRule);
+    return arrangementFill(
+      prepared.rings,
+      cuts,
+      fillRule,
+      prepared.ringWeights,
+    );
   }
   return classifyNestedRings(prepared, fillRule);
 }
@@ -2792,6 +2802,8 @@ export function groupPathRings(
 interface PreparedFillRings {
   /** Each ring, its repeated closer removed. */
   readonly rings: Point2D[][];
+  /** How many times each ring's contour is traced in the input (winding weight). */
+  readonly ringWeights: number[];
   /** `doubleSignedArea` of each ring: the sign is its authored winding. */
   readonly areas: number[];
   readonly bounds: readonly RingBounds[];
@@ -2820,9 +2832,7 @@ interface RingBounds {
 function prepareFillRings(
   subpaths: readonly { points: Point2D[] }[],
 ): PreparedFillRings {
-  const rings: Point2D[][] = [];
-  const areas: number[] = [];
-  const bounds: RingBounds[] = [];
+  const raw: Point2D[][] = [];
   for (const subpath of subpaths) {
     const points = subpath.points;
     // An *open* subpath keeps a final point that returns to its first — for
@@ -2838,7 +2848,31 @@ function prepareFillRings(
     if (points.length < 3) {
       continue;
     }
-    rings.push(points);
+    raw.push(points);
+  }
+  const weighted: { readonly points: Point2D[]; readonly weight: number }[] =
+    [];
+  for (const points of raw) {
+    const retraced = decomposeRetracedLaps(points);
+    if (retraced !== undefined) {
+      weighted.push({ points: retraced.lap, weight: retraced.count });
+    } else {
+      weighted.push({ points, weight: 1 });
+    }
+  }
+  const rings = expandRingsAtRepeatedVertices(
+    weighted.map((entry) => entry.points),
+  );
+  const weightByKey = new Map<string, number>();
+  for (const entry of weighted) {
+    const key = ringPointKey(entry.points);
+    weightByKey.set(key, (weightByKey.get(key) ?? 0) + entry.weight);
+  }
+  const ringWeights: number[] = [];
+  const areas: number[] = [];
+  const bounds: RingBounds[] = [];
+  for (const points of rings) {
+    ringWeights.push(weightByKey.get(ringPointKey(points)) ?? 1);
     areas.push(doubleSignedArea(points));
     let minX = Infinity,
       minY = Infinity,
@@ -2852,7 +2886,110 @@ function prepareFillRings(
     }
     bounds.push({ minX, minY, maxX, maxY });
   }
-  return { rings, areas, bounds };
+  return { rings, ringWeights, areas, bounds };
+}
+
+/** Stable key for matching a ring to its retraced-lap weight. */
+function ringPointKey(ring: readonly Point2D[]): string {
+  return ring.map((p) => `${String(p.x)},${String(p.y)}`).join(";");
+}
+
+/**
+ * When a contour is the same closed polygon traced `count` times in sequence,
+ * returns one lap and how many times it was traced.
+ */
+function decomposeRetracedLaps(
+  ring: readonly Point2D[],
+): { lap: Point2D[]; count: number } | undefined {
+  for (let lapSize = 1; lapSize <= ring.length / 2; lapSize += 1) {
+    if (ring.length % lapSize !== 0) {
+      continue;
+    }
+    const count = ring.length / lapSize;
+    if (count < 2) {
+      continue;
+    }
+    const lap = ring.slice(0, lapSize);
+    let matches = true;
+    for (let i = lapSize; i < ring.length; i += 1) {
+      const p = ring[i];
+      const q = lap[i % lapSize];
+      if (p.x !== q.x || p.y !== q.y) {
+        matches = false;
+        break;
+      }
+    }
+    if (matches) {
+      return { lap: lap.slice(), count };
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Splits a contour wherever it revisits a vertex, so two regions that meet only
+ * at a corner (or a retraced lap) become separate rings the arrangement can fill.
+ */
+function expandRingsAtRepeatedVertices(rings: readonly Point2D[][]): Point2D[][] {
+  const out: Point2D[][] = [];
+  for (const ring of rings) {
+    out.push(...splitInputRingAtRepeatedVertices(ring));
+  }
+  return out;
+}
+
+/** Recursive split at the first repeated vertex pair in `ring`. */
+function splitInputRingAtRepeatedVertices(ring: readonly Point2D[]): Point2D[][] {
+  let firstAt = -1;
+  let splitAt = -1;
+  outer: for (let i = 0; i < ring.length; i += 1) {
+    for (let j = i + 1; j < ring.length; j += 1) {
+      if (ring[i].x === ring[j].x && ring[i].y === ring[j].y) {
+        firstAt = i;
+        splitAt = j;
+        break outer;
+      }
+    }
+  }
+  if (splitAt < 0) {
+    return ring.length >= 3 ? [ring as Point2D[]] : [];
+  }
+  const simple: Point2D[][] = [];
+  const pending: Point2D[][] = [ring.slice()];
+  for (let guard = ring.length + 4; guard >= 0 && pending.length > 0; guard -= 1) {
+    const current = pending.pop();
+    if (current === undefined) {
+      break;
+    }
+    let innerFirst = -1;
+    let innerSplit = -1;
+    inner: for (let i = 0; i < current.length; i += 1) {
+      for (let j = i + 1; j < current.length; j += 1) {
+        if (current[i].x === current[j].x && current[i].y === current[j].y) {
+          innerFirst = i;
+          innerSplit = j;
+          break inner;
+        }
+      }
+    }
+    if (innerSplit < 0) {
+      if (current.length >= 3) {
+        simple.push(current);
+      }
+      continue;
+    }
+    const loop = current.slice(innerFirst, innerSplit);
+    const rest = current
+      .slice(0, innerFirst + 1)
+      .concat(current.slice(innerSplit + 1));
+    if (loop.length >= 3) {
+      pending.push(loop);
+    }
+    if (rest.length >= 3) {
+      pending.push(rest);
+    }
+  }
+  return simple;
 }
 
 /**
@@ -2879,7 +3016,7 @@ function classifyNestedRings(
   prepared: PreparedFillRings,
   fillRule: FillRule,
 ): PathFillRings[] {
-  const { rings, areas, bounds } = prepared;
+  const { rings, areas, bounds, ringWeights } = prepared;
   // Containment, once: bounds prune impossible candidates; exact winding
   // answers both fill rules for the rest.
   const count = rings.length;
@@ -2904,7 +3041,8 @@ function classifyNestedRings(
       )
         continue;
       const turns = windingNumber(probe.x, probe.y, rings[i]);
-      winding += turns;
+      const weight = prepared.ringWeights[i] ?? 1;
+      winding += turns * weight;
       if (turns !== 0) {
         mine.push(i);
       }
@@ -2926,9 +3064,9 @@ function classifyNestedRings(
     if (areas[j] === 0) continue;
     const verdict = nestedVerdict(
       surrounding[j],
-      containers[j].length,
       Math.sign(areas[j]),
       fillRule,
+      ringWeights[j] ?? 1,
     );
     if (verdict.outsideFilled === verdict.insideFilled) continue;
     if (verdict.insideFilled) {
@@ -2963,18 +3101,14 @@ function classifyNestedRings(
  */
 function nestedVerdict(
   outerWinding: number,
-  depth: number,
   ownSign: number,
   fillRule: FillRule,
+  ownWeight: number,
 ): RingVerdict {
-  if (fillRule === "even-odd") {
-    const outsideFilled = depth % 2 !== 0;
-    return { outsideFilled, insideFilled: !outsideFilled };
-  }
-  const outsideFilled = outerWinding !== 0;
+  const interiorWinding = outerWinding + ownSign * ownWeight;
   return {
-    outsideFilled,
-    insideFilled: outerWinding + ownSign !== 0,
+    outsideFilled: paints(outerWinding, fillRule),
+    insideFilled: paints(interiorWinding, fillRule),
   };
 }
 
@@ -3041,16 +3175,37 @@ interface RingCuts {
 function cutRingEdges(
   rings: readonly (readonly Point2D[])[],
   bounds: readonly RingBounds[],
+  ringWeights: readonly number[],
 ): RingCuts {
-  const vertexAt = new Map<string, Point2D>();
+  let boundsMinX = Infinity,
+    boundsMinY = Infinity,
+    boundsMaxX = -Infinity,
+    boundsMaxY = -Infinity;
+  for (const box of bounds) {
+    boundsMinX = Math.min(boundsMinX, box.minX);
+    boundsMinY = Math.min(boundsMinY, box.minY);
+    boundsMaxX = Math.max(boundsMaxX, box.maxX);
+    boundsMaxY = Math.max(boundsMaxY, box.maxY);
+  }
+  const arrangementScale = Math.max(
+    boundsMaxX - boundsMinX,
+    boundsMaxY - boundsMinY,
+    1,
+  );
+  const vertexSnap = Math.max(arrangementScale * 1e-10, 1e-12);
+  const minCollinearOverlap = Math.max(arrangementScale * 1e-8, 1e-10);
+  const interned: Point2D[] = [];
   const intern = (x: number, y: number): Point2D => {
-    const key = `${String(x)}:${String(y)}`;
-    const known = vertexAt.get(key);
-    if (known !== undefined) {
-      return known;
+    for (const point of interned) {
+      if (
+        Math.abs(point.x - x) <= vertexSnap &&
+        Math.abs(point.y - y) <= vertexSnap
+      ) {
+        return point;
+      }
     }
     const point = { x, y };
-    vertexAt.set(key, point);
+    interned.push(point);
     return point;
   };
   /** Points on the *interior* of each edge, keyed `ring:edge`. */
@@ -3071,7 +3226,12 @@ function cutRingEdges(
       break;
     }
   }
-  if (!anyNeighbour && rings.every((ring) => isRingConvex(ring))) {
+  const weightedContour = ringWeights.some((weight) => weight > 1);
+  if (
+    !anyNeighbour &&
+    !weightedContour &&
+    rings.every((ring) => isRingConvex(ring))
+  ) {
     // No two rings overlap and every ring is simple: nothing can meet anything,
     // so there is no arrangement to build. This is the whole cost of a page of
     // disjoint glyph outlines.
@@ -3149,12 +3309,28 @@ function cutRingEdges(
           ) {
             continue;
           }
-          const hit = properCrossing(a, b, c, d);
-          if (hit === undefined) continue;
-          crossing = true;
-          const point = intern(hit.x, hit.y);
-          addSplit(splitsOn, i, edge, point);
-          addSplit(splitsOn, j, other, point);
+          const hit = properCrossing(a, b, c, d, vertexSnap);
+          if (hit !== undefined) {
+            crossing = true;
+            const point = intern(hit.x, hit.y);
+            addSplit(splitsOn, i, edge, point);
+            addSplit(splitsOn, j, other, point);
+            continue;
+          }
+          if (collinearSegmentsOverlap(a, b, c, d, minCollinearOverlap)) {
+            crossing = true;
+            for (const overlap of collinearOverlapInterior(
+              a,
+              b,
+              c,
+              d,
+              minCollinearOverlap,
+            )) {
+              const point = intern(overlap.x, overlap.y);
+              addSplit(splitsOn, i, edge, point);
+              addSplit(splitsOn, j, other, point);
+            }
+          }
         }
       }
     }
@@ -3318,26 +3494,110 @@ function strictlyInside(
  * arrangement vertex, so it needs no split; counting it would make every pair of
  * consecutive edges of one ring look like a crossing.
  */
+/** Whether open parameter intervals of collinear segments `a→b` and `c→d` overlap. */
+function collinearSegmentsOverlap(
+  a: Point2D,
+  b: Point2D,
+  c: Point2D,
+  d: Point2D,
+  minOverlapLength: number,
+): boolean {
+  const interval = collinearOverlapInterval(a, b, c, d);
+  if (interval === undefined) {
+    return false;
+  }
+  const rX = b.x - a.x;
+  const rY = b.y - a.y;
+  const length = Math.hypot(rX, rY);
+  return (interval.high - interval.low) * length >= minOverlapLength;
+}
+
+/**
+ * Interior split points where collinear segments `a→b` and `c→d` share a run.
+ * Endpoints are not returned; they are already ring vertices.
+ */
+function collinearOverlapInterval(
+  a: Point2D,
+  b: Point2D,
+  c: Point2D,
+  d: Point2D,
+): { low: number; high: number; rX: number; rY: number } | undefined {
+  const rX = b.x - a.x;
+  const rY = b.y - a.y;
+  const lengthSquared = rX * rX + rY * rY;
+  if (lengthSquared === 0) {
+    return undefined;
+  }
+  if ((c.x - a.x) * rY - (c.y - a.y) * rX !== 0) {
+    return undefined;
+  }
+  if ((d.x - a.x) * rY - (d.y - a.y) * rX !== 0) {
+    return undefined;
+  }
+  const tC = ((c.x - a.x) * rX + (c.y - a.y) * rY) / lengthSquared;
+  const tD = ((d.x - a.x) * rX + (d.y - a.y) * rY) / lengthSquared;
+  const low = Math.max(0, Math.min(tC, tD));
+  const high = Math.min(1, Math.max(tC, tD));
+  if (!(low < high)) {
+    return undefined;
+  }
+  return { low, high, rX, rY };
+}
+
+function collinearOverlapInterior(
+  a: Point2D,
+  b: Point2D,
+  c: Point2D,
+  d: Point2D,
+  minOverlapLength: number,
+): Point2D[] {
+  const interval = collinearOverlapInterval(a, b, c, d);
+  if (interval === undefined) {
+    return [];
+  }
+  const { low, high, rX, rY } = interval;
+  const length = Math.hypot(rX, rY);
+  if ((high - low) * length < minOverlapLength) {
+    return [];
+  }
+  const points: Point2D[] = [];
+  const margin = 1e-15;
+  if (low > margin && low < 1 - margin) {
+    points.push({ x: a.x + low * rX, y: a.y + low * rY });
+  }
+  if (high > margin && high < 1 - margin && high !== low) {
+    points.push({ x: a.x + high * rX, y: a.y + high * rY });
+  }
+  return points;
+}
+
 function properCrossing(
   a: Point2D,
   b: Point2D,
   c: Point2D,
   d: Point2D,
+  snap: number,
 ): Point2D | undefined {
   const rX = b.x - a.x;
   const rY = b.y - a.y;
   const sX = d.x - c.x;
   const sY = d.y - c.y;
   const den = rX * sY - rY * sX;
-  if (den === 0) {
+  const denTol = Math.max(snap * 1e-9, 1e-20);
+  if (Math.abs(den) <= denTol) {
     return undefined;
   }
   const t = ((c.x - a.x) * sY - (c.y - a.y) * sX) / den;
   const u = ((c.x - a.x) * rY - (c.y - a.y) * rX) / den;
-  if (!(t > 0 && t < 1 && u > 0 && u < 1)) {
+  const margin = Math.max(snap * 1e-12, 1e-15);
+  if (!(t > margin && t < 1 - margin && u > margin && u < 1 - margin)) {
     return undefined;
   }
-  return { x: a.x + t * rX, y: a.y + t * rY };
+  const x1 = a.x + t * rX;
+  const y1 = a.y + t * rY;
+  const x2 = c.x + u * sX;
+  const y2 = c.y + u * sY;
+  return { x: (x1 + x2) / 2, y: (y1 + y2) / 2 };
 }
 
 /**
@@ -3376,10 +3636,31 @@ function arrangementFill(
   rings: readonly (readonly Point2D[])[],
   cuts: RingCuts,
   fillRule: FillRule,
+  ringWeights: readonly number[],
 ): PathFillRings[] {
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -Infinity,
+    maxY = -Infinity;
+  for (const ring of rings) {
+    for (const point of ring) {
+      minX = Math.min(minX, point.x);
+      minY = Math.min(minY, point.y);
+      maxX = Math.max(maxX, point.x);
+      maxY = Math.max(maxY, point.y);
+    }
+  }
+  const arrangementScale = Math.max(maxX - minX, maxY - minY, 1);
+  const maxProbeStep = Math.max(arrangementScale * 1e-10, 1e-15);
   const kept: CutEdge[] = [];
   for (const edge of cuts.edges) {
-    const state = pieceState(edge, rings, fillRule);
+    const state = pieceState(
+      edge,
+      rings,
+      fillRule,
+      ringWeights,
+      maxProbeStep,
+    );
     if (state === "keep") {
       kept.push(edge);
     } else if (state === "reverse") {
@@ -3397,29 +3678,245 @@ function arrangementFill(
   // containing the other.
   const regions: PathFillRings[] = [];
   for (const ring of stitched) {
-    if (!paints(windingAt(rings, ringProbe(ring)), fillRule)) {
+    if (
+      !paints(
+        windingAt(rings, ringRepresentativeProbe(ring), ringWeights),
+        fillRule,
+      )
+    ) {
       continue;
     }
     const holes = stitched.filter(
       (other) =>
         other !== ring &&
-        !paints(windingAt(rings, ringProbe(other)), fillRule) &&
+        !paints(
+          windingAt(rings, ringRepresentativeProbe(other), ringWeights),
+          fillRule,
+        ) &&
         enclosesRing(ring, other),
     );
     regions.push({ outline: ring, holes });
   }
-  return regions;
+  return finalizeArrangementRegions(
+    regions,
+    rings,
+    fillRule,
+    ringWeights,
+  );
+}
+
+/** Cleans, splits, and culls arrangement regions so tessellation can sum them. */
+function finalizeArrangementRegions(
+  regions: readonly PathFillRings[],
+  rings: readonly (readonly Point2D[])[],
+  fillRule: FillRule,
+  ringWeights: readonly number[],
+): PathFillRings[] {
+  let out: PathFillRings[] = [];
+  for (const region of regions) {
+    let outline = removeCollinearVertices(region.outline);
+    const holes = region.holes.map((hole) => removeCollinearVertices(hole));
+  pendingRegion: {
+      if (regionTriangulationIsHealthy(outline, holes)) {
+        out.push({ outline, holes });
+        break pendingRegion;
+      }
+      const squeezed = squeezeDegenerateVertices(outline);
+      if (
+        squeezed !== outline &&
+        regionTriangulationIsHealthy(squeezed, holes)
+      ) {
+        out.push({ outline: squeezed, holes });
+        break pendingRegion;
+      }
+      outline = squeezed;
+      if (holes.length > 0) {
+        out.push({ outline, holes });
+        break pendingRegion;
+      }
+      for (const piece of splitRingForTriangulation(outline)) {
+        out.push({ outline: piece, holes: [] });
+      }
+    }
+  }
+  return cullNestedArrangementRegions(out);
+}
+
+/** True when {@link triangulatePolygon} succeeds with strictly CCW triangles. */
+function regionTriangulationIsHealthy(
+  outline: readonly Point2D[],
+  holes: readonly (readonly Point2D[])[],
+): boolean {
+  let indices;
+  try {
+    indices = triangulatePolygon(outline, holes);
+  } catch {
+    return false;
+  }
+  const points = [outline, ...holes].flat();
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = points[indices[i]!];
+    const b = points[indices[i + 1]!];
+    const c = points[indices[i + 2]!];
+    const cross = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+    if (cross <= 0) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** Simplifies a ring until {@link regionTriangulationIsHealthy} or no vertex left to drop. */
+function squeezeDegenerateVertices(ring: readonly Point2D[]): Point2D[] {
+  let current = removeCollinearVertices(ring);
+  for (let guard = current.length + 2; guard >= 0; guard -= 1) {
+    if (regionTriangulationIsHealthy(current, [])) {
+      return current;
+    }
+    if (current.length <= 3) {
+      return current;
+    }
+    let dropAt = 0;
+    let minAbs = Infinity;
+    const count = current.length;
+    for (let i = 0; i < count; i += 1) {
+      const a = current[(i + count - 1) % count];
+      const b = current[i];
+      const c = current[(i + 1) % count];
+      const cross = Math.abs(
+        (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x),
+      );
+      if (cross < minAbs) {
+        minAbs = cross;
+        dropAt = i;
+      }
+    }
+    current = current.filter((_, index) => index !== dropAt);
+  }
+  return current;
+}
+
+function removeCollinearVertices(ring: readonly Point2D[]): Point2D[] {
+  const count = ring.length;
+  if (count < 3) {
+    return ring.slice();
+  }
+  const out: Point2D[] = [];
+  for (let i = 0; i < count; i += 1) {
+    const a = ring[(i + count - 1) % count];
+    const b = ring[i];
+    const c = ring[(i + 1) % count];
+    const cross = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+    if (cross !== 0) {
+      out.push(b);
+    }
+  }
+  if (out.length < 3) {
+    return ring.slice();
+  }
+  return out.length === count ? (ring as Point2D[]) : out;
+}
+
+/**
+ * Recursively bisects a hole-free outline until each piece triangulates.
+ * Only splits along vertex chords that both halves can triangulate.
+ */
+function splitRingForTriangulation(ring: readonly Point2D[]): Point2D[][] {
+  const clean = removeCollinearVertices(ring);
+  try {
+    triangulatePolygon(clean, []);
+    return [clean];
+  } catch {
+    // not simple enough for the ear clipper — try one split
+  }
+  for (let split = 2; split < clean.length - 1; split += 1) {
+    const first = clean.slice(0, split + 1);
+    const second = clean.slice(split).concat([clean[0]]);
+    try {
+      triangulatePolygon(first, []);
+      triangulatePolygon(second, []);
+      return [
+        ...splitRingForTriangulation(first),
+        ...splitRingForTriangulation(second),
+      ];
+    } catch {
+      continue;
+    }
+  }
+  return [clean];
+}
+
+/**
+ * Drops arrangement faces whose interior lies inside a larger painted face, so
+ * triangulation does not double-count overlapping tiles.
+ */
+function cullNestedArrangementRegions(
+  regions: readonly PathFillRings[],
+): PathFillRings[] {
+  if (regions.length <= 1) {
+    return regions.slice();
+  }
+  const keep = regions.map(() => true);
+  for (let i = 0; i < regions.length; i += 1) {
+    if (!keep[i]) {
+      continue;
+    }
+    let cx = 0;
+    let cy = 0;
+    for (const point of regions[i].outline) {
+      cx += point.x;
+      cy += point.y;
+    }
+    cx /= regions[i].outline.length;
+    cy /= regions[i].outline.length;
+    const areaI = Math.abs(doubleSignedArea(regions[i].outline));
+    for (let j = 0; j < regions.length; j += 1) {
+      if (i === j || !keep[j]) {
+        continue;
+      }
+      const areaJ = Math.abs(doubleSignedArea(regions[j].outline));
+      if (areaJ <= areaI) {
+        continue;
+      }
+      if (windingNumber(cx, cy, regions[j].outline) !== 0) {
+        keep[i] = false;
+        break;
+      }
+    }
+  }
+  return regions.filter((_, index) => keep[index]);
 }
 
 /** The winding number of the input rings at `point`. */
 function windingAt(
   rings: readonly (readonly Point2D[])[],
   point: Point2D,
+  weights: readonly number[] = rings.map(() => 1),
 ): number {
   return rings.reduce(
-    (sum, ring) => sum + windingNumber(point.x, point.y, ring),
+    (sum, ring, index) =>
+      sum + (weights[index] ?? 1) * windingNumber(point.x, point.y, ring),
     0,
   );
+}
+
+/**
+ * A point used to read the fill rule for an arrangement face: the vertex
+ * average when it lies inside the face, otherwise {@link ringProbe}'s nudge.
+ */
+function ringRepresentativeProbe(ring: readonly Point2D[]): Point2D {
+  let x = 0;
+  let y = 0;
+  for (const point of ring) {
+    x += point.x;
+    y += point.y;
+  }
+  x /= ring.length;
+  y /= ring.length;
+  if (windingNumber(x, y, ring) !== 0) {
+    return { x, y };
+  }
+  return ringProbe(ring);
 }
 
 /**
@@ -3455,11 +3952,18 @@ function ringProbe(ring: readonly Point2D[]): Point2D {
   };
 }
 
-/** Whether `inner` lies strictly inside `outer`, judged from a point of each. */
+/** Whether `inner` is a hole strictly nested in `outer`, not touching at a vertex. */
 function enclosesRing(
   outer: readonly Point2D[],
   inner: readonly Point2D[],
 ): boolean {
+  for (const p of inner) {
+    for (const q of outer) {
+      if (p.x === q.x && p.y === q.y) {
+        return false;
+      }
+    }
+  }
   const probe = ringProbe(inner);
   return windingNumber(probe.x, probe.y, outer) !== 0;
 }
@@ -3477,6 +3981,8 @@ function pieceState(
   edge: CutEdge,
   rings: readonly (readonly Point2D[])[],
   fillRule: FillRule,
+  ringWeights: readonly number[],
+  maxProbeStep: number,
 ): "keep" | "reverse" | "drop" {
   const dx = edge.to.x - edge.from.x;
   const dy = edge.to.y - edge.from.y;
@@ -3488,13 +3994,13 @@ function pieceState(
   const midY = (edge.from.y + edge.to.y) / 2;
   // A hair off the edge, small enough to stay inside the face on each side and
   // large enough that a rounding in the winding test cannot land on the edge.
-  const step = Math.min(length * 1e-4, 1e-6);
+  const step = Math.min(length * 1e-4, maxProbeStep);
   const leftX = midX - (dy / length) * step;
   const leftY = midY + (dx / length) * step;
   const rightX = midX + (dy / length) * step;
   const rightY = midY - (dx / length) * step;
-  const left = filledAt(rings, leftX, leftY, fillRule);
-  const right = filledAt(rings, rightX, rightY, fillRule);
+  const left = filledAt(rings, leftX, leftY, fillRule, ringWeights);
+  const right = filledAt(rings, rightX, rightY, fillRule, ringWeights);
   if (left === right) {
     return "drop";
   }
@@ -3507,9 +4013,14 @@ function filledAt(
   x: number,
   y: number,
   fillRule: FillRule,
+  ringWeights: readonly number[],
 ): boolean {
   return paints(
-    rings.reduce((sum, ring) => sum + windingNumber(x, y, ring), 0),
+    rings.reduce(
+      (sum, ring, index) =>
+        sum + (ringWeights[index] ?? 1) * windingNumber(x, y, ring),
+      0,
+    ),
     fillRule,
   );
 }
@@ -3547,8 +4058,11 @@ function stitchPieces(pieces: readonly CutEdge[]): Point2D[][] {
       if (next < 0) break;
       current = unused.splice(next, 1)[0];
     }
-    if (ring.length >= 3 && doubleSignedArea(ring) !== 0) {
+    const signed = doubleSignedArea(ring);
+    if (ring.length >= 3 && signed > 0) {
       rings.push(ring);
+    } else if (ring.length >= 3 && signed < 0) {
+      rings.push(ring.slice().reverse());
     }
   }
   // A stitch that walks a vertex twice covers two faces that touch only there.
@@ -3589,8 +4103,11 @@ function splitOnRepeatedVertex(ring: readonly Point2D[]): Point2D[][] {
       }
     }
     if (splitAt < 0) {
-      if (current.length >= 3 && doubleSignedArea(current) !== 0) {
+      const signed = doubleSignedArea(current);
+      if (current.length >= 3 && signed > 0) {
         pieces.push(current);
+      } else if (current.length >= 3 && signed < 0) {
+        pieces.push(current.slice().reverse());
       }
       continue;
     }
