@@ -372,3 +372,29 @@ it("documents the host-image Texture defaults fourJS does not hold", () => {
   ]);
   expect([actual.flipY, actual.unpackAlignment]).toEqual([false, 1]);
 });
+
+it("writes a non-default mapping constant the caller supplies", () => {
+  // The reader accepts 300, 303 and 304 for a 2D texture, so a caller can
+  // hand the writer an equirect mapping for an environment-style 2D source.
+  const reference = new T.DataTexture(new Uint8Array(8), 2, 1);
+  reference.mapping = T.EquirectangularReflectionMapping;
+  const actual = writeThreeTexture(nativeTexture(), undefined, {
+    mapping: T.EquirectangularReflectionMapping,
+  });
+  expect(actual.mapping).toBe(303);
+  expectSame(actual, reference);
+});
+
+it("matches r187's non-default premultiplyAlpha, mipmapsAutoUpdate and normalized", () => {
+  // r187 serialises each flag's own value; fourJS's `Texture` holds none of
+  // the three, so `writeThreeTexture` substitutes r187's defaults. No row
+  // above authors a non-default value, so the substitution never failed a
+  // comparison. The divergence is not recorded in docs/R187-TEXTURES.md — a
+  // Three document with premultiplied or hand-managed mipmaps would reload
+  // differently with no note saying why.
+  const reference = new T.DataTexture(new Uint8Array(8), 2, 1);
+  reference.premultiplyAlpha = true;
+  reference.mipmapsAutoUpdate = false;
+  reference.normalized = true;
+  expectSame(writeThreeTexture(nativeTexture(), undefined), reference);
+});
