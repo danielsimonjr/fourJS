@@ -119,7 +119,12 @@ function evaluateNode(node, values, env) {
   }
 }
 
-/** @param {import("@fourjs/materials").ShaderGraph} graph */
+/**
+ * Evaluates a screen-domain shader graph on the CPU for package-level parity
+ * tests.
+ *
+ * @param {import("@fourjs/materials").ShaderGraph} graph
+ */
 export function evaluateScreenGraph(graph, environment) {
   const values = [];
   for (const node of graph.nodes)
