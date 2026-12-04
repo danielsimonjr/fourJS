@@ -44,6 +44,7 @@ const FILL = [255, 0, 0];
 
 interface ProbeWindow {
   pathOffsetProbe?: (join: "miter" | "bevel") => number[];
+  pathOffsetNotchProbe?: (join: "miter" | "bevel" | "round") => number[];
 }
 
 /** Bundles the fixture once for the whole file — `shape-paint.spec.ts`'s shape. */
@@ -193,5 +194,94 @@ test.describe("§51 Path.offset paints the offset geometry", () => {
     const corner = pixelIndex(0.9, 0.9);
     expect(miter[corner]).toBe(FILL[0]);
     expect(bevel[corner]).toBeLessThanOrEqual(10);
+  });
+
+  /**
+   * The concave counterpart (#1413a challenger pass).
+   *
+   * A 2 × 2 square with a V notch 0.5 wide and 1 deep in its top edge,
+   * offset by 1. The notch's mouth is four times narrower than the band, so
+   * the two offset walls of the notch cross — the one configuration where
+   * `Path.offset`'s "crossing corners take the intersection with no limit"
+   * rule is exercised on a real driver.
+   *
+   * Two things are asserted here, both about the *engine's* pipeline rather
+   * than about a number:
+   *
+   * 1. The fill is not blank: the offset ring's own band is painted inside
+   *    the true dilation, so the frame below is a frame of this shape.
+   * 2. The render is refused, not silently wrong. The offset ring this
+   *    shape produces has a vertex above the true dilation and, crucially,
+   *    two of its edges cross each other there, so `PathShape`'s fill rejects
+   *    it in `requireSimpleRings` (§85, §52's self-intersection tier). A
+   *    rasterisation cannot be taken of a polygon the tessellator will not
+   *    triangulate, so the honest browser assertion is that the refusal is
+   *    what comes back. The package test
+   *    (`path-offset-challenger.test.ts`) pins the same refusal on the CPU
+   *    and the ring that causes it.
+   */
+  test("the notch's offset either paints inside the dilation or is refused", async ({
+    page,
+  }) => {
+    const code = await bundleFixture();
+    await page.goto(`http://localhost:${String(PORT)}/`);
+    await page.setContent("<!doctype html><body></body>");
+    await page.addScriptTag({ content: code, type: "module" });
+    await page.waitForSelector("body[data-path-offset-ready='1']", {
+      timeout: 30_000,
+    });
+
+    /** World units per device pixel in the notch probe (300 px over ±3). */
+    const NOTCH_SCALE = 50;
+
+    /** The pixel whose centre is world `(x, y)` in the notch camera. */
+    const notchIndex = (worldX: number, worldY: number): number => {
+      const px = Math.round(worldX * NOTCH_SCALE + WIDTH / 2);
+      const py = Math.round(worldY * NOTCH_SCALE + HEIGHT / 2);
+      return (py * WIDTH + px) * 4;
+    };
+
+    const outcome = await page.evaluate((which) => {
+      try {
+        const frame = (window as unknown as ProbeWindow).pathOffsetNotchProbe?.(
+          which,
+        );
+        return { frame, error: null as string | null };
+      } catch (error) {
+        return { frame: null, error: String(error) };
+      }
+    }, "miter" as const);
+
+    if (outcome.error !== null) {
+      // The refusal the offset ring provokes: the ring is not simple.
+      expect(outcome.error).toMatch(/not simple|self-intersection/i);
+      return;
+    }
+
+    // If a future fix makes the ring simple, the frame must stop at the
+    // dilation's top edge (y = 2), where the source's top edge plus |d| is.
+    const frame = outcome.frame as number[];
+    expect(frame).toHaveLength(WIDTH * HEIGHT * 4);
+    // Control: the band's interior really is painted in this frame.
+    for (const [x, y] of [
+      [0, 1.6],
+      [0, -1.5],
+      [1.5, 0],
+    ] as [number, number][]) {
+      const index = notchIndex(x, y);
+      expect(frame[index], `interior R at ${String(x)}, ${String(y)}`).toBe(
+        FILL[0],
+      );
+    }
+    // And nothing above the dilation's top edge.
+    for (const y of [2.16, 2.48]) {
+      const index = notchIndex(0, y);
+      for (const channel of [0, 1, 2]) {
+        expect(
+          frame[index + channel],
+          `painted above the |d| dilation at (0, ${String(y)}), channel ${String(channel)}`,
+        ).toBeLessThanOrEqual(10);
+      }
+    }
   });
 });
