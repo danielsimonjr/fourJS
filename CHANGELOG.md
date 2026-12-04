@@ -38,6 +38,31 @@ specification; until then, entries are grouped by date under **Unreleased**.
   (`node tools/generate-compatibility.mjs`). Ledger delta 0: no `three/tsl`
   name is credited and the documented lower bound stays 815 of 819.
 
+### 2026-12-04 — challenger review of #1407c (tests only, no implementation change)
+
+`packages/serialization/tests/four-binary-challenger.test.ts` probes the reader
+and the writer's `preserved` path. Targets the shipped code satisfies are pinned
+as `holds:` tests (payload lengths near 2^32 that would wrap a 32-bit
+`offset + 8 + payloadBytes`, the exact 32 MiB boundary, header widths, aliased
+and overlapping records, non-zero `byteOffset` and `SharedArrayBuffer` windows,
+invalid and overlong UTF-8, UTF-8 (not UTF-16) BLOB key order, adjacent and
+zero-length unknown chunks, and opaque reserved payloads). Nine tests are left
+**failing on purpose** because they expose defects:
+
+- the reader copies `MANI` rows into a plain `{}`, so a `__proto__` own key
+  replaces the manifest's prototype instead of becoming a row — the row is
+  dropped from `Object.keys`, answers from the prototype, and the re-save is not
+  byte-identical against the `MANI`/load-save property;
+- `encodeFourBinaryPackage` accepts a `JSON.parse`d manifest that carries an own
+  `__proto__` key and writes bytes its own reader refuses — the writer/reader
+  manifest gate disagrees on the same input;
+- an accepted package is not always byte-identical on re-save: unsorted or
+  duplicate `MANI` keys, non-canonical whitespace in `MANI`, and a `headerBytes`
+  wider than 16 all decode and then re-save differently;
+- the reader accepts a zero-length `BLOB` key, then the writer refuses to re-save
+  the decoded package (`A BLOB key must be a non-empty string`), so the package
+  cannot complete the load/save cycle the empty-`MANI` refusal exists to protect.
+
 ### 2026-12-04 — TGA decoder compared with r187 TGALoader (#1408c)
 
 - `packages/assets/tests/tga-r187.test.mjs` decodes the same bytes with the
