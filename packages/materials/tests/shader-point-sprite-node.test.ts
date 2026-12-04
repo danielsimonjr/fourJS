@@ -1,10 +1,10 @@
 import { expect, it } from "vitest";
-import type { ShaderExpression } from "@fourjs/materials";
 import {
   NodeMaterialBuilder,
   shaderPointSpriteClipPosition,
   shaderPointSpriteNodeClipPosition,
   shaderSpriteNodeClipPosition,
+  type ShaderExpression,
 } from "../src/index.js";
 
 interface OverrideSpec {
