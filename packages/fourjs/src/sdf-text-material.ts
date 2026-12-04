@@ -20,6 +20,20 @@ export interface SdfTextMaterialOptions extends MaterialOptions {
   channels?: "alpha" | "rgb";
 }
 
+const SDF_TEXT_CHANNELS = ["alpha", "rgb"] as const;
+type SdfTextChannels = (typeof SDF_TEXT_CHANNELS)[number];
+
+/** Validates {@link SdfTextMaterialOptions.channels} (§85) — refuses; never falls back. */
+function requireSdfTextChannels(value: unknown): SdfTextChannels {
+  if (value !== "alpha" && value !== "rgb") {
+    throw new RangeError(
+      `SdfTextMaterial channels must be one of ${SDF_TEXT_CHANNELS.map((one) => JSON.stringify(one)).join(", ")}; ` +
+        `got ${JSON.stringify(value)} (§85).`,
+    );
+  }
+  return value;
+}
+
 /**
  * Draws a distance atlas on a Text node. Supply an RGBA texture with linear
  * filtering. With `"alpha"` channels the distance is encoded in the alpha
@@ -34,11 +48,12 @@ export class SdfTextMaterial extends NodeMaterial {
   readonly isSdfTextMaterial = true;
 
   /** Which atlas channels this material reads the distance from. */
-  readonly channels: "alpha" | "rgb";
+  readonly channels: SdfTextChannels;
 
   /** Creates the distance shader and binds the caller's atlas and ink. */
   constructor(map: MaterialTexture, options: SdfTextMaterialOptions = {}) {
-    const { color = [1, 1, 1, 1], channels = "alpha", ...state } = options;
+    const { color = [1, 1, 1, 1], ...state } = options;
+    const channels = requireSdfTextChannels(options.channels ?? "alpha");
     const b = new NodeMaterialBuilder();
     const sampled = b.sampler("glyphAtlas");
     let contour = sampled.swizzle("w");

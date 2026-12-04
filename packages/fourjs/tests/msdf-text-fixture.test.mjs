@@ -1,11 +1,10 @@
 import { expect, it } from "vitest";
 import { buildGlyphAtlas, createMsdfGlyphAtlas } from "@fourjs/text";
 import {
-  channelDistance,
+  buildMsdfFixtureField,
   medianDistance,
   meanDistance,
   MSDF_RANGE,
-  OUTSIDE_DISTANCE,
 } from "../../tests/browser/fixtures/msdf-text-expected.mjs";
 
 /**
@@ -30,21 +29,14 @@ import {
 function fixtureAtlas() {
   const layout = buildGlyphAtlas();
   const cell = layout.glyphs.get("I");
-  const field = new Float32Array(layout.width * layout.height * 3).fill(
-    OUTSIDE_DISTANCE,
-  );
-  for (let y = 0; y < layout.cellHeight; y++) {
-    for (let x = 0; x < layout.cellWidth; x++) {
-      const texel = ((cell.y + y) * layout.width + cell.x + x) * 3;
-      for (let channel = 0; channel < 3; channel++) {
-        field[texel + channel] = channelDistance(x + 0.5, y + 0.5, channel);
-      }
-    }
-  }
   return {
     layout,
     cell,
-    atlas: createMsdfGlyphAtlas(layout, field, MSDF_RANGE),
+    atlas: createMsdfGlyphAtlas(
+      layout,
+      buildMsdfFixtureField(layout, cell),
+      MSDF_RANGE,
+    ),
   };
 }
 

@@ -1,5 +1,23 @@
 import type { GlyphAtlas } from "./glyph-atlas.js";
 
+/**
+ * Maps one signed distance in atlas texels to an 8-bit encoded channel value
+ * (0.5 is the zero contour).
+ *
+ * @param distance - Signed distance in atlas texels.
+ * @param distanceRange - Distance from zero to either encoded extreme.
+ */
+export function encodeSignedDistanceByte(
+  distance: number,
+  distanceRange: number,
+): number {
+  if (!Number.isFinite(distance)) {
+    throw new RangeError("SDF atlas contains a non-finite distance.");
+  }
+  const signed = Math.max(-1, Math.min(1, distance / distanceRange));
+  return Math.round((signed * 0.5 + 0.5) * 255);
+}
+
 /** A single-channel signed-distance atlas whose contour is at half alpha. */
 export interface SdfGlyphAtlas extends GlyphAtlas {
   /** Positive distance in atlas texels encoded by fully opaque alpha. */
@@ -32,12 +50,7 @@ export function createSdfGlyphAtlas(
   }
   const data = new Uint8Array(distances.length * 4).fill(255);
   for (let i = 0; i < distances.length; i++) {
-    const distance = distances[i];
-    if (!Number.isFinite(distance)) {
-      throw new RangeError("SDF atlas contains a non-finite distance.");
-    }
-    const signed = Math.max(-1, Math.min(1, distance / distanceRange));
-    data[i * 4 + 3] = Math.round((signed * 0.5 + 0.5) * 255);
+    data[i * 4 + 3] = encodeSignedDistanceByte(distances[i], distanceRange);
   }
   return Object.freeze({ ...layout, data, distanceRange });
 }

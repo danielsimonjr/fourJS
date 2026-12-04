@@ -68,6 +68,19 @@ export const MSDF_RANGE = 2;
 const ERODE_CORNER = [5, 4];
 const CONTAMINATION_RADIUS = 2.5;
 
+/**
+ * Outline edges each MSDF channel tracks — round-robin assignment like real
+ * multi-channel atlases: each channel stores the signed distance to the
+ * nearest edge in its own subset, so the three channels differ over most of
+ * the glyph cell and a single-channel or min/max combine cannot pass for the
+ * whole field.
+ */
+export const CHANNEL_EDGE_INDICES = [
+  [0, 3],
+  [1, 4],
+  [2, 5],
+];
+
 /** Unsigned distance from a point to one edge's segment. */
 function edgeDistance(px, py, [[ax, ay], [bx, by]]) {
   const dx = bx - ax;
@@ -114,21 +127,74 @@ function withinRadius(px, py, [cx, cy]) {
   return Math.hypot(px - cx, py - cy) <= CONTAMINATION_RADIUS;
 }
 
+/** Signed distance to the nearest edge in one channel's assigned subset. */
+function subsetSignedDistance(px, py, edgeIndices) {
+  let boundary = Infinity;
+  for (const index of edgeIndices) {
+    boundary = Math.min(boundary, edgeDistance(px, py, L_EDGES[index]));
+  }
+  return pointIsInside(px, py) ? boundary : -boundary;
+}
+
 /**
- * One channel's value: the exact signed distance, except in the two
- * contamination zones where a single channel carries a far edge's raw signed
+ * One channel's value: the signed distance to its edge subset, except in the
+ * two contamination zones where a single channel carries a far edge's raw signed
  * distance — positive (an ink leak) around the concave corner, negative (an
  * ink erosion) around the foot's convex corner. The median still
  * reconstructs the exact distance at every texel; the mean does not.
  */
 export function channelDistance(px, py, channel) {
+  const exact = trueDistance(px, py);
+
   if (channel === 1 && px > 4 && py > 4) {
     return edgeSignedDistance(px, py, L_EDGES[0]);
   }
   if (channel === 0 && withinRadius(px, py, ERODE_CORNER)) {
     return edgeSignedDistance(px, py, L_EDGES[3]);
   }
-  return trueDistance(px, py);
+  // In the notch column the two non-leaking channels still report the exact
+  // signed distance so they agree with each other while the green channel
+  // carries the far-edge leak — the mean smears ink the median discards.
+  if (channel !== 1 && px > 4 && py > 4) {
+    return exact;
+  }
+
+  const subset = (ch) => subsetSignedDistance(px, py, CHANNEL_EDGE_INDICES[ch]);
+  const distances = [subset(0), subset(1), subset(2)];
+  const subsetMedian = medianOfThree(distances[0], distances[1], distances[2]);
+  // Shift all three subsets together so their median matches the exact field,
+  // while keeping the per-channel spread real MSDF edge groups provide.
+  return subset(channel) + (exact - subsetMedian);
+}
+
+/**
+ * Builds the three-channel fixture field for glyph `cell` inside `layout`.
+ * Texel centres use cell row 0 at the cell's bottom (§7a). Every texel
+ * outside the cell stays at `outside`.
+ *
+ * @param layout - Glyph atlas metrics from `buildGlyphAtlas`.
+ * @param cell - UV rectangle for the fixture glyph inside the atlas.
+ * @param outside - Far-outside signed distance for padding texels.
+ */
+export function buildMsdfFixtureField(
+  layout,
+  cell,
+  outside = OUTSIDE_DISTANCE,
+) {
+  const field = new Float32Array(layout.width * layout.height * 3).fill(
+    outside,
+  );
+  for (let y = 0; y < layout.cellHeight; y++) {
+    for (let x = 0; x < layout.cellWidth; x++) {
+      const texel = ((cell.y + y) * layout.width + cell.x + x) * 3;
+      const px = x + 0.5;
+      const py = y + 0.5;
+      for (let channel = 0; channel < 3; channel++) {
+        field[texel + channel] = channelDistance(px, py, channel);
+      }
+    }
+  }
+  return field;
 }
 
 /** Unsigned distance from a cell-space point to the L's outline. */

@@ -10,6 +10,17 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-04 — **#1410a MSDF closer (review PR #1500).** The browser fixture field
+  round-robins the L's six edges into three channel subsets, then shifts all three
+  subset distances by `exact − median(subsets)` so the median decode matches the
+  analytic signed distance (integrated-ink gate) while channels stay pairwise
+  different over most of the cell. Contamination zones on channels 0 and 1 are
+  unchanged. `SdfTextMaterial.channels` validates only `"alpha"` and `"rgb"` (§85).
+  `encodeSignedDistanceByte` is shared by single- and multi-channel encoders.
+  `buildMsdfFixtureField` lives in `msdf-text-expected.mjs` for the page, package
+  tests, and the `fourjs` fixture-integrity gates. Ledger **815 of 819**; Part of
+  #1410 only.
+
 - 2026-12-04 — #1409e-2 closer (PR #1497): merged `origin/main` (brought in
   #1408a). No ledger change. Bound stays **815 of 819** (526 + 289). Independent
   review kept the r187 add-on import (`BokehShader` from `BokehShader2.js`),

@@ -42,6 +42,23 @@ export function channelDistance(
   channel: number,
 ): number;
 
+/** Outline-edge indices assigned to each MSDF channel in the fixture field. */
+export const CHANNEL_EDGE_INDICES: readonly (readonly number[])[];
+
+/**
+ * Builds the three-channel fixture field for one glyph cell inside a layout.
+ */
+export function buildMsdfFixtureField(
+  layout: {
+    readonly width: number;
+    readonly height: number;
+    readonly cellWidth: number;
+    readonly cellHeight: number;
+  },
+  cell: { readonly x: number; readonly y: number },
+  outside?: number,
+): Float32Array;
+
 /** Unsigned distance from a cell-space point to the L's outline. */
 export function lBoundaryDistance(px: number, py: number): number;
 

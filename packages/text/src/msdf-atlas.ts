@@ -1,4 +1,5 @@
 import type { GlyphAtlas } from "./glyph-atlas.js";
+import { encodeSignedDistanceByte } from "./sdf-atlas.js";
 
 /** A multi-channel signed-distance atlas whose contour is at half intensity. */
 export interface MsdfGlyphAtlas extends GlyphAtlas {
@@ -45,7 +46,7 @@ export function medianOfThree(a: number, b: number, c: number): number {
  * UV rectangle for the filtered outline, and between rectangles to isolate
  * neighboring glyphs. Glyph IDs, advances and fallback are retained.
  *
- * The contour convention matches {@link ./sdf-atlas.ts!createSdfGlyphAtlas}:
+ * The contour convention matches {@link createSdfGlyphAtlas}:
  * a consumer reconstructs the distance as `median(r, g, b) − 0.5` in normalized
  * units, so the zero contour sits at half intensity and the same
  * screen-derivative edge reconstruction applies. Alpha stays fully opaque; the
@@ -73,12 +74,10 @@ export function createMsdfGlyphAtlas(
   for (let texel = 0; texel < distances.length / 3; texel++) {
     data[texel * 4 + 3] = 255;
     for (let channel = 0; channel < 3; channel++) {
-      const distance = distances[texel * 3 + channel];
-      if (!Number.isFinite(distance)) {
-        throw new RangeError("MSDF atlas contains a non-finite distance.");
-      }
-      const signed = Math.max(-1, Math.min(1, distance / distanceRange));
-      data[texel * 4 + channel] = Math.round((signed * 0.5 + 0.5) * 255);
+      data[texel * 4 + channel] = encodeSignedDistanceByte(
+        distances[texel * 3 + channel],
+        distanceRange,
+      );
     }
   }
   return Object.freeze({ ...layout, data, distanceRange });

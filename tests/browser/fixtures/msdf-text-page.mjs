@@ -16,32 +16,17 @@ import {
   Scene,
 } from "fourJS/scene";
 import { buildGlyphAtlas, createMsdfGlyphAtlas } from "fourJS/text";
-import {
-  channelDistance,
-  MSDF_RANGE,
-  OUTSIDE_DISTANCE,
-} from "./msdf-text-expected.mjs";
+import { buildMsdfFixtureField, MSDF_RANGE } from "./msdf-text-expected.mjs";
 
 const size = 96;
 const layout = buildGlyphAtlas();
 const cell = layout.glyphs.get("I");
 
-// The fixture L's three-channel field: every texel of the glyph cell carries
-// the distance each channel's own edge subset reports, signed by the CCW
-// winding's interior side. Texel centers, cell row 0 at the cell's bottom
-// (§7a). Every other atlas texel stays at the far-outside distance.
-const field = new Float32Array(layout.width * layout.height * 3).fill(
-  OUTSIDE_DISTANCE,
+const atlas = createMsdfGlyphAtlas(
+  layout,
+  buildMsdfFixtureField(layout, cell),
+  MSDF_RANGE,
 );
-for (let y = 0; y < layout.cellHeight; y++) {
-  for (let x = 0; x < layout.cellWidth; x++) {
-    const texel = ((cell.y + y) * layout.width + cell.x + x) * 3;
-    for (let channel = 0; channel < 3; channel++) {
-      field[texel + channel] = channelDistance(x + 0.5, y + 0.5, channel);
-    }
-  }
-}
-const atlas = createMsdfGlyphAtlas(layout, field, MSDF_RANGE);
 
 // Encoded channels at the two corner sentinels, in cell texel coordinates:
 // the notch texel one diagonal step out of the concave corner at (4, 3), and

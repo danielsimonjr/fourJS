@@ -26,6 +26,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
   external package), so the comparison is against the renderer-free CPU
   oracle. [MSDF fixture](tests/browser/fixtures/msdf-text-page.mjs) · [CPU
   oracle](tests/browser/fixtures/msdf-text-expected.mjs)
+- Review on #1410a rebuilt the fixture field on three edge subsets (median
+  shifted to match the analytic distance), refused invalid `channels` values on
+  `SdfTextMaterial`, deduplicated field encoding via `buildMsdfFixtureField` and
+  `encodeSignedDistanceByte`, and kept the integrated-ink and challenger gates.
 
 ### 2026-12-04 — BokehShader2 and DOFMipMapShader compared on the shared scene inputs (#1409e-2)
 
