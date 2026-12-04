@@ -72,8 +72,10 @@
  * `@fourjs/assets`. `preloadManifestIntoCatalog` (this package) walks the keys
  * a document names, loads each, and returns a {@link SceneResourceCatalog}
  * whose `get` stays synchronous — deserialization cannot wait on a fetch.
- * The §80 `.four` binary package format is still untouched: none of this is
- * a format change (2026-08-07).
+ * The §79 `.four` binary package format is specified but not implemented:
+ * `docs/guides/four-binary.md` fixes the layout and `FOUR_BINARY_*` in
+ * `@fourjs/serialization` declares it; the writer and reader are #1407b and
+ * #1407c. None of this is a format change (2026-08-07).
  *
  * ## Type names
  *

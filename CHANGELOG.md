@@ -33,6 +33,45 @@ specification; until then, entries are grouped by date under **Unreleased**.
   keys, so the bound stays **815 of 819**. `Line2NodeMaterial` node overrides
   stay open for #1403b.
 
+### 2026-12-04 — Three texture JSON writer, image source and userData (#1402b)
+
+- `writeThreeTexture` now completes the r187 `Texture.toJSON` record: `image`
+  carries the source UUID, written after `name` in r187's key order, and a
+  document call serialises the texture's source into `meta.images` — r187
+  `TextureSource.toJSON`'s `uuid` plus a `url` of the data-texture pixel-table
+  shape (`data` as a plain array, `width`, `height`, typed-array name), or six
+  face records in three's orientation for a cube. The UUID is minted per
+  source object on first export and kept for its lifetime, so two textures
+  sharing one source write two texture records pointing at one image entry,
+  and a second write never replaces the cached record. A root call writes the
+  UUID but no image table, as r187 does.
+- The writer embeds the texture's current CPU texels: R8, RG8 and RGBA8 byte
+  tables verbatim and binary16 words for `rgba16float`. Formats or layouts
+  neither reader restores with the same texels — `rgba8uint`/`rgba8sint` (the
+  Three reader has no integer pixel-format or signed-component entry),
+  `rgba32float` (the reader restores embedded float32 texels at binary16
+  precision), no CPU-side texels, and authored cube mip levels — throw and ask
+  for external records; each refusal is documented in `docs/R187-TEXTURES.md`.
+  Review on PR #1488 also refuses `radianceMips`, keys the environment writer's
+  image cache on the shared `TextureSource`, writes `name` from
+  `TextureSource.name`, and embeds array/3D tables whose first four `url` keys
+  match r187 `DataArrayTexture`/`Data3DTexture` `serializeImage` exactly, with
+  extra `depth` and fourJS-only `dimension` that r187 `ObjectLoader` ignores.
+- `userData` is written from a new binding option (fourJS textures carry no
+  user data of their own), only when non-empty as r187's guard does, as the
+  record's last key, and as a copy the caller cannot mutate afterwards.
+- `createThreeEnvironmentWriter` reuses the shared image helper for its
+  backdrop and environment records, which now also key their `url` objects in
+  r187's `data`/`width`/`height`/`type` order.
+- New
+  `packages/fourjs/tests/three-texture-json-image.test.mjs` compares the
+  image half field by field and as serialized JSON against real r187
+  `toJSON()` output — a data texture, a shared-source pair, a cube, binary16
+  texels and empty/non-empty `userData` — and reloads one written document
+  through r187 `ObjectLoader` and the fourJS reader, asserting the decoded
+  pixels match on both sides. Ledger delta 0: the parity score stays at
+  #1428's **815 of 819**.
+
 ### 2026-12-04 — Three texture JSON sampler flags on import and upload (#1402a audit)
 
 - An omitted JSON `colorSpace` key still imports as working-space `linear`
@@ -42,6 +81,48 @@ specification; until then, entries are grouped by date under **Unreleased**.
   when generating mip chains. `normalized` remains JSON metadata; GPU layout
   stays `Texture.format`. The first-3d-scene gzip budget is 60.63 kB for the
   added upload helpers (measured 60.627 kB gzipped).
+
+### 2026-12-04 — `.four` binary reader contract pinned in guide (#1407a, PR #1492 review)
+
+- `docs/guides/four-binary.md` now states #1407c refusal semantics: missing or
+  duplicate `SCEN`/`MANI`, strict canonical order for known written sections,
+  zero-length payload rules, explicit `BLOB` key encoding, and
+  `UNTRUSTED_INPUT_REJECTED` for truncation rules 2–4 (reusing the JSON path's
+  §96 code). `docs/plans/THREEJS-PARITY-PLAN.md` #1407 points at the guide
+  instead of the retired numeric-tag sketch.
+
+### 2026-12-04 — `.four` binary package: layout specified, version row generated (#1407a)
+
+- `docs/guides/four-binary.md` fixes the §79 `.four` binary container: a
+  16-byte little-endian header (magic `FOUR`, format version `1`, zero flags,
+  header width, chunk count, total length), 8-byte chunk records with no
+  padding, the canonical section order `SCEN`, `MANI`, `BLOB`, and reserved
+  `PHYS`/`ANIM`/`REPL` ids; version negotiation (`SERIALIZATION_VERSION_MISMATCH`
+  off-version, `UNTRUSTED_INPUT_REJECTED` on non-zero flags); and the §96 bounds
+  a reader applies in order (32 MiB total, 4096 chunks, every length compared
+  with bytes that exist, strict UTF-8, no payload ever executed).
+- `packages/serialization/src/binary.ts` declares the same contract as code:
+  `FOUR_BINARY_MAGIC`, `FOUR_BINARY_FORMAT_VERSION`, `FOUR_BINARY_HEADER_BYTES`,
+  `FOUR_BINARY_CHUNK_HEADER_BYTES`, `FOUR_BINARY_MAXIMUM_BYTES`,
+  `FOUR_BINARY_MAXIMUM_CHUNKS`, `FOUR_BINARY_SECTION_ORDER`,
+  `FOUR_BINARY_RESERVED_SECTION_IDS`, `FOUR_BINARY_SECTION_IDS`,
+  `FOUR_BINARY_MAGIC_BYTES`, `isFourBinarySectionId`, `FOUR_BINARY_RULES`, and
+  `FOUR_BINARY_STATUS`. **Nothing writes or reads a package**: the writer is
+  #1407b and the bounded reader #1407c, and this packet only fixes the bytes
+  they must produce and accept.
+- `docs/COMPATIBILITY.md`'s §90 format-version table is now a **third generated
+  block**. `tools/generate-compatibility.mjs` renders it from
+  `SCENE_FORMAT_VERSION`, `FOUR_BINARY_STATUS` and the replay version range, so
+  the `.four` row's Writes and Reads cells are `—` because `FOUR_BINARY_STATUS`
+  says so, not because nobody edited the table. `tools/docs/compatibility-formats.mjs`
+  holds the pure renderer and `tools/generate-compatibility.test.mjs` asserts the
+  committed block equals the regenerated one — a hand-edited row fails.
+- Tests: `packages/serialization/tests/binary-format.test.ts` decodes the
+  guide's own header and chunk tables and asserts their offsets, widths, ids,
+  bounds and constant names against the exports, and round-trips a scene through
+  `encodeSceneDocument`/`decodeSceneDocument` as the `SCEN` payload the guide
+  specifies. Ledger delta **0** (no TSL name is involved); the bound stays
+  **815 of 819**.
 
 ### 2026-12-03 — Remaining shader add-on per-uniform comparisons (#1409d-b)
 
@@ -125,8 +206,6 @@ specification; until then, entries are grouped by date under **Unreleased**.
   emits the `DataTexture` `flipY`/`unpackAlignment` shape rather than r187's
   host-image `Texture` defaults, and a cube keeps `unpackAlignment: 4` as
   r187's `CubeTexture` does.
-
-> > > > > > > origin/main
 
 ### 2026-12-03 — Shadow bias and normalBias as raw addends (#1454)
 

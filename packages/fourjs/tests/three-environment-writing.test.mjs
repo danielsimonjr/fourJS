@@ -265,3 +265,124 @@ it("keeps supplied IDs intact and shares a generated cube across scene roots", (
   expect(external.textures).toHaveLength(1);
   texture.dispose();
 });
+
+/**
+ * Challenger rows (#1402b review) for the refactor that moved the environment
+ * writer onto the shared `threeImageURL` helper. The helper changed the `url`
+ * key order and widened which dimensions are embedded, so each row pins one
+ * property the existing scene rows only reach indirectly.
+ */
+
+it("writes a backdrop image's url in r187's key order, not the batch writer's older order", () => {
+  // The refactor replaced the local `imageURL`, whose record was
+  // `{ width, height, data, type }`, with the shared helper's
+  // `{ data, width, height, type }`. A key-by-key comparison of the pixel
+  // values passes either way; only serialized order catches the swap, and the
+  // scene row that covers this asserts pixels, not order.
+  const scene = new Scene();
+  const bytes = Uint8Array.of(1, 2, 3, 4, 5, 6, 7, 8);
+  const texture = new Texture({
+    width: 2,
+    height: 1,
+    data: bytes,
+    colorSpace: "linear",
+    filter: "nearest",
+    minFilter: "nearest",
+  });
+  setSceneTextureBackground(scene, texture, { intensity: 1 });
+  const doc = writeThreeObject(scene);
+  expect(doc.images).toHaveLength(1);
+  const reference = new T.DataTexture(bytes, 2, 1);
+  reference.colorSpace = T.LinearSRGBColorSpace;
+  const refMeta = { textures: {}, images: {} };
+  const refRecord = reference.toJSON(refMeta);
+  expect(JSON.stringify(doc.images[0].url)).toBe(
+    JSON.stringify(refMeta.images[refRecord.image].url),
+  );
+  expect(Object.keys(doc.images[0].url)).toEqual([
+    "data",
+    "width",
+    "height",
+    "type",
+  ]);
+  texture.dispose();
+});
+
+it("refuses an environment cube whose mip chain lives in radianceMips", () => {
+  // `threeImageURL` refuses `source.cubeMips` so a base-face record cannot
+  // silently drop authored levels. A GGX-prefiltered environment — the shape
+  // `prefilter-environment.ts` produces, and the one `setEnvironmentLight` is
+  // routinely handed — keeps its chain in `radianceMips`, which
+  // `Texture.cubeMips` also reports. Before this PR's refactor the environment
+  // writer's local `imageURL` read `source.cubeMips` off the live texture and
+  // refused; the shared helper reads `texture.source.cubeMips`, so a
+  // prefiltered environment now writes six base faces with no chain. This row
+  // is a regression from `main`, not only a coverage gap.
+  const scene = new Scene();
+  const texture = new Texture({
+    width: 2,
+    height: 2,
+    dimension: "cube",
+    format: "rgba16float",
+    colorSpace: "linear",
+    data: new Uint8Array(192).fill(1),
+    radianceMips: [new Uint8Array(48).fill(2)],
+    filter: "linear",
+    minFilter: "linear-mipmap-linear",
+    mipmaps: true,
+  });
+  expect(texture.cubeMips).toHaveLength(1);
+  expect(texture.source.cubeMips).toBeUndefined();
+  setEnvironmentLight(scene, texture, 1);
+  expect(() => writeThreeObject(scene)).toThrow(/external Three texture/);
+  texture.dispose();
+});
+
+it("writes one image entry when two textures share a source object", () => {
+  // r187 keeps one UUID per `TextureSource`, so a background and an
+  // environment built from the same source write one image entry, and the PR
+  // states that contract as a challenger target for the writer. The
+  // environment writer keys its own cache on the `Texture` instance
+  // (`imageIds.get(source)`), so two instances over one source object get two
+  // entries even though `threeImageURL` produces identical records for them.
+  // This is pre-existing (`origin/main` writes two entries too), not a
+  // regression from the refactor — but the refactor is where the writer gained
+  // a source-keyed `WeakMap`, so it is the packet that can close the gap and
+  // the one whose "one record per shared source" claim this row tests.
+  const scene = new Scene();
+  const source = {
+    width: 2,
+    height: 2,
+    dimension: "cube",
+    data: new Uint8Array(96).fill(3),
+  };
+  const background = new Texture(source);
+  const environment = new Texture(source);
+  expect(environment.source).toBe(background.source);
+  setCubeBackground(scene, background);
+  setEnvironmentLight(scene, environment, 1.2);
+  const doc = writeThreeObject(scene);
+  const backgroundRecord = doc.textures.find(
+    (t) => t.uuid === doc.object.background,
+  );
+  const environmentRecord = doc.textures.find(
+    (t) => t.uuid === doc.object.environment,
+  );
+  expect(backgroundRecord).toBeDefined();
+  expect(environmentRecord).toBeDefined();
+  expect(doc.images).toHaveLength(1);
+  expect(environmentRecord.image).toBe(backgroundRecord.image);
+  // r187's reference: `clone()` shares the source, so one image entry.
+  const faces = Array.from(
+    { length: 6 },
+    () => new T.DataTexture(new Uint8Array(16), 2, 2),
+  );
+  const refCube = new T.CubeTexture(faces);
+  const refMeta = { textures: {}, images: {} };
+  const refFirst = refCube.toJSON(refMeta);
+  const refSecond = refCube.clone().toJSON(refMeta);
+  expect(refSecond.image).toBe(refFirst.image);
+  expect(Object.keys(refMeta.images)).toHaveLength(1);
+  background.dispose();
+  environment.dispose();
+});
