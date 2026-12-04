@@ -299,24 +299,39 @@ describe("§51 paths fill through §52's tessellator", () => {
     expect(tessellatedArea(polyline)).toBeCloseTo(8, 9);
   });
 
-  it("refuses a self-intersecting fill loudly rather than drawing a lie", () => {
-    // §52's documented refusal, reached through §51: the pentagram is the shape
-    // that a naive tessellator triangulates *wrongly* while reporting success.
-    const pentagram = new Path();
-    for (let i = 0; i < 5; i += 1) {
-      const angle = ((i * 2) / 5) * Math.PI * 2;
-      const x = 5 * Math.cos(angle);
-      const y = 5 * Math.sin(angle);
-      if (i === 0) {
-        pentagram.moveTo(x, y);
-      } else {
-        pentagram.lineTo(x, y);
+  it("fills a self-intersecting outline by its rule instead of refusing", () => {
+    // §52 stages "self-intersections where well-defined" as a fill-rule
+    // question, and `Path.fillRings` answers it: a pentagram's edges cross, and
+    // its centre pentagon winds **twice**, so nonzero paints the whole star and
+    // even-odd leaves the centre empty. Either answer is a set of simple
+    // polygons the tessellator accepts — which is the property that replaces the
+    // old refusal, not a relaxation of it.
+    const pentagram = (fillRule: "nonzero" | "even-odd"): Path => {
+      const path = new Path({ fillRule });
+      for (let i = 0; i < 5; i += 1) {
+        const angle = ((i * 2) / 5) * Math.PI * 2;
+        const x = 5 * Math.cos(angle);
+        const y = 5 * Math.sin(angle);
+        if (i === 0) {
+          path.moveTo(x, y);
+        } else {
+          path.lineTo(x, y);
+        }
+      }
+      return path.close();
+    };
+    for (const rule of ["nonzero", "even-odd"] as const) {
+      for (const region of pentagram(rule).fillRings(TOLERANCE)) {
+        // Every region is simple: the arrangement made each crossing a vertex.
+        expect(() =>
+          triangulatePolygon(region.outline, region.holes),
+        ).not.toThrow();
       }
     }
-    pentagram.close();
-    const [region] = pentagram.fillRings(TOLERANCE);
-    expect(() => triangulatePolygon(region.outline, region.holes)).toThrow(
-      RangeError,
-    );
+    // The radii cancel in the ratio, so these are the same 1.1226 / 0.7757 pair
+    // the unit-radius star gives: nonzero keeps the centre pentagon, even-odd
+    // cuts it out.
+    expect(tessellatedArea(pentagram("nonzero"))).toBeCloseTo(28.064, 3);
+    expect(tessellatedArea(pentagram("even-odd"))).toBeCloseTo(19.392, 3);
   });
 });

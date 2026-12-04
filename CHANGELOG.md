@@ -57,6 +57,43 @@ specification; until then, entries are grouped by date under **Unreleased**.
   procedurally). `packages/fourjs/tests/r187-shader-addons-e3.test.mjs` pins
   the packet scope. Ledger delta 0.
 
+### 2026-12-04 — Crossing and touching contours filled by their fill rule (#1413b, Part of #1413)
+
+- `@fourjs/geometry`'s `Path.fillRings` now answers §51's fill rules for a
+  contour whose edges **cross or touch**, instead of grouping it as one nesting
+  ring and letting the tessellator refuse the result. Every edge is split where
+  another edge crosses it or ends on it, the pieces are classified by the fill
+  state on their filled side, stitched into simple closed rings, and each ring
+  kept exactly when the rule paints the face it bounds. The output is a set of
+  simple polygons — every crossing is now a vertex — so `triangulatePolygon`
+  accepts it.
+- The bowtie `(0,0)-(1,1)-(0,1)-(1,0)` is **not** a fill-rule discriminator, and
+  the plan's original sentence said it was. Its lobes wind `+1` and `−1`;
+  neither rule reads the sign, so **both rules paint both lobes** and the total
+  area is `0.5` either way. The fixtures that do separate the rules:
+  - a **pentagram** drawn as one self-crossing contour, whose centre pentagon
+    winds twice — `1.122570` under nonzero, `0.775677` under even-odd, the
+    difference being the `0.346893` centre;
+  - two **overlapping same-direction squares** in one path — `7` under nonzero,
+    `6` under even-odd;
+  - the **opposite-direction** pair — `6` under both, overlap empty.
+- Touching contours (two squares sharing a vertex, and sharing an edge) stay two
+  regions, both triangulable, with total area `2`.
+- Every area and interior point is asserted from the **triangulated output**;
+  the r187 anchors are `ShapeUtils.area` for the pieces and `ShapePath.toShapes`
+  for the nesting cases (r187 `triangulateShape` refuses a self-crossing
+  outline, so it is not the crossing reference). `tests/browser/path-bowtie.spec.ts`
+  (chromium/WebGL2) paints the pentagram under both rules and probes the centre
+  pixel — painted nonzero, clear even-odd — plus a tip and a gap.
+- The arrangement pass is skipped entirely when no two rings' bounds overlap and
+  every ring is convex, so a page of disjoint glyph outlines still costs what it
+  did before (a 1,025-ring fill went from 5.65 ms to 7.7 ms in-process).
+- `tests/determinism/golden/path.json`'s `fillRings` half moved as a deliberate
+  semantic change; the note in the golden file records why, and flattening,
+  subdivision, reversal and simplification still produce the same numbers.
+  `docs/AUDIT-120.md` is untouched (it updates in #1413d). Ledger delta **0** —
+  no `three/tsl` name is credited and `docs/parity-score.json` is unchanged.
+
 ### 2026-12-04 — `Path.offset` lands (#1413a, Part of #1413)
 
 - `@fourjs/geometry`'s `Path` gained `offset(distance, options)` — §51's

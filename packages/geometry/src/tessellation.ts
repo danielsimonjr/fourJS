@@ -45,11 +45,16 @@
  *   pipeline.
  * - **incremental rebuild of modified path segments** needs a `Path` to hold
  *   the segment identity that would be rebuilt (gap `R-24`).
- * - **self-intersections where well-defined** needs a fill rule (§51 lists
- *   nonzero and even-odd) and a planar-subdivision pass — a genuinely different
- *   algorithm, not a tweak to this one. Until it lands, self-intersecting input
- *   is **refused loudly** (§85) rather than silently triangulated into
- *   overlapping garbage: see "Why simplicity is proved, not assumed".
+ * - **self-intersections where well-defined** is split in two, and only the
+ *   tessellator's half remains here. Resolving a self-crossing contour into
+ *   filled regions needs a fill rule (§51 lists nonzero and even-odd), and that
+ *   now exists one level up: `Path.fillRings` builds the planar arrangement and
+ *   hands each painted face over as a **simple** polygon, so a pentagram or a
+ *   bowtie reaches this function already resolved. What this function still
+ *   refuses is the input it cannot honesten — a ring whose edges cross, passed
+ *   directly as one outline — and it refuses it **loudly** (§85) rather than
+ *   silently triangulating it into overlapping garbage: see "Why simplicity is
+ *   proved, not assumed".
  * - **compute-based tessellation** is deferred by §52 itself ("in later
  *   releases").
  *

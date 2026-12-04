@@ -2433,13 +2433,15 @@ layer B. Update the layers paragraph in `docs/AUDIT-120.md` only here.
 
 ### #1413 — 2D paths (four PRs from `main`)
 
-Ledger delta **0**. No r187 export is required. Verified on `aa1c1e209`:
-`packages/geometry/src/path.ts` documents offset, general crossing
-contours, antialias fringe, and segment-local rebuild as still open
-(comments cite gaps `R-16` and `R-24`). `Path.fillRule` and `fillRings`
-exist. `packages/geometry/src/tessellation.ts` says the fringe band and
-the segment identity did not land. `docs/AUDIT-120.md` matches that list.
-There is no `Path.offset`.
+Ledger delta **0**. No r187 export is required. Verified on `aa1c1e209`,
+and updated here as the packets land: `packages/geometry/src/path.ts`
+documents antialias fringe and segment-local rebuild as still open
+(comments cite gaps `R-16` and `R-24`). `Path.offset` landed in #1413a;
+`Path.fillRule` and `fillRings` answer crossing and touching contours since
+#1413b through the arrangement pass in `path.ts`.
+`packages/geometry/src/tessellation.ts` says the fringe band and
+the segment identity did not land. `docs/AUDIT-120.md` still lists all four
+rows and updates only in #1413d.
 
 The reference is §51 and §52 of `docs/SPECIFICATION.md`. Where you also
 call three.js `Shape` or `ShapeUtils`, cite the method from
@@ -2470,10 +2472,38 @@ mesh fails this packet. Edit `path.ts` only.
 **#1413b** — `Part of #1413` after #1413a is on `main`. Crossing and
 touching contours. New `packages/geometry/tests/path-bowtie.test.ts` and
 `tests/browser/fixtures/path-bowtie-page.mjs` plus
-`tests/browser/path-bowtie.spec.ts`. A bowtie `(0,0)-(1,1)-(0,1)-(1,0)`
-closed fills the crossing with nonzero and leaves it empty with even-odd.
-`fillRings` is the function under test. Edit `path.ts` only if the bowtie
-fails.
+`tests/browser/path-bowtie.spec.ts`. `fillRings` is the function under test.
+
+**The bowtie is not a fill-rule discriminator, and an earlier draft of this
+paragraph said it was.** For `(0,0)-(1,1)-(0,1)-(1,0)` closed, the upper lobe
+has winding number `+1` and the lower lobe `−1`; the crossing itself is one
+point. Neither rule reads the _sign_ of a winding number — nonzero asks for "not
+zero", even-odd for "odd" — so **both rules fill both lobes** and a bowtie's
+total area is `0.5` under either. Sample `(0.5, 0.8)` and `(0.5, 0.2)`, which
+are inside the two lobes, are filled under both; `(0.2, 0.5)` and `(0.8, 0.5)`,
+on the concave waists beside the crossing, are empty under both.
+
+The fixtures that do separate the rules:
+
+- a **pentagram** drawn as one self-crossing contour, whose centre pentagon
+  winds **twice** — filled by nonzero, empty by even-odd. Its total area is
+  `1.122570` under nonzero and `0.775677` under even-odd (the difference is the
+  `0.346893` centre pentagon).
+- two **overlapping same-direction squares** in one path: the overlap winds
+  `+2`, so nonzero fills it (`7` total) and even-odd clears it (`6`).
+- the **opposite-direction** pair: the overlap winds `0`, empty under both
+  (`6` each).
+
+Plus two **touching** cases — squares sharing one vertex, and squares sharing an
+edge — which must each produce two regions, both triangulable, with total area
+`2`. Every area and interior point is asserted from the **triangulated output**,
+not from ring counts. r187 is the reference through `ShapeUtils.area` for the
+pieces and `ShapePath.toShapes` for the nesting cases; r187's `triangulateShape`
+refuses a self-crossing outline, so it is not the crossing reference.
+
+If `fillRings` cannot answer these, fix it at the root — the arrangement a
+crossing contour cuts the plane into is the only honest answer, and this packet
+is where `path.ts` gains it. Ledger delta 0.
 
 **#1413c** — `Part of #1413` after #1413b is on `main`. Antialias fringe
 in `tessellation.ts` and `ShapeMaterial` coverage. New
@@ -2495,7 +2525,8 @@ endpoint and assert segment 0's vertex buffer is byte-identical. Update
 **Challenger targets**
 
 - A bevel join is not asserted with the miter expected path.
-- even-odd and nonzero produce different coverage on the bowtie.
+- A crossing contour's fill is asserted from its triangulated output, never from a ring count.
+- Both fill rules paint a bowtie's two lobes; the pentagram's centre is where they differ.
 - The boundary pixel is 0.5, not 0 or 1.
 - Segment 0's vertex buffer is unchanged after a segment 2 edit.
 - #1413a does not say `Closes`.

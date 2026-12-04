@@ -51,10 +51,13 @@
  *
  * The rest: **union / intersection / subtraction / xor** ship here as
  * flatten-then-clip — see {@link booleanOp}. That is not a planar subdivision
- * of the curve arrangement (the packet §52 still wants for self-intersections);
- * it is an honest polygon Boolean on flattened closed contours, exact for
- * crossing convex operands and documented-approximate for concave rings and
- * holes.
+ * of the curve arrangement for Boolean *output*; it is an honest polygon Boolean
+ * on flattened closed contours, exact for crossing convex operands and
+ * documented-approximate for concave rings and holes. The arrangement itself is
+ * built one level down, in {@link Path.fillRings}: a contour whose edges **cross
+ * or touch** is filled through the faces it cuts the plane into, so the fill-rule
+ * answer exists for self-intersecting input even though the Boolean result is
+ * still a polygon clip.
  *
  * ## Flattening feeds §52 directly (the `R-25` handoff)
  *
@@ -807,15 +810,33 @@ export class Path {
    * back as its own region rather than as a hole inside a hole, which is a
    * configuration §52's tessellator documents that it refuses.
    *
+   * ## Crossing and touching contours
+   *
+   * Nesting is the easy case. When the path's edges **meet** — a bowtie, a
+   * pentagram drawn as one self-crossing contour, two overlapping squares — the
+   * fill state on either side of a ring's boundary is no longer one value, and
+   * "is this ring a hole" stops being well posed. The answer is then the faces
+   * the edges cut the plane into: every edge is split where another crosses or
+   * ends on it, each face's winding number is read from the whole path, and a
+   * face is returned exactly when {@link Path.fillRule} paints that number.
+   *
+   * The two rules agree on a bowtie — its lobes wind `+1` and `−1` and neither
+   * rule reads the sign, so both are painted, giving area `0.5` either way —
+   * and disagree on a pentagram, whose centre pentagon winds twice: painted by
+   * nonzero, cut out by even-odd. See `tests/path-bowtie.test.ts`.
+   *
    * ## What is dropped, and why that is not a rewrite
    *
-   * Rings of fewer than three points, and rings enclosing exactly zero signed
-   * area, contribute nothing to any fill and are left out of the result. The
-   * path is untouched: this method answers "what does filling this path
-   * produce", and a degenerate ring's honest answer is "nothing". Open subpaths
-   * are filled as if closed, the SVG and Canvas rule — so an open subpath that
-   * happened to end where it began loses that final point, which under the
-   * closing rule is the implicit edge drawn a second time.
+   * Rings of fewer than three points contribute nothing to any fill and are
+   * left out of the result. A ring whose shoelace is exactly zero is dropped
+   * **when nothing crosses** (it then encloses no area at all); when edges cross
+   * the arrangement decides, because a bowtie's lobes cancel to a zero shoelace
+   * while the region they fill is real. The path is untouched either way: this
+   * method answers "what does filling this path produce", and a degenerate
+   * ring's honest answer is "nothing". Open subpaths are filled as if closed,
+   * the SVG and Canvas rule — so an open subpath that happened to end where it
+   * began loses that final point, which under the closing rule is the implicit
+   * edge drawn a second time.
    *
    * @param tolerance Flattening tolerance, as {@link Path.flatten}.
    */
@@ -2756,10 +2777,52 @@ export function groupPathRings(
   subpaths: readonly { points: Point2D[] }[],
   fillRule: FillRule,
 ): PathFillRings[] {
+  const prepared = prepareFillRings(subpaths);
+  if (prepared.rings.length === 0) {
+    return [];
+  }
+  const cuts = cutRingEdges(prepared.rings, prepared.bounds);
+  if (cuts.crossing) {
+    return arrangementFill(prepared.rings, cuts, fillRule);
+  }
+  return classifyNestedRings(prepared, fillRule);
+}
+
+/** The rings a path fills, with the numbers the grouping needs. */
+interface PreparedFillRings {
+  /** Each ring, its repeated closer removed. */
+  readonly rings: Point2D[][];
+  /** `doubleSignedArea` of each ring: the sign is its authored winding. */
+  readonly areas: number[];
+  readonly bounds: readonly RingBounds[];
+}
+
+/** Axis-aligned bounds of one ring, widened to `Infinity` on no ring at all. */
+interface RingBounds {
+  readonly minX: number;
+  readonly minY: number;
+  readonly maxX: number;
+  readonly maxY: number;
+}
+
+/**
+ * Drops the rings that cannot bound a filled region and measures the rest.
+ *
+ * A ring whose shoelace cancels to exactly zero is **not** dropped here. A
+ * bowtie's two lobes have equal and opposite signed areas, so its own shoelace
+ * is zero while the region it fills is not: the ring is only degenerate if it
+ * has no area *at all*, which is a question about the arrangement its edges cut
+ * the plane into, not about its signed sum. Zero-area rings are therefore
+ * dropped in `classifyNestedRings` (where "no crossings" has already been
+ * established, so a zero shoelace means genuinely degenerate) and kept for the
+ * arrangement pass, which measures the area it actually encloses.
+ */
+function prepareFillRings(
+  subpaths: readonly { points: Point2D[] }[],
+): PreparedFillRings {
   const rings: Point2D[][] = [];
   const areas: number[] = [];
-  const bounds: { minX: number; minY: number; maxX: number; maxY: number }[] =
-    [];
+  const bounds: RingBounds[] = [];
   for (const subpath of subpaths) {
     const points = subpath.points;
     // An *open* subpath keeps a final point that returns to its first — for
@@ -2775,12 +2838,8 @@ export function groupPathRings(
     if (points.length < 3) {
       continue;
     }
-    const area = doubleSignedArea(points);
-    if (area === 0) {
-      continue;
-    }
     rings.push(points);
-    areas.push(area);
+    areas.push(doubleSignedArea(points));
     let minX = Infinity,
       minY = Infinity,
       maxX = -Infinity,
@@ -2793,7 +2852,34 @@ export function groupPathRings(
     }
     bounds.push({ minX, minY, maxX, maxY });
   }
+  return { rings, areas, bounds };
+}
 
+/**
+ * One ring's role in a nesting: whether the fill rule paints the space just
+ * inside it and the space just outside it.
+ */
+interface RingVerdict {
+  readonly insideFilled: boolean;
+  readonly outsideFilled: boolean;
+}
+
+/**
+ * Answers "what does filling these rings paint" for rings that **nest**: no two
+ * of them cross or touch, so every ring's boundary has one other ring's fill
+ * state on each side and the region is a nesting tree.
+ *
+ * A ring contributes a boundary exactly when the two sides disagree — it starts
+ * an outline where the inside is filled and cuts a hole where it is not. A ring
+ * with filled space on both sides (a nested ring of the same winding under
+ * nonzero, an island under nonzero) contributes nothing, which is what keeps
+ * the overlapping fill from being counted twice.
+ */
+function classifyNestedRings(
+  prepared: PreparedFillRings,
+  fillRule: FillRule,
+): PathFillRings[] {
+  const { rings, areas, bounds } = prepared;
   // Containment, once: bounds prune impossible candidates; exact winding
   // answers both fill rules for the rest.
   const count = rings.length;
@@ -2833,15 +2919,23 @@ export function groupPathRings(
   >();
   const holes: number[] = [];
   for (let j = 0; j < count; j++) {
-    const winding = surrounding[j];
-    const odd = fillRule === "even-odd";
-    const outsideFilled = odd ? containers[j].length % 2 !== 0 : winding !== 0;
-    const insideFilled = odd
-      ? !outsideFilled
-      : winding + Math.sign(areas[j]) !== 0;
-    if (outsideFilled === insideFilled) continue;
-    if (insideFilled) outlines.set(j, { outline: rings[j], holes: [] });
-    else holes.push(j);
+    // Nothing crosses here, so a ring whose shoelace is zero encloses no area
+    // at all — the honest answer for it is "paints nothing", the same verdict a
+    // ring of fewer than three points gets. (The arrangement pass is where a
+    // zero shoelace can still mean a real region: a bowtie's lobes cancel.)
+    if (areas[j] === 0) continue;
+    const verdict = nestedVerdict(
+      surrounding[j],
+      containers[j].length,
+      Math.sign(areas[j]),
+      fillRule,
+    );
+    if (verdict.outsideFilled === verdict.insideFilled) continue;
+    if (verdict.insideFilled) {
+      outlines.set(j, { outline: rings[j], holes: [] });
+    } else {
+      holes.push(j);
+    }
   }
   for (const j of holes) {
     let owner = -1;
@@ -2856,6 +2950,732 @@ export function groupPathRings(
   }
   const groups = Array.from(outlines.values());
   return groups;
+}
+
+/**
+ * The fill rule's answer for a ring that no other ring crosses: the winding on
+ * either side of its boundary is what the surrounding rings sum to.
+ *
+ * `outerWinding` is the winding every container contributes at the probe (so
+ * the space just *outside* the ring), `depth` is how many containers there are
+ * — the parity even-odd reads — and `ownSign` is the ring's authored winding
+ * direction, which is what the inside adds to the outside.
+ */
+function nestedVerdict(
+  outerWinding: number,
+  depth: number,
+  ownSign: number,
+  fillRule: FillRule,
+): RingVerdict {
+  if (fillRule === "even-odd") {
+    const outsideFilled = depth % 2 !== 0;
+    return { outsideFilled, insideFilled: !outsideFilled };
+  }
+  const outsideFilled = outerWinding !== 0;
+  return {
+    outsideFilled,
+    insideFilled: outerWinding + ownSign !== 0,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Crossing and touching contours (§51 fill rules; §52 "self-intersections
+// where well-defined")
+// ---------------------------------------------------------------------------
+//
+// The nesting pass above is exact while the rings only nest, because then a
+// ring has one whole fill state on each side of its boundary. That stops being
+// true the moment two edges meet. A bowtie is one ring whose winding number is
+// +1 in one lobe and −1 in the other, and **both rules paint both lobes**,
+// because neither rule reads the sign: nonzero asks for "not zero" and even-odd
+// for "odd", and ±1 is both. A pentagram is the same ring winding **twice**
+// about its centre pentagon, which is painted under nonzero and empty under
+// even-odd — the one case where the two rules genuinely disagree on a single
+// crossing contour. Grouping rings cannot express either answer: it is a
+// property of the *arrangement* the edges cut the plane into, not of the rings
+// taken one at a time.
+//
+// So this pass does what §52 stages for its own self-intersection tier. It
+// splits every edge wherever another edge crosses it or ends on it, walks the
+// faces of the resulting planar arrangement, and keeps the faces the fill rule
+// paints. Every crossing is then a vertex of the output too, so no two output
+// edges meet except at a shared end — exactly `triangulatePolygon`'s input
+// contract — and the painted set's area is the sum of the painted faces'.
+
+/** One directed piece of an input ring, between two consecutive arrangement vertices. */
+interface CutEdge {
+  readonly from: Point2D;
+  readonly to: Point2D;
+}
+
+/** The arrangement of the input rings' edges, plus what triggered it. */
+interface RingCuts {
+  /**
+   * Whether any two edges met somewhere other than a vertex they already
+   * shared. When false the rings only nest and the containment pass answers.
+   */
+  readonly crossing: boolean;
+  /** One directed piece per section of an input edge between split points. */
+  readonly edges: readonly CutEdge[];
+}
+
+/**
+ * Splits every ring edge at every point on it where another edge starts, ends,
+ * or crosses it.
+ *
+ * Split points are **interned** in one pool, so the pieces either side of a
+ * touch — a shared vertex, a shared collinear run, a crossing the two edges
+ * computed from opposite directions — name the same objects and the face walk
+ * below needs no coordinate comparison.
+ *
+ * `crossing` stays false when nothing met off a shared vertex, which is the
+ * ordinary nesting case the cheaper containment pass keeps answering exactly as
+ * it always did.
+ *
+ * **Cost.** Ring pairs whose bounding boxes are disjoint cannot meet, so they
+ * are skipped before any edge is compared. That is what keeps a letter "O" — or
+ * a thousand disjoint glyph outlines, `R-26`'s SVG import — linear-ish, while a
+ * single self-crossing contour still costs its own edge count squared, which is
+ * the size of the problem it poses.
+ */
+function cutRingEdges(
+  rings: readonly (readonly Point2D[])[],
+  bounds: readonly RingBounds[],
+): RingCuts {
+  const vertexAt = new Map<string, Point2D>();
+  const intern = (x: number, y: number): Point2D => {
+    const key = `${String(x)}:${String(y)}`;
+    const known = vertexAt.get(key);
+    if (known !== undefined) {
+      return known;
+    }
+    const point = { x, y };
+    vertexAt.set(key, point);
+    return point;
+  };
+  /** Points on the *interior* of each edge, keyed `ring:edge`. */
+  const splitsOn = new Map<string, Point2D[]>();
+  let crossing = false;
+
+  // Ring pairs that can meet at all. Disjoint bounds are the common case for a
+  // path holding many glyphs, and skipping them is what keeps this pass from
+  // costing every ring squared: a hundred glyph outlines or a thousand disjoint
+  // diagram parts must not pay a million box tests to learn they never touch.
+  // Rings are swept in `minX` order and only x-overlapping pairs reach the y
+  // test, so the candidate set is proportional to what actually overlaps.
+  const neighbours = overlappingRingPairs(bounds);
+  let anyNeighbour = false;
+  for (let ring = 0; ring < neighbours.length; ring += 1) {
+    if (neighbours[ring].length > 1) {
+      anyNeighbour = true;
+      break;
+    }
+  }
+  if (!anyNeighbour && rings.every((ring) => isRingConvex(ring))) {
+    // No two rings overlap and every ring is simple: nothing can meet anything,
+    // so there is no arrangement to build. This is the whole cost of a page of
+    // disjoint glyph outlines.
+    return { crossing: false, edges: [] };
+  }
+
+  // A convex ring cannot cross or touch itself, so its own edges need no
+  // self-scan. That is the whole cost of a page of glyph outlines or a
+  // thousand-part diagram: without it every ring pays its vertex count squared
+  // to rediscover that a 64-gon is simple.
+  const convex = rings.map((ring) => isRingConvex(ring));
+
+  for (let ring = 0; ring < rings.length; ring += 1) {
+    const points = rings[ring];
+    for (let edge = 0; edge < points.length; edge += 1) {
+      const a = points[edge];
+      const b = points[(edge + 1) % points.length];
+      intern(a.x, a.y);
+      intern(b.x, b.y);
+      const own = {
+        minX: Math.min(a.x, b.x),
+        minY: Math.min(a.y, b.y),
+        maxX: Math.max(a.x, b.x),
+        maxY: Math.max(a.y, b.y),
+      };
+      for (const other of neighbours[ring]) {
+        if (other === ring && convex[ring]) continue;
+        for (const candidate of rings[other]) {
+          if (candidate.x < own.minX || candidate.x > own.maxX) continue;
+          if (candidate.y < own.minY || candidate.y > own.maxY) continue;
+          // An endpoint of this very edge needs no split: it is already one.
+          if (
+            (candidate.x === a.x && candidate.y === a.y) ||
+            (candidate.x === b.x && candidate.y === b.y)
+          ) {
+            continue;
+          }
+          if (strictlyInside(candidate, a, b) === undefined) continue;
+          addSplit(splitsOn, ring, edge, intern(candidate.x, candidate.y));
+          crossing = true;
+        }
+      }
+    }
+  }
+
+  for (let i = 0; i < rings.length; i += 1) {
+    const first = rings[i];
+    for (let edge = 0; edge < first.length; edge += 1) {
+      const a = first[edge];
+      const b = first[(edge + 1) % first.length];
+      const own = {
+        minX: Math.min(a.x, b.x),
+        minY: Math.min(a.y, b.y),
+        maxX: Math.max(a.x, b.x),
+        maxY: Math.max(a.y, b.y),
+      };
+      for (const j of neighbours[i]) {
+        if (i === j && convex[i]) continue;
+        const second = rings[j];
+        // Consecutive edges of one ring share an endpoint by construction; a
+        // proper crossing needs two interior points, so skipping the self pair
+        // is enough — no neighbour bookkeeping.
+        for (
+          let other = i === j ? edge + 1 : 0;
+          other < second.length;
+          other += 1
+        ) {
+          const c = second[other];
+          const d = second[(other + 1) % second.length];
+          if (
+            Math.max(c.x, d.x) < own.minX ||
+            Math.min(c.x, d.x) > own.maxX ||
+            Math.max(c.y, d.y) < own.minY ||
+            Math.min(c.y, d.y) > own.maxY
+          ) {
+            continue;
+          }
+          const hit = properCrossing(a, b, c, d);
+          if (hit === undefined) continue;
+          crossing = true;
+          const point = intern(hit.x, hit.y);
+          addSplit(splitsOn, i, edge, point);
+          addSplit(splitsOn, j, other, point);
+        }
+      }
+    }
+  }
+
+  const edges: CutEdge[] = [];
+  for (let ring = 0; ring < rings.length; ring += 1) {
+    const points = rings[ring];
+    for (let edge = 0; edge < points.length; edge += 1) {
+      const a = points[edge];
+      const b = points[(edge + 1) % points.length];
+      const interior = splitsOn.get(`${String(ring)}:${String(edge)}`);
+      const stops: Point2D[] = [intern(a.x, a.y)];
+      if (interior !== undefined) {
+        interior.sort((p, q) => alongSegment(p, q, a, b));
+        stops.push(...interior);
+      }
+      stops.push(intern(b.x, b.y));
+      for (let i = 0; i + 1 < stops.length; i += 1) {
+        if (stops[i] === stops[i + 1]) continue;
+        edges.push({ from: stops[i], to: stops[i + 1] });
+      }
+    }
+  }
+  return { crossing, edges };
+}
+
+/**
+ * Every ring index whose bounds can overlap the given ring's, that ring
+ * **included**.
+ *
+ * The list is built by a sweep rather than a double loop so the cost tracks what
+ * overlaps instead of how many rings there are: a hundred glyph outlines that
+ * never touch produce a hundred one-element lists. The sweep sorts by `minX` and
+ * stops advancing the inner cursor as soon as one candidate starts past the
+ * ring's own right edge.
+ */
+function overlappingRingPairs(bounds: readonly RingBounds[]): number[][] {
+  const order = bounds.map((_, index) => index);
+  order.sort((a, b) => bounds[a].minX - bounds[b].minX || a - b);
+  const lists: number[][] = bounds.map((_, index) => [index]);
+  for (const ring of order) {
+    const mine = bounds[ring];
+    for (const other of order) {
+      if (other === ring) continue;
+      const box = bounds[other];
+      if (box.minX > mine.maxX) break;
+      if (
+        box.maxX < mine.minX ||
+        box.maxY < mine.minY ||
+        box.minY > mine.maxY
+      ) {
+        continue;
+      }
+      lists[ring].push(other);
+    }
+  }
+  return lists;
+}
+
+/**
+ * Whether a ring is **convex**, and therefore necessarily simple.
+ *
+ * Two conditions, both exact: every non-collinear corner turns the same way, and
+ * the ring's **turning number** is one. The second is what the first alone
+ * cannot see. A regular pentagram turns the same way at every corner — that is
+ * exactly what a star polygon is — but it winds the direction circle *twice*,
+ * because its edges reach all the way round before closing. Reporting it convex
+ * would let a self-crossing contour skip the arrangement pass that is the whole
+ * point of this code, which is why both conditions are checked.
+ *
+ * The turning number is read as the winding number of the origin about the
+ * polygon the edge directions form, which uses only comparisons and cross
+ * products — no `Math.atan2`, so the answer is identical on every conforming
+ * engine and the determinism tier is not quietly demoted.
+ */
+function isRingConvex(ring: readonly Point2D[]): boolean {
+  const count = ring.length;
+  if (count < 3) {
+    return false;
+  }
+  let sign = 0;
+  const directions: Point2D[] = [];
+  for (let i = 0; i < count; i += 1) {
+    const a = ring[i];
+    const b = ring[(i + 1) % count];
+    const c = ring[(i + 2) % count];
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    directions.push({ x: dx, y: dy });
+    const cross = dx * (c.y - b.y) - dy * (c.x - b.x);
+    if (cross === 0) continue;
+    const turn = cross > 0 ? 1 : -1;
+    if (sign === 0) {
+      sign = turn;
+    } else if (turn !== sign) {
+      return false;
+    }
+  }
+  return Math.abs(windingNumber(0, 0, directions)) === 1;
+}
+
+/** Records `point` as a split of edge `edge` of `ring`, once. */
+function addSplit(
+  splits: Map<string, Point2D[]>,
+  ring: number,
+  edge: number,
+  point: Point2D,
+): void {
+  const key = `${String(ring)}:${String(edge)}`;
+  const list = splits.get(key);
+  if (list === undefined) {
+    splits.set(key, [point]);
+  } else if (!list.includes(point)) {
+    list.push(point);
+  }
+}
+
+/** Orders two points along the segment `a → b` by their projection onto it. */
+function alongSegment(p: Point2D, q: Point2D, a: Point2D, b: Point2D): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  return (
+    (p.x - a.x) * dx + (p.y - a.y) * dy - ((q.x - a.x) * dx + (q.y - a.y) * dy)
+  );
+}
+
+/**
+ * Where `point` sits along the **open** segment `a → b`, or `undefined` when it
+ * is not on it strictly between the ends.
+ *
+ * The cross product is compared to exactly zero rather than to a tolerance.
+ * Both coordinates come from caller-supplied points or from an intersection the
+ * same arithmetic computed, so an exact test asks "is this the same point",
+ * while a tolerance would put a vertex on an edge it misses by a hair — the one
+ * thing the face walk below cannot survive.
+ */
+function strictlyInside(
+  point: Point2D,
+  a: Point2D,
+  b: Point2D,
+): number | undefined {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const lengthSquared = dx * dx + dy * dy;
+  if (lengthSquared === 0) {
+    return undefined;
+  }
+  if ((point.x - a.x) * dy - (point.y - a.y) * dx !== 0) {
+    return undefined;
+  }
+  const t = ((point.x - a.x) * dx + (point.y - a.y) * dy) / lengthSquared;
+  return t > 0 && t < 1 ? t : undefined;
+}
+
+/**
+ * The proper crossing of two segments — one interior point on both — or
+ * `undefined` when they miss, are parallel, or meet only at an end.
+ *
+ * An end is excluded because two edges sharing it already share that
+ * arrangement vertex, so it needs no split; counting it would make every pair of
+ * consecutive edges of one ring look like a crossing.
+ */
+function properCrossing(
+  a: Point2D,
+  b: Point2D,
+  c: Point2D,
+  d: Point2D,
+): Point2D | undefined {
+  const rX = b.x - a.x;
+  const rY = b.y - a.y;
+  const sX = d.x - c.x;
+  const sY = d.y - c.y;
+  const den = rX * sY - rY * sX;
+  if (den === 0) {
+    return undefined;
+  }
+  const t = ((c.x - a.x) * sY - (c.y - a.y) * sX) / den;
+  const u = ((c.x - a.x) * rY - (c.y - a.y) * rX) / den;
+  if (!(t > 0 && t < 1 && u > 0 && u < 1)) {
+    return undefined;
+  }
+  return { x: a.x + t * rX, y: a.y + t * rY };
+}
+
+/**
+ * Fills rings whose edges cross or touch, by splitting them into the pieces the
+ * arrangement cuts and keeping the pieces the fill rule paints.
+ *
+ * ## Why the arrangement, and not a smarter grouping
+ *
+ * The nested pass answers a ring by comparing the fill state on either side of
+ * its boundary, which is only well posed when the ring has one fill state on
+ * each side — what nesting guarantees and crossing breaks. The bowtie is the
+ * smallest witness: one ring, winding +1 in the upper lobe and −1 in the lower,
+ * and **both rules paint both lobes**, because neither rule reads the sign. The
+ * pentagram is the same ring winding **twice** about its centre pentagon, the
+ * one place the two rules genuinely disagree on a single contour.
+ *
+ * ## How it works
+ *
+ * Every edge is split at every point another edge crosses it or ends on it
+ * ({@link cutRingEdges}), so each resulting piece has a well-defined fill state
+ * on either side of it that no vertex interrupts. A piece is kept, dropped, or
+ * **reversed** so the survivors all run with the filled side on their left; the
+ * survivors are then stitched into closed rings ({@link stitchPieces}).
+ *
+ * The stitched rings tile the plane, but a boundary can revisit a vertex where
+ * two faces meet only there — the bowtie's two lobes share the crossing — so
+ * {@link splitOnRepeatedVertex} splits each into its simple faces. A face is
+ * then painted or not by reading the winding at a point strictly inside it
+ * ({@link ringProbe}), and every unpainted face nested inside a painted one
+ * becomes its hole. That per-face reading, rather than the nesting pass's
+ * containment inference, is what keeps two faces sharing only a corner vertex
+ * two separate regions — and it is why the nesting pass is not called here at
+ * all.
+ */
+function arrangementFill(
+  rings: readonly (readonly Point2D[])[],
+  cuts: RingCuts,
+  fillRule: FillRule,
+): PathFillRings[] {
+  const kept: CutEdge[] = [];
+  for (const edge of cuts.edges) {
+    const state = pieceState(edge, rings, fillRule);
+    if (state === "keep") {
+      kept.push(edge);
+    } else if (state === "reverse") {
+      // Reversing keeps the filled side on the left, which is the invariant the
+      // stitch and the resulting rings rely on.
+      kept.push({ from: edge.to, to: edge.from });
+    }
+  }
+  const stitched = stitchPieces(kept);
+  // The stitched rings tile the plane without overlap, so the fill state on
+  // each side of every one of them is the rule's answer at the *face* it
+  // bounds — measured once at a point inside, not inferred from which ring
+  // contains which. That inference is what the nesting pass does, and it is
+  // wrong here: two pieces of a pentagram share a corner vertex without either
+  // containing the other.
+  const regions: PathFillRings[] = [];
+  for (const ring of stitched) {
+    if (!paints(windingAt(rings, ringProbe(ring)), fillRule)) {
+      continue;
+    }
+    const holes = stitched.filter(
+      (other) =>
+        other !== ring &&
+        !paints(windingAt(rings, ringProbe(other)), fillRule) &&
+        enclosesRing(ring, other),
+    );
+    regions.push({ outline: ring, holes });
+  }
+  return regions;
+}
+
+/** The winding number of the input rings at `point`. */
+function windingAt(
+  rings: readonly (readonly Point2D[])[],
+  point: Point2D,
+): number {
+  return rings.reduce(
+    (sum, ring) => sum + windingNumber(point.x, point.y, ring),
+    0,
+  );
+}
+
+/**
+ * A point strictly inside a ring: its longest edge's midpoint nudged to the
+ * left when the ring is counter-clockwise and to the right when it is not.
+ *
+ * Every ring here is a face of the arrangement, so a nudge smaller than the
+ * face is strictly inside it and the winding read at that point is the face's
+ * own answer.
+ */
+function ringProbe(ring: readonly Point2D[]): Point2D {
+  const inward = doubleSignedArea(ring) > 0 ? 1 : -1;
+  let bestIndex = 0;
+  let bestLength = -1;
+  for (let i = 0; i < ring.length; i += 1) {
+    const a = ring[i];
+    const b = ring[(i + 1) % ring.length];
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    if (length > bestLength) {
+      bestLength = length;
+      bestIndex = i;
+    }
+  }
+  const a = ring[bestIndex];
+  const b = ring[(bestIndex + 1) % ring.length];
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const length = bestLength === 0 ? 1 : bestLength;
+  const step = Math.min(length * 1e-3, 1e-3);
+  return {
+    x: (a.x + b.x) / 2 - inward * (dy / length) * step,
+    y: (a.y + b.y) / 2 + inward * (dx / length) * step,
+  };
+}
+
+/** Whether `inner` lies strictly inside `outer`, judged from a point of each. */
+function enclosesRing(
+  outer: readonly Point2D[],
+  inner: readonly Point2D[],
+): boolean {
+  const probe = ringProbe(inner);
+  return windingNumber(probe.x, probe.y, outer) !== 0;
+}
+
+/**
+ * Where the fill rule puts a piece: keep it as it runs, reverse it, or drop it.
+ *
+ * The test is the fill state on the piece's **left** side, a hair off its
+ * midpoint, against the original rings. The piece is a boundary of the painted
+ * set exactly when the left is painted and the right is not — `keep` — or the
+ * reverse — `reverse` — and contributes nothing when both sides agree, which is
+ * what removes a piece running through the middle of a painted region.
+ */
+function pieceState(
+  edge: CutEdge,
+  rings: readonly (readonly Point2D[])[],
+  fillRule: FillRule,
+): "keep" | "reverse" | "drop" {
+  const dx = edge.to.x - edge.from.x;
+  const dy = edge.to.y - edge.from.y;
+  const length = Math.hypot(dx, dy);
+  if (length === 0) {
+    return "drop";
+  }
+  const midX = (edge.from.x + edge.to.x) / 2;
+  const midY = (edge.from.y + edge.to.y) / 2;
+  // A hair off the edge, small enough to stay inside the face on each side and
+  // large enough that a rounding in the winding test cannot land on the edge.
+  const step = Math.min(length * 1e-4, 1e-6);
+  const leftX = midX - (dy / length) * step;
+  const leftY = midY + (dx / length) * step;
+  const rightX = midX + (dy / length) * step;
+  const rightY = midY - (dx / length) * step;
+  const left = filledAt(rings, leftX, leftY, fillRule);
+  const right = filledAt(rings, rightX, rightY, fillRule);
+  if (left === right) {
+    return "drop";
+  }
+  return left ? "keep" : "reverse";
+}
+
+/** Whether the fill rule paints the point over `rings`. */
+function filledAt(
+  rings: readonly (readonly Point2D[])[],
+  x: number,
+  y: number,
+  fillRule: FillRule,
+): boolean {
+  return paints(
+    rings.reduce((sum, ring) => sum + windingNumber(x, y, ring), 0),
+    fillRule,
+  );
+}
+
+/** Whether the fill rule paints a winding number (§51). */
+function paints(winding: number, fillRule: FillRule): boolean {
+  return fillRule === "even-odd" ? (winding & 1) !== 0 : winding !== 0;
+}
+
+/**
+ * Stitches directed pieces into closed rings, turning left at each vertex.
+ *
+ * Pieces are visited in order, so the walk and every ring it produces are
+ * deterministic. Each vertex of the surviving set has equal numbers of leaving
+ * and arriving pieces (the painted region's boundary is a closed curve), so the
+ * walk always finds a way out — and taking the next piece **counter-clockwise**
+ * from the arriving direction keeps it on the painted region's boundary rather
+ * than cutting a corner through it, which is what makes a bowtie's two lobes two
+ * separate rings.
+ */
+function stitchPieces(pieces: readonly CutEdge[]): Point2D[][] {
+  const unused = pieces.map((piece) => ({ from: piece.from, to: piece.to }));
+  const rings: Point2D[][] = [];
+  while (unused.length > 0) {
+    const start = unused.shift();
+    if (start === undefined) break;
+    const ring: Point2D[] = [start.from];
+    let current = start;
+    for (let guard = pieces.length + 1; guard >= 0; guard -= 1) {
+      if (current.to.x === start.from.x && current.to.y === start.from.y) {
+        break;
+      }
+      ring.push(current.to);
+      const next = nextPiece(unused, current);
+      if (next < 0) break;
+      current = unused.splice(next, 1)[0];
+    }
+    if (ring.length >= 3 && doubleSignedArea(ring) !== 0) {
+      rings.push(ring);
+    }
+  }
+  // A stitch that walks a vertex twice covers two faces that touch only there.
+  // Splitting on the repeat turns them back into the two faces the arrangement
+  // describes, which is what keeps a bowtie two regions and stops the output
+  // from being a polygon whose boundary revisits a point.
+  return rings.flatMap(splitOnRepeatedVertex);
+}
+
+/**
+ * Splits a ring wherever a vertex recurs, so each piece is a **simple** ring.
+ *
+ * A boundary that revisits a point is the stitched signature of two faces
+ * meeting there. The two occurrences divide the walk into two closed walks —
+ * the run between them, and the rest of the ring rejoined — so both pieces are
+ * kept, each closed implicitly. Recursing handles three or more faces meeting
+ * at one point.
+ */
+function splitOnRepeatedVertex(ring: readonly Point2D[]): Point2D[][] {
+  const pieces: Point2D[][] = [];
+  const pending: Point2D[][] = [ring.slice()];
+  for (
+    let guard = ring.length + 2;
+    guard >= 0 && pending.length > 0;
+    guard -= 1
+  ) {
+    const current = pending.pop();
+    if (current === undefined) break;
+    let splitAt = -1;
+    let firstAt = -1;
+    outer: for (let i = 0; i < current.length; i += 1) {
+      for (let j = i + 1; j < current.length; j += 1) {
+        if (current[i].x === current[j].x && current[i].y === current[j].y) {
+          splitAt = j;
+          firstAt = i;
+          break outer;
+        }
+      }
+    }
+    if (splitAt < 0) {
+      if (current.length >= 3 && doubleSignedArea(current) !== 0) {
+        pieces.push(current);
+      }
+      continue;
+    }
+    // The run between the two occurrences is one closed loop…
+    const loop = current.slice(firstAt, splitAt);
+    // …and the rest of the ring, its two ends now joined, is the other.
+    const rest = current
+      .slice(0, firstAt + 1)
+      .concat(current.slice(splitAt + 1));
+    if (loop.length >= 3) pending.push(loop);
+    if (rest.length >= 3) pending.push(rest);
+  }
+  return pieces;
+}
+
+/**
+ * Index of the piece to take after `current`: among the unused pieces leaving
+ * `current.to`, the first met rotating counter-clockwise from the reverse of the
+ * arriving direction.
+ */
+function nextPiece(
+  unused: readonly { from: Point2D; to: Point2D }[],
+  current: { from: Point2D; to: Point2D },
+): number {
+  const backX = current.from.x - current.to.x;
+  const backY = current.from.y - current.to.y;
+  let best = -1;
+  for (let i = 0; i < unused.length; i += 1) {
+    const candidate = unused[i];
+    if (
+      candidate.from.x !== current.to.x ||
+      candidate.from.y !== current.to.y
+    ) {
+      continue;
+    }
+    if (best < 0) {
+      best = i;
+      continue;
+    }
+    const incumbent = unused[best];
+    if (
+      ccwAngleGreater(
+        candidate.to.x - candidate.from.x,
+        candidate.to.y - candidate.from.y,
+        incumbent.to.x - incumbent.from.x,
+        incumbent.to.y - incumbent.from.y,
+        backX,
+        backY,
+      )
+    ) {
+      best = i;
+    }
+  }
+  return best;
+}
+
+/**
+ * Whether `(ax, ay)` is further counter-clockwise from the reference `(rx, ry)`
+ * than `(bx, by)` is, on the full `(0, 2π]` sweep.
+ *
+ * A half-plane key first — the `atan2` branch cut placed on the reference ray —
+ * then a cross product inside one half, so the answer is exact for any two
+ * non-zero vectors and no transcendental decides a stitch.
+ */
+function ccwAngleGreater(
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+  rx: number,
+  ry: number,
+): boolean {
+  const halfA = halfOf(ax, ay, rx, ry);
+  const halfB = halfOf(bx, by, rx, ry);
+  if (halfA !== halfB) {
+    return halfA > halfB;
+  }
+  return rx * ay - ry * ax < rx * by - ry * bx;
+}
+
+/** Which half of the sweep from `r` a direction lies in: 0 for `[0, π)`, 1 for `[π, 2π)`. */
+function halfOf(ax: number, ay: number, rx: number, ry: number): number {
+  const cross = rx * ay - ry * ax;
+  const dot = rx * ax + ry * ay;
+  return cross > 0 || (cross === 0 && dot > 0) ? 0 : 1;
 }
 
 /** One flattened subpath. */
