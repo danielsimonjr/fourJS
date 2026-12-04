@@ -1274,6 +1274,86 @@ describe("challenger — complexity of the fill pipeline (#1413b target 5, #1516
     expect(convexPairs(1000)).toBe(0);
   });
 
+  it("does clearly more work on a same-size concave ring than on a convex one", () => {
+    // The `concaveMs > convexMs * 3` discrimination the original guard carried,
+    // in operations. It is stated twice, against two honest totals, because the
+    // two answer different questions:
+    //
+    // 1. `ringWork` — the work the convex fast path governs. A convex ring pays
+    //    one corner and one winding probe per vertex and **zero** crossing
+    //    pairs; a concave ring pays the Θ(n²) scan. This is the ratio the old
+    //    guard was reaching for, and it is enormous because zero is a floor.
+    // 2. `total` — everything `fillRings` does, including the repeated-vertex
+    //    pre-pass both inputs share. That is what a wall clock actually
+    //    measured, so this ratio is the like-for-like replacement for
+    //    `concaveMs / convexMs > 3`, and it clears 3 with the real shared cost
+    //    included rather than by ignoring it.
+    const n = 2000;
+    const convex = measureFillRingsWork(() =>
+      contours("nonzero", regularRing(n)).fillRings(),
+    ).work;
+    const concave = measureFillRingsWork(() =>
+      contours(
+        "nonzero",
+        regularRing(n, (i) => (i % 2 === 0 ? 10 : 5)),
+      ).fillRings(),
+    ).work;
+
+    // The convex fast path's governed work: linear, and off the scan entirely.
+    const convexRingWork =
+      convex.corners + convex.pairChecks + convex.predicates;
+    const concaveRingWork =
+      concave.corners + concave.pairChecks + concave.predicates;
+    expect(convex.pairChecks).toBe(0);
+    expect(concave.pairChecks).toBeGreaterThan(1_000_000);
+    // Far past the original 3× — the scan is 1 500× the fast path's own work.
+    expect(concaveRingWork / convexRingWork).toBeGreaterThan(3);
+    expect(concaveRingWork / convexRingWork).toBeGreaterThan(100);
+
+    // Like-for-like with the old millisecond ratio: every counted operation of
+    // both fills, the shared pre-pass included, still clears 3×.
+    const convexTotal =
+      convex.points +
+      convex.vertexPairs +
+      convex.corners +
+      convex.pairChecks +
+      convex.predicates +
+      convex.bandEdges;
+    const concaveTotal =
+      concave.points +
+      concave.vertexPairs +
+      concave.corners +
+      concave.pairChecks +
+      concave.predicates +
+      concave.bandEdges;
+    expect(concaveTotal).toBeGreaterThan(convexTotal * 3);
+
+    // Both fills produce one region from the same ring, so the extra work is
+    // the crossing scan and not a different answer: neither entered the y-band
+    // arrangement, and each area is the one the scanline oracle integrates.
+    expect(convex.bandEdges).toBe(0);
+    expect(concave.bandEdges).toBe(0);
+    const convexRing = regularRing(n);
+    expect(filledArea(contours("nonzero", convexRing))).toBeCloseTo(
+      scanlineFillArea([convexRing], "nonzero"),
+      6,
+    );
+    expect(
+      filledArea(
+        contours(
+          "nonzero",
+          regularRing(n, (i) => (i % 2 === 0 ? 10 : 5)),
+        ),
+      ),
+    ).toBeCloseTo(
+      scanlineFillArea(
+        [regularRing(n, (i) => (i % 2 === 0 ? 10 : 5))],
+        "nonzero",
+      ),
+      6,
+    );
+  });
+
   it("arms one probe at a time and disarms it after a throw", () => {
     // The probe is process-wide, so a nested measurement would attribute one
     // fill's work to another. It refuses instead, and it disarms even when the

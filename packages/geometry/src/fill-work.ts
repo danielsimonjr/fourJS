@@ -20,13 +20,14 @@
  *
  * ## What is counted, and where
  *
- * | counter      | incremented at                                                        | growth |
- * | ------------ | --------------------------------------------------------------------- | ------ |
- * | `points`     | every flattened command and every ring point measured                  | Θ(n)   |
- * | `corners`    | every corner `isRingConvex` examines                                   | Θ(n)   |
- * | `pairChecks` | every candidate pair visited by `contoursCross` or `scanlineTiles`     | 0 on the convex fast path, Θ(n²) once the scan runs |
- * | `predicates` | every orientation/intersection predicate evaluated                     | Θ(n) when the fast path holds |
- * | `bandEdges`  | every active edge visited while a y-band's winding is recomputed        | 0 unless the arrangement runs |
+ * | counter       | incremented at                                                       | growth |
+ * | ------------- | -------------------------------------------------------------------- | ------ |
+ * | `points`      | every flattened command and every ring point measured                 | Θ(n)   |
+ * | `vertexPairs` | every vertex pair compared by the repeated-vertex pre-pass            | Θ(n²) for **every** input |
+ * | `corners`     | every corner `isRingConvex` examines                                  | Θ(n)   |
+ * | `pairChecks`  | every candidate pair visited by `contoursCross` or `scanlineTiles`    | 0 on the convex fast path, Θ(n²) once the scan runs |
+ * | `predicates`  | every orientation/intersection predicate evaluated                    | Θ(n) when the fast path holds |
+ * | `bandEdges`   | every active edge visited while a y-band's winding is recomputed       | 0 unless the arrangement runs |
  *
  * `points` + `corners` + `predicates` is the work a convex ring is allowed to
  * do, and it must stay linear. `pairChecks` is the quadratic self-scan; a
@@ -34,6 +35,12 @@
  * are deliberately separate signals because they fail differently: losing the
  * fast path moves `pairChecks` off zero, while a regression *inside* the work
  * that always runs moves `predicates`.
+ *
+ * `vertexPairs` is **not** part of that linear claim, and is counted precisely
+ * to make that explicit: the repeated-vertex pre-pass runs before the
+ * convexity question is asked, so it is Θ(n²) even for a convex ring. It is
+ * the reason a duration around `fillRings` cannot stand in for "the crossing
+ * scan was skipped" — see `benchmarks/fill-rings.mjs`, which records it.
  *
  * ## Cost when nothing is measuring
  *

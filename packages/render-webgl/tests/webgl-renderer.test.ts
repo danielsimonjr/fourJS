@@ -8080,6 +8080,19 @@ describe("EffectProgram — the §70 pipeline (R-6)", () => {
     expect(gl.callsOf("uniform1i").map((call) => call.args[1])).toEqual([1, 0]);
   });
 
+  it("switches the r187 FXAA kernel independently of the quality filter", () => {
+    const gl = createFakeGl();
+    const program = EffectProgram.create(gl);
+    gl.reset();
+    program.setFxaa("r187");
+    program.setFxaa("r187");
+    program.setFxaa("standard");
+    program.setCopy();
+    expect(gl.callsOf("uniform1i").map((call) => call.args[1])).toEqual([
+      1, 0, 1, 0,
+    ]);
+  });
+
   it("issues nothing at all for a chain of copies", () => {
     // The R-19 property, restated for §70: the mirror starts at GL's own
     // initial `0`, so `useGrade` is never uploaded by a program that has only
@@ -8364,6 +8377,25 @@ describe("WebglRenderer.renderEffect — drawing one (§70, R-6)", () => {
       [1, 1, 0.25],
     ]);
     expect(uploadsAt(gl, effectUniforms(gl).get("useGrade"))).toEqual([1]);
+  });
+
+  it("selects the r187 FXAA kernel when the effect names it", async () => {
+    const { renderer, gl } = await initialized();
+    const source = new RenderTarget({ width: 8, height: 8 });
+    renderer.renderEffect(effectPass(source, { kind: "fxaa" }));
+    gl.reset();
+
+    renderer.renderEffect(
+      effectPass(source, { kind: "fxaa", variant: "r187" }),
+    );
+    expect(uploadsAt(gl, effectUniforms(gl).get("useFxaaR187"))).toEqual([1]);
+    expect(uploadsAt(gl, effectUniforms(gl).get("useFxaa"))).toEqual([0]);
+
+    renderer.renderEffect(effectPass(source, { kind: "fxaa" }));
+    expect(uploadsAt(gl, effectUniforms(gl).get("useFxaaR187"))).toEqual([
+      1, 0,
+    ]);
+    expect(uploadsAt(gl, effectUniforms(gl).get("useFxaa"))).toEqual([0, 1]);
   });
 
   it("uploads tone and exposure changes, including the identity reset", async () => {
