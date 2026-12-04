@@ -63,6 +63,7 @@ import {
   EFFECT_VERTEX_COUNT,
   setEffectPipelineFactory,
 } from "./gl-effect-registry.js";
+import { FXAA_R187_GLSL } from "./fxaa-r187.glsl.js";
 
 // `EFFECT_TEXTURE_UNIT` and `EFFECT_VERTEX_COUNT` moved to the registry module
 // on 2026-09-11 so `renderEffect` can read them without linking this module;
@@ -137,6 +138,7 @@ precision highp float;
 uniform sampler2D source;
 uniform bool useGrade;
 uniform bool useFxaa;
+uniform bool useFxaaR187;
 uniform vec3 grade;
 uniform bool useEncode;
 uniform vec3 tone;
@@ -168,10 +170,13 @@ vec3 fxaa(vec2 uv, vec3 center) {
   return (luma < low || luma > high) ? a : b;
 }
 
+${FXAA_R187_GLSL}
+
 ${filmicToneShader("glsl")}
 void main() {
   vec4 texel = texture(source, vUv);
-  if (useFxaa) texel.rgb = fxaa(vUv, texel.rgb);
+  if (useFxaaR187) texel.rgb = fxaaR187(vUv);
+  else if (useFxaa) texel.rgb = fxaa(vUv, texel.rgb);
   if (useGrade) {
     vec3 color = texel.rgb * grade.x;
     color = (color - 0.5) * grade.y + 0.5;
@@ -246,7 +251,9 @@ export class EffectProgram implements Disposable {
    */
   #useGrade = false;
   #useFxaa = false;
+  #useFxaaR187 = false;
   #fxaaLocation: GlUniformLocation | null = null;
+  #fxaaR187Location: GlUniformLocation | null = null;
 
   readonly #grade = new Float32Array(3);
 
@@ -347,6 +354,7 @@ export class EffectProgram implements Disposable {
    * runs its no-arithmetic path.
    */
   setCopy(): void {
+    this.#setFxaaR187Switch(false);
     this.#setFxaaSwitch(false);
     this.#setGradeSwitch(false);
     this.#setEncodeSwitch(false);
@@ -361,6 +369,7 @@ export class EffectProgram implements Disposable {
    * in the lifetime of the program.
    */
   setOutputTransform(effect?: OutputTransformEffect): void {
+    this.#setFxaaR187Switch(false);
     this.#setFxaaSwitch(false);
     const toneMapping = effect?.toneMapping;
     const exposure = effect?.exposure ?? 1;
@@ -388,10 +397,16 @@ export class EffectProgram implements Disposable {
   }
 
   /** Selects directional filtering and turns off grading and encoding. */
-  setFxaa(): void {
+  setFxaa(variant: "standard" | "r187" = "standard"): void {
     this.#setGradeSwitch(false);
     this.#setEncodeSwitch(false);
-    this.#setFxaaSwitch(true);
+    if (variant === "r187") {
+      this.#setFxaaSwitch(false);
+      this.#setFxaaR187Switch(true);
+    } else {
+      this.#setFxaaR187Switch(false);
+      this.#setFxaaSwitch(true);
+    }
   }
 
   #setFxaaSwitch(enabled: boolean): void {
@@ -404,6 +419,18 @@ export class EffectProgram implements Disposable {
     );
     this.#gl.uniform1i(this.#fxaaLocation, enabled ? 1 : 0);
     this.#useFxaa = enabled;
+  }
+
+  #setFxaaR187Switch(enabled: boolean): void {
+    if (this.#useFxaaR187 === enabled) return;
+    this.#fxaaR187Location ??= requireUniform(
+      this.#gl,
+      this.#program,
+      "useFxaaR187",
+      "effect",
+    );
+    this.#gl.uniform1i(this.#fxaaR187Location, enabled ? 1 : 0);
+    this.#useFxaaR187 = enabled;
   }
 
   /** Moves the grade switch if it is not already where it is wanted. */
@@ -433,6 +460,7 @@ export class EffectProgram implements Disposable {
    * with the same numbers every frame therefore uploads them once.
    */
   setGrade(exposure: number, contrast: number, saturation: number): void {
+    this.#setFxaaR187Switch(false);
     this.#setFxaaSwitch(false);
     this.#setGradeSwitch(true);
     this.#setEncodeSwitch(false);

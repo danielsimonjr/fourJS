@@ -104,6 +104,7 @@ async function probe(
         thickness,
         opacity: 1,
         distanceFalloff: falloff,
+        kernel: "view-space",
         ...(mapped ? { normals: packed } : {}),
       }),
     );
