@@ -8,11 +8,7 @@ import { RenderTarget, createScreenSpaceReflectionPass } from "@fourjs/render";
 import { registerEffectPipeline } from "@fourjs/render-webgl";
 import { PerspectiveCamera } from "@fourjs/scene";
 import { createAddonSceneInputs } from "./addon-scene-inputs-page.mjs";
-import {
-  FAR,
-  NEAR,
-  SIZE,
-} from "./addon-scene-inputs-expected.mjs";
+import { FAR, NEAR, SIZE } from "./addon-scene-inputs-expected.mjs";
 import {
   FXAA_ROWS,
   FXAA_TEXELS,

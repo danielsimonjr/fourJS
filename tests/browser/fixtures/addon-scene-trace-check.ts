@@ -21,6 +21,11 @@ import {
   nativeSsrExpected,
   ssrShaderExpected,
 } from "./addon-scene-trace-expected.mjs";
+import {
+  REFLECTIVE_EYE,
+  REFLECTIVE_TARGET,
+  reflectiveImages,
+} from "./addon-scene-trace-reflective-expected.mjs";
 
 interface TexelRow {
   readonly name: string;
@@ -167,7 +172,9 @@ export function registerAddonSceneTraceTest(): void {
     });
     for (const row of ssrRows) {
       const reflective = row.scene === "reflective";
-      const images = reflective ? reflectiveImages(result) : harnessImages;
+      const oracleImages = reflective
+        ? reflectiveImages(REFLECTIVE_EYE, REFLECTIVE_TARGET)
+        : harnessImages;
       const engineImages = reflective
         ? reflectiveEngineImages(result)
         : harnessEngineImages;
@@ -185,7 +192,7 @@ export function registerAddonSceneTraceTest(): void {
       };
       for (const texel of row.texels) {
         const prediction = ssrShaderExpected(
-          images,
+          oracleImages,
           settings,
           texel.bx,
           texel.by,
@@ -345,7 +352,9 @@ export function registerAddonSceneTraceTest(): void {
     // --- 4. the miss-path profile, printed for inspection ------------------
     for (const row of ssrRows) {
       const reflective = row.scene === "reflective";
-      const rowImages = reflective ? reflectiveImages(result) : harnessImages;
+      const rowOracleImages = reflective
+        ? reflectiveImages(REFLECTIVE_EYE, REFLECTIVE_TARGET)
+        : harnessImages;
       const rowEngineImages = reflective
         ? reflectiveEngineImages(result)
         : harnessEngineImages;
@@ -363,7 +372,7 @@ export function registerAddonSceneTraceTest(): void {
       };
       const lines = row.texels.map((texel) => {
         const prediction = ssrShaderExpected(
-          rowImages,
+          rowOracleImages,
           settings,
           texel.bx,
           texel.by,
