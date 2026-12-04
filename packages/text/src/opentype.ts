@@ -96,16 +96,26 @@ const DEFAULT_ATLAS_PIXELS_PER_EM = 16;
 /** Default distance from the contour to either encoded extreme, in texels. */
 const DEFAULT_ATLAS_DISTANCE_RANGE = 4;
 
-/** Minimum Bézier segments at the reference density (32 texels/em). */
-const MIN_CURVE_SUBDIVISIONS = 16;
+/**
+ * Minimum Bézier segments at the reference density (32 texels/em).
+ *
+ * Chord sagitta: a quadratic over parameter step `h = 1/n` sits at most
+ * `||P0 − 2P1 + P2|| / (4 n²)` from its chord (`B''` is constant). A cubic
+ * sits at most `max||B''|| / (8 n²)` from its chord. At 32 texels/em the
+ * fixture CFF `C` has `max||B''|| ≈ 177.02`, so `n = 16` gives 0.0864 texels
+ * — past the 0.08 flattening ceiling. `n = 17` gives 0.0766 and is the
+ * smallest integer that keeps that cubic under 0.08. The count then scales
+ * linearly with texels/em so the same bound holds at every density (§33).
+ */
+const MIN_CURVE_SUBDIVISIONS = 17;
 
 /** Reference texels/em for {@link MIN_CURVE_SUBDIVISIONS}. */
 const REFERENCE_ATLAS_PIXELS_PER_EM = 32;
 
 /**
  * Bézier segments for one atlas density. Scales with texels/em so the
- * flattening error stays within the package gate's measured bound (§33
- * deterministic function of `pixelsPerEm` only).
+ * flattening error stays within the 0.08-texel chord-sagitta ceiling
+ * derived above (§33: a deterministic function of `pixelsPerEm` only).
  */
 export function curveSubdivisionsForPixelsPerEm(pixelsPerEm: number): number {
   return Math.max(
@@ -239,6 +249,17 @@ function validateFontVerticalMetrics(font: OpenTypeFont): void {
   }
 }
 
+function glyphAt(
+  font: OpenTypeFont,
+  index: number,
+): ReturnType<OpenTypeFont["glyphs"]["get"]> {
+  try {
+    return font.glyphs.get(index);
+  } catch (cause) {
+    return refuseUntrustedInput("Font glyph record could not be read", cause);
+  }
+}
+
 function glyphOutlineCommands(glyph: {
   readonly path: { readonly commands: readonly PathCommand[] };
 }): readonly PathCommand[] {
@@ -334,7 +355,7 @@ export function parseOpenTypeTypeface(
     null,
   ) as Record<string, { ha: number; o: string }>;
   for (let index = 0; index < font.glyphs.length; index++) {
-    const glyph = font.glyphs.get(index);
+    const glyph = glyphAt(font, index);
     if (!glyph.unicodes.length) continue;
     const entry = {
       ha: Math.round((glyph.advanceWidth ?? 0) * scale),
@@ -629,9 +650,7 @@ export function openTypeGlyphOutline(
   const font = decodeOpenTypeFont(view, options.maximumFontBytes);
   const index = font.charToGlyphIndex(char);
   const glyph =
-    index >= 0 && index < font.glyphs.length
-      ? font.glyphs.get(index)
-      : undefined;
+    index >= 0 && index < font.glyphs.length ? glyphAt(font, index) : undefined;
   if (!glyph || glyph.unicodes.length === 0) {
     return undefined;
   }
@@ -717,7 +736,7 @@ export function createOpenTypeMsdfAtlas(
     const index = font.charToGlyphIndex(char);
     const glyph =
       index >= 0 && index < font.glyphs.length
-        ? font.glyphs.get(index)
+        ? glyphAt(font, index)
         : undefined;
     if (!glyph || glyph.unicodes.length === 0) {
       // Unmapped characters stay out of the atlas; layout draws the fallback

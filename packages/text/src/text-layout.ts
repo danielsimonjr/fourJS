@@ -287,6 +287,12 @@ function requireFinite(name: string, value: number): number {
  * that introduces a transcendental — a rotation, an italic shear, a
  * `Math.round` to whole texels — breaks this *stated tier*, not merely a number.
  */
+
+/** World-space left of a cell whose atlas origin sits `leftBearing` texels left of the pen. */
+function cellOriginX(penX: number, atlas: GlyphAtlas, scale: number): number {
+  return penX - (atlas.leftBearing ?? 0) * scale;
+}
+
 export function layoutText(
   text: string,
   atlas: GlyphAtlas,
@@ -378,10 +384,11 @@ export function layoutText(
 
     const entry: GlyphAtlasEntry = atlas.glyphs.get(char) ?? atlas.fallback;
     if (!entry.blank) {
+      const x0 = cellOriginX(penX, atlas, scale);
       quads.push({
-        x0: penX,
+        x0,
         y0: baselineY - bottom,
-        x1: penX + cellWidth,
+        x1: x0 + cellWidth,
         y1: baselineY + top,
         u0: entry.u0,
         v0: entry.v0,
@@ -528,10 +535,11 @@ function layoutIdentityWrapped(
         }
         const item = line[i];
         if (!item.entry.blank) {
+          const x0 = cellOriginX(penX, atlas, scale);
           quads.push({
-            x0: penX,
+            x0,
             y0: baselineY - bottom,
-            x1: penX + cellWidth,
+            x1: x0 + cellWidth,
             y1: baselineY + top,
             u0: item.entry.u0,
             v0: item.entry.v0,
@@ -631,10 +639,11 @@ function layoutShaped(
         const x = g.offsetX === 0 ? cursor : cursor + (g.offsetX * size) / 1000;
         const y =
           g.offsetY === 0 ? baseline : baseline + (g.offsetY * size) / 1000;
-        if (!entry.blank)
+        if (!entry.blank) {
+          const x0 = cellOriginX(x, atlas, scale);
           quads.push({
-            x0: x,
-            x1: x + (identity ? atlas.cellWidth : entry.width) * scale,
+            x0,
+            x1: x0 + (identity ? atlas.cellWidth : entry.width) * scale,
             y0: y - atlas.descent * scale,
             y1: y + atlas.ascent * scale,
             u0: entry.u0,
@@ -643,6 +652,7 @@ function layoutShaped(
             v1: entry.v1,
             cluster: source + g.cluster,
           });
+        }
         if (direction !== "rtl") cursor += item.advance;
       }
       pen = direction === "rtl" ? pen + runWidth : cursor;

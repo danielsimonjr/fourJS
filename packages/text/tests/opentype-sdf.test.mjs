@@ -21,10 +21,12 @@ const MSDF_RANGE = 2;
 // One 8-bit encode step, in atlas texels: channels encode distance/(2·range)+0.5.
 const ENCODE_STEP = (2 * MSDF_RANGE) / 255;
 /**
- * The furthest the generator's fixed 16-segment Bézier flattening sits from
- * the true curve, measured against a 512-segment independent flattening on
- * these two fonts (worst 0.0704 texels on the CFF `C`, whose controls swing
- * widest). The gate is the encode step plus that measured flattening bound.
+ * Chord-sagitta ceiling in atlas texels: a cubic of `max||B''|| ≈ 177.02`
+ * (fixture C at 32 texels/em) with `n = 17` sits at most
+ * `max||B''|| / (8 n²) = 0.0766` from its chord; a quadratic at the same
+ * density is `||Δ|| / (4 n²) ≤ 0.003`. The 0.08 ceiling is that cubic bound
+ * rounded up; the encode step is added separately. The oracle flattens at
+ * 512 segments so its own sagitta is ~10⁻⁴ of the generator's.
  */
 const FLATTENING_BOUND = 0.08;
 
@@ -255,6 +257,19 @@ describe("the OpenType font-to-distance-field generator", () => {
     ).toBeLessThanOrEqual(-MSDF_RANGE + ENCODE_STEP);
   });
 
+  it("draws a negative-LSB glyph from leftBearing texels left of the pen", () => {
+    const atlas = createOpenTypeMsdfAtlas(fontBytes("NotoSans-Regular.ttf"), {
+      characters: "J",
+      pixelsPerEm: 64,
+      distanceRange: MSDF_RANGE,
+    });
+    expect(atlas.leftBearing).toBeGreaterThan(4);
+    const layout = layoutText("J", atlas, { size: atlas.lineHeight });
+    expect(layout.quads).toHaveLength(1);
+    expect(layout.quads[0].x0).toBe(-atlas.leftBearing);
+    expect(layout.quads[0].x1 - layout.quads[0].x0).toBe(atlas.cellWidth);
+  });
+
   it("keys glyphsById by the font's glyph indices for shaped runs", () => {
     const bytes = fontBytes("noto-geometry.ttf");
     const atlas = createOpenTypeMsdfAtlas(bytes, {
@@ -447,6 +462,61 @@ describe("the OpenType font-to-distance-field generator", () => {
     }
     expectCode(() => createOpenTypeMsdfAtlas(patched, { characters: "C" }));
     expectCode(() => parseOpenTypeTypeface(patched));
+  });
+
+  it("refuses a font missing a required SFNT table", () => {
+    const rename = (file, tag) => {
+      const bytes = new Uint8Array(fontBytes(file));
+      const view = new DataView(bytes.buffer);
+      const count = view.getUint16(4);
+      for (let index = 0; index < count; index += 1) {
+        const record = 12 + index * 16;
+        const name = String.fromCharCode(
+          bytes[record],
+          bytes[record + 1],
+          bytes[record + 2],
+          bytes[record + 3],
+        );
+        if (name === tag) {
+          bytes[record + 3] = "X".charCodeAt(0);
+          return bytes;
+        }
+      }
+      throw new Error(`${file} has no ${tag} table`);
+    };
+    const expectMissingTable = (thrower, tag) => {
+      try {
+        thrower();
+        expect.unreachable(`expected missing ${tag} to be refused`);
+      } catch (error) {
+        expect(isFourError(error)).toBe(true);
+        expect(error.code).toBe("UNTRUSTED_INPUT_REJECTED");
+        expect(error.context?.table).toBe(tag);
+      }
+    };
+    for (const tag of ["head", "hhea", "maxp", "cmap"]) {
+      expectMissingTable(
+        () =>
+          createOpenTypeMsdfAtlas(rename("cubic-test.otf", tag), {
+            characters: "C",
+          }),
+        tag,
+      );
+      expectMissingTable(
+        () =>
+          createOpenTypeMsdfAtlas(rename("noto-geometry.ttf", tag), {
+            characters: "B",
+          }),
+        tag,
+      );
+    }
+    expectMissingTable(
+      () =>
+        createOpenTypeMsdfAtlas(rename("noto-geometry.ttf", "hmtx"), {
+          characters: "B",
+        }),
+      "hmtx",
+    );
   });
 
   it("rejects adversarial TrueType input with the same code", () => {

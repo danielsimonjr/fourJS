@@ -62,8 +62,15 @@ const SIZE = 96;
  * while the corner sentinels stay clamped.
  */
 const ENCODE_STEP = (2 * MSDF_RANGE) / 255;
-/** Atlas flattening slack at {@link PIXELS_PER_EM} with the generator's scaled subdivisions. */
-const FLATTENING_BOUND_TEXELS = 0.08;
+/**
+ * Quadratic chord sagitta at the fixture density: the `B` outline's largest
+ * `||P0 − 2P1 + P2||` is 5.765 texels at 64 texels/em, and the generator uses
+ * `n = ceil(17 · 64 / 32) = 34` segments, so the chord sits at most
+ * `5.765 / (4 · 34²) = 0.00125` texels from the curve. 0.002 is that bound
+ * with rounding; it is not the cubic 0.08 ceiling (this fixture is TrueType
+ * quadratic). Oracle `CURVE_SUBDIVISIONS = 512` leaves a 5e-6 remainder.
+ */
+const FLATTENING_BOUND_TEXELS = 0.002;
 const SPREAD_FLOOR_TEXELS = 1;
 const SENTINEL_MARGIN_TEXELS = 2.4;
 

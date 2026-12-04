@@ -465,7 +465,7 @@ describe("the flattening bound the package gate states is a bound on the generat
     const deviation = flattenDeviation("cubic-test.otf", "C", 64);
     expect(
       deviation,
-      `16-segment flattening sits ${deviation.toFixed(4)} texels from the curve at 64 texels/em; the documented bound is 0.08 and one encode step is ${encodeStep(2).toFixed(4)}`,
+      `flattening sits ${deviation.toFixed(4)} texels from the curve at 64 texels/em; the derived 0.08 ceiling is max||B''||/(8 n²) at n≥17 and one encode step is ${encodeStep(2).toFixed(4)}`,
     ).toBeLessThanOrEqual(0.08);
   });
 });

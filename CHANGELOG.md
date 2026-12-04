@@ -42,6 +42,21 @@ specification; until then, entries are grouped by date under **Unreleased**.
   assigns edge subsets by direction wedge so smooth glyphs keep channel spread.
   The browser oracle flattens at 512 segments (independent of the generator).
 
+### 2026-12-04 — #1410b closer: derived flattening bound and layout LSB
+
+- Chord sagitta, not a measured fudge: a quadratic sits at most
+  `||P0−2P1+P2||/(4n²)` from its chord; a cubic at most `max||B''||/(8n²)`.
+  At 32 texels/em the fixture CFF `C` has `max||B''||≈177.02`, so `n=16`
+  is 0.0864 texels (past 0.08) and `n=17` is 0.0766. The generator's
+  minimum subdivision count is therefore 17, scaled linearly with
+  texels/em. The package gate stays `ENCODE_STEP+0.08` as that cubic
+  ceiling. The browser fixture is TrueType `B` at 64 texels/em (`n=34`,
+  max `||Δ||=5.765` → 0.00125), so its slack is 0.002, not 0.08.
+- `layoutText` offsets the cell by `atlas.leftBearing` so negative LSB
+  ink sits left of the pen, not shifted into the advance. Missing `head`/
+  `hhea`/`maxp`/`cmap` (and TrueType `hmtx`) refuse with
+  `UNTRUSTED_INPUT_REJECTED` and `context.table`. Ledger stays 815 of 819.
+
 ### 2026-12-04 — One shared fract(sin(dot)) hash helper across render and materials (#1517)
 
 - `shaderCoordinateRandom` in `@fourjs/materials` now takes an explicit

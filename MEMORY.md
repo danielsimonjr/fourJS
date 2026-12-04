@@ -10,6 +10,15 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-04 — **#1410b closer (PR #1521):** Flattening slack is chord sagitta.
+  Quadratic: `||Δ||/(4n²)`. Cubic: `max||B''||/(8n²)`. Fixture CFF `C` at 32
+  texels/em has `max||B''||≈177.02`; **n=16 → 0.0864** (over 0.08), **n=17 →
+  0.0766**. `curveSubdivisionsForPixelsPerEm` therefore starts at **17** and
+  scales with texels/em. Package gate remains `ENCODE_STEP+0.08`. Browser `B`
+  is quadratic at 64 texels/em (`n=34`, `||Δ||=5.765` → 0.00125) so the GPU
+  slack is **0.002**, not 0.08. `layoutText` applies `leftBearing`. Ledger
+  **815 of 819**.
+
 - 2026-12-04 — **#1410b review (PR #1521):** OpenType MSDF generation wraps every
   vendor glyph touch in `UNTRUSTED_INPUT_REJECTED`, requires core SFNT tables in
   the directory walk, scales Bézier subdivisions with `pixelsPerEm`, records
