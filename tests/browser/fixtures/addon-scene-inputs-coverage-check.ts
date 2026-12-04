@@ -2,7 +2,8 @@
  * Challenger probe for the #1409e-0 scene-input harness: the **full** texture,
  * not only the gate texels.
  *
- * The harness gates four texels of a 32x32 image and prints five more. That is
+ * The harness gates five texels of a 32x32 image (four interiors plus the
+ * box-occludes-sphere row) and prints five more. That is
  * a fair reading of the plan, but it leaves the harness able to pass while the
  * two engines write different images: a texel inside an object is gated, a
  * texel where one object occludes another is not. This probe compares every
@@ -126,7 +127,7 @@ export function registerAddonSceneInputsCoverageTest(): void {
             }
           }
         }
-      // Every interior texel, not a sample: the harness gates four and prints
+      // Every interior texel, not a sample: the harness gates five and prints
       // five, so a surface writing through another (or a normal reconstructed
       // from the wrong surface point) is invisible unless the whole interior
       // is compared.

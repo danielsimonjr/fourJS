@@ -62,7 +62,8 @@ const texelRgb = (row: TexelRow, side: Side): [number, number, number] => [
  *
  * Four things are asserted:
  *
- * 1. every gate texel of every texture matches the oracle per channel, on
+ * 1. every gate texel of every texture (the four interior gates plus the
+ *    box-occludes-sphere occlusion row) matches the oracle per channel, on
  *    fourJS and on r187;
  * 2. fourJS and r187 agree on every gate channel, with a cross-engine bound
  *    far below the oracle tolerance (the engines' depth sources differ only

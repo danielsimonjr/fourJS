@@ -61,6 +61,16 @@
  * texels sit well inside their objects, where the engines' interpolated
  * values and the analytic ray agree far below the readback tolerance; the
  * silhouette texels are printed for inspection and asserted for nothing.
+ *
+ * ## Reuse for #1409e-1 through #1409e-9
+ *
+ * Import this file for the scene contract (`SIZE`, camera constants,
+ * {@link cameraPose}, {@link sceneTexel}, {@link GATES}, {@link OCCLUSION_GATES},
+ * packing helpers). Import `createAddonSceneInputs` from
+ * `addon-scene-inputs-page.mjs` to obtain the live `tColor` / `tDepth` /
+ * `tNormal` targets on both engines. Do not rebuild the camera with `lookAt`,
+ * do not invent a second box/sphere layout, and do not sample silhouette
+ * texels as gates — a gate is one this file already matched.
  */
 
 /** The harness target's edge length in texels. */

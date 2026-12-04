@@ -3,7 +3,7 @@
  */
 
 /** One RGBA colour. */
-export type Rgba = readonly [number, number, number];
+export type Rgba = readonly [number, number, number, number];
 
 /** One packed RGB triple. */
 export type Rgb = readonly [number, number, number];
@@ -63,6 +63,7 @@ export function cameraPose(): CameraPose;
 export function toView(
   v: readonly [number, number, number],
 ): readonly [number, number, number];
+export function sphereCenterView(): readonly [number, number, number];
 export function packNormalToRGB(normal: readonly [number, number, number]): Rgb;
 export function unpackRGBToNormal(rgb: readonly [number, number, number]): Rgb;
 export function windowDepth(distance: number): number;

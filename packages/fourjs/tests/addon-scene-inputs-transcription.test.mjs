@@ -164,6 +164,15 @@ describe("the packet kept its scope", () => {
       );
   });
 
+  it("exports createAddonSceneInputs for later packets and keeps the depth-copy target flat", () => {
+    const page = read("tests/browser/fixtures/addon-scene-inputs-page.mjs");
+    expect(page).toMatch(/export async function createAddonSceneInputs/);
+    expect(page).toMatch(/format:\s*"rgba16float",\s*depth:\s*false/);
+    expect(page, "the oracle file is the scene contract").toContain(
+      "addon-scene-inputs-expected.mjs",
+    );
+  });
+
   it("the harness page and specs are wired into both Playwright projects", () => {
     // A spec under tests/browser alone does not run in `webgpu`; the packet's
     // own trap list says so. Check the two spec files exist and register the

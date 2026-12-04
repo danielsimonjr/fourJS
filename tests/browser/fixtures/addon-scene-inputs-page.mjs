@@ -72,6 +72,10 @@ import {
  * page writes the same position and quaternion onto both engines' cameras and
  * calls neither engine's `lookAt`.
  *
+ * Later packets (#1409e-1 through #1409e-9) import {@link createAddonSceneInputs}
+ * rather than reconstructing this scene. That function leaves the live
+ * `tColor` / `tDepth` / `tNormal` targets in place until `dispose()`.
+ *
  * Readback conventions: fourJS `readPixels` is bottom-up (§7a) on both
  * backends; r187 `readRenderTargetPixelsAsync` is bottom-up under WebGL and
  * **top-down under WebGPU**, so the r187 rows are flipped when `gpu` is true —
@@ -222,7 +226,22 @@ function texelRows(actualImage, referenceImage, channels) {
   });
 }
 
-async function probe(gpu) {
+/**
+ * Renders the shared #1409e scene on both engines into `tColor`, `tDepth` and
+ * `tNormal`. Later packets (#1409e-1 through #1409e-9) import this function
+ * rather than reconstructing the camera, meshes or passes.
+ *
+ * - `native.color` / `reference.color`: RGBA8 scene colour.
+ * - `native.depth` / `reference.depth`: window depth in the red channel of a
+ *   half-float target. Not RGBA-packed depth. Bokeh rows must set
+ *   `defines.DEPTH_PACKING = 0`.
+ * - `native.normal` / `reference.normal`: packed view-space normals.
+ *
+ * Call `dispose()` when finished. Do not dispose the individual targets.
+ *
+ * @param {boolean} gpu `true` under Playwright project `webgpu`.
+ */
+export async function createAddonSceneInputs(gpu) {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
@@ -282,10 +301,14 @@ async function probe(gpu) {
     height: SIZE,
     depthTexture: true,
   });
+  // Full-screen copy of the scene depth into red. `depth: false` is required:
+  // this pass is flat, it samples `colorTarget.depthTexture`, and a depth
+  // attachment here is not the scene depth (see `readPackedDepth`).
   const depthTarget = new RenderTarget({
     width: SIZE,
     height: SIZE,
     format: "rgba16float",
+    depth: false,
   });
   const depthGraph = new ShaderGraphBuilder("screen");
   depthGraph.output.color = depthGraph.vec4(
@@ -294,6 +317,8 @@ async function probe(gpu) {
     0,
     1,
   );
+  // Default `depth: true` (r187 `depthBuffer: true`). `depth: false` here is
+  // the defect the challenger found: the sphere wrote through the box.
   const normalTarget = new RenderTarget({
     width: SIZE,
     height: SIZE,
@@ -341,105 +366,67 @@ async function probe(gpu) {
   });
   refNormalTarget.texture.colorSpace = THREE.NoColorSpace;
 
-  const rows = [];
-  try {
-    for (const pass of passes) {
-      box.material = pass.boxMaterial;
-      sphere.material = pass.sphereMaterial;
-      const {
-        scene: refScene,
-        camera: refCamera,
-        box: refBox,
-        sphere: refSphere,
-      } = referenceSceneParts;
-      refBox.material =
-        pass.texture === "color"
-          ? refBoxColor
-          : pass.texture === "depth"
-            ? refDepthMaterial
-            : refBoxNormalMaterial;
-      refSphere.material =
-        pass.texture === "color"
-          ? refSphereColor
-          : pass.texture === "depth"
-            ? refDepthMaterial
-            : refSphereNormalMaterial;
+  for (const pass of passes) {
+    box.material = pass.boxMaterial;
+    sphere.material = pass.sphereMaterial;
+    const {
+      scene: refScene,
+      camera: refCamera,
+      box: refBox,
+      sphere: refSphere,
+    } = referenceSceneParts;
+    refBox.material =
+      pass.texture === "color"
+        ? refBoxColor
+        : pass.texture === "depth"
+          ? refDepthMaterial
+          : refBoxNormalMaterial;
+    refSphere.material =
+      pass.texture === "color"
+        ? refSphereColor
+        : pass.texture === "depth"
+          ? refDepthMaterial
+          : refSphereNormalMaterial;
 
-      let nativePixels;
-      if (pass.texture === "depth") {
-        native.render(
-          scene,
-          [{ ...view, clearColor: pass.nativeClear }],
-          undefined,
-          colorTarget,
-        );
-        native.renderEffect({
-          kind: "effect",
-          source: colorTarget.colorTexture,
-          target: depthTarget,
-          effect: {
-            kind: "graph",
-            graph: depthGraph.graph(),
-            sourceDepth: true,
-          },
-        });
-        nativePixels = new Float32Array(await native.readPixels(depthTarget));
-      } else {
-        const target = pass.texture === "color" ? colorTarget : normalTarget;
-        native.render(
-          scene,
-          [{ ...view, clearColor: pass.nativeClear }],
-          undefined,
-          target,
-        );
-        nativePixels =
-          pass.texture === "color"
-            ? new Uint8Array(await native.readPixels(colorTarget))
-            : new Float32Array(await native.readPixels(normalTarget));
-      }
-
-      const refTarget =
-        pass.texture === "color"
-          ? refColorTarget
-          : pass.texture === "depth"
-            ? refDepthTarget
-            : refNormalTarget;
-      const clear = pass.refClear();
-      reference.setRenderTarget(refTarget);
-      reference.setClearColor(clear, 1);
-      reference.render(refScene, refCamera);
-      // r187's WebGPU-class renderer returns the readback as a typed array
-      // (it takes no destination buffer); the type follows the target. A
-      // half-float target comes back as raw half-float bits, decoded with
-      // `DataUtils.fromHalfFloat` before comparing.
-      const raw = await reference.readRenderTargetPixelsAsync(
-        refTarget,
-        0,
-        0,
-        SIZE,
-        SIZE,
+    if (pass.texture === "depth") {
+      native.render(
+        scene,
+        [{ ...view, clearColor: pass.nativeClear }],
+        undefined,
+        colorTarget,
       );
-      const aligned = bottomUp(raw, gpu);
-      const referencePixels =
-        pass.texture === "color"
-          ? Array.from(aligned, (byte) => byte / 255)
-          : Array.from(aligned, (word) => THREE.DataUtils.fromHalfFloat(word));
-
-      const actualImage =
-        pass.texture === "color"
-          ? Array.from(nativePixels, (byte) => byte / 255)
-          : nativePixels;
-      rows.push({
-        texture: pass.texture,
-        texels: texelRows(actualImage, referencePixels, 4),
-        // The whole image, not only the sampled texels. The harness gates four
-        // texels and prints five; the challenger coverage probe compares every
-        // one of the 32x32, which is the only place an occlusion mistake (one
-        // surface writing through another) becomes visible.
-        image: { actual: actualImage, reference: referencePixels },
+      native.renderEffect({
+        kind: "effect",
+        source: colorTarget.colorTexture,
+        target: depthTarget,
+        effect: {
+          kind: "graph",
+          graph: depthGraph.graph(),
+          sourceDepth: true,
+        },
       });
+    } else {
+      const target = pass.texture === "color" ? colorTarget : normalTarget;
+      native.render(
+        scene,
+        [{ ...view, clearColor: pass.nativeClear }],
+        undefined,
+        target,
+      );
     }
-  } finally {
+
+    const refTarget =
+      pass.texture === "color"
+        ? refColorTarget
+        : pass.texture === "depth"
+          ? refDepthTarget
+          : refNormalTarget;
+    reference.setRenderTarget(refTarget);
+    reference.setClearColor(pass.refClear(), 1);
+    reference.render(refScene, refCamera);
+  }
+
+  async function dispose() {
     for (const material of [boxColor, sphereColor, boxNormals, sphereNormals])
       material.dispose();
     colorTarget.dispose();
@@ -456,7 +443,69 @@ async function probe(gpu) {
     await reference.dispose();
     native.dispose();
   }
-  return { gpu, rows };
+
+  return {
+    gpu,
+    native: {
+      renderer: native,
+      scene,
+      camera,
+      color: colorTarget,
+      depth: depthTarget,
+      normal: normalTarget,
+    },
+    reference: {
+      renderer: reference,
+      scene: referenceSceneParts.scene,
+      camera: referenceSceneParts.camera,
+      color: refColorTarget,
+      depth: refDepthTarget,
+      normal: refNormalTarget,
+    },
+    dispose,
+  };
+}
+
+/** Reads the harness textures into the oracle's sampled texels plus full images. */
+async function probe(gpu) {
+  const session = await createAddonSceneInputs(gpu);
+  try {
+    const rows = [];
+    for (const texture of ["color", "depth", "normal"]) {
+      const nativeTarget = session.native[texture];
+      const refTarget = session.reference[texture];
+      const nativePixels =
+        texture === "color"
+          ? new Uint8Array(await session.native.renderer.readPixels(nativeTarget))
+          : new Float32Array(
+              await session.native.renderer.readPixels(nativeTarget),
+            );
+      const raw = await session.reference.renderer.readRenderTargetPixelsAsync(
+        refTarget,
+        0,
+        0,
+        SIZE,
+        SIZE,
+      );
+      const aligned = bottomUp(raw, gpu);
+      const referencePixels =
+        texture === "color"
+          ? Array.from(aligned, (byte) => byte / 255)
+          : Array.from(aligned, (word) => THREE.DataUtils.fromHalfFloat(word));
+      const actualImage =
+        texture === "color"
+          ? Array.from(nativePixels, (byte) => byte / 255)
+          : nativePixels;
+      rows.push({
+        texture,
+        texels: texelRows(actualImage, referencePixels, 4),
+        image: { actual: actualImage, reference: referencePixels },
+      });
+    }
+    return { gpu, rows };
+  } finally {
+    await session.dispose();
+  }
 }
 
 window.addonSceneInputsProbe = probe;
