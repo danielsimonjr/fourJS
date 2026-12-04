@@ -68,6 +68,33 @@ test("a hand-edited cell is detected", () => {
   assert.notEqual(forged, renderFormatVersionsBlock(live));
 });
 
+test("a hand-edited Reads cell on the .four row is detected", () => {
+  // Challenger (#1492): the test above forges only the Writes cell. Claiming a
+  // reader (#1407c) exists must be detected just as reliably.
+  const committed = committedFormatVersionsBlock(doc);
+  assert.notEqual(committed, null);
+  const row = committed
+    .split("\n")
+    .find((line) => line.includes("`.four` binary package (§79)"));
+  assert.ok(row, "the .four row exists");
+  const cells = row.split("|").map((cellText) => cellText.trim());
+  // ["", Format, Constant, Writes, Reads, Where, ""]
+  assert.equal(cells[3], "—", "Writes is not implemented yet");
+  assert.equal(cells[4], "—", "Reads is not implemented yet");
+  const forgedCells = [...cells];
+  forgedCells[4] = "`1`";
+  const forgedRow = forgedCells
+    .map((cellText, index) =>
+      index === 0 || index === forgedCells.length - 1
+        ? cellText
+        : ` ${cellText} `,
+    )
+    .join("|");
+  const forged = committed.replace(row, forgedRow);
+  assert.notEqual(forged, committed, "the forged Reads cell parsed");
+  assert.notEqual(forged, renderFormatVersionsBlock(live));
+});
+
 test("every row of the committed block is regenerated, not appended", () => {
   const committed = committedFormatVersionsBlock(doc);
   assert.notEqual(committed, null);

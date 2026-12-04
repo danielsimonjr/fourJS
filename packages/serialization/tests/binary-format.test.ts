@@ -3,6 +3,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
+import { DEFAULT_MAXIMUM_TEXT_LENGTH } from "@fourjs/core";
+
 import {
   FOUR_BINARY_CHUNK_HEADER_BYTES,
   FOUR_BINARY_FORMAT_VERSION,
@@ -326,6 +328,125 @@ describe("the guide names the constants it is pinned to", () => {
     expect(read("docs", "guides", "README.md")).toContain("(four-binary.md)");
     expect(read("packages", "serialization", "README.md")).toContain(
       "docs/guides/four-binary.md",
+    );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Challenger additions (#1492 review). Each test below exists because a
+// temporary mutation of the guide or the constants survived the suite above;
+// the mutation list is recorded in the PR review. The first describe pins
+// prose the tables do not carry; the second names what the guide must say
+// before #1407c can be written without guessing.
+// ---------------------------------------------------------------------------
+
+describe("the guide's contract prose is pinned against drift", () => {
+  /** The guide with every run of whitespace collapsed to one space. */
+  const prose = guide.replace(/\s+/g, " ");
+
+  it("states the canonical chunk order as an ordered list of all six ids", () => {
+    // The written-ids table pins table order; this pins the Canonical form
+    // bullet, which is the only place the reserved ids' relative position is
+    // stated as an order.
+    const at = prose.indexOf("chunks appear in the order");
+    expect(at).toBeGreaterThanOrEqual(0);
+    const ids = [...prose.slice(at, at + 200).matchAll(/`([A-Z]{4})`/g)].map(
+      (match) => match[1],
+    );
+    expect(ids).toEqual(["SCEN", "MANI", "BLOB", "PHYS", "ANIM", "REPL"]);
+  });
+
+  it("says byteLength counts the header and must equal the bytes handed in", () => {
+    expect(prose).toContain("total package length in bytes, header included");
+    expect(prose).toMatch(
+      /differs from the array handed in|declared length differs from the array/,
+    );
+  });
+
+  it("names the refusal codes for a version mismatch and a non-zero flags word", () => {
+    // #1407c implements these from this page; a code the guide does not name
+    // is a code the reader may not throw.
+    expect(prose).toContain("SERIALIZATION_VERSION_MISMATCH");
+    expect(prose).toMatch(/context: \{ expected, found \}/);
+    expect(prose).toContain("UNTRUSTED_INPUT_REJECTED");
+    expect(prose).toMatch(/limitName: "flags"/);
+    expect(prose).toMatch(/limit: 0/);
+  });
+
+  it("keeps rule 4's closure: the chunk count is reached exactly at the last byte", () => {
+    expect(prose).toContain("exactly at the last byte");
+  });
+
+  it("declares the SCEN payload as exactly encodeSceneDocument's bytes", () => {
+    const scen = chunkRows().find((row) => row.id === "SCEN");
+    expect(scen?.payload).toMatch(/exactly `encodeSceneDocument\(document\)`/);
+  });
+
+  it("does not restate the scene-text ceiling: it equals core's", () => {
+    // binary.ts claims the container ceiling matches
+    // `@fourjs/core`'s DEFAULT_MAXIMUM_TEXT_LENGTH so one authored scene is
+    // not acceptable as `.four.json` and unacceptable as `.four`. Compare the
+    // two live constants instead of hardcoding 33_554_432 again.
+    expect(FOUR_BINARY_MAXIMUM_BYTES).toBe(DEFAULT_MAXIMUM_TEXT_LENGTH);
+  });
+
+  it("documents every export of binary.ts with a JSDoc block", () => {
+    const source = read("packages", "serialization", "src", "binary.ts");
+    const exported = [
+      "FOUR_BINARY_MAGIC",
+      "FOUR_BINARY_FORMAT_VERSION",
+      "FOUR_BINARY_HEADER_BYTES",
+      "FOUR_BINARY_CHUNK_HEADER_BYTES",
+      "FOUR_BINARY_MAXIMUM_BYTES",
+      "FOUR_BINARY_MAXIMUM_CHUNKS",
+      "FOUR_BINARY_SECTION_ORDER",
+      "FourBinarySectionId",
+      "FOUR_BINARY_RESERVED_SECTION_IDS",
+      "FOUR_BINARY_SECTION_IDS",
+      "FOUR_BINARY_MAGIC_BYTES",
+      "isFourBinarySectionId",
+      "FOUR_BINARY_RULES",
+      "FourBinaryFormatStatus",
+      "FOUR_BINARY_STATUS",
+    ];
+    for (const name of exported) {
+      const pattern = new RegExp(
+        `\\bexport (?:const|function|type|interface) ${name}\\b`,
+      );
+      const at = source.search(pattern);
+      expect(at, `binary.ts exports ${name}`).toBeGreaterThanOrEqual(0);
+      const before = source.slice(0, at).trimEnd();
+      expect(
+        before.endsWith("*/"),
+        `export ${name} carries a JSDoc block`,
+      ).toBe(true);
+    }
+  });
+});
+
+describe("the guide must not leave #1407c guessing", () => {
+  /**
+   * These describe reader behaviours the page did not state when #1492 was
+   * reviewed. They fail until the guide answers them, because the packet's
+   * contract is that #1407b/#1407c implement this page without inventing
+   * rules it is silent about.
+   */
+
+  /** The guide with every run of whitespace collapsed to one space. */
+  const prose = guide.replace(/\s+/g, " ");
+
+  it("answers what a reader does with a second SCEN or MANI chunk", () => {
+    // "at most once" constrains packages, but the reader's behaviour on a
+    // violating package — refuse, or keep one and warn — is nowhere stated.
+    expect(prose).toMatch(/second `?SCEN`?[^.]*refus/i);
+  });
+
+  it("answers what a reader does with known sections out of canonical order", () => {
+    // The canonical order is stated as the writer's; whether a reader refuses
+    // an out-of-order package or accepts and preserves the arrival order is
+    // not said, and the two choices produce different round trips.
+    expect(prose).toMatch(
+      /out of (?:canonical )?order[^.]*?(?:refus|preserv|accept)/i,
     );
   });
 });
