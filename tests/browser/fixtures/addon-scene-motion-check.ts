@@ -47,6 +47,10 @@ interface HalftoneRow {
     readonly radius: number;
     readonly rotations: number[];
     readonly scatter: number;
+    readonly shape: "dot" | "ellipse" | "line" | "square" | "diamond";
+    readonly blendingMode: "linear" | "multiply" | "add" | "lighter" | "darker";
+    readonly blending: number;
+    readonly greyscale: boolean;
   };
   readonly texels: HalftoneTexel[];
   readonly footprint: {
@@ -82,6 +86,10 @@ interface ProbeResult {
     };
   };
   readonly velocity: { readonly rows: VelocityRow[] };
+  readonly harnessIdentity: {
+    readonly native: { readonly box: boolean; readonly sphere: boolean };
+    readonly reference: { readonly box: boolean; readonly sphere: boolean };
+  };
 }
 
 type Side = "actual" | "reference";
@@ -171,11 +179,14 @@ export function registerAddonSceneMotionTest(): void {
     }
     expect(
       [...pairs.keys()].sort(),
-      "radius, rotateR and scatter each have a row pair",
+      "radius, rotateR, scatter, blending, greyscale and shape each have a row pair",
     ).toEqual([
+      "HalftoneShader.blending",
+      "HalftoneShader.greyscale",
       "HalftoneShader.radius",
       "HalftoneShader.rotateR",
       "HalftoneShader.scatter",
+      "HalftoneShader.shape",
     ]);
     for (const [key, list] of pairs)
       expect(list.length, `${key} has a row pair`).toBe(2);
@@ -193,6 +204,18 @@ export function registerAddonSceneMotionTest(): void {
       expect(row.settings.rotations, `${row.id} rotations`).toEqual([
         ...scheduled.settings.rotations,
       ]);
+      expect(row.settings.shape, `${row.id} shape`).toBe(
+        scheduled.settings.shape ?? "dot",
+      );
+      expect(row.settings.blendingMode, `${row.id} blendingMode`).toBe(
+        scheduled.settings.blendingMode ?? "linear",
+      );
+      expect(row.settings.blending, `${row.id} blending`).toBe(
+        scheduled.settings.blending ?? 1,
+      );
+      expect(row.settings.greyscale, `${row.id} greyscale`).toBe(
+        scheduled.settings.greyscale ?? false,
+      );
       expect(
         row.texels.map((texel) => [texel.name, texel.bx, texel.by]),
         `${row.id} samples its scheduled texels`,
@@ -234,6 +257,10 @@ export function registerAddonSceneMotionTest(): void {
         radius: row.settings.radius,
         rotations: row.settings.rotations,
         scatter: row.settings.scatter,
+        shape: row.settings.shape,
+        blendingMode: row.settings.blendingMode,
+        blending: row.settings.blending,
+        greyscale: row.settings.greyscale,
       };
       const bound = (value: number): number =>
         halftoneRowBound({ settings }, value);
@@ -371,6 +398,10 @@ export function registerAddonSceneMotionTest(): void {
         radius: row.settings.radius,
         rotations: row.settings.rotations,
         scatter: row.settings.scatter,
+        shape: row.settings.shape,
+        blendingMode: row.settings.blendingMode,
+        blending: row.settings.blending,
+        greyscale: row.settings.greyscale,
       };
       for (const texel of row.texels) {
         for (const side of SIDES) {
@@ -429,7 +460,22 @@ export function registerAddonSceneMotionTest(): void {
       ).toEqual(TEXELS.map(({ name, bx, by }) => [name, bx, by]));
       for (const texel of row.texels) {
         const delta = velocityDelta(texel.bx, texel.by, { ...scheduled });
-        if (delta === null) throw new Error(`${row.id} texel misses the box`);
+        if (delta === null) {
+          // (0) nothing but the box writes velocity: the harness background
+          // and the hidden sphere's interior stay at the cleared zero on both
+          // engines, so a second moving or drawn object cannot hide here.
+          for (let channel = 0; channel < 4; channel++) {
+            expect(
+              texel.actual[channel],
+              `${row.id} ${texel.name} fourJS background channel ${String(channel)}`,
+            ).toBe(0);
+            expect(
+              texel.reference[channel],
+              `${row.id} ${texel.name} r187 background channel ${String(channel)}`,
+            ).toBe(0);
+          }
+          continue;
+        }
         // (a) r187's packed RGBA is the port's packing of the one delta.
         const packed = velocityPacked(delta);
         for (let channel = 0; channel < 4; channel++)
@@ -451,6 +497,26 @@ export function registerAddonSceneMotionTest(): void {
           texel.reference.slice(0, 4),
           `${row.id} ${texel.name} r187 is off the clear colour`,
         ).not.toEqual([0, 0, 0, 0]);
+        // (c2) the two encodings are one measurement: r187's packed RGBA,
+        // unpacked the way `packDepthToRG` builds it (v = (vuf + gf) / 256
+        // with vuf = channel0 * 255), recovers the same delta fourJS's signed
+        // UV carries — the engines are tied to each other, not each to its
+        // own formula. The bound is the two per-side bounds propagated to
+        // delta units (the packed pair in vuf/gf units, the signed value
+        // times two).
+        for (let axis = 0; axis < 2; axis++) {
+          const unpacked =
+            (texel.reference[axis * 2] * 255 + texel.reference[axis * 2 + 1]) /
+            256;
+          const decoded = (unpacked - 0.5) * 4;
+          expect(
+            Math.abs(decoded - texel.actual[axis] * 2),
+            `${row.id} ${texel.name} r187's decoded delta vs fourJS's signed axis ${String(axis)}`,
+          ).toBeLessThanOrEqual(
+            4 * velocityPackedTolerance(packed[axis]) +
+              2 * velocityNativeTolerance(texel.actual[axis]),
+          );
+        }
       }
       // (d) the row varies across its texels: the box's three sampled points
       //     are at different depths, so one rigid motion shifts each by a
@@ -522,5 +588,17 @@ export function registerAddonSceneMotionTest(): void {
       analyticColourBytes(0, 0),
       "the harness background is the clear colour",
     ).toEqual([13, 13, 51, 255]);
+
+    // --- 9. the harness change is a pure alias --------------------------
+    // The packet's only harness edit re-exports the box and sphere meshes; the
+    // exported meshes must be the very objects a position-based lookup finds,
+    // so no pass above rendered a different mesh than every earlier packet's.
+    expect(
+      result.harnessIdentity,
+      "the exported box and sphere are the harness's own meshes on both engines",
+    ).toEqual({
+      native: { box: true, sphere: true },
+      reference: { box: true, sphere: true },
+    });
   });
 }

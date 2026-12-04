@@ -23,6 +23,11 @@ const page = read("tests/browser/fixtures/addon-scene-motion-page.mjs");
 const expected = read("tests/browser/fixtures/addon-scene-motion-expected.mjs");
 const check = read("tests/browser/fixtures/addon-scene-motion-check.ts");
 
+// The oracle module imports no renderer, so the pins below can call it in
+//-process. Top-level await is fine here; the describe bodies stay synchronous.
+const oracle =
+  await import("../../../tests/browser/fixtures/addon-scene-motion-expected.mjs");
+
 describe("#1409e-6 page scope", () => {
   it("draws both modules this packet owns", () => {
     expect(MODULES).toEqual(["HalftoneShader", "VelocityShader"]);
@@ -178,5 +183,94 @@ describe("#1409e-6 check scope", () => {
     expect(check, "the check does not skip").not.toMatch(
       /test\.skip|test\.fixme/,
     );
+  });
+});
+
+describe("#1409e-6 oracle arithmetic (pinned, renderer-free)", () => {
+  // The browser rows hold each engine to the CPU port within measured terms;
+  // these pins hold the PORT to exact arithmetic so an oracle edit cannot
+  // drift under its own measured term. `packDepthToRG`, `velocityNative` and
+  // `velocityPacked` are pure float64 arithmetic and are pinned exactly; the
+  // hash and the synthetic-image pins involve `Math.sin`, so they pin at a
+  // 1e-6 window — far below the terms the measured bounds carry, far above
+  // the run-to-run noise of one transcendental call.
+
+  it("packs the fragment's two halvings the way packing.glsl.js does", () => {
+    expect(oracle.packDepthToRG(0)).toEqual([0, 0]);
+    expect(oracle.packDepthToRG(1)).toEqual([1, 1]);
+    expect(oracle.packDepthToRG(-0.25)).toEqual([0, 0]);
+    expect(oracle.packDepthToRG(1.25)).toEqual([1, 1]);
+    expect(oracle.packDepthToRG(0.5)).toEqual([128 / 255, 0]);
+    expect(oracle.packDepthToRG(0.25)).toEqual([64 / 255, 0]);
+    expect(oracle.packDepthToRG(0.75)).toEqual([192 / 255, 0]);
+    expect(oracle.packDepthToRG(0.25 + 1 / 512)).toEqual([64 / 255, 0.5]);
+    expect(oracle.packDepthToRG(0.5 + 1 / 1024)).toEqual([128 / 255, 0.25]);
+  });
+
+  it("encodes the signed UV as the delta halved once, alpha one", () => {
+    expect(oracle.velocityNative([0.08, -0.04])).toEqual([0.04, -0.02, 0, 1]);
+    expect(oracle.velocityNative([-0.3, 0.22])).toEqual([-0.15, 0.11, 0, 1]);
+    expect(oracle.velocityNative([0, 0])).toEqual([0, 0, 0, 1]);
+  });
+
+  it("encodes the packed RGBA as the delta halved twice, biased, bit-packed", () => {
+    expect(oracle.velocityPacked([0.08, -0.04])).toEqual([
+      133 / 255,
+      0.12000000000000455,
+      125 / 255,
+      0.4399999999999977,
+    ]);
+    expect(oracle.velocityPacked([0, 0])).toEqual([128 / 255, 0, 128 / 255, 0]);
+  });
+
+  it("hashes with the module's constants and float32 rounding", () => {
+    // The values are exact float32 results of
+    // `fract(sin(dot(seed, vec2(12.9898, 78.233))) * 43758.5453)`; each seed is
+    // an integer pair, so `fround` passes it through and the chain is the
+    // module's own. A constant edited by a thousandth, a dropped `fround` or a
+    // swapped constant pair moves at least one of these far past 1e-6.
+    const PINS = [
+      [[0, 0], 0],
+      [[1, 2], 0.5263671875],
+      [[3, 7], 0.46484375],
+      [[12, 31], 0.55078125],
+      [[-4, 9], 0.42578125],
+      [[16, 27], 0.1328125],
+    ];
+    for (const [seed, value] of PINS)
+      expect(
+        Math.abs(oracle.halftoneRand(seed) - value),
+        `halftoneRand(${JSON.stringify(seed)})`,
+      ).toBeLessThan(1e-6);
+  });
+
+  it("screens a synthetic non-uniform image to pinned coverage values", () => {
+    // A 32×32 image: the clear blue everywhere but one red 10×10 block, so a
+    // row's disc taps mix two colours and the tap count, disc radius, exponent
+    // and UV row order no longer cancel the way they do on a uniform
+    // footprint. The inside and outside texels saturate; the edge texel is
+    // the fractional value of THIS port at THIS image.
+    const bytes = new Uint8Array(32 * 32 * 4);
+    for (let index = 0; index < 32 * 32; index++)
+      bytes.set([13, 13, 51, 255], index * 4);
+    for (let by = 8; by < 18; by++)
+      for (let bx = 8; bx < 18; bx++)
+        bytes.set([255, 0, 0, 255], 4 * (by * 32 + bx));
+    const settings = {
+      radius: 2.6,
+      rotations: [Math.PI / 12, Math.PI / 6, Math.PI / 4],
+      scatter: 0,
+    };
+    const inside = oracle.halftoneExpected(bytes, 13, 13, settings);
+    const outside = oracle.halftoneExpected(bytes, 2, 2, settings);
+    const edge = oracle.halftoneExpected(bytes, 7, 12, settings);
+    expect(inside).toEqual([1, 0, 0, 1]);
+    expect(outside).toEqual([0, 0, 0, 1]);
+    for (let channel = 0; channel < 3; channel++)
+      expect(
+        Math.abs(edge[channel] - [0.4444626624524878, 0, 0][channel]),
+        `synthetic edge channel ${String(channel)}`,
+      ).toBeLessThan(1e-6);
+    expect(edge[3]).toBe(1);
   });
 });

@@ -8,6 +8,10 @@ export interface HalftoneSettings {
   readonly radius: number;
   readonly rotations: readonly number[];
   readonly scatter?: number;
+  readonly shape?: "dot" | "ellipse" | "line" | "square" | "diamond";
+  readonly blendingMode?: "linear" | "multiply" | "add" | "lighter" | "darker";
+  readonly blending?: number;
+  readonly greyscale?: boolean;
 }
 
 /** One sampled texel: its name and address in the harness oracle's order. */
@@ -22,7 +26,7 @@ export interface HalftoneRow {
   readonly id: string;
   readonly module: "HalftoneShader";
   readonly uniform: string;
-  readonly values: readonly number[];
+  readonly values: readonly (number | boolean)[];
   readonly texels: readonly MotionTexel[];
   readonly settings: HalftoneSettings;
 }
@@ -87,6 +91,7 @@ export function halftoneUniformFootprint(
   settings: HalftoneSettings,
 ): boolean;
 export function translation(t: readonly number[]): number[];
+export function halftoneRand(seed: readonly number[]): number;
 export function velocityMatrices(row: VelocityRow): VelocityMatrices;
 export function velocityDelta(
   bx: number,

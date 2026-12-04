@@ -206,7 +206,7 @@ const glslMod = (value, period) => value - period * Math.floor(value / period);
  * float32; the GPU's `sin` and this one are still not bit-reproducible, which
  * is what {@link HALFTONE_SCATTER_DELTA} measures.
  */
-function halftoneRand(seed) {
+export function halftoneRand(seed) {
   const f = Math.fround;
   const dot = f(f(f(seed[0]) * f(12.9898)) + f(f(seed[1]) * f(78.233)));
   return fract(f(f(Math.sin(dot)) * f(43758.5453)));
@@ -393,18 +393,75 @@ function halftoneFootprintPoints(bx, by, settings) {
 }
 
 /**
+ * `HalftoneShader.js`'s `distanceToDotRadius()`, per shape, as CPU arithmetic:
+ * `rad` is the sampled channel ink and `rad_max` the row's `radius`; the dot
+ * scales it by `pow(|rad|, 1.125)`, the ellipse also warps the distance, the
+ * line measures along the grid normal, and the square and diamond widen `rad`
+ * by the fragment's angular position. Returns `rad - dist`.
+ */
+function distanceToDotRadius(channel, coord, normal, p, angle, radMax, shape) {
+  let dist = Math.hypot(coord[0] - p[0], coord[1] - p[1]);
+  let rad = channel;
+  if (shape === "ellipse") {
+    rad = Math.pow(Math.abs(rad), 1.125) * radMax;
+    if (dist !== 0) {
+      const dotP = Math.abs(
+        ((p[0] - coord[0]) / dist) * normal[0] +
+          ((p[1] - coord[1]) / dist) * normal[1],
+      );
+      dist = dist * (1 - 0.20710678) + dotP * dist * 0.41421356;
+    }
+  } else if (shape === "line") {
+    rad = Math.pow(Math.abs(rad), 1.5) * radMax;
+    const dotP = (p[0] - coord[0]) * normal[0] + (p[1] - coord[1]) * normal[1];
+    dist = Math.hypot(normal[0] * dotP, normal[1] * dotP);
+  } else if (shape === "square" || shape === "diamond") {
+    let theta = Math.atan2(p[1] - coord[1], p[0] - coord[0]) - angle;
+    if (shape === "diamond") theta -= Math.PI / 4;
+    const sinT = Math.abs(Math.sin(theta));
+    const cosT = Math.abs(Math.cos(theta));
+    rad = Math.pow(Math.abs(rad), 1.4);
+    rad = radMax * (rad + (sinT > cosT ? rad - sinT * rad : rad - cosT * rad));
+  } else {
+    rad = Math.pow(Math.abs(rad), 1.125) * radMax;
+  }
+  return rad - dist;
+}
+
+/**
+ * `HalftoneShader.js`'s `blendColour()` per `blendingMode`, as CPU arithmetic:
+ * `blend(a, b, t) = a * (1 - t) + b * t`, with the module passing
+ * `1.0 - blending` as `t` in the `LINEAR` mode and `blending` itself in the
+ * other four.
+ */
+function blendColour(a, b, blendingMode, blending) {
+  const blend = (x, y, t) => x * (1 - t) + y * t;
+  if (blendingMode === "add") return blend(a, Math.min(1, a + b), blending);
+  if (blendingMode === "multiply")
+    return blend(a, Math.max(0, a * b), blending);
+  if (blendingMode === "lighter") return blend(a, Math.max(a, b), blending);
+  if (blendingMode === "darker") return blend(a, Math.min(a, b), blending);
+  return blend(a, b, 1 - blending);
+}
+
+/**
  * `HalftoneShader.js`'s fragment for one texel, in the module's own order, for
- * the `DOT` shape with `blending` 1, `blendingMode` `LINEAR`, `greyscale` off
- * and `disable` off — the configuration every row draws.
+ * the row's `shape` (default the module's `DOT`), `blendingMode` (default
+ * `LINEAR`), `blending` (default 1) and `greyscale` (default off), with
+ * `disable` off — the configuration every row draws.
  *
  * Returns RGBA in [0, 1]; the module writes `vec4(r, g, b, 1.0)`.
  */
 export function halftoneExpected(bytes, bx, by, settings) {
   const p = [bx + 0.5, by + 0.5];
   const antiAlias = Math.min(settings.radius * 0.5, 1.25);
+  const shape = settings.shape ?? "dot";
+  const blendingMode = settings.blendingMode ?? "linear";
+  const blending = settings.blending ?? 1;
+  const greyscale = settings.greyscale ?? false;
   const out = [];
   for (let channel = 0; channel < 3; channel++) {
-    const { corners } = referenceCell(
+    const { corners, normal } = referenceCell(
       p,
       settings.rotations[channel],
       settings.radius,
@@ -413,12 +470,24 @@ export function halftoneExpected(bytes, bx, by, settings) {
     let coverage = 0;
     for (const corner of corners) {
       const ink = Math.abs(cellSample(bytes, corner, settings.radius)[channel]);
-      const radius = Math.pow(ink, 1.125) * settings.radius;
-      const distance = Math.hypot(corner[0] - p[0], corner[1] - p[1]);
-      const signed = radius - distance;
+      const signed = distanceToDotRadius(
+        ink,
+        corner,
+        normal,
+        p,
+        settings.rotations[channel],
+        settings.radius,
+        shape,
+      );
       if (signed > 0) coverage += Math.min(1, Math.max(0, signed / antiAlias));
     }
-    out.push(Math.min(1, Math.max(0, coverage)));
+    const screened = Math.min(1, Math.max(0, coverage));
+    const colour = sampleImage(bytes, p[0], p[1])[channel];
+    out.push(blendColour(screened, colour, blendingMode, blending));
+  }
+  if (greyscale) {
+    const grey = (out[0] + out[1] + out[2]) / 3;
+    return [grey, grey, grey, 1];
   }
   return [out[0], out[1], out[2], 1];
 }
@@ -649,16 +718,19 @@ export function velocityNative(delta) {
 // ---------------------------------------------------------------------------
 
 /**
- * The texels every row samples, all inside the harness box and each on a
- * different face: the front face (two texels at different depths) and the top
- * face. A rigid lateral motion shifts a nearer point further in NDC than a
- * farther one, so the delta is not constant across them and the rows' values
- * differ by far more than the packing's own write unit.
+ * The texels every row samples: three inside the harness box, each on a
+ * different face, and two that no velocity fragment covers — the harness
+ * background and the hidden sphere's interior — which pin that only the box
+ * writes velocity. A rigid lateral motion shifts a nearer point further in NDC
+ * than a farther one, so the box deltas are not constant across the three and
+ * the rows' values differ by far more than the packing's own write unit.
  */
 export const TEXELS = Object.freeze([
   Object.freeze({ name: "box-front", bx: 16, by: 12 }),
   Object.freeze({ name: "box-front-left", bx: 13, by: 10 }),
   Object.freeze({ name: "box-top", bx: 16, by: 15 }),
+  Object.freeze({ name: "background", bx: 0, by: 0 }),
+  Object.freeze({ name: "sphere-gone", bx: 23, by: 14 }),
 ]);
 
 /** The harness's own rotation defaults, in the module's radians. */
@@ -775,6 +847,132 @@ export const HALFTONE_ROWS = Object.freeze([
       radius: 2.6,
       rotations: HALFTONE_ROTATIONS,
       scatter: 0.5,
+    }),
+  }),
+  Object.freeze({
+    id: "halftone-blend-half",
+    module: "HalftoneShader",
+    uniform: "blending",
+    values: Object.freeze([1, 0.5]),
+    texels: Object.freeze([
+      Object.freeze({ name: "shifted-corner", bx: 2, by: 2 }),
+      Object.freeze({ name: "background-low", bx: 1, by: 1 }),
+      Object.freeze({ name: "background-mid", bx: 5, by: 1 }),
+      Object.freeze({ name: "background-far", bx: 19, by: 1 }),
+    ]),
+    settings: Object.freeze({
+      radius: 2.5,
+      rotations: HALFTONE_ROTATIONS,
+      scatter: 0,
+      shape: "dot",
+      blendingMode: "linear",
+      blending: 0.5,
+      greyscale: false,
+    }),
+  }),
+  Object.freeze({
+    id: "halftone-blend-full",
+    module: "HalftoneShader",
+    uniform: "blending",
+    values: Object.freeze([1, 0.5]),
+    texels: Object.freeze([
+      Object.freeze({ name: "shifted-corner", bx: 2, by: 2 }),
+      Object.freeze({ name: "background-low", bx: 1, by: 1 }),
+      Object.freeze({ name: "background-mid", bx: 5, by: 1 }),
+      Object.freeze({ name: "background-far", bx: 19, by: 1 }),
+    ]),
+    settings: Object.freeze({
+      radius: 2.5,
+      rotations: HALFTONE_ROTATIONS,
+      scatter: 0,
+      shape: "dot",
+      blendingMode: "linear",
+      blending: 1,
+      greyscale: false,
+    }),
+  }),
+  Object.freeze({
+    id: "halftone-greyscale-off",
+    module: "HalftoneShader",
+    uniform: "greyscale",
+    values: Object.freeze([false, true]),
+    texels: Object.freeze([
+      Object.freeze({ name: "shifted-corner", bx: 2, by: 2 }),
+      Object.freeze({ name: "background-low", bx: 1, by: 1 }),
+      Object.freeze({ name: "background-mid", bx: 5, by: 1 }),
+      Object.freeze({ name: "background-far", bx: 19, by: 1 }),
+    ]),
+    settings: Object.freeze({
+      radius: 2.5,
+      rotations: HALFTONE_ROTATIONS,
+      scatter: 0,
+      shape: "dot",
+      blendingMode: "linear",
+      blending: 1,
+      greyscale: false,
+    }),
+  }),
+  Object.freeze({
+    id: "halftone-greyscale-on",
+    module: "HalftoneShader",
+    uniform: "greyscale",
+    values: Object.freeze([false, true]),
+    texels: Object.freeze([
+      Object.freeze({ name: "shifted-corner", bx: 2, by: 2 }),
+      Object.freeze({ name: "background-low", bx: 1, by: 1 }),
+      Object.freeze({ name: "background-mid", bx: 5, by: 1 }),
+      Object.freeze({ name: "background-far", bx: 19, by: 1 }),
+    ]),
+    settings: Object.freeze({
+      radius: 2.5,
+      rotations: HALFTONE_ROTATIONS,
+      scatter: 0,
+      shape: "dot",
+      blendingMode: "linear",
+      blending: 1,
+      greyscale: true,
+    }),
+  }),
+  Object.freeze({
+    id: "halftone-shape-ellipse",
+    module: "HalftoneShader",
+    uniform: "shape",
+    values: Object.freeze([2, 4]),
+    texels: Object.freeze([
+      Object.freeze({ name: "shifted-corner", bx: 2, by: 2 }),
+      Object.freeze({ name: "background-low", bx: 1, by: 1 }),
+      Object.freeze({ name: "background-mid", bx: 5, by: 1 }),
+      Object.freeze({ name: "background-far", bx: 19, by: 1 }),
+    ]),
+    settings: Object.freeze({
+      radius: 2.5,
+      rotations: HALFTONE_ROTATIONS,
+      scatter: 0,
+      shape: "ellipse",
+      blendingMode: "linear",
+      blending: 1,
+      greyscale: false,
+    }),
+  }),
+  Object.freeze({
+    id: "halftone-shape-square",
+    module: "HalftoneShader",
+    uniform: "shape",
+    values: Object.freeze([2, 4]),
+    texels: Object.freeze([
+      Object.freeze({ name: "shifted-corner", bx: 2, by: 2 }),
+      Object.freeze({ name: "background-low", bx: 1, by: 1 }),
+      Object.freeze({ name: "background-mid", bx: 5, by: 1 }),
+      Object.freeze({ name: "background-far", bx: 19, by: 1 }),
+    ]),
+    settings: Object.freeze({
+      radius: 2.5,
+      rotations: HALFTONE_ROTATIONS,
+      scatter: 0,
+      shape: "square",
+      blendingMode: "linear",
+      blending: 1,
+      greyscale: false,
     }),
   }),
 ]);

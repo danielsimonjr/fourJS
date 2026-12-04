@@ -183,6 +183,17 @@ async function probeHalftone(session, reference) {
   readTarget.texture.dispose();
   readTarget.texture = refColour;
 
+  /** r187 `HalftoneShader`'s `shape` ints, by the page's shape names. */
+  const SHAPE_IDS = { dot: 1, ellipse: 2, line: 3, square: 4, diamond: 5 };
+  /** r187 `HalftoneShader`'s `blendingMode` ints, by the page's mode names. */
+  const BLEND_MODE_IDS = {
+    linear: 1,
+    multiply: 2,
+    add: 3,
+    lighter: 4,
+    darker: 5,
+  };
+
   const rows = [];
   try {
     for (const row of HALFTONE_ROWS) {
@@ -191,13 +202,13 @@ async function probeHalftone(session, reference) {
         source: session.native.color,
         scratch: [scratchA, scratchB],
         target,
-        shape: "dot",
+        shape: settings.shape ?? "dot",
         radius: settings.radius,
         rotations: settings.rotations,
         scatter: settings.scatter,
-        blendMode: "linear",
-        blending: 1,
-        greyscale: false,
+        blendMode: settings.blendingMode ?? "linear",
+        blending: settings.blending ?? 1,
+        greyscale: settings.greyscale ?? false,
       }))
         native.renderEffect(renderPass);
 
@@ -206,6 +217,12 @@ async function probeHalftone(session, reference) {
       pass.uniforms.rotateG.value = settings.rotations[1];
       pass.uniforms.rotateB.value = settings.rotations[2];
       pass.uniforms.scatter.value = settings.scatter;
+      pass.uniforms.shape.value = SHAPE_IDS[settings.shape ?? "dot"];
+      pass.uniforms.blendingMode.value =
+        BLEND_MODE_IDS[settings.blendingMode ?? "linear"];
+      pass.uniforms.blending.value = settings.blending ?? 1;
+      pass.uniforms.greyscale.value = settings.greyscale ?? false;
+      pass.uniforms.disable.value = false;
       pass.render(reference, refTarget, readTarget, 0, false);
 
       const actual = Array.from(
@@ -252,6 +269,10 @@ async function probeHalftone(session, reference) {
           radius: settings.radius,
           rotations: [...settings.rotations],
           scatter: settings.scatter,
+          shape: settings.shape ?? "dot",
+          blendingMode: settings.blendingMode ?? "linear",
+          blending: settings.blending ?? 1,
+          greyscale: settings.greyscale ?? false,
         },
         texels: row.texels.map(({ name, bx, by }) => {
           const offset = 4 * (by * SIZE + bx);
@@ -439,6 +460,41 @@ const ROW_CURRENT_EYE = Object.freeze(EYE);
 
 async function probe(gpu) {
   const session = await createAddonSceneInputs(gpu);
+  /**
+   * The harness's box and sphere, found independently of the new exports: the
+   * mesh whose origin sits at the world origin (the box) and the one at the
+   * sphere centre. The check asserts the exported `box`/`sphere` are these
+   * same objects, so the harness change that exposes them moved nothing.
+   */
+  const findByIdentity = (scene, centre) => {
+    let found = null;
+    const visit = (node) => {
+      if (found) return;
+      const at = node.position;
+      if (at && at.x === centre[0] && at.y === centre[1] && at.z === centre[2])
+        found = node;
+      for (const child of node.children ?? []) visit(child);
+    };
+    for (const child of scene.children) visit(child);
+    return found;
+  };
+  const harnessIdentity = {
+    native: {
+      box:
+        findByIdentity(session.native.scene, [0, 0, 0]) === session.native.box,
+      sphere:
+        findByIdentity(session.native.scene, [0.8, 0.4, 0.2]) ===
+        session.native.sphere,
+    },
+    reference: {
+      box:
+        findByIdentity(session.reference.scene, [0, 0, 0]) ===
+        session.reference.box,
+      sphere:
+        findByIdentity(session.reference.scene, [0.8, 0.4, 0.2]) ===
+        session.reference.sphere,
+    },
+  };
   const reference = new THREE.WebGLRenderer({
     canvas: document.createElement("canvas"),
     antialias: false,
@@ -449,7 +505,7 @@ async function probe(gpu) {
   try {
     const halftone = await probeHalftone(session, reference);
     const velocity = await probeVelocity(session, reference);
-    return { gpu, halftone, velocity };
+    return { gpu, halftone, velocity, harnessIdentity };
   } finally {
     reference.dispose();
     await session.dispose();
