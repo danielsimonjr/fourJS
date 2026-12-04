@@ -547,4 +547,49 @@ describe("Collider §46 layer filtering (#1412a, 2026-12-04)", () => {
     expect(collider.collisionGroups).toBe(32768);
     expect(collider.collisionMask).toBe(32768);
   });
+
+  // --- #1412a challenger pass ------------------------------------------------
+
+  it("re-enabling after a disable re-derives from the node's current layer", () => {
+    const { collider } = colliderOn(0b0100);
+    collider.enableLayerFiltering(0b1111);
+    collider.disableLayerFiltering();
+    // The node moved while filtering was off: the re-enable must read the
+    // layer as it is now, not replay the last derived membership.
+    (collider.host as Group).layers = 0b1000;
+    collider.enableLayerFiltering(0b1111);
+
+    expect(collider.layerFiltering).toBe(true);
+    expect(collider.collisionGroups).toBe(0b1000);
+    expect(collider.collisionMask).toBe(0b1111);
+  });
+
+  it("does not resurrect the pre-enable authored bit sets on disable", () => {
+    const { collider } = colliderOn(0b0100);
+    // Authored before filtering was ever on — the numbers the collider would
+    // fall back to if disable restored a snapshot.
+    collider.collisionGroups = 0b0010;
+    collider.collisionMask = 0b0001;
+    collider.enableLayerFiltering(0b1100);
+    expect(collider.collisionGroups).toBe(0b0100);
+
+    collider.disableLayerFiltering();
+    // The recorded decision: disable keeps the last *derived* values rather
+    // than restoring the pre-enable authoring, because the derived pair is
+    // what the collider was last simulated with.
+    expect(collider.collisionGroups).toBe(0b0100);
+    expect(collider.collisionMask).toBe(0b1100);
+  });
+
+  it("survives an enable/disable/enable cycle without losing the filter", () => {
+    const { collider } = colliderOn(0b0010);
+    collider.enableLayerFiltering(0b0101);
+    collider.disableLayerFiltering();
+    collider.enableLayerFiltering(0b0101);
+
+    expect(collider.layerFiltering).toBe(true);
+    expect(collider.collisionGroups).toBe(0b0010);
+    expect(collider.collisionMask).toBe(0b0101);
+    expect(collider.syncLayerFilter()).toBe(false);
+  });
 });

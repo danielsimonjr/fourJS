@@ -25,11 +25,12 @@
  *    solver-call sequence, byte for byte.
  */
 
-import { isFourError } from "@fourjs/core";
+import { FourError, isFourError } from "@fourjs/core";
 import { Vector3 } from "@fourjs/math";
 import { Group } from "@fourjs/scene";
 import { describe, expect, it, vi } from "vitest";
 
+import type { ColliderDescriptor } from "../src/descriptors.js";
 import type { CollisionEvent, PhysicsWorldInit } from "../src/index.js";
 import {
   ALL_COLLISION_GROUPS,
@@ -38,6 +39,7 @@ import {
   RigidBody,
   type CollisionShape,
 } from "../src/index.js";
+import type { PhysicsColliderHandle } from "../src/types.js";
 import { FakeSolverAdapter, FakeTuningSolverAdapter } from "./fake-adapter.js";
 
 /** Everything `PhysicsWorldInit` carries except the adapter, which is the fake. */
@@ -683,5 +685,89 @@ describe("§46 layer filtering at registration (#1412a, 2026-12-04)", () => {
     const filtered = adapter.callsOf("setColliderFilter");
     expect(filtered).toHaveLength(1);
     expect(filtered[0].args).toEqual([false, 0b0100, 0b0011]);
+  });
+
+  // --- #1412a challenger pass ------------------------------------------------
+
+  it("does not re-derive a moved node's filter without a refreshCollider call", async () => {
+    const { adapter, world } = await readyWorld({
+      adapter: new FakeTuningSolverAdapter(),
+    });
+    const node = bodyNode();
+    node.layers = 0b0001;
+    const collider = node.getComponent(Collider)!;
+    collider.enableLayerFiltering(0b0011);
+    world.addBody(node);
+
+    // The documented contract: the world cannot observe a plain field write,
+    // so moving the node's layer reaches the solver only through
+    // refreshCollider. Nothing re-derives on its own during a step.
+    adapter.clearCalls();
+    node.layers = 0b0100;
+    world.step(1 / 60);
+
+    expect(adapter.callsOf("setColliderFilter")).toHaveLength(0);
+    expect(collider.collisionGroups).toBe(0b0001);
+  });
+});
+
+/**
+ * A solver that refuses a collider descriptor whose membership half exceeds
+ * Rapier's 16 bits — what `@fourjs/physics-rapier`'s `packGroupHalf` does.
+ *
+ * The structural double accepts every 32-bit mask, so without this override
+ * the world's behaviour when a *solver* rejects a descriptor mid-registration
+ * is unobservable.
+ */
+class RefusingColliderAdapter extends FakeTuningSolverAdapter {
+  override createCollider(desc: ColliderDescriptor): PhysicsColliderHandle {
+    const groups = desc.collisionGroups ?? ALL_COLLISION_GROUPS;
+    if (groups !== ALL_COLLISION_GROUPS && groups > 0xffff) {
+      throw new FourError(
+        "INVALID_APPLICATION_STATE",
+        `Rapier packs collision groups into 16 bits; got ${String(groups)} (§24, §37).`,
+        { context: { field: "collisionGroups", value: groups } },
+      );
+    }
+    return super.createCollider(desc);
+  }
+}
+
+describe("#1412a challenger — a refused collider leaves no half-built body (§85)", () => {
+  it("destroys the solver body it already created when a collider is refused", async () => {
+    const { adapter, world } = await readyWorld({
+      adapter: new RefusingColliderAdapter(),
+    });
+    const node = bodyNode();
+    // Layer 16's bit: legal for §46's 32-bit registry, refused by Rapier's
+    // 16-bit half once layer filtering derives it into `collisionGroups`.
+    node.layers = 1 << 16;
+    const collider = node.getComponent(Collider)!;
+    collider.enableLayerFiltering();
+
+    let caught: unknown;
+    try {
+      world.addBody(node);
+    } catch (error) {
+      caught = error;
+    }
+    expect(isFourError(caught)).toBe(true);
+
+    // addBody's own contract (§85, stated in its doc comment): "Validate
+    // everything before the adapter is touched, so a rejected registration
+    // leaves no half-built body in the solver." The body was created before
+    // the collider was, so honouring the contract means destroying it when
+    // the collider is refused.
+    expect(adapter.bodies.size).toBe(0);
+    expect(adapter.colliders.size).toBe(0);
+
+    // And a retry must not stack a second solver body onto the leaked one.
+    // Disabling keeps the last derived values (the recorded decision), so the
+    // author resets the pair by hand before re-registering.
+    collider.disableLayerFiltering();
+    collider.collisionGroups = ALL_COLLISION_GROUPS;
+    collider.collisionMask = ALL_COLLISION_GROUPS;
+    expect(() => world.addBody(node)).not.toThrow();
+    expect(adapter.bodies.size).toBe(1);
   });
 });

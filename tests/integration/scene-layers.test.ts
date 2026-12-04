@@ -64,7 +64,11 @@ import {
   RigidBody,
   type CollisionEvent,
 } from "@fourjs/physics";
-import { Rapier2dAdapter, packInteractionGroups } from "@fourjs/physics-rapier";
+import {
+  Rapier2dAdapter,
+  Rapier3dAdapter,
+  packInteractionGroups,
+} from "@fourjs/physics-rapier";
 import {
   ALL_LAYERS,
   DEFAULT_LAYER_MASK,
@@ -773,5 +777,217 @@ describe("R-38/#1412a — named layers drive §24 collision filtering", () => {
     expect(layerMask("layer-collision-overflow")).not.toBe(
       layerMask("layer-collision-high"),
     );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// #1412a challenger pass (2026-12-04): cases the builder's own suite left
+// unproven. Each one is load-bearing against a specific way the feature could
+// be wrong and still pass the suite above.
+// ---------------------------------------------------------------------------
+
+describe("R-38/#1412a — §24's filter rule is mutual, on a real solver", () => {
+  /**
+   * The layer world, but the floor keeps an **authored** mask that accepts
+   * only the default layer, with filtering off. Rapier's contact rule needs
+   * *both* halves — `(a.groups & b.mask) !== 0 && (b.groups & a.mask) !== 0` —
+   * so this floor rejects every ball whose membership bit it does not name,
+   * no matter what the ball's own filter says.
+   */
+  async function openRejectingFloorWorld(): Promise<PhysicsWorld> {
+    const world = new PhysicsWorld({
+      dimension: "2d",
+      adapter: new Rapier2dAdapter(),
+    });
+    await world.initialize();
+
+    const floor = new Group();
+    floor.transform.position.set(0, -0.5, 0);
+    floor.layers = layerMask(DEFAULT_LAYER_NAME);
+    floor.addComponent(new RigidBody({ type: "static" }));
+    floor.addComponent(
+      new Collider({
+        shape: { type: "rectangle", halfExtents: new Vector2(10, 0.5) },
+        collisionGroups: layerMask(DEFAULT_LAYER_NAME),
+        collisionMask: layerMask(DEFAULT_LAYER_NAME),
+      }),
+    );
+    world.addBody(floor);
+    return world;
+  }
+
+  it("keeps the bodies apart when only one side accepts (A accepts B, B rejects A)", async () => {
+    const world = await openRejectingFloorWorld();
+    // The ball accepts the floor's layer AND its own, so the ball's half of
+    // the rule passes; the floor's authored mask rejects the ball's layer, so
+    // the floor's half fails. The pair must be removed — a filter that only
+    // consulted the accepting side would catch the ball here.
+    const ball = dropLayerBall(
+      world,
+      "one-way",
+      "layer-collision-alpha",
+      ["layer-collision-alpha", DEFAULT_LAYER_NAME],
+      0,
+    );
+
+    expect(countCollisions(world, ball.node, 120)).toBe(0);
+    expect(ball.node.transform.position.y).toBeLessThan(-2);
+    // The ball's own derived pair is still the documented one: its membership
+    // and its authored filter, untouched by the other side's rejection.
+    expect(ball.collider.collisionGroups).toBe(
+      layerMask("layer-collision-alpha"),
+    );
+    expect(ball.collider.collisionMask).toBe(
+      layerMask("layer-collision-alpha", DEFAULT_LAYER_NAME),
+    );
+  });
+
+  it("collides with nothing at all when the filter is the empty mask", async () => {
+    const world = await openLayerWorld();
+    // `layerMask()` of no names is `0`: the collider is parked out of every
+    // interaction, including its own layer and the floor's.
+    const ball = dropLayerBall(world, "parked", "layer-collision-alpha", [], 0);
+
+    expect(ball.collider.collisionMask).toBe(0);
+    expect(countCollisions(world, ball.node, 120)).toBe(0);
+    expect(ball.node.transform.position.y).toBeLessThan(-2);
+  });
+});
+
+describe("R-38/#1412a — named layers drive §24 filtering in 3D too", () => {
+  /**
+   * The 3D twin of `openLayerWorld`: a box floor whose top face is at y = 0,
+   * on the default layer, accepting every layer.
+   */
+  async function open3dLayerWorld(): Promise<PhysicsWorld> {
+    const world = new PhysicsWorld({
+      dimension: "3d",
+      adapter: new Rapier3dAdapter(),
+    });
+    await world.initialize();
+
+    const floor = new Group();
+    floor.transform.position.set(0, -0.5, 0);
+    floor.layers = layerMask(DEFAULT_LAYER_NAME);
+    floor.addComponent(new RigidBody({ type: "static" }));
+    floor.addComponent(
+      new Collider({
+        shape: { type: "box", halfExtents: new Vector3(10, 0.5, 10) },
+        collisionGroups: layerMask(DEFAULT_LAYER_NAME),
+        collisionMask: ALL_LAYERS,
+      }),
+    );
+    world.addBody(floor);
+    return world;
+  }
+
+  /** `dropLayerBall`'s 3D twin: a sphere instead of a circle. */
+  function drop3dLayerBall(
+    world: PhysicsWorld,
+    name: string,
+    layer: string,
+    accepts: readonly string[],
+    x: number,
+  ): { node: Group; collider: Collider } {
+    const node = new Group();
+    node.name = name;
+    node.transform.position.set(x, 3, 0);
+    node.transformAuthority = "physics";
+    node.layers = layerMask(layer);
+    node.addComponent(new RigidBody({ type: "dynamic" }));
+    const collider = node.addComponent(
+      new Collider({ shape: { type: "sphere", radius: 0.3 } }),
+    );
+    collider.enableLayerFiltering(layerMask(...accepts));
+    world.addBody(node);
+    return { node, collider };
+  }
+
+  it("collides exactly once when the membership and filter bits overlap (3D)", async () => {
+    const world = await open3dLayerWorld();
+    const ball = drop3dLayerBall(
+      world,
+      "overlapping-3d",
+      "layer-collision-alpha",
+      ["layer-collision-alpha", DEFAULT_LAYER_NAME],
+      0,
+    );
+
+    expect(countCollisions(world, ball.node, 90)).toBe(1);
+    // Resting on the floor, not through it — the derived pair reached the
+    // Rapier 3D packer, not just the 2D one.
+    expect(ball.node.transform.position.y).toBeGreaterThan(0.25);
+    expect(ball.node.transform.position.y).toBeLessThan(0.35);
+    expect(ball.collider.collisionGroups).toBe(
+      layerMask("layer-collision-alpha"),
+    );
+  });
+
+  it("falls through on disjoint bits (3D)", async () => {
+    const world = await open3dLayerWorld();
+    const ball = drop3dLayerBall(
+      world,
+      "disjoint-3d",
+      "layer-collision-beta",
+      ["layer-collision-beta"],
+      0,
+    );
+
+    expect(countCollisions(world, ball.node, 120)).toBe(0);
+    expect(ball.node.transform.position.y).toBeLessThan(-2);
+    expect(ball.collider.collisionGroups).toBe(
+      layerMask("layer-collision-beta"),
+    );
+  });
+});
+
+describe("R-38/#1412a — a body on layer 16 is refused at registration", () => {
+  it("throws the packer's refusal through world.addBody, and the world stays usable", async () => {
+    const world = await openLayerWorld();
+    // `alpha` first, so it takes a low index the Rapier half can carry; the
+    // fillers then push the registry to index 15, and the next name lands at
+    // index 16 — the first bit Rapier's 16-bit membership half cannot carry.
+    defineLayer("layer-collision-alpha");
+    while (layerNames().length < 16) {
+      defineLayer(`layer-filler-${String(layerNames().length)}`);
+    }
+    expect(defineLayer("layer-collision-overflow")).toBe(16);
+
+    const node = new Group();
+    node.layers = layerMask("layer-collision-overflow");
+    node.addComponent(new RigidBody({ type: "dynamic" }));
+    const collider = node.addComponent(
+      new Collider({ shape: { type: "circle", radius: 0.3 } }),
+    );
+    // Accept every layer: the refusal must come from the *membership* half.
+    collider.enableLayerFiltering();
+
+    let caught: unknown;
+    try {
+      world.addBody(node);
+    } catch (error) {
+      caught = error;
+    }
+    // §46's registry accepts the mask (32 bits), so the refusal surfaces at
+    // the solver boundary, as the §24 conversion the value cannot survive.
+    expect(isFourError(caught)).toBe(true);
+    const error = caught as Error & { code: string };
+    expect(error.code).toBe("INVALID_APPLICATION_STATE");
+    expect(error.message).toContain(
+      "collisionGroups must be an integer in [0, 65535]",
+    );
+    expect(error.message).toContain("got 65536");
+
+    // The refusal left the world usable: the floor was registered before the
+    // throw, and a later ball on a representable layer still lands on it.
+    const ball = dropLayerBall(
+      world,
+      "after",
+      "layer-collision-alpha",
+      ["layer-collision-alpha", DEFAULT_LAYER_NAME],
+      0,
+    );
+    expect(countCollisions(world, ball.node, 90)).toBe(1);
+    expect(ball.node.transform.position.y).toBeGreaterThan(0.25);
   });
 });
