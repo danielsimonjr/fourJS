@@ -20,6 +20,36 @@ readable; never delete the pointer itself.
   0.1 vs 2 so the distance-break clamp is observable. Ledger stays
   **815 of 819**. Do not write `Closes #1409`.
 
+- 2026-12-04 — **#1408c TGA comparison (Part of #1408, ledger delta 0).** r187
+  `TGALoader.parse` returns RGBA8 `data` indexed `(y * width + x) * 4` with
+  `y = 0` the **top** image row, plus `flipY: true`, `generateMipmaps: true`
+  and `minFilter: LinearMipmapLinearFilter` (1008); it performs no flip itself.
+  fourJS `TextureAsset` stores row 0 at the bottom (§7a) and attaches no
+  sampler unless asked, so the fixture reads fourJS by
+  `height - 1 - y` and a `flipY: false` read reproduces r187's bytes exactly.
+  Comparing the two buffers index-for-index inverts any image taller than one
+  texel — the mutation (read `row = y`) fails 7 of 22 tests (6 of the
+  original 17). Six r187 decode behaviours are **not** copied: (1) `tgaGetImageData16bits` writes
+  `(color & 0x7C00) >> 7`, `(color & 0x03E0) >> 2`, `(color & 0x001F) << 3`,
+  which shifts a 5-bit channel left three places without replicating its high
+  bits, so **every** channel stops at 248 and levels 249–255 are unreachable
+  (fourJS uses `(five << 3) | (five >> 2)` and reaches 255), and its alpha
+  `(color & 0x8000) ? 0 : 255` inverts TGA's opaque attribute bit; (2) `getTgaRGBA` switches on `header.pixel_size` before `use_pal`, so a
+  16-bit indexed file is decoded as a packed 5-5-5 colour instead of a palette
+  lookup; (3) `tgaParse`'s raw branch takes
+  `data.subarray(offset, offset += pixel_total)` unchecked, so a short payload
+  reads `undefined` and stores 0/255; (4) an out-of-range palette index reads
+  past the colour map and stores 0 (opaque black); (5) the descriptor's
+  interleaved bits (`0xC0`) are ignored and the file is read as sequential.
+  fourJS refuses (3), (4) and (5) and documents 15-bit colour (which r187
+  rejects in `tgaCheckHeader`, only 8/16/24/32 allowed) as an accepted native
+  extension. (6) `tgaCheckHeader`'s indexed branch refuses any colour map
+  that is not exactly 24 bits or is longer than 256 entries; fourJS sizes each
+  entry by its declared depth, so a 32-bit BGRA entry keeps its alpha, and
+  bounds the index by the declared count, so a 300-entry map resolves. An RLE
+  repeat packet that overruns the declared pixel count is refused on both
+  sides; r187's unguarded `pixel_data.set` throws a TypedArray range error
+  while fourJS reports `Invalid TGA pixel packet`. Bound stays **815 of 819** (526 + 289).
 - 2026-12-04 — #1404 (volume node materials, ledger delta 0). The native
   scalar-volume pass marches its emission–absorption mode over the
   **camera-to-exit ray**, not the near-plane clip origin: the packed uniform
