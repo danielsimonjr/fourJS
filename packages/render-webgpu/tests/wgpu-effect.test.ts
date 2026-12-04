@@ -83,7 +83,9 @@ describe("effectShaderSource", () => {
     expect(copy).not.toBe(grade);
     expect(grade).not.toBe(output);
     expect(effectShaderSource("fxaa-r187")).toContain("0.3, 0.59, 0.11");
-    expect(effectShaderSource("fxaa-r187")).not.toBe(effectShaderSource("fxaa"));
+    expect(effectShaderSource("fxaa-r187")).not.toBe(
+      effectShaderSource("fxaa"),
+    );
     expect(grade).toContain(EFFECT_UNIFORM_WGSL);
     expect(copy).not.toContain("EffectUniforms");
     expect(output).not.toContain("EffectUniforms");
