@@ -24,6 +24,7 @@ declare module "opentype.js/dist/opentype.mjs" {
   export interface OpenTypeFont {
     unitsPerEm: number;
     ascender: number;
+    descender: number;
     glyphs: {
       length: number;
       get(index: number): {
@@ -32,6 +33,7 @@ declare module "opentype.js/dist/opentype.mjs" {
         path: { commands: OpenTypePathCommand[] };
       };
     };
+    charToGlyphIndex(char: string): number;
     tables: {
       head: {
         xMin: number;

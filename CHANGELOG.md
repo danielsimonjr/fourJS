@@ -8,6 +8,30 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-04 — fonts rasterize into the multi-channel distance-field atlas (#1410b)
+
+- `packages/text/src/opentype.ts` gains `createOpenTypeMsdfAtlas`: a bounded
+  TrueType and OpenType/CFF decode that flattens each requested glyph's
+  outline to fixed-count polylines and fills every texel of its cell with the
+  exact signed distance distributed over three channels whose median
+  reconstructs it, packed on a power-of-two grid the existing `Text` and
+  `SdfTextMaterial` (`channels: "rgb"`) draw directly. The decode refuses
+  oversized fonts with the existing `FourError` `UNTRUSTED_INPUT_REJECTED`,
+  bounds-checks the SFNT table directory before the vendor parser walks it,
+  and wraps parser failures in the same code (§96); application options and
+  atlas size limits are refused with `RangeError`. `parseOpenTypeTypeface`
+  now routes through the same bounded decode, and `openTypeGlyphOutline`
+  reads one character's raw outline back for oracles.
+- New fixtures `tests/browser/fixtures/opentype-sdf-page.mjs`, its oracle and
+  check, and both Playwright specs: the generated atlas of the repo's
+  noto-geometry.ttf `B` is measured texel for texel against an independent
+  outline oracle, and the rendered glyph is held to the oracle's exact
+  scanline-integrated coverage on WebGL2 and WebGPU, including byte-exact
+  clamped regions, the pinned right-angle corner sentinels, and the
+  straight-edge reconstruction strip a mean combine provably fails. Package
+  checks live in `packages/text/tests/opentype-sdf.test.mjs`. Ledger delta 0
+  (no r187 text SDF export); the documented lower bound stays at 815 of 819.
+
 ### 2026-12-04 — SSR and FXAA compared on the shared scene inputs (#1409e-5)
 
 - New `tests/browser/fixtures/addon-scene-trace-page.mjs` and its oracle,

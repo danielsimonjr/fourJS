@@ -148,8 +148,12 @@ export interface GlyphAtlas {
   /** The cell drawn for characters absent from {@link GlyphAtlas.glyphs}. */
   readonly fallback: GlyphAtlasEntry;
 
-  /** The font this atlas was built from. */
-  readonly font: BitmapFont;
+  /**
+   * The font this atlas was built from. An atlas generated from vector font
+   * outlines (`createOpenTypeMsdfAtlas`) has no `BitmapFont` source and leaves
+   * this undefined.
+   */
+  readonly font?: BitmapFont;
 
   /** Cell width in texels — copied from the font so layout needs only the atlas. */
   readonly cellWidth: number;

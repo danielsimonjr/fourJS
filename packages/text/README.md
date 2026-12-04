@@ -45,8 +45,59 @@ compositing, including destination alpha. Share the texture and material among
 labels, and dispose them when their owner finishes. The default bitmap path
 continues to use `buildGlyphAtlas()` and an `UnlitMaterial`.
 
-MSDF rendering, automatic mixed-direction paragraph resolution, rich spans
-and layout along a baseline path remain open.
+Automatic mixed-direction paragraph resolution, rich spans and layout along a
+baseline path remain open.
+
+### Font-to-distance-field atlases
+
+`createOpenTypeMsdfAtlas(bytes, options)` from `fourJS/text/opentype` closes the
+gap between the two sections above: it rasterizes a TrueType or OpenType/CFF
+font into the multi-channel atlas `createMsdfGlyphAtlas` encodes, so the
+application passes font bytes instead of a distance field. Pass the result's
+`channels: "rgb"` material the `SdfTextMaterial` MSDF path draws.
+
+```ts
+import { createOpenTypeMsdfAtlas } from "fourJS/text/opentype";
+import { Text } from "fourJS/text/node";
+import { SdfTextMaterial } from "fourJS/text/sdf";
+import { Texture } from "fourJS/render";
+
+const atlas = createOpenTypeMsdfAtlas(fontBytes, {
+  characters: "Elevation 42",
+  pixelsPerEm: 32,
+  distanceRange: 4,
+});
+const texture = new Texture({
+  ...atlas,
+  filter: "linear",
+  colorSpace: "linear",
+});
+const ink = new SdfTextMaterial(texture, { channels: "rgb" });
+const label = new Text(atlas, ink, { text: "Elevation 42", size: 0.5 });
+```
+
+Each packed glyph's outline flattens to fixed-count polylines and every texel
+centre of its cell stores the exact signed distance to that outline distributed
+over the three channels, whose median reconstructs the exact field — corners
+the renderer samples stay corners. Cells sit on a power-of-two grid, bottom row
+first (§7a); a glyph's baseline sits `descent` texels above its cell floor and
+keeps its pen-relative bearings, because `layoutText` quads sample the whole
+cell. The atlas packs one filled fallback box after the requested characters,
+drawn for every character the font does not map (§56's visible-missing-glyph
+rule); a mapped glyph without an outline (the space) packs as a blank cell that
+advances the pen, and is keyed in `glyphsById` by its font glyph index for
+shaped runs.
+
+Font bytes are untrusted input (§96): the shared `maximumFontBytes` limit
+(default 16 MiB) fires with the existing `FourError`
+`UNTRUSTED_INPUT_REJECTED`, a bounded SFNT directory walk refuses truncated
+headers, oversized table counts and tables lying outside the file, and anything
+the vendor parser itself refuses surfaces as the same code. Application-side
+options (`pixelsPerEm`, `distanceRange`, `padding`, character count, atlas side
+and area) are validated and refused with `RangeError` before any allocation.
+TTC, WOFF and WOFF2 need application-side conversion, as in the shaping entry
+point. `openTypeGlyphOutline(bytes, char)` reads one character's raw outline
+commands back for oracles and diagnostics.
 
 Unit tests are colocated in `tests/` per §92.
 
