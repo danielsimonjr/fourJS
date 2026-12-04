@@ -76,9 +76,11 @@ const label = (row: Row, texel: TexelRow) =>
  * 6. the two engines' harness **colour images agree byte for byte** (the dof2
  *    page's gate), since each side filters its own colour render;
  * 7. the **clear-depth corner** pins each engine's background arm — `vec4(1)`
- *    for `SSAOShader` on both sides, r187's discard versus fourJS's source
- *    passthrough for `PoissonDenoiseShader` — and the SSAO rows' kernel
- *    samples re-derive the schedule's promised 1e-4 threshold margin.
+ *    for `SSAOShader` on both sides; `PoissonDenoiseShader` **discards** on
+ *    both sides so the cleared destination (the harness clear colour) survives
+ *    — and the SSAO rows' kernel samples re-derive the schedule's promised
+ *    1e-4 threshold margin. SSAO's whole-image fourJS-vs-r187 walk skips only
+ *    texels whose harness depth is the clear value.
  */
 export function registerAddonSceneSsaoTest(): void {
   test("SSAO and Poisson denoise match r187 per uniform on the scene-input harness", async ({
@@ -154,12 +156,9 @@ export function registerAddonSceneSsaoTest(): void {
 
         // The clear-depth corner pins each engine's background arm, which the
         // gate list excludes. `SSAOShader` writes exactly `vec4(1)` there on
-        // both engines. `PoissonDenoiseShader` **discards** on the r187 side —
-        // the cleared destination survives, so the reference holds the
-        // half-float clear colour — while fourJS's pass writes the source
-        // texel, the RGBA8-quantised clear colour. Both behaviours are pinned,
-        // not averaged away: the measured one-RGBA8-step difference between
-        // discard and passthrough is the module's own semantics.
+        // both engines. `PoissonDenoiseShader` discards on both engines —
+        // r187's `if (depth == 1. || dot(n,n) == 0.) discard` and fourJS
+        // `output.coverage` — so the destination clear colour survives.
         const clear = row.clearTexel;
         if (row.module === "SSAOShader")
           for (const side of SIDES)
@@ -167,24 +166,20 @@ export function registerAddonSceneSsaoTest(): void {
               1, 1, 1, 1,
             ]);
         else {
-          expect(
-            clear.actual,
-            `${row.id} clear-depth passthrough (fourJS)`,
-          ).toEqual([
-            halfFloatOf(Math.round(CLEAR[0] * 255) / 255),
-            halfFloatOf(Math.round(CLEAR[1] * 255) / 255),
-            halfFloatOf(Math.round(CLEAR[2] * 255) / 255),
-            1,
-          ]);
-          expect(
-            clear.reference,
-            `${row.id} clear-depth discard (r187)`,
-          ).toEqual([
+          const discarded = [
             halfFloatOf(CLEAR[0]),
             halfFloatOf(CLEAR[1]),
             halfFloatOf(CLEAR[2]),
             1,
-          ]);
+          ];
+          expect(
+            clear.actual,
+            `${row.id} clear-depth discard (fourJS destination)`,
+          ).toEqual(discarded);
+          expect(
+            clear.reference,
+            `${row.id} clear-depth discard (r187 destination)`,
+          ).toEqual(discarded);
         }
 
         // SSAO writes one scalar into all three channels; Poisson keeps the
@@ -278,10 +273,35 @@ export function registerAddonSceneSsaoTest(): void {
         expect(frame.reference.length, `${row.id} frame reference length`).toBe(
           4 * SIZE * SIZE,
         );
+        expect(
+          result.images.depth[0],
+          `${row.id}: excluded corner (0,0) is clear-depth`,
+        ).toBeCloseTo(1, 5);
+        for (const texel of TEXELS)
+          expect(
+            Math.abs(result.images.depth[texel.by * SIZE + texel.bx] - 1),
+            `${row.id} gate ${texel.name} is not clear-depth`,
+          ).toBeGreaterThan(1e-3);
+        const occupiedKeys = new Set<string>();
+        let skipped = 0;
         for (let by = 0; by < SIZE; by++)
           for (let bx = 0; bx < SIZE; bx++) {
-            if (bx === 0 && by === 0) continue;
+            const depth = result.images.depth[by * SIZE + bx];
+            if (Math.abs(depth - 1) <= 1e-5) {
+              skipped += 1;
+              continue;
+            }
             const offset = 4 * (by * SIZE + bx);
+            occupiedKeys.add(
+              `${frame.actual[offset].toFixed(5)},${frame.actual[offset + 1].toFixed(5)},${frame.actual[offset + 2].toFixed(5)}`,
+            );
+            for (const side of SIDES) {
+              const pixel = frame[side];
+              expect(
+                [pixel[offset], pixel[offset + 1], pixel[offset + 2]],
+                `${row.id} frame (${String(bx)},${String(by)}) off the clear (${side})`,
+              ).not.toEqual([CLEAR[0], CLEAR[1], CLEAR[2]]);
+            }
             for (let channel = 0; channel < 3; channel++) {
               const ref = frame.reference[offset + channel];
               const delta = Math.abs(frame.actual[offset + channel] - ref);
@@ -291,6 +311,15 @@ export function registerAddonSceneSsaoTest(): void {
               ).toBeLessThanOrEqual(engineTolerance(ref));
             }
           }
+        expect(
+          skipped,
+          `${row.id}: skipped texels are the clear-depth region, not the whole frame`,
+        ).toBeGreaterThan(0);
+        expect(skipped).toBeLessThan(SIZE * SIZE);
+        expect(
+          occupiedKeys.size,
+          `${row.id} SSAO frame varies off the clear-depth region`,
+        ).toBeGreaterThan(1);
       }
     }
     console.log(
@@ -330,6 +359,35 @@ export function registerAddonSceneSsaoTest(): void {
               moved,
               `${list[a].id} and ${list[b].id} differ (${side}) for ${key}`,
             ).toBe(true);
+            if (list[a].module === "SSAOShader") {
+              const left = list[a].frame;
+              const right = list[b].frame;
+              if (left === undefined || right === undefined)
+                throw new Error(`${key}: SSAO pair is missing a whole frame`);
+              let frameMoved = false;
+              for (let by = 0; by < SIZE && !frameMoved; by++)
+                for (let bx = 0; bx < SIZE; bx++) {
+                  if (Math.abs(result.images.depth[by * SIZE + bx] - 1) <= 1e-5)
+                    continue;
+                  const offset = 4 * (by * SIZE + bx);
+                  if (
+                    [0, 1, 2].some(
+                      (channel) =>
+                        Math.abs(
+                          left[side][offset + channel] -
+                            right[side][offset + channel],
+                        ) > 1e-4,
+                    )
+                  ) {
+                    frameMoved = true;
+                    break;
+                  }
+                }
+              expect(
+                frameMoved,
+                `${list[a].id} and ${list[b].id} whole-image SSAO differs (${side}) for ${key}`,
+              ).toBe(true);
+            }
           }
 
     // The sampled texels are exactly the harness's object gates, in order.

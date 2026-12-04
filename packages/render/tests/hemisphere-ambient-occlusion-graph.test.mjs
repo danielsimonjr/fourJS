@@ -125,8 +125,10 @@ it("scales the occlusion loop with the kernel length", () => {
 it("evaluates the graph body against the renderer-free SSAO oracle", () => {
   const row = ROWS.find((entry) => entry.id === "ssao-radius-small");
   if (row === undefined) throw new Error("missing ssao-radius-small");
+  // box-top: the schedule's kernelRadius pair changes the occlusion count
+  // here, so doubling the graph's radius multiply fails this test.
   const bx = 16;
-  const by = 12;
+  const by = 15;
   const oracle = ssaoExpected(bx, by, row.settings);
   if (oracle === null) throw new Error("oracle discarded gate texel");
 

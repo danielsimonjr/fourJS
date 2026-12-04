@@ -81,9 +81,9 @@ import {
 /**
  * The texels every row samples: the harness's object gates, all of which
  * #1409e-0 already matched on both engines. The background gate `(0, 0)` is
- * excluded: `SSAOShader` writes `vec4(1.0)` there and `PoissonDenoiseShader`
- * discards, so sampling it would not be a comparison of either shader's
- * arithmetic.
+ * excluded from the arithmetic rows: `SSAOShader` writes `vec4(1.0)` there and
+ * `PoissonDenoiseShader` discards (fourJS via `ShaderGraph.coverage`), so that
+ * texel pins the background arm rather than the gather.
  */
 export const TEXELS = [...GATES, ...OCCLUSION_GATES].filter(
   (gate) => gate.name !== "background",

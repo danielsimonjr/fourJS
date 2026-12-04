@@ -443,8 +443,8 @@ async function probe(gpu) {
         }),
         // The clear-depth corner texel (0, 0), which the gate list excludes:
         // `SSAOShader` takes its `vec4(1.0)` arm there and
-        // `PoissonDenoiseShader` discards, so the pair pins each engine's
-        // clear-depth behaviour rather than the shaders' arithmetic.
+        // `PoissonDenoiseShader` discards on both engines (fourJS coverage),
+        // so the pair pins destination-preserve rather than the gather.
         clearTexel: {
           actual: actual.slice(0, 4),
           reference: expected.slice(0, 4),

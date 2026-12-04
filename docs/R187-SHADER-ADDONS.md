@@ -101,12 +101,12 @@ varies nothing and is documented rather than drawn.
 `tests/browser/fixtures/addon-scene-ssao-expected.mjs` compares `SSAOShader` and
 `PoissonDenoiseShader` per uniform on the shared 32×32 scene-input harness on
 both projects. Both engines read the same half-float depth and normal copies; SSAO
-is bit-exact over the whole frame as well as at the object gates. **Deliberate
-divergence:** r187 `PoissonDenoiseShader` **discards** at clear-depth texels so
-the cleared destination survives, while fourJS `createPoissonDenoisePass` writes
-the source colour there (RGBA8-quantised on the harness clear). The check pins
-that one-step difference at `(0, 0)` rather than treating it as a shader
-arithmetic defect.
+is bit-exact over the whole frame as well as at the object gates, skipping only
+texels whose harness depth is the clear value. `PoissonDenoiseShader` **discards**
+at clear-depth (or zero packed-normal) texels so the destination survives;
+fourJS `createPoissonDenoisePass` now emits the same discard through
+`ShaderGraph.coverage`. The check pins that shared destination-preserve arm at
+`(0, 0)`.
 
 The remaining seventeen modules — `BokehShader`, `BokehShader2`,
 `DepthLimitedBlurShader`, `DOFMipMapShader`, `FXAAShader`, `GTAOShader`,

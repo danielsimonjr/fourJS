@@ -19,6 +19,7 @@ it("binds a standalone signal, depth and normal guides and follows camera and ta
   expect(first.source).toBe(source.colorTexture);
   if (first.effect.kind !== "graph") throw Error("Expected graph");
   expect(first.effect.sourceDepth).toBe(true);
+  expect(Number.isInteger(first.effect.graph.coverage)).toBe(true);
   expect(first.effect.uniforms!.texel).toEqual([1 / 16, 1 / 8]);
   const before = first.effect.uniforms!.inverse;
   camera.zoom = 2;
