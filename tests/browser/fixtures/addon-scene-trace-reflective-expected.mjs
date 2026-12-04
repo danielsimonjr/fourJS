@@ -56,6 +56,59 @@ export const REFLECTIVE_EYE = [1.65, 0.85, 1.96];
 /** The second camera's target, in world space. */
 export const REFLECTIVE_TARGET = [0, 0.3, 0.1];
 
+/**
+ * The same largest-component quaternion `cameraPose()` uses, built from
+ * {@link reflectiveBasis}. Callers write these numbers onto both engines;
+ * they must not call `lookAt`.
+ *
+ * @param {number[]} [eye]
+ * @param {number[]} [target]
+ * @returns {{ position: number[], quaternion: number[] }}
+ */
+export function reflectiveCameraPose(
+  eye = REFLECTIVE_EYE,
+  target = REFLECTIVE_TARGET,
+) {
+  const { x, y, z } = reflectiveBasis(eye, target);
+  const m = [
+    [x[0], y[0], z[0]],
+    [x[1], y[1], z[1]],
+    [x[2], y[2], z[2]],
+  ];
+  const trace = m[0][0] + m[1][1] + m[2][2];
+  let qw, qx, qy, qz;
+  if (trace > 0) {
+    const s = Math.sqrt(trace + 1) * 2;
+    qw = 0.25 * s;
+    qx = (m[2][1] - m[1][2]) / s;
+    qy = (m[0][2] - m[2][0]) / s;
+    qz = (m[1][0] - m[0][1]) / s;
+  } else if (m[0][0] > m[1][1] && m[0][0] > m[2][2]) {
+    const s = Math.sqrt(1 + m[0][0] - m[1][1] - m[2][2]) * 2;
+    qw = (m[2][1] - m[1][2]) / s;
+    qx = 0.25 * s;
+    qy = (m[0][1] + m[1][0]) / s;
+    qz = (m[0][2] + m[2][0]) / s;
+  } else if (m[1][1] > m[2][2]) {
+    const s = Math.sqrt(1 + m[1][1] - m[0][0] - m[2][2]) * 2;
+    qw = (m[0][2] - m[2][0]) / s;
+    qx = (m[0][1] + m[1][0]) / s;
+    qy = 0.25 * s;
+    qz = (m[1][2] + m[2][1]) / s;
+  } else {
+    const s = Math.sqrt(1 + m[2][2] - m[0][0] - m[1][1]) * 2;
+    qw = (m[1][0] - m[0][1]) / s;
+    qx = (m[0][2] + m[2][0]) / s;
+    qy = (m[1][2] + m[2][1]) / s;
+    qz = 0.25 * s;
+  }
+  const length = Math.hypot(qx, qy, qz, qw);
+  return {
+    position: [...eye],
+    quaternion: [qx / length, qy / length, qz / length, qw / length],
+  };
+}
+
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [

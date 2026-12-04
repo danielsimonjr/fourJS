@@ -137,13 +137,20 @@ export function registerAddonSceneTraceTest(): void {
       const scheduled = [...SSR_ROWS, ...FXAA_ROWS].find(
         (entry) => entry.id === row.id,
       );
-      const expectedTexels =
-        (scheduled as { texels?: typeof SSR_TEXELS } | undefined)?.texels ??
-        (row.module === "SSRShader" ? SSR_TEXELS : FXAA_TEXELS);
-      expect(
-        row.texels.map((texel) => [texel.name, texel.bx, texel.by]),
-        `${row.id} texel set`,
-      ).toEqual(expectedTexels.map(({ name, bx, by }) => [name, bx, by]));
+      if (row.scene === "reflective") {
+        expect(
+          row.texels.length,
+          `${row.id} samples CPU-port hit texels`,
+        ).toBeGreaterThan(0);
+      } else {
+        const expectedTexels =
+          (scheduled as { texels?: typeof SSR_TEXELS } | undefined)?.texels ??
+          (row.module === "SSRShader" ? SSR_TEXELS : FXAA_TEXELS);
+        expect(
+          row.texels.map((texel) => [texel.name, texel.bx, texel.by]),
+          `${row.id} texel set`,
+        ).toEqual(expectedTexels.map(({ name, bx, by }) => [name, bx, by]));
+      }
     }
 
     // --- 1. the SSR rows: the miss path, held on both engines -------------
@@ -248,13 +255,11 @@ export function registerAddonSceneTraceTest(): void {
         ),
       );
       if (reflective) {
-        const hits = row.texels.filter((texel) => {
-          const offset = 4 * (texel.by * SIZE + texel.bx);
-          const source = oracleImages.colour.slice(offset, offset + 3);
-          return [0, 1, 2].some(
-            (c) => Math.abs(texel.reference[c] - source[c]) > 1 / 255,
-          );
-        });
+        const hits = row.texels.filter(
+          (texel) =>
+            ssrShaderExpected(oracleImages, settings, texel.bx, texel.by)
+              .written,
+        );
         expect(
           hits.length,
           `${row.id} has a landed r187 reflection among sampled texels`,

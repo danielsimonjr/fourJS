@@ -426,21 +426,23 @@ export async function createAddonSceneInputs(gpu) {
     reference.render(refScene, refCamera);
   }
 
-  async function rerenderAtLookAt(eye, target) {
-    const helper = new THREE.Object3D();
-    helper.position.set(eye[0], eye[1], eye[2]);
-    helper.lookAt(target[0], target[1], target[2]);
+  async function rerenderAtLookAt(eye, target, quaternion) {
     camera.transform.position.set(eye[0], eye[1], eye[2]);
     camera.transform.rotation.set(
-      helper.quaternion.x,
-      helper.quaternion.y,
-      helper.quaternion.z,
-      helper.quaternion.w,
+      quaternion[0],
+      quaternion[1],
+      quaternion[2],
+      quaternion[3],
     );
     camera.updateProjectionMatrix();
     const refCamera = referenceSceneParts.camera;
-    refCamera.position.copy(helper.position);
-    refCamera.quaternion.copy(helper.quaternion);
+    refCamera.position.set(eye[0], eye[1], eye[2]);
+    refCamera.quaternion.set(
+      quaternion[0],
+      quaternion[1],
+      quaternion[2],
+      quaternion[3],
+    );
     refCamera.updateProjectionMatrix();
     resolveWorldTransforms(scene);
     for (const pass of passes) {

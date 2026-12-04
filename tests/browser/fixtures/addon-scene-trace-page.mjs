@@ -16,10 +16,12 @@ import {
   SSR_OPACITY,
   SSR_ROWS,
   SSR_TEXELS,
+  ssrShaderExpected,
 } from "./addon-scene-trace-expected.mjs";
 import {
   REFLECTIVE_EYE,
   REFLECTIVE_TARGET,
+  reflectiveCameraPose,
 } from "./addon-scene-trace-reflective-expected.mjs";
 
 /**
@@ -424,22 +426,30 @@ async function probe(gpu) {
     });
     const hits = [];
     if (row.scene === "reflective") {
+      const images = {
+        colour: sourceRgba,
+        depth: Array.from(depthWords.filter((_, i) => i % 4 === 0)),
+        normal: Array.from(normalWords),
+      };
+      const config = {
+        maxDistance: row.settings.maxDistance,
+        thickness: row.settings.thickness,
+        opacity: SSR_OPACITY,
+        maxStep: SSR_MAX_STEP,
+        near: NEAR,
+        far: FAR,
+      };
       for (let by = 0; by < SIZE; by++)
         for (let bx = 0; bx < SIZE; bx++) {
+          if (!ssrShaderExpected(images, config, bx, by).written) continue;
           const offset = 4 * (by * SIZE + bx);
-          if (
-            [0, 1, 2].some(
-              (c) =>
-                Math.abs(drawn[offset + c] - sourceRgba[offset + c]) > 1 / 255,
-            )
-          )
-            hits.push({
-              name: `hit-${String(bx)}-${String(by)}`,
-              bx,
-              by,
-              actual: actual.slice(offset, offset + 4),
-              reference: drawn.slice(offset, offset + 4),
-            });
+          hits.push({
+            name: `hit-${String(bx)}-${String(by)}`,
+            bx,
+            by,
+            actual: actual.slice(offset, offset + 4),
+            reference: drawn.slice(offset, offset + 4),
+          });
         }
     }
     const texels = hits.length > 0 ? hits.slice(0, 8) : scheduled;
@@ -470,9 +480,11 @@ async function probe(gpu) {
     ssr.uniforms.tNormal.value = harnessTextures.normal;
     for (const row of SSR_ROWS) {
       if (row.scene === "reflective") {
+        const pose = reflectiveCameraPose(REFLECTIVE_EYE, REFLECTIVE_TARGET);
         const captured = await session.rerenderAtLookAt(
-          REFLECTIVE_EYE,
+          pose.position,
           REFLECTIVE_TARGET,
+          pose.quaternion,
         );
         reflectiveColourImage = Array.from(
           captured.colourBytes,

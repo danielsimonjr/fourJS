@@ -26,3 +26,8 @@ export declare function reflectiveImages(
   eye?: readonly number[],
   target?: readonly number[],
 ): TraceImages;
+
+export declare function reflectiveCameraPose(
+  eye?: readonly number[],
+  target?: readonly number[],
+): { readonly position: number[]; readonly quaternion: number[] };
