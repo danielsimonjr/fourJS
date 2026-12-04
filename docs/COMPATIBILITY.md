@@ -439,14 +439,15 @@ package released.
      Do not edit by hand: run `node tools/generate-compatibility.mjs`, and
      `node tools/generate-compatibility.mjs --check` to verify. A `—` in
      Writes or Reads means this build neither writes nor reads that format;
-     the `.four` layout is specified in `docs/guides/four-binary.md`, and the
-     writer and reader are tracked as #1407b and #1407c. -->
+     the `.four` layout is specified in `docs/guides/four-binary.md`, its
+     writer is `encodeFourBinaryPackage` (#1407b), and its bounded reader is
+     still staged (#1407c). -->
 
 | Format                       | Constant                                                            | Writes | Reads    | Where                   |
 | ---------------------------- | ------------------------------------------------------------------- | ------ | -------- | ----------------------- |
 | Scene document (§79)         | `SCENE_FORMAT_VERSION`                                              | `1`    | `1`      | `@fourjs/serialization` |
 | Replay recording (§34)       | `LATEST_REPLAY_FORMAT_VERSION` / `SUPPORTED_REPLAY_FORMAT_VERSIONS` | `2`    | `1`, `2` | `@fourjs/diagnostics`   |
-| `.four` binary package (§79) | `FOUR_BINARY_FORMAT_VERSION`                                        | —      | —        | `@fourjs/serialization` |
+| `.four` binary package (§79) | `FOUR_BINARY_FORMAT_VERSION`                                        | `1`    | —        | `@fourjs/serialization` |
 
 The Rapier snapshot envelope (§34) keeps its version module-private, so it is
 not a row above: both Rapier adapters are at `2` and `restoreSnapshot` refuses
@@ -485,15 +486,16 @@ Notes per row:
   `restoreSnapshot` refuses anything else. A snapshot is opaque solver bytes
   plus that envelope — it is not interchangeable between adapters, between
   dimensions, or across a Rapier version bump.
-- **The `.four` binary package is specified at version `1` and implemented by
-  nothing yet.** The generated Writes and Reads cells are `—` on purpose: the
-  layout is [`docs/guides/four-binary.md`](guides/four-binary.md), declared as
-  constants by `FOUR_BINARY_*` in `@fourjs/serialization`, and the writer and
-  bounded reader are #1407b and #1407c. `FOUR_BINARY_STATUS` is the declaration
-  the row is read from, so the cells become `1` when a writer or a reader
-  actually exists rather than when someone edits this table. Opening a `.four`
-  file with this build fails because no reader exists, not because of a version
-  mismatch — there is nothing yet to mismatch with.
+- **The `.four` binary package is specified at version `1`, written, and not yet
+  read.** The generated Writes cell is `1` because
+  `encodeFourBinaryPackage` (#1407b) emits a package; the Reads cell is `—`
+  because the bounded reader is still #1407c. The layout is
+  [`docs/guides/four-binary.md`](guides/four-binary.md), declared as constants by
+  `FOUR_BINARY_*` in `@fourjs/serialization`. `FOUR_BINARY_STATUS` is the
+  declaration the row is read from, so the cells change when code exists rather
+  than when someone edits this table. Opening a `.four` file with this build
+  fails because no reader exists, not because of a version mismatch — there is
+  nothing yet to mismatch with.
 - **§34 replay documents pin an adapter identity**, so a recording made on one
   adapter is refused on another rather than replayed into a mismatched world.
 
