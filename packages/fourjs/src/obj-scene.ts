@@ -10,6 +10,10 @@ function isRenderable(node: Node): node is Renderable<Material> {
 /** Exports a native subtree's authored triangles, line segments and points in world coordinates.
  * Material references default to native material IDs. A name resolver and material library
  * paths link those references to external MTL definitions.
+ *
+ * The underlying `exportObj` writer emits `g` group records before the following `o` object
+ * record. That ordering keeps r187 `OBJLoader.startObject` from renaming the drawable when
+ * both `g` and `o` appear in the same block.
  */
 export function exportMeshSceneObj(
   root: Node,
