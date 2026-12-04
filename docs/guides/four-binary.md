@@ -114,7 +114,11 @@ ill-formed keys with `INVALID_SCENE_GRAPH` rather than letting `TextEncoder`
 replace a surrogate with U+FFFD (bytes `EF BF BD`), which would let two distinct
 JavaScript strings share the same UTF-8 bytes and break ascending-key order and
 determinism. Accepted keys are sorted and written by their UTF-8 bytes; that
-order is total because well-formed strings encode injectively.
+order is total because well-formed strings encode injectively. `MANI` `url` and
+`hash` values, and the `SCEN` document, are not UTF-8-encoded as raw strings:
+they pass through `JSON.stringify`, which escapes a lone surrogate as `\udXXX`,
+so those fields round-trip without U+FFFD substitution. Empty `BLOB` keys are
+refused as empty, not as ill-formed — the empty string is well-formed Unicode.
 
 ## Writer (#1407b)
 

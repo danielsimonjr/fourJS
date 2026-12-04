@@ -888,36 +888,19 @@ describe("the same input in a different insertion order gives byte-identical out
 
 describe("the writer refuses to emit a package its own reader must reject", () => {
   it("emits a BLOB whose key bytes decode back to a key the manifest declares", () => {
-    // A lone surrogate cannot be written as UTF-8; TextEncoder silently
-    // replaces it with U+FFFD. Whatever the writer does, the package it
-    // emits must be self-consistent: the BLOB key, decoded strictly, must
-    // be one of the keys MANI declares (refusing the key outright is also
-    // acceptable — the silent middle behaviour is the defect).
-    let bytes: Uint8Array | undefined;
-    try {
-      bytes = encodeFourBinaryPackage({
-        document,
-        manifest: { ["\uD800"]: { url: "/surrogate" } },
-        blobs: [{ key: "\uD800", bytes: Uint8Array.from([5]) }],
-      });
-    } catch {
-      return; // refused: also consistent
-    }
-    const records = chunkRecords(bytes);
-    const mani = JSON.parse(
-      new TextDecoder().decode(records[1].payload),
-    ) as Record<string, unknown>;
-    const blobKeyDecoded = new TextDecoder("utf-8", { fatal: true }).decode(
-      records[2].payload.subarray(
-        2,
-        2 +
-          new DataView(
-            records[2].payload.buffer,
-            records[2].payload.byteOffset,
-          ).getUint16(0, true),
-      ),
+    // Challenger 09aac95ca: a lone surrogate cannot be written as UTF-8;
+    // TextEncoder silently replaces it with U+FFFD. Refusing the key is the
+    // complete gate (the original also accepted a self-consistent package).
+    const error = refusal(
+      () =>
+        encodeFourBinaryPackage({
+          document,
+          manifest: { ["\uD800"]: { url: "/surrogate" } },
+          blobs: [{ key: "\uD800", bytes: Uint8Array.from([5]) }],
+        }),
+      "INVALID_SCENE_GRAPH",
     );
-    expect(Object.keys(mani)).toContain(blobKeyDecoded);
+    expect(error.message).toContain("well-formed Unicode");
   });
 
   it("refuses a blobs field that is not an array", () => {
@@ -932,6 +915,201 @@ describe("the writer refuses to emit a package its own reader must reject", () =
       "INVALID_SCENE_GRAPH",
     );
     expect(error.message).toContain("BLOB");
+  });
+});
+
+describe("isWellFormedUnicode covers unpaired surrogates, pairs, and the empty-key rule", () => {
+  it("refuses a trailing high surrogate and a leading low surrogate in keys", () => {
+    const trailingHigh = "ok\uD800";
+    const leadingLow = "\uDC00ok";
+    for (const key of [trailingHigh, leadingLow]) {
+      const asManifest = refusal(
+        () =>
+          encodeFourBinaryPackage({
+            document,
+            manifest: { [key]: { url: "/x" } },
+          }),
+        "INVALID_SCENE_GRAPH",
+      );
+      expect(asManifest.message).toContain("well-formed Unicode");
+      const asBlob = refusal(
+        () =>
+          encodeFourBinaryPackage({
+            document,
+            manifest: { robot: { url: "/robot.glb" } },
+            blobs: [{ key, bytes: Uint8Array.from([1]) }],
+          }),
+        "INVALID_SCENE_GRAPH",
+      );
+      expect(asBlob.message).toContain("well-formed Unicode");
+    }
+  });
+
+  it("accepts a valid surrogate pair as a manifest and BLOB key", () => {
+    const pair = "\uD83D\uDE00";
+    expect(pair).toBe("\u{1F600}");
+    const bytes = encodeFourBinaryPackage({
+      document,
+      manifest: { [pair]: { url: "/pair.png" } },
+      blobs: [{ key: pair, bytes: Uint8Array.from([9]) }],
+    });
+    expect(blobKey(chunkRecords(bytes)[2])).toBe(pair);
+    const text = new TextDecoder().decode(chunkRecords(bytes)[1].payload);
+    expect(JSON.parse(text)).toEqual({ [pair]: { url: "/pair.png" } });
+  });
+
+  it("refuses an empty BLOB key as empty, not as ill-formed Unicode", () => {
+    const error = refusal(
+      () =>
+        encodeFourBinaryPackage({
+          document,
+          manifest: { robot: { url: "/robot.glb" } },
+          blobs: [{ key: "", bytes: new Uint8Array(0) }],
+        }),
+      "INVALID_SCENE_GRAPH",
+    );
+    expect(error.message).toContain("non-empty string");
+    expect(error.message).not.toContain("well-formed Unicode");
+  });
+});
+
+describe("JSON.stringify paths round-trip a lone surrogate without U+FFFD", () => {
+  const replacementUtf8 = new TextEncoder().encode("\uFFFD");
+
+  function payloadText(record: ChunkRecord): string {
+    return new TextDecoder().decode(record.payload);
+  }
+
+  function containsReplacement(bytes: Uint8Array): boolean {
+    for (let i = 0; i <= bytes.length - replacementUtf8.length; i += 1) {
+      if (
+        bytes[i] === replacementUtf8[0] &&
+        bytes[i + 1] === replacementUtf8[1] &&
+        bytes[i + 2] === replacementUtf8[2]
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  it("escapes a lone surrogate in a MANI url and hash as \\udXXX", () => {
+    const url = "/asset\uD800.bin";
+    const hash = "sha256-\uDC00";
+    expect(JSON.stringify(url)).toContain("\\ud800");
+    expect(JSON.stringify(hash)).toContain("\\udc00");
+    const bytes = encodeFourBinaryPackage({
+      document,
+      manifest: { robot: { url, hash } },
+    });
+    const text = payloadText(chunkRecords(bytes)[1]);
+    expect(text).toBe(JSON.stringify({ robot: { url, hash } }));
+    expect(text).toContain("\\ud800");
+    expect(text).toContain("\\udc00");
+    expect(containsReplacement(chunkRecords(bytes)[1].payload)).toBe(false);
+    const parsed = JSON.parse(text) as {
+      robot: { url: string; hash: string };
+    };
+    expect(parsed.robot.url).toBe(url);
+    expect(parsed.robot.hash).toBe(hash);
+  });
+
+  it("escapes a lone surrogate in the scene document the same way encodeSceneDocument does", () => {
+    const named: SceneDocument = {
+      formatVersion: SCENE_FORMAT_VERSION,
+      nodes: [
+        {
+          type: "scene",
+          id: "scene-main",
+          children: [{ type: "group", id: "child", name: "Child\uD800" }],
+        },
+      ],
+    };
+    const canonical = encodeSceneDocument(named);
+    expect(canonical).toContain("\\ud800");
+    expect(canonical).not.toContain("\uFFFD");
+    const bytes = encodeFourBinaryPackage({ document: named });
+    const payload = chunkRecords(bytes)[0].payload;
+    const text = payloadText(chunkRecords(bytes)[0]);
+    expect([...payload]).toEqual([...new TextEncoder().encode(canonical)]);
+    expect(text).toBe(canonical);
+    expect(containsReplacement(payload)).toBe(false);
+    expect(
+      (JSON.parse(text) as SceneDocument).nodes[0]?.children?.[0]?.name,
+    ).toBe("Child\uD800");
+  });
+});
+
+describe("container guards cover manifest, entries, blobs, and blob entries", () => {
+  it("refuses a manifest that is a number", () => {
+    const error = refusal(
+      () =>
+        encodeFourBinaryPackage({
+          document,
+          manifest: 7 as unknown as FourBinaryAssetManifest,
+        }),
+      "INVALID_SCENE_GRAPH",
+    );
+    expect(error.message).toContain("manifest must be an object");
+  });
+
+  it("refuses a manifest entry that is null, a number, or an array", () => {
+    for (const entry of [null, 7, []] as unknown[]) {
+      const error = refusal(
+        () =>
+          encodeFourBinaryPackage({
+            document,
+            manifest: { robot: entry } as unknown as FourBinaryAssetManifest,
+          }),
+        "INVALID_SCENE_GRAPH",
+      );
+      expect(error.message).toContain("not an object of { url, hash? }");
+    }
+  });
+
+  it("refuses blobs that are null, a number, or a non-array object", () => {
+    for (const blobs of [null, 7, { key: "robot" }] as unknown[]) {
+      const error = refusal(
+        () =>
+          encodeFourBinaryPackage({
+            document,
+            manifest: { robot: { url: "/robot.glb" } },
+            blobs: blobs as unknown as readonly FourBinaryBlob[],
+          }),
+        "INVALID_SCENE_GRAPH",
+      );
+      expect(error.message).toContain("blobs field must be an array");
+    }
+  });
+
+  it("refuses a sparse blobs array", () => {
+    const sparse = new Array<FourBinaryBlob>(2);
+    sparse[1] = { key: "robot", bytes: Uint8Array.from([1]) };
+    const error = refusal(
+      () =>
+        encodeFourBinaryPackage({
+          document,
+          manifest: { robot: { url: "/robot.glb" } },
+          blobs: sparse,
+        }),
+      "INVALID_SCENE_GRAPH",
+    );
+    expect(error.message).toContain("dense array");
+  });
+
+  it("refuses a blob entry that is a number or an array", () => {
+    for (const blob of [7, ["robot", Uint8Array.from([1])]] as unknown[]) {
+      const error = refusal(
+        () =>
+          encodeFourBinaryPackage({
+            document,
+            manifest: { robot: { url: "/robot.glb" } },
+            blobs: [blob as FourBinaryBlob],
+          }),
+        "INVALID_SCENE_GRAPH",
+      );
+      expect(error.message).toContain("object of { key, bytes }");
+    }
   });
 });
 

@@ -52,10 +52,12 @@
  * is not well-formed Unicode (lone surrogates are refused; `TextEncoder` would
  * otherwise replace them with U+FFFD and distinct keys could share wire bytes),
  * a `BLOB` whose key the manifest does not declare, a duplicate `BLOB` key, a
- * key longer than the `u16` prefix can express, a `blobs` value that is not an
- * array, an entry that is not `{ url, hash? }` — are refused with
+ * key longer than the `u16` prefix can express, a `blobs` value that is not a
+ * dense array, an entry that is not `{ url, hash? }` — are refused with
  * `INVALID_SCENE_GRAPH`, the code the guide names for the same questions a
- * reader answers.
+ * reader answers. Manifest `url`/`hash` values and the scene document are
+ * JSON-escaped before UTF-8 encoding, so a lone surrogate there is `\udXXX`
+ * rather than U+FFFD.
  *
  * A malformed *scene* is not re-validated here: `encodeSceneDocument` owns that
  * schema and throws its own codes (`SERIALIZATION_VERSION_MISMATCH` for a
@@ -331,13 +333,21 @@ function prepareBlobs(
       "A .four package's blobs field must be an array of BLOB { key, bytes } entries.",
     );
   }
+  for (let i = 0; i < blobs.length; i += 1) {
+    if (!Object.hasOwn(blobs, i)) {
+      throw refuse(
+        "A .four package's blobs field must be a dense array of BLOB { key, bytes } entries.",
+        { index: i },
+      );
+    }
+  }
   if (blobs.length === 0) {
     return [];
   }
   const declared = new Set(manifest?.keys ?? []);
   const seen = new Set<string>();
   const prepared = blobs.map((blob: FourBinaryBlob) => {
-    if (typeof blob !== "object" || blob === null) {
+    if (typeof blob !== "object" || blob === null || Array.isArray(blob)) {
       throw refuse("A BLOB entry must be an object of { key, bytes }.");
     }
     const key = blob.key;

@@ -21,14 +21,15 @@ specification; until then, entries are grouped by date under **Unreleased**.
   same bytes, so a checked-in `.four` file is comparable in a review.
 - The writer refuses what its reader must reject: manifest and `BLOB` keys that
   are not well-formed Unicode (no lone surrogates — otherwise `TextEncoder`
-  would alias distinct keys on the wire), a `blobs` field that is not an array, a
-  `BLOB` key the manifest does not declare, a duplicate key, and a key longer
-  than the `u16` prefix are `INVALID_SCENE_GRAPH`; a result past the §96 byte
-  or chunk ceiling is `UNTRUSTED_INPUT_REJECTED` naming the limit and the
-  measurement.
-  `FOUR_BINARY_STATUS.writes` now reads `1`, so `docs/COMPATIBILITY.md`'s
-  generated Writes cell is `1` while Reads stays `—`: no reader exists yet
-  (#1407c). Part of #1407.
+  would alias distinct keys on the wire), a `blobs` field that is not a dense
+  array, a `BLOB` key the manifest does not declare, a duplicate key, and a key
+  longer than the `u16` prefix are `INVALID_SCENE_GRAPH`; a result past the §96
+  byte or chunk ceiling is `UNTRUSTED_INPUT_REJECTED` naming the limit and the
+  measurement. `MANI` `url`/`hash` and the `SCEN` document go through
+  `JSON.stringify`, so a lone surrogate there is `\udXXX` on the wire, not
+  U+FFFD. `FOUR_BINARY_STATUS.writes` now reads `1`, so
+  `docs/COMPATIBILITY.md`'s generated Writes cell is `1` while Reads stays `—`:
+  no reader exists yet (#1407c). Part of #1407.
 
 ### 2026-12-04 — Multi-channel signed-distance text
 
