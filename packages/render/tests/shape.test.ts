@@ -14,7 +14,7 @@
  */
 
 import { UnlitMaterial } from "@fourjs/materials";
-import { Path } from "@fourjs/geometry";
+import { Path, triangulatePolygon } from "@fourjs/geometry";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -202,18 +202,49 @@ describe("Shape2D — the family's shared half", () => {
     expect(Math.max(...(uvs as Float32Array))).toBe(1);
   });
 
-  it("refuses a self-intersecting outline at rebuild time (§52, §85)", () => {
-    const pentagram = new Polygon({
-      points: [
-        { x: 0, y: 1 },
-        { x: 0.588, y: -0.809 },
-        { x: -0.951, y: 0.309 },
-        { x: 0.951, y: 0.309 },
-        { x: -0.588, y: -0.809 },
-      ],
-      material: material(),
+  it("fills a self-intersecting outline by its fill rule (§51, §52)", () => {
+    // §52 stages "self-intersections where well-defined" as a fill-rule
+    // question, and `Path.fillRings` now answers it instead of refusing. A
+    // regular pentagram — one contour, each edge crossing its neighbour — winds
+    // **twice** about its centre pentagon, so nonzero paints the centre and
+    // even-odd cuts it out. The two areas below are the analytic pair: the outer
+    // decagon's 1.1226 under nonzero, minus the centre pentagon's 0.3469 under
+    // even-odd.
+    const points = Array.from({ length: 5 }, (_, i) => {
+      const angle = Math.PI / 2 + (i * 4 * Math.PI) / 5;
+      return { x: Math.cos(angle), y: Math.sin(angle) };
     });
-    expect(() => pentagram.geometry).toThrow(RangeError);
+    const filledArea = (fillRule: "nonzero" | "even-odd"): number => {
+      const path = new Path({ fillRule });
+      path.moveTo(points[0].x, points[0].y);
+      for (let i = 1; i < points.length; i += 1) {
+        path.lineTo(points[i].x, points[i].y);
+      }
+      path.close();
+      let area = 0;
+      for (const group of path.fillRings()) {
+        const all = [group.outline, ...group.holes].flat();
+        const triangles = triangulatePolygon(group.outline, group.holes);
+        for (let i = 0; i < triangles.length; i += 3) {
+          const a = all[triangles[i]];
+          const b = all[triangles[i + 1]];
+          const c = all[triangles[i + 2]];
+          area += ((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)) / 2;
+        }
+      }
+      return area;
+    };
+    const nonzero = filledArea("nonzero");
+    const evenOdd = filledArea("even-odd");
+    expect(nonzero).toBeCloseTo(1.1226, 3);
+    expect(evenOdd).toBeCloseTo(0.7757, 3);
+    expect(nonzero - evenOdd).toBeCloseTo(0.3469, 3);
+    // The shape node builds from the same outline, so the render tier agrees.
+    const pentagram = new Polygon({ points, material: material() });
+    if (pentagram.geometry.indices === undefined) {
+      throw new Error("expected pentagram triangulation indices");
+    }
+    expect(pentagram.geometry.indices.length).toBeGreaterThan(0);
   });
 
   it(

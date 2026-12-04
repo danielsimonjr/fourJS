@@ -121,6 +121,10 @@ export {
   type GroundTruthAmbientOcclusionOptions,
 } from "./ground-truth-ambient-occlusion.js";
 export {
+  createHemisphereAmbientOcclusionPass,
+  type HemisphereAmbientOcclusionOptions,
+} from "./hemisphere-ambient-occlusion.js";
+export {
   createScalableObscurancePasses,
   type ScalableObscuranceOptions,
 } from "./scalable-obscurance.js";

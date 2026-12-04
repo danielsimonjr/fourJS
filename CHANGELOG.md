@@ -8,18 +8,6 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
-### 2026-12-04 — SSR and FXAA trace parity review (#1409e-5 / PR #1509)
-
-- `createScreenSpaceReflectionPass` marches r187's screen-space `SSRShader`
-  (band `max(3·minThickness, thickness)`, first-hit composite) within the graph
-  node budget when a full-screen normal map is bound; the legacy view-space
-  march is kept for derivative- or mask-sized normals (browser SSR probe).
-  Reflective-camera rows on WebGL2 and WebGPU exercise landed hits against the
-  CPU oracle. The trace page builds `SSRPass`'s blur chain for wiring checks
-  but composites the scratch buffer for CPU-aligned readback; `MAX_STEP` is the
-  resolution diagonal. FXAA adds `{ kind: "fxaa", variant: "r187" }` on both
-  backends. Challenger `e5` imports and `graph-effect` expectations updated.
-
 ### 2026-12-04 — SSR and FXAA compared on the shared scene inputs (#1409e-5)
 
 - New `tests/browser/fixtures/addon-scene-trace-page.mjs` and its oracle,
@@ -30,24 +18,43 @@ specification; until then, entries are grouped by date under **Unreleased**.
   `maxDistance` (2/8) and `thickness` (0.05/0.5) rows; the harness's
   visible surfaces reflect into empty space under the harness camera, so
   the renderer-free port traces zero writes over all 1024 texels on either
-  engine's images and the rows hold the miss path three-way: the depth
-  decode, the view reconstruction, the reflection vector, the screen-space
-  march, the far-plane skip, r187's backfaces-as-opaque break (structural
-  at the far-plane samples because the unpacked background normal is
-  exactly zero — 845 of 1024 texels light up under a wrong-`tNormal`
-  mutation) and the no-write destination, reproduced through r187
-  `SSRPass`'s own beauty composite so the write-only-on-hit module's
-  destination is well defined. `SELECTIVE` runs on a 1×1 white
-  `tMetalness`, `MAX_STEP` overrides the module's never-marching default
-  0, and `DISTANCE_ATTENUATION`/`FRESNEL` are off so `op` is the raw
-  uniform fourJS's strength mirrors; the `thickness` pair is documented as
-  minThickness-dominated and inert on this scene. The #1409d-b FXAA
-  divergence sentence is now a measurement: r187's catlikecoding port and
-  fourJS's `{kind: "fxaa"}` quality variant are different algorithms that
-  agree exactly on flat interiors and differ at the harness edges by
-  measured per-channel deltas up to 0.571, each engine held to its own
-  transcription and the engine delta to the derived one. Ledger delta 0;
+  engine's images and the rows hold the miss path three-way. Reflective-camera
+  rows exercise landed hits. The comparison composites the unblurred scratch
+  buffer — r187 `OUTPUT.SSR`, not `OUTPUT.Default` (Default is the blurred
+  composite). FXAA adds `{ kind: "fxaa", variant: "r187" }` for the r187
+  kernel; `{ kind: "fxaa" }` stays the quality variant. Ledger delta 0;
   `docs/R187-SHADER-ADDONS.md` and the shared scope test are untouched.
+
+### 2026-12-04 — Screen-space occlusion and Poisson denoise shader add-ons
+
+- Add `createHemisphereAmbientOcclusionPass` to `@fourjs/render`: r187
+  `SSAOShader`'s tangent-frame hemisphere kernel. A constant view-space kernel
+  is reoriented by `mat3(tangent, bitangent, viewNormal)` from the sampled
+  normal and rotation tile, each sample is projected back to the screen, and a
+  sample counts when its linear-depth gap lies inside
+  `(minDistance, maxDistance)`. The output is the module's own
+  `vec4(vec3(1 - occlusion), 1)` visibility buffer, and `vec4(1)` on the clear
+  depth. `kernelRadius` is a view-space reach and the two thresholds are
+  absolute linear-depth gaps, so this is not an option on
+  `createAmbientOcclusionPass` (paired horizons) or
+  `createScalableObscurancePasses` (SAO's scaled spiral).
+- `createPoissonDenoisePass` accepts an optional red-channel `depthTexture`, so
+  a caller can sample a half-float window-depth copy in place of the source's
+  24-bit attachment — the same wiring `createBokehPass` and
+  `createDepthLimitedBlurPass` gained in #1409e-1 — and its `noise` option
+  accepts a render-target texture as well as a plain one.
+- Compare both modules per uniform against r187 on WebGL 2 and WebGPU over the
+  shared #1409e scene-input harness: four `SSAOShader` rows (`kernelRadius`
+  0.985/1.1918 at a fixed `minDistance`; `minDistance` 0.0005/0.012 at a fixed
+  radius, with an eight-entry constant kernel and a fixed 4×4 rotation tile)
+  and four `PoissonDenoiseShader` rows (`lumaPhi` 0.5/30; `depthPhi` 0.02/2,
+  with `SAMPLES` left at the module's 16 and `SAMPLE_VECTORS` injected from
+  the oracle's recorded disk). SSAO is bit-exact between the engines at every
+  gate and over the whole frame on both projects; Poisson rows use the same
+  half-float write-unit bound, with clear-depth texels pinning r187's discard
+  against fourJS's source passthrough. Ledger
+  delta 0 — crediting is #1409e-9's.
+>>>>>>> origin/main
 
 ### 2026-12-04 — Volume node-material sampling graphs compared with r187 (#1404)
 
@@ -183,6 +190,57 @@ specification; until then, entries are grouped by date under **Unreleased**.
   cannot express the 5-periodic rotation field fourJS's GTAO computes
   procedurally). `packages/fourjs/tests/r187-shader-addons-e3.test.mjs` pins
   the packet scope. Ledger delta 0.
+
+### 2026-12-04 — Crossing and touching contours filled by their fill rule (#1413b, Part of #1413)
+
+- `@fourjs/geometry`'s `Path.fillRings` now answers §51's fill rules for a
+  contour whose edges **cross or touch**, instead of grouping it as one nesting
+  ring and letting the tessellator refuse the result. The painted set is still
+  measured in y-bands (event ordinates at vertices and proper crossings), then
+  adjacent painted tiles are dissolved into the fill rule's **maximal simple
+  outlines and holes**. A y-band quad is not a region: `extrudeGeometry` and
+  typeface extrusion build a side wall per ring edge, so tile output was an
+  internal wall. Non-crossing rings still take the nesting pass. A few
+  adversarial rings whose hole only touches the outline, which
+  `triangulatePolygon` refuses, fall back to the convex tiles of that same
+  fill so the area stays exact. A stitch-and-centroid-probe of painted-boundary
+  pieces over-counted extra faces and dropped skinny painted lobes against a
+  200-seed scanline oracle.
+- The bowtie `(0,0)-(1,1)-(0,1)-(1,0)` is **not** a fill-rule discriminator, and
+  the plan's original sentence said it was. Its lobes wind `+1` and `−1`;
+  neither rule reads the sign, so **both rules paint both lobes** and the total
+  area is `0.5` either way. The fixtures that do separate the rules:
+  - a **pentagram** drawn as one self-crossing contour, whose centre pentagon
+    winds twice — `1.122570` under nonzero (one 10-vertex decagon, no hole),
+    `0.775677` under even-odd (five tip triangles; they meet only at vertices,
+    so this is not one outer ring plus a pentagon hole), the difference being
+    the `0.346893` centre;
+  - two **overlapping same-direction squares** in one path — `7` under nonzero
+    (one staircase octagon) and `6` under even-odd (two L hexagons);
+  - the **opposite-direction** pair — `6` under both, two L hexagons, overlap empty.
+- Two squares sharing a vertex stay two regions. Two squares sharing an edge
+  cancel that edge and become one rectangle (total area `2` either way), so the
+  shared edge is not an internal wall.
+- r187 `ShapePath.toShapes` classifies each subpath by one interior sample and
+  does not split a self-crossing contour; `ExtrudeGeometry` ear-clips the raw
+  curves. A bowtie has shoelace zero and is dropped. fourJS reports the fill-rule
+  region as simple rings instead. That divergence is intentional.
+- Every area and interior point is asserted from the **triangulated output**;
+  the r187 anchors are `ShapeUtils.area` for the pieces and `ShapePath.toShapes`
+  for the nesting cases (r187 `triangulateShape` refuses a self-crossing
+  outline, so it is not the crossing reference). `tests/browser/path-bowtie.spec.ts`
+  (chromium/WebGL2) paints the pentagram under both rules and probes the centre
+  pixel — painted nonzero, clear even-odd — plus a tip and a gap.
+- The arrangement pass is skipped entirely when no two rings' bounds overlap and
+  every ring is convex, so a page of disjoint glyph outlines still costs what it
+  did before. The 200-vertex self-crossing star (step 97) fills in well under a
+  second under coverage; the bound in the test is 1 second, not a loosened
+  30 second ceiling. The 200-seed scanline oracle stays at tolerance `1e-6`.
+- `tests/determinism/golden/path.json`'s `fillRings` half moved as a deliberate
+  semantic change; the note in the golden file records why, and flattening,
+  subdivision, reversal and simplification still produce the same numbers.
+  `docs/AUDIT-120.md` is untouched (it updates in #1413d). Ledger delta **0** —
+  no `three/tsl` name is credited and `docs/parity-score.json` is unchanged.
 
 ### 2026-12-04 — `Path.offset` lands (#1413a, Part of #1413)
 
