@@ -11,12 +11,13 @@ Implements §79–80 of [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.md); 
 - **Serializer** — `serializeScene` / `instantiateScene` over a `ComponentSerializerRegistry` keyed by component class; `createDefaultComponentSerializers` covers the built-in components (including `PoseTarget`).
 - **Migrations (§80)** — `SceneMigration` / `SceneMigrationRegistry`, `migrateSceneDocument` / `runSceneMigrations`, with structured warnings.
 - **JSON utilities** — `JsonValue` guards (`isJsonObject`, `isJsonArray`, `asJsonObject`) and `cloneJsonValue` (re-exported from `@fourjs/core`, `__proto__`-refusing).
+- **`.four` binary package layout (§79)** — `FOUR_BINARY_*` constants (magic, format version `1`, fixed 16-byte header, 8-byte chunk record, §96 byte and chunk ceilings, section ids, canonical section order) and `FOUR_BINARY_STATUS`, the declaration `docs/COMPATIBILITY.md`'s format-version row is generated from. The layout is specified in [`docs/guides/four-binary.md`](../../docs/guides/four-binary.md); **nothing here writes or reads a package yet** (#1407b is the writer, #1407c the bounded reader). `packages/serialization/tests/binary-format.test.ts` decodes the guide's own tables and asserts they sum to these constants, so a drifting page fails a test rather than misleading the implementer.
 
 ## Known boundaries / staged
 
 - Components without a registered serializer are silently unsaved (documented boundary); restored node ids can collide with the live counter.
 - §79 documents deliberately do not carry solver warm-start state — a contact-free save replays bit-identically, an in-contact save diverges only through warm-start; §34 snapshots (`@fourjs/diagnostics`) carry that state.
-- The binary `.four` format is not implemented; the JSON document is the shipped format.
+- The binary `.four` format has a specified layout and declared constants but no writer and no reader; the JSON document is the shipped format. See [`docs/guides/four-binary.md`](../../docs/guides/four-binary.md).
 
 Unit tests are colocated in `tests/` per §92.
 

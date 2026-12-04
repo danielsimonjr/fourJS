@@ -1,8 +1,13 @@
 #!/usr/bin/env node
-// Generates the live-declaration halves of docs/COMPATIBILITY.md (§90, §102, §62).
+// Generates the live-declaration halves of docs/COMPATIBILITY.md (§90, §102, §62, §79).
 // Usage:
 //   node tools/generate-compatibility.mjs           (rewrite the generated blocks)
 //   node tools/generate-compatibility.mjs --check   (exit 1 if the doc is stale)
+//
+// The format-version block (§34, §79, §80) is rendered by
+// tools/docs/compatibility-formats.mjs, which is pure so
+// tools/generate-compatibility.test.mjs can compare a hand-edited row with the
+// regenerated one without a file write. `bun run check-compat` runs both.
 //
 // Sibling of tools/check-spec.mjs and tools/check-docs.mjs in spirit — plain
 // Node ESM, no dependencies, no network — but with one deliberate difference:
@@ -50,6 +55,12 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+import {
+  FORMATS_BEGIN as FORMATS_MARKER_BEGIN,
+  FORMATS_END as FORMATS_MARKER_END,
+  renderFormatVersionsBlock,
+} from "./docs/compatibility-formats.mjs";
+
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const docPath = join(root, "docs", "COMPATIBILITY.md");
 const docRelative = "docs/COMPATIBILITY.md";
@@ -61,6 +72,21 @@ const SOLVER_END = "<!-- END GENERATED: solver-adapters -->";
 /** Renderer-backend block (§62). Read off constructed instances before initialize. */
 const RENDERER_BEGIN = "<!-- BEGIN GENERATED: renderer-backends -->";
 const RENDERER_END = "<!-- END GENERATED: renderer-backends -->";
+
+/**
+ * Document format versions (§34, §79, §80).
+ *
+ * The third generated block, and the first whose subject is a *document*
+ * rather than a constructed object. Every cell is read from the shipped
+ * declarations — `SCENE_FORMAT_VERSION` and `FOUR_BINARY_STATUS` from
+ * `@fourjs/serialization`, the replay version range from
+ * `@fourjs/diagnostics` — so the `.four` row cannot say "implemented" before a
+ * writer exists: `FOUR_BINARY_STATUS` carries empty `writes`/`reads` lists, and
+ * the row renders those as `—`. The block is rendered by
+ * `tools/docs/compatibility-formats.mjs`, which is pure and therefore testable.
+ */
+const FORMATS_BEGIN = FORMATS_MARKER_BEGIN;
+const FORMATS_END = FORMATS_MARKER_END;
 
 const check = process.argv.includes("--check");
 
@@ -536,7 +562,86 @@ const generatedRendererBlock = [
 ].join("\n");
 
 // ---------------------------------------------------------------------------
-// 5. Splice both blocks into the document, or compare against what is committed.
+// 5. Document format versions (§34, §79, §80).
+//
+//    Same observation rule as the two tables above, applied to declarations
+//    rather than to constructed objects: the scene version, the binary
+//    package's status record, and the replay version range are imported from
+//    their shipped barrels and never transcribed from this file or from the
+//    document. The `.four` row is the reason this block is generated at all —
+//    it has no implementation behind it yet, and a hand-written row would be
+//    the easiest place in the repository to claim otherwise.
+// ---------------------------------------------------------------------------
+
+const serializationBarrel = join(
+  packagesDir,
+  "serialization",
+  "dist",
+  "index.js",
+);
+if (!existsSync(serializationBarrel)) {
+  fail(
+    "@fourjs/serialization is not built (serialization/dist/index.js is missing) — run `bun run build`",
+  );
+}
+const serializationModule = await import(
+  pathToFileURL(serializationBarrel).href
+);
+for (const name of [
+  "SCENE_FORMAT_VERSION",
+  "FOUR_BINARY_FORMAT_VERSION",
+  "FOUR_BINARY_STATUS",
+]) {
+  if (serializationModule[name] === undefined) {
+    fail(`@fourjs/serialization does not export ${name}`);
+  }
+}
+
+const diagnosticsBarrel = join(packagesDir, "diagnostics", "dist", "index.js");
+if (!existsSync(diagnosticsBarrel)) {
+  fail(
+    "@fourjs/diagnostics is not built (diagnostics/dist/index.js is missing) — run `bun run build`",
+  );
+}
+const diagnosticsModule = await import(pathToFileURL(diagnosticsBarrel).href);
+for (const name of [
+  "LATEST_REPLAY_FORMAT_VERSION",
+  "SUPPORTED_REPLAY_FORMAT_VERSIONS",
+]) {
+  if (diagnosticsModule[name] === undefined) {
+    fail(`@fourjs/diagnostics does not export ${name}`);
+  }
+}
+
+/** One version list as a table cell: `—` when empty, else backticked, comma-joined. */
+const versions = (list) =>
+  list.length === 0 ? "—" : list.map((n) => code(String(n))).join(", ");
+
+const binaryStatus = serializationModule.FOUR_BINARY_STATUS;
+if (typeof binaryStatus !== "object" || binaryStatus === null) {
+  fail("FOUR_BINARY_STATUS is not an object");
+}
+if (
+  binaryStatus.formatVersion !== serializationModule.FOUR_BINARY_FORMAT_VERSION
+) {
+  fail(
+    "FOUR_BINARY_STATUS.formatVersion disagrees with FOUR_BINARY_FORMAT_VERSION",
+  );
+}
+if (!Array.isArray(binaryStatus.writes) || !Array.isArray(binaryStatus.reads)) {
+  fail("FOUR_BINARY_STATUS.writes / .reads must be arrays");
+}
+
+const generatedFormatsBlock = renderFormatVersionsBlock({
+  sceneVersion: serializationModule.SCENE_FORMAT_VERSION,
+  replayLatest: diagnosticsModule.LATEST_REPLAY_FORMAT_VERSION,
+  replaySupported: diagnosticsModule.SUPPORTED_REPLAY_FORMAT_VERSIONS,
+  binary: binaryStatus,
+});
+const formatRowCount = 3;
+
+// ---------------------------------------------------------------------------
+// 6. Splice all three blocks into the document, or compare against what is committed.
 // ---------------------------------------------------------------------------
 
 /** Replaces one marker-bounded block, or fails if the markers are missing. */
@@ -581,13 +686,20 @@ const rendererSplice = spliceBlock(
   RENDERER_END,
   generatedRendererBlock,
 );
-const next = rendererSplice.next;
+const formatsSplice = spliceBlock(
+  rendererSplice.next,
+  FORMATS_BEGIN,
+  FORMATS_END,
+  generatedFormatsBlock,
+);
+const next = formatsSplice.next;
 
 if (check) {
   if (next !== doc) {
     const pairs = [
       ["solver-adapter", solverSplice],
       ["renderer-backend", rendererSplice],
+      ["format-version", formatsSplice],
     ];
     for (const [label, splice] of pairs) {
       if (splice.committed === splice.generated) continue;
@@ -615,7 +727,8 @@ if (check) {
     `generate-compatibility: OK (${String(adapters.length)} adapter(s), ` +
       `${String(reserved.length)} reserved solver package(s), ` +
       `${String(renderers.length)} renderer(s), ` +
-      `${String(reservedRenderers.length)} reserved renderer package(s); ` +
+      `${String(reservedRenderers.length)} reserved renderer package(s), ` +
+      `${String(formatRowCount)} format row(s); ` +
       `${docRelative} is current)`,
   );
 } else {
@@ -623,6 +736,7 @@ if (check) {
   console.log(
     `generate-compatibility: wrote ${docRelative} ` +
       `(${String(adapters.length)} adapter(s), ${String(reserved.length)} reserved solver package(s), ` +
-      `${String(renderers.length)} renderer(s), ${String(reservedRenderers.length)} reserved renderer package(s))`,
+      `${String(renderers.length)} renderer(s), ${String(reservedRenderers.length)} reserved renderer package(s), ` +
+      `${String(formatRowCount)} format row(s))`,
   );
 }
