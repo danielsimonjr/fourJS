@@ -338,11 +338,7 @@ export function parseOpenTypeTypeface(
     if (!glyph.unicodes.length) continue;
     const entry = {
       ha: Math.round((glyph.advanceWidth ?? 0) * scale),
-      o: outline(
-        glyphOutlineCommands(glyph),
-        scale,
-        options.reversed ?? false,
-      ),
+      o: outline(glyphOutlineCommands(glyph), scale, options.reversed ?? false),
     };
     for (const unicode of glyph.unicodes)
       glyphs[String.fromCodePoint(unicode)] = entry;
@@ -848,9 +844,7 @@ export function createOpenTypeMsdfAtlas(
     0,
     Math.min(
       inset,
-      Math.floor(
-        (Math.min(cellWidth, cellHeight) - 2 * inset - 1) / 2,
-      ),
+      Math.floor((Math.min(cellWidth, cellHeight) - 2 * inset - 1) / 2),
     ),
   );
   const box = flattenOutline(

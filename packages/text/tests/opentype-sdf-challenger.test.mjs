@@ -540,9 +540,8 @@ describe("the browser fixture's oracle is independent of the generator", () => {
   it("flattens the oracle finer than the generator it checks", async () => {
     const expected =
       await import("../../../tests/browser/fixtures/opentype-sdf-expected.mjs");
-    const { curveSubdivisionsForPixelsPerEm } = await import(
-      "../src/opentype.js"
-    );
+    const { curveSubdivisionsForPixelsPerEm } =
+      await import("../src/opentype.js");
     expect(
       expected.CURVE_SUBDIVISIONS,
       "the browser oracle must flatten finer than the generator at the fixture density",
