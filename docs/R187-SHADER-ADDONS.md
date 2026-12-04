@@ -97,6 +97,17 @@ fourJS pixel is asserted to be exactly the sRGB encode of the r187 pixel.
 `NormalMapShader.scale` is declared but unread by the r187 fragment, so it
 varies nothing and is documented rather than drawn.
 
+**Scene-input occlusion family (#1409e-4, Part of #1409).** The oracle in
+`tests/browser/fixtures/addon-scene-ssao-expected.mjs` compares `SSAOShader` and
+`PoissonDenoiseShader` per uniform on the shared 32×32 scene-input harness on
+both projects. Both engines read the same half-float depth and normal copies; SSAO
+is bit-exact over the whole frame as well as at the object gates. **Deliberate
+divergence:** r187 `PoissonDenoiseShader` **discards** at clear-depth texels so
+the cleared destination survives, while fourJS `createPoissonDenoisePass` writes
+the source colour there (RGBA8-quantised on the harness clear). The check pins
+that one-step difference at `(0, 0)` rather than treating it as a shader
+arithmetic defect.
+
 The remaining seventeen modules — `BokehShader`, `BokehShader2`,
 `DepthLimitedBlurShader`, `DOFMipMapShader`, `FXAAShader`, `GTAOShader`,
 `HalftoneShader`, `PoissonDenoiseShader`, `SAOShader`, `SMAAShader`, `SSAOShader`,

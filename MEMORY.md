@@ -6251,6 +6251,60 @@ depthWrite: false` or they cover the receiver in the color pass; and
 
 ## 2026-12-04
 
+- 2026-12-04 — **#1409e-4 review fixes (PR #1510).** Composer review: Poisson
+  `noise` render-target alias guard; depth validation allows `depthTexture`
+  without an attachment (hemisphere-shaped); Poisson clear-depth documented in
+  `docs/R187-SHADER-ADDONS.md` and pinned in the check; fourJS SSAO samples the
+  shared half-float depth copy with whole-frame bit-exact gating;
+  `POISSON_MEASURED_DELTA` removed (engines match at gates on one tolerance);
+  `hemisphere-ambient-occlusion-graph.test.mjs` evaluates the graph body against
+  `ssaoExpected`. Ledger stays **815 of 819**, delta 0.
+- 2026-12-04 — **#1409e-4 challenger audit (PR #1510, branch `cursor/parity-1409e4-ssao-poisson`).**
+  Mutation sweep of `createHemisphereAmbientOcclusionPass` (16 mutations) and
+  `createPoissonDenoisePass` (6): every shader-body mutation is caught only by
+  the browser check — the hemisphere unit test pins uniform plumbing and never
+  evaluates the graph body. Two survivors are unfalsifiable on this harness,
+  not gaps: r187's `vec3(texture(tNoise, ...).r)` makes the SSAO noise tile
+  direction-constant (normalize removes the magnitude), so no nonzero tile and
+  no `noiseScale` can move the output on either side; and the SSAO background
+  arm writes `vec4(1)` on both engines whatever the arm computes, because
+  occlusion is 0 at every clear-depth texel of this scene (the
+  `(minDistance, maxDistance)` window rejects far-plane occluders). The
+  Poisson plane-distance sign is likewise absorbed by `abs()`, matching r187.
+  Measured facts now pinned by tests: the engines' harness colour images agree
+  byte for byte (asserted, dof2-style); the SSAO clear-depth corner is exactly
+  `vec4(1)` on both engines; fourJS's Poisson pass **writes** the
+  RGBA8-quantised clear colour at clear-depth texels while r187 **discards**
+  (half-float clear colour survives) — a one-quantisation-step semantic
+  difference, now pinned rather than hidden; and the SSAO rows' promised 1e-4
+  threshold margin is re-derived from the oracle in the check. Two live
+  findings for the composer: `createPoissonDenoisePass` accepts a
+  render-target `noise` texture without the alias guard its widened type
+  implies (failing test left in `packages/render/tests/poisson-denoise.test.ts`),
+  and feeding fourJS's SSAO pass the shared half-float depth copy (the option
+  this packet adds) makes fourJS bit-exact with r187 over the whole image —
+  without it the engines flip one occlusion count at (15,16), (16,13), (16,14)
+  and (12,15) on three of the four rows, invisible to the gate-only check.
+- 2026-12-04 — **#1409e-4 SSAO and Poisson denoise (Part of #1409, ledger delta 0).**
+  Two facts worth keeping. First, r187 `SSAOShader`'s estimator is _not_ the
+  paired-horizon one `createAmbientOcclusionPass` implements nor SAO's scaled
+  spiral: it reorients a constant `vec3 kernel[KERNEL_SIZE]` through
+  `mat3(tangent, bitangent, viewNormal)` and counts samples whose
+  `viewZToOrthographicDepth(point.z) - viewZToOrthographicDepth(getViewZ(tDepth))`
+  gap lies inside `(minDistance, maxDistance)`. Both operands are
+  **linear** depths, but only the texture side goes through
+  `perspectiveDepthToViewZ` — applying the same decode to the sample point's
+  already-view-space z is the bug that made every row read 1.0. It lives in
+  `createHemisphereAmbientOcclusionPass` rather than as an option on either AO
+  pass. Second, `PoissonDenoiseShader`'s `noiseUv = uv * resolution /
+noiseResolution` scales **per pixel**; fourJS's existing
+  `fract(pixel / tileSize)` in `createPoissonDenoisePass` already produces the
+  same tile texel at every fragment (both land on texel centres for a 4x4 tile
+  on a 32x32 target), so it needed no change — an earlier "fix" to multiply by
+  resolution instead was wrong and was reverted. The Poisson gates whose 16-tap
+  footprint crosses a silhouette differ between the backends by a measured
+  4.883e-4 through the bilinear normal lerp and its `normalPhi` power; gates
+  with a single-surface footprint are bit-exact.
 - 2026-12-04 — #1402a closer audit (#1487): `colorSpaceJson` is set only for an **explicit** r187 `colorSpace: ""`. `doc.colorSpace ?? ""` had collapsed an omitted key into NoColorSpace, so every default DataTexture import would re-export `""` instead of working-space `srgb-linear`. `premultiplyAlpha` drives WebGL `UNPACK_PREMULTIPLY_ALPHA_WEBGL` on buffer uploads (r187 skips unpack flags only for `ImageBitmap` sources); WebGPU copies external images with `premultipliedAlpha` and mirrors the WebGL unpack on `queue.writeTexture` for default RGBA8 (`Math.round(rgb * a / 255)`, not float formats or integer textures — r187 `WebGPUTextureUtils._copyBufferToTexture` does not premultiply; the CPU path exists so both backends match). `mipmapsAutoUpdate: false` skips `generateMipmap` when `generateMipmaps` is true (r187 `textureNeedsGenerateMipmaps` ∧ `mipmapsAutoUpdate === true`; WebGPU `Textures.js` auto-generates under the same guard). `normalized` stays JSON metadata. Ledger delta **0**; documented lower bound **815 of 819**.
 - 2026-12-04 — #1402a closer audit: `colorSpaceJson` is set only for an **explicit** r187 `colorSpace: ""`. `doc.colorSpace ?? ""` had collapsed an omitted key into NoColorSpace, so every default DataTexture import would re-export `""` instead of working-space `srgb-linear`. `premultiplyAlpha` now drives WebGL `UNPACK_PREMULTIPLY_ALPHA_WEBGL` and WebGPU copy-external / RGBA8 `writeTexture` premultiply; `mipmapsAutoUpdate: false` skips `generateMipmap` / the WebGPU mip blit. `normalized` stays JSON metadata (`Texture.format` is the GPU discriminator). **Superseded by the #1487 entry above for ledger bound and r187 upload-path notes.**
 - 2026-12-04 — #1402a review (#1483): `colorSpaceTag` uses resolved working-space export (`srgb-linear` for untagged native textures, matching pre-helper `three-environment-writer.ts` on `main`), not r187's default `NoColorSpace` `""`; reload r187 `""` via `TextureSource.colorSpaceJson`, set on import when `colorSpace` is `""`. `premultiplyAlpha`, `mipmapsAutoUpdate`, and `normalized` live on `TextureSource` and round-trip through the Three reader (premultiplied/normalized no longer rejected at parse).
