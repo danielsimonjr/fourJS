@@ -70,11 +70,13 @@
  * {@link TextLayoutOptions.wrapWidth} is a finite positive measure; omitted,
  * only an explicit `\n` ends a line (bit-identical to the pre-wrapping walk).
  * **Vertical** alignment, word spacing, rich-text spans, text on
- * paths and bidirectional reordering remain staged. Optional shaping, ligatures
+ * paths and bidirectional reordering: automatic UAX #9 paragraph handling runs
+ * when a shaper is provided and `direction` is omitted. Optional shaping, ligatures
  * and kerning use the RFC 0008 shaping seam; the default code-point walk stays
  * unchanged when wrapping is not asked for.
  */
 
+import { shapeParagraphWithBidi } from "./bidi.js";
 import {
   IdentityShapingEngine,
   type ShapingEngine,
@@ -679,7 +681,7 @@ function layoutShaped(
   };
 
   for (const paragraph of paragraphs) {
-    const runs = options.shaper!.shape({
+    const runs = shapeParagraphWithBidi(options.shaper!, {
       ...options,
       text: paragraph,
       fontId: options.fontId!,

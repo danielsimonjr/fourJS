@@ -10,6 +10,13 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-05 — **#1411a paragraph bidi (Part of #1411):** `shapeParagraphWithBidi`
+  runs only when `layoutText` has a shaper and no explicit `direction`. HarfBuzz
+  RTL slices undo the adapter’s glyph reverse so clusters match UAX visual order;
+  returned runs use `direction: "ltr"` because glyphs are already visual-order for
+  the pen walk. Regenerate `bidi-classes.ts` with
+  `node tools/generate-bidi-classes.mjs <DerivedBidiClass.txt>`. Ledger delta 0.
+
 - 2026-12-05 — **#1528 OpenType MSDF closer:** The first `createOutlineOracle`
   never early-exited in-grid (`minOutside` started at 0) and then brute-forced
   unseen segments, so it was slower than naïve (1637 ms vs 592 ms on the `B`
