@@ -2,7 +2,11 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parse } from "opentype.js/dist/opentype.mjs";
 import { isFourError } from "@fourjs/core";
-import { layoutText } from "../src/index.js";
+import {
+  IdentityShapingEngine,
+  buildGlyphAtlas,
+  layoutText,
+} from "../src/index.js";
 import {
   createOpenTypeMsdfAtlas,
   edgeSubsets,
@@ -257,17 +261,35 @@ describe("the OpenType font-to-distance-field generator", () => {
     ).toBeLessThanOrEqual(-MSDF_RANGE + ENCODE_STEP);
   });
 
-  it("records leftBearing as texels of negative LSB ink left of the pen", () => {
+  it("draws negative-LSB glyph ink leftBearing texels left of the pen", () => {
     const atlas = createOpenTypeMsdfAtlas(fontBytes("NotoSans-Regular.ttf"), {
       characters: "J",
       pixelsPerEm: 64,
       distanceRange: MSDF_RANGE,
     });
     expect(atlas.leftBearing).toBeGreaterThan(4);
-    const layout = layoutText("J", atlas, { size: atlas.lineHeight });
-    expect(layout.quads).toHaveLength(1);
+    const size = atlas.lineHeight;
+    const expectJQuad = (layout) => {
+      expect(layout.quads).toHaveLength(1);
+      expect(layout.quads[0].x0).toBe(-atlas.leftBearing);
+      expect(layout.quads[0].x1 - layout.quads[0].x0).toBe(atlas.cellWidth);
+    };
+    expectJQuad(layoutText("J", atlas, { size }));
+    expectJQuad(
+      layoutText("J", atlas, { size, wrapWidth: size * atlas.cellWidth * 4 }),
+    );
+    const shaper = new IdentityShapingEngine();
+    const fontId = shaper.addFont(fontBytes("NotoSans-Regular.ttf"));
+    expectJQuad(layoutText("J", atlas, { size, shaper, fontId }));
+    shaper.dispose();
+  });
+
+  it("leaves bitmap atlas layout at the pen when leftBearing is unset", () => {
+    const atlas = buildGlyphAtlas();
+    expect(atlas.leftBearing).toBeUndefined();
+    const layout = layoutText("A", atlas, { size: atlas.lineHeight });
     expect(layout.quads[0].x0).toBe(0);
-    expect(layout.quads[0].x1).toBe(atlas.cellWidth);
+    expect(layout.quads[0].x1 - layout.quads[0].x0).toBe(atlas.cellWidth);
   });
 
   it("keys glyphsById by the font's glyph indices for shaped runs", () => {
