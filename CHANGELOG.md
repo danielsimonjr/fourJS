@@ -8,6 +8,22 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-05 — Named layers gate post-processing inclusion (#1412b)
+
+- `EffectRenderPass` gained optional `inclusionMask` (§46, §70): when set,
+  `RenderGraph.execute` calls `renderEffect` only if at least one drawable in
+  the pass's declared `inputs` shares a layer bit with the mask; omitted keeps
+  the previous behaviour (`ALL_LAYERS`). `effectPassInclusionMask` and
+  `effectPassIncludesContent` expose the predicate for direct callers.
+- `packages/render/tests/effect-pass-layers.test.ts` drives copy effect passes
+  through the graph: content on layer beta alone does not run a pass included
+  for layer alpha, a matching mask runs, bit `0` and bit `16` are distinct, and
+  `default` is not implicitly included. Ledger delta **0** — closes
+  [#1412](https://github.com/danielsimonjr/fourJS/issues/1412).
+  `docs/AUDIT-120.md` records collision and post-processing propagation.
+  [Effect pass](packages/render/src/effect-pass.ts) ·
+  [Tests](packages/render/tests/effect-pass-layers.test.ts)
+
 ### 2026-12-04 — fonts rasterize into the multi-channel distance-field atlas (#1410b)
 
 - `packages/text/src/opentype.ts` gains `createOpenTypeMsdfAtlas`: a bounded

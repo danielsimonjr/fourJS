@@ -95,12 +95,17 @@ import { DEV, EventEmitter, FourError, devWarnOnce } from "@fourjs/core";
 import type { Node, Viewport } from "@fourjs/scene";
 
 import {
+  effectPassIncludesContent,
   supportsScreenEffects,
   validateEffectRenderPass,
   type EffectRenderPass,
   type ScreenEffectRenderer,
 } from "./effect-pass.js";
-import { buildRenderList, type RenderItem } from "./render-list.js";
+import {
+  buildRenderList,
+  viewLayerMask,
+  type RenderItem,
+} from "./render-list.js";
 import { isRenderTargetTexture, type RenderTarget } from "./render-target.js";
 import { renderTargetByteLength } from "./render-target-bytes.js";
 import type { RenderInterpolation, Renderer } from "./renderer.js";
@@ -443,6 +448,40 @@ function additionalTargets(pass: RenderPass): readonly RenderTarget[] {
 }
 
 /** True for the escape-hatch form; narrows the union. */
+/** Scratch list for {@link unionScenePassContentLayers}; single-threaded execute. */
+const sceneLayerScratch: RenderItem[] = [];
+
+/** OR of every {@link RenderItem.layers} a scene pass would draw (§46, §64). */
+function unionScenePassContentLayers(
+  root: Node,
+  views: readonly Viewport[],
+): number {
+  let union = 0;
+  for (const view of views) {
+    const list = buildRenderList(root, sceneLayerScratch, viewLayerMask(view));
+    for (let i = 0; i < list.length; i += 1) {
+      union |= list[i].layers;
+    }
+    sceneLayerScratch.length = 0;
+  }
+  return union >>> 0;
+}
+
+/** Content-layer union inherited from a pass's declared `inputs`. */
+function resolvePassContentLayers(
+  entry: { readonly name: string; readonly inputs: readonly string[] },
+  contentLayersByPass: ReadonlyMap<string, number>,
+): number {
+  let union = 0;
+  for (const input of entry.inputs) {
+    const mask = contentLayersByPass.get(input);
+    if (mask !== undefined) {
+      union |= mask;
+    }
+  }
+  return union >>> 0;
+}
+
 function isCustomPass(pass: RenderPass): pass is CustomRenderPass {
   return pass.kind === "custom";
 }
@@ -812,6 +851,7 @@ export class RenderGraph {
       : null;
     let executed = 0;
     const passes = this.#passes;
+    const contentLayersByPass = new Map<string, number>();
     for (let index = 0; index < passes.length; index += 1) {
       const entry = passes[index];
       if (!entry.enabled) {
@@ -829,6 +869,7 @@ export class RenderGraph {
           interpolation,
           target: slot,
         });
+        executed += 1;
       } else if (isEffectPass(pass)) {
         if (!supportsScreenEffects(renderer)) {
           throw new FourError(
@@ -854,12 +895,21 @@ export class RenderGraph {
           const descriptor = plan.effectDescriptors[index] ?? { ...pass };
           descriptor.effect = pass.effect;
           descriptor.rect = pass.rect;
+          descriptor.inclusionMask = pass.inclusionMask;
           descriptor.source = source;
           descriptor.target = slot ?? pass.target;
           resolved = descriptor;
         }
-        if (entry.drawEffect) entry.drawEffect(renderer, resolved);
-        else renderer.renderEffect(resolved);
+        const contentLayers = resolvePassContentLayers(
+          entry,
+          contentLayersByPass,
+        );
+        if (effectPassIncludesContent(resolved, contentLayers)) {
+          if (entry.drawEffect) entry.drawEffect(renderer, resolved);
+          else renderer.renderEffect(resolved);
+          executed += 1;
+        }
+        contentLayersByPass.set(entry.name, contentLayers);
       } else {
         renderer.render(
           pass.root,
@@ -867,8 +917,12 @@ export class RenderGraph {
           interpolation,
           slot ?? pass.target ?? null,
         );
+        contentLayersByPass.set(
+          entry.name,
+          unionScenePassContentLayers(pass.root, pass.views),
+        );
+        executed += 1;
       }
-      executed += 1;
     }
     this.#events?.emit("afterRenderPipeline", renderer);
     return executed;

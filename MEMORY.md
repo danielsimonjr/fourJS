@@ -204,6 +204,17 @@ steps`, samples at `startPos + rayDir * distTravelled`). That handles a
   forges the Writes cell with `2` and the Reads cell with `1`, both detected.
   Ledger delta **0**; bound stays **815 of 819**.
 
+- 2026-12-05 — **#1412b named layers → §70 post-processing inclusion (Closes
+  #1412, ledger delta 0).** `EffectRenderPass.inclusionMask` is optional; when
+  set, `RenderGraph.execute` ORs layer bits from drawables in the pass's
+  `inputs` (scene pass unions per-view `buildRenderList`, effect passes inherit
+  from inputs) and skips `renderEffect` when
+  `effectPassIncludesContent` is false. Omitted inclusion mask means
+  `ALL_LAYERS` — same as pre-#1412b graphs. View masks (`Viewport.layerMask`,
+  camera layers) still decide what reaches a scene pass; `batch.ts` view filters
+  are unchanged. Bit 0 (`default`, mask `1`) and bit 16 (`65536`) are distinct
+  inclusion tests; `default` is not implicitly unioned into a pass mask.
+  `docs/AUDIT-120.md` named-layers paragraph is the only AUDIT edit for #1412.
 - 2026-12-04 — **#1412a named layers → §24 collision filtering (Part of #1412,
   ledger delta 0).** Decision: layer propagation into collision filtering is
   **opt-in per collider** (`Collider.layerFiltering`, default false), not
