@@ -7,6 +7,7 @@ import {
   type GraphemeBreakClass,
 } from "./grapheme-break-data.js";
 
+/** UAX #29 `Grapheme_Cluster_Break` class of one scalar. */
 export function graphemeBreakClass(codePoint: number): GraphemeBreakClass {
   const ranges = GRAPHEME_BREAK_RANGES;
   let lo = 0;
@@ -138,6 +139,7 @@ function graphemeClusterBoundsFromIntl(
   );
 }
 
+/** UTF-16 [start, end) bounds via `Intl.Segmenter` or the 15.1.0 tables. */
 export function graphemeClusterBounds(
   text: string,
 ): ReadonlyArray<{ readonly start: number; readonly end: number }> {
