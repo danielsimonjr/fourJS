@@ -484,11 +484,11 @@ export function registerOpenTypeSdfTest(): void {
       // area (worst 0.0057 relative, on the half-opacity row), while a
       // mean combine's contour shift moves the integral by several
       // percent.
-      const renderedInk =
-        row.pixels.reduce(
-          (sum, byte, index) => (index % 4 === 0 ? sum + byte : sum),
-          0,
-        ) / 255;
+      let renderedInk = 0;
+      for (let i = 0; i < row.pixels.length; i += 4) {
+        renderedInk += row.pixels[i];
+      }
+      renderedInk /= 255;
       expect(
         Math.abs(renderedInk - exactInk) / exactInk,
         `integrated ink at scale ${scale}, opacity ${opacity}: ${renderedInk.toFixed(2)} vs ${exactInk.toFixed(2)}`,
@@ -499,10 +499,14 @@ export function registerOpenTypeSdfTest(): void {
     // row that matched the clear colour everywhere would not be a
     // comparison.
     for (const row of probe.rows) {
-      expect(
-        row.pixels.some((byte, i) => i % 4 === 0 && byte > 0),
-        `scale ${row.scale}`,
-      ).toBe(true);
+      let drewInk = false;
+      for (let i = 0; i < row.pixels.length; i += 4) {
+        if (row.pixels[i] > 0) {
+          drewInk = true;
+          break;
+        }
+      }
+      expect(drewInk, `scale ${row.scale}`).toBe(true);
     }
     expect(probe.rows[1].pixels).not.toEqual(probe.rows[0].pixels);
     expect(probe.rows[2].pixels).not.toEqual(probe.rows[1].pixels);
