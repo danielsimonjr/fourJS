@@ -120,9 +120,7 @@ describe("no-hook shaped layout is byte-identical to main (direction undefined)"
       shaper: engine,
       fontId,
     });
-    expect(withoutHook.quads.map((q) => q.cluster).slice(0, 2)).toEqual([
-      0, 1,
-    ]);
+    expect(withoutHook.quads.map((q) => q.cluster).slice(0, 2)).toEqual([0, 1]);
     registerDefaultParagraphBidi(shapeParagraphWithBidi);
     engine.queries.length = 0;
     const automatic = layoutText(text, atlas, {
