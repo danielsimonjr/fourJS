@@ -184,12 +184,13 @@ describe("§46 — the matching predicate", () => {
 });
 
 describe("§85 — mask validation", () => {
-  it("accepts every integer in [0, 0xffffffff] and nothing else", () => {
+  it("accepts every signed 32-bit integer layer mask and nothing else", () => {
     expect(isLayerMask(0)).toBe(true);
     expect(isLayerMask(1)).toBe(true);
     expect(isLayerMask(ALL_LAYERS)).toBe(true);
+    expect(isLayerMask(-1)).toBe(true);
+    expect(isLayerMask((1 << 31) | 0)).toBe(true);
     expect(isLayerMask(ALL_LAYERS + 1)).toBe(false);
-    expect(isLayerMask(-1)).toBe(false);
     expect(isLayerMask(1.5)).toBe(false);
     expect(isLayerMask(Number.NaN)).toBe(false);
     expect(isLayerMask(Number.POSITIVE_INFINITY)).toBe(false);

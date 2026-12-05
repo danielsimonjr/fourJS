@@ -92,16 +92,24 @@ import { CanvasTexture } from "./raster.js";
  */
 
 import { DEV, EventEmitter, FourError, devWarnOnce } from "@fourjs/core";
-import type { Node, Viewport } from "@fourjs/scene";
+import { Frustum, Matrix4 } from "@fourjs/math";
+import { ALL_LAYERS, type Node, type Viewport } from "@fourjs/scene";
 
 import {
+  COPY_EFFECT,
+  effectPassIncludesContent,
   supportsScreenEffects,
   validateEffectRenderPass,
   type EffectRenderPass,
   type ScreenEffectRenderer,
 } from "./effect-pass.js";
 import { buildRenderList, type RenderItem } from "./render-list.js";
-import { isRenderTargetTexture, type RenderTarget } from "./render-target.js";
+import { buildViewRenderList } from "./view-list.js";
+import {
+  isRenderTargetTexture,
+  type RenderTarget,
+  type RenderTargetTexture,
+} from "./render-target.js";
 import { renderTargetByteLength } from "./render-target-bytes.js";
 import type { RenderInterpolation, Renderer } from "./renderer.js";
 import {
@@ -443,6 +451,78 @@ function additionalTargets(pass: RenderPass): readonly RenderTarget[] {
 }
 
 /** True for the escape-hatch form; narrows the union. */
+/** Scratch lists for {@link unionScenePassContentLayers}; single-threaded execute. */
+const sceneLayerFrameScratch: RenderItem[] = [];
+const sceneLayerViewScratch: RenderItem[] = [];
+const sceneLayerViewProjection = new Matrix4();
+const sceneLayerFrustum = new Frustum();
+
+/** OR of every {@link RenderItem.layers} a scene pass would draw (§46, §64). */
+function unionScenePassContentLayers(
+  root: Node,
+  views: readonly Viewport[],
+): number {
+  buildRenderList(root, sceneLayerFrameScratch, ALL_LAYERS);
+  let union = 0;
+  for (const view of views) {
+    if (view.cullingFrustum === undefined) {
+      const camera = view.camera;
+      camera.updateViewMatrix();
+      camera.updateProjectionMatrix();
+      sceneLayerViewProjection
+        .copy(camera.projectionMatrix)
+        .multiply(camera.viewMatrix);
+      sceneLayerFrustum.setFromViewProjection(sceneLayerViewProjection);
+    }
+    buildViewRenderList(sceneLayerFrameScratch, view, sceneLayerViewScratch, {
+      frustum: (view.cullingFrustum ?? sceneLayerFrustum) as Frustum,
+    });
+    for (let i = 0; i < sceneLayerViewScratch.length; i += 1) {
+      union |= sceneLayerViewScratch[i].layers;
+    }
+    sceneLayerViewScratch.length = 0;
+  }
+  sceneLayerFrameScratch.length = 0;
+  return union >>> 0;
+}
+
+/** Content-layer union inherited from a pass's declared `inputs`. */
+function resolvePassContentLayers(
+  entry: { readonly name: string; readonly inputs: readonly string[] },
+  contentLayersByPass: ReadonlyMap<string, number>,
+): number {
+  let union = 0;
+  for (const input of entry.inputs) {
+    const mask = contentLayersByPass.get(input);
+    if (mask !== undefined) {
+      union |= mask;
+    }
+  }
+  return union >>> 0;
+}
+
+/** False when an `inputs` entry did not write its target this frame (§70). */
+function inputsProducedOutput(
+  inputs: readonly string[],
+  produced: ReadonlyMap<string, boolean>,
+): boolean {
+  for (const input of inputs) {
+    if (produced.get(input) === false) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function passColorTexture(
+  entry: MutableGraphPass,
+  plan: CompiledPlan | null,
+): RenderTargetTexture | undefined {
+  const slot = plan === null ? null : (plan.byName.get(entry.name) ?? null);
+  const target = slot ?? entry.pass.target ?? null;
+  return target?.colorTexture;
+}
+
 function isCustomPass(pass: RenderPass): pass is CustomRenderPass {
   return pass.kind === "custom";
 }
@@ -569,6 +649,15 @@ export class RenderGraph {
   #fallbackPool: RenderTargetPool | null = null;
 
   #lastViewSize: { width: number; height: number } | undefined;
+
+  /** Reused each {@link RenderGraph.execute}; never replaced (§7b). */
+  readonly #contentLayersByPass = new Map<string, number>();
+
+  /** Whether a pass wrote its declared output this frame (§70 inclusion skip). */
+  readonly #passProducedOutput = new Map<string, boolean>();
+
+  /** BFS scratch for last-produced ancestor lookup; truncated in place (§7b). */
+  readonly #producedWalk: string[] = [];
 
   /**
    * The passes, in execution order (§63). A live view of the graph's own array
@@ -812,6 +901,22 @@ export class RenderGraph {
       : null;
     let executed = 0;
     const passes = this.#passes;
+    const contentLayersByPass = this.#contentLayersByPass;
+    const passProducedOutput = this.#passProducedOutput;
+    contentLayersByPass.clear();
+    passProducedOutput.clear();
+    let needsContentLayers = false;
+    for (let i = 0; i < passes.length; i += 1) {
+      const p = passes[i];
+      if (
+        p.enabled &&
+        isEffectPass(p.pass) &&
+        p.pass.inclusionMask !== undefined
+      ) {
+        needsContentLayers = true;
+        break;
+      }
+    }
     for (let index = 0; index < passes.length; index += 1) {
       const entry = passes[index];
       if (!entry.enabled) {
@@ -823,12 +928,22 @@ export class RenderGraph {
         plan.pool.beginPass?.(plan.records[index]);
       }
       if (isCustomPass(pass)) {
+        const runCustom = inputsProducedOutput(
+          entry.inputs,
+          passProducedOutput,
+        );
+        if (!runCustom) {
+          passProducedOutput.set(entry.name, false);
+          continue;
+        }
         pass.execute(renderer, {
           name: entry.name,
           graph: this,
           interpolation,
           target: slot,
         });
+        passProducedOutput.set(entry.name, true);
+        executed += 1;
       } else if (isEffectPass(pass)) {
         if (!supportsScreenEffects(renderer)) {
           throw new FourError(
@@ -854,12 +969,44 @@ export class RenderGraph {
           const descriptor = plan.effectDescriptors[index] ?? { ...pass };
           descriptor.effect = pass.effect;
           descriptor.rect = pass.rect;
+          descriptor.inclusionMask = pass.inclusionMask;
           descriptor.source = source;
           descriptor.target = slot ?? pass.target;
           resolved = descriptor;
         }
-        if (entry.drawEffect) entry.drawEffect(renderer, resolved);
-        else renderer.renderEffect(resolved);
+        const contentLayers = resolvePassContentLayers(
+          entry,
+          contentLayersByPass,
+        );
+        contentLayersByPass.set(entry.name, contentLayers);
+        const run =
+          inputsProducedOutput(entry.inputs, passProducedOutput) &&
+          effectPassIncludesContent(resolved, contentLayers);
+        if (run) {
+          if (entry.drawEffect) entry.drawEffect(renderer, resolved);
+          else renderer.renderEffect(resolved);
+          passProducedOutput.set(entry.name, true);
+          executed += 1;
+        } else {
+          passProducedOutput.set(entry.name, false);
+          const writesScreen = (slot ?? pass.target ?? null) === null;
+          if (writesScreen) {
+            const upstream = this.#lastProducedTexture(entry.inputs, plan);
+            if (upstream !== undefined) {
+              const blit: EffectRenderPass = {
+                kind: "effect",
+                source: upstream,
+                effect: COPY_EFFECT,
+                target: null,
+                rect: pass.rect,
+              };
+              if (entry.drawEffect) entry.drawEffect(renderer, blit);
+              else renderer.renderEffect(blit);
+              passProducedOutput.set(entry.name, true);
+              executed += 1;
+            }
+          }
+        }
       } else {
         renderer.render(
           pass.root,
@@ -867,11 +1014,57 @@ export class RenderGraph {
           interpolation,
           slot ?? pass.target ?? null,
         );
+        contentLayersByPass.set(
+          entry.name,
+          needsContentLayers
+            ? unionScenePassContentLayers(pass.root, pass.views)
+            : 0,
+        );
+        passProducedOutput.set(entry.name, true);
+        executed += 1;
       }
-      executed += 1;
     }
     this.#events?.emit("afterRenderPipeline", renderer);
     return executed;
+  }
+
+  /**
+   * Colour texture of the nearest produced ancestor listed in `inputs`
+   * (direct, then skipped producers' inputs). Walk uses {@link #producedWalk}.
+   */
+  #lastProducedTexture(
+    inputs: readonly string[],
+    plan: CompiledPlan | null,
+  ): RenderTargetTexture | undefined {
+    const walk = this.#producedWalk;
+    walk.length = 0;
+    for (let i = 0; i < inputs.length; i += 1) walk.push(inputs[i]);
+    const produced = this.#passProducedOutput;
+    for (let i = 0; i < walk.length; i += 1) {
+      const name = walk[i];
+      const entry = this.#byName.get(name);
+      if (entry === undefined) continue;
+      if (produced.get(name) === true) {
+        const texture = passColorTexture(entry, plan);
+        if (texture !== undefined) return texture;
+        continue;
+      }
+      if (produced.get(name) === false) {
+        for (let j = 0; j < entry.inputs.length; j += 1) {
+          const parent = entry.inputs[j];
+          let seen = false;
+          for (let k = 0; k < walk.length; k += 1) {
+            if (walk[k] === parent) {
+              seen = true;
+              break;
+            }
+          }
+          if (!seen) walk.push(parent);
+        }
+      }
+    }
+    walk.length = 0;
+    return undefined;
   }
 
   /**

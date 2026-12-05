@@ -311,6 +311,207 @@ export function trueDistance(px, py, segments) {
   return pointIsInside(px, py, segments) ? boundary : -boundary;
 }
 
+const ORACLE_GRID_CELL = 4;
+
+/**
+ * Indexes flattened segments for fast signed-distance and coverage queries.
+ * Every segment is inserted into the grid cells its AABB covers (clamped onto
+ * the cell so outlines that stick out of the glyph box still live on the
+ * border). Winding uses a per-scanline bucket. The boundary distance expands
+ * Chebyshev rings from the query's nearest grid cell and stops when every
+ * unvisited cell is at least as far as the nearest hit — there is no final
+ * brute pass over unseen segments.
+ */
+export function createOutlineOracle(segments, width, height) {
+  const cols = Math.max(1, Math.ceil(width / ORACLE_GRID_CELL));
+  const rows = Math.max(1, Math.ceil(height / ORACLE_GRID_CELL));
+  const grid = Array.from({ length: rows * cols }, () => []);
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (let index = 0; index < segments.length; index++) {
+    const segment = segments[index];
+    minX = Math.min(minX, segment.ax, segment.bx);
+    minY = Math.min(minY, segment.ay, segment.by);
+    maxX = Math.max(maxX, segment.ax, segment.bx);
+    maxY = Math.max(maxY, segment.ay, segment.by);
+    const left = Math.max(
+      0,
+      Math.min(
+        cols - 1,
+        Math.floor(Math.min(segment.ax, segment.bx) / ORACLE_GRID_CELL),
+      ),
+    );
+    const right = Math.max(
+      0,
+      Math.min(
+        cols - 1,
+        Math.floor(Math.max(segment.ax, segment.bx) / ORACLE_GRID_CELL),
+      ),
+    );
+    const top = Math.max(
+      0,
+      Math.min(
+        rows - 1,
+        Math.floor(Math.min(segment.ay, segment.by) / ORACLE_GRID_CELL),
+      ),
+    );
+    const bottom = Math.max(
+      0,
+      Math.min(
+        rows - 1,
+        Math.floor(Math.max(segment.ay, segment.by) / ORACLE_GRID_CELL),
+      ),
+    );
+    for (let gy = top; gy <= bottom; gy++) {
+      for (let gx = left; gx <= right; gx++) {
+        grid[gy * cols + gx].push(index);
+      }
+    }
+  }
+
+  const activeAtY = Array.from({ length: height + 2 }, () => []);
+  for (let index = 0; index < segments.length; index++) {
+    const segment = segments[index];
+    const low = Math.floor(Math.min(segment.ay, segment.by));
+    const high = Math.floor(Math.max(segment.ay, segment.by));
+    for (let y = Math.max(0, low); y <= Math.min(height + 1, high); y++) {
+      activeAtY[y].push(index);
+    }
+  }
+
+  const seenAt = new Int32Array(segments.length);
+  let stamp = 1;
+  const nextStamp = () => {
+    stamp += 1;
+    if (stamp === 0x7fffffff) {
+      seenAt.fill(0);
+      stamp = 1;
+    }
+    return stamp;
+  };
+
+  const insideAt = (px, py) => {
+    if (py < 0 || py > height) return pointIsInside(px, py, segments);
+    const y0 = Math.max(0, Math.min(height, Math.floor(py)));
+    const mark = nextStamp();
+    let winding = 0;
+    for (const yi of [y0, y0 + 1]) {
+      if (yi >= activeAtY.length) continue;
+      for (const index of activeAtY[yi]) {
+        if (seenAt[index] === mark) continue;
+        seenAt[index] = mark;
+        const segment = segments[index];
+        if (segment.ay <= py ? segment.by <= py : segment.by > py) continue;
+        const cross =
+          (segment.bx - segment.ax) * (py - segment.ay) -
+          (segment.by - segment.ay) * (px - segment.ax);
+        if (py < segment.by && cross > 0) winding += 1;
+        else if (py >= segment.by && cross < 0) winding -= 1;
+      }
+    }
+    return winding !== 0;
+  };
+
+  const cellDistance = (px, py, gx, gy) => {
+    const left = gx * ORACLE_GRID_CELL;
+    const right = left + ORACLE_GRID_CELL;
+    const bottom = gy * ORACLE_GRID_CELL;
+    const top = bottom + ORACLE_GRID_CELL;
+    const dx = px < left ? left - px : px > right ? px - right : 0;
+    const dy = py < bottom ? bottom - py : py > top ? py - top : 0;
+    return Math.hypot(dx, dy);
+  };
+
+  const minOutsideRing = (px, py, cx, cy, ring) => {
+    let minOutside = Infinity;
+    const next = ring + 1;
+    for (let dy = -next; dy <= next; dy++) {
+      for (let dx = -next; dx <= next; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== next) continue;
+        const gx = cx + dx;
+        const gy = cy + dy;
+        if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) continue;
+        minOutside = Math.min(minOutside, cellDistance(px, py, gx, gy));
+      }
+    }
+    return minOutside;
+  };
+
+  const stats = {
+    distanceQueries: 0,
+    distanceSegmentVisits: 0,
+    bruteQueries: 0,
+  };
+
+  const boundaryDistance = (px, py) => {
+    const cx = Math.max(
+      0,
+      Math.min(cols - 1, Math.floor(px / ORACLE_GRID_CELL)),
+    );
+    const cy = Math.max(
+      0,
+      Math.min(rows - 1, Math.floor(py / ORACLE_GRID_CELL)),
+    );
+    let ring = 0;
+    let best = Infinity;
+    const mark = nextStamp();
+    const maxRing = Math.max(cols, rows);
+    while (ring <= maxRing) {
+      for (let dy = -ring; dy <= ring; dy++) {
+        for (let dx = -ring; dx <= ring; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== ring) continue;
+          const gx = cx + dx;
+          const gy = cy + dy;
+          if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) continue;
+          for (const index of grid[gy * cols + gx]) {
+            if (seenAt[index] === mark) continue;
+            seenAt[index] = mark;
+            stats.distanceSegmentVisits += 1;
+            best = Math.min(best, segmentDistance(px, py, segments[index]));
+          }
+        }
+      }
+      const outside = minOutsideRing(px, py, cx, cy, ring);
+      if (best < Infinity && outside >= best) {
+        break;
+      }
+      ring += 1;
+    }
+    return best;
+  };
+
+  return {
+    bounds: { minX, minY, maxX, maxY },
+    stats,
+    /** Signed distance in cell texel space — same result as `trueDistance`. */
+    signedDistance(px, py) {
+      stats.distanceQueries += 1;
+      const boundary = boundaryDistance(px, py);
+      return insideAt(px, py) ? boundary : -boundary;
+    },
+    /** Exact coverage of a cell-space axis-aligned square. */
+    coverage(x0, y0, x1, y1) {
+      if (x1 < minX || x0 > maxX || y1 < minY || y0 > maxY) return 0;
+      const yLow = Math.max(0, Math.floor(y0));
+      const yHigh = Math.min(height + 1, Math.ceil(y1));
+      const mark = nextStamp();
+      const subset = [];
+      for (let y = yLow; y <= yHigh; y++) {
+        if (y >= activeAtY.length) continue;
+        for (const index of activeAtY[y]) {
+          if (seenAt[index] === mark) continue;
+          seenAt[index] = mark;
+          subset.push(segments[index]);
+        }
+      }
+      if (subset.length === 0) return 0;
+      return outlineCoverageFast(x0, y0, x1, y1, subset);
+    },
+  };
+}
+
 /**
  * The outline's sharpest interior vertex whose one-texel bisector sentinels
  * stay clear of the contour and inside the cell — the corner the rendered
@@ -423,6 +624,85 @@ export function sharpestCorner(
  * each sub-band keeps a fixed crossing set whose x positions are linear in y
  * and every covered span integrates as a trapezoid — no sampling.
  */
+/** Same scanline integral as {@link outlineCoverage}, fewer per-query allocations. */
+function outlineCoverageFast(x0, y0, x1, y1, segments) {
+  const levels = [y0, y1];
+  for (let i = 0; i < segments.length; i++) {
+    const segment = segments[i];
+    const ay = segment.ay;
+    const by = segment.by;
+    if (ay > y0 && ay < y1) levels.push(ay);
+    if (by > y0 && by < y1) levels.push(by);
+  }
+  levels.sort(compareNumbers);
+  let area = 0;
+  const xs = [];
+  const dir = [];
+  const sax = [];
+  const say = [];
+  const sbx = [];
+  const sby = [];
+  const order = [];
+  for (let level = 0; level + 1 < levels.length; level++) {
+    const bottom = levels[level];
+    const top = levels[level + 1];
+    if (top === bottom) continue;
+    const middle = (top + bottom) / 2;
+    xs.length = 0;
+    dir.length = 0;
+    sax.length = 0;
+    say.length = 0;
+    sbx.length = 0;
+    sby.length = 0;
+    for (let i = 0; i < segments.length; i++) {
+      const segment = segments[i];
+      const ay = segment.ay;
+      const by = segment.by;
+      if ((ay <= bottom && by <= bottom) || (ay >= top && by >= top)) continue;
+      if (ay === by) continue;
+      xs.push(
+        segment.ax + ((middle - ay) * (segment.bx - segment.ax)) / (by - ay),
+      );
+      dir.push(by > ay ? 1 : -1);
+      sax.push(segment.ax);
+      say.push(ay);
+      sbx.push(segment.bx);
+      sby.push(by);
+    }
+    const count = xs.length;
+    if (count < 2) continue;
+    order.length = count;
+    for (let i = 0; i < count; i++) order[i] = i;
+    order.sort((a, b) => xs[a] - xs[b]);
+    let winding = 0;
+    let open = -1;
+    for (let k = 0; k < count; k++) {
+      const i = order[k];
+      const before = winding !== 0;
+      winding += dir[i];
+      const after = winding !== 0;
+      if (after && !before) open = i;
+      else if (before && !after) {
+        const at = (height, index) =>
+          sax[index] +
+          ((height - say[index]) * (sbx[index] - sax[index])) /
+            (sby[index] - say[index]);
+        const widthAt = (height) => {
+          const left = Math.max(x0, Math.min(x1, at(height, open)));
+          const right = Math.max(x0, Math.min(x1, at(height, i)));
+          return Math.max(0, right - left);
+        };
+        area += ((widthAt(bottom) + widthAt(top)) / 2) * (top - bottom);
+      }
+    }
+  }
+  return area;
+}
+
+function compareNumbers(a, b) {
+  return a - b;
+}
+
 export function outlineCoverage(x0, y0, x1, y1, segments) {
   const levels = [y0, y1];
   for (const segment of segments) {

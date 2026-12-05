@@ -2,19 +2,17 @@ import { expect, test } from "@playwright/test";
 import { loadProbe } from "./cube-background-check.js";
 import {
   contourSegments,
+  createOutlineOracle,
   flattenCommands,
   longestAxisAlignedSegment,
   meanDistance,
   medianDistance,
   medianOfThree,
   MSDF_RANGE,
-  outlineCoverage,
   PIXELS_PER_EM,
   sharpestCorner,
-  trueDistance,
   type OutlineCommand,
   type TexelContour,
-  type TexelSegment,
 } from "./opentype-sdf-expected.mjs";
 
 interface OpenTypeSdfRow {
@@ -22,12 +20,12 @@ interface OpenTypeSdfRow {
   opacity: number;
   shift: number;
   clearAlpha: number;
-  pixels: number[];
+  pixels: number[] | Uint8Array;
 }
 
 interface OpenTypeSdfProbe {
   /** Encoded RGBA8 atlas bytes the page uploaded. */
-  atlasData: number[];
+  atlasData: number[] | Uint8Array;
   atlasWidth: number;
   atlasHeight: number;
   distanceRange: number;
@@ -156,7 +154,14 @@ export function registerOpenTypeSdfTest(): void {
       PIXELS_PER_EM / probe.unitsPerEm,
       probe.metrics.descent,
     );
-    const segments: TexelSegment[] = contourSegments(contours);
+    const segments = contourSegments(contours);
+    const oracle = createOutlineOracle(
+      segments,
+      probe.cell.width,
+      probe.cell.height,
+    );
+    const signedDistance = (x: number, y: number): number =>
+      oracle.signedDistance(x, y);
     const { cell, metrics } = probe;
     const clampRange = (value: number): number =>
       Math.max(-MSDF_RANGE, Math.min(MSDF_RANGE, value));
@@ -176,7 +181,7 @@ export function registerOpenTypeSdfTest(): void {
         const texel = ((cell.y + y) * probe.atlasWidth + cell.x + x) * 4;
         const channels = [0, 1, 2].map((c) => probe.atlasData[texel + c] / 255);
         const decoded = medianDistance(channels, MSDF_RANGE);
-        const exact = trueDistance(x + 0.5, y + 0.5, segments);
+        const exact = signedDistance(x + 0.5, y + 0.5);
         worst = Math.max(worst, Math.abs(decoded - clampRange(exact)));
         maxSpread = Math.max(
           maxSpread,
@@ -218,7 +223,7 @@ export function registerOpenTypeSdfTest(): void {
     ).not.toBeNull();
     const pinned = corner!;
     for (const point of [pinned.inner, pinned.outer]) {
-      const exact = trueDistance(point.x, point.y, segments);
+      const exact = signedDistance(point.x, point.y);
       expect(
         Math.abs(exact),
         `sentinel ${JSON.stringify(point)} sits past the encode range`,
@@ -268,12 +273,11 @@ export function registerOpenTypeSdfTest(): void {
           const cx = (px + 0.5 - baseX) / scale;
           const cy = (py + 0.5 - baseY) / scale;
           exactInk +=
-            outlineCoverage(
+            oracle.coverage(
               (px - baseX) / scale,
               (py - baseY) / scale,
               (px + 1 - baseX) / scale,
               (py + 1 - baseY) / scale,
-              segments,
             ) *
             scale *
             scale *
@@ -347,7 +351,7 @@ export function registerOpenTypeSdfTest(): void {
           // ink, so the reconstructed contour can wobble about a third of a
           // texel at a 90° vertex, and the ring inside a texel of the
           // contour is where that wobble lives.
-          const exact = trueDistance(cx, cy, segments);
+          const exact = signedDistance(cx, cy);
           if (opacity === 1 && Math.abs(exact) >= 1) {
             classified += 1;
             if (pixels[texel] >= 128 !== exact > 0) {
@@ -379,7 +383,7 @@ export function registerOpenTypeSdfTest(): void {
           x: number;
           y: number;
         }): number => {
-          const td = trueDistance(point.x, point.y, segments);
+          const td = signedDistance(point.x, point.y);
           expect(
             Math.abs(td),
             `sentinel ${JSON.stringify(point)} sits past the encode range`,
@@ -406,10 +410,9 @@ export function registerOpenTypeSdfTest(): void {
       // on the one edge's unclamped ramp.
       if (opacity === 1) {
         const orient =
-          trueDistance(
+          signedDistance(
             strip.ax + (strip.vertical ? 1 : 0),
             strip.ay + (strip.vertical ? 0 : 1),
-            segments,
           ) > 0
             ? 1
             : -1;
@@ -437,9 +440,8 @@ export function registerOpenTypeSdfTest(): void {
           }
           const pure = stencil.every(
             ([x, y]) =>
-              Math.abs(trueDistance(x, y, segments) - signedLine(x, y)) <=
-                1e-6 &&
-              Math.abs(trueDistance(x, y, segments)) < MSDF_RANGE - ENCODE_STEP,
+              Math.abs(signedDistance(x, y) - signedLine(x, y)) <= 1e-6 &&
+              Math.abs(signedDistance(x, y)) < MSDF_RANGE - ENCODE_STEP,
           );
           if (!pure) continue;
           stripChecked += 1;
@@ -482,11 +484,11 @@ export function registerOpenTypeSdfTest(): void {
       // area (worst 0.0057 relative, on the half-opacity row), while a
       // mean combine's contour shift moves the integral by several
       // percent.
-      const renderedInk =
-        row.pixels.reduce(
-          (sum, byte, index) => (index % 4 === 0 ? sum + byte : sum),
-          0,
-        ) / 255;
+      let renderedInk = 0;
+      for (let i = 0; i < row.pixels.length; i += 4) {
+        renderedInk += row.pixels[i];
+      }
+      renderedInk /= 255;
       expect(
         Math.abs(renderedInk - exactInk) / exactInk,
         `integrated ink at scale ${scale}, opacity ${opacity}: ${renderedInk.toFixed(2)} vs ${exactInk.toFixed(2)}`,
@@ -497,10 +499,14 @@ export function registerOpenTypeSdfTest(): void {
     // row that matched the clear colour everywhere would not be a
     // comparison.
     for (const row of probe.rows) {
-      expect(
-        row.pixels.some((byte, i) => i % 4 === 0 && byte > 0),
-        `scale ${row.scale}`,
-      ).toBe(true);
+      let drewInk = false;
+      for (let i = 0; i < row.pixels.length; i += 4) {
+        if (row.pixels[i] > 0) {
+          drewInk = true;
+          break;
+        }
+      }
+      expect(drewInk, `scale ${row.scale}`).toBe(true);
     }
     expect(probe.rows[1].pixels).not.toEqual(probe.rows[0].pixels);
     expect(probe.rows[2].pixels).not.toEqual(probe.rows[1].pixels);
