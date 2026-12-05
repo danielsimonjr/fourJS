@@ -23,7 +23,6 @@ import {
   createFullscreenViewport,
   defineLayer,
   layerMask,
-  layerNames,
   layersMatch,
   resetLayers,
   resolveWorldTransforms,
@@ -46,7 +45,6 @@ import {
   effectPassIncludesContent,
   validateEffectRenderPass,
   type EffectRenderPass,
-  type RenderPass,
 } from "../src/index.js";
 
 afterEach(() => {
@@ -509,12 +507,13 @@ describe("challenger — execute hot path allocation (§7b)", () => {
 
     const OriginalMap = globalThis.Map;
     let constructed = 0;
-    globalThis.Map = class extends OriginalMap {
-      constructor(...args: ConstructorParameters<typeof Map>) {
-        super(...(args as []));
+    class CountingMap<K, V> extends OriginalMap<K, V> {
+      constructor(entries?: Iterable<readonly [K, V]> | null) {
+        super(entries);
         constructed += 1;
       }
-    } as typeof Map;
+    }
+    globalThis.Map = CountingMap;
     try {
       graph.execute(renderer);
     } finally {
