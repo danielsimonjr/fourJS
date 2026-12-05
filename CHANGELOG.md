@@ -75,9 +75,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
   row; r187's directional light target is set to the origin beside fourJS's
   `lookAt`, and the soft `uDirLightPos` aims from in front of the disc so
   un-normalized magnitude is observable.
-- Measured worst engine-vs-port gaps are 2.036e-4 on the subsurface rows and
-  1.953e-4 on the toon rows (bounds: those measurements plus four half-float
-  write units); the engines read the same bits at every sampled texel on
+- Measured worst engine-vs-port gaps are 2.036e-4 on the subsurface rows
+  (bound: that measurement plus four half-float write units) and
+  **1.953125e-4** on the toon rows — the binary16 store residual of authored
+  base blue `0.8` (`0.8 − 0.7998046875`, 0.4 ulp of `2⁻¹¹`); the previous
+  2.0e-4 gate rounded that residual up a digit and is tightened to the
+  derived value. The engines read the same bits at every sampled texel on
   WebGL2 and WebGPU. `packages/fourjs/tests/r187-shader-addons-e7.test.mjs`
   pins the ports' closed forms and keeps the packet's file scope. Ledger
   delta 0 — crediting is #1409e-9's; `docs/R187-SHADER-ADDONS.md` and the

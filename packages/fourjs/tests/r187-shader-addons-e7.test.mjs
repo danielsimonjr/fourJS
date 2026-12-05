@@ -434,13 +434,22 @@ describe("#1409e-7 challenger: oracle independence", () => {
 
 describe("#1409e-7 challenger: measured bounds", () => {
   it("the documented constants are the claimed measurements rounded up one digit", () => {
-    // PR / expected file: worst 2.036e-4 → 2.1e-4; 1.953e-4 → 2.0e-4.
+    // PR / expected file: worst subsurface 2.036e-4 → 2.1e-4.
+    // Toon: the bound is the binary16 store residual of authored 0.8, not a
+    // rounded-up measurement (that residual is exactly 1.953125e-4).
     expect(oracle.SUBSURFACE_MEASURED).toBe(2.1e-4);
-    expect(oracle.TOON_MEASURED).toBe(2.0e-4);
+    expect(oracle.TOON_MEASURED).toBe(Math.abs(0.8 - 0.7998046875));
+    expect(0.7998046875).toBe((1 + 614 / 1024) * 0.5);
+    // 0.8 is a repeating binary fraction, so |0.8 − f16(0.8)| is 1.953125e-4
+    // plus a ~4.4e-17 float64 remainder — that remainder is why the gate is
+    // the subtraction, not the 1.953125e-4 decimal.
+    expect(oracle.TOON_MEASURED - 1.953125e-4).toBeGreaterThan(0);
+    expect(oracle.TOON_MEASURED - 1.953125e-4).toBeLessThan(1e-16);
     expect(oracle.SUBSURFACE_MEASURED - 2.036e-4).toBeGreaterThan(0);
     expect(oracle.SUBSURFACE_MEASURED - 2.036e-4).toBeLessThan(1e-5);
-    expect(oracle.TOON_MEASURED - 1.953e-4).toBeGreaterThan(0);
-    expect(oracle.TOON_MEASURED - 1.953e-4).toBeLessThan(1e-5);
+    expect(oracle.TOON_MEASURED).toBeGreaterThan(1.1e-4);
+    expect(oracle.halfUnit(0.8)).toBe(2 ** -11);
+    expect(oracle.TOON_MEASURED / oracle.halfUnit(0.8)).toBeCloseTo(0.4, 12);
   });
 
   it("four half-float write units sit well above that round-up slack", () => {
@@ -598,10 +607,10 @@ describe("#1409e-7 challenger: toon bands and undrawn styles", () => {
   });
 
   it("the soft uDirLightPos row actually observes the un-normalized magnitude", () => {
-    // TOON_LIGHT_POS_SOFT is behind the disc (every sampled max(dot,0) is 0),
-    // so normalize(uDirLightPos) is indistinguishable from the authored vector
-    // on that row. Only the steep row can prove the module's un-normalized
-    // weight. The packet claims both values.
+    // TOON_LIGHT_POS_SOFT is in front of the disc ([0.5, 0.15, 1.75], every
+    // sampled max(dot, 0) > 0). normalize() would drop |L| ≈ 1.826 and pull
+    // every sampled weight below the band-one cut, so the row is not a
+    // saturate-to-zero stand-in for the un-normalized vector.
     const row = oracle.TOON_ROWS[0];
     const raw = row.settings.dirLightPos;
     const length = Math.hypot(...raw);
@@ -671,12 +680,14 @@ describe("#1409e-7 challenger: tessellation oracle and exclusion mask", () => {
     // Measured worst ‖n_plane − n_analytic‖ is ~3.165e-4 on sphere-kind texels,
     // not ~0.023. The 26-of-34 exclusion trims pixels where the depth-minimum
     // triangle is ambiguous, not a gap large enough to bust SUBSURFACE_MEASURED.
+    expect(oracle.SPHERE_PLANE_ANALYTIC_NORMAL_MAX).toBe(3.2e-4);
     expect(
       census.maxPlaneVsAnalytic,
       `max plane-vs-analytic ${census.maxPlaneVsAnalytic.toExponential(3)}`,
     ).toBeLessThanOrEqual(oracle.SPHERE_PLANE_ANALYTIC_NORMAL_MAX);
     expect(census.maxPlaneVsAnalytic).toBeGreaterThan(1e-4);
     expect(census.maxPlaneVsAnalytic).toBeLessThan(1e-3);
+    expect(oracle.SPHERE_PLANE_ANALYTIC_NORMAL_MAX).toBeLessThan(1e-3);
   });
 
   it("the plane-point port differs from the analytic radial at sampled texels", () => {

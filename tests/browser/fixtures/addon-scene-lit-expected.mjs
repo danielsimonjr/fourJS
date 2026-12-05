@@ -646,13 +646,33 @@ export const halfUnit = (value) => halfFloatUnit(value);
 export const SUBSURFACE_MEASURED = 2.1e-4;
 
 /**
- * The measured worst gap between the engines' two-band toon values and this
- * port: **1.953e-4** (`toon-lightpos-soft`, texel `sphere-right`, blue,
- * fourJS — r187 reads the same bits). Same residual physics as the
- * subsurface term; the constant is that measurement rounded up past its last
- * digit.
+ * The toon rows' engine-vs-port gap is the **binary16 store error of the
+ * authored base blue 0.8**, not a loose rounding of a measured leftover.
+ *
+ * First principles:
+ * - Band weights decide a discrete multiply; they do not interpolate colour.
+ *   Every sampled texel writes one of the palette values
+ *   `base`, `base*line1`, `base*line2`, `base*line1*line2`.
+ * - The largest palette channel is `TOON_BASE[2] = 0.8`. In binary16 that
+ *   is the round-to-nearest-even encoding of `1.1001100110 × 2⁻¹` =
+ *   `0.7998046875` (`(1 + 614/1024) × ½`). The residual is
+ *   `Math.abs(0.8 − 0.7998046875)` — **1.953125e-4** plus the ~4.4e-17
+ *   remainder of binary64 `0.8` itself — which is 0.4 ×
+ *   {@link halfFloatUnit}(0.8) (`2⁻¹¹`). The gate uses that subtraction, not
+ *   the 1.953125e-4 decimal, so a float64 `0.8` prediction still fits.
+ * - GPU float32 vs this file's float64 for the band *threshold* cannot
+ *   change the written colour unless a texel sits on the length-1 / length-0.5
+ *   cut; the sampled pins do not. So the only unavoidable error is the
+ *   half-float store of those constants.
+ * - The previous 1.1e-4 gate was below that store residual, so it could not
+ *   pass an honest `rgba16float` readback of 0.8. The previous 2.0e-4 gate
+ *   rounded that residual up a digit; this constant is the derived
+ *   residual itself (tightened, not widened).
+ *
+ * Measured on both engines / both projects: worst gap equals this residual
+ * at `toon-lightpos-soft` / `sphere-right` / blue (fourJS bits match r187).
  */
-export const TOON_MEASURED = 2.0e-4;
+export const TOON_MEASURED = Math.abs(0.8 - 0.7998046875);
 
 /** The subsurface rows' per-channel bound: the measured term plus four half-float write units. */
 export function subsurfaceTolerance(value) {
