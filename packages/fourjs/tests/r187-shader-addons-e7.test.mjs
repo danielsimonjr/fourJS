@@ -142,6 +142,8 @@ describe("#1409e-7 oracle scope", () => {
       "SUBSURFACE_MEASURED",
       "TOON_MEASURED",
       "LIT_ENGINE_MEASURED",
+      "SPHERE_PLANE_ANALYTIC_NORMAL_MAX",
+      "SPHERE_PLANE_ANALYTIC_FRAGMENT_MAX",
     ])
       expect(expected, `${name} is exported`).toMatch(
         new RegExp(`export (const|function) ${name}\\b`),
@@ -247,7 +249,10 @@ describe("#1409e-7 oracle arithmetic (pinned, renderer-free)", () => {
     const lobe = 0.7 / Math.sqrt(0.85);
     const scatteringDot = lobe * lobe * 10;
     const expectedChannels = [0.9, 0.5, 0.35].map(
-      (t) => scatteringDot * t * u.thicknessAttenuation,
+      (t) =>
+        (scatteringDot + oracle.SUBSURFACE_UNIFORMS.thicknessAmbient) *
+        t *
+        u.thicknessAttenuation,
     );
     for (let channel = 0; channel < 3; channel++)
       expect(
@@ -263,7 +268,7 @@ describe("#1409e-7 oracle arithmetic (pinned, renderer-free)", () => {
   it("predicts the lit Phong fragment in closed form", () => {
     // n = v = (0,0,1), L = (0.8, 0, 0.6): dotNL = 0.6, the scattering lobe
     // input saturates to 0 (the half vector points toward the camera), so the
-    // fragment is the Phong diffuse plus the Blinn-Phong specular alone.
+    // fragment is Phong plus the authored thicknessAmbient scattering floor.
     const u = {
       ...oracle.SUBSURFACE_UNIFORMS,
       thicknessPower: 2,
@@ -282,8 +287,12 @@ describe("#1409e-7 oracle arithmetic (pinned, renderer-free)", () => {
     for (let channel = 0; channel < 3; channel++) {
       const F = u.specular[channel] * (1 - fresnel) + fresnel;
       const specular = irradiance * (F * 0.25 * D);
+      const ambientScatter =
+        oracle.SUBSURFACE_UNIFORMS.thicknessAmbient *
+        u.thicknessColor[channel] *
+        u.thicknessAttenuation;
       expect(
-        Math.abs(out[channel] - (diffuse[channel] + specular)),
+        Math.abs(out[channel] - (diffuse[channel] + specular + ambientScatter)),
         `lit Phong channel ${String(channel)}`,
       ).toBeLessThan(1e-12);
     }
@@ -514,17 +523,17 @@ describe("#1409e-7 challenger: remaining thickness uniforms", () => {
     expect(channelDelta(out, base)).toBeGreaterThan(bound);
   });
 
-  it("the authored thicknessAmbient of 0 is live — dropping the add cannot hide", () => {
+  it("the authored thicknessAmbient is live — dropping the add cannot hide", () => {
     // RE_Direct_Scattering: (scatteringDot + thicknessAmbient) * thickness.
-    // At the module default 0 the add is a no-op, so a fourJS port that
-    // forgets thicknessAmbient still matches the oracle on every drawn row.
+    // The drawn rows author a non-zero thicknessAmbient, so omitting the add
+    // must miss the port bound on every row configuration.
     const scatteringOnly = oracle.subsurfaceExpected(frame, {
       ...baseU,
       thicknessAmbient: 0,
     });
     expect(
       channelDelta(scatteringOnly, base),
-      "authored ambient 0 makes the add inert on the drawn rows",
+      "authored ambient must move the fragment off the zero-ambient port",
     ).toBeGreaterThan(bound);
   });
 });
@@ -658,19 +667,19 @@ describe("#1409e-7 challenger: tessellation oracle and exclusion mask", () => {
     expect(census.frames).toBeGreaterThan(census.sphereKind);
   });
 
-  it("the exclusion is hiding a real plane-vs-analytic mismatch past the bound", () => {
-    // Packet write-up: disc boundary excluded because grazing planes are not
-    // the analytic surface (claimed ~0.023 in the normal). The port's own
-    // plane-point vs the harness analytic radial never exceeds ~3e-4 on any
-    // sphere-kind texel — below SUBSURFACE_MEASURED — so the mask is not
-    // what keeps a wrong (analytic) normal inside the bound.
+  it("the plane-vs-analytic normal gap stays below the subsurface bound", () => {
+    // Measured worst ‖n_plane − n_analytic‖ is ~3.165e-4 on sphere-kind texels,
+    // not ~0.023. The 26-of-34 exclusion trims pixels where the depth-minimum
+    // triangle is ambiguous, not a gap large enough to bust SUBSURFACE_MEASURED.
     expect(
       census.maxPlaneVsAnalytic,
       `max plane-vs-analytic ${census.maxPlaneVsAnalytic.toExponential(3)}`,
-    ).toBeGreaterThan(0.02);
+    ).toBeLessThanOrEqual(oracle.SPHERE_PLANE_ANALYTIC_NORMAL_MAX);
+    expect(census.maxPlaneVsAnalytic).toBeGreaterThan(1e-4);
+    expect(census.maxPlaneVsAnalytic).toBeLessThan(1e-3);
   });
 
-  it("a wrong (analytic-ray) normal at the sampled texels would miss the bound", () => {
+  it("the plane-point port differs from the analytic radial at sampled texels", () => {
     const u = {
       ...oracle.SUBSURFACE_UNIFORMS,
       thicknessPower: 2,
@@ -694,8 +703,21 @@ describe("#1409e-7 challenger: tessellation oracle and exclusion mask", () => {
     }
     expect(
       maxDelta,
-      "sampled texels must not still pass with the analytic radial",
-    ).toBeGreaterThan(oracle.SUBSURFACE_MEASURED);
+      "the analytic swap must move a channel at the pins",
+    ).toBeGreaterThan(1e-6);
+    expect(maxDelta).toBeLessThanOrEqual(
+      oracle.SPHERE_PLANE_ANALYTIC_FRAGMENT_MAX,
+    );
+    expect(maxDelta).toBeLessThan(oracle.SUBSURFACE_MEASURED);
+  });
+
+  it("sphereFrame evaluates the tessellation plane point, not the analytic radial", () => {
+    expect(expected).toMatch(/function planePoint\(/);
+    expect(expected).toMatch(/planePoint\(bx, by\)/);
+    expect(
+      oracle.SPHERE_PLANE_ANALYTIC_FRAGMENT_MAX,
+      "documented fragment gap is below the pipeline bound",
+    ).toBeLessThan(oracle.SUBSURFACE_MEASURED);
   });
 });
 

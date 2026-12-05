@@ -67,10 +67,10 @@ const rowBound = (row: LitRow, value: number): number =>
  * the harness clear colour. For every row and texel the check asserts:
  *
  * 1. each engine's pixel matches the CPU port (the measured term plus four
- *    half-float write units) — the port evaluates the analytic radial normal
- *    at the texel-centre ray's sphere hit, and the measured term encloses the
- *    tessellation-sagitta window between that and the triangle-plane radial
- *    the engines interpolate;
+ *    half-float write units) — the port evaluates the tessellation plane
+ *    point the engines interpolate; {@link SUBSURFACE_MEASURED} budgets only
+ *    the float32/half-float pipeline, not the smaller analytic-radial gap
+ *    documented as {@link SPHERE_PLANE_ANALYTIC_FRAGMENT_MAX} in the oracle;
  * 2. fourJS equals r187 inside the measured engine term plus one half-float
  *    write unit — fourJS's lighting graph reads the interpolated normal
  *    without a fragment-stage renormalization and r187's `normalize(vNormal)`

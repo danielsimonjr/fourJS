@@ -30,8 +30,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
   of the exact tessellation plane point the pixel-centre ray pierces — the
   engines' 256×128 sphere meshes share one vertex set and one triangulation,
   so the covering triangle is engine-independent, the depth-minimum rule
-  picks it, and the disc's boundary band is excluded because the grazing
-  planes there are not the analytic surface.
+  picks it, and the disc's boundary band is excluded where several triangles
+  compete (worst plane-vs-analytic normal gap **3.165e-4**, below the
+  subsurface bound). Authored `thicknessAmbient` is non-zero on every drawn
+  row; r187's directional light target is set to the origin beside fourJS's
+  `lookAt`, and the soft `uDirLightPos` aims from in front of the disc so
+  un-normalized magnitude is observable.
 - Measured worst engine-vs-port gaps are 2.036e-4 on the subsurface rows and
   1.035e-4 on the toon rows (bounds: those measurements plus four half-float
   write units); the engines read the same bits at every sampled texel on

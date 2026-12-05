@@ -32,10 +32,14 @@
  * versus the triangle plane of the r187 triangulation — and returns its radial
  * as the view-space normal plus the unit view-space direction toward the
  * camera (`normalize(vViewPosition)` in r187's terms). At the sampled texels
- * the plane point sits a tessellation-sagitta (~1e-4 world units) from the
- * analytic sphere point, which is why the frame's normal differs from the
- * harness oracle's analytic packed normal by up to ~1e-3 — a structural
- * window the check states, not a loosened comparison.
+ * the plane point trails the analytic sphere hit by at most
+ * {@link SPHERE_PLANE_ANALYTIC_NORMAL_MAX} in ‖·‖ on the normal (measured
+ * worst on any sphere-kind texel: **3.165e-4** at `(25, 12)`). Swapping the
+ * port to the harness analytic radial at the eight pins moves RGB by at most
+ * {@link SPHERE_PLANE_ANALYTIC_FRAGMENT_MAX} — below {@link SUBSURFACE_MEASURED},
+ * which is derived only from the engines' float32/half-float pipeline against
+ * this plane-point frame, not from that normal gap. The plane-point oracle is
+ * still mandatory: it is what the shared tessellation interpolates.
  *
  * ## `SubsurfaceScatteringShader` (`three/addons/shaders/SubsurfaceScatteringShader.js`)
  *
@@ -336,9 +340,9 @@ const LIGHT_INTENSITY = 1;
 
 /**
  * The subsurface configuration every row draws: the module's thickness
- * defaults (`thicknessDistortion` 0.1, `thicknessAmbient` 0,
- * `thicknessAttenuation` 0.1, `thicknessScale` 10) beside the authored Phong
- * uniforms, a 1×1 thickness map of 1, and the one white directional light.
+ * defaults (`thicknessDistortion` 0.1, `thicknessAttenuation` 0.1,
+ * `thicknessScale` 10) beside authored `thicknessAmbient`, Phong uniforms,
+ * a 1×1 thickness map of 1, and the one white directional light.
  */
 export const SUBSURFACE_UNIFORMS = Object.freeze({
   diffuse: Object.freeze([...DIFFUSE]),
@@ -347,7 +351,7 @@ export const SUBSURFACE_UNIFORMS = Object.freeze({
   thicknessMapValue: 1,
   thicknessColor: Object.freeze([...THICKNESS_COLOR]),
   thicknessDistortion: 0.1,
-  thicknessAmbient: 0,
+  thicknessAmbient: 0.12,
   thicknessAttenuation: 0.1,
   thicknessScale: 10,
   lightColor: Object.freeze([...LIGHT_COLOR]),
@@ -504,8 +508,11 @@ export function toonExpected(frame, u) {
  * and the engines' interpolated normal — is unambiguous (measured on both
  * projects: the engines' interpolated normals equal the port's radial to the
  * packed readback's own quantum at every one of them, and the disc's boundary
- * band is excluded because there the tessellation planes graze past each
- * other and the visible triangle's plane point is not the analytic one).
+ * band is excluded because there several front-facing triangles can cover one
+ * pixel and the depth-minimum rule picks a grazing plane (normal gap up to
+ * {@link SPHERE_PLANE_ANALYTIC_NORMAL_MAX}). At the eight interior pins the
+ * fragment gap stays below {@link SPHERE_PLANE_ANALYTIC_FRAGMENT_MAX}, so the
+ * mask trims ambiguous coverage rather than hiding a port mismatch.
  * `sphere-lit` is the sampled texel the light's diffuse reaches.
  */
 export const LIT_TEXELS = Object.freeze([
@@ -525,7 +532,7 @@ export const LIT_TEXELS = Object.freeze([
 // ---------------------------------------------------------------------------
 
 /** The two `uDirLightPos` values, view space, used **un-normalized** by the module. */
-export const TOON_LIGHT_POS_SOFT = Object.freeze([0.9, 0.4, -1.9]);
+export const TOON_LIGHT_POS_SOFT = Object.freeze([0.5, 0.15, 1.75]);
 export const TOON_LIGHT_POS_STEEP = Object.freeze([8.5, 0.5, -0.5]);
 
 /**
@@ -600,6 +607,25 @@ export function litExpected(row, bx, by) {
 }
 
 // ---------------------------------------------------------------------------
+// Measured plane-vs-analytic gates (renderer-free census on the harness)
+// ---------------------------------------------------------------------------
+
+/**
+ * Worst ‖**n**_plane − **n**_analytic‖ over sphere-kind texels when
+ * **n**_analytic is the harness packed radial (`2·rgb − 1`). Measured
+ * **3.165e-4** at `(25, 12)` — not the ~0.023 mis-quote from an early draft.
+ */
+export const SPHERE_PLANE_ANALYTIC_NORMAL_MAX = 3.2e-4;
+
+/**
+ * Worst RGB channel delta at {@link LIT_TEXELS} sphere pins between
+ * {@link subsurfaceExpected} with {@link sphereFrame} vs the analytic radial —
+ * measured **1.00e-5** at `(23, 13)`. Below {@link SUBSURFACE_MEASURED}; the
+ * tolerance constant is pipeline slack only (see its derivation there).
+ */
+export const SPHERE_PLANE_ANALYTIC_FRAGMENT_MAX = 1.1e-5;
+
+// ---------------------------------------------------------------------------
 // Tolerances
 // ---------------------------------------------------------------------------
 
@@ -612,12 +638,10 @@ export const halfUnit = (value) => halfFloatUnit(value);
  * (`subsurface-power-2`, texel `sphere-below`, red, fourJS — r187 reads the
  * same bits). The port evaluates the exact tessellation plane point, so the
  * residual is the engines' own float32 pipeline: interpolated varyings,
- * `pow`/`exp2`/`rsqrt` rounding, and the half-float store. The constant is
- * that measurement rounded up past its last digit; the tolerance adds four
- * half-float write units on top, so a value landing on either side of a
- * half-float midpoint still passes while a wrong coefficient (a swapped
- * `F_Schlick` constant, a dropped `RECIPROCAL_PI`, `thicknessPower` applied
- * to the wrong term) moves rows by 1e-2 or more.
+ * `pow`/`exp2`/`rsqrt` rounding, and the half-float store. It does **not**
+ * budget {@link SPHERE_PLANE_ANALYTIC_FRAGMENT_MAX} — that gap is smaller.
+ * The constant is the measurement rounded up past its last digit; the
+ * tolerance adds four half-float write units on top.
  */
 export const SUBSURFACE_MEASURED = 2.1e-4;
 

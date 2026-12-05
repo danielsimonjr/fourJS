@@ -272,6 +272,8 @@ async function probeSubsurface(session, reference) {
     LIGHT_POSITION[1],
     LIGHT_POSITION[2],
   );
+  refLight.target.position.set(0, 0, 0);
+  refLight.target.updateMatrixWorld();
   referenceScene.add(refLight);
   const material = createSubsurfaceMaterial({
     color: [...SUBSURFACE_UNIFORMS.diffuse],
