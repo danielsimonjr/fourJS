@@ -8,6 +8,18 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-05 — ordered multi-font shaping fallback (#1411b, Part of #1411)
+
+- `ShapeQuery.fontIds` (primary first) and optional per-glyph `fontId` on shaped
+  output; HarfBuzz segments by cmap coverage (glyph index 0 = missing) with NSM
+  code points kept on their base character's font.
+- `layoutText` accepts `fontIds` and resolves atlas cells through
+  `GlyphAtlas.glyphsByFontId` so colliding glyph indices across fonts do not
+  alias. Single-font queries stay byte-identical to main.
+- Package tests: `packages/text/tests/font-fallback.test.ts` (Latin/Arabic
+  chain, shared coverage, notdef, mixed-direction paragraph, single-font JSON
+  identity).
+
 ### 2026-12-05 — paragraph bidi conformance and automatic shaped layout (#1411a, PR #1531, Part of #1411)
 
 - Unicode 15.1.0 UAX #9 embedding levels (weak/neutral/bracket rules, I1/I2 with

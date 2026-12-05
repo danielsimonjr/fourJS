@@ -19,7 +19,10 @@ import {
   validateShapingDirection,
   type ShapingEngine,
   type ShapeQuery,
+  type ShapedGlyph,
   type ShapedRun,
+  resolveShapeFontIds,
+  segmentTextByFontCoverage,
 } from "../shaping.js";
 /**
  * Options of {@link HarfBuzzShapingEngine}. `wasm` is the HarfBuzz module,
@@ -131,9 +134,41 @@ export class HarfBuzzShapingEngine implements ShapingEngine {
     r.blob.destroy();
     this.#fonts.delete(id);
   }
-  shape(query: ShapeQuery): readonly ShapedRun[] {
-    this.#check(query.fontId);
-    validateShapingDirection(query.direction);
+  #featureString(query: ShapeQuery): string {
+    return Object.entries(query.features ?? {})
+      .map(([tag, value]) => {
+        if (
+          !/^[A-Za-z0-9]{4}$/.test(tag) ||
+          !Number.isSafeInteger(value) ||
+          value < 0
+        )
+          throw new RangeError("Invalid feature");
+        return `${tag}=${value}`;
+      })
+      .join(",");
+  }
+
+  #glyphIdForCodePoint(fontId: string, codePoint: number): number {
+    const font = this.#fonts.get(fontId)!.font;
+    const text = String.fromCodePoint(codePoint);
+    let buffer: ReturnType<API["createBuffer"]> | undefined;
+    try {
+      buffer = this.hb.createBuffer();
+      buffer.addText(text);
+      buffer.guessSegmentProperties();
+      this.hb.shape(font, buffer, "");
+      const output = buffer.json();
+      return output.length ? (output[0]?.g ?? 0) : 0;
+    } finally {
+      buffer?.destroy();
+    }
+  }
+
+  #hasCodePointCoverage(fontId: string, codePoint: number): boolean {
+    return this.#glyphIdForCodePoint(fontId, codePoint) !== 0;
+  }
+
+  #shapeSingleFont(query: ShapeQuery, stampFontId?: string): ShapedGlyph[] {
     let buffer: ReturnType<API["createBuffer"]> | undefined;
     try {
       buffer = this.hb.createBuffer();
@@ -143,37 +178,26 @@ export class HarfBuzzShapingEngine implements ShapingEngine {
       if (query.script) buffer.setScript(query.script);
       if (query.language) buffer.setLanguage(query.language);
       buffer.guessSegmentProperties();
-      const features = Object.entries(query.features ?? {})
-        .map(([tag, value]) => {
-          if (
-            !/^[A-Za-z0-9]{4}$/.test(tag) ||
-            !Number.isSafeInteger(value) ||
-            value < 0
-          )
-            throw new RangeError("Invalid feature");
-          return `${tag}=${value}`;
-        })
-        .join(",");
-      this.hb.shape(this.#fonts.get(query.fontId)!.font, buffer, features);
+      this.hb.shape(
+        this.#fonts.get(query.fontId)!.font,
+        buffer,
+        this.#featureString(query),
+      );
       const output = buffer.json();
       if (direction === "rtl") output.reverse();
-      const glyphs = output.map((g) =>
-        Object.freeze({
+      return output.map((g) => {
+        const glyph = {
           glyphId: g.g,
           cluster: g.cl,
           advanceX: g.ax,
           advanceY: g.ay,
           offsetX: g.dx,
           offsetY: g.dy,
-        }),
-      );
-      return Object.freeze([
-        Object.freeze({
-          glyphs: Object.freeze(glyphs),
-          direction,
-          script: query.script ?? "Zyyy",
-        }),
-      ]);
+        };
+        return stampFontId === undefined
+          ? Object.freeze(glyph)
+          : Object.freeze({ ...glyph, fontId: stampFontId });
+      });
     } catch (cause) {
       throw new FourError(
         "INVALID_APPLICATION_STATE",
@@ -183,6 +207,52 @@ export class HarfBuzzShapingEngine implements ShapingEngine {
     } finally {
       buffer?.destroy();
     }
+  }
+
+  shape(query: ShapeQuery): readonly ShapedRun[] {
+    const fontIds = resolveShapeFontIds(query);
+    for (const id of fontIds) this.#check(id);
+    validateShapingDirection(query.direction);
+    const direction = query.direction ?? "ltr";
+    if (fontIds.length === 1) {
+      const glyphs = this.#shapeSingleFont(query);
+      return Object.freeze([
+        Object.freeze({
+          glyphs: Object.freeze(glyphs),
+          direction,
+          script: query.script ?? "Zyyy",
+        }),
+      ]);
+    }
+    const segments = segmentTextByFontCoverage(
+      query.text,
+      fontIds,
+      (fontId, codePoint) => this.#hasCodePointCoverage(fontId, codePoint),
+    );
+    const glyphs: ShapedGlyph[] = [];
+    for (const segment of segments) {
+      const slice = query.text.slice(segment.start, segment.end);
+      if (!slice) continue;
+      const shaped = this.#shapeSingleFont(
+        { ...query, text: slice, fontId: segment.fontId },
+        segment.fontId,
+      );
+      for (const glyph of shaped) {
+        glyphs.push(
+          Object.freeze({
+            ...glyph,
+            cluster: segment.start + glyph.cluster,
+          }),
+        );
+      }
+    }
+    return Object.freeze([
+      Object.freeze({
+        glyphs: Object.freeze(glyphs),
+        direction,
+        script: query.script ?? "Zyyy",
+      }),
+    ]);
   }
   /** Extracts positioned native outlines from one horizontal line of shaped OpenType text.
    * Size is the em height in scene units. Empty glyphs still advance the pen.

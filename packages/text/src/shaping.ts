@@ -1,5 +1,6 @@
 /** Optional §56 shaping seam. Positions use 1000 units/em; clusters use UTF-16 indices. */
 import { FourError, type Disposable } from "@fourjs/core";
+import { bidiClassOf } from "./bidi-class-lookup.js";
 /**
  * The writing direction of a run. The engines in this package support only
  * `ltr` and `rtl`.
@@ -16,6 +17,8 @@ export interface ShapedGlyph {
   readonly advanceY: number;
   readonly offsetX: number;
   readonly offsetY: number;
+  /** Present when an ordered fallback chain selected this glyph's font. */
+  readonly fontId?: string;
 }
 /** One run of shaped glyphs with one script and one direction. */
 export interface ShapedRun {
@@ -32,10 +35,22 @@ export interface ShapedRun {
 export interface ShapeQuery {
   readonly text: string;
   readonly fontId: string;
+  /**
+   * Primary-first fallback chain. When more than one id is listed, shaping picks
+   * the earliest font whose cmap covers each code point (combining marks follow
+   * their base). Omitted means `[fontId]` only.
+   */
+  readonly fontIds?: readonly string[];
   readonly script?: string;
   readonly language?: string;
   readonly direction?: ShapingDirection;
   readonly features?: Readonly<Record<string, number>>;
+}
+/** One UTF-16 slice shaped with a single font from a fallback chain. */
+export interface FontCoverageSegment {
+  readonly fontId: string;
+  readonly start: number;
+  readonly end: number;
 }
 /**
  * The interface of a text shaping engine (§56). `addFont` registers font bytes
@@ -67,6 +82,64 @@ export function validateFontBytes(
  * `btt` throw `FourError` `NOT_IMPLEMENTED`. Any other value that is not `ltr`
  * or `rtl` throws `RangeError`. A missing `direction` means `ltr`.
  */
+/** True for UAX #9 NSM scalars that attach to the previous base's font choice. */
+export function isCombiningMarkCodePoint(codePoint: number): boolean {
+  return bidiClassOf(codePoint) === "NSM";
+}
+
+/**
+ * Resolves the ordered font list for a query. `fontIds[0]` must match `fontId`
+ * when both are set.
+ */
+export function resolveShapeFontIds(query: ShapeQuery): readonly string[] {
+  if (!query.fontIds?.length) return [query.fontId];
+  if (query.fontIds[0] !== query.fontId) {
+    throw new RangeError("shape: fontIds[0] must equal fontId");
+  }
+  return query.fontIds;
+}
+
+/**
+ * Splits `text` into contiguous ranges, each assigned to the first font in
+ * `fontIds` whose `hasCoverage` returns true (or `fontIds[0]` when none cover).
+ */
+export function segmentTextByFontCoverage(
+  text: string,
+  fontIds: readonly string[],
+  hasCoverage: (fontId: string, codePoint: number) => boolean,
+): readonly FontCoverageSegment[] {
+  if (!fontIds.length) throw new RangeError("fontIds must not be empty");
+  const segments: FontCoverageSegment[] = [];
+  let index = 0;
+  let baseFont: string | undefined;
+  while (index < text.length) {
+    const codePoint = text.codePointAt(index)!;
+    const length = codePoint > 0xffff ? 2 : 1;
+    let fontId: string;
+    if (isCombiningMarkCodePoint(codePoint) && baseFont !== undefined) {
+      fontId = baseFont;
+    } else {
+      fontId =
+        fontIds.find((id) => hasCoverage(id, codePoint)) ?? fontIds[0] ?? "";
+      baseFont = fontId;
+    }
+    const previous = segments[segments.length - 1];
+    if (previous?.fontId === fontId && previous.end === index) {
+      segments[segments.length - 1] = Object.freeze({
+        fontId,
+        start: previous.start,
+        end: index + length,
+      });
+    } else {
+      segments.push(
+        Object.freeze({ fontId, start: index, end: index + length }),
+      );
+    }
+    index += length;
+  }
+  return Object.freeze(segments);
+}
+
 export function validateShapingDirection(
   direction: ShapingDirection = "ltr",
 ): void {

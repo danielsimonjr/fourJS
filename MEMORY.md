@@ -10,6 +10,13 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-05 — **#1411b font fallback:** Multi-font shaping activates only when
+  `fontIds.length > 1`; otherwise HarfBuzz output matches main (no `fontId`
+  field on glyphs). Coverage uses per-code-point HarfBuzz shape → glyph id 0;
+  not script heuristics. Layout with `g.fontId` set never falls back to
+  `glyphsById` (avoids cross-font index collisions). `shaping.ts` imports
+  `bidi-class-lookup` for NSM detection only.
+
 - 2026-12-05 — **#1411a owner review (PR #1531):** `layoutShaped` with no
   `paragraphBidi` and no registered default calls `engine.shape(q)` with the
   query unchanged (`direction` stays undefined). Forcing `"ltr"` would change

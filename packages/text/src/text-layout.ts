@@ -162,6 +162,8 @@ export function registerDefaultParagraphBidi(
 export interface TextLayoutOptions {
   shaper?: ShapingEngine;
   fontId?: string;
+  /** Primary-first shaping fallback chain; `fontIds[0]` must match `fontId`. */
+  fontIds?: readonly string[];
   script?: string;
   language?: string;
   direction?: ShapingDirection;
@@ -619,6 +621,7 @@ interface ShapedWrapItem extends Wrappable {
     readonly cluster: number;
     readonly offsetX: number;
     readonly offsetY: number;
+    readonly fontId?: string;
   };
   readonly direction: "ltr" | "rtl" | "ttb" | "btt";
 }
@@ -642,10 +645,17 @@ function layoutShaped(
     scale = size / atlas.lineHeight,
     bearing = scaledLeftBearing(atlas, scale);
   const identity = options.shaper instanceof IdentityShapingEngine;
-  const entryFor = (glyphId: number): GlyphAtlasEntry =>
-    (identity
-      ? atlas.glyphs.get(String.fromCodePoint(glyphId))
-      : atlas.glyphsById?.get(glyphId)) ?? atlas.fallback;
+  const entryFor = (glyphId: number, shapeFontId?: string): GlyphAtlasEntry => {
+    if (identity) {
+      return atlas.glyphs.get(String.fromCodePoint(glyphId)) ?? atlas.fallback;
+    }
+    if (shapeFontId) {
+      return (
+        atlas.glyphsByFontId?.get(shapeFontId)?.get(glyphId) ?? atlas.fallback
+      );
+    }
+    return atlas.glyphsById?.get(glyphId) ?? atlas.fallback;
+  };
   const quads: (MutableTextQuad & { cluster: number })[] = [];
   const paragraphs = text.split("\n"),
     widths: number[] = [],
@@ -677,7 +687,7 @@ function layoutShaped(
       for (let r = 0; r < run.length; r += 1) {
         const item = run[r];
         const g = item.glyph;
-        const entry = entryFor(g.glyphId);
+        const entry = entryFor(g.glyphId, g.fontId);
         if (direction === "rtl") {
           if (r) cursor -= spacing;
           cursor -= item.advance;
@@ -713,9 +723,13 @@ function layoutShaped(
 
   for (const paragraph of paragraphs) {
     const query: ShapeQuery = {
-      ...options,
       text: paragraph,
       fontId: options.fontId!,
+      fontIds: options.fontIds,
+      script: options.script,
+      language: options.language,
+      direction: options.direction,
+      features: options.features,
     };
     const runs =
       options.direction !== undefined
@@ -732,7 +746,7 @@ function layoutShaped(
         const codePoint = paragraph.codePointAt(g.cluster) ?? 0;
         items.push({
           advance: identity
-            ? entryFor(g.glyphId).advance * scale
+            ? entryFor(g.glyphId, g.fontId).advance * scale
             : (g.advanceX * size) / 1000,
           breakAfter: canBreakAfter(codePoint),
           breakBefore: canBreakBefore(codePoint),
