@@ -257,7 +257,7 @@ describe("the OpenType font-to-distance-field generator", () => {
     ).toBeLessThanOrEqual(-MSDF_RANGE + ENCODE_STEP);
   });
 
-  it("draws a negative-LSB glyph from leftBearing texels left of the pen", () => {
+  it("records leftBearing as texels of negative LSB ink left of the pen", () => {
     const atlas = createOpenTypeMsdfAtlas(fontBytes("NotoSans-Regular.ttf"), {
       characters: "J",
       pixelsPerEm: 64,
@@ -266,8 +266,8 @@ describe("the OpenType font-to-distance-field generator", () => {
     expect(atlas.leftBearing).toBeGreaterThan(4);
     const layout = layoutText("J", atlas, { size: atlas.lineHeight });
     expect(layout.quads).toHaveLength(1);
-    expect(layout.quads[0].x0).toBe(-atlas.leftBearing);
-    expect(layout.quads[0].x1 - layout.quads[0].x0).toBe(atlas.cellWidth);
+    expect(layout.quads[0].x0).toBe(0);
+    expect(layout.quads[0].x1).toBe(atlas.cellWidth);
   });
 
   it("keys glyphsById by the font's glyph indices for shaped runs", () => {

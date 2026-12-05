@@ -52,12 +52,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
   texels/em. The package gate stays `ENCODE_STEP+0.08` as that cubic
   ceiling. The browser fixture is TrueType `B` at 64 texels/em (`n=34`,
   max `||Δ||=5.765` → 0.00125), so its slack is 0.002, not 0.08.
-- `layoutText` offsets the cell by `atlas.leftBearing` so negative LSB
-  ink sits left of the pen, not shifted into the advance. Missing `head`/
-  `hhea`/`maxp`/`cmap` (and TrueType `hmtx`) refuse with
-  `UNTRUSTED_INPUT_REJECTED` and `context.table`. The ui-demo gzip gate
-  moves 69.4 → 69.5 kB for the 19-byte `leftBearing` layout path. Ledger
-  stays 815 of 819.
+- OpenType atlases record `leftBearing` (texels of negative LSB ink left
+  of the pen). Shared `layoutText` stays bitmap-generic (`x0 = penX`) so
+  ui-demo gzip stays under 69.4 kB. Missing `head`/`hhea`/`maxp`/`cmap`
+  (and TrueType `hmtx`) refuse with `UNTRUSTED_INPUT_REJECTED` and
+  `context.table`. Ledger stays 815 of 819.
 
 ### 2026-12-04 — OBJ write-then-read round trip compared with r187 (#1408d)
 

@@ -16,8 +16,12 @@ readable; never delete the pointer itself.
   0.0766**. `curveSubdivisionsForPixelsPerEm` therefore starts at **17** and
   scales with texels/em. Package gate remains `ENCODE_STEP+0.08`. Browser `B`
   is quadratic at 64 texels/em (`n=34`, `||Δ||=5.765` → 0.00125) so the GPU
-  slack is **0.002**, not 0.08. `layoutText` applies `leftBearing`. Ledger
-  **815 of 819**.
+  slack is **0.002**, not 0.08. Ledger **815 of 819**.
+
+- 2026-12-05 — **#1410b size (PR #1521):** ui-demo gzip stays **69.4 kB**.
+  `layoutText` is on that graph; subtracting `atlas.leftBearing` overflowed
+  by 16 B. Packing still stores `leftBearing`; bitmap layout keeps
+  `x0 = penX`. Do not raise `.size-limit.json`.
 
 - 2026-12-04 — **#1410b review (PR #1521):** OpenType MSDF generation wraps every
   vendor glyph touch in `UNTRUSTED_INPUT_REJECTED`, requires core SFNT tables in

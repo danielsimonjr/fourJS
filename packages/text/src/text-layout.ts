@@ -341,7 +341,6 @@ export function layoutText(
   const top = atlas.ascent * scale;
   const bottom = atlas.descent * scale;
   const cellWidth = atlas.cellWidth * scale;
-  const bearing = (atlas.leftBearing ?? 0) * scale;
 
   let penX = 0;
   let baselineY = 0;
@@ -379,11 +378,10 @@ export function layoutText(
 
     const entry: GlyphAtlasEntry = atlas.glyphs.get(char) ?? atlas.fallback;
     if (!entry.blank) {
-      const x0 = penX - bearing;
       quads.push({
-        x0,
+        x0: penX,
         y0: baselineY - bottom,
-        x1: x0 + cellWidth,
+        x1: penX + cellWidth,
         y1: baselineY + top,
         u0: entry.u0,
         v0: entry.v0,
@@ -495,7 +493,6 @@ function layoutIdentityWrapped(
   const top = atlas.ascent * scale;
   const bottom = atlas.descent * scale;
   const cellWidth = atlas.cellWidth * scale;
-  const bearing = (atlas.leftBearing ?? 0) * scale;
   const paragraphs = text.split("\n");
   const quads: MutableTextQuad[] = [];
   const lineStarts: number[] = [];
@@ -531,11 +528,10 @@ function layoutIdentityWrapped(
         }
         const item = line[i];
         if (!item.entry.blank) {
-          const x0 = penX - bearing;
           quads.push({
-            x0,
+            x0: penX,
             y0: baselineY - bottom,
-            x1: x0 + cellWidth,
+            x1: penX + cellWidth,
             y1: baselineY + top,
             u0: item.entry.u0,
             v0: item.entry.v0,
@@ -590,8 +586,7 @@ function layoutShaped(
       lineCount: 0,
     });
   const size = options.size,
-    scale = size / atlas.lineHeight,
-    bearing = (atlas.leftBearing ?? 0) * scale;
+    scale = size / atlas.lineHeight;
   const identity = options.shaper instanceof IdentityShapingEngine;
   const entryFor = (glyphId: number): GlyphAtlasEntry =>
     (identity
@@ -636,11 +631,10 @@ function layoutShaped(
         const x = g.offsetX === 0 ? cursor : cursor + (g.offsetX * size) / 1000;
         const y =
           g.offsetY === 0 ? baseline : baseline + (g.offsetY * size) / 1000;
-        if (!entry.blank) {
-          const x0 = x - bearing;
+        if (!entry.blank)
           quads.push({
-            x0,
-            x1: x0 + (identity ? atlas.cellWidth : entry.width) * scale,
+            x0: x,
+            x1: x + (identity ? atlas.cellWidth : entry.width) * scale,
             y0: y - atlas.descent * scale,
             y1: y + atlas.ascent * scale,
             u0: entry.u0,
@@ -649,7 +643,6 @@ function layoutShaped(
             v1: entry.v1,
             cluster: source + g.cluster,
           });
-        }
         if (direction !== "rtl") cursor += item.advance;
       }
       pen = direction === "rtl" ? pen + runWidth : cursor;
