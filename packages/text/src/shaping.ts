@@ -140,6 +140,11 @@ export function segmentTextByFontCoverage(
   return Object.freeze(segments);
 }
 
+/**
+ * Throws when `direction` is not supported. The vertical directions `ttb` and
+ * `btt` throw `FourError` `NOT_IMPLEMENTED`. Any other value that is not `ltr`
+ * or `rtl` throws `RangeError`. A missing `direction` means `ltr`.
+ */
 export function validateShapingDirection(
   direction: ShapingDirection = "ltr",
 ): void {
