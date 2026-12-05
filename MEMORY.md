@@ -49,8 +49,9 @@ readable; never delete the pointer itself.
   `retraceChecks`, `ringPairChecks`, `corners`, `pairChecks`, `predicates`,
   `bandEdges`, `tileOps`), each tick one comparison against an `undefined`
   module-level probe, **never exported from the barrel**. Convex rings assert
-  `pairChecks === 0` and `bandEdges === 0`; linear governed work scales ≤ 4.5×
-  from n to 4n; the star sets arrangement counters non-zero; concave sawtooth
+  `pairChecks === 0` and `bandEdges === 0`; linear governed work (`corners` +
+  `predicates`) is exactly 4× from n to 4n (ceiling 4.5×); the star sets
+  arrangement counters non-zero; concave sawtooth
   pays > 10⁶ `pairChecks`. The old `concaveMs > convexMs * 3` is restated in
   operations (whole-fill total still clears 3×). **#1509** widened budgets with
   no root cause — do not reintroduce timing assertions. The repeated-vertex
