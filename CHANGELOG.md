@@ -16,6 +16,45 @@ scale` on the plain, wrapped, and shaped paths when an atlas records
   the pen. Shared `pushIdentityGlyphQuad` and `applyAlignment` dedupe keep
   ui-demo gzip under the 69.4 kB limit. Ledger delta 0.
 
+### 2026-12-05 — OpenType MSDF browser fixture performance (#1528)
+
+- `createOutlineOracle` in `tests/browser/fixtures/opentype-sdf-expected.mjs`
+  indexes every flattened segment into a clamped AABB grid and expands
+  Chebyshev rings until unvisited cells cannot beat the nearest hit. The
+  previous `minOutside = hypot(query, grid)` term was 0 for in-grid queries,
+  which disabled the ring exit and then a final unseen-segment pass walked
+  the whole outline (the “accelerated” oracle was slower than naïve:
+  1637 ms vs 592 ms on the `B` cell). That pass is gone. The browser probe
+  still uploads the full RGBA atlas (`Uint8Array`, not a JSON number array)
+  with real `cell.x`/`cell.y`; `opentype-sdf-check.ts` keeps every main
+  per-texel median/spread/saturation gate on `probe.atlasData`. Packed atlas
+  bytes from `createOpenTypeMsdfAtlas` are unchanged. Node
+  `opentype-sdf-fixture-oracle.test.mjs` checks grid equivalence at the
+  default Vitest timeout (the 8 s CI case was naïve `trueDistance` plus a
+  slow oracle, not an irreducible 30 s budget). Ledger delta 0.
+
+### 2026-12-05 — Named layers gate post-processing inclusion (#1412b)
+
+- `EffectRenderPass` gained optional `inclusionMask` (§46, §70): when set,
+  `RenderGraph.execute` ORs layer bits from drawables the scene pass would
+  actually draw (per-view `buildViewRenderList`, including frustum cull) and
+  calls `renderEffect` only when `effectPassIncludesContent` is true. That
+  predicate is the source of truth: omitted mask always runs (including
+  empty content); a set mask is r187 `Layers.test` (`(mask & content) !== 0`),
+  so content `0` and a no-input pass never match. Skipped producers mark
+  output unused so chained effects and custom passes skip rather than sample
+  a stale target; a skipped screen present copies the last produced ancestor
+  instead of leaving last frame's image. Layer masks accept any signed
+  32-bit pattern (r187 `Layers.enableAll()` parity).
+- `packages/render/tests/effect-pass-layers.test.ts` drives copy effect passes
+  through the graph: content on layer beta alone does not run a pass included
+  for layer alpha, a matching mask runs, bit `0` and bit `16` are distinct, and
+  `default` is not implicitly included. Ledger delta **0** — closes
+  [#1412](https://github.com/danielsimonjr/fourJS/issues/1412).
+  `docs/AUDIT-120.md` records collision and post-processing propagation.
+  [Effect pass](packages/render/src/effect-pass.ts) ·
+  [Tests](packages/render/tests/effect-pass-layers.test.ts)
+
 ### 2026-12-04 — fonts rasterize into the multi-channel distance-field atlas (#1410b)
 
 - `packages/text/src/opentype.ts` gains `createOpenTypeMsdfAtlas`: a bounded

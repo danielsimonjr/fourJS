@@ -536,7 +536,7 @@ describe("Collider §46 layer filtering (#1412a, 2026-12-04)", () => {
     const error = caught as Error & { code: string };
     expect(error.code).toBe("INVALID_SCENE_GRAPH");
     expect(error.message).toContain("Collider.setLayerFilter(filter)");
-    expect(error.message).toContain("[0, 0xffffffff]");
+    expect(error.message).toContain("32-bit integer layer mask");
     expect(collider.layerFiltering).toBe(false);
   });
 

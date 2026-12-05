@@ -94,11 +94,11 @@ window.opentypeSdfProbe = async (gpu) => {
         opacity,
         shift,
         clearAlpha,
-        pixels: Array.from(new Uint8Array(await renderer.readPixels(target))),
+        pixels: new Uint8Array(await renderer.readPixels(target)),
       });
     }
     return {
-      atlasData: Array.from(atlas.data),
+      atlasData: atlas.data,
       atlasWidth: atlas.width,
       atlasHeight: atlas.height,
       distanceRange: atlas.distanceRange,

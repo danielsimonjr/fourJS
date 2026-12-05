@@ -10,6 +10,17 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-05 — **#1528 OpenType MSDF closer:** The first `createOutlineOracle`
+  never early-exited in-grid (`minOutside` started at 0) and then brute-forced
+  unseen segments, so it was slower than naïve (1637 ms vs 592 ms on the `B`
+  cell, 8725 segments, 44×87). Fix: insert every segment AABB into the grid
+  (clamped to the cell so out-of-box ink still sits on the border), start
+  rings at the nearest cell, initialize the next-ring lower bound at Infinity,
+  drop the unseen-segment pass. Vitest 30 s raise removed. Packed atlas output
+  is unchanged vs #1521 — clamp-margin extrapolation was a test fudge for
+  cell-cropped bilinear, not a generator bug. Probe transfers `Uint8Array`
+  atlas/pixels. Do not raise the 20-minute Browser job timeout.
+
 - 2026-12-04 — **#1410b closer (PR #1521):** Flattening slack is chord sagitta.
   Quadratic: `||Δ||/(4n²)`. Cubic: `max||B''||/(8n²)`. Fixture CFF `C` at 32
   texels/em has `max||B''||≈177.02`; **n=16 → 0.0864** (over 0.08), **n=17 →
@@ -208,6 +219,31 @@ steps`, samples at `startPos + rayDir * distTravelled`). That handles a
   forges the Writes cell with `2` and the Reads cell with `1`, both detected.
   Ledger delta **0**; bound stays **815 of 819**.
 
+- 2026-12-05 — **#1412b closer: inclusion predicate is the execute source of
+  truth.** r187 `Layers.test` is `(a & b) !== 0`, so content `0` never matches
+  a set mask. `RenderGraph.execute` always calls `effectPassIncludesContent`
+  (no `inputs.length === 0` bypass). A no-input pass with a mask sees content
+  `0` and skips; omit the mask for a procedural effect. Custom consumers of a
+  skipped producer skip. A skipped screen present (`target` null) copies the
+  last produced ancestor with `COPY_EFFECT` so the default buffer is this
+  frame, not last frame. Scene-pass union still uses `buildViewRenderList` and
+  is skipped when no enabled effect names an inclusion mask. Ledger **815 of
+  819**.
+- 2026-12-05 — **#1412b named layers → §70 post-processing inclusion (Closes
+  #1412, ledger delta 0).** `EffectRenderPass.inclusionMask` is optional; when
+  set, `RenderGraph.execute` ORs layer bits from drawables a scene input would
+  draw (`buildRenderList` once, then per-view `buildViewRenderList` with the
+  same frustum path as the WebGL backend) and skips `renderEffect` when
+  `effectPassIncludesContent` is false. Omitted mask means the pass always runs
+  (not `ALL_LAYERS` in the helper — `effectPassInclusionMask` is `undefined`).
+  Skipped effect passes set `#passProducedOutput` false so downstream chained
+  effects skip rather than sampling a stale render target (three.js has no
+  equivalent composer gate — transitive skip is the fourJS graph fix). Signed
+  int32 inclusion masks (`-1`, `1<<31`) validate like r187 `Layers`. View masks
+  still decide scene draws; `batch.ts` unchanged. Bit 0 vs bit 16 stay distinct;
+  `default` is not implicit in a pass mask. Execute reuses hoisted
+  `#contentLayersByPass` / `#passProducedOutput` maps (§7b). `docs/AUDIT-120.md`
+  named-layers paragraph is the only AUDIT edit for #1412.
 - 2026-12-04 — **#1412a named layers → §24 collision filtering (Part of #1412,
   ledger delta 0).** Decision: layer propagation into collision filtering is
   **opt-in per collider** (`Collider.layerFiltering`, default false), not
