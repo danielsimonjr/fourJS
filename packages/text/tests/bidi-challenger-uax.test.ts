@@ -144,9 +144,6 @@ describe("Unicode 15.1.0 BidiCharacterTest.txt", () => {
       const resolved = resolveParagraphLevels(row.text, dir);
       const gotLevels = [...resolved].map(String);
       expect(gotLevels, `levels line ${row.officialLine}`).toEqual(row.levels);
-      const gotOrder = [...logicalIndicesInVisualOrder(resolved)].filter(
-        (_, i) => row.levels[i] !== "x",
-      );
       // Official reorder skips X9-removed characters; compare the remaining map.
       const kept = row.levels
         .map((lv, i) => (lv === "x" ? null : i))
