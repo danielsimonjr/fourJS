@@ -18,7 +18,9 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - `layoutText` runs paragraph bidi automatically when a shaper is present and
   `direction` is omitted (`@fourjs/text/harfbuzz` registers the default hook;
   `package.json` `sideEffects` lists that entry so bundlers keep the
-  registration). Explicit `direction` and Latin-only output stay byte-identical.
+  registration). With neither hook nor `direction`, `engine.shape(q)` is
+  unchanged so auto-detecting engines keep main's query. Explicit `direction`
+  and Latin-only output stay byte-identical.
   Full official `BidiTest.txt` (490846 cases / 770241 directions) and
   `BidiCharacterTest.txt` (91707 cases, including auto) pass. ui-demo gzip
   69.34 kB (limit 69.4 kB). Ledger delta 0.

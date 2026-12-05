@@ -150,8 +150,12 @@ let registeredParagraphBidi: ParagraphBidiShape | undefined;
  * Installs the default UAX #9 hook for shaped layout (`@fourjs/text/harfbuzz`
  * calls this on load so bitmap-only bundles stay free of `bidi-classes`).
  */
-export function registerDefaultParagraphBidi(shape: ParagraphBidiShape): void {
+export function registerDefaultParagraphBidi(
+  shape: ParagraphBidiShape | undefined,
+): ParagraphBidiShape | undefined {
+  const previous = registeredParagraphBidi;
   registeredParagraphBidi = shape;
+  return previous;
 }
 
 /** Arguments of {@link layoutText}. */
@@ -162,10 +166,12 @@ export interface TextLayoutOptions {
   language?: string;
   direction?: ShapingDirection;
   /**
-   * When `direction` is omitted, shaped layout calls this hook instead of a
-   * single-direction `shape` pass. HarfBuzz callers import
-   * `shapeParagraphWithBidi` from `packages/text/src/bidi.js` (not re-exported on
-   * the main barrel, to keep bitmap-only bundles small).
+   * When `direction` is omitted, shaped layout calls this hook (or the
+   * registered default) instead of a single `shape` pass. With neither hook
+   * present the query is passed to `engine.shape` unchanged so engines that
+   * guess direction keep the same input they had on main. HarfBuzz callers
+   * import `shapeParagraphWithBidi` from `packages/text/src/bidi.js` (not
+   * re-exported on the main barrel, to keep bitmap-only bundles small).
    */
   paragraphBidi?: ParagraphBidiShape;
   features?: Readonly<Record<string, number>>;
@@ -717,7 +723,7 @@ function layoutShaped(
         : (
             options.paragraphBidi ??
             registeredParagraphBidi ??
-            ((engine, q) => engine.shape({ ...q, direction: "ltr" }))
+            ((engine, q) => engine.shape(q))
           )(options.shaper!, query);
     const items: ShapedWrapItem[] = [];
     for (const run of runs) {

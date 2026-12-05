@@ -46,8 +46,9 @@ labels, and dispose them when their owner finishes. The default bitmap path
 continues to use `buildGlyphAtlas()` and an `UnlitMaterial`.
 
 Shaped `layoutText` with omitted `direction` runs UAX #9 paragraph bidi
-automatically (`@fourjs/text/harfbuzz` registers the hook). Rich spans and
-layout along a baseline path remain open.
+when `@fourjs/text/harfbuzz` is loaded or `paragraphBidi` is passed. With
+neither hook the `ShapeQuery` is given to the engine unchanged. Rich spans
+and layout along a baseline path remain open.
 
 ### Font-to-distance-field atlases
 

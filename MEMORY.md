@@ -10,6 +10,12 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-05 — **#1411a owner review (PR #1531):** `layoutShaped` with no
+  `paragraphBidi` and no registered default calls `engine.shape(q)` with the
+  query unchanged (`direction` stays undefined). Forcing `"ltr"` would change
+  HarfBuzz `guess_segment_properties` and custom engines. `registerDefaultParagraphBidi(undefined)`
+  clears the module-global hook and returns the previous hook.
+
 - 2026-12-05 — **#1411a closer (PR #1531):** Unicode 15.1.0 full files:
   BidiTest.txt 490846 cases / 770241 directions and BidiCharacterTest.txt 91707
   cases (LTR+RTL+auto) pass. Resolver adapted from bidi-js 1.1.0 MIT (NOTICE).

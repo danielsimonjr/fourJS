@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { HarfBuzzShapingEngine } from "../src/harfbuzz/index.js";
 import {
   IdentityShapingEngine,
@@ -15,6 +15,8 @@ import {
   type GlyphAtlas,
 } from "../src/index.js";
 import { shapeParagraphWithBidi } from "../src/bidi.js";
+import { registerDefaultParagraphBidi } from "../src/text-layout.js";
+import type { ShapeQuery, ShapedRun, ShapingEngine } from "../src/shaping.js";
 
 const wasm = readFileSync(
   new URL("../node_modules/harfbuzzjs/hb.wasm", import.meta.url),
@@ -64,6 +66,101 @@ describe("issue/plan automatic mixed-direction paragraphs", () => {
     } finally {
       engine.dispose();
     }
+  });
+});
+
+describe("no-hook shaped layout is byte-identical to main (direction undefined)", () => {
+  let previousHook: ReturnType<typeof registerDefaultParagraphBidi>;
+
+  beforeEach(() => {
+    previousHook = registerDefaultParagraphBidi(undefined);
+  });
+
+  afterEach(() => {
+    registerDefaultParagraphBidi(previousHook);
+  });
+
+  class RecordingEngine implements ShapingEngine {
+    readonly name = "record";
+    readonly version = "0";
+    readonly queries: ShapeQuery[] = [];
+    readonly inner = new IdentityShapingEngine();
+    addFont(bytes: Uint8Array): string {
+      return this.inner.addFont(bytes);
+    }
+    removeFont(id: string): void {
+      this.inner.removeFont(id);
+    }
+    shape(query: ShapeQuery): readonly ShapedRun[] {
+      this.queries.push(query);
+      return this.inner.shape(query);
+    }
+    dispose(): void {
+      this.inner.dispose();
+    }
+  }
+
+  it("passes the ShapeQuery unchanged when no hook is registered", () => {
+    const engine = new RecordingEngine();
+    const fontId = engine.addFont(new Uint8Array());
+    const atlas = buildGlyphAtlas();
+    layoutText("Hello", atlas, { size: 1, shaper: engine, fontId });
+    expect(engine.queries).toHaveLength(1);
+    expect(engine.queries[0]?.direction).toBeUndefined();
+    engine.dispose();
+  });
+
+  it("runs UAX #9 after the default hook is registered", () => {
+    const engine = new RecordingEngine();
+    const fontId = engine.addFont(new Uint8Array());
+    const atlas = buildGlyphAtlas();
+    const text = "\u0628\u0627 Hello";
+    const withoutHook = layoutText(text, atlas, {
+      size: 1,
+      shaper: engine,
+      fontId,
+    });
+    expect(withoutHook.quads.map((q) => q.cluster).slice(0, 2)).toEqual([
+      0, 1,
+    ]);
+    registerDefaultParagraphBidi(shapeParagraphWithBidi);
+    engine.queries.length = 0;
+    const automatic = layoutText(text, atlas, {
+      size: 1,
+      shaper: engine,
+      fontId,
+    });
+    const hooked = layoutText(text, atlas, {
+      size: 1,
+      shaper: engine,
+      fontId,
+      paragraphBidi: shapeParagraphWithBidi,
+    });
+    expect(automatic.quads.map((q) => q.cluster).slice(0, 2)).toEqual([1, 0]);
+    expect(automatic.quads.map((q) => q.cluster)).toEqual(
+      hooked.quads.map((q) => q.cluster),
+    );
+    expect(engine.queries.some((q) => q.direction === "rtl")).toBe(true);
+    engine.dispose();
+  });
+
+  it("keeps IdentityShapingEngine layout identical to explicit LTR without a hook", () => {
+    const engine = new IdentityShapingEngine();
+    const fontId = engine.addFont(new Uint8Array());
+    const atlas = buildGlyphAtlas();
+    const omitted = layoutText("Hello", atlas, {
+      size: atlas.lineHeight,
+      shaper: engine,
+      fontId,
+    });
+    const explicit = layoutText("Hello", atlas, {
+      size: atlas.lineHeight,
+      shaper: engine,
+      fontId,
+      direction: "ltr",
+    });
+    expect(JSON.stringify(omitted)).toBe(JSON.stringify(explicit));
+    engine.dispose();
   });
 });
 
