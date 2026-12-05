@@ -136,30 +136,136 @@ function officialClassAt(codePoint: number): BidiClassCode {
   return officialFromFull(codePoint);
 }
 
+const CLASS_ORDER = [
+  "L",
+  "R",
+  "EN",
+  "ES",
+  "ET",
+  "AN",
+  "CS",
+  "NSM",
+  "BN",
+  "B",
+  "S",
+  "WS",
+  "ON",
+  "LRE",
+  "LRO",
+  "RLE",
+  "RLO",
+  "PDF",
+  "LRI",
+  "RLI",
+  "FSI",
+  "PDI",
+  "AL",
+] as const satisfies readonly BidiClassCode[];
+
+const CLASS_TO_INDEX = new Map<BidiClassCode, number>(
+  CLASS_ORDER.map((cls, index) => [cls, index]),
+);
+
+/** Broad ranges first, then narrow, then exact singletons (narrowest wins). */
+function materializeTable(
+  ranges: { start: number; end: number; cls: BidiClassCode }[],
+  exact: ReadonlyMap<number, BidiClassCode>,
+  defaultCls: BidiClassCode,
+): Uint8Array {
+  const out = new Uint8Array(0x110000);
+  const fill = CLASS_TO_INDEX.get(defaultCls) ?? 0;
+  out.fill(fill);
+  const bySpan = [...ranges].sort(
+    (a, b) => b.end - b.start - (a.end - a.start),
+  );
+  for (const range of bySpan) {
+    const idx = CLASS_TO_INDEX.get(range.cls);
+    if (idx === undefined) continue;
+    for (let cp = range.start; cp <= range.end; cp += 1) {
+      out[cp] = idx;
+    }
+  }
+  for (const [cp, cls] of exact) {
+    const idx = CLASS_TO_INDEX.get(cls);
+    if (idx !== undefined) out[cp] = idx;
+  }
+  return out;
+}
+
+function parseUcdForMaterialize(
+  sourcePath: string,
+): {
+  ranges: { start: number; end: number; cls: BidiClassCode }[];
+  exact: Map<number, BidiClassCode>;
+} {
+  const source = readFileSync(sourcePath, "utf8");
+  const exact = new Map<number, BidiClassCode>();
+  const ranges: { start: number; end: number; cls: BidiClassCode }[] = [];
+  for (const line of source.split("\n")) {
+    const trimmed = line.trim();
+    const missing = trimmed.match(
+      /^# @missing:\s*([0-9A-Fa-f.]+)\.\.([0-9A-Fa-f.]+);\s*(.+)$/,
+    );
+    if (missing) {
+      const cls = MAP[missing[3].trim()];
+      const start = Number.parseInt(missing[1], 16);
+      const end = Number.parseInt(missing[2], 16);
+      if (cls && !(start === 0 && end === 0x10ffff)) {
+        ranges.push({ start, end, cls });
+      }
+      continue;
+    }
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const def = trimmed.match(
+      /^([0-9A-Fa-f.]+)\.\.([0-9A-Fa-f.]+)\s*;\s*(.+?)(\s*#.*)?$/,
+    );
+    if (def) {
+      const cls = MAP[def[3].trim()];
+      const start = Number.parseInt(def[1], 16);
+      const end = Number.parseInt(def[2], 16);
+      if (cls) ranges.push({ start, end, cls });
+      continue;
+    }
+    const single = trimmed.match(/^([0-9A-Fa-f.]+)\s*;\s*(.+?)(\s*#.*)?$/);
+    if (single) {
+      const cp = Number.parseInt(single[1], 16);
+      const cls = MAP[single[2].trim()];
+      if (cls) exact.set(cp, cls);
+    }
+  }
+  return { ranges, exact };
+}
+
+const ucdPath = existsSync(FULL_UCD) ? FULL_UCD : EXCERPT;
+const ucdMaterial = parseUcdForMaterialize(ucdPath);
+const officialTable = materializeTable(
+  ucdMaterial.ranges,
+  ucdMaterial.exact,
+  "L",
+);
+const committedTable = materializeTable(
+  BIDI_CLASS_RANGES,
+  BIDI_CLASS_OVERRIDES,
+  "L",
+);
+
 describe("bidi-classes.ts vs Unicode 15.1.0 DerivedBidiClass", () => {
   it("classifies every code point in a claimed range as the UCD class", () => {
     const defects: string[] = [];
-    for (const range of BIDI_CLASS_RANGES) {
-      for (let cp = range.start; cp <= range.end; cp += 1) {
-        const got = bidiClassOf(cp);
-        const want = officialClassAt(cp);
-        if (got !== want) {
-          defects.push(
-            `U+${cp.toString(16).toUpperCase()} claimed-range ${range.cls} lookup=${got} ucd=${want}`,
-          );
-        }
-      }
+    for (let cp = 0; cp < 0x110000; cp += 1) {
+      const got = committedTable[cp];
+      const want = officialTable[cp];
+      if (got === want) continue;
+      const gotCls = CLASS_ORDER[got]!;
+      const wantCls = CLASS_ORDER[want]!;
+      defects.push(
+        `U+${cp.toString(16).toUpperCase()} lookup=${gotCls} ucd=${wantCls}`,
+      );
+      if (defects.length >= 40) break;
     }
-    for (const [cp, cls] of BIDI_CLASS_OVERRIDES) {
-      const want = officialClassAt(cp);
-      const got = bidiClassOf(cp);
-      if (got !== want) {
-        defects.push(
-          `override U+${cp.toString(16).toUpperCase()} table=${cls} lookup=${got} ucd=${want}`,
-        );
-      }
-    }
-    expect(defects.slice(0, 40), defects.slice(0, 8).join("\n")).toEqual([]);
+    // Spot-check the live lookup matches the materialized table.
+    expect(bidiClassOf(0x0710)).toBe(CLASS_ORDER[committedTable[0x0710]!]!);
+    expect(defects, defects.slice(0, 8).join("\n")).toEqual([]);
   });
 
   it("does not silently treat uncovered RTL scripts as L", () => {

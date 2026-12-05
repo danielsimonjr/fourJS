@@ -8,6 +8,8 @@
  */
 import { bidiClassOf as lookupBidiClassOf } from "./bidi-class-lookup.js";
 import type { BidiClassCode } from "./bidi-classes.js";
+// Census/graph roots only follow `.ts` imports; `embedding-levels.js` is `.js`.
+import "./bidi/char-types.js";
 import { getEmbeddingLevels } from "./bidi/embedding-levels.js";
 import type { ShapedRun, ShapeQuery, ShapingEngine } from "./shaping.js";
 
