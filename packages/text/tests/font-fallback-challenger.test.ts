@@ -643,9 +643,7 @@ describe("challenger #1411b (f) docs and hidden casts", () => {
     expect(shaping).toMatch(
       /\/\*\*[\s\S]*?export \{ segmentTextByFontCoverage \}/,
     );
-    expect(shaping).toMatch(
-      /\/\*\*[\s\S]*?export \{ resolveShapeFontIds \}/,
-    );
+    expect(shaping).toMatch(/\/\*\*[\s\S]*?export \{ resolveShapeFontIds \}/);
     expect(shaping).toMatch(
       /\/\*\*[\s\S]*?export function isCombiningMarkCodePoint/,
     );
