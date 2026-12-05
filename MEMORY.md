@@ -206,15 +206,19 @@ steps`, samples at `startPos + rayDir * distTravelled`). That handles a
 
 - 2026-12-05 — **#1412b named layers → §70 post-processing inclusion (Closes
   #1412, ledger delta 0).** `EffectRenderPass.inclusionMask` is optional; when
-  set, `RenderGraph.execute` ORs layer bits from drawables in the pass's
-  `inputs` (scene pass unions per-view `buildRenderList`, effect passes inherit
-  from inputs) and skips `renderEffect` when
-  `effectPassIncludesContent` is false. Omitted inclusion mask means
-  `ALL_LAYERS` — same as pre-#1412b graphs. View masks (`Viewport.layerMask`,
-  camera layers) still decide what reaches a scene pass; `batch.ts` view filters
-  are unchanged. Bit 0 (`default`, mask `1`) and bit 16 (`65536`) are distinct
-  inclusion tests; `default` is not implicitly unioned into a pass mask.
-  `docs/AUDIT-120.md` named-layers paragraph is the only AUDIT edit for #1412.
+  set, `RenderGraph.execute` ORs layer bits from drawables a scene input would
+  draw (`buildRenderList` once, then per-view `buildViewRenderList` with the
+  same frustum path as the WebGL backend) and skips `renderEffect` when
+  `effectPassIncludesContent` is false. Omitted mask means the pass always runs
+  (not `ALL_LAYERS` in the helper — `effectPassInclusionMask` is `undefined`).
+  Skipped effect passes set `#passProducedOutput` false so downstream chained
+  effects skip rather than sampling a stale render target (three.js has no
+  equivalent composer gate — transitive skip is the fourJS graph fix). Signed
+  int32 inclusion masks (`-1`, `1<<31`) validate like r187 `Layers`. View masks
+  still decide scene draws; `batch.ts` unchanged. Bit 0 vs bit 16 stay distinct;
+  `default` is not implicit in a pass mask. Execute reuses hoisted
+  `#contentLayersByPass` / `#passProducedOutput` maps (§7b). `docs/AUDIT-120.md`
+  named-layers paragraph is the only AUDIT edit for #1412.
 - 2026-12-04 — **#1412a named layers → §24 collision filtering (Part of #1412,
   ledger delta 0).** Decision: layer propagation into collision filtering is
   **opt-in per collider** (`Collider.layerFiltering`, default false), not

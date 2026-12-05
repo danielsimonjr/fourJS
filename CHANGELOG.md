@@ -11,10 +11,14 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2026-12-05 — Named layers gate post-processing inclusion (#1412b)
 
 - `EffectRenderPass` gained optional `inclusionMask` (§46, §70): when set,
-  `RenderGraph.execute` calls `renderEffect` only if at least one drawable in
-  the pass's declared `inputs` shares a layer bit with the mask; omitted keeps
-  the previous behaviour (`ALL_LAYERS`). `effectPassInclusionMask` and
-  `effectPassIncludesContent` expose the predicate for direct callers.
+  `RenderGraph.execute` ORs layer bits from drawables the scene pass would
+  actually draw (per-view `buildViewRenderList`, including frustum cull) and
+  calls `renderEffect` only when `effectPassIncludesContent` is true; omitted
+  mask means the pass is not layer-gated and always runs. Skipped effect passes
+  mark their output unused so chained effects do not sample a stale target.
+  `effectPassInclusionMask` returns the mask or `undefined`; pair with
+  `effectPassIncludesContent` for the execute predicate. Layer masks accept any
+  signed 32-bit pattern (r187 `Layers.enableAll()` parity).
 - `packages/render/tests/effect-pass-layers.test.ts` drives copy effect passes
   through the graph: content on layer beta alone does not run a pass included
   for layer alpha, a matching mask runs, bit `0` and bit `16` are distinct, and

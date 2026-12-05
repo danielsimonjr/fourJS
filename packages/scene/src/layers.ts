@@ -109,11 +109,13 @@ import { FourError } from "@fourjs/core";
  * field, because every operation on it is a machine instruction, and because a
  * class here would allocate per node for no gain.
  *
- * Values are canonically **unsigned** — `0` through `0xffffffff` — which is what
- * {@link layerMask} and {@link ALL_LAYERS} produce and what {@link isLayerMask}
- * accepts. Testing masks with `&` is safe regardless: JavaScript's bitwise
- * operators coerce both operands to int32 and the sign bit survives the round
- * trip, so `ALL_LAYERS & 0x80000000` is non-zero exactly as it should be.
+ * Values are canonically **unsigned** for named layers — `0` through
+ * `0xffffffff` — which is what {@link layerMask} and {@link ALL_LAYERS}
+ * produce. {@link isLayerMask} also accepts any signed 32-bit pattern (three.js
+ * r187 `Layers.enableAll()` is `-1`, `enable(31)` is `-2147483648`) because
+ * testing with `&` matches r187 `Layers.test` regardless of sign. Bitwise
+ * operators coerce both operands to int32, so `ALL_LAYERS & 0x80000000` is
+ * non-zero exactly as it should be.
  */
 export type LayerMask = number;
 
@@ -306,15 +308,17 @@ export function layersMatch(a: LayerMask, b: LayerMask): boolean {
 }
 
 /**
- * Whether `value` is a well-formed {@link LayerMask}: an integer in
- * `[0, 0xffffffff]`.
+ * Whether `value` is a well-formed {@link LayerMask}: any integer that fits in a
+ * signed 32-bit field (the same bit patterns three.js r187 `Layers` stores).
  *
  * A pure predicate with no side effects and no build-mode behaviour, so it can
  * back both a §85 assertion and an application's own validation of a value it
  * parsed.
  */
 export function isLayerMask(value: number): boolean {
-  return Number.isInteger(value) && value >= 0 && value <= ALL_LAYERS;
+  if (!Number.isInteger(value)) return false;
+  if (value === (value | 0)) return true;
+  return value >= 0 && value <= ALL_LAYERS;
 }
 
 /**
@@ -346,7 +350,7 @@ export function assertLayerMask(mask: LayerMask, field: string): void {
   if (isLayerMask(mask)) return;
   throw new FourError(
     "INVALID_SCENE_GRAPH",
-    `${field} must be an integer layer mask in [0, 0xffffffff]; got ` +
+    `${field} must be a 32-bit integer layer mask; got ` +
       `${String(mask)} (§46, §85).`,
     { context: { field, mask } },
   );

@@ -23,7 +23,6 @@ import {
   createFullscreenViewport,
   defineLayer,
   layerMask,
-  layersMatch,
   resetLayers,
   resolveWorldTransforms,
   type Viewport,
@@ -289,9 +288,8 @@ describe("challenger — r187 Layers bit semantics", () => {
   it("keeps omitted-mask execute behaviour identical to IncludesContent, including empty content", () => {
     const pass = effectPass(target(), undefined);
     expect(effectPassIncludesContent(pass, 0)).toBe(true);
-    expect(layersMatch(effectPassInclusionMask(pass), 0)).toBe(
-      effectPassIncludesContent(pass, 0),
-    );
+    // Omitted mask is not layer-gated; `layersMatch` applies only when a mask is set.
+    expect(effectPassInclusionMask(pass)).toBeUndefined();
   });
 });
 

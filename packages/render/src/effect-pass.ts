@@ -90,12 +90,7 @@ import {
   analyzeShaderGraph,
   type ShaderGraph,
 } from "@fourjs/materials";
-import {
-  ALL_LAYERS,
-  assertLayerMask,
-  layersMatch,
-  type LayerMask,
-} from "@fourjs/scene";
+import { assertLayerMask, layersMatch, type LayerMask } from "@fourjs/scene";
 
 import { validateColorAttachments } from "./color-attachments.js";
 import type { Texture } from "./texture.js";
@@ -473,7 +468,9 @@ export interface EffectRenderPass {
    * §46 post-processing inclusion (§70): when set, the pass runs only if at least
    * one drawable in the sampled scene content shares a layer bit with this
    * mask. Omitted means the pass is not layer-gated and always runs — the
-   * pre–#1412b default.
+   * pre–#1412b default. With declared `inputs`, the gate applies only when the
+   * union of scene drawables' layer bits is non-zero; passes without `inputs`
+   * are not gated by layer content.
    *
    * This is not a view filter: {@link Viewport.layerMask} and
    * {@link OrthographicCamera.layers} gate which nodes reach a scene pass;
@@ -485,11 +482,14 @@ export interface EffectRenderPass {
 }
 
 /**
- * The inclusion mask an {@link EffectRenderPass} applies: the pass field when
- * set, otherwise every layer (§46).
+ * The inclusion mask an {@link EffectRenderPass} applies when layer-gated, or
+ * `undefined` when omitted (the pass always runs — use
+ * {@link effectPassIncludesContent} for the execute predicate).
  */
-export function effectPassInclusionMask(pass: EffectRenderPass): LayerMask {
-  return pass.inclusionMask ?? ALL_LAYERS;
+export function effectPassInclusionMask(
+  pass: EffectRenderPass,
+): LayerMask | undefined {
+  return pass.inclusionMask;
 }
 
 /**

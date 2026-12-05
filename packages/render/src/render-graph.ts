@@ -92,7 +92,8 @@ import { CanvasTexture } from "./raster.js";
  */
 
 import { DEV, EventEmitter, FourError, devWarnOnce } from "@fourjs/core";
-import type { Node, Viewport } from "@fourjs/scene";
+import { Frustum, Matrix4 } from "@fourjs/math";
+import { ALL_LAYERS, type Node, type Viewport } from "@fourjs/scene";
 
 import {
   effectPassIncludesContent,
@@ -103,9 +104,9 @@ import {
 } from "./effect-pass.js";
 import {
   buildRenderList,
-  viewLayerMask,
   type RenderItem,
 } from "./render-list.js";
+import { buildViewRenderList } from "./view-list.js";
 import { isRenderTargetTexture, type RenderTarget } from "./render-target.js";
 import { renderTargetByteLength } from "./render-target-bytes.js";
 import type { RenderInterpolation, Renderer } from "./renderer.js";
@@ -448,22 +449,38 @@ function additionalTargets(pass: RenderPass): readonly RenderTarget[] {
 }
 
 /** True for the escape-hatch form; narrows the union. */
-/** Scratch list for {@link unionScenePassContentLayers}; single-threaded execute. */
-const sceneLayerScratch: RenderItem[] = [];
+/** Scratch lists for {@link unionScenePassContentLayers}; single-threaded execute. */
+const sceneLayerFrameScratch: RenderItem[] = [];
+const sceneLayerViewScratch: RenderItem[] = [];
+const sceneLayerViewProjection = new Matrix4();
+const sceneLayerFrustum = new Frustum();
 
 /** OR of every {@link RenderItem.layers} a scene pass would draw (§46, §64). */
 function unionScenePassContentLayers(
   root: Node,
   views: readonly Viewport[],
 ): number {
+  buildRenderList(root, sceneLayerFrameScratch, ALL_LAYERS);
   let union = 0;
   for (const view of views) {
-    const list = buildRenderList(root, sceneLayerScratch, viewLayerMask(view));
-    for (let i = 0; i < list.length; i += 1) {
-      union |= list[i].layers;
+    if (view.cullingFrustum === undefined) {
+      const camera = view.camera;
+      camera.updateViewMatrix();
+      camera.updateProjectionMatrix();
+      sceneLayerViewProjection
+        .copy(camera.projectionMatrix)
+        .multiply(camera.viewMatrix);
+      sceneLayerFrustum.setFromViewProjection(sceneLayerViewProjection);
     }
-    sceneLayerScratch.length = 0;
+    buildViewRenderList(sceneLayerFrameScratch, view, sceneLayerViewScratch, {
+      frustum: (view.cullingFrustum ?? sceneLayerFrustum) as Frustum,
+    });
+    for (let i = 0; i < sceneLayerViewScratch.length; i += 1) {
+      union |= sceneLayerViewScratch[i].layers;
+    }
+    sceneLayerViewScratch.length = 0;
   }
+  sceneLayerFrameScratch.length = 0;
   return union >>> 0;
 }
 
@@ -480,6 +497,19 @@ function resolvePassContentLayers(
     }
   }
   return union >>> 0;
+}
+
+/** False when an `inputs` entry did not write its target this frame (§70). */
+function inputsProducedOutput(
+  inputs: readonly string[],
+  produced: ReadonlyMap<string, boolean>,
+): boolean {
+  for (const input of inputs) {
+    if (produced.get(input) === false) {
+      return false;
+    }
+  }
+  return true;
 }
 
 function isCustomPass(pass: RenderPass): pass is CustomRenderPass {
@@ -608,6 +638,12 @@ export class RenderGraph {
   #fallbackPool: RenderTargetPool | null = null;
 
   #lastViewSize: { width: number; height: number } | undefined;
+
+  /** Reused each {@link RenderGraph.execute}; never replaced (§7b). */
+  readonly #contentLayersByPass = new Map<string, number>();
+
+  /** Whether a pass wrote its declared output this frame (§70 inclusion skip). */
+  readonly #passProducedOutput = new Map<string, boolean>();
 
   /**
    * The passes, in execution order (§63). A live view of the graph's own array
@@ -851,7 +887,10 @@ export class RenderGraph {
       : null;
     let executed = 0;
     const passes = this.#passes;
-    const contentLayersByPass = new Map<string, number>();
+    const contentLayersByPass = this.#contentLayersByPass;
+    const passProducedOutput = this.#passProducedOutput;
+    contentLayersByPass.clear();
+    passProducedOutput.clear();
     for (let index = 0; index < passes.length; index += 1) {
       const entry = passes[index];
       if (!entry.enabled) {
@@ -869,6 +908,7 @@ export class RenderGraph {
           interpolation,
           target: slot,
         });
+        passProducedOutput.set(entry.name, true);
         executed += 1;
       } else if (isEffectPass(pass)) {
         if (!supportsScreenEffects(renderer)) {
@@ -904,12 +944,19 @@ export class RenderGraph {
           entry,
           contentLayersByPass,
         );
-        if (effectPassIncludesContent(resolved, contentLayers)) {
+        contentLayersByPass.set(entry.name, contentLayers);
+        const run =
+          inputsProducedOutput(entry.inputs, passProducedOutput) &&
+          (entry.inputs.length === 0 ||
+            effectPassIncludesContent(resolved, contentLayers));
+        if (run) {
           if (entry.drawEffect) entry.drawEffect(renderer, resolved);
           else renderer.renderEffect(resolved);
+          passProducedOutput.set(entry.name, true);
           executed += 1;
+        } else {
+          passProducedOutput.set(entry.name, false);
         }
-        contentLayersByPass.set(entry.name, contentLayers);
       } else {
         renderer.render(
           pass.root,
@@ -921,6 +968,7 @@ export class RenderGraph {
           entry.name,
           unionScenePassContentLayers(pass.root, pass.views),
         );
+        passProducedOutput.set(entry.name, true);
         executed += 1;
       }
     }
