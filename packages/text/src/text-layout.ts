@@ -77,187 +77,40 @@
  * unchanged when wrapping is not asked for.
  */
 
-import {
-  IdentityShapingEngine,
-  type ShapeQuery,
-  type ShapedRun,
-  type ShapingEngine,
-  type ShapingDirection,
-} from "./shaping.js";
 import type { GlyphAtlas, GlyphAtlasEntry } from "./glyph-atlas.js";
+import type {
+  TextLayout,
+  TextLayoutOptions,
+  TextQuad,
+} from "./text-layout-types.js";
 import {
   canBreakAfter,
   canBreakBefore,
   wrapToWidth,
   type Wrappable,
 } from "./line-break.js";
+import { layoutShaped } from "./text-layout-shaped.js";
+import {
+  applyAlignment,
+  paragraphBidiHook,
+  registerDefaultParagraphBidi,
+  scaledLeftBearing,
+} from "./text-layout-support.js";
 
-/**
- * One glyph's rectangle: where it goes, and what it samples.
- *
- * Positions are world units in the layout's own frame (baseline-left origin,
- * §7a Y-up); texture coordinates are the atlas cell, normalized 0…1. Corners
- * are given as a minimum/maximum pair rather than as four vertices because
- * every consumer — a quad builder, a sprite, an SVG rect — wants the rectangle,
- * and expanding it to vertices is one line at the point of use.
- */
-export interface TextQuad {
-  /** UTF-16 source index, present only when shaping was requested. */
-  readonly cluster?: number;
-  /** Left edge in world units. */
-  readonly x0: number;
+export type {
+  ParagraphBidiShape,
+  TextAlign,
+  TextLayout,
+  TextLayoutOptions,
+  TextQuad,
+} from "./text-layout-types.js";
 
-  /** **Bottom** edge in world units; below the baseline for a descender. */
-  readonly y0: number;
-
-  /** Right edge in world units. */
-  readonly x1: number;
-
-  /** **Top** edge in world units. */
-  readonly y1: number;
-
-  /** Left edge of the atlas cell, 0…1. */
-  readonly u0: number;
-
-  /** **Bottom** edge of the atlas cell, 0…1. */
-  readonly v0: number;
-
-  /** Right edge of the atlas cell, 0…1. */
-  readonly u1: number;
-
-  /** **Top** edge of the atlas cell, 0…1. */
-  readonly v1: number;
-}
-
-/**
- * §56's horizontal alignment, as this tier ships it (R-28, 2026-08-13).
- *
- * Named from the *reading* direction and not from the axis, so `"left"` is the
- * side the pen starts on. A bidirectional tier gives the same three names a
- * `"start"`/`"end"` pair beside them; it does not change what these mean.
- */
-export type TextAlign = "left" | "center" | "right";
-
-/** Optional UAX #9 paragraph hook (provided by `@fourjs/text` consumers importing `bidi.js`). */
-export type ParagraphBidiShape = (
-  engine: ShapingEngine,
-  query: ShapeQuery,
-) => readonly ShapedRun[];
-
-let registeredParagraphBidi: ParagraphBidiShape | undefined;
-
-/**
- * Installs the default UAX #9 hook for shaped layout (`@fourjs/text/harfbuzz`
- * calls this on load so bitmap-only bundles stay free of `bidi-classes`).
- */
-export function registerDefaultParagraphBidi(
-  shape: ParagraphBidiShape | undefined,
-): ParagraphBidiShape | undefined {
-  const previous = registeredParagraphBidi;
-  registeredParagraphBidi = shape;
-  return previous;
-}
-
-/** Arguments of {@link layoutText}. */
-export interface TextLayoutOptions {
-  shaper?: ShapingEngine;
-  fontId?: string;
-  script?: string;
-  language?: string;
-  direction?: ShapingDirection;
-  /**
-   * When `direction` is omitted, shaped layout calls this hook (or the
-   * registered default) instead of a single `shape` pass. With neither hook
-   * present the query is passed to `engine.shape` unchanged so engines that
-   * guess direction keep the same input they had on main. HarfBuzz callers
-   * import `shapeParagraphWithBidi` from `packages/text/src/bidi.js` (not
-   * re-exported on the main barrel, to keep bitmap-only bundles small).
-   */
-  paragraphBidi?: ParagraphBidiShape;
-  features?: Readonly<Record<string, number>>;
-  /**
-   * World units per line — the baseline-to-baseline distance of single-spaced
-   * lines, and the height of one glyph cell. Must be finite and positive. See
-   * the module header for why this is not an em size.
-   */
-  size: number;
-
-  /**
-   * Extra world units inserted **between** adjacent glyphs on a line; defaults
-   * to `0`. Negative values tighten.
-   *
-   * Between, not after: no spacing precedes the first glyph of a line or
-   * follows the last, so {@link TextLayout.width} stays the true extent of the
-   * text and centring it does not drift by half a spacing (decision, WP-3a.4 —
-   * CSS `letter-spacing` appends after every character instead, which is why
-   * centred CSS text with wide tracking looks a touch left of centre).
-   */
-  letterSpacing?: number;
-
-  /**
-   * How each line sits within {@link TextLayout.width} — §56's "horizontal
-   * alignment" (R-28, 2026-08-13). Defaults to `"left"`.
-   *
-   * ```ts
-   * layoutText("Motor\n42 C", atlas, { size: 0.5, align: "center" });
-   * // the short line is inset by (width − lineWidth) / 2
-   * ```
-   *
-   * The block's own origin does not move: alignment is *within* the text, so
-   * `x = 0` is still the left edge of the widest line, {@link TextLayout.width}
-   * is still the true extent, and a caller centring the whole block on a node
-   * subtracts `width / 2` exactly as before.
-   */
-  align?: TextAlign;
-
-  /**
-   * Maximum line width in world units. Omitted (or `Infinity`) leaves line
-   * ends at explicit `\n` only — bit-identical to the pre-wrapping walk.
-   * A finite positive measure wraps at UAX #14-lite opportunities
-   * (`line-break.ts`): breaking spaces, hyphen-minus, and CJK; a single
-   * unbreakable run wider than the measure overflows rather than being
-   * clipped.
-   */
-  wrapWidth?: number;
-}
-
-/** What {@link layoutText} produces. */
-export interface TextLayout {
-  /**
-   * One quad per **drawn** glyph, in reading order, line by line.
-   *
-   * Blank glyphs — the space, and anything else a font marks
-   * {@link BitmapGlyph.blank} — advance the pen but
-   * emit no quad: a fully transparent rectangle costs a draw call and a blend
-   * and contributes nothing. So `quads.length` is *not* the string's length, and
-   * a caller mapping quads back to characters must track that itself.
-   */
-  readonly quads: readonly TextQuad[];
-
-  /**
-   * Width of the widest line in world units — the advance/pen extent, not the
-   * ink bounding box — so {@link GlyphAtlas.leftBearing} does not change it.
-   * `0` for text with no glyphs.
-   */
-  readonly width: number;
-
-  /**
-   * Total height in world units — `lineCount · size`, measuring from the first
-   * line's cell top to the last line's cell bottom (the two are the same
-   * because a cell is exactly one `lineHeight` tall).
-   */
-  readonly height: number;
-
-  /**
-   * Number of lines: one more than the `\n` count, or `0` for the empty string.
-   *
-   * Zero rather than one for `""` so that an empty label has zero height and
-   * occupies no space in a layout — a caller that reserves a line for empty text
-   * wants `Math.max(1, lineCount)`, which is explicit at the point that wants it
-   * (decision, WP-3a.4).
-   */
-  readonly lineCount: number;
-}
+export {
+  applyAlignment,
+  paragraphBidiHook,
+  registerDefaultParagraphBidi,
+  scaledLeftBearing,
+};
 
 /**
  * A quad while {@link layoutText} is still deciding where it goes.
@@ -275,11 +128,6 @@ interface MutableTextQuad {
   v0: number;
   u1: number;
   v1: number;
-}
-
-/** Texels of negative LSB ink left of the pen, in world units. */
-function scaledLeftBearing(atlas: GlyphAtlas, scale: number): number {
-  return (atlas.leftBearing ?? 0) * scale;
 }
 
 function pushIdentityGlyphQuad(
@@ -303,32 +151,6 @@ function pushIdentityGlyphQuad(
     u1: entry.u1,
     v1: entry.v1,
   });
-}
-
-function applyAlignment(
-  quads: MutableTextQuad[],
-  lineStarts: readonly number[],
-  lineWidths: readonly number[],
-  width: number,
-  align: TextAlign,
-): void {
-  if (align === "left") {
-    return;
-  }
-  const factor = align === "center" ? 0.5 : 1;
-  for (let line = 0; line < lineWidths.length; line += 1) {
-    const offset = (width - lineWidths[line]) * factor;
-    if (offset === 0) {
-      continue;
-    }
-    const end =
-      line + 1 < lineStarts.length ? lineStarts[line + 1] : quads.length;
-    for (let i = lineStarts[line]; i < end; i += 1) {
-      const quad = quads[i];
-      quad.x0 += offset;
-      quad.x1 += offset;
-    }
-  }
 }
 
 /** Validates one numeric option (§85). */
@@ -607,156 +429,6 @@ function layoutIdentityWrapped(
   }
   return Object.freeze<TextLayout>({
     quads: Object.freeze(quads as TextQuad[]),
-    width,
-    height: lineCount * size,
-    lineCount,
-  });
-}
-
-interface ShapedWrapItem extends Wrappable {
-  readonly glyph: {
-    readonly glyphId: number;
-    readonly cluster: number;
-    readonly offsetX: number;
-    readonly offsetY: number;
-  };
-  readonly direction: "ltr" | "rtl" | "ttb" | "btt";
-}
-
-/** Shapes each explicit paragraph, then wraps when `wrapWidth` is set. */
-function layoutShaped(
-  text: string,
-  atlas: GlyphAtlas,
-  options: TextLayoutOptions,
-  spacing: number,
-  wrapWidth: number | undefined,
-): TextLayout {
-  if (!text)
-    return Object.freeze({
-      quads: Object.freeze([]),
-      width: 0,
-      height: 0,
-      lineCount: 0,
-    });
-  const size = options.size,
-    scale = size / atlas.lineHeight,
-    bearing = scaledLeftBearing(atlas, scale);
-  const identity = options.shaper instanceof IdentityShapingEngine;
-  const entryFor = (glyphId: number): GlyphAtlasEntry =>
-    (identity
-      ? atlas.glyphs.get(String.fromCodePoint(glyphId))
-      : atlas.glyphsById?.get(glyphId)) ?? atlas.fallback;
-  const quads: (MutableTextQuad & { cluster: number })[] = [];
-  const paragraphs = text.split("\n"),
-    widths: number[] = [],
-    starts: number[] = [];
-  let source = 0,
-    baseline = 0,
-    width = 0,
-    lineCount = 0;
-
-  const emitLine = (glyphs: readonly ShapedWrapItem[]): void => {
-    starts.push(quads.length);
-    let pen = 0,
-      count = 0;
-    let i = 0;
-    while (i < glyphs.length) {
-      const direction = glyphs[i].direction;
-      let end = i + 1;
-      while (end < glyphs.length && glyphs[end].direction === direction) {
-        end += 1;
-      }
-      const run = glyphs.slice(i, end);
-      let runWidth = 0;
-      for (let r = 0; r < run.length; r += 1) {
-        if (r) runWidth += spacing;
-        runWidth += run[r].advance;
-      }
-      if (run.length && count) pen += spacing;
-      let cursor = direction === "rtl" ? pen + runWidth : pen;
-      for (let r = 0; r < run.length; r += 1) {
-        const item = run[r];
-        const g = item.glyph;
-        const entry = entryFor(g.glyphId);
-        if (direction === "rtl") {
-          if (r) cursor -= spacing;
-          cursor -= item.advance;
-        } else if (r) cursor += spacing;
-        const x = g.offsetX === 0 ? cursor : cursor + (g.offsetX * size) / 1000;
-        const y =
-          g.offsetY === 0 ? baseline : baseline + (g.offsetY * size) / 1000;
-        if (!entry.blank) {
-          const x0 = x - bearing;
-          quads.push({
-            x0,
-            x1: x0 + (identity ? atlas.cellWidth : entry.width) * scale,
-            y0: y - atlas.descent * scale,
-            y1: y + atlas.ascent * scale,
-            u0: entry.u0,
-            v0: entry.v0,
-            u1: entry.u1,
-            v1: entry.v1,
-            cluster: source + g.cluster,
-          });
-        }
-        if (direction !== "rtl") cursor += item.advance;
-      }
-      pen = direction === "rtl" ? pen + runWidth : cursor;
-      count += run.length;
-      i = end;
-    }
-    widths.push(pen);
-    width = Math.max(width, pen);
-    lineCount += 1;
-    baseline -= size;
-  };
-
-  for (const paragraph of paragraphs) {
-    const query: ShapeQuery = {
-      ...options,
-      text: paragraph,
-      fontId: options.fontId!,
-    };
-    const runs =
-      options.direction !== undefined
-        ? options.shaper!.shape(query)
-        : (
-            options.paragraphBidi ??
-            registeredParagraphBidi ??
-            ((engine, q) => engine.shape(q))
-          )(options.shaper!, query);
-    const items: ShapedWrapItem[] = [];
-    for (const run of runs) {
-      const glyphs = run.glyphs.filter((g) => paragraph[g.cluster] !== "\r");
-      for (const g of glyphs) {
-        const codePoint = paragraph.codePointAt(g.cluster) ?? 0;
-        items.push({
-          advance: identity
-            ? entryFor(g.glyphId).advance * scale
-            : (g.advanceX * size) / 1000,
-          breakAfter: canBreakAfter(codePoint),
-          breakBefore: canBreakBefore(codePoint),
-          glyph: g,
-          direction: run.direction,
-        });
-      }
-    }
-    const wrapped =
-      wrapWidth === undefined
-        ? items.length === 0
-          ? [[]]
-          : [items]
-        : items.length === 0
-          ? [[]]
-          : wrapToWidth(items, wrapWidth, spacing);
-    for (const line of wrapped) {
-      emitLine(line);
-    }
-    source += paragraph.length + 1;
-  }
-  applyAlignment(quads, starts, widths, width, options.align ?? "left");
-  return Object.freeze({
-    quads: Object.freeze(quads.map((q) => Object.freeze(q))),
     width,
     height: lineCount * size,
     lineCount,

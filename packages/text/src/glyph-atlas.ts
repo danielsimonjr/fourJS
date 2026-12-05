@@ -144,6 +144,14 @@ export interface GlyphAtlas {
   readonly glyphs: ReadonlyMap<string, GlyphAtlasEntry>;
   /** Font-specific glyph IDs; built-in IDs equal Unicode code points. */
   readonly glyphsById?: ReadonlyMap<number, GlyphAtlasEntry>;
+  /**
+   * Per-font glyph indices for fallback chains where the same index means
+   * different outlines in different fonts.
+   */
+  readonly glyphsByFontId?: ReadonlyMap<
+    string,
+    ReadonlyMap<number, GlyphAtlasEntry>
+  >;
 
   /** The cell drawn for characters absent from {@link GlyphAtlas.glyphs}. */
   readonly fallback: GlyphAtlasEntry;

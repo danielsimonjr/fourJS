@@ -10,6 +10,41 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-05 — **#1411b closer (PR #1532):** `layoutText` statically reaches
+  shaped layout so any public `ShapingEngine` works from `@fourjs/text`.
+  Grapheme clustering is `Intl.Segmenter` only (`FourError` if missing).
+  NSM table generated from `bidi-classes.ts`. Layout types live in
+  `text-layout-types.ts` so `typeOnlyCircularDeps` stays 21. ui-demo budget
+  stays 69.4 kB. (Supersedes the same-day entry that required
+  `@fourjs/text/shaped-layout` for custom engines and shipped UAX #29
+  fallback tables.)
+- 2026-12-05 — **#1411b closer (PR #1532):** IdentityShapingEngine constructs
+  register shaped `layoutText` so `@fourjs/text` identity usage stays
+  one-import. Custom engines need `@fourjs/text/shaped-layout` or
+  `/harfbuzz`. NSM table generated from `bidi-classes.ts`. Grapheme
+  clustering: `Intl.Segmenter` or Unicode 15.1.0 UAX #29 tables. ui-demo
+  budget stays 69.4 kB. **Superseded by later 2026-12-05 entry (custom
+  engines + Segmenter-only).**
+- 2026-12-05 — **#1411b challenger (PR #1532):** Failures in
+  `packages/text/tests/font-fallback-challenger.test.ts`: (b) Mc/ZWJ/emoji
+  modifier/RI graphemes split because `isCombiningMarkCodePoint` is NSM-only;
+  (c) no production atlas builder assigns `glyphsByFontId`, and `layoutText`
+  skips `glyphsById` whenever `g.fontId` is set so mixed text draws
+  `atlas.fallback`; (d) `shaping.ts` imports `bidi-class-lookup` on the bitmap
+  barrel graph (tree-shaken `bun build` of `index.ts` does not embed the table
+  literal); (f) orphaned `validateShapingDirection` JSDoc sits above
+  `isCombiningMarkCodePoint`; `paths()` always outlines `query.fontId` so
+  fallback glyphs emit empty paths. 3-font cmap order, VS16/VS17, surrogates,
+  single-font JSON, `fontIds[0]` mismatch, empty `fontIds`, and bidi+fallback
+  layout pass.
+
+- 2026-12-05 — **#1411b font fallback:** Multi-font shaping activates only when
+  `fontIds.length > 1`; otherwise HarfBuzz output matches main (no `fontId`
+  field on glyphs). Coverage uses per-code-point HarfBuzz shape → glyph id 0;
+  not script heuristics. Layout with `g.fontId` set never falls back to
+  `glyphsById` (avoids cross-font index collisions). `shaping.ts` imports
+  `bidi-class-lookup` for NSM detection only.
+
 - 2026-12-05 — **#1411a owner review (PR #1531):** `layoutShaped` with no
   `paragraphBidi` and no registered default calls `engine.shape(q)` with the
   query unchanged (`direction` stays undefined). Forcing `"ltr"` would change

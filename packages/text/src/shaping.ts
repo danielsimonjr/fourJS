@@ -1,133 +1,43 @@
-/** Optional §56 shaping seam. Positions use 1000 units/em; clusters use UTF-16 indices. */
-import { FourError, type Disposable } from "@fourjs/core";
+/** Public shaping exports for font fallback and tests (bitmap barrel uses shaping-types). */
+import { isNsmCodePoint } from "./nsm-code-point.js";
+
+export type {
+  FontCoverageSegment,
+  ShapeQuery,
+  ShapedGlyph,
+  ShapedRun,
+  ShapingDirection,
+  ShapingEngine,
+} from "./shaping-types.js";
+export {
+  DEFAULT_MAXIMUM_FONT_BYTES,
+  validateFontBytes,
+} from "./shaping-types.js";
+export { IdentityShapingEngine } from "./identity-shaping.js";
+
 /**
- * The writing direction of a run. The engines in this package support only
- * `ltr` and `rtl`.
+ * True for UAX #9 NSM scalars (non-spacing marks), not Mc or joiners.
  */
-export type ShapingDirection = "ltr" | "rtl" | "ttb" | "btt";
+export function isCombiningMarkCodePoint(codePoint: number): boolean {
+  return isNsmCodePoint(codePoint);
+}
+
 /**
- * One shaped glyph. The advance and offset values use 1000 units per em.
- * `cluster` is a UTF-16 index into the source text.
+ * Resolves the ordered font list for a query. `fontIds[0]` must match `fontId`
+ * when both are set.
  */
-export interface ShapedGlyph {
-  readonly glyphId: number;
-  readonly cluster: number;
-  readonly advanceX: number;
-  readonly advanceY: number;
-  readonly offsetX: number;
-  readonly offsetY: number;
-}
-/** One run of shaped glyphs with one script and one direction. */
-export interface ShapedRun {
-  /** Logical order; layout places RTL runs from their right edge. */
-  readonly glyphs: readonly ShapedGlyph[];
-  readonly script: string;
-  readonly direction: ShapingDirection;
-}
+export { resolveShapeFontIds } from "./shaping-types.js";
+
 /**
- * The input of {@link ShapingEngine.shape}. `fontId` names a font that
- * `addFont` returned. An optional field that is missing lets the engine choose
- * a value.
+ * Splits `text` into contiguous ranges, each assigned to the first font in
+ * `fontIds` whose cmap covers every scalar in the extended grapheme cluster
+ * (or the base character's first-covering font, then the primary).
  */
-export interface ShapeQuery {
-  readonly text: string;
-  readonly fontId: string;
-  readonly script?: string;
-  readonly language?: string;
-  readonly direction?: ShapingDirection;
-  readonly features?: Readonly<Record<string, number>>;
-}
-/**
- * The interface of a text shaping engine (§56). `addFont` registers font bytes
- * and returns a font id. `shape` turns text into glyph runs. `removeFont`
- * forgets a font.
- */
-export interface ShapingEngine extends Disposable {
-  readonly name: string;
-  readonly version: string;
-  addFont(bytes: Uint8Array, options?: { maximumFontBytes?: number }): string;
-  removeFont(fontId: string): void;
-  shape(query: ShapeQuery): readonly ShapedRun[];
-}
-export const DEFAULT_MAXIMUM_FONT_BYTES = 16 * 1024 * 1024;
-/** Validate application limits separately from untrusted content. */
-export function validateFontBytes(
-  bytes: Uint8Array,
-  maximumFontBytes = DEFAULT_MAXIMUM_FONT_BYTES,
-): void {
-  if (!Number.isFinite(maximumFontBytes) || maximumFontBytes <= 0)
-    throw new RangeError("maximumFontBytes must be finite and positive");
-  if (bytes.byteLength > maximumFontBytes)
-    throw new FourError("UNTRUSTED_INPUT_REJECTED", "Font exceeds byte limit", {
-      context: { byteLength: bytes.byteLength, maximumFontBytes },
-    });
-}
+export { segmentTextByFontCoverage } from "./font-coverage-segment.js";
+
 /**
  * Throws when `direction` is not supported. The vertical directions `ttb` and
  * `btt` throw `FourError` `NOT_IMPLEMENTED`. Any other value that is not `ltr`
  * or `rtl` throws `RangeError`. A missing `direction` means `ltr`.
  */
-export function validateShapingDirection(
-  direction: ShapingDirection = "ltr",
-): void {
-  if (direction === "ttb" || direction === "btt")
-    throw new FourError("NOT_IMPLEMENTED", "Vertical shaping is not supported");
-  if (direction !== "ltr" && direction !== "rtl")
-    throw new RangeError("Invalid shaping direction");
-}
-/** Code-point identity. Advances denote cells; layout uses the atlas's pixel metrics. */
-export class IdentityShapingEngine implements ShapingEngine {
-  readonly name = "fourJS:identity";
-  readonly version = "0.1.0";
-  #fonts = new Set<string>();
-  #next = 0;
-  #disposed = false;
-  #check(id?: string): void {
-    if (this.#disposed || (id !== undefined && !this.#fonts.has(id)))
-      throw new FourError(
-        "INVALID_APPLICATION_STATE",
-        "Disposed shaper or unknown font",
-      );
-  }
-  addFont(bytes: Uint8Array, options?: { maximumFontBytes?: number }): string {
-    this.#check();
-    validateFontBytes(bytes, options?.maximumFontBytes);
-    const id = `identity-font-${++this.#next}`;
-    this.#fonts.add(id);
-    return id;
-  }
-  removeFont(id: string): void {
-    this.#check(id);
-    this.#fonts.delete(id);
-  }
-  shape(query: ShapeQuery): readonly ShapedRun[] {
-    this.#check(query.fontId);
-    validateShapingDirection(query.direction);
-    const glyphs: ShapedGlyph[] = [];
-    let cluster = 0;
-    for (const char of query.text) {
-      glyphs.push(
-        Object.freeze({
-          glyphId: char.codePointAt(0)!,
-          cluster,
-          advanceX: 1000,
-          advanceY: 0,
-          offsetX: 0,
-          offsetY: 0,
-        }),
-      );
-      cluster += char.length;
-    }
-    return Object.freeze([
-      Object.freeze({
-        glyphs: Object.freeze(glyphs),
-        script: query.script ?? "Zyyy",
-        direction: query.direction ?? "ltr",
-      }),
-    ]);
-  }
-  dispose(): void {
-    this.#fonts.clear();
-    this.#disposed = true;
-  }
-}
+export { validateShapingDirection } from "./shaping-types.js";

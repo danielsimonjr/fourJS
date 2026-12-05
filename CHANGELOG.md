@@ -8,6 +8,55 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-05 — #1411b custom ShapingEngine + Segmenter-only clusters (PR #1532)
+
+- `layoutText` with any `ShapingEngine` works from `@fourjs/text` with no extra
+  import (same contract as main / RFC-0008). The `@fourjs/text/shaped-layout`
+  entry is removed; harfbuzz still registers the paragraph-bidi hook.
+- Grapheme clustering uses `Intl.Segmenter('und', { granularity: 'grapheme' })`
+  and throws `FourError` `NOT_IMPLEMENTED` if it is absent. The 15.1.0 runtime
+  break tables are gone; `GraphemeBreakTest-15.1.0.txt` is the conformance check.
+  `@fourjs/text/harfbuzz` minify gzip is 17401 B (main 16637 B; the previous
+  table-backed build was 29157 B). Remaining +764 B is the fallback feature
+  (coverage segmentation, NSM table, per-font atlas lookup). ui-demo is 68973 B
+  gzip against 69400. Layout types live in `text-layout-types.ts` so shaped
+  layout can import them without a type-only cycle. ICU 78.2 (CI Node) and
+  78.3 (Bun) both differ from Unicode 15.1.0 GraphemeBreakTest line 1199
+  (`÷ 2701 × 200D × 2701 ÷`, GB11).
+
+### 2026-12-05 — #1411b font fallback closer fixes (PR #1532)
+
+- Grapheme-cluster font segmentation uses `Intl.Segmenter` (every supported
+  runtime has it; a missing Segmenter throws `FourError` `NOT_IMPLEMENTED`).
+  NSM-only `isCombiningMarkCodePoint` is generated
+  from `bidi-classes.ts` (`node tools/generate-nsm-code-point.mjs`).
+- `createOpenTypeMsdfAtlas` `fontChain` / `primaryFontId` fills
+  `glyphsByFontId`; layout falls back to `glyphsById` for primary when per-font
+  maps omit the sole font.
+- HarfBuzz `paths()` and `#fontRecord` use each glyph's `fontId`.
+- Shaped layout lives in `text-layout-shaped.ts` and is reached statically by
+  `layoutText`, so any public `ShapingEngine` (identity, HarfBuzz or custom)
+  works from `@fourjs/text` with no extra import. ui-demo stays under 69.4 kB.
+
+### 2026-12-05 — challenger tests for multi-font fallback (#1411b, PR #1532)
+
+- `packages/text/tests/font-fallback-challenger.test.ts`: cmap-ordered 3-font
+  HarfBuzz coverage, grapheme clustering vs NSM-only marks, production atlas
+  `glyphsByFontId`, bitmap-barrel bidi import, bidi+fallback layout, JSDoc, and
+  `paths()` font selection.
+
+### 2026-12-05 — ordered multi-font shaping fallback (#1411b, Part of #1411)
+
+- `ShapeQuery.fontIds` (primary first) and optional per-glyph `fontId` on shaped
+  output; HarfBuzz segments by cmap coverage (glyph index 0 = missing) with NSM
+  code points kept on their base character's font.
+- `layoutText` accepts `fontIds` and resolves atlas cells through
+  `GlyphAtlas.glyphsByFontId` so colliding glyph indices across fonts do not
+  alias. Single-font queries stay byte-identical to main.
+- Package tests: `packages/text/tests/font-fallback.test.ts` (Latin/Arabic
+  chain, shared coverage, notdef, mixed-direction paragraph, single-font JSON
+  identity).
+
 ### 2026-12-05 — paragraph bidi conformance and automatic shaped layout (#1411a, PR #1531, Part of #1411)
 
 - Unicode 15.1.0 UAX #9 embedding levels (weak/neutral/bracket rules, I1/I2 with

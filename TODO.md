@@ -222,9 +222,10 @@ are accepted; spec revision 1.16 records the §56 shaping decision. This pass do
   Text/Label forwarding, OFL fixtures and real-font goldens. **Wrapping (`wrapWidth`,
   UAX #14-lite) shipped 2026-10-05** on identity and HarfBuzz paths. **Automatic
   paragraph bidi (UAX #9) on PR #1531 — automatic when a shaper omits `direction`
-  (#1411a, Part of #1411); `paragraphBidi` remains an override. Font fallback,
-  rich spans, and text on a path remain
-  (#1411b–d). Vertical layout and font rasterization remain outside RFC 0008.
+  (#1411a, Part of #1411); `paragraphBidi` remains an override. **Ordered
+  multi-font fallback (#1411b, Part of #1411)** on shaped `layoutText` via
+  `fontIds` and per-glyph `fontId`; rich spans and text on a path remain
+  (#1411c–d). Vertical layout and font rasterization remain outside RFC 0008.
 - RFC 0009: asynchronous display snapshots, lifecycle/size guards, synchronous raster
   reads and feedback provenance across all standard material texture slots.
 - RFC 0003: CPU skinning now feeds Mesh rendering, interpolation, bounds, picking and

@@ -11,7 +11,7 @@ import type { BidiClassCode } from "./bidi-classes.js";
 // Census/graph roots only follow `.ts` imports; `embedding-levels.js` is `.js`.
 import "./bidi/char-types.js";
 import { getEmbeddingLevels } from "./bidi/embedding-levels.js";
-import type { ShapedRun, ShapeQuery, ShapingEngine } from "./shaping.js";
+import type { ShapedRun, ShapeQuery, ShapingEngine } from "./shaping-types.js";
 
 /** Returns the UCD `DerivedBidiClass` for a scalar value (Unicode 15.1.0 table). */
 export function bidiClassOf(codePoint: number): BidiClassCode {

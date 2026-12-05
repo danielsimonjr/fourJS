@@ -13,14 +13,17 @@ import {
 import { FourError } from "@fourjs/core";
 import createModule from "harfbuzzjs/hb.js";
 import wrap from "harfbuzzjs/hbjs.js";
+import { segmentTextByFontCoverage } from "../font-coverage-segment.js";
 import {
   DEFAULT_MAXIMUM_FONT_BYTES,
+  resolveShapeFontIds,
   validateFontBytes,
   validateShapingDirection,
-  type ShapingEngine,
-  type ShapeQuery,
+  type ShapedGlyph,
   type ShapedRun,
-} from "../shaping.js";
+  type ShapeQuery,
+  type ShapingEngine,
+} from "../shaping-types.js";
 /**
  * Options of {@link HarfBuzzShapingEngine}. `wasm` is the HarfBuzz module,
  * which the application loads. `maximumFontBytes` limits the size of one font
@@ -125,15 +128,61 @@ export class HarfBuzzShapingEngine implements ShapingEngine {
   }
   removeFont(id: string): void {
     this.#check(id);
-    const r = this.#fonts.get(id)!;
+    const r = this.#fontRecord(id);
     r.font.destroy();
     r.face.destroy();
     r.blob.destroy();
     this.#fonts.delete(id);
   }
-  shape(query: ShapeQuery): readonly ShapedRun[] {
-    this.#check(query.fontId);
-    validateShapingDirection(query.direction);
+  #featureString(query: ShapeQuery): string {
+    return Object.entries(query.features ?? {})
+      .map(([tag, value]) => {
+        if (
+          !/^[A-Za-z0-9]{4}$/.test(tag) ||
+          !Number.isSafeInteger(value) ||
+          value < 0
+        )
+          throw new RangeError("Invalid feature");
+        return `${tag}=${value}`;
+      })
+      .join(",");
+  }
+
+  #fontRecord(fontId: string): RecordFont {
+    const record = this.#fonts.get(fontId);
+    if (!record) {
+      throw new FourError(
+        "INVALID_APPLICATION_STATE",
+        "Unknown HarfBuzz font id",
+        {
+          context: { fontId },
+        },
+      );
+    }
+    return record;
+  }
+
+  #glyphIdForCodePoint(fontId: string, codePoint: number): number {
+    const font = this.#fontRecord(fontId).font;
+    const text = String.fromCodePoint(codePoint);
+    let buffer: ReturnType<API["createBuffer"]> | undefined;
+    try {
+      buffer = this.hb.createBuffer();
+      buffer.addText(text);
+      buffer.guessSegmentProperties();
+      this.hb.shape(font, buffer, "");
+      const output = buffer.json();
+      return output.length ? (output[0]?.g ?? 0) : 0;
+    } finally {
+      buffer?.destroy();
+    }
+  }
+
+  #hasCodePointCoverage(fontId: string, codePoint: number): boolean {
+    return this.#glyphIdForCodePoint(fontId, codePoint) !== 0;
+  }
+
+  #shapeSingleFont(query: ShapeQuery, stampFontId?: string): ShapedGlyph[] {
     let buffer: ReturnType<API["createBuffer"]> | undefined;
     try {
       buffer = this.hb.createBuffer();
@@ -143,37 +192,26 @@ export class HarfBuzzShapingEngine implements ShapingEngine {
       if (query.script) buffer.setScript(query.script);
       if (query.language) buffer.setLanguage(query.language);
       buffer.guessSegmentProperties();
-      const features = Object.entries(query.features ?? {})
-        .map(([tag, value]) => {
-          if (
-            !/^[A-Za-z0-9]{4}$/.test(tag) ||
-            !Number.isSafeInteger(value) ||
-            value < 0
-          )
-            throw new RangeError("Invalid feature");
-          return `${tag}=${value}`;
-        })
-        .join(",");
-      this.hb.shape(this.#fonts.get(query.fontId)!.font, buffer, features);
+      this.hb.shape(
+        this.#fontRecord(query.fontId).font,
+        buffer,
+        this.#featureString(query),
+      );
       const output = buffer.json();
       if (direction === "rtl") output.reverse();
-      const glyphs = output.map((g) =>
-        Object.freeze({
+      return output.map((g) => {
+        const glyph = {
           glyphId: g.g,
           cluster: g.cl,
           advanceX: g.ax,
           advanceY: g.ay,
           offsetX: g.dx,
           offsetY: g.dy,
-        }),
-      );
-      return Object.freeze([
-        Object.freeze({
-          glyphs: Object.freeze(glyphs),
-          direction,
-          script: query.script ?? "Zyyy",
-        }),
-      ]);
+        };
+        return stampFontId === undefined
+          ? Object.freeze(glyph)
+          : Object.freeze({ ...glyph, fontId: stampFontId });
+      });
     } catch (cause) {
       throw new FourError(
         "INVALID_APPLICATION_STATE",
@@ -184,6 +222,52 @@ export class HarfBuzzShapingEngine implements ShapingEngine {
       buffer?.destroy();
     }
   }
+
+  shape(query: ShapeQuery): readonly ShapedRun[] {
+    const fontIds = resolveShapeFontIds(query);
+    for (const id of fontIds) this.#check(id);
+    validateShapingDirection(query.direction);
+    const direction = query.direction ?? "ltr";
+    if (fontIds.length === 1) {
+      const glyphs = this.#shapeSingleFont(query);
+      return Object.freeze([
+        Object.freeze({
+          glyphs: Object.freeze(glyphs),
+          direction,
+          script: query.script ?? "Zyyy",
+        }),
+      ]);
+    }
+    const segments = segmentTextByFontCoverage(
+      query.text,
+      fontIds,
+      (fontId, codePoint) => this.#hasCodePointCoverage(fontId, codePoint),
+    );
+    const glyphs: ShapedGlyph[] = [];
+    for (const segment of segments) {
+      const slice = query.text.slice(segment.start, segment.end);
+      if (!slice) continue;
+      const shaped = this.#shapeSingleFont(
+        { ...query, text: slice, fontId: segment.fontId },
+        segment.fontId,
+      );
+      for (const glyph of shaped) {
+        glyphs.push(
+          Object.freeze({
+            ...glyph,
+            cluster: segment.start + glyph.cluster,
+          }),
+        );
+      }
+    }
+    return Object.freeze([
+      Object.freeze({
+        glyphs: Object.freeze(glyphs),
+        direction,
+        script: query.script ?? "Zyyy",
+      }),
+    ]);
+  }
   /** Extracts positioned native outlines from one horizontal line of shaped OpenType text.
    * Size is the em height in scene units. Empty glyphs still advance the pen.
    */
@@ -191,7 +275,6 @@ export class HarfBuzzShapingEngine implements ShapingEngine {
     if (!Number.isFinite(size) || size <= 0)
       throw new RangeError("Font size must be positive and finite.");
     const runs = this.shape(query);
-    const font = this.#fonts.get(query.fontId)!.font;
     const scale = size / 1000;
     const paths: Path[] = [];
     let pen = 0;
@@ -200,7 +283,9 @@ export class HarfBuzzShapingEngine implements ShapingEngine {
       let cursor = pen + (run.direction === "rtl" ? width : 0);
       for (const g of run.glyphs) {
         if (run.direction === "rtl") cursor -= g.advanceX;
-        const commands = font.glyphToJson(g.glyphId);
+        const commands = this.#fontRecord(
+          g.fontId ?? query.fontId,
+        ).font.glyphToJson(g.glyphId);
         if (commands.length) {
           const path = new Path();
           const x = (value: number) => (cursor + g.offsetX + value) * scale;
