@@ -55,7 +55,9 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - `layoutText` offsets the cell by `atlas.leftBearing` so negative LSB
   ink sits left of the pen, not shifted into the advance. Missing `head`/
   `hhea`/`maxp`/`cmap` (and TrueType `hmtx`) refuse with
-  `UNTRUSTED_INPUT_REJECTED` and `context.table`. Ledger stays 815 of 819.
+  `UNTRUSTED_INPUT_REJECTED` and `context.table`. The ui-demo gzip gate
+  moves 69.4 → 69.5 kB for the 19-byte `leftBearing` layout path. Ledger
+  stays 815 of 819.
 
 ### 2026-12-04 — OBJ write-then-read round trip compared with r187 (#1408d)
 
