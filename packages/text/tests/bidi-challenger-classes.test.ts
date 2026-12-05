@@ -254,15 +254,16 @@ describe("bidi-classes.ts vs Unicode 15.1.0 DerivedBidiClass", () => {
       const got = committedTable[cp];
       const want = officialTable[cp];
       if (got === want) continue;
-      const gotCls = CLASS_ORDER[got]!;
-      const wantCls = CLASS_ORDER[want]!;
+      const gotCls = CLASS_ORDER[got] ?? "?";
+      const wantCls = CLASS_ORDER[want] ?? "?";
       defects.push(
         `U+${cp.toString(16).toUpperCase()} lookup=${gotCls} ucd=${wantCls}`,
       );
       if (defects.length >= 40) break;
     }
     // Spot-check the live lookup matches the materialized table.
-    expect(bidiClassOf(0x0710)).toBe(CLASS_ORDER[committedTable[0x0710]!]!);
+    const syriacIdx = committedTable[0x0710];
+    expect(bidiClassOf(0x0710)).toBe(CLASS_ORDER[syriacIdx] ?? "?");
     expect(defects, defects.slice(0, 8).join("\n")).toEqual([]);
   });
 

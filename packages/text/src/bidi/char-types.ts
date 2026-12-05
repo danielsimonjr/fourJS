@@ -74,8 +74,3 @@ export function getBidiCharType(char: string): number {
   const name = bidiClassOf(cp);
   return NAME_TO_TYPE[name] ?? TYPES.L;
 }
-
-/** Original UCD class name (for NSM-after-bracket checks in N0). */
-export function getOriginalBidiCharType(char: string): number {
-  return getBidiCharType(char);
-}
