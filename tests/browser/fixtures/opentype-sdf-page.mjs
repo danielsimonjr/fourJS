@@ -97,20 +97,12 @@ window.opentypeSdfProbe = async (gpu) => {
         pixels: Array.from(new Uint8Array(await renderer.readPixels(target))),
       });
     }
-    const cellData = new Uint8Array(cell.width * cell.height * 4);
-    for (let y = 0; y < cell.height; y++) {
-      for (let x = 0; x < cell.width; x++) {
-        const src = ((cell.y + y) * atlas.width + (cell.x + x)) * 4;
-        const dst = (y * cell.width + x) * 4;
-        cellData.set(atlas.data.subarray(src, src + 4), dst);
-      }
-    }
     return {
-      cellData: Array.from(cellData),
-      atlasWidth: cell.width,
-      atlasHeight: cell.height,
+      atlasData: Array.from(atlas.data),
+      atlasWidth: atlas.width,
+      atlasHeight: atlas.height,
       distanceRange: atlas.distanceRange,
-      cell: { x: 0, y: 0, width: cell.width, height: cell.height },
+      cell: { x: cell.x, y: cell.y, width: cell.width, height: cell.height },
       metrics: {
         ascent: atlas.ascent,
         descent: atlas.descent,

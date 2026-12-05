@@ -13,12 +13,14 @@ readable; never delete the pointer itself.
 - 2026-12-05 — **#1528 OpenType MSDF browser fixture:** Profiling on the `B`
   fixture (~8.7k oracle segments at `CURVE_SUBDIVISIONS` 512): naïve per-pixel
   `outlineCoverage` plus `trueDistance` in Node was ~3–5 min per Playwright
-  project; atlas generation and `page.evaluate` were minor. Fix:
-  `createOutlineOracle` in `opentype-sdf-expected.mjs`, cell-only probe
-  transfer, per-texel median gates in
-  `packages/text/tests/opentype-sdf-fixture-oracle.test.mjs`. Local wall time
-  ~20 s/project after; do not weaken gates or raise the 20-minute Browser job
-  timeout to mask cost.
+  project; atlas `Array.from` transfer is minor (~1 s). Fix:
+  `createOutlineOracle` in `opentype-sdf-expected.mjs` (exact outside-grid
+  winding/brute boundary distance; in-grid ring culling with bbox clamp offset).
+  Keep the full uploaded atlas plus every main browser per-texel gate on
+  `probe.atlasData`; use the oracle only for the 96×96×4 pixel integrals.
+  Node `opentype-sdf-fixture-oracle.test.mjs` checks grid equivalence only.
+  Local Playwright about 47–50 s/project (SwiftShader); do not weaken gates or
+  raise the 20-minute Browser job timeout to mask cost.
 
 - 2026-12-04 — **#1410b closer (PR #1521):** Flattening slack is chord sagitta.
   Quadratic: `||Δ||/(4n²)`. Cubic: `max||B''||/(8n²)`. Fixture CFF `C` at 32

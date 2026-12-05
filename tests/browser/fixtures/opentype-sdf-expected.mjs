@@ -367,10 +367,12 @@ export function createOutlineOracle(segments, width, height) {
   }
 
   const insideAt = (px, py) => {
-    const y0 = Math.max(0, Math.min(height + 1, Math.floor(py)));
+    if (py < 0 || py > height) return pointIsInside(px, py, segments);
+    const y0 = Math.max(0, Math.min(height, Math.floor(py)));
     const seen = new Set();
     let winding = 0;
     for (const yi of [y0, y0 + 1]) {
+      if (yi >= activeAtY.length) continue;
       for (const index of activeAtY[yi]) {
         if (seen.has(index)) continue;
         seen.add(index);
@@ -397,7 +399,12 @@ export function createOutlineOracle(segments, width, height) {
   };
 
   const minOutsideRing = (px, py, cx, cy, ring) => {
-    let minOutside = Infinity;
+    const gridRight = cols * ORACLE_GRID_CELL;
+    const gridTop = rows * ORACLE_GRID_CELL;
+    const clampedX = Math.max(0, Math.min(gridRight, px));
+    const clampedY = Math.max(0, Math.min(gridTop, py));
+    const outsideGrid = Math.hypot(px - clampedX, py - clampedY);
+    let minOutside = outsideGrid;
     const next = ring + 1;
     for (let dy = -next; dy <= next; dy++) {
       for (let dx = -next; dx <= next; dx++) {
@@ -411,13 +418,33 @@ export function createOutlineOracle(segments, width, height) {
     return minOutside;
   };
 
+  const boundaryDistanceBrute = (px, py) => {
+    let best = Infinity;
+    for (const segment of segments) {
+      best = Math.min(best, segmentDistance(px, py, segment));
+    }
+    return best;
+  };
+
   const boundaryDistance = (px, py) => {
+    if (
+      px < minX - pad ||
+      py < minY - pad ||
+      px > maxX + pad ||
+      py > maxY + pad
+    ) {
+      return boundaryDistanceBrute(px, py);
+    }
     const cx = Math.floor(px / ORACLE_GRID_CELL);
     const cy = Math.floor(py / ORACLE_GRID_CELL);
     let ring = 0;
     let best = Infinity;
     const seen = new Set();
-    const maxRing = Math.max(cols, rows) + 2;
+    const maxRing =
+      Math.max(
+        Math.max(cx, -cx, cols - 1 - cx, cx - (cols - 1)),
+        Math.max(cy, -cy, rows - 1 - cy, cy - (rows - 1)),
+      ) + 1;
     while (ring <= maxRing) {
       for (let dy = -ring; dy <= ring; dy++) {
         for (let dx = -ring; dx <= ring; dx++) {
@@ -432,14 +459,16 @@ export function createOutlineOracle(segments, width, height) {
           }
         }
       }
-      if (best < Infinity && minOutsideRing(px, py, cx, cy, ring) >= best) {
+      const outside = minOutsideRing(px, py, cx, cy, ring);
+      if (best < Infinity && outside >= best) {
         break;
       }
       ring += 1;
     }
-    if (best === Infinity) {
-      for (const segment of segments) {
-        best = Math.min(best, segmentDistance(px, py, segment));
+    if (seen.size < segments.length) {
+      for (let index = 0; index < segments.length; index++) {
+        if (seen.has(index)) continue;
+        best = Math.min(best, segmentDistance(px, py, segments[index]));
       }
     }
     return best;

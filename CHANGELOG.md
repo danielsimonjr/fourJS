@@ -12,12 +12,15 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - `createOutlineOracle` in `tests/browser/fixtures/opentype-sdf-expected.mjs`
   indexes the flattened outline for repeated signed-distance and scanline
-  coverage queries (grid culling plus per-scanline segment buckets). The
-  per-texel atlas median gates moved to
-  `packages/text/tests/opentype-sdf-fixture-oracle.test.mjs`; the page probe
-  now returns only the glyph cell's RGBA bytes. Assertions, tolerances and
-  coverage are unchanged; local Playwright dropped from roughly 3–5 minutes
-  per project to about 20 seconds. Ledger delta 0.
+  coverage queries with a provable ring exit (including outside-grid queries
+  and clamp-to-cell-bbox distances). The browser probe again uploads the full
+  RGBA atlas with real `cell.x`/`cell.y`; `opentype-sdf-check.ts` keeps every
+  main per-texel median/spread/saturation gate on `probe.atlasData` and uses
+  the oracle for per-pixel coverage. Node adds
+  `packages/text/tests/opentype-sdf-fixture-oracle.test.mjs` for grid
+  equivalence only. Local Playwright (SwiftShader, full example web servers):
+  about 47–50 s per `chromium`/`webgpu` project vs ~3–5 min with the naive
+  oracle on main. Ledger delta 0.
 
 ### 2026-12-04 — fonts rasterize into the multi-channel distance-field atlas (#1410b)
 
