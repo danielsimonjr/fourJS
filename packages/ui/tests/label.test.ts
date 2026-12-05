@@ -1,3 +1,4 @@
+import "@fourjs/text/shaped-layout";
 import { IdentityShapingEngine, type ShapeQuery } from "@fourjs/text";
 /**
  * `Label` (§73, §74's intrinsic text size, §56's MVP text tier).

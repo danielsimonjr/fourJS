@@ -1,8 +1,8 @@
 /** Goldens recorded 2026-09-11, harfbuzzjs@0.4.13, pinned OFL fixtures. */
 import { expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { HarfBuzzShapingEngine } from "../../packages/text/src/harfbuzz/index.js";
 import { buildGlyphAtlas, layoutText } from "@fourjs/text";
+import { HarfBuzzShapingEngine } from "@fourjs/text/harfbuzz";
 it("shapes Latin and Arabic reproducibly and lays out font glyph IDs", async () => {
   const e = await HarfBuzzShapingEngine.create({
     wasm: readFileSync(
