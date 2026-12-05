@@ -369,6 +369,8 @@ describe("packet constraints (index, ui-demo, size-limit, typing)", () => {
     expect(pkg.sideEffects).toEqual([
       "./dist/harfbuzz/index.js",
       "./src/harfbuzz/index.ts",
+      "./dist/shaped-layout-register.js",
+      "./src/shaped-layout-register.ts",
     ]);
     const notice = readFileSync(
       join(ROOT, "packages/text/src/bidi/NOTICE.md"),

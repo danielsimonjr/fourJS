@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import "../src/shaped-layout-register.js";
 import {
   IdentityShapingEngine,
   buildGlyphAtlas,

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import "../src/shaped-layout-register.js";
 import { parse } from "opentype.js/dist/opentype.mjs";
 import { isFourError } from "@fourjs/core";
 import {

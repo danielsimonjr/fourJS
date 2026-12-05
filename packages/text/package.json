@@ -5,7 +5,9 @@
   "license": "MIT",
   "sideEffects": [
     "./dist/harfbuzz/index.js",
-    "./src/harfbuzz/index.ts"
+    "./src/harfbuzz/index.ts",
+    "./dist/shaped-layout-register.js",
+    "./src/shaped-layout-register.ts"
   ],
   "exports": {
     ".": {
@@ -15,6 +17,10 @@
     "./harfbuzz": {
       "types": "./dist/harfbuzz/index.d.ts",
       "import": "./dist/harfbuzz/index.js"
+    },
+    "./shaped-layout": {
+      "types": "./dist/shaped-layout-register.d.ts",
+      "import": "./dist/shaped-layout-register.js"
     },
     "./opentype": {
       "types": "./dist/opentype.d.ts",
