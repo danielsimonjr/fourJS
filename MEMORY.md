@@ -29,6 +29,14 @@ readable; never delete the pointer itself.
   is quadratic at 64 texels/em (`n=34`, `||Δ||=5.765` → 0.00125) so the GPU
   slack is **0.002**, not 0.08. Ledger **815 of 819**.
 
+- 2026-12-05 — **#1525 closer (PR #1526):** Merged `origin/main` (OpenType
+  MSDF fixture speedup + #1412b layers). Bearing is applied once in
+  `pushIdentityGlyphQuad` / shaped `x0 = x − bearing`; width and wrap stay on
+  advances. `applyAlignment` is the previous wrap helper (left skips the
+  loop). Mutations dropping wrap bearing, doubling shaped bearing, and adding
+  bearing to width each fail existing tests. JSDoc now states hanging ink vs
+  pen-extent width. Ledger **815 of 819**.
+
 - 2026-12-05 — **#1525 (`layoutText` LSB):** OpenType atlases with
   `leftBearing` place quads at `pen − leftBearing·scale` on plain, wrapped,
   and shaped paths; bitmap atlases omit the field and stay at the pen. Shared

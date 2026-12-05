@@ -30,6 +30,12 @@
  *            x=0     ↑ advance · scale
  * ```
  *
+ * When {@link GlyphAtlas.leftBearing} is set (OpenType MSDF atlases with
+ * negative LSB ink), each drawn quad's left edge is
+ * `pen − leftBearing · scale`. {@link TextLayout.width}, wrap decisions, and
+ * alignment all stay on the advance/pen walk, so hanging ink can sit left of
+ * `x = 0`. Bitmap atlases omit the field and stay at the pen.
+ *
  * ## `size` is world units per **line**, not per em
  *
  * `scale = size / atlas.lineHeight`, so `size` is the baseline-to-baseline
@@ -195,7 +201,11 @@ export interface TextLayout {
    */
   readonly quads: readonly TextQuad[];
 
-  /** Width of the widest line in world units; `0` for text with no glyphs. */
+  /**
+   * Width of the widest line in world units — the advance/pen extent, not the
+   * ink bounding box — so {@link GlyphAtlas.leftBearing} does not change it.
+   * `0` for text with no glyphs.
+   */
   readonly width: number;
 
   /**
