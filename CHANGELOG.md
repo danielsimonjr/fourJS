@@ -11,7 +11,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2026-12-05 — restore negative LSB layout after ui-demo size regression (#1525)
 
 - `packages/text/src/text-layout.ts` places glyph quads at `pen − leftBearing ·
-  scale` on the plain, wrapped, and shaped paths when an atlas records
+scale` on the plain, wrapped, and shaped paths when an atlas records
   `leftBearing` for negative LSB ink; bitmap atlases without the field stay at
   the pen. Shared `pushIdentityGlyphQuad` and `applyAlignment` dedupe keep
   ui-demo gzip under the 69.4 kB limit. Ledger delta 0.
