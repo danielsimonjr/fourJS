@@ -118,7 +118,9 @@ describe("bidi helpers", () => {
 
   it("raises RTL paragraph levels for Hebrew and LTR for Latin-only text", () => {
     expect(resolveParagraphLevels("\u05d0", "rtl")[0] & 1).toBe(1);
-    expect(resolveParagraphLevels("Hi", "ltr").every((l) => l === 0)).toBe(true);
+    expect(resolveParagraphLevels("Hi", "ltr").every((l) => l === 0)).toBe(
+      true,
+    );
   });
 
   it("adjusts neutrals sandwiched between RTL strong types", () => {
@@ -154,7 +156,6 @@ describe("bidi helpers", () => {
     expect(resolveParagraphLevels(" Hi", "ltr")[0]).toBe(0);
     expect(resolveParagraphLevels("Hi ", "ltr")[2]).toBe(0);
   });
-
 
   it("treats embedding controls as BN during resolution", () => {
     const text = "\u202a\u0628\u202c";

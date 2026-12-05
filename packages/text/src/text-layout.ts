@@ -703,10 +703,10 @@ function layoutShaped(
     const runs =
       options.direction !== undefined
         ? options.shaper!.shape(query)
-        : (options.paragraphBidi ?? ((engine, q) => engine.shape({ ...q, direction: "ltr" })))(
-            options.shaper!,
-            query,
-          );
+        : (
+            options.paragraphBidi ??
+            ((engine, q) => engine.shape({ ...q, direction: "ltr" }))
+          )(options.shaper!, query);
     const items: ShapedWrapItem[] = [];
     for (const run of runs) {
       const glyphs = run.glyphs.filter((g) => paragraph[g.cluster] !== "\r");

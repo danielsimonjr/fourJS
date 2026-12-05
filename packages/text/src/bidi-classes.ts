@@ -32,23 +32,25 @@ export type BidiClassCode =
   | "PDI";
 
 /** Exact overrides for controls and format characters (sparse). */
-export const BIDI_CLASS_OVERRIDES: ReadonlyMap<number, BidiClassCode> = new Map([
-  [0x9, "WS"],
-  [0xa, "B"],
-  [0xd, "B"],
-  [0x20, "WS"],
-  [0x2028, "S"],
-  [0x2029, "B"],
-  [0x202a, "LRE"],
-  [0x202b, "RLE"],
-  [0x202c, "PDF"],
-  [0x202d, "LRO"],
-  [0x202e, "RLO"],
-  [0x2066, "LRI"],
-  [0x2067, "RLI"],
-  [0x2068, "FSI"],
-  [0x2069, "PDI"],
-]);
+export const BIDI_CLASS_OVERRIDES: ReadonlyMap<number, BidiClassCode> = new Map(
+  [
+    [0x9, "WS"],
+    [0xa, "B"],
+    [0xd, "B"],
+    [0x20, "WS"],
+    [0x2028, "S"],
+    [0x2029, "B"],
+    [0x202a, "LRE"],
+    [0x202b, "RLE"],
+    [0x202c, "PDF"],
+    [0x202d, "LRO"],
+    [0x202e, "RLO"],
+    [0x2066, "LRI"],
+    [0x2067, "RLI"],
+    [0x2068, "FSI"],
+    [0x2069, "PDI"],
+  ],
+);
 
 /** Inclusive ranges sorted by start. Narrowest matching range wins in lookup. */
 export const BIDI_CLASS_RANGES: readonly {
