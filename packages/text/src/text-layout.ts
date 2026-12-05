@@ -162,7 +162,8 @@ let shapedLayoutImpl: ShapedLayoutFn | undefined;
 
 /**
  * Wires shaped layout; `@fourjs/text/shaped-layout` and `@fourjs/text/harfbuzz`
- * call this on load.
+ * call this on load. {@link IdentityShapingEngine} also registers on construct
+ * so default-barrel identity shaping stays a single import.
  */
 export function registerShapedLayout(
   impl: ShapedLayoutFn | undefined,

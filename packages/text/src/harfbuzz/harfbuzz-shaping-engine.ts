@@ -128,7 +128,7 @@ export class HarfBuzzShapingEngine implements ShapingEngine {
   }
   removeFont(id: string): void {
     this.#check(id);
-    const r = this.#fonts.get(id)!;
+    const r = this.#fontRecord(id);
     r.font.destroy();
     r.face.destroy();
     r.blob.destroy();

@@ -1,20 +1,5 @@
-import { FourError } from "@fourjs/core";
 import type { FontCoverageSegment } from "./shaping-types.js";
-
-function graphemeSegmentBounds(
-  text: string,
-): ReadonlyArray<{ readonly start: number; readonly end: number }> {
-  if (typeof Intl === "undefined" || !("Segmenter" in Intl)) {
-    throw new FourError(
-      "NOT_IMPLEMENTED",
-      "Intl.Segmenter is required for font fallback",
-    );
-  }
-  const segmenter = new Intl.Segmenter("und", { granularity: "grapheme" });
-  return [...segmenter.segment(text)].map((part) =>
-    Object.freeze({ start: part.index, end: part.index + part.segment.length }),
-  );
-}
+import { graphemeClusterBounds } from "./grapheme-cluster.js";
 
 function codePointsInRange(
   text: string,
@@ -23,7 +8,8 @@ function codePointsInRange(
 ): readonly number[] {
   const codePoints: number[] = [];
   for (let index = start; index < end;) {
-    const codePoint = text.codePointAt(index)!;
+    const codePoint = text.codePointAt(index);
+    if (codePoint === undefined) break;
     codePoints.push(codePoint);
     index += codePoint > 0xffff ? 2 : 1;
   }
@@ -61,7 +47,7 @@ export function segmentTextByFontCoverage(
 ): readonly FontCoverageSegment[] {
   if (!fontIds.length) throw new RangeError("fontIds must not be empty");
   const segments: FontCoverageSegment[] = [];
-  for (const { start, end } of graphemeSegmentBounds(text)) {
+  for (const { start, end } of graphemeClusterBounds(text)) {
     const fontId = fontForGraphemeCluster(
       fontIds,
       codePointsInRange(text, start, end),

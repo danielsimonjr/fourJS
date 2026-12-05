@@ -195,7 +195,8 @@ clusters and horizontal positions for Arabic/Latin, Arabic-only, Latin-only,
 digits, and explicit-direction stability. #1411b adds primary-first font
 fallback on the HarfBuzz shaping path (`fontIds`, cmap coverage, per-glyph
 `fontId`, and `glyphsByFontId` atlas lookup);
-[package checks](../packages/text/tests/font-fallback.test.ts). #1411c–d (spans,
+[package checks](../packages/text/tests/font-fallback.test.ts) ·
+[grapheme clusters](../packages/text/tests/grapheme-cluster.test.ts). #1411c–d (spans,
 path, AUDIT-120) remain open.
 
 **Specification and hardware evidence.** All 43 §120 MVP requirements ship. The audit identifies the items that ship at a narrower tier. Chromium ran these WebGL2 and WebGPU pixel comparisons with SwiftShader. The §86 frame-rate and scale targets still need measurements on qualifying physical hardware. Headset sessions, physical multitouch, raw pointer permissions and direct WebGPU worker presentation have their own evidence limits. The verified worker WebGPU path presents via readback on the tested software adapter. [Browser adapter settings](../playwright.config.ts) · [Specification §86](SPECIFICATION.md#86-performance-targets) · [§120 verdict](AUDIT-120.md#verdict) · [§86 measurements](../benchmarks/README.md) · [Control hardware cases](guides/three-control-behaviors.md) · [Worker presentation](#offscreen-evidence) · [Platform capabilities](COMPATIBILITY.md)

@@ -3,9 +3,10 @@
  * barrel so bitmap-only bundles (for example `examples/ui-demo`) do not pay for
  * HarfBuzz atlas lookup or multi-font fallback. Register via
  * `@fourjs/text/shaped-layout` or load `@fourjs/text/harfbuzz`.
+ * Constructing {@link IdentityShapingEngine} also registers this path, so
+ * `layoutText` with the default-barrel identity shaper needs no extra import.
  */
 
-import { IdentityShapingEngine } from "./identity-shaping.js";
 import type { ShapeQuery, ShapingDirection } from "./shaping-types.js";
 import type { GlyphAtlas, GlyphAtlasEntry } from "./glyph-atlas.js";
 import {
@@ -62,7 +63,7 @@ export function layoutShaped(
   const size = options.size,
     scale = size / atlas.lineHeight,
     bearing = scaledLeftBearing(atlas, scale);
-  const identity = options.shaper instanceof IdentityShapingEngine;
+  const identity = options.shaper?.name === "fourJS:identity";
   const multiFont = options.fontIds !== undefined && options.fontIds.length > 1;
   const entryFor = (glyphId: number, shapeFontId?: string): GlyphAtlasEntry => {
     if (identity) {

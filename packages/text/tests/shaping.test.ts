@@ -1,26 +1,11 @@
 import { describe, expect, it } from "vitest";
-import "../src/shaped-layout-register.js";
 import {
   IdentityShapingEngine,
   buildGlyphAtlas,
   layoutText,
   validateFontBytes,
 } from "../src/index.js";
-import { registerShapedLayout } from "../src/text-layout.js";
-import { layoutShaped } from "../src/text-layout-shaped.js";
 describe("shaping seam", () => {
-  it("refuses a shaper until shaped layout is registered", () => {
-    const restore = registerShapedLayout(undefined);
-    try {
-      const shaper = new IdentityShapingEngine();
-      const fontId = shaper.addFont(new Uint8Array());
-      expect(() =>
-        layoutText("a", buildGlyphAtlas(), { size: 1, shaper, fontId }),
-      ).toThrow(/text\/harfbuzz or text\/shaped-layout/);
-    } finally {
-      registerShapedLayout(restore ?? layoutShaped);
-    }
-  });
   it("tracks UTF16 clusters, monotonic handles and lifecycle", () => {
     const e = new IdentityShapingEngine(),
       fontId = e.addFont(new Uint8Array());
