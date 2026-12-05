@@ -1,3 +1,4 @@
+import "@fourjs/text/shaped-layout";
 import { IdentityShapingEngine, type ShapeQuery } from "@fourjs/text";
 /**
  * §49/§56's `Text` node, and its §79 pair (R-28, 2026-08-13).

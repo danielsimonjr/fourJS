@@ -165,7 +165,7 @@ let shapedLayoutImpl: ShapedLayoutFn | undefined;
  * call this on load.
  */
 export function registerShapedLayout(
-  impl: ShapedLayoutFn,
+  impl: ShapedLayoutFn | undefined,
 ): ShapedLayoutFn | undefined {
   const previous = shapedLayoutImpl;
   shapedLayoutImpl = impl;
@@ -439,7 +439,7 @@ export function layoutText(
       throw new RangeError("fontId is required with a shaper");
     if (!shapedLayoutImpl) {
       throw new RangeError(
-        "layoutText: import @fourjs/text/harfbuzz or @fourjs/text/shaped-layout before using a shaper",
+        "layoutText: load text/harfbuzz or text/shaped-layout before using a shaper",
       );
     }
     return shapedLayoutImpl(text, atlas, options, letterSpacing, wrapWidth);
