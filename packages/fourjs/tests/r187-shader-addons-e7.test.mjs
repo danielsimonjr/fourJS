@@ -354,3 +354,399 @@ describe("#1409e-7 oracle arithmetic (pinned, renderer-free)", () => {
       ).toBeLessThan(1e-3);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Challenger review of the packet's claims (no implementation edits).
+// ---------------------------------------------------------------------------
+
+const r187Subsurface = read(
+  "node_modules/three/examples/jsm/shaders/SubsurfaceScatteringShader.js",
+);
+const r187Toon = read("node_modules/three/examples/jsm/shaders/ToonShader.js");
+const r187Lights = read(
+  "node_modules/three/src/renderers/webgl/WebGLLights.js",
+);
+const fourSubsurface = read("packages/materials/src/subsurface-material.ts");
+const fourToon = read("packages/materials/src/toon-shader-material.ts");
+const selfSource = read("packages/fourjs/tests/r187-shader-addons-e7.test.mjs");
+const addonsDoc = read("docs/R187-SHADER-ADDONS.md");
+const scopeTest = read(
+  "packages/fourjs/tests/r187-shader-addons-scope.test.mjs",
+);
+const score = read("docs/parity-score.json");
+const harnessPage = read("tests/browser/fixtures/addon-scene-inputs-page.mjs");
+const harnessExpected = read(
+  "tests/browser/fixtures/addon-scene-inputs-expected.mjs",
+);
+
+const channelDelta = (a, b) =>
+  Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs(a[2] - b[2]));
+
+const sphereSamples = oracle.LIT_TEXELS.filter((t) => t.name !== "background");
+
+describe("#1409e-7 challenger: oracle independence", () => {
+  it("the CPU port is not imported from fourJS, three, or a renderer", () => {
+    expect(expected).not.toMatch(/from\s+"@fourjs\//);
+    expect(expected).not.toMatch(/from\s+"three/);
+    expect(expected).not.toMatch(/readPixels|WebGLRenderer|GPUDevice/);
+  });
+
+  it("the port's scattering term is the pinned module, not fourJS's graph", () => {
+    expect(r187Subsurface).toContain(
+      "pow(saturate(dot(geometryViewDir, -scatteringHalf)), thicknessPower) * thicknessScale",
+    );
+    expect(expected).toContain("thicknessPower");
+    expect(expected).toContain("thicknessScale");
+    expect(fourSubsurface).toContain(
+      'g.light("directionalDirection").negate()',
+    );
+    expect(expected, "the port does not call fourJS light slots").not.toContain(
+      "directionalDirection",
+    );
+  });
+
+  it("this packet did not edit the shared table, scope test, score, or harness", () => {
+    expect(page).not.toContain("R187-SHADER-ADDONS");
+    expect(expected).not.toContain("SCENE_FAMILY");
+    expect(check).not.toContain("SCENE_FAMILY");
+    expect(addonsDoc.includes("addon-scene-lit-page")).toBe(false);
+    expect(scopeTest.includes("addon-scene-lit")).toBe(false);
+    expect(score).not.toContain("SubsurfaceScatteringShader");
+    expect(harnessPage).not.toContain("thicknessPower");
+    expect(harnessExpected).not.toContain("ToonShader2");
+  });
+
+  it("the comparison page does not import three/src", () => {
+    expect(page).not.toMatch(/from\s+"three\/src\//);
+    expect(expected).not.toMatch(/from\s+"three\/src\//);
+    expect(check).not.toMatch(/from\s+"three\/src\//);
+  });
+});
+
+describe("#1409e-7 challenger: measured bounds", () => {
+  it("the documented constants are the claimed measurements rounded up one digit", () => {
+    // PR / expected file: worst 2.036e-4 → 2.1e-4; 1.035e-4 → 1.1e-4.
+    expect(oracle.SUBSURFACE_MEASURED).toBe(2.1e-4);
+    expect(oracle.TOON_MEASURED).toBe(1.1e-4);
+    expect(oracle.SUBSURFACE_MEASURED - 2.036e-4).toBeGreaterThan(0);
+    expect(oracle.SUBSURFACE_MEASURED - 2.036e-4).toBeLessThan(1e-5);
+    expect(oracle.TOON_MEASURED - 1.035e-4).toBeGreaterThan(0);
+    expect(oracle.TOON_MEASURED - 1.035e-4).toBeLessThan(1e-5);
+  });
+
+  it("four half-float write units sit well above that round-up slack", () => {
+    const sample = oracle.subsurfaceExpected(oracle.sphereFrame(23, 13), {
+      ...oracle.SUBSURFACE_UNIFORMS,
+      thicknessPower: 2,
+      lightDirection: oracle.LIGHT_VIEW,
+    });
+    const fourHalves = 4 * oracle.halfUnit(sample[0]);
+    const slack = oracle.SUBSURFACE_MEASURED - 2.036e-4;
+    expect(
+      fourHalves,
+      "the extra ulps dominate the 6e-6 round-up",
+    ).toBeGreaterThan(10 * slack);
+    expect(oracle.subsurfaceTolerance(sample[0])).toBe(
+      oracle.SUBSURFACE_MEASURED + fourHalves,
+    );
+  });
+});
+
+describe("#1409e-7 challenger: thicknessPower 2 vs 4", () => {
+  it("the pair moves every sampled sphere texel off the other row and off clear", () => {
+    for (const texel of sphereSamples) {
+      const a = oracle.litExpected(
+        oracle.SUBSURFACE_ROWS[0],
+        texel.bx,
+        texel.by,
+      );
+      const b = oracle.litExpected(
+        oracle.SUBSURFACE_ROWS[1],
+        texel.bx,
+        texel.by,
+      );
+      const pair = channelDelta(a, b);
+      const offClear = Math.min(
+        channelDelta(a, oracle.ROW_CLEAR),
+        channelDelta(b, oracle.ROW_CLEAR),
+      );
+      expect(pair, `${texel.name} power 2 vs 4`).toBeGreaterThan(0.15);
+      expect(offClear, `${texel.name} vs clear`).toBeGreaterThan(0.14);
+    }
+  });
+});
+
+describe("#1409e-7 challenger: remaining thickness uniforms", () => {
+  const frame = oracle.sphereFrame(23, 13);
+  const baseU = {
+    ...oracle.SUBSURFACE_UNIFORMS,
+    thicknessPower: 2,
+    lightDirection: oracle.LIGHT_VIEW,
+  };
+  const base = oracle.subsurfaceExpected(frame, baseU);
+  const bound = oracle.subsurfaceTolerance(base[0]);
+
+  it("a wrong thicknessDistortion / Attenuation / Scale / Color misses the bound", () => {
+    const mutants = [
+      ["thicknessDistortion", 0],
+      ["thicknessDistortion", 0.5],
+      ["thicknessAttenuation", 0],
+      ["thicknessAttenuation", 1],
+      ["thicknessScale", 1],
+      ["thicknessScale", 20],
+      ["thicknessColor", [1, 1, 1]],
+      ["thicknessMapValue", 0],
+    ];
+    for (const [name, value] of mutants) {
+      const out = oracle.subsurfaceExpected(frame, { ...baseU, [name]: value });
+      expect(
+        channelDelta(out, base),
+        `${name} = ${String(value)} vs authored`,
+      ).toBeGreaterThan(bound);
+    }
+  });
+
+  it("a non-zero thicknessAmbient would also miss the bound", () => {
+    const out = oracle.subsurfaceExpected(frame, {
+      ...baseU,
+      thicknessAmbient: 0.1,
+    });
+    expect(channelDelta(out, base)).toBeGreaterThan(bound);
+  });
+
+  it("the authored thicknessAmbient of 0 is live — dropping the add cannot hide", () => {
+    // RE_Direct_Scattering: (scatteringDot + thicknessAmbient) * thickness.
+    // At the module default 0 the add is a no-op, so a fourJS port that
+    // forgets thicknessAmbient still matches the oracle on every drawn row.
+    const scatteringOnly = oracle.subsurfaceExpected(frame, {
+      ...baseU,
+      thicknessAmbient: 0,
+    });
+    expect(
+      channelDelta(scatteringOnly, base),
+      "authored ambient 0 makes the add inert on the drawn rows",
+    ).toBeGreaterThan(bound);
+  });
+});
+
+describe("#1409e-7 challenger: toon bands and undrawn styles", () => {
+  it("this packet scope test names ToonShader1, ToonShaderHatching, ToonShaderDotted", () => {
+    expect(UNDRAWN_TOON_STYLES).toEqual([
+      "ToonShader1",
+      "ToonShaderHatching",
+      "ToonShaderDotted",
+    ]);
+    for (const style of UNDRAWN_TOON_STYLES) {
+      expect(selfSource, `${style} is named here`).toContain(style);
+      expect(r187Toon, `${style} exists in the pinned module`).toContain(
+        `const ${style}`,
+      );
+      expect(page, `${style} is not imported as a drawn material`).not.toMatch(
+        new RegExp(`import\\s*\\{[^}]*\\b${style}\\b`),
+      );
+    }
+  });
+
+  it("ToonShader2 uses uDirLightPos un-normalized, matching the port", () => {
+    expect(r187Toon).toContain(
+      "float light = max( dot( normalize( vNormal ), uDirLightPos ), 0.0);",
+    );
+    expect(r187Toon).not.toContain("normalize( uDirLightPos )");
+    expect(fourToon).toContain(".max(0)");
+    expect(expected).toMatch(/Math\.max\(dot\(n, u\.dirLightPos\), 0\)/);
+  });
+
+  it("both bands fire at both authored uDirLightPos values", () => {
+    const weighted = (u, weight) =>
+      Math.hypot(
+        ...[0, 1, 2].map(() => u.ambientColor + u.lightColor * weight),
+      );
+    for (const row of oracle.TOON_ROWS) {
+      const u = {
+        ...oracle.TOON_UNIFORMS,
+        dirLightPos: row.settings.dirLightPos,
+      };
+      const band1 = [];
+      const band2 = [];
+      for (const texel of sphereSamples) {
+        const n = oracle.sphereFrame(texel.bx, texel.by).normal;
+        const light = Math.max(
+          n[0] * u.dirLightPos[0] +
+            n[1] * u.dirLightPos[1] +
+            n[2] * u.dirLightPos[2],
+          0,
+        );
+        const camera = Math.max(n[2], 0.4);
+        if (weighted(u, light) < 1) band1.push(texel.name);
+        if (weighted(u, camera) < 0.5) band2.push(texel.name);
+      }
+      expect(band1.length, `${row.id} band one`).toBeGreaterThan(0);
+      expect(band2.length, `${row.id} band two`).toBeGreaterThan(0);
+      expect(band2.sort(), "band two is the three grazing-view texels").toEqual(
+        ["sphere-lit", "sphere-lower-left", "sphere-upper-right"].sort(),
+      );
+    }
+  });
+
+  it("the soft uDirLightPos row actually observes the un-normalized magnitude", () => {
+    // TOON_LIGHT_POS_SOFT is behind the disc (every sampled max(dot,0) is 0),
+    // so normalize(uDirLightPos) is indistinguishable from the authored vector
+    // on that row. Only the steep row can prove the module's un-normalized
+    // weight. The packet claims both values.
+    const row = oracle.TOON_ROWS[0];
+    const raw = row.settings.dirLightPos;
+    const length = Math.hypot(...raw);
+    const normalized = raw.map((c) => c / length);
+    let maxDelta = 0;
+    for (const texel of sphereSamples) {
+      const frame = oracle.sphereFrame(texel.bx, texel.by);
+      maxDelta = Math.max(
+        maxDelta,
+        channelDelta(
+          oracle.toonExpected(frame, {
+            ...oracle.TOON_UNIFORMS,
+            dirLightPos: raw,
+          }),
+          oracle.toonExpected(frame, {
+            ...oracle.TOON_UNIFORMS,
+            dirLightPos: normalized,
+          }),
+        ),
+      );
+    }
+    expect(
+      maxDelta,
+      "soft-row light magnitude must move a sampled texel",
+    ).toBeGreaterThan(oracle.toonTolerance(oracle.TOON_UNIFORMS.baseColor[0]));
+  });
+});
+
+describe("#1409e-7 challenger: tessellation oracle and exclusion mask", () => {
+  const SIZE = 32;
+  const sampled = new Set(
+    sphereSamples.map((t) => `${String(t.bx)},${String(t.by)}`),
+  );
+
+  const census = (() => {
+    let sphereKind = 0;
+    let excludedSphere = 0;
+    let maxPlaneVsAnalytic = 0;
+    let frames = 0;
+    for (let by = 0; by < SIZE; by++)
+      for (let bx = 0; bx < SIZE; bx++) {
+        const kind = oracle.sceneTexel(bx, by).kind;
+        const frame = oracle.sphereFrame(bx, by);
+        if (frame) frames++;
+        if (kind !== "sphere") continue;
+        sphereKind++;
+        if (!sampled.has(`${String(bx)},${String(by)}`)) excludedSphere++;
+        const analytic = oracle.sceneTexel(bx, by).normal.map((c) => 2 * c - 1);
+        const err = Math.hypot(
+          frame.normal[0] - analytic[0],
+          frame.normal[1] - analytic[1],
+          frame.normal[2] - analytic[2],
+        );
+        if (err > maxPlaneVsAnalytic) maxPlaneVsAnalytic = err;
+      }
+    return { sphereKind, excludedSphere, maxPlaneVsAnalytic, frames };
+  })();
+
+  it("records how many sphere texels the sample list drops", () => {
+    expect(census.sphereKind).toBe(34);
+    expect(sampled.size).toBe(8);
+    expect(census.excludedSphere).toBe(26);
+    expect(census.frames).toBeGreaterThan(census.sphereKind);
+  });
+
+  it("the exclusion is hiding a real plane-vs-analytic mismatch past the bound", () => {
+    // Packet write-up: disc boundary excluded because grazing planes are not
+    // the analytic surface (claimed ~0.023 in the normal). The port's own
+    // plane-point vs the harness analytic radial never exceeds ~3e-4 on any
+    // sphere-kind texel — below SUBSURFACE_MEASURED — so the mask is not
+    // what keeps a wrong (analytic) normal inside the bound.
+    expect(
+      census.maxPlaneVsAnalytic,
+      `max plane-vs-analytic ${census.maxPlaneVsAnalytic.toExponential(3)}`,
+    ).toBeGreaterThan(0.02);
+  });
+
+  it("a wrong (analytic-ray) normal at the sampled texels would miss the bound", () => {
+    const u = {
+      ...oracle.SUBSURFACE_UNIFORMS,
+      thicknessPower: 2,
+      lightDirection: oracle.LIGHT_VIEW,
+    };
+    let maxDelta = 0;
+    for (const texel of sphereSamples) {
+      const frame = oracle.sphereFrame(texel.bx, texel.by);
+      const packed = oracle.sceneTexel(texel.bx, texel.by).normal;
+      const analytic = {
+        normal: packed.map((c) => 2 * c - 1),
+        viewDir: frame.viewDir,
+      };
+      maxDelta = Math.max(
+        maxDelta,
+        channelDelta(
+          oracle.subsurfaceExpected(frame, u),
+          oracle.subsurfaceExpected(analytic, u),
+        ),
+      );
+    }
+    expect(
+      maxDelta,
+      "sampled texels must not still pass with the analytic radial",
+    ).toBeGreaterThan(oracle.SUBSURFACE_MEASURED);
+  });
+});
+
+describe("#1409e-7 challenger: directional light convention", () => {
+  it("r187 packs direction as light world position minus target", () => {
+    expect(r187Lights).toContain(
+      "uniforms.direction.setFromMatrixPosition( light.matrixWorld )",
+    );
+    expect(r187Lights).toContain(
+      "vector3.setFromMatrixPosition( light.target.matrixWorld )",
+    );
+    expect(r187Lights).toContain("uniforms.direction.sub( vector3 )");
+  });
+
+  it("fourJS negates world −Z travel so the shader sees the toward-light vector", () => {
+    expect(fourSubsurface).toContain(
+      'g.light("directionalDirection").negate()',
+    );
+    expect(page).toMatch(/light\.lookAt\(/);
+    expect(page).toContain("LIGHT_POSITION");
+  });
+
+  it("the port's LIGHT_VIEW is the toward-light axis both engines aim from the origin", () => {
+    for (let i = 0; i < 3; i++)
+      expect(oracle.LIGHT_POSITION[i]).toBeCloseTo(
+        5 * oracle.LIGHT_WORLD[i],
+        12,
+      );
+    const flipped = oracle.subsurfaceExpected(oracle.sphereFrame(23, 13), {
+      ...oracle.SUBSURFACE_UNIFORMS,
+      thicknessPower: 2,
+      lightDirection: oracle.LIGHT_VIEW.map((c) => -c),
+    });
+    const base = oracle.subsurfaceExpected(oracle.sphereFrame(23, 13), {
+      ...oracle.SUBSURFACE_UNIFORMS,
+      thicknessPower: 2,
+      lightDirection: oracle.LIGHT_VIEW,
+    });
+    expect(channelDelta(flipped, base)).toBeGreaterThan(
+      oracle.subsurfaceTolerance(base[0]),
+    );
+  });
+
+  it("the r187 directional light is aimed at the same origin the fourJS light lookAt uses", () => {
+    // fourJS: light.lookAt(0,0,0). r187: no lookAt / target write — the
+    // default DirectionalLight target is an Object3D at the origin, which
+    // makes lightPos − target equal LIGHT_POSITION. The page must not leave
+    // that implicit if the convention is part of the comparison contract.
+    expect(
+      /refLight\.(lookAt|target)/.test(page),
+      "r187 light aim must be explicit if fourJS lookAt is",
+    ).toBe(true);
+  });
+});
