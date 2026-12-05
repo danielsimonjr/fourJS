@@ -70,15 +70,16 @@
  * {@link TextLayoutOptions.wrapWidth} is a finite positive measure; omitted,
  * only an explicit `\n` ends a line (bit-identical to the pre-wrapping walk).
  * **Vertical** alignment, word spacing, rich-text spans, text on
- * paths and bidirectional reordering: automatic UAX #9 paragraph handling runs
- * when a shaper is provided and `direction` is omitted. Optional shaping, ligatures
+ * paths and bidirectional reordering: pass `paragraphBidi` (see `bidi.ts`) with a
+ * shaper and omit `direction` for UAX #9 paragraph handling. Optional shaping, ligatures
  * and kerning use the RFC 0008 shaping seam; the default code-point walk stays
  * unchanged when wrapping is not asked for.
  */
 
-import { shapeParagraphWithBidi } from "./bidi.js";
 import {
   IdentityShapingEngine,
+  type ShapeQuery,
+  type ShapedRun,
   type ShapingEngine,
   type ShapingDirection,
 } from "./shaping.js";
@@ -136,6 +137,12 @@ export interface TextQuad {
  */
 export type TextAlign = "left" | "center" | "right";
 
+/** Optional UAX #9 paragraph hook (provided by `@fourjs/text` consumers importing `bidi.js`). */
+export type ParagraphBidiShape = (
+  engine: ShapingEngine,
+  query: ShapeQuery,
+) => readonly ShapedRun[];
+
 /** Arguments of {@link layoutText}. */
 export interface TextLayoutOptions {
   shaper?: ShapingEngine;
@@ -143,6 +150,13 @@ export interface TextLayoutOptions {
   script?: string;
   language?: string;
   direction?: ShapingDirection;
+  /**
+   * When `direction` is omitted, shaped layout calls this hook instead of a
+   * single-direction `shape` pass. HarfBuzz callers import
+   * `shapeParagraphWithBidi` from `packages/text/src/bidi.js` (not re-exported on
+   * the main barrel, to keep bitmap-only bundles small).
+   */
+  paragraphBidi?: ParagraphBidiShape;
   features?: Readonly<Record<string, number>>;
   /**
    * World units per line — the baseline-to-baseline distance of single-spaced
@@ -681,11 +695,18 @@ function layoutShaped(
   };
 
   for (const paragraph of paragraphs) {
-    const runs = shapeParagraphWithBidi(options.shaper!, {
+    const query: ShapeQuery = {
       ...options,
       text: paragraph,
       fontId: options.fontId!,
-    });
+    };
+    const runs =
+      options.direction !== undefined
+        ? options.shaper!.shape(query)
+        : (options.paragraphBidi ?? ((engine, q) => engine.shape({ ...q, direction: "ltr" })))(
+            options.shaper!,
+            query,
+          );
     const items: ShapedWrapItem[] = [];
     for (const run of runs) {
       const glyphs = run.glyphs.filter((g) => paragraph[g.cluster] !== "\r");

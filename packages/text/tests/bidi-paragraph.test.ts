@@ -17,6 +17,11 @@ const fontBytes = (name: string) =>
     new URL(`../../../tests/fixtures/fonts/${name}`, import.meta.url),
   );
 
+const withParagraphBidi = <T extends object>(options: T) => ({
+  paragraphBidi: shapeParagraphWithBidi,
+  ...options,
+});
+
 async function createArabicEngine(): Promise<{
   engine: HarfBuzzShapingEngine;
   fontId: string;
@@ -42,12 +47,12 @@ describe("layoutText paragraph bidi (HarfBuzz)", () => {
     try {
       const text = "Hello";
       const atlas = { ...buildGlyphAtlas(), glyphsById: new Map() };
-      const options = {
+      const options = withParagraphBidi({
         size: 1,
         shaper: engine,
         fontId,
         features: { liga: 1 as const },
-      };
+      });
       const auto = layoutText(text, atlas, options);
       const explicit = layoutText(text, atlas, {
         ...options,
@@ -69,12 +74,16 @@ describe("layoutText paragraph bidi (HarfBuzz)", () => {
     try {
       const text = "\u0628\u0627";
       const atlas = { ...buildGlyphAtlas(), glyphsById: new Map() };
-      const layout = layoutText(text, atlas, {
-        size: 1,
-        shaper: engine,
-        fontId,
-        features: { liga: 1 as const },
-      });
+      const layout = layoutText(
+        text,
+        atlas,
+        withParagraphBidi({
+          size: 1,
+          shaper: engine,
+          fontId,
+          features: { liga: 1 as const },
+        }),
+      );
       expect(layout.quads.map((q) => q.cluster)).toEqual([1, 0]);
       expect(layout.quads[0].x0).toBeLessThan(layout.quads[1].x0);
     } finally {
@@ -87,12 +96,16 @@ describe("layoutText paragraph bidi (HarfBuzz)", () => {
     try {
       const text = "\u0628\u0627 Hello";
       const atlas = { ...buildGlyphAtlas(), glyphsById: new Map() };
-      const layout = layoutText(text, atlas, {
-        size: 1,
-        shaper: engine,
-        fontId,
-        features: { liga: 1 },
-      });
+      const layout = layoutText(
+        text,
+        atlas,
+        withParagraphBidi({
+          size: 1,
+          shaper: engine,
+          fontId,
+          features: { liga: 1 },
+        }),
+      );
       const forcedLtr = layoutText(text, atlas, {
         size: 1,
         shaper: engine,
@@ -142,11 +155,15 @@ describe("layoutText paragraph bidi (HarfBuzz)", () => {
     try {
       const text = "\u0628\u0627 42";
       const atlas = { ...buildGlyphAtlas(), glyphsById: new Map() };
-      const layout = layoutText(text, atlas, {
-        size: 1,
-        shaper: engine,
-        fontId,
-      });
+      const layout = layoutText(
+        text,
+        atlas,
+        withParagraphBidi({
+          size: 1,
+          shaper: engine,
+          fontId,
+        }),
+      );
       expect(layout.quads.length).toBeGreaterThan(2);
       expect([...resolveParagraphLevels(text, "ltr").slice(0, 2)]).toEqual([
         1, 1,

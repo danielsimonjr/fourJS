@@ -143,10 +143,11 @@ object cannot silently alter a cached layout. Change text/size through existing 
 to invalidate layout; construct another node to change its shaping configuration.
 
 Runs are logical-order records, placed from their right edge for RTL when `direction` is
-set. Omit `direction` on `layoutText` to resolve paragraph embedding with UAX #9 (Unicode
-15.1.0 bidi classes), shape each level run with HarfBuzz, and lay glyphs out in visual
-order (rule L2). Explicit `direction` keeps the previous single-run behaviour. Explicit
-newlines break lines. Set `wrapWidth` to wrap shaped runs. Vertical text, rich spans and font rasterization remain separate features. Vertical requests throw `NOT_IMPLEMENTED`. Clusters are UTF-16 indices
+set. Omit `direction` and pass `paragraphBidi: shapeParagraphWithBidi` (from
+`packages/text/src/bidi.js`, not the main barrel) to resolve paragraph embedding with
+UAX #9, shape each level run with HarfBuzz, and lay glyphs out in visual order (rule L2).
+Omitting both falls back to a single LTR `shape` pass. Explicit `direction` keeps the
+previous single-run behaviour. Explicit newlines break lines. Set `wrapWidth` to wrap shaped runs. Vertical text, rich spans and font rasterization remain separate features. Vertical requests throw `NOT_IMPLEMENTED`. Clusters are UTF-16 indices
 in the original source, including the offset of preceding explicit lines.
 
 The fixtures and wasm hash pin deterministic tests. `benchmarks/text-shaping-init.mjs`

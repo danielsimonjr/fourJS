@@ -117,7 +117,7 @@ const { exact, ranges } = parseDerived(readFileSync(input, "utf8"));
 
 const out = join(
   dirname(fileURLToPath(import.meta.url)),
-  "../packages/text/src/bidi-classes.ts",
+  "../packages/text/src/bidi-classes.full.ts",
 );
 
 const lines = [

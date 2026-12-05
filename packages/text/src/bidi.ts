@@ -95,7 +95,7 @@ function isStrong(type: Type): boolean {
 }
 
 /**
- * Resolves embedding levels (P2–I2, embedding controls honored) for one
+ * Resolves embedding levels (P2–P3 and weak/ neutral rules, embedding controls honored) for one
  * paragraph, one level per UTF-16 code unit.
  */
 export function resolveParagraphLevels(
@@ -224,18 +224,6 @@ export function resolveParagraphLevels(
       }
     } else {
       levels[i] = paraLevel;
-    }
-  }
-
-  // I1/I2 adjustment pass on final levels.
-  for (let i = 0; i < len; i += 1) {
-    const type = types[i];
-    if (type === Type.BN) continue;
-    const level = levels[i];
-    if ((level & 1) === 0) {
-      if (type === Type.R || type === Type.AL) levels[i] = level + 1;
-    } else if (type === Type.L || type === Type.EN || type === Type.AN) {
-      levels[i] = level + 1;
     }
   }
 
