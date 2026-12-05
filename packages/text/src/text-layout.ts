@@ -341,6 +341,7 @@ export function layoutText(
   const top = atlas.ascent * scale;
   const bottom = atlas.descent * scale;
   const cellWidth = atlas.cellWidth * scale;
+  const bearing = (atlas.leftBearing ?? 0) * scale;
 
   let penX = 0;
   let baselineY = 0;
@@ -378,7 +379,7 @@ export function layoutText(
 
     const entry: GlyphAtlasEntry = atlas.glyphs.get(char) ?? atlas.fallback;
     if (!entry.blank) {
-      const x0 = cellOriginX(penX, atlas, scale);
+      const x0 = penX - bearing;
       quads.push({
         x0,
         y0: baselineY - bottom,
@@ -448,10 +449,6 @@ interface IdentityWrapItem extends Wrappable {
   readonly entry: GlyphAtlasEntry;
 }
 
-function cellOriginX(penX: number, atlas: GlyphAtlas, scale: number): number {
-  return penX - (atlas.leftBearing ?? 0) * scale;
-}
-
 function applyAlignment(
   quads: MutableTextQuad[],
   lineStarts: readonly number[],
@@ -498,6 +495,7 @@ function layoutIdentityWrapped(
   const top = atlas.ascent * scale;
   const bottom = atlas.descent * scale;
   const cellWidth = atlas.cellWidth * scale;
+  const bearing = (atlas.leftBearing ?? 0) * scale;
   const paragraphs = text.split("\n");
   const quads: MutableTextQuad[] = [];
   const lineStarts: number[] = [];
@@ -533,7 +531,7 @@ function layoutIdentityWrapped(
         }
         const item = line[i];
         if (!item.entry.blank) {
-          const x0 = cellOriginX(penX, atlas, scale);
+          const x0 = penX - bearing;
           quads.push({
             x0,
             y0: baselineY - bottom,
@@ -592,7 +590,8 @@ function layoutShaped(
       lineCount: 0,
     });
   const size = options.size,
-    scale = size / atlas.lineHeight;
+    scale = size / atlas.lineHeight,
+    bearing = (atlas.leftBearing ?? 0) * scale;
   const identity = options.shaper instanceof IdentityShapingEngine;
   const entryFor = (glyphId: number): GlyphAtlasEntry =>
     (identity
@@ -638,7 +637,7 @@ function layoutShaped(
         const y =
           g.offsetY === 0 ? baseline : baseline + (g.offsetY * size) / 1000;
         if (!entry.blank) {
-          const x0 = cellOriginX(x, atlas, scale);
+          const x0 = x - bearing;
           quads.push({
             x0,
             x1: x0 + (identity ? atlas.cellWidth : entry.width) * scale,
