@@ -65,6 +65,14 @@ function shiftX(layout: TextLayout, dx: number): TextLayout {
   };
 }
 
+function defined<T>(value: T | undefined, label: string): T {
+  expect(value, label).toBeDefined();
+  if (value === undefined) {
+    throw new Error(label);
+  }
+  return value;
+}
+
 function layoutCases(
   atlas: GlyphAtlas,
   extra: TextLayoutOptions = { size: atlas.lineHeight },
@@ -126,6 +134,7 @@ function expectUniformBearingShift(
   text: string,
   options: TextLayoutOptions,
   leftBearing: number,
+  label = text,
 ): void {
   const scale = options.size / atlas.lineHeight;
   const dx = -leftBearing * scale;
@@ -138,9 +147,9 @@ function expectUniformBearingShift(
   expect(shifted.lineCount).toBe(none.lineCount);
   expect(shifted.quads).toHaveLength(none.quads.length);
   shifted.quads.forEach((quad, i) => {
-    const baseline = none.quads[i]!;
-    expect(quad.x0, `x0 ${text}`).toBeCloseTo(baseline.x0 + dx, 12);
-    expect(quad.x1, `x1 ${text}`).toBeCloseTo(baseline.x1 + dx, 12);
+    const baseline = defined(none.quads[i], `baseline quad ${i} of ${label}`);
+    expect(quad.x0, `x0 ${label}`).toBeCloseTo(baseline.x0 + dx, 12);
+    expect(quad.x1, `x1 ${label}`).toBeCloseTo(baseline.x1 + dx, 12);
     expect(quad.y0).toBe(baseline.y0);
     expect(quad.y1).toBe(baseline.y1);
     expect(quad.u0).toBe(baseline.u0);
@@ -165,8 +174,7 @@ describe("PR #1526 challenger: leftBearing on every layout path", () => {
               ? { size, letterSpacing, shaper, fontId }
               : { size, letterSpacing };
             for (const { name, text, options } of layoutCases(bitmap, extra)) {
-              expectUniformBearingShift(bitmap, text, options, bearing);
-              void name;
+              expectUniformBearingShift(bitmap, text, options, bearing, name);
             }
             expectUniformBearingShift(
               bitmap,
@@ -208,13 +216,16 @@ describe("PR #1526 challenger: leftBearing on every layout path", () => {
     const atlas: GlyphAtlas = {
       ...original,
       glyphs: new Map(original.glyphs).set("A", {
-        ...original.glyphs.get("A")!,
+        ...defined(original.glyphs.get("A"), "builtin A"),
         width: 3,
         advance: 11,
       }),
       glyphsById: new Map(original.glyphsById),
     };
-    atlas.glyphsById!.set(65, atlas.glyphs.get("A")!);
+    defined(atlas.glyphsById, "glyphsById").set(
+      65,
+      defined(atlas.glyphs.get("A"), "atlas A"),
+    );
 
     class Runs implements ShapingEngine {
       readonly name = "challenger-non-identity";
@@ -277,19 +288,16 @@ describe("PR #1526 challenger: leftBearing on every layout path", () => {
     expect(withLb.quads.map((q) => q.cluster)).toEqual(
       none.quads.map((q) => q.cluster),
     );
-    expect(withLb.quads[0]!.x1 - withLb.quads[0]!.x0).toBeCloseTo(
-      atlas.glyphs.get("A")!.width * scale,
-      12,
-    );
-    expect(withLb.quads[0]!.x1 - withLb.quads[0]!.x0).not.toBeCloseTo(
-      atlas.cellWidth * scale,
-      12,
-    );
+    const first = defined(withLb.quads[0], "non-identity first quad");
+    const glyphA = defined(atlas.glyphs.get("A"), "glyph A");
+    expect(first.x1 - first.x0).toBeCloseTo(glyphA.width * scale, 12);
+    expect(first.x1 - first.x0).not.toBeCloseTo(atlas.cellWidth * scale, 12);
     withLb.quads.forEach((quad, i) => {
-      expect(quad.x0).toBeCloseTo(none.quads[i]!.x0 + dx, 12);
-      expect(quad.x1).toBeCloseTo(none.quads[i]!.x1 + dx, 12);
-      expect(quad.y0).toBe(none.quads[i]!.y0);
-      expect(quad.u0).toBe(none.quads[i]!.u0);
+      const baseline = defined(none.quads[i], `none quad ${i}`);
+      expect(quad.x0).toBeCloseTo(baseline.x0 + dx, 12);
+      expect(quad.x1).toBeCloseTo(baseline.x1 + dx, 12);
+      expect(quad.y0).toBe(baseline.y0);
+      expect(quad.u0).toBe(baseline.u0);
     });
 
     for (const align of ["left", "center", "right"] as const) {
@@ -322,7 +330,7 @@ describe("PR #1526 challenger: leftBearing on every layout path", () => {
     const wideA = {
       ...bitmap,
       glyphs: new Map(bitmap.glyphs).set("A", {
-        ...bitmap.glyphs.get("A")!,
+        ...defined(bitmap.glyphs.get("A"), "bitmap A"),
         advance: 10,
       }),
     };
@@ -331,9 +339,10 @@ describe("PR #1526 challenger: leftBearing on every layout path", () => {
       align: "right",
     });
     expect(hanging.width).toBe(10);
-    expect(hanging.quads[0]!.x0).toBe(-40);
-    expect(hanging.quads[0]!.x1).toBe(-40 + wideA.cellWidth);
-    expect(hanging.width).not.toBe(hanging.quads[0]!.x1 - hanging.quads[0]!.x0);
+    const hangingQuad = defined(hanging.quads[0], "hanging A");
+    expect(hangingQuad.x0).toBe(-40);
+    expect(hangingQuad.x1).toBe(-40 + wideA.cellWidth);
+    expect(hanging.width).not.toBe(hangingQuad.x1 - hangingQuad.x0);
   });
 });
 
@@ -353,16 +362,15 @@ describe("PR #1526 challenger: OpenType MSDF scale and paths", () => {
   });
 
   it("scales leftBearing when size !== lineHeight on plain, wrapped, and identity-shaped paths", () => {
-    expect(atlas.leftBearing).toBeGreaterThan(0);
+    const leftBearing = defined(atlas.leftBearing, "OpenType leftBearing");
+    expect(leftBearing).toBeGreaterThan(0);
     const size = atlas.lineHeight / 4;
     const scale = size / atlas.lineHeight;
-    const expectedX0 = -atlas.leftBearing! * scale;
+    const expectedX0 = -leftBearing * scale;
     const expectJ = (layout: TextLayout, label: string) => {
-      expect(layout.quads.length, label).toBeGreaterThan(0);
-      expect(layout.quads[0]!.x0, label).toBe(expectedX0);
-      expect(layout.quads[0]!.x1 - layout.quads[0]!.x0, label).toBe(
-        atlas.cellWidth * scale,
-      );
+      const quad = defined(layout.quads[0], label);
+      expect(quad.x0, label).toBe(expectedX0);
+      expect(quad.x1 - quad.x0, label).toBe(atlas.cellWidth * scale);
     };
     expectJ(layoutText("J", atlas, { size }), "plain");
     expectJ(
@@ -372,7 +380,7 @@ describe("PR #1526 challenger: OpenType MSDF scale and paths", () => {
     expectJ(
       layoutText("hello J", atlas, {
         size,
-        wrapWidth: atlas.glyphs.get("h")!.advance * scale * 3,
+        wrapWidth: defined(atlas.glyphs.get("h"), "h").advance * scale * 3,
         align: "right",
       }),
       "word-wrap right",
@@ -400,7 +408,7 @@ describe("PR #1526 challenger: OpenType MSDF scale and paths", () => {
         fontId,
         direction: "rtl",
       });
-      expect(rtl.quads[0]!.x0).toBe(expectedX0);
+      expect(defined(rtl.quads[0], "rtl J").x0).toBe(expectedX0);
     } finally {
       shaper.dispose();
     }
@@ -408,12 +416,14 @@ describe("PR #1526 challenger: OpenType MSDF scale and paths", () => {
 
   it("keeps reported width on the advance, so negative LSB hangs left of the alignment box", () => {
     const size = atlas.lineHeight;
-    const j = atlas.glyphs.get("J")!;
+    const j = defined(atlas.glyphs.get("J"), "J");
+    const leftBearing = defined(atlas.leftBearing, "leftBearing");
     const layout = layoutText("J", atlas, { size, align: "right" });
     expect(layout.width).toBe(j.advance);
-    expect(layout.quads[0]!.x0).toBe(-atlas.leftBearing!);
-    expect(layout.quads[0]!.x1).toBe(-atlas.leftBearing! + atlas.cellWidth);
-    expect(layout.width).not.toBe(layout.quads[0]!.x1 - layout.quads[0]!.x0);
+    const quad = defined(layout.quads[0], "J quad");
+    expect(quad.x0).toBe(-leftBearing);
+    expect(quad.x1).toBe(-leftBearing + atlas.cellWidth);
+    expect(layout.width).not.toBe(quad.x1 - quad.x0);
     const two = layoutText("J\nW", atlas, { size, align: "center" });
     const noBearing = layoutText("J\nW", withBearing(atlas, 0), {
       size,
@@ -421,7 +431,7 @@ describe("PR #1526 challenger: OpenType MSDF scale and paths", () => {
     });
     expect(two.width).toBe(noBearing.width);
     expect(two.lineCount).toBe(2);
-    expect(two).toEqual(shiftX(noBearing, -atlas.leftBearing!));
+    expect(two).toEqual(shiftX(noBearing, -leftBearing));
   });
 });
 
