@@ -102,10 +102,7 @@ import {
   type EffectRenderPass,
   type ScreenEffectRenderer,
 } from "./effect-pass.js";
-import {
-  buildRenderList,
-  type RenderItem,
-} from "./render-list.js";
+import { buildRenderList, type RenderItem } from "./render-list.js";
 import { buildViewRenderList } from "./view-list.js";
 import { isRenderTargetTexture, type RenderTarget } from "./render-target.js";
 import { renderTargetByteLength } from "./render-target-bytes.js";
