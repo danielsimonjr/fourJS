@@ -62,8 +62,63 @@ describe("UAX #29 grapheme clusters", () => {
     expect(graphemeBreakClass(0x1100)).toBe("L");
     expect(graphemeBreakClass(0x1161)).toBe("V");
     expect(graphemeBreakClass(0x11a8)).toBe("T");
+    expect(graphemeBreakClass(0xac00)).toBe("LV");
+    expect(graphemeBreakClass(0xac01)).toBe("LVT");
+    expect(graphemeBreakClass(0x0600)).toBe("Prepend");
+    expect(graphemeBreakClass(0x0000)).toBe("Control");
     expect(graphemeBreakClass(0x0d)).toBe("CR");
     expect(graphemeBreakClass(0x0a)).toBe("LF");
+    expect(graphemeBreakClass(0x20)).toBe("Other");
+    expect(graphemeBreakClass(0x10ffff)).toBe("Other");
+  });
+
+  it("does not break Hangul L/V/T/LV/LVT syllables or Prepend attachments", () => {
+    const hangul = [
+      "\u1100\u1100",
+      "\u1100\u1161",
+      "\u1100\uac00",
+      "\u1100\uac01",
+      "\uac00\u1161",
+      "\uac00\u11a8",
+      "\uac01\u11a8",
+      "\u1161\u1161",
+      "\u1161\u11a8",
+      "\u11a8\u11a8",
+      "\u0600A",
+    ];
+    for (const text of hangul) {
+      expect(
+        graphemeClusterBoundsFromTables(text).map((b) => [b.start, b.end]),
+        text,
+      ).toEqual(intlBounds(text));
+    }
+    expect(graphemeClusterBoundsFromTables("")).toEqual([]);
+    expect(graphemeClusterBoundsFromTables("\r")).toEqual([
+      { start: 0, end: 1 },
+    ]);
+    expect(graphemeClusterBoundsFromTables("\n")).toEqual([
+      { start: 0, end: 1 },
+    ]);
+    expect(
+      graphemeClusterBoundsFromTables("\n\r").map((b) => [b.start, b.end]),
+    ).toEqual([
+      [0, 1],
+      [1, 2],
+    ]);
+    expect(
+      graphemeClusterBoundsFromTables("\u0000A").map((b) => [b.start, b.end]),
+    ).toEqual([
+      [0, 1],
+      [1, 2],
+    ]);
+    expect(
+      graphemeClusterBoundsFromTables("\u{1F1FA}\u{1F1F8}\u{1F1E6}").map(
+        (b) => [b.start, b.end],
+      ),
+    ).toEqual([
+      [0, 4],
+      [4, 6],
+    ]);
   });
 
   it("keeps clusters together without Intl.Segmenter", () => {
@@ -84,9 +139,25 @@ describe("UAX #29 grapheme clusters", () => {
       expect(segments[0]?.start).toBe(0);
       expect(segments[0]?.end).toBe(text.length);
       expect(graphemeClusterBounds("\r\n")).toEqual([{ start: 0, end: 2 }]);
+      expect(graphemeClusterBounds("")).toEqual([]);
     } finally {
       if (descriptor) Object.defineProperty(Intl, "Segmenter", descriptor);
     }
+  });
+
+  it("throws when fontIds is empty and uses the primary when no cmap hits", () => {
+    expect(() => segmentTextByFontCoverage("A", [], () => true)).toThrow(
+      /fontIds must not be empty/,
+    );
+    expect(
+      segmentTextByFontCoverage("AB", ["primary", "secondary"], () => false),
+    ).toEqual([Object.freeze({ fontId: "primary", start: 0, end: 2 })]);
+    const mixed = segmentTextByFontCoverage("A\u0301B", ["p", "s"], (id, cp) =>
+      id === "p" ? cp === 0x41 : true,
+    );
+    expect(mixed[0]?.fontId).toBe("p");
+    expect(mixed[0]?.end).toBe("A\u0301".length);
+    expect(mixed[1]?.fontId).toBe("s");
   });
 
   it("reproduces grapheme-break-data.ts from Unicode 15.1.0 fixtures", () => {
