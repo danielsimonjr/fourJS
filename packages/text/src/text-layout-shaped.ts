@@ -1,10 +1,6 @@
 /**
- * Shaped {@link layoutText} implementation — kept off the default `@fourjs/text`
- * barrel so bitmap-only bundles (for example `examples/ui-demo`) do not pay for
- * HarfBuzz atlas lookup or multi-font fallback. Register via
- * `@fourjs/text/shaped-layout` or load `@fourjs/text/harfbuzz`.
- * Constructing {@link IdentityShapingEngine} also registers this path, so
- * `layoutText` with the default-barrel identity shaper needs no extra import.
+ * Shaped {@link layoutText} implementation. Imported from `text-layout.ts` so
+ * any public ShapingEngine works from `@fourjs/text` with no extra import.
  */
 
 import type { ShapeQuery, ShapingDirection } from "./shaping-types.js";

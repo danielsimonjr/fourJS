@@ -8,6 +8,19 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-05 — #1411b custom ShapingEngine + Segmenter-only clusters (PR #1532)
+
+- `layoutText` with any `ShapingEngine` works from `@fourjs/text` with no extra
+  import (same contract as main / RFC-0008). The `@fourjs/text/shaped-layout`
+  entry is removed; harfbuzz still registers the paragraph-bidi hook.
+- Grapheme clustering uses `Intl.Segmenter('und', { granularity: 'grapheme' })`
+  and throws `FourError` `NOT_IMPLEMENTED` if it is absent. The 15.1.0 runtime
+  break tables are gone; `GraphemeBreakTest-15.1.0.txt` is the conformance check.
+  `@fourjs/text/harfbuzz` minify gzip is 17401 B (main 16637 B; the previous
+  table-backed build was 29157 B). Remaining +764 B is the fallback feature
+  (coverage segmentation, NSM table, per-font atlas lookup). ui-demo is 68976 B
+  gzip against 69400.
+
 ### 2026-12-05 — #1411b font fallback closer fixes (PR #1532)
 
 - Grapheme-cluster font segmentation uses `Intl.Segmenter` when present

@@ -10,12 +10,19 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-05 — **#1411b closer (PR #1532):** `layoutText` statically reaches
+  shaped layout so any public `ShapingEngine` works from `@fourjs/text`.
+  Grapheme clustering is `Intl.Segmenter` only (`FourError` if missing).
+  NSM table generated from `bidi-classes.ts`. ui-demo budget stays 69.4 kB.
+  (Supersedes the same-day entry that required `@fourjs/text/shaped-layout`
+  for custom engines and shipped UAX #29 fallback tables.)
 - 2026-12-05 — **#1411b closer (PR #1532):** IdentityShapingEngine constructs
   register shaped `layoutText` so `@fourjs/text` identity usage stays
   one-import. Custom engines need `@fourjs/text/shaped-layout` or
   `/harfbuzz`. NSM table generated from `bidi-classes.ts`. Grapheme
   clustering: `Intl.Segmenter` or Unicode 15.1.0 UAX #29 tables. ui-demo
-  budget stays 69.4 kB.
+  budget stays 69.4 kB. **Superseded by later 2026-12-05 entry (custom
+  engines + Segmenter-only).**
 - 2026-12-05 — **#1411b challenger (PR #1532):** Failures in
   `packages/text/tests/font-fallback-challenger.test.ts`: (b) Mc/ZWJ/emoji
   modifier/RI graphemes split because `isCombiningMarkCodePoint` is NSM-only;

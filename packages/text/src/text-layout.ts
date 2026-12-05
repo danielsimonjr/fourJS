@@ -90,6 +90,7 @@ import {
   wrapToWidth,
   type Wrappable,
 } from "./line-break.js";
+import { layoutShaped } from "./text-layout-shaped.js";
 
 /**
  * One glyph's rectangle: where it goes, and what it samples.
@@ -148,29 +149,6 @@ let registeredParagraphBidi: ParagraphBidiShape | undefined;
 /** Paragraph bidi hook read by the shaped layout module (off the default barrel). */
 export function paragraphBidiHook(): ParagraphBidiShape | undefined {
   return registeredParagraphBidi;
-}
-
-type ShapedLayoutFn = (
-  text: string,
-  atlas: GlyphAtlas,
-  options: TextLayoutOptions,
-  spacing: number,
-  wrapWidth: number | undefined,
-) => TextLayout;
-
-let shapedLayoutImpl: ShapedLayoutFn | undefined;
-
-/**
- * Wires shaped layout; `@fourjs/text/shaped-layout` and `@fourjs/text/harfbuzz`
- * call this on load. {@link IdentityShapingEngine} also registers on construct
- * so default-barrel identity shaping stays a single import.
- */
-export function registerShapedLayout(
-  impl: ShapedLayoutFn | undefined,
-): ShapedLayoutFn | undefined {
-  const previous = shapedLayoutImpl;
-  shapedLayoutImpl = impl;
-  return previous;
 }
 
 /**
@@ -438,12 +416,7 @@ export function layoutText(
   if (options.shaper) {
     if (!options.fontId)
       throw new RangeError("fontId is required with a shaper");
-    if (!shapedLayoutImpl) {
-      throw new RangeError(
-        "layoutText: load text/harfbuzz or text/shaped-layout before using a shaper",
-      );
-    }
-    return shapedLayoutImpl(text, atlas, options, letterSpacing, wrapWidth);
+    return layoutShaped(text, atlas, options, letterSpacing, wrapWidth);
   }
 
   if (wrapWidth !== undefined) {

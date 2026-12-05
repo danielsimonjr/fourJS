@@ -83,7 +83,7 @@ export {
   validateFontBytes,
 } from "./shaping-types.js";
 // Shaping helpers live in shaping-types.js (not shaping.js) so the bitmap
-// barrel never pulls nsm-code-point or grapheme tables.
+// barrel never pulls nsm-code-point or font-coverage segmentation.
 export type {
   ShapingDirection,
   ShapedGlyph,

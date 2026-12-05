@@ -1,17 +1,12 @@
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { FourError } from "@fourjs/core";
+import { graphemeClusterBounds } from "../src/grapheme-cluster.js";
+import { segmentTextByFontCoverage } from "../src/font-coverage-segment.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../..");
-import {
-  graphemeBreakClass,
-  graphemeClusterBounds,
-  graphemeClusterBoundsFromTables,
-} from "../src/grapheme-cluster.js";
-import { segmentTextByFontCoverage } from "../src/font-coverage-segment.js";
 
 const SAMPLES = [
   "A\u0301",
@@ -36,15 +31,51 @@ function intlBounds(text: string): Array<[number, number]> {
   ]);
 }
 
-describe("UAX #29 grapheme clusters", () => {
+/**
+ * Unicode 15.1.0 GraphemeBreakTest lines where a given ICU `Intl.Segmenter`
+ * disagrees. Keys are `process.versions.icu`. An unlisted ICU version with
+ * no diffs is treated as exact; an unlisted version that differs fails with
+ * the actual lines (they must be recorded here, never skipped).
+ *
+ * ICU 78.3: U+2701 ZWJ U+2701 is two clusters; Unicode 15.1.0 GraphemeBreakTest
+ * expects one (GB11).
+ */
+const GRAPHEME_BREAK_TEST_ICU_DIFFS: Readonly<
+  Record<
+    string,
+    ReadonlyArray<{ readonly line: number; readonly sample: string }>
+  >
+> = Object.freeze({
+  "78.3": Object.freeze([{ line: 1199, sample: "÷ 2701 × 200D × 2701 ÷" }]),
+});
+
+function parseGraphemeBreakTestLine(
+  line: string,
+): { clusters: string[]; raw: string } | undefined {
+  const body = line.replace(/#.*$/, "").trim();
+  if (!body) return undefined;
+  const tokens = body.split(/\s+/);
+  const clusters: string[] = [];
+  let current = "";
+  for (const token of tokens) {
+    if (token === "÷") {
+      if (current.length) {
+        clusters.push(current);
+        current = "";
+      }
+      continue;
+    }
+    if (token === "×") continue;
+    current += String.fromCodePoint(Number.parseInt(token, 16));
+  }
+  if (current.length) clusters.push(current);
+  return { clusters, raw: body };
+}
+
+describe("UAX #29 grapheme clusters (Intl.Segmenter)", () => {
   it("matches Intl.Segmenter on Mc, ZWJ, ZWNJ, VS, modifiers, RI, Hangul, CRLF", () => {
-    expect("Segmenter" in Intl).toBe(true);
+    expect(typeof Intl.Segmenter).toBe("function");
     for (const text of SAMPLES) {
-      const fromTables = graphemeClusterBoundsFromTables(text).map((b) => [
-        b.start,
-        b.end,
-      ]);
-      expect(fromTables, text).toEqual(intlBounds(text));
       expect(
         graphemeClusterBounds(text).map((b) => [b.start, b.end]),
         text,
@@ -52,27 +83,7 @@ describe("UAX #29 grapheme clusters", () => {
     }
   });
 
-  it("classifies Mc as SpacingMark, ZWJ/ZWNJ/VS/modifiers, Hangul, RI, CRLF", () => {
-    expect(graphemeBreakClass(0x093e)).toBe("SpacingMark");
-    expect(graphemeBreakClass(0x200d)).toBe("ZWJ");
-    expect(graphemeBreakClass(0x200c)).toBe("Extend");
-    expect(graphemeBreakClass(0xfe0f)).toBe("Extend");
-    expect(graphemeBreakClass(0x1f3fd)).toBe("Extend");
-    expect(graphemeBreakClass(0x1f1fa)).toBe("Regional_Indicator");
-    expect(graphemeBreakClass(0x1100)).toBe("L");
-    expect(graphemeBreakClass(0x1161)).toBe("V");
-    expect(graphemeBreakClass(0x11a8)).toBe("T");
-    expect(graphemeBreakClass(0xac00)).toBe("LV");
-    expect(graphemeBreakClass(0xac01)).toBe("LVT");
-    expect(graphemeBreakClass(0x0600)).toBe("Prepend");
-    expect(graphemeBreakClass(0x0000)).toBe("Control");
-    expect(graphemeBreakClass(0x0d)).toBe("CR");
-    expect(graphemeBreakClass(0x0a)).toBe("LF");
-    expect(graphemeBreakClass(0x20)).toBe("Other");
-    expect(graphemeBreakClass(0x10ffff)).toBe("Other");
-  });
-
-  it("does not break Hangul L/V/T/LV/LVT syllables or Prepend attachments", () => {
+  it("keeps Hangul jamo, Prepend, Control, RI triples, empty and CRLF as Segmenter does", () => {
     const hangul = [
       "\u1100\u1100",
       "\u1100\u1161",
@@ -88,40 +99,35 @@ describe("UAX #29 grapheme clusters", () => {
     ];
     for (const text of hangul) {
       expect(
-        graphemeClusterBoundsFromTables(text).map((b) => [b.start, b.end]),
+        graphemeClusterBounds(text).map((b) => [b.start, b.end]),
         text,
       ).toEqual(intlBounds(text));
     }
-    expect(graphemeClusterBoundsFromTables("")).toEqual([]);
-    expect(graphemeClusterBoundsFromTables("\r")).toEqual([
-      { start: 0, end: 1 },
-    ]);
-    expect(graphemeClusterBoundsFromTables("\n")).toEqual([
-      { start: 0, end: 1 },
+    expect(graphemeClusterBounds("")).toEqual([]);
+    expect(graphemeClusterBounds("\r")).toEqual([{ start: 0, end: 1 }]);
+    expect(graphemeClusterBounds("\n")).toEqual([{ start: 0, end: 1 }]);
+    expect(graphemeClusterBounds("\n\r").map((b) => [b.start, b.end])).toEqual([
+      [0, 1],
+      [1, 2],
     ]);
     expect(
-      graphemeClusterBoundsFromTables("\n\r").map((b) => [b.start, b.end]),
+      graphemeClusterBounds("\u0000A").map((b) => [b.start, b.end]),
     ).toEqual([
       [0, 1],
       [1, 2],
     ]);
     expect(
-      graphemeClusterBoundsFromTables("\u0000A").map((b) => [b.start, b.end]),
-    ).toEqual([
-      [0, 1],
-      [1, 2],
-    ]);
-    expect(
-      graphemeClusterBoundsFromTables("\u{1F1FA}\u{1F1F8}\u{1F1E6}").map(
-        (b) => [b.start, b.end],
-      ),
+      graphemeClusterBounds("\u{1F1FA}\u{1F1F8}\u{1F1E6}").map((b) => [
+        b.start,
+        b.end,
+      ]),
     ).toEqual([
       [0, 4],
       [4, 6],
     ]);
   });
 
-  it("keeps clusters together without Intl.Segmenter", () => {
+  it("throws FourError when Intl.Segmenter is absent", () => {
     const descriptor = Object.getOwnPropertyDescriptor(Intl, "Segmenter");
     expect(descriptor?.configurable).toBe(true);
     Object.defineProperty(Intl, "Segmenter", {
@@ -129,17 +135,8 @@ describe("UAX #29 grapheme clusters", () => {
       configurable: true,
     });
     try {
-      expect("Segmenter" in Intl && Intl.Segmenter).toBeFalsy();
-      const fonts = ["primary", "secondary"] as const;
-      const text = "\u{1F44D}\u{1F3FD}";
-      const segments = segmentTextByFontCoverage(text, fonts, (id, cp) =>
-        id === "primary" ? cp === 0x1f44d : true,
-      );
-      expect(segments).toHaveLength(1);
-      expect(segments[0]?.start).toBe(0);
-      expect(segments[0]?.end).toBe(text.length);
-      expect(graphemeClusterBounds("\r\n")).toEqual([{ start: 0, end: 2 }]);
-      expect(graphemeClusterBounds("")).toEqual([]);
+      expect(() => graphemeClusterBounds("A")).toThrow(FourError);
+      expect(() => graphemeClusterBounds("A")).toThrow(/Intl\.Segmenter/);
     } finally {
       if (descriptor) Object.defineProperty(Intl, "Segmenter", descriptor);
     }
@@ -160,28 +157,31 @@ describe("UAX #29 grapheme clusters", () => {
     expect(mixed[1]?.fontId).toBe("s");
   });
 
-  it("reproduces grapheme-break-data.ts from Unicode 15.1.0 fixtures", () => {
-    const generator = join(ROOT, "tools/generate-grapheme-break.mjs");
-    const gbp = join(
+  it("runs every Unicode 15.1.0 GraphemeBreakTest line against Intl.Segmenter", () => {
+    const icu = process.versions.icu ?? "unknown";
+    const path = join(
       ROOT,
-      "packages/text/tests/fixtures/GraphemeBreakProperty-15.1.0.txt",
+      "packages/text/tests/fixtures/GraphemeBreakTest-15.1.0.txt",
     );
-    const emoji = join(
-      ROOT,
-      "packages/text/tests/fixtures/emoji-data-15.1.0.txt",
-    );
-    const committed = readFileSync(
-      join(ROOT, "packages/text/src/grapheme-break-data.ts"),
-      "utf8",
-    );
-    const dir = mkdtempSync(join(tmpdir(), "gbp-gen-"));
-    const out = join(dir, "grapheme-break-data.ts");
-    try {
-      execFileSync("node", [generator, gbp, emoji, out], { cwd: ROOT });
-      execFileSync("bunx", ["prettier", "--write", out], { cwd: ROOT });
-      expect(readFileSync(out, "utf8")).toBe(committed);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
+    const lines = readFileSync(path, "utf8").split(/\n/);
+    const diffs: { line: number; sample: string }[] = [];
+    let cases = 0;
+    for (let i = 0; i < lines.length; i += 1) {
+      const parsed = parseGraphemeBreakTestLine(lines[i] ?? "");
+      if (!parsed) continue;
+      cases += 1;
+      const text = parsed.clusters.join("");
+      const got = graphemeClusterBounds(text).map((b) =>
+        text.slice(b.start, b.end),
+      );
+      if (JSON.stringify(got) !== JSON.stringify(parsed.clusters)) {
+        diffs.push({ line: i + 1, sample: parsed.raw });
+      }
     }
+    expect(cases).toBeGreaterThan(600);
+    expect(
+      diffs,
+      `ICU ${icu} vs Unicode 15.1.0 GraphemeBreakTest; document each remaining line`,
+    ).toEqual([...(GRAPHEME_BREAK_TEST_ICU_DIFFS[icu] ?? [])]);
   });
 });

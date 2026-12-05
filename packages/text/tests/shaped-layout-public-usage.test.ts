@@ -1,6 +1,9 @@
 /**
- * Public `layoutText` + shaper import matrix vs main (#1411b closer).
+ * Public `layoutText` + shaper import matrix vs main (#1411b).
  */
+import { spawnSync } from "node:child_process";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { FourError } from "@fourjs/core";
 import {
@@ -8,8 +11,6 @@ import {
   buildGlyphAtlas,
   layoutText,
 } from "../src/index.js";
-import { registerShapedLayout } from "../src/text-layout.js";
-import { layoutShaped } from "../src/text-layout-shaped.js";
 import type {
   ShapeQuery,
   ShapingEngine,
@@ -56,35 +57,46 @@ describe("shaped layout public usage (#1411b)", () => {
     expect(layout.quads.length).toBe(1);
   });
 
-  it("throws for a custom shaper until shaped layout is registered", () => {
-    const restore = registerShapedLayout(undefined);
-    try {
-      const shaper = new CustomEngine();
-      expect(() =>
-        layoutText("A", buildGlyphAtlas(), {
-          size: 1,
-          shaper,
-          fontId: "custom-font",
-        }),
-      ).toThrow(/text\/harfbuzz or text\/shaped-layout/);
-    } finally {
-      registerShapedLayout(restore ?? layoutShaped);
-    }
+  it("lays out a custom ShapingEngine from @fourjs/text with no extra import", () => {
+    const shaper = new CustomEngine();
+    const layout = layoutText("A", buildGlyphAtlas(), {
+      size: 1,
+      shaper,
+      fontId: "custom-font",
+    });
+    expect(layout.quads.length).toBe(1);
   });
 
-  it("lays out a custom shaper after @fourjs/text/shaped-layout registration", () => {
-    const restore = registerShapedLayout(layoutShaped);
-    try {
-      const shaper = new CustomEngine();
-      const layout = layoutText("A", buildGlyphAtlas(), {
-        size: 1,
-        shaper,
-        fontId: "custom-font",
-      });
-      expect(layout.quads.length).toBe(1);
-    } finally {
-      registerShapedLayout(restore ?? layoutShaped);
-    }
+  it("lays out a custom ShapingEngine from a fresh module graph of the public barrel", () => {
+    const pkgRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
+    const script = `
+      import { layoutText, buildGlyphAtlas } from ${JSON.stringify(join(pkgRoot, "src/index.ts"))};
+      const shaper = {
+        name: "test:fresh",
+        version: "0",
+        addFont() { return "custom-font"; },
+        removeFont() {},
+        shape(query) {
+          return Object.freeze([{
+            glyphs: Object.freeze([{
+              glyphId: query.text.codePointAt(0) ?? 0,
+              cluster: 0, advanceX: 1000, advanceY: 0, offsetX: 0, offsetY: 0,
+            }]),
+            script: "Zyyy",
+            direction: query.direction ?? "ltr",
+          }]);
+        },
+        dispose() {},
+      };
+      const layout = layoutText("A", buildGlyphAtlas(), { size: 1, shaper, fontId: "custom-font" });
+      if (layout.quads.length !== 1) throw new Error("expected one quad, got " + layout.quads.length);
+    `;
+    const bun = spawnSync("bun", ["-e", script], {
+      encoding: "utf8",
+      cwd: pkgRoot,
+      env: process.env,
+    });
+    expect(bun.status, bun.stderr + bun.stdout).toBe(0);
   });
 
   it("keeps FourError as the unknown-font path", () => {
