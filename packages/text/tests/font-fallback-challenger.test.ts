@@ -83,6 +83,14 @@ async function engineWithFonts(names: readonly string[]) {
   return { engine, fontIds };
 }
 
+function defined<T>(value: T | undefined, label: string): T {
+  expect(value, label).toBeDefined();
+  if (value === undefined) {
+    throw new Error(label);
+  }
+  return value;
+}
+
 const ink = (advance = 1000): GlyphAtlasEntry => ({
   char: "",
   u0: 0.1,
@@ -110,13 +118,13 @@ describe("challenger #1411b (a) cmap-ordered fallback with real HarfBuzz", () =>
         const text = String.fromCodePoint(codePoint);
         const chained = engine.shape({
           text,
-          fontId: geoId!,
+          fontId: defined(geoId, "geometry font"),
           fontIds,
           features: { liga: 1 },
         });
         const solo = engine.shape({
           text,
-          fontId: geoId!,
+          fontId: defined(geoId, "geometry font"),
           features: { liga: 1 },
         });
         const chainedGlyph = chained[0]?.glyphs[0];
@@ -143,14 +151,15 @@ describe("challenger #1411b (a) cmap-ordered fallback with real HarfBuzz", () =>
       const [geoId, latinId, cubicId] = fontIds;
       const shaped = engine.shape({
         text: "C",
-        fontId: geoId!,
+        fontId: defined(geoId, "geometry font"),
         fontIds,
       });
       const glyph = shaped[0]?.glyphs[0];
       expect(glyph?.fontId).toBe(latinId);
       expect(glyph?.fontId).not.toBe(cubicId);
       expect(glyph?.glyphId).toBe(
-        engine.shape({ text: "C", fontId: latinId! })[0]?.glyphs[0]?.glyphId,
+        engine.shape({ text: "C", fontId: defined(latinId, "latin font") })[0]
+          ?.glyphs[0]?.glyphId,
       );
       expect(glyph?.glyphId).toBe(cmapGlyphId(LATIN, 0x43));
     } finally {
@@ -166,7 +175,7 @@ describe("challenger #1411b (a) cmap-ordered fallback with real HarfBuzz", () =>
       expect(cmapGlyphId(LATIN, 0x69)).not.toBe(0);
       const liga = engine.shape({
         text: "fi",
-        fontId: latinId!,
+        fontId: defined(latinId, "latin font"),
         fontIds,
         features: { liga: 1 },
       });
@@ -174,7 +183,7 @@ describe("challenger #1411b (a) cmap-ordered fallback with real HarfBuzz", () =>
       expect(liga[0]?.glyphs.some((g) => g.glyphId === 0)).toBe(false);
       const split = engine.shape({
         text: "f\u0628i",
-        fontId: latinId!,
+        fontId: defined(latinId, "latin font"),
         fontIds,
         features: { liga: 1 },
       });
@@ -196,13 +205,14 @@ describe("challenger #1411b (a) cmap-ordered fallback with real HarfBuzz", () =>
       const [geoId, latinId] = fontIds;
       const glyph = engine.shape({
         text: "B",
-        fontId: geoId!,
+        fontId: defined(geoId, "geometry font"),
         fontIds,
       })[0]?.glyphs[0];
       expect(glyph?.fontId).toBe(geoId);
       expect(glyph?.fontId).not.toBe(latinId);
       expect(glyph?.glyphId).toBe(
-        engine.shape({ text: "B", fontId: geoId! })[0]?.glyphs[0]?.glyphId,
+        engine.shape({ text: "B", fontId: defined(geoId, "geometry font") })[0]
+          ?.glyphs[0]?.glyphId,
       );
     } finally {
       engine.dispose();
@@ -344,7 +354,7 @@ describe("challenger #1411b (c) production atlas + single-font golden", () => {
       const cQuad = layout.quads[1];
       expect(cQuad?.u0).not.toBe(atlas.fallback.u0);
       expect(cQuad?.u1).not.toBe(atlas.fallback.u1);
-      void latinId;
+      expect(defined(latinId, "latin font")).toBeTruthy();
     } finally {
       engine.dispose();
     }
@@ -362,7 +372,7 @@ describe("challenger #1411b (c) production atlas + single-font golden", () => {
       expect(atlas.glyphsByFontId).toBeUndefined();
       const glyphId = engine.shape({
         text: "A",
-        fontId: latinId!,
+        fontId: defined(latinId, "latin font"),
         fontIds,
       })[0]?.glyphs[0]?.glyphId;
       expect(glyphId).toBeDefined();
@@ -372,7 +382,7 @@ describe("challenger #1411b (c) production atlas + single-font golden", () => {
         fontId: latinId,
         fontIds,
       });
-      const byId = atlas.glyphsById?.get(glyphId!);
+      const byId = atlas.glyphsById?.get(defined(glyphId, "shaped A"));
       expect(byId).toBeDefined();
       expect(layout.quads[0]?.u0).toBe(byId?.u0);
       expect(layout.quads[0]?.u0).not.toBe(atlas.fallback.u0);
@@ -384,7 +394,7 @@ describe("challenger #1411b (c) production atlas + single-font golden", () => {
   it("matches omitted fontIds byte-for-byte when fontIds is length 1 or empty", async () => {
     const { engine, fontIds } = await engineWithFonts([LATIN]);
     try {
-      const fontId = fontIds[0]!;
+      const fontId = defined(fontIds[0], "single font");
       const text = "Hello fi";
       const atlas = { ...buildGlyphAtlas(), glyphsById: new Map() };
       const options = {
@@ -438,7 +448,7 @@ describe("challenger #1411b (d) DerivedBidiClass must stay off the bitmap bundle
     expect(shaping).not.toMatch(/bidi-classes/);
   });
 
-  it("keeps the DerivedBidiClass table out of a tree-shaken bitmap barrel", async () => {
+  it("keeps the DerivedBidiClass table out of a tree-shaken bitmap barrel", () => {
     const distDir = join(ROOT, "examples/ui-demo/dist/assets");
     const scan = (source: string) =>
       source.includes("BIDI_CLASS_RANGES") ||
@@ -496,7 +506,7 @@ describe("challenger #1411b (e) bidi + fallback + errors + bearing", () => {
       const arabicGlyphs = new Map<number, GlyphAtlasEntry>();
       const runs = shapeParagraphWithBidi(engine, {
         text,
-        fontId: latinId!,
+        fontId: defined(latinId, "latin font"),
         fontIds,
         features: { liga: 1 },
       });
@@ -511,8 +521,8 @@ describe("challenger #1411b (e) bidi + fallback + errors + bearing", () => {
         ...buildGlyphAtlas(),
         glyphsById: new Map(),
         glyphsByFontId: new Map([
-          [latinId!, latinGlyphs],
-          [arabicId!, arabicGlyphs],
+          [defined(latinId, "latin font"), latinGlyphs],
+          [defined(arabicId, "arabic font"), arabicGlyphs],
         ]),
         leftBearing: 4,
       };
@@ -527,14 +537,16 @@ describe("challenger #1411b (e) bidi + fallback + errors + bearing", () => {
       expect(layout.quads.length).toBeGreaterThan(2);
       const xs = layout.quads.map((q) => q.x0);
       for (let i = 1; i < xs.length; i += 1) {
-        expect(xs[i]!).toBeGreaterThan(xs[i - 1]!);
+        expect(defined(xs[i], "x")).toBeGreaterThan(
+          defined(xs[i - 1], "previous x"),
+        );
       }
       const scale = 1 / atlas.lineHeight;
       const bearing = 4 * scale;
       expect(xs[0]).toBeCloseTo(-bearing, 5);
       const shaped = engine.shape({
         text,
-        fontId: latinId!,
+        fontId: defined(latinId, "latin font"),
         fontIds,
         features: { liga: 1 },
       });
@@ -552,7 +564,7 @@ describe("challenger #1411b (e) bidi + fallback + errors + bearing", () => {
       const text = "\u0628 Hi";
       const shaped = engine.shape({
         text,
-        fontId: arabicId!,
+        fontId: defined(arabicId, "arabic font"),
         fontIds,
         features: { liga: 1 },
       });
@@ -561,7 +573,8 @@ describe("challenger #1411b (e) bidi + fallback + errors + bearing", () => {
       expect(fonts?.includes(arabicId)).toBe(true);
       const latinGlyph = shaped[0]?.glyphs.find((g) => g.fontId === latinId);
       expect(latinGlyph?.glyphId).toBe(
-        engine.shape({ text: "H", fontId: latinId! })[0]?.glyphs[0]?.glyphId,
+        engine.shape({ text: "H", fontId: defined(latinId, "latin font") })[0]
+          ?.glyphs[0]?.glyphId,
       );
     } finally {
       engine.dispose();
@@ -575,8 +588,11 @@ describe("challenger #1411b (e) bidi + fallback + errors + bearing", () => {
       expect(() =>
         resolveShapeFontIds({
           text: "A",
-          fontId: latinId!,
-          fontIds: [arabicId!, latinId!],
+          fontId: defined(latinId, "latin font"),
+          fontIds: [
+            defined(arabicId, "arabic font"),
+            defined(latinId, "latin font"),
+          ],
         }),
       ).toThrow(/fontIds\[0\] must equal fontId/);
       expect(() =>
@@ -584,7 +600,10 @@ describe("challenger #1411b (e) bidi + fallback + errors + bearing", () => {
           size: 1,
           shaper: engine,
           fontId: latinId,
-          fontIds: [arabicId!, latinId!],
+          fontIds: [
+            defined(arabicId, "arabic font"),
+            defined(latinId, "latin font"),
+          ],
         }),
       ).toThrow(/fontIds\[0\] must equal fontId/);
     } finally {
@@ -644,10 +663,13 @@ describe("challenger #1411b outline path uses the glyph's font", () => {
       const [geoId, latinId] = fontIds;
       const mixed = engine.paths({
         text: "C",
-        fontId: geoId!,
+        fontId: defined(geoId, "geometry font"),
         fontIds,
       });
-      const expected = engine.paths({ text: "C", fontId: latinId! });
+      const expected = engine.paths({
+        text: "C",
+        fontId: defined(latinId, "latin font"),
+      });
       expect(mixed.length).toBe(expected.length);
       expect(mixed.length).toBeGreaterThan(0);
     } finally {
