@@ -8,6 +8,14 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-05 — challenger tests for paragraph bidi (#1411a, Part of #1411)
+
+- Added Unicode 15.1.0 BidiTest / BidiCharacterTest / DerivedBidiClass subset
+  fixtures and package tests that compare `resolveParagraphLevels` and
+  `bidiClassOf` to the official tables, plus layout checks for automatic
+  (non-opt-in) mixed-direction `layoutText`, HarfBuzz run shaping, bearing,
+  wrap, and alignment. Intentionally failing rows record UAX defects.
+
 ### 2026-12-05 — automatic paragraph bidi for shaped layout (#1411a, Part of #1411)
 
 - `packages/text/src/bidi.ts` resolves UAX #9 embedding levels from Unicode

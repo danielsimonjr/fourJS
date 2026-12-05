@@ -221,8 +221,9 @@ are accepted; spec revision 1.16 records the §56 shaping decision. This pass do
 - RFC 0008 first packet: optional HarfBuzz, identity shaping, glyph IDs, shaped layout,
   Text/Label forwarding, OFL fixtures and real-font goldens. **Wrapping (`wrapWidth`,
   UAX #14-lite) shipped 2026-10-05** on identity and HarfBuzz paths. **Automatic
-  paragraph bidi (UAX #9) shipped 2026-12-05** on the HarfBuzz `layoutText` path
-  (#1411a, Part of #1411). Font fallback, rich spans, and text on a path remain
+  paragraph bidi (UAX #9) is on PR #1531 as an opt-in `paragraphBidi` hook**
+  (#1411a, Part of #1411); challenger tests record that default `layoutText`
+  still shapes LTR. Font fallback, rich spans, and text on a path remain
   (#1411b–d). Vertical layout and font rasterization remain outside RFC 0008.
 - RFC 0009: asynchronous display snapshots, lifecycle/size guards, synchronous raster
   reads and feedback provenance across all standard material texture slots.

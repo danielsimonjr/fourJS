@@ -1,0 +1,25 @@
+# Curated Unicode 15.1.0 BidiTest.txt rows for PR #1531 challenger tests.
+# Source: https://www.unicode.org/Public/15.1.0/ucd/BidiTest.txt
+# Line numbers are 1-based offsets in that official file.
+# Format: official-line TAB input;bitset TAB @Levels TAB @Reorder
+115	EN; 3	0	0
+154	AN; 7	2	0
+815	L EN; 3	0 0	0 1
+819	L NSM; 3	0 0	0 1
+831	EN ET; 3	0 0	0 1
+857	ET EN; 3	0 0	0 1
+980	L R; 3	0 1	0 1
+1545	AL L; 2	1 0	0 1
+1732	AL EN; 7	1 2	1 0
+39941	L ET EN; 3	0 0 0	0 1 2
+40004	L WS WS; 3	0 0 0	0 1 2
+40010	L ON L; 3	0 0 0	0 1 2
+40088	EN ES EN; 3	0 0 0	0 1 2
+40116	EN CS EN; 3	0 0 0	0 1 2
+47652	L R L; 3	0 1 0	0 1 2
+47664	L AL L; 3	0 1 0	0 1 2
+66669	R WS WS; 2	1 0 0	0 1 2
+67919	R WS R; 7	1 1 1	2 1 0
+69642	AL NSM EN; 7	1 1 2	2 1 0
+76103	AL EN EN; 7	1 2 2	1 2 0
+420235	R WS R WS; 2	1 1 1 0	2 1 0 3
