@@ -6,6 +6,7 @@ import {
 } from "opentype.js/dist/opentype.mjs";
 import {
   createMsdfGlyphAtlas,
+  extrapolateGlyphClampMargins,
   medianOfThree,
   type MsdfGlyphAtlas,
 } from "./msdf-atlas.js";
@@ -931,5 +932,69 @@ export function createOpenTypeMsdfAtlas(
     padding,
     leftBearing: -inkExtentLeft,
   };
-  return createMsdfGlyphAtlas(layout, field, distanceRange);
+  const atlas = createMsdfGlyphAtlas(layout, field, distanceRange);
+  const data = new Uint8Array(atlas.data);
+  const slots = [...layout.glyphs.values(), layout.fallback];
+  const slotBackups = new Map(
+    slots.map((entry) => [
+      entry,
+      copyGlyphSlotBytes(data, layout.width, entry),
+    ]),
+  );
+  for (const entry of layout.glyphs.values()) {
+    extrapolateGlyphClampMargins(
+      data,
+      layout.width,
+      layout.height,
+      entry.x,
+      entry.y,
+      entry.width,
+      entry.height,
+    );
+    for (const other of slots) {
+      if (other === entry) {
+        continue;
+      }
+      // Single-glyph atlases keep the fallback slot extrapolated from the lone
+      // glyph so full-atlas bilinear matches cell-local clamp sampling.
+      if (other === layout.fallback && layout.glyphs.size === 1) {
+        continue;
+      }
+      restoreGlyphSlotBytes(data, layout.width, other, slotBackups.get(other)!);
+    }
+  }
+  return Object.freeze({ ...atlas, data });
+}
+
+/** Copies one packed glyph slot out of a full atlas buffer. */
+function copyGlyphSlotBytes(
+  data: Uint8Array,
+  atlasWidth: number,
+  slot: GlyphAtlasEntry,
+): Uint8Array {
+  const copy = new Uint8Array(slot.width * slot.height * 4);
+  for (let y = 0; y < slot.height; y += 1) {
+    for (let x = 0; x < slot.width; x += 1) {
+      const from = ((slot.y + y) * atlasWidth + slot.x + x) * 4;
+      const to = (y * slot.width + x) * 4;
+      copy.set(data.subarray(from, from + 4), to);
+    }
+  }
+  return copy;
+}
+
+/** Writes a previously copied glyph slot back into a full atlas buffer. */
+function restoreGlyphSlotBytes(
+  data: Uint8Array,
+  atlasWidth: number,
+  slot: GlyphAtlasEntry,
+  bytes: Uint8Array,
+): void {
+  for (let y = 0; y < slot.height; y += 1) {
+    for (let x = 0; x < slot.width; x += 1) {
+      const to = ((slot.y + y) * atlasWidth + slot.x + x) * 4;
+      const from = (y * slot.width + x) * 4;
+      data.set(bytes.subarray(from, from + 4), to);
+    }
+  }
 }

@@ -16,11 +16,14 @@ specification; until then, entries are grouped by date under **Unreleased**.
   and clamp-to-cell-bbox distances). The browser probe again uploads the full
   RGBA atlas with real `cell.x`/`cell.y`; `opentype-sdf-check.ts` keeps every
   main per-texel median/spread/saturation gate on `probe.atlasData` and uses
-  the oracle for per-pixel coverage. Node adds
+  the oracle for per-pixel coverage. `createOpenTypeMsdfAtlas` extrapolates
+  clamp margins on the packed atlas so full-atlas bilinear matches cell-local
+  sampling while preserving other glyph slots. Node adds
   `packages/text/tests/opentype-sdf-fixture-oracle.test.mjs` for grid
   equivalence only. Local Playwright (SwiftShader, full example web servers):
-  about 47–50 s per `chromium`/`webgpu` project vs ~3–5 min with the naive
-  oracle on main. Ledger delta 0.
+  about 48 s per `chromium`/`webgpu` project vs ~3–5 min with the naive
+  oracle on main (still above the 30 s goal; coverage unchanged). Ledger
+  delta 0.
 
 ### 2026-12-04 — fonts rasterize into the multi-channel distance-field atlas (#1410b)
 

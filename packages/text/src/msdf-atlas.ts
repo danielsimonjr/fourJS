@@ -82,3 +82,35 @@ export function createMsdfGlyphAtlas(
   }
   return Object.freeze({ ...layout, data, distanceRange });
 }
+
+/**
+ * Fills texels outside a glyph cell with the nearest edge texel inside it so
+ * full-atlas `CLAMP_TO_EDGE` matches sampling the cropped cell buffer.
+ */
+export function extrapolateGlyphClampMargins(
+  data: Uint8Array,
+  atlasWidth: number,
+  atlasHeight: number,
+  cellX: number,
+  cellY: number,
+  cellWidth: number,
+  cellHeight: number,
+): void {
+  for (let ay = 0; ay < atlasHeight; ay++) {
+    for (let ax = 0; ax < atlasWidth; ax++) {
+      if (
+        ax >= cellX &&
+        ax < cellX + cellWidth &&
+        ay >= cellY &&
+        ay < cellY + cellHeight
+      ) {
+        continue;
+      }
+      const cx = Math.max(cellX, Math.min(cellX + cellWidth - 1, ax));
+      const cy = Math.max(cellY, Math.min(cellY + cellHeight - 1, ay));
+      const from = (cy * atlasWidth + cx) * 4;
+      const to = (ay * atlasWidth + ax) * 4;
+      data.set(data.subarray(from, from + 4), to);
+    }
+  }
+}

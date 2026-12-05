@@ -19,8 +19,11 @@ readable; never delete the pointer itself.
   Keep the full uploaded atlas plus every main browser per-texel gate on
   `probe.atlasData`; use the oracle only for the 96×96×4 pixel integrals.
   Node `opentype-sdf-fixture-oracle.test.mjs` checks grid equivalence only.
-  Local Playwright about 47–50 s/project (SwiftShader); do not weaken gates or
-  raise the 20-minute Browser job timeout to mask cost.
+  `createOpenTypeMsdfAtlas` post-processes the packed atlas with per-glyph clamp
+  extrapolation (restoring other slots; single-glyph atlases keep the fallback
+  slot extrapolated for full-atlas vs cell-local bilinear parity). Local
+  Playwright about 48 s/project (SwiftShader); still above the 30 s goal. Do not
+  weaken gates or raise the 20-minute Browser job timeout to mask cost.
 
 - 2026-12-04 — **#1410b closer (PR #1521):** Flattening slack is chord sagitta.
   Quadratic: `||Δ||/(4n²)`. Cubic: `max||B''||/(8n²)`. Fixture CFF `C` at 32
