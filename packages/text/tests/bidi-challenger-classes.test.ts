@@ -83,8 +83,12 @@ function buildOfficialLookup(
     | { start: number; end: number; cls: BidiClassCode; span: number }
     | undefined;
   const exact = new Map<number, BidiClassCode>();
-  /** @type {{start:number,end:number,cls:BidiClassCode,span:number}[]} */
-  const ranges = [];
+  const ranges: {
+    start: number;
+    end: number;
+    cls: BidiClassCode;
+    span: number;
+  }[] = [];
   for (const line of source.split("\n")) {
     const trimmed = line.trim();
     const missing = trimmed.match(
@@ -168,7 +172,7 @@ const CLASS_TO_INDEX = new Map<BidiClassCode, number>(
 
 /** Broad ranges first, then narrow, then exact singletons (narrowest wins). */
 function materializeTable(
-  ranges: { start: number; end: number; cls: BidiClassCode }[],
+  ranges: readonly { start: number; end: number; cls: BidiClassCode }[],
   exact: ReadonlyMap<number, BidiClassCode>,
   defaultCls: BidiClassCode,
 ): Uint8Array {

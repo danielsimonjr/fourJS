@@ -168,7 +168,7 @@ describe("layoutText paragraph bidi (HarfBuzz)", () => {
       expect([...resolveParagraphLevels(text, "ltr")]).toEqual([1, 1, 1, 2, 2]);
       const digitClusters = layout.quads
         .map((q) => q.cluster)
-        .filter((c) => c >= 3);
+        .filter((c): c is number => c !== undefined && c >= 3);
       expect(digitClusters).toEqual([3, 4]);
     } finally {
       engine.dispose();
