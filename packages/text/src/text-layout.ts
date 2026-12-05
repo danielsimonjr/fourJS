@@ -91,6 +91,19 @@ import {
   type Wrappable,
 } from "./line-break.js";
 import { layoutShaped } from "./text-layout-shaped.js";
+import {
+  applyAlignment,
+  paragraphBidiHook,
+  registerDefaultParagraphBidi,
+  scaledLeftBearing,
+} from "./text-layout-support.js";
+
+export {
+  applyAlignment,
+  paragraphBidiHook,
+  registerDefaultParagraphBidi,
+  scaledLeftBearing,
+};
 
 /**
  * One glyph's rectangle: where it goes, and what it samples.
@@ -143,25 +156,6 @@ export type ParagraphBidiShape = (
   engine: ShapingEngine,
   query: ShapeQuery,
 ) => readonly ShapedRun[];
-
-let registeredParagraphBidi: ParagraphBidiShape | undefined;
-
-/** Paragraph bidi hook read by the shaped layout module (off the default barrel). */
-export function paragraphBidiHook(): ParagraphBidiShape | undefined {
-  return registeredParagraphBidi;
-}
-
-/**
- * Installs the default UAX #9 hook for shaped layout (`@fourjs/text/harfbuzz`
- * calls this on load so bitmap-only bundles stay free of `bidi-classes`).
- */
-export function registerDefaultParagraphBidi(
-  shape: ParagraphBidiShape | undefined,
-): ParagraphBidiShape | undefined {
-  const previous = registeredParagraphBidi;
-  registeredParagraphBidi = shape;
-  return previous;
-}
 
 /** Arguments of {@link layoutText}. */
 export interface TextLayoutOptions {
@@ -284,14 +278,6 @@ interface MutableTextQuad {
   v1: number;
 }
 
-/**
- * Texels of negative LSB ink left of the pen, in world units (shared with shaped
- * layout).
- */
-export function scaledLeftBearing(atlas: GlyphAtlas, scale: number): number {
-  return (atlas.leftBearing ?? 0) * scale;
-}
-
 function pushIdentityGlyphQuad(
   quads: MutableTextQuad[],
   penX: number,
@@ -313,33 +299,6 @@ function pushIdentityGlyphQuad(
     u1: entry.u1,
     v1: entry.v1,
   });
-}
-
-/** Shifts each line's quads for `"center"` / `"right"` after the pen walk. */
-export function applyAlignment(
-  quads: MutableTextQuad[],
-  lineStarts: readonly number[],
-  lineWidths: readonly number[],
-  width: number,
-  align: TextAlign,
-): void {
-  if (align === "left") {
-    return;
-  }
-  const factor = align === "center" ? 0.5 : 1;
-  for (let line = 0; line < lineWidths.length; line += 1) {
-    const offset = (width - lineWidths[line]) * factor;
-    if (offset === 0) {
-      continue;
-    }
-    const end =
-      line + 1 < lineStarts.length ? lineStarts[line + 1] : quads.length;
-    for (let i = lineStarts[line]; i < end; i += 1) {
-      const quad = quads[i];
-      quad.x0 += offset;
-      quad.x1 += offset;
-    }
-  }
 }
 
 /** Validates one numeric option (§85). */

@@ -5,13 +5,12 @@
 
 import type { ShapeQuery, ShapingDirection } from "./shaping-types.js";
 import type { GlyphAtlas, GlyphAtlasEntry } from "./glyph-atlas.js";
+import type { TextLayout, TextLayoutOptions } from "./text-layout.js";
 import {
   applyAlignment,
   paragraphBidiHook,
   scaledLeftBearing,
-  type TextLayout,
-  type TextLayoutOptions,
-} from "./text-layout.js";
+} from "./text-layout-support.js";
 import {
   canBreakAfter,
   canBreakBefore,
