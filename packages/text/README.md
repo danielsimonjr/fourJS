@@ -45,8 +45,9 @@ compositing, including destination alpha. Share the texture and material among
 labels, and dispose them when their owner finishes. The default bitmap path
 continues to use `buildGlyphAtlas()` and an `UnlitMaterial`.
 
-Automatic mixed-direction paragraph resolution, rich spans and layout along a
-baseline path remain open.
+Shaped `layoutText` with omitted `direction` runs UAX #9 paragraph bidi
+automatically (`@fourjs/text/harfbuzz` registers the hook). Rich spans and
+layout along a baseline path remain open.
 
 ### Font-to-distance-field atlases
 

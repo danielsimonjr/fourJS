@@ -20,16 +20,20 @@ export function bidiClassOf(codePoint: number): BidiClassCode {
 
 /**
  * Resolves embedding levels (UAX #9) for one paragraph, one level per UTF-16 code
- * unit. Pass `"ltr"` / `"rtl"` for the paragraph direction (plan #1411a base
- * LTR when automatic).
+ * unit. Pass `"ltr"` / `"rtl"` / `"auto"` (P2/P3) for the paragraph direction
+ * (plan #1411a uses LTR when shaped layout omits `direction`).
  */
 export function resolveParagraphLevels(
   text: string,
-  paragraphDirection: "ltr" | "rtl",
+  paragraphDirection: "ltr" | "rtl" | "auto" = "ltr",
 ): Uint8Array {
   const { levels, paragraphs } = getEmbeddingLevels(
     text,
-    paragraphDirection === "rtl" ? "rtl" : "ltr",
+    paragraphDirection === "rtl"
+      ? "rtl"
+      : paragraphDirection === "auto"
+        ? "auto"
+        : "ltr",
   );
   if (paragraphs.length <= 1) {
     return levels;

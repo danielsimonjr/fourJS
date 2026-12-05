@@ -3,7 +3,10 @@
   "version": "0.1.0",
   "type": "module",
   "license": "MIT",
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist/harfbuzz/index.js",
+    "./src/harfbuzz/index.ts"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

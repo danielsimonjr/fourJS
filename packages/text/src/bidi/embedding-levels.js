@@ -1,3 +1,9 @@
+/**
+ * UAX #9 embedding-level resolver, adapted from bidi-js 1.1.0
+ * (https://github.com/lojjic/bidi-js, MIT, Copyright (c) 2021 Jason Johnston).
+ * I1 treats AL as R. Character types come from Unicode 15.1.0 DerivedBidiClass.
+ * See `NOTICE.md` in this directory.
+ */
 import {
   BN_LIKE_TYPES,
   getBidiCharType,

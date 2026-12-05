@@ -10,6 +10,14 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-05 — **#1411a closer (PR #1531):** Unicode 15.1.0 full files:
+  BidiTest.txt 490846 cases / 770241 directions and BidiCharacterTest.txt 91707
+  cases (LTR+RTL+auto) pass. Resolver adapted from bidi-js 1.1.0 MIT (NOTICE).
+  `bidiClassOf` binary-searches non-overlapping `@missing`+assigned ranges.
+  HarfBuzz entry is listed in `sideEffects`. ui-demo 69.34 kB gzip. Thaana
+  U+0780 is AL per `@missing` 0600..07BF. Supersedes the 2026-12-05 closer stub
+  and the earlier paragraph-bidi standing fact.
+
 - 2026-12-05 — **#1411a closer (PR #1531):** Full TR9 embedding levels (bidi-js
   core + I1 AL-as-R, DerivedBidiClass table). Automatic paragraph bidi when
   `layoutText` has a shaper and omitted `direction`; `@fourjs/text/harfbuzz`

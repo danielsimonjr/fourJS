@@ -64,27 +64,57 @@ const MAP = {
 
 const CLASS_ORDER = [...new Set(Object.values(MAP))];
 
+/**
+ * Overlay `[start, end]` onto a non-overlapping sorted range list so later
+ * assignments (explicit DerivedBidiClass rows) win over earlier `@missing`
+ * defaults. Binary search in `bidiClassOf` requires the result not overlap.
+ * @param {{start:number,end:number,cls:string}[]} list
+ * @param {number} start
+ * @param {number} end
+ * @param {string} cls
+ */
+function overlayRange(list, start, end, cls) {
+  /** @type {{start:number,end:number,cls:string}[]} */
+  const next = [];
+  for (const range of list) {
+    if (range.end < start || range.start > end) {
+      next.push(range);
+      continue;
+    }
+    if (range.start < start) {
+      next.push({ start: range.start, end: start - 1, cls: range.cls });
+    }
+    if (range.end > end) {
+      next.push({ start: end + 1, end: range.end, cls: range.cls });
+    }
+  }
+  next.push({ start, end, cls });
+  next.sort((a, b) => a.start - b.start);
+  list.length = 0;
+  list.push(...next);
+}
+
 function parseDerived(source) {
   /** @type {Map<number, string>} */
   const exact = new Map();
   /** @type {{start:number,end:number,cls:string}[]} */
-  const ranges = [];
+  const missing = [];
+  /** @type {{start:number,end:number,cls:string}[]} */
+  const assigned = [];
   const defaultCls = "L";
   for (const line of source.split("\n")) {
     const trimmed = line.trim();
     if (!trimmed || trimmed.startsWith("#")) {
-      const missing = trimmed.match(
+      const miss = trimmed.match(
         /^# @missing:\s*([0-9A-Fa-f.]+)\.\.([0-9A-Fa-f.]+);\s*(.+)$/,
       );
-      if (missing) {
-        const start = parseInt(missing[1], 16);
-        const end = parseInt(missing[2], 16);
+      if (miss) {
+        const start = parseInt(miss[1], 16);
+        const end = parseInt(miss[2], 16);
         // Plane-wide default is applied in lookup (`?? "L"`), not as a range row.
         if (start === 0 && end === 0x10ffff) continue;
-        const cls = MAP[missing[3].trim()];
-        if (cls) {
-          ranges.push({ start, end, cls });
-        }
+        const cls = MAP[miss[3].trim()];
+        if (cls) missing.push({ start, end, cls });
       }
       continue;
     }
@@ -94,7 +124,7 @@ function parseDerived(source) {
     if (def) {
       const cls = MAP[def[3].trim()];
       if (!cls) throw new Error(`Unknown class ${def[3]}`);
-      ranges.push({
+      assigned.push({
         start: parseInt(def[1], 16),
         end: parseInt(def[2], 16),
         cls,
@@ -108,10 +138,16 @@ function parseDerived(source) {
       exact.set(parseInt(single[1], 16), cls);
     }
   }
-  ranges.sort((a, b) => a.start - b.start);
+  /** @type {{start:number,end:number,cls:string}[]} */
+  const stacked = [];
+  for (const range of missing)
+    overlayRange(stacked, range.start, range.end, range.cls);
+  for (const range of assigned)
+    overlayRange(stacked, range.start, range.end, range.cls);
+  stacked.sort((a, b) => a.start - b.start);
   /** @type {{start:number,end:number,cls:string}[]} */
   const merged = [];
-  for (const range of ranges) {
+  for (const range of stacked) {
     const last = merged[merged.length - 1];
     if (last && last.cls === range.cls && last.end + 1 === range.start) {
       last.end = range.end;
@@ -145,8 +181,8 @@ const lines = [
     .map(([cp, cls]) => `  [0x${cp.toString(16).toUpperCase()}, "${cls}"],`),
   "]);",
   "",
-  "/** Inclusive ranges sorted by start (narrowest match wins in `bidiClassOf`). */",
-  "/** Unlisted code points default to `L` per DerivedBidiClass @missing coverage. */",
+  "/** Inclusive non-overlapping ranges sorted by start for binary search. */",
+  "/** Unlisted code points default to `L` per DerivedBidiClass @missing 0000..10FFFF. */",
   "export const BIDI_CLASS_RANGES: readonly {",
   "  readonly start: number;",
   "  readonly end: number;",

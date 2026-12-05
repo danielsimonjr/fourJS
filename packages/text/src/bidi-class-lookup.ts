@@ -8,11 +8,19 @@ import {
 export function bidiClassOf(codePoint: number): BidiClassCode {
   const exact = BIDI_CLASS_OVERRIDES.get(codePoint);
   if (exact) return exact;
-  let best: (typeof BIDI_CLASS_RANGES)[number] | undefined;
-  for (const range of BIDI_CLASS_RANGES) {
-    if (codePoint < range.start || codePoint > range.end) continue;
-    const span = range.end - range.start;
-    if (!best || span < best.end - best.start) best = range;
+  const ranges = BIDI_CLASS_RANGES;
+  let lo = 0;
+  let hi = ranges.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const range = ranges[mid];
+    if (codePoint < range.start) {
+      hi = mid - 1;
+    } else if (codePoint > range.end) {
+      lo = mid + 1;
+    } else {
+      return range.cls;
+    }
   }
-  return best?.cls ?? "L";
+  return "L";
 }

@@ -252,6 +252,15 @@ const committedTable = materializeTable(
 );
 
 describe("bidi-classes.ts vs Unicode 15.1.0 DerivedBidiClass", () => {
+  it("keeps committed ranges sorted and non-overlapping for binary search", () => {
+    for (let i = 0; i < BIDI_CLASS_RANGES.length; i += 1) {
+      const range = BIDI_CLASS_RANGES[i];
+      expect(range.start).toBeLessThanOrEqual(range.end);
+      if (i === 0) continue;
+      expect(range.start).toBeGreaterThan(BIDI_CLASS_RANGES[i - 1].end);
+    }
+  });
+
   it("classifies every code point in a claimed range as the UCD class", () => {
     const defects: string[] = [];
     for (let cp = 0; cp < 0x110000; cp += 1) {
@@ -286,7 +295,8 @@ describe("bidi-classes.ts vs Unicode 15.1.0 DerivedBidiClass", () => {
       join(ROOT, "packages/text/src/bidi-class-lookup.ts"),
       "utf8",
     );
-    expect(lookup).toMatch(/best\?\.cls \?\? "L"/);
+    expect(lookup).toMatch(/return "L"/);
+    expect(lookup).toMatch(/\(lo \+ hi\) >> 1/);
     expect(bidiClassOf(0x0710), "Syriac must not fall through to L").not.toBe(
       "L",
     );

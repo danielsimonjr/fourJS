@@ -1,6 +1,7 @@
 /**
  * Parses an string that holds encoded codepoint mappings, e.g. for bracket pairs or
- * mirroring characters, as encoded by scripts/generateBidiData.js. Returns an object
+ * mirroring characters, as encoded by bidi-js 1.1.0 `scripts/generateBidiData.js`.
+ * Returns an object
  * holding the `map`, and optionally a `reverseMap` if `includeReverse:true`.
  * @param {string} encodedString
  * @param {boolean} includeReverse - true if you want reverseMap in the output

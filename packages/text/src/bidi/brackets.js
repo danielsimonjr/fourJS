@@ -1,3 +1,6 @@
+/**
+ * Bracket maps from bidi-js 1.1.0 (MIT). Pair data is Unicode BidiBrackets.
+ */
 import { BIDI_BRACKETS_DATA as data } from "./bidi-brackets-data.js";
 import { parseCharacterMap } from "./parse-character-map.js";
 

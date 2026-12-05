@@ -15361,28 +15361,28 @@
       "package": "@fourjs/text",
       "area": "src",
       "disposition": "test-only",
-      "loc": 19
+      "loc": 27
     },
     {
       "file": "packages/text/src/bidi-classes.ts",
       "package": "@fourjs/text",
       "area": "src",
       "disposition": "test-only",
-      "loc": 2086
+      "loc": 2022
     },
     {
       "file": "packages/text/src/bidi.ts",
       "package": "@fourjs/text",
       "area": "src",
       "disposition": "test-only",
-      "loc": 164
+      "loc": 168
     },
     {
       "file": "packages/text/src/bidi/char-types.ts",
       "package": "@fourjs/text",
       "area": "src",
       "disposition": "test-only",
-      "loc": 82
+      "loc": 77
     },
     {
       "file": "packages/text/src/bitmap-font.ts",
@@ -15473,21 +15473,21 @@
       "package": "@fourjs/text",
       "area": "tests",
       "disposition": "test",
-      "loc": 207
+      "loc": 326
     },
     {
       "file": "packages/text/tests/bidi-challenger-layout.test.ts",
       "package": "@fourjs/text",
       "area": "tests",
       "disposition": "test",
-      "loc": 375
+      "loc": 391
     },
     {
       "file": "packages/text/tests/bidi-challenger-uax.test.ts",
       "package": "@fourjs/text",
       "area": "tests",
       "disposition": "test",
-      "loc": 216
+      "loc": 265
     },
     {
       "file": "packages/text/tests/bidi-paragraph.test.ts",

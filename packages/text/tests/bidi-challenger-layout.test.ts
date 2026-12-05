@@ -193,6 +193,12 @@ describe("HarfBuzz visual-order layout", () => {
         direction: "ltr",
       });
       expect(JSON.stringify(auto.quads)).toBe(JSON.stringify(main.quads));
+      const registered = layoutText(text, atlas, {
+        size: 1,
+        shaper: engine,
+        fontId,
+      });
+      expect(JSON.stringify(registered.quads)).toBe(JSON.stringify(main.quads));
     } finally {
       engine.dispose();
     }
@@ -261,6 +267,22 @@ describe("wrapWidth and alignment with mixed runs", () => {
 });
 
 describe("packet constraints (index, ui-demo, size-limit, typing)", () => {
+  it("marks the harfbuzz entry as a side-effect module so registration survives tree-shaking", () => {
+    const pkg = JSON.parse(
+      readFileSync(join(ROOT, "packages/text/package.json"), "utf8"),
+    ) as { sideEffects: string[] };
+    expect(pkg.sideEffects).toEqual([
+      "./dist/harfbuzz/index.js",
+      "./src/harfbuzz/index.ts",
+    ]);
+    const notice = readFileSync(
+      join(ROOT, "packages/text/src/bidi/NOTICE.md"),
+      "utf8",
+    );
+    expect(notice).toMatch(/bidi-js 1\.1\.0/);
+    expect(notice).toMatch(/MIT/);
+  });
+
   it("does not re-export bidi from packages/text/src/index.ts", () => {
     const index = readFileSync(
       join(ROOT, "packages/text/src/index.ts"),
