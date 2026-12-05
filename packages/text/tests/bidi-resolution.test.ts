@@ -70,9 +70,9 @@ describe("bidi helpers", () => {
     expect(bidiClassOf(0x202a)).toBe("LRE");
     expect(bidiClassOf(0x202b)).toBe("RLE");
     expect(bidiClassOf(0x2069)).toBe("PDI");
-    expect(bidiClassOf(0x10ffff)).toBe("L");
+    expect(bidiClassOf(0x10ffff)).toBe("BN");
     expect(bidiClassOf(0x2c)).toBe("CS");
-    expect(bidiClassOf(0x2b)).toBe("ET");
+    expect(bidiClassOf(0x2b)).toBe("ES");
     expect(bidiClassOf(0x300)).toBe("NSM");
   });
 
@@ -161,7 +161,7 @@ describe("bidi helpers", () => {
     const text = "\u202a\u0628\u202c";
     const levels = resolveParagraphLevels(text, "ltr");
     expect(levels[0]).toBe(0);
-    expect(levels[1]).toBe(1);
+    expect(levels[1]).toBe(3);
     expect(levels[2]).toBe(0);
   });
 

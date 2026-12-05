@@ -165,11 +165,11 @@ describe("layoutText paragraph bidi (HarfBuzz)", () => {
         }),
       );
       expect(layout.quads.length).toBeGreaterThan(2);
-      expect([...resolveParagraphLevels(text, "ltr").slice(0, 2)]).toEqual([
-        1, 1,
-      ]);
-      expect(resolveParagraphLevels(text, "ltr")[2]).toBe(1);
-      expect(layout.quads.map((q) => q.cluster).slice(-2)).toEqual([3, 4]);
+      expect([...resolveParagraphLevels(text, "ltr")]).toEqual([1, 1, 1, 2, 2]);
+      const digitClusters = layout.quads
+        .map((q) => q.cluster)
+        .filter((c) => c >= 3);
+      expect(digitClusters).toEqual([3, 4]);
     } finally {
       engine.dispose();
     }

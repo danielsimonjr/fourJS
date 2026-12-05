@@ -10,14 +10,11 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
-- 2026-12-05 — **#1411a challenger (PR #1531):** UAX #9 I1 leaves AN/EN at
-  paragraph level 0 on LTR (official level 2). Coarse `BIDI_CLASS_RANGES`
-  misclassify Hebrew NSM (U+0591..) as R, Armenian as AL, and omit Syriac/
-  Thaana/NKo (default L). `layoutText` mixed-direction reordering is opt-in
-  via `paragraphBidi`; issue #1411 / plan #1411a ask for automatic behavior
-  when a shaper is present and `direction` is omitted. Generator writes
-  `bidi-classes.full.ts`, not the committed table. I2 on RTL paragraphs
-  raises R to para+2 (level 3). Leave challenger tests failing.
+- 2026-12-05 — **#1411a closer (PR #1531):** Full TR9 embedding levels (bidi-js
+  core + I1 AL-as-R, DerivedBidiClass table). Automatic paragraph bidi when
+  `layoutText` has a shaper and omitted `direction`; `@fourjs/text/harfbuzz`
+  `registerDefaultParagraphBidi` keeps ui-demo at 69.34 kB gzip. Thaana U+0780 is
+  AL per UCD `@missing` 0600..07BF (not R). Supersedes 2026-12-05 challenger stub.
 
 - 2026-12-05 — **#1411a paragraph bidi (Part of #1411):** `shapeParagraphWithBidi`
   runs only when `layoutText` has a shaper and no explicit `direction`. HarfBuzz

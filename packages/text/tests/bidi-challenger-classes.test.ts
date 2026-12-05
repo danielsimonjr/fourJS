@@ -2,7 +2,9 @@
  * Challenger tests for PR #1531: every claimed `bidi-classes.ts` range vs
  * Unicode 15.1.0 DerivedBidiClass, uncovered RTL scripts, and the generator.
  */
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -68,12 +70,21 @@ const MAP: Record<string, BidiClassCode> = {
   AL: "AL",
 };
 
-function officialClassAt(codePoint: number): BidiClassCode {
-  const source = readFileSync(EXCERPT, "utf8");
+const FULL_UCD = join(
+  ROOT,
+  "packages/text/tests/fixtures/DerivedBidiClass-15.1.0.txt",
+);
+
+function buildOfficialLookup(
+  sourcePath: string,
+): (cp: number) => BidiClassCode {
+  const source = readFileSync(sourcePath, "utf8");
   let best:
     | { start: number; end: number; cls: BidiClassCode; span: number }
     | undefined;
-  let exact: BidiClassCode | undefined;
+  const exact = new Map<number, BidiClassCode>();
+  /** @type {{start:number,end:number,cls:BidiClassCode,span:number}[]} */
+  const ranges = [];
   for (const line of source.split("\n")) {
     const trimmed = line.trim();
     const missing = trimmed.match(
@@ -83,9 +94,7 @@ function officialClassAt(codePoint: number): BidiClassCode {
       const cls = MAP[missing[3].trim()];
       const start = Number.parseInt(missing[1], 16);
       const end = Number.parseInt(missing[2], 16);
-      if (!cls || codePoint < start || codePoint > end) continue;
-      const span = end - start;
-      if (!best || span < best.span) best = { start, end, cls, span };
+      if (cls) ranges.push({ start, end, cls, span: end - start });
       continue;
     }
     if (!trimmed || trimmed.startsWith("#")) continue;
@@ -96,19 +105,35 @@ function officialClassAt(codePoint: number): BidiClassCode {
       const cls = MAP[def[3].trim()];
       const start = Number.parseInt(def[1], 16);
       const end = Number.parseInt(def[2], 16);
-      if (!cls || codePoint < start || codePoint > end) continue;
-      const span = end - start;
-      if (!best || span < best.span) best = { start, end, cls, span };
+      if (cls) ranges.push({ start, end, cls, span: end - start });
       continue;
     }
     const single = trimmed.match(/^([0-9A-Fa-f.]+)\s*;\s*(.+?)(\s*#.*)?$/);
     if (single) {
       const cp = Number.parseInt(single[1], 16);
       const cls = MAP[single[2].trim()];
-      if (cp === codePoint && cls) exact = cls;
+      if (cls) exact.set(cp, cls);
     }
   }
-  return exact ?? best?.cls ?? "L";
+  return (codePoint: number): BidiClassCode => {
+    const hit = exact.get(codePoint);
+    if (hit) return hit;
+    best = undefined;
+    for (const range of ranges) {
+      if (codePoint < range.start || codePoint > range.end) continue;
+      if (!best || range.span < best.span) best = range;
+    }
+    return best?.cls ?? "L";
+  };
+}
+
+const officialFromExcerpt = buildOfficialLookup(EXCERPT);
+const officialFromFull = existsSync(FULL_UCD)
+  ? buildOfficialLookup(FULL_UCD)
+  : officialFromExcerpt;
+
+function officialClassAt(codePoint: number): BidiClassCode {
+  return officialFromFull(codePoint);
 }
 
 describe("bidi-classes.ts vs Unicode 15.1.0 DerivedBidiClass", () => {
@@ -138,45 +163,44 @@ describe("bidi-classes.ts vs Unicode 15.1.0 DerivedBidiClass", () => {
   });
 
   it("does not silently treat uncovered RTL scripts as L", () => {
-    // Syriac LETTER ALAPH, Thaana HAA, NKo A — UCD 15.1.0 is AL / R / R.
+    // Syriac ALAPH (AL), Thaana HAA (@missing 0600..07BF → AL), NKo A (R).
     expect(officialClassAt(0x0710)).toBe("AL");
-    expect(officialClassAt(0x0780)).toBe("R");
+    expect(officialClassAt(0x0780)).toBe("AL");
     expect(officialClassAt(0x07ca)).toBe("R");
     expect(bidiClassOf(0x0710)).toBe("AL");
-    expect(bidiClassOf(0x0780)).toBe("R");
+    expect(bidiClassOf(0x0780)).toBe("AL");
     expect(bidiClassOf(0x07ca)).toBe("R");
   });
 
-  it("documents an honest default rather than claiming L for those scripts", () => {
-    const src = readFileSync(
-      join(ROOT, "packages/text/src/bidi-classes.ts"),
-      "utf8",
-    );
+  it("documents an honest default rather than claiming L for uncovered points", () => {
     const lookup = readFileSync(
-      join(ROOT, "packages/text/src/bidi.ts"),
+      join(ROOT, "packages/text/src/bidi-class-lookup.ts"),
       "utf8",
     );
-    expect(src).toMatch(/Gaps default to `L`/);
     expect(lookup).toMatch(/best\?\.cls \?\? "L"/);
-    // A documented L default is still a defect for RTL scripts the table omits.
     expect(bidiClassOf(0x0710), "Syriac must not fall through to L").not.toBe(
       "L",
     );
   });
 
-  it("does not reproduce the committed compact table from the generator", () => {
-    const generator = readFileSync(
-      join(ROOT, "tools/generate-bidi-classes.mjs"),
-      "utf8",
-    );
-    expect(generator).toMatch(/bidi-classes\.full\.ts/);
-    expect(generator).not.toMatch(/bidi-classes\.ts"/);
+  it("reproduces the committed table from the generator byte-for-byte", () => {
+    const generator = join(ROOT, "tools/generate-bidi-classes.mjs");
+    const source = existsSync("/tmp/DerivedBidiClass.txt")
+      ? "/tmp/DerivedBidiClass.txt"
+      : join(ROOT, "packages/text/tests/fixtures/DerivedBidiClass-15.1.0.txt");
     const committed = readFileSync(
       join(ROOT, "packages/text/src/bidi-classes.ts"),
       "utf8",
     );
-    expect(committed).not.toMatch(
-      /Generated by `node tools\/generate-bidi-classes\.mjs`/,
-    );
+    expect(readFileSync(generator, "utf8")).toMatch(/bidi-classes\.ts/);
+    const dir = mkdtempSync(join(tmpdir(), "bidi-gen-"));
+    const out = join(dir, "bidi-classes.ts");
+    try {
+      execFileSync("node", [generator, source, out], { cwd: ROOT });
+      execFileSync("bunx", ["prettier", "--write", out], { cwd: ROOT });
+      expect(readFileSync(out, "utf8")).toBe(committed);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

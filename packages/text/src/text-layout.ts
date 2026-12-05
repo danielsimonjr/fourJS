@@ -70,8 +70,9 @@
  * {@link TextLayoutOptions.wrapWidth} is a finite positive measure; omitted,
  * only an explicit `\n` ends a line (bit-identical to the pre-wrapping walk).
  * **Vertical** alignment, word spacing, rich-text spans, text on
- * paths and bidirectional reordering: pass `paragraphBidi` (see `bidi.ts`) with a
- * shaper and omit `direction` for UAX #9 paragraph handling. Optional shaping, ligatures
+ * paths and bidirectional reordering: with a shaper and omitted `direction`,
+ * UAX #9 paragraph handling runs automatically (override via `paragraphBidi`).
+ * Optional shaping, ligatures
  * and kerning use the RFC 0008 shaping seam; the default code-point walk stays
  * unchanged when wrapping is not asked for.
  */
@@ -142,6 +143,16 @@ export type ParagraphBidiShape = (
   engine: ShapingEngine,
   query: ShapeQuery,
 ) => readonly ShapedRun[];
+
+let registeredParagraphBidi: ParagraphBidiShape | undefined;
+
+/**
+ * Installs the default UAX #9 hook for shaped layout (`@fourjs/text/harfbuzz`
+ * calls this on load so bitmap-only bundles stay free of `bidi-classes`).
+ */
+export function registerDefaultParagraphBidi(shape: ParagraphBidiShape): void {
+  registeredParagraphBidi = shape;
+}
 
 /** Arguments of {@link layoutText}. */
 export interface TextLayoutOptions {
@@ -703,10 +714,12 @@ function layoutShaped(
     const runs =
       options.direction !== undefined
         ? options.shaper!.shape(query)
-        : (
-            options.paragraphBidi ??
-            ((engine, q) => engine.shape({ ...q, direction: "ltr" }))
-          )(options.shaper!, query);
+        : (options.paragraphBidi ??
+            registeredParagraphBidi ??
+            ((engine, q) => engine.shape({ ...q, direction: "ltr" })))(
+            options.shaper!,
+            query,
+          );
     const items: ShapedWrapItem[] = [];
     for (const run of runs) {
       const glyphs = run.glyphs.filter((g) => paragraph[g.cluster] !== "\r");
