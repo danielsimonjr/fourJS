@@ -139,6 +139,7 @@ it("places independent LTR/RTL runs, ligatures, offsets and source clusters", ()
     size: 1,
     shaper,
     fontId: "font",
+    direction: "ltr",
   });
   expect(layout.quads.map((q) => q.cluster)).toEqual([0, 2, 3, 5, 7, 8]);
   expect(layout.quads.slice(0, 3).map((q) => q.x0)).toEqual([0.1, 1, 0.6]);

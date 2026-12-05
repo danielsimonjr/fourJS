@@ -10,6 +10,33 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-05 — **#1411a owner review (PR #1531):** `layoutShaped` with no
+  `paragraphBidi` and no registered default calls `engine.shape(q)` with the
+  query unchanged (`direction` stays undefined). Forcing `"ltr"` would change
+  HarfBuzz `guess_segment_properties` and custom engines. `registerDefaultParagraphBidi(undefined)`
+  clears the module-global hook and returns the previous hook.
+
+- 2026-12-05 — **#1411a closer (PR #1531):** Unicode 15.1.0 full files:
+  BidiTest.txt 490846 cases / 770241 directions and BidiCharacterTest.txt 91707
+  cases (LTR+RTL+auto) pass. Resolver adapted from bidi-js 1.1.0 MIT (NOTICE).
+  `bidiClassOf` binary-searches non-overlapping `@missing`+assigned ranges.
+  HarfBuzz entry is listed in `sideEffects`. ui-demo 69.34 kB gzip. Thaana
+  U+0780 is AL per `@missing` 0600..07BF. Supersedes the 2026-12-05 closer stub
+  and the earlier paragraph-bidi standing fact.
+
+- 2026-12-05 — **#1411a closer (PR #1531):** Full TR9 embedding levels (bidi-js
+  core + I1 AL-as-R, DerivedBidiClass table). Automatic paragraph bidi when
+  `layoutText` has a shaper and omitted `direction`; `@fourjs/text/harfbuzz`
+  `registerDefaultParagraphBidi` keeps ui-demo at 69.34 kB gzip. Thaana U+0780 is
+  AL per UCD `@missing` 0600..07BF (not R). Supersedes 2026-12-05 challenger stub.
+
+- 2026-12-05 — **#1411a paragraph bidi (Part of #1411):** `shapeParagraphWithBidi`
+  runs only when `layoutText` has a shaper and no explicit `direction`. HarfBuzz
+  RTL slices undo the adapter’s glyph reverse so clusters match UAX visual order;
+  returned runs use `direction: "ltr"` because glyphs are already visual-order for
+  the pen walk. Regenerate `bidi-classes.ts` with
+  `node tools/generate-bidi-classes.mjs <DerivedBidiClass.txt>`. Ledger delta 0.
+
 - 2026-12-05 — **#1528 OpenType MSDF closer:** The first `createOutlineOracle`
   never early-exited in-grid (`minOutside` started at 0) and then brute-forced
   unseen segments, so it was slower than naïve (1637 ms vs 592 ms on the `B`

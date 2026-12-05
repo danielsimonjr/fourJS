@@ -45,8 +45,10 @@ compositing, including destination alpha. Share the texture and material among
 labels, and dispose them when their owner finishes. The default bitmap path
 continues to use `buildGlyphAtlas()` and an `UnlitMaterial`.
 
-Automatic mixed-direction paragraph resolution, rich spans and layout along a
-baseline path remain open.
+Shaped `layoutText` with omitted `direction` runs UAX #9 paragraph bidi
+when `@fourjs/text/harfbuzz` is loaded or `paragraphBidi` is passed. With
+neither hook the `ShapeQuery` is given to the engine unchanged. Rich spans
+and layout along a baseline path remain open.
 
 ### Font-to-distance-field atlases
 
@@ -142,8 +144,12 @@ owned engine. They do not dispose it. Features are copied so mutation of the opt
 object cannot silently alter a cached layout. Change text/size through existing setters
 to invalidate layout; construct another node to change its shaping configuration.
 
-Runs are logical-order records, placed from their right edge for RTL. Direction defaults
-to LTR; callers must supply RTL explicitly. This is not UAX #9 bidi resolution. Explicit newlines break lines. Set `wrapWidth` to wrap shaped runs. Vertical text, rich spans and font rasterization remain separate features. Vertical requests throw `NOT_IMPLEMENTED`. Clusters are UTF-16 indices
+Runs are logical-order records, placed from their right edge for RTL when `direction` is
+set. Omit `direction` and pass `paragraphBidi: shapeParagraphWithBidi` (from
+`packages/text/src/bidi.js`, not the main barrel) to resolve paragraph embedding with
+UAX #9, shape each level run with HarfBuzz, and lay glyphs out in visual order (rule L2).
+Omitting both falls back to a single LTR `shape` pass. Explicit `direction` keeps the
+previous single-run behaviour. Explicit newlines break lines. Set `wrapWidth` to wrap shaped runs. Vertical text, rich spans and font rasterization remain separate features. Vertical requests throw `NOT_IMPLEMENTED`. Clusters are UTF-16 indices
 in the original source, including the offset of preceding explicit lines.
 
 The fixtures and wasm hash pin deterministic tests. `benchmarks/text-shaping-init.mjs`

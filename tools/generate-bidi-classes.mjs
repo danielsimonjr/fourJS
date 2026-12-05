@@ -1,0 +1,200 @@
+#!/usr/bin/env node
+/**
+ * Regenerates `packages/text/src/bidi-classes.ts` from Unicode DerivedBidiClass.
+ *
+ * Usage:
+ *   node tools/generate-bidi-classes.mjs path/to/DerivedBidiClass.txt
+ *
+ * Default input is Unicode 15.1.0 DerivedBidiClass when the file is present at
+ * `/tmp/DerivedBidiClass.txt` after a maintainer fetch; otherwise pass the path.
+ */
+import { readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+
+const MAP = {
+  Left_To_Right: "L",
+  Right_To_Left: "R",
+  European_Number: "EN",
+  European_Number_Separator: "ES",
+  European_Number_Terminator: "ET",
+  Arabic_Number: "AN",
+  Common_Number_Separator: "CS",
+  Nonspacing_Mark: "NSM",
+  Boundary_Neutral: "BN",
+  Paragraph_Separator: "B",
+  Segment_Separator: "S",
+  Whitespace: "WS",
+  Other_Neutral: "ON",
+  Left_To_Right_Embedding: "LRE",
+  Left_To_Right_Override: "LRO",
+  Right_To_Left_Embedding: "RLE",
+  Right_To_Left_Override: "RLO",
+  Pop_Directional_Format: "PDF",
+  Left_To_Right_Isolate: "LRI",
+  Right_To_Left_Isolate: "RLI",
+  First_Strong_Isolate: "FSI",
+  Pop_Directional_Isolate: "PDI",
+  Arabic_Letter: "AL",
+  // Abbreviations used in DerivedBidiClass data lines
+  L: "L",
+  R: "R",
+  EN: "EN",
+  ES: "ES",
+  ET: "ET",
+  AN: "AN",
+  CS: "CS",
+  NSM: "NSM",
+  BN: "BN",
+  B: "B",
+  S: "S",
+  WS: "WS",
+  ON: "ON",
+  LRE: "LRE",
+  LRO: "LRO",
+  RLE: "RLE",
+  RLO: "RLO",
+  PDF: "PDF",
+  LRI: "LRI",
+  RLI: "RLI",
+  FSI: "FSI",
+  PDI: "PDI",
+  AL: "AL",
+};
+
+const CLASS_ORDER = [...new Set(Object.values(MAP))];
+
+/**
+ * Overlay `[start, end]` onto a non-overlapping sorted range list so later
+ * assignments (explicit DerivedBidiClass rows) win over earlier `@missing`
+ * defaults. Binary search in `bidiClassOf` requires the result not overlap.
+ * @param {{start:number,end:number,cls:string}[]} list
+ * @param {number} start
+ * @param {number} end
+ * @param {string} cls
+ */
+function overlayRange(list, start, end, cls) {
+  /** @type {{start:number,end:number,cls:string}[]} */
+  const next = [];
+  for (const range of list) {
+    if (range.end < start || range.start > end) {
+      next.push(range);
+      continue;
+    }
+    if (range.start < start) {
+      next.push({ start: range.start, end: start - 1, cls: range.cls });
+    }
+    if (range.end > end) {
+      next.push({ start: end + 1, end: range.end, cls: range.cls });
+    }
+  }
+  next.push({ start, end, cls });
+  next.sort((a, b) => a.start - b.start);
+  list.length = 0;
+  list.push(...next);
+}
+
+function parseDerived(source) {
+  /** @type {Map<number, string>} */
+  const exact = new Map();
+  /** @type {{start:number,end:number,cls:string}[]} */
+  const missing = [];
+  /** @type {{start:number,end:number,cls:string}[]} */
+  const assigned = [];
+  const defaultCls = "L";
+  for (const line of source.split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) {
+      const miss = trimmed.match(
+        /^# @missing:\s*([0-9A-Fa-f.]+)\.\.([0-9A-Fa-f.]+);\s*(.+)$/,
+      );
+      if (miss) {
+        const start = parseInt(miss[1], 16);
+        const end = parseInt(miss[2], 16);
+        // Plane-wide default is applied in lookup (`?? "L"`), not as a range row.
+        if (start === 0 && end === 0x10ffff) continue;
+        const cls = MAP[miss[3].trim()];
+        if (cls) missing.push({ start, end, cls });
+      }
+      continue;
+    }
+    const def = trimmed.match(
+      /^([0-9A-Fa-f.]+)\.\.([0-9A-Fa-f.]+)\s*;\s*(.+?)(\s*#.*)?$/,
+    );
+    if (def) {
+      const cls = MAP[def[3].trim()];
+      if (!cls) throw new Error(`Unknown class ${def[3]}`);
+      assigned.push({
+        start: parseInt(def[1], 16),
+        end: parseInt(def[2], 16),
+        cls,
+      });
+      continue;
+    }
+    const single = trimmed.match(/^([0-9A-Fa-f.]+)\s*;\s*(.+?)(\s*#.*)?$/);
+    if (single) {
+      const cls = MAP[single[2].trim()];
+      if (!cls) throw new Error(`Unknown class ${single[2]}`);
+      exact.set(parseInt(single[1], 16), cls);
+    }
+  }
+  /** @type {{start:number,end:number,cls:string}[]} */
+  const stacked = [];
+  for (const range of missing)
+    overlayRange(stacked, range.start, range.end, range.cls);
+  for (const range of assigned)
+    overlayRange(stacked, range.start, range.end, range.cls);
+  stacked.sort((a, b) => a.start - b.start);
+  /** @type {{start:number,end:number,cls:string}[]} */
+  const merged = [];
+  for (const range of stacked) {
+    const last = merged[merged.length - 1];
+    if (last && last.cls === range.cls && last.end + 1 === range.start) {
+      last.end = range.end;
+    } else {
+      merged.push({ ...range });
+    }
+  }
+  return { exact, ranges: merged, defaultCls };
+}
+
+const input = process.argv[2] ?? "/tmp/DerivedBidiClass.txt";
+const { exact, ranges } = parseDerived(readFileSync(input, "utf8"));
+
+const out =
+  process.argv[3] ??
+  join(
+    dirname(fileURLToPath(import.meta.url)),
+    "../packages/text/src/bidi-classes.ts",
+  );
+
+const lines = [
+  "/** Generated by `node tools/generate-bidi-classes.mjs`. Do not edit by hand. */",
+  "/** Unicode 15.1.0 DerivedBidiClass — full range table plus exact overrides. */",
+  "export type BidiClassCode =",
+  `  | ${CLASS_ORDER.map((c) => `"${c}"`).join("\n  | ")};`,
+  "",
+  "/** Exact code point overrides (sparse). */",
+  "export const BIDI_CLASS_OVERRIDES: ReadonlyMap<number, BidiClassCode> = new Map([",
+  ...[...exact.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([cp, cls]) => `  [0x${cp.toString(16).toUpperCase()}, "${cls}"],`),
+  "]);",
+  "",
+  "/** Inclusive non-overlapping ranges sorted by start for binary search. */",
+  "/** Unlisted code points default to `L` per DerivedBidiClass @missing 0000..10FFFF. */",
+  "export const BIDI_CLASS_RANGES: readonly {",
+  "  readonly start: number;",
+  "  readonly end: number;",
+  "  readonly cls: BidiClassCode;",
+  "}[] = [",
+  ...ranges.map(
+    (r) =>
+      `  { start: 0x${r.start.toString(16).toUpperCase()}, end: 0x${r.end.toString(16).toUpperCase()}, cls: "${r.cls}" },`,
+  ),
+  "];",
+  "",
+];
+
+writeFileSync(out, lines.join("\n") + "\n");
+console.log(`Wrote ${out} (${ranges.length} ranges, ${exact.size} overrides)`);

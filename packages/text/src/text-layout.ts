@@ -70,13 +70,17 @@
  * {@link TextLayoutOptions.wrapWidth} is a finite positive measure; omitted,
  * only an explicit `\n` ends a line (bit-identical to the pre-wrapping walk).
  * **Vertical** alignment, word spacing, rich-text spans, text on
- * paths and bidirectional reordering remain staged. Optional shaping, ligatures
+ * paths and bidirectional reordering: with a shaper and omitted `direction`,
+ * UAX #9 paragraph handling runs automatically (override via `paragraphBidi`).
+ * Optional shaping, ligatures
  * and kerning use the RFC 0008 shaping seam; the default code-point walk stays
  * unchanged when wrapping is not asked for.
  */
 
 import {
   IdentityShapingEngine,
+  type ShapeQuery,
+  type ShapedRun,
   type ShapingEngine,
   type ShapingDirection,
 } from "./shaping.js";
@@ -134,6 +138,26 @@ export interface TextQuad {
  */
 export type TextAlign = "left" | "center" | "right";
 
+/** Optional UAX #9 paragraph hook (provided by `@fourjs/text` consumers importing `bidi.js`). */
+export type ParagraphBidiShape = (
+  engine: ShapingEngine,
+  query: ShapeQuery,
+) => readonly ShapedRun[];
+
+let registeredParagraphBidi: ParagraphBidiShape | undefined;
+
+/**
+ * Installs the default UAX #9 hook for shaped layout (`@fourjs/text/harfbuzz`
+ * calls this on load so bitmap-only bundles stay free of `bidi-classes`).
+ */
+export function registerDefaultParagraphBidi(
+  shape: ParagraphBidiShape | undefined,
+): ParagraphBidiShape | undefined {
+  const previous = registeredParagraphBidi;
+  registeredParagraphBidi = shape;
+  return previous;
+}
+
 /** Arguments of {@link layoutText}. */
 export interface TextLayoutOptions {
   shaper?: ShapingEngine;
@@ -141,6 +165,15 @@ export interface TextLayoutOptions {
   script?: string;
   language?: string;
   direction?: ShapingDirection;
+  /**
+   * When `direction` is omitted, shaped layout calls this hook (or the
+   * registered default) instead of a single `shape` pass. With neither hook
+   * present the query is passed to `engine.shape` unchanged so engines that
+   * guess direction keep the same input they had on main. HarfBuzz callers
+   * import `shapeParagraphWithBidi` from `packages/text/src/bidi.js` (not
+   * re-exported on the main barrel, to keep bitmap-only bundles small).
+   */
+  paragraphBidi?: ParagraphBidiShape;
   features?: Readonly<Record<string, number>>;
   /**
    * World units per line — the baseline-to-baseline distance of single-spaced
@@ -679,11 +712,19 @@ function layoutShaped(
   };
 
   for (const paragraph of paragraphs) {
-    const runs = options.shaper!.shape({
+    const query: ShapeQuery = {
       ...options,
       text: paragraph,
       fontId: options.fontId!,
-    });
+    };
+    const runs =
+      options.direction !== undefined
+        ? options.shaper!.shape(query)
+        : (
+            options.paragraphBidi ??
+            registeredParagraphBidi ??
+            ((engine, q) => engine.shape(q))
+          )(options.shaper!, query);
     const items: ShapedWrapItem[] = [];
     for (const run of runs) {
       const glyphs = run.glyphs.filter((g) => paragraph[g.cluster] !== "\r");

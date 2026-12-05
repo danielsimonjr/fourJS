@@ -8,6 +8,23 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-05 — paragraph bidi conformance and automatic shaped layout (#1411a, PR #1531, Part of #1411)
+
+- Unicode 15.1.0 UAX #9 embedding levels (weak/neutral/bracket rules, I1/I2 with
+  AL treated as R) via `packages/text/src/bidi/embedding-levels.js` (adapted from
+  bidi-js 1.1.0, MIT; see `packages/text/src/bidi/NOTICE.md`) and a generated
+  `DerivedBidiClass` table (`node tools/generate-bidi-classes.mjs`, binary search
+  over non-overlapping `@missing` + assigned ranges).
+- `layoutText` runs paragraph bidi automatically when a shaper is present and
+  `direction` is omitted (`@fourjs/text/harfbuzz` registers the default hook;
+  `package.json` `sideEffects` lists that entry so bundlers keep the
+  registration). With neither hook nor `direction`, `engine.shape(q)` is
+  unchanged so auto-detecting engines keep main's query. Explicit `direction`
+  and Latin-only output stay byte-identical.
+  Full official `BidiTest.txt` (490846 cases / 770241 directions) and
+  `BidiCharacterTest.txt` (91707 cases, including auto) pass. ui-demo gzip
+  69.34 kB (limit 69.4 kB). Ledger delta 0.
+
 ### 2026-12-05 — restore negative LSB layout after ui-demo size regression (#1525)
 
 - `packages/text/src/text-layout.ts` places glyph quads at `pen − leftBearing ·
