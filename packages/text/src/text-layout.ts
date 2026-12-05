@@ -84,6 +84,11 @@ import type {
   ShapingDirection,
 } from "./shaping-types.js";
 import type { GlyphAtlas, GlyphAtlasEntry } from "./glyph-atlas.js";
+import type {
+  TextLayout,
+  TextLayoutOptions,
+  TextQuad,
+} from "./text-layout-types.js";
 import {
   canBreakAfter,
   canBreakBefore,
@@ -98,167 +103,20 @@ import {
   scaledLeftBearing,
 } from "./text-layout-support.js";
 
+export type {
+  ParagraphBidiShape,
+  TextAlign,
+  TextLayout,
+  TextLayoutOptions,
+  TextQuad,
+} from "./text-layout-types.js";
+
 export {
   applyAlignment,
   paragraphBidiHook,
   registerDefaultParagraphBidi,
   scaledLeftBearing,
 };
-
-/**
- * One glyph's rectangle: where it goes, and what it samples.
- *
- * Positions are world units in the layout's own frame (baseline-left origin,
- * §7a Y-up); texture coordinates are the atlas cell, normalized 0…1. Corners
- * are given as a minimum/maximum pair rather than as four vertices because
- * every consumer — a quad builder, a sprite, an SVG rect — wants the rectangle,
- * and expanding it to vertices is one line at the point of use.
- */
-export interface TextQuad {
-  /** UTF-16 source index, present only when shaping was requested. */
-  readonly cluster?: number;
-  /** Left edge in world units. */
-  readonly x0: number;
-
-  /** **Bottom** edge in world units; below the baseline for a descender. */
-  readonly y0: number;
-
-  /** Right edge in world units. */
-  readonly x1: number;
-
-  /** **Top** edge in world units. */
-  readonly y1: number;
-
-  /** Left edge of the atlas cell, 0…1. */
-  readonly u0: number;
-
-  /** **Bottom** edge of the atlas cell, 0…1. */
-  readonly v0: number;
-
-  /** Right edge of the atlas cell, 0…1. */
-  readonly u1: number;
-
-  /** **Top** edge of the atlas cell, 0…1. */
-  readonly v1: number;
-}
-
-/**
- * §56's horizontal alignment, as this tier ships it (R-28, 2026-08-13).
- *
- * Named from the *reading* direction and not from the axis, so `"left"` is the
- * side the pen starts on. A bidirectional tier gives the same three names a
- * `"start"`/`"end"` pair beside them; it does not change what these mean.
- */
-export type TextAlign = "left" | "center" | "right";
-
-/** Optional UAX #9 paragraph hook (provided by `@fourjs/text` consumers importing `bidi.js`). */
-export type ParagraphBidiShape = (
-  engine: ShapingEngine,
-  query: ShapeQuery,
-) => readonly ShapedRun[];
-
-/** Arguments of {@link layoutText}. */
-export interface TextLayoutOptions {
-  shaper?: ShapingEngine;
-  fontId?: string;
-  /** Primary-first shaping fallback chain; `fontIds[0]` must match `fontId`. */
-  fontIds?: readonly string[];
-  script?: string;
-  language?: string;
-  direction?: ShapingDirection;
-  /**
-   * When `direction` is omitted, shaped layout calls this hook (or the
-   * registered default) instead of a single `shape` pass. With neither hook
-   * present the query is passed to `engine.shape` unchanged so engines that
-   * guess direction keep the same input they had on main. HarfBuzz callers
-   * import `shapeParagraphWithBidi` from `packages/text/src/bidi.js` (not
-   * re-exported on the main barrel, to keep bitmap-only bundles small).
-   */
-  paragraphBidi?: ParagraphBidiShape;
-  features?: Readonly<Record<string, number>>;
-  /**
-   * World units per line — the baseline-to-baseline distance of single-spaced
-   * lines, and the height of one glyph cell. Must be finite and positive. See
-   * the module header for why this is not an em size.
-   */
-  size: number;
-
-  /**
-   * Extra world units inserted **between** adjacent glyphs on a line; defaults
-   * to `0`. Negative values tighten.
-   *
-   * Between, not after: no spacing precedes the first glyph of a line or
-   * follows the last, so {@link TextLayout.width} stays the true extent of the
-   * text and centring it does not drift by half a spacing (decision, WP-3a.4 —
-   * CSS `letter-spacing` appends after every character instead, which is why
-   * centred CSS text with wide tracking looks a touch left of centre).
-   */
-  letterSpacing?: number;
-
-  /**
-   * How each line sits within {@link TextLayout.width} — §56's "horizontal
-   * alignment" (R-28, 2026-08-13). Defaults to `"left"`.
-   *
-   * ```ts
-   * layoutText("Motor\n42 C", atlas, { size: 0.5, align: "center" });
-   * // the short line is inset by (width − lineWidth) / 2
-   * ```
-   *
-   * The block's own origin does not move: alignment is *within* the text, so
-   * `x = 0` is still the left edge of the widest line, {@link TextLayout.width}
-   * is still the true extent, and a caller centring the whole block on a node
-   * subtracts `width / 2` exactly as before.
-   */
-  align?: TextAlign;
-
-  /**
-   * Maximum line width in world units. Omitted (or `Infinity`) leaves line
-   * ends at explicit `\n` only — bit-identical to the pre-wrapping walk.
-   * A finite positive measure wraps at UAX #14-lite opportunities
-   * (`line-break.ts`): breaking spaces, hyphen-minus, and CJK; a single
-   * unbreakable run wider than the measure overflows rather than being
-   * clipped.
-   */
-  wrapWidth?: number;
-}
-
-/** What {@link layoutText} produces. */
-export interface TextLayout {
-  /**
-   * One quad per **drawn** glyph, in reading order, line by line.
-   *
-   * Blank glyphs — the space, and anything else a font marks
-   * {@link BitmapGlyph.blank} — advance the pen but
-   * emit no quad: a fully transparent rectangle costs a draw call and a blend
-   * and contributes nothing. So `quads.length` is *not* the string's length, and
-   * a caller mapping quads back to characters must track that itself.
-   */
-  readonly quads: readonly TextQuad[];
-
-  /**
-   * Width of the widest line in world units — the advance/pen extent, not the
-   * ink bounding box — so {@link GlyphAtlas.leftBearing} does not change it.
-   * `0` for text with no glyphs.
-   */
-  readonly width: number;
-
-  /**
-   * Total height in world units — `lineCount · size`, measuring from the first
-   * line's cell top to the last line's cell bottom (the two are the same
-   * because a cell is exactly one `lineHeight` tall).
-   */
-  readonly height: number;
-
-  /**
-   * Number of lines: one more than the `\n` count, or `0` for the empty string.
-   *
-   * Zero rather than one for `""` so that an empty label has zero height and
-   * occupies no space in a layout — a caller that reserves a line for empty text
-   * wants `Math.max(1, lineCount)`, which is explicit at the point that wants it
-   * (decision, WP-3a.4).
-   */
-  readonly lineCount: number;
-}
 
 /**
  * A quad while {@link layoutText} is still deciding where it goes.

@@ -5,7 +5,7 @@
 
 import type { ShapeQuery, ShapingDirection } from "./shaping-types.js";
 import type { GlyphAtlas, GlyphAtlasEntry } from "./glyph-atlas.js";
-import type { TextLayout, TextLayoutOptions } from "./text-layout.js";
+import type { TextLayout, TextLayoutOptions } from "./text-layout-types.js";
 import {
   applyAlignment,
   paragraphBidiHook,

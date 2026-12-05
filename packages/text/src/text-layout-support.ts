@@ -2,7 +2,7 @@
  * Shared helpers for bitmap and shaped {@link layoutText} (no import cycle).
  */
 import type { GlyphAtlas } from "./glyph-atlas.js";
-import type { ParagraphBidiShape, TextAlign } from "./text-layout.js";
+import type { ParagraphBidiShape, TextAlign } from "./text-layout-types.js";
 
 let registeredParagraphBidi: ParagraphBidiShape | undefined;
 

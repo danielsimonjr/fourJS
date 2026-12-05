@@ -18,8 +18,9 @@ specification; until then, entries are grouped by date under **Unreleased**.
   break tables are gone; `GraphemeBreakTest-15.1.0.txt` is the conformance check.
   `@fourjs/text/harfbuzz` minify gzip is 17401 B (main 16637 B; the previous
   table-backed build was 29157 B). Remaining +764 B is the fallback feature
-  (coverage segmentation, NSM table, per-font atlas lookup). ui-demo is 68976 B
-  gzip against 69400.
+  (coverage segmentation, NSM table, per-font atlas lookup). ui-demo is 68973 B
+  gzip against 69400. Layout types live in `text-layout-types.ts` so shaped
+  layout can import them without a type-only cycle.
 
 ### 2026-12-05 — #1411b font fallback closer fixes (PR #1532)
 

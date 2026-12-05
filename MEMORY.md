@@ -13,9 +13,11 @@ readable; never delete the pointer itself.
 - 2026-12-05 — **#1411b closer (PR #1532):** `layoutText` statically reaches
   shaped layout so any public `ShapingEngine` works from `@fourjs/text`.
   Grapheme clustering is `Intl.Segmenter` only (`FourError` if missing).
-  NSM table generated from `bidi-classes.ts`. ui-demo budget stays 69.4 kB.
-  (Supersedes the same-day entry that required `@fourjs/text/shaped-layout`
-  for custom engines and shipped UAX #29 fallback tables.)
+  NSM table generated from `bidi-classes.ts`. Layout types live in
+  `text-layout-types.ts` so `typeOnlyCircularDeps` stays 21. ui-demo budget
+  stays 69.4 kB. (Supersedes the same-day entry that required
+  `@fourjs/text/shaped-layout` for custom engines and shipped UAX #29
+  fallback tables.)
 - 2026-12-05 — **#1411b closer (PR #1532):** IdentityShapingEngine constructs
   register shaped `layoutText` so `@fourjs/text` identity usage stays
   one-import. Custom engines need `@fourjs/text/shaped-layout` or
