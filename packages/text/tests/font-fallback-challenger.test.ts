@@ -64,12 +64,7 @@ function cmapCodePoints(fontName: string): Set<number> {
   const covered = new Set<number>();
   for (let i = 0; i < font.glyphs.length; i += 1) {
     const glyph = font.glyphs.get(i);
-    const unicodes =
-      glyph.unicodes?.length > 0
-        ? glyph.unicodes
-        : glyph.unicode != null
-          ? [glyph.unicode]
-          : [];
+    const unicodes = glyph.unicodes ?? [];
     for (const code of unicodes) {
       if (code) covered.add(code);
     }
