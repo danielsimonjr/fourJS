@@ -215,6 +215,16 @@ steps`, samples at `startPos + rayDir * distTravelled`). That handles a
   forges the Writes cell with `2` and the Reads cell with `1`, both detected.
   Ledger delta **0**; bound stays **815 of 819**.
 
+- 2026-12-05 — **#1412b closer: inclusion predicate is the execute source of
+  truth.** r187 `Layers.test` is `(a & b) !== 0`, so content `0` never matches
+  a set mask. `RenderGraph.execute` always calls `effectPassIncludesContent`
+  (no `inputs.length === 0` bypass). A no-input pass with a mask sees content
+  `0` and skips; omit the mask for a procedural effect. Custom consumers of a
+  skipped producer skip. A skipped screen present (`target` null) copies the
+  last produced ancestor with `COPY_EFFECT` so the default buffer is this
+  frame, not last frame. Scene-pass union still uses `buildViewRenderList` and
+  is skipped when no enabled effect names an inclusion mask. Ledger **815 of
+  819**.
 - 2026-12-05 — **#1412b named layers → §70 post-processing inclusion (Closes
   #1412, ledger delta 0).** `EffectRenderPass.inclusionMask` is optional; when
   set, `RenderGraph.execute` ORs layer bits from drawables a scene input would

@@ -465,12 +465,13 @@ export interface EffectRenderPass {
   readonly rect?: EffectDestinationRect;
 
   /**
-   * §46 post-processing inclusion (§70): when set, the pass runs only if at least
-   * one drawable in the sampled scene content shares a layer bit with this
-   * mask. Omitted means the pass is not layer-gated and always runs — the
-   * pre–#1412b default. With declared `inputs`, the gate applies only when the
-   * union of scene drawables' layer bits is non-zero; passes without `inputs`
-   * are not gated by layer content.
+   * §46 post-processing inclusion (§70): when set, {@link RenderGraph.execute}
+   * runs the pass only when {@link effectPassIncludesContent} is true for the
+   * OR of drawable layer bits on declared `inputs` (r187 `Layers.test`:
+   * `(mask & content) !== 0`). Omitted means the pass is not layer-gated and
+   * always runs — the pre–#1412b default — including when `content` is `0`.
+   * A declared mask with no `inputs` (or empty content) never matches, because
+   * `(mask & 0) !== 0` is false; omit the mask for a procedural effect.
    *
    * This is not a view filter: {@link Viewport.layerMask} and
    * {@link OrthographicCamera.layers} gate which nodes reach a scene pass;
@@ -483,8 +484,9 @@ export interface EffectRenderPass {
 
 /**
  * The inclusion mask an {@link EffectRenderPass} applies when layer-gated, or
- * `undefined` when omitted (the pass always runs — use
- * {@link effectPassIncludesContent} for the execute predicate).
+ * `undefined` when omitted. Omitted is not mask `0` and not `ALL_LAYERS` —
+ * {@link effectPassIncludesContent} is the execute predicate (always true
+ * when the mask is omitted, including empty content).
  */
 export function effectPassInclusionMask(
   pass: EffectRenderPass,
@@ -495,6 +497,10 @@ export function effectPassInclusionMask(
 /**
  * Whether `pass` should run against scene content whose drawables occupied the
  * layer bits OR'd into `contentLayerMask` (§46, §70).
+ *
+ * Source of truth for {@link RenderGraph.execute}: omitted `inclusionMask`
+ * always returns true; a set mask is r187 `Layers.test` (`layersMatch`), so
+ * `contentLayerMask === 0` never includes.
  */
 export function effectPassIncludesContent(
   pass: EffectRenderPass,
