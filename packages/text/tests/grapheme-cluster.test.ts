@@ -37,16 +37,20 @@ function intlBounds(text: string): Array<[number, number]> {
  * no diffs is treated as exact; an unlisted version that differs fails with
  * the actual lines (they must be recorded here, never skipped).
  *
- * ICU 78.3: U+2701 ZWJ U+2701 is two clusters; Unicode 15.1.0 GraphemeBreakTest
- * expects one (GB11).
+ * ICU 78.2 (CI Node 22) and 78.3 (Bun): U+2701 ZWJ U+2701 is two clusters;
+ * Unicode 15.1.0 GraphemeBreakTest expects one (GB11).
  */
+const GB11_ZWJ_SCISSORS = Object.freeze([
+  { line: 1199, sample: "÷ 2701 × 200D × 2701 ÷" },
+]);
 const GRAPHEME_BREAK_TEST_ICU_DIFFS: Readonly<
   Record<
     string,
     ReadonlyArray<{ readonly line: number; readonly sample: string }>
   >
 > = Object.freeze({
-  "78.3": Object.freeze([{ line: 1199, sample: "÷ 2701 × 200D × 2701 ÷" }]),
+  "78.2": GB11_ZWJ_SCISSORS,
+  "78.3": GB11_ZWJ_SCISSORS,
 });
 
 function parseGraphemeBreakTestLine(

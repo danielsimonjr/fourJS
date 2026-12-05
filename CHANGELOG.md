@@ -20,7 +20,9 @@ specification; until then, entries are grouped by date under **Unreleased**.
   table-backed build was 29157 B). Remaining +764 B is the fallback feature
   (coverage segmentation, NSM table, per-font atlas lookup). ui-demo is 68973 B
   gzip against 69400. Layout types live in `text-layout-types.ts` so shaped
-  layout can import them without a type-only cycle.
+  layout can import them without a type-only cycle. ICU 78.2 (CI Node) and
+  78.3 (Bun) both differ from Unicode 15.1.0 GraphemeBreakTest line 1199
+  (`÷ 2701 × 200D × 2701 ÷`, GB11).
 
 ### 2026-12-05 — #1411b font fallback closer fixes (PR #1532)
 

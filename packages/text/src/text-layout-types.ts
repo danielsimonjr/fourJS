@@ -3,7 +3,6 @@
  * do not type-import `text-layout.ts`).
  */
 
-import type { GlyphAtlas } from "./glyph-atlas.js";
 import type {
   ShapeQuery,
   ShapedRun,
@@ -100,7 +99,8 @@ export interface TextLayout {
   readonly quads: readonly TextQuad[];
   /**
    * Width of the widest line in world units — the advance/pen extent, not the
-   * ink bounding box — so {@link GlyphAtlas.leftBearing} does not change it.
+   * ink bounding box — so {@link GlyphAtlas.leftBearing} does not change it
+   * (`GlyphAtlas` from `glyph-atlas.ts`).
    */
   readonly width: number;
   /**

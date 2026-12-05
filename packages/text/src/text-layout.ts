@@ -77,12 +77,6 @@
  * unchanged when wrapping is not asked for.
  */
 
-import type {
-  ShapeQuery,
-  ShapedRun,
-  ShapingEngine,
-  ShapingDirection,
-} from "./shaping-types.js";
 import type { GlyphAtlas, GlyphAtlasEntry } from "./glyph-atlas.js";
 import type {
   TextLayout,
