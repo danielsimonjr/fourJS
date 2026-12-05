@@ -17,6 +17,9 @@ specification; until then, entries are grouped by date under **Unreleased**.
   `glyphsByFontId`; layout falls back to `glyphsById` for primary when per-font
   maps omit the sole font.
 - HarfBuzz `paths()` and `#fontRecord` use each glyph's `fontId`.
+- Shaped `layoutText` moved to `text-layout-shaped.ts`, registered by
+  `@fourjs/text/harfbuzz` and `@fourjs/text/shaped-layout` so bitmap-only apps
+  stay under the ui-demo size budget.
 
 ### 2026-12-05 — challenger tests for multi-font fallback (#1411b, PR #1532)
 
