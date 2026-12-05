@@ -105,6 +105,11 @@ export interface OutlineOracle {
     readonly maxX: number;
     readonly maxY: number;
   };
+  readonly stats: {
+    distanceQueries: number;
+    distanceSegmentVisits: number;
+    bruteQueries: number;
+  };
   /** Signed distance in cell texel space — same result as `trueDistance`. */
   signedDistance(px: number, py: number): number;
   /** Exact coverage of a cell-space axis-aligned square. */

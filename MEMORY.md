@@ -10,20 +10,16 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
-- 2026-12-05 — **#1528 OpenType MSDF browser fixture:** Profiling on the `B`
-  fixture (~8.7k oracle segments at `CURVE_SUBDIVISIONS` 512): naïve per-pixel
-  `outlineCoverage` plus `trueDistance` in Node was ~3–5 min per Playwright
-  project; atlas `Array.from` transfer is minor (~1 s). Fix:
-  `createOutlineOracle` in `opentype-sdf-expected.mjs` (exact outside-grid
-  winding/brute boundary distance; in-grid ring culling with bbox clamp offset).
-  Keep the full uploaded atlas plus every main browser per-texel gate on
-  `probe.atlasData`; use the oracle only for the 96×96×4 pixel integrals.
-  Node `opentype-sdf-fixture-oracle.test.mjs` checks grid equivalence only.
-  `createOpenTypeMsdfAtlas` post-processes the packed atlas with per-glyph clamp
-  extrapolation (restoring other slots; single-glyph atlases keep the fallback
-  slot extrapolated for full-atlas vs cell-local bilinear parity). Local
-  Playwright about 48 s/project (SwiftShader); still above the 30 s goal. Do not
-  weaken gates or raise the 20-minute Browser job timeout to mask cost.
+- 2026-12-05 — **#1528 OpenType MSDF closer:** The first `createOutlineOracle`
+  never early-exited in-grid (`minOutside` started at 0) and then brute-forced
+  unseen segments, so it was slower than naïve (1637 ms vs 592 ms on the `B`
+  cell, 8725 segments, 44×87). Fix: insert every segment AABB into the grid
+  (clamped to the cell so out-of-box ink still sits on the border), start
+  rings at the nearest cell, initialize the next-ring lower bound at Infinity,
+  drop the unseen-segment pass. Vitest 30 s raise removed. Packed atlas output
+  is unchanged vs #1521 — clamp-margin extrapolation was a test fudge for
+  cell-cropped bilinear, not a generator bug. Probe transfers `Uint8Array`
+  atlas/pixels. Do not raise the 20-minute Browser job timeout.
 
 - 2026-12-04 — **#1410b closer (PR #1521):** Flattening slack is chord sagitta.
   Quadratic: `||Δ||/(4n²)`. Cubic: `max||B''||/(8n²)`. Fixture CFF `C` at 32

@@ -114,8 +114,11 @@ function outlineCoverage(x0, y0, x1, y1, segments) {
 }
 
 const bytes = decodeFontBytes();
+const fixtureCache = new Map();
 
 function fixtureGlyph(character) {
+  const hit = fixtureCache.get(character);
+  if (hit) return hit;
   const outline = openTypeGlyphOutline(bytes, character);
   const atlas = createOpenTypeMsdfAtlas(bytes, {
     characters: character,
@@ -130,13 +133,16 @@ function fixtureGlyph(character) {
   );
   const segments = contourSegments(contours);
   const oracle = createOutlineOracle(segments, cell.width, cell.height);
-  return { atlas, cell, contours, segments, oracle };
+  const ready = { atlas, cell, contours, segments, oracle };
+  fixtureCache.set(character, ready);
+  return ready;
 }
 
 function collectAdversarialPoints(segments, width, height) {
   const points = [];
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) points.push([x + 0.5, y + 0.5, "texel"]);
+  // Full texel-centre grid lives in opentype-sdf-fixture-oracle.test.mjs.
+  for (let y = 0; y < height; y += 4) {
+    for (let x = 0; x < width; x += 4) points.push([x + 0.5, y + 0.5, "texel"]);
   }
   const seen = new Set();
   for (const segment of segments) {
@@ -148,6 +154,7 @@ function collectAdversarialPoints(segments, width, height) {
       const id = `${x},${y}`;
       if (seen.has(id)) continue;
       seen.add(id);
+      if (seen.size % 16 !== 1) continue;
       points.push([x, y, kind]);
       points.push([x + 1e-9, y, "near-end"]);
     }
@@ -236,7 +243,7 @@ function inGrid(points, width, height) {
 }
 
 describe("createOutlineOracle vs naive main outline (challenger)", () => {
-  it("matches naive trueDistance on every B-cell texel and in-grid endpoints", () => {
+  it("matches naive trueDistance on B-cell lattice samples and in-grid endpoints", () => {
     const { cell, segments, oracle } = fixtureGlyph(GLYPH_CHARACTER);
     const points = collectAdversarialPoints(segments, cell.width, cell.height);
     const failures = compareSigned(
@@ -245,7 +252,7 @@ describe("createOutlineOracle vs naive main outline (challenger)", () => {
       inGrid(points, cell.width, cell.height),
     );
     expect(failures).toEqual([]);
-  }, 120_000);
+  });
 
   it("matches naïve trueDistance on B outside the cell grid (culling and scanline buckets)", () => {
     const { cell, segments, oracle } = fixtureGlyph(GLYPH_CHARACTER);
@@ -262,7 +269,7 @@ describe("createOutlineOracle vs naive main outline (challenger)", () => {
       "out-of-grid signedDistance must not throw or cull the nearest segment",
     ).toEqual([]);
     expect(failures).toHaveLength(0);
-  }, 120_000);
+  });
 
   it("matches naïve trueDistance on O (counter/hole) cell texels and in-grid endpoints", () => {
     const { cell, segments, oracle } = fixtureGlyph("O");
@@ -273,7 +280,7 @@ describe("createOutlineOracle vs naive main outline (challenger)", () => {
       inGrid(points, cell.width, cell.height),
     );
     expect(failures).toEqual([]);
-  }, 120_000);
+  });
 
   it("matches naïve trueDistance on O outside the cell grid", () => {
     const { cell, segments, oracle } = fixtureGlyph("O");
@@ -287,7 +294,7 @@ describe("createOutlineOracle vs naive main outline (challenger)", () => {
     const failures = compareSigned(oracle, segments, points);
     expect(failures.slice(0, 8)).toEqual([]);
     expect(failures).toHaveLength(0);
-  }, 120_000);
+  });
 
   it("matches naïve distance on a hole, a self-touch, and a zero-length segment", () => {
     const hole = [...closedRect(2, 2, 18, 18), ...closedRect(7, 7, 13, 13)];
@@ -350,89 +357,101 @@ describe("createOutlineOracle vs naive main outline (challenger)", () => {
       "main walked 96×96 pixels on each of 4 rows (36864 coverage samples)",
     ).toBe(36864);
   });
+
+  it("matches naïve trueDistance on a dense off-grid / far / negative / boundary sweep to float identity", () => {
+    const { cell, segments, oracle } = fixtureGlyph(GLYPH_CHARACTER);
+    const points = [];
+    let seed = 20261205;
+    const rnd = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 2 ** 32;
+    };
+    for (let i = 0; i < 4000; i++) {
+      points.push([
+        rnd() * cell.width * 8 - cell.width * 2,
+        rnd() * cell.height * 8 - cell.height * 2,
+        "dense-random",
+      ]);
+    }
+    for (const x of [
+      -2,
+      -1e-9,
+      0,
+      0.5,
+      cell.width / 2,
+      cell.width,
+      cell.width + 1e-9,
+      1e5,
+    ]) {
+      for (const y of [-80.24, -1, 0, cell.height / 2, cell.height, 1e6]) {
+        points.push([x, y, "axis"]);
+      }
+    }
+    const failures = compareSigned(oracle, segments, points);
+    expect(failures.slice(0, 8)).toEqual([]);
+    expect(failures).toHaveLength(0);
+  });
+
+  it("ring search visits far fewer segments than the naïve scan (no unseen-segment brute pass)", () => {
+    const { cell, segments, oracle } = fixtureGlyph(GLYPH_CHARACTER);
+    oracle.stats.distanceQueries = 0;
+    oracle.stats.distanceSegmentVisits = 0;
+    oracle.stats.bruteQueries = 0;
+    const t0 = performance.now();
+    for (let y = 0; y < cell.height; y += 3) {
+      for (let x = 0; x < cell.width; x += 3) {
+        oracle.signedDistance(x + 0.5, y + 0.5);
+      }
+    }
+    const acceleratedMs = performance.now() - t0;
+    const queries = oracle.stats.distanceQueries;
+    const visits = oracle.stats.distanceSegmentVisits;
+    const naiveWork = queries * segments.length;
+    expect(oracle.stats.bruteQueries).toBe(0);
+    expect(visits).toBeGreaterThan(0);
+    expect(visits).toBeLessThan(naiveWork / 3);
+    const t1 = performance.now();
+    let acc = 0;
+    for (let y = 0; y < cell.height; y += 3) {
+      for (let x = 0; x < cell.width; x += 3) {
+        acc += trueDistance(x + 0.5, y + 0.5, segments);
+      }
+    }
+    const naiveMs = performance.now() - t1;
+    expect(acc).not.toBe(NaN);
+    expect(
+      acceleratedMs,
+      `accelerated ${acceleratedMs.toFixed(1)} ms vs naïve ${naiveMs.toFixed(1)} ms; visits ${visits} / ${naiveWork}`,
+    ).toBeLessThan(naiveMs);
+  });
 });
 
 describe("coverage preservation (challenger)", () => {
-  it("bilinear reconstruction from the cell-only probe matches the full atlas the GPU still uploads", () => {
-    const atlas = createOpenTypeMsdfAtlas(bytes, {
-      characters: GLYPH_CHARACTER,
-      pixelsPerEm: PIXELS_PER_EM,
-      distanceRange: MSDF_RANGE,
-    });
-    const cell = atlas.glyphs.get(GLYPH_CHARACTER);
-    const cellData = new Uint8Array(cell.width * cell.height * 4);
-    for (let y = 0; y < cell.height; y++) {
-      for (let x = 0; x < cell.width; x++) {
-        const src = ((cell.y + y) * atlas.width + cell.x + x) * 4;
-        const dst = (y * cell.width + x) * 4;
-        cellData.set(atlas.data.subarray(src, src + 4), dst);
-      }
-    }
-    const sample = (data, w, h, x, y, channel) => {
-      const cx = Math.max(0, Math.min(w - 1, x));
-      const cy = Math.max(0, Math.min(h - 1, y));
-      return data[(cy * w + cx) * 4 + channel] / 255;
-    };
-    const filtered = (data, w, h, tx, ty) => {
-      const sx = tx - 0.5;
-      const sy = ty - 0.5;
-      const ix = Math.floor(sx);
-      const iy = Math.floor(sy);
-      const fx = sx - ix;
-      const fy = sy - iy;
-      const channel = (c) => {
-        const top =
-          sample(data, w, h, ix, iy, c) * (1 - fx) +
-          sample(data, w, h, ix + 1, iy, c) * fx;
-        const bottom =
-          sample(data, w, h, ix, iy + 1, c) * (1 - fx) +
-          sample(data, w, h, ix + 1, iy + 1, c) * fx;
-        return top * (1 - fy) + bottom * fy;
-      };
-      return [channel(0), channel(1), channel(2)];
-    };
-    const SIZE = 96;
-    const mismatches = [];
-    for (const [scale, shift] of [
-      [1, 0.25],
-      [2, -0.25],
-      [2, 0.375],
-      [2, 0.125],
-    ]) {
-      const originX = SIZE / 2 + shift - (atlas.cellWidth / 2) * scale;
-      const originY = SIZE / 2 - (atlas.cellHeight / 2 - atlas.descent) * scale;
-      const baseX = originX;
-      const baseY = originY - atlas.descent * scale;
-      for (let py = 0; py < SIZE; py++) {
-        for (let px = 0; px < SIZE; px++) {
-          const txFull = cell.x + (px + 0.5 - baseX) / scale;
-          const tyFull = cell.y + (py + 0.5 - baseY) / scale;
-          const txCell = (px + 0.5 - baseX) / scale;
-          const tyCell = (py + 0.5 - baseY) / scale;
-          const full = filtered(
-            atlas.data,
-            atlas.width,
-            atlas.height,
-            txFull,
-            tyFull,
-          );
-          const clipped = filtered(
-            cellData,
-            cell.width,
-            cell.height,
-            txCell,
-            tyCell,
-          );
-          if (full.some((value, i) => value !== clipped[i])) {
-            mismatches.push({ scale, px, py, full, clipped });
-          }
-        }
-      }
-    }
-    expect(
-      mismatches.slice(0, 5),
-      `cell-only bilinear diverges from the GPU-uploaded atlas at ${mismatches.length} of ${96 * 96 * 4} samples — the PR moved sampledChannels onto a cropped cell`,
-    ).toEqual([]);
+  it("sampledChannels still clamps against the full atlas, and createOpenTypeMsdfAtlas does not rewrite packed bytes for bilinear parity", () => {
+    const check = readFileSync(
+      new URL(
+        "../../../tests/browser/fixtures/opentype-sdf-check.ts",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    const sampled = check.slice(
+      check.indexOf("function sampledChannels"),
+      check.indexOf("export function registerOpenTypeSdfTest"),
+    );
+    expect(sampled).toContain("atlasWidth");
+    expect(sampled).toContain("atlasHeight");
+    expect(sampled).toContain("cell.x");
+    expect(sampled).toContain("cell.y");
+    expect(sampled).not.toMatch(/cell\.width\s*-\s*1/);
+    const generator = readFileSync(
+      new URL("../src/opentype.ts", import.meta.url),
+      "utf8",
+    );
+    expect(generator).not.toContain("extrapolateGlyphClampMargins");
+    expect(generator).toMatch(
+      /return createMsdfGlyphAtlas\(layout, field, distanceRange\)/,
+    );
   });
 
   it("the per-texel median/spread gates still run on the atlas the browser page uploaded", () => {

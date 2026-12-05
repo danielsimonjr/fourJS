@@ -20,12 +20,12 @@ interface OpenTypeSdfRow {
   opacity: number;
   shift: number;
   clearAlpha: number;
-  pixels: number[];
+  pixels: number[] | Uint8Array;
 }
 
 interface OpenTypeSdfProbe {
   /** Encoded RGBA8 atlas bytes the page uploaded. */
-  atlasData: number[];
+  atlasData: number[] | Uint8Array;
   atlasWidth: number;
   atlasHeight: number;
   distanceRange: number;

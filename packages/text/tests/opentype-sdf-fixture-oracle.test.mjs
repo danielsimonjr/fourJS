@@ -40,7 +40,7 @@ describe("OpenType MSDF fixture CPU oracle", () => {
         );
       }
     }
-  }, 30_000);
+  });
 
   it("uses the same embedded font bytes as the browser page", () => {
     const disk = readFileSync(
