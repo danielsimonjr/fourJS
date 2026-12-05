@@ -92,15 +92,18 @@ import { CanvasTexture } from "./raster.js";
  */
 
 import { DEV, EventEmitter, FourError, devWarnOnce } from "@fourjs/core";
-import type { Node, Viewport } from "@fourjs/scene";
+import { Frustum, Matrix4 } from "@fourjs/math";
+import { ALL_LAYERS, type Node, type Viewport } from "@fourjs/scene";
 
 import {
+  effectPassIncludesContent,
   supportsScreenEffects,
   validateEffectRenderPass,
   type EffectRenderPass,
   type ScreenEffectRenderer,
 } from "./effect-pass.js";
 import { buildRenderList, type RenderItem } from "./render-list.js";
+import { buildViewRenderList } from "./view-list.js";
 import { isRenderTargetTexture, type RenderTarget } from "./render-target.js";
 import { renderTargetByteLength } from "./render-target-bytes.js";
 import type { RenderInterpolation, Renderer } from "./renderer.js";
@@ -443,6 +446,69 @@ function additionalTargets(pass: RenderPass): readonly RenderTarget[] {
 }
 
 /** True for the escape-hatch form; narrows the union. */
+/** Scratch lists for {@link unionScenePassContentLayers}; single-threaded execute. */
+const sceneLayerFrameScratch: RenderItem[] = [];
+const sceneLayerViewScratch: RenderItem[] = [];
+const sceneLayerViewProjection = new Matrix4();
+const sceneLayerFrustum = new Frustum();
+
+/** OR of every {@link RenderItem.layers} a scene pass would draw (§46, §64). */
+function unionScenePassContentLayers(
+  root: Node,
+  views: readonly Viewport[],
+): number {
+  buildRenderList(root, sceneLayerFrameScratch, ALL_LAYERS);
+  let union = 0;
+  for (const view of views) {
+    if (view.cullingFrustum === undefined) {
+      const camera = view.camera;
+      camera.updateViewMatrix();
+      camera.updateProjectionMatrix();
+      sceneLayerViewProjection
+        .copy(camera.projectionMatrix)
+        .multiply(camera.viewMatrix);
+      sceneLayerFrustum.setFromViewProjection(sceneLayerViewProjection);
+    }
+    buildViewRenderList(sceneLayerFrameScratch, view, sceneLayerViewScratch, {
+      frustum: (view.cullingFrustum ?? sceneLayerFrustum) as Frustum,
+    });
+    for (let i = 0; i < sceneLayerViewScratch.length; i += 1) {
+      union |= sceneLayerViewScratch[i].layers;
+    }
+    sceneLayerViewScratch.length = 0;
+  }
+  sceneLayerFrameScratch.length = 0;
+  return union >>> 0;
+}
+
+/** Content-layer union inherited from a pass's declared `inputs`. */
+function resolvePassContentLayers(
+  entry: { readonly name: string; readonly inputs: readonly string[] },
+  contentLayersByPass: ReadonlyMap<string, number>,
+): number {
+  let union = 0;
+  for (const input of entry.inputs) {
+    const mask = contentLayersByPass.get(input);
+    if (mask !== undefined) {
+      union |= mask;
+    }
+  }
+  return union >>> 0;
+}
+
+/** False when an `inputs` entry did not write its target this frame (§70). */
+function inputsProducedOutput(
+  inputs: readonly string[],
+  produced: ReadonlyMap<string, boolean>,
+): boolean {
+  for (const input of inputs) {
+    if (produced.get(input) === false) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function isCustomPass(pass: RenderPass): pass is CustomRenderPass {
   return pass.kind === "custom";
 }
@@ -569,6 +635,12 @@ export class RenderGraph {
   #fallbackPool: RenderTargetPool | null = null;
 
   #lastViewSize: { width: number; height: number } | undefined;
+
+  /** Reused each {@link RenderGraph.execute}; never replaced (§7b). */
+  readonly #contentLayersByPass = new Map<string, number>();
+
+  /** Whether a pass wrote its declared output this frame (§70 inclusion skip). */
+  readonly #passProducedOutput = new Map<string, boolean>();
 
   /**
    * The passes, in execution order (§63). A live view of the graph's own array
@@ -812,6 +884,10 @@ export class RenderGraph {
       : null;
     let executed = 0;
     const passes = this.#passes;
+    const contentLayersByPass = this.#contentLayersByPass;
+    const passProducedOutput = this.#passProducedOutput;
+    contentLayersByPass.clear();
+    passProducedOutput.clear();
     for (let index = 0; index < passes.length; index += 1) {
       const entry = passes[index];
       if (!entry.enabled) {
@@ -829,6 +905,8 @@ export class RenderGraph {
           interpolation,
           target: slot,
         });
+        passProducedOutput.set(entry.name, true);
+        executed += 1;
       } else if (isEffectPass(pass)) {
         if (!supportsScreenEffects(renderer)) {
           throw new FourError(
@@ -854,12 +932,28 @@ export class RenderGraph {
           const descriptor = plan.effectDescriptors[index] ?? { ...pass };
           descriptor.effect = pass.effect;
           descriptor.rect = pass.rect;
+          descriptor.inclusionMask = pass.inclusionMask;
           descriptor.source = source;
           descriptor.target = slot ?? pass.target;
           resolved = descriptor;
         }
-        if (entry.drawEffect) entry.drawEffect(renderer, resolved);
-        else renderer.renderEffect(resolved);
+        const contentLayers = resolvePassContentLayers(
+          entry,
+          contentLayersByPass,
+        );
+        contentLayersByPass.set(entry.name, contentLayers);
+        const run =
+          inputsProducedOutput(entry.inputs, passProducedOutput) &&
+          (entry.inputs.length === 0 ||
+            effectPassIncludesContent(resolved, contentLayers));
+        if (run) {
+          if (entry.drawEffect) entry.drawEffect(renderer, resolved);
+          else renderer.renderEffect(resolved);
+          passProducedOutput.set(entry.name, true);
+          executed += 1;
+        } else {
+          passProducedOutput.set(entry.name, false);
+        }
       } else {
         renderer.render(
           pass.root,
@@ -867,8 +961,13 @@ export class RenderGraph {
           interpolation,
           slot ?? pass.target ?? null,
         );
+        contentLayersByPass.set(
+          entry.name,
+          unionScenePassContentLayers(pass.root, pass.views),
+        );
+        passProducedOutput.set(entry.name, true);
+        executed += 1;
       }
-      executed += 1;
     }
     this.#events?.emit("afterRenderPipeline", renderer);
     return executed;
