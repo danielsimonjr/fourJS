@@ -1,5 +1,0 @@
----
-"@fourjs/render": patch
----
-
-Add `createHemisphereAmbientOcclusionPass`, the fourJS port of r187 `SSAOShader`: a constant view-space hemisphere kernel reoriented by the fragment's tangent frame, each sample projected back to the screen and counted when its linear-depth gap falls inside `(minDistance, maxDistance)`, written as the module's `vec4(vec3(1 - occlusion), 1)` visibility buffer. `createPoissonDenoisePass` gains an optional red-channel `depthTexture` and accepts a render-target texture for `noise`. Compare both modules per uniform against r187 on WebGL 2 and WebGPU over the shared #1409e scene-input harness (#1409e-4, Part of #1409): four `SSAOShader` rows (`kernelRadius`, `minDistance`) and four `PoissonDenoiseShader` rows (`lumaPhi`, `depthPhi`), against a renderer-free CPU oracle that transcribes both pinned shader sources. SSAO is bit-exact between the engines at every gate and over the whole frame on both projects; Poisson rows sit inside one half-float write unit. Clear-depth fragments discard on both engines (`ShaderGraph.coverage` matches r187's `discard`), so the destination survives. Ledger delta 0 — crediting is #1409e-9's.
