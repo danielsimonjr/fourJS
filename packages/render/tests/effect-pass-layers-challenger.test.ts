@@ -226,7 +226,7 @@ describe("challenger — r187 Layers bit semantics", () => {
       views: [view()],
       target: world,
     });
-    graph.addPass("present", effectPass(world, NO_LAYERS), {
+    graph.addPass("present", effectPass(world, NO_LAYERS, target()), {
       inputs: ["world"],
     });
     expect(graph.execute(renderer)).toBe(1);
@@ -256,14 +256,36 @@ describe("challenger — r187 Layers bit semantics", () => {
     expect(effectPassIncludesContent(effectPass(source, enableAll), 1)).toBe(
       true,
     );
+    expect(effectPassIncludesContent(effectPass(source, enableAll), 0)).toBe(
+      false,
+    );
     expect(() =>
       validateEffectRenderPass(effectPass(source, enableAll)),
     ).not.toThrow();
+    const world = target();
     const graph = new RenderGraph();
-    graph.addPass("present", effectPass(source, enableAll));
+    graph.addPass("world", {
+      root: sceneOnLayers(DEFAULT_LAYER_NAME),
+      views: [view()],
+      target: world,
+    });
+    graph.addPass("present", effectPass(world, enableAll), {
+      inputs: ["world"],
+    });
     const renderer = new NullRenderer();
-    expect(graph.execute(renderer)).toBe(1);
+    expect(graph.execute(renderer)).toBe(2);
     expect(renderer.renderEffectCount).toBe(1);
+  });
+
+  it("does not run a no-input pass that declared a mask (content union is 0)", () => {
+    const source = target();
+    const pass = effectPass(source, 1 | 0);
+    expect(effectPassIncludesContent(pass, 0)).toBe(false);
+    const graph = new RenderGraph();
+    graph.addPass("present", pass);
+    const renderer = new NullRenderer();
+    expect(graph.execute(renderer)).toBe(0);
+    expect(renderer.renderEffectCount).toBe(0);
   });
 
   it("accepts signed 1<<31 (r187 enable(31)) as a well-formed inclusion mask", () => {
@@ -306,9 +328,13 @@ describe("challenger — content bit collection", () => {
     const renderer = new NullRenderer();
     const graph = new RenderGraph();
     graph.addPass("world", { root: scene, views: [view()], target: source });
-    graph.addPass("present", effectPass(source, layerMask("group-only")), {
-      inputs: ["world"],
-    });
+    graph.addPass(
+      "present",
+      effectPass(source, layerMask("group-only"), target()),
+      {
+        inputs: ["world"],
+      },
+    );
     expect(graph.execute(renderer)).toBe(1);
     expect(renderer.renderEffectCount).toBe(0);
 
@@ -335,7 +361,7 @@ describe("challenger — content bit collection", () => {
     const renderer = new NullRenderer();
     const graph = new RenderGraph();
     graph.addPass("world", { root: scene, views: [view()], target: source });
-    graph.addPass("present", effectPass(source, layerMask("beta")), {
+    graph.addPass("present", effectPass(source, layerMask("beta"), target()), {
       inputs: ["world"],
     });
     expect(graph.execute(renderer)).toBe(1);
@@ -384,9 +410,13 @@ describe("challenger — content bit collection", () => {
     const renderer = new NullRenderer();
     const graph = new RenderGraph();
     graph.addPass("world", { root: scene, views: [view()], target: source });
-    graph.addPass("present", effectPass(source, layerMask("hidden-layer")), {
-      inputs: ["world"],
-    });
+    graph.addPass(
+      "present",
+      effectPass(source, layerMask("hidden-layer"), target()),
+      {
+        inputs: ["world"],
+      },
+    );
     expect(graph.execute(renderer)).toBe(1);
     expect(renderer.renderEffectCount).toBe(0);
   });
@@ -424,9 +454,13 @@ describe("challenger — content bit collection", () => {
       views: [view(camera)],
       target: source,
     });
-    graph.addPass("present", effectPass(source, layerMask("offscreen")), {
-      inputs: ["world"],
-    });
+    graph.addPass(
+      "present",
+      effectPass(source, layerMask("offscreen"), target()),
+      {
+        inputs: ["world"],
+      },
+    );
     expect(graph.execute(renderer)).toBe(1);
     expect(renderer.renderEffectCount).toBe(0);
   });
@@ -456,13 +490,87 @@ describe("challenger — skipping a pass must not leak a previous-frame target",
     mesh.layers = layerMask(DEFAULT_LAYER_NAME);
     renderer.renderEffectCount = 0;
     const executed = graph.execute(renderer);
-    const bloomRan = renderer.renderEffectCount >= 2;
-    const presentSkipped = renderer.renderEffectCount === 0;
-    expect(
-      bloomRan || presentSkipped,
-      "skipping bloom while still running present reuses last frame's bloom target",
-    ).toBe(true);
-    expect(executed).toBeGreaterThan(0);
+    expect(renderer.renderEffectCount).toBe(1);
+    expect(renderer.lastEffectPass?.source).toBe(world.colorTexture);
+    expect(renderer.lastEffectPass?.effect.kind).toBe("copy");
+    expect(executed).toBe(2);
+  });
+
+  it("skips a length-3 chain after the first gated effect is skipped", () => {
+    defineLayer("fx");
+    const world = target();
+    const a = target();
+    const b = target();
+    const renderer = new NullRenderer();
+    const graph = new RenderGraph();
+    graph.addPass("world", {
+      root: sceneOnLayers(DEFAULT_LAYER_NAME),
+      views: [view()],
+      target: world,
+    });
+    graph.addPass("a", effectPass(world, layerMask("fx"), a), {
+      inputs: ["world"],
+    });
+    graph.addPass("b", effectPass(a, undefined, b), { inputs: ["a"] });
+    graph.addPass("present", effectPass(b, undefined), { inputs: ["b"] });
+    expect(graph.execute(renderer)).toBe(2);
+    expect(renderer.renderEffectCount).toBe(1);
+    expect(renderer.lastEffectPass?.source).toBe(world.colorTexture);
+  });
+
+  it("skips a diamond composite when one arm did not produce", () => {
+    defineLayer("bloom");
+    const world = target();
+    const bloomOut = target();
+    const copyOut = target();
+    const renderer = new NullRenderer();
+    const graph = new RenderGraph();
+    graph.addPass("world", {
+      root: sceneOnLayers(DEFAULT_LAYER_NAME),
+      views: [view()],
+      target: world,
+    });
+    graph.addPass("bloom", effectPass(world, layerMask("bloom"), bloomOut), {
+      inputs: ["world"],
+    });
+    graph.addPass("copy", effectPass(world, undefined, copyOut), {
+      inputs: ["world"],
+    });
+    graph.addPass("composite", effectPass(bloomOut, undefined, target()), {
+      inputs: ["bloom", "copy"],
+    });
+    expect(graph.execute(renderer)).toBe(2);
+    expect(renderer.renderEffectCount).toBe(1);
+  });
+
+  it("skips a custom consumer of a skipped effect", () => {
+    defineLayer("fx");
+    const world = target();
+    const fxOut = target();
+    let customRan = 0;
+    const renderer = new NullRenderer();
+    const graph = new RenderGraph();
+    graph.addPass("world", {
+      root: sceneOnLayers(DEFAULT_LAYER_NAME),
+      views: [view()],
+      target: world,
+    });
+    graph.addPass("fx", effectPass(world, layerMask("fx"), fxOut), {
+      inputs: ["world"],
+    });
+    graph.addPass(
+      "custom",
+      {
+        kind: "custom",
+        target: target(),
+        execute: () => {
+          customRan += 1;
+        },
+      },
+      { inputs: ["fx"] },
+    );
+    expect(graph.execute(renderer)).toBe(1);
+    expect(customRan).toBe(0);
   });
 
   it("keeps graph order: world still renders when a later gated effect is skipped", () => {
@@ -478,9 +586,142 @@ describe("challenger — skipping a pass must not leak a previous-frame target",
     graph.addPass("present", effectPass(source, layerMask("fx")), {
       inputs: ["world"],
     });
-    expect(graph.execute(renderer)).toBe(1);
+    expect(graph.execute(renderer)).toBe(2);
     expect(renderer.renderCount).toBe(1);
-    expect(renderer.renderEffectCount).toBe(0);
+    expect(renderer.renderEffectCount).toBe(1);
+    expect(renderer.lastEffectPass?.source).toBe(source.colorTexture);
+    expect(renderer.lastEffectPass?.effect.kind).toBe("copy");
+  });
+});
+
+describe("challenger — frustum union matches the scene pass views", () => {
+  it("ORs drawables visible in any view of a multi-view scene pass", () => {
+    defineLayer("left-only");
+    const mesh = meshOn("left-only");
+    mesh.transform.position.set(-8, 0, 0);
+    mesh.frustumCulled = true;
+    const scene = new Scene();
+    scene.add(mesh);
+    resolveWorldTransforms(scene);
+    const left = new OrthographicCamera({
+      left: -12,
+      right: -4,
+      bottom: -4,
+      top: 4,
+    });
+    left.transform.position.set(-8, 0, 10);
+    left.updateProjectionMatrix();
+    left.updateViewMatrix();
+    const right = new OrthographicCamera({
+      left: -4,
+      right: 4,
+      bottom: -4,
+      top: 4,
+    });
+    right.transform.position.set(0, 0, 10);
+    right.updateProjectionMatrix();
+    right.updateViewMatrix();
+    const source = target();
+    const renderer = new NullRenderer();
+    const graph = new RenderGraph();
+    graph.addPass("world", {
+      root: scene,
+      views: [view(left), view(right)],
+      target: source,
+    });
+    graph.addPass("present", effectPass(source, layerMask("left-only")), {
+      inputs: ["world"],
+    });
+    expect(graph.execute(renderer)).toBe(2);
+    expect(renderer.renderEffectCount).toBe(1);
+  });
+
+  it("recomputes the union after the camera moves a drawable into the frustum", () => {
+    defineLayer("offscreen");
+    const mesh = meshOn("offscreen");
+    mesh.transform.position.set(100, 0, 0);
+    mesh.frustumCulled = true;
+    const scene = new Scene();
+    scene.add(mesh);
+    resolveWorldTransforms(scene);
+    const camera = new OrthographicCamera({
+      left: -4,
+      right: 4,
+      bottom: -4,
+      top: 4,
+    });
+    camera.transform.position.set(0, 0, 10);
+    camera.updateProjectionMatrix();
+    camera.updateViewMatrix();
+    const source = target();
+    const renderer = new NullRenderer();
+    const graph = new RenderGraph();
+    graph.addPass("world", {
+      root: scene,
+      views: [view(camera)],
+      target: source,
+    });
+    graph.addPass("present", effectPass(source, layerMask("offscreen")), {
+      inputs: ["world"],
+    });
+    expect(graph.execute(renderer)).toBe(2);
+    expect(renderer.renderEffectCount).toBe(1);
+    expect(renderer.lastEffectPass?.source).toBe(source.colorTexture);
+    camera.transform.position.set(100, 0, 10);
+    camera.updateViewMatrix();
+    resolveWorldTransforms(scene);
+    renderer.renderEffectCount = 0;
+    expect(graph.execute(renderer)).toBe(2);
+    expect(renderer.renderEffectCount).toBe(1);
+    expect(renderer.lastEffectPass?.effect.kind).not.toBeUndefined();
+  });
+});
+
+describe("challenger — malformed inclusion masks", () => {
+  it("refuses non-integers, NaN, strings, and out-of-range values with INVALID_SCENE_GRAPH", () => {
+    const source = target();
+    const bad = [
+      Number.NaN,
+      1.5,
+      Number.POSITIVE_INFINITY,
+      0x1ffffffff,
+      -2147483649,
+    ];
+    for (const mask of bad) {
+      try {
+        validateEffectRenderPass(effectPass(source, mask));
+        expect.unreachable(`expected FourError for ${String(mask)}`);
+      } catch (error) {
+        expect(error).toBeInstanceOf(FourError);
+        expect((error as FourError).code).toBe("INVALID_SCENE_GRAPH");
+      }
+    }
+    const asString = effectPass(source, 1);
+    Object.assign(asString, { inclusionMask: "1" });
+    try {
+      validateEffectRenderPass(asString);
+      expect.unreachable("expected FourError for string mask");
+    } catch (error) {
+      expect((error as FourError).code).toBe("INVALID_SCENE_GRAPH");
+    }
+  });
+
+  it("treats signed -1, 1<<31 and unsigned 0xffffffff as well-formed masks", () => {
+    const source = target();
+    for (const mask of [-1, (1 << 31) | 0, 0xffffffff]) {
+      expect(() =>
+        validateEffectRenderPass(effectPass(source, mask)),
+      ).not.toThrow();
+      expect(effectPassIncludesContent(effectPass(source, mask), 1)).toBe(
+        (mask & 1) !== 0,
+      );
+    }
+    expect(effectPassIncludesContent(effectPass(source, -1), 1 << 31)).toBe(
+      true,
+    );
+    expect(
+      effectPassIncludesContent(effectPass(source, 0xffffffff), 1 << 31),
+    ).toBe(true);
   });
 });
 
@@ -503,6 +744,41 @@ describe("challenger — execute hot path allocation (§7b)", () => {
     );
     graph.execute(renderer);
 
+    const OriginalMap = globalThis.Map;
+    let constructed = 0;
+    class CountingMap<K, V> extends OriginalMap<K, V> {
+      constructor(entries?: Iterable<readonly [K, V]> | null) {
+        super(entries);
+        constructed += 1;
+      }
+    }
+    globalThis.Map = CountingMap;
+    try {
+      graph.execute(renderer);
+    } finally {
+      globalThis.Map = OriginalMap;
+    }
+    expect(constructed).toBe(0);
+  });
+
+  it("constructs no Map after a pass is removed and the graph is re-executed", () => {
+    const source = target();
+    const extra = target();
+    const renderer = new NullRenderer();
+    const graph = new RenderGraph();
+    graph.addPass("world", {
+      root: sceneOnLayers(DEFAULT_LAYER_NAME),
+      views: [view()],
+      target: source,
+    });
+    graph.addPass(
+      "present",
+      effectPass(source, layerMask(DEFAULT_LAYER_NAME)),
+      { inputs: ["world"] },
+    );
+    graph.addPass("later", effectPass(extra, undefined));
+    graph.execute(renderer);
+    expect(graph.removePass("later")).toBe(true);
     const OriginalMap = globalThis.Map;
     let constructed = 0;
     class CountingMap<K, V> extends OriginalMap<K, V> {

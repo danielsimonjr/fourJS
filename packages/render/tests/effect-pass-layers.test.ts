@@ -96,7 +96,10 @@ describe("EffectRenderPass inclusionMask (#1412b)", () => {
       views: [view(camera)],
       target: source,
     });
-    const included: RenderPass = effectPass(source, layerMask(layerA));
+    const included: RenderPass = {
+      ...effectPass(source, layerMask(layerA)),
+      target: target(),
+    };
     graph.addPass("present", included, { inputs: ["world"] });
 
     expect(graph.execute(renderer)).toBe(1);
@@ -134,7 +137,10 @@ describe("EffectRenderPass inclusionMask (#1412b)", () => {
     });
     graph.addPass(
       "present",
-      effectPass(source, layerMask(DEFAULT_LAYER_NAME)),
+      {
+        ...effectPass(source, layerMask(DEFAULT_LAYER_NAME)),
+        target: target(),
+      },
       {
         inputs: ["world"],
       },
