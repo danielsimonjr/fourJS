@@ -8,6 +8,13 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-05 — challenger tests for multi-font fallback (#1411b, PR #1532)
+
+- `packages/text/tests/font-fallback-challenger.test.ts`: cmap-ordered 3-font
+  HarfBuzz coverage, grapheme clustering vs NSM-only marks, production atlas
+  `glyphsByFontId`, bitmap-barrel bidi import, bidi+fallback layout, JSDoc, and
+  `paths()` font selection.
+
 ### 2026-12-05 — ordered multi-font shaping fallback (#1411b, Part of #1411)
 
 - `ShapeQuery.fontIds` (primary first) and optional per-glyph `fontId` on shaped

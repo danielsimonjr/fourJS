@@ -10,6 +10,19 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-05 — **#1411b challenger (PR #1532):** Failures in
+  `packages/text/tests/font-fallback-challenger.test.ts`: (b) Mc/ZWJ/emoji
+  modifier/RI graphemes split because `isCombiningMarkCodePoint` is NSM-only;
+  (c) no production atlas builder assigns `glyphsByFontId`, and `layoutText`
+  skips `glyphsById` whenever `g.fontId` is set so mixed text draws
+  `atlas.fallback`; (d) `shaping.ts` imports `bidi-class-lookup` on the bitmap
+  barrel graph (tree-shaken `bun build` of `index.ts` does not embed the table
+  literal); (f) orphaned `validateShapingDirection` JSDoc sits above
+  `isCombiningMarkCodePoint`; `paths()` always outlines `query.fontId` so
+  fallback glyphs emit empty paths. 3-font cmap order, VS16/VS17, surrogates,
+  single-font JSON, `fontIds[0]` mismatch, empty `fontIds`, and bidi+fallback
+  layout pass.
+
 - 2026-12-05 — **#1411b font fallback:** Multi-font shaping activates only when
   `fontIds.length > 1`; otherwise HarfBuzz output matches main (no `fontId`
   field on glyphs). Coverage uses per-code-point HarfBuzz shape → glyph id 0;
