@@ -234,6 +234,60 @@ interface MutableTextQuad {
   v1: number;
 }
 
+/** Texels of negative LSB ink left of the pen, in world units. */
+function scaledLeftBearing(atlas: GlyphAtlas, scale: number): number {
+  return (atlas.leftBearing ?? 0) * scale;
+}
+
+function pushIdentityGlyphQuad(
+  quads: MutableTextQuad[],
+  penX: number,
+  bearing: number,
+  baselineY: number,
+  bottom: number,
+  cellWidth: number,
+  top: number,
+  entry: GlyphAtlasEntry,
+): void {
+  const x0 = penX - bearing;
+  quads.push({
+    x0,
+    y0: baselineY - bottom,
+    x1: x0 + cellWidth,
+    y1: baselineY + top,
+    u0: entry.u0,
+    v0: entry.v0,
+    u1: entry.u1,
+    v1: entry.v1,
+  });
+}
+
+function applyAlignment(
+  quads: MutableTextQuad[],
+  lineStarts: readonly number[],
+  lineWidths: readonly number[],
+  width: number,
+  align: TextAlign,
+): void {
+  if (align === "left") {
+    return;
+  }
+  const factor = align === "center" ? 0.5 : 1;
+  for (let line = 0; line < lineWidths.length; line += 1) {
+    const offset = (width - lineWidths[line]) * factor;
+    if (offset === 0) {
+      continue;
+    }
+    const end =
+      line + 1 < lineStarts.length ? lineStarts[line + 1] : quads.length;
+    for (let i = lineStarts[line]; i < end; i += 1) {
+      const quad = quads[i];
+      quad.x0 += offset;
+      quad.x1 += offset;
+    }
+  }
+}
+
 /** Validates one numeric option (§85). */
 function requireFinite(name: string, value: number): number {
   if (!Number.isFinite(value)) {
@@ -341,6 +395,7 @@ export function layoutText(
   const top = atlas.ascent * scale;
   const bottom = atlas.descent * scale;
   const cellWidth = atlas.cellWidth * scale;
+  const bearing = scaledLeftBearing(atlas, scale);
 
   let penX = 0;
   let baselineY = 0;
@@ -378,16 +433,16 @@ export function layoutText(
 
     const entry: GlyphAtlasEntry = atlas.glyphs.get(char) ?? atlas.fallback;
     if (!entry.blank) {
-      quads.push({
-        x0: penX,
-        y0: baselineY - bottom,
-        x1: penX + cellWidth,
-        y1: baselineY + top,
-        u0: entry.u0,
-        v0: entry.v0,
-        u1: entry.u1,
-        v1: entry.v1,
-      });
+      pushIdentityGlyphQuad(
+        quads,
+        penX,
+        bearing,
+        baselineY,
+        bottom,
+        cellWidth,
+        top,
+        entry,
+      );
     }
     penX += entry.advance * scale;
   }
@@ -395,27 +450,7 @@ export function layoutText(
   width = Math.max(width, penX);
   lineWidths.push(penX);
 
-  // §56's horizontal alignment. `"left"` never enters this block at all, which
-  // is what makes an unaligned layout bit-identical to the pre-R-28 one rather
-  // than merely equal to it: no `x + 0` is evaluated, so no `-0` can become
-  // `+0` and no line is touched. The widest line is skipped for the same reason
-  // even when alignment is asked for — its offset is exactly zero.
-  if (align !== "left") {
-    const factor = align === "center" ? 0.5 : 1;
-    for (let line = 0; line < lineWidths.length; line += 1) {
-      const offset = (width - lineWidths[line]) * factor;
-      if (offset === 0) {
-        continue;
-      }
-      const end =
-        line + 1 < lineStarts.length ? lineStarts[line + 1] : quads.length;
-      for (let i = lineStarts[line]; i < end; i += 1) {
-        const quad = quads[i];
-        quad.x0 += offset;
-        quad.x1 += offset;
-      }
-    }
-  }
+  applyAlignment(quads, lineStarts, lineWidths, width, align);
 
   for (const quad of quads) {
     Object.freeze(quad);
@@ -447,32 +482,6 @@ interface IdentityWrapItem extends Wrappable {
   readonly entry: GlyphAtlasEntry;
 }
 
-function applyAlignment(
-  quads: MutableTextQuad[],
-  lineStarts: readonly number[],
-  lineWidths: readonly number[],
-  width: number,
-  align: TextAlign,
-): void {
-  if (align === "left") {
-    return;
-  }
-  const factor = align === "center" ? 0.5 : 1;
-  for (let line = 0; line < lineWidths.length; line += 1) {
-    const offset = (width - lineWidths[line]) * factor;
-    if (offset === 0) {
-      continue;
-    }
-    const end =
-      line + 1 < lineStarts.length ? lineStarts[line + 1] : quads.length;
-    for (let i = lineStarts[line]; i < end; i += 1) {
-      const quad = quads[i];
-      quad.x0 += offset;
-      quad.x1 += offset;
-    }
-  }
-}
-
 function layoutIdentityWrapped(
   text: string,
   atlas: GlyphAtlas,
@@ -493,6 +502,7 @@ function layoutIdentityWrapped(
   const top = atlas.ascent * scale;
   const bottom = atlas.descent * scale;
   const cellWidth = atlas.cellWidth * scale;
+  const bearing = scaledLeftBearing(atlas, scale);
   const paragraphs = text.split("\n");
   const quads: MutableTextQuad[] = [];
   const lineStarts: number[] = [];
@@ -528,16 +538,16 @@ function layoutIdentityWrapped(
         }
         const item = line[i];
         if (!item.entry.blank) {
-          quads.push({
-            x0: penX,
-            y0: baselineY - bottom,
-            x1: penX + cellWidth,
-            y1: baselineY + top,
-            u0: item.entry.u0,
-            v0: item.entry.v0,
-            u1: item.entry.u1,
-            v1: item.entry.v1,
-          });
+          pushIdentityGlyphQuad(
+            quads,
+            penX,
+            bearing,
+            baselineY,
+            bottom,
+            cellWidth,
+            top,
+            item.entry,
+          );
         }
         penX += item.advance;
       }
@@ -586,7 +596,8 @@ function layoutShaped(
       lineCount: 0,
     });
   const size = options.size,
-    scale = size / atlas.lineHeight;
+    scale = size / atlas.lineHeight,
+    bearing = scaledLeftBearing(atlas, scale);
   const identity = options.shaper instanceof IdentityShapingEngine;
   const entryFor = (glyphId: number): GlyphAtlasEntry =>
     (identity
@@ -631,10 +642,11 @@ function layoutShaped(
         const x = g.offsetX === 0 ? cursor : cursor + (g.offsetX * size) / 1000;
         const y =
           g.offsetY === 0 ? baseline : baseline + (g.offsetY * size) / 1000;
-        if (!entry.blank)
+        if (!entry.blank) {
+          const x0 = x - bearing;
           quads.push({
-            x0: x,
-            x1: x + (identity ? atlas.cellWidth : entry.width) * scale,
+            x0,
+            x1: x0 + (identity ? atlas.cellWidth : entry.width) * scale,
             y0: y - atlas.descent * scale,
             y1: y + atlas.ascent * scale,
             u0: entry.u0,
@@ -643,6 +655,7 @@ function layoutShaped(
             v1: entry.v1,
             cluster: source + g.cluster,
           });
+        }
         if (direction !== "rtl") cursor += item.advance;
       }
       pen = direction === "rtl" ? pen + runWidth : cursor;
@@ -690,20 +703,7 @@ function layoutShaped(
     }
     source += paragraph.length + 1;
   }
-  if (options.align && options.align !== "left")
-    for (let line = 0; line < lineCount; line++) {
-      const offset =
-        (width - widths[line]) * (options.align === "center" ? 0.5 : 1);
-      if (offset)
-        for (
-          let i = starts[line];
-          i < (starts[line + 1] ?? quads.length);
-          i++
-        ) {
-          quads[i].x0 += offset;
-          quads[i].x1 += offset;
-        }
-    }
+  applyAlignment(quads, starts, widths, width, options.align ?? "left");
   return Object.freeze({
     quads: Object.freeze(quads.map((q) => Object.freeze(q))),
     width,

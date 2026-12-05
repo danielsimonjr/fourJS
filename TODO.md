@@ -2949,6 +2949,8 @@ gets read as history and never actioned. None is urgent; none blocks anything.
 
 ## Done
 
+- 2026-12-05 — Restored negative-LSB glyph placement in `layoutText` (plain, wrapped, shaped) using `atlas.leftBearing` without exceeding ui-demo size budget (#1525, Closes #1525). Ledger delta 0.
+
 - 2026-12-04 — Replaced every inlined `fract(sin(dot(co, vec2(12.9898, 78.233))) * 43758.5453)` hash in the render passes with one shared `shaderCoordinateRandom` helper (explicit `"modPi"`/`"plain"` variant) and pinned each call site byte for byte (#1517). Ledger delta 0.
 
 - 2026-12-01 — Added native MaterialX noise graph fields with signed lattice, octave, cell identity and pixel comparisons.
