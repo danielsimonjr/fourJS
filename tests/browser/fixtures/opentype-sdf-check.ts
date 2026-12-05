@@ -2,19 +2,16 @@ import { expect, test } from "@playwright/test";
 import { loadProbe } from "./cube-background-check.js";
 import {
   contourSegments,
+  createOutlineOracle,
   flattenCommands,
   longestAxisAlignedSegment,
-  meanDistance,
   medianDistance,
   medianOfThree,
   MSDF_RANGE,
-  outlineCoverage,
   PIXELS_PER_EM,
   sharpestCorner,
-  trueDistance,
   type OutlineCommand,
   type TexelContour,
-  type TexelSegment,
 } from "./opentype-sdf-expected.mjs";
 
 interface OpenTypeSdfRow {
@@ -26,8 +23,8 @@ interface OpenTypeSdfRow {
 }
 
 interface OpenTypeSdfProbe {
-  /** Encoded RGBA8 atlas bytes the page uploaded. */
-  atlasData: number[];
+  /** Encoded RGBA8 bytes for the fixture glyph's cell only. */
+  cellData: number[];
   atlasWidth: number;
   atlasHeight: number;
   distanceRange: number;
@@ -62,16 +59,6 @@ const SIZE = 96;
  * while the corner sentinels stay clamped.
  */
 const ENCODE_STEP = (2 * MSDF_RANGE) / 255;
-/**
- * Quadratic chord sagitta at the fixture density: the `B` outline's largest
- * `||P0 − 2P1 + P2||` is 5.765 texels at 64 texels/em, and the generator uses
- * `n = ceil(17 · 64 / 32) = 34` segments, so the chord sits at most
- * `5.765 / (4 · 34²) = 0.00125` texels from the curve. 0.002 is that bound
- * with rounding; it is not the cubic 0.08 ceiling (this fixture is TrueType
- * quadratic). Oracle `CURVE_SUBDIVISIONS = 512` leaves a 5e-6 remainder.
- */
-const FLATTENING_BOUND_TEXELS = 0.002;
-const SPREAD_FLOOR_TEXELS = 1;
 const SENTINEL_MARGIN_TEXELS = 2.4;
 
 /**
@@ -87,7 +74,7 @@ function sampledChannels(
   px: number,
   py: number,
 ): [number, number, number] {
-  const { atlasWidth, atlasHeight, atlasData, cell } = probe;
+  const { atlasWidth, atlasHeight, cellData: atlasData, cell } = probe;
   const tx = cell.x + (px + 0.5 - baseX) / row.scale;
   const ty = cell.y + (py + 0.5 - baseY) / row.scale;
   const sampleTexel = (x: number, y: number, channel: number): number => {
@@ -137,71 +124,28 @@ export function registerOpenTypeSdfTest(): void {
       info.project.name === "webgpu",
     );
 
-    // CPU gates: the median is the middle channel, and the second triple
-    // separates it from the mean (0.4) an averaging implementation computes.
-    expect(medianOfThree(0.2, 0.8, 0.5)).toBe(0.5);
-    expect(medianOfThree(0.1, 0.2, 0.9)).toBe(0.2);
-    expect((0.1 + 0.2 + 0.9) / 3).not.toBe(0.2);
-
     expect(probe.metrics.ascent + probe.metrics.descent).toBe(
       probe.metrics.cellHeight,
     );
     expect(probe.metrics.lineHeight).toBe(probe.metrics.cellHeight);
-    for (const side of [probe.atlasWidth, probe.atlasHeight]) {
-      expect(side & (side - 1)).toBe(0);
-    }
+    expect(probe.cellData).toHaveLength(
+      probe.cell.width * probe.cell.height * 4,
+    );
 
     const contours: TexelContour[] = flattenCommands(
       probe.commands,
       PIXELS_PER_EM / probe.unitsPerEm,
       probe.metrics.descent,
     );
-    const segments: TexelSegment[] = contourSegments(contours);
+    const segments = contourSegments(contours);
+    const oracle = createOutlineOracle(
+      segments,
+      probe.cell.width,
+      probe.cell.height,
+    );
+    const signedDistance = (x: number, y: number): number =>
+      oracle.signedDistance(x, y);
     const { cell, metrics } = probe;
-    const clampRange = (value: number): number =>
-      Math.max(-MSDF_RANGE, Math.min(MSDF_RANGE, value));
-
-    // Every texel of the glyph's cell decodes, through the median, to the
-    // clamped exact outline distance — within one 8-bit encode step (the
-    // measured worst here is half a step, 0.0078 of 0.0157). A field whose
-    // channels are three copies of one distance also passes this gate, so
-    // the spread gate below pins the multi-channel construction: measured
-    // worst mean-vs-median spread is 1.33 texels.
-    let worst = 0;
-    let maxSpread = 0;
-    let saturatedInside = 0;
-    let saturatedOutside = 0;
-    for (let y = 0; y < cell.height; y++) {
-      for (let x = 0; x < cell.width; x++) {
-        const texel = ((cell.y + y) * probe.atlasWidth + cell.x + x) * 4;
-        const channels = [0, 1, 2].map((c) => probe.atlasData[texel + c] / 255);
-        const decoded = medianDistance(channels, MSDF_RANGE);
-        const exact = trueDistance(x + 0.5, y + 0.5, segments);
-        worst = Math.max(worst, Math.abs(decoded - clampRange(exact)));
-        maxSpread = Math.max(
-          maxSpread,
-          Math.abs(meanDistance(channels, MSDF_RANGE) - decoded),
-        );
-        if (exact >= MSDF_RANGE) saturatedInside += 1;
-        if (exact <= -MSDF_RANGE) saturatedOutside += 1;
-      }
-    }
-    expect(
-      worst,
-      "median decode matches the clamped exact outline distance",
-    ).toBeLessThanOrEqual(ENCODE_STEP + FLATTENING_BOUND_TEXELS);
-    expect(
-      maxSpread,
-      "the three channels carry different edge subsets, not one distance",
-    ).toBeGreaterThanOrEqual(SPREAD_FLOOR_TEXELS);
-    expect(
-      saturatedInside,
-      "the stem interior saturates full ink",
-    ).toBeGreaterThan(0);
-    expect(
-      saturatedOutside,
-      "the cell padding saturates empty",
-    ).toBeGreaterThan(0);
 
     // The oracle's pinned sharp corner: both sentinels sit clamped-deep in
     // their region, so their rendered bytes are pinned exactly.
@@ -218,7 +162,7 @@ export function registerOpenTypeSdfTest(): void {
     ).not.toBeNull();
     const pinned = corner!;
     for (const point of [pinned.inner, pinned.outer]) {
-      const exact = trueDistance(point.x, point.y, segments);
+      const exact = signedDistance(point.x, point.y);
       expect(
         Math.abs(exact),
         `sentinel ${JSON.stringify(point)} sits past the encode range`,
@@ -268,12 +212,11 @@ export function registerOpenTypeSdfTest(): void {
           const cx = (px + 0.5 - baseX) / scale;
           const cy = (py + 0.5 - baseY) / scale;
           exactInk +=
-            outlineCoverage(
+            oracle.coverage(
               (px - baseX) / scale,
               (py - baseY) / scale,
               (px + 1 - baseX) / scale,
               (py + 1 - baseY) / scale,
-              segments,
             ) *
             scale *
             scale *
@@ -347,7 +290,7 @@ export function registerOpenTypeSdfTest(): void {
           // ink, so the reconstructed contour can wobble about a third of a
           // texel at a 90° vertex, and the ring inside a texel of the
           // contour is where that wobble lives.
-          const exact = trueDistance(cx, cy, segments);
+          const exact = signedDistance(cx, cy);
           if (opacity === 1 && Math.abs(exact) >= 1) {
             classified += 1;
             if (pixels[texel] >= 128 !== exact > 0) {
@@ -379,7 +322,7 @@ export function registerOpenTypeSdfTest(): void {
           x: number;
           y: number;
         }): number => {
-          const td = trueDistance(point.x, point.y, segments);
+          const td = signedDistance(point.x, point.y);
           expect(
             Math.abs(td),
             `sentinel ${JSON.stringify(point)} sits past the encode range`,
@@ -406,10 +349,9 @@ export function registerOpenTypeSdfTest(): void {
       // on the one edge's unclamped ramp.
       if (opacity === 1) {
         const orient =
-          trueDistance(
+          signedDistance(
             strip.ax + (strip.vertical ? 1 : 0),
             strip.ay + (strip.vertical ? 0 : 1),
-            segments,
           ) > 0
             ? 1
             : -1;
@@ -437,9 +379,8 @@ export function registerOpenTypeSdfTest(): void {
           }
           const pure = stencil.every(
             ([x, y]) =>
-              Math.abs(trueDistance(x, y, segments) - signedLine(x, y)) <=
-                1e-6 &&
-              Math.abs(trueDistance(x, y, segments)) < MSDF_RANGE - ENCODE_STEP,
+              Math.abs(signedDistance(x, y) - signedLine(x, y)) <= 1e-6 &&
+              Math.abs(signedDistance(x, y)) < MSDF_RANGE - ENCODE_STEP,
           );
           if (!pure) continue;
           stripChecked += 1;

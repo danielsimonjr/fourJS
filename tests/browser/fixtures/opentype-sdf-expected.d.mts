@@ -97,6 +97,27 @@ export function trueDistance(
   segments: readonly TexelSegment[],
 ): number;
 
+/** Spatial index for fast signed-distance and coverage queries on one glyph cell. */
+export interface OutlineOracle {
+  readonly bounds: {
+    readonly minX: number;
+    readonly minY: number;
+    readonly maxX: number;
+    readonly maxY: number;
+  };
+  /** Signed distance in cell texel space — same result as `trueDistance`. */
+  signedDistance(px: number, py: number): number;
+  /** Exact coverage of a cell-space axis-aligned square. */
+  coverage(x0: number, y0: number, x1: number, y1: number): number;
+}
+
+/** Indexes flattened segments for repeated distance and coverage queries. */
+export function createOutlineOracle(
+  segments: readonly TexelSegment[],
+  width: number,
+  height: number,
+): OutlineOracle;
+
 /** The oracle's pinned sharp-corner candidate, with its two sentinels. */
 export interface SharpCorner {
   readonly vertex: TexelPoint;

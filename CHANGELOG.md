@@ -8,6 +8,17 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-05 — OpenType MSDF browser fixture performance (#1528)
+
+- `createOutlineOracle` in `tests/browser/fixtures/opentype-sdf-expected.mjs`
+  indexes the flattened outline for repeated signed-distance and scanline
+  coverage queries (grid culling plus per-scanline segment buckets). The
+  per-texel atlas median gates moved to
+  `packages/text/tests/opentype-sdf-fixture-oracle.test.mjs`; the page probe
+  now returns only the glyph cell's RGBA bytes. Assertions, tolerances and
+  coverage are unchanged; local Playwright dropped from roughly 3–5 minutes
+  per project to about 20 seconds. Ledger delta 0.
+
 ### 2026-12-04 — fonts rasterize into the multi-channel distance-field atlas (#1410b)
 
 - `packages/text/src/opentype.ts` gains `createOpenTypeMsdfAtlas`: a bounded

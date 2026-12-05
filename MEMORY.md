@@ -10,6 +10,16 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-05 — **#1528 OpenType MSDF browser fixture:** Profiling on the `B`
+  fixture (~8.7k oracle segments at `CURVE_SUBDIVISIONS` 512): naïve per-pixel
+  `outlineCoverage` plus `trueDistance` in Node was ~3–5 min per Playwright
+  project; atlas generation and `page.evaluate` were minor. Fix:
+  `createOutlineOracle` in `opentype-sdf-expected.mjs`, cell-only probe
+  transfer, per-texel median gates in
+  `packages/text/tests/opentype-sdf-fixture-oracle.test.mjs`. Local wall time
+  ~20 s/project after; do not weaken gates or raise the 20-minute Browser job
+  timeout to mask cost.
+
 - 2026-12-04 — **#1410b closer (PR #1521):** Flattening slack is chord sagitta.
   Quadratic: `||Δ||/(4n²)`. Cubic: `max||B''||/(8n²)`. Fixture CFF `C` at 32
   texels/em has `max||B''||≈177.02`; **n=16 → 0.0864** (over 0.08), **n=17 →
