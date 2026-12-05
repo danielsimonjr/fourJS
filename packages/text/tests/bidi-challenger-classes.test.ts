@@ -192,9 +192,7 @@ function materializeTable(
   return out;
 }
 
-function parseUcdForMaterialize(
-  sourcePath: string,
-): {
+function parseUcdForMaterialize(sourcePath: string): {
   ranges: { start: number; end: number; cls: BidiClassCode }[];
   exact: Map<number, BidiClassCode>;
 } {
