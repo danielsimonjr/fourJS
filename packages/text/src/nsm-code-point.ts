@@ -231,6 +231,7 @@ export const NSM_CODE_POINT_RANGES: readonly (readonly [number, number])[] = [
   [917760, 917999],
 ] as const;
 
+/** UAX #9 NSM lookup for {@link isCombiningMarkCodePoint} in shaping.ts. */
 export function isNsmCodePoint(codePoint: number): boolean {
   const ranges = NSM_CODE_POINT_RANGES;
   let lo = 0;
