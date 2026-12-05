@@ -8,6 +8,56 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-04 — fonts rasterize into the multi-channel distance-field atlas (#1410b)
+
+- `packages/text/src/opentype.ts` gains `createOpenTypeMsdfAtlas`: a bounded
+  TrueType and OpenType/CFF decode that flattens each requested glyph's
+  outline to fixed-count polylines and fills every texel of its cell with the
+  exact signed distance distributed over three channels whose median
+  reconstructs it, packed on a power-of-two grid the existing `Text` and
+  `SdfTextMaterial` (`channels: "rgb"`) draw directly. The decode refuses
+  oversized fonts with the existing `FourError` `UNTRUSTED_INPUT_REJECTED`,
+  bounds-checks the SFNT table directory before the vendor parser walks it,
+  and wraps parser failures in the same code (§96); application options and
+  atlas size limits are refused with `RangeError`. `parseOpenTypeTypeface`
+  now routes through the same bounded decode, and `openTypeGlyphOutline`
+  reads one character's raw outline back for oracles.
+- New fixtures `tests/browser/fixtures/opentype-sdf-page.mjs`, its oracle and
+  check, and both Playwright specs: the generated atlas of the repo's
+  noto-geometry.ttf `B` is measured texel for texel against an independent
+  outline oracle, and the rendered glyph is held to the oracle's exact
+  scanline-integrated coverage on WebGL2 and WebGPU, including byte-exact
+  clamped regions, the pinned right-angle corner sentinels, and the
+  straight-edge reconstruction strip a mean combine provably fails. Package
+  checks live in `packages/text/tests/opentype-sdf.test.mjs`. Ledger delta 0
+  (no r187 text SDF export); the documented lower bound stays at 815 of 819.
+
+### 2026-12-04 — challenger review of #1410b (PR #1521)
+
+- `createOpenTypeMsdfAtlas` wraps vendor glyph parse/flatten failures in
+  `FourError` `UNTRUSTED_INPUT_REJECTED`, requires `head`/`hhea`/`maxp`/`cmap`
+  (and `hmtx` on TrueType) in the SFNT directory, scales Bézier subdivisions
+  with texels/em, sizes cells from full ink bounds (`leftBearing`), floors
+  `cellHeight`, tightens the fallback inset so the box reaches full ink, and
+  assigns edge subsets by direction wedge so smooth glyphs keep channel spread.
+  The browser oracle flattens at 512 segments (independent of the generator).
+
+### 2026-12-04 — #1410b closer: derived flattening bound and layout LSB
+
+- Chord sagitta, not a measured fudge: a quadratic sits at most
+  `||P0−2P1+P2||/(4n²)` from its chord; a cubic at most `max||B''||/(8n²)`.
+  At 32 texels/em the fixture CFF `C` has `max||B''||≈177.02`, so `n=16`
+  is 0.0864 texels (past 0.08) and `n=17` is 0.0766. The generator's
+  minimum subdivision count is therefore 17, scaled linearly with
+  texels/em. The package gate stays `ENCODE_STEP+0.08` as that cubic
+  ceiling. The browser fixture is TrueType `B` at 64 texels/em (`n=34`,
+  max `||Δ||=5.765` → 0.00125), so its slack is 0.002, not 0.08.
+- OpenType atlases record `leftBearing` (texels of negative LSB ink left
+  of the pen). Shared `layoutText` stays bitmap-generic (`x0 = penX`) so
+  ui-demo gzip stays under 69.4 kB. Missing `head`/`hhea`/`maxp`/`cmap`
+  (and TrueType `hmtx`) refuse with `UNTRUSTED_INPUT_REJECTED` and
+  `context.table`. Ledger stays 815 of 819.
+
 ### 2026-12-04 — OBJ write-then-read round trip compared with r187 (#1408d)
 
 - `packages/fourjs/tests/obj-roundtrip-r187.test.mjs` writes one asymmetric

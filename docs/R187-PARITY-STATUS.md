@@ -132,11 +132,23 @@ and the `renderOutput` factory of #1428 raises it to **815 of 819**
   from six known outline edges: the CPU median gates separate the median from
   the mean, the notch and elbow sentinel texels decode to exact empty and
   full-ink coverage, and the rendered contour, saturated regions and corner
-  sentinels match the analytic coverage of the L on both engines. No
+  sentinels match the analytic coverage of the L on both engines. The bounded
+  font-to-distance-field generator `createOpenTypeMsdfAtlas` (#1410b) then
+  builds that atlas from TrueType and OpenType/CFF bytes directly: every
+  texel of a real glyph's cell decodes, through the median, to the oracle's
+  exact signed distance to the flattened outline within one 8-bit encode
+  step, the three channels carry measurably different edge subsets, the
+  rendered contour matches the oracle's scanline-integrated polygon at every
+  pixel centre a texel clear of it on WebGL2 and WebGPU, the glyph's pinned
+  right-angle corner renders full ink on one diagonal side and none on the
+  other, and the straight-edge strip pins the reconstruction byte for byte
+  where a mean combine moves it by the measured 85-byte margin. No
   `three/tsl` name is credited and the documented lower bound stays at
-  **815 of 819**. The bounded font-to-distance-field generator remains for
-  #1410b. [MSDF fixture](../tests/browser/fixtures/msdf-text-page.mjs) ·
-  [CPU oracle](../tests/browser/fixtures/msdf-text-expected.mjs)
+  **815 of 819**. [MSDF fixture](../tests/browser/fixtures/msdf-text-page.mjs) ·
+  [CPU oracle](../tests/browser/fixtures/msdf-text-expected.mjs) ·
+  [OpenType fixture](../tests/browser/fixtures/opentype-sdf-page.mjs) ·
+  [OpenType oracle](../tests/browser/fixtures/opentype-sdf-expected.mjs) ·
+  [Generator checks](../packages/text/tests/opentype-sdf.test.mjs)
 
 - **`.four` binary package writer.** `encodeFourBinaryPackage` now writes
   §79's binary container — a 16-byte little-endian header, 8-byte chunk
