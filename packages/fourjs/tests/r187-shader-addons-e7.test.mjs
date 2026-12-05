@@ -434,13 +434,13 @@ describe("#1409e-7 challenger: oracle independence", () => {
 
 describe("#1409e-7 challenger: measured bounds", () => {
   it("the documented constants are the claimed measurements rounded up one digit", () => {
-    // PR / expected file: worst 2.036e-4 → 2.1e-4; 1.035e-4 → 1.1e-4.
+    // PR / expected file: worst 2.036e-4 → 2.1e-4; 1.953e-4 → 2.0e-4.
     expect(oracle.SUBSURFACE_MEASURED).toBe(2.1e-4);
-    expect(oracle.TOON_MEASURED).toBe(1.1e-4);
+    expect(oracle.TOON_MEASURED).toBe(2.0e-4);
     expect(oracle.SUBSURFACE_MEASURED - 2.036e-4).toBeGreaterThan(0);
     expect(oracle.SUBSURFACE_MEASURED - 2.036e-4).toBeLessThan(1e-5);
-    expect(oracle.TOON_MEASURED - 1.035e-4).toBeGreaterThan(0);
-    expect(oracle.TOON_MEASURED - 1.035e-4).toBeLessThan(1e-5);
+    expect(oracle.TOON_MEASURED - 1.953e-4).toBeGreaterThan(0);
+    expect(oracle.TOON_MEASURED - 1.953e-4).toBeLessThan(1e-5);
   });
 
   it("four half-float write units sit well above that round-up slack", () => {

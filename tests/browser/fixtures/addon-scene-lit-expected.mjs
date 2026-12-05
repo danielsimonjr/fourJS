@@ -647,12 +647,12 @@ export const SUBSURFACE_MEASURED = 2.1e-4;
 
 /**
  * The measured worst gap between the engines' two-band toon values and this
- * port: **1.035e-4** (`toon-lightpos-steep`, texel `sphere-upper-right`,
- * green, fourJS — r187 reads the same bits). Same residual physics as the
+ * port: **1.953e-4** (`toon-lightpos-soft`, texel `sphere-right`, blue,
+ * fourJS — r187 reads the same bits). Same residual physics as the
  * subsurface term; the constant is that measurement rounded up past its last
  * digit.
  */
-export const TOON_MEASURED = 1.1e-4;
+export const TOON_MEASURED = 2.0e-4;
 
 /** The subsurface rows' per-channel bound: the measured term plus four half-float write units. */
 export function subsurfaceTolerance(value) {

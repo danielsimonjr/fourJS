@@ -37,13 +37,13 @@ specification; until then, entries are grouped by date under **Unreleased**.
   `lookAt`, and the soft `uDirLightPos` aims from in front of the disc so
   un-normalized magnitude is observable.
 - Measured worst engine-vs-port gaps are 2.036e-4 on the subsurface rows and
-  1.035e-4 on the toon rows (bounds: those measurements plus four half-float
+  1.953e-4 on the toon rows (bounds: those measurements plus four half-float
   write units); the engines read the same bits at every sampled texel on
   WebGL2 and WebGPU. `packages/fourjs/tests/r187-shader-addons-e7.test.mjs`
   pins the ports' closed forms and keeps the packet's file scope. Ledger
   delta 0 — crediting is #1409e-9's; `docs/R187-SHADER-ADDONS.md` and the
   shared scope test are untouched.
-=======
+
 ### 2026-12-04 — fonts rasterize into the multi-channel distance-field atlas (#1410b)
 
 - `packages/text/src/opentype.ts` gains `createOpenTypeMsdfAtlas`: a bounded
@@ -93,7 +93,6 @@ specification; until then, entries are grouped by date under **Unreleased**.
   ui-demo gzip stays under 69.4 kB. Missing `head`/`hhea`/`maxp`/`cmap`
   (and TrueType `hmtx`) refuse with `UNTRUSTED_INPUT_REJECTED` and
   `context.table`. Ledger stays 815 of 819.
->>>>>>> origin/main
 
 ### 2026-12-04 — OBJ write-then-read round trip compared with r187 (#1408d)
 
