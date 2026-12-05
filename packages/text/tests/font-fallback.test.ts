@@ -4,6 +4,11 @@ import { HarfBuzzShapingEngine } from "../src/harfbuzz/index.js";
 import { buildGlyphAtlas, layoutText } from "../src/index.js";
 import type { GlyphAtlasEntry } from "../src/glyph-atlas.js";
 import { shapeParagraphWithBidi } from "../src/bidi.js";
+import {
+  isCombiningMarkCodePoint,
+  resolveShapeFontIds,
+  validateShapingDirection,
+} from "../src/shaping.js";
 
 const wasm = readFileSync(
   new URL("../node_modules/harfbuzzjs/hb.wasm", import.meta.url),
@@ -218,5 +223,16 @@ describe("ordered multi-font fallback (#1411b)", () => {
     } finally {
       engine.dispose();
     }
+  });
+
+  it("exercises shaping.ts public re-exports for coverage", () => {
+    expect(resolveShapeFontIds({ text: "a", fontId: "primary" })).toEqual([
+      "primary",
+    ]);
+    expect(() => validateShapingDirection("ttb")).toThrow(
+      expect.objectContaining({ code: "NOT_IMPLEMENTED" }),
+    );
+    expect(isCombiningMarkCodePoint(0x0301)).toBe(true);
+    expect(isCombiningMarkCodePoint(0x093e)).toBe(false);
   });
 });

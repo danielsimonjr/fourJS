@@ -445,7 +445,7 @@ describe("challenger #1411b (d) DerivedBidiClass must stay off the bitmap bundle
       join(ROOT, "packages/text/src/index.ts"),
       "utf8",
     );
-    expect(index).toMatch(/from "\.\/shaping\.js"/);
+    expect(index).toMatch(/from "\.\/shaping-types\.js"/);
     expect(shaping).not.toMatch(/bidi-class-lookup/);
     expect(shaping).not.toMatch(/bidi-classes/);
   });
@@ -624,7 +624,7 @@ describe("challenger #1411b (f) docs and hidden casts", () => {
       /Throws when `direction` is not supported[\s\S]{0,400}export function isCombiningMarkCodePoint/,
     );
     expect(shaping).toMatch(
-      /\/\*\*[\s\S]*?Throws when `direction` is not supported[\s\S]*?\*\/\s*export function validateShapingDirection/,
+      /\/\*\*[\s\S]*?Throws when `direction` is not supported[\s\S]*?\*\/\s*export \{ validateShapingDirection \}/,
     );
   });
 
@@ -633,14 +633,18 @@ describe("challenger #1411b (f) docs and hidden casts", () => {
       join(ROOT, "packages/text/src/shaping.ts"),
       "utf8",
     );
-    expect(shaping).toMatch(
+    const shapingTypes = readFileSync(
+      join(ROOT, "packages/text/src/shaping-types.ts"),
+      "utf8",
+    );
+    expect(shapingTypes).toMatch(
       /\/\*\*[\s\S]*?export interface FontCoverageSegment/,
     );
     expect(shaping).toMatch(
-      /\/\*\*[\s\S]*?export function segmentTextByFontCoverage/,
+      /\/\*\*[\s\S]*?export \{ segmentTextByFontCoverage \}/,
     );
     expect(shaping).toMatch(
-      /\/\*\*[\s\S]*?export function resolveShapeFontIds/,
+      /\/\*\*[\s\S]*?export \{ resolveShapeFontIds \}/,
     );
     expect(shaping).toMatch(
       /\/\*\*[\s\S]*?export function isCombiningMarkCodePoint/,

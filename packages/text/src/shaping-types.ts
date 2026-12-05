@@ -46,7 +46,9 @@ export interface ShapeQuery {
   readonly direction?: ShapingDirection;
   readonly features?: Readonly<Record<string, number>>;
 }
-/** One UTF-16 slice shaped with a single font from a fallback chain. */
+/**
+ * One UTF-16 slice shaped with a single font from a fallback chain.
+ */
 export interface FontCoverageSegment {
   readonly fontId: string;
   readonly start: number;

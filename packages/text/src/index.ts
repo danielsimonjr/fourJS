@@ -89,8 +89,6 @@ export type {
   ShapeQuery,
   ShapingEngine,
 } from "./shaping-types.js";
-import type { FontCoverageSegment } from "./shaping.js";
-export type { FontCoverageSegment };
 
 export {
   TypefaceFont,
