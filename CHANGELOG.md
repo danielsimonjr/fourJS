@@ -8,6 +8,38 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-04 — Lit scene-input shader add-ons compared with r187 (#1409e-7)
+
+- `tests/browser/fixtures/addon-scene-lit-page.mjs` draws the #1409e-0
+  harness sphere alone — the box hidden, every sampled texel a
+  sphere-interior texel of the harness ray oracle plus one background pin —
+  into half-float targets on both engines. The subsurface rows draw r187
+  `SubsurfaceScatteringShader` as a `lights: true` `ShaderMaterial` beside
+  one white directional light against fourJS `createSubsurfaceMaterial`, and
+  move `thicknessPower` between 2 and 4 over the merged Phong + thickness
+  uniform set with a 1×1 thickness map of 1; the toon rows draw r187
+  `ToonShader2` against fourJS `createToonShaderMaterial` with
+  `style: "bands"` and move `uDirLightPos` between two un-normalized values
+  whose band-one threshold sits inside the disc's normal range. The module's
+  other three toon styles are not drawn and the packet scope test names them.
+- `tests/browser/fixtures/addon-scene-lit-expected.mjs` ports both pinned
+  sources with no renderer import: `RE_Direct_BlinnPhong` (`BRDF_Lambert`,
+  `F_Schlick` with `f90 = 1`, `G_BlinnPhong_Implicit`, `D_BlinnPhong`), the
+  module's `RE_Direct_Scattering`, and the two-band thresholds on
+  `length(ambient + lightColor · weight)`. The fragment frame is the radial
+  of the exact tessellation plane point the pixel-centre ray pierces — the
+  engines' 256×128 sphere meshes share one vertex set and one triangulation,
+  so the covering triangle is engine-independent, the depth-minimum rule
+  picks it, and the disc's boundary band is excluded because the grazing
+  planes there are not the analytic surface.
+- Measured worst engine-vs-port gaps are 2.036e-4 on the subsurface rows and
+  1.035e-4 on the toon rows (bounds: those measurements plus four half-float
+  write units); the engines read the same bits at every sampled texel on
+  WebGL2 and WebGPU. `packages/fourjs/tests/r187-shader-addons-e7.test.mjs`
+  pins the ports' closed forms and keeps the packet's file scope. Ledger
+  delta 0 — crediting is #1409e-9's; `docs/R187-SHADER-ADDONS.md` and the
+  shared scope test are untouched.
+
 ### 2026-12-04 — OBJ write-then-read round trip compared with r187 (#1408d)
 
 - `packages/fourjs/tests/obj-roundtrip-r187.test.mjs` writes one asymmetric
