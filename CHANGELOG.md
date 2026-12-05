@@ -8,6 +8,23 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-05 — OpenType MSDF browser fixture performance (#1528)
+
+- `createOutlineOracle` in `tests/browser/fixtures/opentype-sdf-expected.mjs`
+  indexes every flattened segment into a clamped AABB grid and expands
+  Chebyshev rings until unvisited cells cannot beat the nearest hit. The
+  previous `minOutside = hypot(query, grid)` term was 0 for in-grid queries,
+  which disabled the ring exit and then a final unseen-segment pass walked
+  the whole outline (the “accelerated” oracle was slower than naïve:
+  1637 ms vs 592 ms on the `B` cell). That pass is gone. The browser probe
+  still uploads the full RGBA atlas (`Uint8Array`, not a JSON number array)
+  with real `cell.x`/`cell.y`; `opentype-sdf-check.ts` keeps every main
+  per-texel median/spread/saturation gate on `probe.atlasData`. Packed atlas
+  bytes from `createOpenTypeMsdfAtlas` are unchanged. Node
+  `opentype-sdf-fixture-oracle.test.mjs` checks grid equivalence at the
+  default Vitest timeout (the 8 s CI case was naïve `trueDistance` plus a
+  slow oracle, not an irreducible 30 s budget). Ledger delta 0.
+
 ### 2026-12-05 — Named layers gate post-processing inclusion (#1412b)
 
 - `EffectRenderPass` gained optional `inclusionMask` (§46, §70): when set,

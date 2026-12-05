@@ -148,6 +148,7 @@ and the `renderOutput` factory of #1428 raises it to **815 of 819**
   [CPU oracle](../tests/browser/fixtures/msdf-text-expected.mjs) ·
   [OpenType fixture](../tests/browser/fixtures/opentype-sdf-page.mjs) ·
   [OpenType oracle](../tests/browser/fixtures/opentype-sdf-expected.mjs) ·
+  [Fixture oracle checks](../packages/text/tests/opentype-sdf-fixture-oracle.test.mjs) ·
   [Generator checks](../packages/text/tests/opentype-sdf.test.mjs)
 
 - **`.four` binary package writer.** `encodeFourBinaryPackage` now writes

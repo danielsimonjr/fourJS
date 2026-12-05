@@ -10,6 +10,17 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-05 — **#1528 OpenType MSDF closer:** The first `createOutlineOracle`
+  never early-exited in-grid (`minOutside` started at 0) and then brute-forced
+  unseen segments, so it was slower than naïve (1637 ms vs 592 ms on the `B`
+  cell, 8725 segments, 44×87). Fix: insert every segment AABB into the grid
+  (clamped to the cell so out-of-box ink still sits on the border), start
+  rings at the nearest cell, initialize the next-ring lower bound at Infinity,
+  drop the unseen-segment pass. Vitest 30 s raise removed. Packed atlas output
+  is unchanged vs #1521 — clamp-margin extrapolation was a test fudge for
+  cell-cropped bilinear, not a generator bug. Probe transfers `Uint8Array`
+  atlas/pixels. Do not raise the 20-minute Browser job timeout.
+
 - 2026-12-04 — **#1410b closer (PR #1521):** Flattening slack is chord sagitta.
   Quadratic: `||Δ||/(4n²)`. Cubic: `max||B''||/(8n²)`. Fixture CFF `C` at 32
   texels/em has `max||B''||≈177.02`; **n=16 → 0.0864** (over 0.08), **n=17 →
