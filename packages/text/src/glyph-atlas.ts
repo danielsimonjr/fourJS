@@ -148,8 +148,12 @@ export interface GlyphAtlas {
   /** The cell drawn for characters absent from {@link GlyphAtlas.glyphs}. */
   readonly fallback: GlyphAtlasEntry;
 
-  /** The font this atlas was built from. */
-  readonly font: BitmapFont;
+  /**
+   * The font this atlas was built from. An atlas generated from vector font
+   * outlines (`createOpenTypeMsdfAtlas`) has no `BitmapFont` source and leaves
+   * this undefined.
+   */
+  readonly font?: BitmapFont;
 
   /** Cell width in texels — copied from the font so layout needs only the atlas. */
   readonly cellWidth: number;
@@ -162,6 +166,12 @@ export interface GlyphAtlas {
 
   /** Pixels from the baseline to a cell's bottom edge. */
   readonly descent: number;
+
+  /**
+   * Texels the cell extends to the left of the pen origin (negative left side
+   * bearing). OpenType MSDF atlases set this; bitmap atlases omit it (`0`).
+   */
+  readonly leftBearing?: number;
 
   /** Baseline-to-baseline distance in pixels at single spacing. */
   readonly lineHeight: number;
