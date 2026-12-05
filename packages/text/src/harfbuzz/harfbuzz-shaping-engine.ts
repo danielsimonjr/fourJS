@@ -13,17 +13,17 @@ import {
 import { FourError } from "@fourjs/core";
 import createModule from "harfbuzzjs/hb.js";
 import wrap from "harfbuzzjs/hbjs.js";
+import { segmentTextByFontCoverage } from "../font-coverage-segment.js";
 import {
   DEFAULT_MAXIMUM_FONT_BYTES,
+  resolveShapeFontIds,
   validateFontBytes,
   validateShapingDirection,
-  type ShapingEngine,
-  type ShapeQuery,
   type ShapedGlyph,
   type ShapedRun,
-  resolveShapeFontIds,
-  segmentTextByFontCoverage,
-} from "../shaping.js";
+  type ShapeQuery,
+  type ShapingEngine,
+} from "../shaping-types.js";
 /**
  * Options of {@link HarfBuzzShapingEngine}. `wasm` is the HarfBuzz module,
  * which the application loads. `maximumFontBytes` limits the size of one font
@@ -148,8 +148,22 @@ export class HarfBuzzShapingEngine implements ShapingEngine {
       .join(",");
   }
 
+  #fontRecord(fontId: string): RecordFont {
+    const record = this.#fonts.get(fontId);
+    if (!record) {
+      throw new FourError(
+        "INVALID_APPLICATION_STATE",
+        "Unknown HarfBuzz font id",
+        {
+          context: { fontId },
+        },
+      );
+    }
+    return record;
+  }
+
   #glyphIdForCodePoint(fontId: string, codePoint: number): number {
-    const font = this.#fonts.get(fontId)!.font;
+    const font = this.#fontRecord(fontId).font;
     const text = String.fromCodePoint(codePoint);
     let buffer: ReturnType<API["createBuffer"]> | undefined;
     try {
@@ -179,7 +193,7 @@ export class HarfBuzzShapingEngine implements ShapingEngine {
       if (query.language) buffer.setLanguage(query.language);
       buffer.guessSegmentProperties();
       this.hb.shape(
-        this.#fonts.get(query.fontId)!.font,
+        this.#fontRecord(query.fontId).font,
         buffer,
         this.#featureString(query),
       );
@@ -261,7 +275,6 @@ export class HarfBuzzShapingEngine implements ShapingEngine {
     if (!Number.isFinite(size) || size <= 0)
       throw new RangeError("Font size must be positive and finite.");
     const runs = this.shape(query);
-    const font = this.#fonts.get(query.fontId)!.font;
     const scale = size / 1000;
     const paths: Path[] = [];
     let pen = 0;
@@ -270,7 +283,9 @@ export class HarfBuzzShapingEngine implements ShapingEngine {
       let cursor = pen + (run.direction === "rtl" ? width : 0);
       for (const g of run.glyphs) {
         if (run.direction === "rtl") cursor -= g.advanceX;
-        const commands = font.glyphToJson(g.glyphId);
+        const commands = this.#fontRecord(
+          g.fontId ?? query.fontId,
+        ).font.glyphToJson(g.glyphId);
         if (commands.length) {
           const path = new Path();
           const x = (value: number) => (cursor + g.offsetX + value) * scale;

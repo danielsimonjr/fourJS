@@ -8,6 +8,16 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-05 — #1411b font fallback closer fixes (PR #1532)
+
+- Grapheme-cluster font segmentation with `Intl.Segmenter`; NSM-only
+  `isCombiningMarkCodePoint` via compact `nsm-code-point` table (bitmap barrel
+  no longer imports DerivedBidiClass).
+- `createOpenTypeMsdfAtlas` `fontChain` / `primaryFontId` fills
+  `glyphsByFontId`; layout falls back to `glyphsById` for primary when per-font
+  maps omit the sole font.
+- HarfBuzz `paths()` and `#fontRecord` use each glyph's `fontId`.
+
 ### 2026-12-05 — challenger tests for multi-font fallback (#1411b, PR #1532)
 
 - `packages/text/tests/font-fallback-challenger.test.ts`: cmap-ordered 3-font

@@ -77,13 +77,13 @@
  * unchanged when wrapping is not asked for.
  */
 
-import {
-  IdentityShapingEngine,
-  type ShapeQuery,
-  type ShapedRun,
-  type ShapingEngine,
-  type ShapingDirection,
-} from "./shaping.js";
+import { IdentityShapingEngine } from "./identity-shaping.js";
+import type {
+  ShapeQuery,
+  ShapedRun,
+  ShapingEngine,
+  ShapingDirection,
+} from "./shaping-types.js";
 import type { GlyphAtlas, GlyphAtlasEntry } from "./glyph-atlas.js";
 import {
   canBreakAfter,
@@ -650,9 +650,17 @@ function layoutShaped(
       return atlas.glyphs.get(String.fromCodePoint(glyphId)) ?? atlas.fallback;
     }
     if (shapeFontId) {
-      return (
-        atlas.glyphsByFontId?.get(shapeFontId)?.get(glyphId) ?? atlas.fallback
-      );
+      const perFont = atlas.glyphsByFontId?.get(shapeFontId)?.get(glyphId);
+      if (perFont) return perFont;
+      const byId = atlas.glyphsById?.get(glyphId);
+      if (
+        byId &&
+        (shapeFontId === options.fontId ||
+          !atlas.glyphsByFontId?.has(shapeFontId))
+      ) {
+        return byId;
+      }
+      return atlas.fallback;
     }
     return atlas.glyphsById?.get(glyphId) ?? atlas.fallback;
   };

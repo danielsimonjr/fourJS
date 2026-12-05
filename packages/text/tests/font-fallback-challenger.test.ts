@@ -337,6 +337,13 @@ describe("challenger #1411b (c) production atlas + single-font golden", () => {
       const atlas = createOpenTypeMsdfAtlas(fontBytes(GEOMETRY), {
         characters: "BC",
         pixelsPerEm: 8,
+        primaryFontId: defined(geoId, "geometry font"),
+        fontChain: [
+          {
+            bytes: fontBytes(LATIN),
+            fontId: defined(latinId, "latin font"),
+          },
+        ],
       });
       expect(atlas.glyphsByFontId).toBeDefined();
       const layout = layoutText("BC", atlas, {

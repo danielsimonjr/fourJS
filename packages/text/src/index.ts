@@ -77,18 +77,20 @@ export {
 } from "./line-break.js";
 export type { LineBreakOpportunity, Wrappable } from "./line-break.js";
 
+export { IdentityShapingEngine } from "./identity-shaping.js";
 export {
-  IdentityShapingEngine,
   DEFAULT_MAXIMUM_FONT_BYTES,
   validateFontBytes,
-} from "./shaping.js";
+} from "./shaping-types.js";
 export type {
   ShapingDirection,
   ShapedGlyph,
   ShapedRun,
   ShapeQuery,
   ShapingEngine,
-} from "./shaping.js";
+} from "./shaping-types.js";
+import type { FontCoverageSegment } from "./shaping.js";
+export type { FontCoverageSegment };
 
 export {
   TypefaceFont,

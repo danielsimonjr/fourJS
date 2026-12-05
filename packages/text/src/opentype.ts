@@ -10,7 +10,7 @@ import {
   type MsdfGlyphAtlas,
 } from "./msdf-atlas.js";
 import type { GlyphAtlas, GlyphAtlasEntry } from "./glyph-atlas.js";
-import { validateFontBytes } from "./shaping.js";
+import { validateFontBytes } from "./shaping-types.js";
 import { TypefaceFont } from "./typeface.js";
 
 /** Controls contour winding and the encoded byte limit for OpenType typefaces. */
@@ -44,6 +44,20 @@ export interface OpenTypeMsdfAtlasOptions extends OpenTypeTypefaceOptions {
    * atlas edge; defaults to `1`.
    */
   readonly padding?: number;
+  /**
+   * Primary HarfBuzz font id when building a multi-font atlas. Required with
+   * {@link fontChain}; populates {@link GlyphAtlas.glyphsByFontId} under this
+   * id and each chain entry's `fontId`.
+   */
+  readonly primaryFontId?: string;
+  /**
+   * Ordered fallback fonts after `bytes`. Each character in `characters` packs
+   * from the first font in `[bytes, ...fontChain]` that maps it.
+   */
+  readonly fontChain?: readonly {
+    readonly bytes: Uint8Array | ArrayBuffer;
+    readonly fontId: string;
+  }[];
 }
 
 type PointCommand = Exclude<PathCommand, { type: "Z" }>;
@@ -75,6 +89,8 @@ interface PackedGlyph {
   readonly glyphIndex: number;
   readonly advance: number;
   readonly contours: readonly TexelContour[];
+  readonly atlasFontId: string;
+  readonly primaryFont: boolean;
 }
 
 /**
@@ -722,6 +738,32 @@ export function createOpenTypeMsdfAtlas(
     );
   }
   const font = decodeOpenTypeFont(view, options.maximumFontBytes);
+  const chain = options.fontChain ?? [];
+  if (chain.length > 0 && !options.primaryFontId) {
+    throw new RangeError(
+      "OpenType atlas primaryFontId is required when fontChain is set.",
+    );
+  }
+  const primaryFontId = options.primaryFontId ?? "primary";
+  type ChainLink = {
+    readonly font: OpenTypeFont;
+    readonly fontId: string;
+    readonly primaryFont: boolean;
+  };
+  const fontLinks: ChainLink[] = [
+    { font, fontId: primaryFontId, primaryFont: true },
+  ];
+  for (const link of chain) {
+    const linkView =
+      link.bytes instanceof Uint8Array
+        ? link.bytes
+        : new Uint8Array(link.bytes);
+    fontLinks.push({
+      font: decodeOpenTypeFont(linkView, options.maximumFontBytes),
+      fontId: link.fontId,
+      primaryFont: false,
+    });
+  }
   const scale = pixelsPerEm / font.unitsPerEm;
   const curveSubdivisions = curveSubdivisionsForPixelsPerEm(pixelsPerEm);
   const ascent = Math.max(1, Math.round(font.ascender * scale));
@@ -733,16 +775,28 @@ export function createOpenTypeMsdfAtlas(
   let inkLeft = 0;
   let advanceRight = 0;
   for (const char of characters) {
-    const index = font.charToGlyphIndex(char);
-    const glyph =
-      index >= 0 && index < font.glyphs.length
-        ? glyphAt(font, index)
-        : undefined;
-    if (!glyph || glyph.unicodes.length === 0) {
-      // Unmapped characters stay out of the atlas; layout draws the fallback
-      // box for them, so a missing glyph remains visible (§56).
+    let chosen:
+      | {
+          glyph: ReturnType<typeof glyphAt>;
+          index: number;
+          link: ChainLink;
+        }
+      | undefined;
+    for (const link of fontLinks) {
+      const index = link.font.charToGlyphIndex(char);
+      const glyph =
+        index >= 0 && index < link.font.glyphs.length
+          ? glyphAt(link.font, index)
+          : undefined;
+      if (glyph && glyph.unicodes.length > 0) {
+        chosen = { glyph, index, link };
+        break;
+      }
+    }
+    if (!chosen) {
       continue;
     }
+    const { glyph, index, link } = chosen;
     const advance = (glyph.advanceWidth ?? 0) * scale;
     advanceRight = Math.max(advanceRight, advance);
     let contours: TexelContour[];
@@ -762,7 +816,14 @@ export function createOpenTypeMsdfAtlas(
         inkRight = Math.max(inkRight, point.x);
       }
     }
-    packed.push({ char, glyphIndex: index, advance, contours });
+    packed.push({
+      char,
+      glyphIndex: index,
+      advance,
+      contours,
+      atlasFontId: link.fontId,
+      primaryFont: link.primaryFont,
+    });
   }
   if (packed.length === 0) {
     throw new RangeError(
@@ -825,6 +886,9 @@ export function createOpenTypeMsdfAtlas(
 
   const glyphs = new Map<string, GlyphAtlasEntry>();
   const glyphsById = new Map<number, GlyphAtlasEntry>();
+  const glyphsByFontId = chain.length
+    ? new Map<string, Map<number, GlyphAtlasEntry>>()
+    : undefined;
   for (let index = 0; index < packed.length; index += 1) {
     const glyph = packed[index];
     const cellX = padding + (index % columns) * strideX;
@@ -854,7 +918,17 @@ export function createOpenTypeMsdfAtlas(
       glyph.contours.length === 0,
     );
     glyphs.set(glyph.char, entry);
-    glyphsById.set(glyph.glyphIndex, entry);
+    if (glyph.primaryFont) {
+      glyphsById.set(glyph.glyphIndex, entry);
+    }
+    if (glyphsByFontId) {
+      let perFont = glyphsByFontId.get(glyph.atlasFontId);
+      if (!perFont) {
+        perFont = new Map<number, GlyphAtlasEntry>();
+        glyphsByFontId.set(glyph.atlasFontId, perFont);
+      }
+      perFont.set(glyph.glyphIndex, entry);
+    }
   }
   // The fallback: one filled box inset by the distance range, in the cell
   // after the packed glyphs. The inset shrinks when needed so at least one
@@ -922,6 +996,7 @@ export function createOpenTypeMsdfAtlas(
     data: new Uint8Array(width * height * 4),
     glyphs,
     glyphsById,
+    glyphsByFontId: glyphsByFontId,
     fallback,
     cellWidth,
     cellHeight,
