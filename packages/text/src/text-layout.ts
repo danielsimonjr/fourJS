@@ -305,7 +305,10 @@ interface MutableTextQuad {
   v1: number;
 }
 
-/** Texels of negative LSB ink left of the pen, in world units. */
+/**
+ * Texels of negative LSB ink left of the pen, in world units (shared with shaped
+ * layout).
+ */
 export function scaledLeftBearing(atlas: GlyphAtlas, scale: number): number {
   return (atlas.leftBearing ?? 0) * scale;
 }
@@ -333,6 +336,7 @@ function pushIdentityGlyphQuad(
   });
 }
 
+/** Shifts each line's quads for `"center"` / `"right"` after the pen walk. */
 export function applyAlignment(
   quads: MutableTextQuad[],
   lineStarts: readonly number[],
