@@ -90,6 +90,7 @@ import {
   analyzeShaderGraph,
   type ShaderGraph,
 } from "@fourjs/materials";
+import { assertLayerMask, layersMatch, type LayerMask } from "@fourjs/scene";
 
 import { validateColorAttachments } from "./color-attachments.js";
 import type { Texture } from "./texture.js";
@@ -462,6 +463,47 @@ export interface EffectRenderPass {
    * {@link EffectDestinationRect}.
    */
   readonly rect?: EffectDestinationRect;
+
+  /**
+   * §46 post-processing inclusion (§70): when set, the pass runs only if at least
+   * one drawable in the sampled scene content shares a layer bit with this
+   * mask. Omitted means the pass is not layer-gated and always runs — the
+   * pre–#1412b default. With declared `inputs`, the gate applies only when the
+   * union of scene drawables' layer bits is non-zero; passes without `inputs`
+   * are not gated by layer content.
+   *
+   * This is not a view filter: {@link Viewport.layerMask} and
+   * {@link OrthographicCamera.layers} gate which nodes reach a scene pass;
+   * {@link inclusionMask} gates whether a full-screen effect pass executes
+   * against that pass's output. Compare `packages/render/src/batch.ts`, which
+   * reads view masks for instancing, not effect inclusion.
+   */
+  readonly inclusionMask?: LayerMask;
+}
+
+/**
+ * The inclusion mask an {@link EffectRenderPass} applies when layer-gated, or
+ * `undefined` when omitted (the pass always runs — use
+ * {@link effectPassIncludesContent} for the execute predicate).
+ */
+export function effectPassInclusionMask(
+  pass: EffectRenderPass,
+): LayerMask | undefined {
+  return pass.inclusionMask;
+}
+
+/**
+ * Whether `pass` should run against scene content whose drawables occupied the
+ * layer bits OR'd into `contentLayerMask` (§46, §70).
+ */
+export function effectPassIncludesContent(
+  pass: EffectRenderPass,
+  contentLayerMask: LayerMask,
+): boolean {
+  if (pass.inclusionMask === undefined) {
+    return true;
+  }
+  return layersMatch(pass.inclusionMask, contentLayerMask);
 }
 
 /**
@@ -781,6 +823,9 @@ export function validateEffectRenderPass(pass: EffectRenderPass): void {
   }
   effectColorAttachments(pass);
   validateDestinationRect(pass.rect);
+  if (pass.inclusionMask !== undefined) {
+    assertLayerMask(pass.inclusionMask, "EffectRenderPass.inclusionMask");
+  }
   const effect = pass.effect;
   switch (effect.kind) {
     case "fxaa":

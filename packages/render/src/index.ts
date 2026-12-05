@@ -213,6 +213,8 @@ export {
   TONE_MAPPING_OPERATORS,
   supportsScreenEffects,
   validateEffectRenderPass,
+  effectPassInclusionMask,
+  effectPassIncludesContent,
   effectColorAttachments,
   effectAttachmentFeedback,
   writeEffectViewport,
