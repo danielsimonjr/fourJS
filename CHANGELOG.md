@@ -26,21 +26,17 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ### 2026-12-05 — #1411b font fallback closer fixes (PR #1532)
 
-- Grapheme-cluster font segmentation uses `Intl.Segmenter` when present
-  (Node ≥ 20, Chromium, Bun) and a Unicode 15.1.0 UAX #29 table fallback
-  otherwise (`grapheme-break-data.ts` from `GraphemeBreakProperty` +
-  Extended_Pictographic). NSM-only `isCombiningMarkCodePoint` is generated
+- Grapheme-cluster font segmentation uses `Intl.Segmenter` (every supported
+  runtime has it; a missing Segmenter throws `FourError` `NOT_IMPLEMENTED`).
+  NSM-only `isCombiningMarkCodePoint` is generated
   from `bidi-classes.ts` (`node tools/generate-nsm-code-point.mjs`).
 - `createOpenTypeMsdfAtlas` `fontChain` / `primaryFontId` fills
   `glyphsByFontId`; layout falls back to `glyphsById` for primary when per-font
   maps omit the sole font.
 - HarfBuzz `paths()` and `#fontRecord` use each glyph's `fontId`.
-- Shaped `layoutText` stays off the bitmap barrel (`text-layout-shaped.ts`)
-  so ui-demo stays under 69.4 kB. **Not a breaking change for the engines
-  on main:** `new IdentityShapingEngine()` registers the shaped path, and
-  `@fourjs/text/harfbuzz` still registers on load. Custom `ShapingEngine`
-  implementations that do not construct the identity engine need
-  `import "@fourjs/text/shaped-layout"` or `import "@fourjs/text/harfbuzz"`.
+- Shaped layout lives in `text-layout-shaped.ts` and is reached statically by
+  `layoutText`, so any public `ShapingEngine` (identity, HarfBuzz or custom)
+  works from `@fourjs/text` with no extra import. ui-demo stays under 69.4 kB.
 
 ### 2026-12-05 — challenger tests for multi-font fallback (#1411b, PR #1532)
 
