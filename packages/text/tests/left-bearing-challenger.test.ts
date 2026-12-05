@@ -213,19 +213,16 @@ describe("PR #1526 challenger: leftBearing on every layout path", () => {
 
   it("applies the same −leftBearing·scale to non-identity shaped quads (entry.width, offsetX, RTL)", () => {
     const original = bitmap;
+    const glyphA = {
+      ...defined(original.glyphs.get("A"), "builtin A"),
+      width: 3,
+      advance: 11,
+    };
     const atlas: GlyphAtlas = {
       ...original,
-      glyphs: new Map(original.glyphs).set("A", {
-        ...defined(original.glyphs.get("A"), "builtin A"),
-        width: 3,
-        advance: 11,
-      }),
-      glyphsById: new Map(original.glyphsById),
+      glyphs: new Map(original.glyphs).set("A", glyphA),
+      glyphsById: new Map(original.glyphsById).set(65, glyphA),
     };
-    defined(atlas.glyphsById, "glyphsById").set(
-      65,
-      defined(atlas.glyphs.get("A"), "atlas A"),
-    );
 
     class Runs implements ShapingEngine {
       readonly name = "challenger-non-identity";
@@ -289,7 +286,6 @@ describe("PR #1526 challenger: leftBearing on every layout path", () => {
       none.quads.map((q) => q.cluster),
     );
     const first = defined(withLb.quads[0], "non-identity first quad");
-    const glyphA = defined(atlas.glyphs.get("A"), "glyph A");
     expect(first.x1 - first.x0).toBeCloseTo(glyphA.width * scale, 12);
     expect(first.x1 - first.x0).not.toBeCloseTo(atlas.cellWidth * scale, 12);
     withLb.quads.forEach((quad, i) => {
