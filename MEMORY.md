@@ -10,6 +10,19 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-09 — **#1411c plan (rich spans), revised after challenge:** r187
+  has no rich-span API (`TextGeometry` is one string / one size;
+  `CSS2DObject` is DOM). Oracle compares against a no-spans `layoutText`
+  baseline (prefix corners, line height, wrap, alignment). Spans are
+  grapheme-aligned UTF-16 `[start, end)` (`TextSpan`: size, letterSpacing,
+  baselineShift, color, fontId/fontIds). No `weight` or `fontStyle` fields.
+  `Wrappable.trailingSpacing` carries per-span spacing into `wrapToWidth`.
+  Pipeline: UAX #9 on the whole paragraph when `direction` is omitted;
+  explicit `direction` shapes each slice and is not bidi. Cross-span
+  kerning/ligatures are out. `baselineShift` does not change `height`.
+  Color is recorded on `TextQuad`; `Text` node is unchanged. ui-demo stays
+  69.4 kB (do not raise). `AUDIT-120.md` waits for #1411d. Plan:
+  `docs/plans/1411c-rich-spans-plan.md`.
 - 2026-12-09 — **Roadmap docs vs code:** `ROADMAP.md` post–§120 table,
   `docs/AUDIT-120.md`, and `docs/R187-PARITY-STATUS.md` now mark #1407, #1412,
   #1413a–b, #1411a–b and #1457 complete with PR/file evidence; #1411c–d,

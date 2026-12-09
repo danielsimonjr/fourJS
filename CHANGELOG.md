@@ -8,6 +8,14 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-09 — #1411c rich spans implementation plan
+
+- Plan only (no layout code): `docs/plans/1411c-rich-spans-plan.md`. Defines
+  grapheme-aligned `TextSpan` ranges on `layoutText`, reuse of #1411a bidi and
+  #1411b fallback, a no-spans prefix-stability oracle (three.js r187 has no
+  span API), and a ui-demo budget that stays 69.4 kB. `Part of #1411`.
+  Implementation is a later PR.
+
 ### 2026-12-09 — Roadmap and parity docs mark shipped follow-ups
 
 - `ROADMAP.md` adds a post–§120 table (checked against code on 2026-12-09) for
