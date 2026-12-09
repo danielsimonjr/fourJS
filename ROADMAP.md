@@ -10,8 +10,30 @@ package. [Release notes](https://github.com/danielsimonjr/fourJS/releases/tag/v0
 and [published npm package](https://www.npmjs.com/package/@danielsimonjr/fourjs/v/0.1.0).
 
 The table below gives the planned scope of each milestone. The §120 MVP audit
-records all 43 MVP items implemented as of 2026-08-04 and dates the staged
-capabilities in S-1 through S-8. [MVP audit](docs/AUDIT-120.md)
+records all 43 MVP requirements shipped; three rows stay at a pinned MVP tier
+until named widening work in [AUDIT-120.md](docs/AUDIT-120.md) closes. The
+historical S-1 through S-8 staging notes there record how that tiering was
+resolved (named layers, colliders, debug overlays, paths, lighting, text, glTF
+and §93 guides). Three.js r187 functional parity is tracked separately in
+[R187-PARITY-STATUS.md](docs/R187-PARITY-STATUS.md).
+
+## Post–§120 follow-ups (checked against code, 2026-12-09)
+
+These rows are not §94 release gates; they widen shipped MVP tiers or close
+parity packets. Prefer marking complete here over deleting history.
+
+| Follow-up | Status | Evidence |
+| --------- | ------ | -------- |
+| §79 `.four` binary layout, writer and reader (#1407) | **Complete** | `packages/serialization/src/four-binary-writer.ts`, `four-binary-reader.ts`; PRs [#1494](https://github.com/danielsimonjr/fourJS/pull/1494) (#1407a), [#1504](https://github.com/danielsimonjr/fourJS/pull/1504) (#1407b), [#1518](https://github.com/danielsimonjr/fourJS/pull/1518) (#1407c) |
+| §46 named layers → physics filtering and §70 effect inclusion (#1412) | **Complete** | `tests/integration/scene-layers.test.ts`, `packages/render/tests/effect-pass-layers.test.ts`; PRs [#1501](https://github.com/danielsimonjr/fourJS/pull/1501) (#1412a), [#1530](https://github.com/danielsimonjr/fourJS/pull/1530) (#1412b) |
+| §51 `Path.offset` with §58 joins and caps (#1413a) | **Complete** | `packages/geometry/src/path.ts`; `packages/geometry/tests/path-offset.test.ts`; PR [#1502](https://github.com/danielsimonjr/fourJS/pull/1502) |
+| §51 crossing/touching contours via `Path.fillRings` (#1413b) | **Complete** | `packages/geometry/tests/path-bowtie.test.ts`; `tests/browser/path-bowtie.spec.ts`; PR [#1506](https://github.com/danielsimonjr/fourJS/pull/1506) |
+| §56 automatic paragraph bidi for shaped layout (#1411a) | **Complete** | `packages/text/tests/bidi-paragraph.test.ts`; PR [#1531](https://github.com/danielsimonjr/fourJS/pull/1531) |
+| §56 multi-font fallback on the shaping path (#1411b) | **Complete** | `packages/text/tests/font-fallback.test.ts`; PR [#1532](https://github.com/danielsimonjr/fourJS/pull/1532) |
+| Type-aware lint on a clean checkout (#1457) | **Complete** | `tools/lint.mjs`; PR [#1468](https://github.com/danielsimonjr/fourJS/pull/1468) |
+| §56 rich spans (#1411c) and text on a path (#1411d) | **Open** | Planned in `docs/plans/THREEJS-PARITY-PLAN.md`; #1411c plan doc on a separate branch |
+| §52 antialias fringe and segment-local path rebuild (#1413c–d) | **Open** | `packages/geometry/src/tessellation.ts` documents both as outstanding |
+| r187 shader add-on per-uniform comparisons (#1409) | **Partly done** | #1409e-0 through #1409e-7 merged on `main`; #1409e-8 (`VolumeShader` / water) and #1409e-9 (`SMAAShader` table sweep) remain queued in `docs/plans/THREEJS-PARITY-PLAN.md` |
 
 ## Releases (§94)
 
