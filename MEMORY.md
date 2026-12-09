@@ -10,6 +10,12 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-09 — **Roadmap docs vs code:** `ROADMAP.md` post–§120 table,
+  `docs/AUDIT-120.md`, and `docs/R187-PARITY-STATUS.md` now mark #1407, #1412,
+  #1413a–b, #1411a–b and #1457 complete with PR/file evidence; #1411c–d,
+  #1413c–d and #1409e-8/9 stay open. Do not edit
+  `docs/plans/1411c-rich-spans-plan.md` on other agents' branches.
+
 - 2026-12-05 — **#1411b closer (PR #1532):** `layoutText` statically reaches
   shaped layout so any public `ShapingEngine` works from `@fourjs/text`.
   Grapheme clustering is `Intl.Segmenter` only (`FourError` if missing).

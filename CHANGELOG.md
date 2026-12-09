@@ -8,6 +8,16 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-09 — Roadmap and parity docs mark shipped follow-ups
+
+- `ROADMAP.md` adds a post–§120 table (checked against code on 2026-12-09) for
+  completed `.four` binary (#1407), named layers (#1412), path offset and
+  crossing fills (#1413a–b), text bidi and font fallback (#1411a–b), and
+  lint #1457, with open rows for #1411c–d, #1413c–d and the #1409e-8/9 shader
+  add-ons.
+- `docs/AUDIT-120.md` and `docs/R187-PARITY-STATUS.md` record the same
+  completions and fix the #1457 tooling row to keep the TSL ledger at 815 of 819.
+
 ### 2026-12-05 — #1411b custom ShapingEngine + Segmenter-only clusters (PR #1532)
 
 - `layoutText` with any `ShapingEngine` works from `@fourjs/text` with no extra
