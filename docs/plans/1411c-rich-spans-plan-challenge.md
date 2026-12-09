@@ -353,4 +353,33 @@ The prefix-stability `x0` oracle matches the parity-plan challenger hook and is 
 
 ---
 
+## Reviewer disposition
+
+Verified against `packages/text/src` on this branch (layout, `emitLine`, `wrapToWidth`, `graphemeClusterBounds`, `shapeParagraphWithBidi`, HarfBuzz `#shapeSingleFont` / `shape`, bitmap `for…of` walk). F20 was in the challenge body past F19 and is included.
+
+| Finding | Disposition | Where resolved                                                                                                                                                                                                            |
+| ------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F1      | Accepted    | Plan oracle item 1; Task 2 bit-identical matrix (omitted vs `undefined` vs `[]` vs the no-spans call, bitmap + wrap + identity + HarfBuzz); Task 3 challenger repeats HarfBuzz deep-equal and `Object.hasOwn` for `color` |
+| F2      | Accepted    | Oracle items 2–4; Task 2 tests for quad corners, `height` sum, wrap, and center alignment on an unchanged line                                                                                                            |
+| F3      | Accepted    | Named API: `Wrappable.trailingSpacing`; `wrapToWidth` uses it; Task 1 wrap test; Task 2 spacing/wrap test                                                                                                                 |
+| F4      | Accepted    | `emitLine` edit list (run width, RTL/LTR cursor, direction-run boundary, per-item scale); Task 3 Arabic/Latin `letterSpacing` across the boundary                                                                         |
+| F5      | Accepted    | Grapheme-boundary `RangeError` via `graphemeClusterBounds`; Task 1 surrogate and combining-mark tests; Task 3 `layoutText` surfaces the same error; Latin `fontIds` slice test                                            |
+| F6      | Accepted    | Normative per-slice buffer policy; Task 3 `"fi"` test against independent slice advances                                                                                                                                  |
+| F7      | Accepted    | UTF-16 cursor (`char.length`) on the bitmap `for…of` walk; Task 2 emoji span `[1, 3)`                                                                                                                                     |
+| F8      | Accepted    | `normalizeTextSpans` rejects ranges that are not cluster boundaries                                                                                                                                                       |
+| F9      | Accepted    | Cluster-keyed sets; Arabic-only span, digit run `"\u0628\u0627 42"`, default hook                                                                                                                                         |
+| F10     | Accepted    | Task 3 imports `harfbuzz/index.js` and omits `paragraphBidi`                                                                                                                                                              |
+| F11     | Accepted    | Metric-only custom hooks run once on the full paragraph; `fontId` throws; `ParagraphBidiShape` stays two-arg; `spanAware` + WeakMap cuts                                                                                  |
+| F12     | Accepted    | Explicit `direction` loop is local `shapeCoveringSpans`; test must not expect auto-bidi `x0`                                                                                                                              |
+| F13     | Accepted    | Policy plus Task 2: `baselineShift` moves `y` only; `height` matches the no-spans layout                                                                                                                                  |
+| F14     | Accepted    | `weight` and `fontStyle` are not on `TextSpan` (no layout behavior)                                                                                                                                                       |
+| F15     | Accepted    | ui-demo budget plan (427 B headroom, three shrink steps, measured before/after in CHANGELOG, no limit edit, no `bidi.js` in the bitmap barrel)                                                                            |
+| F16     | Accepted    | `packages/text/tests/rich-span-challenger.test.ts` in Task 3                                                                                                                                                              |
+| F17     | Accepted    | Reuse map rows for `graphemeClusterBounds`, `wrapToWidth` / `Wrappable`, and `spanIndexForUtf16`                                                                                                                          |
+| F18     | Accepted    | Task 3 joins no-spans `engine.shape` `glyphId`s to layout quads by `cluster`                                                                                                                                              |
+| F19     | Accepted    | No change required; r187 non-export and ledger 0 stay; parity bullets point at Tasks 2–4                                                                                                                                  |
+| F20     | Accepted    | `TextLayout.height` JSDoc in Task 1; uniform-size test `height === lineCount * size` in Task 2                                                                                                                            |
+
+No finding rejected. Line evidence used to accept them: bit-identical hole in the previous plan's Task 2 test; `wrapToWidth` single `spacing` at `line-break.ts` 89–141; `emitLine` global `spacing` / `size` at `text-layout-shaped.ts` 58–59 and 92–146; bitmap code-point loop at `text-layout.ts` 279–312; `ParagraphBidiShape` two-arg type at `text-layout-types.ts` 44–48; height doc `lineCount · size` at `text-layout-types.ts` 106–108; `graphemeClusterBounds` at `grapheme-cluster.ts` 8–25 and `font-coverage-segment.ts` 50; HarfBuzz buffer per slice at `harfbuzz-shaping-engine.ts` 185–224; default bidi registration at `harfbuzz/index.ts` 6.
+
 Part of #1411
