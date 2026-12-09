@@ -10,6 +10,18 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-09 — **#1411c plan (rich spans):** r187 has no rich-span API
+  (`TextGeometry` is one string / one size; `CSS2DObject` is DOM). Oracle is
+  prefix-stability arithmetic, not three.js. Spans are UTF-16 `[start, end)`
+  on `layoutText` (`TextSpan`: size, letterSpacing, baselineShift, color,
+  fontId/fontIds; weight/italic require a real `fontId`, no synthetic bold).
+  Pipeline: UAX #9 on the whole paragraph (`shapeParagraphWithBidi`), then
+  shape each (level-run ∩ span); #1411b fallback stays inside
+  `HarfBuzzShapingEngine.shape`. Omitted `spans` stays bit-identical. Color
+  is recorded on `TextQuad`; `Text` node is unchanged. ui-demo stays 69.4 kB
+  (do not raise). `AUDIT-120.md` waits for #1411d. Plan:
+  `docs/plans/1411c-rich-spans-plan.md`.
+
 - 2026-12-05 — **#1411b closer (PR #1532):** `layoutText` statically reaches
   shaped layout so any public `ShapingEngine` works from `@fourjs/text`.
   Grapheme clustering is `Intl.Segmenter` only (`FourError` if missing).

@@ -8,6 +8,13 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-09 — #1411c rich spans implementation plan
+
+- Plan only (no layout code): `docs/plans/1411c-rich-spans-plan.md`. Defines
+  `TextSpan` on `layoutText`, reuse of #1411a bidi and #1411b fallback, an
+  arithmetic prefix-stability oracle (three.js r187 has no span API), ui-demo
+  budget still 69.4 kB, `Part of #1411`. Implementation is a later PR.
+
 ### 2026-12-05 — #1411b custom ShapingEngine + Segmenter-only clusters (PR #1532)
 
 - `layoutText` with any `ShapingEngine` works from `@fourjs/text` with no extra
