@@ -1,5 +1,0 @@
----
-"@fourjs/render": patch
----
-
-Compare the first two scene-input shader add-ons per uniform against r187 on WebGL2 and WebGPU (#1409e-1, Part of #1409): `BokehShader` (focus, aperture, maxblur — six rows) and `DepthLimitedBlurShader` (sampleWeights at gaussian standard deviations 1 and 2, depthCutoff at 0.095 and 0.5 — four rows), drawn over the shared #1409e-0 scene-input harness's `tColor`/`tDepth` with `DEPTH_PACKING = 0` (the harness depth is window depth in red, not RGBA-packed) and `KERNEL_RADIUS` at the shader's default 4, against a renderer-free CPU oracle that replays the r187 sources over the analytic scene. The oracle defocuses from the half-float-rounded depth the engines store (asserted against the nearest half-float midpoint per texel) and the rows keep every tap support at least 0.05 texels from a silhouette, since both engines cover the box's top-corner texel the analytic ray misses. `createBokehPass` and `createDepthLimitedBlurPass` accept an optional explicit red-channel `depthTexture` input so the native passes sample the same stored depth r187 reads. Fifteen scene-input modules remain queued for #1409e-2 through #1409e-9.
