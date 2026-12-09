@@ -11,9 +11,20 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2026-12-09 — #1411c rich spans implementation plan
 
 - Plan only (no layout code): `docs/plans/1411c-rich-spans-plan.md`. Defines
-  `TextSpan` on `layoutText`, reuse of #1411a bidi and #1411b fallback, an
-  arithmetic prefix-stability oracle (three.js r187 has no span API), ui-demo
-  budget still 69.4 kB, `Part of #1411`. Implementation is a later PR.
+  grapheme-aligned `TextSpan` ranges on `layoutText`, reuse of #1411a bidi and
+  #1411b fallback, a no-spans prefix-stability oracle (three.js r187 has no
+  span API), and a ui-demo budget that stays 69.4 kB. `Part of #1411`.
+  Implementation is a later PR.
+
+### 2026-12-09 — Roadmap and parity docs mark shipped follow-ups
+
+- `ROADMAP.md` adds a post–§120 table (checked against code on 2026-12-09) for
+  completed `.four` binary (#1407), named layers (#1412), path offset and
+  crossing fills (#1413a–b), text bidi and font fallback (#1411a–b), and
+  lint #1457, with open rows for #1411c–d, #1413c–d and the #1409e-8/9 shader
+  add-ons.
+- `docs/AUDIT-120.md` and `docs/R187-PARITY-STATUS.md` record the same
+  completions and fix the #1457 tooling row to keep the TSL ledger at 815 of 819.
 
 ### 2026-12-05 — #1411b custom ShapingEngine + Segmenter-only clusters (PR #1532)
 
