@@ -17,10 +17,10 @@ The prefix-stability `x0` oracle matches the parity-plan challenger hook and is 
 
 ### F1 — Bit-identical regression test is a no-op
 
-| Field | Value |
-| --- | --- |
-| **Severity** | High |
-| **Topic** | Acceptance / bit-identical output |
+| Field        | Value                             |
+| ------------ | --------------------------------- |
+| **Severity** | High                              |
+| **Topic**    | Acceptance / bit-identical output |
 
 **Claim:** Task 2’s “bit-identical when spans are omitted” test compares two layouts with the **same** options and never passes `spans: []`, never diffs against a frozen pre-span golden, and never exercises shaped/HarfBuzz paths.
 
@@ -32,10 +32,10 @@ The prefix-stability `x0` oracle matches the parity-plan challenger hook and is 
 
 ### F2 — Prefix-stability oracle ignores line metrics, wrapping, and alignment
 
-| Field | Value |
-| --- | --- |
-| **Severity** | High |
-| **Topic** | Oracle completeness |
+| Field        | Value               |
+| ------------ | ------------------- |
+| **Severity** | High                |
+| **Topic**    | Oracle completeness |
 
 **Claim:** The plan oracle (§ “Oracle”, ~48–58) centers on `x0`/`x1` for an unchanged prefix. It does not require stable `y0`/`y1`/`height`/`lineCount` when only a **later** span changes `size` or `baselineShift` on the **same** line, does not cover `wrapWidth`, and ignores `align !== "left"` (alignment shifts entire lines after the walk — `applyAlignment` in `packages/text/src/text-layout-support.ts` ~35–58).
 
@@ -47,10 +47,10 @@ The prefix-stability `x0` oracle matches the parity-plan challenger hook and is 
 
 ### F3 — `wrapToWidth` cannot honor per-span `letterSpacing` without API change
 
-| Field | Value |
-| --- | --- |
-| **Severity** | High |
-| **Topic** | Wrapping + span spacing |
+| Field        | Value                   |
+| ------------ | ----------------------- |
+| **Severity** | High                    |
+| **Topic**    | Wrapping + span spacing |
 
 **Claim:** Plan puts span-scaled `advance` on `ShapedWrapItem` before wrap (~206) but still calls `wrapToWidth(items, wrapWidth, spacing)` with one paragraph-level `spacing` (`1411c-rich-spans-plan.md` ~189; mirrored in `packages/text/src/text-layout-shaped.ts` ~189). `wrapToWidth` inserts the same `spacing` between every adjacent pair (`packages/text/src/line-break.ts` ~89–110, ~137–141).
 
@@ -62,10 +62,10 @@ The prefix-stability `x0` oracle matches the parity-plan challenger hook and is 
 
 ### F4 — Shaped pen walk still uses global `spacing` and `scale` inside `emitLine`
 
-| Field | Value |
-| --- | --- |
-| **Severity** | High |
-| **Topic** | Reuse / implementation hook points |
+| Field        | Value                              |
+| ------------ | ---------------------------------- |
+| **Severity** | High                               |
+| **Topic**    | Reuse / implementation hook points |
 
 **Claim:** Task 2 says per-glyph spacing and size in `emitLine`, but the plan does not require refactoring the direction-run loop that hard-codes `spacing` and `size` (`packages/text/src/text-layout-shaped.ts` ~92–146: `runWidth += spacing`, `(g.offsetX * size) / 1000`, `atlas.descent * scale` with global `scale = size / atlas.lineHeight` at ~58–59).
 
@@ -77,10 +77,10 @@ The prefix-stability `x0` oracle matches the parity-plan challenger hook and is 
 
 ### F5 — Span slices break grapheme-safe font fallback at boundaries
 
-| Field | Value |
-| --- | --- |
-| **Severity** | High |
-| **Topic** | Per-span font fallback |
+| Field        | Value                  |
+| ------------ | ---------------------- |
+| **Severity** | High                   |
+| **Topic**    | Per-span font fallback |
 
 **Claim:** #1411b segments by **full-string** extended grapheme clusters (`segmentTextByFontCoverage` → `graphemeClusterBounds`, `packages/text/src/font-coverage-segment.ts` ~43–50). Plan shapes `(level-run ∩ span)` slices (`1411c-rich-spans-plan.md` ~177–179, ~609–613); each slice re-enters `HarfBuzzShapingEngine.shape` (~226–269 in `harfbuzz-shaping-engine.ts`), re-segmenting **only the slice**.
 
@@ -92,10 +92,10 @@ The prefix-stability `x0` oracle matches the parity-plan challenger hook and is 
 
 ### F6 — Cross-span kerning and ligatures are out of oracle scope
 
-| Field | Value |
-| --- | --- |
-| **Severity** | Medium |
-| **Topic** | Oracle / shaping |
+| Field        | Value            |
+| ------------ | ---------------- |
+| **Severity** | Medium           |
+| **Topic**    | Oracle / shaping |
 
 **Claim:** Plan risk table mentions ligature **mid-cut** (~717) but not **boundary** kerning: independent `engine.shape` calls on adjacent slices with the same font and `liga: 1` will not apply kerning/ligatures across the slice edge (HarfBuzz buffer is per slice, `harfbuzz-shaping-engine.ts` ~185–224).
 
@@ -107,10 +107,10 @@ The prefix-stability `x0` oracle matches the parity-plan challenger hook and is 
 
 ### F7 — Bitmap layout indexes by code point, spans are UTF-16
 
-| Field | Value |
-| --- | --- |
-| **Severity** | Medium |
-| **Topic** | Span semantics / UTF-16 |
+| Field        | Value                   |
+| ------------ | ----------------------- |
+| **Severity** | Medium                  |
+| **Topic**    | Span semantics / UTF-16 |
 
 **Claim:** `TextSpan` is UTF-16 `[start, end)` (plan ~106–111). Bitmap paths iterate `for (const char of text)` (code points, `packages/text/src/text-layout.ts` ~279, ~382), and quads have **no** `cluster` on the bitmap path (`text-layout-types.ts` ~14–16).
 
@@ -122,10 +122,10 @@ The prefix-stability `x0` oracle matches the parity-plan challenger hook and is 
 
 ### F8 — Normalizer does not reject spans that split clusters
 
-| Field | Value |
-| --- | --- |
-| **Severity** | Medium |
-| **Topic** | Span semantics |
+| Field        | Value          |
+| ------------ | -------------- |
+| **Severity** | Medium         |
+| **Topic**    | Span semantics |
 
 **Claim:** `normalizeTextSpans` (plan ~312–353) checks overlap, range, and weight/fontId but not grapheme/cluster alignment.
 
@@ -137,10 +137,10 @@ The prefix-stability `x0` oracle matches the parity-plan challenger hook and is 
 
 ### F9 — Bidi “visual prefix” oracle is untested and easy to mis-assert
 
-| Field | Value |
-| --- | --- |
-| **Severity** | Medium |
-| **Topic** | Bidi reordering across spans |
+| Field        | Value                        |
+| ------------ | ---------------------------- |
+| **Severity** | Medium                       |
+| **Topic**    | Bidi reordering across spans |
 
 **Claim:** Plan oracle item 3 (~54) requires unchanged **visual** prefix quads in mixed bidi. Task 3 test filters Arabic by `cluster < 2` (~535–537) — valid for `"با Hello"` levels (`bidi-paragraph.test.ts` ~36–40: Arabic at 0,1 space at 2) but does not generalize; no test for span on Arabic only, or RTL-base paragraph, or digit run `"\u0628\u0627 42"` (~153–175).
 
@@ -152,10 +152,10 @@ The prefix-stability `x0` oracle matches the parity-plan challenger hook and is 
 
 ### F10 — Arabic/Latin fixture test omits default `registerDefaultParagraphBidi` path
 
-| Field | Value |
-| --- | --- |
-| **Severity** | Medium |
-| **Topic** | Test fidelity |
+| Field        | Value         |
+| ------------ | ------------- |
+| **Severity** | Medium        |
+| **Topic**    | Test fidelity |
 
 **Claim:** HarfBuzz entry registers `shapeParagraphWithBidi` on load (`packages/text/src/harfbuzz/index.ts` ~6–6). Production `layoutText` often omits `paragraphBidi`. Plan Task 3 fixture sets `paragraphBidi: shapeParagraphWithBidi` explicitly (~527).
 
@@ -167,10 +167,10 @@ The prefix-stability `x0` oracle matches the parity-plan challenger hook and is 
 
 ### F11 — Custom `paragraphBidi` + spans: RangeError is coarse
 
-| Field | Value |
-| --- | --- |
-| **Severity** | Medium |
-| **Topic** | API / reuse |
+| Field        | Value       |
+| ------------ | ----------- |
+| **Severity** | Medium      |
+| **Topic**    | API / reuse |
 
 **Claim:** Plan prefers `RangeError` when spans meet custom `paragraphBidi` (~631). #1411a allows custom hooks (`shaped-layout-public-usage.test.ts` ~20–45, `text-layout-types.ts` ~44–48); spans with only `size`/`color` still need bidi reordering — throwing blocks innocent styling unless implementer special-cases “no fontId override”.
 
@@ -182,10 +182,10 @@ The prefix-stability `x0` oracle matches the parity-plan challenger hook and is 
 
 ### F12 — Explicit `direction` + spans bypasses `shapeParagraphWithBidi` slicing semantics
 
-| Field | Value |
-| --- | --- |
-| **Severity** | Medium |
-| **Topic** | Pipeline |
+| Field        | Value    |
+| ------------ | -------- |
+| **Severity** | Medium   |
+| **Topic**    | Pipeline |
 
 **Claim:** Plan routes explicit `direction` to per-span `engine.shape` (~174–175, ~633–634) without the level-run splitting and visual sort from `shapeParagraphWithBidi` (`bidi.ts` ~89–167). Mixed-direction paragraph with `direction: "ltr"` forced and spans changing font is a footgun.
 
@@ -197,10 +197,10 @@ The prefix-stability `x0` oracle matches the parity-plan challenger hook and is 
 
 ### F13 — `baselineShift` plan does not define interaction with line ascent
 
-| Field | Value |
-| --- | --- |
-| **Severity** | Low |
-| **Topic** | Line height / baseline |
+| Field        | Value                  |
+| ------------ | ---------------------- |
+| **Severity** | Low                    |
+| **Topic**    | Line height / baseline |
 
 **Claim:** Plan adds `baselineShift` to quad `y` (~186) but line pitch uses `max(size)` only — large positive shift can make glyphs on the same line overlap vertically without increasing line box (no §56 “leading” model).
 
@@ -212,10 +212,10 @@ The prefix-stability `x0` oracle matches the parity-plan challenger hook and is 
 
 ### F14 — `weight` / `fontStyle` fields add validation surface without layout behavior
 
-| Field | Value |
-| --- | --- |
-| **Severity** | Low |
-| **Topic** | Span semantics |
+| Field        | Value          |
+| ------------ | -------------- |
+| **Severity** | Low            |
+| **Topic**    | Span semantics |
 
 **Claim:** Fields throw without `fontId` (plan ~137–145, ~277–285) but do not affect shaping beyond caller’s obligation — fine, but tests only cover normalizer throws, not `layoutText` end-to-end.
 
@@ -225,10 +225,10 @@ The prefix-stability `x0` oracle matches the parity-plan challenger hook and is 
 
 ### F15 — ui-demo 69.4 kB headroom is tight; plan mitigation is generic
 
-| Field | Value |
-| --- | --- |
-| **Severity** | Medium |
-| **Topic** | Bundle budget |
+| Field        | Value         |
+| ------------ | ------------- |
+| **Severity** | Medium        |
+| **Topic**    | Bundle budget |
 
 **Claim:** ~427 B headroom after #1411b (CHANGELOG ~28–29: 68973 vs 69400). Span logic touches `text-layout.ts`, `text-layout-shaped.ts`, `text-layout-support.ts`, and `bidi.ts` — all on the ui-demo graph via `layoutText` / `layoutShaped` (plan ~664–672).
 
@@ -240,10 +240,10 @@ The prefix-stability `x0` oracle matches the parity-plan challenger hook and is 
 
 ### F16 — No mutation / challenger tests (unlike #1411a/#1411b)
 
-| Field | Value |
-| --- | --- |
-| **Severity** | Medium |
-| **Topic** | Test coverage |
+| Field        | Value         |
+| ------------ | ------------- |
+| **Severity** | Medium        |
+| **Topic**    | Test coverage |
 
 **Claim:** Plan allows only `rich-span.test.ts` (~92). #1411b shipped `font-fallback-challenger.test.ts`; #1411a shipped `bidi-challenger-layout.test.ts` with byte-identical and layout oracles.
 
@@ -255,10 +255,10 @@ The prefix-stability `x0` oracle matches the parity-plan challenger hook and is 
 
 ### F17 — Reuse map omits `graphemeClusterBounds` and `wrapToWidth` contract change
 
-| Field | Value |
-| --- | --- |
-| **Severity** | Low |
-| **Topic** | Reuse / duplication |
+| Field        | Value               |
+| ------------ | ------------------- |
+| **Severity** | Low                 |
+| **Topic**    | Reuse / duplication |
 
 **Claim:** Plan reuse table (~60–74) lists bidi and fallback but not grapheme validation or wrap helper — risks duplicate ad-hoc UTF-16 walking in `text-layout.ts` identity paths.
 
@@ -270,10 +270,10 @@ The prefix-stability `x0` oracle matches the parity-plan challenger hook and is 
 
 ### F18 — Task 3 glyph-id test snippet does not assert layout-shaped ids
 
-| Field | Value |
-| --- | --- |
-| **Severity** | Low |
-| **Topic** | Tests |
+| Field        | Value |
+| ------------ | ----- |
+| **Severity** | Low   |
+| **Topic**    | Tests |
 
 **Claim:** Plan test “keeps glyph ids when only size changes” (~554–597) compares `engine.shape` outputs and one `x0`, not glyph ids taken from layout/run correlation (`bidi-paragraph.test.ts` ~136–143 pattern).
 
@@ -283,10 +283,10 @@ The prefix-stability `x0` oracle matches the parity-plan challenger hook and is 
 
 ### F19 — three.js r187 stance is correct; ledger delta 0 is defensible
 
-| Field | Value |
-| --- | --- |
+| Field        | Value         |
+| ------------ | ------------- |
 | **Severity** | Informational |
-| **Topic** | r187 parity |
+| **Topic**    | r187 parity   |
 
 **Claim:** r187 core text is single-style (`TextGeometry` / DOM `CSS2DObject`); Troika is out of core. Prefix arithmetic is the right internal oracle.
 
@@ -298,10 +298,10 @@ The prefix-stability `x0` oracle matches the parity-plan challenger hook and is 
 
 ### F20 — Type docs will lie after per-line `height` change
 
-| Field | Value |
-| --- | --- |
-| **Severity** | Low |
-| **Topic** | Docs / bit-identical |
+| Field        | Value                |
+| ------------ | -------------------- |
+| **Severity** | Low                  |
+| **Topic**    | Docs / bit-identical |
 
 **Claim:** `TextLayout.height` is documented as `lineCount · size` (`text-layout-types.ts` ~106–108, module header `text-layout.ts` ~174). Plan changes semantics to sum of per-line max span sizes (~187–188).
 
@@ -311,44 +311,44 @@ The prefix-stability `x0` oracle matches the parity-plan challenger hook and is 
 
 ## Oracle sufficiency summary
 
-| Dimension | Covered by plan oracle? | Notes |
-| --- | --- | --- |
-| Later span `size` does not move earlier `x0` (LTR, left align) | Partial | Core `"AB"` tests; not RTL run interior |
-| `x1` / advances scale | Partial | Bitmap + identity; HarfBuzz Latin only |
-| Glyph ids (size-only) | Weak | Engine compare, not layout |
-| Line `height` / pitch | No | F2, F13 |
-| `baselineShift` | Partial | y only on one test |
-| `wrapWidth` | No | F3 |
-| Bidi visual prefix | Partial | One fixture; F9 |
-| Per-span font fallback | Partial | F5, F10 |
-| Kerning/ligatures across span edges | No | F6 (document or test) |
-| UTF-16 / surrogates / clusters | No | F7, F8 |
-| `align` center/right | No | F2 |
-| Bit-identical no spans | Broken test design | F1 |
-| ui-demo 69.4 kB | Process only | F15 |
+| Dimension                                                      | Covered by plan oracle? | Notes                                   |
+| -------------------------------------------------------------- | ----------------------- | --------------------------------------- |
+| Later span `size` does not move earlier `x0` (LTR, left align) | Partial                 | Core `"AB"` tests; not RTL run interior |
+| `x1` / advances scale                                          | Partial                 | Bitmap + identity; HarfBuzz Latin only  |
+| Glyph ids (size-only)                                          | Weak                    | Engine compare, not layout              |
+| Line `height` / pitch                                          | No                      | F2, F13                                 |
+| `baselineShift`                                                | Partial                 | y only on one test                      |
+| `wrapWidth`                                                    | No                      | F3                                      |
+| Bidi visual prefix                                             | Partial                 | One fixture; F9                         |
+| Per-span font fallback                                         | Partial                 | F5, F10                                 |
+| Kerning/ligatures across span edges                            | No                      | F6 (document or test)                   |
+| UTF-16 / surrogates / clusters                                 | No                      | F7, F8                                  |
+| `align` center/right                                           | No                      | F2                                      |
+| Bit-identical no spans                                         | Broken test design      | F1                                      |
+| ui-demo 69.4 kB                                                | Process only            | F15                                     |
 
 ---
 
 ## Reuse / duplication check
 
-| Plan step | Builds on existing symbol? | Issue |
-| --- | --- | --- |
-| `normalizeTextSpans` in `text-layout-support.ts` | Yes (per plan) | Should share index helpers with `font-coverage-segment` / grapheme bounds (F17) |
-| `shapeParagraphWithBidi` + third arg | Yes (`bidi.ts` ~89) | Must not widen `ParagraphBidiShape` typedef without #1411a regression (F11) |
-| `layoutShaped` / `emitLine` | Yes but incomplete | Global `spacing`/`scale` must move per item (F4) |
-| `wrapToWidth` | Used unchanged | Insufficient for per-span spacing (F3) |
-| `segmentTextByFontCoverage` | Yes inside engine | Re-run per slice breaks cluster assumption (F5) |
-| Pseudocode `shapeExplicit` | **No such symbol** | Plan ~619 — implement as inline loop or local helper, not new export |
+| Plan step                                        | Builds on existing symbol? | Issue                                                                           |
+| ------------------------------------------------ | -------------------------- | ------------------------------------------------------------------------------- |
+| `normalizeTextSpans` in `text-layout-support.ts` | Yes (per plan)             | Should share index helpers with `font-coverage-segment` / grapheme bounds (F17) |
+| `shapeParagraphWithBidi` + third arg             | Yes (`bidi.ts` ~89)        | Must not widen `ParagraphBidiShape` typedef without #1411a regression (F11)     |
+| `layoutShaped` / `emitLine`                      | Yes but incomplete         | Global `spacing`/`scale` must move per item (F4)                                |
+| `wrapToWidth`                                    | Used unchanged             | Insufficient for per-span spacing (F3)                                          |
+| `segmentTextByFontCoverage`                      | Yes inside engine          | Re-run per slice breaks cluster assumption (F5)                                 |
+| Pseudocode `shapeExplicit`                       | **No such symbol**         | Plan ~619 — implement as inline loop or local helper, not new export            |
 
 ---
 
 ## Recommended plan amendments (for implementer / writer — not applied in this file)
 
-1. Replace F1 test with real golden / cross-path bit-identical matrix.  
-2. Extend oracle + tests per F2–F4, F9, F16.  
-3. Decide and document span boundary policy (F5–F8, F6).  
-4. Clarify custom `paragraphBidi` + metric-only spans (F11).  
-5. Update `TextLayout.height` JSDoc when behavior changes (F20).  
+1. Replace F1 test with real golden / cross-path bit-identical matrix.
+2. Extend oracle + tests per F2–F4, F9, F16.
+3. Decide and document span boundary policy (F5–F8, F6).
+4. Clarify custom `paragraphBidi` + metric-only spans (F11).
+5. Update `TextLayout.height` JSDoc when behavior changes (F20).
 6. Record ui-demo byte delta in Task 4 (F15).
 
 ---

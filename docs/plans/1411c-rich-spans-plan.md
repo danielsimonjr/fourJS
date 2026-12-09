@@ -59,19 +59,19 @@ Do not introduce numeric tolerances.
 
 ### Reuse map (do not reinvent)
 
-| Step | Existing symbol | File |
-| --- | --- | --- |
-| Public layout entry | `layoutText` | `packages/text/src/text-layout.ts` |
-| Shaped pen walk | `layoutShaped` | `packages/text/src/text-layout-shaped.ts` |
-| Alignment / bidi hook | `applyAlignment`, `paragraphBidiHook`, `registerDefaultParagraphBidi`, `scaledLeftBearing` | `packages/text/src/text-layout-support.ts` |
-| Option types | `TextLayoutOptions`, `TextQuad`, `TextLayout` | `packages/text/src/text-layout-types.ts` |
-| Paragraph bidi | `shapeParagraphWithBidi`, `resolveParagraphLevels`, `logicalIndicesInVisualOrder` | `packages/text/src/bidi.ts` |
-| Fallback segmentation | `segmentTextByFontCoverage`, `resolveShapeFontIds` | `packages/text/src/font-coverage-segment.ts`, `shaping-types.ts` |
-| HarfBuzz | `HarfBuzzShapingEngine.shape` / `#shapeSingleFont` | `packages/text/src/harfbuzz/harfbuzz-shaping-engine.ts` |
-| Identity engine | `IdentityShapingEngine` | `packages/text/src/identity-shaping.ts` |
-| Atlas lookup | `entryFor` inside `layoutShaped` (glyphsByFontId / glyphsById) | `text-layout-shaped.ts` |
-| Font bytes | `tests/fixtures/fonts/NotoSans-Regular.ttf`, `NotoSansArabic-Regular.ttf` | same as #1411a/b |
-| Test templates | `bidi-paragraph.test.ts`, `font-fallback.test.ts` | `packages/text/tests/` |
+| Step                  | Existing symbol                                                                            | File                                                             |
+| --------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| Public layout entry   | `layoutText`                                                                               | `packages/text/src/text-layout.ts`                               |
+| Shaped pen walk       | `layoutShaped`                                                                             | `packages/text/src/text-layout-shaped.ts`                        |
+| Alignment / bidi hook | `applyAlignment`, `paragraphBidiHook`, `registerDefaultParagraphBidi`, `scaledLeftBearing` | `packages/text/src/text-layout-support.ts`                       |
+| Option types          | `TextLayoutOptions`, `TextQuad`, `TextLayout`                                              | `packages/text/src/text-layout-types.ts`                         |
+| Paragraph bidi        | `shapeParagraphWithBidi`, `resolveParagraphLevels`, `logicalIndicesInVisualOrder`          | `packages/text/src/bidi.ts`                                      |
+| Fallback segmentation | `segmentTextByFontCoverage`, `resolveShapeFontIds`                                         | `packages/text/src/font-coverage-segment.ts`, `shaping-types.ts` |
+| HarfBuzz              | `HarfBuzzShapingEngine.shape` / `#shapeSingleFont`                                         | `packages/text/src/harfbuzz/harfbuzz-shaping-engine.ts`          |
+| Identity engine       | `IdentityShapingEngine`                                                                    | `packages/text/src/identity-shaping.ts`                          |
+| Atlas lookup          | `entryFor` inside `layoutShaped` (glyphsByFontId / glyphsById)                             | `text-layout-shaped.ts`                                          |
+| Font bytes            | `tests/fixtures/fonts/NotoSans-Regular.ttf`, `NotoSansArabic-Regular.ttf`                  | same as #1411a/b                                                 |
+| Test templates        | `bidi-paragraph.test.ts`, `font-fallback.test.ts`                                          | `packages/text/tests/`                                           |
 
 **New file:** only `packages/text/tests/rich-span.test.ts`. Production code stays in the files above. If span-range normalization is more than ~40 lines, put `normalizeTextSpans` in `text-layout-support.ts` (already a helper module, already imported by both layout paths). Do **not** add `packages/text/src/spans.ts` or a new package export path.
 
@@ -81,16 +81,16 @@ Do not introduce numeric tolerances.
 
 ## File map
 
-| File | Role |
-| --- | --- |
-| `packages/text/src/text-layout-types.ts` | `TextSpan`, optional fields on `TextLayoutOptions` / `TextQuad` |
-| `packages/text/src/text-layout-support.ts` | `normalizeTextSpans` — cover `[0, text.length)`, reject overlaps / inverted ranges |
-| `packages/text/src/bidi.ts` | Optional span slices on `shapeParagraphWithBidi` so each (level-run ∩ span) is shaped with that span’s font chain |
-| `packages/text/src/text-layout-shaped.ts` | Per-glyph `size`, `letterSpacing`, `baselineShift`; line pitch = max size on the line |
-| `packages/text/src/text-layout.ts` | Identity (no-shaper) pen walk applies the same span metrics |
-| `packages/text/src/index.ts` | Re-export `TextSpan` |
-| `packages/text/tests/rich-span.test.ts` | All #1411c tests |
-| `packages/fourjs/src/text-node.ts` | **Do not change** (one material, one `size`; spans stay a `layoutText` API) |
+| File                                       | Role                                                                                                              |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `packages/text/src/text-layout-types.ts`   | `TextSpan`, optional fields on `TextLayoutOptions` / `TextQuad`                                                   |
+| `packages/text/src/text-layout-support.ts` | `normalizeTextSpans` — cover `[0, text.length)`, reject overlaps / inverted ranges                                |
+| `packages/text/src/bidi.ts`                | Optional span slices on `shapeParagraphWithBidi` so each (level-run ∩ span) is shaped with that span’s font chain |
+| `packages/text/src/text-layout-shaped.ts`  | Per-glyph `size`, `letterSpacing`, `baselineShift`; line pitch = max size on the line                             |
+| `packages/text/src/text-layout.ts`         | Identity (no-shaper) pen walk applies the same span metrics                                                       |
+| `packages/text/src/index.ts`               | Re-export `TextSpan`                                                                                              |
+| `packages/text/tests/rich-span.test.ts`    | All #1411c tests                                                                                                  |
+| `packages/fourjs/src/text-node.ts`         | **Do not change** (one material, one `size`; spans stay a `layoutText` API)                                       |
 
 `ShapeQuery` / `ShapingEngine` stay as they are. Span font override is “call `shape` again with a different `fontId`/`fontIds`”, not a new engine method.
 
@@ -219,12 +219,14 @@ Layout **records** `TextQuad.color`. It does not change UVs or atlas pixels. `Te
 ### Task 1: Span types and covering normalizer
 
 **Files:**
+
 - Modify: `packages/text/src/text-layout-types.ts`
 - Modify: `packages/text/src/text-layout-support.ts`
 - Modify: `packages/text/src/index.ts` (type re-export)
 - Test: `packages/text/tests/rich-span.test.ts` (create)
 
 **Interfaces:**
+
 - Consumes: `TextLayoutOptions` as it exists on main.
 - Produces: `TextSpan`; `normalizeTextSpans(text: string, spans: readonly TextSpan[] | undefined): readonly TextSpan[]`.
 
@@ -238,19 +240,17 @@ import { normalizeTextSpans } from "../src/text-layout-support.js";
 
 describe("normalizeTextSpans (#1411c)", () => {
   it("returns one covering span when spans are omitted", () => {
-    expect(normalizeTextSpans("AB", undefined)).toEqual([
-      { start: 0, end: 2 },
-    ]);
+    expect(normalizeTextSpans("AB", undefined)).toEqual([{ start: 0, end: 2 }]);
   });
 
   it("fills gaps and keeps overrides", () => {
-    expect(
-      normalizeTextSpans("ABCD", [{ start: 1, end: 3, size: 2 }]),
-    ).toEqual([
-      { start: 0, end: 1 },
-      { start: 1, end: 3, size: 2 },
-      { start: 3, end: 4 },
-    ]);
+    expect(normalizeTextSpans("ABCD", [{ start: 1, end: 3, size: 2 }])).toEqual(
+      [
+        { start: 0, end: 1 },
+        { start: 1, end: 3, size: 2 },
+        { start: 3, end: 4 },
+      ],
+    );
   });
 
   it("rejects overlapping ranges", () => {
@@ -279,9 +279,7 @@ describe("normalizeTextSpans (#1411c)", () => {
       normalizeTextSpans("A", [{ start: 0, end: 1, weight: 700 }]),
     ).toThrow(RangeError);
     expect(() =>
-      normalizeTextSpans("A", [
-        { start: 0, end: 1, fontStyle: "italic" },
-      ]),
+      normalizeTextSpans("A", [{ start: 0, end: 1, fontStyle: "italic" }]),
     ).toThrow(RangeError);
   });
 });
@@ -304,7 +302,9 @@ import type { TextSpan } from "./text-layout-types.js";
 
 function requireSpanIndex(name: string, value: number, max: number): number {
   if (!Number.isInteger(value) || value < 0 || value > max) {
-    throw new RangeError(`layoutText: span.${name} must be an integer in 0…${max}`);
+    throw new RangeError(
+      `layoutText: span.${name} must be an integer in 0…${max}`,
+    );
   }
   return value;
 }
@@ -323,10 +323,17 @@ export function normalizeTextSpans(
         throw new RangeError("layoutText: span.weight requires span.fontId");
       }
       if (span.fontStyle === "italic" && span.fontId === undefined) {
-        throw new RangeError("layoutText: span.fontStyle \"italic\" requires span.fontId");
+        throw new RangeError(
+          'layoutText: span.fontStyle "italic" requires span.fontId',
+        );
       }
-      if (span.size !== undefined && !(Number.isFinite(span.size) && span.size > 0)) {
-        throw new RangeError("layoutText: span.size must be a positive finite measure");
+      if (
+        span.size !== undefined &&
+        !(Number.isFinite(span.size) && span.size > 0)
+      ) {
+        throw new RangeError(
+          "layoutText: span.size must be a positive finite measure",
+        );
       }
       const start = requireSpanIndex("start", span.start, n);
       const end = requireSpanIndex("end", span.end, n);
@@ -373,11 +380,13 @@ git commit -m "feat(text): add TextSpan types and covering normalizer (#1411c)"
 ### Task 2: Size span does not move the previous glyph (bitmap + identity)
 
 **Files:**
+
 - Modify: `packages/text/src/text-layout.ts`
 - Modify: `packages/text/src/text-layout-shaped.ts`
 - Test: `packages/text/tests/rich-span.test.ts`
 
 **Interfaces:**
+
 - Consumes: `normalizeTextSpans`, `TextLayoutOptions.spans`
 - Produces: `layoutText` honors `spans[].size` / `letterSpacing` / `baselineShift` / `color` on both identity walks and `layoutShaped`
 
@@ -486,11 +495,13 @@ git commit -m "feat(text): apply span size, spacing, baseline, and color in layo
 ### Task 3: Bidi ∩ spans and HarfBuzz font/size (Arabic/Latin)
 
 **Files:**
+
 - Modify: `packages/text/src/bidi.ts`
 - Modify: `packages/text/src/text-layout-shaped.ts` (pass covering spans into the bidi hook)
 - Test: `packages/text/tests/rich-span.test.ts`
 
 **Interfaces:**
+
 - Consumes: `shapeParagraphWithBidi(engine, query)` as on main
 - Produces: `shapeParagraphWithBidi(engine, query, spans?: readonly TextSpan[])` — omitted `spans` is today’s behavior (full level-run shape)
 
@@ -532,13 +543,9 @@ describe("HarfBuzz rich spans with bidi (#1411c)", () => {
         ...base,
         spans: [{ start: 3, end: text.length, size: 2, fontId: latinId }],
       });
-      const arabicPlain = plain.quads.filter(
-        (q) => (q.cluster ?? 0) < 2,
-      );
+      const arabicPlain = plain.quads.filter((q) => (q.cluster ?? 0) < 2);
       const arabicRich = rich.quads.filter((q) => (q.cluster ?? 0) < 2);
-      expect(arabicRich.map((q) => q.x0)).toEqual(
-        arabicPlain.map((q) => q.x0),
-      );
+      expect(arabicRich.map((q) => q.x0)).toEqual(arabicPlain.map((q) => q.x0));
       expect(arabicRich.map((q) => q.cluster)).toEqual(
         arabicPlain.map((q) => q.cluster),
       );
@@ -564,7 +571,9 @@ describe("HarfBuzz rich spans with bidi (#1411c)", () => {
         features: { liga: 1 as const },
         direction: "ltr" as const,
       };
-      const ids = (spans?: readonly { start: number; end: number; size: number }[]) =>
+      const ids = (
+        spans?: readonly { start: number; end: number; size: number }[],
+      ) =>
         engine
           .shape({
             text,
@@ -650,6 +659,7 @@ git commit -m "feat(text): intersect UAX #9 runs with rich spans (#1411c)"
 ### Task 4: Regression, size budget, tracking docs
 
 **Files:**
+
 - Modify: `TODO.md`, `MEMORY.md`, `CHANGELOG.md` only (not `AUDIT-120.md`)
 - Do not modify: `.size-limit.json`, `tools/size-budgets.mjs`
 
@@ -711,27 +721,27 @@ git commit -m "docs: record #1411c rich spans (Part of #1411)"
 
 ## Risks
 
-| Risk | Mitigation |
-| --- | --- |
-| ui-demo gzip (shaped layout is already imported) | Keep the span walk in existing modules; no new Unicode tables; measure `bun run size`; never raise 69.4 kB |
-| Shaping a span that splits a ligature (e.g. `f` \| `i`) | Document that spans are raw UTF-16 cuts; tests use `"AB"` / `"Hi"` / Arabic letters + space + Latin, not ligature mid-cuts |
-| Custom `paragraphBidi` vs span font slices | RangeError unless explicit `direction` or `shapeParagraphWithBidi` |
-| Line height vs `TextLayout.height` | Sum of per-line max span size; empty text stays 0 |
-| `Text` node one material | Leave node alone; color lives on `TextQuad` |
-| Cluster vs visual order confusion | Assert `cluster` (logical UTF-16) and `x0` (visual); do not assume quads are logical order — they are reading/visual order after #1411a |
-| `typeOnlyCircularDeps` | Types only in `text-layout-types.ts` |
-| #1411d conflict on `text-layout.ts` | This PR merges first; #1411d branches from main after |
+| Risk                                                    | Mitigation                                                                                                                              |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| ui-demo gzip (shaped layout is already imported)        | Keep the span walk in existing modules; no new Unicode tables; measure `bun run size`; never raise 69.4 kB                              |
+| Shaping a span that splits a ligature (e.g. `f` \| `i`) | Document that spans are raw UTF-16 cuts; tests use `"AB"` / `"Hi"` / Arabic letters + space + Latin, not ligature mid-cuts              |
+| Custom `paragraphBidi` vs span font slices              | RangeError unless explicit `direction` or `shapeParagraphWithBidi`                                                                      |
+| Line height vs `TextLayout.height`                      | Sum of per-line max span size; empty text stays 0                                                                                       |
+| `Text` node one material                                | Leave node alone; color lives on `TextQuad`                                                                                             |
+| Cluster vs visual order confusion                       | Assert `cluster` (logical UTF-16) and `x0` (visual); do not assume quads are logical order — they are reading/visual order after #1411a |
+| `typeOnlyCircularDeps`                                  | Types only in `text-layout-types.ts`                                                                                                    |
+| #1411d conflict on `text-layout.ts`                     | This PR merges first; #1411d branches from main after                                                                                   |
 
 ## Self-review
 
-| Spec / issue item | Task |
-| --- | --- |
-| §56 rich text spans | 1–3 |
-| Prefix x0 stability (parity plan) | 2, 3 |
-| Arabic/Latin fixtures | 3 |
-| Reuse bidi + fallback | 3 (`shapeParagraphWithBidi`, `HarfBuzzShapingEngine.shape`) |
-| ui-demo 69.4 kB | 4 |
-| No AUDIT-120 / no close #1411 | 4 + PR rules |
-| three.js oracle | None — documented non-export; arithmetic oracle |
+| Spec / issue item                 | Task                                                        |
+| --------------------------------- | ----------------------------------------------------------- |
+| §56 rich text spans               | 1–3                                                         |
+| Prefix x0 stability (parity plan) | 2, 3                                                        |
+| Arabic/Latin fixtures             | 3                                                           |
+| Reuse bidi + fallback             | 3 (`shapeParagraphWithBidi`, `HarfBuzzShapingEngine.shape`) |
+| ui-demo 69.4 kB                   | 4                                                           |
+| No AUDIT-120 / no close #1411     | 4 + PR rules                                                |
+| three.js oracle                   | None — documented non-export; arithmetic oracle             |
 
 No TBD / implement-later steps. Types named in later tasks match Task 1 (`TextSpan`, `normalizeTextSpans`, `spans` on `TextLayoutOptions`).
