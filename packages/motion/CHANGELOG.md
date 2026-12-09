@@ -1,5 +1,114 @@
 # @fourjs/motion
 
+## 0.2.0
+
+### Minor Changes
+
+- bd37c43: Sample higher-order time derivatives of rational NURBS trajectories, including derivatives above the polynomial degree.
+- ac299bb: Sample NURBS trajectories and their analytic derivatives, plus rational surfaces and volumes.
+- ffd5e1d: Query the active knot span and basis weights of a nonuniform B-spline axis.
+- 1c43e8c: Compute distance-spaced, parallel-transported orientation frames on open and closed paths.
+
+### Patch Changes
+
+- d4ca393: Append and close 3D trajectories, inspect cumulative section lengths, and map world-space travel distance to authored section time.
+- 7b0dce9: Expose equal-span cardinal splines with analytic derivatives, custom uniform tension and repeated-waypoint handling. Reuse the native construction for imported tube and extrusion paths.
+- 6f0d953: Sweep polygon profiles and holes along arc-length curves using transported frames shared with motion and ObjectLoader.
+- Updated dependencies [87e6418]
+- Updated dependencies [cd06bfb]
+- Updated dependencies [d628bfb]
+- Updated dependencies [efa334e]
+- Updated dependencies [f6f1f5e]
+- Updated dependencies [53cd36a]
+- Updated dependencies [9ab8d2b]
+- Updated dependencies [8977dbc]
+- Updated dependencies [1e832da]
+- Updated dependencies [599e76b]
+- Updated dependencies [e75111f]
+- Updated dependencies [6a08ac1]
+- Updated dependencies [479d9d7]
+- Updated dependencies [b3d89fb]
+- Updated dependencies [a69316f]
+- Updated dependencies [378df9b]
+- Updated dependencies [de116a3]
+- Updated dependencies [51c6f52]
+- Updated dependencies [40436fb]
+- Updated dependencies [c5e1617]
+- Updated dependencies [1ef493e]
+- Updated dependencies [aa6a32d]
+- Updated dependencies [7f2c952]
+- Updated dependencies [f7565fd]
+- Updated dependencies [e9e1a6b]
+- Updated dependencies [dd116bc]
+- Updated dependencies [37d1f40]
+- Updated dependencies [3404113]
+- Updated dependencies [e74b6aa]
+- Updated dependencies [aa86b77]
+- Updated dependencies [5c1448a]
+- Updated dependencies [3afed0c]
+- Updated dependencies [a86cb3a]
+- Updated dependencies [7a843da]
+- Updated dependencies [987525a]
+- Updated dependencies [9dcff91]
+- Updated dependencies [04a47db]
+- Updated dependencies [fad9ac2]
+- Updated dependencies [bb4b754]
+- Updated dependencies [bc92d43]
+- Updated dependencies [0f34a78]
+- Updated dependencies [be2a517]
+- Updated dependencies [f26e64e]
+- Updated dependencies [01a2e8d]
+- Updated dependencies [8288366]
+- Updated dependencies [64ecb31]
+- Updated dependencies [acf1203]
+- Updated dependencies [6d30c13]
+- Updated dependencies [6f0d953]
+- Updated dependencies [2e58336]
+- Updated dependencies [4caa719]
+- Updated dependencies [84492cc]
+- Updated dependencies [aa86b77]
+- Updated dependencies [3f6e4d3]
+- Updated dependencies [6a0e899]
+- Updated dependencies [17021ae]
+- Updated dependencies [9b68795]
+- Updated dependencies [0890d0d]
+- Updated dependencies [92cbd2d]
+- Updated dependencies [3d653c1]
+- Updated dependencies [14fb2da]
+- Updated dependencies [99938b6]
+- Updated dependencies [3f2c800]
+- Updated dependencies [2f7db75]
+- Updated dependencies [3d4f60d]
+- Updated dependencies [880688c]
+- Updated dependencies [eb72dc6]
+- Updated dependencies [385daef]
+- Updated dependencies [61c27a4]
+- Updated dependencies [e70ded2]
+- Updated dependencies [1e91092]
+- Updated dependencies [7c990a9]
+- Updated dependencies [e4ab01d]
+- Updated dependencies [8977dbc]
+- Updated dependencies [60f4610]
+- Updated dependencies [9ef0c7f]
+- Updated dependencies [1809980]
+- Updated dependencies [90707ed]
+- Updated dependencies [06e077a]
+- Updated dependencies [4689a3c]
+- Updated dependencies [7b714e9]
+- Updated dependencies [9283d64]
+- Updated dependencies [9f0d232]
+- Updated dependencies [5db9356]
+- Updated dependencies [92f5f68]
+- Updated dependencies [009f724]
+- Updated dependencies [e618f35]
+- Updated dependencies [60e5886]
+- Updated dependencies [e9cd124]
+- Updated dependencies [55dfb53]
+- Updated dependencies [397b378]
+  - @fourjs/scene@0.2.0
+  - @fourjs/math@0.2.0
+  - @fourjs/core@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes

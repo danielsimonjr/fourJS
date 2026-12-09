@@ -1,5 +1,62 @@
 # @fourjs/physics-rapier
 
+## 0.2.0
+
+### Patch Changes
+
+- 9f81508: Draw live constraint anchors and capture linear force commands for debug overlays in 2D and 3D physics worlds.
+- Updated dependencies [d628bfb]
+- Updated dependencies [f6f1f5e]
+- Updated dependencies [599e76b]
+- Updated dependencies [6a08ac1]
+- Updated dependencies [479d9d7]
+- Updated dependencies [b3d89fb]
+- Updated dependencies [de116a3]
+- Updated dependencies [c5e1617]
+- Updated dependencies [1ef493e]
+- Updated dependencies [aa6a32d]
+- Updated dependencies [7f2c952]
+- Updated dependencies [f7565fd]
+- Updated dependencies [e9e1a6b]
+- Updated dependencies [dd116bc]
+- Updated dependencies [37d1f40]
+- Updated dependencies [e74b6aa]
+- Updated dependencies [5c1448a]
+- Updated dependencies [3afed0c]
+- Updated dependencies [9dcff91]
+- Updated dependencies [be2a517]
+- Updated dependencies [f26e64e]
+- Updated dependencies [01a2e8d]
+- Updated dependencies [a188596]
+- Updated dependencies [6d30c13]
+- Updated dependencies [6f0d953]
+- Updated dependencies [6a0e899]
+- Updated dependencies [17021ae]
+- Updated dependencies [0890d0d]
+- Updated dependencies [92cbd2d]
+- Updated dependencies [3d653c1]
+- Updated dependencies [2f7db75]
+- Updated dependencies [eb72dc6]
+- Updated dependencies [385daef]
+- Updated dependencies [61c27a4]
+- Updated dependencies [1e91092]
+- Updated dependencies [7c990a9]
+- Updated dependencies [e4ab01d]
+- Updated dependencies [60f4610]
+- Updated dependencies [1809980]
+- Updated dependencies [90707ed]
+- Updated dependencies [06e077a]
+- Updated dependencies [9283d64]
+- Updated dependencies [92f5f68]
+- Updated dependencies [009f724]
+- Updated dependencies [60e5886]
+- Updated dependencies [e9cd124]
+- Updated dependencies [397b378]
+- Updated dependencies [9f81508]
+  - @fourjs/math@0.2.0
+  - @fourjs/core@0.2.0
+  - @fourjs/physics@0.2.0
+
 ## 0.1.0
 
 ### Patch Changes
