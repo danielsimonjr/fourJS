@@ -14,7 +14,12 @@
  * location 4 and weights at location 5 (`gl-geometry.ts`).
  */
 
+import type { Disposable } from "@fourjs/core";
+import { GL, type GlTexture, type WebglContext } from "./gl-program.js";
 import {
+  SKIN_PALETTE_FLOATS_PER_ROW,
+  skinPaletteRows,
+  stageSkinPalette,
   MAX_SKINNING_JOINTS,
   SKIN_PALETTE_TEXTURE_WIDTH,
 } from "@fourjs/render";
@@ -72,3 +77,108 @@ mat4 skinMatrix() {
        + weights.w * jointMatrix(int(joints.w));
 }
 `;
+
+/** `GL_RGBA32F` — the palette texture's sized internal format. */
+const RGBA32F = 0x8814;
+
+/** One palette texture, shaped by its row count. */
+interface PaletteTextureEntry {
+  readonly texture: GlTexture;
+  readonly staging: Float32Array;
+  readonly rows: number;
+}
+
+/**
+ * The bone-texture palette store (decision D7; `skin-palette.ts`): one
+ * `RGBA32F` texture (and one staging `Float32Array`) per distinct row count,
+ * shared by the lit and unlit texture programs and **re-filled with
+ * `texSubImage2D` per draw** — in GL a draw reads the texture as it stands at
+ * the call, so one texture serves every skinned draw of the same size and the
+ * working set is bounded by the number of distinct rig sizes, not the number
+ * of meshes. Nothing is allocated per frame after the first draw of a size.
+ * The texel stream is the skeleton's own `Float32Array` (§33: the same bytes
+ * the uniform path uploads), zero-padded to whole rows.
+ */
+export class JointPaletteTextures implements Disposable {
+  readonly #gl: WebglContext;
+
+  readonly #entries = new Map<number, PaletteTextureEntry>();
+
+  #disposed = false;
+
+  constructor(gl: WebglContext) {
+    this.#gl = gl;
+  }
+
+  /** Texture units' state is left as found: unit 0 active, unit 6 bound. */
+  upload(palette: Float32Array): boolean {
+    const gl = this.#gl;
+    const rows = skinPaletteRows(palette.length / 16);
+    let entry = this.#entries.get(rows);
+    gl.activeTexture(GL.TEXTURE0 + JOINT_TEXTURE_UNIT);
+    if (entry === undefined) {
+      const texture = gl.createTexture();
+      if (texture === null) {
+        gl.activeTexture(GL.TEXTURE0);
+        return false;
+      }
+      gl.bindTexture(GL.TEXTURE_2D, texture);
+      gl.texParameteri(GL.TEXTURE_2D, GL.TEXTURE_MIN_FILTER, GL.NEAREST);
+      gl.texParameteri(GL.TEXTURE_2D, GL.TEXTURE_MAG_FILTER, GL.NEAREST);
+      gl.texParameteri(GL.TEXTURE_2D, GL.TEXTURE_WRAP_S, GL.CLAMP_TO_EDGE);
+      gl.texParameteri(GL.TEXTURE_2D, GL.TEXTURE_WRAP_T, GL.CLAMP_TO_EDGE);
+      gl.texImage2D(
+        GL.TEXTURE_2D,
+        0,
+        RGBA32F,
+        SKIN_PALETTE_TEXTURE_WIDTH,
+        rows,
+        0,
+        GL.RGBA,
+        GL.FLOAT,
+        null,
+      );
+      entry = {
+        texture,
+        rows,
+        staging: new Float32Array(rows * SKIN_PALETTE_FLOATS_PER_ROW),
+      };
+      this.#entries.set(rows, entry);
+    } else {
+      gl.bindTexture(GL.TEXTURE_2D, entry.texture);
+    }
+    stageSkinPalette(palette, entry.staging);
+    // A single-row rig (up to 512 joints) uploads only the texels it fills
+    // rather than the whole 32 KiB row; the unread tail keeps stale bytes.
+    const texels = palette.length / 4;
+    const width =
+      entry.rows === 1
+        ? Math.max(1, Math.min(texels, SKIN_PALETTE_TEXTURE_WIDTH))
+        : SKIN_PALETTE_TEXTURE_WIDTH;
+    gl.texSubImage2D?.(
+      GL.TEXTURE_2D,
+      0,
+      0,
+      0,
+      width,
+      entry.rows,
+      GL.RGBA,
+      GL.FLOAT,
+      entry.staging,
+    );
+    gl.activeTexture(GL.TEXTURE0);
+    return true;
+  }
+
+  /** Deletes every palette texture (§83). Idempotent; live context only. */
+  dispose(): void {
+    if (this.#disposed) {
+      return;
+    }
+    this.#disposed = true;
+    for (const entry of this.#entries.values()) {
+      this.#gl.deleteTexture(entry.texture);
+    }
+    this.#entries.clear();
+  }
+}

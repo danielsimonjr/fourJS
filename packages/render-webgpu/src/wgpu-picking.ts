@@ -34,7 +34,7 @@ import { depthCompareFor, materialDepthTest } from "./wgpu-pipeline-cache.js";
  *   writes an id (scrolled-away list rows can pick — an honest reduction
  *   versus WebGL, which tests the mask bit plane);
  * - **skinned items draw through a private skinned id pipeline** — the
- *   §54 deformed silhouette (`skinMatrix()` over a 3072-byte palette
+ *   §54 deformed silhouette (`skinMatrix()` over a variable-size storage palette
  *   group, never bind pose). Compiled lazily on the first skinned item;
  *   compile failure skips, bounds still serve. Lives here, not in
  *   `wgpu-skinning.ts`: {@link registerPickingPipeline} is what links
@@ -189,15 +189,20 @@ export const PARTICLE_ID_PICK_OFFSET = 192;
 export const PARTICLE_ID_UNIFORM_BYTES = 208;
 
 /**
- * Size of the skinned-id palette block in bytes — `MAX_SKINNING_JOINTS` ×
+ * Minimum size of the skinned-id storage block in bytes — `MAX_SKINNING_JOINTS` ×
  * a std140 `mat4` (64 bytes). Already a multiple of the 256-byte dynamic
- * offset alignment, so the slot *is* the stride. Named apart from the
+ * offset alignment. Large rigs occupy consecutive blocks. Named apart from the
  * colour pair's `JOINT_PALETTE_BYTES` (`graph:duplicates`).
  */
 export const SKINNED_ID_PALETTE_BYTES = MAX_SKINNING_JOINTS * 64;
 
 /** {@link SKINNED_ID_PALETTE_BYTES} in `Float32Array` elements. */
 const SKINNED_ID_PALETTE_FLOATS = SKINNED_ID_PALETTE_BYTES / 4;
+
+/** Round a palette up to a whole number of aligned dynamic-offset slots. */
+function paletteBlocks(palette: Float32Array): number {
+  return Math.max(1, Math.ceil(palette.length / SKINNED_ID_PALETTE_FLOATS));
+}
 
 /** `UNIFORM_STRIDE_BYTES` in `Float32Array` elements. */
 const UNIFORM_STRIDE_FLOATS = UNIFORM_STRIDE_BYTES / 4;
@@ -270,7 +275,7 @@ fn ${FRAGMENT_ENTRY_POINT}() -> @location(0) vec4<f32> {
 
 /**
  * The skinned id pass's WGSL — {@link ID_SHADER_SOURCE}'s product with
- * `skinMatrix()` spliced into the vertex stage and a 3072-byte palette at
+ * `skinMatrix()` spliced into the vertex stage and a variable-size storage palette at
  * group 1. Joints `@location(4)` `uint16x4`, weights `@location(5)`
  * `float32x4`; LBS, weights not renormalised — the colour pair's contract,
  * restated so this module never imports `wgpu-skinning.ts`. Compiled lazily
@@ -284,11 +289,11 @@ export const SKINNED_ID_SHADER_SOURCE = `struct IdUniforms {
 };
 
 struct JointPalette {
-  jointMatrices : array<mat4x4<f32>, ${String(MAX_SKINNING_JOINTS)}>,
+  jointMatrices : array<mat4x4<f32>>,
 };
 
 @group(0) @binding(0) var<uniform> id : IdUniforms;
-@group(1) @binding(0) var<uniform> palette : JointPalette;
+@group(1) @binding(0) var<storage, read> palette : JointPalette;
 
 fn skinMatrix(joints : vec4<u32>, weights : vec4<f32>) -> mat4x4<f32> {
   return weights.x * palette.jointMatrices[joints.x]
@@ -543,7 +548,7 @@ export class WebgpuPickingService implements PickingService {
 
   #skinnedPaletteBuffer: GpuBuffer | null = null;
 
-  #skinnedPaletteBindGroup: GpuBindGroup | null = null;
+  readonly #paletteGroups = new Map<number, GpuBindGroup>();
 
   #skinnedPaletteStaging = new Float32Array(0);
 
@@ -740,9 +745,7 @@ export class WebgpuPickingService implements PickingService {
       const isSkinned =
         item.kind === "skinned-unlit" || item.kind === "skinned-lit";
       if (isSkinned) {
-        // The id pass uses the uniform palette: a bone-texture rig past 48
-        // joints is skipped (unpickable) rather than overflowing it.
-        if (item.jointCount > MAX_SKINNING_JOINTS) {
+        if (item.jointCount > MAX_SKINNING_JOINTS && !item.paletteTexture) {
           continue;
         }
         const skinnedCompiled = this.#acquireSkinnedPipeline(
@@ -1021,7 +1024,7 @@ export class WebgpuPickingService implements PickingService {
     this.#particleUniformStaging = new Float32Array(0);
     this.#particleUniformCapacity = 0;
     this.#skinnedPaletteBuffer = null;
-    this.#skinnedPaletteBindGroup = null;
+    this.#paletteGroups.clear();
     this.#skinnedPipeline = null;
     this.#skinnedPaletteLayout = null;
     this.#skinnedPaletteStaging = new Float32Array(0);
@@ -1062,7 +1065,7 @@ export class WebgpuPickingService implements PickingService {
       this.#particlePipelineFailed = false;
       this.#skinnedPipeline = null;
       this.#skinnedPaletteLayout = null;
-      this.#skinnedPaletteBindGroup = null;
+      this.#paletteGroups.clear();
       this.#skinnedPaletteBuffer = null;
       this.#skinnedPaletteCapacity = 0;
       this.#skinnedPipelineFailed = false;
@@ -1267,7 +1270,7 @@ export class WebgpuPickingService implements PickingService {
     if (this.#pipelineEra !== era) {
       this.#skinnedPipeline = null;
       this.#skinnedPaletteLayout = null;
-      this.#skinnedPaletteBindGroup = null;
+      this.#paletteGroups.clear();
       this.#skinnedPaletteBuffer = null;
       this.#skinnedPaletteCapacity = 0;
       this.#skinnedPipelineFailed = false;
@@ -1293,7 +1296,7 @@ export class WebgpuPickingService implements PickingService {
             binding: 0,
             visibility: GPU_SHADER_STAGE.VERTEX,
             buffer: {
-              type: "uniform",
+              type: "read-only-storage",
               hasDynamicOffset: true,
               minBindingSize: SKINNED_ID_PALETTE_BYTES,
             },
@@ -1411,18 +1414,15 @@ export class WebgpuPickingService implements PickingService {
       }
     }
 
-    let skinnedCount = 0;
+    let blockCount = 0;
     for (let index = 0; index < draws.length; index += 1) {
-      if (draws[index].palette !== null) {
-        skinnedCount += 1;
+      const palette = draws[index].palette;
+      if (palette !== null) {
+        blockCount += paletteBlocks(palette);
       }
     }
-    if (skinnedCount > 0 && this.#skinnedPaletteLayout !== null) {
-      this.#growSkinnedPalette(
-        device,
-        this.#skinnedPaletteLayout,
-        skinnedCount,
-      );
+    if (blockCount > 0 && this.#skinnedPaletteLayout !== null) {
+      this.#growSkinnedPalette(device, blockCount);
       const staging = this.#skinnedPaletteStaging;
       let packed = 0;
       for (let index = 0; index < draws.length; index += 1) {
@@ -1431,15 +1431,36 @@ export class WebgpuPickingService implements PickingService {
           continue;
         }
         const base = packed * SKINNED_ID_PALETTE_FLOATS;
-        const limit = Math.min(palette.length, SKINNED_ID_PALETTE_FLOATS);
-        for (
-          let element = 0;
-          element < SKINNED_ID_PALETTE_FLOATS;
-          element += 1
-        ) {
-          staging[base + element] = element < limit ? palette[element] : 0;
+        const blocks = paletteBlocks(palette);
+        staging.set(palette, base);
+        packed += blocks;
+        staging.fill(
+          0,
+          base + palette.length,
+          packed * SKINNED_ID_PALETTE_FLOATS,
+        );
+        // A group describes one rig's range. The dynamic offset selects the
+        // draw, so differently sized rigs cannot address a neighbour's bones.
+        const buffer = this.#skinnedPaletteBuffer;
+        if (buffer && !this.#paletteGroups.has(blocks)) {
+          this.#paletteGroups.set(
+            blocks,
+            device.createBindGroup({
+              label: "fourJS:pick-skinned-id-palette",
+              layout: this.#skinnedPaletteLayout,
+              entries: [
+                {
+                  binding: 0,
+                  resource: {
+                    buffer,
+                    offset: 0,
+                    size: blocks * SKINNED_ID_PALETTE_BYTES,
+                  },
+                },
+              ],
+            }),
+          );
         }
-        packed += 1;
       }
       const buffer = this.#skinnedPaletteBuffer;
       if (buffer !== null) {
@@ -1510,7 +1531,6 @@ export class WebgpuPickingService implements PickingService {
     pass.setScissorRect(rect.x, top, rect.width, rect.height);
 
     const bindGroup = this.#bindGroup;
-    const skinnedPaletteGroup = this.#skinnedPaletteBindGroup;
     if (draws.length > 0 && bindGroup !== null) {
       let activePipeline: GpuRenderPipeline | null = null;
       let paletteSlot = 0;
@@ -1524,11 +1544,12 @@ export class WebgpuPickingService implements PickingService {
         }
         pass.setBindGroup(0, bindGroup, [index * UNIFORM_STRIDE_BYTES]);
         if (skinned) {
-          if (skinnedPaletteGroup === null) continue;
-          pass.setBindGroup(1, skinnedPaletteGroup, [
-            paletteSlot * SKINNED_ID_PALETTE_BYTES,
-          ]);
-          paletteSlot += 1;
+          const blocks = paletteBlocks(draw.palette);
+          const offset = paletteSlot * SKINNED_ID_PALETTE_BYTES;
+          paletteSlot += blocks;
+          const group = this.#paletteGroups.get(blocks);
+          if (!group) continue;
+          pass.setBindGroup(1, group, [offset]);
           const joints = geometry.jointBuffer;
           const weights = geometry.weightBuffer;
           if (joints === null || weights === null) {
@@ -1642,11 +1663,7 @@ export class WebgpuPickingService implements PickingService {
     });
   }
 
-  #growSkinnedPalette(
-    device: GpuDevice,
-    layout: GpuBindGroupLayout,
-    blocks: number,
-  ): void {
+  #growSkinnedPalette(device: GpuDevice, blocks: number): void {
     if (blocks <= this.#skinnedPaletteCapacity) {
       return;
     }
@@ -1655,23 +1672,14 @@ export class WebgpuPickingService implements PickingService {
     const buffer = device.createBuffer({
       label: "fourJS:pick-skinned-id-palette",
       size: capacity * SKINNED_ID_PALETTE_BYTES,
-      usage: GPU_BUFFER_USAGE.UNIFORM | GPU_BUFFER_USAGE.COPY_DST,
+      usage: GPU_BUFFER_USAGE.STORAGE | GPU_BUFFER_USAGE.COPY_DST,
     });
     this.#skinnedPaletteBuffer = buffer;
     this.#skinnedPaletteStaging = new Float32Array(
       capacity * SKINNED_ID_PALETTE_FLOATS,
     );
     this.#skinnedPaletteCapacity = capacity;
-    this.#skinnedPaletteBindGroup = device.createBindGroup({
-      label: "fourJS:pick-skinned-id-palette",
-      layout,
-      entries: [
-        {
-          binding: 0,
-          resource: { buffer, offset: 0, size: SKINNED_ID_PALETTE_BYTES },
-        },
-      ],
-    });
+    this.#paletteGroups.clear();
   }
 }
 

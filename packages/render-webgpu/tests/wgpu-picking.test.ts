@@ -139,8 +139,9 @@ function skinnedDrawable(palette = new Float32Array(16)): Renderable {
   geometry.weights = new Float32Array(12);
   const mesh = drawable(geometry);
   Object.assign(mesh, {
+    skinningMode: palette.length > 48 * 16 ? "texture" : "gpu",
     skeleton: {
-      bones: [{}],
+      bones: Array.from({ length: palette.length / 16 }, () => ({})),
       jointMatrices: palette,
       update(): void {
         // palette refreshed elsewhere
@@ -592,6 +593,28 @@ describe("WebgpuPickingService.update — the id pass", () => {
     service.update(triangle, view);
     expect(idUploads(gpu)).toEqual([expectedIdUpload(0)]);
     expect(gpu.countOf("pass.draw")).toBe(1);
+  });
+
+  it("keeps 49-joint and single-joint id draws separate", () => {
+    type PickRoot = Parameters<PickingService["update"]>[0];
+    const palette = new Float32Array(49 * 16);
+    palette[48 * 16 + 12] = 42;
+    const small = new Float32Array(16);
+    small[12] = 7;
+    const root = {
+      visible: true,
+      enabled: true,
+      children: [skinnedDrawable(palette), skinnedDrawable(small)],
+    } as unknown as PickRoot;
+    const { gpu, service, view } = createRig();
+    service.update(root, view);
+    expect(meshDrawCount(gpu)).toBe(2);
+    const stride = SKINNED_ID_PALETTE_BYTES / 4;
+    expect(paletteUploadSizes(gpu)).toEqual([3 * stride]);
+    const data = paletteUploads(gpu)[0];
+    expect(data[48 * 16 + 12]).toBe(42);
+    expect(data[2 * stride + 12]).toBe(7);
+    expect(SKINNED_ID_SHADER_SOURCE).toContain("var<storage, read>");
   });
 
   it("draws a skinned mesh through the skinned id pipeline, not bind pose", () => {

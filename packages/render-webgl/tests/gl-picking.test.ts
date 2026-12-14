@@ -483,8 +483,9 @@ function skinnedDrawable(palette = new Float32Array(16)): Renderable {
   });
   const mesh = drawable(geometry);
   Object.assign(mesh, {
+    skinningMode: palette.length > 48 * 16 ? "texture" : "gpu",
     skeleton: {
-      bones: [{}],
+      bones: Array.from({ length: palette.length / 16 }, () => ({})),
       jointMatrices: palette,
       update(): void {
         // palette refreshed elsewhere
@@ -1159,6 +1160,37 @@ describe("WebglPickingService.update — the id pass", () => {
     } finally {
       warn.mockRestore();
     }
+  });
+
+  it("keeps 49-joint and single-joint id draws separate", () => {
+    type PickRoot = Parameters<PickingService["update"]>[0];
+    const palette = new Float32Array(49 * 16);
+    palette[48 * 16 + 12] = 42;
+    const small = new Float32Array(16);
+    small[12] = 7;
+    const root = {
+      visible: true,
+      enabled: true,
+      children: [skinnedDrawable(palette), skinnedDrawable(small)],
+    } as unknown as PickRoot;
+    const { gl, service, view } = createRig();
+    const upload = vi.fn();
+    Object.assign(gl, { texSubImage2D: upload });
+    service.update(root, view);
+    expect(gl.countOf("drawArrays")).toBe(2);
+    expect(upload).toHaveBeenCalledTimes(1);
+    const args = upload.mock.calls[0];
+    expect(args[4]).toBe(49 * 4);
+    expect((args[8] as Float32Array)[48 * 16 + 12]).toBe(42);
+    expect(
+      gl
+        .callsOf("uniformMatrix4fv")
+        .some((c) => (c.args[2] as Float32Array)[12] === 7),
+    ).toBe(true);
+    service.update(root, view);
+    expect(upload).toHaveBeenCalledTimes(2);
+    service.dispose();
+    expect(gl.countOf("deleteTexture")).toBe(2);
   });
 
   it("draws a skinned mesh through SkinnedIdProgram, not the bind-pose id", () => {
