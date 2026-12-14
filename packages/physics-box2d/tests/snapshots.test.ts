@@ -410,3 +410,24 @@ describe("snapshot refusals", () => {
     world.dispose();
   });
 });
+
+it("restores a loaded stack from a cold contact cache on every replay", () => {
+  const a = make();
+  add(a, 0, -0.5, BOX, "static");
+  add(a, 0, 0.49, BOX);
+  add(a, 0, 1.48, BOX);
+  run(a, 8);
+  a.drainEvents();
+  const snapshot = a.createSnapshot(),
+    before = positions(a);
+  const replay = () => {
+    a.restoreSnapshot(snapshot);
+    expect(positions(a)).toEqual(before);
+    const frames = run(a, 1);
+    expect(a.drainEvents().map((e) => e.type)).toContain("collisionstart");
+    return [...frames, ...run(a, 15)];
+  };
+  // Warm-start impulses are private. Compare two restores from the same bytes.
+  expect(replay()).toEqual(replay());
+  a.dispose();
+});

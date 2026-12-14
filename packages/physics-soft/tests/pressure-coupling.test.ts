@@ -361,6 +361,28 @@ describe("snapshots", () => {
     expect(fresh.checksum()).toBe(sum);
   });
 
+  it("validates every body before replacing any solver state", () => {
+    const a = make();
+    const extra = new Group().addComponent(new SoftBody(rope));
+    a.system.track(extra);
+    run(a.system, 3);
+    const snap = a.system.createSnapshot();
+    run(a.system, 3);
+    const sum = a.system.checksum();
+    expect(snap.bodies).toHaveLength(2);
+    for (const key of ["positions", "previous", "velocities"] as const) {
+      const values = snap.bodies[1][key];
+      const original = values[values.length - 1];
+      values[values.length - 1] = key === "velocities" ? Infinity : NaN;
+      expect(() => a.system.restoreSnapshot(snap)).toThrow(/non-finite/);
+      expect(a.system.checksum()).toBe(sum);
+      values[values.length - 1] = original;
+    }
+    a.system.restoreSnapshot(snap);
+    run(a.system, 3);
+    expect(a.system.checksum()).toBe(sum);
+  });
+
   it("restores pinned bodies exactly", () => {
     const node = new Group();
     node.position.set(0, 2, 0);
