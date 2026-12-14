@@ -17,20 +17,10 @@
  * clipping, and UI overflow clipping**, with the mask source being *any*
  * drawable node — so a §50 `Shape` carrying a rounded-rectangle path is a path
  * mask for free, an axis-aligned rectangle is the scissor case expressed the
- * same way, and §73's scroll view has the primitive it needs. Alpha masks
- * (which need the fragment's alpha to reach the stencil op, i.e. alpha-to-
- * coverage or a discard variant), 3D clipping planes (a per-pipeline uniform
- * and a shader edit, not a stencil at all) are **not** here and are named so
- * that the next packet knows what it is picking up. True `scissor` rectangles
- * (a per-draw `gl.scissor`, cheaper than a mask but only for axis-aligned
- * screen rectangles) shipped 2026-09-06 as `RenderItem.scissor` — see
- * `scissor.ts`.
- *
- * Deciding the tier by *mechanism* rather than by *fraction of the list* is
- * R-7's rule applied one level up: R-7 shipped §57's `stencil` member
- * completely rather than six clipping mechanisms partly, and this packet ships
- * four of the eight completely rather than eight approximately (scissor
- * rectangles joined 2026-09-06).
+ * same way, and §73's scroll view has the primitive it needs. Sprite alpha masks discard below
+ * the material threshold. For 3D planes and section cuts see
+ * `world-clipping.ts`. For rectangular screen-space scissor tests use
+ * `RenderItem.scissor` in `scissor.ts`.
  *
  * ## The shape of the design
  *
