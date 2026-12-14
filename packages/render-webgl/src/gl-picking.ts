@@ -1320,8 +1320,10 @@ export class WebglPickingService implements PickingService {
           // `?.` is the structural-double defence, not a particle path —
           // `item.material.colorWrite` on a particle item would throw.
           wantColor = maskPass ? false : material?.colorWrite !== false;
-          wantDepthTest = maskPass ? false : material?.depthTest !== false;
-          wantDepthWrite = maskPass ? false : material?.depthWrite !== false;
+          wantDepthTest =
+            maskPass || item.depthMode ? false : material?.depthTest !== false;
+          wantDepthWrite =
+            maskPass || item.depthMode ? false : material?.depthWrite !== false;
         }
         face = applyGlFace(gl, face, renderItemFace(item, viewMirrored));
         polygonOffset.apply(

@@ -1907,8 +1907,14 @@ export class WgpuNodePipelineStore
         geometry.topology,
         frame.depthFormat,
       ),
-      depthTest: frame.depthFormat !== null && materialDepthTest(material),
-      depthWrite: frame.depthFormat !== null && material.depthWrite !== false,
+      depthTest:
+        frame.depthFormat !== null &&
+        !item.depthMode &&
+        materialDepthTest(material),
+      depthWrite:
+        frame.depthFormat !== null &&
+        !item.depthMode &&
+        material.depthWrite !== false,
       colorWrite: material.colorWrite !== false,
       face: renderItemFace(item, frame.viewMirrored),
       topology: geometry.topology,

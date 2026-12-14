@@ -2694,9 +2694,12 @@ export class WebgpuRenderer implements Renderer {
           // depth-stencil state either way, and the normalization keeps
           // the cache key canonical for that one pipeline.
           request.depthTest =
-            depthFormat !== null && materialDepthTest(material);
+            depthFormat !== null &&
+            !item.depthMode &&
+            materialDepthTest(material);
           request.depthWrite =
             depthFormat !== null &&
+            !item.depthMode &&
             (opticalPass || material.depthWrite !== false);
           request.colorWrite = material.colorWrite !== false;
           request.topology = record.topology;
@@ -3049,9 +3052,14 @@ export class WebgpuRenderer implements Renderer {
         request.map = useMap;
         request.blend = materialBlend(material);
         // Normalized off on a depthless pass (WP-R1.6) — the shaded arm's note.
-        request.depthTest = depthFormat !== null && materialDepthTest(material);
+        request.depthTest =
+          depthFormat !== null &&
+          !item.depthMode &&
+          materialDepthTest(material);
         request.depthWrite =
-          depthFormat !== null && material.depthWrite !== false;
+          depthFormat !== null &&
+          !item.depthMode &&
+          material.depthWrite !== false;
         request.colorWrite = material.colorWrite !== false;
         request.topology = record.topology;
         request.colorFormat = this.#frameFormat;
@@ -4204,13 +4212,17 @@ export class WebgpuRenderer implements Renderer {
       normals,
       shadow: receiving,
       blend: materialBlend(material),
-      depthTest: depthFormat !== null && materialDepthTest(material),
+      depthTest:
+        depthFormat !== null && !item.depthMode && materialDepthTest(material),
       polygonOffset: polygonBias(
         material.polygonOffset,
         record.topology,
         depthFormat,
       ),
-      depthWrite: depthFormat !== null && material.depthWrite !== false,
+      depthWrite:
+        depthFormat !== null &&
+        !item.depthMode &&
+        material.depthWrite !== false,
       colorWrite: material.colorWrite !== false,
       topology: record.topology,
       colorFormat: this.#frameFormat,
@@ -4582,8 +4594,10 @@ export class WebgpuRenderer implements Renderer {
     request.map = true;
     request.blend = materialBlend(material, !material.alphaMask);
     // Normalized off on a depthless pass (WP-R1.6) — the shaded arm's note.
-    request.depthTest = depthFormat !== null && materialDepthTest(material);
-    request.depthWrite = depthFormat !== null && material.depthWrite !== false;
+    request.depthTest =
+      depthFormat !== null && !item.depthMode && materialDepthTest(material);
+    request.depthWrite =
+      depthFormat !== null && !item.depthMode && material.depthWrite !== false;
     request.colorWrite = material.colorWrite !== false;
     request.topology = record.topology;
     request.colorFormat = this.#frameFormat;

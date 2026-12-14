@@ -830,6 +830,7 @@ function applyMaterialState(
   material: ItemMaterial | undefined,
   alwaysBlend: boolean,
   clip: ItemClip | null = null,
+  depthMode?: RenderItem["depthMode"],
   opticalField = false,
 ): void {
   setAlphaCoverage(
@@ -853,8 +854,8 @@ function applyMaterialState(
     applyDepthColorState(
       gl,
       state,
-      material?.depthTest !== false,
-      opticalField || material?.depthWrite !== false,
+      !depthMode && material?.depthTest !== false,
+      !depthMode && (opticalField || material?.depthWrite !== false),
       material?.colorWrite !== false,
       GL_COMPARES[material?.depthFunc ?? "lequal"],
       material?.polygonOffset,
@@ -2697,6 +2698,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 item.material,
                 false,
                 item.clip ?? null,
+                item.depthMode,
               );
               applyModelColor(skinnedProgram, item);
               skinnedProgram.setJointMatrices(item.jointMatrices);
@@ -2715,6 +2717,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 item.material,
                 false,
                 item.clip ?? null,
+                item.depthMode,
               );
               if (
                 !(skinnedTextured
@@ -2818,6 +2821,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               nodeMaterial,
               false,
               item.clip ?? null,
+              item.depthMode,
             );
             if (nodeProgram.viewStamp !== nodeViewStamp) {
               nodeProgram.setViewProjection(viewProjection);
@@ -2983,6 +2987,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                   undefined,
                   true,
                   item.clip ?? null,
+                  item.depthMode,
                 );
                 if (!particleViewUploaded) {
                   particleTrailProgram.setProjection(projection);
@@ -3055,6 +3060,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 item.material,
                 false,
                 item.clip ?? null,
+                item.depthMode,
               );
               if (multi) {
                 morphUnlit.setMorphWeights(item.morphWeights ?? null);
@@ -3093,6 +3099,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 item.material,
                 item.material.transparent === true,
                 item.clip ?? null,
+                item.depthMode,
               );
               morphLit.setReceivesShadow(
                 shadowActive && item.receiveShadow,
@@ -3159,6 +3166,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               material,
               !material.alphaMask,
               item.clip ?? null,
+              item.depthMode,
             );
             if (!spriteViewUploaded) {
               spriteProgram.setViewProjection(viewProjection);
@@ -3196,6 +3204,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               item.material,
               false,
               item.clip ?? null,
+              item.depthMode,
             );
             if (instLit === null ? !litViewUploaded : !instLitViewUploaded) {
               // The view-projection and the frame's lights, once per view —
@@ -3252,6 +3261,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               item.material,
               false,
               item.clip ?? null,
+              item.depthMode,
               capture?.opticalPass,
             );
             if (
@@ -3319,6 +3329,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               item.material,
               false,
               item.clip ?? null,
+              item.depthMode,
             );
             applyModelColor(program, item);
           }

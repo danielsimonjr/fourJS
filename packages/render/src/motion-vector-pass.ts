@@ -221,6 +221,7 @@ export class MotionVectorPass {
             )
           : source;
       const proxy = new Mesh(geometry, grouped ? slots : slots[0], {
+        depthMode: node.depthMode,
         renderLayer: node.renderLayer,
         renderOrder: node.renderOrder,
         scissor: node.scissor,

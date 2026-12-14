@@ -357,6 +357,7 @@ type MeshIdPipeline = (
   topology: WgpuGeometryRecord["topology"],
   material: RenderItem["material"],
   face: number,
+  depthMode?: RenderItem["depthMode"],
 ) => GpuRenderPipeline | null;
 
 /** Shares the shader and bind group layouts across one era's mesh id topologies. */
@@ -370,9 +371,12 @@ function createMeshIdPipelines(
     primitive: wgpuPrimitive("triangle-list", 1),
   });
   const variants = new Map<string, GpuRenderPipeline | null>();
-  return (topology, material, face) => {
-    const compare = depthCompareFor(materialDepthTest(material), reversed);
-    const write = material?.depthWrite !== false;
+  return (topology, material, face, depthMode) => {
+    const compare = depthCompareFor(
+      !depthMode && materialDepthTest(material),
+      reversed,
+    );
+    const write = !depthMode && material?.depthWrite !== false;
     const offset = polygonBias(
       material?.polygonOffset,
       topology,
@@ -767,6 +771,7 @@ export class WebgpuPickingService implements PickingService {
           geometry.topology,
           item.material,
           renderItemFace(item, viewMirrored),
+          item.depthMode,
         );
         if (pipeline === null) continue;
         packedDraws.push({
@@ -845,6 +850,7 @@ export class WebgpuPickingService implements PickingService {
         geometry.topology,
         item.material,
         renderItemFace(item, viewMirrored),
+        item.depthMode,
       );
       if (pipeline === null) continue;
       packedDraws.push({
