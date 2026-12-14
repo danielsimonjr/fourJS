@@ -20,7 +20,7 @@ bun tools/create-dependency-graph/create-dependency-graph.ts --root=/path/to/pro
 
 ### Build the standalone CLI
 
-From `tools/create-dependency-graph`, install the locked dependencies and build the CommonJS executable for Node.js 18 or later. The bundle includes the shared source scanner and YAML writer, so it can run from a project without fourJS or Bun installed.
+Use Node.js 22 or later to install and build in `tools/create-dependency-graph`. The packager uses a patched version of `tar` that requires Node.js 22. The generated CommonJS executable still targets Node.js 18 or later. The bundle includes the shared source scanner and YAML writer, so it can run from a project without fourJS or Bun installed.
 
 ```sh
 npm ci
