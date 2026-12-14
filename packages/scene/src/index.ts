@@ -173,3 +173,5 @@ export {
 } from "./node-transform-operations.js";
 
 export { appendNodeChild, clearNodeChildren } from "./child-operations.js";
+export { SceneIndex } from "./scene-index.js";
+export { ObliqueCamera, type ObliqueCameraOptions } from "./oblique-camera.js";

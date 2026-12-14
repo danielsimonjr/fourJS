@@ -1,5 +1,12 @@
 import { PerspectiveCamera, OrthographicCamera } from "./camera.js";
 
+import { ObliqueCamera } from "./oblique-camera.js";
+
+/** Copy a parallel oblique camera, including its shear. */
+export function copyCamera(
+  source: ObliqueCamera,
+  destination?: ObliqueCamera,
+): ObliqueCamera;
 /** Copies a perspective camera's lens, transform and independent matrix state into an existing or newly allocated camera. */
 export function copyCamera(
   source: PerspectiveCamera,
@@ -28,7 +35,19 @@ export function copyCamera(
     camera.aspect = source.aspect;
     out = camera;
   } else {
-    const camera = destination ?? new OrthographicCamera();
+    const camera =
+      destination ??
+      (source instanceof ObliqueCamera
+        ? new ObliqueCamera()
+        : new OrthographicCamera());
+    if (source instanceof ObliqueCamera && camera instanceof ObliqueCamera) {
+      camera.shearX = source.shearX;
+      camera.shearY = source.shearY;
+    } else if (
+      source instanceof ObliqueCamera ||
+      camera instanceof ObliqueCamera
+    )
+      throw new TypeError("Camera copy requires matching projection types.");
     if (!(camera instanceof OrthographicCamera))
       throw new TypeError("Camera copy requires matching projection types.");
     camera.left = source.left;

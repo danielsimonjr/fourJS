@@ -22,9 +22,8 @@
  * 2026-08-08 — it was deliberately absent until then, see {@link Camera.layers}).
  * §47's `ScreenCamera` ships beside this module in `screen-camera.ts` (R-37,
  * 2026-08-21) — it extends `Camera` rather than `OrthographicCamera`, and that
- * file says why. `ObliqueCamera` and the custom projection camera are later
- * phases. The MVP (§120) needs perspective and orthographic, which is what this
- * module ships.
+ * file says why. ObliqueCamera adds parallel shear in oblique-camera.ts.
+ * Subclass Camera to supply a custom projection.
  *
  * ## Where the matrices come from
  *
@@ -48,9 +47,8 @@
  * §44's *rigs* live where each one's inputs do: `OrbitRig` and `FollowRig`
  * (follow target and spring arm) in `@fourjs/motion` (R-36), and `TrackballRig`
  * in this package (R-37), because a trackball is defined over a viewport in
- * screen space. Fly, first-person and shake are still staged with recorded
- * reasons (`camera-rigs.ts`); `lookAt` is the primitive they are built on, not
- * a substitute for them.
+ * screen space. Fly and first-person controls live in the input package.
+ * CameraShake in the motion package handles impulses.
  *
  * ## Explicit recomputation (decision, WP-3.1)
  *

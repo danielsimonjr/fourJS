@@ -123,3 +123,11 @@ export {
   WorkerCanvasInput,
   type WorkerCanvasInputOptions,
 } from "./worker-canvas-input.js";
+export {
+  type GestureSamples,
+  SceneGestureEvent,
+  bindGestures,
+  routeWheel,
+  routeGamepad,
+  routeDoubleClick,
+} from "./gesture-input.js";

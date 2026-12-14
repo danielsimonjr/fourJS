@@ -936,6 +936,18 @@ describe("WebgpuRenderer.render", () => {
     expect(harness.gpu.calls).toHaveLength(0);
   });
 
+  it("restricts §48 clear depth to the clear draw", () => {
+    harness.renderer.render(createRoot(), [createView({ clearDepth: 0.25 })]);
+    expect(
+      harness.gpu
+        .callsOf("pass.setViewport")
+        .map((call) => call.args.slice(-2)),
+    ).toEqual([
+      [0.25, 0.25],
+      [0, 1],
+    ]);
+  });
+
   it("records one pass for the frame, with a clear draw per view", () => {
     const root = createRoot();
     root.add(renderable(triangle()));

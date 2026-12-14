@@ -2520,6 +2520,18 @@ describe("WebglRenderer.render — viewport and clear semantics (§61, §48)", (
     expect(gl.callsOf("scissor")[0].args[2]).toBe(0);
   });
 
+  it("sets the §48 clear depth per rectangle", async () => {
+    const { renderer, gl, camera } = await initialized();
+    gl.reset();
+    renderer.render(createRoot(), [
+      createView(camera, { clearDepth: 0.25 }),
+      createView(camera, { id: "second" }),
+    ]);
+    expect(gl.callsOf("clearDepth").map((call) => call.args[0])).toEqual([
+      0.25, 1,
+    ]);
+  });
+
   it("clears colour and depth together when the view carries a clearColor", async () => {
     const { renderer, gl, camera } = await initialized();
     gl.reset();
