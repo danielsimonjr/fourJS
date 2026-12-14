@@ -61,3 +61,55 @@ it("keeps the last completed map if a sampler fails or re-enters the baker", () 
   bake.dispose();
   expect(() => bake.update()).toThrow();
 });
+
+it.each([
+  ["point", PointLight],
+  ["spot", SpotLight],
+] as const)(
+  "matches r187 authored distance attenuation for %s through its range cutoff",
+  (_kind, Light) => {
+    const geometry = planeGeometry();
+    geometry.uvs1 = geometry.uvs;
+    const mesh = new Mesh(geometry, new StandardMaterial());
+    const light = new Light({ intensity: 1, range: 4, decay: 2 });
+    // Recover the first jittered sample position so that the beam is on-axis.
+    const sample = light.position.clone();
+    const bake = new LightMapper(1, (position) => sample.copy(position), {
+      lights: [light],
+    });
+    bake.addObjects([mesh]);
+    bake.update();
+    for (const d of [0.05, 1, 3.5, 3.95, 4, 4.05]) {
+      light.position.set(sample.x, sample.y, d);
+      bake.reset();
+      bake.update();
+      const actual = decodeFloat16(
+        new Uint16Array(bake.texture.data!.buffer)[0],
+      );
+      // r187 lights_pars_begin.glsl.js getDistanceAttenuation, in native irradiance units.
+      const expected =
+        (Math.PI * Math.max(1 - (d / 4) ** 4, 0) ** 2) / Math.max(d * d, 0.01);
+      if (d >= 4) expect(actual).toBe(0);
+      else expect(actual / expected).toBeCloseTo(1, 3);
+    }
+    bake.dispose();
+  },
+);
+
+it("averages covered samples across updates and restarts jitter and accumulation on reset", () => {
+  const geometry = planeGeometry();
+  geometry.uvs1 = geometry.uvs;
+  const mesh = new Mesh(geometry, new StandardMaterial());
+  const bake = new LightMapper(1, (_p, _n, i, out) => out.set(i + 1, 0, 0));
+  bake.addObjects([mesh]);
+  const red = () =>
+    decodeFloat16(new Uint16Array(bake.texture.data!.buffer)[0]);
+  bake.update(2);
+  expect(red()).toBe(1.5);
+  bake.update();
+  expect(red()).toBe(2);
+  bake.reset();
+  bake.update();
+  expect(red()).toBe(1);
+  bake.dispose();
+});
