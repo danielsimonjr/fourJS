@@ -16,14 +16,15 @@
  * count no matter what the renderer or the solver is doing, which is what makes
  * it worth a benchmark of its own.
  *
- * Each scenario is measured in the **three states a real frame produces**,
+ * Each scenario is measured in the **dirty states a real frame produces**,
  * because the resolver's whole design is that they cost wildly different
  * amounts and a single number would hide that:
  *
  * | pass | what is dirty | what the resolver must do |
  * |---|---|---|
  * | `full` | the root | recompute **every** node — a `Matrix4` multiply each |
- * | `sparse` | {@link SPARSE_DIRTY_NODES} leaves | recompute exactly those leaves |
+ * | `sparse` | up to {@link SPARSE_DIRTY_NODES} leaves | recompute exactly those leaves |
+ * | `fractions` | 1%, 25% or all leaves of branching trees | recompute selected leaves |
  * | `cached` | nothing | walk and compare versions; **zero** arithmetic |
  *
  * The `cached` row is the interesting one: §86's *"idle scene — near-zero
@@ -34,7 +35,7 @@
  *
  * ## Scene shapes
  *
- * Four (see {@link SCENARIOS}): a flat 1 000-child root, a 10 000-node and a
+ * Five (see {@link SCENARIOS}): a depth-12 binary tree, a flat root, an 11 111- and a
  * 111 111-node ten-way tree, and a 2 000-deep chain. Depth and width are varied
  * separately because they stress different things — width is throughput,
  * depth is the dependency chain that forces a recompute to the leaves.
@@ -105,6 +106,12 @@ const MS_DIGITS = 4;
  */
 const SCENARIOS = [
   {
+    name: "binary-8k",
+    what: "binary tree with 4,096 leaves at depth 12",
+    branching: 2,
+    depth: 12,
+  },
+  {
     name: "flat-1k",
     what: "one root, 1 000 direct children — the shallowest useful scene",
     branching: 1000,
@@ -168,7 +175,7 @@ function buildScene(branching, depth) {
     level = next;
   }
   // The last level built is the leaf level for every shape used here.
-  leaves.push(...level);
+  for (const leaf of level) leaves.push(leaf);
   return { root, leaves, nodeCount: count };
 }
 
@@ -186,7 +193,13 @@ const stats = { visited: 0, recomputed: 0 };
  * untimed `prepare` hook, so it runs **outside the clock**: this benchmark
  * measures resolution, not `markDirty`.
  */
-function timePasses(root, dirty) {
+function timePasses(root, dirty, nodes, expected) {
+  function verify() {
+    if (lastVisited !== nodes || lastRecomputed !== expected)
+      throw new Error(
+        `resolve visited ${lastVisited}/${nodes}, recomputed ${lastRecomputed}/${expected}`,
+      );
+  }
   let lastVisited = 0;
   let lastRecomputed = 0;
   const { warmup, measured } = measure(
@@ -199,9 +212,13 @@ function timePasses(root, dirty) {
     {
       warmupIterations: WARMUP_PASSES,
       measuredIterations: MEASURED_PASSES,
-      prepare: dirty,
+      prepare(index) {
+        if (index > 0) verify();
+        dirty();
+      },
     },
   );
+  verify();
   return {
     summary: summarize(measured),
     warmupSummary: summarize(warmup),
@@ -211,7 +228,7 @@ function timePasses(root, dirty) {
 }
 
 /**
- * Runs the three pass kinds over one scenario.
+ * Runs the pass kinds over one scenario.
  *
  * Each kind's dirtying runs as the harness's untimed `prepare` hook, so every
  * measured resolve is entered in exactly the state its row claims.
@@ -223,38 +240,44 @@ function runScenario(scenario) {
   );
   const dirtyLeaves = leaves.slice(0, SPARSE_DIRTY_NODES);
 
-  // --- full: the root is dirty, so every descendant must be recomputed -------
-  const full = timePasses(root, () => {
-    root.transform.markDirty();
-  });
-  if (full.recomputed !== full.visited || full.visited !== nodeCount) {
-    throw new Error(
-      `scene-propagation invalid (${scenario.name}, full): visited ${full.visited}, recomputed ${full.recomputed}, expected both ${nodeCount}`,
+  const full = timePasses(
+    root,
+    () => root.transform.markDirty(),
+    nodeCount,
+    nodeCount,
+  );
+  const cached = timePasses(root, () => {}, nodeCount, 0);
+  function dirtyPass(selected) {
+    return timePasses(
+      root,
+      () => {
+        for (const leaf of selected) leaf.transform.markDirty();
+      },
+      nodeCount,
+      selected.length,
     );
   }
-
-  // --- cached: nothing is dirty, so nothing may be recomputed ---------------
-  const cached = timePasses(root, () => {});
-  if (cached.recomputed !== 0 || cached.visited !== nodeCount) {
-    throw new Error(
-      `scene-propagation invalid (${scenario.name}, cached): visited ${cached.visited}, recomputed ${cached.recomputed}, expected ${nodeCount} and 0`,
-    );
-  }
-
-  // --- sparse: a handful of leaves moved ------------------------------------
-  const sparse = timePasses(root, () => {
-    for (let i = 0; i < dirtyLeaves.length; i += 1) {
-      dirtyLeaves[i].transform.markDirty();
-    }
-  });
-  if (
-    sparse.recomputed !== dirtyLeaves.length ||
-    sparse.visited !== nodeCount
-  ) {
-    throw new Error(
-      `scene-propagation invalid (${scenario.name}, sparse): visited ${sparse.visited}, recomputed ${sparse.recomputed}, expected ${nodeCount} and ${dirtyLeaves.length}`,
-    );
-  }
+  const sparse = dirtyPass(dirtyLeaves);
+  // Spread mutations across branches. A chain has only one leaf.
+  const fractions =
+    leaves.length === 1
+      ? []
+      : [0.01, 0.25, 1].map((fraction) => {
+          const count = Math.ceil(leaves.length * fraction);
+          const selected = Array.from(
+            { length: count },
+            (_, i) => leaves[Math.floor((i * leaves.length) / count)],
+          );
+          const pass = dirtyPass(selected);
+          return {
+            scenario: scenario.name + "-dirty-" + fraction,
+            dirtyLeaves: count,
+            leaves: leaves.length,
+            recomputed: pass.recomputed,
+            medianMsPerPass: pass.summary.medianMs,
+            p95MsPerPass: pass.summary.p95Ms,
+          };
+        });
 
   const passFields = (label, pass, recomputedNodes) => ({
     [`${label}WarmupMeanMsPerPass`]: round(
@@ -262,16 +285,10 @@ function runScenario(scenario) {
       MS_DIGITS,
     ),
     [`${label}MeanMsPerPass`]: round(pass.summary.meanMs, MS_DIGITS),
-    [`${label}MedianMsPerPass`]: round(pass.summary.medianMs, MS_DIGITS),
     [`${label}P95MsPerPass`]: round(pass.summary.p95Ms, MS_DIGITS),
-    [`${label}P99MsPerPass`]: round(pass.summary.p99Ms, MS_DIGITS),
     [`${label}MinMsPerPass`]: round(pass.summary.minMs, MS_DIGITS),
     [`${label}MaxMsPerPass`]: round(pass.summary.maxMs, MS_DIGITS),
     [`${label}RecomputedNodes`]: recomputedNodes,
-    [`${label}NanosecondsPerVisitedNode`]: round(
-      (pass.summary.medianMs * 1e6) / nodeCount,
-      1,
-    ),
   });
 
   return {
@@ -282,6 +299,22 @@ function runScenario(scenario) {
     nodeCount,
     measuredPasses: MEASURED_PASSES,
     warmupPasses: WARMUP_PASSES,
+    fractions,
+    fullMedianMsPerPass: round(full.summary.medianMs, MS_DIGITS),
+    sparseMedianMsPerPass: round(sparse.summary.medianMs, MS_DIGITS),
+    cachedMedianMsPerPass: round(cached.summary.medianMs, MS_DIGITS),
+    sparseNanosecondsPerVisitedNode: round(
+      (sparse.summary.medianMs * 1e6) / nodeCount,
+      1,
+    ),
+    cachedNanosecondsPerVisitedNode: round(
+      (cached.summary.medianMs * 1e6) / nodeCount,
+      1,
+    ),
+    fullNanosecondsPerVisitedNode: round(
+      (full.summary.medianMs * 1e6) / nodeCount,
+      1,
+    ),
     ...passFields("full", full, full.recomputed),
     ...passFields("sparse", sparse, sparse.recomputed),
     ...passFields("cached", cached, 0),
@@ -316,7 +349,7 @@ const record = {
   entryPoint: "resolveWorldTransforms(root, out) from @fourjs/scene",
   passKinds: {
     full: "the root is marked dirty before every pass, so every node is recomputed (asserted: recomputed === visited === nodeCount)",
-    sparse: `${SPARSE_DIRTY_NODES} leaves are marked dirty before every pass (asserted: recomputed === ${SPARSE_DIRTY_NODES})`,
+    sparse: `Up to ${SPARSE_DIRTY_NODES} leaves are marked dirty before every pass (asserted: recomputed === min(leaves, ${SPARSE_DIRTY_NODES}))`,
     cached:
       "nothing is dirty (asserted: recomputed === 0) — this is §86's idle-scene row for the scene graph",
   },
@@ -360,7 +393,7 @@ printReport([
   ),
   "",
   "  asserted per pass       full: recomputed === visited === nodeCount",
-  `                          sparse: recomputed === ${SPARSE_DIRTY_NODES}`,
+  `                          sparse: recomputed === min(leaves, ${SPARSE_DIRTY_NODES})`,
   "                          cached: recomputed === 0  (§86's idle-scene row, for the scene graph)",
   "  depth                   the resolver recurses per level; ~8 000 deep resolves and ~12 000 overflows the",
   "                          JS stack on this host (authoring-time probe, not measured per run — see the header)",

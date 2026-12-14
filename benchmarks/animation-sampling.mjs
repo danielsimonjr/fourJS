@@ -197,8 +197,7 @@ const CLIPS = new Map(
  * `transformAuthority` is `"animation"` on every node: see the header — the
  * default would make the mixer refuse its own writes.
  */
-function buildMixers(instances, trackCount) {
-  const clip = CLIPS.get(trackCount);
+function buildMixers(instances, trackCount, clip) {
   const root = new Group();
   root.name = `animation-sampling-${instances}x${trackCount}`;
   const mixers = [];
@@ -219,8 +218,13 @@ function buildMixers(instances, trackCount) {
 }
 
 /** Runs one (instances × trackCount) scenario and returns its statistics. */
-function runScenario(instances, trackCount) {
-  const { mixers, root } = buildMixers(instances, trackCount);
+function runScenario(
+  instances,
+  trackCount,
+  clip = CLIPS.get(trackCount),
+  interpolation = "linear",
+) {
+  const { mixers, root } = buildMixers(instances, trackCount, clip);
   const { warmup, measured } = measure(
     () => {
       for (let i = 0; i < mixers.length; i += 1) {
@@ -235,6 +239,26 @@ function runScenario(instances, trackCount) {
   const probe = mixers[0].target.transform.position;
   keepAlive(probe.x + probe.y + probe.z);
   for (let i = 0; i < mixers.length; i += 1) {
+    // Check every animated binding outside the timing loop. Sampling
+    // independently also catches missed writes to inactive-looking channels.
+    const mixer = mixers[i];
+    const transform = mixer.target.transform;
+    const channels = [
+      transform.position,
+      transform.rotation,
+      transform.scale,
+      transform.pivot,
+    ];
+    for (let j = 0; j < trackCount; j++) {
+      const expected = clip.tracks[j].sample(
+        mixer.localTime,
+        channels[j].clone(),
+      );
+      if (!channels[j].equalsApprox(expected, 1e-6))
+        throw new Error(
+          `Animation binding mismatch: instance ${i}, track ${j}`,
+        );
+    }
     if (mixers[i].state !== "running") {
       throw new Error(
         `animation-sampling invalid: mixer ${i} is "${mixers[i].state}", expected "running"`,
@@ -250,7 +274,7 @@ function runScenario(instances, trackCount) {
     instances,
     tracksPerClip: trackCount,
     keysPerTrack: KEYS_PER_TRACK,
-    interpolation: "linear",
+    interpolation,
     clipDurationSeconds: CLIP_DURATION_SECONDS,
     measuredSteps: MEASURED_STEPS,
     warmupSteps: WARMUP_STEPS,
@@ -282,6 +306,34 @@ function runScenario(instances, trackCount) {
 }
 
 // --- the run -----------------------------------------------------------------
+
+// Change interpolation while holding all keys and binding paths fixed.
+const mixedClip = new AnimationClip({
+  name: "mixed-interpolation",
+  duration: CLIP_DURATION_SECONDS,
+  tracks: [
+    new AnimationTrack({
+      path: "transform.position",
+      adapter: vector3Adapter,
+      times: TIMES,
+      values: vectorKeys(0),
+      interpolation: "cubic",
+    }),
+    TRACKS[1],
+    TRACKS[2],
+    new AnimationTrack({
+      path: "transform.pivot",
+      adapter: vector3Adapter,
+      times: TIMES,
+      values: vectorKeys(2.3),
+      interpolation: "step",
+    }),
+  ],
+});
+const mixed = [250, 1000, 5000].map((instances) => ({
+  scenario: "mixed-interpolation",
+  ...runScenario(instances, 4, mixedClip, "cubic/linear/linear/step"),
+}));
 
 const headline = INSTANCE_COUNTS.map((instances) =>
   runScenario(instances, TRACKS.length),
@@ -337,6 +389,7 @@ const record = {
     "One clip object and one track object per track index, shared across all instances (§17 tracks are immutable data). These numbers are sampling and binding cost, not authoring cost.",
   attributionNote: `The same ${ATTRIBUTION_INSTANCES} instances measured with 1, 2 and 4 tracks: the 1-track row is a mixer's fixed per-step overhead plus one track, and the slope is the marginal cost of a track.`,
   scenarios: headline,
+  mixed,
   attribution,
   attributionInstances: ATTRIBUTION_INSTANCES,
   marginalMsPerTrackPerInstanceSet: perTrackMs,
