@@ -1,3 +1,4 @@
+import { vectorAngle } from "./vector-angle.js";
 import type { Matrix3 } from "./matrix3.js";
 import { noteConstruction } from "./alloc-counter.js";
 
@@ -301,9 +302,7 @@ export class Vector2 {
 
   /** Returns the unsigned angle in radians, or π/2 if either vector is zero. */
   angleTo(v: Vector2): number {
-    const denominator = Math.sqrt(this.lengthSq() * v.lengthSq());
-    if (denominator === 0) return Math.PI / 2;
-    return Math.acos(Math.max(-1, Math.min(1, this.dot(v) / denominator)));
+    return vectorAngle(this.x, this.y, 0, v.x, v.y, 0);
   }
 
   /** Scales to the requested Euclidean length. Zero vectors stay zero. */

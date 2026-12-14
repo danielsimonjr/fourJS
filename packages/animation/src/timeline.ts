@@ -170,73 +170,69 @@ interface ChildEntry {
   readonly nested: Timeline | undefined;
 }
 
-/** A scheduled property. Each direct tween samples its own timing and easing. */
+/** A tween channel or a repeating group of channels, in its parent's time. */
 interface Segment {
   entry: TweenEntry;
   start: number;
-  at: number;
   end: number;
   explicit: boolean;
-  from: number;
-  sampleAt: (entry: TweenEntry, time: number) => unknown;
+  sampleAt: (time: number) => unknown;
+  bind: (claim: TweenEntry["claim"], active: () => boolean) => void;
 }
 
-/**
- * Claim each resolved owner/key only once. A later external writer revokes
- * all windows for that key. At an internal handoff, capture the pose of the
- * preceding segment without writing temporary values to the live target.
- */
-function prepareChannels(
-  children: readonly ChildEntry[],
-  clock: { time: number },
-): void {
-  const ordered: Segment[] = [];
-  for (const { child, at } of children) {
-    if (child instanceof Tween) {
-      child[playSequence]((entries, delay, from, sampleAt) => {
-        for (const entry of entries)
-          ordered.push({
-            entry,
-            at,
-            start: at + delay,
-            end: at + child.totalDuration,
-            explicit: from.has(entry.path),
-            from: -Infinity,
-            sampleAt,
-          });
-      });
-    } else child.play();
-  }
-  // Stable sort gives the last placement precedence on equal starts.
-  ordered.sort((a, b) => a.start - b.start);
-  const slots = new WeakMap<object, Map<string, Segment>>();
-  for (const segment of ordered) {
-    const { entry, start } = segment;
-    const { owner, key } = entry.binding;
+/** Stable order makes the last placement win ties, including nested placements. */
+function groupChannels(segments: Segment[]): Segment[][] {
+  const slots = new WeakMap<object, Map<string, Segment[]>>();
+  const groups: Segment[][] = [];
+  segments.sort((a, b) => a.start - b.start);
+  for (const segment of segments) {
+    const { owner, key } = segment.entry.binding;
     let channels = slots.get(owner);
     if (!channels) {
       channels = new Map();
       slots.set(owner, channels);
     }
-    const prior = channels.get(key);
+    let group = channels.get(key);
+    if (!group) {
+      group = [];
+      groups.push(group);
+      channels.set(key, group);
+    }
+    group.push(segment);
+  }
+  return groups;
+}
+
+/**
+ * One property claim covers all windows, so an external writer can revoke
+ * the complete sequence. Bind from left to right, sampling handoffs only
+ * after the predecessor's own start value is known.
+ */
+function bindChannel(
+  group: Segment[],
+  clock: { time: number },
+  claim: TweenEntry["claim"],
+  enabled?: () => boolean,
+): void {
+  for (let i = 0; i < group.length; i++) {
+    const segment = group[i];
+    const { entry, start } = segment;
+    const prior = group[i - 1];
     if (prior) {
-      const lower = prior.from;
-      prior.entry.active = () => clock.time >= lower && clock.time < start;
-      segment.from = start;
-      entry.active = () => clock.time >= start;
-      entry.claim = prior.entry.claim;
       if (start < prior.end)
         console.warn(
           `${DEV_WARNING_PREFIX} Two animation writers target the property "${entry.path}" in overlapping timeline windows. The last-started tween wins (§16).`,
         );
       if (!segment.explicit)
-        entry.start = entry.adapter.clone(
-          prior.sampleAt(prior.entry, start - prior.at),
-        );
-    } else {
-      claimProperty(owner, key, entry.path, entry.claim);
+        entry.start = entry.adapter.clone(prior.sampleAt(start));
     }
-    channels.set(key, segment);
+    const lower = prior ? start : -Infinity;
+    const upper = group[i + 1]?.start ?? Infinity;
+    segment.bind(
+      claim,
+      () =>
+        clock.time >= lower && clock.time < upper && (!enabled || enabled()),
+    );
   }
 }
 
@@ -601,7 +597,7 @@ export class Timeline {
 
   /**
    * Starts playback at local time 0: freezes the duration, sorts the markers,
-   * prepares direct tween channels by start time and writes the pose at time 0.
+   * prepares nested tween channels by start time and writes the pose at time 0.
    *
    * No marker fires here, not even one at time 0 — the cursor starts below zero
    * and the first {@link Timeline.advance} crosses it. `advance(0)` is enough.
@@ -614,6 +610,21 @@ export class Timeline {
     if (this.#state !== "idle") {
       return this;
     }
+    const segments: Segment[] = [];
+    this.#prepare(segments, 0);
+    for (const group of groupChannels(segments)) {
+      const { binding, claim, path } = group[0].entry;
+      claimProperty(binding.owner, binding.key, path, claim);
+      bindChannel(group, this.#clock, claim);
+    }
+    this.#applyChildren(0, "silent");
+    return this;
+  }
+
+  /** Flatten non-repeating children onto their parent's time axis. Markers
+   * and playback cursors stay on their owning timelines. */
+  #prepare(segments: Segment[], offset: number): void {
+    if (this.#state !== "idle") return;
     this.#duration = this.#computeDuration();
     this.#ordered = [...this.#markers];
     // Stable since ES2019, so markers sharing a time fire in insertion order.
@@ -622,9 +633,55 @@ export class Timeline {
     this.#cursor = CURSOR_BEFORE_START;
     this.#finished = false;
     this.#state = "running";
-    prepareChannels(this.#children, this.#clock);
-    this.#applyChildren(0, "silent");
-    return this;
+
+    for (const { child, at, nested } of this.#children) {
+      const placement = offset + at;
+      if (nested) {
+        if (nested.#iterations === 1) nested.#prepare(segments, placement);
+        else nested.#prepareLoop(segments, placement);
+      } else if (child instanceof Tween) {
+        child[playSequence]((entries, delay, from, sampleAt) => {
+          for (const entry of entries)
+            segments.push({
+              entry,
+              start: placement + delay,
+              end: placement + child.totalDuration,
+              explicit: from.has(entry.path),
+              sampleAt: (time) => sampleAt(entry, time - placement),
+              bind: (claim, active) => {
+                entry.claim = claim;
+                entry.active = active;
+              },
+            });
+        });
+      } else child.play();
+    }
+  }
+
+  /** Keep a loop as one window per property. Its local clock chooses the
+   * inner writer and its parent clock gates that choice. This also handles
+   * infinite repetitions without expanding the schedule. */
+  #prepareLoop(segments: Segment[], placement: number): void {
+    const local: Segment[] = [];
+    this.#prepare(local, 0);
+    for (const group of groupChannels(local)) {
+      const first = group[0];
+      segments.push({
+        entry: first.entry,
+        explicit: first.explicit,
+        start: placement + first.start,
+        end: placement + this.totalDuration,
+        bind: (claim, active) => bindChannel(group, this.#clock, claim, active),
+        sampleAt: (time) => {
+          const position = this.#localAt(
+            Math.min(time - placement, this.totalDuration),
+          );
+          let index = group.length - 1;
+          while (index > 0 && group[index].start > position) index--;
+          return group[index].sampleAt(position);
+        },
+      });
+    }
   }
 
   /** Suspends advancing. A no-op unless the timeline is `"running"`. */
@@ -922,7 +979,7 @@ export class Timeline {
   }
 
   /**
-   * Writes every child pose in insertion order. Direct tweens select one
+   * Writes every child pose in insertion order. Tweens select one
    * writer per property from their compiled windows at this local time.
    *
    * Children outside their window get a boundary pose and, unless the caller is

@@ -571,3 +571,33 @@ describe("a throwing fixed step (2026-09-11 audit)", () => {
     expect(scheduler.accumulator).toBeCloseTo(0, 12);
   });
 });
+
+it.each(["paused", "timeScale"] as const)(
+  "holds a clamped full step during %s and resumes without losing it",
+  (mode) => {
+    const onFixedStep = vi.fn(),
+      onUpdate = vi.fn(),
+      onRender = vi.fn();
+    const s = new Scheduler({
+      fixedDeltaTime: 1,
+      maximumSubSteps: 1,
+      onFixedStep,
+      onUpdate,
+      onRender,
+    });
+    s.step(3);
+    if (mode === "paused") s.paused = true;
+    else s.timeScale = 0;
+    s.step(0.1);
+    expect(s.time.simulationStep).toBe(1);
+    expect(onFixedStep).toHaveBeenCalledTimes(1);
+    expect(onUpdate).toHaveBeenCalledTimes(2);
+    expect(onRender).toHaveBeenCalledTimes(2);
+    expect(s.fixedStepsLastFrame).toBe(0);
+    expect(s.time.droppedTime).toBe(1);
+    s.paused = false;
+    s.timeScale = 1;
+    s.step(0);
+    expect(s.time.simulationStep).toBe(2);
+  },
+);

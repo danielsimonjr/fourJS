@@ -32,16 +32,9 @@ declare global {
   }
 }
 
-function requireElement<T extends Element>(selector: string): T {
-  const element = document.querySelector<T>(selector);
-  if (element === null) {
-    throw new Error(`fourJS example: no ${selector} in the document.`);
-  }
-  return element;
-}
-
-const canvas = requireElement<HTMLCanvasElement>("#scene");
-const status = requireElement<HTMLParagraphElement>("#status");
+const canvas = document.querySelector<HTMLCanvasElement>("#scene");
+const status = document.querySelector<HTMLParagraphElement>("#status");
+if (!canvas || !status) throw new Error("Missing demo elements");
 
 const WIDTH = 800;
 const HEIGHT = 600;
@@ -49,8 +42,6 @@ const FIXED_DELTA = 1 / 60;
 
 /** Where the cloth's pin line hangs, world units. */
 const CLOTH_ORIGIN = new Vector3(-0.4, 1.6, 0);
-/** Where the rope is pinned. */
-const ROPE_ORIGIN = new Vector3(3.2, 1.6, 0);
 
 /** The cloth: 16 x 16 particles, 2 x 2 m, pinned at both ends of its back row. */
 function createCloth(): SoftBody {
@@ -101,7 +92,7 @@ function digest(positions: Float32Array): string {
 // A headless, app-independent run: the same cloth, stepped by hand.
 window.fourSoftDigest = (steps: number): string => {
   const node = new Group();
-  node.transform.position.copy(CLOTH_ORIGIN);
+  node.position.copy(CLOTH_ORIGIN);
   const body = node.addComponent(createCloth());
   const system = new SoftBodySystem();
   system.track(body);
@@ -118,7 +109,7 @@ const camera = new PerspectiveCamera({
   near: 0.1,
   far: 100,
 });
-camera.transform.position.set(1.4, 1.2, 8);
+camera.position.set(1.4, 1.2, 8);
 camera.lookAt(new Vector3(1.4, 0.2, 0));
 
 const view = createFullscreenViewport(camera);
@@ -127,15 +118,11 @@ view.clearColor = [0.045, 0.05, 0.075, 1];
 const renderer = new WebglRenderer();
 const app = new Application({ renderer, canvas, views: [view] });
 renderer.resize(WIDTH, HEIGHT, window.devicePixelRatio);
-app.scene.add(camera);
-app.scene.ambientLight[0] = 0.3;
-app.scene.ambientLight[1] = 0.32;
-app.scene.ambientLight[2] = 0.38;
+Object.assign(app.scene.ambientLight, [0.3, 0.32, 0.38]);
 
 const sun = new DirectionalLight({ color: [1, 0.96, 0.9], intensity: 1.2 });
-sun.transform.position.set(-3, 6, 6);
+sun.position.set(-3, 6, 6);
 sun.lookAt(new Vector3());
-app.scene.add(sun);
 
 const clothBody = createCloth();
 const cloth = new Renderable(
@@ -143,9 +130,8 @@ const cloth = new Renderable(
   new LitMaterial({ color: [0.9, 0.35, 0.3, 1] }),
 );
 cloth.name = "cloth";
-cloth.transform.position.copy(CLOTH_ORIGIN);
+cloth.position.copy(CLOTH_ORIGIN);
 cloth.addComponent(clothBody);
-app.scene.add(cloth);
 
 const ropeBody = createRope();
 const rope = new Renderable(
@@ -153,11 +139,11 @@ const rope = new Renderable(
   new UnlitMaterial({ color: [0.45, 0.85, 0.5, 1] }),
 );
 rope.name = "rope";
-rope.transform.position.copy(ROPE_ORIGIN);
+rope.position.set(3.2, 1.6, 0);
 // Rotate the rope so it starts horizontal, extending toward -X.
-rope.transform.rotation.setFromAxisAngle(new Vector3(0, 0, 1), -Math.PI / 2);
+rope.rotation.setFromAxisAngle(new Vector3(0, 0, 1), -Math.PI / 2);
 rope.addComponent(ropeBody);
-app.scene.add(rope);
+app.scene.add(camera, sun, cloth, rope);
 
 const softSystem = new SoftBodySystem();
 app.systems.register(softSystem);
@@ -166,19 +152,18 @@ softSystem.track(ropeBody);
 
 // --- status -----------------------------------------------------------------
 
-let frameCount = 0;
+const data = status.dataset;
 
 app.on("update", (time) => {
-  frameCount += 1;
-  status.dataset["state"] = "running";
-  status.dataset["frames"] = String(frameCount);
-  status.dataset["steps"] = String(time.simulationStep);
+  data["state"] = "running";
+  data["frames"] = String(time.frame);
+  data["steps"] = String(time.simulationStep);
   const clothY = lowestY(clothBody),
     ropeY = lowestY(ropeBody);
-  status.dataset["clothLowestY"] = clothY.toFixed(5);
-  status.dataset["ropeLowestY"] = ropeY.toFixed(5);
-  status.dataset["clothDigest"] = digest(clothBody.geometry.positions);
-  status.textContent = `cloth lowest y ${clothY.toFixed(3)} m, rope lowest y ${ropeY.toFixed(3)} m — step ${String(time.simulationStep)}`;
+  data["clothLowestY"] = clothY.toFixed(5);
+  data["ropeLowestY"] = ropeY.toFixed(5);
+  data["clothDigest"] = digest(clothBody.geometry.positions);
+  status.textContent = `cloth lowest y ${clothY.toFixed(3)} m, rope lowest y ${ropeY.toFixed(3)} m — step ${data["steps"]}`;
 });
 
 let last: number | null = null;
@@ -191,14 +176,12 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
 }
 
-async function main(): Promise<void> {
+try {
   await app.initialize();
   app.start();
   requestAnimationFrame(frame);
+} catch (error) {
+  data["state"] = "error";
+  status.textContent = String(error);
+  console.error(error);
 }
-
-main().catch((error: unknown) => {
-  status.dataset["state"] = "error";
-  status.textContent = "failed to start — see the console";
-  console.error("fourJS example: failed to start.", error);
-});

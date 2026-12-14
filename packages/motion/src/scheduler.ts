@@ -206,11 +206,12 @@ export class Scheduler {
 
     this.#accumulator += time.deltaTime;
 
+    // A clamped frame can leave one complete step in the accumulator.
+    // Keep it through pause, but let an unpaused step(0) drain the backlog.
+    const budget =
+      time.paused || time.timeScale === 0 ? 0 : this.#maximumSubSteps;
     let steps = 0;
-    while (
-      this.#accumulator >= fixedDeltaTime &&
-      steps < this.#maximumSubSteps
-    ) {
+    while (this.#accumulator >= fixedDeltaTime && steps < budget) {
       time.simulationStep += 1;
       time.simulationTime += fixedDeltaTime;
       try {

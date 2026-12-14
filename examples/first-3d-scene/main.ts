@@ -103,23 +103,9 @@ import {
 
 // --- surface ---------------------------------------------------------------
 
-/**
- * The one element matching `selector`, or a thrown error naming it.
- *
- * A helper rather than an inline null check because the handles are read from
- * inside callbacks, and TypeScript does not carry a narrowing from a
- * module-level `if` into a closure (the reason `examples/particles-demo` gives).
- */
-function requireElement<T extends Element>(selector: string): T {
-  const element = document.querySelector<T>(selector);
-  if (element === null) {
-    throw new Error(`Missing ${selector}`);
-  }
-  return element;
-}
-
-const canvas = requireElement<HTMLCanvasElement>("#scene");
-const status = requireElement<HTMLParagraphElement>("#status");
+const canvas = document.querySelector<HTMLCanvasElement>("#scene");
+const status = document.querySelector<HTMLParagraphElement>("#status");
+if (!canvas || !status) throw new Error("Missing demo elements");
 
 /** Layout size in CSS pixels; the drawing buffer is this times the DPR. */
 const WIDTH = 800;
@@ -158,13 +144,11 @@ const camera = new PerspectiveCamera({
   near: 0.1,
   far: 100,
 });
-camera.transform.position.set(0, 1.35, 6.4);
+camera.position.set(0, 1.35, 6.4);
 // Aim the camera's −Z axis at the scene (§44/§47's orientation helper). The
 // target is world-space whatever the camera is parented to, and world +Y is the
 // default `up`, which is right for everything but a straight-down shot.
 camera.lookAt(CAMERA_TARGET);
-// Nothing recomputes implicitly: after setting projection parameters, say so.
-camera.updateProjectionMatrix();
 
 // One viewport covering the whole canvas (§48), cleared to a near-black that no
 // pixel classifier in the browser gate can fire on.
@@ -208,7 +192,7 @@ Object.assign(app.scene.ambientLight, AMBIENT_LIGHT);
  * asserted by a comment:
  *
  * ```text
- * ‖SUN_POSITION‖ = 10 exactly, so the light travels
+ * The sun is about ten units from the origin, so the light travels
  * (0.345, −0.751, −0.563)   — down, to the right, and away from the camera
  * ```
  *
@@ -218,11 +202,6 @@ Object.assign(app.scene.ambientLight, AMBIENT_LIGHT);
  * browser gate measures to prove the shading is real Lambert diffuse and not a
  * flat fill.
  */
-const SUN_POSITION = new Vector3(-3.45, 7.51, 5.63);
-
-/** What the sun is aimed at — the world origin, the middle of the meshes. */
-const ORIGIN = new Vector3();
-
 const sun = new DirectionalLight({
   // Slightly warm white against the cool ambient, so the lit and unlit sides of
   // a surface differ in hue as well as in brightness.
@@ -232,11 +211,11 @@ const sun = new DirectionalLight({
   // brighter than its own colour.
   intensity: 1.25,
 });
-sun.transform.position.copy(SUN_POSITION);
+sun.position.set(-3.45, 7.51, 5.63);
 // A light is aimed exactly as a camera is: one call, a world-space target. The
 // position itself does not reach the shader — a directional light contributes a
 // direction only (§68) — it is what makes the aim expressible.
-sun.lookAt(ORIGIN);
+sun.lookAt(new Vector3());
 
 // --- the meshes -------------------------------------------------------------
 
@@ -250,8 +229,8 @@ const ground = new Renderable(
   // Fully lit it is (48, 50, 51); it never reaches a mesh's margins.
   new LitMaterial({ color: [0.17, 0.175, 0.19, 1] }),
 );
-ground.transform.position.set(0, -1.3, 0);
-ground.transform.rotation.setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2);
+ground.position.set(0, -1.3, 0);
+ground.rotation.setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2);
 
 /**
  * The spheres' shared radius. Both spheres are built from **one** geometry and
@@ -277,10 +256,10 @@ const sphereGeometryShared = sphereGeometry({
 const sphereMaterial = new LitMaterial({ color: [0.52, 0.44, 0.95, 1] });
 
 const nearSphere = new Renderable(sphereGeometryShared, sphereMaterial);
-nearSphere.transform.position.set(-1.55, -0.3, 1.4);
+nearSphere.position.set(-1.55, -0.3, 1.4);
 
 const farSphere = new Renderable(sphereGeometryShared, sphereMaterial);
-farSphere.transform.position.set(1.9, 0.15, -3.8);
+farSphere.position.set(1.9, 0.15, -3.8);
 
 // (2) The torus — derived motion (§11, §38). A `MotionComponent` holds an
 // angular velocity in radians per second and `MotionSystem` integrates it into
@@ -301,7 +280,7 @@ const torus = new Renderable(
   // otherwise would make the classifier a lie.
   new LitMaterial({ color: [0.98, 0.42, 0.14, 1] }),
 );
-torus.transform.position.set(-0.15, 0.7, -0.8);
+torus.position.set(-0.15, 0.7, -0.8);
 // §42: exactly one system may write a node's transform, and it must say so.
 torus.transformAuthority = "kinematic";
 torus.addComponent(
@@ -329,7 +308,7 @@ const capsule = new Renderable(
   // satisfy all three.
   new LitMaterial({ color: [0.24, 0.85, 0.42, 1] }),
 );
-capsule.transform.position.set(3.3, CAPSULE_LOW_Y, -3);
+capsule.position.set(3.3, CAPSULE_LOW_Y, -3);
 // §42: the tween below writes as `"animation"`, and the two have to agree or
 // the write is refused and warns.
 capsule.transformAuthority = "animation";
@@ -345,12 +324,9 @@ app.systems.register(motionSystem);
 
 motionSystem.track(torus);
 
-// The capsule's whole `transform.position` moves, not two scalars: naming the
-// node as the target is also what lets the tween find the §42 authority that
-// gates it. Seconds everywhere (§7a); `yoyo` walks the same eased curve back
-// rather than snapping to the start.
+// Only height changes. Bind the animation to its authority owner (§42).
 const bob = animate(capsule)
-  .to({ "transform.position": new Vector3(3.3, CAPSULE_HIGH_Y, -3) }, 1.4)
+  .to({ "transform.position.y": CAPSULE_HIGH_Y }, 1.4)
   .ease("sine-in-out")
   .yoyo()
   .repeat(Infinity);
@@ -386,9 +362,6 @@ const data = status.dataset;
 data["fov"] = camera.fieldOfView.toFixed(4);
 data["aspect"] = camera.aspect.toFixed(4);
 
-/** Frames rendered since the loop started; mirrored onto `#status`. */
-let frameCount = 0;
-
 /**
  * Mirrors the running scene onto `#status`, so a browser gate can read the
  * engine's own account of the frame instead of inferring everything from
@@ -397,9 +370,9 @@ let frameCount = 0;
  * Called from `update`, once per host frame, after every fixed step of that
  * frame has run: these are quantities a *frame* observes.
  */
-app.on("update", ({ simulationTime }) => {
+app.on("update", ({ simulationTime, frame }) => {
   data["state"] = "running";
-  data["frames"] = String(++frameCount);
+  data["frames"] = String(frame);
   data["sim"] = simulationTime.toFixed(2);
   status.textContent = `${data["sim"]} s · ${data["frames"]} frames`;
 });
@@ -429,16 +402,12 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
 }
 
-async function main(): Promise<void> {
-  // Acquires the WebGL 2 context. A failure here rejects rather than leaving a
-  // half-started application (§45).
+try {
   await app.initialize();
   app.start();
   requestAnimationFrame(frame);
-}
-
-main().catch((error: unknown) => {
+} catch (error) {
   data["state"] = "error";
-  status.textContent = "Startup failed. See console.";
+  status.textContent = String(error);
   console.error(error);
-});
+}

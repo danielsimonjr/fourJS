@@ -95,7 +95,7 @@ Review of [the specification](../SPECIFICATION.md) for #1641. The references bel
 ### 10. Main Loop
 
 - `motion/scheduler` accumulates scaled seconds, executes bounded fixed steps, retains at most one pending step and bounds interpolation alpha. `scene/interpolation` samples previous and current poses.
-- Pause preserves scale, freezes accumulation and keeps unscaled update and render running. Single-step and slow motion use `fourjs/application`.
+- Pause preserves scale, freezes accumulation and keeps unscaled update and render running. Both pause and zero time scale preserve a clamped pending step until simulation resumes. Single-step and slow motion use `fourjs/application`.
 - Per-frame drop warnings and recorded step counts support playback. See `fourjs/tests/application.test.ts`, `diagnostics/recorder` and `diagnostics/replay-player`.
 
 ### 11. Motion Components
@@ -130,7 +130,7 @@ Review of [the specification](../SPECIFICATION.md) for #1641. The references bel
 
 - `animation/timeline` covers nested timelines, labels, marker callbacks, sequential and parallel placement, loops, reverse, speed, pause/resume, scrub and deterministic poses.
 - Forward crossings fire once. Seek and scrub default to silent markers with replayOnSeek opt-in. Playback can repeat crossings. `restoreElapsed` positions an active timeline with the same initial values and children, including iterations and nested marker cursors, suppressing even seek-enabled callbacks (#1652).
-- Adjacent direct sibling tweens can share a property. `animation/tests/tween-sequence.test.ts` checks boundary values, reverse seeks and loops. Nested timelines retain independent ownership (#1685).
+- Adjacent tweens share a channel across nested timelines. Repeating children keep local clocks within a parent window. Later overlapping writers take precedence and warn. `animation/tests/tween-sequence.test.ts` checks boundary values, reverse seeks, external ownership and loops (#1685, #1692).
 - `animation/binding` resolves references and paths. `animation/tween` and `animation/timeline` check overlapping claims, last-started precedence and development warnings. Transform claims use `animation/tests/pose-target-binding.test.ts`.
 
 ### 17. Animation Clips and Tracks
