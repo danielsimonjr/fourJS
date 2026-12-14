@@ -15,6 +15,7 @@ export interface DecodedImagePixels {
   readonly colorSpace?: ColorSpace;
 }
 
+/** Allocation ceiling and ownership policy for decoded pixel storage. */
 export interface DecodedImageSourceOptions {
   /** Snapshot by default. With false, keep the array attached and invalidate the texture after edits. */
   readonly copy?: boolean;
