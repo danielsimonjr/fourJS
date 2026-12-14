@@ -406,6 +406,10 @@ zero-length unknown chunks, and opaque reserved payloads). Nine tests are left
   graph is not the plain-colour graph. Ledger delta 0 (815 of 819):
   `Line2NodeMaterial` is not a `three/tsl` key.
 
+### 2026-12-14 — Auxiliary shader exports (#1409)
+
+- Compare seven depth, blur and blend exports on both native backends and check the r187 noise, sample and kernel generators.
+
 ### 2026-12-04 — SSR and FXAA compared on the shared scene inputs (#1409e-5)
 
 - New `tests/browser/fixtures/addon-scene-trace-page.mjs` and its oracle,
