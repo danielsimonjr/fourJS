@@ -28,6 +28,14 @@ A same-name entry records the corresponding public operation. The notes describe
 | SphericalHarmonics3 |             14 |        14 |                       0 |
 | **Total**           |            474 |       450 |                      24 |
 
+## Scope of the 29 source modules
+
+The 20 public families above, the three [color and scalar modules](three-color-scalar-functions.md) and the six [interpolant modules](three-interpolants.md) account for all 29 files in r187 `src/math`. The callable inventory records available operations. Module-local scratch vectors, temporary matrices and the interpolants’ cached interval indices are implementation details.
+
+[Aliasing and boundary tests](../../packages/math/tests/three-alias-boundaries.test.mjs) compare exact results for binary fractions and small integers. A vector can receive a linear interpolation into either input, including extrapolation. A matrix product can overwrite either operand or square a single matrix in place. Box faces, corner contact and sphere tangency count as intersections. Moving one representable step beyond the boundary excludes each case.
+
+The same checks sample both sRGB breakpoints and values 10⁻⁹ to either side. Native conversion uses the linear branch at equality and reflects negative values through zero. The r187 implementation uses a strict branch, rounded constants and an encoding exponent of 0.41666. Absolute differences at the sampled nonnegative inputs stay below 3×10⁻⁹ for decoding and 4×10⁻⁶ for encoding. At −0.5 the native signed power curve and r187’s linear extension differ by design.
+
 ## Calling conventions and numerical behavior
 
 - FourJS rotations use radians. Vector and quaternion sampling takes a caller-supplied uniform stream. Directions and rotations are uniformly distributed. [Sampling tests](../../packages/math/tests/random-spatial.test.ts)

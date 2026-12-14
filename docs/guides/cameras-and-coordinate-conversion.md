@@ -9,7 +9,7 @@ conversions packaged, so they are covered here too.
 
 A camera is placed with its transform like any other node, and owns a
 projection. Two projections ship: `OrthographicCamera` and
-`PerspectiveCamera` (both in `four/scene`). Nothing recomputes implicitly —
+`PerspectiveCamera` (both in `fourJS/scene`). Nothing recomputes implicitly —
 after changing a projection parameter, call `updateProjectionMatrix()`:
 
 ```ts
@@ -36,8 +36,9 @@ const persp = new PerspectiveCamera({
 
 `camera.projectionMatrix` and `camera.inverseProjectionMatrix` are plain
 `Matrix4`s; the inverse is the first half of unprojecting a pointer position.
-Projections are parameterized by depth range (`DepthRange`) so a future
-zero-to-one backend needs no camera changes.
+The projection's `DepthRange` selects the clip depth convention. WebGPU
+uses `"zero-to-one"` or `"reversed-zero-to-one"` for reversed depth.
+Use the same range when unprojecting a pointer.
 
 ## Viewports (§48)
 
@@ -63,7 +64,7 @@ px = (x + 8) × 60        py = (4.5 − y) × 60
 
 The Y flip is the one conversion everyone forgets: platform pointer
 coordinates grow **downward**, world Y grows **upward** (§7a). The pipeline
-in `four/input` does it for you:
+in `fourJS/input` does it for you:
 
 1. Platform pixels → NDC through the canvas's bounding rectangle (including
    the Y flip and the device pixel ratio).

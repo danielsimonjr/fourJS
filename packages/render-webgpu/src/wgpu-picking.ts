@@ -81,7 +81,7 @@ import { depthCompareFor, materialDepthTest } from "./wgpu-pipeline-cache.js";
  */
 
 import { DEV, FourError, devWarnOnce } from "@fourjs/core";
-import { Frustum, Matrix4, Rectangle2 } from "@fourjs/math";
+import { Frustum, Matrix4 } from "@fourjs/math";
 import {
   MAX_SKINNING_JOINTS,
   PARTICLE_INSTANCE_FLOATS,
@@ -91,6 +91,10 @@ import {
   buildViewRenderList,
   collectPickCandidates,
   decodePickId,
+  decodePickRegion,
+  resolvePickRegion,
+  type PickRegionRequest,
+  type PickRegionResult,
   encodePickId,
   type ParticleRenderItem,
   type PickRequest,
@@ -357,6 +361,7 @@ type MeshIdPipeline = (
   topology: WgpuGeometryRecord["topology"],
   material: RenderItem["material"],
   face: number,
+  depthMode?: RenderItem["depthMode"],
 ) => GpuRenderPipeline | null;
 
 /** Shares the shader and bind group layouts across one era's mesh id topologies. */
@@ -370,9 +375,12 @@ function createMeshIdPipelines(
     primitive: wgpuPrimitive("triangle-list", 1),
   });
   const variants = new Map<string, GpuRenderPipeline | null>();
-  return (topology, material, face) => {
-    const compare = depthCompareFor(materialDepthTest(material), reversed);
-    const write = material?.depthWrite !== false;
+  return (topology, material, face, depthMode) => {
+    const compare = depthCompareFor(
+      !depthMode && materialDepthTest(material),
+      reversed,
+    );
+    const write = !depthMode && material?.depthWrite !== false;
     const offset = polygonBias(
       material?.polygonOffset,
       topology,
@@ -447,6 +455,9 @@ interface PackedParticleDraw {
 
 /** What one successful {@link WebgpuPickingService.update} leaves behind. */
 interface PassState {
+  /** Snapshot once on first read so later updates cannot change pending results. */
+  ids?: readonly string[];
+
   /** The `Viewport` object the pass drew — `pick` refuses any other (§85). */
   readonly viewport: PickView;
   /** The resolved rectangle NDC maps into (§7a). */
@@ -476,7 +487,6 @@ const passView = new Matrix4();
 const passFrustum = new Frustum();
 const idScratch = new Float32Array(4);
 const rectScratch: PassRect = { x: 0, y: 0, width: 0, height: 0 };
-const pickRegion = new Rectangle2();
 
 /** The lifecycle refusal code `NullRenderer` and `Application` use (§83, §89). */
 const LIFECYCLE_ERROR_CODE = "INVALID_APPLICATION_STATE";
@@ -767,6 +777,7 @@ export class WebgpuPickingService implements PickingService {
           geometry.topology,
           item.material,
           renderItemFace(item, viewMirrored),
+          item.depthMode,
         );
         if (pipeline === null) continue;
         packedDraws.push({
@@ -845,6 +856,7 @@ export class WebgpuPickingService implements PickingService {
         geometry.topology,
         item.material,
         renderItemFace(item, viewMirrored),
+        item.depthMode,
       );
       if (pipeline === null) continue;
       packedDraws.push({
@@ -879,7 +891,23 @@ export class WebgpuPickingService implements PickingService {
     };
   }
 
+  /** Read one normalized point against the frame that started the read. */
   async pick(request: PickRequest): Promise<PickResult> {
+    const { pixels, ids, frame } = await this.#readPick(request);
+    const value = decodePickId(pixels);
+    return {
+      nodeId: value === 0 || value > ids.length ? undefined : ids[value - 1],
+      frame,
+    };
+  }
+
+  /** Read a viewport-local rectangle with a single GPU transfer. */
+  async pickRegion(request: PickRegionRequest): Promise<PickRegionResult> {
+    const { pixels, ids, frame } = await this.#readPick(request);
+    return { nodeIds: decodePickRegion(pixels, ids), frame };
+  }
+
+  async #readPick(request: PickRequest | PickRegionRequest) {
     if (this.#disposed) {
       throw new FourError(
         LIFECYCLE_ERROR_CODE,
@@ -911,16 +939,8 @@ export class WebgpuPickingService implements PickingService {
         },
       );
     }
-    const ndcX = request.ndcX;
-    const ndcY = request.ndcY;
-    if (!(ndcX >= -1 && ndcX <= 1 && ndcY >= -1 && ndcY <= 1)) {
-      throw new FourError(
-        LIFECYCLE_ERROR_CODE,
-        "§71: pick coordinates must be normalized device coordinates in " +
-          "[-1, 1] (§85; refused rather than clamped, RFC 0005).",
-        { context: { ndcX, ndcY } },
-      );
-    }
+    const region = resolvePickRegion(request, pass.rect);
+    const ids = (pass.ids ??= this.#ids.slice());
 
     const host = this.#host;
     const device = host.device();
@@ -945,21 +965,12 @@ export class WebgpuPickingService implements PickingService {
       );
     }
 
-    const rect = pass.rect;
-    const px =
-      rect.x +
-      Math.min(rect.width - 1, Math.floor(((ndcX + 1) / 2) * rect.width));
-    const py =
-      rect.y +
-      Math.min(rect.height - 1, Math.floor(((ndcY + 1) / 2) * rect.height));
-
-    pickRegion.set(px, py, 1, 1);
     const pixels = await readTexturePixels(
       device,
       pass.record.colorTexture,
       pass.record.width,
       pass.record.height,
-      pickRegion,
+      region,
     );
 
     if (this.#disposed) {
@@ -988,12 +999,7 @@ export class WebgpuPickingService implements PickingService {
       );
     }
 
-    const texel = new Uint8Array(pixels);
-    const value = decodePickId(texel);
-    const ids = this.#ids;
-    const nodeId =
-      value === 0 || value > ids.length ? undefined : ids[value - 1];
-    return { nodeId, frame: pass.frame };
+    return { pixels: new Uint8Array(pixels), ids, frame: pass.frame };
   }
 
   dispose(): void {

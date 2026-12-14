@@ -414,15 +414,28 @@ export type {
   RasterOrigin,
   RasterSource,
 } from "./raster.js";
+export type {
+  DecodedImagePixels,
+  DecodedImageSourceOptions,
+} from "./decoded-raster-source.js";
+export { DecodedImageSource } from "./decoded-raster-source.js";
 export { CanvasTexture } from "./raster.js";
 export type { PixelReader } from "./read-pixels.js";
 export { supportsReadPixels, validateReadbackRegion } from "./read-pixels.js";
-export type { PickRequest, PickResult, PickingService } from "./picking.js";
+export type {
+  PickRequest,
+  PickResult,
+  PickRegionRequest,
+  PickRegionResult,
+  PickingService,
+} from "./picking.js";
 export {
   MAX_PICK_CANDIDATES,
   assertEncodableCandidateCount,
   collectPickCandidates,
   decodePickId,
+  decodePickRegion,
+  resolvePickRegion,
   encodePickId,
   supportsPicking,
 } from "./picking.js";

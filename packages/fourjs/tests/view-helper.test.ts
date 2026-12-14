@@ -89,6 +89,12 @@ it("maps CSS client coordinates to a clipped native viewport and chooses the fro
   );
   helper.update(0.9);
   expect(camera.position.x).toBeCloseTo(-5);
+  // Change the camera externally. Picking must refresh its projected endpoints before render.
+  camera.position.set(0, 0, -6);
+  camera.lookAt(helper.center);
+  expect(helper.handleClick(center)).toBe(true);
+  helper.update(1);
+  expect(camera.position.z).toBeCloseTo(-6);
   helper.dispose();
   helper.dispose();
   helper.update(1);

@@ -63,9 +63,7 @@
  *
  * `frustumCulled` joined on 2026-08-09 with §87's per-view culling tier (R-8).
  *
- * Deferred with its feature, not silently dropped: `depthMode` (§49's
- * four-state field — §57's `depthTest`/`depthWrite` now carry the two states
- * the backend can honour, and the rest needs the §61 depth-state contract).
+ * Depth overrides travel on each draw, preserving shared material state.
  * Material arrays select geometry groups by materialIndex.
  *
  * ## Ownership
@@ -86,6 +84,8 @@ import type { ScissorRect } from "./scissor.js";
 export interface RenderableOptions {
   /** Initial {@link Renderable.renderLayer}; defaults to 0. */
   renderLayer?: number;
+  /** Initial {@link Renderable.depthMode}. */
+  depthMode?: Renderable["depthMode"];
   /** Initial {@link Renderable.renderOrder}; defaults to 0. */
   renderOrder?: number;
   /** Initial {@link Renderable.castShadow}; defaults to `true` (§69). */
@@ -170,13 +170,20 @@ export class Renderable<
    * Assign `defineLayer("overlay")` to sort by the registered ordinal.
    * Set `layers` separately with `layerMask("overlay")` for visibility.
    */
-  renderLayer = 0;
+  renderLayer: number;
+  /**
+   * Normal uses material depth state. All other modes bypass depth testing
+   * and depth writes in color and ID passes. Disabled preserves ordinary
+   * order. Always-back and always-front draw first and last within the
+   * layer respectively, after stencil mask setup. Shadows are independent.
+   */
+  depthMode: "normal" | "always-front" | "always-back" | "disabled";
 
   /**
    * Explicit ordering within a layer (§66 sort key 5). Lower draws first; ties
    * keep scene-graph order (see `buildRenderList`).
    */
-  renderOrder = 0;
+  renderOrder: number;
 
   /**
    * Whether this renderable is drawn into a shadow map (§49, §69). **Defaults
@@ -198,7 +205,7 @@ export class Renderable<
    * A §55 sprite casts only when its material specifies an alpha cutoff
    * or alpha-to-coverage. Its geometry includes the selected atlas frame.
    */
-  castShadow = true;
+  castShadow: boolean;
 
   /**
    * Whether this renderable is darkened where a shadow map says it is occluded
@@ -212,7 +219,7 @@ export class Renderable<
    * §49 putting the flag on the family root: it is a property of the node, and
    * whether a given pipeline can act on it is the pipeline's business.
    */
-  receiveShadow = true;
+  receiveShadow: boolean;
 
   /**
    * Whether this renderable may be dropped from a view whose frustum its world
@@ -241,7 +248,7 @@ export class Renderable<
    * exempt whatever their node says, and the reason is on
    * `RenderItem.frustumCulled`.
    */
-  frustumCulled = true;
+  frustumCulled: boolean;
 
   /**
    * §67 rectangular scissor — a per-draw axis-aligned rectangle in
@@ -268,6 +275,7 @@ export class Renderable<
     super();
     this.#geometry = geometry;
     this.material = material;
+    this.depthMode = options.depthMode ?? "normal";
     this.renderLayer = options.renderLayer ?? 0;
     this.renderOrder = options.renderOrder ?? 0;
     this.castShadow = options.castShadow ?? true;

@@ -1270,9 +1270,22 @@ export class Path {
             y: mapY(command.x, command.y),
           });
           break;
-        case "arc":
-          next.push(transformArc(command, a, b, c, d, tx, ty));
+        case "arc": {
+          const arc = transformArc(command, a, b, c, d, tx, ty);
+          const endpoints = arcEndpoints.get(command);
+          if (endpoints) {
+            const map = (p: Point2D) => ({
+              x: mapX(p.x, p.y),
+              y: mapY(p.x, p.y),
+            });
+            arcEndpoints.set(arc, {
+              start: map(endpoints.start),
+              end: map(endpoints.end),
+            });
+          }
+          next.push(arc);
           break;
+        }
         case "close":
           next.push(command);
           break;
@@ -2457,6 +2470,27 @@ function arcSweep(
   return wrapped < 0 ? wrapped + TAU : wrapped;
 }
 
+// SVG A commands that share an endpoint must stay joined even when the
+// two independent centre conversions round differently. Only imported
+// chains need endpoint overrides. Command identity survives Path.clone().
+interface ArcEndpoints {
+  start: Point2D;
+  end: Point2D;
+}
+const arcEndpoints = new WeakMap<PathArcCommand, ArcEndpoints>();
+
+/** Package-internal SVG reader hook. Keep the first arc's evaluated end. */
+export function joinSvgArcs(
+  previous: PathArcCommand,
+  next: PathArcCommand,
+): void {
+  const start = arcPoint(previous, previous.startAngle);
+  const seam = arcPoint(previous, previous.startAngle + previous.deltaAngle);
+  const end = arcPoint(next, next.startAngle + next.deltaAngle);
+  arcEndpoints.set(previous, { start, end: seam });
+  arcEndpoints.set(next, { start: seam, end });
+}
+
 /**
  * The point on an arc's ellipse at local angle `theta` (same-runtime).
  *
@@ -2466,6 +2500,16 @@ function arcSweep(
  * be a second place for the rotation's sign to be wrong.
  */
 export function arcPoint(command: PathArcCommand, theta: number): Point2D {
+  if (
+    theta === command.startAngle ||
+    theta === command.startAngle + command.deltaAngle
+  ) {
+    const endpoints = arcEndpoints.get(command);
+    if (endpoints)
+      return {
+        ...(theta === command.startAngle ? endpoints.start : endpoints.end),
+      };
+  }
   const cos = Math.cos(theta);
   const sin = Math.sin(theta);
   const localX = command.radiusX * cos;
@@ -2666,12 +2710,15 @@ function splitCommand(
     }
     case "arc": {
       const half = command.deltaAngle * 0.5;
-      out.push({ ...command, deltaAngle: half });
-      out.push({
-        ...command,
-        startAngle: command.startAngle + half,
-        deltaAngle: half,
-      });
+      const first = { ...command, deltaAngle: half };
+      const second = { ...first, startAngle: command.startAngle + half };
+      const endpoints = arcEndpoints.get(command);
+      if (endpoints) {
+        const mid = arcPoint(command, second.startAngle);
+        arcEndpoints.set(first, { start: endpoints.start, end: mid });
+        arcEndpoints.set(second, { start: mid, end: endpoints.end });
+      }
+      out.push(first, second);
       return;
     }
   }
@@ -2708,11 +2755,18 @@ function pushReversed(
       });
       return;
     case "arc": {
-      out.push({
+      const reversed = {
         ...segment,
         startAngle: segment.startAngle + segment.deltaAngle,
         deltaAngle: -segment.deltaAngle,
-      });
+      };
+      const endpoints = arcEndpoints.get(segment);
+      if (endpoints)
+        arcEndpoints.set(reversed, {
+          start: endpoints.end,
+          end: endpoints.start,
+        });
+      out.push(reversed);
       // The forward arc reached its first point by an implicit straight
       // segment from wherever the path was; reversed, that segment has to be
       // travelled back explicitly, because the arc no longer leads to it.

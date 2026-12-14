@@ -1,4 +1,7 @@
-# RFC 0005 residue — WebGPU skinned id pass: subagent plan
+# ~~RFC 0005 residue — WebGPU skinned id pass: subagent plan~~
+
+> **Archived 2026-12-14.** [PR #91](https://github.com/danielsimonjr/fourJS/pull/91) shipped skinned ID picking. See [the WebGPU implementation](../../packages/render-webgpu/src/wgpu-picking.ts).
+> The original instructions below are historical.
 
 **Status:** **superseded 2026-09-10** — the residue closed in #91 the same day this plan was written (WebGPU skinned id pass in `wgpu-picking.ts`). Retained as a record of the intended shape; only the A3 record-hygiene items remained, and those landed in spec revision 1.16 / the 2026-09-11 sync. Originally: plan only, written 2026-09-10 against `claude/rfc-review-planning-s2clzd`.
 Scope: the one open residue in `TODO.md`'s "RFC 0005 residue" row, plus the record

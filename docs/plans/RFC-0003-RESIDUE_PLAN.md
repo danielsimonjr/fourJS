@@ -1,6 +1,9 @@
-# RFC 0003 residue — skinning follow-ups: subagent plan
+# ~~RFC 0003 residue — skinning follow-ups: subagent plan~~
 
-**Status:** plan only. Written 2026-09-10 against `claude/rfc-review-planning-s2clzd`.
+> **Archived 2026-12-14.** The [CPU skinning tests](../../packages/geometry/tests/cpu-skinning.test.ts), [WebGPU pipelines](../../packages/render-webgpu/tests/wgpu-skinning.test.ts) and [texture palette](../../packages/render/src/skin-palette.ts) cover the implementation. The [tracker](../../TODO.md) separates later pass-specific work.
+> The original instructions below are historical.
+
+**Original scope.** Written 2026-09-10 against `claude/rfc-review-planning-s2clzd`.
 Scope: the `TODO.md` row "RFC 0003 residue" as re-read in the RFC's _Post-acceptance
 corrections_. **Crew:** ≤ 4 haiku-class agents, disjoint files. Format per
 `docs/plans/IMPLEMENTATION_PLAN.md` §2.

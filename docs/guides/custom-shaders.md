@@ -5,8 +5,8 @@ Runtime expression selection, storage access and compute dispatch have separate 
 §60 specifies a shader and node-material system: a node-based material graph,
 reflection metadata, and safe shader/plugin boundaries (§96). **It landed.**
 RFC 0001 (accepted 2026-08-21) shipped on 2026-08-28: the shader-graph IR and
-the authoring builders live in `four/materials`, the §70 screen half in
-`four/render`, and each GPU backend carries an opt-in emitter —
+the authoring builders live in `fourJS/materials`, the §70 screen half in
+`fourJS/render`, and each GPU backend carries an opt-in emitter —
 `registerNodeMaterialPipeline()` on WebGL 2 (2026-08-28) and
 `registerWebgpuNodeMaterialPipeline()` on WebGPU (WP-R1.9, 2026-08-29). This
 guide said "there is no custom shader API yet … expect a declarative surface
@@ -107,13 +107,53 @@ Facts worth knowing before you fight them:
   `NodeMaterial` owns its own uniform values and texture bindings
   (`setUniform` / `setTexture`), uploaded per draw; writing them does **not**
   bump `Material.version`, exactly like the rest of §57's render state
-  (RFC 0001 Q3 — per-_node_ values remain a separate deferred API).
+  (RFC 0001 Q3). A [draw hook](#per-object-uniform-values) can select a
+  different value for each object sharing the material.
 - **Validation happens at setup, loudly** (§85). A broken graph is refused
   with a `RangeError` naming the node while the code that built it is on the
   stack — a backend never validates inside a frame (§61).
 - `builder.time()` reads §9 **render** time, never simulation time: a shader
   is a rendering artefact, and nothing downstream of one may become simulation
   input (§42/§43).
+
+### Per-object uniform values
+
+For regular WebGL2 and WebGPU color draws, use an `object` hook to choose
+the uniform before the backend issues each draw. Assign the returned
+material to both meshes. Set `selectedId` to the id of the highlighted mesh.
+
+```ts
+import { NodeMaterialBuilder } from "fourJS/materials";
+import { setShaderDrawHooks } from "fourJS/render";
+
+function highlight(selectedId: string) {
+  const builder = new NodeMaterialBuilder();
+  builder.output.color = builder.vec4(builder.uniform("tint", "vec3"), 1);
+  const material = builder.build();
+  const normal = [1, 1, 1];
+  const selected = [1, 0.5, 0];
+  material.setUniform("tint", normal);
+  setShaderDrawHooks(material, {
+    object({ objectId }) {
+      material.setUniform("tint", objectId === selectedId ? selected : normal);
+    },
+    afterObject() {
+      material.setUniform("tint", normal);
+    },
+  });
+  return material;
+}
+```
+
+The uniform belongs to the material. A write persists until another write,
+so always supply a fallback for other objects and synthetic draws without
+an id. The example also restores the default after each draw. Registering
+new hooks replaces the previous set. Detach them with
+`setShaderDrawHooks(material, null)` when highlighting ends.
+
+The [paired r187 fixture](../../tests/browser/fixtures/shader-draw-events-page.mjs)
+draws two meshes sharing one material. The [pixel assertions](../../tests/browser/fixtures/pipeline-event-check.ts)
+check their distinct tints in both views across two frames.
 
 ### Cube textures
 
@@ -143,7 +183,7 @@ await app.initialize();
 ```
 
 On WebGPU the pair is `registerWebgpuRenderer()` and
-`registerWebgpuNodeMaterialPipeline()` from `four/render-webgpu` (the WGSL
+`registerWebgpuNodeMaterialPipeline()` from `fourJS/render-webgpu` (the WGSL
 emitter, WP-R1.9). Registration compiles nothing: programs compile lazily, per
 distinct graph, on the first draw that needs one.
 
@@ -152,15 +192,15 @@ distinct graph, on the first draw that needs one.
 picture, and drawing an unrelated one would be worse than drawing nothing
 (RFC 0001 §4).
 
-## The operator set, closed on purpose
+## Shader operators
 
-Sources: `constant` (numbers and 2–4/9/16-component arrays), `uniform`,
-`attribute`, `texture`/`sampler`, `time`. Structure: `vec2`/`vec3`/`vec4`
-composition and `swizzle` (`xyzw` patterns). Math: the unary set `sin`, `cos`,
-`abs`, `floor`, `fract`, `normalize`, `negate`, `saturate`, `length`; the
-binary set `add`, `subtract`, `multiply`, `divide`, `min`, `max`, `dot`,
-`step`; and `mix`. That is all of it — anything else is a compile error today
-and a reviewed widening tomorrow.
+Build expressions from constants, uniforms, attributes, textures and time.
+For example, use `swizzle` to select components, `dot` to project one vector
+onto another and `mix` to interpolate between colors. See the
+[builder](../../packages/materials/src/node-material-builder.ts) for the
+operator signatures, including matrix operations and texture reads. The
+[graph validator](../../packages/materials/src/shader-graph.ts) checks
+operand types and the domain in which each expression runs.
 
 Two domains, fixed at builder construction:
 
@@ -455,10 +495,12 @@ The MaterialX reader evaluates constant `rgbtohsv` and `hsvtorgb` color3 nodes.
 An image-connected conversion in an unlit surface runs per fragment. Alpha
 can travel separately through the graph. File support here covers color3.
 
-## What stays deferred
+## Scope limits in RFC 0001
+
+The following are outside the material graph contract.
 
 - Texture-backed storage fallbacks on WebGL, additional vertex-stage light reads and writable storage bindings in material graphs.
-- Per-renderable uniform overrides: a shared material still shares values.
+- Persistent uniform blocks attached to individual renderables. Use the [per-object draw hook](#per-object-uniform-values) to select values during rendering.
 
 ## Cross-references
 

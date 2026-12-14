@@ -138,13 +138,10 @@
  * output coordinate is not exactly what the document said. If anything other
  * than an arc follows, the segment is written exactly as the document wrote it.
  *
- * The residual, stated rather than hidden: **arc → arc** seams still carry the
- * implicit segment, because the second arc's start is computed from its own
- * conversion and nothing precedes it that could be retargeted. Those seams are
- * tangentially continuous (both arcs pass through the same document point from
- * the same direction), so the micro-segment does not double back, and no case
- * in the test corpus — including the two-arc circle every SVG writer emits —
- * has produced a §52 refusal.
+ * Consecutive SVG arcs share a point by definition. The reader keeps
+ * the first arc's computed endpoint as the next arc's start. No distance
+ * threshold is involved. Native Path arcs keep their implicit connectors,
+ * even when the author draws a very short one.
  *
  * ## Coverage of the `d` grammar: complete
  *
@@ -270,6 +267,7 @@ import {
   Path,
   advance,
   arcPoint,
+  joinSvgArcs,
   newCursor,
   type PathArcCommand,
   type PathCursor,
@@ -799,6 +797,10 @@ function appendArc(
     startAngle + delta,
     delta < 0,
   );
+  const previous = path.commands[path.commands.length - 2];
+  const current = path.commands[path.commands.length - 1];
+  if (previous?.kind === "arc" && current.kind === "arc")
+    joinSvgArcs(previous, current);
   // The document's endpoint, not the arc's recomputed one. They differ by ulps;
   // taking the document's keeps a long chain of *relative* commands faithful to
   // the arithmetic its author did, which is the error that would accumulate.

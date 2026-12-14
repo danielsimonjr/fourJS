@@ -10,11 +10,10 @@ buffer, a version, a size rule, and a place to put it**. There is no
 application, and an engine-defined drawing API is RFC 0004's rejected
 alternative C.
 
-Nor is this §62's Canvas 2D _backend_ (`@fourjs/render-canvas`, an unchanged
-reserved stub). A backend draws the scene into a host canvas; this seam reads
-arbitrary pixels out of one. The two share a host surface and nothing else.
+The §62 `Canvas2dRenderer` in `@fourjs/render-canvas` draws a scene into a
+host canvas. A raster source can read that canvas back into a texture.
 
-Two types carry the whole tier, both in `four/render`:
+Two types carry the whole tier, both in `fourJS/render`:
 
 - **`RasterSource`** — the read seam: a width, a height, an optional
   `origin`/`colorSpace`, an optional `paint()` hook, and `readPixels(out)`,
@@ -26,9 +25,8 @@ Two types carry the whole tier, both in `four/render`:
 
 ## The browser adapter
 
-The seam is structural and DOM-free — `@fourjs/render` compiles with no
-`lib.dom`, so it cannot name `HTMLCanvasElement` (RFC 0004, alternative F). In
-the discipline of `TextureSource`, `FetchLike`, `PointerSurface` and
+The public raster types avoid DOM dependencies by design (RFC 0004,
+alternative F). In the discipline of `TextureSource`, `FetchLike`, `PointerSurface` and
 `SurfaceObserver`, the engine names a shape, the host supplies a value, and
 the browser adapter is a few lines in the application. This is the recipe,
 reproduced from `packages/render/src/raster.ts`'s module header:
@@ -106,17 +104,49 @@ cost to the §10 accumulator.
   construction and reused — no per-frame allocation — and it is counted in the
   §83/§84 texture-memory totals; `dispose()` releases it.
 
+## Decoded images and regional updates
+
+For an already decoded RGBA8 buffer, `DecodedImageSource` accepts tightly
+packed, straight-alpha pixels in a `Uint8Array` or `Uint8ClampedArray`.
+It defaults to top-left row order and sRGB. The source checks dimensions,
+byte length and its own 64 MiB `maximumBytes` before making a snapshot.
+Use `{ copy: false }` to share a mutable array with the source. Keep the
+array attached while the texture uses it.
+
+```ts
+import { Rectangle2 } from "fourJS/math";
+import { CanvasTexture, DecodedImageSource } from "fourJS/render";
+
+const data = new Uint8Array(32 * 32 * 4);
+const source = new DecodedImageSource(
+  { width: 32, height: 32, data },
+  { copy: false },
+);
+const texture = new CanvasTexture(source, { filter: "nearest" });
+texture.update();
+data.set([0, 0, 255, 255], 0);
+texture.invalidate(new Rectangle2(0, 0, 1, 1));
+texture.update();
+```
+
+Pass the changed region in source coordinates. The texture reads the full
+surface and converts the region to texture coordinates for the backend.
+WebGL and WebGPU can upload just the affected rectangle when storage is
+unchanged. Call `invalidate()` without a region for a full update.
+The counting context in `benchmarks/raster-upload.mjs` measures the upload
+bytes for 5%, 50% and 100% of the rows in a 1024 × 1024 texture.
+
+Use `ImageBitmapTexture` for host image objects or `VideoTexture` for video
+frames. Both take a drawing surface for copying pixels.
+
 ## Cross-references
 
 - §77a (the normative text), §33/§40 (display-only), §83 (lifetime), §96
   (limits); RFC 0004 (`docs/rfcs/0004-raster-painting-stack.md`).
 - `packages/render/src/raster.ts` — `RasterSource`, `CanvasTexture`, and the
   module header this guide's recipe is taken from.
-- The §73 canvas-view widget (`CanvasViewWidget` in `four/ui`) draws a
-  `CanvasTexture` in the UI layer; deferred siblings — video textures,
-  `ImageBitmap` sources, dirty-rectangle upload — are listed
-  with what each waits on in RFC 0004's §6 table. In-place resize shipped
-  2026-10-05 as `CanvasTexture.resize()`.
+- The §73 canvas-view widget (`CanvasViewWidget` in `fourJS/ui`) draws a
+  `CanvasTexture` in the UI layer.
 
 ## GPU readback snapshots (RFC 0009)
 

@@ -12,7 +12,7 @@ import {
   Scene,
   PerspectiveCamera,
   StereoCamera,
-  createFullscreenViewport,
+  createStereoViewports,
   resolveWorldTransforms,
 } from "@fourjs/scene";
 
@@ -36,11 +36,8 @@ export async function probeStereoCamera(backend: "webgl" | "webgpu") {
   mesh.transform.position.set(0, 0, -2);
   scene.add(mesh);
   resolveWorldTransforms(scene);
-  const views = [rig.left, rig.right].map((eye, i) => ({
-    ...createFullscreenViewport(eye),
-    id: i === 0 ? "left" : "right",
-    x: i / 2,
-    width: 0.5,
+  const views = createStereoViewports(rig).map((view) => ({
+    ...view,
     clearColor: [0, 0, 0, 1] as [number, number, number, number],
   }));
   const target = new RenderTarget({ width: 64, height: 32 });

@@ -11,9 +11,8 @@
  * That is §74's example verbatim, and it is why the modes here are named the way
  * §74 names them rather than being renamed to something narrower: what ships is
  * a real subset of flex (single line, growth, justification, cross alignment),
- * not a different algorithm wearing flex's label. What does **not** ship —
- * wrapping, shrink factors, grid, and constraints — is listed with dates in
- * `UI_STAGED`.
+ * with no wrapping or shrink factors. Grid and logical edge constraints ship
+ * separately in GridPanel and ConstraintPanel.
  *
  * ## The three modes
  *

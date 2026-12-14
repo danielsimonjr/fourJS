@@ -1,4 +1,7 @@
-# #1411c Rich Spans Implementation Plan
+# ~~#1411c Rich Spans Implementation Plan~~
+
+> **Archived 2026-12-14.** [PR #1541](https://github.com/danielsimonjr/fourJS/pull/1541) shipped rich spans. The proposed steps below describe the original development sequence. See the [regression tests](../../packages/text/tests/rich-span.test.ts).
+> The original instructions below are historical.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -282,7 +285,7 @@ No other example budget may rise.
 - Consumes: `graphemeClusterBounds`, `Wrappable`, `TextLayoutOptions`.
 - Produces: `TextSpan`, `normalizeTextSpans(text, spans) → readonly TextSpan[]`, `spanIndexForUtf16`, `wrapToWidth` honoring `trailingSpacing`.
 
-- [ ] **Step 1: Write failing normalizer and wrap tests**
+- ~~**Step 1: Write failing normalizer and wrap tests**~~
 
 Create `packages/text/tests/rich-span.test.ts`:
 
@@ -295,13 +298,13 @@ Create `packages/text/tests/rich-span.test.ts`:
 - `spanIndexForUtf16` returns the covering span for an index inside the middle span and for the last unit of a supplementary character.
 - `wrapToWidth` with two items, `trailingSpacing: 5` on the first and paragraph `spacing` `0`, `wrapWidth` between `advance0+5` and `advance0+advance1`, puts them on different lines. The same items without `trailingSpacing` and `spacing: 0` stay on one line. Existing wrap tests must stay green (omitted `trailingSpacing` uses `spacing`).
 
-- [ ] **Step 2: Run; expect FAIL**
+- ~~**Step 2: Run; expect FAIL**~~
 
 Run: `bunx vitest run packages/text/tests/rich-span.test.ts`
 
 Expected: FAIL resolving `normalizeTextSpans`.
 
-- [ ] **Step 3: Implement**
+- ~~**Step 3: Implement**~~
 
 Implement `normalizeTextSpans` as in the design (integer checks, `size` finite and `> 0` when set, `letterSpacing` finite when set, `baselineShift` finite when set, color length 4 and each channel finite in `0…1`). Build a `Set` of boundaries from `graphemeClusterBounds` plus `0` and `text.length` when the bounds list is empty for `""`. Reject `start` / `end` not in that set **after** the integer range check.
 
@@ -315,11 +318,11 @@ Re-export `type { TextSpan }` from `text-layout.ts` and `index.ts`.
 
 Update `TextLayout.height` JSDoc in this task even though the sum lands in Task 2, so the type and the behavior commit together before tests depend on it. Task 2 implements the sum.
 
-- [ ] **Step 4: Re-run; expect PASS**
+- ~~**Step 4: Re-run; expect PASS**~~
 
 Run: `bunx vitest run packages/text/tests/rich-span.test.ts packages/text/tests/wrapping.test.ts`
 
-- [ ] **Step 5: Commit**
+- ~~**Step 5: Commit**~~
 
 ```bash
 git add packages/text/src/text-layout-types.ts packages/text/src/text-layout-support.ts packages/text/src/line-break.ts packages/text/src/text-layout.ts packages/text/src/index.ts packages/text/tests/rich-span.test.ts
@@ -341,7 +344,7 @@ git commit -m "feat(text): add grapheme-aligned TextSpan normalizer (#1411c)"
 - Consumes: `normalizeTextSpans`, `spanIndexForUtf16`, `trailingSpacing`.
 - Produces: `layoutText` applies `size`, `letterSpacing`, `baselineShift`, `color` on bitmap and shaped paths. Font overrides still throw until Task 3 (if `fontId` is set and a shaper is present, Task 2 may ignore font and Task 3 must not leave that hole — implement the `RangeError` for font overrides **without** a shaper in Task 2, and with a shaper apply font in Task 3; until Task 3, a shaper plus `fontId` may throw `RangeError` with the Task 3 message so Task 2 tests do not pass a font override).
 
-- [ ] **Step 1: Write failing layout tests**
+- ~~**Step 1: Write failing layout tests**~~
 
 Append to `rich-span.test.ts`:
 
@@ -367,13 +370,13 @@ Append to `rich-span.test.ts`:
 
 **Empty:** `""` with `spans: []` → width 0, height 0, lineCount 0.
 
-- [ ] **Step 2: Run; expect FAIL**
+- ~~**Step 2: Run; expect FAIL**~~
 
 Run: `bunx vitest run packages/text/tests/rich-span.test.ts`
 
 Expected: FAIL because `spans` is ignored.
 
-- [ ] **Step 3: Implement both pen walks**
+- ~~**Step 3: Implement both pen walks**~~
 
 Bitmap: UTF-16 cursor + `spanIndexForUtf16`. Per-glyph scale, trailing spacing after the glyph, baseline shift on `y` only, color own-property only when set. Line drop uses max size on that line. Wrapped bitmap items carry `advance`, `trailingSpacing`, `size`, `baselineShift`, `color`, and the atlas entry.
 
@@ -381,13 +384,13 @@ Shaped: same item fields. `emitLine` uses per-item size and `trailingSpacing ?? 
 
 Preserve freeze shape: no `color` own-property when unset.
 
-- [ ] **Step 4: Re-run; expect PASS**
+- ~~**Step 4: Re-run; expect PASS**~~
 
 Run: `bunx vitest run packages/text/tests/rich-span.test.ts packages/text/tests/text.test.ts packages/text/tests/wrapping.test.ts packages/text/tests/shaped-layout-public-usage.test.ts`
 
 Expected: PASS. Existing tests are the no-spans baseline.
 
-- [ ] **Step 5: Commit**
+- ~~**Step 5: Commit**~~
 
 ```bash
 git add packages/text/src/text-layout.ts packages/text/src/text-layout-shaped.ts packages/text/tests/rich-span.test.ts
@@ -411,7 +414,7 @@ git commit -m "feat(text): apply per-span size, spacing, baseline, and color (#1
 - Consumes: `shapeParagraphWithBidi(engine, query)` as on main when no cuts are bound.
 - Produces: the same function reads `readShapeSpanCuts` and sets `spanAware`. `ParagraphBidiShape` stays two parameters.
 
-- [ ] **Step 1: Write failing bidi, font, and challenger tests**
+- ~~**Step 1: Write failing bidi, font, and challenger tests**~~
 
 Copy wasm and font loading from `packages/text/tests/font-fallback.test.ts`. Import `../src/harfbuzz/index.js` so registration runs.
 
@@ -440,13 +443,13 @@ Copy wasm and font loading from `packages/text/tests/font-fallback.test.ts`. Imp
 - Mixed sizes on line 1 of `"A\nBC"` (`"C"` larger): `height === sizeA + max(sizeB, sizeC)`, and line 1's `y` positions differ from a buggy `lineCount * options.size` implementation. Compare to the no-spans baseline's line-0 quads (bit-identical).
 - `spans: []` vs omitted on the HarfBuzz Arabic/Latin fixture: full layout deep-equal, no `color` own-property.
 
-- [ ] **Step 2: Run; expect FAIL**
+- ~~**Step 2: Run; expect FAIL**~~
 
 Run: `bunx vitest run packages/text/tests/rich-span.test.ts packages/text/tests/rich-span-challenger.test.ts`
 
 Expected: FAIL on font slice or glyph-id correlation.
 
-- [ ] **Step 3: Implement cuts and the explicit-direction loop**
+- ~~**Step 3: Implement cuts and the explicit-direction loop**~~
 
 `bindShapeSpanCuts` / `readShapeSpanCuts` / clear in `finally`.
 
@@ -464,13 +467,13 @@ Do not import `bidi.ts` from `text-layout-shaped.ts` or `text-layout.ts`. `bidi.
 
 Per-span `letterSpacing` on an RTL/LTR boundary: Arabic span spacing and Latin span spacing in `"\u0628\u0627 Hello"` (space is its own cluster). Assert the Latin block's first glyph `x0` differs from the no-spans layout by the Arabic span's extra trailing spacing summed across Arabic glyphs, with `toBe`.
 
-- [ ] **Step 4: Re-run; expect PASS**
+- ~~**Step 4: Re-run; expect PASS**~~
 
 Run: `bunx vitest run packages/text/tests/rich-span.test.ts packages/text/tests/rich-span-challenger.test.ts packages/text/tests/bidi-paragraph.test.ts packages/text/tests/font-fallback.test.ts packages/text/tests/bidi-challenger-layout.test.ts packages/text/tests/font-fallback-challenger.test.ts`
 
 Expected: PASS. No-span bidi tests stay bit-identical.
 
-- [ ] **Step 5: Commit**
+- ~~**Step 5: Commit**~~
 
 ```bash
 git add packages/text/src/bidi.ts packages/text/src/text-layout-support.ts packages/text/src/text-layout-shaped.ts packages/text/tests/rich-span.test.ts packages/text/tests/rich-span-challenger.test.ts
@@ -486,13 +489,13 @@ git commit -m "feat(text): shape rich spans on UAX #9 boundaries (#1411c)"
 - Modify: `TODO.md`, `MEMORY.md`, `CHANGELOG.md` only (not `AUDIT-120.md`)
 - Do not modify: `.size-limit.json`, `tools/size-budgets.mjs`
 
-- [ ] **Step 1: Package tests**
+- ~~**Step 1: Package tests**~~
 
 Run: `bun run test --filter @fourjs/text`
 
 Expected: PASS. No `.skip`.
 
-- [ ] **Step 2: ui-demo gzip**
+- ~~**Step 2: ui-demo gzip**~~
 
 Follow the budget plan in this document. Record measured bytes.
 
@@ -500,13 +503,13 @@ Run: `bun run ui-demo:build && bun run size`
 
 Expected: ui-demo gzip **≤ 69.4 kB** (≤ 69400). Do not edit the limit. No other example budget may rise.
 
-- [ ] **Step 3: Graph cycles**
+- ~~**Step 3: Graph cycles**~~
 
 Run: `bun run graph:check`
 
 Expected: `runtimeCircularDeps` 0; `typeOnlyCircularDeps` not increased. Confirm the bitmap barrel graph does not include `bidi.js`.
 
-- [ ] **Step 4: Tracking files**
+- ~~**Step 4: Tracking files**~~
 
 `CHANGELOG.md` Unreleased: `#1411c` span API (`TextSpan`, `spans`, `TextQuad.color`, `Wrappable.trailingSpacing`), grapheme-aligned ranges, no cross-span kerning, ui-demo gzip before → after (still ≤ 69.4 kB), ledger 0, `Part of #1411`.
 
@@ -514,7 +517,7 @@ Expected: `runtimeCircularDeps` 0; `typeOnlyCircularDeps` not increased. Confirm
 
 `TODO.md`: note #1411c landed; #1411d still open.
 
-- [ ] **Step 5: Commit**
+- ~~**Step 5: Commit**~~
 
 ```bash
 git add TODO.md MEMORY.md CHANGELOG.md

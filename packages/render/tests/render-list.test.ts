@@ -1779,3 +1779,34 @@ describe("§69 shadow-mask snapshot — challenger", () => {
     expect(particle.shadowCutout ?? null).toBeNull();
   });
 });
+
+it("sorts depth overrides within layers without changing shared materials or retaining pooled state", () => {
+  const scene = new Scene();
+  const geometry = planeGeometry();
+  const material = new UnlitMaterial();
+  const front = new Mesh(geometry, material, {
+    depthMode: "always-front",
+    renderOrder: -10,
+  });
+  const back = new Mesh(geometry, material, {
+    depthMode: "always-back",
+    renderOrder: 10,
+  });
+  const normal = new Mesh(geometry, material);
+  const later = new Mesh(geometry, material, {
+    renderLayer: 1,
+    depthMode: "always-back",
+  });
+  scene.add(front, normal, back, later);
+  const list = buildRenderList(scene, []);
+  expect(groupRenderListByPipeline(list).map((item) => item.depthMode)).toEqual(
+    ["always-back", undefined, "always-front", "always-back"],
+  );
+  expect(list.every((item) => item.material === material)).toBe(true);
+  expect(material.depthTest).toBe(true);
+  expect(material.depthWrite).toBe(true);
+  front.depthMode = back.depthMode = later.depthMode = "normal";
+  expect(
+    buildRenderList(scene, list).every((item) => item.depthMode === undefined),
+  ).toBe(true);
+});

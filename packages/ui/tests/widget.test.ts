@@ -785,11 +785,10 @@ describe("UI_STAGED (§73–§75)", () => {
     expect(Object.isFrozen(UI_STAGED)).toBe(true);
   });
 
-  it("records the remaining layout gaps and the reduced-motion consumer note", () => {
+  it("keeps the reduced-motion consumer note after §74 ships", () => {
     const text = UI_STAGED.join("\n");
     expect(text).toContain("reduced motion");
-    expect(text).toContain("grid");
-    expect(text).toContain("percentages");
+    expect(text).not.toContain("§74");
   });
 
   it("no longer stages the §75 DOM mirror, which shipped (A-13 remainder)", () => {
@@ -811,23 +810,7 @@ describe("UI_STAGED (§73–§75)", () => {
     }
   });
 
-  it("no longer stages the six §73 controls that shipped (A-12)", () => {
-    // Same rule, applied to the controls half: toggle, checkbox, radio button,
-    // slider, progress indicator, and image are implemented, so the staging
-    // note must not still claim them. What it must still claim is the four
-    // names that are genuinely blocked, each with its blocker.
-    const text = UI_STAGED.join("\n");
-    // The pre-A-12 wording, which claimed all thirteen and promised that each
-    // "needs no new engine surface" — the second half of which was false for
-    // four of them.
-    expect(text).not.toContain("toggle, checkbox, radio control");
-    expect(text).not.toContain("needs no new engine surface");
-    expect(text).toContain("shipped beside panel, label, and button");
-    expect(text).toContain("text input");
-    expect(text).toContain("scroll view");
-    expect(text).toContain("§48 nested render surface");
-    expect(text).toContain("§56 selection and caret");
-    // Tooltip and menu are staged on the missing update hook, not on effort.
-    expect(text).toContain("per-frame update hook");
+  it("keeps the shipped §73 set out of the staging list", () => {
+    expect(UI_STAGED.join("\n")).not.toContain("§73 controls");
   });
 });

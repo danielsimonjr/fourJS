@@ -1,5 +1,9 @@
 # fourJS — Gap Analysis v2
 
+> **Archived 2026-12-14.** This ledger records August findings. The two open rows were resolved later. R-32 has WebGPU particle tests in `packages/render-webgpu/tests/wgpu-particles.test.ts`. R-33 measured 100,403 live particles at 60.0 fps on a Radeon 8060S on September 16. See the [closure record](archive/TODO-2026-12-14.md) and [current tracker](../TODO.md).
+>
+> Later follow-ups include [retained controls](https://github.com/danielsimonjr/fourJS/issues/1600) (A-12), [benchmark trends](https://github.com/danielsimonjr/fourJS/issues/1598) (A-27 and R-39), [per-object depth state](https://github.com/danielsimonjr/fourJS/issues/1602) (R-27) and [sprite animation](https://github.com/danielsimonjr/fourJS/issues/1599) (R-29).
+
 **Date:** 2026-08-29
 **Tree ref:** `df572c6` on branch `claude/tools-integration-rji2sr` (working tree clean; this
 analysis is read-only apart from the superseded-pointer paragraph it adds to v1 and the

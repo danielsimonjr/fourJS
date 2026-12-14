@@ -154,43 +154,7 @@ export const UI_LAYOUT_AUTHORITY = "constraint" as const;
  * `installAccessibilityMirror` is the opt-in consumer of this record.
  */
 export const UI_STAGED: readonly string[] = Object.freeze([
-  "§73 controls — text input, scroll view, list, virtual list, menu, " +
-    "tooltip, and embedded 3D viewport are not implemented (2026-08-02, " +
-    "WP-11.3; narrowed 2026-08-07, A-12, when toggle, checkbox, radio button, " +
-    "slider, progress indicator, and image shipped beside panel, label, and " +
-    "button; narrowed again 2026-08-29, RFC 0004, when the canvas view " +
-    "shipped as CanvasViewWidget — its blocker note here was wrong: the " +
-    "widget never draws, the skin owns the §77a surface, see " +
-    "canvas-view.ts). Each name still here needs engine surface this layer " +
-    "does not have: text input needs §56 selection and caret; scroll view and " +
-    "virtual list need §74 overflow and scroll extent — their §67 clipping " +
-    "half is met since 2026-08-28 (R-23: a scroll view's viewport panel sets " +
-    "`clip = true` on the node that draws its background, masking the " +
-    "content subtree to it, with nested scroll views intersecting by " +
-    "construction; what remains is §74's layout policy, i.e. measuring the " +
-    "content extent and offsetting it) — plus, for the scroll view, a wheel/" +
-    "drag gesture source; the embedded " +
-    "3D viewport needs a §48 nested render surface; " +
-    "menu and tooltip need a per-frame update hook no widget has — " +
-    "a hover delay is a §9 time-domain reading, and the loop that owns time " +
-    "(§10) lives above this package, so a tooltip built here would either " +
-    "invent a clock or measure nothing. List needs a selection model and item " +
-    "navigation over an arbitrary child set, and is not useful at any real " +
-    "size without the same §74 overflow the scroll view waits on.",
-  "§74 layout modes — grid and constraints are not implemented (2026-08-02, " +
-    "WP-11.3: absolute, stack, and flex ship; see Panel). §74's anchor mode " +
-    "ships as the per-child anchor/pivot/offset triple honoured by absolute " +
-    "layout rather than as a fourth mode.",
-  "§74 sizing — percentages, overflow, scroll extent, device-pixel scaling, " +
-    "and right-to-left interfaces are not implemented (2026-08-02, WP-11.3: " +
-    "percentages and RTL need a resolution pass this packet does not own; " +
-    "scroll extent belongs with the scroll view; device-pixel scaling is the " +
-    "renderer's `resolution`, §47).",
-  "§75 reduced motion — installAccessibilityMirror accepts the already-" +
-    "resolved boolean (2026-09-06, A-13 remainder; Application.reducedMotion " +
-    "ships on the umbrella). Nothing in this MVP animates; the widgets that " +
-    "will (menu, tooltip) must read prefersReducedMotion() or the option " +
-    "they were given. They still wait on a per-frame update hook.",
+  "§75 reduced motion — the accessibility mirror accepts the resolved preference (2026-09-06). Custom skins must honour it for their transitions.",
 ]);
 
 /**

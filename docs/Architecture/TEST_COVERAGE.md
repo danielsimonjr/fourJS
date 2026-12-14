@@ -1,4 +1,9 @@
-# Test Coverage Analysis
+# Test coverage snapshot, 2026-08-05
+
+The tables below record the original implementation run. For current checks,
+see the [test inventory](../../tests/README.md), [example catalog](../../examples/README.md)
+and [per-package thresholds](../../vitest.coverage.config.ts). The workspace
+now contains 25 packages. Run `bun run coverage` to measure this checkout.
 
 **Generated**: 2026-08-05, from commands run against this working tree:
 `bun run coverage` (and its sequential variant
@@ -173,24 +178,16 @@ particles + 3 fields ran at 16.54 ms/step mean on the (explicitly
 "unsuitable") 4-core CI host; a clean scene pass is only ~3× cheaper than
 full recompute. Nothing in CI asserts on these timings.
 
-## What is deliberately not covered
+## Scope of the August measurements
 
-- **The five reserved packages** (`physics-box2d`, `physics-soft`,
-  `render-webgpu`, `render-canvas`, `render-svg`) contain only a
-  `PACKAGE_NAME` export and one pinning test each. Their table rows are
-  green by construction; no behavior exists to cover (ERRATA E-3 / §102:
-  the solver set is deliberate).
-- **Staged features** carry dated staging notes instead of tests:
-  multi-light/shadows/PBR (§68/§69/§59), §60a color strings + tone mapping,
-  SDF text shaping (§56), glTF loading (§76), §55 sprite frame regions,
-  distance/gear joints and spherical-joint limits (§28), the UI a11y DOM
-  mirror (`UI_STAGED` — keyboard navigation shipped and tested 2026-08-07). The staging constants are exported precisely so the
-  absence is discoverable rather than silent.
-- **Placeholder example directories** (`examples/first-3d-scene`,
-  `first-animated-scene`, `first-physics-scene`, `mixed-scene`,
-  `examples/flagship/*`) hold only `.gitkeep` — they are §93/§98 scaffold
-  slots, not built or tested. The six real examples are all served under the
-  browser gate.
+The original report predates the [Box2D](../../packages/physics-box2d/tests),
+[soft-body](../../packages/physics-soft/tests), [PhysJS](../../packages/physics-physjs/tests),
+[Canvas](../../packages/render-canvas/tests), [SVG](../../packages/render-svg/tests)
+and [WebGPU](../../packages/render-webgpu/tests) suites. The [MVP audit](../AUDIT-120.md)
+links later evidence for lighting, shadows, text, loading, UI and the flagships.
+
+- **Joint coverage** follows the P6-1 decision. [Joint tests](../../packages/physics/tests/joints.test.ts)
+  assert explicit rejection of the staged distance and gear types.
 - **Wall-clock performance** is recorded, never asserted (see above) — a CI
   host cannot make a stable 60 fps claim.
 - **Cross-platform determinism** (§33's higher tier) is declared, not yet
@@ -198,7 +195,7 @@ full recompute. Nothing in CI asserts on these timings.
 
 ## Provenance
 
-All numbers in this document were produced on 2026-08-05 by:
+The historical tables were produced on 2026-08-05 by:
 
 ```sh
 bun run coverage            # per-package unit tests + v8 coverage, ≥95% gate

@@ -4,29 +4,19 @@
 what each mode is, **what actually ships today**, and the deployment
 requirement (COOP/COEP headers) that §88 obliges the documentation to cover.
 
-## Honest state first
+## Choose a mode
 
-**Everything shipped today runs in main-thread mode.** No worker-rendering or
-split-simulation code exists in the repository; the §88 section is normative
-direction ("APIs and data structures should avoid assumptions that make
-worker migration impossible"), and the engine's design decisions honour it —
-but no packet has implemented a worker mode, and none is scheduled in the
-completed Phase 0–11 plan. Treat the two worker modes below as **staged**.
+- **Main thread** runs input, simulation and rendering on the page.
+- **Worker rendering** keeps the DOM on the page. Transfer an
+  `OffscreenCanvas` to a dedicated worker and pair `forwardCanvasInput`
+  with `WorkerCanvasInput` over a message port. The [browser fixture](../../tests/browser/fixtures/offscreen-worker.ts)
+  draws directly on WebGL2 and presents WebGPU through readback. The
+  [tests](../../tests/browser/offscreen.spec.ts) exercise resizing and input.
+- **Split simulation** keeps rendering on the page. `SplitSimulation`
+  sends one request at a time to a dedicated worker and returns a state snapshot.
+  The worker owns the scene and advances its clock.
 
-## The three modes (§88)
-
-1. **Main-thread mode** _(shipped)_ — input, simulation, and rendering all on
-   the browser main thread. Every example app runs this way.
-2. **Worker-rendering mode** _(staged)_ — the main thread owns DOM,
-   accessibility, and input forwarding; a worker owns the scene, simulation,
-   and `OffscreenCanvas` rendering.
-3. **Split-simulation mode** _(staged)_ — rendering stays on the main thread;
-   simulation executes in a worker over transferable or shared state buffers.
-
-## Why migration stays possible
-
-Several shipped decisions were made with §88 in view, and they are the reason
-worker migration is a refactor rather than a rewrite:
+## Design a simulation that runs in either context
 
 - **The engine never touches the DOM.** `Application` takes a canvas and a
   constructed renderer; `PointerInput` reads only three structural members of
@@ -41,8 +31,7 @@ worker migration is a refactor rather than a rewrite:
 
 A worker-ready structure you can adopt now: keep everything below the frame
 loop free of `window`/`document`, and feed elapsed time in from outside.
-This complete program is the simulation half of a future split — it runs
-unchanged on the main thread today and in a worker later:
+The same simulation can run on the page or in a worker.
 
 ```ts
 // simulation.ts — no DOM access anywhere below this line.
@@ -80,40 +69,73 @@ export function createSimulation() {
 }
 ```
 
+## Run the simulation in a worker
+
+Create the worker once. The host controls the frame cadence. Its input here
+is elapsed seconds, and the state contains one angle. Await the reply before
+submitting another step. An overlapping call rejects instead of growing a queue.
+
+```ts
+// host.ts
+import { SplitSimulation } from "fourJS/core";
+
+const simulation = new SplitSimulation<number>(
+  () =>
+    new Worker(new URL("./rotor.worker.ts", import.meta.url), {
+      type: "module",
+    }),
+  1,
+);
+const [angle] = await simulation.step(1 / 60);
+// Draw with angle on the main thread. Dispose when leaving this scene.
+simulation.dispose();
+```
+
+```ts
+// rotor.worker.ts
+import type { SimulationStep } from "fourJS/core";
+import { createSimulation } from "./simulation.js";
+
+const rotor = createSimulation();
+await rotor.ready;
+self.onmessage = ({ data }: MessageEvent<SimulationStep<number>>) => {
+  const { input, state } = data;
+  rotor.step(input);
+  state[0] = rotor.rotorAngle();
+  self.postMessage(
+    state,
+    state.buffer instanceof ArrayBuffer ? [state.buffer] : [],
+  );
+};
+```
+
+Each request carries a reusable `Float64Array`. Write its complete contents
+before posting it back and stop writing until the next request. The host
+copies out each completed frame so the renderer can retain it. A worker
+failure ends the stream. See the [worker tests](../../packages/core/tests/split-simulation.test.ts)
+for both buffer modes, concurrent calls and shutdown.
+
 ## Cross-origin isolation (the deployment requirement)
 
 Split-simulation mode's shared state buffers require `SharedArrayBuffer`,
-which browsers gate behind **cross-origin isolation**. When that mode lands,
-serving a page that uses it will require these response headers:
+which browsers gate behind **cross-origin isolation**. Serve these response headers to enable sharing:
 
 ```text
 Cross-Origin-Opener-Policy: same-origin
 Cross-Origin-Embedder-Policy: require-corp
 ```
 
-Consequences to plan for now if you intend to adopt it:
+Check these dependencies before enabling isolation.
 
 - Every embedded cross-origin resource (fonts, images, wasm — including
   solver wasm if you move it off the bundled base64 images) must itself send
   `Cross-Origin-Resource-Policy` or be loaded with `crossorigin` + CORS.
 - Third-party iframes that are not COEP-compatible will stop loading.
-- §88 requires the engine to **detect unavailability and fall back** to
-  transferable buffers — so isolation is a performance requirement, not a
-  correctness one, and your deployment can adopt it incrementally.
-
-You can verify a deployment today with `crossOriginIsolated === true` in the
-console.
-
-## Practical guidance
-
-- Nothing to configure today: ship main-thread, keep DOM access confined to
-  the frame loop and input layer as the examples do.
-- If you operate a CDN or static host, find out where response headers are
-  set _now_ — COOP/COEP misconfiguration is the classic last-minute blocker
-  for wasm-threads features.
-- Solver wasm decoding is already async (§37 `initialize()`), so a future
-  worker boot sequence changes where it happens, not whether the API allows
-  it.
+- If isolation is unavailable or the host lacks `SharedArrayBuffer`,
+  `SplitSimulation` transfers an `ArrayBuffer` in both directions. Check
+  `simulation.shared` to see which path is active. Pass `false` as the
+  third constructor argument to force transfers.
+- Allow the worker script in your deployment’s `worker-src` policy.
 
 ## Cross-references
 

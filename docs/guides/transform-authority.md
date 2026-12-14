@@ -11,7 +11,7 @@ node.transformAuthority = "kinematic";
 The authorities are `"manual"` (application code, the default), `"animation"`,
 `"kinematic"`, `"physics"`, `"blended"`, `"constraint"`, and `"network"`.
 A **system** that is asked to write a transform it does not own **refuses the
-write and warns once** (`warnAuthorityConflict` in `four/scene`) — a conflict
+write and warns once** (`warnAuthorityConflict` in `fourJS/scene`) — a conflict
 between two systems is loud, never a silent overwrite.
 
 Read that sentence exactly: it is about systems. See

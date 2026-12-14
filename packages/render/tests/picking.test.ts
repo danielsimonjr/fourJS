@@ -6,7 +6,7 @@
 
 import { FourError } from "@fourjs/core";
 import { planeGeometry } from "@fourjs/geometry";
-import type { Matrix4 } from "@fourjs/math";
+import { type Matrix4, Rectangle2 } from "@fourjs/math";
 import { UnlitMaterial } from "@fourjs/materials";
 import { Group, Node, Scene } from "@fourjs/scene";
 import { describe, expect, it } from "vitest";
@@ -18,6 +18,8 @@ import {
   assertEncodableCandidateCount,
   collectPickCandidates,
   decodePickId,
+  decodePickRegion,
+  resolvePickRegion,
   encodePickId,
   supportsPicking,
   type PickingService,
@@ -226,4 +228,26 @@ describe("supportsPicking (§62)", () => {
       expect(capable.createPickingService()).toBe(service);
     }
   });
+});
+
+it("translates integer texel regions from the viewport bottom left", () => {
+  const viewport = {} as Parameters<PickingService["update"]>[1];
+  const rect = { x: 31, y: 11, width: 7, height: 8 };
+  const region = new Rectangle2(2, 3, 5, 5);
+  expect(resolvePickRegion({ viewport, region }, rect)).toEqual(
+    new Rectangle2(33, 14, 5, 5),
+  );
+  expect(region.x).toBe(2);
+  for (const x of [0.5, -1, 3])
+    expect(() =>
+      resolvePickRegion({ viewport, region: new Rectangle2(x, 0, 5, 5) }, rect),
+    ).toThrow(RangeError);
+});
+it("returns visible IDs in scan order, omitting empty and invalid pixels", () => {
+  const ids = Array.from({ length: 257 }, (_, i) => String(i));
+  const pixels = new Uint8Array([
+    0, 0, 0, 0, 1, 1, 0, 0, 2, 0, 0, 0, 255, 255, 255, 255, 1, 1, 0, 0, 1, 0, 0,
+    0,
+  ]);
+  expect(decodePickRegion(pixels, ids)).toEqual(["256", "1", "0"]);
 });

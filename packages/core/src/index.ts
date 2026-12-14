@@ -1,3 +1,4 @@
+export { SplitSimulation, type SimulationStep } from "./split-simulation.js";
 export { WorkerPool, type PoolWorker } from "./worker-pool.js";
 export { radixSort, type RadixSortOptions } from "./radix-sort.js";
 export { encodeFloat16, decodeFloat16 } from "./float16.js";
@@ -96,6 +97,7 @@ export {
   massFromDisplay,
   massToDisplay,
   metersToWorldLength,
+  parseAngle,
   resolveUnitSystem,
   timeFromDisplay,
   timeToDisplay,

@@ -37,6 +37,20 @@ test("renders spatial panning, buffer transport and frequency analysis offline",
   expect(left[1]).toBeLessThan(left[0] * 0.001);
   expect(right[1]).toBeGreaterThan(1);
   expect(right[0]).toBeLessThan(right[1] * 0.001);
+  const routed = await page.evaluate(() => window.routingReference(false));
+  const upstream = await page.evaluate(() => window.routingReference(true));
+  expect(routed.bins).toEqual(upstream.bins);
+  expect(routed.average).toBeGreaterThan(0);
+  expect(routed.average).toEqual(upstream.average);
+  expect(routed.pose.slice(0, 3)).toEqual([2, 2, 3]);
+  routed.pose.forEach((v, i) => expect(v).toBeCloseTo(upstream.pose[i], 6));
+  const error = Math.max(
+    ...routed.samples.map((v, i) => Math.abs(v - upstream.samples[i])),
+  );
+  expect(error).toBeLessThan(1e-6);
+  expect(routed.samples[1023]).toBeCloseTo(0.09375, 5);
+  expect(routed.samples[2047]).toBeCloseTo(0.046875, 5);
+  expect(routed.samples[3071]).toBeCloseTo(0.1875, 5);
   const glide = await page.evaluate(() => window.rateGlideReference());
   expect(glide.error).toBeLessThan(1e-6);
   expect(Math.abs(glide.sample)).toBeGreaterThan(0.01);

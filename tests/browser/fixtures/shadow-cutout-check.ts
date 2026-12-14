@@ -71,7 +71,13 @@ interface SpatialRow {
  * treat an `alphaToCoverage` caster the same way on both backends.
  */
 export function registerShadowCutoutTest(): void {
-  for (const family of ["lit", "unlit", "sprite"]) {
+  for (const family of [
+    "lit",
+    "unlit",
+    "sprite",
+    "skinned-lit",
+    "skinned-unlit",
+  ]) {
     test(
       family + " shadow map coverage matches an r187 mapped quad",
       async ({ page }, info) => {

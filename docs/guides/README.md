@@ -40,7 +40,7 @@ assumes the ones above it:
 4. **[Transform authority](transform-authority.md)** — §42's one-owner rule,
    authority handovers, and the §19 physics-animation blending pipeline.
 5. **[Materials and the render graph](materials-and-render-graph.md)** — the
-   five shipped material classes over §57's complete base (§59's
+   material classes over §57's complete base (§59's
    `StandardMaterial` and §60's `NodeMaterial` included), render lists
    (`buildInterpolatedRenderList` also refreshes §43 skin palettes),
    opt-in §65 batching, and the shipped §63 render graph with its §69/§70
@@ -53,16 +53,13 @@ assumes the ones above it:
    §7a/§40 unit conventions and the §41 stability guidance, with the measured
    numbers behind it.
 8. **[Workers and cross-origin isolation](workers-and-cross-origin-isolation.md)** —
-   §88's three threading modes, what ships today (main-thread), and the
-   COOP/COEP deployment requirement.
+   §88 threading modes, transferable state, shared memory and the COOP/COEP deployment requirement.
 9. **[Performance optimization](performance-optimization.md)** — §86 targets,
    what the committed benchmarks actually measured, and the practices the
    engine's own hot paths use.
 10. **[Custom shaders](custom-shaders.md)** — the landed §60 node-material
     system (RFC 0001): shader graphs, `NodeMaterialBuilder`, screen-domain
-    graph effects, per-backend registration, and what stays deferred. (Until
-    2026-08-29 this entry read "the honest state of §60 … today and what is
-    staged", describing the pre-landing guide.)
+    graph effects, per-backend registration and shader domain limits.
 11. **[Custom solver adapters](custom-solver-adapters.md)** — the §37
     `PhysicsWorldAdapter` contract, capabilities, and the access seams the
     shipped adapters implement.
@@ -121,36 +118,79 @@ A nineteenth covers the §35 soft-body package that shipped with RFC 0011:
 19. **[Soft bodies](soft-bodies.md)** — attaching a `SoftBody`, registering
     `SoftBodySystem`, one-way coupling to a `PhysicsWorld`, and snapshots.
 
-A twentieth is not a §93 item either: it specifies a format whose reader is
-still staged, because the bytes have to be agreed before they can be read.
-
 20. **[The `.four` binary package layout](four-binary.md)** — §79's header,
-    chunk records, canonical section order and §96 bounds, as `FOUR_BINARY_*`
-    constants; the writer (#1407b) emits exactly this layout and the reader
-    (#1407c) will read it, and `docs/COMPATIBILITY.md`'s format-version row is
-    generated from the same declaration.
+    chunk records, canonical section order and §96 bounds. The writer
+    `encodeFourBinaryPackage` and reader `decodeFourBinaryPackage` use the
+    same format constants as the generated compatibility table.
 
-## Guide coverage, counted
+## Polling input and advancing motion
 
-Cycles 8 and 9 both rediscovered the same thing: some shipped surfaces have no guide. Both
-judged it a **coverage gap, not a defect** — package READMEs and TypeDoc cover the symbols,
-and no guide teaches a wrong call about them — and that judgement stands. It is tabulated
-here so the next cycle reads a count instead of measuring it again.
+The scheduler takes elapsed **seconds**. Call `step` once per frame. Its fixed
+callback can run several times before a single render. This example steers
+toward a target while W is held. Call `dispose` when the input surface goes away.
 
-Measured 2026-09-20 with `grep -rl <symbol> docs/guides/`:
+```ts
+import { KeyboardState, type KeySurface } from "fourJS/input";
+import { Vector3 } from "fourJS/math";
+import {
+  Scheduler,
+  SpatialHash,
+  SteeringAgent,
+  seek,
+  solveTwoBoneIK,
+} from "fourJS/motion";
 
-| Surface                                                                                                                                                                                               | Guide coverage                                                                                                                                                                                                                                                                         |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The nine 3D geometry generators (`sphereGeometry`, `torusGeometry`, `capsuleGeometry`, `latheGeometry`, `extrudeGeometry`, `coneGeometry`, `cylinderGeometry`, `tubeGeometry`, `heightFieldGeometry`) | **taught** — [3D geometry generators](geometry-3d-primitives.md) (2026-10-05). Was none through cycle 9.                                                                                                                                                                               |
-| `KeyboardState`, `SteeringAgent`, `Scheduler`, `SpatialHash`, `solveTwoBoneIK` (cycle 8)                                                                                                              | **none** — zero guide mentions of any of the five                                                                                                                                                                                                                                      |
-| The §83 / §85 warning family                                                                                                                                                                          | **taught** — [Development warnings](development-warnings.md) (2026-10-05). `devWarnOnce` and `auditFrameAllocations` also appear in [performance-optimization](performance-optimization.md).                                                                                           |
-| `render-canvas`, `render-svg`                                                                                                                                                                         | **status until 2026-09-20** — named as reserved stubs in [materials-and-render-graph](materials-and-render-graph.md) and [raster-painting](raster-painting.md). Now taught by [custom-renderer-backends](custom-renderer-backends.md), which teaches the seam rather than the packages |
-| `physics-soft`                                                                                                                                                                                        | **status only** — named as reserved stubs in [custom-solver-adapters](custom-solver-adapters.md)'s honest-state section. No guide teaches them, because a stub has no API to teach                                                                                                     |
+function controller(surface: KeySurface, target: Vector3) {
+  const keys = new KeyboardState(surface);
+  const agent = new SteeringAgent();
+  const force = new Vector3();
+  const clock = new Scheduler({
+    onFixedStep({ fixedDeltaTime }) {
+      agent.beginSteering();
+      if (keys.isDown("KeyW")) agent.addSteering(seek(agent, target, force));
+      agent.integrate(fixedDeltaTime, agent.endSteering(force));
+    },
+  });
+  return {
+    agent,
+    step: (seconds: number) => clock.step(seconds),
+    dispose: () => keys.dispose(),
+  };
+}
+```
 
-Cycle 9's own filing said these surfaces had "zero `docs/guides/` files". Read literally
-that is too strong: each of the four stub packages is _named_ in at least one guide. The
-accurate statement is the one the table makes — no guide **teaches** them, and for the four
-stubs that is correct rather than missing.
+For a crowd, insert all agents before querying so every agent sees the same
+positions. Rebuild the hash each step or call `update` after moving agents.
+The final argument to `query` excludes the current agent by its numeric key.
+
+```ts
+const hash = new SpatialHash<SteeringAgent>({ cellSize: 4 });
+const nearby: SteeringAgent[] = [];
+function indexCrowd(agents: SteeringAgent[]) {
+  hash.clear();
+  agents.forEach((agent, key) => {
+    const { x, y, z } = agent.position;
+    hash.insert(key, x, y, z, agent);
+  });
+}
+function neighbors(key: number, position: Vector3) {
+  return hash.query(position.x, position.y, position.z, 4, nearby, key);
+}
+```
+
+Consume the result before the next query reuses `nearby`. To pose a two-link
+arm independently, supply a root, a target, two positive link lengths and a
+pole hint to choose the bend plane. Use one coordinate space throughout.
+
+```ts
+const pose = solveTwoBoneIK(
+  new Vector3(0, 0, 0),
+  new Vector3(1, 1, 0),
+  1,
+  1,
+  new Vector3(0, 0, 1),
+);
+```
 
 ## Conventions every guide assumes
 
@@ -186,7 +226,7 @@ under `/examples/<name>/` on Pages; browser gates live in `tests/browser/`.
 | WebGL 2                            | `examples/first-2d-scene`, `examples/first-3d-scene` (every Pages demo)                                                                                                                                                                                                                                                                                                                                                    |
 | WebGPU                             | shipped backend; no Pages demo calls `registerWebgpuRenderer()` (the flagship registers WebGL only). `tests/integration/backend-selection.test.ts` and `@fourjs/render-webgpu`                                                                                                                                                                                                                                             |
 | Tweens / clips / timelines         | `examples/first-2d-scene` / `examples/first-animated-scene`; `tests/browser/animation.spec.ts`                                                                                                                                                                                                                                                                                                                             |
-| glTF                               | no example site; `tests/browser/gltf.spec.ts` loads the committed fixture through the real loader                                                                                                                                                                                                                                                                                                                          |
+| glTF                               | `examples/gltf-model`. `tests/browser/gltf.spec.ts` loads the committed fixture through the real loader                                                                                                                                                                                                                                                                                                                    |
 | UI                                 | `examples/ui-demo`; `tests/browser/ui.spec.ts`                                                                                                                                                                                                                                                                                                                                                                             |
 | Input / picking / dragging         | `examples/first-2d-scene`; `tests/browser/interaction.spec.ts`. First-person: `examples/character-controller`. GPU/pixel: `registerPickingPipeline` + `createPickProvider` in [cameras-and-coordinate-conversion](cameras-and-coordinate-conversion.md); `tests/browser/picking.spec.ts`. Skinned GPU pick: `tests/integration/skinned-gpu-picking.test.ts` (WebGL `SkinnedIdProgram`; WebGPU private skinned id pipeline) |
 | Particles                          | `examples/particles-demo`; `tests/browser/particles.spec.ts`                                                                                                                                                                                                                                                                                                                                                               |

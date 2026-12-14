@@ -1,8 +1,13 @@
+import { CSM } from "three/addons/csm/CSM.js";
 import { expect, it } from "vitest";
-import { PerspectiveCamera as ThreeCamera } from "three";
+import { Group as ThreeGroup, PerspectiveCamera as ThreeCamera } from "three";
 import { SunLight as ThreeSunLight } from "three/addons/lights/SunLight.js";
 import { SunLight, PerspectiveCamera, Scene } from "@fourjs/scene";
-import { collectSceneLights, createSceneLights } from "../src/index.js";
+import {
+  collectSceneLights,
+  createSceneLights,
+  computeCascadeSplits,
+} from "../src/index.js";
 
 it("matches the r187 camera-dependent sunlight split depths and atlas dimensions", () => {
   const scene = new Scene();
@@ -47,3 +52,40 @@ it("matches the r187 camera-dependent sunlight split depths and atlas dimensions
   }
   reference.dispose();
 });
+
+it.each([
+  ["uniform", 0],
+  ["logarithmic", 1],
+  ["practical", 0.5],
+])(
+  "tracks r187 CSM %s splits when the camera and shadow range change",
+  (mode, lambda) => {
+    const camera = new ThreeCamera(60, 1.5, 1, 120);
+    const csm = new CSM({
+      camera,
+      parent: new ThreeGroup(),
+      mode,
+      cascades: 3,
+      maxFar: 100,
+    });
+    const splits = new Float32Array(4);
+    for (const [near, far] of [
+      [1, 120],
+      [0.5, 50],
+      [5, 500],
+    ]) {
+      camera.near = near;
+      camera.far = far;
+      camera.updateProjectionMatrix();
+      csm.updateFrustums();
+      const end = Math.min(far, csm.maxFar);
+      computeCascadeSplits(near, end, 3, lambda, splits);
+      expect(csm.breaks).toHaveLength(3);
+      csm.breaks.forEach((fraction, i) =>
+        expect(splits[i]).toBeCloseTo(fraction * end, 4),
+      );
+    }
+    csm.remove();
+    csm.dispose();
+  },
+);

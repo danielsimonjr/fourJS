@@ -11,9 +11,8 @@ record, print a report — extracted unchanged in substance from `particles-100k
 Phase 9 script that was deliberately written without a framework until there was more than
 one script to design around. A benchmark here is still a plain `node` script that imports a
 handful of small functions; `run-all.mjs` drives every registered benchmark and is the whole of the
-scheduling. (Until 2026-08-08 this paragraph read _"There is still no runner and no CI
-integration"_; the runner landed with A-27's two CPU benchmarks, and **CI integration is
-still absent** — see [The runner](#the-runner).)
+scheduling. [Benchmark trends](../.github/workflows/benchmark-trends.yml)
+runs separately on main. See [the runner](#the-runner).
 
 ```sh
 bun run build               # every script imports the built dist, not src
@@ -185,11 +184,19 @@ bun run bench --list                 # what would run, and which record each wri
 - **It refuses to start if the tree and `SUITE` disagree** — a `*.mjs` here that no index
   entry names is a benchmark nobody runs, and therefore nobody maintains.
 
-**There is still no CI integration and no trend.** The gap that filed this work (A-27) also
-asked for a non-gating job on `main` that runs the suite and posts a delta comment; that
-part is unbuilt, so a regression between two commits is still something a person notices by
-reading `git diff` over `results/`, not something the repository tells anyone. Stated here
-rather than left implied.
+### CI trends (A-27 and R-39)
+
+The [benchmark workflow](../.github/workflows/benchmark-trends.yml) runs on
+main pushes and manual dispatch. It publishes measurement records for 30 days
+and writes a comparison in the Actions summary. Release verification and pull
+request checks run independently. Timing changes never fail a run.
+
+The first run reports absolute measurements. Later runs compare medians and
+upload call counts to the latest successful main push with matching runner
+metadata. Missing or ambiguous samples have no delta. A zero baseline has no
+percentage. The full artifact includes all scenarios. Host variability still
+applies, even when CPU models match. To compare two downloaded artifacts locally,
+run `node tools/ci/benchmark-trends.mjs current/ previous/`.
 
 ## Results
 

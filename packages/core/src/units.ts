@@ -72,15 +72,10 @@
  *
  * ## What this module deliberately does not do
  *
- * - **No `PhysicsWorldOptions.units` and no `ApplicationOptions.units`.** §45's
- *   option record does not list one, so adding it would be inventing API. §101
- *   assigns *"unit application in simulation"* to `@fourjs/physics` (reading
- *   `scale.lengthToMeters` for the §41 precision envelope, for instance); that
- *   is a `@fourjs/physics` packet and is staged, not shipped here (2026-08-07).
- * - **No text parsing.** `parseAngle("90°")` needs a locale, a symbol table,
- *   and a failure policy; the numeric authoring direction
- *   ({@link angleFromDisplay}) is the part §40 actually asks for. Staged
- *   2026-08-07.
+ * - **No solver configuration.** PhysicsWorld accepts its own scale record.
+ *   The display selectors here have no effect on a solver step.
+ * - **No locale inference.** {@link parseAngle} reads the two symbols emitted
+ *   by {@link formatAngle}. Applications handle localized number input.
  * - **No label for `"custom"`.** §40's record carries a `"custom"` selector but
  *   no field naming the unit, so the engine has no name to print;
  *   {@link unitSymbol} returns `""` and the application supplies its own.
@@ -380,6 +375,29 @@ export function angleToDisplay(radians: number, units: UnitSystem): number {
  */
 export function angleFromDisplay(displayed: number, units: UnitSystem): number {
   return units.angle === "degree" ? displayed * RADIANS_PER_DEGREE : displayed;
+}
+
+/**
+ * Reads an explicitly labelled angle at an authoring boundary (§40).
+ * Accepts a signed decimal number with an optional exponent and the symbol
+ * `°` or `rad`. Surrounding whitespace and space before the unit are allowed.
+ * Uses a decimal point regardless of host locale. Use {@link angleFromDisplay}
+ * when the application already has a numeric value and a declared unit.
+ *
+ * @param text a labelled angle such as `"90°"` or `"1.25 rad"`
+ * @returns the angle in radians without wrapping
+ * @throws RangeError for missing or unknown units, malformed or non-finite values
+ */
+export function parseAngle(text: string): number {
+  const match =
+    /^([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)[ \t]*(°|rad)$/u.exec(
+      text.trim(),
+    );
+  if (match === null)
+    throw new RangeError("Expected a decimal angle followed by ° or rad.");
+  const value = Number(match[1]);
+  if (!Number.isFinite(value)) throw new RangeError("Angle must be finite.");
+  return match[2] === "°" ? value * RADIANS_PER_DEGREE : value;
 }
 
 /**

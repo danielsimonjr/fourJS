@@ -320,6 +320,41 @@ describe("WgpuSkinnedProgramPair", () => {
     expect(gpu.countOf("device.createRenderPipeline")).toBe(1);
   });
 
+  it("keeps masked caster layouts and palettes separate from opaque draws", () => {
+    const { device: gpuDevice, gpu } = device();
+    const programs = pair(gpuDevice);
+    const base = {
+      topology: "triangle-list",
+      colorFormat: "rgba8unorm",
+      depthFormat: "depth32float",
+    } as const;
+    const solid = programs.acquireShadow(base);
+    const masked = programs.acquireShadow({ ...base, map: true });
+    const vertex = programs.acquireShadow({ ...base, vertexColors: true });
+    const both = programs.acquireShadow({
+      ...base,
+      map: true,
+      vertexColors: true,
+    });
+    expect(new Set([solid, masked, vertex, both]).size).toBe(4);
+    expect(programs.acquireShadow({ ...base, map: true })).toBe(masked);
+    const codes = gpu
+      .callsOf("device.createShaderModule")
+      .map((c) => (c.args[0] as { code: string }).code);
+    expect(codes[1]).toContain("@group(2)");
+    expect(codes[1]).toContain("textureSample(mapTexture");
+    expect(codes[2]).toContain("input.alpha");
+    expect(codes[2]).not.toContain("textureSample(");
+    expect(codes[3]).toContain(".a * input.alpha");
+    expect(codes[3]).toContain("skinMatrix(joints, weights)");
+    expect(() =>
+      pair(gpuDevice, createHost(gpuDevice, { texture: null })).acquireShadow({
+        ...base,
+        map: true,
+      }),
+    ).toThrow(/shadow map layout/);
+  });
+
   it("grows the palette buffer before the pass and destroys the previous one", () => {
     const { device: gpuDevice, gpu } = device();
     const programs = pair(gpuDevice);

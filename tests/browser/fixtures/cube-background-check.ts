@@ -62,6 +62,19 @@ export async function loadProbe(
 
 /** Checks the actual pixels produced by each GPU backend's cube-map pass. */
 export function registerCubeBackgroundTest(): void {
+  test("per-object depth modes agree for color and picking", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "depth-mode-page.ts", "[data-depth-mode=ready]");
+    const near = [255, 0, 1],
+      far = [0, 255, 2];
+    expect(
+      await page.evaluate(
+        (gpu) => window.fourDepthMode(gpu),
+        info.project.name.includes("webgpu"),
+      ),
+    ).toEqual([near, far, near, far, far, near]);
+  });
   test("imports offline GLSL as TSL and matches native, handwritten and r187 transpiler pixels", async ({
     page,
   }, info) => {

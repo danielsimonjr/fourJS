@@ -111,11 +111,13 @@ export interface WgpuSkinnedDrawDescriptor {
 }
 
 /**
- * Everything a skinned **caster** pipeline bakes in — topology plus the
- * shadow target's colour and depth formats. Structural, so the renderer
+ * Everything a skinned **caster** pipeline bakes in — topology, palette,
+ * mask streams and the target formats. Structural, so the renderer
  * never names the class that compiles it (`graph:duplicates`).
  */
 export interface WgpuSkinnedShadowDescriptor {
+  readonly map?: boolean;
+  readonly vertexColors?: boolean;
   readonly paletteTexture?: boolean;
   readonly face?: number;
   readonly topology: "triangle-list" | "line-list" | "point-list";
