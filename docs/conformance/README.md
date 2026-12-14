@@ -13,7 +13,7 @@ The [working specification](../SPECIFICATION.md) defines the requirements. This 
 | 86–95              | [Performance, testing, releases and governance](86-platform.md)         |
 | 97–120, appendices | [API examples, packaging, phases and defaults](97-delivery.md)          |
 
-The [§120 table](../AUDIT-120.md) breaks down the MVP checklist. [Integration tests](../../tests/integration/specification-defaults.test.ts) cover Appendix A. Run `bun run check-spec` to check section coverage and `bun run typecheck:tests` after building to check the five worked examples. Heading coverage alone cannot verify behavior.
+The [§120 table](../AUDIT-120.md) breaks down the MVP checklist. [Integration tests](../../tests/integration/specification-defaults.test.ts) cover Appendix A. Run `bun run check-spec` to check section coverage and `bun run typecheck:tests` after building to check the seven worked examples. Heading coverage alone cannot verify behavior.
 
 ## Reading the results
 

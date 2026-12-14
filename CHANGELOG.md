@@ -10,7 +10,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ### 2026-12-14 — Specification review (#1641)
 
-- Added the [requirement reviews](docs/conformance/README.md), section coverage checks and compilation checks for five worked examples.
+- Added the [requirement reviews](docs/conformance/README.md), section coverage checks and compilation checks for seven worked examples.
 - Extended physics sleep and joint behavior, particle fields, input routing, scene queries, rendering passes, device recovery, diagnostics and asset loading.
 - Fixed timeline restoration and tween sequencing. Preserved optional runtime state and scene references across serialization.
 - Added browser references, default-value checks and an asset benchmark. Two static demos omit the unused modulepreload polyfill.

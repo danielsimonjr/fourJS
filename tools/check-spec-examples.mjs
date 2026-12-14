@@ -6,7 +6,11 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const spec = readFileSync(join(root, "docs/SPECIFICATION.md"), "utf8");
+const application =
+  'declare const app: import("fourJS/application").Application;';
 const setup = {
+  9: application,
+  10: application,
   97: "",
   114: "",
   115: `declare const app: import("fourJS/application").Application;
@@ -24,7 +28,11 @@ const dir = mkdtempSync(join(root, ".spec-examples-"));
 try {
   for (const [id, prelude] of Object.entries(setup)) {
     const section = spec.split("\n### " + id + ". ")[1]?.split("\n##")[0];
-    const snippet = section?.match(/^```ts\n([\s\S]+?)^```$/m)?.[1];
+    // §9 starts with the TimeState contract. Compile the usage that follows.
+    const snippets = [
+      ...(section?.matchAll(/^```ts\n([\s\S]+?)^```$/gm) ?? []),
+    ];
+    const snippet = snippets[id === "9" ? 1 : 0]?.[1];
     if (!snippet) throw new Error("Missing worked example in §" + id);
     writeFileSync(join(dir, "section-" + id + ".ts"), prelude + "\n" + snippet);
   }

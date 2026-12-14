@@ -3393,8 +3393,8 @@ requestAnimationFrame(function frame(now: number): void {
 The examples of §97 and Part X were written against a flat umbrella barrel
 (`Four.Mesh`, `Four.animate`) and against names the implementation later chose
 differently. This section is the reconciliation. It is normative for how the
-examples in this specification are spelled, and it records — rather than
-hides — the affordances that are deferred rather than renamed.
+examples in this specification are spelled. It also explains which constructors
+and registries applications must supply.
 
 **The umbrella barrel is per-package namespaces.** `import * as Four from
 "fourJS"` yields one namespace per §98 package, plus the §45 composition root,
