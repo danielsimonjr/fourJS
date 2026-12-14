@@ -1,8 +1,8 @@
+/** Fixed-step sleep tuning shared by both Rapier dimensions (§32). */
 import { FourError } from "@fourjs/core";
 import { DEFAULT_SLEEPING_CONFIG, type SleepingConfig } from "@fourjs/physics";
 
-// Preserve Rapier's native island policy for default worlds and their §33
-// replay goldens. A custom policy must also prevent early native sleeping.
+/** Use per-body rest timing only for non-default automatic sleep policies. */
 export function customSleep(config: SleepingConfig): boolean {
   return (
     config.enabled &&
@@ -12,12 +12,14 @@ export function customSleep(config: SleepingConfig): boolean {
   );
 }
 
+/** Solver velocity in the active dimension. */
 interface Velocity {
   x: number;
   y: number;
   z?: number;
 }
 
+/** Magnitude in solver units per second. */
 function speed(v: Velocity): number {
   return Math.hypot(v.x, v.y, v.z ?? 0);
 }
