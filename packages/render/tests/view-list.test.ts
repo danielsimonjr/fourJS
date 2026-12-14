@@ -692,6 +692,41 @@ describe("§66 view ordering", () => {
     ).toEqual([-1, 2]);
     expect(items.map((i) => i.renderOrder)).toEqual([-1, 2]);
   });
+  it("keeps disabled-depth draws in authored order and sorts the adjacent runs", () => {
+    const scene = new Scene();
+    const material = new UnlitMaterial();
+    const divider = quad(0, 0, -7);
+    divider.depthMode = "disabled";
+    scene.add(
+      quad(0, 0, -5, 1, material),
+      quad(0, 0, -1, 1, material),
+      divider,
+      quad(0, 0, -4, 1, material),
+      quad(0, 0, -2, 1, material),
+    );
+    const items = frameList(scene);
+    expect(
+      buildViewRenderList(items, perspective, []).map((i) => i.viewDepth),
+    ).toEqual([1, 5, 7, 2, 4]);
+    divider.renderOrder = -1;
+    expect(
+      buildViewRenderList(frameList(scene), perspective, [])[0].depthMode,
+    ).toBe("disabled");
+  });
+  it("preserves explicit order when distinct origins round to equal window depths", () => {
+    const scene = new Scene();
+    const near = quad(0, 0, -9000);
+    const far = quad(0, 0, -9001);
+    far.renderOrder = -1;
+    scene.add(near, far);
+    const view = createFullscreenViewport(
+      new PerspectiveCamera({ near: 0.01, far: 1e8 }),
+      "far",
+    );
+    expect(
+      buildViewRenderList(frameList(scene), view, []).map((i) => i.renderOrder),
+    ).toEqual([-1, 0]);
+  });
   it("keeps painter order for a single depth even under a perspective projection", () => {
     const scene = new Scene();
     const material = new UnlitMaterial();

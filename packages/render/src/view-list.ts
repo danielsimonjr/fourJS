@@ -141,12 +141,9 @@ const scratchSphere: BoundingSphere = { center: new Vector3(), radius: 0 };
  *   {@link computeWorldBoundingSphere} for the three cases and why each one
  *   fails towards drawing.
  *
- * ## Byte-identity
- *
- * With no frustum and a view that names no layers this function copies its
- * source, item for item, in order. That is what let it replace the WebGL
- * backend's inline per-item mask test without changing one GL call of any
- * existing scene — the filter moved, the set did not.
+ * Explicit depth overrides and materials that bypass depth tests preserve
+ * their place in the list. The perspective sorter handles the intervening
+ * depth-tested runs independently.
  *
  * @param source the frame's list, from `buildRenderList` or
  * `buildInterpolatedRenderList`. Read only; the derived list shares its pooled
@@ -174,8 +171,33 @@ export function buildViewRenderList(
   );
   if (out.length > 1 && view.camera.projectionMatrix.elements[15] === 0) {
     measureDepth(out, view.camera.viewMatrix);
-    if (out.some((item) => item.viewDepth !== out[0].viewDepth))
-      out.sort(compareRenderItems);
+    // A disabled-depth draw depends on its exact place among its neighbours.
+    // Split instead of using a pairwise exception, which would make the
+    // comparator non-transitive. Leave the common single run allocation-free.
+    const p = view.camera.projectionMatrix.elements;
+    let start = 0;
+    let first = 0;
+    let varied = false;
+    for (let i = 0; i <= out.length; i++) {
+      const item = out[i];
+      if (item && !item.depthMode && item.material?.depthTest !== false) {
+        // Two distinct origins can collapse onto one window depth. Treat
+        // that as a painter tie even if a reversed backend can separate them.
+        const depth = Math.fround(0.5 * (1 - p[10] + p[14] / item.viewDepth));
+        if (i === start) first = depth;
+        else if (depth !== first) varied = true;
+        continue;
+      }
+      if (varied) {
+        if (start === 0 && i === out.length) out.sort(compareRenderItems);
+        else {
+          const run = out.slice(start, i).sort(compareRenderItems);
+          for (let j = start; j < i; j++) out[j] = run[j - start];
+        }
+      }
+      start = i + 1;
+      varied = false;
+    }
   }
   return out;
 }
