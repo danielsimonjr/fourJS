@@ -836,3 +836,54 @@ describe("hostile input is total (§96)", { timeout: 30_000 }, () => {
     }
   });
 });
+
+describe("R-26 consecutive SVG arcs", () => {
+  it.each([
+    "M10 0 A10 10 0 0 1 0 10 A10 10 0 0 0 10 20",
+    "M10 0 a10 10 0 0 1 -10 10 12 9 40 1 1 -10 -10",
+    "M10 0 A10 10 0 0 1 0 10 A10 10 0 0 0 10 20 A10 10 0 0 1 0 30",
+  ])("keeps one sample at a shared endpoint in %s", (data) => {
+    const path = parseSvgPathData(data);
+    const reflection = new Matrix3().fromArray([1, 0, 0, 0, -1, 0, 0, 0, 1]);
+    for (const p of [
+      path,
+      path.clone(),
+      path.reverse(),
+      path.subdivide(2),
+      path.transform(reflection),
+    ]) {
+      expect(formatSvgPathData(p)).not.toContain(" L ");
+      const ring = p.flatten(0.1)[0];
+      expect(
+        ring.filter(
+          ({ x, y }) =>
+            Math.abs(x) < 1e-12 && Math.abs(Math.abs(y) - 10) < 1e-12,
+        ),
+      ).toHaveLength(1);
+      for (let i = 1; i < ring.length; i++)
+        expect(
+          Math.hypot(ring[i].x - ring[i - 1].x, ring[i].y - ring[i - 1].y),
+        ).toBeGreaterThan(1e-9);
+    }
+  });
+  it("retains an explicit SVG line even when it is shorter than flattening tolerance", () => {
+    const path = parseSvgPathData(
+      "M10 0 A10 10 0 0 1 0 10 L1e-12 10 A10 10 0 0 0 10 20",
+    );
+    expect(formatSvgPathData(path)).toContain(" L ");
+    const [ring] = path.flatten(0.25);
+    expect(
+      ring.filter(
+        ({ x, y }) => Math.abs(x) < 2e-12 && Math.abs(y - 10) < 2e-12,
+      ),
+    ).toHaveLength(2);
+  });
+
+  it("preserves a deliberately tiny connector in native arcs", () => {
+    const path = new Path()
+      .arc(0, 0, 10, 0, Math.PI / 2)
+      .arc(1e-13, 0, 10, Math.PI / 2, Math.PI);
+    expect(formatSvgPathData(path)).toContain(" L ");
+    expect(path.flatten(0.25)[0]).toHaveLength(10);
+  });
+});
