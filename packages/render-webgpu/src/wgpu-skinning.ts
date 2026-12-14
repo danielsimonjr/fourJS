@@ -338,21 +338,10 @@ export const SKINNED_SHADOW_VERTEX_BUFFER_LAYOUTS: readonly GpuVertexBufferLayou
  * parameterized so the module is valid WGSL (vertex inputs are not in
  * scope of a sibling function). Palette at group 1, vertex-only.
  */
-export function skinnedShadowShaderSource(): string {
+export function skinnedShadowShaderSource(texture = false): string {
   return `${DRAW_UNIFORM_WGSL}
 
-struct JointPalette {
-  jointMatrices : array<mat4x4<f32>, ${String(MAX_SKINNING_JOINTS)}>,
-};
-
-@group(1) @binding(${String(JOINT_PALETTE_BINDING)}) var<uniform> palette : JointPalette;
-
-fn skinMatrix(joints : vec4<u32>, weights : vec4<f32>) -> mat4x4<f32> {
-  return weights.x * palette.jointMatrices[joints.x]
-       + weights.y * palette.jointMatrices[joints.y]
-       + weights.z * palette.jointMatrices[joints.z]
-       + weights.w * palette.jointMatrices[joints.w];
-}
+${skinningWgsl(1, texture)}
 
 @vertex
 fn ${VERTEX_ENTRY_POINT}(
@@ -577,6 +566,9 @@ class WgpuSkinnedProgramPair implements SkinnedPrograms {
 
   // Bone-texture palette state (decision D7) — created lazily, so a scene with
   // no texture-mode mesh issues the byte-identical call sequence.
+  // Shadow tiles and camera views share the same frame pose. Reuse its slot
+  // so a caster never consumes the atlas space reserved for its colour draw.
+  readonly #textureOffsets = new Map<Float32Array, number>();
   #textureLayout: GpuBindGroupLayout | null = null;
 
   #paletteTexture: GpuTexture | null = null;
@@ -665,6 +657,7 @@ class WgpuSkinnedProgramPair implements SkinnedPrograms {
   }
 
   prepareTexture(device: GpuDevice, draws: number, rows: number): void {
+    this.#textureOffsets.clear();
     this.#textureTexelsPacked = 0;
     this.#infoPacked = 0;
     if (this.#disposed || draws <= 0 || rows <= 0) {
@@ -733,6 +726,8 @@ class WgpuSkinnedProgramPair implements SkinnedPrograms {
   }
 
   packTexturePalette(palette: Float32Array): number {
+    const cached = this.#textureOffsets.get(palette);
+    if (cached !== undefined) return cached;
     const texels = palette.length / 4;
     const slot = this.#infoPacked;
     if (
@@ -751,7 +746,9 @@ class WgpuSkinnedProgramPair implements SkinnedPrograms {
       this.#textureTexelsPacked;
     this.#textureTexelsPacked += texels;
     this.#infoPacked = slot + 1;
-    return slot * JOINT_TEXTURE_INFO_STRIDE;
+    const offset = slot * JOINT_TEXTURE_INFO_STRIDE;
+    this.#textureOffsets.set(palette, offset);
+    return offset;
   }
 
   paletteTextureBindGroup(): GpuBindGroup | null {
@@ -762,7 +759,8 @@ class WgpuSkinnedProgramPair implements SkinnedPrograms {
     if (this.#disposed) {
       throw new Error("skinned-shadow: pair is disposed");
     }
-    const key = `shadow|${descriptor.topology}${descriptor.face ? "|face" + descriptor.face : ""}|${descriptor.colorFormat}|${descriptor.depthFormat}`;
+    const textured = descriptor.paletteTexture === true;
+    const key = `shadow|${textured ? "pt" : "pu"}|${descriptor.topology}${descriptor.face ? "|face" + descriptor.face : ""}|${descriptor.colorFormat}|${descriptor.depthFormat}`;
     const existing = this.#pipelines.get(key);
     if (existing !== undefined) {
       return existing;
@@ -776,22 +774,26 @@ class WgpuSkinnedProgramPair implements SkinnedPrograms {
       throw new Error("skinned-shadow: missing draw layout or device");
     }
     try {
-      const layoutKey = "shadow";
+      const palette = textured ? this.#textureLayout : this.#paletteLayout;
+      if (!palette) throw new Error("Missing shadow palette layout");
+      const layoutKey = textured ? "shadow|pt" : "shadow";
       let layout = this.#pipelineLayouts.get(layoutKey);
       if (layout === undefined) {
         layout = device.createPipelineLayout({
           label: "fourJS:pipeline-layout:skinned:shadow",
-          bindGroupLayouts: [draw, this.#paletteLayout],
+          bindGroupLayouts: [draw, palette],
         });
         this.#pipelineLayouts.set(layoutKey, layout);
       }
-      let module = this.#modules.get("shadow");
+      let module = this.#modules.get(layoutKey);
       if (module === undefined) {
         module = device.createShaderModule({
           label: "fourJS:skinned-shadow",
-          code: SKINNED_SHADOW_SHADER_SOURCE,
+          code: textured
+            ? skinnedShadowShaderSource(true)
+            : SKINNED_SHADOW_SHADER_SOURCE,
         });
-        this.#modules.set("shadow", module);
+        this.#modules.set(layoutKey, module);
       }
       const pipeline = createTargetPipeline(device, {
         label: `fourJS:skinned-${key}`,
@@ -840,6 +842,7 @@ class WgpuSkinnedProgramPair implements SkinnedPrograms {
         this.#packed * JOINT_PALETTE_FLOATS,
       );
     }
+    this.#textureOffsets.clear();
     const texture = this.#paletteTexture;
     const info = this.#infoBuffer;
     if (texture !== null && info !== null && this.#infoPacked !== 0) {
@@ -899,6 +902,7 @@ class WgpuSkinnedProgramPair implements SkinnedPrograms {
     this.#paletteTexture = null;
     this.#textureStaging = new Float32Array(0);
     this.#textureRowCapacity = 0;
+    this.#textureOffsets.clear();
     this.#textureTexelsPacked = 0;
     this.#infoBuffer = null;
     this.#infoStaging = new Uint32Array(0);

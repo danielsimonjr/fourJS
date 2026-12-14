@@ -723,9 +723,10 @@ export class SkinnedLitProgram implements SkinnedLitPipeline, Disposable {
  * (#1387a): a skinned caster still writes its full deformed silhouette, and
  * per-fragment alpha coverage on this program is staged, not silently absent.
  */
-const SKINNED_SHADOW_VERTEX_SHADER_SOURCE = `#version 300 es
+function skinnedShadowVertexSource(skinning: string): string {
+  return `#version 300 es
 layout(location = 0) in vec3 position;
-${SKINNING_GLSL}
+${skinning}
 uniform mat4 shadowViewProjection;
 uniform mat4 model;
 
@@ -734,8 +735,9 @@ void main() {
   gl_Position = shadowViewProjection * model * (skinMatrix() * vec4(position, 1.0));
 }
 `;
+}
 
-/** Copied from `gl-shadow.ts` — see {@link SKINNED_SHADOW_VERTEX_SHADER_SOURCE}. */
+/** Copied from `gl-shadow.ts` — see {@link skinnedShadowVertexSource}. */
 const SKINNED_SHADOW_FRAGMENT_SHADER_SOURCE = `#version 300 es
 precision highp float;
 
@@ -765,6 +767,7 @@ export class SkinnedShadowProgram implements SkinnedShadowPipeline, Disposable {
 
   readonly #jointMatricesLocation: GlUniformLocation;
 
+  readonly #palette: JointPaletteTextures | null;
   #disposed = false;
 
   private constructor(
@@ -773,8 +776,10 @@ export class SkinnedShadowProgram implements SkinnedShadowPipeline, Disposable {
     viewProjectionLocation: GlUniformLocation,
     modelLocation: GlUniformLocation,
     jointMatricesLocation: GlUniformLocation,
+    palette: JointPaletteTextures | null,
   ) {
     this.#gl = gl;
+    this.#palette = palette;
     this.#program = program;
     this.#viewProjectionLocation = viewProjectionLocation;
     this.#modelLocation = modelLocation;
@@ -787,11 +792,16 @@ export class SkinnedShadowProgram implements SkinnedShadowPipeline, Disposable {
    * Fails exactly as `ShadowProgram.create` does — the messages name
    * `"skinned-shadow"` and the §89 code is the same.
    */
-  static create(gl: WebglContext): SkinnedShadowProgram {
+  static create(
+    gl: WebglContext,
+    palette: JointPaletteTextures | null = null,
+  ): SkinnedShadowProgram {
     const program = createLinkedProgram(
       gl,
       "skinned-shadow",
-      SKINNED_SHADOW_VERTEX_SHADER_SOURCE,
+      skinnedShadowVertexSource(
+        palette === null ? SKINNING_GLSL : SKINNING_TEXTURE_GLSL,
+      ),
       SKINNED_SHADOW_FRAGMENT_SHADER_SOURCE,
     );
     try {
@@ -800,7 +810,13 @@ export class SkinnedShadowProgram implements SkinnedShadowPipeline, Disposable {
         program,
         requireUniform(gl, program, "shadowViewProjection", "skinned-shadow"),
         requireUniform(gl, program, "model", "skinned-shadow"),
-        requireUniform(gl, program, "jointMatrices[0]", "skinned-shadow"),
+        requireUniform(
+          gl,
+          program,
+          palette === null ? "jointMatrices[0]" : "jointTexture",
+          "skinned-shadow",
+        ),
+        palette,
       );
     } catch (error: unknown) {
       gl.deleteProgram(program);
@@ -826,6 +842,11 @@ export class SkinnedShadowProgram implements SkinnedShadowPipeline, Disposable {
   }
 
   setJointMatrices(palette: Float32Array): void {
+    if (this.#palette) {
+      this.#gl.uniform1i(this.#jointMatricesLocation, JOINT_TEXTURE_UNIT);
+      this.#palette.upload(palette);
+      return;
+    }
     uploadPalette(this.#gl, this.#jointMatricesLocation, palette);
   }
 
@@ -883,7 +904,7 @@ class SkinnedProgramPair implements SkinnedPrograms {
       throw new Error("skinned-shadow previously failed to compile");
     }
     try {
-      const compiled = SkinnedShadowProgram.create(this.#gl);
+      const compiled = SkinnedShadowProgram.create(this.#gl, this.#palette);
       this.#shadow = compiled;
       return compiled;
     } catch (error: unknown) {

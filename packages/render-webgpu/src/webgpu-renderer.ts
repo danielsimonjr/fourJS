@@ -342,6 +342,7 @@ import {
   type SkinnedPrograms,
   type SkinningPipelineHost,
   type WgpuSkinnedDrawDescriptor,
+  type WgpuSkinnedShadowDescriptor,
 } from "./wgpu-skinning-registry.js";
 import {
   WgpuSurfaceGroupCache,
@@ -4097,12 +4098,7 @@ export class WebgpuRenderer implements Renderer {
    */
   #acquireSkinnedShadowPipeline(
     programs: SkinnedPrograms,
-    descriptor: {
-      face?: number;
-      topology: "triangle-list" | "line-list" | "point-list";
-      colorFormat: string;
-      depthFormat: string;
-    },
+    descriptor: WgpuSkinnedShadowDescriptor,
   ): GpuRenderPipeline | null {
     try {
       return programs.acquireShadow(descriptor);
@@ -5275,18 +5271,10 @@ export class WebgpuRenderer implements Renderer {
           if (skinnedPrograms === null) {
             continue;
           }
-          if (item.jointCount > MAX_SKINNING_JOINTS) {
-            // Casters take the uniform palette; a bone-texture rig past 48
-            // joints would overflow it. Skipped, never a truncated silhouette.
-            if (DEV) {
-              devWarnOnce(
-                "webgpu-skinning-texture-caster",
-                "§69: a bone-texture mesh over 48 joints casts no shadow " +
-                  "(casters use the uniform palette).",
-              );
-            }
-            continue;
-          }
+          const textured =
+            item.paletteTexture === true &&
+            this.#capabilities.floatTextures === true;
+          if (!textured && item.jointCount > MAX_SKINNING_JOINTS) continue;
           const geometry = geometries.acquire(item.geometry, false, true);
           if (
             geometry === null ||
@@ -5303,6 +5291,7 @@ export class WebgpuRenderer implements Renderer {
             skinnedPrograms,
             {
               face: renderItemFace(item, false, true),
+              paletteTexture: textured,
               topology: geometry.topology,
               colorFormat: RENDER_TARGET_COLOR_FORMAT,
               depthFormat,
@@ -5311,11 +5300,16 @@ export class WebgpuRenderer implements Renderer {
           if (skinnedPipeline === null) {
             continue;
           }
-          const paletteGroup = skinnedPrograms.paletteBindGroup();
+          const paletteGroup = textured
+            ? skinnedPrograms.paletteTextureBindGroup()
+            : skinnedPrograms.paletteBindGroup();
           if (paletteGroup === null) {
             continue;
           }
-          const paletteOffset = skinnedPrograms.packPalette(item.jointMatrices);
+          const paletteOffset = textured
+            ? skinnedPrograms.packTexturePalette(item.jointMatrices)
+            : skinnedPrograms.packPalette(item.jointMatrices);
+          if (paletteOffset < 0) continue;
           this.#writeBlock(block, tileMatrix, item.worldMatrix, 0, 0, 0, 0);
           pass.setPipeline(skinnedPipeline);
           pass.setBindGroup(

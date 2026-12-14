@@ -116,6 +116,7 @@ export interface WgpuSkinnedDrawDescriptor {
  * never names the class that compiles it (`graph:duplicates`).
  */
 export interface WgpuSkinnedShadowDescriptor {
+  readonly paletteTexture?: boolean;
   readonly face?: number;
   readonly topology: "triangle-list" | "line-list" | "point-list";
   readonly colorFormat: string;

@@ -6330,7 +6330,7 @@ describe("bone-texture skinning in WebgpuRenderer (decision D7)", () => {
     expect(uploads[0].data).toHaveLength(2048 * 4);
   });
 
-  it("casts no shadow for a texture rig over 48 joints but casts a small one", async () => {
+  it("casts both texture rigs and shares their palette slots with the colour pass", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     try {
       const harness = await initialized();
@@ -6356,11 +6356,10 @@ describe("bone-texture skinning in WebgpuRenderer (decision D7)", () => {
       const casterDraws = names
         .slice(shadowStart, viewsStart)
         .filter((name) => name === "pass.draw" || name === "pass.drawIndexed");
-      // The unskinned caster from shadowedScene plus the small skinned rig.
-      expect(casterDraws).toHaveLength(2);
-      expect(
-        warn.mock.calls.some((c) => String(c[0]).includes("casts no shadow")),
-      ).toBe(true);
+      expect(casterDraws).toHaveLength(3);
+      expect(textureUploads(harness.gpu)).toHaveLength(1);
+      expect(paletteUploads(harness.gpu)).toHaveLength(0);
+      expect(warn).not.toHaveBeenCalled();
     } finally {
       warn.mockRestore();
     }
