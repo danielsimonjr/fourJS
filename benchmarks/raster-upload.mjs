@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { Rectangle2 } from "@fourjs/math";
 import { CanvasTexture, DecodedImageSource } from "@fourjs/render";
 import { TextureCache } from "../packages/render-webgl/dist/gl-texture.js";
-import { printReport, writeResult } from "./harness.mjs";
+import { hostRecord, printReport, writeResult } from "./harness.mjs";
 
 const width = 1024,
   height = 1024;
@@ -51,6 +51,9 @@ const rows = [5, 50, 100].map((requestedPercent) => {
 cache.dispose();
 texture.dispose();
 const record = {
+  benchmark: "raster-upload",
+  recordedAt: new Date().toISOString(),
+  ...hostRecord(),
   _note:
     "WebGL texture payload bytes on a counting context. Excludes CPU pixel reads and driver costs.",
   full,
