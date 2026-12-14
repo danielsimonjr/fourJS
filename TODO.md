@@ -32,7 +32,8 @@ Both geometry features are on main. ShapeGeometry landed in #903. ExtrudeGeometr
 
 The six public NodeUtils helpers have direct comparisons for input types, hashing, argument routing and graph scopes. Both renderers compare named arguments and nested overrides. [Public TSL evidence](docs/R187-TSL-ENTRYPOINT.md#where-to-look-for-evidence)
 
-- [ ] Implement **#1411c rich spans** from [docs/plans/1411c-rich-spans-plan.md](docs/plans/1411c-rich-spans-plan.md) (`Part of #1411`; do not close the issue). #1411d (text on a path + `AUDIT-120.md`) waits until this lands.
+- [x] Implement **#1411c rich spans** (Part of #1411). [Span tests](packages/text/tests/rich-span.test.ts) cover the shared bitmap and shaped pen, fallback and mixed-direction layout.
+- [ ] Implement **#1411d text on a path** and update the typography audit.
 
 - The offline GLSL compiler emits graph JSON and r187 TSL modules. Helper out and inout parameters write back in the caller's scope (#1385); unbounded loops remain outside its supported language. [Authoring guide](docs/guides/custom-shaders.md#compile-a-glsl-screen-effect-offline)
 - [x] Add centred fill fringes with half coverage at the boundary on WebGL2 and WebGPU (#1413c). [Geometry](packages/geometry/tests/path-fringe.test.ts) · [Paint](tests/browser/path-fringe.spec.ts)

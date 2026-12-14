@@ -11,6 +11,7 @@ import type { BidiClassCode } from "./bidi-classes.js";
 // Census/graph roots only follow `.ts` imports; `embedding-levels.js` is `.js`.
 import "./bidi/char-types.js";
 import { getEmbeddingLevels } from "./bidi/embedding-levels.js";
+import { readShapeSpanCuts } from "./text-layout-support.js";
 import type { ShapedRun, ShapeQuery, ShapingEngine } from "./shaping-types.js";
 
 /** Returns the UCD `DerivedBidiClass` for a scalar value (Unicode 15.1.0 table). */
@@ -102,13 +103,21 @@ export function shapeParagraphWithBidi(
     logicalToVisual[visualOrder[v]] = v;
   }
 
-  const levelRuns: LevelRun[] = [];
+  const cuts = readShapeSpanCuts(query);
+  let cutIndex = 0;
+  const levelRuns: (LevelRun & {
+    cut?: import("./text-layout-types.js").SpanCut;
+  })[] = [];
   let runStart = 0;
   while (runStart < text.length) {
     const level = levels[runStart];
+    const cut = cuts?.[cutIndex];
     let runEnd = runStart + 1;
-    while (runEnd < text.length && levels[runEnd] === level) runEnd += 1;
+    while (runEnd < (cut?.end ?? text.length) && levels[runEnd] === level)
+      runEnd += 1;
+    if (runEnd === cut?.end) cutIndex++;
     levelRuns.push({
+      cut,
       start: runStart,
       end: runEnd,
       level,
@@ -121,6 +130,7 @@ export function shapeParagraphWithBidi(
     const slice = text.slice(run.start, run.end);
     const shaped = engine.shape({
       ...query,
+      ...(run.cut && { fontId: run.cut.fontId!, fontIds: run.cut.fontIds }),
       text: slice,
       direction: run.direction,
     });
@@ -165,3 +175,5 @@ export function shapeParagraphWithBidi(
   }
   return Object.freeze(result);
 }
+
+Object.assign(shapeParagraphWithBidi, { spanAware: true });

@@ -6032,6 +6032,8 @@ applies. Mid-paint grow without `resize()` still throws.
 and HarfBuzz paths; omitted/`Infinity` is bit-identical. `Text.wrapWidth` and
 `Label.wrapWidth` (independent of widget `maxWidth`).
 
+- 2026-12-14 — #1411c (Part of #1411). Span boundaries use grapheme-aligned UTF-16 offsets. Bidi resolves the whole paragraph, with font cuts on the registered hook and fallback inside each slice. Custom hooks handle metric-only spans. Explicit direction bypasses UAX #9 and shapes independent slices. The bitmap and shaped paths share one pen to keep ui-demo within budget. Baseline shifts leave line pitch alone. Quad color is metadata and the Text node still uses a single tint.
+
 **§96 JPEG.** `probeJpeg`/`probeWebp`/`probeImage` plus
 `createBoundedJpegDecoder` (pin `@jsquash/jpeg@1.6.0`, heap cap before init,
 same poison contract as PNG). No real jpeg wasm fixture in-tree; invalid-wasm

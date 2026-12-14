@@ -73,6 +73,8 @@ export function canBreakBefore(codePoint: number): boolean {
 
 /** One unit of a greedy wrap: an advance and the opportunities around it. */
 export interface Wrappable {
+  /** Overrides spacing before the next item on this line. */
+  readonly trailingSpacing?: number;
   readonly advance: number;
   readonly breakAfter: boolean;
   readonly breakBefore: boolean;
@@ -91,26 +93,14 @@ export function wrapToWidth<T extends Wrappable>(
   wrapWidth: number,
   spacing: number,
 ): T[][] {
-  if (items.length === 0) {
-    return [];
-  }
   const lines: T[][] = [];
-  let current: T[] = [];
+  const current: T[] = [];
   let width = 0;
 
-  const measure = (line: readonly T[]): number => {
-    let total = 0;
-    for (let i = 0; i < line.length; i += 1) {
-      if (i > 0) {
-        total += spacing;
-      }
-      total += line[i].advance;
-    }
-    return total;
-  };
-
+  const gap = (line: T[], i = line.length) =>
+    i ? (line[i - 1].trailingSpacing ?? spacing) : 0;
   for (const item of items) {
-    const extra = current.length === 0 ? item.advance : spacing + item.advance;
+    const extra = gap(current) + item.advance;
     if (current.length > 0 && width + extra > wrapWidth) {
       let breakAt = -1;
       for (let i = 0; i < current.length; i += 1) {
@@ -124,19 +114,14 @@ export function wrapToWidth<T extends Wrappable>(
       if (item.breakBefore) {
         breakAt = current.length;
       }
-      if (breakAt > 0) {
-        lines.push(current.slice(0, breakAt));
-        current = current.slice(breakAt);
-        width = measure(current);
-      } else {
-        lines.push(current);
-        current = [];
-        width = 0;
+      lines.push(current.splice(0, breakAt > 0 ? breakAt : current.length));
+      width = 0;
+      for (let i = 0; i < current.length; i++) {
+        width += gap(current, i);
+        width += current[i].advance;
       }
     }
-    if (current.length > 0) {
-      width += spacing;
-    }
+    width += gap(current);
     current.push(item);
     width += item.advance;
   }
