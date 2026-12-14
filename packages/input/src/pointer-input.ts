@@ -107,7 +107,13 @@
  */
 
 import { Vector3, type DepthRange } from "@fourjs/math";
-import type { Camera, Node } from "@fourjs/scene";
+import {
+  assertLayerMask,
+  layersMatch,
+  type Camera,
+  type LayerMask,
+  type Node,
+} from "@fourjs/scene";
 
 import {
   pick,
@@ -1003,4 +1009,24 @@ function createEvent(
     return new ScenePointerEvent(init);
   }
   return new ScenePointerEvent({ ...init, worldPoint: resolved.point });
+}
+
+/**
+ * Restrict a live pointer candidate source to a §46 layer mask.
+ * Pass the result as `PointerInputOptions.pickables`. Each call reads
+ * current node masks and preserves candidate order. A zero mask picks
+ * nothing. A masked GPU result falls back to eligible ray hits. Existing
+ * capture continues until release, regardless of layer changes.
+ *
+ * ```ts
+ * const pickables = pickablesOnLayers(() => candidates, layerMask("editor"));
+ * const input = new PointerInput(surface, { camera, pickables });
+ * ```
+ */
+export function pickablesOnLayers(
+  source: PointerInputOptions["pickables"],
+  mask: LayerMask,
+): PointerInputOptions["pickables"] {
+  assertLayerMask(mask, "pickablesOnLayers(mask)");
+  return () => source().filter(({ node }) => layersMatch(node.layers, mask));
 }

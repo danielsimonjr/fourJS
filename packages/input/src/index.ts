@@ -47,7 +47,11 @@ export type {
   SurfacePointerListener,
   SurfaceRect,
 } from "./pointer-input.js";
-export { DEFAULT_CLICK_MOVE_THRESHOLD, PointerInput } from "./pointer-input.js";
+export {
+  DEFAULT_CLICK_MOVE_THRESHOLD,
+  PointerInput,
+  pickablesOnLayers,
+} from "./pointer-input.js";
 export {
   SceneInputEvent,
   buildPropagationPath,
