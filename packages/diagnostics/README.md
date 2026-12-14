@@ -41,3 +41,9 @@ collectJointAnchors(world, buffer);
 collectAppliedForces(world, buffer, { scale: 0.1 });
 const streams = debugDrawStreams(buffer);
 ```
+
+## Host overlays (§84)
+
+Provide a `DiagnosticProviders` table under `DIAGNOSTIC_PROVIDERS` on a plugin host. Draw the registered providers into an `OverlaySurface` in registration order. The surface can be a canvas context. Use `drawRenderGraph` with the graph's passes or `drawOverlayBoxes` with projected batch bounds, atlas regions or layout boxes. The line stream also supports `collectPivot` and `collectLinearLimits`.
+
+Clear a `PixelOverlay` each frame. Call `sample(x, y, pickingId?)` for every covered fragment before depth rejection, supplying an ID only for successful picking writes. Drawing in overdraw mode visualizes sample counts. Picking mode previews the low 24 bits, and `pickingIdAt` returns the full ID. This requires external instrumentation. A final color buffer alone cannot supply these samples.
