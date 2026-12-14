@@ -1,4 +1,5 @@
 /** Deterministic upload-call/payload measurement; no GPU timing claims. */
+import assert from "node:assert/strict";
 import { NodeMaterialBuilder } from "../packages/materials/dist/index.js";
 import {
   GlNodeProgram,
@@ -9,7 +10,8 @@ import { hostRecord, writeResult } from "./harness.mjs";
 
 const uniformCount = 16;
 const draws = 1000;
-function measure(block) {
+function measure(block, changed = false) {
+  const payload = new Map();
   const builder = new NodeMaterialBuilder();
   if (block) builder.useUniformBlock();
   let value = builder.uniform("u0", "float");
@@ -32,10 +34,11 @@ function measure(block) {
     getProgramParameter: () => true,
     getProgramInfoLog: () => "",
     deleteProgram() {},
-    getUniformLocation: () => ({}),
+    getUniformLocation: (_program, name) => ({ name }),
     useProgram() {},
     uniform1i() {},
-    uniform1f() {
+    uniform1f(location, value) {
+      payload.set(location.name, value);
       calls++;
       bytes += 4;
     },
@@ -48,14 +51,33 @@ function measure(block) {
     bufferData(_target, data) {
       calls++;
       bytes += data.byteLength;
+      for (let i = 0; i < uniformCount; i++)
+        payload.set("u_u" + i, data[i * 4]);
     },
   };
-  const program = GlNodeProgram.create(gl, emitShaderGraphGlsl(material.graph));
+  /** @type {Partial<import("@fourjs/render-webgl").WebglContext>} */
+  const context = gl;
+  const program = GlNodeProgram.create(
+    /** @type {import("@fourjs/render-webgl").WebglContext} */ (context),
+    emitShaderGraphGlsl(material.graph),
+  );
   program.use();
+  for (let i = 0; i < uniformCount; i++) material.setUniform("u" + i, i + 1);
   program.setMaterial(material); // exclude allocation and first opacity upload
   calls = 0;
   bytes = 0;
-  for (let draw = 0; draw < draws; draw++) program.setMaterial(material);
+  for (let draw = 0; draw < draws; draw++) {
+    payload.clear();
+    const offset = changed ? (draw + 1) * uniformCount : 0;
+    if (changed)
+      for (let i = 0; i < uniformCount; i++)
+        material.setUniform("u" + i, i + 1 + offset);
+    program.setMaterial(material);
+    for (let i = 0; i < uniformCount; i++)
+      assert.equal(payload.get("u_u" + i), i + 1 + offset);
+    assert.equal(calls, (draw + 1) * (block ? 1 : uniformCount));
+    assert.equal(bytes, (draw + 1) * uniformCount * (block ? 16 : 4));
+  }
   program.dispose();
   material.dispose();
   return { uploadCalls: calls, payloadBytes: bytes };
@@ -68,6 +90,7 @@ const result = {
   draws,
   individual: measure(false),
   std140: measure(true),
+  changed: { individual: measure(false, true), std140: measure(true, true) },
   scope: "instrumented WebGL calls; excludes driver overhead and GPU timing",
 };
 writeResult("shader-uniform-block", result);

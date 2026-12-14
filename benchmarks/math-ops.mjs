@@ -17,7 +17,7 @@
  *    measured milliseconds per batch of {@link OPERATIONS_PER_BATCH}.
  * 2. **They do not allocate in steady state.** `@fourjs/math`'s own
  *    `constructionCount()` (§83's allocation instrumentation — every math
- *    constructor reports itself) is read across one extra batch per operation,
+ *    constructor reports itself) is read after every batch per operation,
  *    so `allocationsPerOperation` is a *measured* zero rather than a claimed
  *    one. A non-zero entry here is a real defect in the hot path, not a
  *    performance opinion, and is the one thing in this file worth acting on
@@ -75,6 +75,7 @@
  * them. Recorded, never gated.
  */
 
+import { checkAllocation, checkedPass } from "./lib/checked-pass.mjs";
 import {
   Matrix4,
   Quaternion,
@@ -89,7 +90,6 @@ import {
   hostRecord,
   keepAlive,
   keepAliveTotal,
-  measure,
   printReport,
   round,
   summarize,
@@ -355,30 +355,22 @@ function runBatch(operation) {
   keepAlive(fold);
 }
 
-/**
- * Math objects constructed across one extra batch of `operation` (§83).
- *
- * Run after the timed batches, so it observes the same optimised code the
- * timings did rather than a cold path. `keepAlive` and `constructionCount`
- * allocate nothing themselves, so the count is the operation's alone.
- */
-function allocationsPerBatch(operation) {
-  resetConstructionCount();
-  runBatch(operation);
-  return constructionCount();
-}
-
 // --- the run -----------------------------------------------------------------
 
 const rows = [];
 for (const operation of OPERATIONS) {
-  const { warmup, measured } = measure(() => runBatch(operation), {
-    warmupIterations: WARMUP_BATCHES,
-    measuredIterations: MEASURED_BATCHES,
-  });
+  const { warmup, measured } = checkedPass(
+    () => runBatch(operation),
+    {
+      prepare: () => resetConstructionCount(),
+      warmupIterations: WARMUP_BATCHES,
+      measuredIterations: MEASURED_BATCHES,
+    },
+    () => checkAllocation(operation.name, constructionCount()),
+  );
   const summary = summarize(measured);
   const warmupSummary = summarize(warmup);
-  const allocations = allocationsPerBatch(operation);
+  const allocations = constructionCount();
   rows.push({
     operation: operation.name,
     type: operation.type,
@@ -387,7 +379,6 @@ for (const operation of OPERATIONS) {
     meanMsPerBatch: round(summary.meanMs, MS_DIGITS),
     medianMsPerBatch: round(summary.medianMs, MS_DIGITS),
     p95MsPerBatch: round(summary.p95Ms, MS_DIGITS),
-    p99MsPerBatch: round(summary.p99Ms, MS_DIGITS),
     minMsPerBatch: round(summary.minMs, MS_DIGITS),
     maxMsPerBatch: round(summary.maxMs, MS_DIGITS),
     nanosecondsPerOperation: round(
@@ -424,7 +415,7 @@ const record = {
   copyResetNote:
     "Rows with includesCopyReset=true time `out.copy(src).<op>(...)`; subtract the same type's copy row for the operation alone. §7b types mutate in place, so a repeated in-place op would otherwise measure a drifting receiver. Unprefixed rows take an explicit out parameter (or are pure queries); subtract the baseline row instead.",
   allocationNote:
-    "allocationsPerBatch is @fourjs/math's own constructionCount() (§83) across one extra batch run after the timed batches. Zero is the §7b requirement; any non-zero row is a hot-path defect, not a performance opinion.",
+    "allocationsPerBatch is @fourjs/math's own constructionCount() (§83) checked after every batch, outside the timed interval. Zero is the §7b requirement; any non-zero row is a hot-path defect, not a performance opinion.",
   allocatingOperations: allocatingRows.map((row) => row.operation),
   baselineNanosecondsPerOperation: baselineRow.nanosecondsPerOperation,
   operations: rows,

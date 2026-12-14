@@ -60,10 +60,13 @@
  * Recorded, never gated — see `benchmarks/README.md`.
  */
 
-import { Frustum, Matrix4 } from "@fourjs/math";
+import assert from "node:assert/strict";
+import { checkedPass } from "./lib/checked-pass.mjs";
+import { Frustum, Matrix4, Vector3 } from "@fourjs/math";
 import { UnlitMaterial } from "@fourjs/materials";
 import {
   Rectangle,
+  computeWorldBoundingSphere,
   buildRenderList,
   buildViewRenderList,
 } from "@fourjs/render";
@@ -80,7 +83,6 @@ import {
   hostRecord,
   keepAlive,
   keepAliveTotal,
-  measure,
   printReport,
   round,
   summarize,
@@ -201,24 +203,71 @@ function runScenario(count, viewCount) {
   const drawnCulled = deriveFrame(scene, frameList, views, viewLists, true);
   const drawnUnculled = deriveFrame(scene, frameList, views, viewLists, false);
 
-  const derived = measure(
-    () => {
-      keepAlive(deriveFrame(scene, frameList, views, viewLists, true));
-    },
-    { warmupIterations: WARMUP_FRAMES, measuredIterations: MEASURED_FRAMES },
+  const expected = frameList.map((item) => item.worldMatrix);
+  const sphere = { center: new Vector3(), radius: 0 };
+  // Directly time the shipped mesh predicate on this static rectangle list.
+  // Keep compaction and layer filtering in the integrated derive arm only.
+  const visible = views.map(({ frustum }) =>
+    frameList
+      .filter((item) => {
+        assert.ok(
+          computeWorldBoundingSphere(item.geometry, item.worldMatrix, sphere),
+        );
+        return frustum.intersectsSphere(sphere.center, sphere.radius);
+      })
+      .map((item) => item.worldMatrix),
   );
-  const derivedNoCull = measure(
-    () => {
-      keepAlive(deriveFrame(scene, frameList, views, viewLists, false));
-    },
-    { warmupIterations: WARMUP_FRAMES, measuredIterations: MEASURED_FRAMES },
+  function verify(lists, culled) {
+    for (let i = 0; i < viewCount; i++) {
+      const wanted = culled ? visible[i] : expected;
+      const observed = lists[i];
+      assert.equal(observed.length, wanted.length);
+      for (let j = 0; j < wanted.length; j++)
+        if (observed[j].worldMatrix !== wanted[j])
+          throw new Error("visible list membership or order changed");
+    }
+  }
+  const options = {
+    warmupIterations: WARMUP_FRAMES,
+    measuredIterations: MEASURED_FRAMES,
+  };
+  const derived = checkedPass(
+    () => keepAlive(deriveFrame(scene, frameList, views, viewLists, true)),
+    options,
+    () => verify(viewLists, true),
   );
-  const rebuilt = measure(
-    () => {
-      keepAlive(rebuildFrame(scene, views, rebuildLists));
-    },
-    { warmupIterations: WARMUP_FRAMES, measuredIterations: MEASURED_FRAMES },
+  const derivedNoCull = checkedPass(
+    () => keepAlive(deriveFrame(scene, frameList, views, viewLists, false)),
+    options,
+    () => verify(viewLists, false),
   );
+  const rebuilt = checkedPass(
+    () => keepAlive(rebuildFrame(scene, views, rebuildLists)),
+    options,
+    () => verify(rebuildLists, false),
+  );
+  let survivors = 0;
+  const predicate = checkedPass(
+    () => {
+      survivors = 0;
+      for (const { frustum } of views)
+        for (const item of frameList) {
+          if (
+            !computeWorldBoundingSphere(
+              item.geometry,
+              item.worldMatrix,
+              sphere,
+            ) ||
+            frustum.intersectsSphere(sphere.center, sphere.radius)
+          )
+            survivors++;
+        }
+      keepAlive(survivors);
+    },
+    options,
+    () => assert.equal(survivors, drawnCulled),
+  );
+  const predicateMedian = summarize(predicate.measured).medianMs;
 
   const derivedSummary = summarize(derived.measured);
   const noCullSummary = summarize(derivedNoCull.measured);
@@ -233,17 +282,13 @@ function runScenario(count, viewCount) {
     deriveP95MsPerFrame: round(derivedSummary.p95Ms, MS_DIGITS),
     deriveNoCullMedianMsPerFrame: round(noCullSummary.medianMs, MS_DIGITS),
     rebuildMedianMsPerFrame: round(rebuiltSummary.medianMs, MS_DIGITS),
-    cullMedianMsPerFrame: round(
-      derivedSummary.medianMs - noCullSummary.medianMs,
-      MS_DIGITS,
-    ),
+    cullMedianMsPerFrame: round(predicateMedian, MS_DIGITS),
     rebuildOverDeriveNoCull: round(
       rebuiltSummary.medianMs / noCullSummary.medianMs,
       2,
     ),
     cullNanosecondsPerNodePerView: round(
-      ((derivedSummary.medianMs - noCullSummary.medianMs) * 1e6) /
-        (count * viewCount),
+      (predicateMedian * 1e6) / (count * viewCount),
       1,
     ),
     deriveInsideFrameBudgetAtP95: derivedSummary.p95Ms < FRAME_BUDGET_MS,
@@ -296,7 +341,7 @@ const record = {
   frameBudgetMs: round(FRAME_BUDGET_MS, 3),
   scenarios: rows,
   designNote:
-    "rebuildOverDeriveNoCull compares like with like: both arms produce the same layer-filtered per-view lists, one by traversing per view and one by deriving. cullMedianMsPerFrame is the frustum test alone (derived-with-cull minus derived-without) and is NOT part of that comparison, because the rejected alternative would have paid it too.",
+    "rebuildOverDeriveNoCull compares like with like: both arms produce the same layer-filtered per-view lists, one by traversing per view and one by deriving. cullMedianMsPerFrame is a directly timed pass over the same prepared items (world sphere calculation and frustum test, excluding list writes) and is NOT part of that comparison, because the rejected alternative would have paid it too.",
   keepAliveTotal: round(keepAliveTotal(), 6),
   ...host,
   hostCaveat:
