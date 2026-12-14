@@ -38,26 +38,19 @@ Not a three.js replacement for photoreal rendering, not a Unity competitor, not 
 kernel (§5). Where an ecosystem is excellent (Rapier for solving, glTF for assets), fourJS
 adapts to it rather than reinventing (§37).
 
-## Migration story (to be proven)
+## Migration from Three.js
 
-three.js users should find the scene-graph idioms familiar (§7 transforms, §98 layering
-deliberately rhyme with what they know); the pitch is "keep your mental model, gain a
-clock, physics, and determinism." A `three.js → fourJS` guide with side-by-side snippets
-is part of the §93 documentation plan, and API-ergonomics review against this audience is a
-standing gate before 1.0.
+~~Write side-by-side migration examples.~~ The [migration guide](guides/from-three.md) compares a nested transform and world-space query. Review API ergonomics with Three.js users before 1.0.
 
 ## Demo-first principle
 
-Credibility for this bet is demonstrated, not specified: the §118 "One Scene, Everything
-Moves" demo is the forcing function, and a public interactive demo ships at the end of
-Phase 3a (see `docs/plans/IMPLEMENTATION_PLAN.md`) — before physics, before most of the
-spec is implemented — precisely to test whether the unified-scene pitch lands.
+The [§118 interactive demo](../examples/flagship/one-scene-everything-moves) combines scene objects, animation and physics. The [first animated scene](../examples/first-animated-scene) shows the smaller starting point.
 
 ## Open risks, stated plainly
 
 - **Scope**: the spec promises more than any small team ships; the MVP tiers (§56, §120)
   and phase gates exist to force cuts early. Kill criteria beat zombie scope.
-- **Naming**: npm `four` is occupied (§98 publish-names note); resolved before release 0.1.
+- ~~Resolve npm naming~~. The umbrella shipped as `@danielsimonjr/fourjs` in 0.1.0.
 - **Incumbent gravity**: three.js's ecosystem is enormous; fourJS wins only where
   integration pain (determinism, mixed 2D/3D, physics-animation blending) dominates
   ecosystem breadth.

@@ -1,4 +1,4 @@
-# Specification Review — Proposed Improvements
+# ~~Specification Review — Proposed Improvements~~
 
 A technical review of [`SPECIFICATION.md`](SPECIFICATION.md) (parts I–XIII, §1–120), proposing
 improvements as numbered items **R-1 … R-35**. Each item cites the sections involved, states
@@ -8,9 +8,11 @@ the problem, and proposes a concrete resolution.
 > specification **revision 1.1** — see the Amendments table at the top of `SPECIFICATION.md`.
 > New material uses lettered sections (6a, 6b, 7a, 7b, 60a) and Appendices A–B so §1–120
 > numbering is unchanged. R-25's payload budget (≤ 150 kB gzip, §86) was initially set
-> provisionally and **confirmed by the owner 2026-07-29** (revision 1.2). One remaining
-> caveat: R-32's shall/should audit was applied only where revised text was already being
-> touched.
+> provisionally and **confirmed by the owner 2026-07-29** (revision 1.2). The follow-up below completes the terminology review.
+
+## R-32 follow-up, 2026-12-14
+
+The [working specification](SPECIFICATION.md) defines conformance after §5. In Parts I–VI, “must” and “shall” express requirements. “Should” and “recommended” cover implementation choices such as component design, solver behavior, replay contents, unit defaults and camera motion. The description of how animation “should move” in §3 is explanatory. For the §20 example in R-32, the recommendation describes the public API, while §37 and §102 define the adapter contract. Keep their existing strengths. Changing a recommendation into a requirement would need an owner amendment. The proposals below are archived in place to preserve their links.
 
 Citation convention: plain "§N" means `SPECIFICATION.md` numbering.
 

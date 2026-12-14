@@ -26,20 +26,9 @@ instances by `tools/generate-compatibility.mjs` and verified by its `--check`
 mode. A hand-maintained copy of a declaration that already exists is exactly
 how a compatibility table goes quietly wrong.
 
-Nothing is published to npm yet: all 24 workspace packages sit at version
-`0.0.0`. §90's semantic-versioning contract (section 6) therefore governs
-releases that have not happened; the format and API versions in sections 3–4
-exist today and are the ones a document on disk has to match.
+[Release 0.1.0](https://github.com/danielsimonjr/fourJS/releases/tag/v0.1.0) shipped 24 packages on 2026-09-13. Workspace membership can change between releases. Check the installed package version separately from the file formats in section 4.
 
-**Decision 2026-09-06 — publish the reserved stubs as real 0.x packages.** The
-two reserved directories (`physics-box2d`, `physics-soft`) already existed, built, and exported `PACKAGE_NAME` (`physics-soft` has since shipped, 2026-11-04); the umbrella
-depends on them and re-exports each as a subpath, so Changesets cannot
-`ignore` them without also skipping `four` (see `.changeset/README.md`).
-Dropping the subpaths would break §98; optional peers would push the
-resolution problem onto every consumer. A stub that says "reserved; not
-implemented" in its README is the honest 0.x package. `NPM_TOKEN` remains an
-owner secret and is not in this repository. GitHub Pages is already the
-docs-workflow deploy target (`.github/workflows/docs.yml`).
+**Decision of 2026-09-06.** The umbrella re-exports solver packages as subpaths, so the release includes them even when a package is reserved. Both [Box2D](../packages/physics-box2d/README.md) and [soft bodies](../packages/physics-soft/README.md) now have implementations.
 
 **TypeScript 7 is the ROOT compiler, and the root now has only one** (2026-09-08).
 This paragraph twice said something weaker and both readings were wrong: first _"do
@@ -121,28 +110,14 @@ What an application needs at runtime:
   `module: "NodeNext"`; every package declares `"type": "module"` and an
   `exports` map with an `import` condition and **no `require` condition**.
   There is no CommonJS entry point and no bundled UMD build.
-- **WebGL 2 or WebGPU**, for anything that draws (section 2; WebGL 2 is the
-  §120 MVP tier, WebGPU an explicit opt-in). Headless _simulation_ needs no
-  GPU at all — run the scene, motion and physics with `NullRenderer` or with
-  no renderer (§62, §104).
-- **WebAssembly**, for physics. Both Rapier adapters load a
-  `@dimforge/rapier{2,3}d-compat` wasm image (base64-embedded, so no separate
-  fetch and no MIME configuration).
-- **No cross-origin isolation.** Everything shipped runs in §88's main-thread
-  mode, so `SharedArrayBuffer` is not required and COOP/COEP headers are not
-  needed. See `docs/guides/workers-and-cross-origin-isolation.md` for what
-  changes if split-simulation mode lands.
-- **Bun 1.4.2** (`packageManager` pins `bun@1.4.2`) to build from source,
-  which is the only way to consume the packages until first publish.
+- **Rendering** requires a backend that supports the scene features in use. WebGL 2 and WebGPU handle GPU rendering. Canvas 2D and SVG support the subsets in section 2. Headless simulation can use `NullRenderer` or omit rendering.
+- **WebAssembly** is required by the Rapier adapters. The Box2D adapter uses TypeScript.
+- **Cross-origin isolation** is required for shared memory in browsers. Main-thread and transferable-buffer paths can run without it. See [workers and isolation](guides/workers-and-cross-origin-isolation.md).
+- **Bun 1.4.2** is pinned for building the workspace from source.
 
 ## 2. Render backends and capability tiers (§62)
 
-§62 lists five backends. Two ship, one headless tier ships, and two are
-reserved package directories — `RendererBackend` names all five so that the
-interface does not change when a backend lands. (This section said "one ships
-… and three are reserved" until 2026-08-29, and its feature rows below were
-stale from as early as 2026-08-08; each corrected row keeps its old wording
-with the date it stopped being true.)
+All five §62 backends ship. Register the backends the application can use.
 
 | §62 backend | `RendererBackend` | Package                 | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | ----------- | ----------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -388,19 +363,7 @@ its source in `packages/physics-rapier/src`):
   exposes no joint reaction, so `reportsJointReactions` is `false` and
   `PhysicsWorld.addJoint` **refuses** a joint carrying `breakForce` or
   `breakTorque` rather than accepting a threshold that could never fire.
-- **A motor's `maxTorque` / `maxForce` is a force-based gain, not §28's hard
-  ceiling.** Documented **now**, not when Box2D lands: Rapier 0.20.0 exposes
-  no JS-reachable motor-force cap, so both adapters supply the value as a
-  `ForceBased` gain — effort ≈ `maxEffort · (target − current)` — which is
-  monotone in strength but does not clamp. `PhysicsCapabilities` has no field
-  for that distinction, so the Rapier column lives here until a capping
-  adapter arrives and earns its own column:
-
-  | Adapter            | `maxTorque` / `maxForce`                                       |
-  | ------------------ | -------------------------------------------------------------- |
-  | `rapier2d`         | force-based gain                                               |
-  | `rapier3d`         | force-based gain                                               |
-  | `box2d` (reserved) | — (capping adapter; column when `@fourjs/physics-box2d` ships) |
+- **Motor effort depends on the adapter.** Rapier 0.20.0 uses `maxTorque` or `maxForce` as a force-based gain. Box2D [sets the joint motor limit](../packages/physics-box2d/src/box2d-adapter.ts) and clamps the accumulated impulse to the maximum effort multiplied by the time step.
 
 - **`inheritVelocityFrom` is nearly a no-op on both Rapier adapters.** Rapier
   derives kinematic velocity itself from the pose it is given, so seeding
@@ -475,11 +438,8 @@ Notes per row:
   are implemented in `migration.ts` and waiting for a first bump. A document
   declaring any other version is refused by `validateSceneDocument` and has to
   go through `runSceneMigrations` first.
-- **Scene documents carry `Node`'s own fields only.** No camera FOV, no
-  geometry reference, no sprite texture key, no light colour, no widget box:
-  round-tripping a subclass needs an application-supplied `nodeFactory`
-  (gap A-16). This is a compatibility fact, not a defect of the format
-  version.
+- **Scene subclass state depends on registration.** Use [`registerSceneNodeTypes`](../packages/fourjs/src/scene-serializers.ts) to save and restore supported cameras, widgets, renderables and components. Provide resource bindings for external assets. The [round-trip tests](../packages/fourjs/tests/scene-serializers.test.ts) show which fields survive JSON encoding.
+
 - **The Rapier snapshot envelope is adapter-private.** Its version is not
   exported, so it is not a generated row; both adapters are at `2`
   (raised from `1` in WP-6.2, when the metadata grew a joints table), and
@@ -546,12 +506,7 @@ shapes behind the tokens.
 | minor | backward-compatible feature  |
 | major | breaking API change          |
 
-All 24 workspace packages are at `0.0.0` and none is published. §98 fixes the
-publish naming: the umbrella package publishes as `@danielsimonjr/fourjs` and
-the sub-packages as `@danielsimonjr/fourjs-<name>`, while the workspace names
-stay `four` and `@fourjs/*`. Changesets is the configured release tool (§91);
-`docs/GAP ANALYSIS v0.md` A-25 records that the release machinery around it
-does not exist yet.
+The [publish mapping](../tools/apply-publish-names.mjs) stages the workspace umbrella `fourJS` as `@danielsimonjr/fourjs` and `@fourjs/<name>` as `@danielsimonjr/fourjs-<name>`. The [release workflow](../.github/workflows/release.yml) uses Changesets for versioning. ~~A-25 release machinery~~ shipped with the first release.
 
 Two things are deliberately _not_ governed by these numbers: the format
 versions of section 4 (§80 makes them independent) and a solver adapter's
