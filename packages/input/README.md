@@ -17,9 +17,11 @@ Implements §71 and the MVP subset of §72 in [`docs/SPECIFICATION.md`](../../do
 - **`KeyboardInput`** — the DOM key source over a `KeySurface` (`window`, `document`, or any duck-typed pair of listener methods), routing `keydown`/`keyup` to the node an injected `focusTarget()` resolver names. Focus itself belongs to `@fourjs/ui` (§75); this package never imports it.
 - **`DragManager`** — world-delta drag handoff to application callbacks. This package never writes transforms; the application performs the §42 authority handover itself.
 
-## Staged / not yet implemented
+## Host events and gestures
 
-- Wheel/trackpad, gamepad, and XR sources; the synthesized `double-click`, `pinch`, and `rotate` gestures; node-level `focus`/`blur` as _input_ events; `keypress` (deprecated in the DOM — see `key-events.ts`).
+Call `routeWheel(target, event)` for wheel or trackpad input and `routeDoubleClick(target, event)` for a native double click. The host picks the target. Pass a polled gamepad sample to `routeGamepad(focusedNode, pad)`. These events follow capture, target and bubble.
+
+Attach `bindGestures(node, width / height)` to a common ancestor to receive two-pointer `pinch` and `rotate` events. Call the returned cleanup function before changing the aspect ratio or removing the node. Focus and blur belong to the UI widgets. XR sources use the umbrella package's WebXR input adapter.
 
 Unit tests are colocated in `tests/` per §92.
 

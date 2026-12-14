@@ -383,6 +383,10 @@ export interface RendererOptions {
    * initialization over it.
    */
   antialias?: boolean;
+  /** Adapter preference when supported by the backend. */
+  powerPreference?: "low-power" | "high-performance";
+  /** Enable page compositing. Defaults to true on GPU backends. */
+  alpha?: boolean;
 
   /**
    * Request a **stencil buffer** on the drawing surface (§67, R-7); `false` by
