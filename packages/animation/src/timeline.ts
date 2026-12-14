@@ -25,7 +25,7 @@
  *
  * - **Values.** Every evaluation — an {@link Timeline.advance}, a
  *   {@link Timeline.seek}, a {@link Timeline.scrub} — positions *every* child at
- *   its mapped local time and lets the child write. Children whose window has
+ *   its mapped local time and lets the child write. Within a shared channel only the most recent segment writes. Children whose window has
  *   not started are written at their start pose, children whose window has ended
  *   at their end pose. Nothing integrates, so evaluating twice at the same time
  *   writes byte-identical values and scrubbing backwards is exactly as valid as
@@ -63,14 +63,20 @@
  *
  * ## Allocation (§7b)
  *
- * {@link Timeline.play} allocates (one sorted marker array). After that the
+ * {@link Timeline.play} allocates marker and property schedules. After that the
  * advance path allocates nothing: indexed loops, a binary search, and child
  * `seek` calls that are themselves allocation-free.
  */
 
-import { FourError } from "@fourjs/core";
+import { DEV_WARNING_PREFIX, FourError } from "@fourjs/core";
 
-import { requireNonNegativeSeconds } from "./tween.js";
+import {
+  claimProperty,
+  playSequence,
+  Tween,
+  type TweenEntry,
+  requireNonNegativeSeconds,
+} from "./tween.js";
 
 /**
  * The cursor value that means "before the start of an iteration".
@@ -164,6 +170,76 @@ interface ChildEntry {
   readonly nested: Timeline | undefined;
 }
 
+/** A scheduled property. Each direct tween samples its own timing and easing. */
+interface Segment {
+  entry: TweenEntry;
+  start: number;
+  at: number;
+  end: number;
+  explicit: boolean;
+  from: number;
+  sampleAt: (entry: TweenEntry, time: number) => unknown;
+}
+
+/**
+ * Claim each resolved owner/key only once. A later external writer revokes
+ * all windows for that key. At an internal handoff, capture the pose of the
+ * preceding segment without writing temporary values to the live target.
+ */
+function prepareChannels(
+  children: readonly ChildEntry[],
+  clock: { time: number },
+): void {
+  const ordered: Segment[] = [];
+  for (const { child, at } of children) {
+    if (child instanceof Tween) {
+      child[playSequence]((entries, delay, from, sampleAt) => {
+        for (const entry of entries)
+          ordered.push({
+            entry,
+            at,
+            start: at + delay,
+            end: at + child.totalDuration,
+            explicit: from.has(entry.path),
+            from: -Infinity,
+            sampleAt,
+          });
+      });
+    } else child.play();
+  }
+  // Stable sort gives the last placement precedence on equal starts.
+  ordered.sort((a, b) => a.start - b.start);
+  const slots = new WeakMap<object, Map<string, Segment>>();
+  for (const segment of ordered) {
+    const { entry, start } = segment;
+    const { owner, key } = entry.binding;
+    let channels = slots.get(owner);
+    if (!channels) {
+      channels = new Map();
+      slots.set(owner, channels);
+    }
+    const prior = channels.get(key);
+    if (prior) {
+      const lower = prior.from;
+      prior.entry.active = () => clock.time >= lower && clock.time < start;
+      segment.from = start;
+      entry.active = () => clock.time >= start;
+      entry.claim = prior.entry.claim;
+      if (start < prior.end)
+        console.warn(
+          `${DEV_WARNING_PREFIX} Two animation writers target the property "${entry.path}" in overlapping timeline windows. The last-started tween wins (§16).`,
+        );
+      if (!segment.explicit)
+        entry.start = entry.adapter.clone(
+          prior.sampleAt(prior.entry, start - prior.at),
+        );
+    } else {
+      claimProperty(owner, key, entry.path, entry.claim);
+    }
+    channels.set(key, segment);
+  }
+}
+
 /** A marker placed on the axis. */
 interface MarkerEntry {
   /** Time on the local axis, in seconds. */
@@ -219,6 +295,7 @@ function invalidTimeline(
 export class Timeline {
   /** Children in `at()` insertion order (§33). */
   readonly #children: ChildEntry[] = [];
+  readonly #clock = { time: 0 };
 
   /** Markers in `at()` insertion order; the firing order is {@link #ordered}. */
   readonly #markers: MarkerEntry[] = [];
@@ -524,8 +601,7 @@ export class Timeline {
 
   /**
    * Starts playback at local time 0: freezes the duration, sorts the markers,
-   * plays every child in `at()` insertion order (which is where §16's property
-   * claims and their conflict warnings happen), and writes the pose at time 0.
+   * prepares direct tween channels by start time and writes the pose at time 0.
    *
    * No marker fires here, not even one at time 0 — the cursor starts below zero
    * and the first {@link Timeline.advance} crosses it. `advance(0)` is enough.
@@ -546,9 +622,7 @@ export class Timeline {
     this.#cursor = CURSOR_BEFORE_START;
     this.#finished = false;
     this.#state = "running";
-    for (let index = 0; index < this.#children.length; index += 1) {
-      this.#children[index].child.play();
-    }
+    prepareChannels(this.#children, this.#clock);
     this.#applyChildren(0, "silent");
     return this;
   }
@@ -848,9 +922,8 @@ export class Timeline {
   }
 
   /**
-   * Writes every child's pose for `local`, in insertion order (§33) — so two
-   * children on one property resolve last-placed-wins, the same rule §16 gives
-   * two tweens on one property.
+   * Writes every child pose in insertion order. Direct tweens select one
+   * writer per property from their compiled windows at this local time.
    *
    * Children outside their window get a boundary pose and, unless the caller is
    * only posing, have their markers re-armed: a child that has not started must
@@ -858,6 +931,7 @@ export class Timeline {
    * child rewound past by a backward seek must be able to fire again.
    */
   #applyChildren(local: number, mode: MarkerMode): void {
+    this.#clock.time = local;
     const children = this.#children;
     for (let index = 0; index < children.length; index += 1) {
       const entry = children[index];
