@@ -217,6 +217,13 @@ export interface RendererCapabilities {
 
   /** §62 "multisampling": whether the backend can allocate a multisampled surface. */
   readonly multisampling?: boolean;
+
+  /**
+   * Effective multisample antialiasing on the presentation canvas (§45).
+   * Independent of offscreen multisampling. Undefined if unavailable or
+   * the host cannot report the effective setting.
+   */
+  readonly canvasAntialias?: boolean;
   /** Maximum offscreen raster sample count; individual attachment formats can support fewer. */
   readonly maxSamples?: number;
 

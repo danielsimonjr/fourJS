@@ -1561,6 +1561,48 @@ describe("WebgpuRenderer.resize", () => {
 });
 
 describe("WebgpuRenderer device loss (§61)", () => {
+  it("keeps a host-sized viewport across loss without claiming canvas MSAA", async () => {
+    const gpu = createRecordingGpu();
+    gpu.canvas.width = 800;
+    gpu.canvas.height = 600;
+    const renderer = new WebgpuRenderer();
+    await withHostGpu(gpu.gpu, () =>
+      renderer.initialize({ canvas: gpu.canvas, antialias: true }),
+    );
+    for (const active of [gpu, createRecordingGpu()]) {
+      if (active !== gpu) {
+        gpu.loseDevice();
+        await Promise.resolve();
+        await withHostGpu(active.gpu, () => renderer.restoreDevice());
+      }
+      expect(renderer.capabilities.multisampling).toBe(true);
+      expect(renderer.capabilities.canvasAntialias).toBe(false);
+      expect([gpu.canvas.width, gpu.canvas.height]).toEqual([800, 600]);
+      renderer.render(createRoot(), [createView()]);
+      expect(active.callsOf("pass.setViewport")[0]?.args.slice(0, 4)).toEqual([
+        0, 0, 800, 600,
+      ]);
+    }
+    renderer.dispose();
+  });
+
+  it("honors logical dimensions supplied before initialization and during loss", async () => {
+    const gpu = createRecordingGpu();
+    const renderer = new WebgpuRenderer();
+    renderer.resize(120, 100, 2);
+    await withHostGpu(gpu.gpu, () =>
+      renderer.initialize({ canvas: gpu.canvas }),
+    );
+    expect([gpu.canvas.width, gpu.canvas.height]).toEqual([240, 200]);
+    gpu.loseDevice();
+    await Promise.resolve();
+    renderer.resize(150, 120, 1.5);
+    expect([gpu.canvas.width, gpu.canvas.height]).toEqual([240, 200]);
+    await withHostGpu(createRecordingGpu().gpu, () => renderer.restoreDevice());
+    expect([gpu.canvas.width, gpu.canvas.height]).toEqual([225, 180]);
+    renderer.dispose();
+  });
+
   it("retains the requested adapter preference and alpha mode during recovery", async () => {
     const gpu = createRecordingGpu();
     const renderer = new WebgpuRenderer();

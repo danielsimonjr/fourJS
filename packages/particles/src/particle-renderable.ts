@@ -176,13 +176,9 @@ export class ParticleRenderable extends Node {
   renderLayer = 0;
 
   /**
-   * Explicit ordering within a layer (§66 sort key 5). Lower draws first; ties
-   * keep scene-graph order.
-   *
-   * Particles are blended, and §66's transparency sorting (key 2) is deferred
-   * with the material state that would drive it, so this — and sibling order —
-   * is the control an author has over what draws on top of what. The same
-   * documented limitation the sprite tier carries.
+   * Explicit ordering (§66 sort key 5). Particles are blended. The view
+   * list sorts whole systems, not their individual instances. For systems
+   * with equal preceding keys lower orders draw first, then scene order.
    */
   renderOrder = 0;
 
@@ -390,10 +386,10 @@ export class ParticleRenderable extends Node {
    * not know about.
    *
    * Computed **on demand, from the current pool** — a second `O(count)` pass,
-   * not a by-product of the repack. Nothing calls it per frame yet (§64's
-   * culling stage is not implemented), and pinning the bounds to the last
-   * repack would make them silently stale for a caller that stepped the
-   * simulation since. Allocates nothing.
+   * not a by-product of the repack. The §64 per-view culling pass
+   * can only reject a draw with known bounds. A caller that steps the
+   * simulation after repacking needs current CPU positions. GPU positions
+   * still require a separate device-side reduction. Allocates nothing.
    */
   computeBounds(outMin: Vector3, outMax: Vector3): boolean {
     if (this.emitter.simulationMode === "gpu") {
