@@ -8,14 +8,14 @@ model; this guide adds the control loop.
 
 ## The parts and where they come from
 
-| dashboard part   | engine feature                                                 |
-| ---------------- | -------------------------------------------------------------- |
-| actuator         | §28 joint motors (`HingeJoint.setMotor`, rad/s)                |
-| controller       | `PIDController` (`four/motion`), run per fixed step            |
-| smooth setpoints | `SpringDamper` (`four/motion`) — exact, unconditionally stable |
-| limit switches   | position sampling per frame (see `examples/mechanism` for why) |
-| live readouts    | body/joint state mirrored onto DOM `data-*` attributes         |
-| pause / replay   | §34 recording — see [the digital twin](digital-twin.md)        |
+| dashboard part   | engine feature                                                   |
+| ---------------- | ---------------------------------------------------------------- |
+| actuator         | §28 joint motors (`HingeJoint.setMotor`, rad/s)                  |
+| controller       | `PIDController` (`fourJS/motion`), run per fixed step            |
+| smooth setpoints | `SpringDamper` (`fourJS/motion`) — exact, unconditionally stable |
+| limit switches   | position sampling per frame (see `examples/mechanism` for why)   |
+| live readouts    | body/joint state mirrored onto DOM `data-*` attributes           |
+| pause / replay   | §34 recording — see [the digital twin](digital-twin.md)          |
 
 ## PID speed and position control
 
@@ -96,24 +96,43 @@ function syncDashboard(): void {
 }
 ```
 
-For waveform charts (§119 names them), keep a ring buffer of samples in the
-`fixedUpdate` listener and draw it however you like — a DOM canvas beside the
-scene, or quads in the scene itself. Honest state: no chart widget ships;
-`@fourjs/ui` provides panels, labels, buttons, and layout (§73–§74), with
-visuals supplied by your `WidgetSkin` (see `examples/ui-demo`), so a chart is
-application code either way.
+## Waveforms and gauges
+
+Use `Chart` for equally spaced measurements. Append once per fixed step.
+The oldest sample leaves the ring when capacity is reached. A skin can
+draw the returned number of x,y pairs as a polyline, using the same
+buffer each time. Values outside the display range clip at the edge.
+Use `Gauge.angle` to rotate a needle in radians. The default sweep runs
+clockwise from π to zero. Both widgets pass pointers through by default.
+
+```ts
+import { Chart, Gauge } from "fourJS/ui";
+
+const speed = new Chart({ capacity: 120, width: 320, height: 80 });
+const dial = new Gauge({ min: -30, max: 30, width: 80, height: 80 });
+const points = new Float32Array(2 * 120);
+function recordSpeed(radiansPerSecond: number) {
+  speed.append(radiansPerSecond);
+  dial.value = radiansPerSecond;
+}
+function readDisplay() {
+  const count = speed.writePoints(points, -30, 30);
+  return { count, points, angle: dial.angle };
+}
+```
+
+Use `resolveUnitSystem` from `fourJS/core` to choose display units.
+Keep measured values in engine units and convert for the readout.
+[Widget tests](../../packages/ui/tests/dashboard.test.ts) ·
+[Unit conversion](units-and-numerical-stability.md)
 
 For physics instrumentation, `fourJS/diagnostics` provides `solverStatistics` and `solverJointStatistics` for body and joint counts and sleep states. Use `collectCentersOfMass(world.adapter, buffer)` and `collectJointAnchors(world, buffer)` for current solver geometry. Set `world.captureAppliedForces = true` before stepping and use `collectAppliedForces(world, buffer)` to draw that step’s submitted linear loads in newtons. [Physics overlay guide](../../packages/diagnostics/README.md#joint-anchors-and-applied-forces)
 
-## Honest state
+## Solver limits
 
-- Everything above ships and is what `examples/mechanism` + the Phase 8
-  integration suites exercise (the PID→`setMotor` hinge scenario is a tested
-  reference).
-- Not yet: §40's `UnitSystem` display record (convert at the edge — see
-  [units](units-and-numerical-stability.md)), §28 joint reaction readouts on
-  Rapier (no bindings), robotic joint-command conveniences (declined MAY,
-  Phase 8), charts/gauges as widgets.
+Check `reportsJointReactions` before requesting joint loads. The Rapier
+bindings do not expose these reactions. A motor command is a setpoint
+and cannot stand in for a measured torque.
 
 ## Cross-references
 

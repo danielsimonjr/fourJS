@@ -129,3 +129,5 @@ export {
   isUIWidget,
   registerAccessibilitySync,
 } from "./widget.js";
+export { Chart, type ChartOptions } from "./chart.js";
+export { Gauge, type GaugeOptions } from "./gauge.js";
