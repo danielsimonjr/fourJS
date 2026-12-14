@@ -108,6 +108,22 @@ export const VOLUME_ROWS = [
     scatteringNode: null,
     ramp: true,
   },
+  {
+    id: "shear-xz",
+    steps: 8,
+    tint: [1, 1, 1],
+    density: DENSITY,
+    lightIntensity: 50,
+    scatteringNode: null,
+  },
+  {
+    id: "nonuniform-scale",
+    steps: 8,
+    tint: [1, 1, 1],
+    density: DENSITY,
+    lightIntensity: 50,
+    scatteringNode: null,
+  },
 ];
 
 /**

@@ -88,11 +88,11 @@ it("packs emission-march parameters and rejects invalid steps, tints and scales"
     const view = camera.viewMatrix.clone();
     const matrixSnapshot = matrixWorld.clone();
     const values = scalarVolumeParameters(volume, camera);
-    expect(values.length).toBe(44);
+    expect(values.length).toBe(56);
     expect(values[19]).toBe(2);
     expect(values[32]).toBe(0);
     expect(values[33]).toBe(8);
-    expect(values[34]).toBeCloseTo(1 / 16, 12);
+    expect(values[44]).toBeCloseTo(1 / 16, 12);
     expect([...values.slice(36, 39)]).toEqual([1, 0, 0]);
     // The camera sits on the box's entry face: voxel-space position (7.5, 7.5, 15.5).
     expect(values[40]).toBeCloseTo(7.5, 6);
@@ -134,12 +134,20 @@ it("packs emission-march parameters and rejects invalid steps, tints and scales"
         camera,
       ),
     ).toThrow(/scattering tint/);
-    expect(() =>
-      scalarVolumeParameters(
-        { ...volume, matrixWorld: new Matrix4().makeScale(1, 2, 3) },
+    const scaled = new Matrix4().makeScale(1, 2, 3);
+    expect([
+      ...scalarVolumeParameters(
+        { ...volume, matrixWorld: scaled },
         camera,
-      ),
-    ).toThrow(/uniformly scaled/);
+      ).slice(44),
+    ]).toEqual([1, 0, 0, 0, 0, 2, 0, 0, 0, 0, 3, 0]);
+    for (const index of [3, 7, 11, 15]) {
+      const projective = scaled.clone();
+      projective.elements[index] = 0.125;
+      expect(() =>
+        scalarVolumeParameters({ ...volume, matrixWorld: projective }, camera),
+      ).toThrow(/affine/);
+    }
     const stretched = scalarVolumeParameters(
       {
         ...volume,
@@ -148,7 +156,7 @@ it("packs emission-march parameters and rejects invalid steps, tints and scales"
       },
       camera,
     );
-    expect(stretched[34]).toBe(1);
+    expect(stretched[44]).toBe(1);
     expect(stretched[36]).toBe(1);
     expect(stretched[40]).toBeCloseTo(-0.0625, 6);
     expect(stretched[41]).toBeCloseTo(-1.0625, 6);

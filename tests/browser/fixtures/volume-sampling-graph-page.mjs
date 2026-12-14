@@ -153,6 +153,18 @@ async function probe(gpu) {
       volume.steps = row.steps;
       volume.scattering = [...row.tint];
       volume.data = row.ramp ? ramped : row.density > 0 ? filled : empty;
+      // Anchor the entry-face centre at the camera in each coordinate system.
+      // The reference maps a centred unit cube, fourJS maps voxel centres.
+      const shear = row.id === "shear-xz" ? 0.25 : 0;
+      const depth = row.id === "nonuniform-scale" ? 1.5 : 1;
+      const affine = new Matrix4();
+      affine.elements[8] = shear;
+      affine.elements[10] = depth;
+      volume.matrixWorld = new Matrix4()
+        .makeTranslation(0.9375, 0.9375, 1.4375)
+        .multiply(affine)
+        .multiply(new Matrix4().makeTranslation(-0.9375, -0.9375, -1.4375))
+        .multiply(matrixWorld);
       pass.render(native, target, volume, camera);
       const pixels = new Float32Array(await native.readPixels(target));
 
@@ -174,6 +186,10 @@ async function probe(gpu) {
       light.decay = 0;
       const geometry = new T.BoxGeometry(1, 1, 1);
       const mesh = new T.Mesh(geometry, material);
+      mesh.matrixAutoUpdate = false;
+      mesh.matrix.makeTranslation(-0.5 * shear, 0, (1 - depth) / 2);
+      mesh.matrix.elements[8] = shear;
+      mesh.matrix.elements[10] = depth;
       scene.add(light, mesh);
       ref.setRenderTarget(rt);
       ref.render(scene, refCamera);

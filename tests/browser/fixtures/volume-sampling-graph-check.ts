@@ -179,19 +179,21 @@ export function registerVolumeSamplingGraphTest(): void {
     // --- every texel against the renderer-free oracle -------------------
     const expectedCenter = new Map<string, number[]>();
     for (const row of probe.rows) {
+      // At these pixels the largest lateral displacement is 0.1841 per
+      // world unit. Even with the 0.25 shear the ray reaches the far Z
+      // face (0.1841 + 0.25 < 0.5), so only the Z stretch changes length.
+      const depth = row.id === "nonuniform-scale" ? 1.5 : 1;
       expectedCenter.set(
         row.id,
         expectTexel(
           row,
           "center",
           row.center,
-          texelRayLength(CENTER_TEXEL[0], CENTER_TEXEL[1]),
+          depth * texelRayLength(CENTER_TEXEL[0], CENTER_TEXEL[1]),
         ),
       );
-      const offLength = texelRayLength(
-        OFF_AXIS_TEXELS[0][0],
-        OFF_AXIS_TEXELS[0][1],
-      );
+      const offLength =
+        depth * texelRayLength(OFF_AXIS_TEXELS[0][0], OFF_AXIS_TEXELS[0][1]);
       expectTexel(row, "offA", row.offA, offLength);
       expectTexel(row, "offB", row.offB, offLength);
       // The off-axis pair is symmetric about the center, so a flipped readback

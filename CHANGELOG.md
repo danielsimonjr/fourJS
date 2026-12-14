@@ -8,6 +8,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-14 — Affine volume emission (#1508)
+
+- WebGL2 and WebGPU now measure each emission step in world space under
+  shear and non-uniform scale. The packed parameter block grows from 11
+  to 14 vec4s for the three voxel-to-world basis columns.
+
 ### 2026-12-09 — #1411c rich spans implementation plan
 
 - Plan only (no layout code): `docs/plans/1411c-rich-spans-plan.md`. Defines

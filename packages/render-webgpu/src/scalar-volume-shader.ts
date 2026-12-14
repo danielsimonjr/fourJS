@@ -1,5 +1,5 @@
 /** Bounded scalar raymarch with four subvoxel refinements per candidate, plus an emission–absorption march. */
-export const scalarVolumeWgsl = `@group(0) @binding(0) var<uniform> p:array<vec4f,11>;
+export const scalarVolumeWgsl = `@group(0) @binding(0) var<uniform> p:array<vec4f,14>;
 @group(0) @binding(1) var scalarData:texture_3d<f32>;
 @group(0) @binding(2) var scalarSampler:sampler;
 @group(0) @binding(3) var colorMap:texture_2d<f32>;
@@ -30,10 +30,9 @@ fn march(uv:vec2f,depth:ptr<function,f32>)->vec4f {
   // Emission-absorption march over the camera-to-exit ray, matching r187's VolumetricLightingModel:
   // each sample's tinted density attenuates the accumulated radiance and adds emission per unit length.
   let count=i32(p[8].y);
-  let back=dot(origin-p[10].xyz,dir);
-  let delta=(exitAt-entry+back)/f32(count);
-  let worldStep=delta*p[8].z;
-  let texel=dir*(delta/size);
+  let voxelStep=(exitPoint.xyz-p[10].xyz)/f32(count);
+  let worldStep=length(mat3x3f(p[11].xyz,p[12].xyz,p[13].xyz)*voxelStep);
+  let texel=voxelStep/size;
   var walk=(origin+dir*exitAt)/size;
   var outgoing=vec3f(0.0);
   for(var j=0;j<887;j++){
