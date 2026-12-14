@@ -1,3 +1,4 @@
+import { WireframeGeometry2 } from "three/addons/lines/WireframeGeometry2.js";
 import {
   BufferGeometry as ThreeGeometry,
   BufferAttribute as ThreeAttribute,
@@ -60,6 +61,18 @@ it.each([true, false])(
       new ThreeWireframe(upstream).getAttribute("position").array,
     );
     expect(result.vertexCount).toBe(indexed ? 12 : 18);
+    const lines = new WireframeGeometry2(upstream);
+    for (const [index, key] of ["instanceStart", "instanceEnd"].entries()) {
+      const endpoint = lines.getAttribute(key);
+      expect(endpoint.count).toBe(result.vertexCount / 2);
+      for (let i = 0; i < endpoint.count; i++) {
+        const offset = 6 * i + 3 * index;
+        expect([endpoint.getX(i), endpoint.getY(i), endpoint.getZ(i)]).toEqual(
+          Array.from(result.positions.slice(offset, offset + 3)),
+        );
+      }
+    }
+    lines.dispose();
   },
 );
 
