@@ -9,13 +9,7 @@ import {
 } from "@fourjs/input";
 import { Matrix4, Ray, Vector2, Vector3 } from "@fourjs/math";
 import type { Material } from "@fourjs/materials";
-import {
-  BatchedMesh,
-  CameraFacingSprite,
-  Mesh,
-  Renderable,
-  Sprite,
-} from "@fourjs/render";
+import { BatchedMesh, Mesh, Renderable, Sprite } from "@fourjs/render";
 import {
   resolveWorldTransform,
   LOD,
@@ -148,10 +142,13 @@ export class SceneRaycaster {
   #intersect(node: Node, ray: Ray, out: SceneRayHit[]): void {
     if (!(node instanceof Renderable)) return;
     let world = resolveWorldTransform(node);
-    if (node instanceof CameraFacingSprite) {
+    const facing = node as Node & {
+      worldMatrixForView?(camera: Node, world: Matrix4): Matrix4;
+    };
+    if (facing.worldMatrixForView) {
       if (!this.camera)
-        throw new Error("Camera-facing sprite raycasting requires a camera.");
-      world = node.worldMatrixForView(this.camera, world);
+        throw new Error("Billboard raycasting requires a camera.");
+      world = facing.worldMatrixForView(this.camera, world);
     }
     const mat = node.material as Material | readonly Material[];
     if (node instanceof BatchedMesh) {

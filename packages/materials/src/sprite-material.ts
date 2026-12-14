@@ -4,11 +4,7 @@
  * §55 requires sprites to carry a texture plus "tint and opacity", and §57
  * lists `SpriteMaterial` as a member of the `Material` family. This packet
  * implements the MVP-tier member: the texture that is sampled, and a straight
- * (non-premultiplied) RGBA tint the sample is multiplied by. Everything else
- * §55 asks for — frame regions and atlases, nine-slice, billboarding,
- * per-instance data, alpha masks, sprite animation clips — belongs to the
- * packets that can draw them, and is listed as deferred on {@link SpriteMaterial}
- * rather than sketched here.
+ * (non-premultiplied) RGBA tint the sample is multiplied by.
  *
  * As with `UnlitMaterial`, §57's abstract `Material` base was **not** introduced
  * by this packet: every field of it (`opacity`, `transparent`, `blendMode`,
@@ -125,13 +121,9 @@ function requireFinite(name: string, value: number): number {
  * straight, matching `UnlitMaterial.color` and `Viewport.clearColor`. The
  * premultiplied path arrives with §66's blend-mode state.
  *
- * ## Deferred from §55 (named, not dropped)
- *
- * `frame`/atlas regions, nine-slice scaling, billboarding modes, per-instance
- * data, alpha masks, normal-mapped sprites, and sprite animation clips. Each
- * needs either a second texture binding, a second uniform block, or a batching
- * path, and each belongs to the packet that adds it. `sizeMode` (`"pixels"` vs
- * `"world"`) lives on `Sprite`, not here, and is likewise world-only in the MVP.
+ * Sprite nodes own frame regions, sizing, nine-slice layout and billboard
+ * orientation. Alpha cutoff lives on this material. Normal-mapped sprites
+ * use StandardMaterial so lighting and tangent handling follow mesh rendering.
  *
  * ## Version, not events
  *

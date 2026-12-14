@@ -136,6 +136,43 @@ The sheet is metadata for one existing texture. `TextureAtlas` in
 [Atlas tests](../../packages/assets/tests/sprite-atlas.test.ts) ·
 [Clip playback and UV checks](../../packages/fourjs/tests/sprite-clip.test.ts)
 
+### Sprite sizing and labels
+
+Use `CameraFacingSprite` for a camera-facing impostor. The default orientation
+is spherical. Set `billboardMode: "cylindrical"` to keep the vertical axis
+upright. A plain `Sprite` retains its authored orientation.
+
+```ts
+import { CameraFacingSprite, NineSliceSprite } from "fourJS/render";
+
+const icon = new CameraFacingSprite(badge.material, {
+  sizeMode: "pixels",
+  width: 24,
+  height: 48,
+});
+const panel = new NineSliceSprite(badge.material, {
+  frame: { x: 0, y: 0, width: 6, height: 12 },
+  left: 1,
+  right: 1,
+  bottom: 2,
+  top: 2,
+});
+panel.resize(30, 20);
+```
+
+Pixel sizes refer to drawing-buffer pixels at the anchor before node scale,
+rotation and any foreshortening. Pass physical dimensions to custom view list
+builders. CPU picking uses the camera's last drawn size. When sharing one
+camera across differently sized views, call `icon.worldMatrixForView` with
+the selected size before a CPU query. Nine-slice borders use texels times
+`unitsPerTexel` in local units. The center must have a positive size.
+Dispose both nodes independently of the shared material and texture.
+
+For a lit world-space quad, pass a `StandardMaterial` with `map` and
+`normalMap` to `NormalMappedSprite`. For atlas text, pass
+`{ text: "Motor", space: "billboard" }` as the third argument of `Text`
+to face each view. Use a `ScreenCamera` for a flat overlay.
+
 ## From scene to draw calls (§64–§66)
 
 There is no retained display list to manage. Each frame the renderer walks

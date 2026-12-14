@@ -1,13 +1,7 @@
 /**
  * `Sprite` (§55) — a textured, tinted quad in the scene graph.
  *
- * §55's sprite tier is large: screen-space and world-space sizing, anchors and
- * pivots, atlases and frame regions, nine-slice scaling, tint and opacity,
- * billboarding, per-instance data, alpha masks, normal-mapped sprites, and
- * sprite animation clips. This packet implements the floor that §106a's
- * interaction demo and §56's MVP text tier both stand on — **a world-sized,
- * anchored, tinted textured quad** — and names the rest as deferred rather than
- * sketching it.
+ * This is the world-sized, anchored quad shared by the interaction demo and text.
  *
  * ## §55's `class Sprite extends Renderable`, as of 2026-08-06
  *
@@ -79,14 +73,10 @@
  * sprite). Many cells of one atlas still share one GPU texture and one
  * material; only the per-quad uv buffer differs.
  *
- * ## Deferred from §55 (named, not dropped)
- *
- * `sizeMode: "pixels" | "world"` — world only; pixel sizing needs the viewport's
- * drawing-buffer size inside the vertex stage, which is §61 state the render
- * item does not carry. CameraFacingSprite supplies billboard orientation and
- * optional depth-independent sizing separately for each camera.
- * Nine-slice, per-instance data, alpha masks, and normal-mapped sprites each
- * need either a second geometry path or a second texture binding.
+ * CameraFacingSprite adds pixel sizing and spherical or cylindrical billboards.
+ * NineSliceSprite stretches atlas borders independently. The normal-mapped
+ * extension uses a lit plane. Each Sprite has its own transform, frame and
+ * anchor, and its material controls the alpha cutoff.
  *
  * Named frame metadata lives in `SpriteAtlas` from `fourJS/assets`.
  * `createSpriteClip` from `fourJS/animation` turns a name sequence into a
@@ -483,8 +473,8 @@ export class Sprite extends Renderable<SpriteMaterial> implements Disposable {
   }
 
   /**
-   * Width of the quad in **world units** (§55's `sizeMode: "world"`; pixel
-   * sizing is deferred — see the module header). Assigning rebuilds the quad.
+   * Width of the quad in **world units** (§55's `sizeMode: "world"`; see
+   * CameraFacingSprite for pixel sizes). Assigning rebuilds the quad.
    */
   get width(): number {
     return this.#width;

@@ -989,3 +989,8 @@ export {
   type PmremFromSceneOptions,
   type PmremResult,
 } from "./shader-pmrem-tsl.js";
+export {
+  NineSliceSprite,
+  NormalMappedSprite,
+  type NineSliceOptions,
+} from "./sprite-extensions.js";
