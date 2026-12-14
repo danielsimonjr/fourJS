@@ -1,0 +1,24 @@
+{
+  "benchmark": "asset-loading",
+  "host": {
+    "hostNode": "v26.3.0",
+    "hostPlatform": "linux x64",
+    "hostCpuModel": "AMD EPYC 9V74 80-Core Processor",
+    "hostCpuCount": 5,
+    "hostTotalMemoryGb": 17.6
+  },
+  "recordedAt": "2026-12-14T18:44:17.810Z",
+  "_note": "Uncached in-memory JSON loads. Includes Response construction and decoding, excludes network, file I/O, validation and release.",
+  "bytesPerLoad": 124757,
+  "warmup": 5,
+  "timing": {
+    "samples": 30,
+    "meanMs": 7.703239899999926,
+    "medianMs": 2.7008129999999255,
+    "p95Ms": 38.12508200000002,
+    "p99Ms": 74.75312199999985,
+    "minMs": 0.7841430000000855,
+    "maxMs": 74.75312199999985
+  },
+  "bytesPerSecond": 16195393.317557355
+}

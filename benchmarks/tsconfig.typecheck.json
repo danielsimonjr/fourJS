@@ -10,5 +10,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["pick-latency.mjs", "harness.mjs"]
+  "include": ["asset-loading.mjs", "pick-latency.mjs", "harness.mjs"]
 }
