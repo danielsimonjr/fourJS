@@ -24,6 +24,7 @@ import {
   scaledLeftBearing,
 } from "./text-layout-support.js";
 import {
+  isBreakingSpace,
   canBreakAfter,
   canBreakBefore,
   wrapToWidth,
@@ -92,6 +93,7 @@ export function layoutShaped(
   let source = 0,
     baseline = 0,
     width = 0,
+    firstPitch = options.size,
     mixedSize = false;
   const paragraphBidi = options.paragraphBidi ?? paragraphBidiHook();
 
@@ -150,6 +152,7 @@ export function layoutShaped(
 
       i = end;
     }
+    if (!widths.length) firstPitch = pitch || options.size;
     widths.push(pen);
     width = Math.max(width, pen);
     if (pitch && pitch !== options.size) mixedSize = true;
@@ -175,6 +178,13 @@ export function layoutShaped(
             ? glyph?.fontId
             : undefined,
       );
+      // Space expansion affects advance and wrapping, independently of
+      // letter gaps. Non-breaking spaces retain their original break class.
+      const wordGap =
+        (isBreakingSpace(cp) || cp === 0xa0 || cp === 0x202f) &&
+        items.at(-1)?.glyph?.cluster !== cluster
+          ? (options.wordSpacing ?? 0)
+          : 0;
       items.push({
         entry,
         style,
@@ -182,9 +192,11 @@ export function layoutShaped(
         glyph,
         direction,
         trailingSpacing: style?.letterSpacing ?? spacing,
-        advance: identity
-          ? entry.advance * (size / atlas.lineHeight)
-          : (glyph!.advanceX * size) / 1000,
+        advance:
+          wordGap +
+          (identity
+            ? entry.advance * (size / atlas.lineHeight)
+            : (glyph!.advanceX * size) / 1000),
         breakAfter: canBreakAfter(cp),
         breakBefore: canBreakBefore(cp),
       });
@@ -281,10 +293,21 @@ export function layoutShaped(
     source += paragraph.length + 1;
   }
   applyAlignment(quads, starts, widths, width, options.align ?? "left");
+  const height = mixedSize ? -baseline : widths.length * options.size;
+  const anchor = options.verticalAlign;
+  if (anchor && anchor !== "baseline") {
+    const shift =
+      (anchor === "top" ? 0 : anchor === "center" ? height / 2 : height) -
+      atlas.ascent * (firstPitch / atlas.lineHeight);
+    for (const quad of quads) {
+      quad.y0 += shift;
+      quad.y1 += shift;
+    }
+  }
   return Object.freeze({
     quads: Object.freeze(quads.map((q) => Object.freeze(q))),
     width,
-    height: mixedSize ? -baseline : widths.length * options.size,
+    height,
     lineCount: widths.length,
   });
 }
