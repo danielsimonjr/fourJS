@@ -284,16 +284,14 @@ to use §40's unit-conversion helpers, and the first to take the _cheaper_ solve
 `new Rapier3dAdapter()` directly rather than §37's `"auto"` registry — which is one wasm
 image instead of two: 0.93 MB gzip against the §118 flagship's 1.54 MB.
 
-Three of §119's twelve features ship with a stated boundary rather than in full, each
-against a row of `docs/GAP ANALYSIS v1.md`: the **waveform charts** are a `"lines"`
-`BufferGeometry` with per-vertex colours because there is no `Path` or 2D shape node
-(`R-24`/`R-23`), so they have no stroke, width, axis or grid primitive; the **instrument
-column** draws through a second viewport under §47's `ScreenCamera` since 2026-08-21
-(`R-37` closed; the camera-parenting workaround is retired); and the **torque and mount-reaction glyphs** are drawn
-from the application's own model, because no `PhysicsSolverAdapter` here reports joint
-reactions (both Rapier adapters declare `reportsJointReactions: false`) — the example says
-so in its header rather than presenting an estimate as a measurement. The **motor model is
-procedural** because glTF is staged (**S-7**).
+**Current §119 implementation.** The procedural motor uses named geometry
+and materials. The example keeps four waveform traces in one line draw.
+Paths, chart widgets and glTF loading are available independently. The
+instrument column uses a second viewport with `ScreenCamera`. Torque and
+mount reactions are estimates from the motor model because Rapier does
+not publish joint reactions. Box2D exposes reactions for supported joints
+in 2D. See the [solver table](COMPATIBILITY.md) and the
+[motor tests](../tests/browser/motor-digital-twin.spec.ts).
 
 **What changed on 2026-09-06: the three remaining §93 names.** Each directory now has a
 `main.ts`, a Vite config and an `index.html`. They are **thin re-exports**, not
