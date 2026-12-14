@@ -1,4 +1,7 @@
-# R-1 — the WebGPU backend: tiered plan
+# ~~R-1 — the WebGPU backend: tiered plan~~
+
+> **Archived 2026-12-14.** WP-R1.1–R1.9 shipped. See the [backend](../../packages/render-webgpu/src/webgpu-renderer.ts) and [lighting tests](../../tests/integration/webgpu-lighting.test.ts).
+> The original instructions below are historical.
 
 **Status:** executed. WP-R1.1–R1.9 landed 2026-08-21…29;
 `@fourjs/render-webgpu` is a shipped backend. This file is the historical
