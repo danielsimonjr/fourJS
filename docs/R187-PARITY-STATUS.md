@@ -203,9 +203,9 @@ font fallback on the HarfBuzz shaping path (`fontIds`, cmap coverage, per-glyph
 landed in [#1541](https://github.com/danielsimonjr/fourJS/pull/1541).
 [Text on a path](../packages/text/tests/text-on-path.test.ts) landed in
 [#1545](https://github.com/danielsimonjr/fourJS/pull/1545). The [§120 audit](AUDIT-120.md)
-records both features and the remaining text layout limits.
+records both features and the [vertical alignment and word spacing tests](https://github.com/danielsimonjr/fourJS/pull/1581).
 
-**Specification and hardware evidence.** All 43 §120 MVP requirements ship. The audit identifies the items that ship at a narrower tier. Chromium ran these WebGL2 and WebGPU pixel comparisons with SwiftShader. The §86 frame-rate and scale targets still need measurements on qualifying physical hardware. Headset sessions, physical multitouch, raw pointer permissions and direct WebGPU worker presentation have their own evidence limits. The verified worker WebGPU path presents via readback on the tested software adapter. [Browser adapter settings](../playwright.config.ts) · [Specification §86](SPECIFICATION.md#86-performance-targets) · [§120 verdict](AUDIT-120.md#verdict) · [§86 measurements](../benchmarks/README.md) · [Control hardware cases](guides/three-control-behaviors.md) · [Worker presentation](#offscreen-evidence) · [Platform capabilities](COMPATIBILITY.md)
+**Specification and hardware evidence.** All 43 §120 MVP requirements ship. The audit links implementation and test evidence for each item. Chromium ran these WebGL2 and WebGPU pixel comparisons with SwiftShader. The §86 frame-rate and scale targets still need measurements on qualifying physical hardware. Headset sessions, physical multitouch, raw pointer permissions and direct WebGPU worker presentation have their own evidence limits. The verified worker WebGPU path presents via readback on the tested software adapter. [Browser adapter settings](../playwright.config.ts) · [Specification §86](SPECIFICATION.md#86-performance-targets) · [§120 verdict](AUDIT-120.md#verdict) · [§86 measurements](../benchmarks/README.md) · [Control hardware cases](guides/three-control-behaviors.md) · [Worker presentation](#offscreen-evidence) · [Platform capabilities](COMPATIBILITY.md)
 
 ### Physical device evidence
 
@@ -527,12 +527,14 @@ Helvetiker text fixtures compare groups and surfaces for default, beveled, path-
 
 The native contracts govern new parity work. Sections 54, 57–63 and 77–82 specify mesh, materials, typed graphs, backend capabilities, render targets/graph, textures, loading and GPU compute. Sections 85–86 and 96 require validation, measured performance and bounded handling of untrusted assets. Section 98 defines package boundaries. Serialized shader graphs must remain safe data. The trusted GLSL authoring tool compiles to graph JSON offline. Runtime graph loading continues to validate the closed IR. See the specification's documented capability tiers, the native solver table, and plugin-provided audio scope before treating a missing upstream class as a release requirement. [Working specification](SPECIFICATION.md) · [Compatibility tables](COMPATIBILITY.md) · [Browser evidence limits](../TODO.md#verification-scope)
 
-Candidate follow-ups ordered by dependency and testability:
+The December review covered four follow-ups. Each comparison applies to the operations and inputs in its linked tests.
 
-1. **TSL and compute.** Map control flow, functions, data access and storage operations to native graph and trusted compute facilities. Use the verified sorting workloads as end-to-end cases when extending workgroup operations.
-2. **Lighting.** Verify lighting addons beyond tested scenes. Voxelized surfaces now support renderer shadow-map injection and cached diffuse bounces.
-3. **Loaders and exporters.** Extend the existing per-format ledgers for external resources, bounds, materials, animation and round trips. The 73 loader and eight exporter modules span very different contracts.
-4. **Interactive tooling and content generation.** Direct WebGPU worker swap-chain presentation still needs device evidence beyond the pinned software adapter. For generators, pin random input and compare hierarchy, transforms and geometry before image-level comparisons.
+- [x] **TSL and compute.** [Map node and pipeline modules](https://github.com/danielsimonjr/fourJS/pull/1622) and [compare event callbacks](https://github.com/danielsimonjr/fourJS/pull/1612). The [compute comparisons](#tsl-and-webgpu) include sorting workloads.
+- [x] **Lighting.** [Check 51 lighting, shadow and helper modules](https://github.com/danielsimonjr/fourJS/pull/1621) and document the limits of the scene comparisons.
+- [x] **Loaders and exporters.** Record resource and format limits for [73 loader and eight exporter modules](https://github.com/danielsimonjr/fourJS/pull/1623). [Compare animated mesh round trips after cancellation](https://github.com/danielsimonjr/fourJS/pull/1617).
+- [x] **Content generation and worker behavior.** [Compare seeded geometry, hierarchy and transforms](#seeded-generator-comparisons) and document [worker presentation on software adapters](#offscreen-evidence).
+
+Direct WebGPU worker presentation on a physical device remains with the owner under [#1414](https://github.com/danielsimonjr/fourJS/issues/1414).
 
 ### Seeded generator comparisons
 
