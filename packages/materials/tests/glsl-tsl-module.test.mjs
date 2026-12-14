@@ -77,6 +77,11 @@ it("imports a reusable TSL factory with named bindings and prunes unused uniform
 
 it("applies the same syntax and expansion checks to both targets", () => {
   for (const src of [
+    "#version 300 es\nvec4 shade(vec2 p) { return vec4(p,0.,1.); }",
+    "vec4 shade(vec2 p) { return glslFn(p); }",
+    "vec4 shade(vec2 p) { return wgslFn(p); }",
+    "uniform samplerCube env; vec4 shade(vec2 p) { return texture(env, vec3(p,1.)); }",
+    "void shift(inout vec2 v){v+=vec2(1.);} vec4 shade(vec2 p){shift(p.xx); return vec4(p,0.,1.);}",
     "vec4 shade(vec2 p) { return vec4(unknown); }",
     "uniform float cap; vec4 shade(vec2 p) { float v = 0.; for(float i=0.;i<cap;i++){v+=i;} return vec4(v); }",
     "vec4 shade(vec2 p) { float v = 0.; for(int i=0;i<65;i++){v+=float(i);} return vec4(v); }",

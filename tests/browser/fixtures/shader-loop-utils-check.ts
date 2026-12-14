@@ -2,6 +2,8 @@ import { expect, test } from "@playwright/test";
 import { loadProbe } from "./cube-background-check.js";
 
 const BINDINGS = [
+  "addons/sepia",
+  "addons/bayerDither",
   "LoopNode",
   "RotateNode",
   "MaxMipLevelNode",
