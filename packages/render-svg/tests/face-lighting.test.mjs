@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import * as T from "three";
 import { SVGRenderer } from "three/addons/renderers/SVGRenderer.js";
-import { SvgRenderer } from "../src/index.js";
+import { SvgRenderer, projectScene } from "../src/index.js";
 import {
   FakeSurface,
   sceneOf,
@@ -188,4 +188,65 @@ it("shades each face orientation independently and selects lights per viewport l
     "rgb(0,0,0)",
   ]);
   expect(colors(3)).toEqual(Array(4).fill("rgb(0,0,0)"));
+});
+
+it("retains a mapped face's flat color and skips programmable draws without reusing its fill", async () => {
+  vi.stubGlobal("document", referenceDocument());
+  const oracle = new SVGRenderer();
+  oracle.setSize(100, 100);
+  oracle.overdraw = 0;
+  const surface = new FakeSurface();
+  const renderer = new SvgRenderer(surface);
+  await renderer.initialize();
+  const camera = new T.OrthographicCamera(-2, 2, 2, -2, 1, 10);
+  const view = views();
+  view[0].camera.projectionMatrix.elements.set(
+    camera.projectionMatrix.elements,
+  );
+  const positions = new Float32Array([-1, -1, -2, 1, -1, -2, 0, 1, -2]);
+  const uv = new Float32Array([0, 0, 1, 0, 0.5, 1]);
+  const geometry = new T.BufferGeometry()
+    .setAttribute("position", new T.BufferAttribute(positions, 3))
+    .setAttribute("uv", new T.BufferAttribute(uv, 2));
+  const pixels = new Uint8Array([0, 255, 0, 255]);
+  const material = new T.MeshBasicMaterial({
+    map: new T.DataTexture(pixels, 1, 1),
+    color: 0xff0000,
+  });
+  const reference = new T.Scene();
+  reference.add(new T.Mesh(geometry, material));
+  oracle.render(reference, camera);
+  expect(oracle.domElement.children[0].attrs.get("style")).toBe(
+    "fill:rgb(255,0,0);fill-opacity:1",
+  );
+  const g = new TestGeometry(positions);
+  g.uvs = uv;
+  const flat = triangle(
+    {
+      kind: "standard",
+      unlit: true,
+      baseColor: [1, 0, 0, 1],
+      map: { width: 1, height: 1, data: pixels },
+    },
+    g,
+  );
+  const programmable = triangle({ kind: "node" }, g);
+  const root = sceneOf(flat, programmable);
+  const projected = projectScene(root, view[0]);
+  expect(projected.elements).toHaveLength(1);
+  expect(projected.elements[0].uvs.map((v) => v.toArray())).toEqual([
+    [0, 0],
+    [1, 0],
+    [0.5, 1],
+  ]);
+  renderer.render(root, view);
+  expect(renderer.skippedItems).toBe(1);
+  expect(surface.children[1].children).toHaveLength(1);
+  expect(surface.children[1].children[0].attrs.get("fill")).toBe(
+    "rgb(255,0,0)",
+  );
+  flat.visible = false;
+  renderer.render(root, view);
+  expect(renderer.skippedItems).toBe(2);
+  expect(surface.children[1].children).toHaveLength(0);
 });
