@@ -29,21 +29,15 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run build
       - run: node --test tools/ci/benchmark-trends.test.mjs
-      - run: bun run bench
+      - run: FOURJS_BENCH_DIR="$RUNNER_TEMP/measurements" bun run bench
       - name: Compare with previous successful main run
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          previous=$(gh run list --workflow benchmark-trends.yml --branch main --event push --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
-          baseline="$RUNNER_TEMP/previous"
-          if [ -n "$previous" ] && gh run download "$previous" --name measurements --dir "$baseline"; then
-            echo "Baseline [run $previous]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$previous)" >> "$GITHUB_STEP_SUMMARY"
-            node tools/ci/benchmark-trends.mjs benchmarks/results "$baseline" >> "$GITHUB_STEP_SUMMARY"
-          else
-            node tools/ci/benchmark-trends.mjs benchmarks/results >> "$GITHUB_STEP_SUMMARY"
-          fi
+          node tools/ci/benchmark-trends.mjs "$RUNNER_TEMP/measurements" --history >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         with:
           name: measurements
-          path: benchmarks/results/*.json
+          path: ${{ runner.temp }}/measurements/*.json
+          if-no-files-found: error
           retention-days: 30
