@@ -55,7 +55,9 @@ export class DistanceJoint extends Projection {
     this.length = options.length;
   }
 
-  /** @internal */
+  /** Project position and radial velocity using inverse mass.
+   * @internal
+   */
   solve(
     access: SolverBodyAccess,
     ha: PhysicsBodyHandle,
@@ -127,7 +129,9 @@ export class GearJoint extends Projection {
         "GearJoint requires a finite nonzero ratio and positive finite inertias.",
       );
   }
-  /** @internal */
+  /** Read both twists immediately before the native step.
+   * @internal
+   */
   capture(
     access: SolverBodyAccess,
     ha: PhysicsBodyHandle,
@@ -136,7 +140,9 @@ export class GearJoint extends Projection {
     access.getBodyTransform(ha, this.a.p, this.a.q);
     access.getBodyTransform(hb, this.b.p, this.b.q);
   }
-  /** @internal */
+  /** Project relative angles and speeds using effective inertia.
+   * @internal
+   */
   solve(
     access: SolverBodyAccess,
     ha: PhysicsBodyHandle,
