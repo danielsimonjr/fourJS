@@ -59,3 +59,55 @@ it("refuses unknown formats before fetching and rolls back only batch acquisitio
     /registry/,
   );
 });
+
+it("refuses pre-aborted records before resolving loaders or touching the cache", async () => {
+  const { manager, fetch } = setup();
+  const cases: Record<string, string>[] = [
+    {},
+    { a: "bad.ext" },
+    { a: "a.txt" },
+  ];
+  for (const urls of cases) {
+    await expect(
+      manager.load(urls, { signal: AbortSignal.abort() }),
+    ).rejects.toMatchObject({ context: { reason: "aborted" } });
+  }
+  expect(fetch).not.toHaveBeenCalled();
+  manager.dispose();
+});
+
+it("releases fulfilled aliases on abort without cancelling another waiter", async () => {
+  const { manager, fetch } = setup();
+  await manager.load("cached.txt", textLoader);
+  let finish!: (value: Awaited<ReturnType<typeof fetch>>) => void;
+  const gate = new Promise<Awaited<ReturnType<typeof fetch>>>((resolve) => {
+    finish = resolve;
+  });
+  fetch.mockReturnValueOnce(gate);
+  const other = manager.load("pending.txt", textLoader);
+  const c = new AbortController();
+  const batch = manager.load(
+    { one: "cached.txt", two: "cached.txt", three: "pending.txt" },
+    { signal: c.signal },
+  );
+  await Promise.resolve();
+  c.abort();
+  await expect(batch).rejects.toMatchObject({ context: { reason: "aborted" } });
+  expect(manager.refCount("cached.txt", textLoader)).toBe(1);
+  expect(manager.refCount("pending.txt", textLoader)).toBe(1);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  finish(await setup().fetch());
+  await expect(other).resolves.toBe("sample");
+  manager.dispose();
+});
+
+it("handles abort between cache fulfillment and publishing the record", async () => {
+  const { manager } = setup();
+  await manager.load("a.txt", textLoader);
+  const c = new AbortController();
+  const batch = manager.load({ a: "a.txt" }, { signal: c.signal });
+  c.abort();
+  await expect(batch).rejects.toMatchObject({ context: { reason: "aborted" } });
+  expect(manager.refCount("a.txt", textLoader)).toBe(1);
+  manager.dispose();
+});
