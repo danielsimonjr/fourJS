@@ -6034,6 +6034,8 @@ and HarfBuzz paths; omitted/`Infinity` is bit-identical. `Text.wrapWidth` and
 
 - 2026-12-14 — #1411c (Part of #1411). Span boundaries use grapheme-aligned UTF-16 offsets. Bidi resolves the whole paragraph, with font cuts on the registered hook and fallback inside each slice. Custom hooks handle metric-only spans. Explicit direction bypasses UAX #9 and shapes independent slices. The bitmap and shaped paths share one pen to keep ui-demo within budget. Baseline shifts leave line pitch alone. Quad color is metadata and the Text node still uses a single tint.
 
+- 2026-12-14 — #1411d. `layoutTextOnPath` uses the cached arc-length samples of `Path` and keeps the flat layout's advances. Glyph origins past either endpoint are omitted, including on closed paths. Cell overhang may extend beyond an endpoint.
+
 **§96 JPEG.** `probeJpeg`/`probeWebp`/`probeImage` plus
 `createBoundedJpegDecoder` (pin `@jsquash/jpeg@1.6.0`, heap cap before init,
 same poison contract as PNG). No real jpeg wasm fixture in-tree; invalid-wasm
