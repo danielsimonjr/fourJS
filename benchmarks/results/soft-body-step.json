@@ -1,0 +1,36 @@
+{
+  "_note": "Recorded measurement, not a gate. Nothing in CI asserts on these timings; see benchmarks/README.md for how the numbers are to be read and why this host is not 'suitable hardware'.",
+  "hostNode": "v24.22.3",
+  "hostPlatform": "linux x64",
+  "hostCpuModel": "AMD EPYC 9V74 80-Core Processor",
+  "hostCpuCount": 5,
+  "hostTotalMemoryGb": 17.6,
+  "cloth": {
+    "kind": "cloth",
+    "rows": 25,
+    "columns": 40,
+    "width": 3.9,
+    "height": 2.4,
+    "pinned": [0, 39]
+  },
+  "fixedDeltaTime": 0.016666666666666666,
+  "warmupIterations": 30,
+  "measuredIterations": 120,
+  "warmup": {
+    "meanMsPerstep": 7.8691,
+    "medianMsPerstep": 1.631,
+    "p95MsPerstep": 30.9432,
+    "p99MsPerstep": 64.506,
+    "minMsPerstep": 0.9558,
+    "maxMsPerstep": 64.506
+  },
+  "measured": {
+    "meanMsPerstep": 9.1776,
+    "medianMsPerstep": 1.3949,
+    "p95MsPerstep": 22.8145,
+    "p99MsPerstep": 239.0466,
+    "minMsPerstep": 0.9087,
+    "maxMsPerstep": 305.1433
+  },
+  "checksum": 3480895620
+}

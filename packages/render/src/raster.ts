@@ -19,10 +19,8 @@ import type { RenderTarget } from "./render-target.js";
  * drawing API is RFC 0004's rejected alternative C — §50–§52 and §58
  * re-invented in raster form.
  *
- * Nor is this §62's Canvas 2D *backend* (`render-canvas`, an unchanged
- * reserved stub). A backend draws the scene into a host canvas; this seam
- * reads arbitrary pixels out of one. The two share a host surface and nothing
- * else — RFC 0004 §2c is the table.
+ * The §62 Canvas2dRenderer draws scenes into a host canvas. A raster
+ * source can read that canvas back into a texture (RFC 0004 §2c).
  *
  * ## The seam is structural and DOM-free
  *
@@ -78,7 +76,7 @@ import type { RenderTarget } from "./render-target.js";
  * resources-are-keys rule leaves a painted surface, which has no key, with
  * nothing to write, so no scene document can carry unreproducible pixels.
  *
- * ## §96: finite limits, and no way in for untrusted content
+ * ## §96: bounds on decoded pixels
  *
  * {@link CanvasTextureOptions.maximumBytes} defaults to **64 MiB** — A-23's
  * asset default, exactly a 4096 × 4096 RGBA8 surface, which is also the
@@ -86,11 +84,9 @@ import type { RenderTarget } from "./render-target.js";
  * `Number.POSITIVE_INFINITY` as the explicit in-source opt-out, per A-23's "a
  * limit defaulting to `Infinity` is documentation, not a limit". A source an
  * application wrote with bad dimensions is a §85 programming error
- * (`RangeError`, matching `Texture`'s validation); a source whose dimensions
- * came from *decoded external content* would be refused with
- * `UNTRUSTED_INPUT_REJECTED` per A-23 — **no such source ships** (decode is
- * deferred with `ImageBitmap` sources, RFC 0004 §6), which is what keeps that
- * distinction honest rather than a stub that refuses nothing. And
+ * (`RangeError`, matching `Texture`'s validation); `DecodedImageSource` checks external
+ * RGBA8 pixels before copying and rejects invalid content with
+ * `UNTRUSTED_INPUT_REJECTED` per A-23.
  * {@link RasterSource.paint} is **application code the application imported**
  * — a function value, passed to a constructor. It is not loaded content, it is
  * not named by a scene document, and {@link CanvasTexture} accepts no URL and
@@ -266,7 +262,7 @@ function validate(source: RasterSource, maximumBytes: number): void {
   if (bytes > maximumBytes) {
     // The size came from the application's own source object, so this is a
     // §85 refusal in §96's clothing — see the module header for where
-    // UNTRUSTED_INPUT_REJECTED would apply instead, and why it does not yet.
+    // DecodedImageSource enforces its separate content limit.
     throw new RangeError(
       `A ${String(source.width)}×${String(source.height)} RGBA8 raster surface ` +
         `is ${String(bytes)} bytes, over the ${String(maximumBytes)}-byte ` +
@@ -526,8 +522,8 @@ export class CanvasTexture implements MaterialTexture, Disposable {
 
   /**
    * Marks the surface stale, so the next {@link CanvasTexture.update} repaints
-   * and re-reads. Cheap, idempotent, allocation-free — call it whenever the
-   * painted content should change, from any code that knows it did.
+   * and re-reads. Supply changed bounds in source coordinates. Omit the
+   * region for an allocation-free full invalidation.
    */
   invalidate(region?: Rectangle2): void {
     this.#invalidations.add(
@@ -640,6 +636,8 @@ export class CanvasTexture implements MaterialTexture, Disposable {
             this.#lastInvalidation,
             this.#invalidationVersion,
           );
+    if (region && this.#origin === "top-left")
+      region.y = this.#height - region.y - region.height;
     this.#updates.add(this.#version + 1, region, this.#width, this.#height);
     this.#lastInvalidation = this.#invalidationVersion;
     this.#version += 1;
