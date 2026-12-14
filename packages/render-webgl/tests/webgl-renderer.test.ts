@@ -15924,7 +15924,7 @@ describe("bone-texture skinning in WebglRenderer (decision D7)", () => {
     }
   });
 
-  it("skips shadow casting for a texture rig over 48 joints but casts a small one", async () => {
+  it("casts both small and large rigs with the same texture palette program", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     try {
       const { renderer, gl, camera } = await initializedWithSubImage();
@@ -15943,11 +15943,14 @@ describe("bone-texture skinning in WebglRenderer (decision D7)", () => {
       root.add(big, small);
       gl.reset();
       renderer.render(root, [createView(camera)]);
-      const caster = skinnedShadowUniforms(gl);
-      expect(uploadsAt(gl, caster.get("model"))).toHaveLength(1);
-      expect(
-        warn.mock.calls.some((c) => String(c[0]).includes("casts no shadow")),
-      ).toBe(true);
+      const caster = [...gl.uniformsByProgram.values()].find(
+        (locations) =>
+          locations.has("shadowViewProjection") &&
+          locations.has("jointTexture"),
+      );
+      expect(caster).toBeDefined();
+      expect(uploadsAt(gl, caster?.get("model"))).toHaveLength(2);
+      expect(warn).not.toHaveBeenCalled();
     } finally {
       warn.mockRestore();
       resetDevWarnings();

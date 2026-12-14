@@ -4431,11 +4431,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
    */
   #acquireSkinnedShadowProgram(
     gl: ParticleGlContext,
+    item: { readonly paletteTexture?: boolean; readonly jointCount: number },
   ): SkinnedShadowPipeline | null {
     if (this.#skinnedShadowFailed) {
       return null;
     }
-    const programs = this.#acquireSkinnedPrograms(gl);
+    const programs = this.#acquireSkinnedPalettePrograms(gl, item);
     if (programs === null) {
       return null;
     }
@@ -4718,12 +4719,8 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     // no one can observe.
     if (!retained) gl.clear(GL.DEPTH_BUFFER_BIT);
 
-    // `"shadow"` / `"skinned-shadow"` rather than `RenderItemKind`: the caster
-    // pass has two programs for what the colour pass splits across families,
-    // and switching when the kind changes is the colour loop's `activeKind`
-    // rule applied to that pair. View-projection is per-program, so the
-    // unskinned upload above stays valid across a switch away and back; the
-    // skinned program gets its own copy the first time it is current.
+    // Track the active caster by identity. Uniform and texture palettes
+    // have different skinned programs, each with its own light matrix.
     const tileCount = sceneLights.shadowTileCount;
     const tileSize = sceneLights.shadowMapSize;
     const columns = sceneLights.shadowAtlasColumns;
@@ -4741,8 +4738,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       if (retained) gl.clear(GL.DEPTH_BUFFER_BIT);
       shadowProgram.use();
       shadowProgram.setViewProjection(tileMatrix);
-      let activeKind: "shadow" | "skinned-shadow" = "shadow";
-      let skinnedShadowViewUploaded = false;
+      let activeSkin: SkinnedShadowPipeline | null = null;
       for (let item of items) {
         // §67's clip is deliberately not consulted here (R-23). A stencil clip
         // is a per-view, screen-space construct and this framebuffer carries no
@@ -4773,19 +4769,9 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
           renderItemFace(item, false, true),
         );
         if (item.kind === "skinned-unlit" || item.kind === "skinned-lit") {
-          if (item.jointCount > MAX_SKINNING_JOINTS) {
-            // Casters take the uniform palette; a bone-texture rig past 48
-            // joints would overflow it. Skipped, never a truncated silhouette.
-            if (DEV) {
-              devWarnOnce(
-                "webgl-skinning-texture-caster",
-                "§69: a bone-texture mesh over 48 joints casts no shadow " +
-                  "(casters use the uniform palette).",
-              );
-            }
+          if (!item.paletteTexture && item.jointCount > MAX_SKINNING_JOINTS)
             continue;
-          }
-          const skinnedShadow = this.#acquireSkinnedShadowProgram(gl);
+          const skinnedShadow = this.#acquireSkinnedShadowProgram(gl, item);
           if (skinnedShadow === null) {
             continue;
           }
@@ -4793,13 +4779,10 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
           if (geometry === null) {
             continue;
           }
-          if (activeKind !== "skinned-shadow") {
+          if (activeSkin !== skinnedShadow) {
             skinnedShadow.use();
-            activeKind = "skinned-shadow";
-          }
-          if (!skinnedShadowViewUploaded) {
+            activeSkin = skinnedShadow;
             skinnedShadow.setViewProjection(tileMatrix);
-            skinnedShadowViewUploaded = true;
           }
           skinnedShadow.setModel(item.worldMatrix);
           skinnedShadow.setJointMatrices(item.jointMatrices);
@@ -4811,9 +4794,9 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         if (geometry === null) {
           continue;
         }
-        if (activeKind !== "shadow") {
+        if (activeSkin !== null) {
           shadowProgram.use();
-          activeKind = "shadow";
+          activeSkin = null;
         }
         const material = item.kind === "standard" ? item.material : null;
         // §69's transparent shadow mask (#1387a): the builder snapshots the
