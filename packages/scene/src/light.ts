@@ -574,9 +574,7 @@ function requireMapSize(value: number): number {
 function requireOrderedPlanes(near: number, far: number): void {
   if (!(near < far)) {
     throw new RangeError(
-      `Light shadow near (${String(near)}) must be less than far ` +
-        `(${String(far)}); a volume of zero or negative depth projects ` +
-        "nothing (§69, §85).",
+      `Light shadow near (${String(near)}) must be less than far (${String(far)}) (§69, §85).`,
     );
   }
 }

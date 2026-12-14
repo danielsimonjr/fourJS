@@ -404,10 +404,7 @@ const NAMED_COLORS: Readonly<Record<string, number>> = {
 /** Rejects a string this tier does not resolve, naming what it does (§85). */
 function refuse(css: string): never {
   throw new TypeError(
-    `Unrecognized color string ${JSON.stringify(css)}. This tier parses ` +
-      `#rgb, #rgba, #rrggbb, #rrggbbaa, rgb()/rgba() with numbers or ` +
-      `percentages, hsl()/hsla(), "transparent", and CSS named colors ` +
-      "(§60a, §85).",
+    `Unrecognized color string ${JSON.stringify(css)}. Use hex, rgb(), rgba(), hsl(), hsla(), transparent or a CSS color name (§60a, §85).`,
   );
 }
 
