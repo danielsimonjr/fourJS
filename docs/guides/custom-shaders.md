@@ -5,8 +5,8 @@ Runtime expression selection, storage access and compute dispatch have separate 
 §60 specifies a shader and node-material system: a node-based material graph,
 reflection metadata, and safe shader/plugin boundaries (§96). **It landed.**
 RFC 0001 (accepted 2026-08-21) shipped on 2026-08-28: the shader-graph IR and
-the authoring builders live in `four/materials`, the §70 screen half in
-`four/render`, and each GPU backend carries an opt-in emitter —
+the authoring builders live in `fourJS/materials`, the §70 screen half in
+`fourJS/render`, and each GPU backend carries an opt-in emitter —
 `registerNodeMaterialPipeline()` on WebGL 2 (2026-08-28) and
 `registerWebgpuNodeMaterialPipeline()` on WebGPU (WP-R1.9, 2026-08-29). This
 guide said "there is no custom shader API yet … expect a declarative surface
@@ -143,7 +143,7 @@ await app.initialize();
 ```
 
 On WebGPU the pair is `registerWebgpuRenderer()` and
-`registerWebgpuNodeMaterialPipeline()` from `four/render-webgpu` (the WGSL
+`registerWebgpuNodeMaterialPipeline()` from `fourJS/render-webgpu` (the WGSL
 emitter, WP-R1.9). Registration compiles nothing: programs compile lazily, per
 distinct graph, on the first draw that needs one.
 
@@ -152,15 +152,15 @@ distinct graph, on the first draw that needs one.
 picture, and drawing an unrelated one would be worse than drawing nothing
 (RFC 0001 §4).
 
-## The operator set, closed on purpose
+## Shader operators
 
-Sources: `constant` (numbers and 2–4/9/16-component arrays), `uniform`,
-`attribute`, `texture`/`sampler`, `time`. Structure: `vec2`/`vec3`/`vec4`
-composition and `swizzle` (`xyzw` patterns). Math: the unary set `sin`, `cos`,
-`abs`, `floor`, `fract`, `normalize`, `negate`, `saturate`, `length`; the
-binary set `add`, `subtract`, `multiply`, `divide`, `min`, `max`, `dot`,
-`step`; and `mix`. That is all of it — anything else is a compile error today
-and a reviewed widening tomorrow.
+Build expressions from constants, uniforms, attributes, textures and time.
+For example, use `swizzle` to select components, `dot` to project one vector
+onto another and `mix` to interpolate between colors. See the
+[builder](../../packages/materials/src/node-material-builder.ts) for the
+operator signatures, including matrix operations and texture reads. The
+[graph validator](../../packages/materials/src/shader-graph.ts) checks
+operand types and the domain in which each expression runs.
 
 Two domains, fixed at builder construction:
 
@@ -455,7 +455,9 @@ The MaterialX reader evaluates constant `rgbtohsv` and `hsvtorgb` color3 nodes.
 An image-connected conversion in an unlit surface runs per fragment. Alpha
 can travel separately through the graph. File support here covers color3.
 
-## What stays deferred
+## Scope limits in RFC 0001
+
+The following are outside the material graph contract.
 
 - Texture-backed storage fallbacks on WebGL, additional vertex-stage light reads and writable storage bindings in material graphs.
 - Per-renderable uniform overrides: a shared material still shares values.

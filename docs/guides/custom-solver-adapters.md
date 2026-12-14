@@ -15,7 +15,7 @@ adapting Rapier.
 ## The contract, in layers
 
 What `PhysicsWorld` requires is a type intersection (defined in
-`four/physics`):
+`fourJS/physics`):
 
 ```ts
 type PhysicsWorldAdapter = PhysicsSolverAdapter & SolverBodyAccess;
@@ -118,20 +118,21 @@ demonstrates it across dimensions with a six-field kit.
   `PhysicsCapabilities` can express goes in that document's prose beside the
   generated table, which is where the Rapier ones already are.
 
-## Honest state
+## Available implementations
 
 - Shipped: `Rapier2dAdapter`, `Rapier3dAdapter` (pinned `-compat@0.20.0`,
   base64 wasm), verified bit-identical across dimensions on mirrored scenes.
 - Shipped (W8): `Box2dAdapter` in `@fourjs/physics-box2d` (2D only; register
   with `registerBox2dSolver()`), declaring a real motor effort cap and
   `sqrt` friction combine; see its README for the snapshot warm-start caveat.
-- Scaffold only: `physics-soft` (§35) — a reserved stub (§102). The package
-  builds, publishes, and exports `PACKAGE_NAME` and nothing else, so
-  `fourJS/physics-soft` imports cleanly but provides no soft-body API
-  (it is not a solver adapter, ERRATA E-3). Measured from a consumer seat
-  2026-09-19 (dogfood cycle 9): **1 export**, in Node and in Chrome.
-- Known seam gaps: §32 sleep thresholds and §28 solver iterations are not
-  yet exposed through the adapter interface (recorded TODOs).
+- `PhysJSAdapter2D` and `PhysJSAdapter3D` are available through
+  `registerPhysJSSolver()` from `@fourjs/physics-physjs`.
+- The [soft-body system](soft-bodies.md) (§35) runs alongside rigid-body
+  simulation. Attach a `SoftBody` and register `SoftBodySystem` for one-way
+  coupling.
+- Set `solverIterations` (§28) and `sleeping` (§32) in the world options.
+  Check the adapter's `sleepThresholds` tuning capability before relying on
+  custom sleep thresholds. Enabling sleep is a separate control.
 - Reference material: the transcribed Rapier type subset in
   `packages/physics-rapier/src/init.ts`; scripted test adapters exercising
   §28 breakage through the full pipeline in the integration suites.

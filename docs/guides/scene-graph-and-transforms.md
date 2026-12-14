@@ -107,7 +107,7 @@ Every node's `transform` holds `position` (`Vector3`), `rotation`
 - **Radians, seconds, Y-up** (§7a). Rotations are quaternions; build them with
   `new Quaternion().setFromAxisAngle(axis, angleRadians)`.
 - **World matrices are resolved per fixed step**, lazily and version-checked
-  (`resolveWorldTransform` / `resolveWorldTransforms` in `four/scene` do it on
+  (`resolveWorldTransform` / `resolveWorldTransforms` in `fourJS/scene` do it on
   demand). A node's world pose is its local transform composed with every
   ancestor's — which is why the glyphs of a text label can be children of one
   `Group` and the whole label moves with a single write.

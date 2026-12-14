@@ -161,8 +161,9 @@ umbrella (`examples/gltf-model` is the worked page). Procedural geometry
 - Same-runtime determinism only; `"cross-platform"` is a declared §33 tier,
   not yet a claim.
 - Snapshot restore checks adapter identity and version. Snapshots carrying world configuration also check the simulation settings.
-- Restored node ids can collide with the live id counter — instantiate into
-  a fresh application, as the round-trip suites do.
+- Restoring a generated node id reserves it against future counter allocation.
+  Check for duplicates before combining documents or merging into a live scene.
+  Existing nodes keep their ids. [Node id allocation](../../packages/scene/src/node.ts)
 - Joint overlays read live constraint anchors. Force overlays show the submitted linear loads when `world.captureAppliedForces` is enabled. Joint reaction measurements depend on the adapter. [Physics overlay guide](../../packages/diagnostics/README.md#joint-anchors-and-applied-forces)
 
 ## Cross-references
