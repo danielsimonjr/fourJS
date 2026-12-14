@@ -68,9 +68,15 @@
  * `seek` calls that are themselves allocation-free.
  */
 
-import { FourError } from "@fourjs/core";
+import { DEV_WARNING_PREFIX, FourError } from "@fourjs/core";
 
-import { playSequence, Tween, requireNonNegativeSeconds } from "./tween.js";
+import {
+  claimProperty,
+  playSequence,
+  Tween,
+  type TweenEntry,
+  requireNonNegativeSeconds,
+} from "./tween.js";
 
 /**
  * The cursor value that means "before the start of an iteration".
@@ -160,6 +166,76 @@ interface ChildEntry {
    * which is more than {@link TimelineChild} exposes.
    */
   readonly nested: Timeline | undefined;
+}
+
+/** A scheduled property. Each direct tween samples its own timing and easing. */
+interface Segment {
+  entry: TweenEntry;
+  start: number;
+  at: number;
+  end: number;
+  explicit: boolean;
+  from: number;
+  sampleAt: (entry: TweenEntry, time: number) => unknown;
+}
+
+/**
+ * Claim each resolved owner/key only once. A later external writer revokes
+ * all windows for that key. At an internal handoff, capture the pose of the
+ * preceding segment without writing temporary values to the live target.
+ */
+function prepareChannels(
+  children: readonly ChildEntry[],
+  clock: { time: number },
+): void {
+  const ordered: Segment[] = [];
+  for (const { child, at } of children) {
+    if (child instanceof Tween) {
+      child[playSequence]((entries, delay, from, sampleAt) => {
+        for (const entry of entries)
+          ordered.push({
+            entry,
+            at,
+            start: at + delay,
+            end: at + child.totalDuration,
+            explicit: from.has(entry.path),
+            from: -Infinity,
+            sampleAt,
+          });
+      });
+    } else child.play();
+  }
+  // Stable sort gives the last placement precedence on equal starts.
+  ordered.sort((a, b) => a.start - b.start);
+  const slots = new WeakMap<object, Map<string, Segment>>();
+  for (const segment of ordered) {
+    const { entry, start } = segment;
+    const { owner, key } = entry.binding;
+    let channels = slots.get(owner);
+    if (!channels) {
+      channels = new Map();
+      slots.set(owner, channels);
+    }
+    const prior = channels.get(key);
+    if (prior) {
+      const lower = prior.from;
+      prior.entry.active = () => clock.time >= lower && clock.time < start;
+      segment.from = start;
+      entry.active = () => clock.time >= start;
+      entry.claim = prior.entry.claim;
+      if (start < prior.end)
+        console.warn(
+          `${DEV_WARNING_PREFIX} Two animation writers target the property "${entry.path}" in overlapping timeline windows. The last-started tween wins (§16).`,
+        );
+      if (!segment.explicit)
+        entry.start = entry.adapter.clone(
+          prior.sampleAt(prior.entry, start - prior.at),
+        );
+    } else {
+      claimProperty(owner, key, entry.path, entry.claim);
+    }
+    channels.set(key, segment);
+  }
 }
 
 /** A marker placed on the axis. */
@@ -544,7 +620,7 @@ export class Timeline {
     this.#cursor = CURSOR_BEFORE_START;
     this.#finished = false;
     this.#state = "running";
-    Tween[playSequence](this.#children, this.#clock);
+    prepareChannels(this.#children, this.#clock);
     this.#applyChildren(0, "silent");
     return this;
   }

@@ -139,7 +139,7 @@ export interface TweenProperties {
 export type TweenState = "idle" | "running" | "paused" | "finished" | "stopped";
 
 /** One animated property, resolved and captured at {@link Tween.play}. */
-interface TweenEntry {
+export interface TweenEntry {
   /** Resolved property reference (§16). */
   readonly binding: PropertyBinding;
   /** `binding.adapter`, hoisted out of the hot path. */
@@ -153,11 +153,11 @@ interface TweenEntry {
    * finished tween has surrendered its registry slot yet can still be scrubbed
    * (§16), which is what a `Timeline` needs from it.
    */
-  readonly claim: PropertyClaim;
+  claim: PropertyClaim;
   /** Local timeline interval for this channel. Standalone tweens have none. */
-  readonly window?: { clock: SequenceClock; from: number; until: number };
+  active?: () => boolean;
   /** Start value, captured at play (or supplied by {@link Tween.from}). */
-  readonly start: unknown;
+  start: unknown;
   /** End value, cloned so the caller may reuse or mutate what it passed in. */
   readonly end: unknown;
   /** `out` storage for in-place adapters; ignored by the primitive adapters. */
@@ -168,21 +168,15 @@ interface TweenEntry {
   readonly notifyChange: boolean;
 }
 
-/** The timeline owns the clock. Direct child tweens read it without allocating. */
-export interface SequenceClock {
-  time: number;
-}
-
 /** Internal to the animation package, omitted from the public barrel. */
 export const playSequence = Symbol("playSequence");
 
-interface Sequence {
-  clock: SequenceClock;
-  slots: WeakMap<
-    object,
-    Map<string, { entry: TweenEntry; at: number; tween: Tween }>
-  >;
-}
+type Schedule = (
+  entries: TweenEntry[],
+  delay: number,
+  from: ReadonlyMap<string, unknown>,
+  sampleAt: (entry: TweenEntry, time: number) => unknown,
+) => void;
 
 /** Exact endpoint assignments are important even for a channel handoff. */
 function sample(entry: TweenEntry, eased: number): unknown {
@@ -706,26 +700,11 @@ export class Tween {
    * value type has no adapter.
    */
   play(): this {
-    return this.#play();
+    return this[playSequence]();
   }
 
-  /** Resolve direct tween channels in start order. Ties keep authored order. */
-  static [playSequence](
-    children: readonly { child: { play(): unknown }; at: number }[],
-    clock: SequenceClock,
-  ): void {
-    const sequence: Sequence = { clock, slots: new WeakMap() };
-    const ordered: { tween: Tween; at: number; start: number }[] = [];
-    for (const { child, at } of children) {
-      if (child instanceof Tween)
-        ordered.push({ tween: child, at, start: at + child.#delay });
-      else child.play();
-    }
-    ordered.sort((a, b) => a.start - b.start);
-    for (const { tween, at } of ordered) tween.#play(sequence, at);
-  }
-
-  #play(sequence?: Sequence, at = 0): this {
+  /** Internal hook for Timeline to own the claims of its direct children. */
+  [playSequence](schedule?: Schedule): this {
     if (this.#state !== "idle") {
       return this;
     }
@@ -758,33 +737,7 @@ export class Tween {
       if (fromValue !== undefined) {
         this.#assertKind(path, fromValue, adapter, "Tween.from()");
       }
-      let startSource: unknown = fromValue ?? binding.get();
-      let claim: PropertyClaim = { writerKind: TWEEN_WRITER_KIND, held: false };
-      const start = at + this.#delay;
-      let slots = sequence?.slots.get(binding.owner);
-      if (sequence && !slots) {
-        slots = new Map();
-        sequence.slots.set(binding.owner, slots);
-      }
-      const prior = slots?.get(binding.key);
-      if (prior !== undefined && prior.entry.window !== undefined) {
-        const offset = start - prior.at;
-        // All windows share one public claim. Another writer can revoke the
-        // entire channel, including windows that have not started yet.
-        claim = prior.entry.claim;
-        prior.entry.window.until = start;
-        if (offset < prior.tween.totalDuration) {
-          console.warn(
-            `${DEV_WARNING_PREFIX} Two animation writers target the property "${path}" in overlapping timeline windows. The last-started tween wins (§16).`,
-          );
-        }
-        if (fromValue === undefined) {
-          startSource = sample(
-            prior.entry,
-            prior.tween.#easing(prior.tween.#progressAt(offset)),
-          );
-        }
-      }
+      const startSource: unknown = fromValue ?? binding.get();
       const isTransform =
         node !== undefined && isTransformOwner(node, binding.owner);
       hasTransformEntries = hasTransformEntries || isTransform;
@@ -792,30 +745,26 @@ export class Tween {
         binding,
         adapter,
         path,
-        claim,
-        ...(sequence && {
-          window: {
-            clock: sequence.clock,
-            from: prior ? start : -Infinity,
-            until: Infinity,
-          },
-        }),
+        claim: { writerKind: TWEEN_WRITER_KIND, held: false },
         start: adapter.clone(startSource),
         end: adapter.clone(endValue),
         scratch: adapter.clone(startSource),
         isTransform,
         notifyChange: !adapter.mutatesInPlace,
       };
-      slots?.set(binding.key, { entry, at, tween: this });
       entries.push(entry);
     }
 
     this.#entries = entries;
     this.#hasTransformEntries = hasTransformEntries;
     this.#authorityNode = hasTransformEntries ? node : undefined;
-    this.#claimProperties();
+    if (schedule)
+      schedule(entries, this.#delay, this.#from, (entry, time) =>
+        sample(entry, this.#easing(this.#progressAt(time))),
+      );
+    else this.#claimProperties();
     this.#state = "running";
-    if (!sequence) this.#apply();
+    if (!schedule) this.#apply();
     return this;
   }
 
@@ -959,7 +908,6 @@ export class Tween {
    */
   #claimProperties(): void {
     for (const entry of this.#entries) {
-      if (entry.claim.held) continue;
       claimProperty(
         entry.binding.owner,
         entry.binding.key,
@@ -1044,12 +992,7 @@ export class Tween {
         if (!entry.claim.held || (entry.isTransform && !allowTransform)) {
           continue;
         }
-        const window = entry.window;
-        if (
-          window &&
-          (window.clock.time < window.from || window.clock.time >= window.until)
-        )
-          continue;
+        if (entry.active && !entry.active()) continue;
         entry.binding.set(sample(entry, eased));
         if (entry.notifyChange) {
           // A primitive write is a direct field write and bypasses plan D3's
