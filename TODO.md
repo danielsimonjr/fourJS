@@ -4,26 +4,35 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Three.js functional parity
 
-The [Phase 2 index](https://github.com/danielsimonjr/fourJS/issues/1415) links 31 follow-ups. The parent closed when the issues and the [score guard](tools/check-parity-score.mjs) were in place. Each child tracks its own comparisons.
+The [Phase 2 index](https://github.com/danielsimonjr/fourJS/issues/1415) links 31 follow-ups. The parent closed when the issues and the [score guard](tools/check-parity-score.mjs) were in place. Each child records its comparison scope and supporting tests. Partial coverage in a family can include unsupported upstream behavior.
 
-- [ ] Review [513 names outside TSL](https://github.com/danielsimonjr/fourJS/issues/1548) and [class methods by family](https://github.com/danielsimonjr/fourJS/issues/1549). A recognized call can be setup or cleanup. Credit a comparison only after reviewing the assertion.
-- [ ] Work through the [eight partial core directories](docs/R187-PARITY-STATUS.md#core-source-directories) (#1550–1557) and [21 partial add-on directories](docs/R187-PARITY-STATUS.md#add-on-families) (#1558–1578). Record tested parameters, backend differences and unsupported cases in the corresponding ledger.
+- [x] Review [513 names outside TSL](https://github.com/danielsimonjr/fourJS/issues/1548) and [class methods by family](https://github.com/danielsimonjr/fourJS/issues/1549). A recognized call can be setup or cleanup. Credit a comparison only after reviewing the assertion.
+- [x] Work through the [eight partial core directories](docs/R187-PARITY-STATUS.md#core-source-directories) (#1550–1557) and [21 partial add-on directories](docs/R187-PARITY-STATUS.md#add-on-families) (#1558–1578). Record tested parameters, backend differences and unsupported cases in the corresponding ledger.
 
-Run `node tools/check-parity-score.mjs --verify` after a frozen install. The score covers 1,332 distinct public names across the three entry points. TSL has 815 credited names out of 819. The four raw-source helpers stay excluded under [RFC 0012](docs/rfcs/0012-shader-source-compatibility.md).
+Run `node tools/check-parity-score.mjs --verify` after a frozen install. The score covers 1,332 distinct public names across the three entry points. TSL has 815 credited names out of 819. The four raw-source helpers remain outside the supported subset described in proposed [RFC 0012](docs/rfcs/0012-shader-source-compatibility.md).
 
 ## Implementation follow-ups
 
 - [x] Complete named-layer pointer filtering and check debug and editor draw order (§46). Physics and effect inclusion already have [integration](tests/integration/scene-layers.test.ts) and [effect](packages/render/tests/effect-pass-layers.test.ts) coverage. [#1580](https://github.com/danielsimonjr/fourJS/pull/1580)
 - [x] Add vertical alignment and word spacing to [text layout](packages/text/src/text-layout.ts) (§56). Bidi, font fallback, rich spans and path layout landed in [#1411](https://github.com/danielsimonjr/fourJS/issues/1411). [#1581](https://github.com/danielsimonjr/fourJS/pull/1581)
 - [x] Preserve conic paint parameters and antialias fringe widths in [scene documents](packages/fourjs/src/scene-serializers.ts) (§58, §79). [#1583](https://github.com/danielsimonjr/fourJS/pull/1583)
-- [ ] Extend [cutout shadow coverage](https://github.com/danielsimonjr/fourJS/issues/1387) to lit, sprite and skinned casters on WebGL2 and WebGPU.
+- [x] Extend [cutout shadow coverage](https://github.com/danielsimonjr/fourJS/issues/1387) to lit, sprite and skinned casters on WebGL2 and WebGPU. [#1585](https://github.com/danielsimonjr/fourJS/pull/1585) and [#1605](https://github.com/danielsimonjr/fourJS/pull/1605)
 - [x] Use texture palettes for shadow and ID passes when a rig exceeds 48 joints. [Palette layout](packages/render/src/skin-palette.ts) [#1584](https://github.com/danielsimonjr/fourJS/pull/1584) and [#1582](https://github.com/danielsimonjr/fourJS/pull/1582)
 - [x] Check adjacent SVG arc endpoints for spurious seam segments. [SVG path conversion](packages/geometry/src/svg-path.ts) [#1589](https://github.com/danielsimonjr/fourJS/pull/1589)
-- [ ] Support trail history and ribbons for GPU particle simulation. The [CPU trail suite](packages/particles/tests/trail.test.ts) documents the current GPU refusal.
+- [x] Support trail history and ribbons directly on the GPU. [#1591](https://github.com/danielsimonjr/fourJS/pull/1591)
 - [x] Check regional GPU picking against [RFC 0005](docs/rfcs/0005-pixel-picking.md). Regional pixel readback alone does not resolve object IDs. [#1587](https://github.com/danielsimonjr/fourJS/pull/1587)
+
+- [x] Exchange fixed-step simulation state across workers using shared or transferred buffers. [#1590](https://github.com/danielsimonjr/fourJS/pull/1590)
+- [x] Add charts, gauges, text input, scrolling, virtual lists, menus, tooltips and embedded views. Support percentage sizing, constraints, grids and RTL layout. [#1608](https://github.com/danielsimonjr/fourJS/pull/1608) · [#1611](https://github.com/danielsimonjr/fourJS/pull/1611) · [#1637](https://github.com/danielsimonjr/fourJS/pull/1637)
+- [x] Play named sprite frames on discrete tracks and accept decoded raster sources. [#1614](https://github.com/danielsimonjr/fourJS/pull/1614) · [#1615](https://github.com/danielsimonjr/fourJS/pull/1615)
+- [x] Support renderable depth modes and paired stereo viewports. [#1625](https://github.com/danielsimonjr/fourJS/pull/1625) · [#1623](https://github.com/danielsimonjr/fourJS/pull/1623)
+- [x] Read explicit degree and radian labels and support the optional §46 selector example. [#1588](https://github.com/danielsimonjr/fourJS/pull/1588) · [#1632](https://github.com/danielsimonjr/fourJS/pull/1632)
+- [x] Publish benchmark trends without timing gates, add the 1,000-particle benchmark and keep the first 3D scene within budget. [#1604](https://github.com/danielsimonjr/fourJS/pull/1604) · [#1615](https://github.com/danielsimonjr/fourJS/pull/1615) · [#1635](https://github.com/danielsimonjr/fourJS/pull/1635)
+- [x] Review all documentation paths, archive old checklists and update architecture, usage and shader guidance. [#1586](https://github.com/danielsimonjr/fourJS/pull/1586) · [#1609](https://github.com/danielsimonjr/fourJS/pull/1609) · [#1618](https://github.com/danielsimonjr/fourJS/pull/1618) · [#1619](https://github.com/danielsimonjr/fourJS/pull/1619) · [#1626](https://github.com/danielsimonjr/fourJS/pull/1626) · [#1636](https://github.com/danielsimonjr/fourJS/pull/1636)
 
 ## Verification scope
 
+- **RFC 0012** awaits [owner disposition](https://github.com/danielsimonjr/fourJS/issues/1638). The implementation already enforces the documented shader boundary.
 - **Owner hardware runs** remain with [#1414](https://github.com/danielsimonjr/fourJS/issues/1414). Record physical graphics, §86 timing, touch and raw-pointer permissions, direct worker presentation, headset features and driver residency in the [device table](docs/R187-PARITY-STATUS.md#physical-device-evidence).
 - **Consumer checks** are ongoing. Pick a new surface for each cycle. The [editable stroke consumer](https://github.com/danielsimonjr/fourJS/pull/1579) checks the staged packages. The [previous coverage map](docs/archive/TODO-2026-12-14.md#now) records packages and scenarios already exercised.
 - **Memory guarantees** cover the bounded decoders and codecs. Process RSS, native heaps and host gzip internals are outside that guarantee. See the [security guide](docs/guides/security-and-untrusted-content.md) and [codec tests](packages/assets/tests/bounded-raw-codecs.test.ts).

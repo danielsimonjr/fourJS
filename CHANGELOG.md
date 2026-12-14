@@ -8,6 +8,14 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-14 — Scene, rendering and documentation follow-ups (#1594)
+
+- Added opt-in scene selectors, pointer layer filtering, rectangle picking, paired stereo views and per-renderable depth modes. Large skeletons now use texture palettes for shadow and ID passes. Lit, unlit, sprite and skinned casters can mask shadows with texture alpha.
+- Fixed conic paint and fringe-width persistence, consecutive SVG arc seams and asynchronous picking against the wrong frame.
+- Added word spacing, vertical alignment, named sprite clips, controls, charts, gauges, percentage constraints, grid panels and right-to-left placement.
+- Added worker state exchange, WebGPU trail ribbons, decoded image sources, labelled angle parsing and non-gating benchmark trends.
+- Archived superseded plans and gap analyses. Updated compatibility guidance, added a tested migration example and expanded the r187 comparison ledgers. The review separates measured assertions from call-site inventories and physical-device checks.
+
 ### 2026-12-14 — r187 evidence and CI checks (#1414, #1415)
 
 - The parity check now verifies 1,332 distinct exports across three bundles,
