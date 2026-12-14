@@ -57,3 +57,86 @@ export function applyAlignment(
     }
   }
 }
+
+import type { SpanCut, TextSpan } from "./text-layout-types.js";
+import type { ShapeQuery } from "./shaping-types.js";
+import { graphemeClusterBounds } from "./grapheme-cluster.js";
+
+const cuts = new WeakMap<ShapeQuery, readonly SpanCut[]>();
+export function bindShapeSpanCuts(
+  query: ShapeQuery,
+  spans?: readonly SpanCut[],
+): void {
+  if (spans) cuts.set(query, spans);
+  else cuts.delete(query);
+}
+export function readShapeSpanCuts(
+  query: ShapeQuery,
+): readonly SpanCut[] | undefined {
+  return cuts.get(query);
+}
+
+/** Validate once, then cover gaps so even visual-order glyphs can resolve their style by cluster. */
+export function normalizeTextSpans(
+  text: string,
+  spans: readonly TextSpan[] = [],
+): readonly TextSpan[] {
+  const result: TextSpan[] = [];
+  let cursor = 0;
+  const boundaries = new Set([
+    0,
+    ...(spans.length ? graphemeClusterBounds(text).map((g) => g.end) : []),
+  ]);
+  for (const span of [...spans].sort((a, b) => a.start - b.start)) {
+    const {
+      start,
+      end,
+      size = 1,
+      letterSpacing = 0,
+      baselineShift = 0,
+      color,
+    } = span;
+    // Boundary membership below also requires finite integer UTF-16 offsets.
+    if (start < cursor || end <= start || end > text.length)
+      throw new RangeError("invalid span");
+    if (!boundaries.has(start) || !boundaries.has(end))
+      throw new RangeError("invalid grapheme boundary");
+    if (
+      !(size > 0) ||
+      ![size, letterSpacing, baselineShift].every(Number.isFinite) ||
+      (color &&
+        (color.length !== 4 ||
+          !Array.from(color).every(
+            (v) => Number.isFinite(v) && v >= 0 && v <= 1,
+          )))
+    )
+      throw new RangeError("invalid span");
+    if (start > cursor)
+      result.push(Object.freeze({ start: cursor, end: start }));
+    result.push(
+      Object.freeze({
+        ...span,
+        ...(color && { color: Object.freeze([...color] as const) }),
+      }),
+    );
+    cursor = end;
+  }
+  if (cursor < text.length)
+    result.push(Object.freeze({ start: cursor, end: text.length }));
+  return Object.freeze(result);
+}
+
+export function spanIndexForUtf16(
+  spans: readonly TextSpan[],
+  index: number,
+): number {
+  let lo = 0,
+    hi = spans.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (index < spans[mid].start) hi = mid;
+    else if (index >= spans[mid].end) lo = mid + 1;
+    else return mid;
+  }
+  throw new RangeError("invalid span");
+}

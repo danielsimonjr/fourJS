@@ -74,28 +74,13 @@
  * UAX #9 paragraph handling runs automatically (override via `paragraphBidi`).
  * Optional shaping, ligatures
  * and kerning use the RFC 0008 shaping seam; the default code-point walk stays
- * unchanged when wrapping is not asked for.
+ * available without a shaper. Mixed sizes sum each line’s maximum size.
  */
 
-import type { GlyphAtlas, GlyphAtlasEntry } from "./glyph-atlas.js";
-import type {
-  TextLayout,
-  TextLayoutOptions,
-  TextQuad,
-} from "./text-layout-types.js";
-import {
-  canBreakAfter,
-  canBreakBefore,
-  wrapToWidth,
-  type Wrappable,
-} from "./line-break.js";
+import type { GlyphAtlas } from "./glyph-atlas.js";
+import type { TextLayout, TextLayoutOptions } from "./text-layout-types.js";
 import { layoutShaped } from "./text-layout-shaped.js";
-import {
-  applyAlignment,
-  paragraphBidiHook,
-  registerDefaultParagraphBidi,
-  scaledLeftBearing,
-} from "./text-layout-support.js";
+import { normalizeTextSpans } from "./text-layout-support.js";
 
 export type {
   ParagraphBidiShape,
@@ -103,66 +88,14 @@ export type {
   TextLayout,
   TextLayoutOptions,
   TextQuad,
+  TextSpan,
 } from "./text-layout-types.js";
-
 export {
   applyAlignment,
   paragraphBidiHook,
   registerDefaultParagraphBidi,
   scaledLeftBearing,
-};
-
-/**
- * A quad while {@link layoutText} is still deciding where it goes.
- *
- * Alignment shifts a line only once the line has ended, so the quads are built
- * mutable and frozen in one pass at the end — the same objects the caller
- * receives, and the same numbers the pre-R-28 code froze at push time.
- */
-interface MutableTextQuad {
-  x0: number;
-  y0: number;
-  x1: number;
-  y1: number;
-  u0: number;
-  v0: number;
-  u1: number;
-  v1: number;
-}
-
-function pushIdentityGlyphQuad(
-  quads: MutableTextQuad[],
-  penX: number,
-  bearing: number,
-  baselineY: number,
-  bottom: number,
-  cellWidth: number,
-  top: number,
-  entry: GlyphAtlasEntry,
-): void {
-  const x0 = penX - bearing;
-  quads.push({
-    x0,
-    y0: baselineY - bottom,
-    x1: x0 + cellWidth,
-    y1: baselineY + top,
-    u0: entry.u0,
-    v0: entry.v0,
-    u1: entry.u1,
-    v1: entry.v1,
-  });
-}
-
-/** Validates one numeric option (§85). */
-function requireFinite(name: string, value: number): number {
-  if (!Number.isFinite(value)) {
-    throw new RangeError(
-      `layoutText: ${name} must be finite; got ${String(value)} ` +
-        "(§85: NaN and infinite values).",
-    );
-  }
-  return value;
-}
+} from "./text-layout-support.js";
 
 /**
  * Lays `text` out against `atlas` (§56 MVP tier).
@@ -211,226 +144,26 @@ export function layoutText(
   atlas: GlyphAtlas,
   options: TextLayoutOptions,
 ): TextLayout {
-  const size = requireFinite("size", options.size);
-  if (size <= 0) {
-    throw new RangeError(
-      `layoutText: size must be a positive number of world units per line; ` +
-        `got ${String(size)} (§85).`,
-    );
-  }
-  const letterSpacing = requireFinite(
-    "letterSpacing",
-    options.letterSpacing ?? 0,
+  const { size, letterSpacing = 0, wrapWidth } = options;
+  if (!Number.isFinite(size) || size <= 0) throw new RangeError("invalid size");
+  if (!Number.isFinite(letterSpacing))
+    throw new RangeError("invalid letterSpacing");
+  if (
+    wrapWidth !== undefined &&
+    (!(wrapWidth > 0) || typeof wrapWidth !== "number")
+  )
+    throw new RangeError("wrapWidth must be a positive finite measure");
+  if (options.shaper && !options.fontId)
+    throw new RangeError("fontId is required with a shaper");
+  const spans = options.spans?.length
+    ? normalizeTextSpans(text, options.spans)
+    : undefined;
+  return layoutShaped(
+    text,
+    atlas,
+    options,
+    letterSpacing,
+    wrapWidth === Infinity ? undefined : wrapWidth,
+    spans,
   );
-  const wrapWidth = resolveWrapWidth(options.wrapWidth);
-
-  if (options.shaper) {
-    if (!options.fontId)
-      throw new RangeError("fontId is required with a shaper");
-    return layoutShaped(text, atlas, options, letterSpacing, wrapWidth);
-  }
-
-  if (wrapWidth !== undefined) {
-    return layoutIdentityWrapped(
-      text,
-      atlas,
-      options,
-      letterSpacing,
-      wrapWidth,
-    );
-  }
-
-  const align = options.align ?? "left";
-
-  const quads: MutableTextQuad[] = [];
-  if (text === "") {
-    return Object.freeze<TextLayout>({
-      quads: Object.freeze(quads as TextQuad[]),
-      width: 0,
-      height: 0,
-      lineCount: 0,
-    });
-  }
-
-  // Font pixels → world units. `lineHeight` rather than `cellHeight` because
-  // `size` is defined as the baseline-to-baseline distance; the two are equal
-  // for the built-in face and the distinction matters for a face with built-in
-  // line gap.
-  const scale = size / atlas.lineHeight;
-  const top = atlas.ascent * scale;
-  const bottom = atlas.descent * scale;
-  const cellWidth = atlas.cellWidth * scale;
-  const bearing = scaledLeftBearing(atlas, scale);
-
-  let penX = 0;
-  let baselineY = 0;
-  let lineCount = 1;
-  let glyphsOnLine = 0;
-  let width = 0;
-
-  // Alignment's two bookkeeping arrays: where each line's quads start, and how
-  // wide each line turned out. Both are filled on the same walk that emits the
-  // quads, because a line's width is only known when the line ends and the
-  // alternative — handing the caller the quads and asking it to re-derive the
-  // widths — makes every caller rebuild this table (see the module header).
-  const lineStarts: number[] = [0];
-  const lineWidths: number[] = [];
-
-  for (const char of text) {
-    if (char === "\r") {
-      continue;
-    }
-    if (char === "\n") {
-      width = Math.max(width, penX);
-      lineWidths.push(penX);
-      lineStarts.push(quads.length);
-      penX = 0;
-      baselineY -= size;
-      lineCount += 1;
-      glyphsOnLine = 0;
-      continue;
-    }
-
-    if (glyphsOnLine > 0) {
-      penX += letterSpacing;
-    }
-    glyphsOnLine += 1;
-
-    const entry: GlyphAtlasEntry = atlas.glyphs.get(char) ?? atlas.fallback;
-    if (!entry.blank) {
-      pushIdentityGlyphQuad(
-        quads,
-        penX,
-        bearing,
-        baselineY,
-        bottom,
-        cellWidth,
-        top,
-        entry,
-      );
-    }
-    penX += entry.advance * scale;
-  }
-
-  width = Math.max(width, penX);
-  lineWidths.push(penX);
-
-  applyAlignment(quads, lineStarts, lineWidths, width, align);
-
-  for (const quad of quads) {
-    Object.freeze(quad);
-  }
-
-  return Object.freeze<TextLayout>({
-    quads: Object.freeze(quads as TextQuad[]),
-    width,
-    height: lineCount * size,
-    lineCount,
-  });
-}
-
-/** `undefined` means no wrap (the bit-identical path). */
-function resolveWrapWidth(value: number | undefined): number | undefined {
-  if (value === undefined || value === Number.POSITIVE_INFINITY) {
-    return undefined;
-  }
-  if (!Number.isFinite(value) || value <= 0) {
-    throw new RangeError(
-      `layoutText: wrapWidth must be a positive finite measure, or omitted; ` +
-        `got ${String(value)} (§85).`,
-    );
-  }
-  return value;
-}
-
-interface IdentityWrapItem extends Wrappable {
-  readonly entry: GlyphAtlasEntry;
-}
-
-function layoutIdentityWrapped(
-  text: string,
-  atlas: GlyphAtlas,
-  options: TextLayoutOptions,
-  letterSpacing: number,
-  wrapWidth: number,
-): TextLayout {
-  if (text === "") {
-    return Object.freeze<TextLayout>({
-      quads: Object.freeze([]),
-      width: 0,
-      height: 0,
-      lineCount: 0,
-    });
-  }
-  const size = options.size;
-  const scale = size / atlas.lineHeight;
-  const top = atlas.ascent * scale;
-  const bottom = atlas.descent * scale;
-  const cellWidth = atlas.cellWidth * scale;
-  const bearing = scaledLeftBearing(atlas, scale);
-  const paragraphs = text.split("\n");
-  const quads: MutableTextQuad[] = [];
-  const lineStarts: number[] = [];
-  const lineWidths: number[] = [];
-  let width = 0;
-  let lineCount = 0;
-  let baselineY = 0;
-
-  for (let p = 0; p < paragraphs.length; p += 1) {
-    const paragraph = paragraphs[p];
-    const items: IdentityWrapItem[] = [];
-    for (const char of paragraph) {
-      if (char === "\r") {
-        continue;
-      }
-      const codePoint = char.codePointAt(0)!;
-      const entry: GlyphAtlasEntry = atlas.glyphs.get(char) ?? atlas.fallback;
-      items.push({
-        advance: entry.advance * scale,
-        breakAfter: canBreakAfter(codePoint),
-        breakBefore: canBreakBefore(codePoint),
-        entry,
-      });
-    }
-    const wrapped =
-      items.length === 0 ? [[]] : wrapToWidth(items, wrapWidth, letterSpacing);
-    for (const line of wrapped) {
-      lineStarts.push(quads.length);
-      let penX = 0;
-      for (let i = 0; i < line.length; i += 1) {
-        if (i > 0) {
-          penX += letterSpacing;
-        }
-        const item = line[i];
-        if (!item.entry.blank) {
-          pushIdentityGlyphQuad(
-            quads,
-            penX,
-            bearing,
-            baselineY,
-            bottom,
-            cellWidth,
-            top,
-            item.entry,
-          );
-        }
-        penX += item.advance;
-      }
-      lineWidths.push(penX);
-      width = Math.max(width, penX);
-      lineCount += 1;
-      baselineY -= size;
-    }
-  }
-
-  applyAlignment(quads, lineStarts, lineWidths, width, options.align ?? "left");
-  for (const quad of quads) {
-    Object.freeze(quad);
-  }
-  return Object.freeze<TextLayout>({
-    quads: Object.freeze(quads as TextQuad[]),
-    width,
-    height: lineCount * size,
-    lineCount,
-  });
 }
