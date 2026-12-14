@@ -208,6 +208,26 @@ All from a consumer seat, on the same scene, in headless Chromium:
   lost, and must leave no listeners on `events` (§83). Resources the renderer
   did not create are not disposed here.
 
+## Restoring a lost device (§61)
+
+WebGL 2 listens for browser restoration. On WebGPU, wait for the renderer's
+`contextlost` event and call `await renderer.restoreDevice()` when the application
+is ready to acquire another device. It retains the canvas, depth convention,
+capture settings and latest requested size. Recovery requires a lost device.
+Concurrent recovery attempts reject. A failed acquisition can be retried.
+After successful recovery, `contextrestored` fires on the same renderer.
+Its empty caches acquire geometry, textures, targets and pipelines on first use.
+Render passes must draw into their targets again.
+
+Use `renderer.events.on("contextrestored", handler)` to rebuild resources with
+no retained CPU source. In the handler, allocate and fill replacement native
+textures from the application's source, then replace each old map with
+`importWebglTexture(gl, handle, width, height)` or
+`await importWebgpuTexture(device, handle)` on the new owning device.
+Dispose the previous wrapper. Native allocations belong to their creator.
+GPU-only compute buffers and particle state also require reconstruction.
+Pause dependent draws until any asynchronous imports finish.
+
 ## Honest state
 
 - Shipped backends: `@fourjs/render-webgl` (WebGL 2) and

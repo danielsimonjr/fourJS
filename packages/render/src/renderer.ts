@@ -524,8 +524,8 @@ export interface RenderInterpolation {
  * 2. **Re-create engine-owned GPU resources on restore** — pipelines, internal
  *    buffers, render targets — before emitting `contextrestored`, and re-upload
  *    user resources that retain CPU-side sources. Resources with no retained
- *    source expose a documented re-upload hook (that hook arrives with the
- *    texture API; see the deferred members below).
+ *    source use the application's `contextrestored` listener for re-upload
+ *    (see the custom renderer backends guide).
  * 3. **Never throw from {@link Renderer.render} while the context is lost.**
  *    Skip the frame and return. A lost context can occur between any two
  *    frames, on a driver's schedule and not the application's; a backend that

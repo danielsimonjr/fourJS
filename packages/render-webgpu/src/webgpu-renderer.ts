@@ -99,11 +99,9 @@ import { FOG_OFFSET, FOG_BINDING_BYTES } from "./wgpu-fog.js";
  * event, not an error case", and the reason `WebgpuCanvas` needs no event
  * target at all. On loss this renderer marks itself lost, drops every cache
  * (the allocations belong to a device that no longer exists) and emits
- * `contextlost`. It does **not** emit `contextrestored`: WebGPU has no
- * automatic restore — recovery is requesting a *new* device, which is an
- * application-level decision about whether to keep going — so promising a
- * restore this backend cannot deliver would be a lie the interface would carry
- * forever. `render` and `resize` return quietly while lost, as §61 requires.
+ * `contextlost`. WebGPU requires a new device. The application decides
+ * when to request one through `restoreDevice()`. On successful recovery
+ * the same renderer emits `contextrestored`. Retained data uploads on demand.
  *
  * ## Colour space and the swap-chain format (§60a)
  *
@@ -805,7 +803,7 @@ function metalRoughnessMapOf(material: {
 export class WebgpuRenderer implements Renderer {
   readonly #transmission = new TransmissionCapture();
 
-  /** The §6b channel required by `Renderer` — `contextlost` (see the module header). */
+  /** The §6b channel required by `Renderer` — `contextlost` and `contextrestored`. */
   readonly events = new EventEmitter<RendererEventMap>();
 
   /**
@@ -983,7 +981,7 @@ export class WebgpuRenderer implements Renderer {
    * `null` — before the first frame that carries a `"node"` item or a §70
    * `"graph"` effect, when nothing is registered (those draws are then
    * skipped with a one-time §85 warning, never approximated), and again
-   * after device loss (WebGPU has no restore; a next frame never runs).
+   * after device loss until the application restores its resources.
    */
   #nodePipelines: WgpuNodeMaterialPipelines | null = null;
 
@@ -1147,6 +1145,7 @@ export class WebgpuRenderer implements Renderer {
   #resolution = 1;
 
   #deviceLost = false;
+  #restoring = false;
 
   #disposed = false;
 
@@ -1243,6 +1242,48 @@ export class WebgpuRenderer implements Renderer {
       );
     }
 
+    return this.#acquireDevice(options);
+  }
+
+  /**
+   * Request a new device after §61 loss, retaining the original canvas and options.
+   * The application may retry a failed acquisition. Listen to `contextrestored`
+   * to replace application-owned native resources and GPU-only simulation state.
+   */
+  async restoreDevice(): Promise<void> {
+    this.#assertUsable("restoreDevice");
+    if (!this.#deviceLost || this.#restoring || !this.#canvas) {
+      throw new FourError(
+        LIFECYCLE_ERROR_CODE,
+        "restoreDevice requires a lost device with no recovery in progress.",
+      );
+    }
+    this.#restoring = true;
+    try {
+      this.#cameraStencilFormat = DEPTH_STENCIL_FORMAT;
+      this.#uniformCapacity = 0;
+      this.#uniformBuffer = null;
+      await this.#acquireDevice({
+        canvas: this.#canvas,
+        reversedDepthBuffer: this.#reversedDepth,
+        canvasCapture: this.#canvasCapture,
+      });
+      this.#assertUsable("restoreDevice");
+      if (this.#deviceLost)
+        throw new FourError(
+          "DEVICE_LOST",
+          "The replacement device was lost during recovery.",
+        );
+      this.resize(this.#width, this.#height, this.#resolution);
+    } finally {
+      this.#restoring = false;
+    }
+    this.events.emit("contextrestored", { renderer: this });
+  }
+
+  async #acquireDevice(
+    options?: RendererOptions & { canvasCapture?: boolean },
+  ): Promise<void> {
     const canvas = requireCanvas(options?.canvas);
     this.#reversedDepth = options?.reversedDepthBuffer === true;
     const gpu = hostGpu();
@@ -1295,6 +1336,10 @@ export class WebgpuRenderer implements Renderer {
       );
     }
 
+    if (this.#disposed) {
+      device.destroy();
+      this.#assertUsable("initialize");
+    }
     const context = asCanvasContext(canvas.getContext("webgpu"));
     if (context === null) {
       device.destroy();
@@ -1305,74 +1350,81 @@ export class WebgpuRenderer implements Renderer {
       );
     }
 
-    this.#canvas = canvas;
-    this.#subgroupIdLanguageFeature =
-      gpu.wgslLanguageFeatures?.has("subgroup_id") === true;
-    this.#device = device;
-    this.#context = context;
-    this.#canvasCapture = options?.canvasCapture === true;
-    // RGBA8 is a standard canvas format; raw copies then preserve channel order even on BGRA-native hosts.
-    this.#format = this.#canvasCapture
-      ? "rgba8unorm"
-      : (gpu.getPreferredCanvasFormat?.() ?? FALLBACK_CANVAS_FORMAT);
-    this.#capabilities = readCapabilities(device);
+    try {
+      this.#canvas = canvas;
+      this.#subgroupIdLanguageFeature =
+        gpu.wgslLanguageFeatures?.has("subgroup_id") === true;
+      this.#device = device;
+      this.#context = context;
+      this.#canvasCapture = options?.canvasCapture === true;
+      // RGBA8 is a standard canvas format; raw copies then preserve channel order even on BGRA-native hosts.
+      this.#format = this.#canvasCapture
+        ? "rgba8unorm"
+        : (gpu.getPreferredCanvasFormat?.() ?? FALLBACK_CANVAS_FORMAT);
+      this.#capabilities = readCapabilities(device);
 
-    context.configure({
-      device,
-      format: this.#format,
-      ...(this.#canvasCapture
-        ? {
-            usage:
-              GPU_TEXTURE_USAGE.RENDER_ATTACHMENT | GPU_TEXTURE_USAGE.COPY_SRC,
-          }
-        : {}),
-      // Straight alpha, so a canvas composites with the page exactly as the
-      // WebGL backend's `alpha: true` drawing buffer does (§60a).
-      alphaMode: "premultiplied",
-    });
+      context.configure({
+        device,
+        format: this.#format,
+        ...(this.#canvasCapture
+          ? {
+              usage:
+                GPU_TEXTURE_USAGE.RENDER_ATTACHMENT |
+                GPU_TEXTURE_USAGE.COPY_SRC,
+            }
+          : {}),
+        // Straight alpha, so a canvas composites with the page exactly as the
+        // WebGL backend's `alpha: true` drawing buffer does (§60a).
+        alphaMode: "premultiplied",
+      });
 
-    const bindGroupLayout = createDrawBindGroupLayout(device, true);
-    this.#bindGroupLayout = bindGroupLayout;
-    const textures = new WgpuTextureCache(device);
-    this.#textures = textures;
-    // Providers, not layouts: group 1 is created by the first textured
-    // upload and by nothing else (`wgpu-texture.ts`), §55's group-0
-    // layout by the first sprite draw (`wgpu-sprite.ts`), and the grade's
-    // block by the first grade (`wgpu-effect.ts`) — so the pipelines
-    // and the bind groups are built against one object each, without any
-    // cache allocating anything at initialization.
-    this.#pipelines = new WgpuPipelineCache(
-      device,
-      bindGroupLayout,
-      () => textures.bindGroupLayout,
-      () => this.#acquireSpriteLayout(device),
-      () => this.#acquireLightsLayout(device),
-      (uvTransform) => this.#acquireStandardLayout(device, uvTransform),
-      () => this.#acquireEffectLayout(device),
-      () => this.#acquireShadowLightsLayout(device),
-      () => this.#acquireParticleLayout(device),
-      () => this.#acquireSurfaceLayout(device),
-      (shadow) => this.#environmentLayout(device, shadow),
-      true,
-      this.#reversedDepth,
-    );
-    this.#surfaces = new WgpuSurfaceGroupCache(device, () =>
-      this.#acquireSurfaceLayout(device),
-    );
-    this.#geometries = new WgpuGeometryCache(device);
-    // Constructed here because construction allocates nothing (the family
-    // rule); a particle-less application records not one call from it.
-    this.#particles = new WgpuParticleCache(device);
-    // Constructed here because construction allocates nothing (the family
-    // rule); its sampling layout provider is the texture cache's, so a
-    // sampled target binds against the object every `map` pipeline names.
-    this.#renderTargets = new WgpuRenderTargetCache(
-      device,
-      () => textures.bindGroupLayout,
-      this.#reversedDepth,
-      this.#cameraStencilFormat,
-    );
-    this.#growUniforms(device, bindGroupLayout, 1);
+      const bindGroupLayout = createDrawBindGroupLayout(device, true);
+      this.#bindGroupLayout = bindGroupLayout;
+      const textures = new WgpuTextureCache(device);
+      this.#textures = textures;
+      // Providers, not layouts: group 1 is created by the first textured
+      // upload and by nothing else (`wgpu-texture.ts`), §55's group-0
+      // layout by the first sprite draw (`wgpu-sprite.ts`), and the grade's
+      // block by the first grade (`wgpu-effect.ts`) — so the pipelines
+      // and the bind groups are built against one object each, without any
+      // cache allocating anything at initialization.
+      this.#pipelines = new WgpuPipelineCache(
+        device,
+        bindGroupLayout,
+        () => textures.bindGroupLayout,
+        () => this.#acquireSpriteLayout(device),
+        () => this.#acquireLightsLayout(device),
+        (uvTransform) => this.#acquireStandardLayout(device, uvTransform),
+        () => this.#acquireEffectLayout(device),
+        () => this.#acquireShadowLightsLayout(device),
+        () => this.#acquireParticleLayout(device),
+        () => this.#acquireSurfaceLayout(device),
+        (shadow) => this.#environmentLayout(device, shadow),
+        true,
+        this.#reversedDepth,
+      );
+      this.#surfaces = new WgpuSurfaceGroupCache(device, () =>
+        this.#acquireSurfaceLayout(device),
+      );
+      this.#geometries = new WgpuGeometryCache(device);
+      // Constructed here because construction allocates nothing (the family
+      // rule); a particle-less application records not one call from it.
+      this.#particles = new WgpuParticleCache(device);
+      // Constructed here because construction allocates nothing (the family
+      // rule); its sampling layout provider is the texture cache's, so a
+      // sampled target binds against the object every `map` pipeline names.
+      this.#renderTargets = new WgpuRenderTargetCache(
+        device,
+        () => textures.bindGroupLayout,
+        this.#reversedDepth,
+        this.#cameraStencilFormat,
+      );
+      this.#growUniforms(device, bindGroupLayout, 1);
+    } catch (error) {
+      device.destroy();
+      throw error;
+    }
+    this.#deviceLost = false;
     this.#watchDeviceLoss(device);
   }
 
@@ -5714,6 +5766,9 @@ export class WebgpuRenderer implements Renderer {
         return;
       }
       this.#deviceLost = true;
+      this.#pipelineMemo.reset();
+      this.#environmentGroups = new WeakMap();
+      this.#shadowRefresh = new ShadowAtlasRefresh();
       this.#geometries?.forget();
       this.#textures?.forget();
       this.#renderTargets?.forget();
@@ -5730,7 +5785,7 @@ export class WebgpuRenderer implements Renderer {
       this.#compute?.dispose();
       this.#compute = null;
       // §36 GPU particle simulations (R-31 wiring): their residency died
-      // with the device and there is no WebGPU restore, so the joins drop —
+      // with the device, so the joins drop —
       // a GPU-simulated system's state does not survive device loss (the
       // §34 posture; `@fourjs/particles`' types.ts owns it). The application
       // still owes each simulation's `dispose()`, now a defined no-op
