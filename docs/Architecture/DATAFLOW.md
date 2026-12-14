@@ -1,7 +1,7 @@
 # fourJS - Data Flow Documentation
 
 **Version**: Unreleased (implementation plan complete — Phases 0–11 closed per `MEMORY.md`)
-**Last Updated**: 2026-08-05
+**Last Updated**: 2026-12-14
 
 Companion documents: [ARCHITECTURE.md](./ARCHITECTURE.md) (system design), [OVERVIEW.md](./OVERVIEW.md) (orientation), [COMPONENTS.md](./COMPONENTS.md) (per-package catalog), [API.md](./API.md) (API surface), [TEST_COVERAGE.md](./TEST_COVERAGE.md) (test counts). Plain `§N` citations refer to [`docs/SPECIFICATION.md`](../SPECIFICATION.md).
 
@@ -368,22 +368,22 @@ serializeScene(scene, options)                 instantiateScene(document, opts)
 ├──────────────────────────────┤    │    app types), restore transforms  │
 │ 2. TRANSFORMS + saved        │    │    (applyTransformDocument) and    │
 │    node ids (§79: ids are    │    │    the SAVED ids (§79 stability;   │
-│    stable and restored)      │    │    known boundary: restored ids    │
-├──────────────────────────────┤    │    can collide with the live       │
-│ 3. COMPONENTS: walk the      │    │    counter)                        │
-│    SERIALIZER registry,      │    ├────────────────────────────────────┤
-│    probe node.getComponent   │    │ 7. COMPONENTS by registered        │
-│    per registered type,      │    │    typeName; unknown component     │
-│    keyed by §6a typeName.    │    │    type: throw (default) or skip   │
-│    KNOWN BLIND SPOT: a       │    │    per unknownComponents           │
-│    component with no         │    └────────────────────────────────────┘
-│    serializer is silently    │
-│    unsaved (staged P11-1)    │      Round trips are byte-identical;
-├──────────────────────────────┤      documents are diff-friendly JSON
+│    stable and restored)      │    │    reserve restored engine ids so  │
+├──────────────────────────────┤    │    the counter advances past them) │
+│ 3. COMPONENTS: walk each     │    ├────────────────────────────────────┤
+│    attached component and    │    │ 7. COMPONENTS by registered        │
+│    look up its serializer    │    │    typeName. Unknown component     │
+│    by §6a typeName. Unknown  │    │    types throw by default or skip  │
+│    types throw by default.   │    │    per unknownComponents.          │
+│    Set unknownComponents     │    └────────────────────────────────────┘
+│    to "skip" to omit them.   │      Round trips are byte-identical.
+├──────────────────────────────┤      Documents are diff-friendly JSON
 │ 4. ENCODE                    │      (encodeSceneDocument /
 │    (encodeSceneDocument)     │      decodeSceneDocument).
 └──────────────────────────────┘
 ```
+
+See the [serializer tests](../../packages/serialization/tests/serializer.test.ts) for the unknown-component policy and restored ID counter.
 
 ### §34 record → replay → seek
 
@@ -441,7 +441,7 @@ Recorded proof of the whole chain (Phase 10 exit, `MEMORY.md`): record → bit-i
 ---
 
 **Document Version**: Unreleased (post-Phase 11)
-**Last Updated**: 2026-08-05
+**Last Updated**: 2026-12-14
 **Maintained By**: Daniel Simon Jr.
 
 <!-- repo-map:no-verification -->
