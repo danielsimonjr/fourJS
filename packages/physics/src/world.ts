@@ -145,6 +145,7 @@ import {
   type SimulationSystem,
 } from "@fourjs/motion";
 import {
+  NodeSpace,
   PoseTarget,
   beginOwnedTransformWrite,
   endOwnedTransformWrite,
@@ -3180,6 +3181,26 @@ export class PhysicsWorld {
    */
   #requireSimulationSpace(node: Node, body: RigidBody): void {
     const mode = body.space;
+    // A default body must not quietly turn a UI subtree into world physics.
+    // The nearest declared space establishes the node's presentation frame.
+    if (mode === DEFAULT_SPACE_MODE) {
+      for (
+        let ancestor: Node | null = node;
+        ancestor;
+        ancestor = ancestor.parent
+      ) {
+        const frame = ancestor.getComponent(NodeSpace)?.space;
+        if (frame === undefined) continue;
+        if (frame === "screen" || frame === "viewport") {
+          throw new FourError(
+            "INVALID_SCENE_GRAPH",
+            `Node ${node.id} is in ${frame} space. Map its RigidBody to "local-plane" explicitly before registering it (§8).`,
+            { context: { node: node.id, spaceMode: frame } },
+          );
+        }
+        break;
+      }
+    }
     if (mode === DEFAULT_SPACE_MODE || mode === "local-plane") {
       return;
     }

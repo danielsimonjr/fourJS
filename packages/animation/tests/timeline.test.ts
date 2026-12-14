@@ -888,3 +888,47 @@ describe("TimelineChild", () => {
     expect(seen).toEqual([0, 1, 2]);
   });
 });
+
+describe("Timeline §16 restore", () => {
+  it("consumes nested seek markers across iterations, preserving future crossings", () => {
+    const log = recorder();
+    const target = { x: 0 };
+    const child = new Timeline()
+      .at(0, tween(target, { x: 8 }, 1))
+      .at(0.25, log.mark("past"), { replayOnSeek: true })
+      .at(0.75, log.mark("next"));
+    const timeline = new Timeline()
+      .at(0, child)
+      .at(0.5, log.mark("boundary"), { replayOnSeek: true })
+      .loop(3)
+      .play()
+      .pause();
+    timeline.restoreElapsed(1.5);
+    expect(timeline.elapsedTime).toBe(1.5);
+    expect(timeline.state).toBe("paused");
+    expect(target.x).toBeCloseTo(4);
+    expect(log.fired).toEqual([]);
+    timeline.resume().advance(0.25);
+    expect(log.fired).toEqual(["next"]);
+    timeline.advance(0.5);
+    expect(log.fired).toEqual(["next", "past"]);
+  });
+  it("re-arms children that have not started at the saved instant", () => {
+    const log = recorder();
+    const timeline = new Timeline()
+      .at(0, log.mark("origin"))
+      .at(1, new Timeline().at(0, log.mark("child")))
+      .play();
+    timeline.restoreElapsed(0).advance(1);
+    expect(log.fired).toEqual(["child"]);
+  });
+  it("rejects idle, invalid, out-of-range and stopped restores", () => {
+    const t = new Timeline().at(1, () => undefined);
+    expectInvalid(() => t.restoreElapsed(0));
+    t.play();
+    for (const value of [-1, NaN, Infinity, 1.1])
+      expectInvalid(() => t.restoreElapsed(value));
+    t.stop();
+    expectInvalid(() => t.restoreElapsed(0.5));
+  });
+});
