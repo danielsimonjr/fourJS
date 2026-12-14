@@ -104,11 +104,13 @@ import {
 } from "@fourjs/particles";
 
 import {
+  hostLines,
   hostRecord,
   measure,
   printReport,
   round,
   summarize,
+  summaryFields,
   writeResult,
 } from "./harness.mjs";
 
@@ -259,6 +261,54 @@ function attributionMedian(fieldCount) {
   return summarize(measured).medianMs;
 }
 
+// After four steps the pool holds four generations. The fifth step
+// fills it, then kills exactly the oldest batch (including swap removal).
+function runChurn(capacity) {
+  const batch = capacity / 5;
+  const lifetime = 4.5 * FIXED_DELTA_TIME;
+  const pool = new ParticleEmitter({
+    maxParticles: capacity,
+    seed: SEED,
+    emissionRate: 0,
+    lifetime: { min: lifetime, max: lifetime },
+    initialSpeed: { min: 1, max: 6 },
+    fields: fieldStack(3),
+  });
+  let spawned = 0;
+  function check(steps) {
+    if (spawned !== batch || pool.particleCount !== Math.min(steps, 4) * batch)
+      throw new Error("Unexpected particle birth/death count");
+  }
+  const { measured } = measure(
+    (index) => {
+      spawned = pool.emit(batch);
+      pool.step(FIXED_DELTA_TIME, (index + 1) * FIXED_DELTA_TIME);
+    },
+    {
+      warmupIterations: ATTRIBUTION_WARMUP_STEPS,
+      measuredIterations: ATTRIBUTION_MEASURED_STEPS,
+      prepare(index) {
+        if (index > 0) check(index);
+      },
+    },
+  );
+  check(ATTRIBUTION_WARMUP_STEPS + measured.length);
+  if (
+    !pool.pool.positions
+      .subarray(0, pool.particleCount * 3)
+      .every(Number.isFinite)
+  )
+    throw new Error("Non-finite particle position");
+  return {
+    scenario: "churn-" + capacity,
+    capacity,
+    birthsPerStep: batch,
+    deathsPerStep: batch,
+    liveAfterStep: pool.particleCount,
+    ...summaryFields(summarize(measured), "Step"),
+  };
+}
+
 // --- the headline run --------------------------------------------------------
 
 const emitter = buildFullEmitter(3);
@@ -290,6 +340,7 @@ const record = {
   _note:
     "Recorded measurement, not a gate. Nothing in CI asserts on these timings; see benchmarks/README.md and the header of benchmarks/particles-100k.mjs for how §112's 'suitable hardware' is interpreted (plan §6h) and why this host is not it.",
   benchmark: "particles-100k",
+  churn: [25000, 100000].map(runChurn),
   specification: "§112 (Phase 9 exit), §36, §27; plan §6h, WP-9.4",
   recordedAt: new Date().toISOString(),
   particles: PARTICLE_COUNT,
@@ -348,9 +399,7 @@ printReport([
   `  where it goes           integrator alone ${record.integratorOnlyMedianMsPerStep} ms/step; +1 field ${record.oneFieldMedianMsPerStep}; +2 ${record.twoFieldMedianMsPerStep}; +3 ${record.threeFieldMedianMsPerStep}`,
   `                          ≈ ${record.perFieldMedianMsPerStep} ms per §27 field per ${PARTICLE_COUNT.toLocaleString("en-US")} particles (medians of ${ATTRIBUTION_MEASURED_STEPS} steps)`,
   "",
-  `  host                    ${record.hostCpuModel} × ${record.hostCpuCount}, node ${record.hostNode}, ${record.hostPlatform}`,
-  "  caveat                  CI container, no GPU, shared host; CPU simulation only, nothing is drawn.",
-  '                          §112\'s "suitable hardware" is interpreted per plan §6h — recorded, never gated.',
+  ...hostLines(host, "CPU simulation only, nothing is drawn."),
   "",
   `  written                 ${resultsPath}`,
 ]);
