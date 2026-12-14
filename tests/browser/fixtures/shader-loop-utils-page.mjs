@@ -33,6 +33,8 @@ import {
   resolveWorldTransforms,
 } from "@fourjs/scene";
 import * as T from "three/webgpu";
+import { sepia } from "three/addons/tsl/display/Sepia.js";
+import { bayerDither } from "three/addons/tsl/math/Bayer.js";
 import {
   DebugNode,
   Fn,
@@ -154,6 +156,50 @@ const referenceOverloads = () => [
  * `textures` binds the mip-level row's source, `matcap` swaps in the normal quad.
  */
 const caseRows = [
+  // Exercise add-on composition separately from the public three/tsl inventory.
+  {
+    binding: "addons/sepia",
+    native: (b) => {
+      const color = b.vec3(xOf(b), 0.25, 0.5);
+      return b.vec4(
+        color.dot(b.constant([0.393, 0.769, 0.189])),
+        color.dot(b.constant([0.349, 0.686, 0.168])),
+        color.dot(b.constant([0.272, 0.534, 0.131])),
+        0.75,
+      );
+    },
+    reference: () => sepia(vec4(refX, 0.25, 0.5, 0.75)),
+    expected: (x) => [
+      x * 0.393 + 0.28675,
+      x * 0.349 + 0.2555,
+      x * 0.272 + 0.199,
+      0.75,
+    ],
+  },
+  {
+    binding: "addons/bayerDither",
+    native: (b) => {
+      // This target is one row high, so the Y term of the phase equals 1.
+      const phase = xOf(b)
+        .multiply(columns)
+        .floor()
+        .mod(4)
+        .add(1)
+        .multiply(17)
+        .mod(16);
+      return b.vec4(
+        b
+          .constant([0.25, 0.5, 0.75])
+          .add(phase.divide(16).subtract(0.5).divide(8)),
+        1,
+      );
+    },
+    reference: () => vec4(bayerDither(vec3(0.25, 0.5, 0.75), float(8)), 1),
+    expected: (x) => {
+      const offset = (Math.floor(x * columns) + 1 - 8) / 128;
+      return [0.25 + offset, 0.5 + offset, 0.75 + offset, 1];
+    },
+  },
   {
     binding: "LoopNode",
     native: (b) => {

@@ -4,7 +4,13 @@ import {
   buildMeshletLODs,
   planeGeometry,
 } from "@fourjs/geometry";
-import { UnlitMaterial, LitMaterial, ShadowMaterial } from "@fourjs/materials";
+import {
+  UnlitMaterial,
+  LitMaterial,
+  ShadowMaterial,
+  StandardMaterial,
+  ToonMaterial,
+} from "@fourjs/materials";
 import { Mesh, RenderTarget } from "@fourjs/render";
 import { WebgpuRenderer } from "@fourjs/render-webgpu";
 import { PerspectiveCamera, Scene } from "@fourjs/scene";
@@ -166,5 +172,30 @@ it("releases a partially uploaded vertex stream and retries after index allocati
   t.dispose();
   m.dispose();
   g.dispose();
+  r.dispose();
+});
+
+it("refuses forward-only material features before drawing and recovers for an opaque surface", async () => {
+  const { gpu, r, t, p, c } = await setup();
+  const geometry = planeGeometry();
+  for (const material of [
+    new ToonMaterial(),
+    new StandardMaterial({ transmission: 0.5 }),
+    new StandardMaterial({ diffuseTransmission: 0.25 }),
+    new StandardMaterial({ anisotropy: 0.7 }),
+    new StandardMaterial({ iridescence: 1 }),
+  ]) {
+    const source = new Mesh(geometry, material);
+    expect(() => p.render(t, c, [{ source }])).toThrow(/forward renderer/);
+    expect(gpu.countOf("encoder.beginRenderPass")).toBe(0);
+    material.dispose();
+  }
+  const material = new StandardMaterial();
+  p.render(t, c, [{ source: new Mesh(geometry, material) }]);
+  expect(gpu.countOf("encoder.beginRenderPass")).toBe(2);
+  p.dispose();
+  material.dispose();
+  geometry.dispose();
+  t.dispose();
   r.dispose();
 });
