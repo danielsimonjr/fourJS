@@ -85,3 +85,92 @@ describe("§16 timeline channel sequencing", () => {
     expect(warn).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("§16 nested channels", () => {
+  it("plays forward and backward across the nested-to-direct boundary", () => {
+    const target = { x: 0 };
+    const t = new Timeline()
+      .at(0, new Timeline().at(0, tween(target, { x: 10 }, 1)))
+      .at(1, tween(target, { x: 20 }, 1))
+      .play();
+    t.advance(0.5);
+    expect(target.x).toBe(5);
+    t.advance(1);
+    expect(target.x).toBe(15);
+    t.reverse().advance(1);
+    expect(target.x).toBe(5);
+  });
+
+  it("chains both directions across multiple levels without moving marker cursors", () => {
+    const o = { x: 0 };
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const marker = vi.fn();
+    const inner = new Timeline().at(0, tween(o, { x: 10 }, 1)).at(0.5, marker);
+    const t = new Timeline()
+      .at(2, tween(o, { x: 20 }, 1))
+      .at(1, new Timeline().at(0, inner))
+      .at(0, tween(o, { x: 4 }, 1))
+      .loop(2)
+      .play();
+    for (const [time, x] of [
+      [0.5, 2],
+      [1.5, 7],
+      [2.5, 15],
+      [1, 4],
+      [0, 0],
+    ]) {
+      t.seek(time);
+      expect(o.x).toBe(x);
+    }
+    expect(marker).not.toHaveBeenCalled();
+    t.advance(4.5);
+    expect(o.x).toBe(7);
+    expect(marker).toHaveBeenCalledTimes(2);
+    expect(warn).not.toHaveBeenCalled();
+  });
+  it("hands a looping child's last value to a direct sibling and rewinds its clock", () => {
+    const o = { x: 0 };
+    const t = new Timeline()
+      .at(0, tween(o, { x: 4 }, 1))
+      .at(
+        1,
+        new Timeline()
+          .at(0, tween(o, { x: 10 }, 1))
+          .at(1, tween(o, { x: 14 }, 1))
+          .loop(2),
+      )
+      .at(5, tween(o, { x: 20 }, 1))
+      .play();
+    for (const [time, x] of [
+      [0.5, 2],
+      [1.5, 7],
+      [2.5, 12],
+      [3, 4],
+      [4.5, 12],
+      [5.5, 17],
+      [1.5, 7],
+    ]) {
+      t.seek(time);
+      expect(o.x).toBe(x);
+    }
+  });
+  it("samples interrupted nested loops, warns on overlap and yields to external writers", () => {
+    const o = { x: 0 };
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const t = new Timeline()
+      .at(0, new Timeline().at(0, tween(o, { x: 10 }, 1)).loop(Infinity))
+      .at(1.5, tween(o, { x: 15 }, 1))
+      .play();
+    t.seek(2);
+    expect(o.x).toBe(10);
+    t.seek(0.25);
+    expect(o.x).toBe(2.5);
+    expect(warn).toHaveBeenCalledTimes(1);
+    const external = tween(o, { x: 30 }, 1).play().seek(1);
+    t.seek(2);
+    t.seek(0.5);
+    expect(o.x).toBe(30);
+    external.stop();
+    t.stop();
+  });
+});

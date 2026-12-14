@@ -263,3 +263,24 @@ it("reads representable basis lengths even when squaring would overflow or under
     1e-200, 1e200, 1,
   ]);
 });
+
+for (const V of [Vector2, Vector3]) {
+  it.each([1e100, 1e-100, 1e308, 1e-308])(
+    "keeps " + V.name + " angles stable at magnitude %s",
+    (x) => {
+      const v = new V(x, 0, 0);
+      expect(v.angleTo(v)).toBe(0);
+      expect(v.angleTo(new V(-x, 0, 0))).toBe(Math.PI);
+      expect(v.angleTo(new V(0, x, 0))).toBe(Math.PI / 2);
+      expect(v.angleTo(new V())).toBe(Math.PI / 2);
+    },
+  );
+}
+it("retains tiny non-axis components alongside a large operand", () => {
+  expect(
+    new Vector3(0, 1e-160, 1e-160).angleTo(new Vector3(0, 1e150, 0)),
+  ).toBeCloseTo(Math.PI / 4, 14);
+  expect(
+    new Vector2(1e150, 0).angleTo(new Vector2(1e-160, 1e-160)),
+  ).toBeCloseTo(Math.PI / 4, 14);
+});
