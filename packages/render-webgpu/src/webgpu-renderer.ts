@@ -4778,6 +4778,20 @@ export class WebgpuRenderer implements Renderer {
     // so the record's index stream — which the GL arm equally ignores — has
     // no role here.
     pass.draw(record.count, item.count);
+    if (simulation?.trails) {
+      simulation.trails.draw(
+        pass,
+        this.#acquireParticleLayout(device),
+        batch.buffer,
+        item.count,
+        this.#frameFormat,
+        depthFormat,
+        stencilRecord ?? null,
+        this.#reversedDepth,
+      );
+      if (statistics)
+        countDraw(statistics, true, simulation.trails.vertexCount, item.count);
+    }
     if (statistics !== null) {
       // One draw call, `item.count` instances of the shared quad — the §36
       // system's whole per-frame GPU cost, and the one place in this backend
@@ -5263,68 +5277,15 @@ export class WebgpuRenderer implements Renderer {
           continue;
         }
         item = item.shadowDraw ?? item;
-        if (isSkinnedUnlitItem(item) || isSkinnedLitItem(item)) {
-          if (skinnedPrograms === null) {
-            continue;
-          }
-          const textured =
-            item.paletteTexture === true &&
-            this.#capabilities.floatTextures === true;
-          if (!textured && item.jointCount > MAX_SKINNING_JOINTS) continue;
-          const geometry = geometries.acquire(item.geometry, false, true);
-          if (
-            geometry === null ||
-            geometry.jointBuffer === null ||
-            geometry.weightBuffer === null
-          ) {
-            continue;
-          }
-          const depthFormat = record.depthFormat;
-          if (depthFormat === null) {
-            continue;
-          }
-          const skinnedPipeline = this.#acquireSkinnedShadowPipeline(
-            skinnedPrograms,
-            {
-              face: renderItemFace(item, false, true),
-              paletteTexture: textured,
-              topology: geometry.topology,
-              colorFormat: RENDER_TARGET_COLOR_FORMAT,
-              depthFormat,
-            },
-          );
-          if (skinnedPipeline === null) {
-            continue;
-          }
-          const paletteGroup = textured
-            ? skinnedPrograms.paletteTextureBindGroup()
-            : skinnedPrograms.paletteBindGroup();
-          if (paletteGroup === null) {
-            continue;
-          }
-          const paletteOffset = textured
-            ? skinnedPrograms.packTexturePalette(item.jointMatrices)
-            : skinnedPrograms.packPalette(item.jointMatrices);
-          if (paletteOffset < 0) continue;
-          this.#writeBlock(block, tileMatrix, item.worldMatrix, 0, 0, 0, 0);
-          pass.setPipeline(skinnedPipeline);
-          pass.setBindGroup(
-            0,
-            bindGroup,
-            dynamicOffset(block * UNIFORM_STRIDE_BYTES),
-          );
-          pass.setBindGroup(1, paletteGroup, dynamicOffset(paletteOffset));
-          pass.setVertexBuffer(0, geometry.positionBuffer);
-          pass.setVertexBuffer(1, geometry.jointBuffer);
-          pass.setVertexBuffer(2, geometry.weightBuffer);
-          submitMeshDraw(pass, geometry, statistics, undefined, item);
-          block += 1;
-          continue;
-        }
-        const geometry = geometries.acquire(item.geometry);
-        if (geometry === null) {
-          continue;
-        }
+        const skin =
+          isSkinnedUnlitItem(item) || isSkinnedLitItem(item) ? item : null;
+        if (skin && !skinnedPrograms) continue;
+        const geometry = geometries.acquire(
+          item.geometry,
+          false,
+          skin !== null,
+        );
+        if (!geometry) continue;
         const material =
           item.kind === "node" || item.kind === "particles"
             ? null
@@ -5360,23 +5321,56 @@ export class WebgpuRenderer implements Renderer {
             if (maskGroup === null) continue;
           }
         }
-        const pipeline = pipelines.acquire({
-          face: renderItemFace(item, false, true),
-          kind: "shadow",
-          vertexColors,
-          map: maskGroup !== null,
-          blend: "none",
-          depthTest: true,
-          depthWrite: true,
-          colorWrite: true,
-          topology: geometry.topology,
-          colorFormat: RENDER_TARGET_COLOR_FORMAT,
-          depthFormat: record.depthFormat,
-          stencil: null,
-          batch: null,
-        });
+        let pipeline: GpuRenderPipeline | null;
+        let paletteGroup: GpuBindGroup | null = null;
+        let paletteOffset = 0;
+        if (skin && skinnedPrograms) {
+          const textured =
+            skin.paletteTexture === true &&
+            this.#capabilities.floatTextures === true;
+          if (!textured && skin.jointCount > MAX_SKINNING_JOINTS) continue;
+          if (
+            !geometry.jointBuffer ||
+            !geometry.weightBuffer ||
+            !record.depthFormat
+          )
+            continue;
+          paletteGroup = textured
+            ? skinnedPrograms.paletteTextureBindGroup()
+            : skinnedPrograms.paletteBindGroup();
+          if (!paletteGroup) continue;
+          paletteOffset = textured
+            ? skinnedPrograms.packTexturePalette(skin.jointMatrices)
+            : skinnedPrograms.packPalette(skin.jointMatrices);
+          if (paletteOffset < 0) continue;
+          pipeline = this.#acquireSkinnedShadowPipeline(skinnedPrograms, {
+            face: renderItemFace(item, false, true),
+            paletteTexture: textured,
+            map: maskGroup !== null,
+            vertexColors,
+            topology: geometry.topology,
+            colorFormat: RENDER_TARGET_COLOR_FORMAT,
+            depthFormat: record.depthFormat,
+          });
+        } else {
+          pipeline = pipelines.acquire({
+            face: renderItemFace(item, false, true),
+            kind: "shadow",
+            vertexColors,
+            map: maskGroup !== null,
+            blend: "none",
+            depthTest: true,
+            depthWrite: true,
+            colorWrite: true,
+            topology: geometry.topology,
+            colorFormat: RENDER_TARGET_COLOR_FORMAT,
+            depthFormat: record.depthFormat,
+            stencil: null,
+            batch: null,
+          });
+        }
         if (pipeline === null) {
-          // Unreachable for the reason the unlit path states; same narrowing.
+          // A failed skinned program must never fall back to the bind pose.
           continue;
         }
         this.#writeBlock(block, tileMatrix, item.worldMatrix, 0, 0, 0, 0);
@@ -5404,6 +5398,16 @@ export class WebgpuRenderer implements Renderer {
         }
         if (vertexColors)
           pass.setVertexBuffer(maskGroup ? 2 : 1, geometry.colorBuffer);
+        if (paletteGroup) {
+          const slot = 1 + Number(maskGroup !== null) + Number(vertexColors);
+          pass.setBindGroup(
+            maskGroup ? 2 : 1,
+            paletteGroup,
+            dynamicOffset(paletteOffset),
+          );
+          pass.setVertexBuffer(slot, geometry.jointBuffer);
+          pass.setVertexBuffer(slot + 1, geometry.weightBuffer);
+        }
         submitMeshDraw(pass, geometry, statistics, undefined, item);
         block += 1;
       }

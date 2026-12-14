@@ -12,3 +12,11 @@ The [upstream directory](https://github.com/mrdoob/three.js/tree/r187/examples/j
 CSS2D assigns z-indices within each rendered scene. Equal render order and distance retain traversal order. CSS3D appends panels to a private camera wrapper and the browser resolves their transformed depth. Separate renderer roots follow CSS stacking contexts, including sibling order and authored z-index. Rendering the same visible element into another host moves the element there. Two CSS2D instances can also render to the same host. Native frame cleanup and disposal retain elements most recently drawn by the other instance. [Chromium comparison against r187](../../tests/browser/fixtures/css-overlay-ownership.mjs)
 
 The overlay renderers do not read the rasterized scene’s depth buffer. Application-authored CSS also governs stacking with SVG and canvas siblings.
+
+## Projection and material limits
+
+All four modules expose public operations. The r187 projector's reusable render records and the CSS renderers' wrapper caches are internal. Compare the resulting vertices, visibility and DOM order. The [depth-plane tests](../../packages/render-svg/tests/depth-clipping.test.mjs) compare the projected outlines for perspective and orthographic views and exercise a triangle spanning both depth planes. The [attribute checks](../../packages/render-svg/tests/projected-attributes.test.mjs) recover barycentric weights by unprojection and check clipped normals, UVs and colors to five decimal places.
+
+The [material test](../../packages/render-svg/tests/face-lighting.test.mjs) gives a red face a green texture. Both SVG renderers emit red. The native projector retains all three UVs, but the SVG fill uses the flat color without sampling the texture. A programmable node material emits no projected face and increments `SvgRenderer.skippedItems` once per frame. Hiding the supported face removes its retained polygon even while the unsupported draw stays visible. GPU shader execution and texture filtering remain outside this SVG path.
+
+[Chromium overlay checks](../../tests/browser/dom-overlay.spec.ts) verify the projected HTML results. [SVG browser checks](../../tests/browser/backends-svg.spec.ts) verify retained element counts and serialized output.

@@ -12176,7 +12176,12 @@ describe("SkinnedShadowProgram — the §69 skinned caster (RFC 0003 residue)", 
 
     expect(
       gl.callsOf("getUniformLocation").map((call) => call.args[1]),
-    ).toEqual(["shadowViewProjection", "model", "jointMatrices[0]"]);
+    ).toEqual([
+      "shadowViewProjection",
+      "model",
+      "jointMatrices[0]",
+      "maskParameters",
+    ]);
     const sources = gl
       .callsOf("shaderSource")
       .map((call) => String(call.args[1]));
@@ -12185,6 +12190,8 @@ describe("SkinnedShadowProgram — the §69 skinned caster (RFC 0003 residue)", 
       "gl_Position = shadowViewProjection * model * (skinMatrix() * vec4(position, 1.0));",
     );
     expect(sources[1]).toContain("fragColor = vec4(1.0);");
+    expect(sources[1]).toContain("applyCutout();");
+    expect(sources[0]).toContain("maskUv = uv;");
     expect(program.disposed).toBe(false);
     program.dispose();
     program.dispose();

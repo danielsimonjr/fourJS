@@ -1,5 +1,5 @@
 import type { RenderItem } from "@fourjs/render";
-import { GlCutoutUniforms } from "./gl-cutout.js";
+import { GlCutoutUniforms, CUTOUT_FRAGMENT } from "./gl-cutout.js";
 import type { GeometryRecord } from "./gl-geometry.js";
 import { GL, type WebglContext, type GlProgramHandle } from "./gl-program.js";
 import type { RenderTargetCache } from "./gl-render-target.js";
@@ -57,3 +57,36 @@ export class GlShadowCutout extends GlCutoutUniforms {
     return mapped ? "mapped" : "plain";
   }
 }
+
+/**
+ * The caster fragment stage: a constant.
+ *
+ * The pass exists for its depth writes; the colour attachment of the shadow
+ * target is written and never read. A stage declaring no output at all would
+ * leave that attachment's contents *undefined* per GLES 3.0 rather than merely
+ * unused, so one opaque white is written instead — defined behaviour for one
+ * instruction, and a debug view of the map that shows a silhouette rather than
+ * whatever the driver left there.
+ *
+ * `applyCutout()` is §69's transparent shadow mask (#1387a): r187's
+ * `WebGLShadowMap` copies the caster material's `alphaTest` onto the depth
+ * material — or a **fixed 0.5** under `alphaToCoverage`
+ * (`WebGLShadowMap.js` lines 447–495) — and the depth fragment discards below
+ * the test, so a failed fragment writes no depth and the receiver texel under
+ * it stays lit. The test and the effective alpha it applies to travel on the
+ * render item's `shadowCutout` snapshot (`@fourjs/render`'s `render-list.ts`),
+ * which the caster pass uploads through `GlShadowCutout` — the same
+ * mask-uniform shape the picking pass carries. Skinned casters draw the
+ * sibling program (`gl-skinning.ts`), using this same fragment stage.
+ */
+export const SHADOW_FRAGMENT_SHADER_SOURCE = `#version 300 es
+precision highp float;
+
+${CUTOUT_FRAGMENT}
+out vec4 fragColor;
+
+void main() {
+  applyCutout();
+  fragColor = vec4(1.0);
+}
+`;
