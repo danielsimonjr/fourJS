@@ -1,0 +1,66 @@
+{
+  "animation": {
+    "ownMethods": 88,
+    "methodsWithSite": 22
+  },
+  "audio": {
+    "ownMethods": 51,
+    "methodsWithSite": 8
+  },
+  "cameras": {
+    "ownMethods": 25,
+    "methodsWithSite": 12
+  },
+  "core": {
+    "ownMethods": 199,
+    "methodsWithSite": 72
+  },
+  "extras": {
+    "ownMethods": 114,
+    "methodsWithSite": 37
+  },
+  "geometries": {
+    "ownMethods": 38,
+    "methodsWithSite": 0
+  },
+  "helpers": {
+    "ownMethods": 31,
+    "methodsWithSite": 25
+  },
+  "lights": {
+    "ownMethods": 30,
+    "methodsWithSite": 7
+  },
+  "loaders": {
+    "ownMethods": 78,
+    "methodsWithSite": 12
+  },
+  "materials": {
+    "ownMethods": 108,
+    "methodsWithSite": 5
+  },
+  "math": {
+    "ownMethods": 515,
+    "methodsWithSite": 120
+  },
+  "nodes": {
+    "ownMethods": 3113,
+    "methodsWithSite": 24
+  },
+  "objects": {
+    "ownMethods": 88,
+    "methodsWithSite": 20
+  },
+  "renderers": {
+    "ownMethods": 496,
+    "methodsWithSite": 43
+  },
+  "scenes": {
+    "ownMethods": 6,
+    "methodsWithSite": 1
+  },
+  "textures": {
+    "ownMethods": 29,
+    "methodsWithSite": 7
+  }
+}

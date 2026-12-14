@@ -5,6 +5,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { publicSurface, publicSurfaceErrors } from "./public-surface.mjs";
+
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 
 const INVENTORY_EVIDENCE = {
@@ -246,6 +248,7 @@ export function buildParityScoreDocument() {
     inventoryCredit,
     outsideBehavioralCredit: outsideCredit,
     creditedLowerBound,
+    publicSurface: publicSurface(),
     ledgerSources: LEDGER_SOURCES,
     credited: ordered,
   };
@@ -333,6 +336,16 @@ export function validateParityScoreDocument(doc, options = {}) {
       errors.push(`Missing evidence file for ${name}: ${row.evidence}`);
   }
 
+  errors.push(
+    ...publicSurfaceErrors(
+      doc.publicSurface,
+      credited,
+      (path, name) =>
+        /^packages\/[\w-]+\/tests\/[\w.-]+\.test\.[cm]?[jt]s$/.test(path) &&
+        existsSync(join(rootDir, path)) &&
+        readFileSync(join(rootDir, path), "utf8").includes(name),
+    ),
+  );
   errors.push(...checkCurrentProseBound(doc.creditedLowerBound, rootDir));
 
   return { errors, inventoryCredit, outsideCredit, nameCount: names.length };
@@ -347,6 +360,11 @@ export function compareParityScoreBaseline(current, baseline) {
       `Credited lower bound regressed: ${current.creditedLowerBound} < ${baseline.creditedLowerBound}`,
     );
   }
+  for (const name of Object.keys(
+    baseline.publicSurface?.comparedOutsideTsl ?? {},
+  ))
+    if (!Object.hasOwn(current.publicSurface?.comparedOutsideTsl ?? {}, name))
+      errors.push("Removed non-TSL comparison: " + name);
   for (const name of Object.keys(baseline.credited ?? {})) {
     if (!current.credited?.[name])
       errors.push(`Removed credited name: ${name}`);
