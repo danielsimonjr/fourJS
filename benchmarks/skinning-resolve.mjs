@@ -23,7 +23,8 @@
  *    is the permanent shape under PH-9's purity rule.
  *
  * `Skeleton.update` is timed beside the resolve so the palette rewrite is
- * not silently folded into "the bone walk".
+ * not silently folded into "the bone walk". An integrated sweep then
+ * advances every controller before resolving and updating every palette.
  *
  * ## Wall clocks and §86
  *
@@ -185,9 +186,11 @@ function runResolve(world, rigs, withPalette) {
   if (withPalette && rigs[0].skeleton !== null) {
     keepAlive(rigs[0].skeleton.jointMatrices[0]);
   }
+  const stats = summarize(measured);
   return {
     warmupMeanMsPerPass: round(summarize(warmup).meanMs, MS_DIGITS),
-    ...summaryFields(summarize(measured), "Pass", MS_DIGITS),
+    ...summaryFields(stats, "Pass", MS_DIGITS),
+    meanMsPerPass: round(stats.meanMs, MS_DIGITS),
   };
 }
 
@@ -230,12 +233,14 @@ function runAdvance(label, advance) {
     warmupIterations: WARMUP_PASSES,
     measuredIterations: MEASURED_PASSES,
   });
+  const stats = summarize(measured);
   return {
     path: label,
     warmupMeanMsPerStep: round(summarize(warmup).meanMs, MS_DIGITS),
-    ...summaryFields(summarize(measured), "Step", MS_DIGITS),
+    ...summaryFields(stats, "Step", MS_DIGITS),
+    meanMsPerStep: round(stats.meanMs, MS_DIGITS),
     meanFractionOfFixedStepBudget: round(
-      summarize(measured).meanMs / FIXED_STEP_BUDGET_MS,
+      stats.meanMs / FIXED_STEP_BUDGET_MS,
       4,
     ),
   };
@@ -298,16 +303,78 @@ if (mixer.state !== "running") {
 
 const oneRig = resolveRows.find((row) => row.rigs === 1);
 const tenRigs = resolveRows.find((row) => row.rigs === 10);
-const proposedCharactersInsideBudget = Math.max(
-  1,
-  Math.floor(
-    FIXED_STEP_BUDGET_MS /
-      Math.max(
-        controllerRow.meanMsPerStep +
-          oneRig.boneResolvePlusPalette.meanMsPerPass,
-        1e-6,
-      ),
-  ),
+// Use the old additive model only to choose loads. No capacity verdict
+// follows from it. Bound scene construction even on a coarse or fast clock.
+const isolatedCost =
+  controllerRow.meanMsPerStep + oneRig.boneResolvePlusPalette.meanMsPerPass;
+const estimatedRigs =
+  isolatedCost > 0 ? Math.floor(FIXED_STEP_BUDGET_MS / isolatedCost) : null;
+const maxProbe = 384;
+const center = Math.min(maxProbe, estimatedRigs ?? maxProbe);
+const counts = [
+  ...new Set([
+    1,
+    10,
+    Math.max(1, Math.floor(center / 2)),
+    Math.max(1, center),
+    Math.min(maxProbe, Math.ceil(center * 1.5)),
+  ]),
+]
+  .filter((n) => n > 0)
+  .sort((a, b) => a - b);
+
+function integrated(rigs) {
+  const scene = buildRigs(rigs, boneFactory);
+  const controllers = scene.rigs.map(({ skeleton }, index) => {
+    const player = new AnimationController({
+      target: skeleton,
+      states: { bind: clip },
+    }).play();
+    player.advance(((index % 97) / 97) * CLIP_DURATION_SECONDS);
+    return player;
+  });
+  // Retain one element from the tip of each palette to detect missed
+  // updates after warmup, with validation outside the measured interval.
+  const tips = new Float32Array(rigs);
+  const offset = (BONES_PER_RIG - 1) * 16 + 12;
+  function step() {
+    for (const player of controllers) player.advance(FIXED_DELTA_TIME);
+    resolveWorldTransforms(scene.world);
+    for (const { root, skeleton } of scene.rigs) skeleton.update(root);
+  }
+  const { measured } = measure(step, {
+    warmupIterations: WARMUP_PASSES,
+    measuredIterations: MEASURED_PASSES,
+    prepare(index) {
+      if (index === WARMUP_PASSES + MEASURED_PASSES - 1)
+        scene.rigs.forEach(({ skeleton }, i) => {
+          tips[i] = skeleton.jointMatrices[offset];
+        });
+    },
+  });
+  for (const [i, { skeleton }] of scene.rigs.entries()) {
+    const palette = skeleton.jointMatrices;
+    if (
+      palette.length !== BONES_PER_RIG * 16 ||
+      !palette.every(Number.isFinite) ||
+      tips[i] === palette[offset]
+    )
+      throw new Error(
+        `Integrated rig ${i} of ${rigs} has an invalid or unchanged palette`,
+      );
+  }
+  const stats = summarize(measured);
+  return {
+    scenario: "controller-resolve-palette",
+    rigs,
+    ...summaryFields(stats, "Step", MS_DIGITS),
+    insideAtP95: stats.p95Ms <= FIXED_STEP_BUDGET_MS,
+  };
+}
+const integratedRows = counts.map(integrated);
+const largestObserved = Math.max(
+  0,
+  ...integratedRows.filter((row) => row.insideAtP95).map((row) => row.rigs),
 );
 
 const host = hostRecord();
@@ -333,14 +400,14 @@ const record = {
       MS_DIGITS,
     ),
   },
+  estimatedRigsFromIsolatedMeans: estimatedRigs,
+  maxProbe,
+  integrated: integratedRows,
+  largestObservedInsideP95: largestObserved,
   proposedSection86:
-    `${String(proposedCharactersInsideBudget)} independently animated 60-bone ` +
-    `characters inside one 60 Hz fixed step on this host (resolve + palette + ` +
-    `controller). Not a gate — this host is not §86's "suitable hardware".`,
-  alternativeA:
-    tenRigs.boneOverGroupMs <= 0.05
-      ? `A 60-bone Bone chain is within noise of the same Group chain at ×10 (${String(tenRigs.boneOverGroupMs)} ms). The ×1 gap (${String(oneRig.boneOverGroupMs)} ms) does not grow with rig count. Alternative A (a private transform array) does not return on cost.`
-      : `A 60-bone Bone chain costs ${String(tenRigs.boneOverGroupMs)} ms more than Groups at ×10; revisit alternative A if that gap exceeds the palette + channel work.`,
+    `Largest tested count within the 60 Hz CPU step budget at p95 was ${largestObserved} rigs. ` +
+    "The isolated estimate only selects probes. No interpolation, rendering or hardware guarantee.",
+  alternativeA: `At 10 rigs the observed bone minus group mean was ${tenRigs.boneOverGroupMs} ms. Repeat across runs before inferring a scaling difference.`,
   keepAliveTotal: keepAliveTotal(),
   ...host,
   hostCaveat:
