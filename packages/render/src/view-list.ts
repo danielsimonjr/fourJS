@@ -53,11 +53,9 @@
  *
  * ## Determinism (§33)
  *
- * `buildViewRenderList` is a **subsequence** of its source: it removes items
- * and never reorders them, so a view's list is a deterministic function of the
- * frame's list and the view, and the relative order every §66 key established
- * upstream survives. {@link sortRenderListByDepth} is the one reordering verb
- * here, and it is opt-in for the reason key 3 is (see it). Both are
+ * Selection preserves relative order. Perspective views with more than
+ * one origin depth then use the five §66 keys. Flat and orthographic lists
+ * preserve painter order for strokes and overlays. Depth measurements are
  * `same-runtime` at best where they touch culling — `Frustum` needs `sqrt` —
  * and neither feeds a number back into the simulation.
  */
@@ -124,9 +122,8 @@ const scratchSphere: BoundingSphere = { center: new Vector3(), radius: 0 };
  *    it may be culled. It runs second because it is the expensive one: a
  *    masked-out item never has its bounds computed.
  *
- * Order is preserved exactly — this is a subsequence, so §66's keys 1, 2 and 5
- * (and key 3, if `groupRenderListByPipeline` was applied to the source)
- * survive untouched. `out` is truncated to the number of items kept.
+ * After truncation, perspective views spanning multiple depths apply §66
+ * ordering. Flat lists and orthographic views retain the frame order.
  *
  * ## What is never culled
  *
@@ -167,7 +164,7 @@ export function buildViewRenderList(
   out: RenderItem[],
   options: ViewRenderListOptions = {},
 ): RenderItem[] {
-  return selectViewItems(
+  selectViewItems(
     source,
     view,
     out,
@@ -175,6 +172,12 @@ export function buildViewRenderList(
     view.cullingFrustum ?? options.frustum,
     isOutsideFrustum,
   );
+  if (out.length > 1 && view.camera.projectionMatrix.elements[15] === 0) {
+    measureDepth(out, view.camera.viewMatrix);
+    if (out.some((item) => item.viewDepth !== out[0].viewDepth))
+      out.sort(compareRenderItems);
+  }
+  return out;
 }
 
 /** Selects layers, LOD and view-dependent geometry without computing world bounds. */
@@ -272,20 +275,9 @@ function isOutsideFrustum(
  * sortRenderListByDepth(viewList, view.camera.viewMatrix);
  * ```
  *
- * ## Why this is a verb and not a default (decision, R-8)
- *
- * The same reason `groupRenderListByPipeline` is, and it is worth restating
- * because the reason is *correctness*, not caution. §61 fixes the depth
- * function at `LEQUAL`, so of two opaque surfaces at the same depth the one
- * submitted later wins — which is what makes a §58 stroke paint over its own
- * fill and a later sibling draw on top. All of this engine's 2D content sits at
- * one depth, so a depth key applied to it permutes co-planar draws whose order
- * *is* the picture: sorting a 2D scene by depth repaints it. §66 lists key 4
- * for content whose overlap the depth buffer resolves, and no property of a
- * render item distinguishes that content from a stack of flat shapes. So the
- * caller who knows their scene is depth-resolved asks for the key, and every
- * existing scene keeps the order it has had since 2026-08-06 — byte for byte,
- * since neither builder is edited by this function's existence.
+ * Orthographic views and flat perspective scenes preserve paint order
+ * because under LEQUAL a later coplanar draw wins. Explicitly invoking this
+ * function requests all five keys even for these views.
  *
  * ## Why it is per-view, and why it could not be written before R-8
  *
@@ -303,8 +295,7 @@ function isOutsideFrustum(
  * explicit order. After writing `viewDepth`, this verb applies
  * {@link compareRenderItems} — the one comparator that carries every key.
  * Transparent items still sort back-to-front, but only *within* the same
- * pipeline and material. A scene that never calls this function is untouched:
- * the builders still sort with keys 1, 2 and 5 only.
+ * pipeline and material.
  *
  * ## What is measured
  *
@@ -332,6 +323,11 @@ export function sortRenderListByDepth(
   list: RenderItem[],
   viewMatrix: Matrix4,
 ): RenderItem[] {
+  measureDepth(list, viewMatrix);
+  return list.sort(compareRenderItems);
+}
+
+function measureDepth(list: RenderItem[], viewMatrix: Matrix4): void {
   const e = viewMatrix.elements;
   for (let index = 0; index < list.length; index += 1) {
     const item = list[index];
@@ -342,6 +338,4 @@ export function sortRenderListByDepth(
     const depth = -(e[2] * m[12] + e[6] * m[13] + e[10] * m[14] + e[14]);
     item.viewDepth = Number.isFinite(depth) ? depth : 0;
   }
-  list.sort(compareRenderItems);
-  return list;
 }

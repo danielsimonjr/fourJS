@@ -45,37 +45,11 @@
  * sorts by render layer, opaque before transparent, group order and drawable
  * render order. Equal keys retain scene-graph order.
  *
- * {@link compareRenderItems} preserves these authored priorities and then compares
- * pipeline, material and depth. Key 3
- * (pipeline/material) outranks key 4 (depth), so transparent items sort
- * back-to-front only *within* the same pipeline and material. The builders
- * still default to keys 1, 2 and 5 — a scene that never asks for depth sort
- * keeps the order it has had since 2026-08-06, byte for byte. Depth sort is
- * {@link sortRenderListByDepth}, which writes `viewDepth` and then applies
- * the combined comparator. Key 3 also ships as the
- * {@link groupRenderListByPipeline} verb:
- *
- * - key 3 cannot be the default order, and the reason is stronger than
- *   byte-identity (R-10, 2026-08-09). Grouping by pipeline permutes draws that
- *   were tied under keys 1, 2 and 5 — which, in this engine, is most of a 2D
- *   scene — and **co-planar opaque draws are order-dependent**: §61 fixes the
- *   depth function at `LEQUAL`, so of two surfaces at the same depth the one
- *   submitted *later* wins. That is not an accident to be fixed; it is what
- *   makes a §58 stroke paint over its own fill (R-16) and what makes a later
- *   sibling draw on top in every 2D scene. A default-on key 3 would therefore
- *   repaint existing scenes, not merely reorder their GL calls. §66 lists the
- *   key for content whose overlap is resolved by depth, and this engine's
- *   own 2D layer model is the case where that is untrue, so the key is offered
- *   and never imposed. See {@link groupRenderListByPipeline};
- * - key 4 needs a camera to measure distance along and a **per-view** list to
- *   store the measurement in, because one list serves every view of a frame: a
- *   depth key computed for one camera would order the others by the wrong
- *   number. R-8's per-view derivation supplied both on 2026-08-09, and the key
- *   ships there — on the derived list, never on this one. It is opt-in for key
- *   3's reason, unchanged: under `LEQUAL` a depth sort permutes co-planar
- *   opaque draws, and co-planar opaque draws are what a 2D scene is made of.
- *   See `view-list.ts`'s `sortRenderListByDepth`, which now applies
- *   {@link compareRenderItems} after writing `viewDepth`.
+ * Camera-independent builds preserve painter order. The per-view stage
+ * applies {@link compareRenderItems} to perspective lists spanning multiple
+ * depths. Within one layer, depth mode, pass and group it compares pipeline,
+ * material, camera depth and finally authored render order. Transparent items
+ * sort back to front within their material. See `view-list.ts`.
  *
  * Key 2 landed on 2026-08-06 with §57's `transparent` flag (`material.ts`).
  * It is a **no-op for every scene that does not use it**: with the base's
@@ -1967,6 +1941,10 @@ function depthRank(item: RenderItem): number {
  * would permute co-planar 2D draws (see the module header).
  */
 function compareDefaultRenderItems(a: RenderItem, b: RenderItem): number {
+  return comparePass(a, b) || a.renderOrder - b.renderOrder;
+}
+
+function comparePass(a: RenderItem, b: RenderItem): number {
   // §67's mask draws first, ahead of every other key (R-23): the stencil
   // buffer must be complete before the first clipped fragment is tested, and
   // nothing else in §66's order can be allowed to interleave content between a
@@ -1981,8 +1959,7 @@ function compareDefaultRenderItems(a: RenderItem, b: RenderItem): number {
     a.renderLayer - b.renderLayer ||
     depthRank(a) - depthRank(b) ||
     Number(a.transparent) - Number(b.transparent) ||
-    (a.groupRenderOrder ?? 0) - (b.groupRenderOrder ?? 0) ||
-    a.renderOrder - b.renderOrder
+    (a.groupRenderOrder ?? 0) - (b.groupRenderOrder ?? 0)
   );
 }
 
@@ -1999,7 +1976,7 @@ function compareDefaultRenderItems(a: RenderItem, b: RenderItem): number {
  * the verbs do.
  */
 export function compareRenderItems(a: RenderItem, b: RenderItem): number {
-  const byDefault = compareDefaultRenderItems(a, b);
+  const byDefault = comparePass(a, b);
   if (byDefault !== 0) {
     return byDefault;
   }
@@ -2009,12 +1986,10 @@ export function compareRenderItems(a: RenderItem, b: RenderItem): number {
   if (a.materialId !== b.materialId) {
     return a.materialId < b.materialId ? -1 : 1;
   }
-  if (a.viewDepth !== b.viewDepth) {
-    return a.transparent
-      ? b.viewDepth - a.viewDepth
-      : a.viewDepth - b.viewDepth;
-  }
-  return 0;
+  return (
+    (a.transparent ? b.viewDepth - a.viewDepth : a.viewDepth - b.viewDepth) ||
+    a.renderOrder - b.renderOrder
+  );
 }
 
 /**

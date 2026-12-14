@@ -421,9 +421,11 @@ describe("sortRenderListByDepth — §66 sort key 4", () => {
 
   it("breaks a depth tie with renderOrder (key 5)", () => {
     const scene = new Scene();
-    const second = quad(0, 0, 0);
+    // Tie pipeline and material too, so only key 5 distinguishes these draws.
+    const material = new UnlitMaterial();
+    const second = quad(0, 0, 0, 1, material);
     second.renderOrder = 5;
-    const first = quad(0, 0, 0);
+    const first = quad(0, 0, 0, 1, material);
     first.renderOrder = -5;
     scene.add(second, first);
     const items = frameList(scene);
@@ -664,4 +666,41 @@ it("shares zoom-adjusted hysteresis with picking, independently per camera, incl
   expect(draw(a)).toBe(near.geometry);
   expect(lod.removeLevel(10)).toBe(true);
   expect(lod.removeLevel(10)).toBe(false);
+});
+
+describe("§66 view ordering", () => {
+  const camera = new PerspectiveCamera();
+  camera.updateProjectionMatrix();
+  camera.updateViewMatrix();
+  const perspective = createFullscreenViewport(camera, "depth");
+  it("sorts each perspective view by depth before explicit order within a material", () => {
+    const scene = new Scene();
+    const glass = new UnlitMaterial({ transparent: true });
+    const near = quad(0, 0, -1, 1, glass);
+    near.renderOrder = -1;
+    const far = quad(0, 0, -5, 1, glass);
+    far.renderOrder = 2;
+    scene.add(near, far);
+    const items = frameList(scene);
+    expect(
+      buildViewRenderList(items, perspective, []).map((i) => i.renderOrder),
+    ).toEqual([2, -1]);
+    expect(
+      buildViewRenderList(items, orthoView().view, []).map(
+        (i) => i.renderOrder,
+      ),
+    ).toEqual([-1, 2]);
+    expect(items.map((i) => i.renderOrder)).toEqual([-1, 2]);
+  });
+  it("keeps painter order for a single depth even under a perspective projection", () => {
+    const scene = new Scene();
+    const material = new UnlitMaterial();
+    scene.add(
+      quad(0, 0, -2, 1, material),
+      quad(0, 0, -2),
+      quad(0, 0, -2, 1, material),
+    );
+    const items = frameList(scene);
+    expect(buildViewRenderList(items, perspective, [])).toEqual(items);
+  });
 });

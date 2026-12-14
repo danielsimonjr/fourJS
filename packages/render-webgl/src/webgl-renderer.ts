@@ -1903,9 +1903,8 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
    * here: this backend's clip depth is `"negative-one-to-one"`, which is what
    * `Camera.updateProjectionMatrix` already defaults to (plan D8).
    *
-   * The render list is built once per call, not once per view: it does not
-   * depend on the camera, because §64 stage 3 (culling) is not implemented yet.
-   * When culling lands, the build moves inside the view loop.
+   * Build the frame list once. Each view filters by layers and frustum
+   * before applying its own perspective order (§64, §66).
    *
    * ## Interpolated poses (§43, WP-3.6)
    *
