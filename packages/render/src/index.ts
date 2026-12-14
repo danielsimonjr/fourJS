@@ -587,6 +587,11 @@ export type {
   SpriteTextureRun,
 } from "./sprite.js";
 export { Sprite, groupSpritesByTexture } from "./sprite.js";
+export {
+  NineSliceSprite,
+  NormalMappedSprite,
+  type NineSliceOptions,
+} from "./sprite-extensions.js";
 export type {
   TextureDimension,
   TextureFilter,
@@ -989,8 +994,3 @@ export {
   type PmremFromSceneOptions,
   type PmremResult,
 } from "./shader-pmrem-tsl.js";
-export {
-  NineSliceSprite,
-  NormalMappedSprite,
-  type NineSliceOptions,
-} from "./sprite-extensions.js";
