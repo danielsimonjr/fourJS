@@ -8,10 +8,6 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
-### 2026-12-14 — Volume and refraction comparisons (#1409e-8)
-
-- Test MIP, lit isosurfaces, foreground occlusion, animated DuDv and overlay tint against r187 and CPU values on WebGL2 and WebGPU.
-
 ### 2026-12-09 — #1411c rich spans implementation plan
 
 - Plan only (no layout code): `docs/plans/1411c-rich-spans-plan.md`. Defines
@@ -142,6 +138,10 @@ scale` on the plain, wrapped, and shaped paths when an atlas records
   `docs/AUDIT-120.md` records collision and post-processing propagation.
   [Effect pass](packages/render/src/effect-pass.ts) ·
   [Tests](packages/render/tests/effect-pass-layers.test.ts)
+
+### 2026-12-14 — Volume and refraction comparisons (#1409e-8)
+
+- Test MIP, lit isosurfaces, foreground occlusion, animated DuDv and overlay tint against r187 and CPU values on WebGL2 and WebGPU.
 
 ### 2026-12-04 — Lit scene-input shader add-ons compared with r187 (#1409e-7)
 
