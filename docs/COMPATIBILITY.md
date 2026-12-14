@@ -304,7 +304,7 @@ not a §37 adapter (ERRATA E-3) and has no column. The table below is generated 
 | `queries.point` (§30)           | yes                                                | yes                                        | yes                                        | yes                                                | yes                                                             |
 | `tuning.rollingFriction` (§25)  | no                                                 | no                                         | no                                         | no                                                 | no                                                              |
 | `tuning.spinningFriction` (§25) | no                                                 | no                                         | no                                         | no                                                 | no                                                              |
-| `tuning.sleepThresholds` (§32)  | no                                                 | no                                         | no                                         | no                                                 | no                                                              |
+| `tuning.sleepThresholds` (§32)  | no                                                 | no                                         | no                                         | yes                                                | yes                                                             |
 | `reportsJointReactions` (§28)   | yes                                                | no                                         | no                                         | no                                                 | no                                                              |
 | `SolverBodyAccess` implemented  | yes                                                | yes                                        | yes                                        | yes                                                | yes                                                             |
 | `SolverJointAccess` implemented | yes                                                | yes                                        | yes                                        | yes                                                | yes                                                             |
@@ -374,9 +374,12 @@ its source in `packages/physics-rapier/src`):
   refused loudly rather than simulated unlimited.
 - **Restitution combine is forced to `Max`.** Rapier's default is `Average`,
   which contradicts Appendix A.
-- **`SleepingConfig.enabled` is honoured; the three thresholds are not.** The
-  thresholds are the `tuning.sleepThresholds` row above; `enabled` maps to
-  `RigidBodyDesc.setCanSleep` and is deliberately not part of that flag.
+- **Custom sleep thresholds** use a per-body timer in both Rapier adapters.
+  Changing any §32 threshold disables native island sleeping. After each solve,
+  dynamic bodies accumulate fixed seconds at or below both speed limits. Motion
+  above either limit resets the timer. Snapshots preserve partial times.
+  Default thresholds keep Rapier's native island policy for replay compatibility.
+  `enabled: false` disables both automatic policies.
 - **`shapeCast` has a multiplicity limit** on both adapters — see each
   adapter's `shapeCast` documentation for what `maxHits` and `sorted` can ask
   for. The capability stays `true` because the query is implemented.

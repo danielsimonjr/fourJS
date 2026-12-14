@@ -444,7 +444,7 @@ and the [solver capability tables](../COMPATIBILITY.md) for §§37, 90 and 102.
 
 Adapter capability deviations that leak into application behavior (measured,
 recorded): Rapier motor `maxTorque` is a force-based **gain**, not §28's hard
-cap; §32 sleep thresholds have no Rapier binding (only `enabled` maps);
+cap; custom §32 sleep thresholds use per-body timers in the adapters;
 velocities written after `world.addBody` reach no solver — author them on the
 descriptor.
 

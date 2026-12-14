@@ -3445,14 +3445,6 @@ export class PhysicsWorld {
    * from Appendix A's and the adapter has declared it cannot apply them (§32,
    * §37; 2026-08-06).
    *
-   * `PhysicsWorldOptions.sleeping` is validated, resolved, and handed to
-   * `initialize` in full, and both Rapier adapters read exactly one field of it
-   * — `enabled`, through `RigidBodyDesc.setCanSleep`. `linearThreshold`,
-   * `angularThreshold`, and `timeThreshold` have no binding at Rapier 0.19.3
-   * (verified by enumerating `IntegrationParameters` in both builds), so a
-   * world that asks bodies to sleep after 5 s of near-stillness gets Rapier's
-   * own compiled-in thresholds and no indication that it did.
-   *
    * Only a **departure from Appendix A** warns: passing the defaults — or only
    * `{ enabled: false }`, which every adapter here honours — asks for nothing
    * the solver is not already doing, and warning about it would train callers

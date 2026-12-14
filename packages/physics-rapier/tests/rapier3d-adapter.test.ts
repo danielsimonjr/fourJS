@@ -188,12 +188,10 @@ describe("capabilities and identity (§37)", () => {
       determinism: "same-runtime",
       snapshots: true,
       queries: { raycast: true, shapeCast: true, overlap: true, point: true },
-      // As in the 2D build: no binding for §25 rolling/spinning friction and
-      // none for §32's thresholds, declared instead of silently dropped.
       tuning: {
         rollingFriction: false,
         spinningFriction: false,
-        sleepThresholds: false,
+        sleepThresholds: true,
         jointMotorEffortCap: false,
       },
     });

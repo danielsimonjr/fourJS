@@ -165,14 +165,10 @@ describe("capabilities and identity (§37)", () => {
       determinism: "same-runtime",
       snapshots: true,
       queries: { raycast: true, shapeCast: true, overlap: true, point: true },
-      // Rapier 0.19.3 binds none of these three (§25 rolling/spinning
-      // friction, §32 sleeping thresholds), and says so rather than accepting
-      // and dropping them — `PhysicsWorld` turns the declaration into a
-      // once-per-world warning (2026-08-06).
       tuning: {
         rollingFriction: false,
         spinningFriction: false,
-        sleepThresholds: false,
+        sleepThresholds: true,
         jointMotorEffortCap: false,
       },
     });
