@@ -45,8 +45,8 @@ import type { TextLayoutOptions } from "@fourjs/text";
  *
  * ## Caching
  *
- * The layout is computed lazily and cached until `text`, `atlas`, `size`, or
- * `letterSpacing` changes — which is why all four are accessors. A measure pass
+ * The layout is computed lazily and cached until the string, atlas, size,
+ * wrapping, alignment or spacing changes. A measure pass
  * over an unchanged label therefore costs one cache read, and mutating text
  * outside a layout pass costs nothing until the next one.
  *
@@ -79,6 +79,8 @@ export interface LabelOptions
       | "language"
       | "direction"
       | "features"
+      | "wordSpacing"
+      | "verticalAlign"
       | "wrapWidth"
     > {
   /** {@link Label.text}. Default `""`. */
@@ -126,6 +128,8 @@ export class Label extends UIWidget {
     | "language"
     | "direction"
     | "features"
+    | "wordSpacing"
+    | "verticalAlign"
     | "wrapWidth"
   >;
   #text = "";
@@ -147,6 +151,10 @@ export class Label extends UIWidget {
       features: options.features && Object.freeze({ ...options.features }),
       wrapWidth: options.wrapWidth,
     };
+    if (options.wordSpacing !== undefined)
+      this.wordSpacing = options.wordSpacing;
+    if (options.verticalAlign !== undefined)
+      this.verticalAlign = options.verticalAlign;
     if (options.shaper && !options.fontId)
       throw new RangeError("fontId is required with a shaper");
     // Text is inert data — a label is not a pointer target unless the
@@ -213,6 +221,32 @@ export class Label extends UIWidget {
     this.#layout = undefined;
   }
 
+  /** Extra spacing per word separator in layout units. */
+  get wordSpacing(): number {
+    return this.#shaping.wordSpacing ?? 0;
+  }
+
+  set wordSpacing(value: number) {
+    if (!Number.isFinite(value))
+      throw new RangeError("wordSpacing must be finite");
+    if (value === this.wordSpacing) return;
+    this.#shaping.wordSpacing = value;
+    this.#layout = undefined;
+  }
+
+  /** The vertical anchor of the text block at y = 0. */
+  get verticalAlign(): NonNullable<TextLayoutOptions["verticalAlign"]> {
+    return this.#shaping.verticalAlign ?? "baseline";
+  }
+
+  set verticalAlign(value: NonNullable<TextLayoutOptions["verticalAlign"]>) {
+    if (!["baseline", "top", "center", "bottom"].includes(value))
+      throw new RangeError("Invalid verticalAlign");
+    if (value === this.verticalAlign) return;
+    this.#shaping.verticalAlign = value;
+    this.#layout = undefined;
+  }
+
   /**
    * Maximum line width in layout units, or `undefined` for `\n`-only breaks.
    * Independent of {@link UIWidget.maxWidth}, which is the box-model clamp.
@@ -228,10 +262,10 @@ export class Label extends UIWidget {
   }
 
   /**
-   * The laid-out text (§56) — quads in a baseline-left, Y-up frame — or `null`
+   * The laid-out text (§56) — Y-up quads with the selected vertical anchor — or `null`
    * when there is nothing to lay out (no atlas, or an empty string).
    *
-   * Computed on first read and cached until one of the four inputs changes. The
+   * Computed on first read and cached until a layout input changes. The
    * returned object is `layoutText`'s own frozen result; it is never mutated.
    */
   get textLayout(): TextLayout | null {
@@ -253,9 +287,9 @@ export class Label extends UIWidget {
    * Distance **down** from this label's top edge to the first line's baseline,
    * in layout units — `ascent · size / lineHeight`, and `0` without an atlas.
    *
-   * A skin needs exactly this number: `layoutText` emits quads around a baseline
-   * origin, and the widget's origin is its top-left corner, so the glyphs go at
-   * `(0, −textBaselineTop)` in the label's local space.
+   * For the default baseline anchor, draw at `(0, −textBaselineTop)` in the
+   * label's local space. With top, center or bottom anchoring, instead place
+   * the origin at the corresponding edge or midpoint of the content box.
    */
   get textBaselineTop(): number {
     const atlas = this.#atlas;
