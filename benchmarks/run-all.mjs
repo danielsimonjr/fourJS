@@ -160,7 +160,8 @@ try {
   if (!Number.isInteger(timeout) || timeout < 1 || timeout > 2147483647)
     throw new Error("Invalid FOURJS_BENCH_TIMEOUT_MS");
   entries = select(argv).map((entry) => {
-    const physics = entry.record === "physics-step" ? physicsOptions() : null;
+    const physics =
+      entry.record === "physics-step" ? physicsOptions(undefined) : null;
     return {
       ...entry,
       runId,

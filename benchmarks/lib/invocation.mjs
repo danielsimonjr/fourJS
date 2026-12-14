@@ -21,6 +21,7 @@ function hashFiles(root, names) {
   return hash.digest("hex");
 }
 
+/** Fingerprint the build, source revision and dependency lock used by this run. */
 export function provenance(root) {
   const commit = spawnSync("git", ["rev-parse", "HEAD"], {
     cwd: root,
@@ -50,8 +51,7 @@ export function provenance(root) {
   };
 }
 
-// Includes seeds, fixture sizes and iteration settings in the benchmark source.
-// Application code and commit hashes deliberately remain outside this key.
+/** Hash benchmark source and settings independently of the engine revision. */
 export function workloadId(dir, file, config) {
   const sources = [
     file,
@@ -66,6 +66,7 @@ export function workloadId(dir, file, config) {
     .digest("hex");
 }
 
+/** Reject stale, malformed, incomplete or misattributed measurements. */
 export function validate(data, expected, started) {
   if (
     data.benchmark !== expected.record ||
@@ -144,6 +145,7 @@ export function validate(data, expected, started) {
   }
 }
 
+/** Run one child in isolation and publish its result only after validation. */
 export async function execute(dir, entry, timeout, publish) {
   const output = mkdtempSync(join(tmpdir(), "fourjs-bench-"));
   const start = new Date().getTime();

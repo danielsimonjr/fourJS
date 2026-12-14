@@ -1,5 +1,5 @@
 /** One contract for direct scripts, suite selection and artifact names. */
-export function physicsOptions(argument = undefined, env = process.env) {
+export function physicsOptions(argument, env = process.env) {
   const solver = argument ?? env.PHYSICS_SOLVER ?? "rapier";
   if (!["rapier", "physjs", "box2d"].includes(solver))
     throw new Error("Expected PHYSICS_SOLVER=rapier, physjs or box2d");
