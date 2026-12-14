@@ -168,3 +168,32 @@ test("ambient WebAssembly types point to their standard definitions", () => {
     undefined,
   );
 });
+
+test("ambient module specifiers stay quoted when linking private signature types", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "fourjs-module-links-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const dir = join(root, "packages", "sample", "src");
+  mkdirSync(dir, { recursive: true });
+  const fileName = join(dir, "vendor.d.ts");
+  writeFileSync(
+    fileName,
+    `declare module 'vendor/dist/font.mjs' {
+  export type Command = { type: "Z" };
+}
+declare namespace Font {
+  type Command = number;
+}`,
+  );
+  const resolve = sourceTypeResolver(root, (file, line) => file + "#L" + line);
+  const owner = { project: { packageName: "sample" } };
+  const lookup = (qualifiedName) =>
+    resolve({}, owner, undefined, {
+      fileName,
+      packageName: "sample",
+      packagePath: "src/vendor.d.ts",
+      qualifiedName,
+    });
+  assert.equal(lookup('"vendor/dist/font.mjs".Command'), fileName + "#L2");
+  assert.equal(lookup("Font.Command"), fileName + "#L5");
+  assert.equal(lookup("Command"), undefined);
+});

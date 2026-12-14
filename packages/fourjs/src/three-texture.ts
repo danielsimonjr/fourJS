@@ -487,9 +487,9 @@ export interface ThreeTextureJSONMeta {
  * one texture shared by several materials is one record and callers that
  * compare identity agree with r187.
  *
- * The embedded `url` carries the texture's current CPU texels (see
- * {@link threeImageURL}); a format or mip layout the readers cannot restore
- * throws rather than writing a record that would reload as different pixels.
+ * The embedded `url` carries the texture's current CPU texels. The writer
+ * rejects formats and mip layouts that {@link parseThreeTextureResources}
+ * cannot restore without changing the pixels.
  *
  * @param texture native texture to describe
  * @param meta document cache, or a string/path for a root call

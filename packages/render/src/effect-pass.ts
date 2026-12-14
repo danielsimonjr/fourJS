@@ -473,8 +473,8 @@ export interface EffectRenderPass {
    * A declared mask with no `inputs` (or empty content) never matches, because
    * `(mask & 0) !== 0` is false; omit the mask for a procedural effect.
    *
-   * This is not a view filter: {@link Viewport.layerMask} and
-   * {@link OrthographicCamera.layers} gate which nodes reach a scene pass;
+   * This is not a view filter: {@link @fourjs/scene!Viewport.layerMask | Viewport.layerMask} and
+   * {@link @fourjs/scene!Node.layers | OrthographicCamera.layers} gate which nodes reach a scene pass;
    * {@link inclusionMask} gates whether a full-screen effect pass executes
    * against that pass's output. Compare `packages/render/src/batch.ts`, which
    * reads view masks for instancing, not effect inclusion.

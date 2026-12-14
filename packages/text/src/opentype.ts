@@ -46,7 +46,7 @@ export interface OpenTypeMsdfAtlasOptions extends OpenTypeTypefaceOptions {
   readonly padding?: number;
   /**
    * Primary HarfBuzz font id when building a multi-font atlas. Required with
-   * {@link fontChain}; populates {@link GlyphAtlas.glyphsByFontId} under this
+   * {@link fontChain}; populates {@link @fourjs/text!GlyphAtlas.glyphsByFontId | GlyphAtlas.glyphsByFontId} under this
    * id and each chain entry's `fontId`.
    */
   readonly primaryFontId?: string;
