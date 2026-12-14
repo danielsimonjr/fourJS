@@ -12,7 +12,7 @@
  */
 
 import { isFourError, resetDevWarnings } from "@fourjs/core";
-import { Matrix4 } from "@fourjs/math";
+import { Matrix4, Rectangle2 } from "@fourjs/math";
 import {
   MAX_PICK_CANDIDATES,
   Renderable,
@@ -1369,6 +1369,28 @@ describe("WebglPickingService.update — the id pass", () => {
 // ---------------------------------------------------------------------------
 
 describe("WebglPickingService.pick — the asynchronous read-back", () => {
+  it("holds on to the frame's table while a rectangular transfer is pending", async () => {
+    const rig = createRig();
+    const first = drawable();
+    rig.service.update(first, rig.view);
+    rig.gl.nextTexel = texelOf(0);
+    const pending = rig.service.pickRegion({
+      viewport: rig.view,
+      region: new Rectangle2(2, 3, 4, 1),
+    });
+    rig.service.update(drawable(), rig.view);
+    await expect(pending).resolves.toEqual({ nodeIds: [first.id], frame: 1 });
+    expect(rig.gl.callsOf("readPixels")[0].args.slice(0, 4)).toEqual([
+      2, 3, 4, 1,
+    ]);
+    await expect(
+      rig.service.pickRegion({
+        viewport: rig.view,
+        region: new Rectangle2(1, 1, 0, 1),
+      }),
+    ).rejects.toThrow(RangeError);
+  });
+
   async function pickedAt(
     rig: Rig,
     index: number,

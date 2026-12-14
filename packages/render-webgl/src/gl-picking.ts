@@ -90,6 +90,10 @@ import {
   buildViewRenderList,
   collectPickCandidates,
   decodePickId,
+  decodePickRegion,
+  resolvePickRegion,
+  type PickRegionRequest,
+  type PickRegionResult,
   encodePickId,
   type PickRequest,
   type PickResult,
@@ -549,6 +553,9 @@ interface PassRect {
 
 /** What one successful {@link WebglPickingService.update} leaves behind. */
 interface PassState {
+  /** Snapshot once on first read so later updates cannot change pending results. */
+  ids?: readonly string[];
+
   /** The `Viewport` object the pass drew — `pick` refuses any other (§85). */
   readonly viewport: PickView;
   /** The resolved rectangle NDC maps into. */
@@ -836,7 +843,23 @@ export class WebglPickingService implements PickingService {
     };
   }
 
+  /** Read one normalized point against the frame that started the read. */
   async pick(request: PickRequest): Promise<PickResult> {
+    const { pixels, ids, frame } = await this.#readPick(request);
+    const value = decodePickId(pixels);
+    return {
+      nodeId: value === 0 || value > ids.length ? undefined : ids[value - 1],
+      frame,
+    };
+  }
+
+  /** Read a viewport-local rectangle with a single GPU transfer. */
+  async pickRegion(request: PickRegionRequest): Promise<PickRegionResult> {
+    const { pixels, ids, frame } = await this.#readPick(request);
+    return { nodeIds: decodePickRegion(pixels, ids), frame };
+  }
+
+  async #readPick(request: PickRequest | PickRegionRequest) {
     if (this.#disposed) {
       throw new FourError(
         LIFECYCLE_ERROR_CODE,
@@ -868,16 +891,8 @@ export class WebglPickingService implements PickingService {
         },
       );
     }
-    const ndcX = request.ndcX;
-    const ndcY = request.ndcY;
-    if (!(ndcX >= -1 && ndcX <= 1 && ndcY >= -1 && ndcY <= 1)) {
-      throw new FourError(
-        LIFECYCLE_ERROR_CODE,
-        "§71: pick coordinates must be normalized device coordinates in " +
-          "[-1, 1] (§85; refused rather than clamped, RFC 0005).",
-        { context: { ndcX, ndcY } },
-      );
-    }
+    const region = resolvePickRegion(request, pass.rect);
+    const ids = (pass.ids ??= this.#ids.slice());
 
     const host = this.#host;
     const gl = host.context();
@@ -911,18 +926,8 @@ export class WebglPickingService implements PickingService {
       );
     }
 
-    // NDC → target pixel, +Y up on both sides (§7a; framebuffer read-back is
-    // bottom-left-origin like every GL rectangle). The +1 edge lands on the
-    // last pixel of the rectangle rather than one past it.
-    const rect = pass.rect;
-    const px =
-      rect.x +
-      Math.min(rect.width - 1, Math.floor(((ndcX + 1) / 2) * rect.width));
-    const py =
-      rect.y +
-      Math.min(rect.height - 1, Math.floor(((ndcY + 1) / 2) * rect.height));
-
-    const texel = new Uint8Array(4);
+    const { x: px, y: py, width, height } = region;
+    const texel = new Uint8Array(width * height * 4);
     // The fence group is narrowed here, once, and handed in as values — so
     // the fenced reader carries no second presence check no caller could
     // fail (the recorded defensive-branch rule).
@@ -930,40 +935,41 @@ export class WebglPickingService implements PickingService {
     const clientWaitSync = gl.clientWaitSync;
     const deleteSync = gl.deleteSync;
     const getBufferSubData = gl.getBufferSubData;
-    let read = false;
+    // If buffer or fence creation fails, read synchronously before yielding.
+    // An intervening update could otherwise overwrite this frame's target.
+    const fallback = () => {
+      gl.bindFramebuffer(GL.FRAMEBUFFER, pass.record.framebuffer);
+      try {
+        readPixels.call(
+          gl,
+          px,
+          py,
+          width,
+          height,
+          GL.RGBA,
+          GL.UNSIGNED_BYTE,
+          texel,
+        );
+      } finally {
+        gl.bindFramebuffer(GL.FRAMEBUFFER, null);
+      }
+    };
     if (
       fenceSync !== undefined &&
       clientWaitSync !== undefined &&
       deleteSync !== undefined &&
       getBufferSubData !== undefined
     ) {
-      read = await this.#readTexelFenced(
+      await this.#readPixelsFenced(
         gl,
         { readPixels, fenceSync, clientWaitSync, deleteSync, getBufferSubData },
         pass,
-        px,
-        py,
+        region,
         texel,
+        fallback,
       );
-    }
-    if (!read) {
-      // The stalling fallback (RFC 0005 §4): synchronous for the CPU, still a
-      // `Promise` for the caller — the shape never varies by path (§62).
-      gl.bindFramebuffer(GL.FRAMEBUFFER, pass.record.framebuffer);
-      try {
-        readPixels.call(gl, px, py, 1, 1, GL.RGBA, GL.UNSIGNED_BYTE, texel);
-      } finally {
-        gl.bindFramebuffer(GL.FRAMEBUFFER, null);
-      }
-    }
-
-    const value = decodePickId(texel);
-    const ids = this.#ids;
-    // A value past the table is a driver anomaly (the pass never wrote one);
-    // "nothing identifiable" is the honest answer for it, exactly as for 0.
-    const nodeId =
-      value === 0 || value > ids.length ? undefined : ids[value - 1];
-    return { nodeId, frame: pass.frame };
+    } else fallback();
+    return { pixels: texel, ids, frame: pass.frame };
   }
 
   dispose(): void {
@@ -1459,20 +1465,20 @@ export class WebglPickingService implements PickingService {
   }
 
   /**
-   * The non-stalling read: one texel into a `PIXEL_PACK_BUFFER`, a fence,
-   * a non-blocking poll, one copy back (RFC 0005 §4). Returns `false` —
-   * fall back to the stalling read — where GL refuses the buffer or the
+   * The non-stalling read: one rectangle into a `PIXEL_PACK_BUFFER`, a fence,
+   * a non-blocking poll, one copy back (RFC 0005 §4). Calls the
+   * stalling fallback where GL refuses the buffer or the
    * fence; throws `CONTEXT_LOST` where the wait itself fails or the context
    * goes down mid-poll.
    */
-  async #readTexelFenced(
+  async #readPixelsFenced(
     gl: WebglContext,
     entry: FenceReadEntryPoints,
     pass: PassState,
-    px: number,
-    py: number,
+    { x: px, y: py, width, height }: PassRect,
     texel: Uint8Array,
-  ): Promise<boolean> {
+    fallback: () => void,
+  ): Promise<void> {
     const {
       readPixels,
       fenceSync,
@@ -1482,7 +1488,7 @@ export class WebglPickingService implements PickingService {
     } = entry;
     const buffer = gl.createBuffer();
     if (buffer === null) {
-      return false;
+      return fallback();
     }
     try {
       gl.bindFramebuffer(GL.FRAMEBUFFER, pass.record.framebuffer);
@@ -1495,14 +1501,23 @@ export class WebglPickingService implements PickingService {
         );
         // Destination 0: a byte offset into the bound pack buffer — the
         // non-stalling overload.
-        readPixels.call(gl, px, py, 1, 1, GL.RGBA, GL.UNSIGNED_BYTE, 0);
+        readPixels.call(
+          gl,
+          px,
+          py,
+          width,
+          height,
+          GL.RGBA,
+          GL.UNSIGNED_BYTE,
+          0,
+        );
       } finally {
         gl.bindBuffer(PICKING_GL.PIXEL_PACK_BUFFER, null);
         gl.bindFramebuffer(GL.FRAMEBUFFER, null);
       }
       const sync = fenceSync.call(gl, PICKING_GL.SYNC_GPU_COMMANDS_COMPLETE, 0);
       if (sync === null) {
-        return false;
+        return fallback();
       }
       try {
         // Flush with the first wait so the fence is reachable, then poll
@@ -1553,7 +1568,6 @@ export class WebglPickingService implements PickingService {
       } finally {
         gl.bindBuffer(PICKING_GL.PIXEL_PACK_BUFFER, null);
       }
-      return true;
     } finally {
       gl.deleteBuffer(buffer);
     }
