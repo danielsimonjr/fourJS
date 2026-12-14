@@ -2,20 +2,24 @@ import { expect, it } from "vitest";
 import * as T from "three";
 import * as F from "../src/index.js";
 
-it.each(["Vector2", "Vector3", "Vector4"])(
+it.each([
+  ["Vector2", F.Vector2, T.Vector2],
+  ["Vector3", F.Vector3, T.Vector3],
+  ["Vector4", F.Vector4, T.Vector4],
+])(
   "preserves both input choices for in-place %s interpolation",
-  (name) => {
+  (_name, Native, Reference) => {
     const a = [2, -4, 8, 16],
       b = [-1, 3, -7, 9];
     for (const t of [-0.25, 0, 0.5, 1, 1.25]) {
-      const target = new T[name]().lerpVectors(
-        new T[name](...a),
-        new T[name](...b),
+      const target = new Reference().lerpVectors(
+        new Reference(...a),
+        new Reference(...b),
         t,
       );
       for (const left of [true, false]) {
-        const x = new F[name](...a),
-          y = new F[name](...b);
+        const x = new Native(...a),
+          y = new Native(...b);
         const out = left ? x : y;
         expect(out.lerpVectors(x, y, t)).toBe(out);
         expect(out.toArray()).toEqual(target.toArray());
@@ -27,17 +31,20 @@ it.each(["Vector2", "Vector3", "Vector4"])(
   },
 );
 
-it.each(["Matrix3", "Matrix4"])(
+it.each([
+  ["Matrix3", F.Matrix3, T.Matrix3],
+  ["Matrix4", F.Matrix4, T.Matrix4],
+])(
   "supports %s products aliased on the left, right or both sides",
-  (name) => {
+  (_name, Native, Reference) => {
     const a = [1, -3, 5, 8, 2, 4, 7, 6, -9, 1, 2, 0, 3, -4, 1, 2];
     const b = [2, 4, 3, -6, 1, 7, 0, 8, 5, 9, 1, 6, -2, 0, 5, 7];
     for (const alias of ["left", "right", "both"]) {
-      const x = new F[name]().fromArray(a);
-      const y = alias === "both" ? x : new F[name]().fromArray(b);
-      const ref = new T[name]().multiplyMatrices(
-        new T[name]().fromArray(a),
-        new T[name]().fromArray(alias === "both" ? a : b),
+      const x = new Native().fromArray(a);
+      const y = alias === "both" ? x : new Native().fromArray(b);
+      const ref = new Reference().multiplyMatrices(
+        new Reference().fromArray(a),
+        new Reference().fromArray(alias === "both" ? a : b),
       );
       const target = alias === "right" ? y : x;
       expect(target.multiplyMatrices(x, y)).toBe(target);
@@ -46,7 +53,7 @@ it.each(["Matrix3", "Matrix4"])(
   },
 );
 
-it("compares transfer slopes on both sides of the sRGB branch points", () => {
+it("compares transfer values on both sides of the sRGB branch points", () => {
   const decode = (c) => new T.Color(c, c, c).convertSRGBToLinear().r;
   const encode = (c) => new T.Color(c, c, c).convertLinearToSRGB().r;
   for (const offset of [-1e-9, 0, 1e-9]) {
