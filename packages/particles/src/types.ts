@@ -381,6 +381,14 @@ export interface ParticleGpuSimulation {
    */
   readonly isParticleGpuSimulation: true;
 
+  /** Allocate history before the first spawn. Each move must copy its ring. */
+  enableTrails?(
+    length: number,
+    minDistance: number,
+    width: number,
+    tailWidthFactor: number,
+  ): void;
+
   /**
    * Slots the device buffers were allocated for. Must equal the emitter's
    * pool capacity; `bindGpuSimulation` refuses a mismatch.
