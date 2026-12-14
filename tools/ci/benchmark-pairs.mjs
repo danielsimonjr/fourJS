@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-/** Alternate the first arm to distribute startup and thermal effects. */ 
+/** Alternate the first arm to distribute startup and thermal effects. */
 export function order(index) {
   return index % 2 ? ["candidate", "baseline"] : ["baseline", "candidate"];
 }
