@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-14 — Volume and refraction comparisons (#1409e-8)
+
+- Test MIP, lit isosurfaces, foreground occlusion, animated DuDv and overlay tint against r187 and CPU values on WebGL2 and WebGPU.
+
 ### 2026-12-09 — #1411c rich spans implementation plan
 
 - Plan only (no layout code): `docs/plans/1411c-rich-spans-plan.md`. Defines
