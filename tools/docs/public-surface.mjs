@@ -9,6 +9,24 @@ const routes = { three, "three/webgpu": webgpu, "three/tsl": tsl };
 const names = new Set(Object.values(routes).flatMap(Object.keys));
 const vectorTest = "packages/math/tests/three-vector-arithmetic.test.ts";
 const evidence = {
+  Box3: "packages/math/tests/bounds3.test.ts",
+  BoxGeometry: "packages/geometry/tests/segmented-box.test.mjs",
+  CapsuleGeometry: "packages/geometry/tests/capsule-body-reference.test.mjs",
+  ConeGeometry: "packages/geometry/tests/low-segment-revolutions.test.mjs",
+  CylinderGeometry: "packages/geometry/tests/low-segment-revolutions.test.mjs",
+  DodecahedronGeometry: "packages/geometry/tests/polyhedron-streams.test.mjs",
+  ExtrudeGeometry: "packages/geometry/tests/default-extrusion.test.mjs",
+  IcosahedronGeometry: "packages/geometry/tests/polyhedron-streams.test.mjs",
+  LatheGeometry: "packages/geometry/tests/low-segment-revolutions.test.mjs",
+  OctahedronGeometry: "packages/geometry/tests/polyhedron-streams.test.mjs",
+  PlaneGeometry: "packages/geometry/tests/plane-segments.test.mjs",
+  PolyhedronGeometry: "packages/geometry/tests/polyhedron-streams.test.mjs",
+  RingGeometry: "packages/geometry/tests/ring-sweep-reference.test.mjs",
+  ShapeGeometry: "packages/geometry/tests/shape-geometry.test.mjs",
+  Sphere: "packages/math/tests/bounds3.test.ts",
+  TetrahedronGeometry: "packages/geometry/tests/polyhedron-streams.test.mjs",
+  TubeGeometry: "packages/geometry/tests/curve-tube.test.mjs",
+
   CircleGeometry: "packages/geometry/tests/circle-sector.test.mjs",
   SphericalHarmonics3: vectorTest,
   StereoCamera: "packages/scene/tests/camera-family-ledger.test.mjs",

@@ -269,3 +269,39 @@ test("new method sites may raise coverage but cannot mask a lost family", () => 
   assert.equal(methodCoverageErrors(live, floors).length, 2);
   assert.equal(methodCoverageErrors(floors, {}).length, 2);
 });
+
+test("outside-TSL inventory lists each public binding once under its routes", async () => {
+  const [core, gpu, tsl] = await Promise.all([
+    import("three"),
+    import("three/webgpu"),
+    import("three/tsl"),
+  ]);
+  const doc = readFileSync(join(root, "docs/R187-PUBLIC-EXPORTS.md"), "utf8");
+  const expected = Object.keys({ ...core, ...gpu })
+    .filter((name) => !Object.hasOwn(tsl, name))
+    .sort();
+  const names = [];
+  for (const [, route, count, list] of doc.matchAll(
+    /^\*\*(both|three|three\/webgpu) \((\d+)\)\*\* — (.+)\.$/gm,
+  )) {
+    const entries = [...list.matchAll(/`(\w+)`/g)].map((match) => match[1]);
+    assert.equal(entries.length, Number(count));
+    for (const name of entries) {
+      assert.equal(Object.hasOwn(core, name), route !== "three/webgpu", name);
+      assert.equal(Object.hasOwn(gpu, name), route !== "three", name);
+      if (route === "both") assert.equal(core[name], gpu[name], name);
+    }
+    names.push(...entries);
+  }
+  assert.deepEqual(names.sort(), expected);
+  const score = JSON.parse(
+    readFileSync(join(root, "docs/parity-score.json"), "utf8"),
+  );
+  const rows = [
+    ...doc.matchAll(/^\|\s*`(\w+)`\s*\|\s*\[.+?\]\(\.\.\/(.+?)\)/gm),
+  ];
+  assert.deepEqual(
+    Object.fromEntries(rows.map(([, name, path]) => [name, path])),
+    score.publicSurface.comparedOutsideTsl,
+  );
+});
