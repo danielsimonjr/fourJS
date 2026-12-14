@@ -2,6 +2,7 @@ import { summarize, summaryFields } from "../harness.mjs";
 
 // Observe each completion before awaiting the group. A slow sibling must not
 // inflate the other siblings' latencies. Validation is outside the timed path.
+/** Measure submission and resolution separately, checking every result against the expected scene frame. */
 export async function completedPicks(
   pick,
   expected,
