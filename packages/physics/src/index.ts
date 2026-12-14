@@ -369,3 +369,8 @@ export {
   liveSolverHandleCount,
   liveSolverJointCount,
 } from "./resource-memory.js";
+export {
+  DistanceJoint,
+  GearJoint,
+  type ProjectedJoint,
+} from "./projected-joints.js";

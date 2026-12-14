@@ -425,3 +425,21 @@ describe("ParticlePool — allocation (§7b, plan D7)", () => {
     expect(pool.positions.buffer.byteLength).toBe(8 * 3 * 4);
   });
 });
+
+it("moves custom channels during compaction and clears them on slot reuse", () => {
+  const pool = new ParticlePool(3);
+  spawnMany(pool, 3);
+  const t = pool.channel("temperature");
+  const id = pool.channel("__proto__");
+  expect(t.length).toBe(3);
+  expect(t).toBe(pool.channel("temperature"));
+  t[2] = 28;
+  id[2] = 7;
+  pool.kill(0);
+  expect(t[0]).toBe(28);
+  expect(id[0]).toBe(7);
+  expect(t[pool.spawn()]).toBe(0);
+  pool.clear();
+  expect(id[pool.spawn()]).toBe(0);
+  expect(() => pool.channel(" ")).toThrow(RangeError);
+});
