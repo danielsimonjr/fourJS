@@ -42,14 +42,9 @@
  * authored configuration and **not** the live target, for two reasons that
  * apply to all three:
  *
- * - A `Node` target is a live object reference. A serializer is handed
- *   `(data, node)` and there is no id-resolution pass in §79's component
- *   protocol, so it has nowhere to write "the node with id `player`" that
- *   anything would read back — the same wall `KINEMATIC_CONTROLLER_SERIALIZER`
- *   meets with a §13 `Trajectory` held by reference. A `Vector3` target *is*
- *   document content and is written; a node target is dropped, and the
- *   application re-binds it after the load, which is one line at the same place
- *   it bound it the first time.
+ * - The §79 writer resolves internal targets by ID. A target outside the
+ *   saved subtree has no reference in that document. Standalone serializers
+ *   without a registry also omit live references. Point targets stay inline.
  * - A spring round-trips in **coefficient** form (`stiffness`, `damping`),
  *   never as `frequencyHz`/`dampingRatio`. Both describe the same spring, but
  *   the frequency form goes through `√stiffness` and a division by `2π` on the
@@ -73,6 +68,10 @@
 
 import type { JsonValue } from "@fourjs/core";
 import { Vector3 } from "@fourjs/math";
+import type { Node } from "@fourjs/scene";
+
+type Reference = (target: Node) => string | undefined;
+type Link = (id: string, bind: (target: Node) => void) => void;
 
 import {
   DEFAULT_ORBIT_MIN_DISTANCE,
@@ -105,9 +104,9 @@ import { SpringDamper } from "./spring-damper.js";
  */
 export interface ComponentSerializerShape<T> {
   /** Produces the component's payload; must be representable JSON. */
-  serialize(component: T): JsonValue;
+  serialize(component: T, reference?: Reference): JsonValue;
   /** Rebuilds the component from a payload. Attaching is the caller's job. */
-  deserialize(data: JsonValue, node: unknown): T;
+  deserialize(data: JsonValue, node: unknown, link?: Link): T;
 }
 
 /** A `Vector3` as the three finite numbers §79's document carries. */
@@ -287,27 +286,33 @@ function readRecord(data: JsonValue): { readonly [key: string]: JsonValue } {
     : {};
 }
 
-/**
- * Reads a rig target: a `Vector3` when the document carries a point, `null`
- * otherwise — including for the node target a writer dropped (see the module
- * note).
- */
-function readTarget(value: JsonValue | undefined): Vector3 | null {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return null;
+/** Link authored IDs after all roots exist, or restore point targets immediately. */
+function restoreTarget(
+  rig: { target: RigTarget | null },
+  value: JsonValue | undefined,
+  link?: Link,
+): void {
+  const id = readRecord(value ?? null).nodeId;
+  if (typeof id === "string") {
+    link?.(id, (node) => {
+      rig.target = node;
+    });
+  } else if (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value)
+  ) {
+    rig.target = readVector(value, new Vector3());
   }
-  return readVector(value, new Vector3());
 }
 
-/**
- * Writes a rig target: the point, or nothing at all for a live node reference.
- *
- * `undefined` rather than `null` so the caller can omit the key entirely — an
- * absent target and a target that was dropped are the same thing to a reader,
- * and §79 prefers the smaller document.
- */
-function targetJson(target: RigTarget | null): JsonValue | undefined {
-  return target instanceof Vector3 ? vectorJson(target) : undefined;
+function targetJson(
+  target: RigTarget | null,
+  reference?: Reference,
+): JsonValue | undefined {
+  if (target instanceof Vector3) return vectorJson(target);
+  const nodeId = target ? reference?.(target) : undefined;
+  return nodeId === undefined ? undefined : { nodeId };
 }
 
 /**
@@ -336,7 +341,7 @@ export const ORBIT_RIG_SERIALIZER: ComponentSerializerShape<OrbitRig> = {
    * {@link OrbitRig} as a JSON record. The maximum distance is written only
    * when it is finite. The target is written only when it is set.
    */
-  serialize(component: OrbitRig): JsonValue {
+  serialize(component: OrbitRig, reference?: Reference): JsonValue {
     const payload: Record<string, JsonValue> = {
       yaw: component.yaw,
       pitch: component.pitch,
@@ -348,7 +353,7 @@ export const ORBIT_RIG_SERIALIZER: ComponentSerializerShape<OrbitRig> = {
     if (Number.isFinite(component.maxDistance)) {
       payload.maxDistance = component.maxDistance;
     }
-    const target = targetJson(component.target);
+    const target = targetJson(component.target, reference);
     if (target !== undefined) {
       payload.target = target;
     }
@@ -361,7 +366,7 @@ export const ORBIT_RIG_SERIALIZER: ComponentSerializerShape<OrbitRig> = {
    * a component with every default. A missing maximum distance means no limit.
    * A missing target leaves the rig without a target.
    */
-  deserialize(data: JsonValue): OrbitRig {
+  deserialize(data: JsonValue, _node: unknown, link?: Link): OrbitRig {
     const record = readRecord(data);
     const rig = new OrbitRig({
       yaw: readNumber(record.yaw, 0),
@@ -372,7 +377,7 @@ export const ORBIT_RIG_SERIALIZER: ComponentSerializerShape<OrbitRig> = {
       minDistance: readNumber(record.minDistance, DEFAULT_ORBIT_MIN_DISTANCE),
       maxDistance: readNumber(record.maxDistance, Number.POSITIVE_INFINITY),
     });
-    rig.target = readTarget(record.target);
+    restoreTarget(rig, record.target, link);
     return rig;
   },
 };
@@ -399,7 +404,7 @@ export const FOLLOW_RIG_SERIALIZER: ComponentSerializerShape<FollowRig> = {
    * {@link FollowRig} as a JSON record. The spring and the target are written
    * only when they are set.
    */
-  serialize(component: FollowRig): JsonValue {
+  serialize(component: FollowRig, reference?: Reference): JsonValue {
     const payload: Record<string, JsonValue> = {
       offset: vectorJson(component.offset),
       frame: component.frame,
@@ -408,7 +413,7 @@ export const FOLLOW_RIG_SERIALIZER: ComponentSerializerShape<FollowRig> = {
     if (spring !== null) {
       payload.spring = { stiffness: spring.stiffness, damping: spring.damping };
     }
-    const target = targetJson(component.target);
+    const target = targetJson(component.target, reference);
     if (target !== undefined) {
       payload.target = target;
     }
@@ -421,7 +426,7 @@ export const FOLLOW_RIG_SERIALIZER: ComponentSerializerShape<FollowRig> = {
    * a component with every default. A missing spring leaves the rig without
    * smoothing. An unknown frame name gives the `world` frame.
    */
-  deserialize(data: JsonValue): FollowRig {
+  deserialize(data: JsonValue, _node: unknown, link?: Link): FollowRig {
     const record = readRecord(data);
     const spring = readRecord(record.spring ?? null);
     const rig = new FollowRig({
@@ -435,7 +440,7 @@ export const FOLLOW_RIG_SERIALIZER: ComponentSerializerShape<FollowRig> = {
             })
           : undefined,
     });
-    rig.target = readTarget(record.target);
+    restoreTarget(rig, record.target, link);
     return rig;
   },
 };
@@ -462,14 +467,14 @@ export const LOOK_AT_CONSTRAINT_SERIALIZER: ComponentSerializerShape<LookAtConst
      * {@link LookAtConstraint} as a JSON record. The limit and the target are
      * written only when they are set.
      */
-    serialize(component: LookAtConstraint): JsonValue {
+    serialize(component: LookAtConstraint, reference?: Reference): JsonValue {
       const payload: Record<string, JsonValue> = {
         up: vectorJson(component.up),
       };
       if (component.maxAngularSpeed !== undefined) {
         payload.maxAngularSpeed = component.maxAngularSpeed;
       }
-      const target = targetJson(component.target);
+      const target = targetJson(component.target, reference);
       if (target !== undefined) {
         payload.target = target;
       }
@@ -482,7 +487,11 @@ export const LOOK_AT_CONSTRAINT_SERIALIZER: ComponentSerializerShape<LookAtConst
      * record gives a component with every default. A missing turn-rate limit
      * means no limit.
      */
-    deserialize(data: JsonValue): LookAtConstraint {
+    deserialize(
+      data: JsonValue,
+      _node: unknown,
+      link?: Link,
+    ): LookAtConstraint {
       const record = readRecord(data);
       const constraint = new LookAtConstraint({
         up: readVector(record.up, new Vector3(0, 1, 0)),
@@ -491,7 +500,7 @@ export const LOOK_AT_CONSTRAINT_SERIALIZER: ComponentSerializerShape<LookAtConst
             ? record.maxAngularSpeed
             : undefined,
       });
-      constraint.target = readTarget(record.target);
+      restoreTarget(constraint, record.target, link);
       return constraint;
     },
   };

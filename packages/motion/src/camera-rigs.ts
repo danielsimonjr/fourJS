@@ -209,8 +209,8 @@ export class OrbitRig implements Component {
    * What the rig orbits, or `null` for an idle rig — one that writes nothing,
    * and therefore raises no §42 conflict on a node it does not own.
    *
-   * Assignable at any time: a `Node` target is held by reference (dropped by
-   * §79, re-bound by the application), a `Vector3` target is held, not copied.
+   * Assignable at any time: a `Node` target is linked by its ID inside a
+   * saved subtree (§79). A `Vector3` target is held by reference.
    */
   target: RigTarget | null;
 

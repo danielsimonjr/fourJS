@@ -3985,8 +3985,8 @@ export function registerSceneNodeTypes(
   // payload is empty by design — see `KINEMATIC_CONTROLLER_SERIALIZER`.
   components.register(KinematicController, KINEMATIC_CONTROLLER_SERIALIZER);
   // §44's camera rigs and §12's look-at constraint, added 2026-08-13 with the
-  // system that drives them. Their live `Node` targets are dropped on write and
-  // re-bound by the application — see the serializers in `@fourjs/motion`.
+  // system that drives them. Targets in the saved subtree are stored by ID
+  // and resolved after instantiation — see the serializers in `@fourjs/motion`.
   components.register(OrbitRig, ORBIT_RIG_SERIALIZER);
   components.register(FollowRig, FOLLOW_RIG_SERIALIZER);
   components.register(LookAtConstraint, LOOK_AT_CONSTRAINT_SERIALIZER);

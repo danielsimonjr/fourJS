@@ -142,7 +142,10 @@ export interface ComponentSerializer<T extends Component> {
    * Produces the component's payload. Must return representable JSON — the
    * document validator refuses anything else, naming the field.
    */
-  serialize(component: T): JsonValue;
+  serialize(
+    component: T,
+    reference?: (target: Node) => string | undefined,
+  ): JsonValue;
   /**
    * Rebuilds the component from a payload.
    *
@@ -152,7 +155,11 @@ export interface ComponentSerializer<T extends Component> {
    * A deserializer that attaches it itself is harmless — §6a's registry treats
    * re-adding the same instance as a no-op — but it is not required.
    */
-  deserialize(data: JsonValue, node: Node): T;
+  deserialize(
+    data: JsonValue,
+    node: Node,
+    link?: (id: string, bind: (target: Node) => void) => void,
+  ): T;
 }
 
 interface RegisteredSerializer {
@@ -274,6 +281,7 @@ export class ComponentSerializerRegistry {
   serializeComponents(
     node: Node,
     unknownComponents: UnknownComponentPolicy = "throw",
+    reference?: (target: Node) => string | undefined,
   ): ComponentDocument[] {
     // Collected by `typeName` first so the emit loop below can stay in
     // registration order; a node holds at most one component per type (§6a), so
@@ -309,7 +317,7 @@ export class ComponentSerializerRegistry {
       }
       documents.push({
         type: entry.type.typeName,
-        data: entry.serializer.serialize(component),
+        data: entry.serializer.serialize(component, reference),
       });
     }
     return documents;
@@ -322,12 +330,13 @@ export class ComponentSerializerRegistry {
   deserializeComponent(
     document: ComponentDocument,
     node: Node,
+    link?: (id: string, bind: (target: Node) => void) => void,
   ): Component | undefined {
     const entry = this.#entries.get(document.type);
     if (entry === undefined) {
       return undefined;
     }
-    return entry.serializer.deserialize(document.data, node);
+    return entry.serializer.deserialize(document.data, node, link);
   }
 }
 
@@ -563,10 +572,11 @@ function serializeNode(
   node: Node,
   registry: ComponentSerializerRegistry,
   options: SerializeSceneOptions,
+  reference: (target: Node) => string | undefined,
 ): Record<string, unknown> {
   const children: Record<string, unknown>[] = [];
   for (const child of node.children) {
-    children.push(serializeNode(child, registry, options));
+    children.push(serializeNode(child, registry, options, reference));
   }
   const document: Record<string, unknown> = {
     id: node.id,
@@ -626,6 +636,7 @@ function serializeNode(
   document.components = registry.serializeComponents(
     node,
     options.unknownComponents ?? "throw",
+    reference,
   );
   document.children = children;
   return document;
@@ -656,9 +667,15 @@ export function serializeScene(
   registry: ComponentSerializerRegistry,
   options: SerializeSceneOptions = {},
 ): SceneDocument {
+  // Key by identity, so an external node reusing an internal ID cannot alias it.
+  const reference = (target: Node): string | undefined => {
+    for (let n: Node | null = target; n; n = n.parent)
+      if (n === root) return target.id;
+    return undefined;
+  };
   return validateSceneDocument({
     formatVersion: SCENE_FORMAT_VERSION,
-    nodes: [serializeNode(root, registry, options)],
+    nodes: [serializeNode(root, registry, options, reference)],
     physics: options.sections?.physics,
     animation: options.sections?.animation,
     replay: options.sections?.replay,
@@ -815,6 +832,8 @@ function instantiateNode(
   staged: {
     nodes: Map<Node, SceneNodeDocument>;
     indices?: Map<string, number>;
+    named: Map<string, Node>;
+    link: (id: string, bind: (target: Node) => void) => void;
   },
 ): Node {
   const node = createNode(document, options);
@@ -832,6 +851,7 @@ function instantiateNode(
     );
   }
   seenIds.add(node.id);
+  if (document.id !== undefined) staged.named.set(document.id, node);
   node.name = document.name ?? "";
   applyTransformDocument(document.transform, node.transform);
   node.transformAuthority = document.transformAuthority ?? "manual";
@@ -857,7 +877,11 @@ function instantiateNode(
   node.metadata = thawJsonObject(document.metadata ?? {});
 
   for (const componentDocument of document.components ?? []) {
-    const component = registry.deserializeComponent(componentDocument, node);
+    const component = registry.deserializeComponent(
+      componentDocument,
+      node,
+      staged.link,
+    );
     if (component === undefined) {
       if (options.unknownComponents === "skip") {
         continue;
@@ -901,11 +925,29 @@ export function instantiateSceneNodes(
   // One id set across every root: a document's ids are unique document-wide,
   // not per root (§79).
   const seenIds = new Set<string>();
-  const staged = { nodes: new Map<Node, SceneNodeDocument>() };
+  // Resolve authored IDs only, after all roots exist. Generated IDs are local
+  // to this load and must never accidentally satisfy a document reference.
+  const pending: { id: string; bind: (target: Node) => void }[] = [];
+  const staged = {
+    nodes: new Map<Node, SceneNodeDocument>(),
+    named: new Map<string, Node>(),
+    link(id: string, bind: (target: Node) => void) {
+      pending.push({ id, bind });
+    },
+  };
   for (const nodeDocument of document.nodes) {
     roots.push(
       instantiateNode(nodeDocument, registry, options, seenIds, staged),
     );
+  }
+  for (const { id, bind } of pending) {
+    const target = staged.named.get(id);
+    if (!target)
+      throw new FourError(
+        "INVALID_SCENE_GRAPH",
+        `Unresolved scene node reference ${JSON.stringify(id)}.`,
+      );
+    bind(target);
   }
   if (staged.nodes.size) {
     // User factories and components have all succeeded; preflight the union

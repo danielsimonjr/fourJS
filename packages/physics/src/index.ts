@@ -216,6 +216,7 @@ export {
   SWEPT_CHARACTER_CONTROLLER_SERIALIZER,
   deserializeCollisionShape,
   serializeCollisionShape,
+  JointBodyReferences,
 } from "./serializers.js";
 export type {
   BlendWeights,
