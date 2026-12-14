@@ -762,97 +762,93 @@ export const REST_B_ROWS = [
 ];
 
 /**
- * The twenty-four modules of this packet and, for the seventeen whose fourJS
- * implementation consumes scene inputs the screen-effect pipeline does not
- * expose, the closest merged fixture that exercises them and the reason a
- * per-uniform pixel row is not drawn here. The seven screen-space modules above
- * are the ones this page compares per uniform; nothing outside that set is
- * marked done by this file.
+ * #1409e comparison pages for the scene modules outside this screen-space
+ * fixture. Each reason identifies the scene inputs used by that comparison.
  */
 export const SCENE_MODULES = [
   {
     module: "BokehShader",
-    fixture: "tests/browser/fixtures/bokeh-rings-page.ts",
+    fixture: "tests/browser/fixtures/addon-scene-dof-page.mjs",
     reason: "tDepth and tColor depth-of-field inputs",
   },
   {
     module: "BokehShader2",
-    fixture: "tests/browser/fixtures/bokeh-rings-page.ts",
+    fixture: "tests/browser/fixtures/addon-scene-dof2-page.mjs",
     reason: "tDepth, tColor and a RINGS/SAMPLES define pair",
   },
   {
     module: "DepthLimitedBlurShader",
-    fixture: "tests/browser/fixtures/bokeh-rings-page.ts",
+    fixture: "tests/browser/fixtures/addon-scene-dof-page.mjs",
     reason: "tDepth plus per-run kernel arrays",
   },
   {
     module: "DOFMipMapShader",
-    fixture: "tests/browser/fixtures/mip-depth-of-field-page.ts",
+    fixture: "tests/browser/fixtures/addon-scene-dof2-page.mjs",
     reason: "tDepth and a mipmapped tColor",
   },
   {
     module: "FXAAShader",
-    fixture: "tests/browser/fixtures/fxaa-page.ts",
+    fixture: "tests/browser/fixtures/addon-scene-trace-page.mjs",
     reason: "the fourJS native FXAA diverges from r187's exact algorithm",
   },
   {
     module: "GTAOShader",
-    fixture: "tests/browser/fixtures/gtao-page.ts",
+    fixture: "tests/browser/fixtures/addon-scene-ao-page.mjs",
     reason: "tNormal, tDepth, tNoise and camera matrices",
   },
   {
     module: "HalftoneShader",
-    fixture: "tests/browser/fixtures/rgb-halftone-page.ts",
+    fixture: "tests/browser/fixtures/addon-scene-motion-page.mjs",
     reason: "eight-sample screen with per-channel rotated grids",
   },
   {
     module: "PoissonDenoiseShader",
-    fixture: "tests/browser/fixtures/poisson-denoise-page.ts",
+    fixture: "tests/browser/fixtures/addon-scene-ssao-page.mjs",
     reason: "tNormal, tDepth, tNoise and camera matrices",
   },
   {
     module: "SAOShader",
-    fixture: "tests/browser/fixtures/gtao-page.ts",
+    fixture: "tests/browser/fixtures/addon-scene-ao-page.mjs",
     reason: "tDepth, tNormal and camera matrices",
   },
   {
     module: "SMAAShader",
-    fixture: "tests/browser/fixtures/smaa-page.ts",
+    fixture: "tests/browser/fixtures/addon-scene-smaa-page.mjs",
     reason: "three chained edges/weights/neighborhood stages",
   },
   {
     module: "SSAOShader",
-    fixture: "tests/browser/fixtures/ambient-occlusion-page.ts",
+    fixture: "tests/browser/fixtures/addon-scene-ssao-page.mjs",
     reason: "tNormal, tDepth, tNoise and a kernel array",
   },
   {
     module: "SSRShader",
-    fixture: "tests/browser/fixtures/ssr-page.ts",
+    fixture: "tests/browser/fixtures/addon-scene-trace-page.mjs",
     reason: "tNormal, tDepth and camera matrices",
   },
   {
     module: "SubsurfaceScatteringShader",
-    fixture: "tests/browser/fixtures/subsurface-page.ts",
+    fixture: "tests/browser/fixtures/addon-scene-lit-page.mjs",
     reason: "a full lit material with a thickness map, not a screen effect",
   },
   {
     module: "ToonShader",
-    fixture: "tests/browser/fixtures/toon-styles-page.ts",
+    fixture: "tests/browser/fixtures/addon-scene-lit-page.mjs",
     reason: "authored light uniforms and a lit material",
   },
   {
     module: "VelocityShader",
-    fixture: "tests/browser/fixtures/motion-vector-page.ts",
+    fixture: "tests/browser/fixtures/addon-scene-motion-page.mjs",
     reason: "vertex-stage model and projection matrices, not a screen effect",
   },
   {
     module: "VolumeShader",
-    fixture: "tests/browser/fixtures/scalar-volume-page.ts",
+    fixture: "tests/browser/fixtures/addon-scene-volume-page.mjs",
     reason: "a 3D sampler, a colour map and camera rays",
   },
   {
     module: "WaterRefractionShader",
-    fixture: "tests/browser/fixtures/planar-surface-page.ts",
+    fixture: "tests/browser/fixtures/addon-scene-volume-page.mjs",
     reason: "a refraction texture matrix and a DuDv map",
   },
 ];

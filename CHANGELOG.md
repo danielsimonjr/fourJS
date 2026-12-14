@@ -152,6 +152,10 @@ scale` on the plain, wrapped, and shaped paths when an atlas records
   [Effect pass](packages/render/src/effect-pass.ts) ·
   [Tests](packages/render/tests/effect-pass-layers.test.ts)
 
+### 2026-12-14 — SMAA and shader scene comparisons (#1409e-9)
+
+- Verify all three SMAA stages, decode the r187 search and area images and link the seventeen scene modules to their comparison pages.
+
 ### 2026-12-14 — Volume and refraction comparisons (#1409e-8)
 
 - Test MIP, lit isosurfaces, foreground occlusion, animated DuDv and overlay tint against r187 and CPU values on WebGL2 and WebGPU.
