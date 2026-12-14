@@ -199,6 +199,7 @@ const FORBIDDEN = [
   /\bUnitSystem\b/,
   /\bangleToDisplay\b/,
   /\bangleFromDisplay\b/,
+  /\bparseAngle\b/,
   /\btimeToDisplay\b/,
   /\btimeFromDisplay\b/,
   /\blengthToDisplay\b/,

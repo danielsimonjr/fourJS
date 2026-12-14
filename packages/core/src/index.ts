@@ -96,6 +96,7 @@ export {
   massFromDisplay,
   massToDisplay,
   metersToWorldLength,
+  parseAngle,
   resolveUnitSystem,
   timeFromDisplay,
   timeToDisplay,
