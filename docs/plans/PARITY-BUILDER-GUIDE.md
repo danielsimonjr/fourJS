@@ -1,5 +1,7 @@
 # Parity builder's guide
 
+> **Archived 2026-12-14.** The first sprint ended with [#1547](https://github.com/danielsimonjr/fourJS/pull/1547). For the current score and Phase 2 evidence, see [R187-PARITY-STATUS.md](../R187-PARITY-STATUS.md). The packet order and counts below describe the earlier sprint.
+
 This guide is for implementing one open packet in
 [THREEJS-PARITY-PLAN.md](THREEJS-PARITY-PLAN.md). Follow it in order. Copy the
 merged pull request the packet names. Read the r187 file the packet cites under
