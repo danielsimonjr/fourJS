@@ -36,15 +36,15 @@
  * | forces                      | **ships** — gravity + §27 fields (WP-9.2 implements the fields) |
  * | colour and size over lifetime | **ships** — two-stop linear ramp            |
  * | collision                   | **MVP tier** — `collisionPlaneY` bounce, plus `collisions: "depth-buffer"` kill-below-ground |
- * | GPU compute simulation      | **integrator tier ships** (R-31 wiring, 2026-08-29): `simulation: "gpu"` + a bound {@link ParticleGpuSimulation} — CPU spawn, GPU semi-implicit Euler under constant gravity plus an optional radial field. `collisions: "depth-buffer"` kills against a bound scene depth texture on WebGPU (`bindParticleSceneDepth`; `depth32float` render target), resting on `y = ground` when none is bound. |
+ * | GPU compute simulation      | **integrator tier ships** (R-31 wiring, 2026-08-29): `simulation: "gpu"` + a bound {@link ParticleGpuSimulation} — CPU spawn, GPU semi-implicit Euler under gravity and up to eight GPU field records. `collisions: "depth-buffer"` kills against a bound scene depth texture on WebGPU (`bindParticleSceneDepth`; `depth32float` render target), resting on `y = ground` when none is bound. |
  * | trails | CPU history and WebGPU device rings with ribbon drawing. |
  * | attractors, custom data channels | Use a negative-strength radial field for attraction. Use `ParticlePool.channel(name)` for custom CPU scalars. |
  *
  * `collisions: "depth-buffer"` is now an accepted option (R-31 residue /
  * R-32): the CPU path kills particles whose `y` falls below the ground
  * (`collisionPlaneY`, or `0` when omitted). A GPU emitter accepts the same
- * spelling; the device kernel rests those particles on the plane rather than
- * sampling a scene depth texture — documented, not silent. Rendering is
+ * spelling. On WebGPU, bind scene depth to park occluded particles. Without
+ * that binding the device kernel rests particles on the plane. Rendering is
  * WP-9.3; nothing in this module draws, owns a node, or reads a clock.
  *
  * ## GPU mode (§36 "GPU compute simulation" — the R-31 wiring, 2026-08-29)
@@ -389,8 +389,9 @@ export interface ParticleEmitterOptions {
   readonly softness?: number;
 
   /**
-   * §36 collision mode. `"depth-buffer"` kills (CPU) or rests (GPU stub)
-   * particles below the ground `y` — {@link collisionPlaneY}, or `0`.
+   * §36 collision mode. `"depth-buffer"` parks particles behind a bound WebGPU
+   * depth surface, or rests them on the ground if unbound. The CPU fallback
+   * kills particles below {@link collisionPlaneY} or zero.
    * Default `"none"` (the existing `collisionPlaneY` bounce still applies
    * on CPU when that field is set and this is omitted).
    */
