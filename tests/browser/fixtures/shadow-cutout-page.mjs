@@ -1,5 +1,5 @@
 import * as T from "three";
-import { planeGeometry } from "@fourjs/geometry";
+import { BufferGeometry, planeGeometry } from "@fourjs/geometry";
 import {
   LitMaterial,
   UnlitMaterial,
@@ -8,9 +8,18 @@ import {
   StandardMaterial,
 } from "@fourjs/materials";
 import { Mesh, Sprite, RenderTarget, Texture } from "@fourjs/render";
-import { WebglRenderer, registerShadowPipeline } from "@fourjs/render-webgl";
-import { WebgpuRenderer } from "@fourjs/render-webgpu";
 import {
+  WebglRenderer,
+  registerSkinningPipeline as glSkin,
+  registerShadowPipeline,
+} from "@fourjs/render-webgl";
+import {
+  WebgpuRenderer,
+  registerSkinningPipeline as gpuSkin,
+} from "@fourjs/render-webgpu";
+import {
+  Bone,
+  Skeleton,
   DirectionalLight,
   OrthographicCamera,
   Scene,
@@ -238,6 +247,9 @@ window.shadowCutoutProbe = async (gpu = false) => {
  * it.
  */
 window.shadowCutoutSpatialProbe = async (gpu = false, family = "standard") => {
+  const skin = family.startsWith("skinned-");
+  const texturePalette = family === "skinned-unlit";
+  if (skin) (gpu ? gpuSkin : glSkin)();
   if (!gpu) registerShadowPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await native.initialize({ canvas: document.createElement("canvas") });
@@ -278,15 +290,41 @@ window.shadowCutoutSpatialProbe = async (gpu = false, family = "standard") => {
   const placeholder = alphaTexture(1);
   const casterMaterial = atlas
     ? new SpriteMaterial({ ...options, texture: placeholder })
-    : family === "lit"
+    : family === "lit" || family === "skinned-lit"
       ? new LitMaterial(options)
-      : family === "unlit"
+      : family === "unlit" || family === "skinned-unlit"
         ? new UnlitMaterial(options)
         : new StandardMaterial({ ...options, unlit: true });
+  // Pose the caster from the right half into the reference footprint.
+  // The texture rig reads row two. The uniform rig uses its only joint.
+  const count = texturePalette ? 513 : 1;
+  const length = (half.positions.length / 3) * 4;
+  const rig = skin
+    ? new BufferGeometry({
+        positions: half.positions,
+        indices: half.indices,
+        normals: half.normals,
+        uvs: half.uvs,
+        joints: Uint16Array.from({ length }, (_, i) =>
+          i % 4 === 0 ? count - 1 : 0,
+        ),
+        weights: Float32Array.from({ length }, (_, i) => (i % 4 === 0 ? 1 : 0)),
+      })
+    : null;
   const caster = atlas
     ? new Sprite(casterMaterial, { width: 1, height: 2 })
-    : new Mesh(half, casterMaterial);
-  caster.position.set(-0.5, 0, 0.4);
+    : new Mesh(rig ?? half, casterMaterial);
+  caster.position.set(skin ? 0.5 : -0.5, 0, 0.4);
+  if (skin) {
+    if (texturePalette) caster.skinningMode = "texture";
+    const bones = Array.from({ length: count }, () => new Bone());
+    const binds = new Float32Array(count * 16);
+    for (let i = 0; i < count; i++)
+      for (let j = 0; j < 4; j++) binds[i * 16 + j * 5] = 1;
+    bones[count - 1].position.x = -1;
+    caster.add(...bones);
+    caster.skeleton = new Skeleton(bones, binds);
+  }
   const sun = new DirectionalLight({
     castShadow: true,
     shadow: { extent: 2, mapSize: 64, far: 10, bias: 0 },
@@ -467,6 +505,7 @@ window.shadowCutoutSpatialProbe = async (gpu = false, family = "standard") => {
     casterMaterial.dispose();
     if (atlas) caster.dispose();
     placeholder.dispose();
+    rig?.dispose();
     half.dispose();
     geometry.dispose();
     target.dispose();
