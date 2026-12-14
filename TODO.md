@@ -33,7 +33,7 @@ Both geometry features are on main. ShapeGeometry landed in #903. ExtrudeGeometr
 The six public NodeUtils helpers have direct comparisons for input types, hashing, argument routing and graph scopes. Both renderers compare named arguments and nested overrides. [Public TSL evidence](docs/R187-TSL-ENTRYPOINT.md#where-to-look-for-evidence)
 
 - [x] Implement **#1411c rich spans** (Part of #1411). [Span tests](packages/text/tests/rich-span.test.ts) cover the shared bitmap and shaped pen, fallback and mixed-direction layout.
-- [ ] Implement **#1411d text on a path** and update the typography audit.
+- [x] Implement **#1411d text on a path**. [Baseline tests](packages/text/tests/text-on-path.test.ts) cover glyph advances, overhang, rotation and mixed Arabic/Latin text.
 
 - The offline GLSL compiler emits graph JSON and r187 TSL modules. Helper out and inout parameters write back in the caller's scope (#1385); unbounded loops remain outside its supported language. [Authoring guide](docs/guides/custom-shaders.md#compile-a-glsl-screen-effect-offline)
 - [x] Rebuild only affected stroke sections on endpoint edits (#1413d). [Buffer and geometry assertions](packages/geometry/tests/path-segment-rebuild.test.ts) · [Paint](tests/browser/path-segment-rebuild.spec.ts)
@@ -234,8 +234,8 @@ are accepted; spec revision 1.16 records the §56 shaping decision. This pass do
   paragraph bidi (UAX #9) on PR #1531 — automatic when a shaper omits `direction`
   (#1411a, Part of #1411); `paragraphBidi` remains an override. **Ordered
   multi-font fallback (#1411b, Part of #1411)** on shaped `layoutText` via
-  `fontIds` and per-glyph `fontId`; rich spans and text on a path remain
-  (#1411c–d). Vertical layout and font rasterization remain outside RFC 0008.
+  `fontIds` and per-glyph `fontId`. Rich spans and text on a path shipped
+  in #1411c–d. Vertical layout and font rasterization remain outside RFC 0008.
 - RFC 0009: asynchronous display snapshots, lifecycle/size guards, synchronous raster
   reads and feedback provenance across all standard material texture slots.
 - RFC 0003: CPU skinning now feeds Mesh rendering, interpolation, bounds, picking and

@@ -105,3 +105,6 @@ export {
   medianOfThree,
   type MsdfGlyphAtlas,
 } from "./msdf-atlas.js";
+
+export { layoutTextOnPath } from "./text-on-path.js";
+export type { PathTextGlyph, TextOnPathOptions } from "./text-on-path.js";

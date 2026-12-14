@@ -28,6 +28,9 @@ specification; until then, entries are grouped by date under **Unreleased**.
   gap before the next item. The shared bitmap and shaping walk takes ui-demo
   from 68,973 to 69,380 bytes gzip (+407 bytes within 69.4 kB). No r187
   ledger change.
+- 2026-12-14 (#1411d) `layoutTextOnPath` places glyphs on a §51 path
+  at their accumulated advances. Each glyph carries its source quad,
+  distance, tangent, baseline point and four oriented corners.
 
 ### 2026-12-09 — Roadmap and parity docs mark shipped follow-ups
 
