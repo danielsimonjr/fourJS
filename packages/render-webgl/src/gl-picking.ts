@@ -120,7 +120,12 @@ import {
   type WebglContext,
 } from "./gl-program.js";
 import type { RenderTargetRecord } from "./gl-render-target.js";
-import { SKINNING_GLSL } from "./gl-skinning-glsl.js";
+import {
+  SKINNING_GLSL,
+  SKINNING_TEXTURE_GLSL,
+  JOINT_TEXTURE_UNIT,
+  JointPaletteTextures,
+} from "./gl-skinning-glsl.js";
 
 /**
  * The subtree root an update draws and the viewport it draws it into — read
@@ -449,6 +454,7 @@ export class SkinnedIdProgram {
 
   readonly #idLocation: GlUniformLocation;
 
+  readonly #textures: JointPaletteTextures | null;
   #disposed = false;
 
   private constructor(
@@ -458,8 +464,10 @@ export class SkinnedIdProgram {
     modelLocation: GlUniformLocation,
     jointMatricesLocation: GlUniformLocation,
     idLocation: GlUniformLocation,
+    texture: boolean,
   ) {
     this.#gl = gl;
+    this.#textures = texture ? new JointPaletteTextures(gl) : null;
     this.#program = program;
     this.#viewProjectionLocation = viewProjectionLocation;
     this.#modelLocation = modelLocation;
@@ -472,11 +480,16 @@ export class SkinnedIdProgram {
    * {@link IdPassProgram.create}'s contract with `"pick-skinned-id"` in
    * the messages.
    */
-  static create(gl: WebglContext): SkinnedIdProgram {
+  static create(gl: WebglContext, texture = false): SkinnedIdProgram {
     const program = createLinkedProgram(
       gl,
       "pick-skinned-id",
-      SKINNED_ID_VERTEX_SHADER_SOURCE,
+      texture
+        ? SKINNED_ID_VERTEX_SHADER_SOURCE.replace(
+            SKINNING_GLSL,
+            SKINNING_TEXTURE_GLSL,
+          )
+        : SKINNED_ID_VERTEX_SHADER_SOURCE,
       ID_FRAGMENT_SHADER_SOURCE,
     );
     try {
@@ -485,8 +498,14 @@ export class SkinnedIdProgram {
         program,
         requireUniform(gl, program, "viewProjection", "pick-skinned-id"),
         requireUniform(gl, program, "model", "pick-skinned-id"),
-        requireUniform(gl, program, "jointMatrices[0]", "pick-skinned-id"),
+        requireUniform(
+          gl,
+          program,
+          texture ? "jointTexture" : "jointMatrices[0]",
+          "pick-skinned-id",
+        ),
         requireUniform(gl, program, "pickId", "pick-skinned-id"),
+        texture,
       );
     } catch (error: unknown) {
       gl.deleteProgram(program);
@@ -520,8 +539,13 @@ export class SkinnedIdProgram {
    * declared `MAX_SKINNING_JOINTS` leaves the dead tail untouched, which
    * is legal GL (`SkinnedUnlitProgram.setJointMatrices`'s contract).
    */
-  setJointMatrices(palette: Float32Array): void {
+  setJointMatrices(palette: Float32Array): boolean {
+    if (this.#textures) {
+      this.#gl.uniform1i(this.#jointMatricesLocation, JOINT_TEXTURE_UNIT);
+      return this.#textures.upload(palette);
+    }
     this.#gl.uniformMatrix4fv(this.#jointMatricesLocation, false, palette);
+    return true;
   }
 
   /** Uploads one encoded id colour (`encodePickId`'s four floats). */
@@ -535,6 +559,7 @@ export class SkinnedIdProgram {
       return;
     }
     this.#disposed = true;
+    this.#textures?.dispose();
     this.#gl.deleteProgram(this.#program);
   }
 }
@@ -663,6 +688,8 @@ export class WebglPickingService implements PickingService {
    * era, never at construction. `null` until then.
    */
   #skinnedProgram: SkinnedIdProgram | null = null;
+  #largeRigProgram: SkinnedIdProgram | null = null;
+  #largeRigFailed = false;
 
   /** Latched per era, same discipline as `#programFailed`. */
   #skinnedProgramFailed = false;
@@ -992,14 +1019,12 @@ export class WebglPickingService implements PickingService {
       this.#particleProgram.dispose();
     }
     this.#particleProgram = null;
-    if (
-      this.#skinnedProgram !== null &&
-      live &&
-      host.geometries() === this.#programEra
-    ) {
-      this.#skinnedProgram.dispose();
+    if (live && host.geometries() === this.#programEra) {
+      this.#skinnedProgram?.dispose();
+      this.#largeRigProgram?.dispose();
     }
     this.#skinnedProgram = null;
+    this.#largeRigProgram = null;
     // Disposing the target bumps its version; asking the cache for it once
     // more is what makes the cache destroy the framebuffer *now* rather than
     // holding it until renderer disposal (the caches' documented lazy
@@ -1029,7 +1054,9 @@ export class WebglPickingService implements PickingService {
       this.#particleProgram = null;
       this.#particleProgramFailed = false;
       this.#skinnedProgram = null;
+      this.#largeRigProgram = null;
       this.#skinnedProgramFailed = false;
+      this.#largeRigFailed = false;
       this.#programEra = era;
     }
     if (this.#program !== null) {
@@ -1090,18 +1117,21 @@ export class WebglPickingService implements PickingService {
    * picking and never submits a skinned mesh issues the mesh id program
    * only, and never links `gl-skinning.ts`.
    */
-  #acquireSkinnedProgram(gl: WebglContext): SkinnedIdProgram | null {
-    if (this.#skinnedProgram !== null) {
-      return this.#skinnedProgram;
-    }
-    if (this.#skinnedProgramFailed) {
-      return null;
-    }
+  #acquireSkinnedProgram(
+    gl: WebglContext,
+    large: boolean,
+  ): SkinnedIdProgram | null {
+    const cached = large ? this.#largeRigProgram : this.#skinnedProgram;
+    if (cached) return cached;
+    if (large ? this.#largeRigFailed : this.#skinnedProgramFailed) return null;
     try {
-      this.#skinnedProgram = SkinnedIdProgram.create(gl);
-      return this.#skinnedProgram;
+      const program = SkinnedIdProgram.create(gl, large);
+      if (large) this.#largeRigProgram = program;
+      else this.#skinnedProgram = program;
+      return program;
     } catch (error: unknown) {
-      this.#skinnedProgramFailed = true;
+      if (large) this.#largeRigFailed = true;
+      else this.#skinnedProgramFailed = true;
       if (DEV) {
         devWarnOnce(
           "webgl-picking-skinned-compile-failed",
@@ -1147,7 +1177,7 @@ export class WebglPickingService implements PickingService {
     let stencilOn = false;
     let stencilTouched = false;
     let appliedClip: RenderItemClip | null = null;
-    let activeKind: "id" | "particles" | "skinned" = "id";
+    let activeKind: "id" | "particles" | SkinnedIdProgram = "id";
 
     let sampledMask = false;
     const extension = this.#host.clipControl?.();
@@ -1231,7 +1261,9 @@ export class WebglPickingService implements PickingService {
 
         let skinnedProgram: SkinnedIdProgram | null = null;
         if (isSkinnedItem) {
-          skinnedProgram = this.#acquireSkinnedProgram(gl);
+          const large = item.jointCount > MAX_SKINNING_JOINTS;
+          if (large && (!item.paletteTexture || !gl.texSubImage2D)) continue;
+          skinnedProgram = this.#acquireSkinnedProgram(gl, large);
           if (skinnedProgram === null) {
             continue;
           }
@@ -1356,25 +1388,18 @@ export class WebglPickingService implements PickingService {
         }
 
         if (isSkinnedItem) {
-          // The id pass uses the uniform palette: a bone-texture rig past 48
-          // joints is skipped (unpickable) rather than overflowing it.
-          if (
-            skinnedProgram === null ||
-            item.jointCount > MAX_SKINNING_JOINTS
-          ) {
-            continue;
-          }
-          if (activeKind !== "skinned") {
+          if (!skinnedProgram) continue;
+          if (activeKind !== skinnedProgram) {
             skinnedProgram.use();
             skinnedProgram.setViewProjection(passViewProjection);
-            activeKind = "skinned";
+            activeKind = skinnedProgram;
           }
           if (!maskPass) {
             encodePickId(tableIndex, idScratch);
             skinnedProgram.setId(idScratch);
           }
           skinnedProgram.setModel(item.worldMatrix);
-          skinnedProgram.setJointMatrices(item.jointMatrices);
+          if (!skinnedProgram.setJointMatrices(item.jointMatrices)) continue;
           gl.bindVertexArray(geometry.vertexArray);
           drawGeometryRange(gl, geometry, item);
           continue;
