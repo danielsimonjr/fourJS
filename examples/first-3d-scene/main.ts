@@ -109,7 +109,7 @@ import {
 function requireElement<T extends Element>(selector: string): T {
   const element = document.querySelector<T>(selector);
   if (element === null) {
-    throw new Error(`fourJS example: no ${selector} in the document.`);
+    throw new Error(`Missing ${selector}`);
   }
   return element;
 }
@@ -180,8 +180,6 @@ const app = new Application({ renderer, canvas, views: [view] });
 // Draw at the display's true pixel density; the CSS size stays 800 × 600.
 renderer.resize(WIDTH, HEIGHT, window.devicePixelRatio);
 
-app.scene.add(camera);
-
 // --- light (§68) ------------------------------------------------------------
 
 /**
@@ -224,7 +222,7 @@ app.scene.ambientLight[2] = AMBIENT_LIGHT[2];
 const SUN_POSITION = new Vector3(-3.45, 7.51, 5.63);
 
 /** What the sun is aimed at — the world origin, the middle of the meshes. */
-const ORIGIN = new Vector3(0, 0, 0);
+const ORIGIN = new Vector3();
 
 const sun = new DirectionalLight({
   // Slightly warm white against the cool ambient, so the lit and unlit sides of
@@ -241,7 +239,6 @@ sun.transform.position.copy(SUN_POSITION);
 // position itself does not reach the shader — a directional light contributes a
 // direction only (§68) — it is what makes the aim expressible.
 sun.lookAt(ORIGIN);
-app.scene.add(sun);
 
 // --- the meshes -------------------------------------------------------------
 
@@ -258,7 +255,6 @@ const ground = new Renderable(
 ground.name = "ground";
 ground.transform.position.set(0, -1.3, 0);
 ground.transform.rotation.setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2);
-app.scene.add(ground);
 
 /**
  * The spheres' shared radius. Both spheres are built from **one** geometry and
@@ -286,12 +282,10 @@ const sphereMaterial = new LitMaterial({ color: [0.52, 0.44, 0.95, 1] });
 const nearSphere = new Renderable(sphereGeometryShared, sphereMaterial);
 nearSphere.name = "near-sphere";
 nearSphere.transform.position.set(-1.55, -0.3, 1.4);
-app.scene.add(nearSphere);
 
 const farSphere = new Renderable(sphereGeometryShared, sphereMaterial);
 farSphere.name = "far-sphere";
 farSphere.transform.position.set(1.9, 0.15, -3.8);
-app.scene.add(farSphere);
 
 // (2) The torus — derived motion (§11, §38). A `MotionComponent` holds an
 // angular velocity in radians per second and `MotionSystem` integrates it into
@@ -319,7 +313,6 @@ torus.transformAuthority = "kinematic";
 torus.addComponent(
   new MotionComponent({ angularVelocity: new Vector3(0.55, 0.9, 0) }),
 );
-app.scene.add(torus);
 
 /** Where the capsule's bob starts and ends, in world units. */
 const CAPSULE_LOW_Y = -0.35;
@@ -347,7 +340,7 @@ capsule.transform.position.set(3.3, CAPSULE_LOW_Y, -3);
 // §42: the tween below writes as `"animation"`, and the two have to agree or
 // the write is refused and warns.
 capsule.transformAuthority = "animation";
-app.scene.add(capsule);
+app.scene.add(camera, sun, ground, nearSphere, farSphere, torus, capsule);
 
 // --- systems (§39) ----------------------------------------------------------
 
@@ -382,6 +375,18 @@ app.poses.track(capsule);
 
 // --- what the page publishes ------------------------------------------------
 
+const data = status.dataset;
+
+// These properties stay fixed for the lifetime of this scene.
+data["camera"] = "perspective";
+// Radians (§7a). The gate compares this against the value it computes the
+// expected projection from, so a changed field of view fails loudly rather
+// than silently moving every threshold.
+data["fov"] = camera.fieldOfView.toFixed(4);
+data["aspect"] = camera.aspect.toFixed(4);
+data["lights"] = "1";
+data["meshes"] = "5";
+
 /** Frames rendered since the loop started; mirrored onto `#status`. */
 let frameCount = 0;
 
@@ -394,21 +399,10 @@ let frameCount = 0;
  * frame has run: these are quantities a *frame* observes.
  */
 function publish(simulationTime: number): void {
-  status.dataset["state"] = "running";
-  status.dataset["frames"] = String(frameCount);
-  status.dataset["camera"] = "perspective";
-  // Radians (§7a). The gate compares this against the value it computes the
-  // expected projection from, so a changed field of view fails loudly rather
-  // than silently moving every threshold.
-  status.dataset["fov"] = camera.fieldOfView.toFixed(4);
-  status.dataset["aspect"] = camera.aspect.toFixed(4);
-  status.dataset["lights"] = "1";
-  status.dataset["meshes"] = "5";
-  status.dataset["sim"] = simulationTime.toFixed(2);
-  status.textContent =
-    `perspective camera, ${(FIELD_OF_VIEW * (180 / Math.PI)).toFixed(0)}° vertical FOV — ` +
-    `5 lit meshes, 1 directional light + ambient — ` +
-    `simulated ${simulationTime.toFixed(1)} s over ${String(frameCount)} frames`;
+  data["state"] = "running";
+  data["frames"] = String(frameCount);
+  data["sim"] = simulationTime.toFixed(2);
+  status.textContent = `${data["sim"]} s · ${String(frameCount)} frames`;
 }
 
 app.on("update", (time) => {
@@ -450,7 +444,7 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-  status.dataset["state"] = "error";
-  status.textContent = "failed to start — see the console";
-  console.error("fourJS example: failed to start.", error);
+  data["state"] = "error";
+  status.textContent = "Startup failed. See console.";
+  console.error(error);
 });
