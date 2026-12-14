@@ -324,6 +324,37 @@ describe("the one flip rule (§7a)", () => {
 });
 
 describe("the recorded-size rule (§77a)", () => {
+  it.each(["width", "height"] as const)(
+    "validates a clean source after an external %s change without repainting",
+    (dimension) => {
+      let paints = 0,
+        reads = 0;
+      const source = {
+        width: 2,
+        height: 2,
+        paint() {
+          paints++;
+        },
+        readPixels() {
+          reads++;
+        },
+      };
+      const texture = new CanvasTexture(source);
+      expect(texture.update()).toBe(true);
+      const version = texture.version;
+      expect(texture.update()).toBe(false);
+      source[dimension] = 4;
+      expect(() => texture.update()).toThrow(
+        expect.objectContaining({ code: "INVALID_APPLICATION_STATE" }),
+      );
+      expect([paints, reads, texture.version]).toEqual([1, 1, version]);
+      texture.resize();
+      expect(texture.update()).toBe(true);
+      expect([paints, reads, texture.data?.length]).toEqual([2, 2, 32]);
+      texture.dispose();
+    },
+  );
+
   it("refuses a source that changed size without resize() — even mid-paint — and reads nothing", () => {
     let width = 2;
     let reads = 0;

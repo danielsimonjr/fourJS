@@ -144,6 +144,8 @@ export type GlQuery = object;
  * ({@link WebglContext.getParameter}), so the caller has to narrow.
  */
 export interface WebglContext {
+  /** The context may decline a requested canvas antialiasing mode. */
+  getContextAttributes?(): { antialias?: boolean } | null;
   /** Canvas that owns paint records used by native drawable element uploads. */
   readonly canvas?: object;
   /** Uploads an element paint record into allocated texture storage, when supported. */

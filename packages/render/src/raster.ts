@@ -577,8 +577,8 @@ export class CanvasTexture implements MaterialTexture, Disposable {
   /**
    * If stale: call {@link RasterSource.paint}, read the pixels, bump
    * {@link CanvasTexture.version}, clear the stale flag, and return `true`.
-   * Otherwise return `false` and touch nothing — which is the difference
-   * between one upload per repaint and one upload per frame.
+   * Otherwise check the source size and return `false` without repainting
+   * or reading pixels.
    *
    * Application-driven, from §9's render or real time domain — **never from a
    * fixed step** (§33; module header). Performs no `Map`/`Set` enumeration.
@@ -598,11 +598,8 @@ export class CanvasTexture implements MaterialTexture, Disposable {
         { context: { texture: this.id } },
       );
     }
-    if (!this.#stale) {
-      return false;
-    }
     const source = this.#source;
-    source.paint?.();
+    if (this.#stale) source.paint?.();
     // Checked after `paint` and before the read: a source resized during its
     // own repaint (the obvious panel-resize hazard) must not be read at the
     // old size, and §2a's rule is enforced rather than merely documented.
@@ -625,6 +622,7 @@ export class CanvasTexture implements MaterialTexture, Disposable {
         },
       );
     }
+    if (!this.#stale) return false;
     source.readPixels(this.#buffer);
     if (this.#row !== null) {
       flipRows(this.#buffer, this.#width * 4, this.#height, this.#row);

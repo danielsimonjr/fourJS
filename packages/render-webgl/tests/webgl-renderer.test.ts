@@ -1943,6 +1943,38 @@ describe("WebglRenderer — initialization (§61, §62)", () => {
     ]);
   });
 
+  it("reports the effective canvas antialias setting independently of target support", async () => {
+    let antialias = false;
+    const gl = Object.assign(createFakeGl(), {
+      getContextAttributes: () => ({ antialias }),
+    });
+    const canvas = new TestCanvas(gl);
+    const renderer = new WebglRenderer();
+    await renderer.initialize({ canvas, antialias: true });
+    expect(renderer.capabilities.multisampling).toBe(true);
+    expect(renderer.capabilities.canvasAntialias).toBe(false);
+    const material = Object.assign(new TestStandardMaterial([1, 1, 1, 0.5]), {
+      alphaToCoverage: true,
+      unlit: true,
+    });
+    const mesh = new Renderable(
+      triangleGeometry().asGeometry,
+      material.asMaterial,
+    );
+    const draw = () => {
+      gl.reset();
+      renderer.render(mesh, [createView(new TestCamera())]);
+      return gl.callsOf("enable").some((call) => call.args[0] === 0x809e);
+    };
+    expect(draw()).toBe(false);
+    canvas.dispatch("webglcontextlost");
+    antialias = true;
+    canvas.dispatch("webglcontextrestored");
+    expect(renderer.capabilities.canvasAntialias).toBe(true);
+    expect(draw()).toBe(true);
+    renderer.dispose();
+  });
+
   it("defaults antialias to false when the option is absent (§45 hint)", async () => {
     const { canvas } = await initialized();
 

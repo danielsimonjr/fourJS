@@ -208,7 +208,25 @@ All from a consumer seat, on the same scene, in headless Chromium:
   lost, and must leave no listeners on `events` (§83). Resources the renderer
   did not create are not disposed here.
 
+## Checking the presentation surface (§45)
+
+Read `renderer.capabilities.canvasAntialias` after initialization and after
+restoration. WebGL 2 reports the context's effective setting when the host
+provides it. A request for `antialias: true` can still yield `false`.
+An absent value means the effective setting is unknown or inapplicable.
+WebGPU presents single-sample canvas draws, so it reports `false`.
+Both GPU backends support multisampled offscreen targets and report
+`multisampling: true`. Check `maxSamples` when choosing a target.
+
+Canvas 2D and SVG expose a cumulative `skippedItems` counter. Compare it
+before and after a frame to detect unsupported draws. A skipped item can
+coexist with supported geometry in the same frame.
+
 ## Restoring a lost device (§61)
+
+Without a call to `resize`, WebGPU uses the host canvas's physical dimensions
+both initially and on recovery. A requested logical size and pixel ratio
+take precedence, even if supplied before initialization or during loss.
 
 WebGL 2 listens for browser restoration. On WebGPU, wait for the renderer's
 `contextlost` event and call `await renderer.restoreDevice()` when the application

@@ -309,6 +309,17 @@ describe("colour", () => {
 });
 
 describe("unsupported items", () => {
+  it("continues drawing supported triangles after a skipped node material", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { renderer, camera, ctx } = await make();
+    const unsupported = triangle();
+    Object.assign(unsupported.material, { kind: "node" });
+    renderer.render(root(unsupported, triangle()), [view(camera)]);
+    expect(renderer.skippedItems).toBe(1);
+    expect(ctx.named("fill(")).toHaveLength(1);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
   it("counts and skips lines, targets and node materials with one warning each", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const { renderer, ctx, camera } = await make();

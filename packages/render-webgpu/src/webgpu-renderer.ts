@@ -596,6 +596,7 @@ function readCapabilities(device: GpuDevice): RendererCapabilities {
       return Object.freeze(["rgba8", ...supportedCompressedFormats(features)]);
     },
     multisampling: true,
+    canvasAntialias: false,
     maxSamples: 4,
     floatRenderTargets: true,
     timestampQueries: has("timestamp-query"),
@@ -1141,6 +1142,7 @@ export class WebgpuRenderer implements Renderer {
   #frameFormat = FALLBACK_CANVAS_FORMAT;
 
   #width = 300;
+  #sizeRequested = false;
 
   #height = 150;
 
@@ -1278,7 +1280,6 @@ export class WebgpuRenderer implements Renderer {
           "DEVICE_LOST",
           "The replacement device was lost during recovery.",
         );
-      this.resize(this.#width, this.#height, this.#resolution);
     } finally {
       this.#restoring = false;
     }
@@ -1433,6 +1434,14 @@ export class WebgpuRenderer implements Renderer {
       throw error;
     }
     this.#deviceLost = false;
+    // Host pixels define the initial viewport and survive recovery unless
+    // the caller supplied logical dimensions (including during device loss).
+    if (this.#sizeRequested) {
+      this.resize(this.#width, this.#height, this.#resolution);
+    } else {
+      this.#width = canvas.width;
+      this.#height = canvas.height;
+    }
     this.#watchDeviceLoss(device);
   }
 
@@ -1447,6 +1456,7 @@ export class WebgpuRenderer implements Renderer {
    */
   resize(width: number, height: number, resolution = 1): void {
     this.#assertUsable("resize");
+    this.#sizeRequested = true;
     this.#width = width;
     this.#height = height;
     this.#resolution = resolution;

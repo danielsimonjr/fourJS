@@ -139,6 +139,18 @@ describe("SvgRenderer", () => {
     expect(group(s).children.map((c) => c.tag)).toEqual(["polygon"]);
   });
 
+  it("removes stale geometry when an unsupported material replaces a previous draw", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { s, r } = await make();
+    r.render(sceneOf(triangle()), views());
+    expect(group(s).children).toHaveLength(1);
+    const unsupported = triangle();
+    Object.assign(unsupported.material, { kind: "node" });
+    r.render(sceneOf(unsupported), views());
+    expect(r.skippedItems).toBe(1);
+    expect(group(s).children).toHaveLength(0);
+  });
+
   it("counts statistics and skips unsupported kinds with one warning", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const { s, r } = await make();

@@ -78,16 +78,10 @@ import { useFogProgram } from "./gl-program.js";
  * per-instance RGBA is therefore used exactly as `@fourjs/particles` authored it,
  * with no premultiply step anywhere.
  *
- * Two consequences, stated rather than hidden:
- *
- * - **Additive particles are staged.** Additive (`ONE`/`ONE`) is the other look
- *   §36 implies, and it needs per-material blend state from §57's `Material`
- *   base; a global switch here would apply to sprites too.
- * - **Depth writing stays on**, as it does for sprites, so overlapping systems
- *   composite in render-list order (layer, then `renderOrder`, then scene
- *   order). §66's transparency sorting is deferred with the same material state.
- *   Turning depth *writes* off for the particle pass would need `depthMask`,
- *   which is not in this backend's GL budget.
+ * §66 ordering operates on whole particle systems. The per-view list
+ * handles pipeline and depth sorting for multi-depth perspective views.
+ * Within a system, instances retain their submitted order, so intersecting
+ * particles may still composite differently from a per-particle sort.
  */
 
 import type { Disposable } from "@fourjs/core";

@@ -1082,6 +1082,7 @@ function readCapabilities(gl: ParticleGlContext): RendererCapabilities {
     backend: "webgl2",
     maxTextureSize: typeof maxTextureSize === "number" ? maxTextureSize : 0,
     ...WEBGL_STATIC_CAPABILITIES,
+    canvasAntialias: gl.getContextAttributes?.()?.antialias,
     get maxSamples() {
       return Number(gl.getParameter(0x8d57)) || 1;
     },
@@ -1345,16 +1346,10 @@ function effectiveMorphCount(count: number): number {
  * draw asks for it and disabled when one stops asking, so an opaque draw never
  * runs through a blend equation it did not ask for.
  *
- * Draws are **not depth-sorted**: §66's key 2 (opaque before transparent)
- * arrived in the render list on 2026-08-06 and this backend sees its effect for
- * free, but key 4 (depth) is still deferred with the per-view list it needs, so
- * transparent draws are ordered by layer, then explicit render order, then
- * scene order, with depth testing and depth *writing* left on unless a material
- * turns them off. That is correct for content that does not overlap, and for
- * overlapping content an author orders with `renderOrder` and usually sets
- * `depthWrite: false`; it is wrong for arbitrary unsorted overlapping
- * transparency, which is the documented limitation §66 asks the engine to state
- * and the depth-sorting packet to fix.
+ * The per-view list applies §66 depth and pipeline sorting to perspective
+ * views spanning distinct depths. Orthographic and flat views keep painter
+ * order. Explicit groups and depth overrides constrain sorting. Origin depth
+ * cannot disambiguate intersecting translucent surfaces.
  *
  * Textures are discovered from the render list and cached exactly as geometry
  * is (`gl-texture.ts`), which is why §61's `createTexture` stays deferred — the
@@ -2371,7 +2366,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       let activeMorphN: UnlitProgram | LitProgram | null = null;
       state.multisampled = activeTarget
         ? activeTarget.samples > 1
-        : this.#antialias;
+        : (this.#capabilities.canvasAntialias ?? this.#antialias);
 
       const fog = getSceneFog(root);
       const background = getCubeBackgroundSettings(root);
