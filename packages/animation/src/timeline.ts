@@ -25,7 +25,7 @@
  *
  * - **Values.** Every evaluation — an {@link Timeline.advance}, a
  *   {@link Timeline.seek}, a {@link Timeline.scrub} — positions *every* child at
- *   its mapped local time and lets the child write. Children whose window has
+ *   its mapped local time and lets the child write. Within a shared channel only the most recent segment writes. Children whose window has
  *   not started are written at their start pose, children whose window has ended
  *   at their end pose. Nothing integrates, so evaluating twice at the same time
  *   writes byte-identical values and scrubbing backwards is exactly as valid as
@@ -63,7 +63,7 @@
  *
  * ## Allocation (§7b)
  *
- * {@link Timeline.play} allocates (one sorted marker array). After that the
+ * {@link Timeline.play} allocates marker and property schedules. After that the
  * advance path allocates nothing: indexed loops, a binary search, and child
  * `seek` calls that are themselves allocation-free.
  */
