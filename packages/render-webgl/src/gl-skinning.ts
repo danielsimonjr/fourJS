@@ -1,3 +1,8 @@
+import { CUTOUT_VERTEX_INPUT } from "./gl-cutout.js";
+import {
+  GlShadowCutout,
+  SHADOW_FRAGMENT_SHADER_SOURCE,
+} from "./gl-shadow-cutout.js";
 import { useFogProgram } from "./gl-program.js";
 /**
  * The skinned pipelines (§54, §62; RFC 0003 — gaps PH-10 + R-22, 2026-08-28):
@@ -609,38 +614,25 @@ export class SkinnedLitProgram implements SkinnedLitPipeline, Disposable {
  * the position run through the skin matrix first, so a `castShadow` skinned
  * mesh writes its **deformed** silhouette rather than the bind pose.
  *
- * The fragment stage is the shadow program's constant, copied rather than
- * imported — `gl-shadow.ts` must not name this module (pipeline-cost law),
- * and this module must not name `gl-shadow.ts` (no cycle).
- *
- * Deliberately without the §69 shadow mask the unskinned caster carries
- * (#1387a): a skinned caster still writes its full deformed silhouette, and
- * per-fragment alpha coverage on this program is staged, not silently absent.
+ * The shadow fragment stage samples the original UV and vertex alpha on
+ * the deformed triangle, with the same cutoff as the unskinned pass.
  */
 function skinnedShadowVertexSource(skinning: string): string {
   return `#version 300 es
 layout(location = 0) in vec3 position;
 ${skinning}
+${CUTOUT_VERTEX_INPUT}
 uniform mat4 shadowViewProjection;
 uniform mat4 model;
 
 void main() {
+  maskUv = uv;
+  maskColorAlpha = vertexColor.a;
   gl_PointSize = 1.0;
   gl_Position = shadowViewProjection * model * (skinMatrix() * vec4(position, 1.0));
 }
 `;
 }
-
-/** Copied from `gl-shadow.ts` — see {@link skinnedShadowVertexSource}. */
-const SKINNED_SHADOW_FRAGMENT_SHADER_SOURCE = `#version 300 es
-precision highp float;
-
-out vec4 fragColor;
-
-void main() {
-  fragColor = vec4(1.0);
-}
-`;
 
 /**
  * The depth-only skinned caster pipeline (§69, RFC 0003 residue) —
@@ -651,6 +643,7 @@ void main() {
  * third `createProgram`.
  */
 export class SkinnedShadowProgram implements SkinnedShadowPipeline, Disposable {
+  readonly cutout: GlShadowCutout;
   readonly #gl: WebglContext;
 
   readonly #program: GlProgramHandle;
@@ -673,6 +666,7 @@ export class SkinnedShadowProgram implements SkinnedShadowPipeline, Disposable {
     palette: JointPaletteTextures | null,
   ) {
     this.#gl = gl;
+    this.cutout = new GlShadowCutout(gl, program, "skinned-shadow");
     this.#palette = palette;
     this.#program = program;
     this.#viewProjectionLocation = viewProjectionLocation;
@@ -696,7 +690,7 @@ export class SkinnedShadowProgram implements SkinnedShadowPipeline, Disposable {
       skinnedShadowVertexSource(
         palette === null ? SKINNING_GLSL : SKINNING_TEXTURE_GLSL,
       ),
-      SKINNED_SHADOW_FRAGMENT_SHADER_SOURCE,
+      SHADOW_FRAGMENT_SHADER_SOURCE,
     );
     try {
       return new SkinnedShadowProgram(
@@ -735,13 +729,13 @@ export class SkinnedShadowProgram implements SkinnedShadowPipeline, Disposable {
     uploadMatrix4(this.#gl, this.#modelLocation, matrix);
   }
 
-  setJointMatrices(palette: Float32Array): void {
+  setJointMatrices(palette: Float32Array): boolean {
     if (this.#palette) {
       this.#gl.uniform1i(this.#jointMatricesLocation, JOINT_TEXTURE_UNIT);
-      this.#palette.upload(palette);
-      return;
+      return this.#palette.upload(palette);
     }
     uploadPalette(this.#gl, this.#jointMatricesLocation, palette);
+    return true;
   }
 
   /** Deletes the GL program (§83). Idempotent; live context only. */

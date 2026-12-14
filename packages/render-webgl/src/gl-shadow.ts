@@ -39,8 +39,11 @@
  * re-walking the scene.
  */
 
-import { CUTOUT_VERTEX_INPUT, CUTOUT_FRAGMENT } from "./gl-cutout.js";
-import { GlShadowCutout } from "./gl-shadow-cutout.js";
+import { CUTOUT_VERTEX_INPUT } from "./gl-cutout.js";
+import {
+  GlShadowCutout,
+  SHADOW_FRAGMENT_SHADER_SOURCE,
+} from "./gl-shadow-cutout.js";
 import type { Disposable } from "@fourjs/core";
 import type { Matrix4 } from "@fourjs/math";
 
@@ -79,40 +82,6 @@ void main() {
   maskColorAlpha = vertexColor.a;
   gl_PointSize = 1.0;
   gl_Position = shadowViewProjection * model * vec4(position, 1.0);
-}
-`;
-
-/**
- * The caster fragment stage: a constant.
- *
- * The pass exists for its depth writes; the colour attachment of the shadow
- * target is written and never read. A stage declaring no output at all would
- * leave that attachment's contents *undefined* per GLES 3.0 rather than merely
- * unused, so one opaque white is written instead — defined behaviour for one
- * instruction, and a debug view of the map that shows a silhouette rather than
- * whatever the driver left there.
- *
- * `applyCutout()` is §69's transparent shadow mask (#1387a): r187's
- * `WebGLShadowMap` copies the caster material's `alphaTest` onto the depth
- * material — or a **fixed 0.5** under `alphaToCoverage`
- * (`WebGLShadowMap.js` lines 447–495) — and the depth fragment discards below
- * the test, so a failed fragment writes no depth and the receiver texel under
- * it stays lit. The test and the effective alpha it applies to travel on the
- * render item's `shadowCutout` snapshot (`@fourjs/render`'s `render-list.ts`),
- * which the caster pass uploads through `GlShadowCutout` — the same
- * mask-uniform shape the picking pass carries. Skinned casters draw the
- * sibling program (`gl-skinning.ts`), whose fragment stage still writes the
- * full silhouette; that residue is staged, not silently absent.
- */
-const SHADOW_FRAGMENT_SHADER_SOURCE = `#version 300 es
-precision highp float;
-
-${CUTOUT_FRAGMENT}
-out vec4 fragColor;
-
-void main() {
-  applyCutout();
-  fragColor = vec4(1.0);
 }
 `;
 
