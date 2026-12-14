@@ -340,8 +340,9 @@ function runGeometryScenario(glyphs, length) {
 
   // One atlas, one texture, one material — shared by every node, which is what
   // makes the whole corpus a single §65 batchable run.
+  const map = new Texture({ ...ATLAS, filter: "nearest" });
   const material = new UnlitMaterial({
-    map: new Texture({ ...ATLAS, filter: "nearest" }),
+    map,
     transparent: true,
   });
   const nodes = strings.map(
@@ -378,7 +379,7 @@ function runGeometryScenario(glyphs, length) {
   }
 
   for (const node of nodes) node.dispose();
-  material.map.dispose();
+  map.dispose();
   material.dispose();
 
   const summary = summarize(measured);

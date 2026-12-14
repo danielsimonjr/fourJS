@@ -313,28 +313,26 @@ function timePasses(root, invalidate) {
   return { summary: summarize(measured), warmupSummary: summarize(warmup) };
 }
 
-/** The six statistics of one pass kind, prefixed with the pass's name. */
+/** The statistics of one pass kind, prefixed with the pass's name.
+ * @template {string} Label
+ * @param {Label} label
+ */
 function passFields(label, pass, widgetCount) {
-  return {
-    [`${label}WarmupMeanMsPerPass`]: round(
-      pass.warmupSummary.meanMs,
-      MS_DIGITS,
-    ),
-    [`${label}MeanMsPerPass`]: round(pass.summary.meanMs, MS_DIGITS),
-    [`${label}MedianMsPerPass`]: round(pass.summary.medianMs, MS_DIGITS),
-    [`${label}P95MsPerPass`]: round(pass.summary.p95Ms, MS_DIGITS),
-    [`${label}P99MsPerPass`]: round(pass.summary.p99Ms, MS_DIGITS),
-    [`${label}MinMsPerPass`]: round(pass.summary.minMs, MS_DIGITS),
-    [`${label}MaxMsPerPass`]: round(pass.summary.maxMs, MS_DIGITS),
-    [`${label}NanosecondsPerWidget`]: round(
-      (pass.summary.medianMs * 1e6) / widgetCount,
-      1,
-    ),
-    [`${label}MeanFractionOfFrameBudget`]: round(
-      pass.summary.meanMs / FRAME_BUDGET_MS,
-      4,
-    ),
+  const fields = {
+    WarmupMeanMsPerPass: round(pass.warmupSummary.meanMs, MS_DIGITS),
+    MeanMsPerPass: round(pass.summary.meanMs, MS_DIGITS),
+    MedianMsPerPass: round(pass.summary.medianMs, MS_DIGITS),
+    P95MsPerPass: round(pass.summary.p95Ms, MS_DIGITS),
+    MinMsPerPass: round(pass.summary.minMs, MS_DIGITS),
+    MaxMsPerPass: round(pass.summary.maxMs, MS_DIGITS),
+    NanosecondsPerWidget: round((pass.summary.medianMs * 1e6) / widgetCount, 1),
+    MeanFractionOfFrameBudget: round(pass.summary.meanMs / FRAME_BUDGET_MS, 4),
   };
+  return /** @type {{ [K in keyof typeof fields as `${Label}${K}`]: number }} */ (
+    Object.fromEntries(
+      Object.entries(fields).map(([key, value]) => [label + key, value]),
+    )
+  );
 }
 
 /** Runs the three pass kinds over one widget count. */
