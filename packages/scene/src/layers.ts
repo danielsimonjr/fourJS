@@ -74,16 +74,13 @@
  * only after the scene has loaded. Unnamed bits retain their numeric positions.
  * The all-bits mask continues to select future layers.
  *
- * ## What this module deliberately does not do
+ * ## Ordering and filtering
  *
- * §46's list of what layers control is longer than what reads a mask today. The
- * shipped consumers are camera visibility and viewport selection (§47/§48, via
- * `@fourjs/render`'s list builders and the backend's per-view filter). Physics
- * interaction groups (§25), post-processing inclusion (§70), and the §71 picking
- * filter are their own packets — each needs a mask *field* on a type this
- * package cannot see, and each is unblocked by this module rather than part of
- * it. `Renderable.renderLayer` (§49) is a different thing with a confusingly
- * similar name: it is §66's *sort key*, an ordinal, and it is not a mask.
+ * Use the ordinal returned by defineLayer("debug") as a renderLayer sort
+ * key when registration order should determine drawing order. Use the
+ * mask from layerMask("debug") for visibility, collision groups, ray and
+ * pointer picking, and effect inclusion. A node can belong to several
+ * layers while having one explicit draw order.
  *
  * ## Where the object-side field lives
  *

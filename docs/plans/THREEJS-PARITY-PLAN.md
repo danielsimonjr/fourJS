@@ -2392,14 +2392,10 @@ sum). Update the layout sentences in `docs/AUDIT-120.md` only here.
 
 ### #1412 — Named layers (two PRs from `main`)
 
-Ledger delta **0**. No `three/tsl` name. Verified on `aa1c1e209`:
-`packages/scene/src/layers.ts` is a 32-bit name registry.
-`packages/physics-rapier/src/conversions2d.ts` already narrows one 32-bit
-mask to Rapier's 16-bit half and throws `FourError` when the value is outside
-`[0, 65535]`. Do not widen that packer and do not truncate.
-`tests/integration/scene-layers.test.ts` exists and does not drive a
-collider. `docs/AUDIT-120.md` still says propagation into collision
-filtering and post-processing is open.
+Ledger delta **0**. #1501 added collider group derivation and Rapier
+packing tests. #1530 completed effect inclusion. The §120 audit also
+links named pointer filtering and editor/debug ordering tests. Preserve
+the explicit rejection of values above 65535 for each Rapier half.
 
 **#1412a** — `Part of #1412`. Files: `packages/scene/src/layers.ts` (only if
 a named layer does not already return a stable bit — read it first and

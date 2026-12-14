@@ -991,3 +991,21 @@ describe("R-38/#1412a — a body on layer 16 is refused at registration", () => 
     expect(ball.node.transform.position.y).toBeGreaterThan(0.25);
   });
 });
+
+it("orders debug and editor overlays by registered ordinal and filters each independently", () => {
+  const scene = new Scene();
+  const debug = new Renderable(planeGeometry(), new UnlitMaterial());
+  const editor = new Renderable(planeGeometry(), new UnlitMaterial());
+  debug.renderLayer = defineLayer("debug");
+  editor.renderLayer = defineLayer("editor");
+  editor.layers = layerMask("editor");
+  debug.layers = layerMask("debug");
+  scene.add(editor, debug);
+  resolveWorldTransforms(scene);
+  const draw = (mask: number) =>
+    buildRenderList(scene, [], mask).map((item) => item.geometry.id);
+  expect(draw(ALL_LAYERS)).toEqual([debug.geometry.id, editor.geometry.id]);
+  expect(draw(DEFAULT_LAYER_MASK)).toEqual([]);
+  expect(draw(layerMask("debug"))).toEqual([debug.geometry.id]);
+  expect(draw(layerMask("editor"))).toEqual([editor.geometry.id]);
+});

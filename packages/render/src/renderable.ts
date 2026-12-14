@@ -167,10 +167,8 @@ export class Renderable<
    * Symbolic drawing group (§46, §66 sort key 1). The primary sort key of the
    * render list: everything in layer 0 draws before anything in layer 1.
    *
-   * A plain number for now. §46 requires human-readable layer *names* that
-   * "compile to efficient masks internally", and that mapping — shared with
-   * camera visibility, physics interaction groups, and picking — is a packet of
-   * its own; this field is the numeric slot it will resolve to.
+   * Assign `defineLayer("overlay")` to sort by the registered ordinal.
+   * Set `layers` separately with `layerMask("overlay")` for visibility.
    */
   renderLayer = 0;
 

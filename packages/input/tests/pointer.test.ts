@@ -8,6 +8,7 @@
 import { Vector3 } from "@fourjs/math";
 import {
   Group,
+  layerMask,
   OrthographicCamera,
   PerspectiveCamera,
   type Node,
@@ -24,6 +25,7 @@ import {
 } from "../src/pointer-events.js";
 import {
   PointerInput,
+  pickablesOnLayers,
   type PointerInputOptions,
   type PointerSurface,
   type SurfacePointerEvent,
@@ -1824,4 +1826,61 @@ it("commits, cancels, and releases captured transform handles independently of t
   fire("pointerdown", 0);
   expect(controls.dragging).toBe(false);
   input.dispose();
+});
+
+describe("PointerInput — named layers (§46)", () => {
+  it("selects the nearest eligible target from the live list", () => {
+    const front = boxAt(0, 0, -3),
+      back = boxAt(0, 0, -8);
+    const ui = layerMask("pointer-ui");
+    back.node.layers = ui;
+    const { surface } = harness([], {
+      pickables: pickablesOnLayers(() => [front, back], ui),
+    });
+    const targets: string[] = [];
+    for (const box of [front, back])
+      box.node.on("pointerdown", () => {
+        targets.push(box.node.id);
+      });
+    surface.fire("pointerdown", clientXOf(0), clientYOf(0));
+    front.node.layers = ui;
+    surface.fire("pointerdown", clientXOf(0), clientYOf(0), 2);
+    expect(targets).toEqual([back.node.id, front.node.id]);
+  });
+  it("refuses malformed masks and allows an empty mask without dropping capture", () => {
+    const box = boxAt(0, 0);
+    expect(() => pickablesOnLayers(() => [box], 2 ** 32)).toThrow(/32-bit/);
+    const { surface, input } = harness([], {
+      pickables: pickablesOnLayers(() => [box], 0),
+    });
+    const hit = vi.fn();
+    box.node.on("pointermove", hit);
+    surface.fire("pointermove", clientXOf(0), clientYOf(0));
+    expect(hit).not.toHaveBeenCalled();
+    input.setPointerCapture(box.node, 1);
+    surface.fire("pointermove", clientXOf(0), clientYOf(0));
+    expect(hit).toHaveBeenCalledOnce();
+  });
+  it("checks provider results and ray fallback against the same mask", async () => {
+    const gpu = gpuBoxAt(0, 0),
+      front = boxAt(0, 0, -3),
+      back = boxAt(0, 0, -8);
+    back.node.layers = layerMask("pointer-world");
+    const { surface } = harness([], {
+      pickables: pickablesOnLayers(() => [gpu, front, back], back.node.layers),
+      pickProvider: { pick: () => Promise.resolve(gpu.node.id) },
+    });
+    const targets: string[] = [];
+    for (const box of [gpu, front, back])
+      box.node.on("pointerdown", () => {
+        targets.push(box.node.id);
+      });
+    surface.fire("pointerdown", clientXOf(0), clientYOf(0));
+    await vi.waitFor(() => expect(targets).toEqual([back.node.id]));
+    gpu.node.layers = back.node.layers;
+    surface.fire("pointerdown", clientXOf(0), clientYOf(0), 2);
+    await vi.waitFor(() =>
+      expect(targets).toEqual([back.node.id, gpu.node.id]),
+    );
+  });
 });
