@@ -6,31 +6,40 @@ This index covers the 513 names in [the public bundle inventory](R187-PARITY-STA
 
 Each link identifies a differential fixture. Credit applies only to its tested operation. The [score](parity-score.json) guards these names separately from the TSL lower bound.
 
-| Export                 | Assertion                                                                                      |
-| ---------------------- | ---------------------------------------------------------------------------------------------- |
-| `Box3`                 | [Point bounds](../packages/math/tests/bounds3.test.ts)                                         |
-| `BoxGeometry`          | [Segmented face groups](../packages/geometry/tests/segmented-box.test.mjs)                     |
-| `CapsuleGeometry`      | [Positions, normals and UVs](../packages/geometry/tests/capsule-body-reference.test.mjs)       |
-| `CircleGeometry`       | [Sector geometry](../packages/geometry/tests/circle-sector.test.mjs)                           |
-| `ConeGeometry`         | [Low-segment draw counts and UVs](../packages/geometry/tests/low-segment-revolutions.test.mjs) |
-| `CylinderGeometry`     | [Low-segment draw counts and UVs](../packages/geometry/tests/low-segment-revolutions.test.mjs) |
-| `DodecahedronGeometry` | [Face positions, normals and UVs](../packages/geometry/tests/polyhedron-streams.test.mjs)      |
-| `ExtrudeGeometry`      | [Bevel positions and groups](../packages/geometry/tests/default-extrusion.test.mjs)            |
-| `IcosahedronGeometry`  | [Face positions, normals and UVs](../packages/geometry/tests/polyhedron-streams.test.mjs)      |
-| `LatheGeometry`        | [Low-segment draw counts and UVs](../packages/geometry/tests/low-segment-revolutions.test.mjs) |
-| `OctahedronGeometry`   | [Face positions, normals and UVs](../packages/geometry/tests/polyhedron-streams.test.mjs)      |
-| `PlaneGeometry`        | [Positions, UVs and winding](../packages/geometry/tests/plane-segments.test.mjs)               |
-| `PolyhedronGeometry`   | [Face positions, normals and UVs](../packages/geometry/tests/polyhedron-streams.test.mjs)      |
-| `RingGeometry`         | [Sweep positions and UVs](../packages/geometry/tests/ring-sweep-reference.test.mjs)            |
-| `ShapeGeometry`        | [Area and groups](../packages/geometry/tests/shape-geometry.test.mjs)                          |
-| `Sphere`               | [Bounding radius](../packages/math/tests/bounds3.test.ts)                                      |
-| `SphericalHarmonics3`  | [Harmonic basis](../packages/math/tests/three-vector-arithmetic.test.ts)                       |
-| `StereoCamera`         | [Per-eye projection](../packages/scene/tests/camera-family-ledger.test.mjs)                    |
-| `TetrahedronGeometry`  | [Face positions, normals and UVs](../packages/geometry/tests/polyhedron-streams.test.mjs)      |
-| `TubeGeometry`         | [Indices and UVs](../packages/geometry/tests/curve-tube.test.mjs)                              |
-| `Vector2`              | [Scalar arithmetic](../packages/math/tests/three-vector-arithmetic.test.ts)                    |
-| `Vector3`              | [Scalar arithmetic](../packages/math/tests/three-vector-arithmetic.test.ts)                    |
-| `Vector4`              | [Scalar arithmetic](../packages/math/tests/three-vector-arithmetic.test.ts)                    |
+| Export                        | Assertion                                                                                      |
+| ----------------------------- | ---------------------------------------------------------------------------------------------- |
+| `Box3`                        | [Point bounds](../packages/math/tests/bounds3.test.ts)                                         |
+| `BoxGeometry`                 | [Segmented face groups](../packages/geometry/tests/segmented-box.test.mjs)                     |
+| `CapsuleGeometry`             | [Positions, normals and UVs](../packages/geometry/tests/capsule-body-reference.test.mjs)       |
+| `CircleGeometry`              | [Sector geometry](../packages/geometry/tests/circle-sector.test.mjs)                           |
+| `ConeGeometry`                | [Low-segment draw counts and UVs](../packages/geometry/tests/low-segment-revolutions.test.mjs) |
+| `CylinderGeometry`            | [Low-segment draw counts and UVs](../packages/geometry/tests/low-segment-revolutions.test.mjs) |
+| `DodecahedronGeometry`        | [Face positions, normals and UVs](../packages/geometry/tests/polyhedron-streams.test.mjs)      |
+| `ExtrudeGeometry`             | [Bevel positions and groups](../packages/geometry/tests/default-extrusion.test.mjs)            |
+| `Float16BufferAttribute`      | [Binary16 values](../packages/geometry/tests/attribute-aliases.test.mjs)                       |
+| `Float32BufferAttribute`      | [Packed component reads and writes](../packages/geometry/tests/attribute-aliases.test.mjs)     |
+| `IcosahedronGeometry`         | [Face positions, normals and UVs](../packages/geometry/tests/polyhedron-streams.test.mjs)      |
+| `Int16BufferAttribute`        | [Packed component reads and writes](../packages/geometry/tests/attribute-aliases.test.mjs)     |
+| `Int32BufferAttribute`        | [Packed component reads and writes](../packages/geometry/tests/attribute-aliases.test.mjs)     |
+| `Int8BufferAttribute`         | [Packed component reads and writes](../packages/geometry/tests/attribute-aliases.test.mjs)     |
+| `LatheGeometry`               | [Low-segment draw counts and UVs](../packages/geometry/tests/low-segment-revolutions.test.mjs) |
+| `OctahedronGeometry`          | [Face positions, normals and UVs](../packages/geometry/tests/polyhedron-streams.test.mjs)      |
+| `PlaneGeometry`               | [Positions, UVs and winding](../packages/geometry/tests/plane-segments.test.mjs)               |
+| `PolyhedronGeometry`          | [Face positions, normals and UVs](../packages/geometry/tests/polyhedron-streams.test.mjs)      |
+| `RingGeometry`                | [Sweep positions and UVs](../packages/geometry/tests/ring-sweep-reference.test.mjs)            |
+| `ShapeGeometry`               | [Area and groups](../packages/geometry/tests/shape-geometry.test.mjs)                          |
+| `Sphere`                      | [Bounding radius](../packages/math/tests/bounds3.test.ts)                                      |
+| `SphericalHarmonics3`         | [Harmonic basis](../packages/math/tests/three-vector-arithmetic.test.ts)                       |
+| `StereoCamera`                | [Per-eye projection](../packages/scene/tests/camera-family-ledger.test.mjs)                    |
+| `TetrahedronGeometry`         | [Face positions, normals and UVs](../packages/geometry/tests/polyhedron-streams.test.mjs)      |
+| `TubeGeometry`                | [Indices and UVs](../packages/geometry/tests/curve-tube.test.mjs)                              |
+| `Uint16BufferAttribute`       | [Packed component reads and writes](../packages/geometry/tests/attribute-aliases.test.mjs)     |
+| `Uint32BufferAttribute`       | [Packed component reads and writes](../packages/geometry/tests/attribute-aliases.test.mjs)     |
+| `Uint8BufferAttribute`        | [Packed component reads and writes](../packages/geometry/tests/attribute-aliases.test.mjs)     |
+| `Uint8ClampedBufferAttribute` | [Explicit byte clamping](../packages/geometry/tests/attribute-aliases.test.mjs)                |
+| `Vector2`                     | [Scalar arithmetic](../packages/math/tests/three-vector-arithmetic.test.ts)                    |
+| `Vector3`                     | [Scalar arithmetic](../packages/math/tests/three-vector-arithmetic.test.ts)                    |
+| `Vector4`                     | [Scalar arithmetic](../packages/math/tests/three-vector-arithmetic.test.ts)                    |
 
 ## Family and route inventory
 
@@ -44,19 +53,19 @@ Namespace re-export. Its callable bindings belong to the [TSL inventory](R187-TS
 
 ### animation
 
-Clip, track and mixer playback.
+[Clip, track and mixer playback](guides/three-animation-functions.md).
 
 **both (14)** — `AnimationAction`, `AnimationClip`, `AnimationMixer`, `AnimationObjectGroup`, `AnimationUtils`, `BooleanKeyframeTrack`, `ColorKeyframeTrack`, `KeyframeTrack`, `NumberKeyframeTrack`, `PropertyBinding`, `PropertyMixer`, `QuaternionKeyframeTrack`, `StringKeyframeTrack`, `VectorKeyframeTrack`.
 
 ### audio
 
-Audio transport, listener and spatial sources.
+[Audio transport, listener and spatial sources](guides/three-audio.md).
 
 **both (5)** — `Audio`, `AudioAnalyser`, `AudioContext`, `AudioListener`, `PositionalAudio`.
 
 ### cameras
 
-View and projection matrices.
+[View and projection matrices](guides/three-camera-functions.md).
 
 **both (6)** — `ArrayCamera`, `Camera`, `CubeCamera`, `OrthographicCamera`, `PerspectiveCamera`, `StereoCamera`.
 
@@ -68,31 +77,33 @@ The [constant table](R187-CONSTANTS.md) records each value, including aliases an
 
 ### core
 
-Geometry attributes, draw state and scene graph operations.
+[Geometry attributes, draw state and scene graph operations](guides/three-core-resources.md).
+
+The [attribute comparisons](../packages/geometry/tests/attribute-aliases.test.mjs) cover seven packed array types, binary16 and explicit conversion from a clamped byte array. Native `BufferAttribute` wraps the supplied typed array and uses component writes. Apply clamping before conversion to `Uint8Array` to retain saturation and round-to-even behavior. Passing a clamped array directly is unsupported.
 
 **both (27)** — `BufferAttribute`, `BufferGeometry`, `Clock`, `EventDispatcher`, `Float16BufferAttribute`, `Float32BufferAttribute`, `GLBufferAttribute`, `InstancedBufferAttribute`, `InstancedBufferGeometry`, `InstancedInterleavedBuffer`, `Int16BufferAttribute`, `Int32BufferAttribute`, `Int8BufferAttribute`, `InterleavedBuffer`, `InterleavedBufferAttribute`, `Layers`, `Object3D`, `Raycaster`, `RenderTarget`, `RenderTarget3D`, `Timer`, `Uint16BufferAttribute`, `Uint32BufferAttribute`, `Uint8BufferAttribute`, `Uint8ClampedBufferAttribute`, `Uniform`, `UniformsGroup`.
 
 ### extras
 
-Path sampling, triangulation, controls and image processing.
+[Path sampling, triangulation, controls and image processing](R187-PARITY-STATUS.md#core-source-directories).
 
 **both (20)** — `ArcCurve`, `CatmullRomCurve3`, `Controls`, `CubicBezierCurve`, `CubicBezierCurve3`, `Curve`, `CurvePath`, `DataUtils`, `EllipseCurve`, `ImageUtils`, `LineCurve`, `LineCurve3`, `Path`, `QuadraticBezierCurve`, `QuadraticBezierCurve3`, `Shape`, `ShapePath`, `ShapeUtils`, `SplineCurve`, `TextureUtils`.
 
 ### geometries
 
-Mesh construction and topology.
+[Mesh construction and topology](R187-PARITY-STATUS.md#core-geometry-modules).
 
 **both (21)** — `BoxGeometry`, `CapsuleGeometry`, `CircleGeometry`, `ConeGeometry`, `CylinderGeometry`, `DodecahedronGeometry`, `EdgesGeometry`, `ExtrudeGeometry`, `IcosahedronGeometry`, `LatheGeometry`, `OctahedronGeometry`, `PlaneGeometry`, `PolyhedronGeometry`, `RingGeometry`, `ShapeGeometry`, `SphereGeometry`, `TetrahedronGeometry`, `TorusGeometry`, `TorusKnotGeometry`, `TubeGeometry`, `WireframeGeometry`.
 
 ### helpers
 
-Guide geometry and colors.
+[Guide geometry and colors](R187-PARITY-STATUS.md#core-source-directories).
 
 **both (13)** — `ArrowHelper`, `AxesHelper`, `Box3Helper`, `BoxHelper`, `CameraHelper`, `DirectionalLightHelper`, `GridHelper`, `HemisphereLightHelper`, `PlaneHelper`, `PointLightHelper`, `PolarGridHelper`, `SkeletonHelper`, `SpotLightHelper`.
 
 ### lights
 
-Light parameters, probes and shadows.
+[Light parameters, probes and shadows](guides/three-light-functions.md).
 
 **both (9)** — `AmbientLight`, `DirectionalLight`, `HemisphereLight`, `Light`, `LightProbe`, `LightShadow`, `PointLight`, `RectAreaLight`, `SpotLight`.
 
@@ -100,7 +111,7 @@ Light parameters, probes and shadows.
 
 ### loaders
 
-Asset decoding and scene import.
+[Asset decoding and scene import](guides/three-loader-modules.md).
 
 **both (17)** — `AnimationLoader`, `AudioLoader`, `BufferGeometryLoader`, `Cache`, `CompressedTextureLoader`, `CubeTextureLoader`, `DataTextureLoader`, `DefaultLoadingManager`, `FileLoader`, `ImageBitmapLoader`, `ImageLoader`, `Loader`, `LoaderUtils`, `LoadingManager`, `MaterialLoader`, `ObjectLoader`, `TextureLoader`.
 
@@ -108,7 +119,7 @@ Asset decoding and scene import.
 
 ### materials
 
-Surface shading and material graphs.
+[Surface shading and material graphs](R187-MATERIALS.md).
 
 **both (18)** — `LineBasicMaterial`, `LineDashedMaterial`, `Material`, `MeshBasicMaterial`, `MeshDepthMaterial`, `MeshDistanceMaterial`, `MeshLambertMaterial`, `MeshMatcapMaterial`, `MeshNormalMaterial`, `MeshPhongMaterial`, `MeshPhysicalMaterial`, `MeshStandardMaterial`, `MeshToonMaterial`, `PointsMaterial`, `RawShaderMaterial`, `ShaderMaterial`, `ShadowMaterial`, `SpriteMaterial`.
 
@@ -116,19 +127,19 @@ Surface shading and material graphs.
 
 ### math
 
-Vector, matrix, bounds and interpolation operations.
+[Vector, matrix, bounds and interpolation operations](guides/three-math-functions.md).
 
 **both (29)** — `BezierInterpolant`, `Box2`, `Box3`, `Color`, `ColorManagement`, `CubicInterpolant`, `Cylindrical`, `DiscreteInterpolant`, `Euler`, `Frustum`, `FrustumArray`, `Interpolant`, `Line3`, `LinearInterpolant`, `MathUtils`, `Matrix2`, `Matrix3`, `Matrix4`, `Plane`, `Quaternion`, `QuaternionLinearInterpolant`, `Ray`, `Sphere`, `Spherical`, `SphericalHarmonics3`, `Triangle`, `Vector2`, `Vector3`, `Vector4`.
 
 ### nodes
 
-Shader graph construction and evaluation.
+[Shader graph construction and evaluation](R187-TSL-ENTRYPOINT.md).
 
 **three/webgpu (26)** — `AmbientLightNode`, `BasicEnvironmentNode`, `BasicLightMapNode`, `CubeMapNode`, `DirectionalLightNode`, `EnvironmentNode`, `GLSLNodeParser`, `HemisphereLightNode`, `IESSpotLightNode`, `LightProbeNode`, `LightingModel`, `NodeAttribute`, `NodeBuilder`, `NodeCache`, `NodeCode`, `NodeFrame`, `NodeFunctionInput`, `NodeUniform`, `NodeVar`, `NodeVarying`, `PhongLightingModel`, `PhysicalLightingModel`, `ProjectorLightNode`, `RectAreaLightNode`, `SpotLightNode`, `TempNode`.
 
 ### objects
 
-Renderables, transforms and rigging.
+[Renderables, transforms and rigging](guides/three-object-modules.md).
 
 **both (13)** — `BatchedMesh`, `Bone`, `Group`, `InstancedMesh`, `LOD`, `Line`, `LineLoop`, `LineSegments`, `Mesh`, `Points`, `Skeleton`, `SkinnedMesh`, `Sprite`.
 
@@ -136,7 +147,11 @@ Renderables, transforms and rigging.
 
 ### renderers
 
-Render passes, shader assembly, targets and backend resources.
+[Render passes, shader assembly, targets and backend resources](R187-PARITY-STATUS.md#core-source-directories).
+
+The [native render target](../packages/render/tests/render-target.test.ts) owns the 2D attachment contract. Cube, array and 3D [texture dimensions](../packages/render/tests/texture-dimensions.test.ts) alone do not establish layered attachment or writable storage equivalence. For `Storage3DTexture` and `StorageArrayTexture`, the relevant comparison is an actual storage write on the chosen backend. `ReadbackBuffer` is compared at the [readback API](../packages/render/tests/gpu-readback.test.ts) boundary.
+
+Backend libraries (`BasicNodeLibrary`, `StandardNodeLibrary`), pipeline classes (`DirectRenderPipeline`, `StandardDrawingPipeline`), `BundleGroup` and `CanvasTarget` describe upstream orchestration. FourJS applications choose backends, render passes and targets through the [renderer and render graph](guides/materials-and-render-graph.md). Internal registry and command caching behavior is outside that contract.
 
 **both (4)** — `WebGL3DRenderTarget`, `WebGLArrayRenderTarget`, `WebGLRenderTarget`, `WebXRController`.
 
@@ -146,13 +161,13 @@ Render passes, shader assembly, targets and backend resources.
 
 ### scenes
 
-Scene state and fog.
+[Scene state and fog](R187-SCENES.md).
 
 **both (3)** — `Fog`, `FogExp2`, `Scene`.
 
 ### textures
 
-Texture source, format and upload behavior.
+[Texture source, format and upload behavior](R187-TEXTURES.md).
 
 **both (18)** — `CanvasTexture`, `CompressedArrayTexture`, `CompressedCubeTexture`, `CompressedTexture`, `CubeDepthTexture`, `CubeTexture`, `Data3DTexture`, `DataArrayTexture`, `DataTexture`, `DepthTexture`, `ExternalTexture`, `FramebufferTexture`, `HTMLTexture`, `Source`, `Texture`, `TextureSource`, `VideoFrameTexture`, `VideoTexture`.
 
