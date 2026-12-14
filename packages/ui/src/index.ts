@@ -1,7 +1,7 @@
 /**
  * `@fourjs/ui` — retained-mode UI at §113a's MVP tier (§73–§75).
  *
- * Ten controls over one base class: {@link Panel} (container + §74 layout),
+ * Controls over one base class: {@link Panel} (container + §74 layout),
  * {@link Label} (text measured with `@fourjs/text`), {@link Button} (§72 click →
  * activation), the three checkables — {@link Toggle}, {@link Checkbox}, and
  * {@link RadioButton} (exclusive by group name) — {@link Slider} (pointer drag
@@ -10,7 +10,8 @@
  * 2026-08-29), plus §75's keyboard navigation over all of them
  * ({@link installKeyboardTraversal}, {@link keyboardFocusTarget}) and the
  * opt-in hidden DOM accessibility mirror ({@link installAccessibilityMirror}).
- * Everything else §73–§75 names is staged with a dated note in
+ * TextInput, ScrollView, List, VirtualList, Menu, Tooltip and EmbeddedViewport
+ * complete the §73 controls. Remaining layout limits are recorded in
  * {@link UI_STAGED} — read that array before assuming a control exists.
  *
  * ```ts
@@ -39,6 +40,16 @@
  */
 
 export const PACKAGE_NAME = "@fourjs/ui";
+export {
+  TextInput,
+  ScrollView,
+  List,
+  VirtualList,
+  Menu,
+  Tooltip,
+  EmbeddedViewport,
+  type VirtualListOptions,
+} from "./controls.js";
 
 // §81's UI-control token (RFC 0002): declared here; `@fourjs/four`'s
 // `plugins.ts` re-exports the same object.
