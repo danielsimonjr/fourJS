@@ -65,6 +65,9 @@ export interface LitMaterialOptions extends MaterialOptions {
    * geometry's `uvs` (§53, §77). Defaults to `null`.
    */
   map?: MaterialTexture | null;
+
+  /** Minimum map alpha for the shadow caster only. Colour rendering is unaffected. */
+  alphaCutoff?: number | null;
 }
 
 /**
@@ -124,6 +127,9 @@ export class LitMaterial extends Material {
 
   #map: MaterialTexture | null;
 
+  /** Minimum map alpha for shadow depth writes, or null to cast the full silhouette. */
+  alphaCutoff: number | null;
+
   constructor(options: LitMaterialOptions = {}) {
     super(ID_PREFIX, options);
     const color = options.color ?? [1, 1, 1, 1];
@@ -134,6 +140,7 @@ export class LitMaterial extends Material {
       requireFinite("alpha", color[3]),
     ];
     this.#map = options.map ?? null;
+    this.alphaCutoff = options.alphaCutoff ?? null;
   }
 
   /**

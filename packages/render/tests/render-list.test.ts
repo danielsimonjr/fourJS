@@ -1613,16 +1613,18 @@ describe("§69 shadow-mask snapshot — challenger", () => {
     ]);
   });
 
-  it("keeps `alphaToCoverage` on a non-standard family from inventing a pair", () => {
-    // `alphaToCoverage` lives on `Material`, so a `LitMaterial` can carry it.
-    // The caster loop only binds a mask for `standard`, and the snapshot must
-    // agree — a `lit` caster with `alphaToCoverage` still casts its whole
-    // silhouette, and a snapshot here would claim it does not.
-    const scene = new Scene();
-    scene.add(
-      new Renderable(boxGeometry(), new LitMaterial({ alphaToCoverage: true })),
-    );
-    expect(cutouts(scene)).toEqual([null]);
+  it("shares the depth test across lit and unlit map casters", () => {
+    for (const Family of [LitMaterial, UnlitMaterial]) {
+      const scene = new Scene();
+      const material = new Family({ alphaCutoff: 0.25 });
+      scene.add(new Renderable(boxGeometry(), material));
+      expect(cutouts(scene)).toEqual([{ cutoff: 0.25 }]);
+      material.alphaToCoverage = true;
+      expect(cutouts(scene)).toEqual([{ cutoff: 0.5 }]);
+      material.alphaToCoverage = false;
+      material.alphaCutoff = null;
+      expect(cutouts(scene)).toEqual([null]);
+    }
   });
 
   it("does not carry a cutoff onto the §67 mask draw of a clipped caster", () => {
@@ -1696,12 +1698,7 @@ describe("§69 shadow-mask snapshot — challenger", () => {
     expect(reused.shadowCutout).toEqual({ cutoff: 0.9 });
   });
 
-  it("gives a sprite caster no pair even when its material carries a cutoff", () => {
-    // `SpriteMaterial` has an `alphaCutoff` of its own, and a sprite is skipped
-    // by the caster pass entirely (a §55 quad would cast its rectangle). A
-    // snapshot that read the material's cutoff without checking the family
-    // would claim a sprite caster is masked when nothing consumes the pair —
-    // and the claim would then travel to any backend that trusts the field.
+  it("snapshots sprite texture cutoffs", () => {
     const scene = new Scene();
     const texture = new Texture({
       width: 1,
@@ -1713,14 +1710,12 @@ describe("§69 shadow-mask snapshot — challenger", () => {
 
     const [item] = buildRenderList(scene, []);
     expect(item.kind).toBe("sprite");
-    expect(item.shadowCutout ?? null).toBeNull();
+    expect(item.shadowCutout).toEqual({ cutoff: 0.5 });
+    spriteMaterial.alphaCutoff = null;
+    expect(cutouts(scene)).toEqual([null]);
   });
 
-  it("gives a skinned caster no pair, since the skinned depth program has no mask", () => {
-    // `SkinnedShadowProgram` writes its full deformed silhouette (the staged
-    // residue `gl-skinning.ts` documents), so a pair on a skinned item would
-    // be a claim that pass cannot honour. The unlit family *is* the one with a
-    // skinned variant, so this is the case where the draw really happens.
+  it("keeps an untested skinned caster unmasked", () => {
     const scene = new Scene();
     const geometry = boxGeometry();
     const vertexCount = geometry.positions.length / 3;
@@ -1729,10 +1724,6 @@ describe("§69 shadow-mask snapshot — challenger", () => {
     for (let i = 0; i < vertexCount; i += 1) weights[i * 4] = 1;
     geometry.weights = weights;
 
-    // A `StandardMaterial` skinned mesh is skipped rather than drawn in bind
-    // pose (no skinned standard pipeline at this tier); the reachable case is
-    // the unlit family, which cannot carry a cutoff — so pin the family rule
-    // directly and then the skinned item's field.
     const material = new UnlitMaterial();
     const mesh = new Mesh(geometry, material);
     const bone = new Bone();

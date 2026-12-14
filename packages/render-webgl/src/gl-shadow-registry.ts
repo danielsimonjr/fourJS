@@ -40,15 +40,10 @@ export interface ShadowCasterPipeline {
   /** Uploads one caster's world matrix. */
   setModel(matrix: Matrix4): void;
   /** Optional base-map alpha test for cutout shadow casters. */
-  readonly cutout?: {
-    set(
-      factor: number,
-      cutoff: number | null,
-      rows?: Float32Array | null,
-      map?: boolean,
-      vertexColors?: boolean,
-    ): void;
-  };
+  readonly cutout?: Pick<
+    import("./gl-shadow-cutout.js").GlShadowCutout,
+    "apply"
+  >;
   /** Deletes the program. Live context only; idempotent. */
   dispose(): void;
 }
