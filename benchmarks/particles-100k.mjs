@@ -104,6 +104,7 @@ import {
 } from "@fourjs/particles";
 
 import {
+  hostLines,
   hostRecord,
   measure,
   printReport,
@@ -398,9 +399,7 @@ printReport([
   `  where it goes           integrator alone ${record.integratorOnlyMedianMsPerStep} ms/step; +1 field ${record.oneFieldMedianMsPerStep}; +2 ${record.twoFieldMedianMsPerStep}; +3 ${record.threeFieldMedianMsPerStep}`,
   `                          ≈ ${record.perFieldMedianMsPerStep} ms per §27 field per ${PARTICLE_COUNT.toLocaleString("en-US")} particles (medians of ${ATTRIBUTION_MEASURED_STEPS} steps)`,
   "",
-  `  host                    ${record.hostCpuModel} × ${record.hostCpuCount}, node ${record.hostNode}, ${record.hostPlatform}`,
-  "  caveat                  CI container, no GPU, shared host; CPU simulation only, nothing is drawn.",
-  '                          §112\'s "suitable hardware" is interpreted per plan §6h — recorded, never gated.',
+  ...hostLines(host, "CPU simulation only, nothing is drawn."),
   "",
   `  written                 ${resultsPath}`,
 ]);
