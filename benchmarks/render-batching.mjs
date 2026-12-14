@@ -37,7 +37,7 @@
  * `Float32Array` — so the number below includes the whole cost a backend would
  * hand to `bufferSubData`, not just the decision to batch.
  *
- * A second scenario per row measures `buildRenderList` **alone**, with no
+ * A second scenario times transform resolution and list construction with no
  * batcher, so a reader can separate the list from the batching. It is not a
  * measurement of the unbatched *frame*: the per-item uniform uploads and draw
  * calls that frame would issue are backend work this script cannot see.
@@ -64,11 +64,14 @@
 import { SpriteMaterial, UnlitMaterial } from "@fourjs/materials";
 import {
   RenderBatcher,
+  groupRenderListByPipeline,
   Rectangle,
   Sprite,
   Texture,
   buildRenderList,
 } from "@fourjs/render";
+import assert from "node:assert/strict";
+import { checkedPass } from "./lib/checked-pass.mjs";
 import { Scene, resolveWorldTransforms } from "@fourjs/scene";
 
 import {
@@ -77,7 +80,6 @@ import {
   hostRecord,
   keepAlive,
   keepAliveTotal,
-  measure,
   printReport,
   round,
   summarize,
@@ -167,6 +169,10 @@ function prepareFrame(scene, list, batcher) {
   if (batcher === null) {
     return items.length;
   }
+  return bake(items, batcher);
+}
+
+function bake(items, batcher) {
   let draws = 0;
   for (let i = 0; i < items.length; i += 1) {
     const batch = batcher.next(items, i);
@@ -189,25 +195,67 @@ function runScenario(label, count, scene) {
   const drawCallsUnbatched = prepareFrame(scene, list, null);
   const drawCallsBatched = prepareFrame(scene, list, batcher);
 
-  const listOnly = measure(
+  const expected = list.map((item) => item.worldMatrix);
+  const options = {
+    warmupIterations: WARMUP_FRAMES,
+    measuredIterations: MEASURED_FRAMES,
+  };
+  function validate(items) {
+    assert.equal(items.length, count);
+    for (let i = 0; i < count; i++)
+      if (items[i].worldMatrix !== expected[i])
+        throw new Error("render list order changed");
+  }
+  let draws;
+  const listOnly = checkedPass(
     () => {
-      keepAlive(prepareFrame(scene, list, null));
+      draws = prepareFrame(scene, list, null);
+      keepAlive(draws);
     },
-    {
-      warmupIterations: WARMUP_FRAMES,
-      measuredIterations: MEASURED_FRAMES,
+    options,
+    () => {
+      assert.equal(draws, count);
+      validate(list);
     },
   );
-  const batched = measure(
+  const batched = checkedPass(
     () => {
-      keepAlive(prepareFrame(scene, list, batcher));
+      draws = prepareFrame(scene, list, batcher);
+      keepAlive(draws);
     },
-    {
-      warmupIterations: WARMUP_FRAMES,
-      measuredIterations: MEASURED_FRAMES,
+    options,
+    () => {
+      assert.equal(draws, drawCallsBatched);
+      validate(list);
     },
   );
-
+  const baking = checkedPass(
+    () => {
+      draws = bake(list, batcher);
+      keepAlive(draws);
+    },
+    options,
+    () => {
+      assert.equal(draws, drawCallsBatched);
+      validate(list);
+    },
+  );
+  // The optional §66 grouping sort is a separate control on the same ordered
+  // items. The default collector can skip sorting this homogeneous scene.
+  const ordered = list.slice();
+  const sorting = checkedPass(
+    () => {
+      groupRenderListByPipeline(ordered);
+      keepAlive(ordered.length);
+    },
+    {
+      ...options,
+      prepare() {
+        for (let i = 0; i < count; i++) ordered[i] = list[i];
+      },
+    },
+    () => validate(ordered),
+  );
   const listSummary = summarize(listOnly.measured);
   const batchedSummary = summarize(batched.measured);
   return {
@@ -219,8 +267,12 @@ function runScenario(label, count, scene) {
     listMedianMsPerFrame: round(listSummary.medianMs, MS_DIGITS),
     batchedMedianMsPerFrame: round(batchedSummary.medianMs, MS_DIGITS),
     batchedP95MsPerFrame: round(batchedSummary.p95Ms, MS_DIGITS),
+    sortMedianMsPerFrame: round(
+      summarize(sorting.measured).medianMs,
+      MS_DIGITS,
+    ),
     batchingMedianMsPerFrame: round(
-      batchedSummary.medianMs - listSummary.medianMs,
+      summarize(baking.measured).medianMs,
       MS_DIGITS,
     ),
     batchedNanosecondsPerNode: round(
@@ -287,7 +339,7 @@ const record = {
   spriteRow: spriteTarget,
   shapeRow: shapeTarget,
   batchingNote:
-    "batchingMedianMsPerFrame is the batching pass alone (batched − list-only): planning every run and baking every world transform into the interleaved stream.",
+    "batchingMedianMsPerFrame is timed directly over the prepared list. sortMedianMsPerFrame separately times optional pipeline grouping on the same homogeneous input. Neither isolated measurement should be added to the frame total.",
   keepAliveTotal: round(keepAliveTotal(), 6),
   ...host,
   hostCaveat:

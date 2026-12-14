@@ -21,7 +21,11 @@ const gl = {
     uploads.push({ method: "texSubImage2D", w, h, bytes: data.byteLength });
   },
 };
-const cache = new TextureCache(gl);
+/** @type {Partial<import("@fourjs/render-webgl").WebglContext>} */
+const context = gl;
+const cache = new TextureCache(
+  /** @type {import("@fourjs/render-webgl").WebglContext} */ (context),
+);
 const source = new DecodedImageSource(
   { width, height, data: new Uint8Array(width * height * 4) },
   { copy: false },
