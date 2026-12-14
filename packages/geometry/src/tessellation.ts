@@ -38,8 +38,8 @@
  *   (gap `R-24`).
  * - **anti-alias fringe generation** now uses the shape material's vertex
  *   alpha stream. See triangulateFringe below (§52).
- * - **incremental rebuild of modified path segments** needs a `Path` to hold
- *   the segment identity that would be rebuilt (gap `R-24`).
+ * - **incremental rebuild of modified path segments** uses PathStrokeSegments
+ *   in path.ts to expand only the affected sections (§52).
  * - **self-intersections where well-defined** is split in two, and only the
  *   tessellator's half remains here. Resolving a self-crossing contour into
  *   filled regions needs a fill rule (§51 lists nonzero and even-odd), and that
