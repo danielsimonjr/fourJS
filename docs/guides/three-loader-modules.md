@@ -294,6 +294,7 @@ The 53 top-level files above expose the format entry points. Another 20 files im
 
 ### Choosing a loader
 
+- [Textured PLY quads](../../packages/assets/tests/ply-r187.test.mjs) compare positions, face indices and UVs with r187 in ASCII and both binary byte orders. For byte colors, r187 requantizes linear RGB to normalized bytes. fourJS keeps float channels and preserves alpha. The test checks the transfer function separately and allows half a byte of RGB rounding.
 - For direct geometry parsing, [binary STL](../../packages/assets/tests/stl-reference.test.mjs) compares positions and normals against r187 and rejects a truncated facet. [The ASCII and color cases](../../packages/assets/tests/stl.test.ts) exercise multi-solid files and binary attributes separately.
 - For formats that refer to other resources, keep the document URL and resource root distinct. [The glTF comparison](../../packages/assets/tests/gltf-resource-path.test.mjs) resolves geometry from a different directory. [Asset management tests](../../packages/assets/tests/asset-manager.test.ts) cover cancellation and shared requests.
 - For compressed assets, account for decoder availability and allocation limits independently. [Draco](../../packages/assets/tests/bounded-draco.test.ts) and [Basis](../../packages/assets/tests/bounded-basis.test.ts) exercise bounded decoding. [Rhino tests](../../packages/assets/tests/rhino.test.ts) use a decoder interface. A successful fixture does not guarantee a deployment has installed its decoder.
