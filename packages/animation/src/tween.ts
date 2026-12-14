@@ -154,6 +154,8 @@ interface TweenEntry {
    * (§16), which is what a `Timeline` needs from it.
    */
   readonly claim: PropertyClaim;
+  /** Local timeline interval for this channel. Standalone tweens have none. */
+  readonly window?: { clock: SequenceClock; from: number; until: number };
   /** Start value, captured at play (or supplied by {@link Tween.from}). */
   readonly start: unknown;
   /** End value, cloned so the caller may reuse or mutate what it passed in. */
@@ -164,6 +166,29 @@ interface TweenEntry {
   readonly isTransform: boolean;
   /** Whether a write here bypasses a plan-D3 change hook and must re-fire it. */
   readonly notifyChange: boolean;
+}
+
+/** The timeline owns the clock. Direct child tweens read it without allocating. */
+export interface SequenceClock {
+  time: number;
+}
+
+/** Internal to the animation package, omitted from the public barrel. */
+export const playSequence = Symbol("playSequence");
+
+interface Sequence {
+  clock: SequenceClock;
+  slots: WeakMap<
+    object,
+    Map<string, { entry: TweenEntry; at: number; tween: Tween }>
+  >;
+}
+
+/** Exact endpoint assignments are important even for a channel handoff. */
+function sample(entry: TweenEntry, eased: number): unknown {
+  if (eased === 0) return entry.start;
+  if (eased === 1) return entry.end;
+  return entry.adapter.lerp(entry.start, entry.end, eased, entry.scratch);
 }
 
 /**
@@ -681,6 +706,26 @@ export class Tween {
    * value type has no adapter.
    */
   play(): this {
+    return this.#play();
+  }
+
+  /** Resolve direct tween channels in start order. Ties keep authored order. */
+  static [playSequence](
+    children: readonly { child: { play(): unknown }; at: number }[],
+    clock: SequenceClock,
+  ): void {
+    const sequence: Sequence = { clock, slots: new WeakMap() };
+    const ordered: { tween: Tween; at: number; start: number }[] = [];
+    for (const { child, at } of children) {
+      if (child instanceof Tween)
+        ordered.push({ tween: child, at, start: at + child.#delay });
+      else child.play();
+    }
+    ordered.sort((a, b) => a.start - b.start);
+    for (const { tween, at } of ordered) tween.#play(sequence, at);
+  }
+
+  #play(sequence?: Sequence, at = 0): this {
     if (this.#state !== "idle") {
       return this;
     }
@@ -713,21 +758,56 @@ export class Tween {
       if (fromValue !== undefined) {
         this.#assertKind(path, fromValue, adapter, "Tween.from()");
       }
-      const startSource: unknown = fromValue ?? binding.get();
+      let startSource: unknown = fromValue ?? binding.get();
+      let claim: PropertyClaim = { writerKind: TWEEN_WRITER_KIND, held: false };
+      const start = at + this.#delay;
+      let slots = sequence?.slots.get(binding.owner);
+      if (sequence && !slots) {
+        slots = new Map();
+        sequence.slots.set(binding.owner, slots);
+      }
+      const prior = slots?.get(binding.key);
+      if (prior !== undefined && prior.entry.window !== undefined) {
+        const offset = start - prior.at;
+        // All windows share one public claim. Another writer can revoke the
+        // entire channel, including windows that have not started yet.
+        claim = prior.entry.claim;
+        prior.entry.window.until = start;
+        if (offset < prior.tween.totalDuration) {
+          console.warn(
+            `${DEV_WARNING_PREFIX} Two animation writers target the property "${path}" in overlapping timeline windows. The last-started tween wins (§16).`,
+          );
+        }
+        if (fromValue === undefined) {
+          startSource = sample(
+            prior.entry,
+            prior.tween.#easing(prior.tween.#progressAt(offset)),
+          );
+        }
+      }
       const isTransform =
         node !== undefined && isTransformOwner(node, binding.owner);
       hasTransformEntries = hasTransformEntries || isTransform;
-      entries.push({
+      const entry: TweenEntry = {
         binding,
         adapter,
         path,
-        claim: { writerKind: TWEEN_WRITER_KIND, held: false },
+        claim,
+        ...(sequence && {
+          window: {
+            clock: sequence.clock,
+            from: prior ? start : -Infinity,
+            until: Infinity,
+          },
+        }),
         start: adapter.clone(startSource),
         end: adapter.clone(endValue),
         scratch: adapter.clone(startSource),
         isTransform,
         notifyChange: !adapter.mutatesInPlace,
-      });
+      };
+      slots?.set(binding.key, { entry, at, tween: this });
+      entries.push(entry);
     }
 
     this.#entries = entries;
@@ -735,7 +815,7 @@ export class Tween {
     this.#authorityNode = hasTransformEntries ? node : undefined;
     this.#claimProperties();
     this.#state = "running";
-    this.#apply();
+    if (!sequence) this.#apply();
     return this;
   }
 
@@ -879,6 +959,7 @@ export class Tween {
    */
   #claimProperties(): void {
     for (const entry of this.#entries) {
+      if (entry.claim.held) continue;
       claimProperty(
         entry.binding.owner,
         entry.binding.key,
@@ -963,22 +1044,13 @@ export class Tween {
         if (!entry.claim.held || (entry.isTransform && !allowTransform)) {
           continue;
         }
-        // Exact endpoints: `values.ts` does not promise `lerp(a, b, 1) === b`,
-        // so the endpoints are assigned rather than interpolated.
-        let value: unknown;
-        if (eased === 0) {
-          value = entry.start;
-        } else if (eased === 1) {
-          value = entry.end;
-        } else {
-          value = entry.adapter.lerp(
-            entry.start,
-            entry.end,
-            eased,
-            entry.scratch,
-          );
-        }
-        entry.binding.set(value);
+        const window = entry.window;
+        if (
+          window &&
+          (window.clock.time < window.from || window.clock.time >= window.until)
+        )
+          continue;
+        entry.binding.set(sample(entry, eased));
         if (entry.notifyChange) {
           // A primitive write is a direct field write and bypasses plan D3's
           // change hook; re-fire it so `Transform.version` still advances.

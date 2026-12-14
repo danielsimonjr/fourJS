@@ -70,7 +70,7 @@
 
 import { FourError } from "@fourjs/core";
 
-import { requireNonNegativeSeconds } from "./tween.js";
+import { playSequence, Tween, requireNonNegativeSeconds } from "./tween.js";
 
 /**
  * The cursor value that means "before the start of an iteration".
@@ -217,6 +217,7 @@ function invalidTimeline(
 export class Timeline {
   /** Children in `at()` insertion order (§33). */
   readonly #children: ChildEntry[] = [];
+  readonly #clock = { time: 0 };
 
   /** Markers in `at()` insertion order; the firing order is {@link #ordered}. */
   readonly #markers: MarkerEntry[] = [];
@@ -522,8 +523,7 @@ export class Timeline {
 
   /**
    * Starts playback at local time 0: freezes the duration, sorts the markers,
-   * plays every child in `at()` insertion order (which is where §16's property
-   * claims and their conflict warnings happen), and writes the pose at time 0.
+   * prepares direct tween channels by start time and writes the pose at time 0.
    *
    * No marker fires here, not even one at time 0 — the cursor starts below zero
    * and the first {@link Timeline.advance} crosses it. `advance(0)` is enough.
@@ -544,9 +544,7 @@ export class Timeline {
     this.#cursor = CURSOR_BEFORE_START;
     this.#finished = false;
     this.#state = "running";
-    for (let index = 0; index < this.#children.length; index += 1) {
-      this.#children[index].child.play();
-    }
+    Tween[playSequence](this.#children, this.#clock);
     this.#applyChildren(0, "silent");
     return this;
   }
@@ -821,9 +819,8 @@ export class Timeline {
   }
 
   /**
-   * Writes every child's pose for `local`, in insertion order (§33) — so two
-   * children on one property resolve last-placed-wins, the same rule §16 gives
-   * two tweens on one property.
+   * Writes every child pose in insertion order. Direct tweens select one
+   * writer per property from their compiled windows at this local time.
    *
    * Children outside their window get a boundary pose and, unless the caller is
    * only posing, have their markers re-armed: a child that has not started must
@@ -831,6 +828,7 @@ export class Timeline {
    * child rewound past by a backward seek must be able to fire again.
    */
   #applyChildren(local: number, mode: MarkerMode): void {
+    this.#clock.time = local;
     const children = this.#children;
     for (let index = 0; index < children.length; index += 1) {
       const entry = children[index];
