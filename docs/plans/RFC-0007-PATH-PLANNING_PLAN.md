@@ -1,6 +1,9 @@
-# RFC 0007 — path-planning adapters: subagent plan
+# ~~RFC 0007 — path-planning adapters: subagent plan~~
 
-**Status:** plan only, no implementation. Written 2026-09-10 against branch
+> **Archived 2026-12-14.** Waypoint search and steering shipped. See [path planning tests](../../packages/motion/tests/path-planning.test.ts).
+> The original instructions below are historical.
+
+**Original scope.** Written 2026-09-10 against branch
 `claude/rfc-review-planning-s2clzd`. **Gated on the owner accepting RFC 0007**
 (`docs/rfcs/0007-path-planning-adapters.md`, corrected 2026-09-10). Do not start a
 packet before the RFC header reads `accepted`.

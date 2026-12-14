@@ -153,19 +153,16 @@ conventions, and bit-identical particle and slerp arithmetic.
 - `Quaternion.setFromEuler`: no package hand-rolls Euler conversion, so there is no caller
   to serve.
 
-### Deferred (each needs its own packet)
+### ~~Deferred~~ Reviewed against the implementation on 2026-12-14
 
-- **H3** cached `isBodySleeping` in the Rapier adapters: the record flag is refreshed only
-  in `#collectEvents` by design and ten tests read it between steps.
-- **H5** interpolated render-list ancestor re-walk (`render-list.ts`
-  `composeRenderPoseMatrix`, O(nodes × depth)): needs a per-build memo inside a
-  golden-tested 1,800-line module.
-- **M2** skipping `resetForces` when no force was applied: needs proof that no other path
-  adds solver forces.
-- **M3** skeleton palette cache: `CpuSkinning.update` re-skins unconditionally and bind
-  matrices have no invalidation hook.
-- **M4** pick broad-phase sphere test before the per-pickable inverse: a design change.
-- **M5/M6** animation tangent precompute and transition bucketing: invalidation protocol.
+| Finding               | Disposition                                                                                                                                        | Regression evidence                                                                                                                    |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| H3 Rapier sleep query | Both adapters invalidate a separate cache after mutations. The event snapshot retains its between-step semantics.                                  | [Sleep cache tests](../packages/physics-rapier/tests/sleeping-cache.test.ts)                                                           |
+| H5 Ancestor traversal | Each interpolated render-list build composes an ancestor once.                                                                                     | [Render pose tests](../packages/render/tests/render-pose-memo.test.ts)                                                                 |
+| M2 Force resets       | Reverted. Rapier serializes modified flags, so skipping a reset changes replay digests even with identical dynamics. Keep the unconditional reset. | [Replay gate](../tests/determinism/phase10-replay.test.ts) · [Decision](../MEMORY.md#2026-11-04--program-wave-1-decision-free-backlog) |
+| M3 Skeleton palette   | CPU skinning skips unchanged palettes and checks source and output edits.                                                                          | [Skinning tests](../packages/geometry/tests/cpu-skinning.test.ts)                                                                      |
+| M4 Picking            | A conservative sphere rejects misses before matrix inversion.                                                                                      | [Picking tests](../packages/input/tests/pick-broadphase.test.ts)                                                                       |
+| M5 and M6 Animation   | Tracks precompute cubic tangents. The controller groups transitions by state.                                                                      | [Precomputation tests](../packages/animation/tests/perf-precompute.test.ts)                                                            |
 
 ## Verification
 

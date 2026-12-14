@@ -1,4 +1,7 @@
-# #1411c Rich Spans — Plan Challenger Review (C-Team step 2)
+# ~~#1411c Rich Spans — Plan Challenger Review (C-Team step 2)~~
+
+> **Archived 2026-12-14.** The [span boundary tests](../../packages/text/tests/rich-span-challenger.test.ts) and [layout tests](../../packages/text/tests/rich-span.test.ts) supersede this pre-implementation review.
+> The original instructions below are historical.
 
 **Plan under review:** `docs/plans/1411c-rich-spans-plan.md`  
 **Branch:** `cursor/1411c-rich-spans-plan-140a` (draft PR #1535, Part of #1411)  

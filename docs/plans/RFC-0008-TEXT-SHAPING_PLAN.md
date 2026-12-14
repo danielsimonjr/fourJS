@@ -1,6 +1,9 @@
-# RFC 0008 — §56 shaping engine (HarfBuzz-wasm): subagent plan
+# ~~RFC 0008 — §56 shaping engine (HarfBuzz-wasm): subagent plan~~
 
-**Status:** plan only, no implementation. Written 2026-09-10 against branch
+> **Archived 2026-12-14.** Optional shaping shipped. See the [HarfBuzz](../../packages/text/tests/harfbuzz.test.ts) and [public layout](../../packages/text/tests/shaped-layout-public-usage.test.ts) tests.
+> The original instructions below are historical.
+
+**Original scope.** Written 2026-09-10 against branch
 `claude/rfc-review-planning-s2clzd`. **Gated on the owner accepting RFC 0008**
 (`docs/rfcs/0008-text-shaping-engine.md`, corrected 2026-09-10) **and** on the spec
 amendment §56 requires ("recorded by amendment before that work begins" — the lead adds

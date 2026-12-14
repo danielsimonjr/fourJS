@@ -1,6 +1,9 @@
-# RFC 0001 residue — node-material follow-ups: subagent plan
+# ~~RFC 0001 residue — node-material follow-ups: subagent plan~~
 
-**Status:** plan only. Written 2026-09-10 against `claude/rfc-review-planning-s2clzd`.
+> **Archived 2026-12-14.** The [node material browser gate](../../tests/browser/node-material.spec.ts), [lighting inputs](../../packages/render/tests/shader-light.test.ts) and [std140 transport](../../packages/render-webgl/src/gl-node-uniform-block.ts) shipped.
+> The original instructions below are historical.
+
+**Original scope.** Written 2026-09-10 against `claude/rfc-review-planning-s2clzd`.
 Scope is the `TODO.md` row "RFC 0001 residue" as re-read in the RFC's
 _Post-acceptance corrections_ (2026-09-10). **Not everything in that row is scheduled
 here**: the row's items are post-1.0 by the RFC's own §6 and by the tracker's tiering.
