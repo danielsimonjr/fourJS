@@ -1,5 +1,7 @@
 # fourJS - Complete Specification and Implementation Plan
 
+[Section reviews, implementation evidence and verification limits](conformance/README.md)
+
 > **Corrected rendering.** This Markdown was extracted from `archive/four-js-specification.pdf`
 > (65 pages) and then corrected by decision of the specification's author: the duplicated
 > `Part VII` label, the twice-assigned section numbers 45-67, and the solver-package list
@@ -330,8 +332,11 @@ Transform semantics:
   synchronization point (once per fixed step, §37), before render-item generation
   (§64), and on demand for queries;
 - `version` increments on every local mutation so dependent systems can cache
-  against it.
-  Two-dimensional nodes normally use:
+  against it. Transform mutators such as `position.set(...)` notify the
+  transform automatically. After writing components directly, for example
+  `transform.position.x = 5`, call `transform.markDirty()` once per batch.
+
+Two-dimensional nodes normally use:
 
 ```ts
 position.z = 0;
@@ -420,8 +425,8 @@ Required time domains:
 - unscaled time - unaffected by simulation time scale.
 
 ```ts
-app.time.scale = 0.25;
-app.time.paused = false;
+app.scheduler.timeScale = 0.25;
+app.scheduler.paused = false;
 ```
 
 Individual systems may select a time source.
@@ -435,15 +440,15 @@ clip-local and lives on players and timelines (§16-17), not in the global
 The application loop shall separate simulation from rendering.
 
 ```ts
-app.on("fixedUpdate", ({ fixedDelta }) => {
-  physics.step(fixedDelta);
+// Observe the loop without advancing registered systems a second time.
+app.on("fixedUpdate", ({ fixedDeltaTime }) => {
+  console.debug("Simulation step", fixedDeltaTime);
 });
-app.on("update", ({ delta, alpha }) => {
-  animation.update(delta);
-  controls.update(delta);
+app.on("update", ({ deltaTime, interpolationAlpha }) => {
+  console.debug("Frame", deltaTime, interpolationAlpha);
 });
-app.on("render", () => {
-  renderer.render(scene);
+app.on("render", ({ frame }) => {
+  console.debug("Drawing frame", frame);
 });
 ```
 
@@ -3284,8 +3289,8 @@ app.scene.add(camera, new DirectionalLight({ color: [1, 1, 1], intensity: 1 }));
 // --- physics (§20, §37): built and tracked here. §45's `physics` option also
 // takes a world, or a `({ poses }) => PhysicsWorld` factory — the factory form
 // exists because a world takes its pose buffer at construction and the
-// application's buffer does not exist until the application does. Only §45's
-// literal `{ solver, dimension }` record is still deferred (§97a).
+// application's buffer does not exist until the application does. For the
+// `{ solver, dimension }` form, register the world and solver first (§97a).
 const physics = new PhysicsSystem();
 app.systems.register(physics);
 const world = physics.track(
@@ -3388,8 +3393,8 @@ requestAnimationFrame(function frame(now: number): void {
 The examples of §97 and Part X were written against a flat umbrella barrel
 (`Four.Mesh`, `Four.animate`) and against names the implementation later chose
 differently. This section is the reconciliation. It is normative for how the
-examples in this specification are spelled, and it records — rather than
-hides — the affordances that are deferred rather than renamed.
+examples in this specification are spelled. It also explains which constructors
+and registries applications must supply.
 
 **The umbrella barrel is per-package namespaces.** `import * as Four from
 "fourJS"` yields one namespace per §98 package, plus the §45 composition root,
@@ -3452,7 +3457,7 @@ screen, billboard, viewport, camera or local-plane space (§8). The stored
 declaration is separate from the per-view transform. `Four.ComputePass`
 provides named bindings over the ordered §82 compute descriptor.
 
-**String selection (shipped, with one remaining deferral).** Superseded wording:
+**String selection and physics option records.** Superseded wording:
 revision 1.7 recorded `renderer: "auto"` and `solver: "auto"` under the heading
 _"Deferred string selection (recorded deviations, not renames)"_, saying both
 were _"deferred to one future registry packet"_. That packet shipped and both
@@ -3461,11 +3466,11 @@ constraint that produced it still binds and is what the registries are shaped
 around: resolving a string to a class must never make the umbrella import every
 candidate package, which every program would then carry (§86, §91).
 
-| Specified                                                                    | Today                                                                                       | Note                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `renderer: "auto" \| "webgpu" \| "webgl2" \| "canvas2d" \| "svg"` (§45, §62) | **shipped** — the string, or a `Renderer` instance, or `false`                              | Resolved through a renderer registry a backend package opts into by an explicit `register…` call. `"auto"` walks Appendix A's order (registration order is deliberately ignored, §33), skips the headless tier, and falls back with §62's diagnostics callback when a backend's `initialize` fails; a _named_ backend fails fast per §62. Support probing never touches the caller's canvas — a probing `getContext` would fix the context attributes and silently disable `antialias`. |
-| `solver: "auto"` (§20, §37)                                                  | **shipped** — the string, one §102 solver by name, or an `adapter` instance                 | Resolved through `@fourjs/physics`'s solver registry. `"auto"` walks registration order, since §37 fixes no preference between solvers; a solver named explicitly is handed back unfiltered so that `PhysicsWorld` reports a capability mismatch with its own precise message rather than silently selecting something else.                                                                                                                                                            |
-| `physics: { solver, dimension }` as an §45 option record (§45)               | **deferred** — `physics` takes a `PhysicsWorld`, or a `({ poses }) => PhysicsWorld` factory | The one remaining instance of this deviation, and for the original reason: the composition root constructing a world from an option record would put `@fourjs/physics` — and therefore a solver — in the module graph of every program that names `Application`, including one that only draws a user interface. The factory form exists because a world takes its §43 pose buffer at construction and the application's buffer does not exist until the application does.              |
+| Specified                                                                    | Today                                                                       | Note                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `renderer: "auto" \| "webgpu" \| "webgl2" \| "canvas2d" \| "svg"` (§45, §62) | **shipped** — the string, or a `Renderer` instance, or `false`              | Resolved through a renderer registry a backend package opts into by an explicit `register…` call. `"auto"` walks Appendix A's order (registration order is deliberately ignored, §33), skips the headless tier, and falls back with §62's diagnostics callback when a backend's `initialize` fails; a _named_ backend fails fast per §62. Support probing never touches the caller's canvas — a probing `getContext` would fix the context attributes and silently disable `antialias`. |
+| `solver: "auto"` (§20, §37)                                                  | **shipped** — the string, one §102 solver by name, or an `adapter` instance | Resolved through `@fourjs/physics`'s solver registry. `"auto"` walks registration order, since §37 fixes no preference between solvers; a solver named explicitly is handed back unfiltered so that `PhysicsWorld` reports a capability mismatch with its own precise message rather than silently selecting something else.                                                                                                                                                            |
+| `physics: { solver, dimension }` (§45)                                       | **shipped** alongside the world and factory forms                           | Import `registerPhysicsWorld` from `fourJS/application` and call `registerPhysicsWorld(PhysicsWorld)` after importing the constructor from `fourJS/physics`. Register the solver separately. The application supplies its pose buffer and owns the resulting world. Programs without physics need no solver dependency.                                                                                                                                                                 |
 
 Registration is always an **explicit call, never an import side effect**: every
 package declares `"sideEffects": false` (§91), so a module whose only job was to

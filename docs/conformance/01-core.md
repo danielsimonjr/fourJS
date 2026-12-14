@@ -130,6 +130,7 @@ Review of [the specification](../SPECIFICATION.md) for #1641. The references bel
 
 - `animation/timeline` covers nested timelines, labels, marker callbacks, sequential and parallel placement, loops, reverse, speed, pause/resume, scrub and deterministic poses.
 - Forward crossings fire once. Seek and scrub default to silent markers with replayOnSeek opt-in. Playback can repeat crossings. `restoreElapsed` positions an active timeline with the same initial values and children, including iterations and nested marker cursors, suppressing even seek-enabled callbacks (#1652).
+- Adjacent direct sibling tweens can share a property. `animation/tests/tween-sequence.test.ts` checks boundary values, reverse seeks and loops. Nested timelines retain independent ownership (#1685).
 - `animation/binding` resolves references and paths. `animation/tween` and `animation/timeline` check overlapping claims, last-started precedence and development warnings. Transform claims use `animation/tests/pose-target-binding.test.ts`.
 
 ### 17. Animation Clips and Tracks

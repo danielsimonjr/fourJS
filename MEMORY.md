@@ -1279,6 +1279,8 @@ type sufficiently overlaps with the other.`
 
 ## Decisions
 
+- 2026-12-14 (#1641). Keep the [section reviews](docs/conformance/README.md) aligned with the working Markdown specification. `check-spec` checks the mapping. Issue evidence distinguishes software checks from owner-run hardware verification (#1414). The original PDF stays unchanged.
+
 - 2026-12-04 — #1428: the r187 `RenderOutputNode` black-at-DPR-2 reading was a
   **harness artifact, not r187 behavior**. `screen-coordinate-page.ts` imported
   the class from `three/src/nodes/display/RenderOutputNode.js`; that specifier

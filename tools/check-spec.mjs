@@ -3,7 +3,7 @@
 // Usage: node tools/check-spec.mjs   (exit 0 = clean, 1 = violations)
 // Intended to become the docs job of the Phase 0 CI workflow (§103).
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -54,6 +54,28 @@ for (const h of headings) {
   if (n < prev)
     errors.push(`line ${h.line}: section ${h.id} out of order (after ${prev})`);
   if (n > prev) prev = n;
+}
+
+// The reviews group related sections by subsystem, so their order differs.
+const reviewDir = join(root, "docs", "conformance");
+const expected = new Set(headings.map(({ id }) => id));
+const reviewed = new Map();
+for (const id of ALLOWED_LETTERED) {
+  if (!expected.has(id)) errors.push(`missing lettered section ${id}`);
+}
+for (const file of readdirSync(reviewDir).filter((f) => f.endsWith(".md"))) {
+  const review = readFileSync(join(reviewDir, file), "utf8");
+  for (const [, id] of review.matchAll(/^### (\d+[a-z]?)\. /gm)) {
+    if (!expected.has(id)) errors.push(`${file}: unknown section ${id}`);
+    if (reviewed.has(id))
+      errors.push(
+        `${file}: section ${id} already reviewed in ${reviewed.get(id)}`,
+      );
+    reviewed.set(id, file);
+  }
+}
+for (const id of expected) {
+  if (!reviewed.has(id)) errors.push(`section ${id} has no conformance review`);
 }
 
 // 2. Code fences balanced.
@@ -121,11 +143,11 @@ lines.forEach((line, i) => {
 
 if (errors.length) {
   console.error(
-    `check-spec: ${errors.length} problem(s) in docs/SPECIFICATION.md`,
+    `check-spec: ${errors.length} problem(s) in the specification or conformance review`,
   );
   for (const e of errors) console.error(`  - ${e}`);
   process.exit(1);
 }
 console.log(
-  `check-spec: OK (${headings.length} sections, ${fenceCount / 2} code blocks)`,
+  `check-spec: OK (${headings.length} sections, ${reviewed.size} reviews, ${fenceCount / 2} code blocks)`,
 );

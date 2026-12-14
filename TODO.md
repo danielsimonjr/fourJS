@@ -2,6 +2,10 @@
 
 Use this list for active work. Keep the supporting tests and scope limits with each change. The [roadmap](ROADMAP.md) records shipped features.
 
+## Specification review (#1641)
+
+- [x] ~~Review §§1–120 and lettered sections, resolve software gaps and link the evidence.~~ See the [section index](docs/conformance/README.md). The owner retains the hardware checks in #1414.
+
 ## Three.js functional parity
 
 The [Phase 2 index](https://github.com/danielsimonjr/fourJS/issues/1415) links 31 follow-ups. The parent closed when the issues and the [score guard](tools/check-parity-score.mjs) were in place. Each child records its comparison scope and supporting tests. Partial coverage in a family can include unsupported upstream behavior.
