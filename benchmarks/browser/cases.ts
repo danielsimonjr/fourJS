@@ -1,3 +1,4 @@
+/** Target population for each browser workload, or the texture side in pixels. */
 export const targets = {
   sprites: 100000,
   shapes: 50000,
@@ -13,7 +14,9 @@ export const targets = {
   pick: 1,
   texture: 1024,
 };
+/** Selectable scenario name shared by the driver and the benchmark page. */
 export type Scenario = keyof typeof targets;
+/** One isolated browser trial, including discarded warmup and measured frames. */
 export interface Options {
   scenario: Scenario;
   backend: "webgl2" | "webgpu";

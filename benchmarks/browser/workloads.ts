@@ -15,6 +15,7 @@ import type { WebglRenderer } from "@fourjs/render-webgl";
 import type { Options } from "./cases.ts";
 
 const dt = 1 / 60;
+/** Build the scenario and return its fixed-step update, verification and teardown hooks. */
 export async function workload(
   { scenario, count }: Options,
   renderer: WebgpuRenderer | WebglRenderer,
