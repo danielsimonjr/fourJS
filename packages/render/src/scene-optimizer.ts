@@ -121,6 +121,7 @@ function compatible(a: Span, b: Span) {
     a.mesh.receiveShadow === b.mesh.receiveShadow &&
     a.mesh.frustumCulled === b.mesh.frustumCulled &&
     a.mesh.renderOrder === b.mesh.renderOrder &&
+    a.mesh.depthMode === b.mesh.depthMode &&
     a.mesh.renderLayer === b.mesh.renderLayer
   );
 }
@@ -138,6 +139,7 @@ function makeBatch(
   const batch = new BatchedMesh(material, {
     sortMode: "none",
     renderOrder: mesh.renderOrder,
+    depthMode: mesh.depthMode,
     renderLayer: mesh.renderLayer,
     castShadow: mesh.castShadow,
     receiveShadow: mesh.receiveShadow,

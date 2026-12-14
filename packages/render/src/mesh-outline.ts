@@ -22,6 +22,7 @@ export class MeshOutline extends Renderable<
       receiveShadow: false,
       frustumCulled: false,
       renderOrder: source.renderOrder + 1,
+      depthMode: source.depthMode,
       renderLayer: source.renderLayer,
     });
     this.layers = source.layers;

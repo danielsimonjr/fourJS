@@ -1245,6 +1245,7 @@ describe("registerRenderSerializers — the drawing tier survives §79 (A-16)", 
     });
     const floor = new Renderable(plane, brick, {
       renderLayer: 2,
+      depthMode: "always-back",
       renderOrder: 7,
     });
     floor.transform.position.set(0, -1, 0);
@@ -1377,6 +1378,7 @@ describe("registerRenderSerializers — the drawing tier survives §79 (A-16)", 
     expect(floor.geometry).toBe(plane);
     expect(floor.material).toBe(brick);
     expect([floor.renderLayer, floor.renderOrder]).toEqual([2, 7]);
+    expect(floor.depthMode).toBe("always-back");
     expect(floor.transform.position.y).toBe(-1);
 
     expect(badge).toBeInstanceOf(Sprite);
@@ -1805,12 +1807,14 @@ describe("registerRenderSerializers — defensive reads", () => {
         height: -4,
         anchor: [Number.NaN, 1],
         renderLayer: "front",
+        depthMode: "invalid",
       },
     }) as Sprite;
 
     expect([badge.width, badge.height]).toEqual([1, 1]);
     expect([badge.anchor.x, badge.anchor.y]).toEqual([0.5, 0.5]);
     expect(badge.renderLayer).toBe(0);
+    expect(badge.depthMode).toBe("normal");
   });
 
   it("ignores an anchor that is not a pair at all", () => {

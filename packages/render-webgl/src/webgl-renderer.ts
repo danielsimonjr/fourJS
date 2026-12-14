@@ -827,11 +827,13 @@ function restoreStencilWriteMask(gl: ParticleGlContext, state: GlState): void {
 function applyMaterialState(
   gl: ParticleGlContext,
   state: GlState,
-  material: ItemMaterial | undefined,
+  draw: Pick<RenderItem, "material" | "clip" | "depthMode"> | undefined,
   alwaysBlend: boolean,
-  clip: ItemClip | null = null,
   opticalField = false,
 ): void {
+  const material = draw?.material;
+  const clip = draw?.clip ?? null;
+  const depthMode = draw?.depthMode;
   setAlphaCoverage(
     gl,
     state,
@@ -853,8 +855,8 @@ function applyMaterialState(
     applyDepthColorState(
       gl,
       state,
-      material?.depthTest !== false,
-      opticalField || material?.depthWrite !== false,
+      !depthMode && material?.depthTest !== false,
+      !depthMode && (opticalField || material?.depthWrite !== false),
       material?.colorWrite !== false,
       GL_COMPARES[material?.depthFunc ?? "lequal"],
       material?.polygonOffset,
@@ -2603,17 +2605,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 }
                 // §55's pipeline blends by construction, so a sprite batch does
                 // too; everything else is the shared material's §57 state.
-                applyMaterialState(
-                  gl,
-                  state,
-                  batch.material,
-                  batch.kind === "sprite",
-                  // §67 (R-23): the run's shared clip — the batcher broke the
-                  // run wherever the record changed, so one apply covers every
-                  // merged draw. `?? null` for a hand-built batch predating
-                  // the field.
-                  batch.clip ?? null,
-                );
+                applyMaterialState(gl, state, batch, batch.kind === "sprite");
                 bindMapHandle(batchTexture, activeKind);
                 batching.draw(gl, program, batch, batchTexture !== null);
                 if (statistics !== null) {
@@ -2691,13 +2683,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               // Blend follows bind + feature mirrors so a throw on `color`
               // still restores the borrowed texture unit and program-lifetime
               // flags (F13).
-              applyMaterialState(
-                gl,
-                state,
-                item.material,
-                false,
-                item.clip ?? null,
-              );
+              applyMaterialState(gl, state, item, false);
               applyModelColor(skinnedProgram, item);
               skinnedProgram.setJointMatrices(item.jointMatrices);
             } else {
@@ -2709,13 +2695,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 skinnedProgram.use();
                 activeKind = litKind;
               }
-              applyMaterialState(
-                gl,
-                state,
-                item.material,
-                false,
-                item.clip ?? null,
-              );
+              applyMaterialState(gl, state, item, false);
               if (
                 !(skinnedTextured
                   ? skinnedTexLitViewUploaded
@@ -2812,13 +2792,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               activeNodeProgram = nodeProgram;
               activeKind = "node";
             }
-            applyMaterialState(
-              gl,
-              state,
-              nodeMaterial,
-              false,
-              item.clip ?? null,
-            );
+            applyMaterialState(gl, state, item, false);
             if (nodeProgram.viewStamp !== nodeViewStamp) {
               nodeProgram.setViewProjection(viewProjection);
               nodeProgram.setTime(this.renderTime);
@@ -2928,7 +2902,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             // tested like everything else — the clip is per draw, and §36's
             // batched item is one draw. `?? null` for a structurally-typed
             // item predating the field.
-            applyMaterialState(gl, state, undefined, true, item.clip ?? null);
+            applyMaterialState(gl, state, item, true);
             if (!particleViewUploaded) {
               // The billboard offset happens between the view and the projection,
               // so this pipeline takes the two matrices separately rather than
@@ -2977,13 +2951,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                   particleTrailProgram.use();
                   particleTrailActive = true;
                 }
-                applyMaterialState(
-                  gl,
-                  state,
-                  undefined,
-                  true,
-                  item.clip ?? null,
-                );
+                applyMaterialState(gl, state, item, true);
                 if (!particleViewUploaded) {
                   particleTrailProgram.setProjection(projection);
                   particleTrailProgram.setView(camera.viewMatrix);
@@ -3049,13 +3017,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 texture !== null,
                 item.material.vertexColors === true,
               );
-              applyMaterialState(
-                gl,
-                state,
-                item.material,
-                false,
-                item.clip ?? null,
-              );
+              applyMaterialState(gl, state, item, false);
               if (multi) {
                 morphUnlit.setMorphWeights(item.morphWeights ?? null);
               } else {
@@ -3090,9 +3052,8 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               applyMaterialState(
                 gl,
                 state,
-                item.material,
+                item,
                 item.material.transparent === true,
-                item.clip ?? null,
               );
               morphLit.setReceivesShadow(
                 shadowActive && item.receiveShadow,
@@ -3153,13 +3114,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             // channel has to composite whatever the flag says — so `alwaysBlend`
             // is `true` here. Everything else the material declares (blend mode,
             // depth test, depth write, colour write) applies as usual.
-            applyMaterialState(
-              gl,
-              state,
-              material,
-              !material.alphaMask,
-              item.clip ?? null,
-            );
+            applyMaterialState(gl, state, item, !material.alphaMask);
             if (!spriteViewUploaded) {
               spriteProgram.setViewProjection(viewProjection);
               spriteViewUploaded = true;
@@ -3190,13 +3145,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               lp.use();
               activeKind = litKind;
             }
-            applyMaterialState(
-              gl,
-              state,
-              item.material,
-              false,
-              item.clip ?? null,
-            );
+            applyMaterialState(gl, state, item, false);
             if (instLit === null ? !litViewUploaded : !instLitViewUploaded) {
               // The view-projection and the frame's lights, once per view —
               // uniforms live in the program object, so they hold for every lit
@@ -3246,14 +3195,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               standardProgram.use();
               activeKind = standardKind;
             }
-            applyMaterialState(
-              gl,
-              state,
-              item.material,
-              false,
-              item.clip ?? null,
-              capture?.opticalPass,
-            );
+            applyMaterialState(gl, state, item, false, capture?.opticalPass);
             if (
               instStandard === null
                 ? !standardViewUploaded
@@ -3313,13 +3255,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             );
             // Blend follows bind + feature mirrors so a throw on `color` still
             // restores the borrowed texture unit and program-lifetime flags (F13).
-            applyMaterialState(
-              gl,
-              state,
-              item.material,
-              false,
-              item.clip ?? null,
-            );
+            applyMaterialState(gl, state, item, false);
             applyModelColor(program, item);
           }
 

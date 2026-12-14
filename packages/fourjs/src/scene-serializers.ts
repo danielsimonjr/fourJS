@@ -737,12 +737,14 @@ function restoreCameraView<T extends PerspectiveCamera | OrthographicCamera>(
  * feature would put four spreads on every writer for no reader's benefit.
  */
 function renderableFlagsJson(node: {
+  readonly depthMode: Renderable["depthMode"];
   readonly castShadow: boolean;
   readonly receiveShadow: boolean;
   readonly frustumCulled: boolean;
   readonly clip: boolean;
 }): Record<string, JsonValue> {
   return {
+    ...(node.depthMode === "normal" ? {} : { depthMode: node.depthMode }),
     castShadow: node.castShadow,
     receiveShadow: node.receiveShadow,
     frustumCulled: node.frustumCulled,
@@ -754,10 +756,17 @@ function renderableFlagsJson(node: {
  * The drawable boolean flags as `RenderableOptions` (§69, §87, §67), dropping
  * whatever the payload does not carry as a boolean.
  */
-function readRenderableFlags(data: {
-  readonly [key: string]: JsonValue;
-}): Record<string, boolean> {
-  const options: Record<string, boolean> = {};
+function readRenderableFlags(data: { readonly [key: string]: JsonValue }) {
+  const options: {
+    castShadow?: boolean;
+    receiveShadow?: boolean;
+    frustumCulled?: boolean;
+    clip?: boolean;
+    depthMode?: Renderable["depthMode"];
+  } = {};
+  const mode = data.depthMode;
+  if (mode === "always-front" || mode === "always-back" || mode === "disabled")
+    options.depthMode = mode;
   const castShadow = readBoolean(data.castShadow);
   if (castShadow !== undefined) options.castShadow = castShadow;
   const receiveShadow = readBoolean(data.receiveShadow);
