@@ -10,6 +10,7 @@ const pointerEvents = [
   "pointermove",
   "pointerup",
   "pointercancel",
+  "pointerleave",
   "lostpointercapture",
 ] as const;
 const canvasEvents = [...pointerEvents, "wheel", "contextmenu"] as const;

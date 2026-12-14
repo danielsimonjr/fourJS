@@ -143,13 +143,6 @@ import {
   type Node,
 } from "@fourjs/scene";
 
-/**
- * Clip-space depth convention assumed when a caller does not pass one: OpenGL's
- * `[-1, 1]` (plan D8), matching `Camera.updateProjectionMatrix`'s default and
- * the WebGL 2 MVP (§120).
- */
-const DEFAULT_DEPTH_RANGE: DepthRange = "negative-one-to-one";
-
 /** {@link rayBoxParameter}'s "no intersection" sentinel; every hit has `t >= 0`. */
 const MISS = -1;
 
@@ -256,17 +249,9 @@ function passesBroadPhase(
  * after changing a field like `aspect` on a resize, call it. Picking cannot do
  * that itself without guessing the `depthRange` the renderer used.
  *
- * `depthRange` (plan D8) says which clip-space depth convention that projection
- * was built with, and only affects **where along the ray the origin lands** —
- * the near plane's NDC depth is `-1` under `"negative-one-to-one"` and `0`
- * under `"zero-to-one"`. Passing the wrong one still yields the same ray
- * *line*, so hits are unaffected and only reported distances shift by a
- * constant; passing the right one makes them distances from the near plane. It
- * defaults to `"negative-one-to-one"` to match `updateProjectionMatrix`, so
- * WebGL 2 callers never pass it and WebGPU callers pass `"zero-to-one"`
- * (decision, WP-3a.1 — a camera does not store its depth range, because it
- * belongs to the renderer that draws the camera, and the same camera may feed
- * two backends).
+ * The default depth convention follows the camera's last projection update.
+ * An explicit `depthRange` overrides that value for custom projections. It
+ * determines both the near-plane origin and, for reversed depth, the direction.
  *
  * Allocates nothing. A degenerate projection (a zero-sized view volume,
  * `near === far`) leaves `outDirection` zero-length rather than `NaN`; see
@@ -278,7 +263,7 @@ export function createPickRay(
   ndcY: number,
   outOrigin: Vector3,
   outDirection: Vector3,
-  depthRange: DepthRange = DEFAULT_DEPTH_RANGE,
+  depthRange: DepthRange = camera.projectionDepthRange,
 ): void {
   // clip -> camera -> world, in one matrix: unprojecting is then a single
   // transform plus a perspective divide per point.
@@ -610,7 +595,7 @@ export function pick(
   ndcY: number,
   pickables: readonly Pickable[],
   out: PickHit[] = [],
-  depthRange: DepthRange = DEFAULT_DEPTH_RANGE,
+  depthRange: DepthRange = camera.projectionDepthRange,
   surfaces?: TrianglePickPool,
 ): PickHit[] {
   createPickRay(camera, ndcX, ndcY, rayOrigin, rayDirection, depthRange);

@@ -60,6 +60,7 @@ describe("worker canvas input", () => {
       "pointermove",
       "pointerup",
       "pointercancel",
+      "pointerleave",
       "keydown",
       "keyup",
       "wheel",
@@ -75,6 +76,7 @@ describe("worker canvas input", () => {
       "pointerup",
       "pointerdown",
       "pointercancel",
+      "pointerleave",
     ]) {
       fire(canvas, type, {
         pointerId: 7,
@@ -96,7 +98,7 @@ describe("worker canvas input", () => {
       ]);
     }
     fire(canvas, "keydown", { key: "x" });
-    expect(received).toHaveLength(5);
+    expect(received).toHaveLength(6);
     for (const type of ["keydown", "keyup"]) {
       fire(keyboard, type, {
         key: "X",
@@ -148,7 +150,7 @@ describe("worker canvas input", () => {
     fire(canvas, "lostpointercapture", { pointerId: 11 });
     fire(canvas, "pointerdown", { pointerId: 12 });
     canvas.captured.delete(12);
-    expect(received).toHaveLength(9);
+    expect(received).toHaveLength(10);
     host.dispose();
     host.dispose();
     expect(canvas.captured.has(10)).toBe(false);
@@ -156,7 +158,7 @@ describe("worker canvas input", () => {
     host.syncBounds();
     fire(keyboard, "keydown", { key: "x" });
     expect(worker.getBoundingClientRect().width).toBe(20);
-    expect(received).toHaveLength(9);
+    expect(received).toHaveLength(10);
     worker.dispose();
   });
   it("routes secondary-button menus with independently controlled host defaults", () => {

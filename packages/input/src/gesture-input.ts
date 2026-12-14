@@ -102,7 +102,28 @@ export function routeGamepad(
 export function bindGestures(target: Node, aspect = 1): () => void {
   if (!Number.isFinite(aspect) || aspect <= 0)
     throw new RangeError("Gesture aspect must be positive and finite");
-  const points = new Map<number, { x: number; y: number }>();
+  const points = new Map<
+    number,
+    { x: number; y: number; detach: () => void }
+  >();
+  function forget(id: number) {
+    points.get(id)?.detach();
+    points.delete(id);
+  }
+  // Leave events are target-only. Follow the pressed leaf as the pointer
+  // crosses siblings, ending the contact only when it exits this subtree.
+  function watch(leaf: Node, id: number): () => void {
+    return leaf.on("pointerleave", (e) => {
+      if (e.pointerId !== id) return;
+      const point = points.get(id);
+      if (!point) return;
+      const next = e.relatedTarget;
+      if (next && buildPropagationPath(next).includes(target)) {
+        point.detach();
+        point.detach = watch(next, id);
+      } else forget(id);
+    });
+  }
   function vector() {
     if (points.size !== 2) return;
     const [a, b] = points.values();
@@ -110,17 +131,15 @@ export function bindGestures(target: Node, aspect = 1): () => void {
   }
   const off = [
     target.on("pointerdown", (e) => {
-      points.set(e.pointerId, { x: e.ndcX * aspect, y: e.ndcY });
+      forget(e.pointerId);
+      points.set(e.pointerId, {
+        x: e.ndcX * aspect,
+        y: e.ndcY,
+        detach: watch(e.target ?? target, e.pointerId),
+      });
     }),
-    target.on("pointerup", (e) => {
-      points.delete(e.pointerId);
-    }),
-    target.on("pointercancel", (e) => {
-      points.delete(e.pointerId);
-    }),
-    target.on("pointerleave", (e) => {
-      points.delete(e.pointerId);
-    }),
+    target.on("pointerup", (e) => forget(e.pointerId)),
+    target.on("pointercancel", (e) => forget(e.pointerId)),
     target.on("pointermove", (e) => {
       const point = points.get(e.pointerId);
       if (!point) return;
@@ -155,6 +174,7 @@ export function bindGestures(target: Node, aspect = 1): () => void {
   ];
   return () => {
     for (const remove of off) remove();
+    for (const point of points.values()) point.detach();
     points.clear();
   };
 }

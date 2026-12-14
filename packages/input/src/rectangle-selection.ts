@@ -51,7 +51,8 @@ export function selectRectangle<T extends RectangleCandidate>(
   clipFromWorld.invert().premultiply(camera.projectionMatrix);
   const e = clipFromLocal.elements,
     zeroDepth =
-      (options.depthRange ?? "negative-one-to-one") !== "negative-one-to-one";
+      (options.depthRange ?? camera.projectionDepthRange) !==
+      "negative-one-to-one";
   function inside(x: number, y: number, z: number) {
     const w = e[3] * x + e[7] * y + e[11] * z + e[15];
     if (!(w > 0 && Number.isFinite(w))) return false;

@@ -15,6 +15,7 @@ import {
 } from "@fourjs/scene";
 import { describe, expect, it, vi } from "vitest";
 
+import { bindGestures } from "../src/gesture-input.js";
 import { DragManager } from "../src/drag.js";
 import { TransformControls } from "../src/transform-controls.js";
 import type { Pickable, PickProvider } from "../src/pick.js";
@@ -754,15 +755,16 @@ describe("PointerInput — pointer capture", () => {
 });
 
 describe("PointerInput — lifecycle", () => {
-  it("subscribes to down, move, up, and cancel", () => {
+  it("subscribes to down, move, up, leave and cancel", () => {
     const { surface } = harness();
     expect([...surface.listeners.keys()].sort()).toEqual([
       "pointercancel",
       "pointerdown",
+      "pointerleave",
       "pointermove",
       "pointerup",
     ]);
-    expect(surface.listenerCount).toBe(4);
+    expect(surface.listenerCount).toBe(5);
   });
 
   it("removes every listener on dispose, idempotently", () => {
@@ -1882,5 +1884,68 @@ describe("PointerInput — named layers (§46)", () => {
     await vi.waitFor(() =>
       expect(targets).toEqual([back.node.id, gpu.node.id]),
     );
+  });
+});
+
+describe("Gesture subtree boundaries", () => {
+  function setup() {
+    const root = new Group(),
+      left = boxAt(-1, 0),
+      right = boxAt(1, 0);
+    root.add(left.node, right.node);
+    const camera = orthoCamera();
+    const { input, surface } = harness([left, right], { camera });
+    camera.updateProjectionMatrix("reversed-zero-to-one");
+    const detach = bindGestures(root),
+      pinch = vi.fn();
+    root.on("pinch", pinch);
+    const send = (type: string, id: number, x: number) =>
+      surface.fire(type, clientXOf(x), clientYOf(0), id);
+    send("pointerdown", 1, -0.5);
+    expect(input.getHovered(1)).toBe(left.node);
+    return { input, send, pinch, detach, left, right };
+  }
+  it.each(["pointermove", "pointerleave", "pointerup", "pointercancel"])(
+    "clears the old leaf on %s outside",
+    (type) => {
+      const { send, pinch } = setup();
+      send(type, 1, 1);
+      send("pointerdown", 2, 0.5);
+      send("pointermove", 2, 0.6);
+      expect(pinch).not.toHaveBeenCalled();
+    },
+  );
+  it("follows sibling changes, then ends on leaving the second leaf", () => {
+    const { send, pinch } = setup();
+    send("pointerdown", 2, -0.4);
+    send("pointermove", 1, 0.5);
+    expect(pinch).toHaveBeenCalledOnce();
+    send("pointermove", 1, 1);
+    send("pointermove", 2, -0.5);
+    expect(pinch).toHaveBeenCalledOnce();
+  });
+  it("honors capture across surface exits and detaches all gesture handling", () => {
+    const { send, input, left, pinch, detach } = setup();
+    input.setPointerCapture(left.node, 1);
+    send("pointerleave", 1, 1);
+    send("pointerdown", 2, 0.5);
+    send("pointermove", 1, 1);
+    expect(pinch).toHaveBeenCalledOnce();
+    detach();
+    send("pointermove", 2, 0.6);
+    send("pointercancel", 1, 1);
+    expect(pinch).toHaveBeenCalledOnce();
+  });
+  it("orders surface leave after a pending GPU down", async () => {
+    const box = gpuBoxAt(0, 0),
+      left = vi.fn();
+    const { input, surface } = harness([box], {
+      pickProvider: { pick: () => Promise.resolve(box.node.id) },
+    });
+    box.node.on("pointerleave", left);
+    surface.fire("pointerdown", 120, 60);
+    surface.fire("pointerleave", 222, 60);
+    await vi.waitFor(() => expect(left).toHaveBeenCalledOnce());
+    expect(input.trackedPointerCount).toBe(0);
   });
 });

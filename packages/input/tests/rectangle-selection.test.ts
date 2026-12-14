@@ -74,3 +74,15 @@ it("rejects invalid extents, singular cameras and candidates behind the camera",
   camera.transform.scale.set(0, 1, 1);
   expect(selectRectangle(camera, rect, [candidate(0, 0, -2)])).toEqual([]);
 });
+
+it("follows the camera's zero-to-one clip volume without an override", () => {
+  const camera = new OrthographicCamera({ near: 1, far: 10 });
+  camera.updateProjectionMatrix("zero-to-one");
+  const beforeNear = candidate(0, 0, -0.5);
+  expect(selectRectangle(camera, rect, [beforeNear])).toEqual([]);
+  expect(
+    selectRectangle(camera, rect, [beforeNear], {
+      depthRange: "negative-one-to-one",
+    }),
+  ).toEqual([beforeNear]);
+});

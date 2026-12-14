@@ -72,19 +72,21 @@ export class SceneRaycaster {
     this.ray.direction.set(0, 0, -1).transformDirection(world).normalize();
     return this;
   }
-  /** Builds the ray through NDC. Perspective distances start at the eye and orthographic distances start in the camera plane. */
+  /** Builds the ray through NDC. Perspective distances start at the eye and parallel projection distances start in the camera plane. */
   setFromCamera(ndc: { x: number; y: number }, camera: Camera): this {
     this.camera = camera;
     createPickRay(camera, ndc.x, ndc.y, this.ray.origin, this.ray.direction);
-    const eye = new Vector3().setFromMatrixPosition(
-      camera.getViewWorldMatrix(new Matrix4()),
-    );
-    if (camera.projectionMatrix.elements[11] === -1) this.ray.origin.copy(eye);
-    else
-      this.ray.origin.addScaled(
-        this.ray.direction,
-        eye.sub(this.ray.origin).dot(this.ray.direction),
-      );
+    const world = camera.getViewWorldMatrix(new Matrix4());
+    if (camera.projectionMatrix.elements[11] === -1)
+      this.ray.origin.setFromMatrixPosition(world);
+    else {
+      // A parallel lens maps camera z=0 to a constant clip depth. Unproject
+      // there, since projecting the eye onto a skew ray misses that plane.
+      this.ray.origin
+        .set(ndc.x, ndc.y, camera.projectionMatrix.elements[14])
+        .applyProjection(camera.inverseProjectionMatrix)
+        .applyMatrix4(world);
+    }
     return this;
   }
   /** Appends hits for this object and optionally its descendants, then sorts the output nearest first. */
