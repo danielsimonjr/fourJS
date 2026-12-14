@@ -321,6 +321,15 @@ export function registerOffscreenTest() {
           )
           .toBe("pan-y");
       }
+      expect(page.workers()).toHaveLength(1);
+      const closed = new Promise<void>((resolve) =>
+        page.workers()[0].once("close", () => resolve()),
+      );
+      await page.evaluate(() =>
+        (window as unknown as { frameWorker: Worker }).frameWorker.terminate(),
+      );
+      await closed;
+      expect(page.workers()).toHaveLength(0);
     } finally {
       await page.close();
       await fixture.close();
