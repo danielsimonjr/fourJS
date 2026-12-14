@@ -1,9 +1,5 @@
 import { FourError } from "@fourjs/core";
-import {
-  parse,
-  type OpenTypeFont,
-  type OpenTypePathCommand as PathCommand,
-} from "opentype.js/dist/opentype.mjs";
+import { parse, type OpenTypeFont } from "opentype.js/dist/opentype.mjs";
 import {
   createMsdfGlyphAtlas,
   medianOfThree,
@@ -12,6 +8,22 @@ import {
 import type { GlyphAtlas, GlyphAtlasEntry } from "./glyph-atlas.js";
 import { validateFontBytes } from "./shaping-types.js";
 import { TypefaceFont } from "./typeface.js";
+
+/** An outline segment in font units. Q and C carry one and two control points respectively. */
+export type OpenTypePathCommand =
+  | { type: "M"; x: number; y: number }
+  | { type: "L"; x: number; y: number }
+  | {
+      type: "C";
+      x: number;
+      y: number;
+      x1: number;
+      y1: number;
+      x2: number;
+      y2: number;
+    }
+  | { type: "Q"; x: number; y: number; x1: number; y1: number }
+  | { type: "Z" };
 
 /** Controls contour winding and the encoded byte limit for OpenType typefaces. */
 export interface OpenTypeTypefaceOptions {
@@ -60,7 +72,7 @@ export interface OpenTypeMsdfAtlasOptions extends OpenTypeTypefaceOptions {
   }[];
 }
 
-type PointCommand = Exclude<PathCommand, { type: "Z" }>;
+type PointCommand = Exclude<OpenTypePathCommand, { type: "Z" }>;
 
 /** One point of a flattened glyph contour, in atlas texels. */
 interface TexelPoint {
@@ -277,8 +289,8 @@ function glyphAt(
 }
 
 function glyphOutlineCommands(glyph: {
-  readonly path: { readonly commands: readonly PathCommand[] };
-}): readonly PathCommand[] {
+  readonly path: { readonly commands: readonly OpenTypePathCommand[] };
+}): readonly OpenTypePathCommand[] {
   try {
     return glyph.path.commands;
   } catch (cause) {
@@ -323,7 +335,7 @@ function decodeOpenTypeFont(
 }
 
 function outline(
-  commands: readonly PathCommand[],
+  commands: readonly OpenTypePathCommand[],
   scale: number,
   reversed: boolean,
 ): string {
@@ -416,7 +428,7 @@ function requireGutter(value: number): number {
  * texels above the cell floor.
  */
 function flattenOutline(
-  commands: readonly PathCommand[],
+  commands: readonly OpenTypePathCommand[],
   scale: number,
   baseline: number,
   curveSubdivisions: number,
@@ -643,7 +655,7 @@ export function edgeSubsets(
 
 /** The raw OpenType outline of one character: path commands in font units. */
 export interface OpenTypeGlyphOutline {
-  readonly commands: readonly PathCommand[];
+  readonly commands: readonly OpenTypePathCommand[];
   readonly unitsPerEm: number;
 }
 
