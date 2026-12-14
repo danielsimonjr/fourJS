@@ -107,13 +107,53 @@ Facts worth knowing before you fight them:
   `NodeMaterial` owns its own uniform values and texture bindings
   (`setUniform` / `setTexture`), uploaded per draw; writing them does **not**
   bump `Material.version`, exactly like the rest of §57's render state
-  (RFC 0001 Q3 — per-_node_ values remain a separate deferred API).
+  (RFC 0001 Q3). A [draw hook](#per-object-uniform-values) can select a
+  different value for each object sharing the material.
 - **Validation happens at setup, loudly** (§85). A broken graph is refused
   with a `RangeError` naming the node while the code that built it is on the
   stack — a backend never validates inside a frame (§61).
 - `builder.time()` reads §9 **render** time, never simulation time: a shader
   is a rendering artefact, and nothing downstream of one may become simulation
   input (§42/§43).
+
+### Per-object uniform values
+
+For regular WebGL2 and WebGPU color draws, use an `object` hook to choose
+the uniform before the backend issues each draw. Assign the returned
+material to both meshes. Set `selectedId` to the id of the highlighted mesh.
+
+```ts
+import { NodeMaterialBuilder } from "fourJS/materials";
+import { setShaderDrawHooks } from "fourJS/render";
+
+function highlight(selectedId: string) {
+  const builder = new NodeMaterialBuilder();
+  builder.output.color = builder.vec4(builder.uniform("tint", "vec3"), 1);
+  const material = builder.build();
+  const normal = [1, 1, 1];
+  const selected = [1, 0.5, 0];
+  material.setUniform("tint", normal);
+  setShaderDrawHooks(material, {
+    object({ objectId }) {
+      material.setUniform("tint", objectId === selectedId ? selected : normal);
+    },
+    afterObject() {
+      material.setUniform("tint", normal);
+    },
+  });
+  return material;
+}
+```
+
+The uniform belongs to the material. A write persists until another write,
+so always supply a fallback for other objects and synthetic draws without
+an id. The example also restores the default after each draw. Registering
+new hooks replaces the previous set. Detach them with
+`setShaderDrawHooks(material, null)` when highlighting ends.
+
+The [paired r187 fixture](../../tests/browser/fixtures/shader-draw-events-page.mjs)
+draws two meshes sharing one material. The [pixel assertions](../../tests/browser/fixtures/pipeline-event-check.ts)
+check their distinct tints in both views across two frames.
 
 ### Cube textures
 
@@ -458,7 +498,7 @@ can travel separately through the graph. File support here covers color3.
 ## What stays deferred
 
 - Texture-backed storage fallbacks on WebGL, additional vertex-stage light reads and writable storage bindings in material graphs.
-- Per-renderable uniform overrides: a shared material still shares values.
+- Persistent uniform blocks attached to individual renderables. Use the [per-object draw hook](#per-object-uniform-values) to select values during rendering.
 
 ## Cross-references
 
