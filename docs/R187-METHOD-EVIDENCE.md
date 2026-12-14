@@ -37,11 +37,11 @@ Of 407 distinct exported ES classes, 253 have an identifiable construction site.
 | textures      |                        13 / 18 |                                         7 / 29 |             7 |
 | **Total**     |                  **253 / 407** |                                **415 / 5,009** |       **424** |
 
-The [regression floors](../tools/docs/r187-method-floors.json) include nine additional method names from the sector, event and scene comparisons below. Run `node tools/check-parity-score.mjs --verify` on the current commit to verify every family separately. Additional calls do not change the public TSL binding score.
+The [regression floors](../tools/docs/r187-method-floors.json) include nine additional method names from the sector, event and scene comparisons below. Use the verification mode of [the parity checker](../tools/check-parity-score.mjs) on the current commit to verify every family separately. Additional calls do not change the public TSL binding score.
 
 The nodes count includes generated fluent method spellings such as `setXXXY` and `flipXXXY`. The renderer count includes 48 functions assigned directly by the r187 `WebGLRenderer` constructor. An inherited `BufferGeometry.dispose` call belongs to the core family. A geometry constructor may supply the entire vertex and UV output a test compares.
 
-## Assertion review by source family
+## Manually checked examples
 
 Each row traces an operation through the fixture into an observable result. The last column records what else happens in that path and where the evidence stops. Use the JSON to find individual methods outside these cases. Filtering `ownMethods` to empty `sites` lists gives the remaining unclassified methods, including dynamically selected names. Neither list is a count of missing fourJS features.
 
