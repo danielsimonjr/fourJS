@@ -8,7 +8,18 @@ import * as webgpu from "three/webgpu";
 const routes = { three, "three/webgpu": webgpu, "three/tsl": tsl };
 const names = new Set(Object.values(routes).flatMap(Object.keys));
 const vectorTest = "packages/math/tests/three-vector-arithmetic.test.ts";
+const packedTest = "packages/geometry/tests/attribute-aliases.test.mjs";
 const evidence = {
+  Float16BufferAttribute: packedTest,
+  Float32BufferAttribute: packedTest,
+  Int16BufferAttribute: packedTest,
+  Int32BufferAttribute: packedTest,
+  Int8BufferAttribute: packedTest,
+  Uint16BufferAttribute: packedTest,
+  Uint32BufferAttribute: packedTest,
+  Uint8BufferAttribute: packedTest,
+  Uint8ClampedBufferAttribute: packedTest,
+
   Box3: "packages/math/tests/bounds3.test.ts",
   BoxGeometry: "packages/geometry/tests/segmented-box.test.mjs",
   CapsuleGeometry: "packages/geometry/tests/capsule-body-reference.test.mjs",
