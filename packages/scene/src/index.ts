@@ -135,7 +135,7 @@ export {
   MorphWeights,
   Skeleton,
 } from "./skeleton.js";
-export { Scene, type SceneMaterial } from "./scene.js";
+export { Scene, QueryableScene, type SceneMaterial } from "./scene.js";
 export { Transform } from "./transform.js";
 export type { Viewport } from "./viewport.js";
 export { createFullscreenViewport, createStereoViewports } from "./viewport.js";

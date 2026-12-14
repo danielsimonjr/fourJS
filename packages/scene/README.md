@@ -78,3 +78,22 @@ A `Gyroscope` group keeps its locally authored orientation in world space while 
 ### Position-driven sunlight
 
 Create a sun with `new SunLight({ castShadow: true })`. Its parallel rays point from the resolved world position toward the origin. The sun starts directly overhead and defaults to two 1024-pixel shadow cascades with a 10% blend and a 500-unit range.
+
+### Optional scene selectors (§46)
+
+```ts
+import { QueryableScene } from "@fourjs/scene";
+import { Mesh } from "@fourjs/render";
+
+const scene = new QueryableScene();
+scene.queryTypes.set("Mesh", Mesh);
+const first = scene.query("Mesh.dynamic[visible=true]");
+const all = scene.queryAll(".dynamic");
+```
+
+Register constructors under stable names. The built-in names are `Node` and `Scene`.
+Searches include the root and read the current graph in depth-first order.
+All listed tags must match. Visibility tests the node's own flag independently of
+its parents and layers. Unknown types return no matches. Invalid syntax and strings
+outside the 1–1024 character range raise `RangeError`. Use `findByTag` for tags
+that need punctuation or spaces.

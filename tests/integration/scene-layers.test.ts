@@ -47,6 +47,7 @@ import {
   UnlitMaterial,
 } from "@fourjs/materials";
 import {
+  Mesh,
   Renderable,
   Sprite,
   Texture,
@@ -76,6 +77,7 @@ import {
   DirectionalLight,
   Group,
   OrthographicCamera,
+  QueryableScene,
   Scene,
   applyLayers,
   createFullscreenViewport,
@@ -1008,4 +1010,16 @@ it("orders debug and editor overlays by registered ordinal and filters each inde
   expect(draw(DEFAULT_LAYER_MASK)).toEqual([]);
   expect(draw(layerMask("debug"))).toEqual([debug.geometry.id]);
   expect(draw(layerMask("editor"))).toEqual([editor.geometry.id]);
+});
+
+it("resolves the §46 mesh selector independently of view layer membership", () => {
+  const scene = new QueryableScene();
+  scene.queryTypes.set("Mesh", Mesh);
+  const mesh = new Mesh(planeGeometry(), new UnlitMaterial());
+  mesh.tags.add("dynamic");
+  mesh.layers = 0;
+  scene.add(mesh);
+  expect(scene.query("Mesh.dynamic[visible=true]")).toBe(mesh);
+  mesh.visible = false;
+  expect(scene.query("Mesh.dynamic[visible=true]")).toBeNull();
 });
