@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
+import { methodCoverageErrors } from "./docs/public-surface.mjs";
 import { loadBaselineCommit } from "./check-parity-score.mjs";
 import {
   buildParityScoreDocument,
@@ -219,4 +220,52 @@ test("CI workflows invoke the parity score check", () => {
     work.indexOf("Check compatibility tables"),
   );
   assert.match(fullBlock, /check-parity-score/);
+});
+
+test("the union deduplicates routes and comparison credit excludes TSL", () => {
+  const doc = JSON.parse(
+    readFileSync(join(root, "docs/parity-score.json"), "utf8"),
+  );
+  const surface = doc.publicSurface;
+  assert.deepEqual(
+    Object.values(surface.bundles).map((row) => row.names),
+    [443, 637, 819],
+  );
+  assert.equal(surface.distinctNames, 1332);
+  assert.equal(surface.outsideTsl, 513);
+  assert.deepEqual(validateParityScoreDocument(doc).errors, []);
+  const baseline = structuredClone(doc);
+  const evidence = surface.comparedOutsideTsl.Vector3;
+  delete surface.comparedOutsideTsl.Vector3;
+  surface.comparedOutsideTsl.log = evidence;
+  surface.comparedOutsideTsl.unknown = evidence;
+  surface.comparedOutsideTsl.CircleGeometry = evidence;
+  surface.bundles.three.sha256 = "changed";
+  doc.credited.Vector2 = doc.credited.abs;
+  const errors = validateParityScoreDocument(doc).errors;
+  assert.ok(errors.includes("Public bundle inventory disagrees with r187"));
+  assert.ok(errors.includes("Invalid non-TSL credit: log"));
+  assert.ok(errors.includes("Invalid non-TSL credit: unknown"));
+  assert.ok(errors.includes("Missing comparison evidence for CircleGeometry"));
+  assert.ok(errors.includes("Unknown three/tsl credit: Vector2"));
+  assert.deepEqual(compareParityScoreBaseline(doc, baseline), [
+    "Removed non-TSL comparison: Vector3",
+  ]);
+});
+
+test("new method sites may raise coverage but cannot mask a lost family", () => {
+  const floors = {
+    math: { ownMethods: 3, methodsWithSite: 1 },
+    nodes: { ownMethods: 4, methodsWithSite: 1 },
+  };
+  const live = structuredClone(floors);
+  live.math.methodsWithSite++;
+  assert.deepEqual(methodCoverageErrors(live, floors), []);
+  live.nodes.methodsWithSite--;
+  assert.equal(methodCoverageErrors(live, floors).length, 1);
+  delete live.nodes;
+  assert.equal(methodCoverageErrors(live, floors).length, 1);
+  live.math.ownMethods++;
+  assert.equal(methodCoverageErrors(live, floors).length, 2);
+  assert.equal(methodCoverageErrors(floors, {}).length, 2);
 });

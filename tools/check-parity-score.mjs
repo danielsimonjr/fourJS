@@ -12,6 +12,8 @@ import {
   validateParityScoreDocument,
 } from "./docs/parity-score-ledger.mjs";
 
+import { methodCoverageErrors } from "./docs/public-surface.mjs";
+
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ledgerPath = "docs/parity-score.json";
 
@@ -178,7 +180,38 @@ function main() {
     verify: values.verify,
   });
   errors.push(...result.errors);
+  if (values.verify) {
+    const { families } = JSON.parse(
+      execFileSync(
+        process.execPath,
+        ["tools/docs/three-method-sites.mjs", "--json"],
+        { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+      ),
+    );
+    const floors = JSON.parse(
+      readFileSync(join(root, "tools/docs/r187-method-floors.json"), "utf8"),
+    );
+    errors.push(...methodCoverageErrors(families, floors));
+    const rows = Object.values(families);
+    console.log(
+      "Recognized method calls on",
+      rows.reduce((sum, row) => sum + row.methodsWithSite, 0),
+      "of",
+      rows.reduce((sum, row) => sum + row.ownMethods, 0),
+      "methods",
+    );
+  }
   report(errors);
+  const surface = committed.publicSurface;
+  console.log(
+    "Public names:",
+    surface.distinctNames,
+    "distinct,",
+    surface.outsideTsl,
+    "outside TSL,",
+    Object.keys(surface.comparedOutsideTsl).length,
+    "with reviewed non-TSL comparisons",
+  );
   console.log(
     `check-parity-score: ${result.validation.nameCount} credited (${committed.creditedLowerBound} of ${committed.totalPublicBindings})`,
   );
