@@ -75,6 +75,8 @@ const TOKEN_DECLARERS = new Set([
   "physics",
   "render",
   "serialization",
+  // §84 overlay registry only. The assertion below pins the exact file.
+  "diagnostics",
   // The five remaining §81 points (2026-09-06): each token lives in the
   // package that owns its (new, minimal) registry. Declaring a token is
   // still not hosting a plugin — HOST_NAMES stay banned here.
@@ -161,6 +163,9 @@ describe("§96: untrusted content can never become a plugin", () => {
   });
 
   it("keeps token declaration to the registry owners", () => {
+    expect(mentionsOf("diagnostics", TOKEN_NAMES)).toEqual([
+      "packages/diagnostics/src/debug-overlay.ts",
+    ]);
     const offenders = packageNames()
       .filter((name) => !TOKEN_DECLARERS.has(name))
       .flatMap((name) => mentionsOf(name, TOKEN_NAMES));
