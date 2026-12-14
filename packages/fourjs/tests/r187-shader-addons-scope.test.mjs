@@ -317,3 +317,25 @@ it("documents NormalMapShader.scale as unread against the pinned r187 source", (
     "scale",
   );
 });
+
+it("accounts for every export of the multi-export shader modules", async () => {
+  const extraPages =
+    read("tests/browser/fixtures/addon-scene-helpers-page.mjs") +
+    read("tests/browser/fixtures/toon-styles-page.ts");
+  const generators = read(
+    "packages/fourjs/tests/r187-shader-addons-helpers.test.mjs",
+  );
+  for (const [name, family] of Object.entries(SCENE_FAMILY)) {
+    const module = await import("three/addons/shaders/" + name + ".js");
+    if (Object.keys(module).length < 2) continue;
+    const source =
+      read("tests/browser/fixtures/addon-scene-" + family + "-page.mjs") +
+      extraPages;
+    for (const key of Object.keys(module)) {
+      const evidence = module[key]?.fragmentShader ? source : generators;
+      expect(evidence, name + "." + key).toMatch(
+        new RegExp("\\b" + key + "\\b"),
+      );
+    }
+  }
+});
