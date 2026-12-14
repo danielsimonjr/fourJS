@@ -189,8 +189,8 @@ export type ParticleSimulationMode = "cpu" | "gpu";
  * §36's `collisions` option. `"none"` is the default (or the existing
  * `collisionPlaneY` bounce when that field is set). `"depth-buffer"` kills
  * particles that fall below a ground `y` on the CPU; on a GPU emitter the
- * device kernel rests them on that plane (a documented stub — true
- * depth-texture collide-and-kill needs a bound scene depth and is staged).
+ * WebGPU kernel parks particles behind a bound scene depth at 1e37.
+ * Without a depth binding the kernel rests them on the ground plane.
  */
 export type ParticleCollisionMode = "none" | "depth-buffer";
 
@@ -305,7 +305,7 @@ export const MAX_GPU_FIELDS = 8;
 
 /**
  * Optional extras a `simulation: "gpu"` integrate may carry — radial field
- * plus the depth-buffer collision stub. Omitted on the default gravity-only
+ * plus depth-buffer collision settings. Omitted on the default gravity-only
  * path so existing 5-argument driver recordings stay byte-identical.
  */
 export interface ParticleGpuIntegrateExtras {

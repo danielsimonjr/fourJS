@@ -61,7 +61,7 @@ single transform-authority model (§42).
 | Animation                  | `Tween` / `Timeline` / `AnimationClip` / `AnimationTrack` / `AnimationMixer`, 34-key easing registry, property bindings, deterministic evaluation (§14–17)                      |
 | Physics                    | `PhysicsWorld` with `"2d"` / `"3d"` dimensions and parallel semantics (§21); bodies, colliders, materials, forces, collision events, queries — all solver-independent           |
 | Solver adapters            | `PhysicsSolverAdapter` (§37) supports Rapier and PhysJS in 2D and 3D, plus Box2D in 2D. The adapter capability table governs available operations.                              |
-| Joints                     | Fixed, hinge, slider, rope, spring, spherical shipped with live limits/motors (§28); distance and gear staged with dated notes                                                  |
+| Joints                     | Fixed, hinge, slider, rope, spring, spherical shipped with live limits/motors (§28); distance and gear use post-solve projection                                                |
 | Physics-animation blending | The `"blended"` §42 authority selects the §19 pipeline; per-body weights, in-place kinematic↔dynamic retyping, velocity inheritance                                             |
 | Particles                  | SoA `Float32Array` pools, §27 force fields, instanced-quad rendering at 6 GL calls/frame; 100k particles measured and recorded (§36, §112)                                      |
 | Rendering                  | `NullRenderer`, WebGL 2, WebGPU, Canvas 2D and SVG implement the §61 seam. The GPU backends support render targets, effects and shadows.                                        |
@@ -173,7 +173,7 @@ coverage gates — they are not restated here so this paragraph cannot rot.
 The [MVP audit](../AUDIT-120.md) records current evidence and limits by capability.
 In particular, the [joint descriptor](../../packages/physics/src/descriptors.ts)
 and [validation tests](../../packages/physics/tests/joints.test.ts) retain the
-P6-1 boundary for distance and gear joints. A rope limits maximum separation
+native descriptor boundary. [Distance and gear constraints](../../packages/physics/src/projected-joints.ts) run after the native solve. A rope limits maximum separation
 and cannot stand in for a rigid distance constraint.
 
 For a fresh inventory run `bun run graph` followed by `bun run graph:query`.

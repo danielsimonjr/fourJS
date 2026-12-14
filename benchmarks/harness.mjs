@@ -90,6 +90,11 @@ export const MEASUREMENT_NOTE =
 export const SUITE = Object.freeze(
   [
     {
+      file: "asset-loading.mjs",
+      record: "asset-loading",
+      what: "§92 uncached JSON loading throughput",
+    },
+    {
       file: "soft-body-step.mjs",
       record: "soft-body-step",
       what: "RFC 0011 solver cost for a 1,000-particle cloth",

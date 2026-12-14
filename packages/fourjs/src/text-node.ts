@@ -121,7 +121,18 @@ import type { TextLayoutOptions } from "@fourjs/text";
 import { BufferGeometry } from "@fourjs/geometry";
 import type { UnlitMaterial } from "@fourjs/materials";
 import type { SdfTextMaterial } from "./sdf-text-material.js";
-import { Renderable, type RenderableOptions } from "@fourjs/render";
+import { Matrix4, Vector3 } from "@fourjs/math";
+import {
+  resolveWorldTransform,
+  type Camera,
+  type Node,
+  type Viewport,
+} from "@fourjs/scene";
+import {
+  Renderable,
+  type RenderableOptions,
+  type RenderItem,
+} from "@fourjs/render";
 import {
   layoutPlainText,
   type GlyphAtlas,
@@ -170,6 +181,8 @@ export interface TextOptions
       | "features"
       | "wrapWidth"
     > {
+  /** Keep the text plane aligned to each camera. Use ScreenCamera for screen labels. */
+  space?: "world" | "billboard";
   /** Initial {@link Text.text}; defaults to `""`, which draws nothing. */
   text?: string;
   /**
@@ -293,6 +306,11 @@ export class Text<M extends UnlitMaterial | SdfTextMaterial = UnlitMaterial>
   extends Renderable<M>
   implements Disposable
 {
+  /** A billboard preserves authored translation and scale per view. */
+  readonly space: "world" | "billboard";
+  /** Shared with input picking. Only billboard labels need a view. */
+  readonly worldMatrixForView?: (viewer: Node, model: Matrix4) => Matrix4;
+
   #shaping: Pick<
     TextLayoutOptions,
     | "shaper"
@@ -349,6 +367,36 @@ export class Text<M extends UnlitMaterial | SdfTextMaterial = UnlitMaterial>
       ...options,
       castShadow: options.castShadow ?? DEFAULT_CAST_SHADOW,
     });
+    this.space = options.space ?? "world";
+    if (this.space !== "world" && this.space !== "billboard")
+      throw new RangeError("Unknown text space.");
+    if (this.space === "billboard") {
+      this.frustumCulled = false;
+      const views = new WeakMap<Node, Matrix4>();
+      const scale = new Vector3();
+      const orient = (viewer: Node, model: Matrix4) => {
+        let out = views.get(viewer);
+        if (!out) {
+          out = new Matrix4();
+          views.set(viewer, out);
+        }
+        const camera = viewer as Node &
+          Partial<Pick<Camera, "getViewWorldMatrix">>;
+        if (camera.getViewWorldMatrix) camera.getViewWorldMatrix(out);
+        else out.copy(resolveWorldTransform(viewer));
+        return out.scale(scale.setFromMatrixScale(model)).copyPosition(model);
+      };
+      this.worldMatrixForView = orient;
+      Object.assign(quads, {
+        itemForView(item: RenderItem, view: Viewport) {
+          return {
+            ...item,
+            sourceWorldMatrix: item.worldMatrix,
+            worldMatrix: orient(view.camera, item.worldMatrix),
+          };
+        },
+      });
+    }
     this.#quads = quads;
     this.#shaping = {
       shaper: options.shaper,

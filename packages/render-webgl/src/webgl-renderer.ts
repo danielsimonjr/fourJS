@@ -289,6 +289,9 @@ export interface WebglContextAttributes {
   alpha?: boolean;
   /** Multisampling; driven by `RendererOptions.antialias` (§45). */
   antialias?: boolean;
+  /** Adapter preference when supported by the backend. */
+  powerPreference?: "low-power" | "high-performance";
+
   /** A depth buffer — required, since every view clears and tests depth (§61). */
   depth?: boolean;
   /**
@@ -2435,7 +2438,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         if (stencilAttached) {
           mask |= GL.STENCIL_BUFFER_BIT;
         }
-        gl.clearDepth(reversed ? 0 : 1);
+        gl.clearDepth(view.clearDepth ?? (reversed ? 0 : 1));
         gl.clear(mask);
 
         const camera = view.camera;
@@ -3896,7 +3899,8 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     this.#reverseRequested = options?.reversedDepthBuffer === true;
     this.#stencil = options?.stencil ?? false;
     const raw = canvas.getContext("webgl2", {
-      alpha: true,
+      alpha: options?.alpha ?? true,
+      powerPreference: options?.powerPreference,
       antialias: options?.antialias ?? false,
       depth: true,
       stencil: this.#stencil,

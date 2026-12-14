@@ -14,7 +14,7 @@ Implements §37 and §102 of [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.
 
 - Adapters own monotonic, never-reused body ids (Rapier handles are unordered doubles) — the §33 checksum order; snapshot envelopes `F4R2`/`F4R3` carry the id registry.
 - Rapier 0.20.0 exposes no joint reaction getters → `reportsJointReactions` is false and breakable joints are refused; motor `maxTorque`/`maxForce` acts as a force-based gain, not §28's hard cap.
-- `collisionstay` is adapter-derived from a touching-pair map (Rapier reports only start/stop); restitution combine is forced to Max per Appendix A; §32 sleep thresholds are unmapped (only `enabled`).
+- `collisionstay` is adapter-derived from a touching-pair map (Rapier reports only start/stop); restitution combine is forced to Max per Appendix A; custom §32 sleep thresholds use fixed-step timers, while defaults retain native island sleeping.
 
 Unit tests are colocated in `tests/` per §92.
 

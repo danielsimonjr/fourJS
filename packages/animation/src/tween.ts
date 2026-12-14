@@ -139,7 +139,7 @@ export interface TweenProperties {
 export type TweenState = "idle" | "running" | "paused" | "finished" | "stopped";
 
 /** One animated property, resolved and captured at {@link Tween.play}. */
-interface TweenEntry {
+export interface TweenEntry {
   /** Resolved property reference (§16). */
   readonly binding: PropertyBinding;
   /** `binding.adapter`, hoisted out of the hot path. */
@@ -153,9 +153,11 @@ interface TweenEntry {
    * finished tween has surrendered its registry slot yet can still be scrubbed
    * (§16), which is what a `Timeline` needs from it.
    */
-  readonly claim: PropertyClaim;
+  claim: PropertyClaim;
+  /** Local timeline interval for this channel. Standalone tweens have none. */
+  active?: () => boolean;
   /** Start value, captured at play (or supplied by {@link Tween.from}). */
-  readonly start: unknown;
+  start: unknown;
   /** End value, cloned so the caller may reuse or mutate what it passed in. */
   readonly end: unknown;
   /** `out` storage for in-place adapters; ignored by the primitive adapters. */
@@ -164,6 +166,23 @@ interface TweenEntry {
   readonly isTransform: boolean;
   /** Whether a write here bypasses a plan-D3 change hook and must re-fire it. */
   readonly notifyChange: boolean;
+}
+
+/** Internal to the animation package, omitted from the public barrel. */
+export const playSequence = Symbol("playSequence");
+
+type Schedule = (
+  entries: TweenEntry[],
+  delay: number,
+  from: ReadonlyMap<string, unknown>,
+  sampleAt: (entry: TweenEntry, time: number) => unknown,
+) => void;
+
+/** Exact endpoint assignments are important even for a channel handoff. */
+function sample(entry: TweenEntry, eased: number): unknown {
+  if (eased === 0) return entry.start;
+  if (eased === 1) return entry.end;
+  return entry.adapter.lerp(entry.start, entry.end, eased, entry.scratch);
 }
 
 /**
@@ -681,6 +700,11 @@ export class Tween {
    * value type has no adapter.
    */
   play(): this {
+    return this[playSequence]();
+  }
+
+  /** Internal hook for Timeline to own the claims of its direct children. */
+  [playSequence](schedule?: Schedule): this {
     if (this.#state !== "idle") {
       return this;
     }
@@ -717,7 +741,7 @@ export class Tween {
       const isTransform =
         node !== undefined && isTransformOwner(node, binding.owner);
       hasTransformEntries = hasTransformEntries || isTransform;
-      entries.push({
+      const entry: TweenEntry = {
         binding,
         adapter,
         path,
@@ -727,15 +751,20 @@ export class Tween {
         scratch: adapter.clone(startSource),
         isTransform,
         notifyChange: !adapter.mutatesInPlace,
-      });
+      };
+      entries.push(entry);
     }
 
     this.#entries = entries;
     this.#hasTransformEntries = hasTransformEntries;
     this.#authorityNode = hasTransformEntries ? node : undefined;
-    this.#claimProperties();
+    if (schedule)
+      schedule(entries, this.#delay, this.#from, (entry, time) =>
+        sample(entry, this.#easing(this.#progressAt(time))),
+      );
+    else this.#claimProperties();
     this.#state = "running";
-    this.#apply();
+    if (!schedule) this.#apply();
     return this;
   }
 
@@ -963,22 +992,8 @@ export class Tween {
         if (!entry.claim.held || (entry.isTransform && !allowTransform)) {
           continue;
         }
-        // Exact endpoints: `values.ts` does not promise `lerp(a, b, 1) === b`,
-        // so the endpoints are assigned rather than interpolated.
-        let value: unknown;
-        if (eased === 0) {
-          value = entry.start;
-        } else if (eased === 1) {
-          value = entry.end;
-        } else {
-          value = entry.adapter.lerp(
-            entry.start,
-            entry.end,
-            eased,
-            entry.scratch,
-          );
-        }
-        entry.binding.set(value);
+        if (entry.active && !entry.active()) continue;
+        entry.binding.set(sample(entry, eased));
         if (entry.notifyChange) {
           // A primitive write is a direct field write and bypasses plan D3's
           // change hook; re-fire it so `Transform.version` still advances.

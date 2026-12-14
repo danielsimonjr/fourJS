@@ -216,6 +216,7 @@ export {
   SWEPT_CHARACTER_CONTROLLER_SERIALIZER,
   deserializeCollisionShape,
   serializeCollisionShape,
+  JointBodyReferences,
 } from "./serializers.js";
 export type {
   BlendWeights,
@@ -369,3 +370,8 @@ export {
   liveSolverHandleCount,
   liveSolverJointCount,
 } from "./resource-memory.js";
+export {
+  DistanceJoint,
+  GearJoint,
+  type ProjectedJoint,
+} from "./projected-joints.js";

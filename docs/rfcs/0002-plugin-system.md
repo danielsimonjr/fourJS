@@ -105,7 +105,7 @@ A plugin gets exact types (`context.require(RENDERER_REGISTRY)` is a `RendererRe
 
 ### 3. The eleven §81 extension points, against what exists today
 
-This table is the substance of the RFC; the interface above is bookkeeping around it.
+The table below records the original proposal. See the [current extension points](../conformance/76-assets.md#81-plugin-system) for the shipped registries, including the dedicated diagnostics provider capability.
 
 | §81 extension point        | Capability in the MVP host                              | State                                                                                                                                                                                                                       |
 | -------------------------- | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -1,0 +1,160 @@
+import type { Node } from "@fourjs/scene";
+import {
+  SceneInputEvent,
+  buildPropagationPath,
+  dispatchThreePhase,
+} from "./propagation.js";
+
+/** Host data copied into §72 events. Wheel deltas retain the source's deltaMode. */
+export interface GestureSamples {
+  wheel: { deltaX: number; deltaY: number; deltaMode: number };
+  dblclick: { button: number };
+  gamepad: {
+    index: number;
+    axes: readonly number[];
+    buttons: readonly number[];
+  };
+  pinch: { scale: number };
+  rotate: { radians: number };
+}
+
+/** A scene event for a host-selected target or a two-contact gesture. */
+export class SceneGestureEvent<
+  K extends keyof GestureSamples,
+> extends SceneInputEvent {
+  constructor(
+    target: Node,
+    readonly type: K,
+    readonly sample: GestureSamples[K],
+  ) {
+    super(target);
+  }
+}
+
+declare module "@fourjs/scene" {
+  interface NodeEventMap {
+    wheel: SceneGestureEvent<"wheel">;
+    "capture:wheel": SceneGestureEvent<"wheel">;
+    dblclick: SceneGestureEvent<"dblclick">;
+    "capture:dblclick": SceneGestureEvent<"dblclick">;
+    gamepad: SceneGestureEvent<"gamepad">;
+    "capture:gamepad": SceneGestureEvent<"gamepad">;
+    pinch: SceneGestureEvent<"pinch">;
+    "capture:pinch": SceneGestureEvent<"pinch">;
+    rotate: SceneGestureEvent<"rotate">;
+    "capture:rotate": SceneGestureEvent<"rotate">;
+  }
+}
+
+/** Route an already targeted DOM wheel, e.g. from a host pick. */
+export function routeWheel(
+  target: Node,
+  { deltaX, deltaY, deltaMode }: GestureSamples["wheel"],
+): void {
+  dispatchThreePhase(
+    new SceneGestureEvent(target, "wheel", { deltaX, deltaY, deltaMode }),
+    buildPropagationPath(target),
+    "wheel",
+    "capture:wheel",
+  );
+}
+
+/** Forward the platform's double-click recognition, retaining its accessibility timing. */
+export function routeDoubleClick(
+  target: Node,
+  { button }: GestureSamples["dblclick"],
+): void {
+  dispatchThreePhase(
+    new SceneGestureEvent(target, "dblclick", { button }),
+    buildPropagationPath(target),
+    "dblclick",
+    "capture:dblclick",
+  );
+}
+
+/** Pass one sample from navigator.getGamepads() or a recorded input to the focused node. */
+export function routeGamepad(
+  target: Node,
+  pad: {
+    readonly index: number;
+    readonly axes: readonly number[];
+    readonly buttons: readonly { readonly value: number }[];
+  },
+): void {
+  dispatchThreePhase(
+    new SceneGestureEvent(target, "gamepad", {
+      index: pad.index,
+      axes: [...pad.axes],
+      buttons: pad.buttons.map((button) => button.value),
+    }),
+    buildPropagationPath(target),
+    "gamepad",
+    "capture:gamepad",
+  );
+}
+
+/**
+ * Listen on a common ancestor for two contacts. Relative scale and signed angle
+ * are measured since the previous move. Pass the viewport aspect ratio to
+ * convert NDC to isotropic distances. Refresh the binding when it changes.
+ * Capture pointers through PointerInput to continue outside the node.
+ */
+export function bindGestures(target: Node, aspect = 1): () => void {
+  if (!Number.isFinite(aspect) || aspect <= 0)
+    throw new RangeError("Gesture aspect must be positive and finite");
+  const points = new Map<number, { x: number; y: number }>();
+  function vector() {
+    if (points.size !== 2) return;
+    const [a, b] = points.values();
+    return { x: b.x - a.x, y: b.y - a.y };
+  }
+  const off = [
+    target.on("pointerdown", (e) => {
+      points.set(e.pointerId, { x: e.ndcX * aspect, y: e.ndcY });
+    }),
+    target.on("pointerup", (e) => {
+      points.delete(e.pointerId);
+    }),
+    target.on("pointercancel", (e) => {
+      points.delete(e.pointerId);
+    }),
+    target.on("pointerleave", (e) => {
+      points.delete(e.pointerId);
+    }),
+    target.on("pointermove", (e) => {
+      const point = points.get(e.pointerId);
+      if (!point) return;
+      const before = vector();
+      point.x = e.ndcX * aspect;
+      point.y = e.ndcY;
+      const after = vector();
+      if (!before || !after) return;
+      const a = Math.hypot(before.x, before.y),
+        b = Math.hypot(after.x, after.y);
+      if (!a || !b) return;
+      const path = buildPropagationPath(target);
+      const radians = Math.atan2(
+        before.x * after.y - before.y * after.x,
+        before.x * after.x + before.y * after.y,
+      );
+      if (a !== b)
+        dispatchThreePhase(
+          new SceneGestureEvent(target, "pinch", { scale: b / a }),
+          path,
+          "pinch",
+          "capture:pinch",
+        );
+      if (radians !== 0)
+        dispatchThreePhase(
+          new SceneGestureEvent(target, "rotate", { radians }),
+          path,
+          "rotate",
+          "capture:rotate",
+        );
+    }),
+  ];
+  return () => {
+    for (const remove of off) remove();
+    points.clear();
+  };
+}

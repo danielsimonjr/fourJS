@@ -55,7 +55,7 @@ export type {
   SurfaceObserver,
   SurfaceResize,
 } from "./application.js";
-export { Application } from "./application.js";
+export { Application, registerPhysicsWorld } from "./application.js";
 export { readLiveResourceCounts } from "./live-resource-counts.js";
 
 // §81's capability tokens (RFC 0002, A-3). Declared by their owning packages

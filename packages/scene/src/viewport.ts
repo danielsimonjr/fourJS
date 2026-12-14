@@ -34,20 +34,8 @@ import type { LayerMask } from "./layers.js";
  *
  * ## Deferred §48 fields
  *
- * §48's full interface additionally declares `clearDepth`, `layerMask`,
- * `renderTarget`, and `postProcessing`. `layerMask` landed with §46's layer
- * registry (R-38, 2026-08-08) and is documented below; of the rest:
- *
- * - `renderTarget?: RenderTarget` — off-screen targets are §63/§65 work
- *   (offscreen textures, mirrors, portals, 3D previews inside 2D UI); the MVP
- *   renders to the canvas only.
- * - `postProcessing?: RenderPipeline` — the §63 render graph.
- * - `clearDepth?: number` — meaningful once depth clearing is configurable per
- *   view; the MVP clears depth to 1 for every view.
- *
- * They are added to this interface, with the same names, by the packets that
- * implement them. Adding an optional property to an interface is
- * backwards-compatible, so nothing here has to be re-shaped for that.
+ * Use the render graph to route a viewport to a render target or a chain
+ * of effects. The scene layer does not import renderer resources.
  */
 export interface Viewport {
   /**
@@ -101,6 +89,9 @@ export interface Viewport {
    * when that type arrives, so widening the field then is source-compatible.
    */
   clearColor?: [number, number, number, number];
+
+  /** Depth buffer value clamped to [0,1]. Defaults to the far plane, including reversed depth. */
+  clearDepth?: number;
 
   /**
    * Which §46 layers this view draws, narrowing (or replacing) its camera's own

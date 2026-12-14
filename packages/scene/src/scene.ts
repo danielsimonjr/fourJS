@@ -22,11 +22,8 @@
  *   says the engine-internal answer is the second). It is deferred rather than
  *   guessed; nothing in Phase 1 needs it.
  *
- * The searches are linear walks with early exit. §46's word "indexed" describes
- * the intended end state, not this packet: an id/name/tag index has to be kept
- * live across every `add`/`remove`/`tags.add`, and the last of those is not
- * observable through a plain `Set`. Building the index before anything measures
- * it would be speculative; the walk is correct and allocation-free today.
+ * Live searches walk with early exit. Use SceneIndex for repeated §46
+ * queries over a snapshot and rebuild it after structural or metadata edits.
  *
  * ## Selector syntax
  *

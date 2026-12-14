@@ -317,12 +317,12 @@ export const JOINT_TYPES = [
  * | `rope`            | ships, both dimensions                              |
  * | `spring`          | ships, both dimensions                              |
  * | `spherical`/ball  | ships, **`"3d"` only** — a plane has no ball joint  |
- * | `distance`        | **staged** (plan P6-1)                              |
- * | `gear`            | **staged** (plan P6-1)                              |
+ * | `distance`        | projected through PhysicsWorld                              |
+ * | `gear`            | projected through PhysicsWorld                              |
  * | `motorized`       | not a type here — see below                         |
  *
- * `distance` and `gear` are staged because no solver this repository ships can
- * honour them: Rapier 0.19.3 has no rigid distance joint (its rope caps a
+ * `distance` and `gear` use `PhysicsWorld.addProjectedJoint` instead of native
+ * descriptors. Rapier 0.19.3 has no rigid distance joint (its rope caps a
  * *maximum* distance only, and emulating a rigid one with a very stiff spring
  * would misrepresent §28) and no gear joint at all. They are absent from the
  * union rather than present-and-rejected, so `{ type: "distance", … }` is a

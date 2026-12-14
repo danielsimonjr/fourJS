@@ -548,6 +548,10 @@ function writeProjection(
     element.disabled = false;
   }
 
+  const expanded = widget.accessibility?.expanded;
+  if (expanded === undefined) element.removeAttribute("aria-expanded");
+  else element.setAttribute("aria-expanded", String(expanded));
+
   const checked = widget.checked;
   if (checked !== null) {
     element.setAttribute("aria-checked", checked ? "true" : "false");

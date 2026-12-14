@@ -1254,7 +1254,11 @@ export class WebgpuRenderer implements Renderer {
       );
     }
 
-    const adapter = await gpu.requestAdapter();
+    const adapter = await gpu.requestAdapter(
+      options?.powerPreference
+        ? { powerPreference: options.powerPreference }
+        : undefined,
+    );
     if (adapter === null) {
       throw new FourError(
         "RENDERER_INITIALIZATION_FAILED",
@@ -1328,7 +1332,7 @@ export class WebgpuRenderer implements Renderer {
         : {}),
       // Straight alpha, so a canvas composites with the page exactly as the
       // WebGL backend's `alpha: true` drawing buffer does (§60a).
-      alphaMode: "premultiplied",
+      alphaMode: options?.alpha === false ? "opaque" : "premultiplied",
     });
 
     const bindGroupLayout = createDrawBindGroupLayout(device, true);
@@ -1903,7 +1907,20 @@ export class WebgpuRenderer implements Renderer {
         height: rect.height,
       };
       let itemScissorActive = false;
-      pass.setViewport(rect.x, top, rect.width, rect.height, 0, 1);
+      // The clear primitive always writes far depth. Collapse its depth range
+      // for an explicit §48 clear, then restore it before drawing scene items.
+      const clearDepth =
+        view.clearDepth === undefined
+          ? undefined
+          : Math.min(1, Math.max(0, view.clearDepth || 0));
+      pass.setViewport(
+        rect.x,
+        top,
+        rect.width,
+        rect.height,
+        clearDepth ?? 0,
+        clearDepth ?? 1,
+      );
       pass.setScissorRect(rect.x, top, rect.width, rect.height);
 
       const camera = view.camera;
@@ -1991,6 +2008,9 @@ export class WebgpuRenderer implements Renderer {
         );
         block += 1;
       }
+
+      if (clearDepth !== undefined)
+        pass.setViewport(rect.x, top, rect.width, rect.height, 0, 1);
 
       if (screen && image) {
         this.#screenBackground ??= new WgpuCubeBackground(

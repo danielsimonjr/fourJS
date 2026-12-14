@@ -290,6 +290,19 @@ describe("installAccessibilityMirror (§75)", () => {
     expect(node?.getAttribute("aria-label")).toBe("Settings");
   });
 
+  it("updates disclosure state and removes it when the control stops disclosing", () => {
+    const button = new Button({
+      accessibility: { role: "button", label: "Options", expanded: false },
+    });
+    const { document } = install(button);
+    const element = projected(document, button);
+    expect(element?.getAttribute("aria-expanded")).toBe("false");
+    button.accessibility = { ...button.accessibility, expanded: true };
+    expect(element?.getAttribute("aria-expanded")).toBe("true");
+    button.accessibility = { role: "button", label: "Options" };
+    expect(element?.getAttribute("aria-expanded")).toBeNull();
+  });
+
   it("writes aria-description from the accessibility record", () => {
     const button = new Button({
       accessibility: {

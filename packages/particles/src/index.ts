@@ -28,6 +28,7 @@ export {
   TURBULENCE_DIFFERENCE_CELLS,
   dragField,
   radialField,
+  springField,
   turbulenceField,
   uniformGravityField,
   volumeField,

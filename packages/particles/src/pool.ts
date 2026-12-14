@@ -135,6 +135,21 @@ export class ParticlePool {
   readonly colors: Float32Array;
 
   /** Live particle count; the live slots are `[0, aliveCount)`. */
+  readonly #custom = new Map<string, Float32Array>();
+
+  /** Obtain a named per-particle scalar by reference. The first request
+   * creates zeroed storage for every slot. Channels follow dense swaps
+   * automatically and are CPU data, independent of the GPU instance ABI. */
+  channel(name: string): Float32Array {
+    if (!name.trim())
+      throw new RangeError("Particle channel name must be nonempty.");
+    const existing = this.#custom.get(name);
+    if (existing) return existing;
+    const values = new Float32Array(this.capacity);
+    this.#custom.set(name, values);
+    return values;
+  }
+
   #aliveCount = 0;
 
   /**
@@ -403,6 +418,7 @@ export class ParticlePool {
 
   /** Zeroes every channel of `index`. Used by {@link ParticlePool.spawn}. */
   #zero(index: number): void {
+    for (const values of this.#custom.values()) values[index] = 0;
     const vectorBase = index * VECTOR_STRIDE;
     this.positions[vectorBase] = 0;
     this.positions[vectorBase + 1] = 0;
@@ -423,6 +439,7 @@ export class ParticlePool {
 
   /** Copies every channel of slot `from` over slot `to`. */
   #copySlot(from: number, to: number): void {
+    for (const values of this.#custom.values()) values[to] = values[from];
     const fromVector = from * VECTOR_STRIDE;
     const toVector = to * VECTOR_STRIDE;
     this.positions[toVector] = this.positions[fromVector];

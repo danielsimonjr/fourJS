@@ -10,6 +10,8 @@ import type {
 } from "../src/index.js";
 import {
   Collider,
+  DistanceJoint,
+  GearJoint,
   FixedJoint,
   HingeJoint,
   NO_TUNING_CAPABILITIES,
@@ -1181,3 +1183,51 @@ describe("joint poses and the §42 authority are untouched", () => {
 function vector(v: Vector3): [number, number, number] {
   return [v.x, v.y, v.z];
 }
+
+describe("engine-side §28 projections", () => {
+  it("separates coincident bodies, preserves midpoint and responds to extension", async () => {
+    const { bodyA, bodyB, nodeA, nodeB, world } = await jointWorld();
+    try {
+      expect(
+        () => new DistanceJoint({ bodyA, bodyB: bodyA, length: 1 }),
+      ).toThrow();
+      expect(() => new DistanceJoint({ bodyA, bodyB, length: NaN })).toThrow();
+      const joint = world.addProjectedJoint(
+        new DistanceJoint({ bodyA, bodyB, length: 2 }),
+      );
+      expect(() => world.addProjectedJoint(joint)).toThrow();
+      world.step(1 / 60);
+      expect(nodeA.transform.position.x).toBeCloseTo(-1);
+      expect(nodeB.transform.position.x).toBeCloseTo(1);
+      world.teleport(nodeB, new Vector3(5, 0, 0));
+      world.step(1 / 60);
+      expect(
+        nodeA.transform.position.distanceTo(nodeB.transform.position),
+      ).toBeCloseTo(2);
+      world.removeBody(nodeB);
+      expect(world.removeProjectedJoint(joint)).toBe(false);
+    } finally {
+      world.dispose();
+    }
+  });
+  it("weights a signed ratio by shaft moments and supports explicit detachment", async () => {
+    const { bodyA, bodyB, nodeA, world } = await jointWorld();
+    try {
+      expect(() => new GearJoint({ bodyA, bodyB, ratio: 0 })).toThrow();
+      expect(
+        () => new GearJoint({ bodyA, bodyB, ratio: 2, inertiaB: -1 }),
+      ).toThrow();
+      const joint = world.addProjectedJoint(
+        new GearJoint({ bodyA, bodyB, ratio: -2, inertiaA: 4 }),
+      );
+      world.step(1 / 60);
+      world.setAngularVelocity(nodeA, new Vector3(0, 0, 2));
+      world.step(1 / 60);
+      expect(bodyA.angularVelocity.z).toBeCloseTo(1);
+      expect(bodyB.angularVelocity.z).toBeCloseTo(2);
+      expect(world.removeProjectedJoint(joint)).toBe(true);
+    } finally {
+      world.dispose();
+    }
+  });
+});

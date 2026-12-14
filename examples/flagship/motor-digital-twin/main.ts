@@ -30,13 +30,13 @@
  * | pause and replay | `app.pause()`, an exact single step, and a §34 `ReplayRecorder`/`ReplayPlayer` audit that seeks into the recorded run and verifies it bit-for-bit |
  * | force and torque vector overlays | the §113 debug overlay: body origins and velocities from `@fourjs/diagnostics`' own streams, plus a torque arc and a mount-reaction arrow this page draws (see "Whose numbers the overlay draws") |
  *
- * Three things §119 does not list are here because the task of a twin is not
+ * Four things §119 does not list are here because the task of a twin is not
  * finished without them, and each is a **first** for this repository's examples:
  *
  * - **§84 runtime statistics.** The first example to pass `stats: true` and read
  *   `app.stats` — draw calls, triangles, CPU frame time, resource bytes, and
- *   §32's awake-body count, which the application fills itself because §45 has
- *   no `app.physics` yet (gap `A-6`).
+ *   §32's awake-body count, which this example fills from its
+ *   independently managed physics world.
  * - **§40 unit display.** The first example to use `@fourjs/core`'s conversion
  *   helpers. The engine stays in radians and seconds; the *readouts* are in
  *   degrees, millimetres and milliseconds, converted once at the edge.
@@ -51,34 +51,16 @@
  *   said so is deleted, and {@link UI_UNIT_PIXELS} records why the swap needed
  *   no layout number re-tuned.
  *
- * ## What §119 asks for that the engine cannot do yet (staged, honestly)
+ * ## Implementation choices
  *
- * Compose what §119 lists; stage what it cannot. Each row cites the row of
- * `docs/GAP ANALYSIS v1.md` that owns it.
- *
- * - **Waveform charts are lines, not shapes** (`R-24`, blocker; `R-23`). There
- *   is no `Path` model and no 2D shape node, so a chart cannot be stroked,
- *   dashed, filled or given a line width. What ships is the workaround the
- *   analysis names: a `"lines"` `BufferGeometry` whose vertex colours carry the
- *   trace identity, so all four traces are **one draw call** — but they are
- *   one-pixel, un-antialiased polylines, with no axis, tick or grid primitive
- *   behind them (the frames below are quads). When `R-23`/`R-24` land this is
- *   the file that should stop hand-writing `Float32Array`s.
- * - **No glTF motor model** (`S-7`, `A-18`). §76's manager ships JSON, text,
- *   binary and image loaders; glTF needs the §55 texture tier plus non-unlit
- *   materials. So the machine is built from §53 primitives in this file, which
- *   also means the geometry keys the §79 catalog publishes are honest names
- *   rather than asset URLs.
- * - **Whose numbers the overlay draws.** §113's body origins and velocities come
- *   from `@fourjs/diagnostics` reading the solver (`R-35`, shipped). The **torque
- *   arc and the mount-reaction arrow do not**: no `PhysicsSolverAdapter` here
- *   reports joint reactions — both Rapier adapters declare
- *   `reportsJointReactions: false`, and `PhysicsWorld` exposes no reaction
- *   accessor at all — so those two glyphs are drawn from *this file's* model of
- *   the machine (motor gain × velocity error; mount stiffness × deflection).
- *   They are labelled as the twin's estimate, not as a measurement, because an
- *   overlay that quietly drew an application's own guess as if the solver had
- *   said it would be the worst kind of instrument.
+ * - The four waveform traces share one line geometry and draw call. Per-vertex
+ *   colors distinguish the traces. Path and chart APIs are available for
+ *   dashboards that need stroke styling or axes.
+ * - The procedural model uses local geometry keys. No external glTF is needed.
+ * - Body origins and velocities come from the solver. The Rapier adapter
+ *   does not report joint reactions. The torque arc uses motor gain times
+ *   velocity error. The mount arrow uses stiffness times deflection. Both
+ *   are estimates from this model, as labeled in the overlay.
  * - **No thermal domain, and there should not be one.** §5 says fourJS is not a
  *   CAD/FEM kernel. The temperature here is application state integrated on the
  *   engine's fixed step — which is precisely the seam a twin needs, and is why
@@ -555,10 +537,9 @@ const GROUP_PAD = 0x0004;
  * §79 states that "assets are referenced by logical key, resolved through a
  * manifest that maps each key to a URL and content hash (§76)", and A-16 landed
  * the seam for it: a `Renderable` saves *a key, not a copy*, and the application
- * resolves it on the way back in. §76's content hashing is staged (`A-18`), so
- * there is no manifest to resolve against yet — but the seam is real, and a
- * catalog built from a plain `Map` satisfies it exactly as a manifest-backed one
- * would. That is why these two maps exist rather than a scattering of inline
+ * resolves it on the way back in. This example uses a local
+ * catalog because the motor is procedural. External assets can instead use
+ * the §76 manifest and content hashes. The maps below replace scattered
  * `new LitMaterial(...)` calls: they are the twin's resource table, and
  * {@link runSaveLoadAudit} hands them straight to `registerSceneNodeTypes`.
  */

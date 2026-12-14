@@ -235,6 +235,7 @@ import {
   MorphWeights,
   NODE_SPACE_SERIALIZER,
   NodeSpace,
+  ObliqueCamera,
   OrthographicCamera,
   PerspectiveCamera,
   PointLight,
@@ -1059,6 +1060,8 @@ function accessibilityJson(
   if (accessibility.description !== undefined) {
     payload.description = accessibility.description;
   }
+  if (accessibility.expanded !== undefined)
+    payload.expanded = accessibility.expanded;
   if (accessibility.tabIndex !== undefined) {
     payload.tabIndex = accessibility.tabIndex;
   }
@@ -1077,6 +1080,8 @@ function readAccessibility(
   if (label !== undefined) accessibility.label = label;
   const description = readString(source.description);
   if (description !== undefined) accessibility.description = description;
+  if (typeof source.expanded === "boolean")
+    accessibility.expanded = source.expanded;
   const tabIndex = readNumber(source.tabIndex);
   if (tabIndex !== undefined) accessibility.tabIndex = tabIndex;
   return accessibility;
@@ -1784,7 +1789,10 @@ export function registerRenderSerializers(
         if (constructor === PerspectiveCamera) {
           return PERSPECTIVE_CAMERA_NODE_TYPE;
         }
-        if (constructor === OrthographicCamera) {
+        if (
+          constructor === OrthographicCamera ||
+          constructor === ObliqueCamera
+        ) {
           return ORTHOGRAPHIC_CAMERA_NODE_TYPE;
         }
         if (constructor === ScreenCamera) {
@@ -1963,9 +1971,15 @@ export function registerRenderSerializers(
             far: camera.far === Infinity ? "infinity" : camera.far,
           };
         }
-        if (constructor === OrthographicCamera) {
+        if (
+          constructor === OrthographicCamera ||
+          constructor === ObliqueCamera
+        ) {
           const camera = node as OrthographicCamera;
           return {
+            ...(camera instanceof ObliqueCamera
+              ? { shearX: camera.shearX, shearY: camera.shearY }
+              : {}),
             ...(camera.ignoreViewScale ? { ignoreViewScale: true } : {}),
             ...(camera.view ? { view: { ...camera.view } } : {}),
             ...(camera.zoom === 1 ? {} : { zoom: camera.zoom }),
@@ -2314,17 +2328,20 @@ export function registerRenderSerializers(
           return restoreCameraView(camera, data.view);
         }
         if (document.type === ORTHOGRAPHIC_CAMERA_NODE_TYPE) {
-          const camera = new OrthographicCamera(
-            finiteOptions(data, [
-              "zoom",
-              "left",
-              "right",
-              "bottom",
-              "top",
-              "near",
-              "far",
-            ]),
-          );
+          const shear = finiteOptions(data, ["shearX", "shearY"]);
+          const options = finiteOptions(data, [
+            "zoom",
+            "left",
+            "right",
+            "bottom",
+            "top",
+            "near",
+            "far",
+          ]);
+          const camera =
+            shear.shearX !== undefined || shear.shearY !== undefined
+              ? new ObliqueCamera({ ...options, ...shear })
+              : new OrthographicCamera(options);
           camera.ignoreViewScale = data.ignoreViewScale === true;
           return restoreCameraView(camera, data.view);
         }
@@ -3765,6 +3782,7 @@ export function registerTextSerializers(
             policy,
           ),
           text: text.text,
+          ...(text.space === "billboard" ? { space: text.space } : {}),
           size: text.size,
           letterSpacing: text.letterSpacing,
           align: text.align,
@@ -3796,6 +3814,7 @@ export function registerTextSerializers(
         const size = readFinite(data.size);
         const align = readString(data.align);
         return new Text(atlas, material, {
+          space: data.space === "billboard" ? "billboard" : "world",
           ...finiteOptions(data, [
             "letterSpacing",
             "renderLayer",
@@ -3966,8 +3985,8 @@ export function registerSceneNodeTypes(
   // payload is empty by design — see `KINEMATIC_CONTROLLER_SERIALIZER`.
   components.register(KinematicController, KINEMATIC_CONTROLLER_SERIALIZER);
   // §44's camera rigs and §12's look-at constraint, added 2026-08-13 with the
-  // system that drives them. Their live `Node` targets are dropped on write and
-  // re-bound by the application — see the serializers in `@fourjs/motion`.
+  // system that drives them. Targets in the saved subtree are stored by ID
+  // and resolved after instantiation — see the serializers in `@fourjs/motion`.
   components.register(OrbitRig, ORBIT_RIG_SERIALIZER);
   components.register(FollowRig, FOLLOW_RIG_SERIALIZER);
   components.register(LookAtConstraint, LOOK_AT_CONSTRAINT_SERIALIZER);
