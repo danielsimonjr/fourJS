@@ -137,3 +137,7 @@ PhysJS's own test suite (92 functions tests, 26 core tests at 0.5.0) covers
 each mapped surface. The conformance run and benchmark in decisions 7-8 are
 this RFC's acceptance evidence. They are produced by the implementation
 packet, once the RFC is accepted.
+
+## Post-acceptance corrections (2026-12-14)
+
+The adapter and conformance evidence shipped. See `packages/physics-physjs/tests/` and `docs/benchmarks/physjs-vs-rapier.md`. Run `PHYSICS_SOLVER=physjs node benchmarks/physics-step.mjs` after building to measure the PhysJS 3D path.

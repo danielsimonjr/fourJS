@@ -138,7 +138,7 @@ export {
 export { Scene, type SceneMaterial } from "./scene.js";
 export { Transform } from "./transform.js";
 export type { Viewport } from "./viewport.js";
-export { createFullscreenViewport } from "./viewport.js";
+export { createFullscreenViewport, createStereoViewports } from "./viewport.js";
 export type { WorldTransformStats } from "./world-transforms.js";
 export {
   resolveWorldTransform,

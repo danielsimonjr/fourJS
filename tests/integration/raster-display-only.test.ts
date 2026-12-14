@@ -109,6 +109,10 @@ function walk(directory: string, out: string[]): void {
  * identifiers catch a cross-package one, whatever spelling the import takes.
  */
 const FORBIDDEN = [
+  /from\s+"[^"]*\/decoded-raster-source\.js"/,
+  /\bDecodedImageSource\b/,
+  /\bDecodedImagePixels\b/,
+  /\bDecodedImageSourceOptions\b/,
   /from\s+"[^"]*\/host-texture\.js"/,
   /\bImageBitmapTexture\b/,
   /\bVideoTexture\b/,

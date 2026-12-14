@@ -15,6 +15,7 @@
 
 import type { Frustum } from "@fourjs/math";
 import type { Camera } from "./camera.js";
+import type { StereoCamera } from "./stereo-camera.js";
 import type { LayerMask } from "./layers.js";
 
 /**
@@ -157,4 +158,24 @@ export function createFullscreenViewport(
     height: 1,
     normalized: true,
   };
+}
+
+/**
+ * Place the two persistent eyes of a stereo rig side by side (§48).
+ * Update the rig after changing the source camera or its full-surface aspect.
+ * Normalized rectangles follow surface resizes without rebuilding the pair.
+ * Supply a distinct prefix when rendering several rigs in one pass.
+ */
+export function createStereoViewports(
+  rig: StereoCamera,
+  prefix = "stereo",
+): [Viewport, Viewport] {
+  return [
+    { ...createFullscreenViewport(rig.left, prefix + "-left"), width: 0.5 },
+    {
+      ...createFullscreenViewport(rig.right, prefix + "-right"),
+      x: 0.5,
+      width: 0.5,
+    },
+  ];
 }
