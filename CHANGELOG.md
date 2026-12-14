@@ -20,7 +20,14 @@ specification; until then, entries are grouped by date under **Unreleased**.
   grapheme-aligned `TextSpan` ranges on `layoutText`, reuse of #1411a bidi and
   #1411b fallback, a no-spans prefix-stability oracle (three.js r187 has no
   span API), and a ui-demo budget that stays 69.4 kB. `Part of #1411`.
-  Implementation is a later PR.
+
+- 2026-12-14 (Part of #1411) `layoutText` accepts grapheme-aligned UTF-16 `TextSpan` ranges via `spans`.
+  Each can change size, font chain, baseline shift, spacing and recorded
+  `TextQuad.color`. Explicit-direction slices shape independently without
+  cross-span kerning or ligatures. `Wrappable.trailingSpacing` controls the
+  gap before the next item. The shared bitmap and shaping walk takes ui-demo
+  from 68,973 to 69,380 bytes gzip (+407 bytes within 69.4 kB). No r187
+  ledger change.
 
 ### 2026-12-09 — Roadmap and parity docs mark shipped follow-ups
 
@@ -419,6 +426,10 @@ zero-length unknown chunks, and opaque reserved payloads). Nine tests are left
   and setter, one output, `NoBlending` default), and that a fourJS override
   graph is not the plain-colour graph. Ledger delta 0 (815 of 819):
   `Line2NodeMaterial` is not a `three/tsl` key.
+
+### 2026-12-14 — Auxiliary shader exports (#1409)
+
+- Compare seven depth, blur and blend exports on both native backends and check the r187 noise, sample and kernel generators.
 
 ### 2026-12-04 — SSR and FXAA compared on the shared scene inputs (#1409e-5)
 

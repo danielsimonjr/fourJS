@@ -6,6 +6,32 @@
   "inventoryCredit": 526,
   "outsideBehavioralCredit": 289,
   "creditedLowerBound": 815,
+  "publicSurface": {
+    "bundles": {
+      "three": {
+        "names": 443,
+        "sha256": "52a93b0b4b6dba95e8eade6388b0a42e9d8fae86a0ad106afc19b9e286777951"
+      },
+      "three/webgpu": {
+        "names": 637,
+        "sha256": "f2f4ebd43781522dd0b83b041dfe18b6c0395e602b7aa552ec7e5ed3b3fe8dcd"
+      },
+      "three/tsl": {
+        "names": 819,
+        "sha256": "db681a4d3572fa8a126b5cba17b823ca2f50cde18f78ab9490a438eb57be8e15"
+      }
+    },
+    "distinctNames": 1332,
+    "outsideTsl": 513,
+    "comparedOutsideTsl": {
+      "CircleGeometry": "packages/geometry/tests/circle-sector.test.mjs",
+      "SphericalHarmonics3": "packages/math/tests/three-vector-arithmetic.test.ts",
+      "StereoCamera": "packages/scene/tests/camera-family-ledger.test.mjs",
+      "Vector2": "packages/math/tests/three-vector-arithmetic.test.ts",
+      "Vector3": "packages/math/tests/three-vector-arithmetic.test.ts",
+      "Vector4": "packages/math/tests/three-vector-arithmetic.test.ts"
+    }
+  },
   "ledgerSources": [
     "docs/R187-PARITY-STATUS.md",
     "docs/R187-TSL-ENTRYPOINT.md"

@@ -9,10 +9,7 @@ export function graphemeClusterBounds(
   text: string,
 ): ReadonlyArray<{ readonly start: number; readonly end: number }> {
   if (typeof Intl === "undefined" || typeof Intl.Segmenter !== "function") {
-    throw new FourError(
-      "NOT_IMPLEMENTED",
-      'Grapheme clustering requires Intl.Segmenter({ granularity: "grapheme" }) (Bun ≥ 1.4.2, Node ≥ 20, Chromium).',
-    );
+    throw new FourError("NOT_IMPLEMENTED", "Requires Intl.Segmenter");
   }
   const segmenter = new Intl.Segmenter("und", { granularity: "grapheme" });
   return Object.freeze(

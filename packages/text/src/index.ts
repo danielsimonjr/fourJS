@@ -68,6 +68,7 @@ export type {
   TextLayout,
   TextLayoutOptions,
   TextQuad,
+  TextSpan,
 } from "./text-layout.js";
 export {
   canBreakAfter,

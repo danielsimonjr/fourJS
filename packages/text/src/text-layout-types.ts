@@ -10,8 +10,48 @@ import type {
   ShapingDirection,
 } from "./shaping-types.js";
 
+/** One styled UTF-16 range over `layoutText`'s `text`. */
+export interface TextSpan {
+  /** Inclusive UTF-16 index. Must be a grapheme-cluster boundary. */
+  readonly start: number;
+  /** Exclusive UTF-16 index. Must be a grapheme-cluster boundary. */
+  readonly end: number;
+  /** World units per line for glyphs in this span; inherits `TextLayoutOptions.size`. */
+  readonly size?: number;
+  /** Extra world units inserted after each glyph of this span (before the next glyph on the line). */
+  readonly letterSpacing?: number;
+  /**
+   * World-unit offset added to this span's quad y. Positive is +Y (up, §7a).
+   * Does not change line pitch or `TextLayout.height`.
+   */
+  readonly baselineShift?: number;
+  /** Overrides `TextLayoutOptions.fontId` for shaping this slice. Requires a shaper. */
+  readonly fontId?: string;
+  /**
+   * Overrides `TextLayoutOptions.fontIds` for this slice.
+   * When set, `fontIds[0]` must equal this span's effective `fontId`
+   * (`resolveShapeFontIds`). Requires a shaper.
+   */
+  readonly fontIds?: readonly string[];
+  /**
+   * Recorded on each non-blank quad as `TextQuad.color`.
+   * Linear RGBA in 0…1. Layout does not tint atlas texels.
+   */
+  readonly color?: readonly [number, number, number, number];
+}
+
+/** Font slice passed through the span-cut channel. Not a public layout field. */
+export interface SpanCut {
+  readonly start: number;
+  readonly end: number;
+  readonly fontId?: string;
+  readonly fontIds?: readonly string[];
+}
+
 /** One glyph's rectangle: where it goes, and what it samples. */
 export interface TextQuad {
+  /** Linear RGBA metadata supplied by the owning span. */
+  readonly color?: TextSpan["color"];
   /** UTF-16 source index, present only when shaping was requested. */
   readonly cluster?: number;
   /** Left edge in world units. */
@@ -49,6 +89,8 @@ export type ParagraphBidiShape = (
 
 /** Arguments of {@link layoutText}. */
 export interface TextLayoutOptions {
+  /** Non-overlapping, grapheme-aligned UTF-16 ranges. Explicit direction shapes each slice independently, without cross-span kerning or ligatures. Automatic bidi keeps metric-only spans in one paragraph. */
+  spans?: readonly TextSpan[] | undefined;
   shaper?: ShapingEngine;
   fontId?: string;
   /** Primary-first shaping fallback chain; `fontIds[0]` must match `fontId`. */
@@ -104,7 +146,7 @@ export interface TextLayout {
    */
   readonly width: number;
   /**
-   * Total height in world units — `lineCount · size`.
+   * Total height in world units — sum of the largest size on each line (default size on empty lines). Baseline shifts do not affect height.
    */
   readonly height: number;
   /**

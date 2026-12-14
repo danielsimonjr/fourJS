@@ -3,11 +3,23 @@
  * any public ShapingEngine works from `@fourjs/text` with no extra import.
  */
 
-import type { ShapeQuery, ShapingDirection } from "./shaping-types.js";
+import type {
+  ShapeQuery,
+  ShapingDirection,
+  ShapedGlyph,
+  ShapedRun,
+} from "./shaping-types.js";
 import type { GlyphAtlas, GlyphAtlasEntry } from "./glyph-atlas.js";
-import type { TextLayout, TextLayoutOptions } from "./text-layout-types.js";
+import type {
+  TextLayout,
+  TextLayoutOptions,
+  TextSpan,
+  SpanCut,
+} from "./text-layout-types.js";
 import {
   applyAlignment,
+  bindShapeSpanCuts,
+  spanIndexForUtf16,
   paragraphBidiHook,
   scaledLeftBearing,
 } from "./text-layout-support.js";
@@ -30,13 +42,11 @@ interface MutableTextQuad {
 }
 
 interface ShapedWrapItem extends Wrappable {
-  readonly glyph: {
-    readonly glyphId: number;
-    readonly cluster: number;
-    readonly offsetX: number;
-    readonly offsetY: number;
-    readonly fontId?: string;
-  };
+  readonly entry: GlyphAtlasEntry;
+  readonly glyph?: ShapedGlyph;
+  readonly size: number;
+  readonly style?: TextSpan;
+  readonly trailingSpacing: number;
   readonly direction: ShapingDirection;
 }
 
@@ -47,19 +57,15 @@ export function layoutShaped(
   options: TextLayoutOptions,
   spacing: number,
   wrapWidth: number | undefined,
+  spans?: readonly TextSpan[],
 ): TextLayout {
-  if (!text)
-    return Object.freeze({
-      quads: Object.freeze([]),
-      width: 0,
-      height: 0,
-      lineCount: 0,
-    });
-  const size = options.size,
-    scale = size / atlas.lineHeight,
-    bearing = scaledLeftBearing(atlas, scale);
-  const identity = options.shaper?.name === "fourJS:identity";
-  const multiFont = options.fontIds !== undefined && options.fontIds.length > 1;
+  const identity = !options.shaper || options.shaper.name === "fourJS:identity";
+  const fontOverrides = spans?.some(
+    (s) => s.fontId !== undefined || s.fontIds !== undefined,
+  );
+  if (fontOverrides && !options.shaper)
+    throw new RangeError("layoutText: span font overrides require a shaper");
+  const multiFont = (options.fontIds?.length ?? 0) > 1;
   const entryFor = (glyphId: number, shapeFontId?: string): GlyphAtlasEntry => {
     if (identity) {
       return atlas.glyphs.get(String.fromCodePoint(glyphId)) ?? atlas.fallback;
@@ -79,20 +85,20 @@ export function layoutShaped(
     }
     return atlas.fallback;
   };
-  const quads: (MutableTextQuad & { cluster: number })[] = [];
-  const paragraphs = text.split("\n"),
+  const quads: MutableTextQuad[] = [];
+  const paragraphs = text ? text.split("\n") : [],
     widths: number[] = [],
     starts: number[] = [];
   let source = 0,
     baseline = 0,
     width = 0,
-    lineCount = 0;
+    mixedSize = false;
   const paragraphBidi = options.paragraphBidi ?? paragraphBidiHook();
 
   const emitLine = (glyphs: readonly ShapedWrapItem[]): void => {
     starts.push(quads.length);
     let pen = 0,
-      count = 0;
+      pitch = 0;
     let i = 0;
     while (i < glyphs.length) {
       const direction = glyphs[i].direction;
@@ -100,27 +106,31 @@ export function layoutShaped(
       while (end < glyphs.length && glyphs[end].direction === direction) {
         end += 1;
       }
-      const run = glyphs.slice(i, end);
+      const rtl = direction === "rtl";
       let runWidth = 0;
-      for (let r = 0; r < run.length; r += 1) {
-        if (r) runWidth += spacing;
-        runWidth += run[r].advance;
-      }
-      if (run.length && count) pen += spacing;
-      let cursor = direction === "rtl" ? pen + runWidth : pen;
-      for (let r = 0; r < run.length; r += 1) {
-        const item = run[r];
+      if (rtl)
+        for (let r = i; r < end; r++) {
+          if (r > i) runWidth += glyphs[r - 1].trailingSpacing;
+          runWidth += glyphs[r].advance;
+        }
+      if (i) pen += glyphs[i - 1].trailingSpacing;
+      pen += runWidth;
+      let cursor = pen;
+      for (let r = i; r < end; r++) {
+        const item = glyphs[r];
         const g = item.glyph;
-        const entry = entryFor(g.glyphId, multiFont ? g.fontId : undefined);
-        if (direction === "rtl") {
-          if (r) cursor -= spacing;
-          cursor -= item.advance;
-        } else if (r) cursor += spacing;
-        const x = g.offsetX === 0 ? cursor : cursor + (g.offsetX * size) / 1000;
+        const { entry, size, style } = item;
+        pitch = Math.max(pitch, size);
+        const scale = size / atlas.lineHeight;
+        if (r > i) cursor += (rtl ? -1 : 1) * glyphs[r - 1].trailingSpacing;
+        if (rtl) cursor -= item.advance;
+        const x = cursor + ((g?.offsetX ?? 0) * size) / 1000;
         const y =
-          g.offsetY === 0 ? baseline : baseline + (g.offsetY * size) / 1000;
+          baseline +
+          (style?.baselineShift ?? 0) +
+          ((g?.offsetY ?? 0) * size) / 1000;
         if (!entry.blank) {
-          const x0 = x - bearing;
+          const x0 = x - scaledLeftBearing(atlas, scale);
           quads.push({
             x0,
             x1: x0 + (identity ? atlas.cellWidth : entry.width) * scale,
@@ -130,63 +140,141 @@ export function layoutShaped(
             v0: entry.v0,
             u1: entry.u1,
             v1: entry.v1,
-            cluster: source + g.cluster,
+            ...(g && { cluster: source + g.cluster }),
+            ...(style?.color && { color: style.color }),
           });
         }
-        if (direction !== "rtl") cursor += item.advance;
+        if (!rtl) cursor += item.advance;
       }
-      pen = direction === "rtl" ? pen + runWidth : cursor;
-      count += run.length;
+      if (!rtl) pen = cursor;
+
       i = end;
     }
     widths.push(pen);
     width = Math.max(width, pen);
-    lineCount += 1;
-    baseline -= size;
+    if (pitch && pitch !== options.size) mixedSize = true;
+    baseline -= pitch || options.size;
   };
 
   for (const paragraph of paragraphs) {
-    const query: ShapeQuery = {
-      text: paragraph,
-      fontId: options.fontId!,
-      ...(multiFont ? { fontIds: options.fontIds } : {}),
-      script: options.script,
-      language: options.language,
-      direction: options.direction,
-      features: options.features,
-    };
-    const runs =
-      options.direction !== undefined
-        ? options.shaper!.shape(query)
-        : (paragraphBidi ?? ((engine, q) => engine.shape(q)))(
-            options.shaper!,
-            query,
-          );
     const items: ShapedWrapItem[] = [];
-    for (const run of runs) {
-      const glyphs = run.glyphs.filter((g) => paragraph[g.cluster] !== "\r");
-      for (const g of glyphs) {
-        const codePoint = paragraph.codePointAt(g.cluster) ?? 0;
-        items.push({
-          advance: identity
-            ? entryFor(g.glyphId, multiFont ? g.fontId : undefined).advance *
-              scale
-            : (g.advanceX * size) / 1000,
-          breakAfter: canBreakAfter(codePoint),
-          breakBefore: canBreakBefore(codePoint),
-          glyph: g,
-          direction: run.direction,
-        });
+    function append(
+      cluster: number,
+      direction: ShapingDirection,
+      glyph?: ShapedGlyph,
+    ) {
+      const cp = paragraph.codePointAt(cluster) ?? 0;
+      if (cp === 13) return;
+      const style = spans?.[spanIndexForUtf16(spans, source + cluster)];
+      const size = style?.size ?? options.size;
+      const entry = entryFor(
+        glyph?.glyphId ?? cp,
+        fontOverrides
+          ? (glyph?.fontId ?? style?.fontId ?? options.fontId)
+          : multiFont
+            ? glyph?.fontId
+            : undefined,
+      );
+      items.push({
+        entry,
+        style,
+        size,
+        glyph,
+        direction,
+        trailingSpacing: style?.letterSpacing ?? spacing,
+        advance: identity
+          ? entry.advance * (size / atlas.lineHeight)
+          : (glyph!.advanceX * size) / 1000,
+        breakAfter: canBreakAfter(cp),
+        breakBefore: canBreakBefore(cp),
+      });
+    }
+    const engine = options.shaper;
+    if (!engine) {
+      let index = 0;
+      for (const char of paragraph) {
+        append(index, "ltr");
+        index += char.length;
       }
+    } else {
+      const query: ShapeQuery = {
+        text: paragraph,
+        fontId: options.fontId!,
+        ...(multiFont ? { fontIds: options.fontIds } : {}),
+        script: options.script,
+        language: options.language,
+        direction: options.direction,
+        features: options.features,
+      };
+      const explicit = options.direction !== undefined;
+      let runs: readonly ShapedRun[];
+      if (spans && (explicit || fontOverrides)) {
+        const cuts: SpanCut[] = [];
+        for (
+          let i = spanIndexForUtf16(spans, Math.min(source, text.length - 1));
+          i < spans.length;
+          i++
+        ) {
+          const s = spans[i];
+          if (s.start >= source + paragraph.length) break;
+          const fontId = s.fontId ?? query.fontId;
+          const fontIds =
+            s.fontIds ?? (s.fontId === undefined ? query.fontIds : undefined);
+          if (!fontId || (fontIds?.length && fontIds[0] !== fontId))
+            throw new RangeError("invalid span");
+          cuts.push({
+            start: Math.max(0, s.start - source),
+            end: Math.min(paragraph.length, s.end - source),
+            fontId,
+            fontIds,
+          });
+        }
+        if (explicit) {
+          runs = cuts.flatMap(({ start, end, fontId, fontIds }) =>
+            engine
+              .shape({
+                ...query,
+                text: paragraph.slice(start, end),
+                fontId: fontId!,
+                fontIds,
+              })
+              .map((run) => ({
+                ...run,
+                glyphs: run.glyphs.map((g) => ({
+                  ...g,
+                  cluster: start + g.cluster,
+                })),
+              })),
+          );
+        } else {
+          if (
+            !paragraphBidi ||
+            !("spanAware" in paragraphBidi) ||
+            paragraphBidi.spanAware !== true
+          )
+            throw new RangeError(
+              "layoutText: span font overrides require shapeParagraphWithBidi or an explicit direction",
+            );
+          bindShapeSpanCuts(query, cuts);
+          try {
+            runs = paragraphBidi(engine, query);
+          } finally {
+            bindShapeSpanCuts(query);
+          }
+        }
+      } else
+        runs =
+          !explicit && paragraphBidi
+            ? paragraphBidi(engine, query)
+            : engine.shape(query);
+      for (const run of runs)
+        for (const glyph of run.glyphs)
+          append(glyph.cluster, run.direction, glyph);
     }
     const wrapped =
-      wrapWidth === undefined
-        ? items.length === 0
-          ? [[]]
-          : [items]
-        : items.length === 0
-          ? [[]]
-          : wrapToWidth(items, wrapWidth, spacing);
+      wrapWidth === undefined || !items.length
+        ? [items]
+        : wrapToWidth(items, wrapWidth, spacing);
     for (const line of wrapped) {
       emitLine(line);
     }
@@ -196,7 +284,7 @@ export function layoutShaped(
   return Object.freeze({
     quads: Object.freeze(quads.map((q) => Object.freeze(q))),
     width,
-    height: lineCount * size,
-    lineCount,
+    height: mixedSize ? -baseline : widths.length * options.size,
+    lineCount: widths.length,
   });
 }
