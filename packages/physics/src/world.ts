@@ -502,12 +502,9 @@ export interface PhysicsSnapshot {
    * closing the recorded Phase 5 gap "world-configuration mismatch is not
    * refused; name/version only").
    *
-   * Optional because two legitimate producers cannot supply it: snapshots
-   * decoded from the §34 replay document (whose format records adapter
-   * identity, not world configuration) and captures made before the field
-   * existed. When present, {@link PhysicsWorld.restoreSnapshot} refuses a
-   * mismatch field by field; when absent, the name/version check is the whole
-   * §34 guarantee, exactly as before.
+   * Legacy snapshots and version 1 replay documents may omit this record.
+   * PhysicsWorld treats missing scale metadata as SI, so only identity worlds
+   * can restore such captures. Version 2 replays carry the resolved settings.
    */
   readonly configuration?: PhysicsSnapshotConfiguration;
 }
@@ -523,6 +520,8 @@ export interface PhysicsSnapshot {
  * spell the same configuration differently still compare equal.
  */
 export interface PhysicsSnapshotConfiguration {
+  /** Authored §40 conversion factors. Omitted for identity scales and legacy snapshots. */
+  readonly unitScale?: PhysicsWorldUnits["scale"];
   /** `"2d"` or `"3d"` (§21). */
   readonly dimension: PhysicsDimension;
   /** Resolved world gravity, m/s² (§21, Appendix A). */
@@ -2710,6 +2709,11 @@ export class PhysicsWorld {
       adapterVersion: this.#adapter.version,
       data: this.#adapter.createSnapshot(),
       configuration: {
+        ...(this.#units !== undefined &&
+          (this.#units.scale.lengthToMeters !== 1 ||
+            this.#units.scale.massToKilograms !== 1) && {
+            unitScale: { ...this.#units.scale },
+          }),
         dimension: this.#dimension,
         gravity: [this.#gravity.x, this.#gravity.y, this.#gravity.z],
         sleeping: { ...this.#sleeping },
@@ -2772,9 +2776,7 @@ export class PhysicsWorld {
         },
       );
     }
-    if (snapshot.configuration !== undefined) {
-      this.#refuseConfigurationMismatch(snapshot.configuration);
-    }
+    this.#refuseConfigurationMismatch(snapshot.configuration);
     this.#adapter.restoreSnapshot(snapshot.data);
     this.#appliedForces?.clear();
     for (const registration of this.#bodiesByNode.values()) {
@@ -2790,7 +2792,7 @@ export class PhysicsWorld {
    * run would silently stop being a continuation.
    */
   #refuseConfigurationMismatch(
-    configuration: PhysicsSnapshotConfiguration,
+    configuration: PhysicsSnapshotConfiguration | undefined,
   ): void {
     const mismatch = (
       field: string,
@@ -2803,6 +2805,14 @@ export class PhysicsWorld {
         { context: { field, expected, found } },
       );
     };
+    // Pre-scale recordings are only safe to interpret in the original SI world.
+    const scale = configuration?.unitScale;
+    for (const key of ["lengthToMeters", "massToKilograms"] as const) {
+      const expected = this.#units?.scale[key] ?? 1;
+      const found = scale === undefined ? 1 : scale?.[key];
+      if (expected !== found) mismatch("unitScale." + key, expected, found);
+    }
+    if (configuration === undefined) return;
     if (configuration.dimension !== this.#dimension) {
       mismatch("dimension", this.#dimension, configuration.dimension);
     }
@@ -3453,7 +3463,7 @@ export class PhysicsWorld {
   #refreshMassProperties(registration: BodyRegistration): number {
     const mass = this.#adapter.getBodyMass(registration.handle);
     if (Number.isFinite(mass) && mass > 0) {
-      setRigidBodyDerivedMass(registration.body, mass);
+      setRigidBodyDerivedMass(registration.body, this.fromSiMass(mass));
     }
     /*
      * Returned, not re-read: §41's mass-ratio diagnostic (PH-22n) wants the
@@ -3486,7 +3496,7 @@ export class PhysicsWorld {
   #refreshMassAfterColliderChange(registration: BodyRegistration): void {
     const mass = this.#adapter.getBodyMass(registration.handle);
     if (Number.isFinite(mass) && mass > 0) {
-      setRigidBodyDerivedMass(registration.body, mass);
+      setRigidBodyDerivedMass(registration.body, this.fromSiMass(mass));
       return;
     }
     if (registration.colliders.length === 0) {
@@ -3830,7 +3840,7 @@ export class PhysicsWorld {
         if (body.massAuthored && mass !== undefined) {
           tuning.setBodyMassProperties(
             handle,
-            mass,
+            this.toSiMass(mass),
             body.centerOfMassAuthored ? body.centerOfMass : undefined,
             body.inertiaTensor,
           );

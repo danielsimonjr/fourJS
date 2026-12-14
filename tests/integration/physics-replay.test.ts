@@ -43,6 +43,7 @@
 import {
   DebugDrawBuffer,
   ReplayPlayer,
+  ReplayRecorder,
   decodeReplayRecording,
   encodeReplayRecording,
   type ReplayRecording,
@@ -565,4 +566,25 @@ describe("Phase 10: record → replay → seek → frame-step (§33–34, §113)
       }
     });
   });
+});
+
+test("§34 carries nonidentity §40 units through a replay and rejects a different scale", async () => {
+  const rig = await createReplayRig();
+  const scale = { lengthToMeters: 1, massToKilograms: 0.001 };
+  const source = await createReplayRig({ scale });
+  const recorder = new ReplayRecorder();
+  try {
+    recorder.begin(source.target, { fixedDeltaTime: DT });
+    const recording = decodeReplayRecording(
+      encodeReplayRecording(recorder.end()),
+    );
+    expect(recording.worldConfiguration).toMatchObject({ unitScale: scale });
+    createPlayer(recording, source).load();
+    const player = createPlayer(recording, rig);
+    expect(() => player.load()).toThrow(/unitScale.massToKilograms/);
+  } finally {
+    recorder.abort();
+    source.dispose();
+    rig.dispose();
+  }
 });
