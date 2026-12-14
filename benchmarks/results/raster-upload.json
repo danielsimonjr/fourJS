@@ -1,0 +1,41 @@
+{
+  "_note": "WebGL texture payload bytes on a counting context. Excludes CPU pixel reads and driver costs.",
+  "full": {
+    "method": "texImage2D",
+    "w": 1024,
+    "h": 1024,
+    "bytes": 4194304
+  },
+  "rows": [
+    {
+      "requestedPercent": 5,
+      "regional": {
+        "method": "texSubImage2D",
+        "w": 1024,
+        "h": 51,
+        "bytes": 208896
+      },
+      "savedBytes": 3985408
+    },
+    {
+      "requestedPercent": 50,
+      "regional": {
+        "method": "texSubImage2D",
+        "w": 1024,
+        "h": 512,
+        "bytes": 2097152
+      },
+      "savedBytes": 2097152
+    },
+    {
+      "requestedPercent": 100,
+      "regional": {
+        "method": "texSubImage2D",
+        "w": 1024,
+        "h": 1024,
+        "bytes": 4194304
+      },
+      "savedBytes": 0
+    }
+  ]
+}
