@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
 import {
   Scene as ThreeScene,
+  CubeTexture,
+  MeshStandardMaterial,
   Fog as ThreeFog,
   FogExp2 as ThreeExp,
 } from "three";
@@ -35,6 +37,54 @@ import {
   resourceCatalog,
 } from "../src/scene-serializers.ts";
 import { cloneSceneNode } from "../src/scene-node-copy.ts";
+
+it("copies scene values independently while keeping the native resource catalog shared", () => {
+  const reference = new ThreeScene();
+  reference.fog = new ThreeExp(0x315a72, 0.08);
+  reference.fog.name = "mist";
+  reference.background = reference.environment = new CubeTexture();
+  reference.overrideMaterial = new MeshStandardMaterial();
+  reference.backgroundBlurriness = 0.42;
+  reference.environmentIntensity = 0.65;
+  const expected = new ThreeScene();
+  expected.copy(reference);
+  const source = new Scene();
+  const fog = new FogExp2(0x315a72, 0.08);
+  fog.name = "mist";
+  const sky = new Texture({ width: 1, height: 1, dimension: "cube" });
+  const surface = new StandardMaterial();
+  source.overrideMaterial = surface;
+  setSceneFog(source, fog);
+  setCubeBackground(source, sky, { blurriness: 0.42 });
+  setEnvironmentLight(source, sky, 0.65);
+  const actual = cloneSceneNode(source);
+  fog.density = reference.fog.density = 0;
+  const snapshot = getSceneFog(actual);
+  expect(snapshot.density).toBe(expected.fog.density);
+  expect(snapshot.density).toBe(0.08);
+  expect(snapshot.name).toBe("mist");
+  expect(expected.fog.name).toBe("");
+  const background = getCubeBackgroundSettings(actual);
+  const environment = getEnvironmentLight(actual);
+  expect(background.blurriness).toBe(expected.backgroundBlurriness);
+  expect(environment.intensity).toBe(expected.environmentIntensity);
+  expect(background.texture).toBe(sky);
+  expect(environment.texture).toBe(sky);
+  expect(actual.overrideMaterial).toBe(surface);
+  expect(expected.background).not.toBe(reference.background);
+  expect(expected.environment).not.toBe(reference.environment);
+  expect(expected.overrideMaterial).not.toBe(reference.overrideMaterial);
+  for (const asset of [
+    sky,
+    surface,
+    reference.background,
+    reference.overrideMaterial,
+    expected.background,
+    expected.environment,
+    expected.overrideMaterial,
+  ])
+    asset.dispose();
+});
 
 it.each([
   [Fog, ThreeFog],

@@ -131,7 +131,7 @@ A separate model overrides r187’s `directRectArea` response for oriented recta
 
 ## Members and chain syntax
 
-The `NodeUtils` namespace exposes 16 nested functions. The layout and integer storage tests exercise four of them on main (`getAlignmentFromType`, `getMemoryLengthFromType`, `getLengthFromType` and `getTypedArrayFromType`). The following properties belong to their named namespace or constant object. Each top-level binding remains one entry in the preceding table. The four other constants (`defaultBuildStages`, `defaultShaderStages`, `shaderStages`, `vectorComponents`) are ordered sequences. Their numeric indices are data.
+The `NodeUtils` namespace exposes 16 nested functions. The layout and integer storage tests call four of them through the namespace (`getAlignmentFromType`, `getMemoryLengthFromType`, `getLengthFromType` and `getTypedArrayFromType`). Six more have public `three/tsl` spellings. The [type and input tests](../packages/materials/tests/shader-node-utilities.test.mjs) cover `getTextureType`, `getTypeFromLength`, `isArrayAsParameter` and `mergeContext`. The [checksum tests](../packages/diagnostics/tests/shader-checksum-reference.test.mjs) cover `hashArray` and `hashString`. These six count once in the [entry-point ledger](R187-TSL-ENTRYPOINT.md). The following properties belong to their named namespace or constant object. Each top-level binding remains one entry in the preceding table. The four other constants (`defaultBuildStages`, `defaultShaderStages`, `shaderStages`, `vectorComponents`) are ordered sequences. Their numeric indices are data.
 
 - `NodeAccess` — `READ_ONLY`, `READ_WRITE`, `WRITE_ONLY`.
 - `NodeShaderStage` — `FRAGMENT`, `VERTEX`.
