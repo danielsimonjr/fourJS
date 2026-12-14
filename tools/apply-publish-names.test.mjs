@@ -7,10 +7,14 @@
 // subpath exports or workspace deps changed shape during the rename) is not
 // visible in a diff of the checkout, because the tool never writes to it.
 
+import { execFileSync } from "node:child_process";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   existsSync,
+  mkdirSync,
+  renameSync,
+  writeFileSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
@@ -325,6 +329,66 @@ test("a staged package that carries CHANGELOG.md lists it in `files`, so npm pac
     assert.equal(staged.length, readdirSync(out).length);
   } finally {
     rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test("the editable stroke example works as a strict TypeScript consumer of staged exports", () => {
+  const dir = mkdtempSync(join(tmpdir(), "fourjs-consumer-"));
+  try {
+    const outDir = join(dir, "stage");
+    const { problems } = applyPublishNames({ root, outDir });
+    assert.deepEqual(problems, []);
+    // Use the staged package bytes outside the checkout so imports cannot
+    // silently resolve to workspace aliases or a source-only export.
+    const scope = join(dir, "node_modules", "@danielsimonjr");
+    mkdirSync(scope, { recursive: true });
+    for (const name of readdirSync(outDir)) {
+      assert.match(name, /^danielsimonjr__fourjs(?:-[\w-]+)?$/);
+      renameSync(join(outDir, name), join(scope, name.split("__")[1]));
+    }
+    const readme = readFileSync(
+      join(scope, "fourjs-geometry", "README.md"),
+      "utf8",
+    );
+    const snippet =
+      /^## Editing a stroke in place\n[^#]*?^```ts\n([\s\S]*?)^```$/m.exec(
+        readme,
+      );
+    assert.ok(
+      snippet,
+      "staged geometry README lost its editable stroke example",
+    );
+    writeFileSync(
+      join(dir, "stroke.mts"),
+      snippet[1] +
+        `
+      if (JSON.stringify(changed) !== "[false,true,true]") throw Error("wrong sections invalidated");
+      const end = path.commands[2];
+      if (end.kind !== "line" || end.x !== 2 || end.y !== 1) throw Error("source path changed");
+      if (meshes.some((mesh) => !mesh.geometry.disposed)) throw Error("leaked geometry");
+    `,
+    );
+    execFileSync(
+      process.execPath,
+      [
+        join(root, "node_modules/typescript/bin/tsc"),
+        "--strict",
+        "--skipLibCheck",
+        "false",
+        "--module",
+        "nodenext",
+        "--target",
+        "esnext",
+        "stroke.mts",
+      ],
+      { cwd: dir, stdio: "inherit" },
+    );
+    execFileSync(process.execPath, ["stroke.mjs"], {
+      cwd: dir,
+      stdio: "inherit",
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });
 

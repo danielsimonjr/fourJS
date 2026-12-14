@@ -10,6 +10,41 @@ Use `planeGeometry({ widthSegments, heightSegments })` to subdivide a lit XY pla
 
 For an annular sector, pass `thetaStart` and `thetaLength` to `ringGeometry()` in radians. Negative sweeps reverse winding, and sweeps beyond a full turn overlap.
 
+## Editing a stroke in place
+
+With the staged development packages, attach a mesh for each drawing command
+once. The IDs follow drawing order from zero. A move does not get an ID, and
+a closing edge does. The example moves the end of the second line, updating
+that line and the closing edge. The first line keeps its vertex storage.
+
+```ts
+import { Path, PathStrokeSegments } from "@danielsimonjr/fourjs/geometry";
+import { UnlitMaterial } from "@danielsimonjr/fourjs/materials";
+import { Mesh } from "@danielsimonjr/fourjs/render";
+
+const path = new Path().moveTo(0, 0).lineTo(2, 0).lineTo(2, 1).close();
+const stroke = new PathStrokeSegments(path, 0.1);
+const ink = new UnlitMaterial({ color: [1, 0, 0, 1] });
+const meshes = stroke.segments.map(({ geometry }) => new Mesh(geometry, ink));
+const before = meshes.map((mesh) => mesh.geometry.version);
+
+stroke.setEndpoint(1, 3, 1);
+const changed = meshes.map((mesh, id) => mesh.geometry.version !== before[id]);
+// changed is [false, true, true]. The original Path remains unchanged.
+
+// Once the meshes have left the scene, release their shared resources.
+stroke.dispose();
+ink.dispose();
+```
+
+Use an opaque material because the round caps overlap at joins. For continuous
+dashes, translucent strokes or fills, tessellate the whole path. Only lines and
+Bézier curves accept endpoint edits. An edge reduced to zero length keeps its
+ID and can be extended again.
+
+Run `bun run build` and `bun run publish-names:test` from the repository root
+to compile and run this example against an isolated copy of the staged packages.
+
 ## Dashed paths
 
 `dashedLineGeometry(points, { dashSize, gapSize, offset, scale })` returns native line geometry. The pattern follows local 3D distance through corners. Use `closed` to include the closing edge or `segments` to restart the pattern at each independent pair.
