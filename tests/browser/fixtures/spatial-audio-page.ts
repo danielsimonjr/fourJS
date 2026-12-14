@@ -2,7 +2,9 @@ import {
   Audio as ReferenceAudio,
   PositionalAudio,
   Group as ReferenceGroup,
-  type AudioListener,
+  AudioListener,
+  AudioContext as ReferenceContext,
+  AudioAnalyser,
 } from "three";
 import { AssetManager } from "@fourjs/assets";
 import { Group } from "@fourjs/scene";
@@ -504,3 +506,94 @@ declare global {
   }
 }
 window.replacedAudioReference = replacedAudioReference;
+
+/** One continuous signal exposes stale edges when replacing and removing live filters. */
+async function routingReference(reference: boolean) {
+  const ctx = new OfflineAudioContext(1, 3072, 8192);
+  const signal = ctx.createConstantSource();
+  signal.offset.value = 0.5;
+  const first = ctx.createGain(),
+    second = ctx.createGain();
+  first.gain.value = 0.5;
+  second.gain.value = 0.25;
+  let change: (filter: GainNode | null) => void;
+  let spectrum: AudioAnalyser | AudioFrequencyAnalyser;
+  if (reference) {
+    ReferenceContext.setContext(ctx);
+    const listener = new AudioListener();
+    const parent = new ReferenceGroup();
+    parent.position.set(1, 2, 3);
+    parent.rotation.y = Math.PI / 2;
+    parent.add(listener);
+    listener.position.set(0, 0, 1);
+    listener.rotation.x = Math.PI / 6;
+    parent.updateMatrixWorld(true);
+    listener.setMasterVolume(0.5);
+    const voice = new ReferenceAudio(listener);
+    voice.setNodeSource(signal);
+    voice.setVolume(0.75);
+    const meter = new AudioAnalyser(voice, 256);
+    meter.analyser.smoothingTimeConstant = 0;
+    spectrum = meter;
+    change = (filter) =>
+      filter ? listener.setFilter(filter) : listener.removeFilter();
+  } else {
+    const parent = new Group(),
+      head = new Group();
+    parent.position.set(1, 2, 3);
+    parent.transform.rotation.set(0, Math.SQRT1_2, 0, Math.SQRT1_2);
+    parent.add(head);
+    head.position.set(0, 0, 1);
+    head.transform.rotation.set(
+      Math.sin(Math.PI / 12),
+      0,
+      0,
+      Math.cos(Math.PI / 12),
+    );
+    new SpatialAudioPlugin(head, ctx.listener).update();
+    const listener = new AudioBus(ctx.destination);
+    const voice = new AudioBus(listener.input);
+    signal.connect(voice.input);
+    listener.output.gain.setTargetAtTime(0.5, 0, 0.01);
+    voice.output.gain.setTargetAtTime(0.75, 0, 0.01);
+    const tap = ctx.createAnalyser();
+    tap.smoothingTimeConstant = 0;
+    voice.output.connect(tap);
+    spectrum = new AudioFrequencyAnalyser(tap, 256);
+    change = (filter) => listener.setFilters(filter ? [filter] : []);
+  }
+  change(first);
+  signal.start();
+  const replace = ctx.suspend(1024 / 8192).then(() => {
+    change(second);
+    return ctx.resume();
+  });
+  let bins: number[] = [],
+    average = 0;
+  const remove = ctx.suspend(2048 / 8192).then(() => {
+    bins = Array.from(spectrum.getFrequencyData());
+    average = spectrum.getAverageFrequency();
+    change(null);
+    return ctx.resume();
+  });
+  const [output] = await Promise.all([ctx.startRendering(), replace, remove]);
+  const l = ctx.listener;
+  const pose = [
+    l.positionX,
+    l.positionY,
+    l.positionZ,
+    l.forwardX,
+    l.forwardY,
+    l.forwardZ,
+    l.upX,
+    l.upY,
+    l.upZ,
+  ].map((p) => p.value);
+  return { samples: Array.from(output.getChannelData(0)), pose, bins, average };
+}
+declare global {
+  interface Window {
+    routingReference: typeof routingReference;
+  }
+}
+window.routingReference = routingReference;

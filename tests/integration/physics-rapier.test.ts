@@ -44,6 +44,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import {
   DIMENSION_KITS,
+  KIT_3D,
   DT,
   PHYSICS_WORLD_ADAPTERS,
   addBall,
@@ -788,4 +789,28 @@ describe("§108: a 2d world and a 3d world in one application", () => {
     // A node registers once (§6a, §37).
     expect(() => world.addBody(ball.node)).toThrowError(FourError);
   });
+});
+
+it("publishes a 3D impulse to only the selected body while both share Rapier gravity", async () => {
+  const rig = await openRig();
+  const world = await createWorld(rig, KIT_3D, {
+    gravity: new Vector3(0, -9.81, 0),
+  });
+  const a = addBall(world, KIT_3D, "dynamic", 0.5, {
+    position: new Vector3(-2, 4, 0),
+  });
+  const b = addBall(world, KIT_3D, "dynamic", 0.5, {
+    position: new Vector3(2, 4, 0),
+  });
+  stepFrames(rig.app, 3);
+  const speed = 2;
+  b.body.applyImpulse(new Vector3(0, 0, speed * b.body.mass!));
+  for (let i = 1; i <= 12; i++) {
+    stepFrames(rig.app, 1);
+    expect(a.node.transform.position.z).toBe(0);
+    expect(b.node.transform.position.z).toBeCloseTo(speed * DT * i, 5);
+    expect(b.body.linearVelocity.z).toBeCloseTo(speed, 5);
+    expect(b.node.transform.position.y).toBeCloseTo(4 + fallDistance(3 + i), 5);
+    expect(a.node.transform.position.y).toBe(b.node.transform.position.y);
+  }
 });

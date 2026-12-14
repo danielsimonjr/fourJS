@@ -20,7 +20,11 @@ export function cutoutVertexLayouts(map: boolean, vertexColors: boolean) {
 export function cutoutShaderSource(
   map: boolean,
   vertexColors: boolean,
+  skin?: { declarations: string; inputs: string },
 ): string {
+  const position = skin
+    ? "(skinMatrix(joints, weights) * vec4<f32>(position, 1.0))"
+    : "vec4<f32>(position, 1.0)";
   return `struct CutoutDraw {
   viewProjection : mat4x4<f32>,
   model : mat4x4<f32>,
@@ -30,13 +34,14 @@ export function cutoutShaderSource(
 }
 @group(0) @binding(0) var<uniform> draw : CutoutDraw;
 ${map ? MAP_BINDING_WGSL : ""}
+${skin?.declarations ?? ""}
 struct CutoutVertex {
   @builtin(position) position : vec4<f32>,
   ${map ? "@location(0) uv : vec2<f32>," : ""}
   ${vertexColors ? "@location(1) alpha : f32," : ""}
 }
-@vertex fn ${VERTEX_ENTRY_POINT}(@location(0) position : vec3<f32>, ${map ? "@location(2) uv : vec2<f32>," : ""} ${vertexColors ? "@location(1) color : vec4<f32>," : ""}) -> CutoutVertex {
-  let clip = draw.viewProjection * (draw.model * vec4<f32>(position, 1.0));
+@vertex fn ${VERTEX_ENTRY_POINT}(@location(0) position : vec3<f32>, ${map ? "@location(2) uv : vec2<f32>," : ""} ${vertexColors ? "@location(1) color : vec4<f32>," : ""}${skin?.inputs ?? ""}) -> CutoutVertex {
+  let clip = draw.viewProjection * (draw.model * ${position});
 ${
   map
     ? `  let point = vec3<f32>(uv, 1.0);

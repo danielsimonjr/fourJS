@@ -35,6 +35,7 @@ export {
  */
 
 export const PACKAGE_NAME = "@fourjs/assets";
+export { SpriteAtlas, type AtlasFrame } from "./sprite-atlas.js";
 
 // §81's asset-format token (RFC 0002): declared here; `@fourjs/four`'s
 // `plugins.ts` re-exports the same object.
