@@ -35,10 +35,9 @@
  * The field is optional and absent unless a writer produces one, so every
  * document written before it existed encodes byte for byte as it did.
  *
- * Physics state, animation state, and replay data are likewise absent — §79
- * requires exactly that ("separate optional sections so static scene definitions
- * remain clean"); the §34 replay document in `@fourjs/diagnostics` is the sibling
- * format that carries simulation state.
+ * §79 runtime sections are optional application-supplied JSON records. A
+ * static scene carries none. Reading a document does not invoke a solver,
+ * evaluate animation or start playback.
  *
  * ## Canonical form
  *
@@ -258,6 +257,12 @@ export interface SceneDocument {
   readonly formatVersion: number;
   /** The document's root nodes, in order. */
   readonly nodes: readonly SceneNodeDocument[];
+  /** Optional §34 physics snapshot envelope. */
+  readonly physics?: JsonObject;
+  /** Optional animation playback state. */
+  readonly animation?: JsonObject;
+  /** Optional §34 replay document. */
+  readonly replay?: JsonObject;
 }
 
 // --- JSON payloads ----------------------------------------------------------
@@ -719,9 +724,18 @@ export function validateSceneDocument(value: unknown): SceneDocument {
   for (let i = 0; i < source.length; i += 1) {
     nodes.push(validateNode(source[i], `document.nodes[${String(i)}]`, ids));
   }
+  const sections: Partial<
+    Record<"physics" | "animation" | "replay", JsonObject>
+  > = {};
+  for (const key of ["physics", "animation", "replay"] as const) {
+    if (Object.hasOwn(record, key) && record[key] !== undefined) {
+      sections[key] = asJsonObject(record[key], `document.${key}`);
+    }
+  }
   return Object.freeze({
     formatVersion: SCENE_FORMAT_VERSION,
     nodes: Object.freeze(nodes),
+    ...sections,
   });
 }
 

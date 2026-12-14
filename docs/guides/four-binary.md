@@ -96,6 +96,13 @@ definitions remain clean". Their ids are reserved in version 1 — a future vers
 defines their payloads without renumbering anything — and a version-1 reader
 neither writes nor interprets them.
 
+For JSON state, pass a `sections` option to `serializeScene`. Its optional
+`physics`, `animation` and `replay` objects are top-level fields in the
+`SCEN` document. The reader validates and freezes JSON without running it.
+The host validates the application-specific schema before restoring state.
+Omitting all three fields keeps static documents byte-identical. Older readers
+can discard unfamiliar JSON fields, so use a matching reader for stateful files.
+
 A re-saving writer takes those chunks back through the `preserved` input: one
 `{ id, bytes, position }` entry per preserved chunk, where `position` counts the
 written sections that preceded it. The writer re-emits each entry immediately
