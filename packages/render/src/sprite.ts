@@ -88,24 +88,10 @@
  * Nine-slice, per-instance data, alpha masks, and normal-mapped sprites each
  * need either a second geometry path or a second texture binding.
  *
- * Two neighbours of {@link Sprite.frame} are deliberately *not* here
- * (2026-08-08):
- *
- * - **An atlas object with named frames.** `frame` is the primitive such a
- *   thing hands out — `atlas.get("coin")` returns a {@link SpriteFrame} — and
- *   an atlas is a §77 texture-metadata container (a parsed `.json` sidecar,
- *   a packer's output) rather than a scene-graph feature. It belongs with
- *   `@fourjs/assets`, next to the loader that would parse it, and it needs
- *   nothing from this class that is not already public. Consecutive sprites
- *   that already share one texture are grouped by
- *   {@link groupSpritesByTexture} — that is §65's atlas-*grouping* helper,
- *   not a packer.
- * - **Sprite animation clips.** §55 lists them, but an *animated* frame is a
- *   track that writes `frame` over time, which is §14's clip model and §17's
- *   track types — a discrete/step-interpolated track over a frame sequence.
- *   Building a private timeline inside `Sprite` would be a second animation
- *   system next to the one that exists. Staged for the packet that adds a
- *   step-interpolated non-numeric track; the property it drives is shipped.
+ * Named frame metadata lives in `SpriteAtlas` from `fourJS/assets`.
+ * `createSpriteClip` from `fourJS/animation` turns a name sequence into a
+ * discrete step track for `AnimationMixer`. Both paths use the same frame
+ * setter. TextureAtlas in this package handles packing for draw batching.
  *
  * Transparency **sorting** (§66 key 2) arrived on 2026-08-06 and a sprite opts
  * into it like any other drawable, by declaring `transparent: true` on its
