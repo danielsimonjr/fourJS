@@ -8,8 +8,8 @@ The [working specification](../SPECIFICATION.md) defines the requirements. This 
 | 20–44              | [Physics, simulation, motion and authority](20-physics.md)              |
 | 45–51, 70–75       | [Application, cameras, paths, post-processing, input and UI](45-app.md) |
 | 52–60a             | [Geometry, materials, shaders and color](52-geometry.md)                |
-| 61–69              | [Rendering, passes, visibility and lighting](61-render.md)              |
-| 76–85, 96          | [Assets, persistence, plugins, validation and security](76-assets.md)   |
+| 61–69, 82          | [Rendering, passes, visibility and lighting](61-render.md)              |
+| 76–81, 83–85, 96   | [Assets, persistence, plugins, validation and security](76-assets.md)   |
 | 86–95              | [Performance, testing, releases and governance](86-platform.md)         |
 | 97–120, appendices | [API examples, packaging, phases and defaults](97-delivery.md)          |
 
