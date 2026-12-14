@@ -61,9 +61,6 @@ at up to 1.16e-4 over u in `(0, pi)` on Chromium, recorded as `TRIG_DEVIATION` (
 tolerance carries that one measured term, amplified exactly as the shader
 amplifies it.
 
-Families still waiting are tracked per issue. #1409a, #1409b and #1409c are the
-film, blur and colour families above.
-
 **Screen-space family (#1409d-a).** The oracle in
 `tests/browser/fixtures/addon-rest-a-expected.mjs` re-uses the film family's
 palette image and holds the row schedule both sides draw. Its ten modules are
@@ -110,9 +107,19 @@ fourJS `createPoissonDenoisePass` now emits the same discard through
 
 **Scene comparisons (#1409e).** The seventeen modules listed in
 `SCENE_MODULES` now link to their scene comparison pages. The notes identify
-the inputs exercised on each page. Fixed camera parameters, sampled helper
-exports and deliberately different algorithms limit what a row establishes.
+the inputs exercised on each page. Fixed camera parameters, material
+defaults and deliberately different algorithms limit what a row establishes.
 The native passes run on WebGL2 and WebGPU. Stock GLSL comparisons use WebGL2.
+
+[Auxiliary shader exports](../tests/browser/fixtures/addon-scene-helpers-page.mjs)
+have separate comparisons. The four depth views vary near and far limits.
+GTAO blend varies intensity. SSAO and SSR blur vary resolution on an
+asymmetric texture with varying alpha. SSR blur declares `opacity` but never
+reads it. The [generator checks](../packages/fourjs/tests/r187-shader-addons-helpers.test.mjs)
+pin `BlurShaderUtils`, `generateMagicSquareNoise` and
+`generatePdSamplePointInitializer` to the scene oracle inputs. The
+[style comparisons](../tests/browser/fixtures/toon-styles-page.ts) exercise
+the other toon exports.
 
 SMAA uses the 32×32 harness colour at thresholds 0.1 and 0.98. A CPU edge
 detector checks the full frame. Horizontal edges also use a CPU search and
