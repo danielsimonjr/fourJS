@@ -785,11 +785,10 @@ describe("UI_STAGED (§73–§75)", () => {
     expect(Object.isFrozen(UI_STAGED)).toBe(true);
   });
 
-  it("records the remaining layout gaps and the reduced-motion consumer note", () => {
+  it("keeps the reduced-motion consumer note after §74 ships", () => {
     const text = UI_STAGED.join("\n");
     expect(text).toContain("reduced motion");
-    expect(text).toContain("grid");
-    expect(text).toContain("percentages");
+    expect(text).not.toContain("§74");
   });
 
   it("no longer stages the §75 DOM mirror, which shipped (A-13 remainder)", () => {

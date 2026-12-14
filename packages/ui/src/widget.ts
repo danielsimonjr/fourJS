@@ -154,11 +154,6 @@ export const UI_LAYOUT_AUTHORITY = "constraint" as const;
  * `installAccessibilityMirror` is the opt-in consumer of this record.
  */
 export const UI_STAGED: readonly string[] = Object.freeze([
-  "§74 layout modes — grid and constraints are not implemented (2026-08-02, " +
-    "WP-11.3: absolute, stack, and flex ship; see Panel). §74's anchor mode " +
-    "ships as the per-child anchor/pivot/offset triple honoured by absolute " +
-    "layout rather than as a fourth mode.",
-  "§74 sizing — percentages, device-pixel scaling across the full tree and RTL remain staged (2026-12-14). ScrollView provides vertical overflow and scroll extent.",
   "§75 reduced motion — the accessibility mirror accepts the resolved preference (2026-09-06). Custom skins must honour it for their transitions.",
 ]);
 

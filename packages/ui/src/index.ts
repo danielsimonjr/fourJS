@@ -11,8 +11,8 @@
  * ({@link installKeyboardTraversal}, {@link keyboardFocusTarget}) and the
  * opt-in hidden DOM accessibility mirror ({@link installAccessibilityMirror}).
  * TextInput, ScrollView, List, VirtualList, Menu, Tooltip and EmbeddedViewport
- * complete the §73 controls. Remaining layout limits are recorded in
- * {@link UI_STAGED} — read that array before assuming a control exists.
+ * complete the §73 controls. GridPanel and ConstraintPanel add §74 layout.
+ * {@link UI_STAGED} records the remaining accessibility note.
  *
  * ```ts
  * const root = new Panel({ layout: { type: "flex", direction: "column", gap: 12, padding: 20 } });
@@ -98,6 +98,13 @@ export type {
   PanelLayout,
   PanelOptions,
 } from "./panel.js";
+export {
+  GridPanel,
+  ConstraintPanel,
+  layoutDevicePixels,
+  type EdgeConstraints,
+  type LayoutLength,
+} from "./constraints.js";
 export { Panel } from "./panel.js";
 export type { ProgressIndicatorOptions } from "./progress.js";
 export { ProgressIndicator } from "./progress.js";
