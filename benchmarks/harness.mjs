@@ -54,6 +54,7 @@
  * because it is the part a reader must check before quoting anything above it.
  */
 
+import { sampleSeries } from "./lib/samples.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { cpus, totalmem } from "node:os";
 import { dirname, join } from "node:path";
@@ -132,7 +133,7 @@ export const SUITE = Object.freeze(
     {
       file: "physics-step.mjs",
       record: "physics-step",
-      what: "§86's 5 000-rigid-body row, stepped through Rapier 3D",
+      what: "§86 active bodies (PHYSICS_SOLVER=rapier, physjs or box2d)",
     },
     {
       file: "animation-sampling.mjs",
@@ -365,7 +366,10 @@ export function keepAliveTotal() {
 export function hostRecord() {
   const host = cpus();
   return {
-    hostNode: process.version,
+    runtime: process.versions.bun
+      ? "bun@" + process.versions.bun
+      : "node@" + process.version,
+    hostNode: process.versions.bun ? null : process.version,
     hostPlatform: `${process.platform} ${process.arch}`,
     hostCpuModel: host.length > 0 ? host[0].model : "unknown",
     hostCpuCount: host.length,
@@ -375,7 +379,10 @@ export function hostRecord() {
 
 /** Absolute path of the committed record for benchmark `name`. */
 export function resultsPath(name) {
-  return join(BENCHMARKS_DIR, "results", `${name}.json`);
+  return join(
+    process.env.FOURJS_BENCH_DIR ?? join(BENCHMARKS_DIR, "results"),
+    `${name}.json`,
+  );
 }
 
 /**
@@ -391,7 +398,27 @@ export function resultsPath(name) {
 export function writeResult(name, record) {
   const path = resultsPath(name);
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, `${JSON.stringify(record, null, 2)}\n`, "utf8");
+  const runId = process.env.FOURJS_BENCH_RUN;
+  const data = { ...record };
+  if (runId) {
+    data.runId = runId;
+    data.workload = process.env.FOURJS_BENCH_WORKLOAD;
+  }
+  if (process.env.FOURJS_BENCH_SAMPLES === "1" && sampleSeries.length)
+    data.rawSamplesMs = sampleSeries;
+  writeFileSync(
+    path,
+    JSON.stringify(
+      data,
+      (key, value) => {
+        if (typeof value === "number" && !Number.isFinite(value))
+          throw new Error("Nonfinite benchmark value: " + key);
+        return value;
+      },
+      2,
+    ) + "\n",
+    { flag: runId ? "wx" : "w" },
+  );
   return path;
 }
 
@@ -430,7 +457,7 @@ export function summaryLines(summary, unit, digits = 4) {
  */
 export function hostLines(host, caveat) {
   return [
-    `  host                    ${host.hostCpuModel} × ${host.hostCpuCount}, node ${host.hostNode}, ${host.hostPlatform}`,
+    `  host                    ${host.hostCpuModel} × ${host.hostCpuCount}, ${host.runtime}, ${host.hostPlatform}`,
     `  caveat                  ${caveat}`,
     "                          Recorded, never gated — see benchmarks/README.md.",
   ];
