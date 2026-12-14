@@ -63,6 +63,7 @@ import type { ShapeQuery } from "./shaping-types.js";
 import { graphemeClusterBounds } from "./grapheme-cluster.js";
 
 const cuts = new WeakMap<ShapeQuery, readonly SpanCut[]>();
+/** Scope font slices to one synchronous paragraph shaping call. */
 export function bindShapeSpanCuts(
   query: ShapeQuery,
   spans?: readonly SpanCut[],
@@ -70,6 +71,7 @@ export function bindShapeSpanCuts(
   if (spans) cuts.set(query, spans);
   else cuts.delete(query);
 }
+/** Retrieve the paragraph-local slices for the registered bidi hook. */
 export function readShapeSpanCuts(
   query: ShapeQuery,
 ): readonly SpanCut[] | undefined {
@@ -126,6 +128,7 @@ export function normalizeTextSpans(
   return Object.freeze(result);
 }
 
+/** Find the range owning an absolute source cluster in a normalized cover. */
 export function spanIndexForUtf16(
   spans: readonly TextSpan[],
   index: number,

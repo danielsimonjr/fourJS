@@ -40,7 +40,7 @@
  *
  * `scale = size / atlas.lineHeight`, so `size` is the baseline-to-baseline
  * distance of single-spaced lines and the height of one glyph cell. Two
- * consequences, both intended: a block of `n` lines is exactly `n · size` tall,
+ * consequences, both intended: a uniform block of `n` lines is exactly `n · size` tall,
  * and `size` means the same thing whatever a font's internal pixel grid is — a
  * 6 × 12 face and a 16 × 32 face at `size: 0.5` produce text of the same
  * physical height. Quoting a font size in em would make the same number mean
@@ -69,8 +69,7 @@
  * Line **breaking** wraps at UAX #14-lite opportunities when
  * {@link TextLayoutOptions.wrapWidth} is a finite positive measure; omitted,
  * only an explicit `\n` ends a line (bit-identical to the pre-wrapping walk).
- * **Vertical** alignment, word spacing, rich-text spans, text on
- * paths and bidirectional reordering: with a shaper and omitted `direction`,
+ * With a shaper and omitted `direction`,
  * UAX #9 paragraph handling runs automatically (override via `paragraphBidi`).
  * Optional shaping, ligatures
  * and kerning use the RFC 0008 shaping seam; the default code-point walk stays
@@ -113,7 +112,7 @@ export {
  * - Iteration is by **code point** (`for…of`), so an astral character is one
  *   character and not two lone surrogates.
  * - `\n` ends the line: the pen returns to `x = 0` and the baseline drops by
- *   `size` (leading is exactly one line — see {@link TextLayoutOptions.size}).
+ *   the largest size on this line or the paragraph size on an empty line.
  * - `\r` is **skipped entirely**, drawing nothing and advancing nothing, so
  *   CRLF-terminated text lays out identically to LF-terminated text (decision,
  *   WP-3a.4). A lone `\r` as a line terminator — Mac OS 9 and earlier — is not
