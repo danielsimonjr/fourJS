@@ -27,6 +27,7 @@ import {
   Shape2D,
   clearRegisteredShapePaints,
   registerShapePaints,
+  type ConicGradientPaint,
   type LinearGradientPaint,
   type PatternPaint,
   type RadialGradientPaint,
@@ -74,6 +75,14 @@ const RADIAL: RadialGradientPaint = {
     { offset: 0, color: [1, 1, 1, 1] },
     { offset: 1, color: [0, 0, 0, 1] },
   ],
+};
+
+const CONIC: ConicGradientPaint = {
+  kind: "conic-gradient",
+  center: { x: -1.25, y: 0.75 },
+  startAngle: -3 * Math.PI,
+  stops: LINEAR.stops,
+  opacity: 0.6,
 };
 
 const PATTERN: PatternPaint = {
@@ -169,6 +178,51 @@ describe("§79 paint-object round trips", () => {
     expect(fill.opacity).toBe(1);
   });
 
+  it("round-trips conic fill and stroke without a texture catalog", () => {
+    const io = registerShapeSerializers();
+    const shape = new Rectangle({
+      fill: CONIC,
+      stroke: {
+        width: 0.1,
+        paint: {
+          kind: "conic-gradient",
+          center: CONIC.center,
+          stops: CONIC.stops,
+        },
+      },
+    });
+    const data = io.write.nodeDataOf(shape);
+    expect(data).toMatchObject({
+      fill: { ...CONIC, center: [-1.25, 0.75] },
+      stroke: { paint: { startAngle: 0, opacity: 1 } },
+    });
+    const restored = reload(shape, io);
+    expect(restored.fill).toEqual(shape.fill);
+    expect(restored.stroke).toEqual(shape.stroke);
+    expect(io.write.nodeDataOf(restored)).toEqual(data);
+  });
+
+  it("preserves a fill fringe on a catalogued material and omits hard edges", () => {
+    const material = new UnlitMaterial({
+      transparent: true,
+      vertexColors: true,
+    });
+    const io = support({ materials: resourceCatalog([["fringe", material]]) });
+    const shape = new Rectangle({
+      material,
+      width: 2,
+      height: 2,
+      fringeWidth: 0.125,
+    });
+    expect(io.write.nodeDataOf(shape)).toHaveProperty("fringeWidth", 0.125);
+    const restored = reload(shape, io);
+    expect(restored.geometry.positions).toEqual(shape.geometry.positions);
+    expect(restored.geometry.colors).toEqual(shape.geometry.colors);
+    expect(io.write.nodeDataOf(new Rectangle({ material }))).not.toHaveProperty(
+      "fringeWidth",
+    );
+  });
+
   it("restores a pattern through the textures catalog, by reference", () => {
     const reloaded = reload(
       new Line({
@@ -189,6 +243,7 @@ describe("§79 paint-object round trips", () => {
     const io = registerSceneNodeTypes({ materials, textures });
     const root = new Group();
     root.add(new Rectangle({ width: 4, height: 2, fill: LINEAR }));
+    root.add(new Circle({ fill: CONIC }));
     root.add(
       new Circle({
         radius: 2,
@@ -210,7 +265,8 @@ describe("§79 paint-object round trips", () => {
     );
     expect(second).toBe(first);
     expect((reloaded.children[0] as Shape2D).paintDerived).toBe(true);
-    expect((reloaded.children[2] as Shape2D).paintDerived).toBe(false);
+    expect((reloaded.children[1] as Shape2D).fill).toEqual(CONIC);
+    expect((reloaded.children[3] as Shape2D).paintDerived).toBe(false);
   });
 });
 
@@ -265,7 +321,7 @@ describe("§79 paint-object reading rules", () => {
       { kind: "radial-gradient", center: [0, 0], stops: [] },
       { kind: "pattern" }, // no texture key
       { kind: "pattern", texture: null }, // written under "skip"
-      { kind: "conic-gradient" }, // §58 lists it; no build draws it
+      { kind: "conic-gradient" }, // missing center and stops
       "gibberish",
       42,
     ];
@@ -291,6 +347,30 @@ describe("§79 paint-object reading rules", () => {
     expect(paint.opacity).toBe(1);
   });
 
+  it("defaults an omitted angle but rejects invalid conic fields", () => {
+    const io = support();
+    const fill = {
+      kind: "conic-gradient",
+      center: [1, 2],
+      stops: [
+        { offset: 0, color: [0, 0, 0, 1] },
+        { offset: 1, color: [1, 0, 0, 1] },
+      ],
+    };
+    const node = io.read.nodeFactory(document({ fill })) as Shape2D;
+    expect(node.fill).toMatchObject({ kind: "conic-gradient", startAngle: 0 });
+    const malformed: Record<string, JsonValue>[] = [
+      { startAngle: "bad" },
+      { startAngle: null },
+      { center: [1] },
+      { stops: [] },
+    ];
+    for (const fields of malformed)
+      expect(() =>
+        io.read.nodeFactory(document({ fill: { ...fill, ...fields } })),
+      ).toThrowError(/registerShapePaints/);
+  });
+
   it("refuses an unresolvable pattern texture key loudly — the resource rule", () => {
     const io = support();
     expect(() =>
@@ -302,7 +382,7 @@ describe("§79 paint-object reading rules", () => {
 
   it("refuses a paint-derived document it cannot restore, naming the fix", () => {
     const io = support();
-    // Well-formed conic: keyless, and no build draws it.
+    // A keyless conic without a center or stops.
     expect(() =>
       io.read.nodeFactory(document({ fill: { kind: "conic-gradient" } })),
     ).toThrowError(/registerShapePaints/);

@@ -7,7 +7,7 @@
  *
  * `shape.ts` owns what a paint *is* — the {@link Paint} union, the two-tier
  * rule on `Shape2DOptions.material`, and the registration slot — and this
- * module is what fills the slot: §85 validation for the three object paints,
+ * module is what fills the slot: §85 validation for the four object paints,
  * and a **lowering** that turns a resolved fill/stroke pair into a §60
  * `NodeMaterial` whose graph evaluates the paints per fragment. The two live
  * in separate modules for the same reason `gl-node-program.ts` lives behind
@@ -57,7 +57,7 @@
  *   the geometry bakes (`0` fill, `1` stroke — exact at both ends), and
  *   {@link ShapePaintPlan.selector} tells the shape to bake it.
  *
- * A **conic** gradient is the same lowering as the others once §60 carries
+ * A **conic** gradient uses the same ramp as the others after applying §60’s
  * `"angle"` (RFC 0001's one-row closed-union amendment). It stays behind
  * `registerShapePaints()`, so a bundle that never opts in still emits the
  * pictures it always did.
@@ -114,13 +114,6 @@ import {
   type ResolvedStrokeStyle,
   type ShapePaintPlan,
 } from "./shape.js";
-
-/**
- * Paints the lowering actually evaluates. Conic is authored and stored, but
- * kept off {@link ResolvedObjectPaint} so `@fourjs/four`'s existing paint
- * switch stays total without a serializer edit in this packet.
- */
-type LoweredPaint = ResolvedPaint | ResolvedConicGradientPaint;
 
 /** §85's refusal, uniformly cited — the solid tier's spelling, kept. */
 function refuse(detail: string): never {
@@ -314,12 +307,7 @@ function resolvePaint(name: string, paint: Paint): ResolvedObjectPaint {
     case "radial-gradient":
       return resolveRadialGradient(name, paint);
     case "conic-gradient":
-      // Stored on the shape; the serializer packet that names conic widens
-      // {@link ResolvedObjectPaint}. Until then the cast is this module's.
-      return resolveConicGradient(
-        name,
-        paint,
-      ) as unknown as ResolvedObjectPaint;
+      return resolveConicGradient(name, paint);
     case "pattern":
       return resolvePattern(name, paint);
     default: {
@@ -376,7 +364,7 @@ function colorKey(color: ColorRGBA): string {
  * their transform: two texture objects are two paints even if their pixels
  * agree, which is the honest answer available without reading pixels.
  */
-function paintKey(paint: LoweredPaint): string {
+function paintKey(paint: ResolvedPaint): string {
   switch (paint.kind) {
     case "solid":
       return `s:${colorKey(paint.color)}:${String(paint.opacity)}`;
@@ -427,7 +415,7 @@ function drawnColor(color: ColorRGBA, opacity: number): ColorRGBA {
  * authored translucency, where classifying it transparent only re-sorts a
  * fully opaque one (§66) without changing its pixels.
  */
-function isTranslucent(paint: LoweredPaint | undefined): boolean {
+function isTranslucent(paint: ResolvedPaint | undefined): boolean {
   if (paint === undefined) {
     return false;
   }
@@ -485,7 +473,7 @@ function stopRamp(
  */
 function evaluatePaint(
   builder: NodeMaterialBuilder,
-  paint: LoweredPaint,
+  paint: ResolvedPaint,
 ): ShaderExpression {
   switch (paint.kind) {
     case "solid":

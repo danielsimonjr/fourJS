@@ -2605,8 +2605,8 @@ function patternTextureJson(
 
 /**
  * A §58 paint as JSON — tagged by kind, exactly as the shape stores it. A
- * solid paint writes the byte-identical payload it wrote at R-16; the three
- * object forms (2026-08-29) carry their values whole, except a pattern's
+ * solid paint writes the byte-identical payload it wrote at R-16; the four
+ * object forms carry their values whole, except a pattern's
  * texture, which is a *resource* and travels as a logical key
  * ({@link patternTextureJson}).
  */
@@ -2637,7 +2637,15 @@ function paintJson(
         stops: stopsJson(paint.stops),
         opacity: paint.opacity,
       };
-    default:
+    case "conic-gradient":
+      return {
+        kind: paint.kind,
+        center: pairJson(paint.center.x, paint.center.y),
+        startAngle: paint.startAngle,
+        stops: stopsJson(paint.stops),
+        opacity: paint.opacity,
+      };
+    case "pattern":
       return {
         kind: paint.kind,
         texture: patternTextureJson(context, paint.texture),
@@ -2761,6 +2769,26 @@ function objectPaintCandidate(
       ...paintOpacityOption(source.opacity),
     };
   }
+  if (kind === "conic-gradient") {
+    const center = readFinitePair(source.center);
+    const startAngle =
+      source.startAngle === undefined ? 0 : readFinite(source.startAngle);
+    const stops = readStops(source.stops);
+    if (
+      center === undefined ||
+      startAngle === undefined ||
+      stops === undefined
+    ) {
+      return undefined;
+    }
+    return {
+      kind,
+      center: { x: center[0], y: center[1] },
+      startAngle,
+      stops,
+      ...paintOpacityOption(source.opacity),
+    };
+  }
   if (kind === "pattern") {
     const key = readString(source.texture);
     if (key === undefined) return undefined;
@@ -2787,8 +2815,7 @@ function objectPaintCandidate(
       ...paintOpacityOption(source.opacity),
     };
   }
-  // An unknown kind — §58 lists paints no build draws yet (conic), and a
-  // later build may know more. Dropped, exactly as R-16 decided.
+  // A later build may know additional paint kinds.
   return undefined;
 }
 
@@ -3260,7 +3287,7 @@ function readPath(
  * the three stroke-only ones. So a shape that names no paint writes the
  * byte-identical document `R-23` wrote, and a document written before §58
  * existed restores a fill-only shape with no field missing. A paint this
- * build cannot draw — an unknown kind (§58's conic, or a later build's), a
+ * build cannot draw — an unknown kind, a
  * malformed object paint, or any object paint in a build that never called
  * `registerShapePaints()` — is **dropped rather than refused** wherever a
  * material key exists to fall back to: the shape reloads in that material's
@@ -3349,6 +3376,7 @@ export function registerShapeSerializers(
                 ),
               }),
           tolerance: shape.tolerance,
+          ...(shape.fringeWidth > 0 ? { fringeWidth: shape.fringeWidth } : {}),
           renderLayer: shape.renderLayer,
           renderOrder: shape.renderOrder,
           ...renderableFlagsJson(shape),
@@ -3470,7 +3498,7 @@ export function registerShapeSerializers(
                   materials,
                 ),
               }),
-          ...positiveOptions(data, ["tolerance"]),
+          ...positiveOptions(data, ["tolerance", "fringeWidth"]),
           ...finiteOptions(data, ["renderLayer", "renderOrder"]),
           ...readRenderableFlags(data),
           ...readScissor(data),

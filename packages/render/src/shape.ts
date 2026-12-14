@@ -599,6 +599,7 @@ export interface ResolvedPatternPaint {
 export type ResolvedObjectPaint =
   | ResolvedLinearGradientPaint
   | ResolvedRadialGradientPaint
+  | ResolvedConicGradientPaint
   | ResolvedPatternPaint;
 
 /** {@link Paint} as a shape stores it — see {@link ResolvedSolidPaint}. */
@@ -1333,6 +1334,11 @@ export abstract class Shape2D<M extends Material = SurfaceMaterial>
    */
   readonly #derived: BufferGeometry;
   readonly #fringeWidth: number;
+
+  /** Centred fill coverage width in local units, or zero for a hard edge. */
+  get fringeWidth(): number {
+    return this.#fringeWidth;
+  }
 
   #tolerance: number;
 
