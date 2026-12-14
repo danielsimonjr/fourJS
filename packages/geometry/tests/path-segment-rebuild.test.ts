@@ -99,3 +99,16 @@ it("rebuilds the end of a curve and an arc's implicit connector", () => {
   });
   stroke.dispose();
 });
+
+it.each([1, -1])(
+  "keeps the closing edge empty after a full turn (%s)",
+  (sign) => {
+    const circle = new Path()
+      .arc(0, 0, 1, 0, sign * 2 * Math.PI, sign < 0)
+      .close();
+    const stroke = new PathStrokeSegments(circle, 0.1);
+    expect(stroke.segments[0].geometry.positions.length).toBeGreaterThan(0);
+    expect(stroke.segments[1].geometry.positions).toHaveLength(0);
+    stroke.dispose();
+  },
+);

@@ -4818,7 +4818,15 @@ export class PathStrokeSegments {
             follows,
           });
         }
-        advance(command, cursor);
+        // Match flattenArc's exact full-turn endpoint. Evaluating sin(2π)
+        // again would turn the empty closing edge into a round-capped dot.
+        if (command.kind === "arc" && Math.abs(command.deltaAngle) === TAU) {
+          const first = arcPoint(command, command.startAngle);
+          cursor.x = first.x;
+          cursor.y = first.y;
+        } else {
+          advance(command, cursor);
+        }
         follows = command.kind !== "move" && command.kind !== "close";
       }
     } catch (error) {
