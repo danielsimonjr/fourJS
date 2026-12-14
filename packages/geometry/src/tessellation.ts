@@ -179,7 +179,6 @@
  * interface.
  */
 
-import { doubleSignedArea as ringArea } from "./contour-area.js";
 import type { GeometryIndexArray } from "./buffer-geometry.js";
 import { createIndices, requirePositive } from "./primitive-support.js";
 
@@ -1939,12 +1938,13 @@ export function triangulateFringe(
   const inner: Point2D[][] = [],
     outer: Point2D[][] = [];
   const band: number[] = [];
+  const { areas } = prepareRings(outline, holes);
   const rings = [outline, ...holes].map((r) => openPolygonRing(r));
   const n = rings.reduce((total, r) => total + r.length, 0);
   let start = 0;
-  for (const ring of rings) {
+  for (const [index, ring] of rings.entries()) {
     // Positive when paint lies left of the directed boundary.
-    const side = Math.sign(ringArea(ring)) * (ring === rings[0] ? 1 : -1);
+    const side = Math.sign(areas[index]) * (index === 0 ? 1 : -1);
     const inside = fringeEdge(ring, -side, width / 2),
       outside = fringeEdge(ring, side, width / 2);
     inner.push(inside);
