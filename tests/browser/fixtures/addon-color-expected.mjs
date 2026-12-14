@@ -524,4 +524,41 @@ export const COLOR_ROWS = [
     values: [0, 64],
     settings: { exposure: 64 },
   },
+  // Exposure gains below and above unity, a channel-isolating tint, and a
+  // mixed-grade pass with a zero gain. The latter keeps the additive floor.
+  ...[0.25, 1.5, 4].map((exposure) => ({
+    id: "grade-exposure-" + String(exposure),
+    module: "ExposureShader",
+    uniform: "exposure",
+    values: [0.25, 1.5, 4],
+    settings: { exposure },
+  })),
+  ...[
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+  ].map((color, index) => ({
+    id: "grade-primary-" + String(index),
+    module: "ColorifyShader",
+    uniform: "color",
+    values: [
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 0, 1],
+    ],
+    settings: { color },
+  })),
+  ...[
+    [1, 1, 1],
+    [0, 1, 2],
+  ].map((multiply, index) => ({
+    id: "grade-gain-" + String(index),
+    module: "ColorCorrectionShader",
+    uniform: "mulRGB",
+    values: [
+      [1, 1, 1],
+      [0, 1, 2],
+    ],
+    settings: { power: [2, 1, 2], multiply, add: [0.125, 0, 0.25] },
+  })),
 ];
