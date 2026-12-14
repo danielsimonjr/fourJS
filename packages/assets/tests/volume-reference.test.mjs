@@ -37,3 +37,18 @@ it("matches r187 voxel addresses and extrema in an asymmetric floating-point vol
   data.fill(NaN);
   expect(nrrdValueRange(volume)).toEqual(reference.computeMinMax());
 });
+
+it("compares singleton axes and signed samples in a thin volume", () => {
+  const sizes = [1, 4, 1];
+  const data = new Int16Array([-32768, 0, 32767, -11]);
+  const reference = new Volume(...sizes, "short", data.buffer);
+  const volume = { sizes, data };
+  expect(nrrdValueRange(volume)).toEqual(reference.computeMinMax());
+  for (let i = 0; i < data.length; i++) {
+    const coords = nrrdVoxelCoordinates(volume, i);
+    expect(coords).toEqual(reference.reverseAccess(i));
+    expect(data[nrrdVoxelIndex(volume, ...coords)]).toBe(
+      reference.getData(...coords),
+    );
+  }
+});

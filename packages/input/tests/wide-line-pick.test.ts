@@ -67,32 +67,37 @@ it.each(["pixels", "world"] as const)(
     ray.params.Line2 = { threshold };
     let hits = 0,
       misses = 0;
-    for (let j = -5; j <= 5; j++)
-      for (let i = -7; i <= 7; i++) {
-        const x = i * 0.065,
-          y = j * 0.065;
-        ray.setFromCamera(new THREE.Vector2(x, y), rc);
-        const actual = pick(cam, x, y, [candidate]),
-          expected = ray.intersectObject(reference);
-        if (actual.length) hits++;
-        else misses++;
-        expect(actual.map((h) => h.primitive!.index / 2)).toEqual(
-          expected.map((h) => h.faceIndex),
-        );
-        for (let k = 0; k < actual.length; k++) {
-          // Native ray distances start at the camera near plane; the common world contact pair agrees beyond it.
-          const p = actual[k].primitive!,
-            e = expected[k];
-          if (e.point.distanceTo(rc.position) > 0.4)
-            for (const axis of ["x", "y", "z"] as const) {
-              expect(p.pointOnRay[axis]).toBeCloseTo(e.point[axis], 5);
-              expect(p.pointOnPrimitive[axis]).toBeCloseTo(
-                e.pointOnLine![axis],
-                5,
-              );
-            }
+    for (const height of [160, 320]) {
+      viewport.height = height;
+      viewport.width = height * 1.5;
+      opts.resolution.set(viewport.width, viewport.height);
+      for (let j = -5; j <= 5; j++)
+        for (let i = -7; i <= 7; i++) {
+          const x = i * 0.065,
+            y = j * 0.065;
+          ray.setFromCamera(new THREE.Vector2(x, y), rc);
+          const actual = pick(cam, x, y, [candidate]),
+            expected = ray.intersectObject(reference);
+          if (actual.length) hits++;
+          else misses++;
+          expect(actual.map((h) => h.primitive!.index / 2)).toEqual(
+            expected.map((h) => h.faceIndex),
+          );
+          for (let k = 0; k < actual.length; k++) {
+            // Native ray distances start at the camera near plane; the common world contact pair agrees beyond it.
+            const p = actual[k].primitive!,
+              e = expected[k];
+            if (e.point.distanceTo(rc.position) > 0.4)
+              for (const axis of ["x", "y", "z"] as const) {
+                expect(p.pointOnRay[axis]).toBeCloseTo(e.point[axis], 5);
+                expect(p.pointOnPrimitive[axis]).toBeCloseTo(
+                  e.pointOnLine![axis],
+                  5,
+                );
+              }
+          }
         }
-      }
+    }
     expect(hits).toBeGreaterThan(5);
     expect(misses).toBeGreaterThan(5);
     reference.geometry.dispose();
