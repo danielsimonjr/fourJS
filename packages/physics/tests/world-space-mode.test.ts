@@ -22,7 +22,7 @@
 
 import { DEFAULT_SPACE_MODE, isFourError, type SpaceMode } from "@fourjs/core";
 import { Vector3 } from "@fourjs/math";
-import { Group } from "@fourjs/scene";
+import { Group, NodeSpace } from "@fourjs/scene";
 import { describe, expect, it } from "vitest";
 
 import type { RigidBodyDocument } from "../src/index.js";
@@ -263,3 +263,21 @@ describe("§8 — the space round-trips through §79", () => {
     }
   });
 });
+
+it.each(["screen", "viewport"] as const)(
+  "requires a plane for inherited %s UI",
+  async (space) => {
+    const { world } = await readyWorld();
+    const root = new Group();
+    root.addComponent(new NodeSpace({ space }));
+    const body = node();
+    root.add(body);
+    expect(() => world.addBody(body)).toThrow(/local-plane/);
+    body.getComponent(RigidBody)!.space = "local-plane";
+    expect(world.addBody(body).space).toBe("local-plane");
+    const other = node();
+    root.add(other);
+    other.addComponent(new NodeSpace({ space: "world" }));
+    expect(world.addBody(other).space).toBe("world");
+  },
+);

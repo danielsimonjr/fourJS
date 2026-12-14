@@ -13,9 +13,8 @@
  *
  * This component is the **declaration**. Physics already honours `"world"` and
  * `"local-plane"` on `RigidBody.space`. The four presentation modes
- * (`screen` / `viewport` / `camera` / `billboard`) become meaningful when a
- * render/UI consumer reads this component; until then they are sayable and
- * persistable rather than silently dropped.
+ * (`screen` / `viewport` / `camera` / `billboard`) can be resolved per view with NodeSpaceView.
+ * Attaching a declaration does not rewrite the simulation transform.
  */
 
 import {
@@ -58,11 +57,11 @@ export class NodeSpace implements Component {
 
   host: ComponentHost | null = null;
 
-  #space: SpaceMode;
+  #space: SpaceMode = DEFAULT_SPACE_MODE;
   readonly planeNormal: Vector3;
 
   constructor(options: NodeSpaceOptions = {}) {
-    this.#space = options.space ?? DEFAULT_SPACE_MODE;
+    this.space = options.space ?? DEFAULT_SPACE_MODE;
     this.planeNormal = options.planeNormal?.clone() ?? new Vector3(0, 0, 1);
   }
 
