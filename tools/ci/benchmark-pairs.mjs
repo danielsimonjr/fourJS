@@ -5,6 +5,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
+/** Alternate the first arm to distribute startup and thermal effects. */ 
 export function order(index) {
   return index % 2 ? ["candidate", "baseline"] : ["baseline", "candidate"];
 }
@@ -17,6 +18,7 @@ function spread(values) {
   return { min: sorted[0], median, max: sorted.at(-1) };
 }
 
+/** Summarize matched measurements across processes, omitting incomplete metrics. */
 export function pairedReport(pairs) {
   if (pairs.length < 3)
     throw new Error("At least three independent pairs required");
