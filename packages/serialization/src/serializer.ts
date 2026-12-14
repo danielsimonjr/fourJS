@@ -492,6 +492,8 @@ export function applyTransformDocument(
 
 /** Options for {@link serializeScene}. */
 export interface SerializeSceneOptions {
+  /** Optional §79 runtime data. The host chooses what to capture and restore. */
+  readonly sections?: Pick<SceneDocument, "physics" | "animation" | "replay">;
   /**
    * The document `type` for a node this package has no name for — an
    * application's own `Node` subclass. Returning `undefined` falls back to the
@@ -657,6 +659,9 @@ export function serializeScene(
   return validateSceneDocument({
     formatVersion: SCENE_FORMAT_VERSION,
     nodes: [serializeNode(root, registry, options)],
+    physics: options.sections?.physics,
+    animation: options.sections?.animation,
+    replay: options.sections?.replay,
   });
 }
 
