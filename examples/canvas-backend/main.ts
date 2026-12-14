@@ -37,35 +37,28 @@ declare global {
 const canvas = document.querySelector<HTMLCanvasElement>("#scene");
 if (canvas === null) throw new Error("#scene is missing");
 
-function makeScene(): { scene: Scene; camera: OrthographicCamera } {
-  const scene = new Scene();
-  const camera = new OrthographicCamera({
-    left: -4,
-    right: 4,
-    bottom: -3,
-    top: 3,
-  });
-  scene.add(camera);
-  return { scene, camera };
-}
-
-const full = makeScene();
-// The meshes-removed control: the same camera and viewport, nothing to draw.
-const control = makeScene();
+const camera = new OrthographicCamera({
+  left: -4,
+  right: 4,
+  bottom: -3,
+  top: 3,
+});
+const full = new Scene();
+const control = new Scene();
 
 const disc = new Renderable(
   circleGeometry2D({ radius: 1.5, segments: 64 }),
   new UnlitMaterial({ color: [0.1, 0.6, 1, 1] }),
 );
 disc.transform.position.set(-1.5, 0.5, 0);
-full.scene.add(disc);
+
 const box = new Renderable(
   boxGeometry({ width: 2, height: 2, depth: 0.1 }),
   new UnlitMaterial({ color: [1, 0.4, 0.1, 1] }),
 );
 box.transform.position.set(1.8, -0.5, 0);
 box.transform.rotation.setFromAxisAngle(new Vector3(0, 0, 1), 0.5);
-full.scene.add(box);
+full.add(disc, box);
 
 // The probe reads pixels back every draw; `willReadFrequently` keeps Chromium
 // from migrating the canvas to software mid-run (which would change AA, §33).
@@ -76,7 +69,7 @@ const renderer = new Canvas2dRenderer({
 void renderer.initialize({ canvas }).then(() => {
   const context = canvas.getContext("2d");
   window.fourCanvasProbe = (withMeshes: boolean): CanvasProbe => {
-    const { scene, camera } = withMeshes ? full : control;
+    const scene = withMeshes ? full : control;
     resolveWorldTransforms(scene);
     const statistics = renderer.statistics;
     if (statistics !== null) {

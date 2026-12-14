@@ -36,7 +36,16 @@ function declarations(fileName) {
           record(d.name, d, scope);
       } else if (ts.isModuleDeclaration(node)) {
         if (node.body && ts.isModuleBlock(node.body))
-          collect(node.body.statements, scope + node.name.text + ".");
+          // TypeScript qualifies members of ambient string modules with the
+          // quoted module specifier. Ordinary namespaces stay unquoted.
+          collect(
+            node.body.statements,
+            scope +
+              (ts.isStringLiteral(node.name)
+                ? JSON.stringify(node.name.text)
+                : node.name.text) +
+              ".",
+          );
       } else if (
         ts.isTypeAliasDeclaration(node) ||
         ts.isInterfaceDeclaration(node) ||

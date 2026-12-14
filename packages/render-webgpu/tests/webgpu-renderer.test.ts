@@ -1561,6 +1561,87 @@ describe("WebgpuRenderer.resize", () => {
 });
 
 describe("WebgpuRenderer device loss (§61)", () => {
+  it("retains the requested adapter preference and alpha mode during recovery", async () => {
+    const gpu = createRecordingGpu();
+    const renderer = new WebgpuRenderer();
+    await withHostGpu(gpu.gpu, async () => {
+      await renderer.initialize({
+        canvas: gpu.canvas,
+        alpha: false,
+        powerPreference: "low-power",
+      });
+    });
+    gpu.loseDevice();
+    await Promise.resolve();
+    const replacement = createRecordingGpu();
+    let preference: string | undefined;
+    await withHostGpu(
+      {
+        ...replacement.gpu,
+        requestAdapter(options) {
+          preference = options?.powerPreference;
+          return replacement.gpu.requestAdapter(options);
+        },
+      },
+      () => renderer.restoreDevice(),
+    );
+    expect(preference).toBe("low-power");
+    expect(gpu.callsOf("context.configure").at(-1)?.args[0]).toMatchObject({
+      alphaMode: "opaque",
+    });
+    renderer.dispose();
+  });
+  it("reacquires a device, renews textures and signals only successful restoration", async () => {
+    const { gpu, renderer } = await initialized();
+    const root = createRoot();
+    const material = new TestMaterial();
+    material.map = new TestTexture();
+    root.add(renderable(texturedTriangle(), material));
+    renderer.render(root, [createView()]);
+    const seen: string[] = [];
+    renderer.events.on("contextrestored", ({ renderer: restored }) => {
+      expect(restored).toBe(renderer);
+      expect(renderer.deviceLost).toBe(false);
+      seen.push("restored");
+    });
+    await expect(renderer.restoreDevice()).rejects.toThrow(/lost device/);
+    gpu.loseDevice();
+    await Promise.resolve();
+    renderer.resize(16, 32, 2);
+    await withHostGpu(undefined, async () => {
+      await expect(renderer.restoreDevice()).rejects.toThrow(/unavailable/);
+    });
+    expect(renderer.deviceLost).toBe(true);
+    expect(seen).toEqual([]);
+    const next = createRecordingGpu();
+    await withHostGpu(next.gpu, async () => {
+      const restoring = renderer.restoreDevice();
+      await expect(renderer.restoreDevice()).rejects.toThrow(/recovery/);
+      await restoring;
+    });
+    expect(seen).toEqual(["restored"]);
+    expect([gpu.canvas.width, gpu.canvas.height]).toEqual([32, 64]);
+    renderer.render(root, [createView()]);
+    expect(next.countOf("queue.writeTexture")).toBe(1);
+    expect(next.countOf("queue.submit")).toBe(1);
+    next.loseDevice();
+    await Promise.resolve();
+    expect(renderer.deviceLost).toBe(true);
+    renderer.dispose();
+  });
+  it("keeps disposal terminal during restoration", async () => {
+    const { gpu, renderer } = await initialized();
+    gpu.loseDevice();
+    await Promise.resolve();
+    const next = createRecordingGpu();
+    await withHostGpu(next.gpu, async () => {
+      const restoring = renderer.restoreDevice();
+      renderer.dispose();
+      await expect(restoring).rejects.toThrow(/disposed/);
+    });
+    expect(next.countOf("device.destroy")).toBe(1);
+  });
+
   it("emits contextlost, drops the caches and stops drawing", async () => {
     const { gpu, renderer } = await initialized();
     const seen: string[] = [];
