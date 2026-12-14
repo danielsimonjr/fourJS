@@ -41,9 +41,9 @@
  * | wind                    | **ships** — {@link windField}                      |
  * | drag volume             | **ships** — {@link dragField} + {@link volumeField} |
  * | turbulence/noise        | **ships** — {@link turbulenceField}, with the honesty note below |
- * | spring field            | **staged** — a spring field wants a rest *target* per particle (§27 gives none) and reads as an attractor with a linear law; {@link radialField} is inverse-square only, so shipping "spring" as a relabelled radial would be a lie |
+ * | spring field | {@link springField} uses a fixed target and linear damping. |
  * | user-defined callback   | **already possible** — an object literal with a `sample` method *is* the interface; no wrapper is shipped because there is nothing for it to do |
- * | GPU field               | **ships** — every built-in here (radial, uniform gravity, drag, wind, vortex, turbulence, one {@link volumeField} over any) carries a `gpuField` record; `simulation: "gpu"` evaluates up to `MAX_GPU_FIELDS` (8) in declaration order with the same formulas (float32). Hand-written callback fields and nested volumes stay CPU-only and are refused |
+ * | GPU field               | **ships** — the supported stack (radial, uniform gravity, drag, wind, vortex, turbulence, one {@link volumeField} over any) carries a `gpuField` record; `simulation: "gpu"` evaluates up to `MAX_GPU_FIELDS` (8) in declaration order with the same formulas (float32). Spring, hand-written callback fields and nested volumes stay CPU-only and are refused |
  * | volume inclusion/filtering | **ships, MVP** — {@link volumeField}: axis-aligned sphere and box, with an edge fade. Rotated boxes, cylinders, capsules, meshes, and inversion are staged |
  *
  * Nothing here is accepted-and-ignored: an option that silently does nothing is
@@ -1157,4 +1157,32 @@ function assertFiniteAbove(
     );
   }
   return value;
+}
+
+/**
+ * §27 linear spring toward a fixed target. Stiffness (s⁻²) and damping
+ * (s⁻¹) are per unit mass. Wrap in volumeField to restrict its reach.
+ * CPU sampling copies the target once and reuses storage between calls.
+ */
+export function springField(
+  target: Vector3,
+  stiffness: number,
+  damping = 0,
+): ParticleForceField {
+  const label = "springField";
+  const x = assertFinite(target.x, label, "target.x");
+  const y = assertFinite(target.y, label, "target.y");
+  const z = assertFinite(target.z, label, "target.z");
+  assertFiniteAtLeast(stiffness, 0, label, "stiffness");
+  assertFiniteAtLeast(damping, 0, label, "damping");
+  const scratch = new Vector3();
+  return {
+    sample(position, velocity, _time, out = scratch) {
+      return out.set(
+        (x - position.x) * stiffness - velocity.x * damping,
+        (y - position.y) * stiffness - velocity.y * damping,
+        (z - position.z) * stiffness - velocity.z * damping,
+      );
+    },
+  };
 }

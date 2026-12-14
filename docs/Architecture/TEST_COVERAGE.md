@@ -187,7 +187,7 @@ and [WebGPU](../../packages/render-webgpu/tests) suites. The [MVP audit](../AUDI
 links later evidence for lighting, shadows, text, loading, UI and the flagships.
 
 - **Joint coverage** follows the P6-1 decision. [Joint tests](../../packages/physics/tests/joints.test.ts)
-  assert explicit rejection of the staged distance and gear types.
+  reject native distance and gear descriptors. Integration tests in `physics-joints.test.ts` check both projected constraints.
 - **Wall-clock performance** is recorded, never asserted (see above) — a CI
   host cannot make a stable 60 fps claim.
 - **Cross-platform determinism** (§33's higher tier) is declared, not yet

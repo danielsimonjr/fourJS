@@ -132,6 +132,7 @@
  * one owner.
  */
 
+import type { ProjectedJoint } from "./projected-joints.js";
 import { AppliedForceFrame } from "./applied-force-frame.js";
 import {
   DEFAULT_SPACE_MODE,
@@ -2044,6 +2045,32 @@ export class PhysicsWorld {
     return body;
   }
 
+  readonly #projections = new Map<
+    ProjectedJoint,
+    { joint: ProjectedJoint; a: PhysicsBodyHandle; b: PhysicsBodyHandle }
+  >();
+
+  /** Register a §28 post-solve constraint. These run once in insertion order,
+   * independently of native joint capabilities and reaction reporting.
+   * Keep the same registrations across §34 restores. */
+  addProjectedJoint<T extends ProjectedJoint>(joint: T): T {
+    this.#requireReady();
+    if (this.#projections.has(joint))
+      throw new FourError(
+        WORLD_ERROR_CODE,
+        "Projected joint already registered.",
+      );
+    const a = this.#requireRegisteredBody(joint, "bodyA", joint.bodyA);
+    const b = this.#requireRegisteredBody(joint, "bodyB", joint.bodyB);
+    this.#projections.set(joint, { joint, a: a.handle, b: b.handle });
+    return joint;
+  }
+
+  /** Remove a projected joint. Removing either body also detaches it. */
+  removeProjectedJoint(joint: ProjectedJoint): boolean {
+    return this.#projections.delete(joint);
+  }
+
   // --- §28 joints -----------------------------------------------------------
 
   /**
@@ -2388,7 +2415,13 @@ export class PhysicsWorld {
     this.#applyJointCommands();
     this.#publishEventInterest();
     this.#adapter.syncSceneToSolver();
+    for (const { joint, a, b } of this.#projections.values()) {
+      if (joint.type === "gear") joint.capture(this.#adapter, a, b);
+    }
     this.#adapter.step(deltaSeconds);
+    for (const { joint, a, b } of this.#projections.values()) {
+      joint.solve(this.#adapter, a, b, this.#units?.scale.lengthToMeters ?? 1);
+    }
     this.#adapter.syncSolverToScene();
     for (const registration of this.#bodiesByNode.values()) {
       this.#publishBody(registration);
@@ -4501,7 +4534,7 @@ export class PhysicsWorld {
 
   /** The registration for `component`, or the §28 error naming what is missing. */
   #requireRegisteredBody(
-    joint: Joint,
+    joint: Joint | ProjectedJoint,
     field: string,
     component: RigidBody,
   ): BodyRegistration {
@@ -4608,6 +4641,13 @@ export class PhysicsWorld {
    * which is a rescue no contract promised.
    */
   #destroyRegistration(registration: BodyRegistration): void {
+    for (const joint of this.#projections.keys()) {
+      if (
+        joint.bodyA === registration.body ||
+        joint.bodyB === registration.body
+      )
+        this.#projections.delete(joint);
+    }
     // Body first: §37 makes the adapter responsible for what is attached to it.
     this.#adapter.destroyBody(registration.handle);
     noteSolverCollider(-registration.colliders.length);

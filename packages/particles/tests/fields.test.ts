@@ -15,6 +15,7 @@ import {
   TURBULENCE_DIFFERENCE_CELLS,
   dragField,
   radialField,
+  springField,
   turbulenceField,
   uniformGravityField,
   volumeField,
@@ -1150,4 +1151,16 @@ describe("fields — composition through the emitter (§27 + §36)", () => {
       Array.from(b.pool.velocities),
     );
   });
+});
+
+it("spring fields copy their target and combine linear displacement with velocity damping", () => {
+  const target = new Vector3(1, 2, 3);
+  const field = springField(target, 4, 0.5);
+  target.set(0, 0, 0);
+  expect(sampleAt(field, new Vector3(3, 2, 1), new Vector3(2, 4, 6))).toEqual(
+    new Vector3(-9, -2, 5),
+  );
+  expect(sampleAt(field, new Vector3(1, 2, 3))).toEqual(ORIGIN);
+  expect(() => springField(target, -1)).toThrow();
+  expect(() => springField(target, 1, NaN)).toThrow();
 });

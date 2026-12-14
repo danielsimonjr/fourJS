@@ -38,7 +38,7 @@
  * | collision                   | **MVP tier** — `collisionPlaneY` bounce, plus `collisions: "depth-buffer"` kill-below-ground |
  * | GPU compute simulation      | **integrator tier ships** (R-31 wiring, 2026-08-29): `simulation: "gpu"` + a bound {@link ParticleGpuSimulation} — CPU spawn, GPU semi-implicit Euler under constant gravity plus an optional radial field. `collisions: "depth-buffer"` kills against a bound scene depth texture on WebGPU (`bindParticleSceneDepth`; `depth32float` render target), resting on `y = ground` when none is bound. |
  * | trails | CPU history and WebGPU device rings with ribbon drawing. |
- * | attractors, custom data channels | Use a negative-strength radial field for attraction. Custom channels remain outside the pool layout. |
+ * | attractors, custom data channels | Use a negative-strength radial field for attraction. Use `ParticlePool.channel(name)` for custom CPU scalars. |
  *
  * `collisions: "depth-buffer"` is now an accepted option (R-31 residue /
  * R-32): the CPU path kills particles whose `y` falls below the ground

@@ -64,6 +64,8 @@ import { FourError } from "@fourjs/core";
 import { solverJointStatistics } from "@fourjs/diagnostics";
 import { Vector3 } from "@fourjs/math";
 import {
+  DistanceJoint,
+  GearJoint,
   FixedJoint,
   HingeJoint,
   SphericalJoint,
@@ -129,6 +131,53 @@ beforeAll(async () => {
 
 for (const kit of DIMENSION_KITS) {
   describe(`${kit.dimension} joints on ${kit.adapterName}`, () => {
+    it("projects a rigid distance after the solve and detaches with either body", async () => {
+      const rig = await openRig();
+      const world = await createJointWorld(rig, kit, {
+        gravity: new Vector3(),
+      });
+      const a = addAnchor(world, new Vector3());
+      const b = addBob(world, kit, new Vector3(0.2, 0, 0), 0.05);
+      const pair = { bodyA: a.body, bodyB: b.body };
+      expect(() => new DistanceJoint({ ...pair, length: 0 })).toThrow();
+      const joint = world.addProjectedJoint(
+        new DistanceJoint({ ...pair, length: 2 }),
+      );
+      expect(() => world.addProjectedJoint(joint)).toThrow();
+      world.step(DT);
+      expect(b.node.transform.position.x).toBeCloseTo(2);
+      b.body.applyImpulse(new Vector3(1, 0, 0));
+      world.step(DT);
+      expect(b.node.transform.position.x).toBeCloseTo(2);
+      expect(b.body.linearVelocity.x).toBeCloseTo(0);
+      world.removeBody(a.node);
+      expect(world.removeProjectedJoint(joint)).toBe(false);
+    });
+
+    it("couples shaft speeds and relative rotation at a signed gear ratio", async () => {
+      const rig = await openRig();
+      const world = await createJointWorld(rig, kit, {
+        gravity: new Vector3(),
+      });
+      const a = addBob(world, kit, new Vector3(), 0.4, { mass: 1 });
+      const b = addBob(world, kit, new Vector3(2, 0, 0), 0.4, { mass: 1 });
+      const pair = { bodyA: a.body, bodyB: b.body };
+      expect(() => new GearJoint({ ...pair, ratio: 0 })).toThrow();
+      const joint = world.addProjectedJoint(
+        new GearJoint({ ...pair, ratio: 2 }),
+      );
+      a.body.applyAngularImpulse(new Vector3(0, 0, 0.1));
+      for (let i = 0; i < 30; i++) world.step(DT);
+      expect(spinZ(a.body)).toBeGreaterThan(0);
+      expect(spinZ(b.body)).toBeCloseTo(-2 * spinZ(a.body), 5);
+      const qa = a.node.transform.rotation;
+      const qb = b.node.transform.rotation;
+      expect(Math.atan2(qb.z, qb.w)).toBeCloseTo(
+        -2 * Math.atan2(qa.z, qa.w),
+        5,
+      );
+      expect(world.removeProjectedJoint(joint)).toBe(true);
+    });
     // --- (a) the hinge pendulum against 2π√(L/g) (§28) ----------------------
 
     it("swings a HingeJoint pendulum at the period 2π√(L/g) predicts", async () => {
