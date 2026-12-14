@@ -25,6 +25,8 @@ packet. The four reserved stubs (`physics-box2d`, `physics-soft`, `render-canvas
 
 ## Inventory
 
+> **2026-12-14 follow-up.** ~~§46 selectors~~ are available through [QueryableScene](../packages/scene/tests/query.test.ts). [The mesh example](../tests/integration/scene-layers.test.ts) uses an explicit type registration. The [Node aliases](../packages/scene/src/node.ts), [regional readback](../packages/render/tests/gpu-readback.test.ts), Box2D, soft bodies, Canvas 2D and SVG have also shipped. The counts and markers below describe the original audit.
+
 24 packages, about 165k lines of non-test source. All packages declare
 `"sideEffects": false`, a `"."` export, MIT license, `files: ["dist"]`, and a README. The
 only real code markers are the §46 selector TODO in `packages/scene/src/scene.ts`, the
