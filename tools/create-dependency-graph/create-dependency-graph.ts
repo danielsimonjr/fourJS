@@ -4582,14 +4582,14 @@ function generateDuplicateSymbolsMarkdown(
 // ── Complete file census ────────────────────────────────────────────────────
 //
 // A whole-repo inventory of EVERY tracked `.ts` file — not just package src/tests
-// but ALSO the repo-root cross-package `tests/`, `tools/`, build/test `*.config.ts`,
+// but ALSO the repo-root cross-package `tests/`, `tools/`, `benchmarks/`, build/test `*.config.ts`,
 // `examples/`, and `docs/` reference sources — each tagged with a disposition. The
 // point is completeness: no `.ts` in the repo may be silently missing from the docs.
 //
 // Two DIFFERENT walks, on purpose (an earlier version had both share a per-package
 // blind spot, so the gate could not catch a scoping gap):
 //   - The CENSUS discovers via ENUMERATED roots (each workspace dir + the specific
-//     root dirs tests/tools/examples/docs + root-level config files) and classifies
+//     root dirs tests/tools/examples/docs/benchmarks + root-level config files) and classifies
 //     each file (`buildFileInventory`).
 //   - The GATE (`verifyFileCensus`) uses a MAXIMAL, location-agnostic walk from the
 //     repo root (`walkRepoTsFiles`) as the authoritative ground truth. Any `.ts` the
@@ -4659,7 +4659,7 @@ function walkRepoTsFiles(rootDir: string): string[] {
 
 /** The CENSUS's file discovery: ENUMERATED source roots only — each workspace
  *  package directory, the repo-root cross-package dirs (`tests`/`tools`/`examples`/
- *  `docs`), and root-level `.ts` config files. Deliberately narrower than
+ *  `docs`/`benchmarks`), and root-level `.ts` config files. Deliberately narrower than
  *  `walkRepoTsFiles` (it never sees a brand-new top-level dir), so the maximal gate
  *  can catch a scoping gap between them. Same exclusions (node_modules/dist/dot-dirs).
  */
@@ -4685,7 +4685,7 @@ function collectCensusFiles(
     }
   };
   for (const [, ws] of workspaces) walk(join(rootDir, ws.directory));
-  for (const d of ["tests", "tools", "examples", "docs"])
+  for (const d of ["tests", "tools", "examples", "docs", "benchmarks"])
     walk(join(rootDir, d));
   // Root-level `.ts` files (vitest.config.ts, vitest.config.browser.ts, …).
   for (const e of readdirSync(rootDir, { withFileTypes: true })) {
@@ -4700,6 +4700,7 @@ function collectCensusFiles(
  *  independent of the module graph. Order matters: `tools/` and `*.config.ts` win
  *  before the `tests/` and `src` checks. */
 function classifyArea(rel: string): FileArea {
+  if (rel.startsWith("benchmarks/")) return "tools";
   if (/(^|\/)tools\//.test(rel)) return "tools";
   // `*.config.ts` and its variants (`vitest.config.browser.ts`, `*.config.bench.ts`).
   if (/\.config(\.[\w-]+)?\.[cm]?ts$/.test(rel)) return "config";
@@ -4711,7 +4712,7 @@ function classifyArea(rel: string): FileArea {
 }
 
 /** The workspace package a file belongs to (nearest directory prefix), or
- *  `(root)` for repo-root files (root tests/tools/examples/docs/config). */
+ *  `(root)` for repo-root files (root tests/tools/examples/docs/benchmarks/config). */
 function packageOf(
   rel: string,
   workspaces: Map<string, WorkspacePackage>,
@@ -4825,7 +4826,7 @@ const FILE_DISPOSITION_LEGEND: Array<[FileDisposition, string]> = [
   ],
   [
     "tool",
-    "A file under `tools/` — agent-only meta-tooling (CDG/QDG/benchmarks).",
+    "A file under `tools/` or `benchmarks/` — repository tooling and performance measurements.",
   ],
   [
     "config",
@@ -4844,7 +4845,7 @@ function generateFileInventoryMarkdown(inv: FileInventory): string {
   lines.push("");
   lines.push(
     "Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-root " +
-      "cross-package `tests/`, `tools/`, build/test `*.config.ts`, `examples/`, and `docs/` " +
+      "cross-package `tests/`, `tools/`, `benchmarks/`, build/test `*.config.ts`, `examples/`, and `docs/` " +
       "reference sources — tagged with a disposition. A completeness census: no `.ts` may be " +
       "silently missing. The self-check gate (`verifyFileCensus`) does a MAXIMAL, " +
       "location-agnostic repo walk (broader than this census’s enumerated discovery) and " +
@@ -5540,7 +5541,7 @@ async function main(): Promise<void> {
   console.log(`\nWritten: ${unusedReportPath}`);
 
   // Complete file census (every tracked .ts in the repo — package src/tests, plus
-  // repo-root tests/tools/config/examples/docs) with a disposition, plus a MAXIMAL
+  // repo-root tests/tools/config/examples/docs/benchmarks) with a disposition, plus a MAXIMAL
   // independent repo-walk self-check that HARD-FAILS this run if anything on disk is
   // unaccounted or any orphan exists. Monorepo only (needs the workspace/reachability
   // model).
