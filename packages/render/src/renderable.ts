@@ -196,11 +196,9 @@ export class Renderable<
    * and when they do the answer is "everything casts", which is what an author
    * who just enabled a sun expects to see.
    *
-   * Honoured by the shadow pass for the three surface pipelines (unlit, lit,
-   * standard). A §55 `Sprite` never casts whatever this says: a depth-only pass
-   * writes geometry, not alpha, so a textured quad would cast its *rectangle* —
-   * §69's transparent shadow masks are what fix that, and they are staged (see
-   * `@fourjs/scene`'s `DirectionalLightShadow`).
+   * Unlit, lit and standard materials can mask the shadow by map alpha.
+   * A §55 sprite casts only when its material specifies an alpha cutoff
+   * or alpha-to-coverage. Its geometry includes the selected atlas frame.
    */
   castShadow = true;
 

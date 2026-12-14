@@ -1622,8 +1622,10 @@ describe("§69 shadow-mask snapshot — challenger", () => {
       material.alphaToCoverage = true;
       expect(cutouts(scene)).toEqual([{ cutoff: 0.5 }]);
       material.alphaToCoverage = false;
-      material.alphaCutoff = null;
-      expect(cutouts(scene)).toEqual([null]);
+      for (const invalid of [null, -1, NaN, Infinity]) {
+        material.alphaCutoff = invalid;
+        expect(cutouts(scene)).toEqual([null]);
+      }
     }
   });
 

@@ -3599,6 +3599,22 @@ describe("WebgpuRenderer shadows (§69, WP-R1.7)", () => {
     }
   });
 
+  it("writes the sprite map cutoff into the shadow block", () => {
+    const { root, receiver } = shadowedScene();
+    root.castShadow = receiver.castShadow = false;
+    const material = Object.assign(new TestSpriteMaterial(), {
+      alphaCutoff: 0.25,
+    });
+    root.add(new SpriteNode(texturedTriangle(), material));
+    harness.renderer.render(root, [createView()]);
+    const data = drawUniformUpload(harness.gpu);
+    expect(
+      Array.from(
+        data.slice(DRAW_NORMAL_OFFSET / 4, DRAW_NORMAL_OFFSET / 4 + 2),
+      ),
+    ).toEqual([1, 0.25]);
+  });
+
   it("cuts an alphaToCoverage caster at r187's fixed 0.5 depth test (#1387b)", () => {
     const { root, receiver } = shadowedScene();
     // Isolate the block math: nothing but the caster under test may occupy a
@@ -3889,7 +3905,7 @@ describe("WebgpuRenderer shadows (§69, WP-R1.7)", () => {
     ).toBe(SHADOW_LIGHT_UNIFORM_BYTES);
   });
 
-  it("excludes sprites, opted-out casters, and undrawable kinds from the pass", () => {
+  it("excludes unmasked sprites, opted-out casters, and undrawable kinds from the pass", () => {
     const { root } = shadowedScene();
     const optOut = renderable(triangle());
     optOut.castShadow = false;

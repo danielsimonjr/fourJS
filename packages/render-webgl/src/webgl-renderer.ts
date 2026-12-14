@@ -4745,9 +4745,8 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         // is a per-view, screen-space construct and this framebuffer carries no
         // stencil attachment (R-7: samplable depth is a DEPTH_COMPONENT24
         // texture, which structurally excludes the packed stencil format), so a
-        // clipped surface casts its **whole** shadow — the §69 analogue of a
-        // sprite casting its rectangle, and honest for the same reason: a
-        // depth-only pass writes geometry, not visibility. Mask draws never
+        // clipped surface casts independently of that clip. Its texture
+        // alpha test can still discard individual fragments. Mask draws never
         // reach this loop at all; the list builder writes `castShadow: false`
         // on every one, because a mask is not content.
         // §60 (RFC 0001): a node material with **no** displacement casts its

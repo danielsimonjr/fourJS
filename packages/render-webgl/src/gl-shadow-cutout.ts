@@ -23,7 +23,10 @@ export class GlShadowCutout extends GlCutoutUniforms {
   ): "skip" | "mapped" | "plain" {
     const material =
       item.kind === "node" || item.kind === "particles" ? null : item.material;
-    const cutoff = item.shadowCutout?.cutoff ?? material?.alphaCutoff ?? null;
+    const cutoff =
+      item.shadowCutout === undefined
+        ? (material?.alphaCutoff ?? null)
+        : (item.shadowCutout?.cutoff ?? null);
     const texture =
       material?.kind === "sprite" ? material.texture : material?.map;
     const vertexColors =

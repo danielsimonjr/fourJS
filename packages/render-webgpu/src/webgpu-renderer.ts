@@ -5344,7 +5344,9 @@ export class WebgpuRenderer implements Renderer {
         // base factor before map alpha is the constant 1, not a snapshotted
         // surface alpha.
         const cutoff =
-          item.shadowCutout?.cutoff ?? material?.alphaCutoff ?? null;
+          item.shadowCutout === undefined
+            ? (material?.alphaCutoff ?? null)
+            : (item.shadowCutout?.cutoff ?? null);
         const factor = 1;
         const map =
           material?.kind === "sprite" ? material.texture : material?.map;
