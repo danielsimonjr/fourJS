@@ -43,14 +43,10 @@
  * is measured against the **16.667 ms** a 60 Hz fixed step has to spend
  * (Appendix A's `fixedTimeStep`).
  *
- * §39 step 9 — `dispatchEvents()` — is run as the harness's **untimed
- * `prepare`** hook immediately before the next step instead. The world has no
- * listeners registered, so nothing observes the reordering; it exists so the
- * timed region is exactly the solve, and so the event queue cannot grow across
- * a run and turn the benchmark into a memory experiment. The events are still
- * counted before they are drained, and reported as `eventsPerStep` — §92's
- * *contacts* metric in the form this API actually exposes (§29
- * `collisionstart`/`collisionend`, not raw contact manifolds).
+ * §39 step 9 runs separately, immediately before the next step. Counting
+ * collision listeners request real event translation and delivery. Adapter
+ * step boundaries separate solver work from world synchronization and event
+ * collection without modifying the engine or driving simulation with clocks.
  *
  * ## The scenario
  *
@@ -65,28 +61,10 @@
  * timing, it is the scenario's fingerprint, so a future run whose numbers moved
  * can be told apart from a future run whose *scene* moved.
  *
- * ## The attribution run
- *
- * A single "N bodies cost X ms" number is uninterpretable, exactly as plan §6h
- * found for particles. So every body count is measured **twice**: once as the
- * pile above, and once in **free fall** — the same N bodies on the same
- * lattice, with no floor, so they never touch, produce no contacts and queue no
- * §29 events. The difference is the whole cost of contact generation, contact
- * solving, and event translation; the free-fall figure is broad phase,
- * integration, and the per-body scene write-back alone.
- *
- * Both halves are worth having. The free-fall column says what N bodies cost
- * when nothing is happening — which is what a scene of independently moving
- * props actually is — and the difference says what a pile costs, which is what
- * a stress test actually is. Quoting either one as "the" cost of N bodies would
- * be a choice disguised as a measurement.
- *
- * ## Wall clocks (plan §1 ground rule)
- *
- * The simulation is driven by the constant {@link FIXED_DELTA_TIME} and by
- * nothing else. `performance.now()` lives in `harness.mjs` and nothing it
- * returns reaches the world; `PhysicsWorld.step` itself reads no clock (§33).
- * Delete every timer and the run produces the identical `finalChecksum`.
+ * Compare the pile with free fall as different scenarios. Changing the floor
+ * affects motion, broad phase, solver and event costs simultaneously. No
+ * difference between these totals can isolate a single phase. All runs use
+ * constant simulation steps, independently of measured elapsed times.
  *
  * ## What is *not* measured
  *
@@ -113,8 +91,10 @@ import {
   writeResult,
 } from "./harness.mjs";
 
-/** `box2d` selects the 2D Box2D variant; anything else is Rapier 3D. */
-const BOX2D = process.argv[2] === "box2d";
+import { physicsOptions } from "./lib/physics-options.mjs";
+const options = physicsOptions(process.argv[2]);
+const { solver: SOLVER, counts: BODY_COUNTS } = options;
+const BOX2D = SOLVER === "box2d";
 
 /** §45 `fixedTimeStep`, in seconds (§7a: never milliseconds). */
 const FIXED_DELTA_TIME = 1 / 60;
@@ -122,30 +102,11 @@ const FIXED_DELTA_TIME = 1 / 60;
 /** The budget one fixed step has at 60 Hz, in milliseconds. */
 const FIXED_STEP_BUDGET_MS = FIXED_DELTA_TIME * 1000;
 
-/**
- * Solver under test: `PHYSICS_SOLVER=physjs` runs the PhysJS adapter (RFC 0010,
- * wave 9); the default is Rapier. A non-default solver writes
- * `physics-step-<solver>` so the Rapier record is never overwritten.
- */
-const SOLVER = BOX2D
-  ? "box2d"
-  : process.env.PHYSICS_SOLVER === "physjs"
-    ? "physjs"
-    : "rapier";
-
 /** Builds a fresh adapter for the selected solver (Box2D is the 2D variant). */
 function createAdapter() {
   if (BOX2D) return new Box2dAdapter();
   return SOLVER === "physjs" ? new PhysJSAdapter3D() : new Rapier3dAdapter();
 }
-
-/**
- * Body counts measured, ending on §86's stated baseline.
- * `PHYSICS_BODY_COUNTS=500,1000` overrides it (PhysJS is far slower at 5 000).
- */
-const BODY_COUNTS = (process.env.PHYSICS_BODY_COUNTS ?? "500,1000,2500,5000")
-  .split(",")
-  .map(Number);
 
 /** Measured fixed steps per scenario (2 s of simulation at 60 Hz). */
 const MEASURED_STEPS = 120;
@@ -183,10 +144,10 @@ const FLOOR_HALF = new Vector3(120, 0.5, 120);
  * what "simple bodies" means and what an application writes by default.
  * Registration order is creation order, which is also §33's checksum order.
  */
-async function buildWorld(bodyCount, withFloor) {
+async function buildWorld(bodyCount, withFloor, adapter, listen) {
   const world = new PhysicsWorld({
     dimension: BOX2D ? "2d" : "3d",
-    adapter: createAdapter(),
+    adapter,
     // §32 sleeping off: §86's row says *active* bodies. See the header.
     sleeping: { enabled: false },
   });
@@ -233,7 +194,11 @@ async function buildWorld(bodyCount, withFloor) {
       BOX2D ? 0 : origin + Math.floor(within / perSide) * SPACING,
     );
     node.transformAuthority = "physics";
-    node.addComponent(new RigidBody({ type: "dynamic" }));
+    const body = new RigidBody({ type: "dynamic" });
+    body.on("collisionstart", listen);
+    body.on("collisionstay", listen);
+    body.on("collisionend", listen);
+    node.addComponent(body);
     node.addComponent(
       new Collider({
         shape: BOX2D
@@ -273,31 +238,72 @@ async function buildWorld(bodyCount, withFloor) {
  * @param withFloor `true` for the pile, `false` for the free-fall attribution
  */
 async function runVariant(bodyCount, withFloor) {
+  const adapter = createAdapter();
+  let solverStart = 0,
+    solverEnd = 0,
+    drainStart = 0,
+    deliveries = 0;
+  const solve = adapter.step.bind(adapter);
+  const drain = adapter.drainEvents.bind(adapter);
+  adapter.step = (dt) => {
+    solverStart = performance.now();
+    solve(dt);
+    solverEnd = performance.now();
+  };
+  adapter.drainEvents = () => {
+    drainStart = performance.now();
+    return drain();
+  };
   const { world, perSide, registeredBodies } = await buildWorld(
     bodyCount,
     withFloor,
+    adapter,
+    () => {
+      deliveries++;
+    },
   );
-
+  const input = [],
+    solver = [],
+    writeback = [],
+    collection = [],
+    dispatch = [];
   let measuredEventCount = 0;
+  function flush(measured) {
+    const events = world.queuedEvents.length;
+    const start = performance.now();
+    world.dispatchEvents();
+    if (measured) {
+      dispatch.push(performance.now() - start);
+      measuredEventCount += events;
+    } else deliveries = 0;
+  }
+  let index = 0;
   const { warmup, measured } = measure(
     () => {
+      const start = performance.now();
       world.step(FIXED_DELTA_TIME);
+      const end = performance.now();
+      if (index++ >= WARMUP_STEPS) {
+        if (!(
+          start <= solverStart &&
+          solverStart <= solverEnd &&
+          solverEnd <= drainStart &&
+          drainStart <= end
+        ))
+          throw new Error("Unexpected physics phase order");
+        input.push(solverStart - start);
+        solver.push(solverEnd - solverStart);
+        writeback.push(drainStart - solverEnd);
+        collection.push(end - drainStart);
+      }
     },
     {
       warmupIterations: WARMUP_STEPS,
       measuredIterations: MEASURED_STEPS,
-      // §39 step 9, untimed and listener-free — see the header.
-      prepare: (index) => {
-        if (index > WARMUP_STEPS) {
-          measuredEventCount += world.queuedEvents.length;
-        }
-        world.dispatchEvents();
-      },
+      prepare: (i) => flush(i > WARMUP_STEPS),
     },
   );
-  // The last measured step's events, which no `prepare` ran after.
-  measuredEventCount += world.queuedEvents.length;
-  world.dispatchEvents();
+  flush(true);
 
   const summary = summarize(measured);
   const warmupSummary = summarize(warmup);
@@ -305,6 +311,14 @@ async function runVariant(bodyCount, withFloor) {
   world.dispose();
 
   return {
+    phases: {
+      commandsAndSceneToSolver: summarize(input),
+      adapterStep: summarize(solver),
+      solverToSceneAndPublication: summarize(writeback),
+      eventCollectionAndMonitoring: summarize(collection),
+      dispatch: summarize(dispatch),
+    },
+    collisionListenerCalls: deliveries,
     latticePerSide: perSide,
     registeredBodies,
     warmupMeanMsPerStep: round(warmupSummary.meanMs, MS_DIGITS),
@@ -342,11 +356,11 @@ async function runScenario(bodyCount) {
     warmupSteps: WARMUP_STEPS,
     piled,
     freefall,
-    contactAndEventMsPerStep: round(
+    pileMinusFreefallMsPerStep: round(
       piled.meanMsPerStep - freefall.meanMsPerStep,
       MS_DIGITS,
     ),
-    contactAndEventShareOfPiled: round(
+    scenarioDeltaShareOfPiled: round(
       (piled.meanMsPerStep - freefall.meanMsPerStep) / piled.meanMsPerStep,
       4,
     ),
@@ -368,7 +382,9 @@ const baselineRow =
 const host = hostRecord();
 const record = {
   _note: MEASUREMENT_NOTE,
-  benchmark: "physics-step",
+  benchmark: options.record,
+  solverId: SOLVER,
+  baselineMeasured: rows.some((row) => row.bodies === 5000),
   specification:
     "§86 (active rigid bodies: 5 000 simple bodies baseline), §20–32, §37, §39, §92; plan §6j P11-4, WP-11.4",
   recordedAt: new Date().toISOString(),
@@ -384,11 +400,11 @@ const record = {
   sleepingNote:
     "§32 sleeping is DISABLED in every scenario. §86's row says *active* bodies, and Appendix A's default would put a settled pile to sleep within a second and make the measurement meaningless. This is the expensive reading of the row.",
   timedRegionNote:
-    "One measured iteration is PhysicsWorld.step(dt) — §39 steps 1–6. §39 step 9 (dispatchEvents) runs as the harness's untimed prepare hook before the next step; the world has no listeners, so nothing observes the reordering and the queue cannot grow across the run.",
+    "Instrumented world.step with collision listeners on all dynamic bodies. Adapter step and world synchronization include clock overhead. Dispatch is timed separately.",
   eventsNote:
     "eventsPerStep counts §29 events queued by the step (collisionstart/collisionstay/collisionend), which is what this API exposes of §92's 'contacts' metric — it is not a raw contact-manifold count.",
   attributionNote:
-    "Every body count is measured twice. `piled` is the §86 scenario (floor, contacts, events). `freefall` is the same lattice with no floor, so nothing ever touches: broad phase, integration and the per-body scene write-back alone, with zero events. contactAndEventMsPerStep is the difference — contact generation, contact solving and §29 event translation together.",
+    "Piled minus freefall is a scenario difference including changed motion, contact work and event handling. Raw manifold counts are unavailable on the shared adapter interface.",
   checksumNote:
     "finalChecksum is world.checksum() (§33) after the last step: the scenario's fingerprint, not a timing. A future run with different numbers but the same checksum moved on speed only.",
   scenarios: rows,
@@ -397,10 +413,7 @@ const record = {
     "CI container, no GPU, shared host; run-to-run spread is large. §86's 'suitable modern desktop hardware' is NOT this machine, so a row over budget here is not a failed §86 and a row under it is not a passed one. Recorded, never gated — nothing in CI asserts on these timings.",
 };
 
-const path = writeResult(
-  SOLVER === "rapier" ? "physics-step" : `physics-step-${SOLVER}`,
-  record,
-);
+const path = writeResult(options.record, record);
 
 // --- the report --------------------------------------------------------------
 
@@ -410,7 +423,7 @@ printReport([
   `  steps                   ${MEASURED_STEPS} measured, ${WARMUP_STEPS} warm-up (the pile landing), per variant`,
   `  60 Hz budget            ${round(FIXED_STEP_BUDGET_MS, 3)} ms/step`,
   "",
-  "    bodies   piled ms      p95 ms   % of budget   events/step   free-fall ms   contacts+events ms",
+  "    bodies   piled ms      p95 ms   % of budget   events/step   free-fall ms   scenario delta ms",
   ...rows.map((row) =>
     [
       String(row.bodies).padStart(10),
@@ -421,22 +434,20 @@ printReport([
       ),
       String(row.piled.eventsPerStep).padStart(14),
       String(row.freefall.meanMsPerStep).padStart(15),
-      `${row.contactAndEventMsPerStep} (${round(row.contactAndEventShareOfPiled * 100, 1)}%)`.padStart(
+      `${row.pileMinusFreefallMsPerStep} (${round(row.scenarioDeltaShareOfPiled * 100, 1)}%)`.padStart(
         21,
       ),
     ].join(""),
   ),
   "",
-  `  §86 baseline row        5 000 active bodies, piled: ${baselineRow.piled.meanMsPerStep} ms/step mean, ${baselineRow.piled.p95MsPerStep} ms at p95 —`,
+  `  ${record.baselineMeasured ? "§86 baseline row" : "§86 baseline unmeasured; sampled"}  ${baselineRow.bodies} active bodies, piled: ${baselineRow.piled.meanMsPerStep} ms/step mean, ${baselineRow.piled.p95MsPerStep} ms at p95 —`,
   `                          ${round(baselineRow.piled.meanFractionOfFixedStepBudget * 100, 1)}% of the 60 Hz budget at the mean, ${
     baselineRow.piled.insideBudgetAtP95
       ? "inside it at p95"
       : "over it at p95 (recorded, not gated)"
   }`,
   '                          on a shared CI container, which is not §86\'s "suitable modern desktop hardware".',
-  `  the same 5 000 bodies   in free fall (no contacts, no §29 events): ${baselineRow.freefall.meanMsPerStep} ms/step, ${round(baselineRow.freefall.meanFractionOfFixedStepBudget * 100, 1)}% of budget.`,
-  `                          So ${round(baselineRow.contactAndEventShareOfPiled * 100, 1)}% of the piled figure is contacts, contact solving and event translation,`,
-  "                          not the per-body integration — the attribution, not a conclusion about which to fix.",
+  `  the same ${baselineRow.bodies} bodies   in free fall (no contacts, no §29 events): ${baselineRow.freefall.meanMsPerStep} ms/step, ${round(baselineRow.freefall.meanFractionOfFixedStepBudget * 100, 1)}% of budget.`,
   `  fingerprints            ${rows.map((row) => `${row.bodies}:${row.piled.finalChecksum}`).join("  ")}  (§33 checksums of the piled runs, not timings)`,
   "",
   ...hostLines(

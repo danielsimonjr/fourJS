@@ -16,22 +16,18 @@
  * discipline and its own JIT profile. Importing them into one process would let
  * the first script's optimisation pay for the second's, let one script's heap
  * decide another's GC pauses, and let a `RangeError` in one delete the whole
- * run's records. A child process per script costs about 100 ms of Node start-up
+ * run's records. A child process per script costs about 100 ms of runtime start-up
  * and buys independence, which is the right trade for numbers that are read
  * against each other.
  *
  * Their stdio is **inherited**, so each script's own report prints as it runs.
  * The runner adds a summary at the end and takes nothing away.
  *
- * ## Still not a gate
+ * ## Run validity
  *
- * This runner asserts on **no timing whatsoever**, and adding one would be the
- * back door `benchmarks/README.md` forbids. Its exit code reports one thing: a
- * script that **failed** — a non-zero exit, which for these scripts means a
- * structural assertion tripped (a scene that did not resolve, a mixer that
- * stopped, a corpus that drew the wrong number of quads) or the build was not
- * run. A benchmark that got slower is a finding for a reader; a benchmark that
- * threw is a broken benchmark, and those are different things.
+ * The child must finish before the configured timeout and produce one fresh,
+ * well-formed record with the expected workload identity. Performance numbers
+ * themselves never determine success.
  *
  * ## The combined record
  *
@@ -43,13 +39,15 @@
  * whether a whole suite ran on one host on one day, read this.
  *
  * `wallSeconds` is **not a measurement of the code under test**: it includes
- * Node start-up, module loading of the built `dist`, scenario construction, and
+ * runtime start-up, module loading of the built `dist`, scenario construction, and
  * every warm-up. It is here so a reader knows what running the suite costs and
  * can see when one script's share changes.
  */
 
-import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { execute, provenance, workloadId } from "./lib/invocation.mjs";
+import { physicsOptions } from "./lib/physics-options.mjs";
+import { readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -111,10 +109,10 @@ function usage() {
     "  bun run bench <name>…      # a subset, named by record ('ui-layout') or file",
     "  bun run bench --list       # this text",
     "",
-    "  Each script runs in its own process, prints its own report, and rewrites its",
-    "  own committed record. The runner writes results/suite.json — a manifest of what",
-    "  ran, not a copy of any measurement — and asserts on no timing at all: it exits",
-    "  non-zero only when a script itself failed. See benchmarks/README.md.",
+    "  Each script runs in isolation. Validated results and suite.json go to",
+    "  FOURJS_BENCH_DIR or benchmarks/results by default.",
+    "  FOURJS_BENCH_TIMEOUT_MS bounds each child (default 600000).",
+    "  See benchmarks/README.md for selection and comparison rules.",
   ];
 }
 
@@ -140,23 +138,6 @@ function select(argv) {
   return chosen;
 }
 
-/** The `benchmark` and `recordedAt` a script wrote, or `null` if it wrote none. */
-function readRecordStamp(name) {
-  const path = resultsPath(name);
-  if (!existsSync(path)) return null;
-  try {
-    const parsed = JSON.parse(readFileSync(path, "utf8"));
-    return {
-      benchmark: parsed.benchmark ?? null,
-      recordedAt: parsed.recordedAt ?? null,
-    };
-  } catch (cause) {
-    // A record that does not parse is worth reporting, not worth aborting on:
-    // the run happened, and the summary should say which file is unreadable.
-    return { benchmark: null, recordedAt: null, unreadable: String(cause) };
-  }
-}
-
 // --- the run -----------------------------------------------------------------
 
 const argv = process.argv.slice(2);
@@ -171,10 +152,26 @@ if (argv.includes("--list") || argv.includes("--help") || argv.includes("-h")) {
  * them distinct from exit 1, which means *a benchmark failed* — the only thing
  * this runner's non-zero status is otherwise allowed to say.
  */
+const runId = randomUUID();
+const timeout = Number(process.env.FOURJS_BENCH_TIMEOUT_MS ?? "600000");
 let entries;
 try {
   assertSuiteCoversTree();
-  entries = select(argv);
+  if (!Number.isInteger(timeout) || timeout < 1 || timeout > 2147483647)
+    throw new Error("Invalid FOURJS_BENCH_TIMEOUT_MS");
+  entries = select(argv).map((entry) => {
+    const physics =
+      entry.record === "physics-step" ? physicsOptions(undefined) : null;
+    return {
+      ...entry,
+      runId,
+      physics,
+      record: physics?.record ?? entry.record,
+      workload: workloadId(BENCHMARKS_DIR, entry.file, physics),
+    };
+  });
+  if (new Set(entries.map((entry) => entry.record)).size !== entries.length)
+    throw new Error("Duplicate benchmark record");
 } catch (error) {
   process.stderr.write(
     `${error instanceof Error ? error.message : String(error)}\n`,
@@ -193,31 +190,14 @@ const results = [];
 
 for (const entry of entries) {
   const began = process.hrtime.bigint();
-  const child = spawnSync(
-    process.execPath,
-    [join(BENCHMARKS_DIR, entry.file)],
-    {
-      stdio: "inherit",
-    },
-  );
-  const wallMs = Number(process.hrtime.bigint() - began) / 1e6;
-  const failure =
-    child.error !== undefined
-      ? String(child.error)
-      : child.signal !== null
-        ? `killed by ${child.signal}`
-        : null;
+  const outcome = await execute(BENCHMARKS_DIR, entry, timeout, writeResult);
   results.push({
     script: entry.file,
     record: entry.record,
-    status: failure === null && child.status === 0 ? "ok" : "failed",
-    exitCode: child.status,
-    failure,
-    wallSeconds: round(wallMs / 1000, 2),
-    wrote:
-      failure === null && child.status === 0
-        ? readRecordStamp(entry.record)
-        : null,
+    workload: entry.workload,
+    ...(entry.physics && { physics: entry.physics }),
+    ...outcome,
+    wallSeconds: round(Number(process.hrtime.bigint() - began) / 1e9, 2),
   });
   printReport([""]);
 }
@@ -233,11 +213,13 @@ const record = {
   benchmark: "suite",
   specification: "§86 (performance targets), §92 (performance tests); A-27",
   recordedAt: new Date().toISOString(),
-  runner: "node benchmarks/run-all.mjs",
+  runId,
+  ...provenance(dirname(BENCHMARKS_DIR)),
+  runner: host.runtime + " benchmarks/run-all.mjs",
   manifestNote:
     "A manifest of what ran, not a summary of what was measured: no number is copied out of a script's own record, because one number in two files is one number that can disagree with itself. Read results/<name>.json for a result.",
   wallSecondsNote:
-    "Wall-clock per child process. NOT a measurement of the code under test: it includes Node start-up, loading the built dist, scenario construction and every warm-up.",
+    "Wall-clock per child process. NOT a measurement of the code under test: it includes runtime start-up, loading the built dist, scenario construction and every warm-up.",
   scriptsRequested: entries.length,
   scriptsInSuite: SUITE.length,
   scriptsFailed: failed.length,
@@ -263,7 +245,7 @@ printReport([
       `  ${String(result.wallSeconds).padStart(7)} s wall`,
       result.wrote?.recordedAt !== undefined &&
       result.wrote?.recordedAt !== null
-        ? `   results/${result.record}.json @ ${result.wrote.recordedAt}`
+        ? `   ${resultsPath(result.record)} @ ${result.wrote.recordedAt}`
         : `   ${result.failure ?? `exit ${result.exitCode}`}`,
     ].join(""),
   ),
