@@ -205,6 +205,7 @@ import {
   expandStroke,
   Path,
   triangulatePolygon,
+  triangulateFringe,
   type GeometryIndexArray,
   type PathFillRings,
   type Point2D,
@@ -1036,11 +1037,13 @@ function copyPoints(name: string, points: readonly Point2D[]): Point2D[] {
  */
 function rebuildFill(
   target: BufferGeometry,
-  regions: readonly PathFillRings[],
+  source: readonly PathFillRings[],
+  fringeWidth: number,
   stroke: StrokeMesh | undefined,
   fillColor: ColorRGBA | undefined,
   strokeColor: ColorRGBA | undefined,
 ): void {
+  const regions: PathFillRings[] = [];
   const triangulations: GeometryIndexArray[] = [];
   let vertexCount = 0;
   let indexCount = 0;
@@ -1048,8 +1051,15 @@ function rebuildFill(
   let minY = Infinity;
   let maxX = -Infinity;
   let maxY = -Infinity;
-  for (const region of regions) {
-    const indices = triangulatePolygon(region.outline, region.holes);
+  for (const input of source) {
+    const fringe =
+      fringeWidth > 0
+        ? triangulateFringe(input.outline, input.holes, fringeWidth)
+        : undefined;
+    const region = fringe ? { outline: fringe.positions, holes: [] } : input;
+    regions.push(region);
+    const indices =
+      fringe?.indices ?? triangulatePolygon(region.outline, region.holes);
     triangulations.push(indices);
     indexCount += indices.length;
     vertexCount += region.outline.length;
@@ -1075,7 +1085,7 @@ function rebuildFill(
     }
   }
   const colors =
-    fillColor === undefined && strokeColor === undefined
+    fringeWidth === 0 && fillColor === undefined && strokeColor === undefined
       ? undefined
       : new Float32Array(vertexCount * 4);
 
@@ -1147,6 +1157,14 @@ function rebuildFill(
   }
   if (colors !== undefined) {
     writeVertexColors(colors, 0, fillVertexCount, fillColor ?? UNPAINTED);
+    if (fringeWidth > 0) {
+      let base = 0;
+      for (const region of regions) {
+        const count = region.outline.length;
+        for (let i = count / 2; i < count; i++) colors[4 * (base + i) + 3] = 0;
+        base += count;
+      }
+    }
     writeVertexColors(
       colors,
       fillVertexCount,
@@ -1246,6 +1264,10 @@ export interface Shape2DOptions<
    * the three stroke-only ones ({@link Line}, {@link Polyline}, {@link Arc}).
    */
   fill?: ShapeFill;
+  /** Centred fill coverage ramp in local units (§52). Pass one pixel at
+   * the intended scale. Requires a transparent vertex-colour material.
+   * Omit for hard edges. Stroke geometry remains unchanged. */
+  fringeWidth?: number;
   /**
    * Initial {@link Shape2D.stroke} (§58). Defaults to `null`: no stroke.
    */
@@ -1310,6 +1332,7 @@ export abstract class Shape2D<M extends Material = SurfaceMaterial>
    * changes.
    */
   readonly #derived: BufferGeometry;
+  readonly #fringeWidth: number;
 
   #tolerance: number;
 
@@ -1348,6 +1371,15 @@ export abstract class Shape2D<M extends Material = SurfaceMaterial>
         : requireStroke(options.stroke);
     const painted = isObjectPaint(fill) || isObjectPaint(stroke?.paint);
     const material = options.material;
+    const fringeWidth =
+      options.fringeWidth === undefined
+        ? 0
+        : requirePositive("Shape2D fringe width", options.fringeWidth);
+    if (fringeWidth > 0) {
+      if (!material?.transparent)
+        throw new RangeError("Shape2D fringe requires a transparent material.");
+      requirePaintableMaterial(material, true);
+    }
     let selector = false;
     let worn: Material;
     if (material === undefined) {
@@ -1369,6 +1401,7 @@ export abstract class Shape2D<M extends Material = SurfaceMaterial>
     // on `Shape2DOptions.material`.
     super(derived, worn as M, options);
     this.#derived = derived;
+    this.#fringeWidth = fringeWidth;
     this.#tolerance = requirePositive(
       "Shape2D tolerance",
       options.tolerance ?? DEFAULT_FLATTEN_TOLERANCE,
@@ -1634,6 +1667,7 @@ export abstract class Shape2D<M extends Material = SurfaceMaterial>
     rebuildFill(
       this.#derived,
       this.#fill === "none" ? [] : path.fillRings(this.#tolerance),
+      this.#fringeWidth,
       stroke === null
         ? undefined
         : expandStroke(path.polylines(this.#tolerance), {

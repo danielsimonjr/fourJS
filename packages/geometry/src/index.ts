@@ -190,6 +190,7 @@ export {
   earClippingTessellator,
   expandStroke,
   triangulatePolygon,
+  triangulateFringe,
 } from "./tessellation.js";
 
 export {

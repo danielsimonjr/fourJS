@@ -821,6 +821,10 @@ zero-length unknown chunks, and opaque reserved payloads). Nine tests are left
   `docs/AUDIT-120.md` is untouched (it updates in #1413d). Ledger delta **0** —
   no `three/tsl` name is credited and `docs/parity-score.json` is unchanged.
 
+### 2026-12-14 — Antialiased shape fills (#1413c)
+
+- Set `fringeWidth` to one pixel in local units on a transparent, vertex-coloured shape to blend across its fill boundary. `triangulateFringe` also exposes the geometry directly.
+
 ### 2026-12-04 — `Path.offset` lands (#1413a, Part of #1413)
 
 - `@fourjs/geometry`'s `Path` gained `offset(distance, options)` — §51's
