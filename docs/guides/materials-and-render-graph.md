@@ -175,7 +175,9 @@ batches. For a rigid hierarchy whose group priorities stay fixed, call
 with the same effective priority. To change those priorities, dispose the
 optimizer’s batches, edit the groups and batch the scene again.
 
-A perspective view with multiple item depths applies §66's pipeline and
+Depth overrides and materials with depth testing disabled keep their authored
+positions, splitting the perspective view list into independently sorted runs.
+A run with distinct projected float32 depths applies §66's pipeline and
 material grouping, then view depth, then explicit order within each layer,
 depth mode, transparency pass and group. Opaque draws go near to far,
 transparent draws far to near within a material. Use separate render layers
