@@ -129,6 +129,9 @@ export interface UnlitMaterialOptions extends MaterialOptions {
    */
   map?: MaterialTexture | null;
 
+  /** Minimum map alpha for the shadow caster only. Colour rendering is unaffected. */
+  alphaCutoff?: number | null;
+
   /**
    * Initial {@link UnlitMaterial.vertexColors}; defaults to `false`.
    */
@@ -191,6 +194,9 @@ export class UnlitMaterial extends Material {
 
   #map: MaterialTexture | null;
 
+  /** Minimum map alpha for shadow depth writes, or null to cast the full silhouette. */
+  alphaCutoff: number | null;
+
   #vertexColors: boolean;
 
   constructor(options: UnlitMaterialOptions = {}) {
@@ -203,6 +209,7 @@ export class UnlitMaterial extends Material {
       requireFinite("alpha", color[3]),
     ];
     this.#map = options.map ?? null;
+    this.alphaCutoff = options.alphaCutoff ?? null;
     this.#vertexColors = options.vertexColors ?? false;
   }
 

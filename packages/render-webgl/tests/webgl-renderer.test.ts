@@ -10606,7 +10606,7 @@ describe("WebglRenderer.render — the §69 shadow pass (R-18)", () => {
     const { renderer, gl, camera } = await initialized();
     const { root, caster, receiver } = shadowScene();
     receiver.castShadow = false;
-    // A §55 quad never casts: a depth-only pass writes geometry, not alpha.
+    // An unmasked sprite must not cast its entire rectangle.
     root.add(sprite());
     gl.reset();
 
@@ -16628,6 +16628,36 @@ describe("§69 shadow mask — challenger (#1387a)", () => {
       Array.from(v as ArrayLike<number>),
     );
   }
+
+  it("binds masked sprites, skips disposed textures and clears the mask for the next mesh", async () => {
+    const { renderer, gl, camera } = await initialized();
+    registerShadowPipeline();
+    try {
+      const { root } = casterScene();
+      const texture = new TestTexture();
+      const material = Object.assign(new TestSpriteMaterial(texture), {
+        alphaCutoff: 0.25,
+      });
+      root.add(sprite(material));
+      root.add(
+        new Renderable(
+          triangleGeometry().asGeometry,
+          new TestStandardMaterial([1, 1, 1, 1]).asMaterial,
+        ),
+      );
+      renderer.render(root, [createView(camera)]);
+      expect(maskUploads(gl)).toEqual([
+        [1, 0.25, 1],
+        [1, 0, 0],
+      ]);
+      gl.reset();
+      texture.disposed = true;
+      renderer.render(root, [createView(camera)]);
+      expect(uploadsAt(gl, shadowUniforms(gl).get("model"))).toHaveLength(1);
+    } finally {
+      clearRegisteredShadowPipeline();
+    }
+  });
 
   it("uploads factor 1 on the mask uniform even when surface alpha is below the test", async () => {
     // r187's depth material keeps opacity 1; map alpha supplies the test input.

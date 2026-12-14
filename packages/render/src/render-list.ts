@@ -209,7 +209,7 @@ function scissorOf(node: object): ScissorRect | null {
 
 /**
  * §69's transparent shadow-mask cutoff (2026-12-03, #1387a), snapshotted from a
- * caster's `StandardMaterial` at generation time and shared by every
+ * caster's material at generation time and shared by every
  * backend's depth-only caster pass.
  *
  * r187's `WebGLShadowMap` copies the caster material's `alphaTest` onto the
@@ -406,9 +406,8 @@ interface RenderItemBase {
    * 2026-08-09).
    *
    * Read by the backend's **depth-only shadow pass**, which walks this same
-   * list before the view loop and draws the items carrying `true` — of the
-   * three *surface* kinds only, since a §55 quad would cast its rectangle
-   * rather than its texture (see `Renderable.castShadow`). On
+   * list before the view loop and draws the items carrying `true` including
+   * sprites with a shadow mask (see `Renderable.castShadow`). On
    * the item rather than reached through a node reference for the reason §64
    * gives for compact render items in the first place — and because a compact
    * item has no node reference to reach through.
@@ -439,13 +438,9 @@ interface RenderItemBase {
    * caster passes read one shared source instead of each re-deriving r187's
    * depth-material test from its own material walk.
    *
-   * Written only where a caster pass can consume it: the WebGL caster pass
-   * binds a mask map and vertex-colour alpha for the metallic-roughness
-   * family alone, so a `lit`, `unlit`, `sprite` or `node` item snapshots
-   * `null` and casts its full silhouette (the §69 staged tier; sprites are
-   * skipped by the caster pass entirely, and a skinned caster draws its own
-   * depth-only program without a mask). A particle item and a §67 mask draw
-   * carry `null` too — a pooled slot must not keep a caster's cutoff from
+   * Standard, lit, unlit and sprite materials share this snapshot. Node
+   * materials, particles and §67 mask draws leave it null. A pooled slot
+   * must not keep a caster's cutoff from
    * whatever lands in it next.
    *
    * **Optional, and `undefined` means exactly what `null` means** — the R-23
@@ -1383,7 +1378,7 @@ function writeNodeState(
 }
 
 /**
- * The §69 shadow-mask cutoff a `StandardMaterial` caster snapshots (see
+ * The §69 shadow-mask cutoff a mapped caster snapshots (see
  * {@link ShadowCutout}).
  *
  * `material.alphaToCoverage` overrides `alphaCutoff` with the fixed 0.5 —
@@ -1399,11 +1394,13 @@ function writeNodeState(
  * texture object, so the same transform applies). `StandardMaterial` has no
  * separate `alphaMap` slot; node-material `alphaMap` stays out of #1387a.
  */
-function shadowCutoutOf(material: StandardMaterial): ShadowCutout | null {
+function shadowCutoutOf(
+  material: Material & { alphaCutoff?: number | null },
+): ShadowCutout | null {
   const cutoff = material.alphaToCoverage
     ? 0.5
     : (material.alphaCutoff ?? null);
-  if (cutoff === null) {
+  if (cutoff === null || !Number.isFinite(cutoff) || cutoff < 0) {
     return null;
   }
   return { cutoff };
@@ -1419,14 +1416,8 @@ function writeSurfaceState(
   writeNodeState(item, node, nodeLayers, clip);
   item.transparent = material.transparent === true;
   item.materialId = material.id ?? "";
-  // §69's shadow-mask snapshot (see `shadowCutoutOf`): only the
-  // metallic-roughness family is consumed by the caster pass, so only it
-  // carries a cutoff. A `lit`/`unlit`/`sprite`/`node` material casts its full
-  // silhouette and the field reads `null` — same value, one write.
   item.shadowCutout =
-    material.kind === "standard"
-      ? shadowCutoutOf(material as StandardMaterial)
-      : null;
+    material.kind !== "node" ? shadowCutoutOf(material) : null;
   // A clip-space vertex override invalidates both geometry bounds and depth-only casters.
   const usesSourceBounds =
     material.kind !== "node" ||

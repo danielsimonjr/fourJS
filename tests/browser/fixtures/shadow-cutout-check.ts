@@ -71,6 +71,52 @@ interface SpatialRow {
  * treat an `alphaToCoverage` caster the same way on both backends.
  */
 export function registerShadowCutoutTest(): void {
+  for (const family of ["lit", "unlit", "sprite"]) {
+    test(
+      family + " shadow map coverage matches an r187 mapped quad",
+      async ({ page }, info) => {
+        await loadProbe(
+          page,
+          "shadow-cutout-page.mjs",
+          "[data-shadow-cutout=ready]",
+        );
+        const rows = await page.evaluate(
+          ({ gpu, family }) =>
+            (
+              window as unknown as {
+                shadowCutoutSpatialProbe(
+                  g: boolean,
+                  f: string,
+                ): Promise<SpatialRow[]>;
+              }
+            ).shadowCutoutSpatialProbe(gpu, family),
+          { gpu: info.project.name === "webgpu", family },
+        );
+        const patterns: Record<string, number[]> = {
+          masked: [64, 32],
+          "fixed-half": [64, 32],
+          "all-discard": [64, 64],
+          "opaque-control": [32, 32],
+          "opt-out": [64, 64],
+        };
+        expect(rows.map((row) => row.label)).toEqual(Object.keys(patterns));
+        for (const { label, actual, reference } of rows) {
+          for (const [i, x] of [1, 5, 12].entries()) {
+            const offset = 4 * (16 * 8 + x);
+            const red = i === 2 ? 64 : patterns[label][i];
+            expect(reference[offset], label + " r187").toBe(red);
+            expect(actual[offset], label + " native").toBe(red);
+            for (let c = 0; c < 4; c++)
+              expect(
+                Math.abs(actual[offset + c] - reference[offset + c]),
+                label,
+              ).toBeLessThanOrEqual(2);
+          }
+        }
+      },
+    );
+  }
+
   test("transparent shadow cutouts match r187", async ({ page }, testInfo) => {
     await loadProbe(
       page,

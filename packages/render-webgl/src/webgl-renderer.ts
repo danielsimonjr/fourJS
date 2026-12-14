@@ -4631,10 +4631,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
    *
    * The frame's own render list, filtered twice: to the items whose node set
    * §49's `castShadow`, and to the *surface* kinds a depth-only pass can
-   * honestly draw. Sprites are excluded because a depth-only pass writes
-   * geometry rather than alpha, so a §55 quad would cast its rectangle instead
-   * of its texture — §69's transparent shadow masks are what fix that, and they
-   * are staged. Particle items carry `castShadow: false` from the list builder
+   * draw. Sprites require a shadow mask to avoid casting their full quad. Particle items carry `castShadow: false` from the list builder
    * and are excluded by that; their trails are never drawn here.
    *
    * Skinned casters (`skinned-unlit` / `skinned-lit`) draw through the lazy
@@ -4744,9 +4741,8 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         // is a per-view, screen-space construct and this framebuffer carries no
         // stencil attachment (R-7: samplable depth is a DEPTH_COMPONENT24
         // texture, which structurally excludes the packed stencil format), so a
-        // clipped surface casts its **whole** shadow — the §69 analogue of a
-        // sprite casting its rectangle, and honest for the same reason: a
-        // depth-only pass writes geometry, not visibility. Mask draws never
+        // clipped surface casts independently of that clip. Its texture
+        // alpha test can still discard individual fragments. Mask draws never
         // reach this loop at all; the list builder writes `castShadow: false`
         // on every one, because a mask is not content.
         // §60 (RFC 0001): a node material with **no** displacement casts its
@@ -4756,7 +4752,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         // bind-pose rule, one pipeline over), so those casters are skipped.
         if (
           !item.castShadow ||
-          item.kind === "sprite" ||
+          (item.kind === "sprite" && item.shadowCutout == null) ||
           (item.kind === "node" &&
             item.material.graph.positionOffset !== undefined)
         ) {
@@ -4798,41 +4794,15 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
           shadowProgram.use();
           activeSkin = null;
         }
-        const material = item.kind === "standard" ? item.material : null;
-        // §69's transparent shadow mask (#1387a): the builder snapshots the
-        // depth-pass test (`alphaToCoverage` → fixed 0.5). r187's cloned
-        // MeshDepthMaterial keeps opacity 1, so the base factor before map
-        // alpha is the constant 1, not a snapshotted surface alpha.
-        const cutoff =
-          item.shadowCutout?.cutoff ?? material?.alphaCutoff ?? null;
-        const factor = 1;
-        const map =
-          cutoff !== null && material?.map != null && this.#textures !== null
-            ? resolveTexture(
-                this.#textures,
-                renderTargets,
-                target,
-                material.map,
-              )
-            : null;
-        const vertexColors =
-          (material?.vertexColors === true ||
-            item.geometry.instanceTinted === true) &&
-          geometry.colorBuffer !== null;
-        if (!vertexColors && map === null && cutoff !== null && factor < cutoff)
-          continue;
-        if (map !== null) {
-          gl.activeTexture(GL.TEXTURE0);
-          gl.bindTexture(GL.TEXTURE_2D, map);
-          sampledMask = true;
-        }
-        shadowProgram.cutout?.set(
-          factor,
-          map !== null || vertexColors ? cutoff : null,
-          material?.textureTransformRows,
-          map !== null,
-          vertexColors,
+        const mask = shadowProgram.cutout?.apply(
+          item,
+          geometry,
+          this.#textures,
+          renderTargets,
+          target,
         );
+        if (mask === "skip") continue;
+        if (mask === "mapped") sampledMask = true;
         shadowProgram.setModel(item.worldMatrix);
         gl.bindVertexArray(geometry.vertexArray);
         drawGeometryRange(gl, geometry, item, statistics);

@@ -39,11 +39,8 @@
  * re-walking the scene.
  */
 
-import {
-  CUTOUT_VERTEX_INPUT,
-  CUTOUT_FRAGMENT,
-  GlCutoutUniforms,
-} from "./gl-cutout.js";
+import { CUTOUT_VERTEX_INPUT, CUTOUT_FRAGMENT } from "./gl-cutout.js";
+import { GlShadowCutout } from "./gl-shadow-cutout.js";
 import type { Disposable } from "@fourjs/core";
 import type { Matrix4 } from "@fourjs/math";
 
@@ -102,7 +99,7 @@ void main() {
  * the test, so a failed fragment writes no depth and the receiver texel under
  * it stays lit. The test and the effective alpha it applies to travel on the
  * render item's `shadowCutout` snapshot (`@fourjs/render`'s `render-list.ts`),
- * which the caster pass uploads through `GlCutoutUniforms` — the same
+ * which the caster pass uploads through `GlShadowCutout` — the same
  * mask-uniform shape the picking pass carries. Skinned casters draw the
  * sibling program (`gl-skinning.ts`), whose fragment stage still writes the
  * full silhouette; that residue is staged, not silently absent.
@@ -136,7 +133,7 @@ void main() {
  * exactly as it handles the skinned pair.
  */
 export class ShadowProgram implements Disposable {
-  readonly cutout: GlCutoutUniforms;
+  readonly cutout: GlShadowCutout;
   readonly #gl: WebglContext;
 
   readonly #program: GlProgramHandle;
@@ -153,7 +150,7 @@ export class ShadowProgram implements Disposable {
     viewProjectionLocation: GlUniformLocation,
     modelLocation: GlUniformLocation,
   ) {
-    this.cutout = new GlCutoutUniforms(gl, program, "shadow");
+    this.cutout = new GlShadowCutout(gl, program, "shadow");
     this.#gl = gl;
     this.#program = program;
     this.#viewProjectionLocation = viewProjectionLocation;

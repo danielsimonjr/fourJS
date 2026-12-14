@@ -1,7 +1,13 @@
 import * as T from "three";
 import { planeGeometry } from "@fourjs/geometry";
-import { ShadowMaterial, StandardMaterial } from "@fourjs/materials";
-import { Mesh, RenderTarget, Texture } from "@fourjs/render";
+import {
+  LitMaterial,
+  UnlitMaterial,
+  SpriteMaterial,
+  ShadowMaterial,
+  StandardMaterial,
+} from "@fourjs/materials";
+import { Mesh, Sprite, RenderTarget, Texture } from "@fourjs/render";
 import { WebglRenderer, registerShadowPipeline } from "@fourjs/render-webgl";
 import { WebgpuRenderer } from "@fourjs/render-webgpu";
 import {
@@ -231,7 +237,7 @@ window.shadowCutoutProbe = async (gpu = false) => {
  * and 7 (four distinct positions inside the footprint) plus column 12 outside
  * it.
  */
-window.shadowCutoutSpatialProbe = async (gpu = false) => {
+window.shadowCutoutSpatialProbe = async (gpu = false, family = "standard") => {
   if (!gpu) registerShadowPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await native.initialize({ canvas: document.createElement("canvas") });
@@ -262,14 +268,24 @@ window.shadowCutoutSpatialProbe = async (gpu = false) => {
   const receiver = new Mesh(geometry, receiverMaterial);
   receiver.castShadow = false;
   receiver.receiveShadow = true;
-  const casterMaterial = new StandardMaterial({
-    unlit: true,
+  const options = {
     colorWrite: false,
     depthWrite: false,
     shadowSide: "double",
     transparent: true,
-  });
-  const caster = new Mesh(half, casterMaterial);
+  };
+  const atlas = family === "sprite";
+  const placeholder = alphaTexture(1);
+  const casterMaterial = atlas
+    ? new SpriteMaterial({ ...options, texture: placeholder })
+    : family === "lit"
+      ? new LitMaterial(options)
+      : family === "unlit"
+        ? new UnlitMaterial(options)
+        : new StandardMaterial({ ...options, unlit: true });
+  const caster = atlas
+    ? new Sprite(casterMaterial, { width: 1, height: 2 })
+    : new Mesh(half, casterMaterial);
   caster.position.set(-0.5, 0, 0.4);
   const sun = new DirectionalLight({
     castShadow: true,
@@ -330,8 +346,45 @@ window.shadowCutoutSpatialProbe = async (gpu = false) => {
   const rows = [];
   const trash = [];
   try {
-    for (const row of SHADOW_CUTOUT_SPATIAL_ROWS) {
-      const { data, width, height } = bytes(row.map);
+    const cases =
+      family === "standard"
+        ? SHADOW_CUTOUT_SPATIAL_ROWS
+        : [
+            {
+              label: "masked",
+              map: [[0.25, 0.75]],
+              cutoff: 0.5,
+              alphaToCoverage: false,
+            },
+            {
+              label: "fixed-half",
+              map: [[0.25, 0.75]],
+              cutoff: 0.9,
+              alphaToCoverage: true,
+            },
+            {
+              label: "all-discard",
+              map: [[0.25, 0.75]],
+              cutoff: 0.9,
+              alphaToCoverage: false,
+            },
+            {
+              label: "opaque-control",
+              map: [[1, 1]],
+              cutoff: 0.5,
+              alphaToCoverage: false,
+            },
+            {
+              label: "opt-out",
+              map: [[1, 1]],
+              cutoff: 0.5,
+              alphaToCoverage: false,
+            },
+          ];
+    for (const row of cases) {
+      const { data, width, height } = bytes(
+        atlas ? [[1, 0, ...row.map[0]]] : row.map,
+      );
       const nativeMap = new Texture({
         width,
         height,
@@ -350,14 +403,20 @@ window.shadowCutoutSpatialProbe = async (gpu = false) => {
       refMap.needsUpdate = true;
       trash.push(nativeMap, refMap);
 
-      casterMaterial.map = nativeMap;
+      if (atlas) {
+        casterMaterial.texture = nativeMap;
+        caster.setFrame(2, 0, 2, 1);
+        // r187 uses a mapped mesh with the same atlas rectangle as the sprite.
+        row.transform = { offset: [0.5, 0], repeat: [0.5, 1] };
+      } else casterMaterial.map = nativeMap;
+      caster.castShadow = rcaster.castShadow = row.label !== "opt-out";
       casterMaterial.alphaCutoff = row.cutoff ?? null;
       casterMaterial.alphaToCoverage = row.alphaToCoverage;
-      casterMaterial.opacity = 1;
-      casterMaterial.baseColor[3] = 1;
+      casterMaterial.opacity = family === "standard" ? 1 : 0.1;
       // `setTextureTransform(slot, null)` is how a material forgets a previous
       // row's transform; assigning the getter's array would not reset it.
-      casterMaterial.setTextureTransform("map", row.transform ?? null);
+      if (family === "standard")
+        casterMaterial.setTextureTransform("map", row.transform ?? null);
 
       rcaster.material.map = refMap;
       rcaster.material.alphaTest = row.alphaToCoverage ? 0 : (row.cutoff ?? 0);
@@ -406,6 +465,8 @@ window.shadowCutoutSpatialProbe = async (gpu = false) => {
     rt.dispose();
     receiverMaterial.dispose();
     casterMaterial.dispose();
+    if (atlas) caster.dispose();
+    placeholder.dispose();
     half.dispose();
     geometry.dispose();
     target.dispose();

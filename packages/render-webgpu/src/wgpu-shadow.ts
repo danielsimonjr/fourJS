@@ -84,14 +84,13 @@
  * mirror consulted, nothing to restore, and a throw simply never submits.
  * §67's clips stay out for R-23's structural reason, now stronger: the map's
  * `depth32float` attachment (the R1.6 format-table row) *cannot* carry
- * stencil planes, so a clipped surface casts its whole shadow — the §69
- * analogue of a sprite casting its rectangle.
+ * stencil planes, so a clipped surface casts its whole shadow — a texture
+ * alpha test can still discard individual fragments.
  *
  * ## Who casts (the GL exclusions, restated for this backend's tiers)
  *
  * The pass draws the frame's own render list filtered to `castShadow` items
- * of the kinds this backend draws — `unlit`, `lit`, `standard`. Sprites are
- * excluded (a depth-only pass would cast the §55 rectangle, not the texture);
+ * including unlit, lit and standard surfaces. Sprites require an alpha mask;
  * particles carry `castShadow: false` from the list builder; masks likewise.
  * Skinned casters draw through `acquireShadow()` on the registered
  * colour pair — unregistered or failed skips, never a bind-pose

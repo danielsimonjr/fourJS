@@ -5242,7 +5242,7 @@ export class WebgpuRenderer implements Renderer {
       }
       for (let item of items) {
         // The caster filter — `wgpu-shadow.ts`'s header owns the list: §49's
-        // opt-out, sprites (a quad would cast its rectangle). Masks and
+        // opt-out and unmasked sprites (a quad would cast its rectangle). Masks and
         // particle items carry `castShadow: false` from the list builder —
         // a §36 billboard has no surface to project, drawn (WP-R1.8) or not.
         // Skinned casters draw through `acquireShadow()` when the colour
@@ -5255,12 +5255,8 @@ export class WebgpuRenderer implements Renderer {
         // registration-independent — the caster module is this backend's own).
         if (
           !item.castShadow ||
-          (item.kind !== "unlit" &&
-            item.kind !== "lit" &&
-            item.kind !== "standard" &&
-            item.kind !== "node" &&
-            item.kind !== "skinned-unlit" &&
-            item.kind !== "skinned-lit") ||
+          item.kind === "particles" ||
+          (item.kind === "sprite" && item.shadowCutout == null) ||
           (item.kind === "node" &&
             item.material.graph.positionOffset !== undefined)
         ) {
@@ -5329,7 +5325,12 @@ export class WebgpuRenderer implements Renderer {
         if (geometry === null) {
           continue;
         }
-        const material = item.kind === "standard" ? item.material : null;
+        const material =
+          item.kind === "node" || item.kind === "particles"
+            ? null
+            : item.material;
+        const rows =
+          material?.kind === "standard" ? material.textureTransformRows : null;
         // §69's transparent shadow mask (#1387b): the builder snapshots the
         // depth-pass test (`alphaToCoverage` → fixed 0.5) off the shared
         // render-list flag, exactly as the WebGL2 caster pass consumes it
@@ -5337,12 +5338,16 @@ export class WebgpuRenderer implements Renderer {
         // base factor before map alpha is the constant 1, not a snapshotted
         // surface alpha.
         const cutoff =
-          item.shadowCutout?.cutoff ?? material?.alphaCutoff ?? null;
+          item.shadowCutout === undefined
+            ? (material?.alphaCutoff ?? null)
+            : (item.shadowCutout?.cutoff ?? null);
         const factor = 1;
-        const map = material?.map;
+        const map =
+          material?.kind === "sprite" ? material.texture : material?.map;
         const vertexColors =
           cutoff !== null &&
-          (material?.vertexColors === true ||
+          (((material?.kind === "standard" || material?.kind === "unlit") &&
+            material.vertexColors === true) ||
             item.geometry.instanceTinted === true) &&
           geometry.colorBuffer !== null;
         let maskGroup: GpuBindGroup | null = null;
@@ -5379,11 +5384,7 @@ export class WebgpuRenderer implements Renderer {
           const offset = block * UNIFORM_STRIDE_FLOATS + DRAW_NORMAL_OFFSET / 4;
           this.#uniformStaging[offset] = factor;
           this.#uniformStaging[offset + 1] = cutoff ?? 0;
-          writeCutoutUvRows(
-            this.#uniformStaging,
-            offset + 4,
-            material?.textureTransformRows,
-          );
+          writeCutoutUvRows(this.#uniformStaging, offset + 4, rows);
         }
         pass.setPipeline(pipeline);
         pass.setBindGroup(
@@ -5396,7 +5397,7 @@ export class WebgpuRenderer implements Renderer {
           pass.setBindGroup(1, maskGroup);
           pass.setVertexBuffer(
             1,
-            material?.textureTransformRows?.[3] === 1
+            rows?.[3] === 1
               ? (geometry.uv1Buffer ?? geometry.uvBuffer)
               : geometry.uvBuffer,
           );
