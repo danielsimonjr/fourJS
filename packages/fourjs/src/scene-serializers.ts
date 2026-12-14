@@ -678,6 +678,62 @@ function finiteOptions(
   return options;
 }
 
+/** Omit defaults and the unbounded Infinity sentinel for byte-stable legacy documents. */
+function textFlowJson(node: Text | Label) {
+  return {
+    ...(node.wrapWidth !== undefined &&
+    Number.isFinite(node.wrapWidth) &&
+    node.wrapWidth > 0
+      ? { wrapWidth: node.wrapWidth }
+      : {}),
+    ...(node.wordSpacing !== 0 ? { wordSpacing: node.wordSpacing } : {}),
+    ...(node.verticalAlign !== "baseline"
+      ? { verticalAlign: node.verticalAlign }
+      : {}),
+  };
+}
+
+function readTextFlow(data: { readonly [key: string]: JsonValue }) {
+  const wrapWidth = readFinite(data.wrapWidth);
+  const wordSpacing = readFinite(data.wordSpacing);
+  const verticalAlign = readString(data.verticalAlign);
+  return {
+    ...(wrapWidth !== undefined && wrapWidth > 0 ? { wrapWidth } : {}),
+    ...(wordSpacing !== undefined ? { wordSpacing } : {}),
+    ...(verticalAlign === "top" ||
+    verticalAlign === "center" ||
+    verticalAlign === "bottom"
+      ? ({ verticalAlign } as const)
+      : {}),
+  };
+}
+
+/** Restore only complete frames contained by the resolved texture. */
+function readSpriteFrame(
+  value: JsonValue | undefined,
+  material: SpriteMaterial,
+) {
+  const data = record(value);
+  const x = readFinite(data.x);
+  const y = readFinite(data.y);
+  const width = readFinite(data.width);
+  const height = readFinite(data.height);
+  if (
+    x === undefined ||
+    y === undefined ||
+    width === undefined ||
+    height === undefined ||
+    x < 0 ||
+    y < 0 ||
+    width <= 0 ||
+    height <= 0 ||
+    x + width > material.texture.width ||
+    y + height > material.texture.height
+  )
+    return undefined;
+  return { x, y, width, height };
+}
+
 /** Restores a complete tile record, falling back to the full camera for malformed documents. */
 function restoreCameraView<T extends PerspectiveCamera | OrthographicCamera>(
   camera: T,
@@ -1513,6 +1569,7 @@ export function registerUISerializers(
             text: label.text,
             size: label.size,
             letterSpacing: label.letterSpacing,
+            ...textFlowJson(label),
           };
         }
         if (constructor === Toggle || constructor === Checkbox) {
@@ -1658,7 +1715,7 @@ export function registerUISerializers(
         }
         if (document.type === LABEL_NODE_TYPE) {
           const data = record(document.data);
-          const label = new Label(widgetOptions);
+          const label = new Label({ ...widgetOptions, ...readTextFlow(data) });
           if (atlas !== undefined) label.atlas = atlas;
           const text = readString(data.text);
           if (text !== undefined) label.text = text;
@@ -1932,6 +1989,7 @@ export function registerRenderSerializers(
         }
         if (constructor === Sprite) {
           const sprite = node as Sprite;
+          const uvMatrix = sprite.uvMatrix;
           return {
             material: resourceKeyJson<Material>(
               node,
@@ -1943,6 +2001,8 @@ export function registerRenderSerializers(
             width: sprite.width,
             height: sprite.height,
             anchor: pairJson(sprite.anchor.x, sprite.anchor.y),
+            ...(uvMatrix ? { uvMatrix: Array.from(uvMatrix.elements) } : {}),
+            ...(sprite.frame ? { frame: { ...sprite.frame } } : {}),
             renderLayer: sprite.renderLayer,
             renderOrder: sprite.renderOrder,
             ...renderableFlagsJson(sprite),
@@ -2294,7 +2354,18 @@ export function registerRenderSerializers(
           const width = readFinite(data.width);
           const height = readFinite(data.height);
           const anchor = readFinitePair(data.anchor);
-          return new Sprite(requireSpriteMaterial(document, material), {
+          const spriteMaterial = requireSpriteMaterial(document, material);
+          const frame = readSpriteFrame(data.frame, spriteMaterial);
+          const m = data.uvMatrix;
+          const uvMatrix =
+            Array.isArray(m) &&
+            m.length === 9 &&
+            m.every((n) => typeof n === "number" && Number.isFinite(n))
+              ? new Matrix3().fromArray(m)
+              : undefined;
+          return new Sprite(spriteMaterial, {
+            ...(uvMatrix ? { uvMatrix } : {}),
+            ...(frame ? { frame } : {}),
             ...finiteOptions(data, ["renderLayer", "renderOrder"]),
             ...readRenderableFlags(data),
             ...readScissor(data),
@@ -3723,7 +3794,7 @@ function requireTextMaterial(
  *
  * ## What a text document carries
  *
- * A `material` key, `text`, `size`, `letterSpacing`, `align`, `renderLayer`,
+ * A `material` key, `text`, `size`, `letterSpacing`, `align`, optional text flow controls, `renderLayer`,
  * `renderOrder`, and the four drawable boolean flags — and **no geometry key**, for
  * `Sprite`'s reason: a `Text` derives its glyph quads from the four fields above
  * and owns them, so that payload rebuilds the geometry exactly.
@@ -3785,6 +3856,7 @@ export function registerTextSerializers(
           ...(text.space === "billboard" ? { space: text.space } : {}),
           size: text.size,
           letterSpacing: text.letterSpacing,
+          ...textFlowJson(text),
           align: text.align,
           renderLayer: text.renderLayer,
           renderOrder: text.renderOrder,
@@ -3814,6 +3886,7 @@ export function registerTextSerializers(
         const size = readFinite(data.size);
         const align = readString(data.align);
         return new Text(atlas, material, {
+          ...readTextFlow(data),
           space: data.space === "billboard" ? "billboard" : "world",
           ...finiteOptions(data, [
             "letterSpacing",

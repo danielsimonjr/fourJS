@@ -41,6 +41,8 @@ This review covers [§§52–60a](../SPECIFICATION.md#52-tessellation-and-stroke
 
 ### 55. Sprite and Raster System
 
+Scene files store a sprite frame as a bottom-left rectangle in texels and retain the optional UV matrix applied after the crop. The loader checks the frame against the resolved texture. Missing or invalid frames use the entire texture. See [scene persistence checks](../../packages/fourjs/tests/scene-flow.test.ts).
+
 | Requirement                                  | Implementation and evidence                                                                                                                                                                                            |
 | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | World and pixel sizing                       | `Sprite` uses world units. `CameraFacingSprite` converts physical viewport pixels to units at the origin's depth (#1645). `render/tests/sprite-extensions.test.ts` checks two projections and differently sized views. |
@@ -52,6 +54,8 @@ This review covers [§§52–60a](../SPECIFICATION.md#52-tessellation-and-stroke
 | Normal-map extension                         | `NormalMappedSprite` uses a world-space standard-material quad with required color and normal maps. The extension suite checks normals, UVs, material identity and ownership.                                          |
 
 ### 56. Text and Typography
+
+`Text` and `Label` support `wordSpacing` in layout units and `verticalAlign` values of `baseline` (default), `top`, `center` and `bottom`. These options change the glyph positions. A label skin places the selected anchor in its content box. Both nodes persist finite wrapping widths, word spacing and vertical anchors through JSON and binary scene packages. The defaults stay implicit.
 
 | Requirement                                                | Implementation and evidence                                                                                                                                                                                                                                                               |
 | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

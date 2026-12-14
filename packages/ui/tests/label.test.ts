@@ -183,3 +183,31 @@ it("forwards shaping options", () => {
     features: { liga: 1 },
   });
 });
+
+it("applies spacing and anchoring without invalidating unchanged label measurements", () => {
+  const label = new Label({
+    atlas,
+    text: "A B",
+    size: 12,
+    wordSpacing: 7,
+    verticalAlign: "top",
+  });
+  label.measure();
+  expect(label.measuredWidth).toBe(25);
+  const cached = label.textLayout;
+  expect(cached?.quads[0].y1).toBe(0);
+  label.wordSpacing = 7;
+  label.verticalAlign = "top";
+  expect(label.textLayout).toBe(cached);
+  label.wordSpacing = 0;
+  label.verticalAlign = "baseline";
+  expect(label.textLayout?.quads[0].y1).toBe(8);
+  label.measure();
+  expect(label.measuredWidth).toBe(18);
+  expect(() => {
+    label.wordSpacing = Infinity;
+  }).toThrow(RangeError);
+  expect(() => {
+    label.verticalAlign = "invalid" as "top";
+  }).toThrow(RangeError);
+});

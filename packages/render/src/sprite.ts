@@ -495,6 +495,11 @@ export class Sprite extends Renderable<SpriteMaterial> implements Disposable {
     this.markDirty();
   }
 
+  /** Copy of the optional UV transform applied after the atlas frame. */
+  get uvMatrix(): Matrix3 | undefined {
+    return this.#uvMatrix?.clone();
+  }
+
   /**
    * The sub-rectangle of the texture this sprite samples, in texels, or `null`
    * — the default — for the whole texture (§55; R-29, 2026-08-08).

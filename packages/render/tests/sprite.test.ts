@@ -21,6 +21,7 @@
 
 import { planeGeometry } from "@fourjs/geometry";
 import { SpriteMaterial, UnlitMaterial } from "@fourjs/materials";
+import { Matrix3 } from "@fourjs/math";
 import { PoseBuffer, Scene } from "@fourjs/scene";
 import { describe, expect, it } from "vitest";
 
@@ -1290,4 +1291,14 @@ describe("groupSpritesByTexture (§55 atlas grouping)", () => {
   it("returns an empty list for no items", () => {
     expect(groupSpritesByTexture([])).toEqual([]);
   });
+});
+
+it("exposes a copy of the post-frame UV matrix for scene writers", () => {
+  expect(new Sprite(spriteMaterial()).uvMatrix).toBeUndefined();
+  const uvMatrix = new Matrix3().fromArray([1, 0, 0, 0, 0.5, 0, 0.25, 0, 1]);
+  const sprite = new Sprite(spriteMaterial(), { uvMatrix });
+  const copy = sprite.uvMatrix;
+  expect(copy?.elements).toEqual(uvMatrix.elements);
+  copy?.identity();
+  expect(sprite.uvMatrix?.elements).toEqual(uvMatrix.elements);
 });

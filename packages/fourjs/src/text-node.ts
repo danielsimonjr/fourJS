@@ -102,11 +102,11 @@ import type { TextLayoutOptions } from "@fourjs/text";
  *
  * Bitmap text, basic Latin layout, explicit `\n` line breaks, UAX #14-lite
  * wrapping via {@link Text.wrapWidth}, baseline metrics
- * ({@link Text.layout}), letter spacing, and horizontal alignment. §56's MVP
+ * ({@link Text.layout}), word and letter spacing, and both alignment axes. §56's MVP
  * clause permits basic Latin-script layout. SdfTextMaterial reconstructs edges
  * from an application-supplied single-channel glyph distance field. Optional
  * HarfBuzz shaping supports ligatures and explicitly directed horizontal runs.
- * MSDF rendering, rich spans, vertical alignment and text laid along a path
+ * MSDF rendering, rich spans and text laid along a path
  * remain outside the Text node's current surface.
  *
  * §56's own example writes `fontFamily`, `fontSize`, `fontWeight` and `color`.
@@ -179,6 +179,8 @@ export interface TextOptions
       | "language"
       | "direction"
       | "features"
+      | "wordSpacing"
+      | "verticalAlign"
       | "wrapWidth"
     > {
   /** Keep the text plane aligned to each camera. Use ScreenCamera for screen labels. */
@@ -319,6 +321,8 @@ export class Text<M extends UnlitMaterial | SdfTextMaterial = UnlitMaterial>
     | "language"
     | "direction"
     | "features"
+    | "wordSpacing"
+    | "verticalAlign"
     | "wrapWidth"
   >;
   #atlas: GlyphAtlas;
@@ -407,6 +411,10 @@ export class Text<M extends UnlitMaterial | SdfTextMaterial = UnlitMaterial>
       features: options.features && Object.freeze({ ...options.features }),
       wrapWidth: options.wrapWidth,
     };
+    if (options.wordSpacing !== undefined)
+      this.wordSpacing = options.wordSpacing;
+    if (options.verticalAlign !== undefined)
+      this.verticalAlign = options.verticalAlign;
     if (options.shaper && !options.fontId)
       throw new RangeError("fontId is required with a shaper");
     this.#atlas = atlas;
@@ -464,6 +472,32 @@ export class Text<M extends UnlitMaterial | SdfTextMaterial = UnlitMaterial>
 
   set letterSpacing(value: number) {
     this.#letterSpacing = requireFinite(value);
+    this.markDirty();
+  }
+
+  /** Extra spacing per word separator in layout units. */
+  get wordSpacing(): number {
+    return this.#shaping.wordSpacing ?? 0;
+  }
+
+  set wordSpacing(value: number) {
+    if (!Number.isFinite(value))
+      throw new RangeError("wordSpacing must be finite");
+    if (value === this.wordSpacing) return;
+    this.#shaping.wordSpacing = value;
+    this.markDirty();
+  }
+
+  /** The vertical anchor of the text block at y = 0. */
+  get verticalAlign(): NonNullable<TextLayoutOptions["verticalAlign"]> {
+    return this.#shaping.verticalAlign ?? "baseline";
+  }
+
+  set verticalAlign(value: NonNullable<TextLayoutOptions["verticalAlign"]>) {
+    if (!["baseline", "top", "center", "bottom"].includes(value))
+      throw new RangeError("Invalid verticalAlign");
+    if (value === this.verticalAlign) return;
+    this.#shaping.verticalAlign = value;
     this.markDirty();
   }
 
