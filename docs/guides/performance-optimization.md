@@ -367,8 +367,10 @@ reveal.
 
 ## Cross-references
 
-- §86 (targets), §87 (spatial indexing — honest state: staged; steering uses
-  brute-force neighbours today), §65 (batching), §32 (sleeping), §85
+- §86 (targets), §87 (spatial indexing). Steering accepts neighbor iterables.
+  Use [SpatialHash](README.md#polling-input-and-advancing-motion) for a local
+  radius query, or pass all neighbors for small groups.
+- §65 (batching), §32 (sleeping), §85
   (development vs. production builds), §83 (resource lifetimes), §84
   (statistics).
 - `benchmarks/` (committed records), `examples/particles-demo` (batching made
