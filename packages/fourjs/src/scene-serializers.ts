@@ -3782,6 +3782,7 @@ export function registerTextSerializers(
             policy,
           ),
           text: text.text,
+          ...(text.space === "billboard" ? { space: text.space } : {}),
           size: text.size,
           letterSpacing: text.letterSpacing,
           align: text.align,
@@ -3813,6 +3814,7 @@ export function registerTextSerializers(
         const size = readFinite(data.size);
         const align = readString(data.align);
         return new Text(atlas, material, {
+          space: data.space === "billboard" ? "billboard" : "world",
           ...finiteOptions(data, [
             "letterSpacing",
             "renderLayer",

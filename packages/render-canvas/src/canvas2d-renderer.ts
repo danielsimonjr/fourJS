@@ -340,7 +340,17 @@ export class Canvas2dRenderer implements Renderer {
     for (let index = 0; index < views.length; index++) {
       const view = views[index];
       const list = (this.#viewItems[index] ??= []);
-      buildUnculledViewRenderList(items, view, list);
+      buildUnculledViewRenderList(
+        items,
+        view,
+        list,
+        resolveViewRect(
+          view,
+          this.#bufferWidth,
+          this.#bufferHeight,
+          this.#rect,
+        ),
+      );
       this.#assertNoFeedback(list);
     }
     for (let index = 0; index < views.length; index++) {

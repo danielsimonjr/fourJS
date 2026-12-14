@@ -1,3 +1,4 @@
+import { Vector3 } from "@fourjs/math";
 import { IdentityShapingEngine, type ShapeQuery } from "@fourjs/text";
 /**
  * §49/§56's `Text` node, and its §79 pair (R-28, 2026-08-13).
@@ -23,8 +24,13 @@ import {
   UnlitMaterial,
   type Material,
 } from "@fourjs/materials";
-import { Texture } from "@fourjs/render";
-import { Group } from "@fourjs/scene";
+import { Texture, buildRenderList, buildViewRenderList } from "@fourjs/render";
+import {
+  Group,
+  PerspectiveCamera,
+  resolveWorldTransform,
+  createFullscreenViewport,
+} from "@fourjs/scene";
 import {
   decodeSceneDocument,
   encodeSceneDocument,
@@ -414,6 +420,32 @@ describe("Text — §79 round trip (R-28)", () => {
     expect(restored).toBeInstanceOf(Text);
     return restored as Text;
   }
+
+  it("retains billboard orientation per view and on reload", () => {
+    const label = roundTrip(
+      new Text(atlas, ink, { text: "42", space: "billboard" }),
+    );
+    expect(label.space).toBe("billboard");
+    label.position.set(1, 2, 3);
+    label.scale.set(2, 2, 2);
+    resolveWorldTransform(label);
+    const frame = buildRenderList(label, []);
+    const a = new PerspectiveCamera(),
+      b = new PerspectiveCamera();
+    b.rotation.setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2);
+    const draw = (camera: PerspectiveCamera) =>
+      buildViewRenderList(frame, createFullscreenViewport(camera), [])[0];
+    const first = draw(a),
+      second = draw(b);
+    expect(first.worldMatrix.elements[0]).toBe(2);
+    expect(second.worldMatrix.elements[8]).toBeCloseTo(2);
+    expect(second.worldMatrix.elements[12]).toBe(1);
+    expect(frame[0].worldMatrix.elements[8]).toBe(0);
+    expect(second.frustumCulled).toBe(false);
+    expect(label.worldMatrixForView?.(b, frame[0].worldMatrix)).toBe(
+      second.worldMatrix,
+    );
+  });
 
   it("writes every authored field and reads it back", () => {
     const label = new Text(atlas, ink, {

@@ -587,6 +587,11 @@ export type {
   SpriteTextureRun,
 } from "./sprite.js";
 export { Sprite, groupSpritesByTexture } from "./sprite.js";
+export {
+  NineSliceSprite,
+  NormalMappedSprite,
+  type NineSliceOptions,
+} from "./sprite-extensions.js";
 export type {
   TextureDimension,
   TextureFilter,
