@@ -11,6 +11,7 @@
  * Preserve that module before rebuilding; its relative gl-program import must
  * still resolve. The browser regression supplies the separate pixel proof.
  */
+import { checkedPass, checkGeometry } from "./lib/checked-pass.mjs";
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -21,7 +22,6 @@ import { GeometryCache } from "@fourjs/render-webgl";
 import {
   MEASUREMENT_NOTE,
   hostRecord,
-  measure,
   printReport,
   summarize,
   summaryFields,
@@ -47,6 +47,7 @@ const names = [
 function countingGl() {
   const counts = Object.fromEntries(names.map((name) => [name, 0]));
   let uploadedBytes = 0;
+  /** @type {Record<string, (...args:any[])=>unknown>} */
   const gl = Object.fromEntries(
     names.map((name) => [
       name,
@@ -74,7 +75,7 @@ function countingGl() {
       uploadedBytes = 0;
     },
     snapshot() {
-      return { ...counts, uploadedBytes };
+      return { ...counts, bufferData: counts.bufferData, uploadedBytes };
     },
   };
 }
@@ -120,19 +121,30 @@ function run(Cache, implementation, kind, dirty) {
         geometry.markDirty();
       }
   };
-  const times = measure(iterate, {
-    warmupIterations: WARMUP,
-    measuredIterations: SAMPLES,
-    prepare,
-  });
+  const streams =
+    kind === "position-only" ? 1 : kind === "all-attributes" ? 7 : 2;
+  const times = checkedPass(
+    iterate,
+    {
+      warmupIterations: WARMUP,
+      measuredIterations: SAMPLES,
+      prepare,
+    },
+    () => {
+      assert.equal(count, GEOMETRIES * (kind === "position-only" ? 3 : 6));
+      assert.equal(cache.size, GEOMETRIES);
+      const snapshot = counter.snapshot();
+      if (!dirty)
+        assert.ok(Object.values(snapshot).every((value) => value === 0));
+      checkGeometry(
+        snapshot,
+        dirty ? GEOMETRIES * geometries[0].byteLength : 0,
+        dirty ? GEOMETRIES * streams : 0,
+      );
+    },
+  );
   const calls = counter.snapshot();
   for (const key of Object.keys(calls)) calls[key] /= GEOMETRIES;
-  assert.equal(count, GEOMETRIES * (kind === "position-only" ? 3 : 6));
-  assert.equal(cache.size, GEOMETRIES);
-  if (!dirty) assert.ok(Object.values(calls).every((value) => value === 0));
-  // Pin data traffic: fewer calls must not mean quietly dropping a stream.
-  const byteLength = geometries[0].byteLength;
-  assert.equal(calls.uploadedBytes, dirty ? byteLength : 0);
   cache.dispose();
   for (const geometry of geometries) geometry.dispose();
   return {
