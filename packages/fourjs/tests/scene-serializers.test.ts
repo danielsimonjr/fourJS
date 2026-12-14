@@ -52,6 +52,7 @@ import {
   SpotLight,
   setSpotShadowProjection,
   Group,
+  ObliqueCamera,
   OrthographicCamera,
   ScreenCamera,
   PerspectiveCamera,
@@ -153,6 +154,7 @@ function buildTree(): Panel {
       role: "button",
       label: "Start simulation",
       description: "Begins the run",
+      expanded: false,
       tabIndex: 3,
     },
   });
@@ -215,6 +217,7 @@ describe("registerSceneNodeTypes — §73 widgets survive §79", () => {
       role: "button",
       label: "Start simulation",
       description: "Begins the run",
+      expanded: false,
       tabIndex: 3,
     });
     expect(button.anchor.x).toBe(0.5);
@@ -1275,7 +1278,7 @@ describe("registerRenderSerializers — the drawing tier survives §79 (A-16)", 
     first.setViewOffset(300, 200, 0, 25, 100, 100);
     second.setViewOffset(800, 400, 50, 20, 400, 300);
     second.clearViewOffset();
-    scene.add(first, second);
+    scene.add(first, second, new ObliqueCamera({ shearX: -0.5, shearY: 0 }));
     const io = registerSceneNodeTypes({ geometries, materials });
     const restored = instantiateScene(
       decodeSceneDocument(
@@ -1292,6 +1295,8 @@ describe("registerRenderSerializers — the drawing tier survives §79 (A-16)", 
       focus: 7,
     });
     expect(b.zoom).toBe(1.8);
+    expect(restored.children[2]).toBeInstanceOf(ObliqueCamera);
+    expect(restored.children[2]).toMatchObject({ shearX: -0.5, shearY: 0 });
     expect(a.view).toEqual(first.view);
     expect(a.projectionMatrix.elements).toEqual(
       first.projectionMatrix.elements,

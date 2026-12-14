@@ -200,6 +200,65 @@ itself into `@fourjs/render`'s §62 registry only when the application calls
 its `register*Renderer()` — `fourJS/application` itself imports no backend at
 runtime, which is what keeps headless bundles free of GL (R-2/A-8).
 
+## Compositing depth images (§66, §69)
+
+Sorting by object origin cannot order two intersecting translucent surfaces at every pixel.
+For layers you already have as CPU images, use a weighted blended resolve.
+Give each image the same width, height and row orientation, straight linear RGBA8
+bytes in `color` and one Float32 depth per pixel in `depth` (zero near, one far).
+Use zero alpha for uncovered fragments. The opaque background rejects layers
+behind it. Closer layers receive more weight and the uncovered fractions multiply.
+This approximates transparency and discards ordering within a single layer.
+
+```ts
+import {
+  RenderGraph,
+  Texture,
+  contactShadowPass,
+  weightedTransparencyPass,
+} from "@fourjs/render";
+
+const graph = new RenderGraph();
+const lit = new Texture({ width: scene.width, height: scene.height });
+const final = new Texture({ width: scene.width, height: scene.height });
+graph.addPass(
+  "contact",
+  contactShadowPass(
+    scene,
+    {
+      lightSegment: [8, -2, -0.01],
+      thickness: 0.025,
+      bias: 0.001,
+      strength: 0.4,
+    },
+    lit,
+  ),
+);
+graph.addPass(
+  "glass",
+  {
+    kind: "custom",
+    execute(renderer, context) {
+      const background = { ...scene, color: lit.data! };
+      weightedTransparencyPass(background, layers, final).execute(
+        renderer,
+        context,
+      );
+    },
+  },
+  { inputs: ["contact"] },
+);
+graph.execute(renderer);
+```
+
+Here `scene` is the opaque depth image and `layers` contains the glass depth images.
+The contact pass traces eight steps toward a directional light in an orthographic
+view, moving eight columns and minus two rows while reducing depth by 0.01.
+Only a front surface between the bias and thickness thresholds can darken a
+receiver. Invisible and off-screen casters require shadow maps. The pass limits
+each ray to 64 steps. These CPU passes require explicit readback for GPU inputs.
+A later draw can sample the refreshed `final` texture. Dispose both textures when done.
+
 ## Which features to use
 
 - **Backends (§62)**. WebGL 2 and WebGPU provide skinning and GPU picking.

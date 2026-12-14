@@ -36,6 +36,7 @@ export {
   OrthographicCamera,
   PerspectiveCamera,
 } from "./camera.js";
+export { ObliqueCamera, type ObliqueCameraOptions } from "./oblique-camera.js";
 export type {
   ScreenCameraOptions,
   ScreenOrigin,
@@ -136,6 +137,7 @@ export {
   Skeleton,
 } from "./skeleton.js";
 export { Scene, QueryableScene, type SceneMaterial } from "./scene.js";
+export { SceneIndex } from "./scene-index.js";
 export { Transform } from "./transform.js";
 export type { Viewport } from "./viewport.js";
 export { createFullscreenViewport, createStereoViewports } from "./viewport.js";
@@ -173,3 +175,4 @@ export {
 } from "./node-transform-operations.js";
 
 export { appendNodeChild, clearNodeChildren } from "./child-operations.js";
+export { NodeSpaceView, type NodeSpaceFrame } from "./node-space-view.js";

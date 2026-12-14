@@ -145,6 +145,8 @@ type MarkerMode =
   | "play"
   /** Seek/scrub: only `replayOnSeek` markers fire. */
   | "seek"
+  /** Restore a saved position, including the marker cursors. */
+  | "restore"
   /** Pose only: nothing fires and no cursor moves. */
   | "silent";
 
@@ -632,8 +634,7 @@ export class Timeline {
 
   /**
    * Positions the timeline at a local time (or a label's time) and writes the
-   * pose for it — §16's scrubbing, and the positioning half of a snapshot
-   * restore (§34).
+   * pose for it. Use {@link Timeline.restoreElapsed} for snapshot restoration (§34).
    *
    * Pure: seeking twice to the same time writes identical values, and seeking
    * backwards is as valid as forwards. Neither {@link Timeline.state} nor
@@ -643,8 +644,7 @@ export class Timeline {
    * Markers are suppressed, except that a `{ replayOnSeek: true }` marker fires
    * when the seek crosses it *forwards* (§16). A backward seek fires nothing and
    * re-arms every marker it rewound past, so replaying forwards crosses them
-   * again — which is exactly what "restoring a mid-timeline snapshot positions
-   * playback without re-firing markers already crossed" needs.
+   * again.
    *
    * The time is clamped to `[0, duration]` — one iteration. Seeking rewinds a
    * looping timeline to its first iteration: loop iterations are a fact about
@@ -670,6 +670,28 @@ export class Timeline {
     // side effect with no animation behind it.
     const mode: MarkerMode = this.#state === "stopped" ? "silent" : "seek";
     this.#setElapsed(time > duration ? duration : time, mode);
+    return this;
+  }
+
+  /**
+   * Restore a saved {@link Timeline.elapsedTime} after play(), retaining the
+   * current running/paused state. Recreate the same children and initial values
+   * first. Unlike seek(), this preserves iterations and consumes every marker
+   * through the saved instant, even nested replayOnSeek markers. A position
+   * at zero therefore represents the instant after the first advance(0).
+   */
+  restoreElapsed(seconds: number): this {
+    requireNonNegativeSeconds(seconds, "Timeline restore time");
+    if (
+      (this.#state !== "running" && this.#state !== "paused") ||
+      seconds > this.totalDuration
+    ) {
+      invalidTimeline(
+        "Timeline.restoreElapsed() requires active playback and a time within totalDuration.",
+        { seconds },
+      );
+    }
+    this.#setElapsed(seconds, "restore");
     return this;
   }
 
@@ -770,6 +792,11 @@ export class Timeline {
     const from = this.#cursor;
     this.#elapsed = target;
 
+    if (mode === "restore") {
+      this.#cursor = target;
+      this.#applyChildren(this.#localAt(target), mode);
+      return;
+    }
     if (mode === "silent" || !(target > from)) {
       this.#applyChildren(this.#localAt(target), mode);
       if (mode !== "silent") {

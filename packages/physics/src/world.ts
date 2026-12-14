@@ -145,6 +145,7 @@ import {
   type SimulationSystem,
 } from "@fourjs/motion";
 import {
+  NodeSpace,
   PoseTarget,
   beginOwnedTransformWrite,
   endOwnedTransformWrite,
@@ -3180,6 +3181,26 @@ export class PhysicsWorld {
    */
   #requireSimulationSpace(node: Node, body: RigidBody): void {
     const mode = body.space;
+    // A default body must not quietly turn a UI subtree into world physics.
+    // The nearest declared space establishes the node's presentation frame.
+    if (mode === DEFAULT_SPACE_MODE) {
+      for (
+        let ancestor: Node | null = node;
+        ancestor;
+        ancestor = ancestor.parent
+      ) {
+        const frame = ancestor.getComponent(NodeSpace)?.space;
+        if (frame === undefined) continue;
+        if (frame === "screen" || frame === "viewport") {
+          throw new FourError(
+            "INVALID_SCENE_GRAPH",
+            `Node ${node.id} is in ${frame} space. Map its RigidBody to "local-plane" explicitly before registering it (§8).`,
+            { context: { node: node.id, spaceMode: frame } },
+          );
+        }
+        break;
+      }
+    }
     if (mode === DEFAULT_SPACE_MODE || mode === "local-plane") {
       return;
     }
@@ -3444,14 +3465,6 @@ export class PhysicsWorld {
    * Warns once per world when this world's §32 sleeping **thresholds** differ
    * from Appendix A's and the adapter has declared it cannot apply them (§32,
    * §37; 2026-08-06).
-   *
-   * `PhysicsWorldOptions.sleeping` is validated, resolved, and handed to
-   * `initialize` in full, and both Rapier adapters read exactly one field of it
-   * — `enabled`, through `RigidBodyDesc.setCanSleep`. `linearThreshold`,
-   * `angularThreshold`, and `timeThreshold` have no binding at Rapier 0.19.3
-   * (verified by enumerating `IntegrationParameters` in both builds), so a
-   * world that asks bodies to sleep after 5 s of near-stillness gets Rapier's
-   * own compiled-in thresholds and no indication that it did.
    *
    * Only a **departure from Appendix A** warns: passing the defaults — or only
    * `{ enabled: false }`, which every adapter here honours — asks for nothing

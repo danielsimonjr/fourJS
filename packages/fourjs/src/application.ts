@@ -28,19 +28,8 @@
  * | `autoResize` | {@link ApplicationOptions.autoResize}, through an injected {@link SurfaceObserver} |
  * | `reducedMotion` | {@link Application.reducedMotion} — §75's application-level policy |
  * | diagnostics | {@link Application.stats}, §84's named surface (A-1) |
- * | `alpha`, `powerPreference` | **refused**: `RendererOptions` (§61) carries neither, so accepting them would store values no backend reads |
- * | input routing | **refused**: see {@link ApplicationOptions.physics}'s neighbours below and the note under `assets` |
- *
- * The two refusals are the §40 precedent, not oversights: this repository does
- * not invent an API the specification declines to write. `alpha` and
- * `powerPreference` have nowhere to go. `app.input` has no shape — §45 names
- * "input routing" in prose, `ApplicationOptions` lists no input option, and no
- * example anywhere in the specification reads `app.input.*`, while `@fourjs/input`
- * exposes two coequal subsystems (`PointerInput`, `KeyboardInput`) plus §75's
- * focus traversal; electing one of them to *be* `app.input` would be writing the
- * API §45 chose not to. `app.diagnostics` is the same case with one extra fact:
- * §84's application surface is spelled `app.stats` in the specification's own
- * example, and it ships.
+ * | `alpha`, `powerPreference` | Renderer initialization hints |
+ * | input routing | Optional host-supplied router with application-owned lifetime |
  *
  * ## Why the composition root lives here
  *
@@ -171,7 +160,7 @@ import { constructionCount, type DepthRange } from "@fourjs/math";
 // class calls — and the emitted JavaScript of this module names neither
 // `PhysicsWorld` nor `AssetManager`.
 import type { AssetManager } from "@fourjs/assets";
-import type { PhysicsWorld } from "@fourjs/physics";
+import type { PhysicsWorld, PhysicsWorldInit } from "@fourjs/physics";
 import {
   PerspectiveCamera,
   PoseBuffer,
@@ -283,6 +272,20 @@ export type PhysicsWorldFactory = (
   context: PhysicsWorldContext,
 ) => PhysicsWorld;
 
+let World: typeof PhysicsWorld | undefined;
+
+/** Opt into §45 record construction without importing physics in a UI-only bundle.
+ * Returns a teardown function for scoped hosts. */
+export function registerPhysicsWorld(ctor: typeof PhysicsWorld): () => void {
+  if (World) throw new Error("PhysicsWorld already registered");
+  World = ctor;
+  let active = true;
+  return () => {
+    if (active) World = undefined;
+    active = false;
+  };
+}
+
 /**
  * What a {@link SurfaceObserver} reports: the surface's new size in logical
  * pixels, and optionally its new device-pixel ratio.
@@ -328,18 +331,7 @@ export type SurfaceResize = (
 export type SurfaceObserver = (onResize: SurfaceResize) => () => void;
 
 /**
- * The current subset of §45's `ApplicationOptions`.
- *
- * §45 lists thirteen options; eleven of them ship. Omitted numeric options take
- * the Appendix A normative defaults.
- *
- * `antialias` landed with the §62 selection packet (R-2/A-8, 2026-08-07), for
- * the reason its TODO gave: it is a *device-selection* option only a backend
- * constructor can honour, so it had to wait for the code that constructs the
- * backend. `alpha` and `powerPreference` are still absent because
- * `RendererOptions` (§61) does not carry them — accepting them here would mean
- * storing values no backend ever reads, which is the accept-and-ignore this
- * repository refuses.
+ * §45 application options. Omitted numeric options take the Appendix A defaults.
  *
  * Three options here are **seams rather than settings** — `now`,
  * {@link ApplicationOptions.surfaceObserver}, and
@@ -436,6 +428,10 @@ export interface ApplicationOptions {
    * Ignored when no renderer is configured.
    */
   antialias?: boolean;
+  /** Adapter preference when supported by the backend. */
+  powerPreference?: "low-power" | "high-performance";
+  /** Enable page compositing. Defaults to true on GPU backends. */
+  alpha?: boolean;
   /** Use reversed camera depth on supporting GPU renderers. */
   reversedDepthBuffer?: boolean;
 
@@ -637,7 +633,7 @@ export interface ApplicationOptions {
    * The §20/§37 world this application simulates (§45), or `false` (the
    * default) for an application with no physics at all.
    *
-   * Two forms, and which one you use decides who owns the world (§83):
+   * Three forms, and which one you use decides who owns the world (§83):
    *
    * ```ts
    * // The factory form. The application constructs the world, so it disposes it.
@@ -655,20 +651,9 @@ export interface ApplicationOptions {
    * const app = new Application({ physics: world });
    * ```
    *
-   * ## Why a world and not §45's `PhysicsWorldOptions`
-   *
-   * §45 spells this option `PhysicsWorldOptions | false`, which would have this
-   * class call `new PhysicsWorld(…)` and `new <solver>Adapter(…)` — and that is
-   * the renderer's deferred string form again, with more at stake (R-2/A-8, and
-   * MEMORY 2026-08-01). `four/application` would import `@fourjs/physics`
-   * statically, so **every** program that composes an application — the headless
-   * ones, the determinism harness, the user-interface examples — would carry a
-   * rigid-body world it never constructs. The renderer answer was a registry the
-   * backend opts into; `@fourjs/physics` has the same registry for solvers
-   * (`registerSolver`, PH-19), but the world class itself has no such front
-   * door, so the honest form today is the one §45's own closing sentence
-   * requires anyway: "the application must permit advanced users to construct
-   * and own these systems independently."
+   * For a record such as `{ solver: "rapier", dimension: "3d" }`, first
+   * call `registerPhysicsWorld(PhysicsWorld)` and register the solver.
+   * The application supplies its pose buffer and owns the resulting world.
    *
    * ## What the application does with it
    *
@@ -688,7 +673,13 @@ export interface ApplicationOptions {
    * 4. **Disposes it only if it built it** — the factory form. See
    *    {@link Application.dispose}.
    */
-  physics?: PhysicsWorld | PhysicsWorldFactory | false;
+  physics?:
+    | PhysicsWorld
+    | PhysicsWorldFactory
+    | Omit<PhysicsWorldInit, "poses">
+    | false;
+  /** Transfer ownership of a connected pointer, keyboard or composite router. */
+  input?: { dispose(): void };
 
   /**
    * The §76 asset manager this application publishes as
@@ -1063,7 +1054,7 @@ export class Application extends EventEmitter<ApplicationEventMap> {
    * Stepped once per fixed step at §39 step 6, initialized by
    * {@link Application.initialize}, and disposed by {@link Application.dispose}
    * **only** when this application constructed it — see
-   * {@link ApplicationOptions.physics} for both forms and what each implies.
+   * {@link ApplicationOptions.physics} for the supported forms and what each implies.
    *
    * A field rather than a getter because both forms are settled in the
    * constructor: the factory is called there, so this never changes after
@@ -1071,8 +1062,10 @@ export class Application extends EventEmitter<ApplicationEventMap> {
    * nothing to hold until `initialize`).
    */
   readonly physics: PhysicsWorld | null;
+  /** Connected input router, disposed with the application. */
+  readonly input: ApplicationOptions["input"];
 
-  /** Whether {@link Application.physics} came from a factory — §83 ownership. */
+  /** Whether {@link Application.physics} came from a factory or record — §83 ownership. */
   readonly #ownsPhysics: boolean;
 
   /** {@link ApplicationOptions.reducedMotion}; `"auto"` by default (Appendix A). */
@@ -1262,6 +1255,8 @@ export class Application extends EventEmitter<ApplicationEventMap> {
     this.#rendererOptions = {
       canvas: options.canvas,
       antialias: options.antialias,
+      alpha: options.alpha,
+      powerPreference: options.powerPreference,
       reversedDepthBuffer: options.reversedDepthBuffer,
     };
     if (options.views !== undefined) {
@@ -1293,14 +1288,22 @@ export class Application extends EventEmitter<ApplicationEventMap> {
     // `app.poses` — the ordering `PhysicsWorldContext` exists for. Whichever
     // form was used, the world is stepped by the system registered below.
     const physicsOption = options.physics;
-    this.#ownsPhysics = typeof physicsOption === "function";
-    this.physics =
-      typeof physicsOption === "function"
-        ? physicsOption({ poses: this.poses })
-        : physicsOption === undefined || physicsOption === false
-          ? null
-          : physicsOption;
+    this.input = options.input;
+
+    if (!physicsOption) this.physics = null;
+    else if (typeof physicsOption === "function")
+      this.physics = physicsOption({ poses: this.poses });
+    else if ("initialize" in physicsOption) this.physics = physicsOption;
+    else {
+      if (!World)
+        throw new FourError(
+          "INVALID_APPLICATION_STATE",
+          "Call registerPhysicsWorld first.",
+        );
+      this.physics = new World({ ...physicsOption, poses: this.poses });
+    }
     const world = this.physics;
+    this.#ownsPhysics = world !== physicsOption;
     this.assets = options.assets ?? null;
     // §81 (A-3). Copied, not aliased, for `views`' reason: the list an
     // application hands in is not the list this class installs from if the
@@ -2089,12 +2092,16 @@ export class Application extends EventEmitter<ApplicationEventMap> {
     this.scheduler.onRender = undefined;
 
     try {
-      this.systems.dispose();
+      try {
+        this.input?.dispose();
+      } finally {
+        this.systems.dispose();
+      }
     } finally {
       try {
         // §83, ownership follows construction — the same rule that leaves the
         // renderer alone, applied in the other direction. A world this
-        // application *built* (the factory form) exists only for it, and
+        // application *built* (the factory or record form) exists only for it, and
         // `PhysicsWorld.dispose` disposes the solver adapter with it, so
         // leaving it would strand a WebAssembly world nothing can reach. A world
         // handed in as an instance is the author's, and is left exactly as the

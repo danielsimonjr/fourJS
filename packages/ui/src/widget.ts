@@ -243,10 +243,8 @@ export function applyInsets(target: Insets, init: InsetsInit): Insets {
 /**
  * A widget's interaction state at one instant (§72, §75).
  *
- * The flags §75 asks a mirror to expose that this tier can actually observe.
- * `expanded` still belongs to a control that does not ship (see
- * {@link UI_STAGED}); `checked` joined the record on 2026-08-07 (A-12) when
- * `Toggle`, `Checkbox`, and `RadioButton` shipped.
+ * Interaction flags drive the skin. The §75 disclosure state travels with
+ * WidgetAccessibility so a menu trigger can describe the panel it controls.
  */
 export interface WidgetStateSnapshot {
   /** A pointer is over this widget's hit area. */
@@ -372,6 +370,8 @@ export interface WidgetAccessibility {
   label?: string;
   /** Accessible description (§75). */
   description?: string;
+  /** Disclosure state. Replace the accessibility record to notify the §75 mirror. */
+  expanded?: boolean;
   /**
    * Keyboard traversal order (§75); absent means `0`.
    *
@@ -1284,7 +1284,7 @@ export abstract class UIWidget extends Node implements Disposable {
   /**
    * Bumps {@link UIWidget.accessibilityVersion} and notifies every installed
    * DOM mirror. `protected` so a subclass that owns a field the base does not
-   * (a future `expanded`) can push the same way `checked` does.
+   * can push the same way `checked` does.
    */
   protected notifyAccessibility(): void {
     this.#accessibilityVersion += 1;

@@ -989,3 +989,9 @@ export {
   type PmremFromSceneOptions,
   type PmremResult,
 } from "./shader-pmrem-tsl.js";
+export {
+  contactShadowPass,
+  weightedTransparencyPass,
+  type ContactShadowOptions,
+  type DepthImage,
+} from "./depth-composite.js";

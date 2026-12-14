@@ -205,3 +205,85 @@ describe("RigidBodyDescriptor.ccdPredictionDistance (§31, 2026-08-04)", () => {
     adapter.dispose();
   });
 });
+
+describe.each(["2d", "3d"] as const)(
+  "§32 custom sleep policy (%s)",
+  (dimension) => {
+    async function setup(enabled = true) {
+      const adapter =
+        dimension === "2d" ? new Rapier2dAdapter() : new Rapier3dAdapter();
+      await adapter.initialize({
+        dimension,
+        gravity: new Vector3(),
+        sleeping: {
+          enabled,
+          timeThreshold: 0.75,
+          linearThreshold: 0.1,
+          angularThreshold: 0.2,
+        },
+      });
+      const body = adapter.createBody({ type: "dynamic", mass: 1 });
+      return { adapter, body };
+    }
+
+    it("counts uninterrupted quiet steps, restores partial time and restarts after wake", async () => {
+      const { adapter, body } = await setup();
+      try {
+        adapter.step(0.25);
+        const snapshot = adapter.createSnapshot();
+        for (let i = 0; i < 2; i++) {
+          if (i === 1) adapter.restoreSnapshot(snapshot);
+          adapter.step(0.25);
+          expect(adapter.isBodySleeping(body)).toBe(false);
+          adapter.step(0.25);
+          expect(adapter.isBodySleeping(body)).toBe(true);
+          expect(adapter.drainEvents().map((e) => e.type)).toEqual(["sleep"]);
+        }
+        adapter.wakeBody(body);
+        adapter.step(0.25);
+        expect(adapter.isBodySleeping(body)).toBe(false);
+        expect(adapter.drainEvents().map((e) => e.type)).toEqual(["wake"]);
+      } finally {
+        adapter.dispose();
+      }
+    });
+
+    it("resets on linear or angular movement and accepts nonzero speeds below the limits", async () => {
+      const { adapter, body } = await setup();
+      try {
+        for (const [linear, angular] of [
+          [0.11, 0],
+          [0, -0.21],
+        ]) {
+          adapter.step(0.25);
+          adapter.step(0.25);
+          adapter.setBodyVelocities(
+            body,
+            new Vector3(linear, 0, 0),
+            new Vector3(0, 0, angular),
+          );
+          adapter.step(0.25);
+          expect(adapter.isBodySleeping(body)).toBe(false);
+          adapter.setBodyVelocities(
+            body,
+            new Vector3(0.05, 0, 0),
+            new Vector3(0, 0, -0.15),
+          );
+        }
+        for (let i = 0; i < 3; i++) adapter.step(0.25);
+        expect(adapter.isBodySleeping(body)).toBe(true);
+      } finally {
+        adapter.dispose();
+      }
+    });
+    it("keeps automatic sleep disabled when requested", async () => {
+      const { adapter, body } = await setup(false);
+      try {
+        for (let i = 0; i < 20; i++) adapter.step(0.25);
+        expect(adapter.isBodySleeping(body)).toBe(false);
+      } finally {
+        adapter.dispose();
+      }
+    });
+  },
+);

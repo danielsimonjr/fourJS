@@ -87,28 +87,19 @@ diff.
 Only pages that are **static at rest** can join this suite. Animated example
 sites cannot.
 
-## Not yet covered, by §92 category
+## Coverage and limits
 
-Dated 2026-08-05. Each line is a statement of absence, not a plan.
-
-- **Visual regression breadth (§92).** §92 names fills/strokes, joins/caps, transparency,
-  materials/lighting, text layout, clipping, mixed 2D/3D ordering and debug overlays. One
-  static UI page is covered; none of those eight topics has a golden. Several are blocked
-  upstream — §50–§52 strokes/joins/caps are staged (`docs/AUDIT-120.md` S-4) and the debug
-  overlay has no render wiring (S-3) — and the animated pages cannot produce a stable
-  golden without a deterministic frame-stepping hook.
-- **Per-backend perceptual baselines (§92).** Meaningless with one shipped backend; waits
-  on WebGPU/Canvas/SVG.
-- **Cross-platform determinism (§33–§34).** Only `same-runtime` is exercised; there is no
-  second-runtime or second-architecture comparison, and no CI matrix that would produce
-  one.
-- **Cross-browser coverage.** Chromium only. No Firefox or WebKit project exists.
-- **Accessibility (§75).** The UI focus/keyboard path is exercised by `browser/ui.spec.ts`,
-  but there is no axe/ARIA audit and no screen-reader assertion.
-- **Asset-loading integration (§76–§78).** `@fourjs/assets` has unit tests; no root suite
-  crosses assets with materials or geometry, and glTF is staged entirely
-  (`docs/AUDIT-120.md` S-7).
-- **Fuzz, soak and stress.** No long-running stability suite and no randomised-input
-  fuzzing at any layer.
-- **Performance as a gate.** Deliberate, not a gap: `benchmarks/` records numbers and
-  nothing in CI asserts on a timing. See `benchmarks/README.md`.
+- [Static comparison scenes](visual/categories.spec.ts) have separate Canvas 2D,
+  SVG, WebGL 2 and WebGPU references. Each covers fill, stroke, joins, caps
+  and transparency. The GPU cases add a lit mesh behind the translucent
+  rectangle, stencil clipping and a diagnostic cross and line. Readback freezes
+  the GPU output before the browser recycles the presentation image. Playwright
+  allows a perceptual difference threshold of 0.15 and a changed area of 0.1%.
+  [Text](visual/text.spec.ts) and [UI](visual/ui-demo.spec.ts) have dedicated
+  WebGL references. These fixtures exercise selected scenes on Chromium.
+- [glTF integration](integration/gltf-scene.test.ts) connects loading to the
+  rendered scene. The [accessibility mirror](integration/ui-a11y-mirror.test.ts)
+  checks DOM semantics. Physical screen-reader and device behavior still need
+  separate observation.
+- Determinism assertions target the same runtime. Benchmark timings are
+  recorded separately. See [the benchmark suite](../benchmarks/README.md).

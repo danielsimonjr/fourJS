@@ -50,8 +50,8 @@ import {
   createFullscreenViewport,
 } from "@fourjs/scene";
 import { Collider, RigidBody } from "@fourjs/physics";
-import { Application } from "fourJS/application";
-import { afterEach, describe, expect, it } from "vitest";
+import { Application, registerPhysicsWorld } from "fourJS/application";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createRecordingGpu, withHostGpu } from "./helpers/recording-gpu.js";
 import { RecordingCanvas, createRecordingGl } from "./helpers/recording-gl.js";
@@ -304,4 +304,73 @@ describe('solver: "auto" resolves to the real Rapier adapters (§37)', () => {
     await world.initialize();
     world.dispose();
   });
+});
+
+it("builds, steps and releases a §45 record world and its input router", async () => {
+  const input = { dispose: vi.fn() };
+  const physics = {
+    dimension: "3d",
+    solver: "rapier",
+    solverRegistry: registerRapierSolver(new SolverRegistry()),
+  } as const;
+  expect(() => new Application({ physics })).toThrow(/registerPhysicsWorld/);
+  const release = registerPhysicsWorld(PhysicsWorld);
+  try {
+    expect(() => registerPhysicsWorld(PhysicsWorld)).toThrow(
+      /already registered/,
+    );
+    const app = new Application({ physics, input });
+    const world = app.physics;
+    expect(world?.adapter).toBeInstanceOf(Rapier3dAdapter);
+    await app.initialize();
+    app.start();
+    app.step(1 / 60);
+    expect(world?.initialized).toBe(true);
+    expect(app.input).toBe(input);
+    app.dispose();
+    app.dispose();
+    expect(input.dispose).toHaveBeenCalledTimes(1);
+    expect(world?.disposed).toBe(true);
+  } finally {
+    release();
+  }
+  expect(() => new Application({ physics })).toThrow(/registerPhysicsWorld/);
+});
+
+it("passes §45 power and alpha hints into WebGL context creation", async () => {
+  const { canvas } = recordingSurface();
+  const request = vi.spyOn(canvas, "getContext");
+  const renderer = new WebglRenderer();
+  const app = new Application({
+    canvas,
+    renderer,
+    powerPreference: "low-power",
+    alpha: false,
+  });
+  await app.initialize();
+  expect(request).toHaveBeenCalledWith(
+    "webgl2",
+    expect.objectContaining({ powerPreference: "low-power", alpha: false }),
+  );
+  app.dispose();
+  renderer.dispose();
+});
+
+it("sends §45 hints into WebGPU adapter selection and canvas configuration", async () => {
+  const gpu = createRecordingGpu();
+  const request = vi.spyOn(gpu.gpu, "requestAdapter");
+  const renderer = new WebgpuRenderer();
+  const app = new Application({
+    renderer,
+    canvas: gpu.canvas,
+    powerPreference: "high-performance",
+    alpha: false,
+  });
+  await withHostGpu(gpu.gpu, () => app.initialize());
+  expect(request).toHaveBeenCalledWith({ powerPreference: "high-performance" });
+  expect(
+    gpu.calls.find((c) => c.name === "context.configure")?.args[0],
+  ).toMatchObject({ alphaMode: "opaque" });
+  app.dispose();
+  renderer.dispose();
 });

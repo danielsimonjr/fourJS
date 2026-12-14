@@ -265,12 +265,8 @@ import { boundBody, collectBody, concatChunks } from "./bounded-body.js";
  *    watcher). Without it, `watch` throws `INVALID_APPLICATION_STATE`
  *    naming the injection point. There is no built-in websocket protocol.
  *
- * ## Staged (dated notes, 2026-08-02, WP-11.2)
- *
- * - **The §76 record form** `assets.load({ robot: "/models/robot.glb", … })`.
- *   It infers a loader per file extension, which presumes the glTF and texture
- *   loaders that §55/§77 gate (see `loaders.ts`). A version that could only
- *   infer JSON and text would be a worse API than passing the loader.
+ * Named records use an explicitly supplied loader registry. A handler wins
+ * over the file extension. Release the returned record with releaseRecord.
  */
 
 import {
@@ -745,6 +741,11 @@ export interface AssetManagerOptions<TSignal = never> {
    * every decode gets its own (then `terminate`s it, when the fake has one).
    */
   readonly workerFactory?: () => WorkerLike;
+  /** §76 record loads resolve handlers, then lowercase extension names. */
+  readonly loaders?: {
+    getHandler(url: string): AssetLoader<unknown> | null;
+    get(name: string): AssetLoader<unknown> | undefined;
+  };
   /**
    * Dev-server file watcher (§76 hot reload).
    *
@@ -1412,6 +1413,8 @@ export class AssetManager<TSignal = never> implements Disposable {
 
   /** Hot-reload seam; `undefined` makes {@link AssetManager.watch} throw. */
   readonly #watch: AssetWatchLike | undefined;
+  readonly #loaders: AssetManagerOptions<TSignal>["loaders"];
+  readonly #records = new WeakMap<object, readonly Disposable[]>();
 
   /**
    * Parent URL → child URLs, insertion-ordered (§76 dependency graphs).
@@ -1447,6 +1450,7 @@ export class AssetManager<TSignal = never> implements Disposable {
     this.#decodeText = options?.decodeText ?? resolveGlobalTextDecoder();
     this.#workerFactory = options?.workerFactory;
     this.#watch = options?.watch;
+    this.#loaders = options?.loaders;
   }
 
   /** The effective §96 input-size limit in bytes (diagnostics and tests). */
@@ -1558,7 +1562,19 @@ export class AssetManager<TSignal = never> implements Disposable {
     url: string,
     loader: AssetLoader<T>,
     options?: AssetLoadOptions,
-  ): Promise<T> {
+  ): Promise<T>;
+
+  /** Load all named URLs together. Release the result once with releaseRecord. */
+  load<K extends string>(
+    urls: Readonly<Record<K, string>>,
+  ): Promise<Readonly<Record<K, unknown>>>;
+  load<T>(
+    url: string | Readonly<Record<string, string>>,
+    loader?: AssetLoader<T>,
+    options?: AssetLoadOptions,
+  ): Promise<T | Readonly<Record<string, unknown>>> {
+    if (typeof url !== "string") return this.#loadRecord(url);
+    if (!loader) throw new TypeError("Loading a single URL requires a loader.");
     if (this.#disposed) {
       throw new FourError(
         "INVALID_APPLICATION_STATE",
@@ -1953,6 +1969,69 @@ export class AssetManager<TSignal = never> implements Disposable {
     // deliberately *not* aborted here — see the module comment's rule 3,
     // "`release` is not `abort`".
     return true;
+  }
+
+  /** Release each acquired reference, even when handlers have since changed. */
+  releaseRecord(record: object): boolean {
+    const refs = this.#records.get(record);
+    if (!refs) return false;
+    this.#records.delete(record);
+    disposeAll(refs);
+    return true;
+  }
+
+  async #loadRecord(
+    urls: Readonly<Record<string, string>>,
+  ): Promise<Readonly<Record<string, unknown>>> {
+    if (this.#disposed || !this.#loaders)
+      throw new FourError(
+        "INVALID_APPLICATION_STATE",
+        "Named loads require a live AssetManager with a loader registry.",
+      );
+    const registry = this.#loaders;
+    // Resolve the entire plan before starting I/O. Never derive an import from a URL.
+    const plan = Object.entries(urls).map(([name, url]) => {
+      const extension = /\.([^./]+)$/
+        .exec(url.split(/[?#]/, 1)[0] ?? "")?.[1]
+        ?.toLowerCase();
+      const loader =
+        registry.getHandler(url) ?? (extension && registry.get(extension));
+      if (!loader)
+        throw new FourError(
+          "ASSET_LOAD_FAILED",
+          `No loader registered for ${url}.`,
+        );
+      return { name, url, loader };
+    });
+    const results = await Promise.allSettled(
+      plan.map(async ({ url, loader }) => this.load(url, loader)),
+    );
+    const refs: Disposable[] = [];
+    const values: [string, unknown][] = [];
+    for (const [index, result] of results.entries()) {
+      if (result.status === "fulfilled") {
+        const entry = plan[index];
+        if (!entry) continue;
+        values.push([entry.name, result.value]);
+        refs.push({
+          dispose: () => {
+            this.release(entry.url, entry.loader);
+          },
+        });
+      }
+    }
+    const failure = results.find((result) => result.status === "rejected");
+    if (failure || this.#disposed) {
+      disposeAll(refs);
+      if (failure) throw failure.reason;
+      throw new FourError(
+        "INVALID_APPLICATION_STATE",
+        "Manager disposed during named load.",
+      );
+    }
+    const record = Object.freeze(Object.fromEntries(values));
+    this.#records.set(record, refs);
+    return record;
   }
 
   /**
