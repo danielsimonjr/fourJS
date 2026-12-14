@@ -69,10 +69,36 @@ Use `propertyNames` to map vendor field names to their PLY equivalents before de
 
 Use `createXyzLoader()` to read ASCII XYZ or XYZRGB point clouds with the asset manager. For text already in memory, call `parseXyz(text, maximumDecodedBytes?)` to build the same attributes synchronously. Pass the result to `new BufferGeometry(cloud)` and use a vertex-color unlit material for colored clouds. The loader converts 0–255 sRGB into linear RGBA, and fills missing colors with white in mixed files.
 
-## Staged / not yet implemented
+## Named URL records (§76)
 
-- The rest of the texture system (§77): cube/array/3D targets, mipmaps, anisotropy, compressed containers, render targets, video textures — all renderer-side (`R-30b`). What ships here is the loader tier that feeds it.
-- The §76 record form `assets.load({ robot: "/models/robot.glb", … })` (loader inferred per extension).
+Pass a loader registry to the manager. URL handlers take precedence over lowercase file extensions. The manager resolves every URL before fetching and releases successful acquisitions if another entry fails.
+
+```ts
+import {
+  AssetLoaderRegistry,
+  AssetManager,
+  jsonLoader,
+  textLoader,
+} from "@fourjs/assets";
+
+const loaders = new AssetLoaderRegistry()
+  .register("txt", textLoader)
+  .register("json", jsonLoader);
+const assets = new AssetManager({ loaders });
+const files = await assets.load({
+  caption: "/title.txt",
+  settings: "/settings.json",
+});
+try {
+  // Validate the unknown values before applying them.
+  if (typeof files.caption === "string") console.log(files.caption);
+} finally {
+  assets.releaseRecord(files);
+  assets.dispose();
+}
+```
+
+For §77 texture dimensions, mipmaps, sampling, compression, video, targets and residency, see the [texture evidence](../../docs/conformance/76-assets.md#77-texture-system).
 
 Unit tests are colocated in `tests/` per §92.
 
