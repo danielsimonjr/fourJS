@@ -128,11 +128,13 @@ export type {
   PathOptions,
   PathQuadraticCommand,
   PathSegmentCommand,
+  PathStrokeSegment,
 } from "./path.js";
 export {
   DEFAULT_FLATTEN_TOLERANCE,
   MAX_SUBDIVISION_DEPTH,
   Path,
+  PathStrokeSegments,
   booleanOp,
 } from "./path.js";
 export { appendPathSpline } from "./path-spline.js";

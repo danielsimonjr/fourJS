@@ -825,6 +825,10 @@ zero-length unknown chunks, and opaque reserved payloads). Nine tests are left
 
 - Set `fringeWidth` to one pixel in local units on a transparent, vertex-coloured shape to blend across its fill boundary. `triangulateFringe` also exposes the geometry directly.
 
+### 2026-12-14 — Incremental stroke meshes (#1413d)
+
+- `PathStrokeSegments` assigns a stable ID and geometry to each drawn command. Moving a line or Bézier endpoint retessellates at most two segments and preserves all other buffers.
+
 ### 2026-12-04 — `Path.offset` lands (#1413a, Part of #1413)
 
 - `@fourjs/geometry`'s `Path` gained `offset(distance, options)` — §51's

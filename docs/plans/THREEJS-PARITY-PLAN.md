@@ -2433,15 +2433,11 @@ layer B. Update the layers paragraph in `docs/AUDIT-120.md` only here.
 
 ### #1413 — 2D paths (four PRs from `main`)
 
-Ledger delta **0**. No r187 export is required. Verified on `aa1c1e209`,
-and updated here as the packets land: `packages/geometry/src/path.ts`
-documents antialias fringe and segment-local rebuild as still open
-(comments cite gaps `R-16` and `R-24`). `Path.offset` landed in #1413a;
-`Path.fillRule` and `fillRings` answer crossing and touching contours since
-#1413b through the arrangement pass in `path.ts`.
-`packages/geometry/src/tessellation.ts` says the fringe band and
-the segment identity did not land. `docs/AUDIT-120.md` still lists all four
-rows and updates only in #1413d.
+Ledger delta **0**. No r187 export is required. The four packets provide
+`Path.offset` (#1502), crossing and touching contours through `Path.fillRings`
+(#1506), centred coverage ramps through `triangulateFringe` (#1540) and
+stable segment IDs through `PathStrokeSegments` (#1413d). The §120 audit
+links the package and browser evidence for each capability.
 
 The reference is §51 and §52 of `docs/SPECIFICATION.md`. Where you also
 call three.js `Shape` or `ShapeUtils`, cite the method from

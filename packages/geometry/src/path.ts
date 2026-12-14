@@ -81,11 +81,9 @@
  * a hole) be handed over as its *own* group instead of tripping §52's
  * documented refusal of a hole inside a hole.
  *
- * §52's remaining §51-facing debt, *incremental rebuild of modified path
- * segments*, is unblocked but unbuilt: the {@link PathCommand} list is the
- * segment identity it needed, and the rebuild is a caching layer over
- * {@link Path.flatten} rather than a change to either module. It stays with the
- * tessellation packet.
+ * §52's incremental stroke meshes live in PathStrokeSegments. Draw commands
+ * retain their IDs while endpoints move, and a change propagates only to
+ * the next section starting at the edited endpoint.
  *
  * ## Determinism (§33) is **per segment kind**, and one kind is different
  *
@@ -172,6 +170,7 @@
  * module is not the bottleneck it would be easy to assume it is.
  */
 
+import { BufferGeometry } from "./buffer-geometry.js";
 import { doubleSignedArea } from "./contour-area.js";
 import type { Matrix3 } from "@fourjs/math";
 
@@ -190,6 +189,7 @@ import { booleanPolygons, type BooleanOp } from "./path-boolean.js";
 import { requirePositive } from "./primitive-support.js";
 import {
   DEFAULT_MITER_LIMIT,
+  expandStroke,
   triangulatePolygon,
   type Point2D,
   type Polyline2D,
@@ -4762,4 +4762,148 @@ function samplePath(
     }
   }
   return { edges, total };
+}
+
+/** One indexed section of a PathStrokeSegments mesh (§52). */
+export interface PathStrokeSegment {
+  /** Stable zero-based ID in drawing order. Moves do not draw. */
+  readonly id: number;
+  /** Vector source of this section. A close runs back to the subpath start. */
+  readonly command: PathSegmentCommand | PathCloseCommand;
+  /** Owned by the parent. Attach once, even when subsequent edits resize the mesh. */
+  readonly geometry: BufferGeometry;
+}
+
+interface StrokeSection extends PathStrokeSegment {
+  command: PathSegmentCommand | PathCloseCommand;
+  cursor: PathCursor;
+  follows: boolean;
+}
+
+/**
+ * Editable snapshot of a path as solid, round-joined, round-capped strokes.
+ * Draw each segment's geometry with the same opaque material. Round caps
+ * overlap at shared endpoints to form the join. Translucency, continuous
+ * dashes and fills need whole-path tessellation.
+ *
+ * Each drawn command, including a closing edge, gets one ID. Editing a line
+ * or Bézier endpoint invalidates its own section and at most its immediate
+ * successor. Moves and closes interrupt this dependency. Dispose the snapshot
+ * once its meshes leave the scene.
+ */
+export class PathStrokeSegments {
+  readonly #parts: StrokeSection[] = [];
+  readonly #width: number;
+  readonly #tolerance: number;
+  #disposed = false;
+
+  constructor(
+    path: Path,
+    width: number,
+    tolerance = DEFAULT_FLATTEN_TOLERANCE,
+  ) {
+    this.#width = requirePositive("stroke width", width);
+    this.#tolerance = requirePositive("stroke tolerance", tolerance);
+    const cursor = newCursor();
+    let follows = false;
+    try {
+      for (const command of path.commands) {
+        if (command.kind !== "move") {
+          const geometry = new BufferGeometry(this.#build(cursor, command));
+          this.#parts.push({
+            id: this.#parts.length,
+            geometry,
+            cursor: { ...cursor },
+            command,
+            follows,
+          });
+        }
+        advance(command, cursor);
+        follows = command.kind !== "move" && command.kind !== "close";
+      }
+    } catch (error) {
+      this.dispose();
+      throw error;
+    }
+  }
+
+  /** Sections in drawing order, indexed by ID. */
+  get segments(): readonly PathStrokeSegment[] {
+    return this.#parts;
+  }
+
+  /** Move a line or Bézier endpoint in local space, preserving control points. */
+  setEndpoint(id: number, x: number, y: number): void {
+    if (this.#disposed) throw new Error("PathStrokeSegments is disposed.");
+    const part = this.#parts[id];
+    if (!Number.isInteger(id) || !part)
+      throw new RangeError("Unknown stroke segment.");
+    const command = part.command;
+    if (command.kind === "arc" || command.kind === "close")
+      throw new RangeError(
+        "Only line and Bézier segments have explicit endpoints.",
+      );
+    requireFinite("x", x);
+    requireFinite("y", y);
+    if (command.x === x && command.y === y) return;
+    const replacement = { ...command, x, y };
+    const updates = [
+      {
+        part,
+        cursor: part.cursor,
+        command: replacement as PathStrokeSegment["command"],
+      },
+    ];
+    const next = this.#parts[id + 1];
+    if (next?.follows)
+      updates.push({
+        part: next,
+        cursor: { ...next.cursor, x, y },
+        command: next.command,
+      });
+    const meshes = updates.map((update) =>
+      this.#build(update.cursor, update.command),
+    );
+    for (const [i, update] of updates.entries()) {
+      const geometry = update.part.geometry;
+      // An empty index stream is valid for both old and new counts.
+      geometry.indices = new Uint16Array(0);
+      geometry.positions = meshes[i].positions;
+      geometry.indices = meshes[i].indices;
+      update.part.command = update.command;
+      update.part.cursor = update.cursor;
+    }
+  }
+
+  /** Release all owned segment geometry. */
+  dispose(): void {
+    for (const part of this.#parts) part.geometry.dispose();
+    this.#disposed = true;
+  }
+
+  #build(cursor: PathCursor, command: PathStrokeSegment["command"]) {
+    const move: PathMoveCommand = { kind: "move", x: cursor.x, y: cursor.y };
+    const edge: PathSegmentCommand =
+      command.kind === "close"
+        ? { kind: "line", x: cursor.startX, y: cursor.startY }
+        : command;
+    const lines = flattenSubpaths([move, edge], this.#tolerance);
+    const mesh = expandStroke(lines, {
+      width: this.#width,
+      tolerance: this.#tolerance,
+      lineCap: "round",
+      lineJoin: "round",
+    });
+    const positions = new Float32Array(mesh.positions.length * 3);
+    for (const [i, p] of mesh.positions.entries()) {
+      positions[3 * i] = p.x;
+      positions[3 * i + 1] = p.y;
+      if (
+        !Number.isFinite(positions[3 * i]) ||
+        !Number.isFinite(positions[3 * i + 1])
+      )
+        throw new RangeError("Stroke position outside float32 range.");
+    }
+    return { positions, indices: mesh.indices };
+  }
 }
