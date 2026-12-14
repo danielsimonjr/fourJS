@@ -23,21 +23,12 @@
  *    the stalling `readPixels` otherwise. Both arms are timed when the
  *    service can reach them.
  *
- * ## Host GPU, and why a second number may be absent
- *
- * A real WebGL 2 context is probed first. This container typically has none,
- * so the service is driven through the same structural `PickingRendererHost`
- * + counting GL seam `gl-picking.test.ts` uses — JavaScript plus that seam,
- * **not** driver time, GPU time, or a frame of display latency. WebGPU has
- * `mapAsync` for §61 `readPixels` but **no** `PickingService`, so there is
- * no mapAsync pick path to time; that number is not invented.
- *
- * When the counting seam exposes both read-back groups, both sequences are
- * timed and labelled as such. When a real context exists and only one group
- * is present, only that path is timed. `performance.now()` lives in
- * `harness.mjs`. Recorded, never gated.
+ * The host probe only records capabilities. Every timed arm here uses a
+ * counting WebGL double. Completion includes Promise resolution and decode.
+ * A delayed fence yields once per request. No display frames run here.
  */
 
+import { completedPicks } from "./lib/completed-picks.mjs";
 import { Frustum, Matrix4 } from "@fourjs/math";
 import { UnlitMaterial } from "@fourjs/materials";
 import {
@@ -183,7 +174,7 @@ function probeHostGpu() {
  * touch. No call log: a 100 000-item pass would otherwise allocate one
  * record per GL call.
  *
- * @param {{ fence?: boolean }} [options]
+ * @param {{ fence?: boolean, delayed?: boolean }} [options]
  */
 function countingGl(options = {}) {
   const fence = options.fence === true;
@@ -287,8 +278,13 @@ function countingGl(options = {}) {
       counts.fenceSync += 1;
       return handle();
     };
-    gl.clientWaitSync = () => {
+    const seen = new WeakSet();
+    gl.clientWaitSync = (sync) => {
       counts.clientWaitSync += 1;
+      if (options.delayed && !seen.has(sync)) {
+        seen.add(sync);
+        return PICKING_GL.TIMEOUT_EXPIRED;
+      }
       return PICKING_GL.ALREADY_SIGNALED;
     };
     gl.deleteSync = () => {};
@@ -417,7 +413,7 @@ const frustum = new Frustum();
 const passRows = [];
 let pickFence = null;
 let pickStall = null;
-let pickPathNote = "";
+let delayedFence, queuedFence;
 
 for (const nodeCount of NODE_COUNTS) {
   const scene = pickScene(nodeCount);
@@ -532,47 +528,43 @@ for (const nodeCount of NODE_COUNTS) {
     }
     keepAlive(stallProbe.nodeId.length);
 
-    const fenceTimed = runTimed(
-      () => {
-        const pending = fenceService.pick(request);
-        keepAlive(typeof pending.then === "function" ? 1 : 0);
-      },
-      WARMUP_PICKS,
-      MEASURED_PICKS,
+    const options = { warmup: WARMUP_PICKS, samples: MEASURED_PICKS };
+    pickFence = await completedPicks(
+      () => fenceService.pick(request),
+      fenceProbe,
+      options,
     );
-
-    const stallTimed = runTimed(
-      () => {
-        const pending = stallService.pick(request);
-        keepAlive(typeof pending.then === "function" ? 1 : 0);
-      },
-      WARMUP_PICKS,
-      MEASURED_PICKS,
+    pickStall = await completedPicks(
+      () => stallService.pick(request),
+      stallProbe,
+      options,
     );
-
-    const pickFields = (timed) => ({
-      warmupMeanMsPerPick: timed.warmupMeanMsPerPass,
-      ...summaryFields(timed.measuredSummary, "Pick", MS_DIGITS),
-      extraFrames: 0,
+    const delayed = countingGl({ fence: true, delayed: true });
+    const service = new WebglPickingService(createHost(delayed));
+    service.update(scene, view);
+    const probe = await service.pick(request);
+    if (probe.nodeId !== fenceProbe.nodeId)
+      throw new Error("Delayed pick ID mismatch");
+    delayed.resetCounts();
+    delayedFence = await completedPicks(
+      () => service.pick(request),
+      probe,
+      options,
+    );
+    queuedFence = await completedPicks(() => service.pick(request), probe, {
+      ...options,
+      width: 5,
     });
-
-    pickFence = {
-      path: "fence",
-      entryPoints:
-        "PIXEL_PACK_BUFFER + fenceSync + clientWaitSync + getBufferSubData",
-      ...pickFields(fenceTimed),
-    };
-    pickStall = {
-      path: "stall",
-      entryPoints: "readPixels into a Uint8Array",
-      ...pickFields(stallTimed),
-    };
-    pickPathNote =
-      "Both read-back sequences were reachable on the counting GL seam " +
-      "(fence group present vs omitted). clientWaitSync answered " +
-      "ALREADY_SIGNALED, so neither path waited a macrotask — extraFrames " +
-      "is 0 for both. These are JS + seam costs, not GPU/driver latency.";
+    const total = 2 * (WARMUP_PICKS + MEASURED_PICKS);
+    if (
+      delayed.counts.clientWaitSync !== 2 * total ||
+      delayed.counts.getBufferSubData !== total
+    )
+      throw new Error("Delayed fence did not poll and complete every readback");
+    service.dispose();
+    stallService.dispose();
   }
+  fenceService.dispose();
 }
 
 if (pickFence === null || pickStall === null) {
@@ -584,11 +576,7 @@ const r8Largest = passRows.find((row) => row.nodes === 100000);
 
 const host = hostRecord();
 const hostCaveat =
-  hostGpu.webgl2 === false
-    ? "CI container, no WebGL 2, no GPU. Id-pass and pick numbers are the service plus a counting GL seam, not driver or GPU time. WebGPU's PickingService (mapAsync, 2026-09-09) is not exercised here: no WebGPU device in this container."
-    : hostGpu.fenceEntryPoints
-      ? "WebGL 2 is present; fence entry points are present. Numbers still include this process's wall clock around the public API, not a GPU timer query."
-      : "WebGL 2 is present without the fence group; only the stalling readPixels path exists on this host.";
+  "Counting GL double only. The host probe does not change the timed backend. No GPU or display latency is measured.";
 
 const record = {
   _note: MEASUREMENT_NOTE,
@@ -614,9 +602,10 @@ const record = {
   webgpuMapAsyncPickPath: false,
   pass: passRows,
   pick: {
-    measuredOn:
-      hostGpu.webgl2 === true ? "host-webgl2" : "structural-gl-double",
-    note: pickPathNote,
+    measuredOn: "structural-gl-double",
+    note: hostCaveat,
+    delayedFence,
+    queuedFence,
     fence: pickFence,
     stall: pickStall,
     fenceMinusStallMs: round(
@@ -632,7 +621,7 @@ const record = {
     `${String(r8Largest.idPass.meanMsPerPass)} ms/pass vs ` +
     `${String(r8Largest.list.meanMsPerPass)} ms list. Fence pick ` +
     `${String(pickFence.meanMsPerPick)} ms, stall pick ` +
-    `${String(pickStall.meanMsPerPick)} ms, both extraFrames=0 on the ` +
+    `${String(pickStall.meanMsPerPick)} ms, both through completion on the ` +
     `counting seam. Not a gate — this host is not §86's "suitable hardware".`,
   keepAliveTotal: keepAliveTotal(),
   ...host,
@@ -663,10 +652,10 @@ printReport([
     ].join(""),
   ),
   "",
-  `  fence pick              ${pickFence.meanMsPerPick} ms/pick  (extraFrames ${String(pickFence.extraFrames)})`,
-  `  stall pick              ${pickStall.meanMsPerPick} ms/pick  (extraFrames ${String(pickStall.extraFrames)})`,
+  `  fence pick              ${pickFence.meanMsPerPick} ms/pick `,
+  `  stall pick              ${pickStall.meanMsPerPick} ms/pick `,
   `  fence − stall           ${record.pick.fenceMinusStallMs} ms`,
-  `  pick note               ${pickPathNote}`,
+  `  pick note               ${hostCaveat}`,
   `  proposed §86            ${record.proposedSection86}`,
   "",
   ...hostLines(host, hostCaveat),
