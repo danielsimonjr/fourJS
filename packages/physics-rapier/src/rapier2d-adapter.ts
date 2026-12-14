@@ -396,6 +396,7 @@ interface BodyRecord {
   body: RapierRigidBody;
   /** Consecutive seconds within custom §32 limits. */
   restSeconds: number;
+  restError: number;
   /** Last observed `isSleeping()`, for §32's sleep/wake transitions. */
   sleeping: boolean;
   /** H3: `sleepingCached` is trustworthy only while this is true; `record.sleeping` semantics are unchanged. */
@@ -492,6 +493,7 @@ interface PairRecord {
  */
 interface SnapshotMeta {
   readonly restSeconds?: readonly number[];
+  readonly restErrors?: readonly number[];
   /** Must equal {@link ADAPTER_NAME} (§34: snapshots are solver-specific). */
   readonly adapter: string;
   /** The Rapier version that produced it (§34's validity key). */
@@ -1013,6 +1015,7 @@ export class Rapier2dAdapter
       rapierHandle: body.handle,
       body,
       restSeconds: 0,
+      restError: 0,
       sleeping: body.isSleeping(),
       sleepingCacheValid: false,
       sleepingCached: false,
@@ -1758,6 +1761,9 @@ export class Rapier2dAdapter
     const meta: SnapshotMeta = {
       ...(this.#customSleep
         ? {
+            restErrors: Array.from(this.#bodies.values(), (record) =>
+              record.restSeconds === 0 ? 0 : record.restError,
+            ),
             restSeconds: Array.from(
               this.#bodies.values(),
               (record) => record.restSeconds,
@@ -3040,7 +3046,7 @@ export class Rapier2dAdapter
             : restTime(
                 this.#sleeping,
                 delta,
-                record.restSeconds,
+                record,
                 record.body.linvel(),
                 record.body.angvel(),
               );
@@ -3236,6 +3242,7 @@ export class Rapier2dAdapter
         body,
         sleeping,
         restSeconds: 0,
+        restError: 0,
         sleepingCacheValid: false,
         sleepingCached: false,
         massMode,
@@ -3246,6 +3253,7 @@ export class Rapier2dAdapter
       record.rapierHandle = rapierHandle;
       record.body = body;
       record.sleeping = sleeping;
+      record.restError = meta.restErrors?.[survivingBodies.size] ?? 0;
       record.restSeconds = meta.restSeconds?.[survivingBodies.size] ?? 0;
       record.sleepingCacheValid = false;
       record.massMode = massMode;

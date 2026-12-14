@@ -11,7 +11,8 @@ import { Collider } from "../src/collider.js";
 import { DEFAULT_GRAVITY_Y } from "../src/descriptors.js";
 import { PhysicsWorld } from "../src/world.js";
 import { RigidBody } from "../src/rigid-body.js";
-import { FakeSolverAdapter } from "./fake-adapter.js";
+import { DistanceJoint } from "../src/projected-joints.js";
+import { FakeSolverAdapter, FakeTuningSolverAdapter } from "./fake-adapter.js";
 
 const CM = { scale: { lengthToMeters: 0.01, massToKilograms: 1 } };
 
@@ -103,3 +104,90 @@ describe("PhysicsWorldOptions.units (§40)", () => {
     world.dispose();
   });
 });
+
+const GRAMS = { scale: { lengthToMeters: 1, massToKilograms: 0.001 } };
+
+function attach(world: PhysicsWorld, mass?: number) {
+  const node = new Group();
+  node.transformAuthority = "physics";
+  const body = new RigidBody({
+    type: "dynamic",
+    ...(mass === undefined ? {} : { mass }),
+  });
+  node.addComponent(body);
+  node.addComponent(
+    new Collider({ shape: { type: "circle", radius: 0.5 }, density: 1 }),
+  );
+  world.addBody(node);
+  return { node, body };
+}
+
+it("keeps authored and collider-derived masses in grams while projecting by inverse mass", async () => {
+  const adapter = new FakeTuningSolverAdapter();
+  const world = new PhysicsWorld({ dimension: "2d", units: GRAMS, adapter });
+  await world.initialize();
+  try {
+    const a = attach(world, 2000),
+      b = attach(world);
+    expect(adapter.body(1).mass).toBe(2);
+    expect(adapter.body(2).mass).toBe(1);
+    expect(b.body.mass).toBe(1000);
+    expect(b.body.massAuthored).toBe(false);
+    a.body.mass = 3000;
+    world.addProjectedJoint(
+      new DistanceJoint({ bodyA: a.body, bodyB: b.body, length: 4 }),
+    );
+    world.step(1 / 60);
+    expect(adapter.body(1).mass).toBe(3);
+    expect(a.node.position.x).toBeCloseTo(-1);
+    expect(b.node.position.x).toBeCloseTo(3);
+    const extra = new Collider({
+      shape: { type: "circle", radius: 1 },
+      density: 1,
+    });
+    const child = new Group();
+    b.node.add(child);
+    child.addComponent(extra);
+    world.addCollider(extra);
+    expect(b.body.mass).toBe(2000);
+    world.removeCollider(extra);
+    expect(b.body.mass).toBe(1000);
+  } finally {
+    world.dispose();
+  }
+});
+
+it.each([GRAMS, CM])(
+  "checks scale metadata before any solver restore for %j",
+  async (units) => {
+    const source = await ready({ dimension: "2d", units });
+    const target = await ready({
+      dimension: "2d",
+      units: { scale: { lengthToMeters: 1, massToKilograms: 1 } },
+    });
+    try {
+      attach(source.world, 100);
+      attach(target.world, 100);
+      const snapshot = source.world.createSnapshot();
+      expect(snapshot.configuration?.unitScale).toEqual(units.scale);
+      source.world.restoreSnapshot(snapshot);
+      const si = target.world.createSnapshot();
+      expect(si.configuration).not.toHaveProperty("unitScale");
+      expect(() => target.world.restoreSnapshot(snapshot)).toThrow(/unitScale/);
+      expect(
+        target.adapter.calls.some((c) => c.method === "restoreSnapshot"),
+      ).toBe(false);
+      expect(() => source.world.restoreSnapshot(si)).toThrow(/unitScale/);
+      const legacy = {
+        adapterName: si.adapterName,
+        adapterVersion: si.adapterVersion,
+        data: si.data,
+      };
+      expect(() => source.world.restoreSnapshot(legacy)).toThrow(/unitScale/);
+      target.world.restoreSnapshot(legacy);
+    } finally {
+      source.world.dispose();
+      target.world.dispose();
+    }
+  },
+);

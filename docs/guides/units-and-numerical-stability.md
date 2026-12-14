@@ -19,6 +19,14 @@ behind the advice.
 - **Mass: kilograms**, derived from collider density (kg/m² in 2D, kg/m³ in
   3D) unless explicitly authored (§23).
 
+A physics world can also take an explicit `units.scale` for pose, authored gravity
+and body mass. With `{ lengthToMeters: 1, massToKilograms: 0.001 }`, a body
+authored at 2,000 g enters the solver at 2 kg. Changing its mass to 3,000 g
+sets 3 kg on the next fixed step. A solver-derived mass of 1 kg reads back as
+1,000 g. Collider densities retain the SI convention above. Snapshot and replay
+restoration checks both scale factors before passing bytes to the solver.
+Recordings without scale metadata require an identity-scale world.
+
 §40's `UnitSystem` record **shipped 2026-08-07** in `@fourjs/core` (`UnitSystem`,
 `SI_UNITS`, `resolveUnitSystem`, the `{angle,time,length,mass}{To,From}Display`
 conversions, `unitSymbol`, and the `format*` helpers) — at exactly the tier §40

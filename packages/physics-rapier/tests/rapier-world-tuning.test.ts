@@ -23,6 +23,7 @@ import { Quaternion, Vector2, Vector3 } from "@fourjs/math";
 import type { PhysicsBodyHandle, PhysicsWorldOptions } from "@fourjs/physics";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { validateRestTimes } from "../src/sleep.js";
 import { initializeRapier2d } from "../src/init.js";
 import { Rapier2dAdapter } from "../src/rapier2d-adapter.js";
 import { initializeRapier3d } from "../src/init.js";
@@ -209,7 +210,7 @@ describe("RigidBodyDescriptor.ccdPredictionDistance (§31, 2026-08-04)", () => {
 describe.each(["2d", "3d"] as const)(
   "§32 custom sleep policy (%s)",
   (dimension) => {
-    async function setup(enabled = true) {
+    async function setup(enabled = true, timeThreshold = 0.75) {
       const adapter =
         dimension === "2d" ? new Rapier2dAdapter() : new Rapier3dAdapter();
       await adapter.initialize({
@@ -217,7 +218,7 @@ describe.each(["2d", "3d"] as const)(
         gravity: new Vector3(),
         sleeping: {
           enabled,
-          timeThreshold: 0.75,
+          timeThreshold,
           linearThreshold: 0.1,
           angularThreshold: 0.2,
         },
@@ -226,6 +227,31 @@ describe.each(["2d", "3d"] as const)(
       return { adapter, body };
     }
 
+    it.each([
+      [0.1, 6],
+      [0.5, 30],
+      [1.5, 90],
+      [0.100001, 7],
+    ])(
+      "sleeps at %s s on step %s, including after restore",
+      async (threshold, frames) => {
+        const { adapter, body } = await setup(true, threshold);
+        try {
+          for (let i = 0; i < 5; i++) adapter.step(1 / 60);
+          const checkpoint = adapter.createSnapshot();
+          for (let run = 0; run < 2; run++) {
+            if (run === 1) adapter.restoreSnapshot(checkpoint);
+            for (let i = 5; i < frames; i++) {
+              expect(adapter.isBodySleeping(body)).toBe(false);
+              adapter.step(1 / 60);
+            }
+            expect(adapter.isBodySleeping(body)).toBe(true);
+          }
+        } finally {
+          adapter.dispose();
+        }
+      },
+    );
     it("counts uninterrupted quiet steps, restores partial time and restarts after wake", async () => {
       const { adapter, body } = await setup();
       try {
@@ -287,3 +313,16 @@ describe.each(["2d", "3d"] as const)(
     });
   },
 );
+
+it("accepts legacy sleep clocks and rejects invalid compensation metadata", () => {
+  const legacy = { bodies: [[]], restSeconds: [0.5] };
+  expect(() => validateRestTimes(legacy)).not.toThrow();
+  for (const restErrors of [[], [Infinity], [0.01], ["0"], false]) {
+    expect(() => validateRestTimes({ ...legacy, restErrors })).toThrow(
+      /rest times/,
+    );
+  }
+  expect(() => validateRestTimes({ bodies: [], restErrors: [] })).toThrow(
+    /rest times/,
+  );
+});

@@ -28,7 +28,7 @@ function speed(v: Velocity): number {
 export function restTime(
   config: SleepingConfig,
   delta: number,
-  previous: number,
+  clock: { restSeconds: number; restError: number },
   linear: Velocity,
   angular: Velocity | number,
 ): number {
@@ -38,13 +38,19 @@ export function restTime(
       config.angularThreshold
   )
     return 0;
-  return previous + delta;
+  // Kahan accumulation keeps integer frame boundaries stable at 60 Hz.
+  // A zero interval starts a new quiet period after motion or an explicit wake.
+  const adjusted = clock.restSeconds === 0 ? delta : delta - clock.restError;
+  const sum = clock.restSeconds + adjusted;
+  clock.restError = sum - clock.restSeconds - adjusted;
+  return sum;
 }
 
 /** Optional §34 metadata aligned with the insertion-ordered bodies array. */
 export function validateRestTimes(meta: Record<string, unknown>): void {
   const times: unknown = meta["restSeconds"];
-  if (times === undefined) return;
+  const errors: unknown = meta["restErrors"];
+  if (times === undefined && errors === undefined) return;
   const bodies = meta["bodies"];
   if (
     !Array.isArray(times) ||
@@ -52,7 +58,16 @@ export function validateRestTimes(meta: Record<string, unknown>): void {
     times.length !== bodies.length ||
     times.some(
       (t: unknown) => typeof t !== "number" || !Number.isFinite(t) || t < 0,
-    )
+    ) ||
+    (errors !== undefined &&
+      (!Array.isArray(errors) ||
+        errors.length !== times.length ||
+        errors.some(
+          (error: unknown, i) =>
+            typeof error !== "number" ||
+            !Number.isFinite(error) ||
+            Math.abs(error) > Number.EPSILON * times[i],
+        )))
   ) {
     throw new FourError(
       "UNTRUSTED_INPUT_REJECTED",

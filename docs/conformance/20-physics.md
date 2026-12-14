@@ -68,7 +68,7 @@ This review follows [§§20–44](../SPECIFICATION.md#20-physics-as-a-first-clas
 
 ### 32. Sleeping
 
-- **Policy.** `physics/descriptors` fills defaults at construction. `physics-rapier/sleep` applies custom linear, angular and consecutive-time thresholds after each solve, preserving timers in snapshots (#1642). Both adapters retain native island policy for defaults. See `rapier-world-tuning`.
+- **Policy.** `physics/descriptors` fills defaults at construction. `physics-rapier/sleep` applies custom linear, angular and consecutive-time thresholds after each solve, preserving elapsed time and its floating-point correction in snapshots (#1642, #1692). Both adapters retain native island policy for defaults. See `rapier-world-tuning`.
 - **Commands.** `RigidBody.sleep` and `wake` request state changes. `world-sleeping-publish` and `physics-rapier/sleeping-cache` check publication and cache invalidation. Other adapters declare threshold support separately.
 
 ### 33. Determinism
@@ -79,7 +79,7 @@ This review follows [§§20–44](../SPECIFICATION.md#20-physics-as-a-first-clas
 
 ### 34. Physics Snapshots and Replay
 
-- **Opaque state.** `physics/world` creates/restores snapshots and rejects solver identity, version or configuration mismatch. See `world` and `tests/integration/physics-replay`.
+- **Opaque state.** `physics/world` creates/restores snapshots and rejects solver identity, version or configuration mismatch. Snapshots carry nonidentity length and mass scales. Legacy recordings without scales restore only in identity worlds. See `world` and `tests/integration/physics-replay`.
 - **Recording.** `diagnostics/replay-format` stores initial solver snapshot, settings, step, seed, indexed inputs, frame step counts, dropped time and periodic snapshots. See `recorder`, `replay-format`, `replay-player` and `rollback`. Hosts preserve non-solver scene state separately.
 
 ### 35. Soft Bodies and Deformables
@@ -118,7 +118,7 @@ This review follows [§§20–44](../SPECIFICATION.md#20-physics-as-a-first-clas
 ### 40. Units
 
 - **Declaration.** `core/units` and `units` tests cover meter/centimeter/millimeter/custom length, kilogram/gram/custom mass, seconds/milliseconds and radians/degrees. MKS and radians are defaults.
-- **Conversion.** `physics/world-units` converts scale to and from SI. Angle and time authoring or display selections leave engine radians and seconds intact. See `world-units` and the [inspector example](../guides/units-and-numerical-stability.md).
+- **Conversion.** `physics/world-units` converts scale to and from SI. Authored mass edits reach the solver in kilograms. Collider-derived masses return in authored units for inverse-mass weighting. Angle and time authoring or display selections leave engine radians and seconds intact. See `world-units` and the [inspector example](../guides/units-and-numerical-stability.md).
 
 ### 41. Numerical Stability Guidance
 

@@ -90,6 +90,7 @@ import {
   Collider,
   PhysicsSystem,
   PhysicsWorld,
+  type PhysicsWorldUnits,
   RigidBody,
   type CollisionShape,
   type PhysicsSnapshot,
@@ -520,7 +521,9 @@ export interface ReplayRig {
  * Awaited twice over — `Application.initialize` (§45) and `PhysicsWorld.initialize`
  * (where Rapier's wasm image loads, cached per process).
  */
-export async function createReplayRig(): Promise<ReplayRig> {
+export async function createReplayRig(
+  units?: PhysicsWorldUnits,
+): Promise<ReplayRig> {
   const app = new Application({
     fixedTimeStep: DT,
     // §43 pose capture is a render concern and never feeds back into physics
@@ -534,6 +537,7 @@ export async function createReplayRig(): Promise<ReplayRig> {
   const world = new PhysicsWorld({
     dimension: "2d",
     adapter: new Rapier2dAdapter(),
+    ...(units && { units }),
   });
   await world.initialize();
   system.track(world);

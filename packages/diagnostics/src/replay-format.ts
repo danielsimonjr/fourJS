@@ -259,7 +259,7 @@ export interface ReplayRecording extends ReplayAdapterIdentity {
    * Whatever the target put on `ReplaySnapshot.configuration` at
    * `ReplayRecorder.begin`. For a `PhysicsWorld` that is its
    * `PhysicsSnapshotConfiguration`: dimension, resolved gravity, resolved §32
-   * sleeping, §33 determinism tier, and §28 solver iterations when set — every
+   * sleeping, §33 determinism tier, nonidentity §40 unit scales and §28 solver iterations when set — every
    * field of which changes what stepping the restored bytes produces.
    *
    * **Opaque here.** This module validates it as JSON and carries it; it never
@@ -270,8 +270,8 @@ export interface ReplayRecording extends ReplayAdapterIdentity {
    *
    * Absent when the target supplied none, which is every recording made before
    * this field existed and every target that does not report a configuration.
-   * An absent configuration restores exactly as it always did: the adapter
-   * name/version check is then the whole §34 guarantee.
+   * For a PhysicsWorld, an absent scale means SI. A nonidentity world
+   * refuses recordings without matching scale metadata before restoring.
    */
   readonly worldConfiguration?: JsonValue;
   /** The solver's state before step 0, base64. */
