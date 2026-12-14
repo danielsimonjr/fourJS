@@ -145,6 +145,10 @@ scale` on the plain, wrapped, and shaped paths when an atlas records
   [Effect pass](packages/render/src/effect-pass.ts) ·
   [Tests](packages/render/tests/effect-pass-layers.test.ts)
 
+### 2026-12-14 — Volume and refraction comparisons (#1409e-8)
+
+- Test MIP, lit isosurfaces, foreground occlusion, animated DuDv and overlay tint against r187 and CPU values on WebGL2 and WebGPU.
+
 ### 2026-12-04 — Lit scene-input shader add-ons compared with r187 (#1409e-7)
 
 - `tests/browser/fixtures/addon-scene-lit-page.mjs` draws the #1409e-0
