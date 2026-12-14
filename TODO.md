@@ -2,6 +2,10 @@
 
 Use this list for active work. Keep the supporting tests and scope limits with each change. The [roadmap](ROADMAP.md) records shipped features.
 
+## Benchmark audit (#1707)
+
+- [x] ~~Validate measurements and expand CPU, browser and comparison coverage.~~ [Issue #1707](https://github.com/danielsimonjr/fourJS/issues/1707) maps all 13 items to pull requests and evidence. Physical-device runs remain with the owner in #1414.
+
 ## Implementation audit (#1692)
 
 - [x] ~~Resolve the implementation audit findings and record regression coverage.~~ The [sprint tracker](https://github.com/danielsimonjr/fourJS/issues/1692) links items 01–21 to the changes and tests. Hardware evidence stays with #1414.

@@ -6732,3 +6732,7 @@ noiseResolution` scales **per pixel**; fourJS's existing
 - The optional §46 selector resolves explicitly registered names on `QueryableScene`. Matching uses local visibility and current tags in traversal order. Layer masks remain independent. Explicit registration survives class-name minification and keeps renderer imports out of the scene package.
 - The [r187 export map](docs/R187-PUBLIC-EXPORTS.md) covers 513 names outside TSL. Only reviewed comparisons enter the score. The [method index](docs/R187-METHOD-EVIDENCE.md) includes setup calls. A directory inventory is not proof of every parameter or device combination.
 - The shader source boundary shipped in #1465. RFC 0012 remains proposed pending #1638. No specification amendment was made in the audit.
+
+## 2026-12-14 — Benchmark measurement policy (#1707)
+
+Compare matching workloads and runtime identities across built revisions. Preserve isolated output and run order. The committed measurement manifest is historical. Require deterministic correctness and reporting checks in CI while keeping elapsed times advisory. Software browser runs exercise the workloads. Physical-device results remain in #1414.

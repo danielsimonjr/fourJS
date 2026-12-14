@@ -73,6 +73,6 @@ Read `sequence.json` for order and build identity. `comparison.json` contains ra
 
 ## Integrated frames and verification
 
-For integrated rendering, use `benchmarks/browser/README.md` for the Chromium cases and capability skips. Software smoke runs check execution and visible output. Keep physical device evidence in [#1414](https://github.com/danielsimonjr/fourJS/issues/1414). The minimal 2D application has an independent [150 kB gzip budget](../.size-limit.json) checked by `bun run examples:build && bun run size`.
+For integrated rendering, use the [browser guide](browser/README.md) for the Chromium cases and capability skips. Software smoke runs check execution and visible output. Keep physical device evidence in [#1414](https://github.com/danielsimonjr/fourJS/issues/1414). The minimal 2D application has an independent [150 kB gzip budget](../.size-limit.json) checked by `bun run examples:build && bun run size`.
 
 After building, run `bun run typecheck:benchmarks` and `node --test tools/ci/benchmark*.test.mjs`. New workloads need a SUITE entry, an inventory row, a record with a unique identity and explicit units, and a deterministic correctness check. Keep helpers under `benchmarks/lib/`.

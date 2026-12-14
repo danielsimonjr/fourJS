@@ -8,6 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-14 — Benchmark audit (#1707)
+
+- Validate isolated measurements, solver identities and supported percentiles. Check benchmark contracts and types on pull requests.
+- Add paired comparisons, integrated browser scenarios and workload-aware trends. Expand measurements of completed picks, CPU phases, scaling, asset lifetimes and text shaping.
+
 ### 2026-12-14 — Implementation audit (#1692)
 
 - Fixed authored mass conversions, incompatible snapshot restores, sleep timing, pause after clamping, nested tween sequencing and vector angles at extreme magnitudes.
