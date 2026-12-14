@@ -254,6 +254,7 @@ import type {
   Vector3Input,
 } from "@fourjs/physics";
 
+import { customSleep, restTime, validateRestTimes } from "./sleep.js";
 import { resolveCcdMode } from "./ccd.js";
 import {
   createRapierColliderDesc3d,
@@ -517,13 +518,8 @@ interface RapierJointModule3d {
  *   in an envelope that carries this adapter's registry too.
  * - `queries` — all four are implemented on Rapier's query entry points. See
  *   {@link Rapier3dAdapter.shapeCast} for the one multiplicity limit.
- * - `tuning` — **all four `false`** (2026-08-06; the fourth added 2026-08-08),
- *   for the same reasons the 2D adapter declares: no rolling or spinning
- *   friction binding in the 3D 0.19.3 build, and no sleeping thresholds
- *   anywhere in `IntegrationParameters` (enumerated at runtime — see this
- *   header's §32 note). `PhysicsWorld` turns the declaration into a
- *   once-per-world warning when such a value is authored;
- *   `SleepingConfig.enabled` *is* honoured and is not part of it.
+ * - `tuning` — rolling and spinning friction have no Rapier binding.
+ *   Custom sleep thresholds use an adapter-side timer.
  *   `jointMotorEffortCap: false` is the odd one out (PH-22e): §28's
  *   `maxTorque`/`maxForce` is *not* dropped here, it is applied as a
  *   `ForceBased` strength gain rather than the hard ceiling §28 describes —
@@ -551,7 +547,7 @@ const RAPIER_3D_CAPABILITIES: PhysicsCapabilities = Object.freeze({
   tuning: Object.freeze({
     rollingFriction: false,
     spinningFriction: false,
-    sleepThresholds: false,
+    sleepThresholds: true,
     jointMotorEffortCap: false,
   }),
 });
@@ -618,6 +614,7 @@ function parseSnapshotMeta(bytes: Uint8Array): SnapshotMeta {
       "Snapshot envelope meta is missing a string adapter/version or a non-negative integer id counter (§34, §96).",
     );
   }
+  validateRestTimes(meta);
   return meta as unknown as SnapshotMeta;
 }
 
@@ -660,6 +657,8 @@ interface BodyRecord {
   rapierHandle: number;
   /** The live Rapier body. Re-pointed by `restoreSnapshot`. */
   body: RapierRigidBody3d;
+  /** Consecutive seconds within custom §32 limits. */
+  restSeconds: number;
   /** Last observed `isSleeping()`, for §32's sleep/wake transitions. */
   sleeping: boolean;
   /** H3: `sleepingCached` is trustworthy only while this is true; `record.sleeping` semantics are unchanged. */
@@ -747,6 +746,7 @@ interface PairRecord {
  * (see the module header); `JSON` round-trips them exactly.
  */
 interface SnapshotMeta {
+  readonly restSeconds?: readonly number[];
   /** Must equal {@link ADAPTER_NAME} (§34: snapshots are solver-specific). */
   readonly adapter: string;
   /** The Rapier version that produced it (§34's validity key). */
@@ -851,6 +851,7 @@ export class Rapier3dAdapter
 
   #version = "";
 
+  #customSleep = false;
   #sleeping: SleepingConfig = resolveSleepingConfig();
 
   #initializeStarted = false;
@@ -931,18 +932,8 @@ export class Rapier3dAdapter
    * `@fourjs/physics`'s own validators, so this adapter accepts exactly what the
    * engine accepts and no more.
    *
-   * ## §32 sleeping: what maps, and what does not
-   *
-   * `SleepingConfig.enabled` maps to `RigidBodyDesc.setCanSleep`, applied to
-   * every body this adapter creates. `linearThreshold`, `angularThreshold`, and
-   * `timeThreshold` **do not map**: `IntegrationParameters` in the 3D 0.19.3
-   * build exposes no sleeping thresholds at all (verified by enumerating the
-   * prototype — see the module header for the full member list). Rapier's
-   * thresholds are compiled into the wasm. The adapter therefore honours the
-   * on/off switch and leaves the three thresholds unimplemented rather than
-   * pretending — and says so in `capabilities.tuning.sleepThresholds`, which is
-   * what makes `PhysicsWorld` warn about an authored threshold instead of
-   * dropping it silently (2026-08-06).
+   * Custom §32 thresholds replace native island sleeping with per-body
+   * speed checks after each solve. Default worlds keep native sleeping.
    */
   async initialize(options: PhysicsWorldOptions): Promise<void> {
     this.#assertNotDisposed();
@@ -983,6 +974,7 @@ export class Rapier3dAdapter
     this.#rapier = rapier;
     this.#version = rapier.version();
     this.#sleeping = resolveSleepingConfig(options.sleeping);
+    this.#customSleep = customSleep(this.#sleeping);
     // A fresh object, never a scratch buffer: Rapier's `World` *retains* the
     // vector it is constructed with as its live `gravity` field and reads it on
     // every step (verified at 3D 0.19.3 — mutating the literal afterwards
@@ -1084,7 +1076,7 @@ export class Rapier3dAdapter
     if (desc.gravityScale !== undefined) {
       rigidBodyDesc.setGravityScale(desc.gravityScale);
     }
-    rigidBodyDesc.setCanSleep(this.#sleeping.enabled);
+    rigidBodyDesc.setCanSleep(this.#sleeping.enabled && !this.#customSleep);
 
     const ccdMode = resolveCcdMode(desc);
     if (ccdMode === "swept") {
@@ -1131,6 +1123,7 @@ export class Rapier3dAdapter
       id: this.#nextBodyId,
       rapierHandle: body.handle,
       body,
+      restSeconds: 0,
       sleeping: body.isSleeping(),
       sleepingCacheValid: false,
       sleepingCached: false,
@@ -1457,7 +1450,7 @@ export class Rapier3dAdapter
 
     world.timestep = delta;
     world.step(this.#eventQueue);
-    this.#collectEvents();
+    this.#collectEvents(delta);
   }
 
   /**
@@ -1828,6 +1821,14 @@ export class Rapier3dAdapter
     const rapierBytes = world.takeSnapshot();
 
     const meta: SnapshotMeta = {
+      ...(this.#customSleep
+        ? {
+            restSeconds: Array.from(
+              this.#bodies.values(),
+              (record) => record.restSeconds,
+            ),
+          }
+        : {}),
       adapter: ADAPTER_NAME,
       version: this.#version,
       nextBodyId: this.#nextBodyId,
@@ -2215,17 +2216,22 @@ export class Rapier3dAdapter
    */
   setBodyType(handle: PhysicsBodyHandle, type: BodyType, wake = true): void {
     const record = this.#requireBodyMut(handle);
+    record.restSeconds = 0;
     record.body.setBodyType(toRapierBodyType3d(type), wake);
   }
 
   /** Wakes a body that sleeps (§32). */
   wakeBody(handle: PhysicsBodyHandle): void {
-    this.#requireBodyMut(handle).body.wakeUp();
+    const record = this.#requireBodyMut(handle);
+    record.restSeconds = 0;
+    record.body.wakeUp();
   }
 
   /** Puts a body to sleep (§32). */
   sleepBody(handle: PhysicsBodyHandle): void {
-    this.#requireBodyMut(handle).body.sleep();
+    const record = this.#requireBodyMut(handle);
+    record.restSeconds = 0;
+    record.body.sleep();
   }
 
   /**
@@ -3011,7 +3017,7 @@ export class Rapier3dAdapter
    * Turns the last step's Rapier events into §29/§32 payloads. See
    * {@link Rapier3dAdapter.step} for the ordering contract.
    */
-  #collectEvents(): void {
+  #collectEvents(delta: number): void {
     const started = this.#startedPairs;
     const stopped = this.#stoppedPairs;
     started.length = 0;
@@ -3065,7 +3071,27 @@ export class Rapier3dAdapter
     }
 
     for (const record of this.#bodies.values()) {
-      const sleeping = record.body.isSleeping();
+      let sleeping = record.body.isSleeping();
+      if (this.#customSleep) {
+        record.restSeconds =
+          sleeping || !record.body.isDynamic()
+            ? 0
+            : restTime(
+                this.#sleeping,
+                delta,
+                record.restSeconds,
+                record.body.linvel(),
+                record.body.angvel(),
+              );
+        if (
+          record.restSeconds > 0 &&
+          record.restSeconds >= this.#sleeping.timeThreshold
+        ) {
+          record.body.sleep();
+          record.restSeconds = 0;
+          sleeping = record.body.isSleeping();
+        }
+      }
       record.sleepingCached = sleeping;
       record.sleepingCacheValid = true;
       if (sleeping !== record.sleeping) {
@@ -3260,6 +3286,7 @@ export class Rapier3dAdapter
         rapierHandle,
         body,
         sleeping,
+        restSeconds: 0,
         sleepingCacheValid: false,
         sleepingCached: false,
         massMode,
@@ -3270,6 +3297,7 @@ export class Rapier3dAdapter
       record.rapierHandle = rapierHandle;
       record.body = body;
       record.sleeping = sleeping;
+      record.restSeconds = meta.restSeconds?.[survivingBodies.size] ?? 0;
       record.sleepingCacheValid = false;
       record.massMode = massMode;
       record.explicitMass = explicitMass;

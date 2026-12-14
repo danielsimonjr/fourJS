@@ -173,3 +173,4 @@ export {
 } from "./node-transform-operations.js";
 
 export { appendNodeChild, clearNodeChildren } from "./child-operations.js";
+export { NodeSpaceView, type NodeSpaceFrame } from "./node-space-view.js";

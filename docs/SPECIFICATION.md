@@ -240,9 +240,9 @@ Components attach typed behavior and state to nodes. Node gains:
 
 ```ts
 interface Component {
-  readonly node: Node | null;
-  onAttach?(node: Node): void;
-  onDetach?(node: Node): void;
+  readonly host: ComponentHost | null;
+  onAttach?(host: ComponentHost): void;
+  onDetach?(host: ComponentHost): void;
   dispose?(): void;
 }
 abstract class Node {
@@ -732,7 +732,7 @@ const controller = new AnimationController({
 });
 ```
 
-`AnimationController` **is implemented** (`four/animation`). Superseded wording:
+`AnimationController` **is implemented** (`fourJS/animation`). Superseded wording:
 revision 1.7 said _"`AnimationController` is **not implemented** (§97a). The
 available-today form is an `AnimationMixer` per node plus application-side
 selection"_ and showed that mixer form here; both statements were true when
@@ -794,9 +794,8 @@ State machine features:
 - exit time — **shipped** (seconds of source-state time, §7a, not a normalized
   fraction: §7a admits no other unit);
 - transition interruption — **shipped**;
-- blend trees — scheduled;
-- layered animation — scheduled (needs an additive operation on the §17 value
-  adapters and a layer/claim policy against §16).
+- blend trees — **shipped** as parameter-driven controller states;
+- layered animation — **shipped** through `AnimationLayerStack`.
 
 ### 19. Physics-Animation Blending
 
@@ -876,14 +875,9 @@ type PhysicsDimension = "2d" | "3d";
 The API should be conceptually consistent across both dimensions.
 
 ```ts
-const world2D = new Four.PhysicsWorld({
-  dimension: "2d",
-  gravity: new Vector2(0, -9.81),
-});
-const world3D = new Four.PhysicsWorld({
-  dimension: "3d",
-  gravity: new Vector3(0, -9.81, 0),
-});
+// After §20's explicit solver registration. The 2D adapter uses x and y.
+const world2D = new PhysicsWorld({ dimension: "2d", solver: "auto" });
+const world3D = new PhysicsWorld({ dimension: "3d", solver: "auto" });
 ```
 
 The internal solver may differ, but common operations should use parallel naming and semantics.
@@ -1178,12 +1172,17 @@ type CCDMode = "disabled" | "speculative" | "swept";
 Dynamic bodies at rest should sleep to improve performance.
 
 ```ts
-world.sleeping = {
-  enabled: true,
-  linearThreshold: 0.01,
-  angularThreshold: 0.01,
-  timeThreshold: 0.5,
-};
+// Supply thresholds at construction after registering a solver (§20).
+const world = new PhysicsWorld({
+  dimension: "3d",
+  solver: "auto",
+  sleeping: {
+    enabled: true,
+    linearThreshold: 0.01,
+    angularThreshold: 0.01,
+    timeThreshold: 0.5,
+  },
+});
 ```
 
 Users should be able to wake bodies explicitly.
@@ -1945,19 +1944,12 @@ The engine shall support:
 - impostors and billboards;
 - geometry merging and batching tools.
 
-**Shipped/staged status of this list (RFC 0003, 2026-08-28 — this note ends
-the section's silent staging).** Shipped: `Mesh` itself; **skeletal
-deformation** (bones are ordinary scene nodes — `Bone extends Node`, so §42
-authority, §19 blending, §79 serialization, and animation all apply with no
-new mechanism; `Skeleton` derives the joint-matrix palette on the CPU); the
-**morph-target plumbing** (the `MorphWeights` component, §17's binding form,
-and the weights snapshotted onto the render item) **and the one-target GPU
-morph path** (`positions1`/`normals1` at locations 6/7; WebGL mixes with
-`morphWeights[0]`; WebGPU skips the draw rather than showing bind pose).
-Staged, deliberately: a second morph target and beyond; multiple material groups; hardware instancing; indirect
-rendering (WebGPU); dynamic GPU buffer usage; level of detail; impostors and
-billboards; merging and batching tools; bone textures;
-dual-quaternion skinning.
+**Implementation notes.** Bones are scene nodes. The CPU computes the joint
+palette from the skeleton, and render items capture morph weights. Both GPU
+paths support up to four morph targets. Instancing, material groups, batching
+and level-of-detail selection have separate draw paths. The uniform palette
+covers up to 48 joints. Larger rigs require texture palette support, including
+for the shadow and identifier passes. Check the backend's capabilities (§62).
 
 Layout commitments (RFC 0003): **four influences per vertex** — `joints` (4
 joint indices, `Uint16Array`) and `weights` (4 floats) on `BufferGeometry`,
@@ -1981,17 +1973,11 @@ convention for helpers only** (procedural rigs, look-down-a-bone,
 angle-producing IK), matching §7a's Y-up world — never a format requirement,
 and never a constraint on authored rigs.
 
-**Limits and determinism.** A skeleton whose bone count exceeds the backend's
-reported `maximumSkinningJoints` (§62) is refused **at setup** with
-`UNSUPPORTED_GPU_FEATURE` (§89) — never clamped, and never a throw from
-inside a frame (§61). Skeletal animation is deterministic (§33): bone
-transforms and the palette are CPU values inside the envelope. Vertex
-deformation happens in the GPU vertex stage, outside the envelope by
-construction, and **no engine API returns skinned vertex positions** — the
-palette is uploaded and nothing is read back; §33's checksum is over bodies,
-never vertices. Consequently §71 picking and §87 culling evaluate a skinned
-mesh at its bind-pose bounds, a known inaccuracy stated here and at the type
-rather than discovered by a user.
+**Limits and determinism.** Check both uniform and texture palette limits
+before submitting a rig. CPU joint transforms and palettes are deterministic
+under §33. `CpuMorphing` and `CpuSkinning` can evaluate vertices on the CPU.
+GPU vertex results stay outside simulation checksums. A bind-pose bound can
+miss a deformation. Use the skinned ID pass for visible-surface picking (§71).
 
 ### 55. Sprite and Raster System
 
@@ -2039,11 +2025,10 @@ Requirements:
 - selection and caret support in UI text inputs;
 - accessible semantic mirror.
   MVP tier: initial releases may ship bitmap/SDF text with basic Latin-script layout
-  only. Full shaping, bidirectional layout, and ligatures are staged behind a
-  shaping-engine decision. Revision 1.16 accepts RFC 0008: optional HarfBuzz via
-  WebAssembly behind a separate entry point and application-supplied wasm/font bytes;
-  the default bitmap path stays unchanged. Bidi auto-resolution, vertical layout and
-  font rasterization remain separately staged by that RFC. Revision 1.19 adds
+  only. The optional HarfBuzz entry point accepts application-supplied
+  WebAssembly and font bytes. The text package supports bidirectional runs,
+  font fallback, rich spans, path text, vertical alignment and word spacing.
+  Vertical alignment places a block within its box. Revision 1.19 adds
   `wrapWidth` on `layoutText` (and on `Text` / `Label`): a finite positive
   measure wraps at UAX #14-lite opportunities; omitted or `Infinity` keeps the
   identity walk bit-identical.
@@ -2213,18 +2198,12 @@ Two notes on that model, both amendments rather than restatements (revision
   deferred alternative E. Backends compile lazily behind explicit
   registration (`registerNodeMaterialPipeline()` on WebGL 2), and a backend
   with no registered pipeline skips a node draw rather than approximating it.
-- **The shipped tier (2026-08-28), against the lists above:** the node graph,
-  individual uniforms, textures and samplers, vertex attributes (the four
-  fixed streams of §53's baseline: position, normal, uv, color), reflection
-  metadata, and GLSL ES 3.00 generation for WebGL 2 ship; readable
-  diagnostics ship as §89's `SHADER_COMPILATION_FAILED` carrying the emitted
-  source and the driver log. WGSL generation follows the WebGPU backend's
-  emitter packet; Canvas/SVG fallbacks follow those backends. Uniform
-  blocks, reusable functions, conditional variants, storage buffers (§82)
-  and source maps are deferred with the reasons recorded in RFC 0001 §6.
-  Uniform values are owned **per material**. A node material at this tier is
-  **unlit** — it does not see §68's lights. R-17's light-uniform contract
-  landed 2026-08-09; lighting-aware graphs remain RFC 0001 residue.
+- **Implementation evidence.** Typed graphs compile to GLSL ES for WebGL 2
+  and WGSL for WebGPU. The [node material tests](../tests/browser/node-material.spec.ts)
+  exercise the GPU paths. [Lighting inputs](../packages/render/tests/shader-light.test.ts)
+  expose §68 lights. WebGL supports [std140 uniform blocks](../packages/render-webgl/src/gl-node-uniform-block.ts).
+  Material-owned uniforms can be updated per draw. Unsupported graphs must
+  fail explicitly. Compilation diagnostics carry the §89 error code.
 
 ### 60a. Color Management
 
@@ -2315,8 +2294,8 @@ Capability reporting shall include:
 - maximum skinning joints (§54; RFC 0003) — the most bones one skinned draw
   may use, `0` where skinning is unsupported. The WebGL 2 tier reports a
   declared portability constant sized to the guaranteed-minimum vertex
-  uniform budget rather than a per-device query; a per-device (or unbounded,
-  bone-texture) palette is the staged successor.
+  uniform budget. See `maximumTextureSkinningJoints` for the separate
+  texture palette limit.
   Applications may declare required and optional capabilities.
 
 ### 63. Render Graph
@@ -2752,15 +2731,15 @@ function **value** the application constructed and passed — it is never loaded
 content, never named by a scene document, and the painting API accepts no URL
 and no module specifier. Sources whose dimensions or bytes derive from decoded
 external content belong to §76's decode tier, which is where §96's
-untrusted-input refusal applies when such sources land.
+untrusted-input limits apply before decoded pixels become a texture.
 
 **What this section is not.** It defines no drawing API: no `fillRect`, no
 path builder, no font rasterizer, no compositing model — §50–§52 and §58 are
 the engine's drawing model, and every raster pixel is painted by the host or
 the application. It is also not §62's Canvas 2D rendering _backend_, which
 draws the scene graph into a host canvas; this section reads arbitrary pixels
-out of one. The two share a host surface and nothing else, and the Canvas 2D
-backend remains a reserved stub.
+out of one. The [Canvas 2D backend](../packages/render-canvas/src/index.ts)
+implements rendering independently of raster source decoding.
 
 ### 78. Model and Scene Loading
 
@@ -2805,13 +2784,8 @@ Serialization goals:
 
 ```json
 {
-  "format": "four-scene",
-  "version": "1.0",
-  "scene": {
-    "type": "Scene",
-    "id": "scene-main",
-    "children": []
-  }
+  "formatVersion": 1,
+  "nodes": [{ "type": "scene", "id": "scene-main", "name": "main" }]
 }
 ```
 
@@ -2832,7 +2806,7 @@ Identity and references:
 Scene format versioning is independent from package semantic versioning.
 
 ```ts
-const migrated = Four.SceneMigrator.upgrade(oldScene, "2.0");
+const migrated = Four.serialization.migrateSceneDocument(oldScene, migrations);
 ```
 
 Migrations must be:
@@ -3347,8 +3321,7 @@ declare function glyphTexture(atlas: GlyphAtlas, quad: TextQuad): Texture;
 const atlas = buildGlyphAtlas();
 const layout = layoutText("Transformer T-101", atlas, { size: 0.26 });
 const label = new Group();
-// Parented to the cube, so it follows the body. §8's `space: "billboard"` —
-// turning to face the camera — is not implemented (§97a).
+// Parented to the cube so it follows the body in world space.
 label.transform.position.set(-layout.width / 2, 1.2, 0);
 for (const quad of layout.quads) {
   const glyph = new Sprite(
@@ -3372,9 +3345,7 @@ cube.add(label);
 const panel = new Panel({
   layout: { type: "flex", direction: "column", gap: 0.08, padding: 0.12 },
 });
-// World units: §8's `space: "screen"` is not implemented, so a screen-space
-// panel is a widget subtree placed in the world, or under its own orthographic
-// viewport (§48, §97a).
+// This example places the panel in world units. See §8 for screen space.
 panel.transform.position.set(-3.2, 1.6, 0);
 
 const impulseButton = new Button({ width: 1.6, height: 0.4 });
@@ -3399,6 +3370,7 @@ panel.layout(); // one explicit pass; layout is never implicit (§74)
 // --- run (§10): the host drives the loop, the engine never calls rAF ---------
 await app.initialize(); // acquires the WebGL 2 context
 await world.initialize(); // decodes the solver's wasm image (§37)
+world.addBody(cube);
 app.start();
 
 let last: number | null = null;
@@ -3421,12 +3393,12 @@ hides — the affordances that are deferred rather than renamed.
 
 **The umbrella barrel is per-package namespaces.** `import * as Four from
 "fourJS"` yields one namespace per §98 package, plus the §45 composition root,
-which is the only API the umbrella owns rather than re-exports:
+alongside umbrella helpers such as `Text` and `ComputePass`:
 
 ```ts
 import * as Four from "fourJS";
 
-const app = new Four.Application({/* ... */}); // owned by `four`
+const app = new Four.Application({/* ... */}); // owned by `fourJS`
 const pid = new Four.motion.PIDController({ kp: 2 }); // re-exported namespace
 const body = new Four.physics.RigidBody({ type: "dynamic" });
 ```
@@ -3458,30 +3430,27 @@ import { PhysicsWorld, RigidBody } from "fourJS/physics";
 **Shipped-name mapping.** Where this specification's prose names a symbol, the
 implementation ships it as follows.
 
-| This specification                                                                       | Shipped API                                                                           | Note                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Four.Mesh` (§49, §54)                                                                   | `Renderable` (`four/render`)                                                          | One concrete node carrying a `BufferGeometry` and a material. §49's family — `Shape2D`, `Text`, `Mesh`, `Line3D`, `PointCloud` — narrows it later.                                                                                                                                                                                                                                                                                  |
-| `Four.BoxGeometry`, `Four.SphereGeometry` (§53)                                          | `boxGeometry(...)`, `planeGeometry(...)`, `circleGeometry2D(...)` (`four/geometry`)   | Geometry primitives are **factory functions returning `BufferGeometry`**, not classes. There is no sphere primitive yet.                                                                                                                                                                                                                                                                                                            |
-| `Four.StandardMaterial` (§59)                                                            | `StandardMaterial` (`four/materials`) — name unchanged                                | **Shipped**, beside `UnlitMaterial` and `LitMaterial` (§57). Superseded row (revision 1.7): _"§59's PBR material is staged; the MVP tier is one Lambert-diffuse material and one flat one"_. `baseColor`, `metalness`, `roughness`, and `emissive` ship; §59's `normalMap` is staged behind §53's tangent attribute and `occlusionMap` behind a second texture unit. Colors are linear RGBA arrays in 0..1 (§60a), not CSS strings. |
-| `Four.BoxCollider`, `Four.SphereCollider` (§24)                                          | one `Collider` component over a `CollisionShape` descriptor union (`four/physics`)    | `new Collider({ shape: { type: "box", halfExtents } })`. There are no per-shape collider classes; §24's shape catalogue is a discriminated union, which is what lets `COLLISION_SHAPE_TYPES_2D`/`_3D` state per-dimension validity.                                                                                                                                                                                                 |
-| `Four.Motion` (§11)                                                                      | `MotionComponent` (`four/motion`)                                                     | Renamed for what it is: a §6a component, not the motion pillar.                                                                                                                                                                                                                                                                                                                                                                     |
-| `Four.Text` (§56)                                                                        | _no node_ — `layoutText` + `buildGlyphAtlas` (`four/text`) + `Sprite` (`four/render`) | §56's MVP tier produces **data**: baseline-origin quads and a glyph atlas. The application turns quads into sprites. A `Text` node, and the one-draw-call batching it needs, are unbuilt.                                                                                                                                                                                                                                           |
-| `Four.Circle` (§50)                                                                      | `circleGeometry2D(...)` + `Renderable`                                                | §50's shape-node catalogue (`Circle`, `Rect`, `Path`, …) is staged; a filled circle today is geometry plus a material.                                                                                                                                                                                                                                                                                                              |
-| `Four.AnimationController` (§18)                                                         | `AnimationController` (`four/animation`) — name unchanged                             | **Shipped.** Superseded row (revision 1.7): _"unimplemented — `AnimationMixer` + application-side selection"_. Two spelling differences, both recorded in §18: the constructor takes the `target` object track paths resolve against, and `when` is a list of typed predicate records rather than a string expression. Blend trees and layered animation remain scheduled.                                                          |
-| `Four.SceneMigrator.upgrade` (§80)                                                       | `migrateSceneDocument(...)` + `SceneMigrationRegistry` (`four/serialization`)         | A registry of versioned `SceneMigration`s and a function over it, rather than an object with an `upgrade` method; warnings are returned, not thrown.                                                                                                                                                                                                                                                                                |
-| `app.scene.activeCamera = camera` (§47)                                                  | `app.views.push(createFullscreenViewport(camera))` (§48)                              | A scene has no active camera. A camera reaches the renderer through a §48 `Viewport`, which is what makes split-screen and multi-view a list operation rather than a mode.                                                                                                                                                                                                                                                          |
-| `node.physicsWeight`, `node.animationWeight` (§19, §117)                                 | `RigidBody.physicsWeight`, `RigidBody.animationWeight`                                | §19's blend weights live on the body component, beside the state they blend — a node with no body has nothing to weight.                                                                                                                                                                                                                                                                                                            |
-| `node.animation.play(...)` (§117)                                                        | `new AnimationMixer(target).play(clip)` (`four/animation`)                            | There is no `Node.animation` member; playback is owned by a mixer, and an `AnimationSystem` advances it (§39).                                                                                                                                                                                                                                                                                                                      |
-| `Four.PIDController` (§111)                                                              | `Four.motion.PIDController` / `four/motion`                                           | Namespace only; the constructor shape of §111 is exact.                                                                                                                                                                                                                                                                                                                                                                             |
-| `Four.HingeJoint`, `Four.Panel`, `Four.Button`, `Four.PerspectiveCamera`, `Four.Vector3` | unchanged, under their package namespaces                                             | `four/physics`, `four/ui`, `four/ui`, `four/scene`, `four/math`.                                                                                                                                                                                                                                                                                                                                                                    |
+| This specification                                                                       | Shipped API                                                                          | Note                                                                                                                                                                                                                                                                                                                                                                     |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Four.Mesh` (§49, §54)                                                                   | `Renderable` (`fourJS/render`)                                                       | One concrete node carrying a `BufferGeometry` and a material. §49's family — `Shape2D`, `Text`, `Mesh`, `Line3D`, `PointCloud` — narrows it later.                                                                                                                                                                                                                       |
+| `Four.BoxGeometry`, `Four.SphereGeometry` (§53)                                          | `boxGeometry(...)`, `sphereGeometry(...)` (`fourJS/geometry`)                        | Geometry primitives are **factory functions returning `BufferGeometry`**, not classes. Use `sphereGeometry({ radius })` for a sphere.                                                                                                                                                                                                                                    |
+| `Four.StandardMaterial` (§59)                                                            | `StandardMaterial` (`fourJS/materials`) — name unchanged                             | The standard material supports base color, metalness, roughness, emissive, normal and occlusion maps. Color inputs use linear RGBA (§60a).                                                                                                                                                                                                                               |
+| `Four.BoxCollider`, `Four.SphereCollider` (§24)                                          | one `Collider` component over a `CollisionShape` descriptor union (`fourJS/physics`) | `new Collider({ shape: { type: "box", halfExtents } })`. There are no per-shape collider classes; §24's shape catalogue is a discriminated union, which is what lets `COLLISION_SHAPE_TYPES_2D`/`_3D` state per-dimension validity.                                                                                                                                      |
+| `Four.Motion` (§11)                                                                      | `MotionComponent` (`fourJS/motion`)                                                  | Renamed for what it is: a §6a component, not the motion pillar.                                                                                                                                                                                                                                                                                                          |
+| `Four.Text` (§56)                                                                        | `Four.Text`                                                                          | The umbrella text node uses glyph geometry. §97 demonstrates direct atlas access instead.                                                                                                                                                                                                                                                                                |
+| `Four.Circle` (§50)                                                                      | `Four.render.Circle`                                                                 | A filled circle can also use `circleGeometry2D` with a material.                                                                                                                                                                                                                                                                                                         |
+| `Four.AnimationController` (§18)                                                         | `AnimationController` (`fourJS/animation`) — name unchanged                          | **Shipped.** Superseded row (revision 1.7): _"unimplemented — `AnimationMixer` + application-side selection"_. Two spelling differences, both recorded in §18: the constructor takes the `target` object track paths resolve against, and `when` is a list of typed predicate records rather than a string expression. §18 also covers blend trees and animation layers. |
+| `Four.SceneMigrator.upgrade` (§80)                                                       | `migrateSceneDocument(...)` + `SceneMigrationRegistry` (`fourJS/serialization`)      | A registry of versioned `SceneMigration`s and a function over it, rather than an object with an `upgrade` method; warnings are returned, not thrown.                                                                                                                                                                                                                     |
+| `app.scene.activeCamera = camera` (§47)                                                  | `app.views.push(createFullscreenViewport(camera))` (§48)                             | A scene has no active camera. A camera reaches the renderer through a §48 `Viewport`, which is what makes split-screen and multi-view a list operation rather than a mode.                                                                                                                                                                                               |
+| `node.physicsWeight`, `node.animationWeight` (§19, §117)                                 | `RigidBody.physicsWeight`, `RigidBody.animationWeight`                               | §19's blend weights live on the body component, beside the state they blend — a node with no body has nothing to weight.                                                                                                                                                                                                                                                 |
+| `node.animation.play(...)` (§117)                                                        | `new AnimationMixer(target).play(clip)` (`fourJS/animation`)                         | There is no `Node.animation` member; playback is owned by a mixer, and an `AnimationSystem` advances it (§39).                                                                                                                                                                                                                                                           |
+| `Four.PIDController` (§111)                                                              | `Four.motion.PIDController` / `fourJS/motion`                                        | Namespace only; the constructor shape of §111 is exact.                                                                                                                                                                                                                                                                                                                  |
+| `Four.HingeJoint`, `Four.Panel`, `Four.Button`, `Four.PerspectiveCamera`, `Four.Vector3` | unchanged, under their package namespaces                                            | `fourJS/physics`, `fourJS/ui`, `fourJS/ui`, `fourJS/scene`, `fourJS/math`.                                                                                                                                                                                                                                                                                               |
 
-**Names with no shipped equivalent.** §8's `SpaceMode` — `"screen"`,
-`"billboard"`, `"viewport"`, `"camera"`, `"local-plane"` — is not implemented on
-any node: every node is world-space, so screen-space UI is a widget subtree
-placed in world units (optionally under its own orthographic §48 viewport), and
-a billboard is an application-side orientation update. Billboarding in
-particular needs a per-view render list, which §64's list builder does not yet
-produce. §82's `ComputePass` likewise has no surface.
+**Space modes and compute.** Attach a `NodeSpace` component to declare
+screen, billboard, viewport, camera or local-plane space (§8). The stored
+declaration is separate from the per-view transform. `Four.ComputePass`
+provides named bindings over the ordered §82 compute descriptor.
 
 **String selection (shipped, with one remaining deferral).** Superseded wording:
 revision 1.7 recorded `renderer: "auto"` and `solver: "auto"` under the heading
@@ -3538,7 +3507,7 @@ four.js/
 | +-- ui/
 | +-- serialization/
 | +-- diagnostics/
-| +-- four/
+| +-- fourjs/
 +-- examples/
 +-- benchmarks/
 +-- docs/
@@ -3569,9 +3538,9 @@ Responsibilities of the packages not detailed in §99-102:
 - `particles`: emitters, CPU and GPU simulation (§36, §112);
 - `serialization`: scene format and migration (§79-80);
 - `diagnostics`: statistics, overlays, validation (§84-85);
-- `four`: umbrella package hosting the §45 `Application` composition root and
-  re-exporting the others through side-effect-free subpath exports (`four/scene`,
-  `four/physics`, ...) so tree-shaking works for umbrella users (§91).
+- `fourJS`: umbrella package hosting the §45 `Application` composition root and
+  re-exporting the others through side-effect-free subpath exports (`fourJS/scene`,
+  `fourJS/physics`, ...) so tree-shaking works for umbrella users (§91).
   Camera rigs and controls (§12, §44, §47) live in `@fourjs/motion` as kinematic
   controllers, with input bindings supplied through `@fourjs/input`.
   Publish names (decided by the owner, 2026-07-29): packages publish under the owner's
@@ -3579,7 +3548,7 @@ Responsibilities of the packages not detailed in §99-102:
   follow `@danielsimonjr/fourjs-<name>` (for example `@danielsimonjr/fourjs-core`,
   `@danielsimonjr/fourjs-physics-rapier`). The npm names `four` and `four-js` are
   occupied by unrelated packages and are not pursued. In-repo workspace names remain
-  `four`/`@fourjs/*` as specified here; the publish mapping is applied mechanically at
+  `fourJS`/`@fourjs/*`; the publish mapping is applied mechanically at
   release time (§94, release 0.1). Subpath exports on the umbrella
   (`@danielsimonjr/fourjs/scene`, ...) preserve the §91 tree-shaking requirement.
 
@@ -3654,14 +3623,13 @@ README.md
 LICENSE
 CONTRIBUTING.md
 CODE_OF_CONDUCT.md
-SPECIFICATION.md
-IMPLEMENTATION_PLAN.md
+docs/SPECIFICATION.md
+docs/plans/IMPLEMENTATION_PLAN.md
 ROADMAP.md
 package.json
 bun.lock
-bunfig.toml
 tsconfig.base.json
-eslint.config.js
+.oxlintrc.json
 .github/workflows/ci.yml
 ```
 
@@ -3936,14 +3904,15 @@ Components
 
 ## Part X - Public API Examples
 
-These four examples are written in the shipped spellings; §97a maps them back to
-the names this specification's prose uses. Each continues from the one before —
-§115 to §117 assume §114's `app` and a `world` built as in §20.
+The examples use the public names in §97a. Each snippet has its own imports.
+§115–117 assume an application and an initialized 3D world as in §97.
+§116 uses two registered bodies. §117 assumes a tracked physics system,
+an unregistered robot node with a collider, and a clip for the pose target.
 
 ### 114. Basic Animated Object
 
 ```ts
-import { animate } from "fourJS/animation";
+import { animate, AnimationSystem } from "fourJS/animation";
 import { Application } from "fourJS/application";
 import { circleGeometry2D } from "fourJS/geometry";
 import { UnlitMaterial } from "fourJS/materials";
@@ -3978,26 +3947,37 @@ app.scene.add(circle);
 
 // Seconds, never milliseconds (§7a). "spring" names a family; the easing is
 // one of its three variants (§15, §97a).
-animate(circle.transform.position).to({ x: 3 }, 1.5).ease("spring-out").play();
+const animation = new AnimationSystem();
+app.systems.register(animation);
+animation.track(
+  animate(circle.transform.position)
+    .to({ x: 3 }, 1.5)
+    .ease("spring-out")
+    .play(),
+);
 
 await app.initialize();
 app.start();
+// The host supplies elapsed seconds, as in §97.
+let previous: number | undefined;
+requestAnimationFrame(function frame(now) {
+  if (previous !== undefined) app.step((now - previous) / 1000);
+  previous = now;
+  requestAnimationFrame(frame);
+});
 ```
 
 ### 115. Dynamic Physics Object
 
 ```ts
 import { LitMaterial } from "fourJS/materials";
-import { Vector3 } from "fourJS/math";
 import { Collider, RigidBody } from "fourJS/physics";
 import { Renderable } from "fourJS/render";
-import { boxGeometry } from "fourJS/geometry";
+import { sphereGeometry } from "fourJS/geometry";
 
-// No sphere primitive ships yet, so the drawn shape is a box and the collider
-// says what the solver sees (§97a). The two are authored separately on purpose:
-// physics needs extents, rendering needs vertices.
+// Give the visible geometry and the collider the same radius.
 const ball = new Renderable(
-  boxGeometry({ width: 1, height: 1, depth: 1 }),
+  sphereGeometry({ radius: 0.5 }),
   new LitMaterial({ color: [1, 0.53, 0.27, 1] }),
 );
 ball.transformAuthority = "physics"; // §42: the solver owns this node
@@ -4074,6 +4054,7 @@ animation.track(
 // §19's weights live on the body component, not the node (§97a).
 body.physicsWeight = 0.2;
 body.animationWeight = 0.8;
+world.addBody(robot);
 
 // §29's collision name, dispatched after the fixed step (§39 step 9).
 body.on("collisionstart", () => {

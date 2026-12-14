@@ -301,8 +301,8 @@ than assumed:
 - Rapier's motor `maxTorque`/`maxForce` is a force-based **gain**, not §28's
   hard cap — a recorded deviation, cross-referenced in the stable API docs.
 - Restitution combine is forced to `Max` (Rapier's default `Average`
-  contradicts Appendix A); §32 sleep thresholds have no Rapier binding (only
-  `enabled` maps — an honest gap).
+  contradicts Appendix A); custom §32 sleep thresholds use fixed-step timers
+  in both Rapier adapters.
 - Adapters own **monotonic, never-reused body ids** (Rapier handles are
   unordered doubles), which is what gives §33 checksums a stable visit order.
 
