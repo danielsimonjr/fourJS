@@ -82,6 +82,12 @@ This review follows [§§20–44](../SPECIFICATION.md#20-physics-as-a-first-clas
 - **Opaque state.** `physics/world` creates/restores snapshots and rejects solver identity, version or configuration mismatch. See `world` and `tests/integration/physics-replay`.
 - **Recording.** `diagnostics/replay-format` stores initial solver snapshot, settings, step, seed, indexed inputs, frame step counts, dropped time and periodic snapshots. See `recorder`, `replay-format`, `replay-player` and `rollback`. Hosts preserve non-solver scene state separately.
 
+Separate checks for restoration and unsupported options (#1692 item 19)
+
+- Box2D preserves the visible state of a loaded stack. Private contact and joint impulses are lost. A restored stack can report a new collision start. `physics-box2d/tests/snapshots.test.ts` compares two cold restorations separately from free-flight continuation.
+- PhysJS rejects sensor and non-default filter requests with `NOT_IMPLEMENTED`. `physics-physjs/tests/bodies.test.ts` checks that no fallback collider appears and a later ordinary collider still works.
+- `physics-soft/tests/pressure-coupling.test.ts` checks replay with the same topology and transforms. All bodies must pass shape and finite-state checks before any state is replaced. Restore coupled rigid worlds separately.
+
 ### 35. Soft Bodies and Deformables
 
 - **Separation.** `physics-soft` supplies PBD ropes, cloth surfaces and closed pressure meshes independently of rigid adapters. `soft-solver` and `pressure-coupling` cover these forms. Mass-spring and shape matching are potential alternatives.

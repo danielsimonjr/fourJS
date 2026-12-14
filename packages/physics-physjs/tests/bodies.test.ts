@@ -655,6 +655,28 @@ for (const dimension of ["2d", "3d"] as const) {
       }
     });
 
+    it("refuses sensor and filter requests without installing a fallback collider", () => {
+      const a = make(dimension);
+      const body = a.createBody({ type: "dynamic" });
+      const shape = BALL[dimension];
+      for (const options of [
+        { sensor: true },
+        { collisionMask: 2 },
+        { collisionGroups: 1 },
+      ]) {
+        expect(code(() => a.createCollider({ body, shape, ...options }))).toBe(
+          "NOT_IMPLEMENTED",
+        );
+      }
+      const handles: unknown[] = [];
+      a.forEachCollider((h) => handles.push(h));
+      expect(handles).toEqual([]);
+      const accepted = a.createCollider({ body, shape });
+      a.forEachCollider((h) => handles.push(h));
+      expect(handles).toEqual([accepted]);
+      a.dispose();
+    });
+
     it("refuses sensors, offsets, collision filters and swept CCD", () => {
       const a = make(dimension);
       const body = a.createBody({ type: "dynamic" });

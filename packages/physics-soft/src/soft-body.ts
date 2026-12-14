@@ -534,7 +534,7 @@ export class SoftBodySystem implements SimulationSystem {
    * the snapshot instant provided the node transforms are unchanged (pin
    * targets are recovered from the restored pinned positions).
    * @throws FourError on a version, kind, body-count, id, descriptor-kind or
-   * particle-count mismatch; nothing is modified in that case.
+   * particle-count mismatch or non-finite state. Validation precedes all writes.
    */
   restoreSnapshot(snapshot: SoftBodySnapshot): void {
     if (snapshot.version !== 1 || snapshot.kind !== "soft-bodies") {
@@ -563,6 +563,15 @@ export class SoftBodySystem implements SimulationSystem {
         e.velocities.length !== len
       ) {
         fail(`snapshot body ${e.id} has a different particle count`);
+      }
+      for (let i = 0; i < len; i++) {
+        if (
+          !Number.isFinite(e.positions[i]) ||
+          !Number.isFinite(e.previous[i]) ||
+          !Number.isFinite(e.velocities[i])
+        ) {
+          fail(`snapshot body ${e.id} has non-finite state at coordinate ${i}`);
+        }
       }
     }
     for (let n = 0; n < this.#bodies.length; n++) {
