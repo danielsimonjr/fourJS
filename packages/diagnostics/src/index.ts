@@ -176,3 +176,15 @@ export {
   countProgramVariants,
   summarizeBackendMemory,
 } from "./inspector-backend-memory.js";
+
+export {
+  DIAGNOSTIC_PROVIDERS,
+  DiagnosticProviders,
+  PixelOverlay,
+  drawOverlayBoxes,
+  drawRenderGraph,
+  collectPivot,
+  collectLinearLimits,
+  type OverlaySurface,
+  type OverlayBox,
+} from "./debug-overlay.js";
