@@ -8,6 +8,14 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-14 — r187 evidence and CI checks (#1414, #1415)
+
+- The parity check now verifies 1,332 distinct exports across three bundles,
+  keeps non-TSL comparisons separate and checks method call coverage by family
+  during regeneration verification (#1542).
+- The [device table](docs/R187-PARITY-STATUS.md#physical-device-evidence)
+  records the limits of SwiftShader and the measurements needed on hardware (#1537).
+
 ### 2026-12-14 — Affine volume emission (#1508)
 
 - WebGL2 and WebGPU now measure each emission step in world space under

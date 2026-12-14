@@ -6715,3 +6715,8 @@ noiseResolution` scales **per pixel**; fourJS's existing
   computes a voxel step from the camera and exit point and measures its length
   through the full linear transform. The affine probes anchor the entry face at
   the camera so the far Z plane gives an independent world-distance oracle.
+
+## 2026-12-14 — r187 public surface and physical evidence
+
+- #1415 tracks 513 distinct names outside `three/tsl`. The route hashes in #1542 cover sorted export names. Only reviewed comparisons enter the evidence map. The 16 family baselines count methods with a recognizable test call, including setup. Keep that metric separate from the 815 credited TSL names.
+- #1414 remains owner-run. Chromium on the cloud runner used SwiftShader with zero touch points. [The device table](docs/R187-PARITY-STATUS.md#physical-device-evidence) lists each missing measurement and the required record.
