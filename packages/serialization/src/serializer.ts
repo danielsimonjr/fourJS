@@ -501,6 +501,9 @@ export function applyTransformDocument(
 
 /** Options for {@link serializeScene}. */
 export interface SerializeSceneOptions {
+  /** Emit parentId on descendants for cross-checking hierarchy by ID (§79).
+   * Defaults to false for byte-compatible nested documents. */
+  readonly includeParentIds?: boolean;
   /** Optional §79 runtime data. The host chooses what to capture and restore. */
   readonly sections?: Pick<SceneDocument, "physics" | "animation" | "replay">;
   /**
@@ -573,13 +576,15 @@ function serializeNode(
   registry: ComponentSerializerRegistry,
   options: SerializeSceneOptions,
   reference: (target: Node) => string | undefined,
+  parentId?: string,
 ): Record<string, unknown> {
   const children: Record<string, unknown>[] = [];
   for (const child of node.children) {
-    children.push(serializeNode(child, registry, options, reference));
+    children.push(serializeNode(child, registry, options, reference, node.id));
   }
   const document: Record<string, unknown> = {
     id: node.id,
+    parentId: options.includeParentIds ? parentId : undefined,
     name: node.name,
     type: resolveNodeType(node, options),
     transform: serializeTransform(node.transform),
@@ -835,7 +840,13 @@ function instantiateNode(
     named: Map<string, Node>;
     link: (id: string, bind: (target: Node) => void) => void;
   },
+  parentId?: string,
 ): Node {
+  if (document.parentId !== undefined && document.parentId !== parentId)
+    throw new FourError(
+      "INVALID_SCENE_GRAPH",
+      "Scene parentId does not match its enclosing node (§79).",
+    );
   const node = createNode(document, options);
 
   if (document.id !== undefined && node.id !== document.id) {
@@ -897,7 +908,14 @@ function instantiateNode(
 
   for (const childDocument of document.children ?? []) {
     node.add(
-      instantiateNode(childDocument, registry, options, seenIds, staged),
+      instantiateNode(
+        childDocument,
+        registry,
+        options,
+        seenIds,
+        staged,
+        document.id,
+      ),
     );
   }
   if (document.type === LOD_NODE_TYPE && node instanceof LOD)

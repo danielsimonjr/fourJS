@@ -187,6 +187,8 @@ export interface ComponentDocument {
 export interface SceneNodeDocument {
   /** Stable node id (§6, §79); unique within the document. */
   readonly id?: string;
+  /** Optional §79 cross-check against the enclosing node. Roots omit it. */
+  readonly parentId?: string;
   /** Human-readable name (§6); absent means `""`. */
   readonly name?: string;
   /** The node's type name — `"scene"`, `"group"`, or an application's own. */
@@ -544,6 +546,7 @@ function validateNode(
   value: unknown,
   path: string,
   ids: Set<string>,
+  parentId?: string,
 ): SceneNodeDocument {
   const record = asRecord(value, path);
   const canonical: Record<string, unknown> = {};
@@ -557,6 +560,16 @@ function validateNode(
     }
     ids.add(id);
     canonical.id = id;
+  }
+  if (record.parentId !== undefined) {
+    const claimed = asNonEmptyString(record.parentId, `${path}.parentId`);
+    // A parent reference cannot redirect the tree. Together with unique IDs,
+    // requiring the direct enclosing ID also excludes self and descendant links.
+    if (claimed !== parentId)
+      throw new TypeError(
+        `${path}.parentId must match the enclosing node's explicit id (§79).`,
+      );
+    canonical.parentId = claimed;
   }
   if (record.name !== undefined) {
     const name = asString(record.name, `${path}.name`);
@@ -676,7 +689,12 @@ function validateNode(
       const children: SceneNodeDocument[] = [];
       for (let i = 0; i < source.length; i += 1) {
         children.push(
-          validateNode(source[i], `${path}.children[${String(i)}]`, ids),
+          validateNode(
+            source[i],
+            `${path}.children[${String(i)}]`,
+            ids,
+            canonical.id as string | undefined,
+          ),
         );
       }
       canonical.children = Object.freeze(children);
