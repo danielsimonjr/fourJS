@@ -29,7 +29,23 @@ Implements the MVP tier of §73–75 in [`docs/SPECIFICATION.md`](../../docs/SPE
 - `Menu` adds popup focus and Escape dismissal. `Tooltip` watches its target's focus and hover as the application calls `advance(seconds)` from its display loop.
 - `EmbeddedViewport` takes a scene and camera. After layout the skin draws that scene using `viewport()` into a private target and displays it like a canvas view. The application owns the target, camera projection, scene and disposal.
 
-The host supplies callbacks, surfaces and data sources for these widgets. Recreate them when loading an application. Grid and constraint layout, percentage sizing and RTL remain staged in `UI_STAGED`.
+The host supplies callbacks, surfaces and data sources for these widgets. Recreate them when loading an application.
+
+## Grids and edge constraints (§74)
+
+```ts
+const root = new GridPanel({ columns: 2, gap: 8, rtl: true });
+const status = new ConstraintPanel();
+const badge = new Button();
+status.add(badge);
+status.constrain(badge, { end: 8, bottom: 4, width: "50%", height: 24 });
+root.add(status);
+layoutDevicePixels(root, 1600, 900, 2);
+```
+
+The root now measures 800 × 450 logical pixels. Call `layoutDevicePixels` when the backing size or ratio changes. Keep the camera and input coordinates in logical units. A grid fills equal cells in scene order and skips disabled nodes (`enabled: false`). Auto-sized children stretch. The first cell is on the right in this example. Each panel chooses its own direction and preserves physical padding and margins.
+
+`constrain` replaces the panel's rules for a child. Percentages resolve against the cell or panel content box. Opposing edges override requested sizes and minimum and maximum sizes still apply. The leading edge wins when clamping prevents an exact fit. Intrinsic measurement uses fixed offsets and the child's preferred size before applying percentages. Use a scroll view or a clipping skin for overflow. Recreate these panels and rules in application code when loading a scene.
 
 Unit tests are colocated in `tests/` per §92.
 
