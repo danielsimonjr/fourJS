@@ -212,7 +212,7 @@ describe("createPickRay (§71)", () => {
 
     const origin = new Vector3();
     const direction = new Vector3();
-    createPickRay(camera, 0, 0, origin, direction, "zero-to-one");
+    createPickRay(camera, 0, 0, origin, direction);
     expectVector(origin, 0, 0, -1);
     expectVector(direction, 0, 0, -1);
 
@@ -221,7 +221,14 @@ describe("createPickRay (§71)", () => {
     // shift by a constant.
     const wrongOrigin = new Vector3();
     const wrongDirection = new Vector3();
-    createPickRay(camera, 0, 0, wrongOrigin, wrongDirection);
+    createPickRay(
+      camera,
+      0,
+      0,
+      wrongOrigin,
+      wrongDirection,
+      "negative-one-to-one",
+    );
     expectVector(wrongDirection, 0, 0, -1);
     // z_ndc = -1 under a zero-to-one orthographic projection unprojects to
     // z_view = (far - near) - near = 19, i.e. behind the camera — still on the

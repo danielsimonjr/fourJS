@@ -100,10 +100,8 @@
  *   the widening cannot alter anyone's semantics without the information that
  *   justifies it.
  *
- * The one thing this input still cannot know is that a mouse left the surface
- * entirely: nothing subscribes to the DOM's own `pointerout`/`pointerleave`, so
- * a retained hover ends at the next move over something else (as it did before
- * for a mouse that never pressed).
+ * A surface pointerleave ends an uncaptured contact even when the platform
+ * never sends this surface a pointerup. Scene capture keeps hover frozen.
  */
 
 import { Vector3, type DepthRange } from "@fourjs/math";
@@ -241,9 +239,7 @@ export interface PointerInputOptions {
   pickables: () => readonly Pickable[];
   /**
    * Clip-space depth convention the camera's projection was built with (plan
-   * D8). Defaults to `"negative-one-to-one"`, matching
-   * `Camera.updateProjectionMatrix` and the WebGL 2 MVP (§120); WebGPU callers
-   * pass `"zero-to-one"`.
+   * D8). Defaults to the camera's current projection depth range at each pick.
    */
   depthRange?: DepthRange;
   /**
@@ -382,6 +378,34 @@ export class PointerInput {
     this.#enqueue(copied.pointerId, () => this.#handleCancelAsync(copied));
   };
 
+  // The next move or release may happen entirely outside the surface.
+  // Serialize exits behind pending provider picks for this pointer.
+  readonly #onPointerLeave = (event: SurfacePointerEvent): void => {
+    if (!this.#pickProvider) return this.#leaveSurface(event);
+    const copied = copySurfaceEvent(event);
+    this.#enqueue(copied.pointerId, () => this.#leaveSurface(copied));
+  };
+
+  #leaveSurface(event: SurfacePointerEvent): void {
+    const state = this.#pointers.get(event.pointerId);
+    if (!state || state.ending || state.captured !== null) return;
+    this.toNdc(event.clientX, event.clientY, this.#ndc);
+    const [ndcX, ndcY] = this.#ndc;
+    this.#endPointer(
+      state,
+      {
+        pointerId: event.pointerId,
+        pointerType: narrowPointerType(event.pointerType),
+        button: event.button,
+        ndcX,
+        ndcY,
+        target: null,
+        point: null,
+      },
+      false,
+    );
+  }
+
   constructor(surface: PointerSurface, options: PointerInputOptions) {
     this.#surface = surface;
     this.camera = options.camera;
@@ -396,6 +420,7 @@ export class PointerInput {
     surface.addEventListener("pointermove", this.#onPointerMove);
     surface.addEventListener("pointerup", this.#onPointerUp);
     surface.addEventListener("pointercancel", this.#onPointerCancel);
+    surface.addEventListener("pointerleave", this.#onPointerLeave);
   }
 
   /**
@@ -495,6 +520,7 @@ export class PointerInput {
     this.#surface.removeEventListener("pointermove", this.#onPointerMove);
     this.#surface.removeEventListener("pointerup", this.#onPointerUp);
     this.#surface.removeEventListener("pointercancel", this.#onPointerCancel);
+    this.#surface.removeEventListener("pointerleave", this.#onPointerLeave);
     this.#pointers.clear();
     this.#pickQueue.clear();
   }
@@ -585,7 +611,7 @@ export class PointerInput {
    * pointer (RFC 0005: in-flight picks must not reorder, and a failed GPU
    * read must not freeze the pointer).
    */
-  #enqueue(pointerId: number, work: () => Promise<void>): void {
+  #enqueue(pointerId: number, work: () => Promise<void> | void): void {
     const previous = this.#pickQueue.get(pointerId) ?? Promise.resolve();
     const next = previous.then(work).catch(() => undefined);
     this.#pickQueue.set(pointerId, next);
@@ -876,6 +902,7 @@ export class PointerInput {
           ndcX: resolved.ndcX,
           ndcY: resolved.ndcY,
           target: previous,
+          relatedTarget: resolved.target,
         }),
         [previous],
       );

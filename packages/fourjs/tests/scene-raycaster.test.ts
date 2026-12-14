@@ -4,13 +4,16 @@ import { expect, it } from "vitest";
 import { Mesh, CameraFacingSprite, Sprite } from "@fourjs/render";
 import {
   Group,
+  OrthographicCamera,
+  PerspectiveCamera,
+  ObliqueCamera,
   Bone,
   Skeleton,
   MorphWeights,
   type Camera,
 } from "@fourjs/scene";
 import { Matrix3, Vector3 } from "@fourjs/math";
-import { BufferGeometry } from "@fourjs/geometry";
+import { BufferGeometry, boxGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
 import { parseThreeObject, SceneRaycaster } from "../src/index.js";
 
@@ -269,3 +272,49 @@ it("matches XR target-ray world poses and near/far LOD selection", () => {
   }
   asset.dispose();
 });
+
+for (const range of [
+  "negative-one-to-one",
+  "zero-to-one",
+  "reversed-zero-to-one",
+] as const) {
+  it("orders forward hits using the camera projection " + range, () => {
+    const near = new Mesh(boxGeometry(), new UnlitMaterial()),
+      far = new Mesh(near.geometry, near.material);
+    near.position.set(0, 0, -3);
+    far.position.set(0, 0, -6);
+    for (const camera of [
+      new OrthographicCamera({ near: 1, far: 10 }),
+      new PerspectiveCamera({ near: 1, far: 10 }),
+      new PerspectiveCamera({ near: 1, far: Infinity }),
+    ]) {
+      camera.updateProjectionMatrix(range);
+      const caster = new SceneRaycaster().setFromCamera({ x: 0, y: 0 }, camera);
+      expect(caster.ray.direction.z).toBeCloseTo(-1);
+      const hits = caster.intersectObjects([far, near]);
+      expect(hits[0].object).toBe(near);
+      expect(hits[0].distance).toBeCloseTo(2.5);
+      expect(hits.at(-1)?.object).toBe(far);
+      caster.far = 2.4;
+      expect(caster.intersectObjects([near, far])).toEqual([]);
+    }
+  });
+  it("starts oblique rays on the transformed camera plane " + range, () => {
+    const camera = new ObliqueCamera({ near: 1, far: 10 });
+    camera.updateProjectionMatrix(range);
+    const caster = new SceneRaycaster().setFromCamera({ x: 0.5, y: 0 }, camera);
+    compare(caster.ray.origin.toArray(), [0.5, 0, 0]);
+    const parent = new Group();
+    parent.position.set(3, 4, 5);
+    parent.rotation.setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2);
+    parent.add(camera);
+    caster.setFromCamera({ x: 0.5, y: 0 }, camera);
+    compare(caster.ray.origin.toArray(), [3, 4, 4.5]);
+    const box = new Mesh(boxGeometry(), new UnlitMaterial());
+    box.position.copy(caster.ray.at(4, new Vector3()));
+    const hits = caster.intersectObject(box);
+    expect(hits[0].distance).toBeCloseTo(4 - Math.sqrt(1.5) / 2);
+    caster.near = 5;
+    expect(caster.intersectObject(box)).toEqual([]);
+  });
+}

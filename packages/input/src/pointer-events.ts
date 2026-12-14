@@ -174,6 +174,8 @@ export interface ScenePointerEventInit {
   readonly target: Node | null;
   /** World-space point on `target` under the pointer, when one is known. */
   readonly worldPoint?: Vector3;
+  /** Next hit on pointerleave, or null when leaving the scene. */
+  readonly relatedTarget?: Node | null;
 }
 
 /**
@@ -234,10 +236,14 @@ export class ScenePointerEvent extends SceneInputEvent {
    * keep (the pooled original is not).
    */
   readonly worldPoint?: Vector3;
+  /** Next hit on pointerleave, or null when leaving the scene. */
+  readonly relatedTarget?: Node | null;
 
   constructor(init: ScenePointerEventInit) {
     super(init.target);
     this.type = init.type;
+    if (init.type === "pointerleave")
+      this.relatedTarget = init.relatedTarget ?? null;
     this.pointerId = init.pointerId;
     this.button = init.button;
     this.ndcX = init.ndcX;

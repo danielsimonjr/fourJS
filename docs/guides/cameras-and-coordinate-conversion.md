@@ -8,8 +8,8 @@ conversions packaged, so they are covered here too.
 ## Cameras are nodes (§47)
 
 A camera is placed with its transform like any other node, and owns a
-projection. Two projections ship: `OrthographicCamera` and
-`PerspectiveCamera` (both in `fourJS/scene`). Nothing recomputes implicitly —
+projection. Use `OrthographicCamera`, `ObliqueCamera` or
+`PerspectiveCamera` from `fourJS/scene`. Nothing recomputes implicitly —
 after changing a projection parameter, call `updateProjectionMatrix()`:
 
 ```ts
@@ -38,7 +38,18 @@ const persp = new PerspectiveCamera({
 `Matrix4`s; the inverse is the first half of unprojecting a pointer position.
 The projection's `DepthRange` selects the clip depth convention. WebGPU
 uses `"zero-to-one"` or `"reversed-zero-to-one"` for reversed depth.
-Use the same range when unprojecting a pointer.
+`createPickRay`, `pick`, `PointerInput` and `selectRectangle` use the camera's
+current projection depth range unless you pass an explicit override.
+`createPickRay` starts at the near plane. `SceneRaycaster.setFromCamera`
+measures distances from the eye for perspective views and from the camera's
+local z = 0 plane for parallel views, including oblique lenses.
+
+Bind `bindGestures` to a common ancestor for two contacts. Moving from one
+child to another keeps the contact live. Leaving the subtree or the input
+surface ends an uncaptured contact. The old leaf receives `pointerleave`
+with the new leaf in `relatedTarget`, or null for a miss. Boundary events
+remain target-only. Scene capture freezes hover while events arrive. Use
+platform pointer capture to keep receiving events outside the surface.
 
 ## Viewports (§48)
 
