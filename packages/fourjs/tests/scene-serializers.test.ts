@@ -850,7 +850,7 @@ describe("registerSceneNodeTypes — components (PH-17)", () => {
   it("round-trips the §44 camera rigs and §12's look-at constraint (2026-08-13)", () => {
     // The three components that arrived with `ConstraintSystem`. What a
     // document carries is the authored configuration: a `Vector3` target is
-    // written, a live `Node` target is dropped for the application to re-bind,
+    // written, an internal `Node` target round-trips by ID,
     // and a spring round-trips as coefficients.
     const io = registerSceneNodeTypes();
     const root = new Group();
@@ -914,20 +914,31 @@ describe("registerSceneNodeTypes — components (PH-17)", () => {
     expect(restoredFollow?.spring?.stiffness).toBe(
       boom.getComponent(FollowRig)?.spring?.stiffness,
     );
-    // A live node target has nowhere to live in a §79 document: it is dropped,
-    // and the application re-binds it after the load.
-    expect(restoredFollow?.target).toBe(null);
+    expect(restoredFollow?.target).toBe(reloaded.children[0]);
+    expect(restoredFollow?.target).not.toBe(subject);
 
     const restoredAim = restoredBoom.getComponent(LookAtConstraint);
     expect(restoredAim).toBeInstanceOf(LookAtConstraint);
     expect(restoredAim?.maxAngularSpeed).toBe(1.25);
     expect(restoredAim?.up.equalsApprox(new Vector3(0, 1, 0), 0)).toBe(true);
-    expect(restoredAim?.target).toBe(null);
+    expect(restoredAim?.target).toBe(reloaded.children[0]);
+  });
 
-    // Re-binding is the one line the application owes, and it is enough to
-    // make the reloaded rig live again.
-    restoredAim!.target = restoredBoom;
-    expect(restoredAim?.target).toBe(restoredBoom);
+  it("resolves forward references, omits external targets and rejects dangling IDs", () => {
+    const io = registerSceneNodeTypes();
+    const root = new Group();
+    const child = new Group();
+    root.add(child);
+    root.addComponent(new OrbitRig({ target: child }));
+    root.addComponent(new LookAtConstraint({ target: new Group() }));
+    const doc = serializeScene(root, io.components, io.write);
+    const reloaded = instantiateScene(doc, io.components, io.read);
+    expect(reloaded.getComponent(OrbitRig)?.target).toBe(reloaded.children[0]);
+    expect(reloaded.getComponent(LookAtConstraint)?.target).toBe(null);
+    const missing = { ...doc, nodes: [{ ...doc.nodes[0], children: [] }] };
+    expect(() => instantiateScene(missing, io.components, io.read)).toThrow(
+      /Unresolved scene node/,
+    );
   });
 
   it("keeps a rig document readable when a field is corrupt, and refuses an impossible one", () => {

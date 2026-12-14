@@ -133,7 +133,7 @@ import {
   DEFAULT_CHARACTER_GRAVITY,
   type ComponentSerializerShape,
 } from "@fourjs/motion";
-import { Transform } from "@fourjs/scene";
+import { Transform, type Node } from "@fourjs/scene";
 
 import { Collider, type ColliderOptions } from "./collider.js";
 import type { RigidBodyDescriptor } from "./descriptors.js";
@@ -1051,3 +1051,65 @@ export const SWEPT_CHARACTER_CONTROLLER_SERIALIZER: ComponentSerializerShape<Swe
       });
     },
   };
+
+/**
+ * §79 joint endpoints for optional physics state. Build a fresh index for
+ * each saved or restored subtree. Pass a joint to encode, store the two
+ * IDs beside its configuration, then spread resolve's result into the
+ * corresponding joint constructor on reload. No solver handles are saved.
+ */
+export class JointBodyReferences {
+  readonly #bodies = new Map<string, RigidBody>();
+  readonly #ids = new Map<RigidBody, string>();
+
+  constructor(root: Node) {
+    const seen = new Set<string>();
+    root.traverse((node) => {
+      if (seen.has(node.id))
+        throw new TypeError(
+          `Duplicate node ID ${node.id} in joint reference index.`,
+        );
+      seen.add(node.id);
+      const body = node.getComponent(RigidBody);
+      if (body) {
+        this.#bodies.set(node.id, body);
+        this.#ids.set(body, node.id);
+      }
+    });
+  }
+
+  /** Both bodies must belong to distinct nodes in the indexed subtree. */
+  encode(joint: { readonly bodyA: RigidBody; readonly bodyB: RigidBody }): {
+    bodyA: string;
+    bodyB: string;
+  } {
+    const bodyA = this.#ids.get(joint.bodyA);
+    const bodyB = this.#ids.get(joint.bodyB);
+    if (bodyA === undefined || bodyB === undefined || bodyA === bodyB)
+      throw new TypeError(
+        "Expected two distinct joint bodies in the saved subtree.",
+      );
+    return { bodyA, bodyB };
+  }
+
+  /** Refuse dangling, mistyped or self-referencing endpoints before creating a joint. */
+  resolve(data: unknown): { bodyA: RigidBody; bodyB: RigidBody } {
+    if (
+      !data ||
+      typeof data !== "object" ||
+      Array.isArray(data) ||
+      !("bodyA" in data) ||
+      !("bodyB" in data) ||
+      typeof data.bodyA !== "string" ||
+      typeof data.bodyB !== "string"
+    )
+      throw new TypeError("Expected joint body IDs.");
+    const bodyA = this.#bodies.get(data.bodyA);
+    const bodyB = this.#bodies.get(data.bodyB);
+    if (!bodyA || !bodyB || bodyA === bodyB)
+      throw new TypeError(
+        "Expected two distinct joint bodies in the loaded subtree.",
+      );
+    return { bodyA, bodyB };
+  }
+}
