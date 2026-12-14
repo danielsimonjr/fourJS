@@ -1,4 +1,3 @@
-import type { AssetLoaderRegistry } from "./loader-registry.js";
 import type { AssetLoadingLifecycle } from "./loading-lifecycle.js";
 import type { ReadableBodyLike } from "./bounded-body.js";
 export type { ReadableBodyLike, ByteReaderLike } from "./bounded-body.js";
@@ -743,7 +742,10 @@ export interface AssetManagerOptions<TSignal = never> {
    */
   readonly workerFactory?: () => WorkerLike;
   /** §76 record loads resolve handlers, then lowercase extension names. */
-  readonly loaders?: AssetLoaderRegistry;
+  readonly loaders?: {
+    getHandler(url: string): AssetLoader<unknown> | null;
+    get(name: string): AssetLoader<unknown> | undefined;
+  };
   /**
    * Dev-server file watcher (§76 hot reload).
    *
@@ -1411,7 +1413,7 @@ export class AssetManager<TSignal = never> implements Disposable {
 
   /** Hot-reload seam; `undefined` makes {@link AssetManager.watch} throw. */
   readonly #watch: AssetWatchLike | undefined;
-  readonly #loaders: AssetLoaderRegistry | undefined;
+  readonly #loaders: AssetManagerOptions<TSignal>["loaders"];
   readonly #records = new WeakMap<object, readonly Disposable[]>();
 
   /**
