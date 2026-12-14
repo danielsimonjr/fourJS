@@ -11,12 +11,8 @@
  * 1. `on` returns an unsubscribe function; `once` removes the listener after
  *    exactly one delivery. The unsubscriber is idempotent.
  * 2. Listeners fire in registration order.
- * 3. Listeners added or removed during a dispatch take effect from the next
- *    dispatch: `emit` iterates a snapshot of the listener list taken before the
- *    first listener runs. A listener removed during the dispatch is still
- *    skipped (its record is flagged), because "removed" must mean "will not be
- *    called again"; a listener *added* during the dispatch is not called until
- *    the next dispatch of that type.
+ * 3. Removals take effect immediately. A listener removed before its turn
+ *    is skipped. Additions wait for the next dispatch of that type.
  * 4. An event does not re-enter its own dispatch. Emitting the *same* type
  *    while that type is dispatching does not recurse: the event is queued and
  *    delivered after the in-flight dispatch of that type completes, in emission
@@ -53,8 +49,8 @@ interface QueuedEvent {
 
 /**
  * A typed event emitter (§6b). `EventMap` maps each event type to its payload.
- * Listeners run in registration order. A listener that changes the listener list
- * during a dispatch takes effect from the next dispatch. An event that is
+ * Listeners run in registration order. Removal takes effect immediately.
+ * Additions take effect on the next dispatch of that type. An event that is
  * emitted during its own dispatch waits until that dispatch ends. The module
  * header states the four rules.
  */

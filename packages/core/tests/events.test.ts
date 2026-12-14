@@ -472,3 +472,31 @@ describe("dispatch without a snapshot (2026-09-11)", () => {
     expect(emitter.totalListenerCount()).toBe(0);
   });
 });
+
+it("skips a removed once listener and delivers its replacement only on the queued dispatch (§6b)", () => {
+  const e = new TestEmitter();
+  const log: string[] = [];
+  e.once("ping", () => {
+    log.push("first");
+    e.emit("ping", { value: 2 });
+    e.emit("pong", { value: 3 });
+  });
+  const off = e.once("ping", () => log.push("removed"));
+  e.once("pong", () => {
+    log.push("nested");
+    off();
+    off();
+    e.once("ping", ({ value }) => log.push("replacement " + String(value)));
+  });
+  e.on("ping", ({ value }) => log.push("regular " + String(value)));
+  e.emit("ping", { value: 1 });
+  e.emit("ping", { value: 4 });
+  expect(log).toEqual([
+    "first",
+    "nested",
+    "regular 1",
+    "regular 2",
+    "replacement 2",
+    "regular 4",
+  ]);
+});
