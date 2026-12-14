@@ -41,6 +41,21 @@ hinge.setMotor({
 });
 ```
 
+### Reading an angle from an inspector
+
+For a labelled text field, pass the complete value to `parseAngle` from
+`@fourjs/core`. Both symbols produced by `formatAngle` are accepted. A bare
+number, a decimal comma or an overflowing exponent raises `RangeError`.
+For a field whose unit is already selected, use `angleFromDisplay` on the
+numeric input instead.
+
+```ts
+import { parseAngle } from "@fourjs/core";
+
+const quarterTurn = parseAngle("90°"); // Math.PI / 2
+const clockwise = parseAngle("-0.25 rad"); // -0.25
+```
+
 ## Fixed timesteps are the foundation (§10, §41)
 
 A variable-step solver trades stability for convenience and loses. fourJS
@@ -105,8 +120,9 @@ const emitter = new ParticleEmitter({
   mechanism that "slows down in mid-air" has damping where it wanted
   friction.
 - **Solver iterations.** More iterations stiffen constraint stacks at CPU
-  cost. Honest gap: §28's iteration count is **not yet exposed** through the
-  adapter seam (recorded TODO).
+  cost. Set `solverIterations` on the [physics world](../../packages/physics/src/world.ts).
+  Rapier uses the specified count. Box2D applies it to velocity iterations,
+  and PhysJS accepts only its fixed default.
 - **CCD.** `ccdMode: "speculative"` on a fast body's `RigidBody` prevents
   tunnelling and costs per-body; the default is `"disabled"` — leave it there
   for slow bodies (§31).

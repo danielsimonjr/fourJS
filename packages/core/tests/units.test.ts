@@ -31,6 +31,7 @@ import {
   massFromDisplay,
   massToDisplay,
   metersToWorldLength,
+  parseAngle,
   resolveUnitSystem,
   timeFromDisplay,
   timeToDisplay,
@@ -324,5 +325,41 @@ describe("unitSymbol and the format helpers", () => {
 
   it("omits rounding entirely when no fractionDigits is given", () => {
     expect(formatLength(1 / 3, SI_UNITS)).toBe("0.3333333333333333 m");
+  });
+});
+
+describe("parseAngle (§40 labelled authoring input)", () => {
+  it("handles explicit units without normalization or a host locale", () => {
+    expect(parseAngle("90°")).toBe(Math.PI / 2);
+    expect(parseAngle(" -7.2e2 ° ")).toBe(-4 * Math.PI);
+    expect(parseAngle("+.5rad")).toBe(0.5);
+    expect(parseAngle("1.\t rad")).toBe(1);
+    expect(parseAngle("-0°")).toBe(-0);
+  });
+
+  it("reads both labels emitted by formatAngle", () => {
+    for (const value of samples()) {
+      expect(parseAngle(formatAngle(value, SI_UNITS))).toBe(value);
+      expect(parseAngle(formatAngle(value, CAD))).toBeCloseTo(value, 13);
+    }
+    expect(parseAngle(formatAngle(1.2345, SI_UNITS, 2))).toBe(1.23);
+  });
+
+  it.each([
+    "",
+    "90",
+    "90deg",
+    "90°rad",
+    "3,14 rad",
+    "0x10°",
+    "1e999rad",
+    "NaN°",
+    "Infinity rad",
+    "2\nrad",
+    "1 rad junk",
+    ".°",
+    "2e+°",
+  ])("rejects %j", (text) => {
+    expect(() => parseAngle(text)).toThrow(RangeError);
   });
 });
