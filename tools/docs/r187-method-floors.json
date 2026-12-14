@@ -21,7 +21,7 @@
   },
   "geometries": {
     "ownMethods": 38,
-    "methodsWithSite": 0
+    "methodsWithSite": 2
   },
   "helpers": {
     "ownMethods": 31,
@@ -45,7 +45,7 @@
   },
   "nodes": {
     "ownMethods": 3113,
-    "methodsWithSite": 24
+    "methodsWithSite": 26
   },
   "objects": {
     "ownMethods": 88,
@@ -57,7 +57,7 @@
   },
   "scenes": {
     "ownMethods": 6,
-    "methodsWithSite": 1
+    "methodsWithSite": 6
   },
   "textures": {
     "ownMethods": 29,
