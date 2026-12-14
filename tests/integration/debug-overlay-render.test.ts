@@ -43,7 +43,10 @@ import {
   type DebugPhysicsEventLike,
 } from "@fourjs/diagnostics";
 import { UnlitMaterial } from "@fourjs/materials";
-import { Scene } from "@fourjs/scene";
+import { Group, Scene } from "@fourjs/scene";
+import { Vector2, Vector3 } from "@fourjs/math";
+import { Collider, RigidBody } from "@fourjs/physics";
+import { collectColliderShapes } from "fourJS/diagnostics";
 import {
   Renderable,
   buildRenderList,
@@ -245,3 +248,41 @@ function colorKeys(geometry: BufferGeometry): string[] {
   }
   return keys;
 }
+
+it("draws compound collider outlines in one §84 line item using body-relative offsets", () => {
+  const body = new Group(),
+    child = new Group();
+  body.addComponent(new RigidBody({ type: "static" }));
+  body.addComponent(new Collider({ shape: { type: "circle", radius: 1 } }));
+  const trigger = new Collider({
+    shape: { type: "polyline", vertices: [new Vector2(), new Vector2(1, 0)] },
+    sensor: true,
+  });
+  child.addComponent(trigger);
+  body.add(child);
+  body.position.set(2, 3, 0);
+  child.position.set(99, 0, 0); // Visual grouping is transparent to physics.
+  body.rotation.setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2);
+  trigger.offset.position.set(2, 0, 0);
+  trigger.offset.rotation.setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2);
+  const buffer = new DebugDrawBuffer();
+  expect(
+    collectColliderShapes(body, buffer, {
+      dimension: "2d",
+      sensorColor: [1, 0, 0, 1],
+    }),
+  ).toBe(2);
+  const streams = debugDrawStreams(buffer);
+  expect(Array.from(streams.positions.slice(-6))).toEqual([2, 5, 0, 1, 5, 0]);
+  expect(Array.from(streams.colors.slice(-4))).toEqual([1, 0, 0, 1]);
+  const geometry = new BufferGeometry({ ...streams, mode: "lines" });
+  const material = new UnlitMaterial({ vertexColors: true });
+  const scene = new Scene().add(new Renderable(geometry, material));
+  const list: RenderItem[] = [];
+  buildRenderList(scene, list);
+  expect(list).toHaveLength(1);
+  expect(list[0].geometry.drawCount).toBe(66);
+  expect(new Set(colorKeys(geometry)).size).toBe(2);
+  geometry.dispose();
+  material.dispose();
+});
