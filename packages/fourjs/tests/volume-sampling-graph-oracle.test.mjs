@@ -151,6 +151,8 @@ describe("the varying-density ramp", () => {
 describe("the row table", () => {
   it("keeps the constant, red, empty and ramp families distinct", () => {
     const ids = VOLUME_ROWS.map((row) => row.id);
+    expect(ids).toContain("shear-xz");
+    expect(ids).toContain("nonuniform-scale");
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids.filter((id) => id.startsWith("ramp-"))).toHaveLength(2);
     expect(

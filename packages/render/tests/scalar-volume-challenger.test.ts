@@ -10,11 +10,7 @@ import {
 /**
  * Challenger review of #1404's `ScalarVolume` emission mode.
  *
- * These cases attack the *validation* surface rather than either renderer: a
- * `scattering` triple that is not three numbers, and a `matrixWorld` that is
- * sheared (equal column lengths, non-orthogonal axes). Both currently get past
- * `scalarVolumeParameters`, which would hand the shader a NaN tint or a wrong
- * voxel scale. Nothing here reads a renderer.
+ * Guard the scattering triple and the full basis for equal-length, nonorthogonal axes.
  */
 
 function fixture() {
@@ -122,7 +118,7 @@ it("refuses a scattering tint that is not exactly three finite channels", () => 
   }
 });
 
-it("refuses a sheared matrixWorld whose columns happen to share one length", () => {
+it("preserves a sheared matrixWorld whose columns happen to share one length", () => {
   const { volume, camera, dispose } = fixture();
   try {
     // Columns 0 and 1 are each unit length but 45 degrees apart, so this matrix
@@ -132,10 +128,13 @@ it("refuses a sheared matrixWorld whose columns happen to share one length", () 
     const s = Math.SQRT1_2;
     const shear = new Matrix4();
     shear.elements.set([1, 0, 0, 0, s, s, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
-    expect(
-      () => scalarVolumeParameters({ ...volume, matrixWorld: shear }, camera),
-      "a sheared matrixWorld must be refused by the uniform-scale check",
-    ).toThrow(/uniform/i);
+    const packed = scalarVolumeParameters(
+      { ...volume, matrixWorld: shear },
+      camera,
+    );
+    expect(packed.slice(44)).toEqual(
+      new Float32Array([1, 0, 0, 0, s, s, 0, 0, 0, 0, 1, 0]),
+    );
   } finally {
     dispose();
   }

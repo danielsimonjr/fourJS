@@ -1,4 +1,4 @@
-import { Matrix4, Vector3 } from "@fourjs/math";
+import { Matrix4 } from "@fourjs/math";
 import { copyCameraProjection, type Camera } from "@fourjs/scene";
 import type { Texture } from "./texture.js";
 
@@ -46,42 +46,13 @@ function finiteScatteringTriple(
   return triple;
 }
 
-/**
- * Uniform world scale per axis; refuses shear and non-uniform scale for emission
- * marching. Both shaders pack one scalar (`worldStep = delta * p[8].z`). r187's
- * `VolumetricLightingModel` instead marches camera→fragment in world space
- * (`stepSize = length(endPos - startPos) / steps`), so a general affine mesh
- * still has a correct world-length step. That case is tracked as #1508; this
- * packet keeps the similarity refusal the challenger tests pin.
- */
-function emissionVoxelWorldScale(matrix: Matrix4): number {
-  const axes = [0, 1, 2].map((i) =>
-    new Vector3().setFromMatrixColumn(matrix, i),
-  );
-  const scales = axes.map((axis) => axis.lengthSq());
-  const max = Math.max(...scales);
-  const min = Math.min(...scales);
-  const tolerance = max * 1e-10;
-  if (
-    !Number.isFinite(max) ||
-    min <= Number.EPSILON ||
-    max - min > tolerance ||
-    axes.some((a, i) =>
-      axes.slice(i + 1).some((b) => Math.abs(a.dot(b)) > tolerance),
-    )
-  )
-    throw new RangeError(
-      "Emission volume marching needs a uniformly scaled matrixWorld.",
-    );
-  return Math.sqrt((scales[0] + scales[1] + scales[2]) / 3);
-}
-
 /** Packs a camera ray transform and rendering parameters for the native scalar-volume shaders.
  *
- * The packed layout is eleven `vec4`s: the clip matrix, the field size and mode,
+ * The packed layout is fourteen `vec4`s: the clip matrix, the field size and mode,
  * the color limits, the exit-face reprojection, the depth-composite flag, the
- * emission-march step count and voxel world scale, the per-channel scattering
- * tint, and the camera position in voxel space. The emission march spans the
+ * emission-march step count, the per-channel scattering
+ * tint, the camera position in voxel space and three voxel-to-world basis columns.
+ * The emission march spans the
  * camera-to-exit ray so its optical depth matches a camera-anchored reference
  * march, not just the near-plane clip origin.
  */
@@ -144,16 +115,19 @@ export function scalarVolumeParameters(
   const determinant = clip.determinant();
   if (!Number.isFinite(determinant) || determinant === 0)
     throw new RangeError("Singular volume projection.");
-  const values = new Float32Array(44);
+  const values = new Float32Array(56);
   // Reproject the exit face into the target convention after ray-box intersection.
   const e = clip.elements;
   values.set([e[2], e[6], e[10], e[14], e[3], e[7], e[11], e[15]], 24);
   values[32] = volume.depthComposite ? (reversedDepth ? -1 : 1) : 0;
   if (emission) {
     const local = (volume.matrixWorld ?? new Matrix4()).clone();
-    const voxel = emissionVoxelWorldScale(local);
+    const basis = local.elements;
+    if (basis[3] !== 0 || basis[7] !== 0 || basis[11] !== 0 || basis[15] !== 1)
+      throw new RangeError("Emission volume needs an affine matrixWorld.");
+    // Preserve shear and unequal scales before inverting for the camera.
+    values.set(basis.subarray(0, 12), 44);
     values[33] = steps ?? 0;
-    values[34] = voxel;
     const [r, g, b] = scatteringTint ?? [1, 1, 1];
     values.set([r, g, b], 36);
     // Camera position in voxel space, so the march can span camera to exit.

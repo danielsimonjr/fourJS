@@ -3,7 +3,7 @@ export const scalarVolumeGlsl = `#version 300 es
 precision highp float;
 uniform highp sampler3D scalarData;
 uniform sampler2D colorMap;
-uniform vec4 p[11];
+uniform vec4 p[14];
 in vec2 uv;
 out vec4 result;
 float sampleScalar(vec3 pos){return textureLod(scalarData,pos,0.0).r;}
@@ -33,10 +33,9 @@ vec4 march(vec2 uv, out float depth) {
   // Emission-absorption march over the camera-to-exit ray, matching r187's VolumetricLightingModel:
   // each sample's tinted density attenuates the accumulated radiance and adds emission per unit length.
   int samples=int(p[8].y);
-  float back=dot(origin-p[10].xyz,dir);
-  float delta=(exitAt-entry+back)/float(samples);
-  float worldStep=delta*p[8].z;
-  vec3 texel=dir*(delta/size);
+  vec3 voxelStep=(exitPoint.xyz-p[10].xyz)/float(samples);
+  float worldStep=length(mat3(p[11].xyz,p[12].xyz,p[13].xyz)*voxelStep);
+  vec3 texel=voxelStep/size;
   vec3 walk=(origin+dir*exitAt)/size;
   vec3 outgoing=vec3(0.0);
   for(int j=0;j<887;j++){
