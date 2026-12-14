@@ -6720,3 +6720,11 @@ noiseResolution` scales **per pixel**; fourJS's existing
 
 - #1415 tracks 513 distinct names outside `three/tsl`. The route hashes in #1542 cover sorted export names. Only reviewed comparisons enter the evidence map. The 16 family baselines count methods with a recognizable test call, including setup. Keep that metric separate from the 815 credited TSL names.
 - #1414 remains owner-run. Chromium on the cloud runner used SwiftShader with zero touch points. [The device table](docs/R187-PARITY-STATUS.md#physical-device-evidence) lists each missing measurement and the required record.
+
+## 2026-12-14 — Recursive documentation review (#1594)
+
+- The audit started at 2650d08a9 with 119 files under `docs/`. It includes the original PDF, historical ledgers and generated architecture reports. Preserve dated measurements and archive linked plans in place. [The live tracker](TODO.md) records their dispositions.
+- [§120](docs/AUDIT-120.md) has test evidence for all 43 rows after #1580 and #1581. The §86 device requirements still belong to the owner under #1414.
+- The optional §46 selector resolves explicitly registered names on `QueryableScene`. Matching uses local visibility and current tags in traversal order. Layer masks remain independent. Explicit registration survives class-name minification and keeps renderer imports out of the scene package.
+- The [r187 export map](docs/R187-PUBLIC-EXPORTS.md) covers 513 names outside TSL. Only reviewed comparisons enter the score. The [method index](docs/R187-METHOD-EVIDENCE.md) includes setup calls. A directory inventory is not proof of every parameter or device combination.
+- The shader source boundary shipped in #1465. RFC 0012 remains proposed pending #1638. No specification amendment was made in the audit.
