@@ -581,3 +581,47 @@ describe("integrate — the §27 field stack and scene-depth collision", () => {
     expect(params[PARTICLE_SIMULATION_HEADER_FLOATS + 1]).toBe(9);
   });
 });
+
+describe("device trails", () => {
+  it("limits allocation before creating the ring", () => {
+    const { gpu, simulation } = rig();
+    gpu.reset();
+    for (const n of [1, 2.5, 2 ** 24 + 1, 2 ** 22])
+      expect(() => simulation.enableTrails(n, 0, 1, 0)).toThrow(RangeError);
+    expect(() => simulation.enableTrails(2, NaN, 1, 0)).toThrow(RangeError);
+    expect(() => simulation.enableTrails(2, 0, -1, 0)).toThrow(RangeError);
+    expect(() => simulation.enableTrails(2, 0, 1, 2)).toThrow(RangeError);
+    expect(gpu.callsOf("device.createBuffer")).toHaveLength(0);
+    simulation.dispose();
+    expect(() => simulation.enableTrails(3, 0, 1, 0)).toThrow();
+  });
+  it("seeds one sample, dispatches after integration, and compacts through separate scratch", () => {
+    const { gpu, simulation } = rig(130);
+    simulation.enableTrails(3, 0.5, 0.25, 1);
+    const { history } = simulation.trails!;
+    expect(history.byteLength).toBe(16 + 130 * 44);
+    expect(() => simulation.enableTrails(2, 0, 1, 0)).toThrow();
+    gpu.reset();
+    simulation.writeSpawn(1, 1, 2, 3, 4, 5, 6);
+    const write = gpu.callsOf("queue.writeBuffer")[1];
+    expect(write.args[0]).toBe(history.buffer);
+    expect(write.args.slice(1, 3)).toEqual([60, [1, 1, 1, 2, 3]]);
+    simulation.integrate(130, 0.1, 0, 0, 0);
+    expect(
+      gpu.callsOf("computePass.dispatchWorkgroups").map((c) => c.args[0]),
+    ).toEqual([3, 3]);
+    simulation.moveSlot(1, 0);
+    const copies = gpu.callsOf("encoder.copyBufferToBuffer");
+    expect(copies).toHaveLength(6);
+    expect(copies[4].args).toEqual([
+      history.buffer,
+      60,
+      copies[5].args[0],
+      0,
+      44,
+    ]);
+    expect(copies[5].args.slice(1)).toEqual([0, history.buffer, 16, 44]);
+    simulation.dispose();
+    expect(history.disposed).toBe(true);
+  });
+});

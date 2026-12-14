@@ -4663,6 +4663,29 @@ describe("WebgpuRenderer GPU particle simulations (§36, R-31)", () => {
     ).toBe("DEVICE_LOST");
   });
 
+  it("draws the complete history in one instanced pass per view", () => {
+    const particles = new TestParticles(8, 3);
+    const sim = harness.renderer.createParticleSimulation({
+      systemId: particles.id,
+      capacity: 8,
+    });
+    sim.enableTrails(4, 0, 1, 0);
+    harness.gpu.reset();
+    harness.renderer.render(particles.asNode, [createView(), createView()]);
+    const draws = harness.gpu
+      .callsOf("pass.draw")
+      .filter((c) => c.args[1] === 3);
+    expect(draws.map((c) => c.args[0])).toEqual([6, 18, 6, 18]);
+    expect(
+      harness.gpu
+        .callsOf("device.createRenderPipeline")
+        .filter(
+          (c) => (c.args[0] as { label?: string }).label === "fourJS:trail",
+        ),
+    ).toHaveLength(1);
+    sim.dispose();
+  });
+
   it("draws a registered system from its position buffer — the |gi:y variant", () => {
     const particles = new TestParticles(8, 3);
     const simulation = harness.renderer.createParticleSimulation({

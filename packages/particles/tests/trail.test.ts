@@ -457,15 +457,40 @@ describe("ParticleEmitter — trails", () => {
     expect(store.getSampleCount(0)).toBeGreaterThanOrEqual(2);
   });
 
-  it("refuses trails in GPU mode", () => {
+  it("requires a capable driver and keeps GPU trail history off the host", () => {
+    const emitter = new ParticleEmitter({
+      maxParticles: 4,
+      simulation: "gpu",
+      trail: { length: 4, width: 0.2, minDistance: 0.3, tailWidthFactor: 0.5 },
+    });
     expect(
       () =>
         new ParticleEmitter({
           maxParticles: 4,
           simulation: "gpu",
-          trail: { length: 4 },
+          trail: {},
+          softness: 0.5,
         }),
-    ).toThrow(/trail/);
+    ).toThrow(/billboard/);
+    const driver = {
+      isParticleGpuSimulation: true as const,
+      capacity: 4,
+      integrate() {},
+      moveSlot() {},
+      writeSpawn() {},
+    };
+    expect(() => emitter.bindGpuSimulation(driver)).toThrow(/trails/);
+    const calls: number[][] = [];
+    emitter.bindGpuSimulation({
+      ...driver,
+      enableTrails(...args: number[]) {
+        calls.push(args);
+      },
+    });
+    expect(calls).toEqual([[4, 0.3, 0.2, 0.5]]);
+    expect(emitter.hasTrail).toBe(true);
+    expect(emitter.trailStore).toBeUndefined();
+    expect(new ParticleRenderable(emitter).trailVertices).toBeUndefined();
   });
 
   it("evaluates multi-stop size ramps", () => {

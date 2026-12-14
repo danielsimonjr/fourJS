@@ -4782,6 +4782,20 @@ export class WebgpuRenderer implements Renderer {
     // so the record's index stream — which the GL arm equally ignores — has
     // no role here.
     pass.draw(record.count, item.count);
+    if (simulation?.trails) {
+      simulation.trails.draw(
+        pass,
+        this.#acquireParticleLayout(device),
+        batch.buffer,
+        item.count,
+        this.#frameFormat,
+        depthFormat,
+        stencilRecord ?? null,
+        this.#reversedDepth,
+      );
+      if (statistics)
+        countDraw(statistics, true, simulation.trails.vertexCount, item.count);
+    }
     if (statistics !== null) {
       // One draw call, `item.count` instances of the shared quad — the §36
       // system's whole per-frame GPU cost, and the one place in this backend
