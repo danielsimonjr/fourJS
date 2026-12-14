@@ -868,9 +868,13 @@ Decision text left as accepted. Verified against the tree 2026-09-10:
   row; the "rows this RFC moves" were never written into it (its tables are
   backend/capability tables).
 
-**Residue (open, `TODO.md` "RFC 0004 residue"):** video textures (prose in
+**Archived residue (open at the September review, `TODO.md` "RFC 0004 residue"):** video textures (prose in
 `texture.ts` only), decoded-image _raster_ sources (A-19's static loader
 exists in `@fourjs/assets`; no `RasterSource` producer), in-place resize
 (refused; change notification unshipped), dirty-rect upload (none),
 `CanvasTexture` sampler fields (none declared), GPU readback (RFC 0009),
 Canvas 2D backend (stub by decision). Plan: `docs/plans/RFC-0004-RESIDUE_PLAN.md`.
+
+## Post-acceptance corrections (2026-12-14)
+
+The September follow-up list is complete. `CanvasTexture` exposes sampler options, resize and regional invalidation. `DecodedImageSource` accepts decoded RGBA8 bytes (#1607), `ImageBitmapTexture` and `VideoTexture` copy host frames, and RFC 0009 supplies `GpuReadbackSource`. The separate §62 backend now ships as `Canvas2dRenderer`. See `docs/guides/raster-painting.md`, `tests/browser/raster.spec.ts` and `benchmarks/raster-upload.mjs`.

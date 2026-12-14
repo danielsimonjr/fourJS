@@ -78,3 +78,7 @@ particleCount, positions, previous, velocities }] }`, bodies keyed by node id; g
 
 None required for acceptance. W10.2 supplies a 1000-particle step benchmark and a
 same-runtime checksum test.
+
+## Post-acceptance corrections (2026-12-14)
+
+The solver, coupling and serialization ship in `packages/physics-soft`. Its pressure-coupling tests check same-runtime checksums. After building, run `node benchmarks/soft-body-step.mjs` (#1606) to measure a 40 × 25 cloth and compare its final checksum with a fresh run.

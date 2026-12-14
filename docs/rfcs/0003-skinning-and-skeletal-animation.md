@@ -287,8 +287,12 @@ revision 1.10). Verified against the tree 2026-09-10:
   "not validated or renormalized" (`buffer-geometry.ts`, spec §54) — a
   not-adopted proposal, not a fact.
 
-**Residue (open, `TODO.md` "RFC 0003 residue"):** GPU morph path (plumbing
+**Archived residue (open at the September review, `TODO.md` "RFC 0003 residue"):** GPU morph path (plumbing
 only — `MorphWeights`, `Mesh.morphTargetWeights`, `morphWeights` on render
 items, `createArrayElementBinding`; zero morph code in either backend), CPU
 skinning (nothing), bone-texture palette (nothing). The WebGPU skinned shadow
 and id passes closed 2026-09-10 (#91, #92). Plan: `docs/plans/RFC-0003-RESIDUE_PLAN.md`.
+
+## Post-acceptance corrections (2026-12-14)
+
+The September follow-up list is complete. CPU skinning ships in `packages/geometry/src/cpu-skinning.ts`. WebGL and WebGPU both render morph targets (see `gl-morph-targets.ts` and `wgpu-lit.ts`). Texture palettes extend the uniform joint limit, including shadow passes in #1582. See `tests/browser/skinning.spec.ts` and `tests/integration/cpu-skinning.test.ts`.
