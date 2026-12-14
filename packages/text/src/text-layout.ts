@@ -10,15 +10,15 @@
  *
  * ## Coordinates (§7a)
  *
- * **Origin is the first line's baseline at its left edge**, and **+Y is up**, in
+ * **Default origin is the first line's baseline at its left edge**, and **+Y is up**, in
  * 2D exactly as in 3D. So `y0 < y1` in every quad, ascenders have positive `y`,
  * descenders negative, and the second line's baseline is at `y = -size`.
  *
  * Baseline-relative rather than top-left-relative because the baseline is the
  * line that text actually sits on: mixing two fonts, or two sizes, or an icon
- * with a label, aligns on baselines and on nothing else. A caller who wants
- * top-left origin subtracts `ascent`, which is on the atlas; a caller who wants
- * the text centred uses the returned `width`/`height`.
+ * with a label, aligns on baselines. For a different origin set `verticalAlign`
+ * to `"top"`, `"center"` or `"bottom"`. Alignment moves the entire block,
+ * including leading and trailing empty lines, without changing its size.
  *
  * ```text
  *            ┌───────┬───────┬───────┐   y1 = +ascent · scale
@@ -77,7 +77,11 @@
  */
 
 import type { GlyphAtlas } from "./glyph-atlas.js";
-import type { TextLayout, TextLayoutOptions } from "./text-layout-types.js";
+import type {
+  TextLayout,
+  TextLayoutOptions,
+  TextSpan,
+} from "./text-layout-types.js";
 import { layoutShaped } from "./text-layout-shaped.js";
 import { normalizeTextSpans } from "./text-layout-support.js";
 
@@ -143,6 +147,33 @@ export function layoutText(
   atlas: GlyphAtlas,
   options: TextLayoutOptions,
 ): TextLayout {
+  const spans = options.spans?.length
+    ? normalizeTextSpans(text, options.spans)
+    : undefined;
+  return layout(text, atlas, options, spans);
+}
+
+/**
+ * Layout for single-style labels. Equivalent to layoutText without spans,
+ * keeping grapheme segmentation and style validation out of plain UI builds.
+ * Font fallback and paragraph shaping remain available.
+ */
+export function layoutPlainText(
+  text: string,
+  atlas: GlyphAtlas,
+  options: Omit<TextLayoutOptions, "spans"> & { spans?: never },
+): TextLayout {
+  if (options.spans !== undefined)
+    throw new RangeError("Use layoutText for spans");
+  return layout(text, atlas, options);
+}
+
+function layout(
+  text: string,
+  atlas: GlyphAtlas,
+  options: TextLayoutOptions,
+  spans?: readonly TextSpan[],
+): TextLayout {
   const { size, letterSpacing = 0, wrapWidth } = options;
   if (!Number.isFinite(size) || size <= 0) throw new RangeError("invalid size");
   if (!Number.isFinite(letterSpacing))
@@ -154,9 +185,13 @@ export function layoutText(
     throw new RangeError("wrapWidth must be a positive finite measure");
   if (options.shaper && !options.fontId)
     throw new RangeError("fontId is required with a shaper");
-  const spans = options.spans?.length
-    ? normalizeTextSpans(text, options.spans)
-    : undefined;
+  if (!Number.isFinite(options.wordSpacing ?? 0))
+    throw new RangeError("invalid wordSpacing");
+  if (
+    options.verticalAlign !== undefined &&
+    !["baseline", "top", "center", "bottom"].includes(options.verticalAlign)
+  )
+    throw new RangeError("invalid verticalAlign");
   return layoutShaped(
     text,
     atlas,

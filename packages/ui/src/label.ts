@@ -59,7 +59,11 @@ import type { TextLayoutOptions } from "@fourjs/text";
  */
 
 import type { Vector2 } from "@fourjs/math";
-import { layoutText, type GlyphAtlas, type TextLayout } from "@fourjs/text";
+import {
+  layoutPlainText,
+  type GlyphAtlas,
+  type TextLayout,
+} from "@fourjs/text";
 
 import { UIWidget, type UIWidgetOptions } from "./widget.js";
 
@@ -236,7 +240,7 @@ export class Label extends UIWidget {
       this.#layout =
         atlas === null || this.#text === ""
           ? null
-          : layoutText(this.#text, atlas, {
+          : layoutPlainText(this.#text, atlas, {
               size: this.#size,
               letterSpacing: this.#letterSpacing,
               ...this.#shaping,

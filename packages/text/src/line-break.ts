@@ -16,7 +16,7 @@
 export type LineBreakOpportunity = "after" | "before-and-after" | "never";
 
 /** SP, TAB, and breaking Zs — NBSP / NNBSP stay glue (UAX #14 GL). */
-function isBreakingSpace(codePoint: number): boolean {
+export function isBreakingSpace(codePoint: number): boolean {
   return (
     codePoint === 0x09 ||
     codePoint === 0x20 ||

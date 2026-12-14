@@ -119,6 +119,19 @@ export interface TextLayoutOptions {
    */
   letterSpacing?: number;
   /**
+   * Extra world units per word separator, including adjacent and trailing
+   * spaces. Applies to spaces, tabs and Unicode space separators, including
+   * no-break spaces. Does not create break opportunities. Defaults to zero.
+   */
+  wordSpacing?: number;
+  /**
+   * Position the block at y=0 by its first baseline (default), top,
+   * center or bottom. The top is the first line's scaled ascent. Its
+   * distance to the bottom is TextLayout.height including empty lines.
+   * Ink offsets and baseline shifts may extend outside this box.
+   */
+  verticalAlign?: "baseline" | "top" | "center" | "bottom";
+  /**
    * How each line sits within {@link TextLayout.width} — §56's "horizontal
    * alignment" (R-28, 2026-08-13). Defaults to `"left"`.
    */

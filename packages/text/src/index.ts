@@ -62,7 +62,7 @@ export type {
   GlyphAtlasOptions,
 } from "./glyph-atlas.js";
 
-export { layoutText } from "./text-layout.js";
+export { layoutText, layoutPlainText } from "./text-layout.js";
 export type {
   TextAlign,
   TextLayout,

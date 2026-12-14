@@ -123,7 +123,7 @@ import type { UnlitMaterial } from "@fourjs/materials";
 import type { SdfTextMaterial } from "./sdf-text-material.js";
 import { Renderable, type RenderableOptions } from "@fourjs/render";
 import {
-  layoutText,
+  layoutPlainText,
   type GlyphAtlas,
   type TextAlign,
   type TextLayout,
@@ -485,7 +485,7 @@ export class Text<M extends UnlitMaterial | SdfTextMaterial = UnlitMaterial>
    * individual glyphs without a second layout pass.
    */
   get layout(): TextLayout {
-    this.#layout ??= layoutText(this.#text, this.#atlas, {
+    this.#layout ??= layoutPlainText(this.#text, this.#atlas, {
       size: this.#size,
       letterSpacing: this.#letterSpacing,
       ...this.#shaping,
