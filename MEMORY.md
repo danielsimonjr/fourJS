@@ -1279,6 +1279,8 @@ type sufficiently overlaps with the other.`
 
 ## Decisions
 
+- 2026-12-14 (#1692). The owner chose immediate unsubscription during dispatch. Additions wait for the next dispatch of that type (§6b revision 1.26). Parent IDs are an optional cross-check on the nested hierarchy. Do not infer a parent outside an exported subtree. Pre-scale snapshots imply SI. Adjacent nested tweens now share the sequence channel.
+
 - 2026-12-14 (#1641). Keep the [section reviews](docs/conformance/README.md) aligned with the working Markdown specification. `check-spec` checks the mapping. Issue evidence distinguishes software checks from owner-run hardware verification (#1414). The original PDF stays unchanged.
 
 - 2026-12-04 — #1428: the r187 `RenderOutputNode` black-at-DPR-2 reading was a

@@ -2,6 +2,10 @@
 
 Use this list for active work. Keep the supporting tests and scope limits with each change. The [roadmap](ROADMAP.md) records shipped features.
 
+## Implementation audit (#1692)
+
+- [x] ~~Resolve the implementation audit findings and record regression coverage.~~ The [sprint tracker](https://github.com/danielsimonjr/fourJS/issues/1692) links items 01–21 to the changes and tests. Hardware evidence stays with #1414.
+
 ## Specification review (#1641)
 
 - [x] ~~Review §§1–120 and lettered sections, resolve software gaps and link the evidence.~~ See the [section index](docs/conformance/README.md). The owner retains the hardware checks in #1414.

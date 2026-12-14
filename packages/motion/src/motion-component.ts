@@ -292,9 +292,7 @@ export class MotionSystem implements SimulationSystem {
     if (this.#disposed) {
       throw new FourError(
         "INVALID_APPLICATION_STATE",
-        "MotionSystem is disposed; advancing nodes through a disposed system is a " +
-          "lifetime mistake (§83), and a new system is a new " +
-          "MotionSystem.",
+        "MotionSystem is disposed. Create a new MotionSystem (§83).",
         { context: { system: "MotionSystem" } },
       );
     }

@@ -8,6 +8,13 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-14 — Implementation audit (#1692)
+
+- Fixed authored mass conversions, incompatible snapshot restores, sleep timing, pause after clamping, nested tween sequencing and vector angles at extreme magnitudes.
+- Corrected camera picking, gesture cleanup, device recovery and raster source validation. Added effective canvas antialias reporting and collider debug drawing.
+- Preserved sprite frames, text wrapping, word spacing and vertical alignment. Scene writers can include checked parent IDs. Named asset loads accept cancellation signals.
+- Clarified listener removal in §6b and shortened three validation messages. Added solver replay, backend and Three.js r187 comparisons.
+
 ### 2026-12-14 — Specification review (#1641)
 
 - Added the [requirement reviews](docs/conformance/README.md), section coverage checks and compilation checks for seven worked examples.
