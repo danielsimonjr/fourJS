@@ -61,3 +61,7 @@ export {
   INSPECTOR_GRADE_PRESETS,
   type InspectorGradePreset,
 } from "./inspector-grade-presets.js";
+export {
+  collectColliderShapes,
+  type ColliderDebugOptions,
+} from "./collider-debug.js";

@@ -47,3 +47,31 @@ const streams = debugDrawStreams(buffer);
 Provide a `DiagnosticProviders` table under `DIAGNOSTIC_PROVIDERS` on a plugin host. Draw the registered providers into an `OverlaySurface` in registration order. The surface can be a canvas context. Use `drawRenderGraph` with the graph's passes or `drawOverlayBoxes` with projected batch bounds, atlas regions or layout boxes. The line stream also supports `collectPivot` and `collectLinearLimits`.
 
 Clear a `PixelOverlay` each frame. Call `sample(x, y, pickingId?)` for every covered fragment before depth rejection, supplying an ID only for successful picking writes. Drawing in overdraw mode visualizes sample counts. Picking mode previews the low 24 bits, and `pickingIdAt` returns the full ID. This requires external instrumentation. A final color buffer alone cannot supply these samples.
+
+### Collider outlines (§84)
+
+Use the composition helper from `fourJS/diagnostics` to connect the scene's physics components to a line buffer. This keeps the standalone diagnostics package independent of physics and geometry.
+
+```ts
+import {
+  collectColliderShapes,
+  DebugDrawBuffer,
+  debugDrawStreams,
+} from "fourJS/diagnostics";
+
+const lines = new DebugDrawBuffer();
+lines.clear();
+const drawn = collectColliderShapes(scene, lines, {
+  dimension: "3d",
+  filter: (collider) => world.getColliderHandle(collider) !== undefined,
+});
+if (drawn > 0) {
+  const streams = debugDrawStreams(lines);
+  // Use { ...streams, mode: "lines" } with BufferGeometry and an unlit
+  // vertex-color material. Keep the overlay node at the scene origin.
+}
+```
+
+Call once per physics world, clearing the shared buffer before the first call. Omit the filter to preview authored components before registration. Use the matching world dimension for each call. Offsets are relative to the nearest rigid body. Visual grouping nodes, pivot and scale do not change the physics shape. The collector reads the current body node's position and orientation. A solver can retain different state after edits that have not been synchronized. Hidden branches are skipped unless `includeHidden` is true. Disabled branches, disposed components and orphan colliders are skipped. Use `color` and `sensorColor` for solid and trigger wires.
+
+All §24 shapes are supported, including compound children. Mismatched dimensions, unknown tags and invalid shapes raise errors. The collector draws analytic curves as chords, height fields as sample grids and indexed triangles with shared edges repeated. Convex hulls are rebuilt from the supplied points and require a nondegenerate volume. Filter large meshes and hulls when the cost matters. Solver-specific contact margins and generated internal shapes are outside the authored overlay. Overdraw and batch rectangles still need host samples.
