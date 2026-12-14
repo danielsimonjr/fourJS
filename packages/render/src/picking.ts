@@ -60,9 +60,10 @@
  */
 
 import { FourError } from "@fourjs/core";
-import type { Matrix4 } from "@fourjs/math";
+import { Rectangle2, type Matrix4 } from "@fourjs/math";
 import type { Node, Viewport } from "@fourjs/scene";
 
+import { validateReadbackRegion } from "./read-pixels.js";
 import { isParticleDrawable } from "./particles.js";
 import { Renderable } from "./renderable.js";
 import type { Renderer } from "./renderer.js";
@@ -87,6 +88,22 @@ export interface PickRequest {
   readonly ndcX: number;
   /** Normalized device Y, in `[-1, 1]`, +Y up (§7a). */
   readonly ndcY: number;
+}
+
+/** A rectangle of texels relative to the last rendered viewport. */
+export interface PickRegionRequest {
+  /** The exact viewport object used by the last successful update. */
+  readonly viewport: Viewport;
+  /** Integer x, y, width and height. Origin is the viewport's bottom-left texel. */
+  readonly region: Rectangle2;
+}
+
+/** The visible IDs from one rectangular read of the picking target. */
+export interface PickRegionResult {
+  /** Unique node IDs in first-texel order, left to right from the bottom row up. */
+  readonly nodeIds: readonly string[];
+  /** The update ordinal that produced the sampled picture. */
+  readonly frame: number;
 }
 
 /** What a resolved pick reports (§71; RFC 0005). */
@@ -115,7 +132,7 @@ export interface PickResult {
 
 /**
  * §71's `"gpu"`/`"pixel"` tier: an offscreen id pass plus an asynchronous
- * single-texel read-back (RFC 0005).
+ * point or rectangular read-back (RFC 0005).
  *
  * ```ts
  * import { registerPickingPipeline } from "@fourjs/render-webgl";
@@ -185,6 +202,14 @@ export interface PickingService {
    * indistinguishable from "nothing there".
    */
   pick(request: PickRequest): Promise<PickResult>;
+
+  /**
+   * Reads a non-empty rectangle wholly inside the last viewport, in device
+   * texels. Returns the visible candidates once each. Empty pixels contribute
+   * no ID. Shares the lifetime and view checks of {@link PickingService.pick}.
+   * Available on both GPU backends. Custom services can omit this operation.
+   */
+  pickRegion?(request: PickRegionRequest): Promise<PickRegionResult>;
 
   /** Whether {@link PickingService.dispose} has run. */
   readonly disposed: boolean;
@@ -348,7 +373,60 @@ export function encodePickId(index: number, out: Float32Array): void {
  * {@link MAX_PICK_CANDIDATES} (the sum stays far below 2⁵³).
  */
 export function decodePickId(texel: Uint8Array): number {
+  return decodeAt(texel, 0);
+}
+
+function decodeAt(texel: Uint8Array, i: number): number {
   return (
-    texel[0] + texel[1] * 0x100 + texel[2] * 0x10000 + texel[3] * 0x1000000
+    texel[i] +
+    texel[i + 1] * 0x100 +
+    texel[i + 2] * 0x10000 +
+    texel[i + 3] * 0x1000000
   );
+}
+
+/** Validate a point or viewport-local region before translating to target texels. */
+export function resolvePickRegion(
+  request: PickRequest | PickRegionRequest,
+  rect: Pick<Rectangle2, "x" | "y" | "width" | "height">,
+): Rectangle2 {
+  if ("region" in request) {
+    const { region } = request;
+    validateReadbackRegion(region, rect.width, rect.height);
+    return new Rectangle2(
+      rect.x + region.x,
+      rect.y + region.y,
+      region.width,
+      region.height,
+    );
+  }
+  const { ndcX, ndcY } = request;
+  if (!(ndcX >= -1 && ndcX <= 1 && ndcY >= -1 && ndcY <= 1)) {
+    throw new FourError(
+      "INVALID_APPLICATION_STATE",
+      "§71: pick coordinates must be normalized device coordinates in [-1, 1] (§85; refused rather than clamped, RFC 0005).",
+      { context: { ndcX, ndcY } },
+    );
+  }
+  return new Rectangle2(
+    rect.x +
+      Math.min(rect.width - 1, Math.floor(((ndcX + 1) / 2) * rect.width)),
+    rect.y +
+      Math.min(rect.height - 1, Math.floor(((ndcY + 1) / 2) * rect.height)),
+    1,
+    1,
+  );
+}
+
+/** Resolve tightly packed bottom-up RGBA8 picking pixels against their own frame's table. */
+export function decodePickRegion(
+  pixels: Uint8Array,
+  ids: readonly string[],
+): string[] {
+  const found = new Set<string>();
+  for (let i = 0; i + 3 < pixels.length; i += 4) {
+    const value = decodeAt(pixels, i);
+    if (value > 0 && value <= ids.length) found.add(ids[value - 1]);
+  }
+  return [...found];
 }
