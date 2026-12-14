@@ -1,3 +1,4 @@
+import { SCENE_MODULES } from "../../../tests/browser/fixtures/addon-rest-b-expected.mjs";
 import { readFileSync, readdirSync } from "node:fs";
 import { expect, it } from "vitest";
 
@@ -76,28 +77,27 @@ const REST_B_FAMILY = [
 ];
 
 /**
- * The seventeen modules #1409d-b does not draw, each keeping its merged
- * dedicated fixture. A row for one of these must not cite the rest-b page.
+ * Shared harness comparisons by module.
  */
-const SCENE_FAMILY = [
-  "BokehShader",
-  "BokehShader2",
-  "DOFMipMapShader",
-  "DepthLimitedBlurShader",
-  "FXAAShader",
-  "GTAOShader",
-  "HalftoneShader",
-  "PoissonDenoiseShader",
-  "SAOShader",
-  "SMAAShader",
-  "SSAOShader",
-  "SSRShader",
-  "SubsurfaceScatteringShader",
-  "ToonShader",
-  "VelocityShader",
-  "VolumeShader",
-  "WaterRefractionShader",
-];
+const SCENE_FAMILY = {
+  BokehShader: "dof",
+  DepthLimitedBlurShader: "dof",
+  BokehShader2: "dof2",
+  DOFMipMapShader: "dof2",
+  GTAOShader: "ao",
+  SAOShader: "ao",
+  SSAOShader: "ssao",
+  PoissonDenoiseShader: "ssao",
+  SSRShader: "trace",
+  FXAAShader: "trace",
+  HalftoneShader: "motion",
+  VelocityShader: "motion",
+  SubsurfaceScatteringShader: "lit",
+  ToonShader: "lit",
+  VolumeShader: "volume",
+  WaterRefractionShader: "volume",
+  SMAAShader: "smaa",
+};
 
 /** `[Module](url) ... | Regression cell |` -> `{ name, regression }`. */
 function parseRow(line) {
@@ -237,19 +237,25 @@ it("does not let the rest-b page stand in for any other module", () => {
   ).toEqual([]);
 });
 
-it("keeps every undrawn scene-simulation module on its merged fixture", () => {
-  for (const name of SCENE_FAMILY) {
-    const row = parsed.find((candidate) => candidate.name === name);
-    expect(row, `${name} has a row`).toBeDefined();
+it("links each scene module to its comparison page", () => {
+  expect(Object.keys(SCENE_FAMILY)).toHaveLength(17);
+  expect(SCENE_MODULES).toHaveLength(17);
+  for (const [name, family] of Object.entries(SCENE_FAMILY)) {
+    const fixture =
+      "tests/browser/fixtures/addon-scene-" + family + "-page.mjs";
     expect(
-      row.regression,
-      `${name} keeps a dedicated merged fixture, not the rest-b page`,
-    ).not.toContain("addon-rest-b-page.mjs");
-    expect(row.regression, `${name} cites a fixture`).toMatch(/\.(ts|mjs)/);
+      SCENE_MODULES.find((row) => row.module === name)?.fixture,
+      name,
+    ).toBe(fixture);
+    const matching = parsed.filter((row) => row.name === name);
+    expect(matching, name).toHaveLength(1);
+    expect(matching[0].regression.trim(), name).toBe(
+      "[scene " + family + "](../" + fixture + ")",
+    );
+    const page = read(fixture);
+    expect(page, name).toContain(name);
+    expect(page, name).toContain("createAddonSceneInputs");
   }
-  // Fifty-two rows: thirty-one per-uniform add-on pages, four no-uniform notes,
-  // seventeen scene-simulation fixtures.
-  expect(REST_B_FAMILY.length + SCENE_FAMILY.length).toBe(24);
 });
 
 it("has a credited rest-b page that names each module it is cited for", () => {

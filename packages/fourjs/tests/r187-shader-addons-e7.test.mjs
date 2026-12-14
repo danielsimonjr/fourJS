@@ -414,12 +414,12 @@ describe("#1409e-7 challenger: oracle independence", () => {
     );
   });
 
-  it("this packet did not edit the shared table, scope test, score, or harness", () => {
+  it("the shared table and scope test credit the lit page independently of the score and harness", () => {
     expect(page).not.toContain("R187-SHADER-ADDONS");
     expect(expected).not.toContain("SCENE_FAMILY");
     expect(check).not.toContain("SCENE_FAMILY");
-    expect(addonsDoc.includes("addon-scene-lit-page")).toBe(false);
-    expect(scopeTest.includes("addon-scene-lit")).toBe(false);
+    expect(addonsDoc.match(/addon-scene-lit-page/g)).toHaveLength(2);
+    expect(scopeTest).toContain('ToonShader: "lit"');
     expect(score).not.toContain("SubsurfaceScatteringShader");
     expect(harnessPage).not.toContain("thicknessPower");
     expect(harnessExpected).not.toContain("ToonShader2");
