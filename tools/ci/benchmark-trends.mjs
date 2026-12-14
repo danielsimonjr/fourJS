@@ -45,6 +45,7 @@ function unit(key) {
 }
 
 function samplesFor(value, fallback) {
+  if (typeof value.completed === "number") return value.completed;
   if (typeof value.samples === "number") return value.samples;
   return (
     value.measuredIterations ??
@@ -74,9 +75,10 @@ export function metrics(record, warnings = []) {
       for (const [key, child] of Object.entries(value)) {
         if (/warmup/i.test(key)) continue;
         const name = path + " / " + key;
-        const samples = /PerPick$/i.test(key)
-          ? (record.measuredPicks ?? count)
-          : samplesFor(value, count);
+        const samples =
+          key === "pick" && record.measuredPicks
+            ? record.measuredPicks
+            : samplesFor(value, count);
         if (typeof child === "object") visit(child, name, samples);
         else if (unit(key) && Number.isFinite(child)) {
           if (/p99Ms/i.test(key) && !(samples >= 100)) continue;
@@ -126,6 +128,7 @@ function workload(entry, data) {
   ]);
 }
 
+/** Read a manifest and validate every record before comparing measurements. */
 export function load(directory) {
   const read = (file) =>
     JSON.parse(readFileSync(join(directory, file), "utf8"));
@@ -260,8 +263,7 @@ export function summary(current, baseline) {
   return lines.join("\n");
 }
 
-// Search successful pushes in descending date order. Stop downloading as
-// soon as a comparable artifact is available, even on a busy main branch.
+/** Search up to five successful pushes, stopping at the newest compatible artifact. */
 export function history(
   current,
   temp,
