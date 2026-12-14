@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-14 — Antialiased shape fills (#1413c)
+
+- Set `fringeWidth` to one pixel in local units on a transparent, vertex-coloured shape to blend across its fill boundary. `triangulateFringe` also exposes the geometry directly.
+
 ### 2026-12-09 — #1411c rich spans implementation plan
 
 - Plan only (no layout code): `docs/plans/1411c-rich-spans-plan.md`. Defines

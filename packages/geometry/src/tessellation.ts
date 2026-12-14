@@ -36,13 +36,8 @@
  *   already a polyline, and the flattening tolerance is a property of the curve
  *   being flattened, not of the triangulation. It lands with the `Path` model
  *   (gap `R-24`).
- * - **anti-alias fringe generation** is the half of `R-16` that did *not*
- *   land: a fringe is a second band of triangles carrying a coverage ramp,
- *   and a ramp needs somewhere to put per-vertex coverage — an attribute the
- *   §57 pipelines do not read — plus blending semantics at the seam between
- *   the fringe and the body. It is a pipeline decision, not a tessellation
- *   one, and it is staged with the `ShapeMaterial` packet that owns that
- *   pipeline.
+ * - **anti-alias fringe generation** now uses the shape material's vertex
+ *   alpha stream. See triangulateFringe below (§52).
  * - **incremental rebuild of modified path segments** needs a `Path` to hold
  *   the segment identity that would be rebuilt (gap `R-24`).
  * - **self-intersections where well-defined** is split in two, and only the
@@ -184,6 +179,7 @@
  * interface.
  */
 
+import { doubleSignedArea as ringArea } from "./contour-area.js";
 import type { GeometryIndexArray } from "./buffer-geometry.js";
 import { createIndices, requirePositive } from "./primitive-support.js";
 
@@ -1923,4 +1919,87 @@ function arcStep(radius: number, tolerance: number): number {
   return ratio <= -1
     ? (Math.PI * 2) / 3
     : Math.min((Math.PI * 2) / 3, 2 * Math.acos(ratio));
+}
+
+/**
+ * Triangulate a fill with a centred coverage ramp (§52). The first half
+ * of the returned vertices carry full coverage, the second half zero.
+ * Draw with a transparent material and interpolated vertex alpha.
+ * Width is one local-space device pixel at the intended scale.
+ *
+ * Use widths small compared with feature spacing. Separate bands can
+ * overlap in narrow gaps. Reversed band edges and invalid insets throw.
+ */
+export function triangulateFringe(
+  outline: readonly Point2D[],
+  holes: readonly (readonly Point2D[])[],
+  width: number,
+): StrokeMesh {
+  requirePositive("Fringe width", width);
+  const inner: Point2D[][] = [],
+    outer: Point2D[][] = [];
+  const band: number[] = [];
+  const rings = [outline, ...holes].map((r) => openPolygonRing(r));
+  const n = rings.reduce((total, r) => total + r.length, 0);
+  let start = 0;
+  for (const ring of rings) {
+    // Positive when paint lies left of the directed boundary.
+    const side = Math.sign(ringArea(ring)) * (ring === rings[0] ? 1 : -1);
+    const inside = fringeEdge(ring, -side, width / 2),
+      outside = fringeEdge(ring, side, width / 2);
+    inner.push(inside);
+    outer.push(outside);
+    for (let i = 0; i < ring.length; i++) {
+      const j = (i + 1) % ring.length;
+      for (const edge of [inside, outside]) {
+        const p = edge[i],
+          q = edge[j];
+        if (
+          !(
+            (q.x - p.x) * (ring[j].x - ring[i].x) +
+              (q.y - p.y) * (ring[j].y - ring[i].y) >
+            0
+          )
+        )
+          throw new RangeError(
+            "Fringe too wide for this path. Reduce its width.",
+          );
+      }
+      const a = start + i,
+        b = start + j;
+      if (side > 0) band.push(a, n + a, n + b, a, n + b, b);
+      else band.push(a, n + b, n + a, a, b, n + b);
+    }
+    start += ring.length;
+  }
+  const body = triangulatePolygon(inner[0], inner.slice(1));
+  const indices = createIndices(body.length + band.length, 2 * n);
+  indices.set(body);
+  indices.set(band, body.length);
+  return { positions: [...inner, ...outer].flat(), indices };
+}
+
+function fringeEdge(
+  ring: readonly Point2D[],
+  side: number,
+  width: number,
+): Point2D[] {
+  const normals = ring.map((p, i) => {
+    const q = ring[(i + 1) % ring.length];
+    const x = q.y - p.y,
+      y = p.x - q.x;
+    const scale = side / Math.hypot(x, y);
+    return { x: x * scale, y: y * scale };
+  });
+  return ring.map((p, i) => {
+    const a = normals[(i + ring.length - 1) % ring.length],
+      b = normals[i];
+    // The bisector's projection on both normals must equal width.
+    // Bound acute spikes to four widths, reducing coverage near the tip.
+    const x = a.x + b.x,
+      y = a.y + b.y;
+    const length = Math.hypot(x, y);
+    const k = (width * Math.min(4, 2 / length)) / length;
+    return { x: p.x + k * x, y: p.y + k * y };
+  });
 }
