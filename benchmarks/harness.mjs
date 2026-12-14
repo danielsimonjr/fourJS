@@ -54,6 +54,7 @@
  * because it is the part a reader must check before quoting anything above it.
  */
 
+import { sampleSeries } from "./lib/samples.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { cpus, totalmem } from "node:os";
 import { dirname, join } from "node:path";
@@ -208,7 +209,7 @@ export function mean(values) {
 /**
  * The `q`-quantile by **nearest rank** over an already-sorted array-like.
  *
- * `p95` of 600 samples is "the 570th slowest", an observed duration and not an
+ * `p95` of 600 samples is "the 570th smallest", an observed duration and not an
  * interpolation between two of them. Interpolating would invent a duration no
  * iteration actually took, which is the wrong thing to print next to a budget.
  */
@@ -226,19 +227,23 @@ export function quantile(sorted, q) {
  * durations array afterwards.
  *
  * @param durations per-iteration milliseconds, in iteration order
- * @returns `{ samples, meanMs, medianMs, p95Ms, p99Ms, minMs, maxMs }`
+ * Omit tails when nearest rank would simply repeat the maximum.
+ * @returns `{ samples, meanMs, medianMs, p95Ms?, p99Ms?, minMs, maxMs }`
  */
 export function summarize(durations) {
   if (durations.length === 0) {
     throw new Error("summarize: no samples");
   }
-  const sorted = Float64Array.from(durations).sort();
+  const sorted = Float64Array.from(durations);
+  if (!sorted.every((value) => Number.isFinite(value) && value >= 0))
+    throw new RangeError("summarize: expected finite nonnegative durations");
+  sorted.sort();
   return {
     samples: sorted.length,
     meanMs: mean(durations),
     medianMs: quantile(sorted, 0.5),
-    p95Ms: quantile(sorted, 0.95),
-    p99Ms: quantile(sorted, 0.99),
+    ...(sorted.length >= 20 ? { p95Ms: quantile(sorted, 0.95) } : {}),
+    ...(sorted.length >= 100 ? { p99Ms: quantile(sorted, 0.99) } : {}),
     minMs: sorted[0],
     maxMs: sorted[sorted.length - 1],
   };
@@ -255,10 +260,15 @@ export function summarize(durations) {
  */
 export function summaryFields(summary, unit, digits = 4) {
   return {
+    samples: summary.samples,
     [`meanMsPer${unit}`]: round(summary.meanMs, digits),
     [`medianMsPer${unit}`]: round(summary.medianMs, digits),
-    [`p95MsPer${unit}`]: round(summary.p95Ms, digits),
-    [`p99MsPer${unit}`]: round(summary.p99Ms, digits),
+    ...(summary.p95Ms === undefined
+      ? {}
+      : { [`p95MsPer${unit}`]: round(summary.p95Ms, digits) }),
+    ...(summary.p99Ms === undefined
+      ? {}
+      : { [`p99MsPer${unit}`]: round(summary.p99Ms, digits) }),
     [`minMsPer${unit}`]: round(summary.minMs, digits),
     [`maxMsPer${unit}`]: round(summary.maxMs, digits),
   };
@@ -325,6 +335,8 @@ export function measure(iteration, options) {
     iteration(index);
     measured[i] = performance.now() - began;
   }
+  if (process.env.FOURJS_BENCH_SAMPLES === "1")
+    sampleSeries.push(Array.from(measured));
   return { warmup, measured };
 }
 
@@ -416,8 +428,16 @@ export function summaryLines(summary, unit, digits = 4) {
   return [
     `  mean                    ${round(summary.meanMs, digits)} ms/${unit}`,
     `  median                  ${round(summary.medianMs, digits)} ms/${unit}`,
-    `  p95                     ${round(summary.p95Ms, digits)} ms/${unit}`,
-    `  p99                     ${round(summary.p99Ms, digits)} ms/${unit}`,
+    ...(summary.p95Ms === undefined
+      ? []
+      : [
+          `  p95                     ${round(summary.p95Ms, digits)} ms/${unit}`,
+        ]),
+    ...(summary.p99Ms === undefined
+      ? []
+      : [
+          `  p99                     ${round(summary.p99Ms, digits)} ms/${unit}`,
+        ]),
     `  min / max               ${round(summary.minMs, digits)} / ${round(summary.maxMs, digits)} ms/${unit}`,
   ];
 }

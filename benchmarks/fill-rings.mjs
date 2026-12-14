@@ -84,7 +84,7 @@ const MEASURED_ITERATIONS = 10;
 const MS_DIGITS = 3;
 
 /** A regular n-gon of circumradius 10, each vertex radius from `radius`. */
-function regularRing(n, radius = () => 10) {
+function regularRing(n, radius = (_index) => 10) {
   const path = new Path({ fillRule: "nonzero" });
   for (let i = 0; i < n; i += 1) {
     const angle = (2 * Math.PI * i) / n;
