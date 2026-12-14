@@ -4,6 +4,27 @@ Backend-independent renderer interface and render preparation. Part of [fourJS](
 
 Implements the MVP tier of §61–66 in [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.md); shipped across Phases 3, 3a, and 9. The logical scene never depends on a concrete backend — backends (`render-webgl`, …) implement the `Renderer` interface defined here.
 
+### Select visible nodes in a rectangle
+
+Register the backend's picking pipeline, then call `update` with the resolved scene and viewport. WebGL2 and WebGPU read an entire selection rectangle in one transfer. The rectangle starts at the viewport's lower-left corner and uses device texels. Positive integer extents must fit within the viewport.
+
+```ts
+import { Rectangle2 } from "@fourjs/math";
+
+const picker = renderer.createPickingService?.();
+if (picker?.pickRegion) {
+  picker.update(scene, viewport);
+  const { nodeIds, frame } = await picker.pickRegion({
+    viewport,
+    region: new Rectangle2(4, 6, 32, 18),
+  });
+  console.log(frame, nodeIds);
+}
+picker?.dispose();
+```
+
+Each visible node appears once, ordered by its first pixel scanning left to right from the bottom row up. Fully hidden nodes and clear pixels contribute no IDs. Results refer to the update that started the read, even if a later update changes the scene before the promise resolves. A point pick still reads just one texel using normalized device coordinates.
+
 ### Inverted-hull outlines
 
 Attach a silhouette with `new MeshOutline(mesh, new HullOutlineMaterial({ thickness: 0.025, color: [0, 0, 0] }))`. The source mesh supplies position, normal, deformation and group ranges. Register the native node-material pipeline before drawing. Back faces expand along projected normals in each viewport, and the depth buffer preserves the fill and nearer occluders. An array of outline materials selects an ink by geometry group. The source owns the outline child. Remove it to detach the effect and dispose caller-owned inks when finished.

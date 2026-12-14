@@ -1,6 +1,9 @@
-# RFC 0009 — `GpuReadbackSource`: subagent plan
+# ~~RFC 0009 — `GpuReadbackSource`: subagent plan~~
 
-**Status:** plan only, no implementation. Written 2026-09-10 against branch
+> **Archived 2026-12-14.** Display snapshots and lifecycle guards shipped. See [readback tests](../../packages/render/tests/gpu-readback.test.ts).
+> The original instructions below are historical.
+
+**Original scope.** Written 2026-09-10 against branch
 `claude/rfc-review-planning-s2clzd`. **Gated on the owner accepting RFC 0009**
 (`docs/rfcs/0009-gpu-readback-raster-source.md`, corrected 2026-09-10) — including its
 Q1 (new type rather than a documented recipe).

@@ -1,6 +1,9 @@
-# RFC 0004 residue — raster follow-ups: subagent plan
+# ~~RFC 0004 residue — raster follow-ups: subagent plan~~
 
-**Status:** plan only. Written 2026-09-10 against `claude/rfc-review-planning-s2clzd`.
+> **Archived 2026-12-14.** Sampler controls, resize, [raster sources](../../packages/render/tests/raster.test.ts) and [texture updates](../../packages/render/tests/texture-updates.test.ts) shipped.
+> The original instructions below are historical.
+
+**Original scope.** Written 2026-09-10 against `claude/rfc-review-planning-s2clzd`.
 Scope: the `TODO.md` row "RFC 0004 residue" as re-read in the RFC's _Post-acceptance
 corrections_. **Crew:** ≤ 4 haiku-class agents, disjoint files. Format per
 `docs/plans/IMPLEMENTATION_PLAN.md` §2.

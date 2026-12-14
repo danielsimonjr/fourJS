@@ -1,4 +1,7 @@
-# fourJS Implementation Plan — revision 2.1
+# ~~fourJS Implementation Plan — revision 2.1~~
+
+> **Archived 2026-12-14.** Phases 0–10 shipped. The [§120 audit](../AUDIT-120.md) tracks the limits of each capability.
+> The original instructions below are historical.
 
 Phase 0 deliverable per §103 of [`docs/SPECIFICATION.md`](../SPECIFICATION.md)
 (current revision: see the spec's amendments table). **Revision 2.1 (2026-07-29)** adds the "Phase −1" smoke-test corrections

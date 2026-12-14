@@ -4775,37 +4775,29 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
           state.face,
           renderItemFace(item, false, true),
         );
-        if (item.kind === "skinned-unlit" || item.kind === "skinned-lit") {
-          if (!item.paletteTexture && item.jointCount > MAX_SKINNING_JOINTS)
-            continue;
-          const skinnedShadow = this.#acquireSkinnedShadowProgram(gl, item);
-          if (skinnedShadow === null) {
-            continue;
-          }
-          const geometry = geometries.acquire(item.geometry);
-          if (geometry === null) {
-            continue;
-          }
-          if (activeSkin !== skinnedShadow) {
-            skinnedShadow.use();
-            activeSkin = skinnedShadow;
-            skinnedShadow.setViewProjection(tileMatrix);
-          }
-          skinnedShadow.setModel(item.worldMatrix);
-          skinnedShadow.setJointMatrices(item.jointMatrices);
-          gl.bindVertexArray(geometry.vertexArray);
-          drawGeometryRange(gl, geometry, item, statistics);
+        const skin =
+          item.kind === "skinned-unlit" || item.kind === "skinned-lit"
+            ? item
+            : null;
+        if (
+          skin &&
+          !skin.paletteTexture &&
+          skin.jointCount > MAX_SKINNING_JOINTS
+        )
           continue;
-        }
+        const skinnedShadow = skin
+          ? this.#acquireSkinnedShadowProgram(gl, skin)
+          : null;
+        if (skin && !skinnedShadow) continue;
         const geometry = geometries.acquire(item.geometry);
-        if (geometry === null) {
-          continue;
+        if (!geometry) continue;
+        const program = skinnedShadow ?? shadowProgram;
+        if (activeSkin !== skinnedShadow) {
+          program.use();
+          activeSkin = skinnedShadow;
+          skinnedShadow?.setViewProjection(tileMatrix);
         }
-        if (activeSkin !== null) {
-          shadowProgram.use();
-          activeSkin = null;
-        }
-        const mask = shadowProgram.cutout?.apply(
+        const mask = program.cutout?.apply(
           item,
           geometry,
           this.#textures,
@@ -4814,7 +4806,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         );
         if (mask === "skip") continue;
         if (mask === "mapped") sampledMask = true;
-        shadowProgram.setModel(item.worldMatrix);
+        if (
+          skin &&
+          skinnedShadow?.setJointMatrices(skin.jointMatrices) === false
+        )
+          continue;
+        program.setModel(item.worldMatrix);
         gl.bindVertexArray(geometry.vertexArray);
         drawGeometryRange(gl, geometry, item, statistics);
       }
