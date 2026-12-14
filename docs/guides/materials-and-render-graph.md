@@ -1,24 +1,11 @@
 # Materials and the render graph
 
-This guide covers the material family that ships today, how a scene becomes
-draw calls (render lists, §64–§66), and — honestly — how much of §57's
-unified material model and §63's render graph exists at the tip. Short
-version (rewritten 2026-08-29; the previous one predated every landing below
-and still called PBR, shadows and the render graph "staged"): the §57
-`Material` base is complete, five material classes ship — §59's
-metallic-roughness `StandardMaterial` and §60's graph-driven `NodeMaterial`
-(RFC 0001) included — the §63 render graph runs linear scene, custom and
-§70 effect passes, §68 lighting covers a directional light plus up to eight
-punctual lights with one §69 shadow tier, and two GPU backends (WebGL 2 and
-WebGPU) consume the same render list.
+Choose a material for the surface, then use a render graph to order scene
+and effect passes. WebGL 2 and WebGPU consume the same sorted render list.
 
 ## The shipped materials
 
-Five material classes (`four/materials`) over a §57-complete `Material` base,
-plus one instanced path for particles. This section said "two material
-classes" and omitted `LitMaterial` until 2026-08-05, and "three" until
-2026-08-29 — `StandardMaterial` (R-13, 2026-08-08) and `NodeMaterial`
-(RFC 0001, 2026-08-28) had landed:
+Here are two common uses of the §57 material family.
 
 ```ts
 import { SpriteMaterial, UnlitMaterial } from "fourJS/materials";
@@ -52,22 +39,20 @@ The family, member by member:
   frame regions live on the `Sprite` node itself (below).
 - **`LitMaterial`** — colour-only, mirroring `UnlitMaterial`, shaded by §68's
   directional light, `Scene.ambientLight`, and — since R-17 (2026-08-09) —
-  up to eight point and spot lights (`MAX_PUNCTUAL_LIGHTS`,
+  up to eight point, spot and rectangular lights (`MAX_PUNCTUAL_LIGHTS`,
   `packages/render/src/lights.ts`; this paragraph named only the one
   directional light until 2026-08-29). It needs geometry carrying the
   optional `normals` attribute — `boxGeometry` and `planeGeometry` generate
   per-face normals; 2D shapes stay unlit and position-only.
 - **`StandardMaterial`** — §59's metallic-roughness workflow (R-13,
   2026-08-08): `baseColor` (plus an optional `map`), `metalness`,
-  `roughness`, `emissive`. `normalMap` and `occlusionMap` are staged with
-  recorded reasons (no tangent attribute yet; one texture unit per draw), and
-  §59's physical extensions belong to a `PhysicalMaterial` that does not
-  exist — see `standard-material.ts`.
+  `roughness`, `emissive`. The same class accepts `normalMap`, `occlusionMap`,
+  clearcoat, transmission and iridescence. See the [material comparisons](../R187-MATERIALS.md)
+  for tested combinations and backend differences.
 - **`NodeMaterial`** — §60's shader-graph member (RFC 0001, 2026-08-28):
   shading is a serializable graph of closed operators, never a source string
   (§57's `ShaderMaterial` is **permanently unshipped** — spec revision 1.11).
-  Unlit at this tier; the [custom shaders guide](custom-shaders.md) is the
-  full story.
+  Use [shader light inputs](custom-shaders.md) for graph-defined lighting.
 
 The base itself carries §57's shared render state on every member —
 `opacity`, `transparent`, `blendMode` (`"normal"`, `"additive"`,
@@ -77,7 +62,7 @@ frame byte-for-byte.
 
 Particles use `ParticleRenderable` (see the
 [performance guide](performance-optimization.md)); geometry comes from
-`four/geometry`'s `boxGeometry`, `planeGeometry`, and `circleGeometry2D`.
+`fourJS/geometry`'s `boxGeometry`, `planeGeometry`, and `circleGeometry2D`.
 
 On WebGL 2, four of the backend's pipelines are **registration seams**
 (2026-09-11, the `registerSkinningPipeline()` shape): call
@@ -125,13 +110,31 @@ Facts of this tier worth knowing before you fight them:
   `material.markDirty()` after (the discipline `unlit-material.ts` records).
   This bullet claimed an in-place edit was "picked up next frame without
   touching `material.version`" until 2026-08-29.
-- **Atlases work through `sprite.frame`.** §55's `frame` sub-rectangle landed
-  as R-29 (2026-08-08): a texel-space region, validated against the texture
-  it indexes (§85), and changing it costs no geometry re-upload — which is
-  what sprite flip-book animation needs. Named atlas containers and sprite
-  animation clips are staged with reasons in `sprite.ts`. This bullet
-  described cutting each atlas cell into its own small `Texture` as "the
-  documented workaround" for an unlanded `frame` until 2026-08-29.
+- **Atlases work through `sprite.frame`.** §55's `frame` sub-rectangle
+  uses bottom-left texel coordinates. `SpriteAtlas` validates and freezes
+  named regions. `createSpriteClip` builds an ordinary step track on
+  `frame`, so seeking and playback use the same `AnimationMixer` as other
+  clips. Every key, including the last, lasts one frame interval.
+
+```ts
+import { SpriteAtlas } from "fourJS/assets";
+import { AnimationMixer, createSpriteClip } from "fourJS/animation";
+
+// Use the 6 × 12 texture and badge from the first example.
+const sheet = new SpriteAtlas(texture, {
+  idle: { x: 0, y: 0, width: 6, height: 6 },
+  blink: { x: 0, y: 6, width: 6, height: 6 },
+});
+badge.frame = sheet.get("idle");
+const blink = createSpriteClip("blink", sheet, ["idle", "blink", "idle"], 8);
+const mixer = new AnimationMixer(badge).play(blink);
+mixer.advance(1 / 8); // second frame
+```
+
+The sheet is metadata for one existing texture. `TextureAtlas` in
+`fourJS/render` separately packs eligible textures into pages for batching.
+[Atlas tests](../../packages/assets/tests/sprite-atlas.test.ts) ·
+[Clip playback and UV checks](../../packages/fourjs/tests/sprite-clip.test.ts)
 
 ## From scene to draw calls (§64–§66)
 
@@ -186,31 +189,32 @@ the _current_ pipeline and only re-binds a program when the kind changes —
 a per-run state-change saving on an already-ordered list, not a sort.
 
 Two GPU backends consume the list (this paragraph named only one until
-2026-08-29): the WebGL 2 backend (`WebglRenderer`, `four/render-webgl`) and
-the WebGPU backend (`WebgpuRenderer`, `four/render-webgpu`), both with
+2026-08-29): the WebGL 2 backend (`WebglRenderer`, `fourJS/render-webgl`) and
+the WebGPU backend (`WebgpuRenderer`, `fourJS/render-webgpu`), both with
 cached GPU resources keyed by object identity and version; a particle item
 becomes exactly one instanced draw whatever its count.
 
 `Renderer` (§61) is the backend-independent interface; `NullRenderer` is the
 headless implementation the determinism suites use. A backend registers
 itself into `@fourjs/render`'s §62 registry only when the application calls
-its `register*Renderer()` — `four/application` itself imports no backend at
+its `register*Renderer()` — `fourJS/application` itself imports no backend at
 runtime, which is what keeps headless bundles free of GL (R-2/A-8).
 
-## Honest state of the rest
+## Which features to use
 
-| §       | feature                            | state                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| ------- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| §57–§59 | unified material model, PBR        | **§57 base complete** (seven members; `stencil` joined 2026-08-11, R-7) under five shipped classes, §59's metallic-roughness `StandardMaterial` among them (R-13; `normalMap`/`occlusionMap` staged). `PhysicalMaterial` and §59's physical extensions are not implemented; `ShaderMaterial` is permanently unshipped (rev 1.11). This row said "not implemented" beyond three classes until 2026-08-29                                                                                                                                                                                                                                                                                                                    |
-| §60     | shader & node-material system      | **shipped** (RFC 0001, 2026-08-28): the `ShaderGraph` IR + `analyzeShaderGraph`, `NodeMaterialBuilder`, and `NodeMaterial`; the GLSL emitter registers via `registerNodeMaterialPipeline()` and the WGSL emitter via `registerWebgpuNodeMaterialPipeline()` (WP-R1.9, 2026-08-29). Unlit at this tier (sequenced R-14 → R-17 → R-13) — see [custom shaders](custom-shaders.md). This row said "not implemented" until 2026-08-29                                                                                                                                                                                                                                                                                           |
-| §62     | backends                           | WebGL 2 shipped; **`render-webgpu` shipped — the R-1 plan is complete** (WP-R1.1–R1.9, 2026-08-21…29), behind `registerWebgpuRenderer()`, with two honest absences (RFC 0003's skinned pipelines, §71 picking); `render-canvas` and `render-svg` remain reserved stubs. This row called `render-webgpu` "scaffold-only" until 2026-08-29 — stale since WP-R1.1 landed 2026-08-21                                                                                                                                                                                                                                                                                                                                           |
-| §63     | render graph                       | **shipped at the linear-pass tier 2026-08-07** (`RenderGraph` in `@fourjs/render`: named passes over R-4's target seam, declared `inputs` + discovered sampled-target validation, enable/disable, per-pass viewports, textual `describe()`). Transient targets, resource lifetimes, and barriers are staged with dated reasons in the module header. This row said "not implemented; the fixed pipeline is list → sort → draw" until 2026-08-07; the fixed pipeline is still what one pass runs                                                                                                                                                                                                                            |
-| §65     | batching                           | particles are instanced (one draw per system); **sprite and compatible-shape batching shipped opt-in** (R-9, 2026-08-09): `renderer.batching = createGlBatching()` (or `createWgpuBatching()`, WP-R1.3) merges consecutive draws sharing a pipeline (`unlit`/`sprite`) and a material instance into one draw — without the opt-in it stays one draw call per sprite. Instanced meshes for the shaded pipelines are staged (`batch.ts`). This row said "nothing else is batched" until 2026-08-29                                                                                                                                                                                                                           |
-| §68–§70 | lighting, shadows, post-processing | lighting: directional + ambient (2026-08-04) **plus up to eight punctual point/spot lights** (R-17, 2026-08-09) **plus one hemisphere** (2026-09-10; area/IBL/layers staged, `lights.ts`). Shadows (§69): **one tier shipped** — the directional light's depth-only shadow map with 3×3 PCF, on both GPU backends (R-18, 2026-08-09; on WebGL 2 behind `registerShadowPipeline()` since 2026-09-11). Post-processing (§70): **shipped as `RenderGraph` effect passes** — copy, colour grade, the §60a sRGB output transform (R-6/R-15; on WebGL 2 behind `registerEffectPipeline()` since 2026-09-11), and §60 graph effects (RFC 0001). This row said shadows and post-processing were "not implemented" until 2026-08-29 |
-
-When the staged remainders land they are required to slot beneath the same
-`Renderer` interface and render-list contract, so scene code written against
-today's tier does not change.
+- **Backends (§62)**. WebGL 2 and WebGPU provide skinning and GPU picking.
+  [Canvas and SVG](custom-renderer-backends.md) register separately for 2D scenes.
+- **Render graph (§63)**. Passes execute in insertion order. Declare earlier
+  producers in `inputs` so the graph can validate reads and calculate transient
+  target lifetimes. Set `persistent: true` for transient results sampled
+  outside declared inputs. `usageTransitions()` lists attachment and texture use.
+  [Graph implementation](../../packages/render/src/render-graph.ts)
+- **Batching (§65)**. Use `createGlBatching()` or `createWgpuBatching()`
+  to merge compatible consecutive draws. Particle systems use instancing.
+- **Lighting and effects (§68–70)**. Layer masks, environment lighting,
+  rectangular emitters and clustered lighting complement the forward light
+  slots. Use shadow maps for occlusion and effect passes for color grading
+  and output conversion. [Lighting and shadow coverage](../AUDIT-120.md)
 
 ## Practical guidance
 

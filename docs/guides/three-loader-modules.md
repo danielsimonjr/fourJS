@@ -32,6 +32,14 @@ Cache, FileLoader, Loader, LoadingManager and LoaderUtils map to native resource
 
 Set `AssetManagerOptions.requestOptions(resolvedURL)` to return fetch headers, credentials, priority and HTTP cache mode for a managed load or raw stream. The callback sees the final URL after rewriting, so credentials can be scoped to a service. A decoded cache hit bypasses transport even with `cache: "no-store"`. This hook covers requests issued by the manager. Loaders issuing child requests through their own fetch implementation configure that transport separately. [FileLoader request comparison](../../packages/assets/tests/loading-request-options.test.mjs)
 
+### Core scope and combined checks
+
+The table maps 19 modules. Public behavior includes the loader classes, URI helpers, manager and cache. The loader base and compressed/data texture classes also provide extension points. fourJS composes decoders with an asset manager. The r187 queue implementation, cache keys and prototype hooks stay internal to their respective engines.
+
+- [Image and file loaders](../../packages/assets/tests/loaders.test.ts), [decoded textures](../../packages/assets/tests/texture.test.ts), [cube faces](../../packages/fourjs/tests/cube-texture-loader.test.mjs) and [audio](../../packages/fourjs/tests/audio-loader.test.ts) use the application's transport and decoder capabilities. A compressed container still needs a decoder for its format.
+- [Geometry](../../packages/geometry/tests/three-geometry-json.test.ts), [materials](../../packages/fourjs/tests/three-material.test.ts), [texture JSON](../../packages/fourjs/tests/three-texture.test.ts) and [animation](../../packages/animation/tests/three-clip.test.ts) cover individual records. The three node loaders share [bounded graph import](../../packages/fourjs/tests/three-shader-node.test.mjs). Unsupported operators and malformed graphs fail before material creation.
+- The [managed Object JSON comparison](../../packages/fourjs/tests/three-managed-object.test.mjs) selects a specific handler before a generic JSON handler, resolves a CDN URL against r187 and cancels one of two joined loads. The surviving request records one logical progress event. After serialization, r187 reloads the same indexed triangle, material color, roughness and animation. Both mixers sample the authored Y position at three times.
+
 ### Loading lifecycle and URL routing
 
 The native registry selects the first loader whose URL pattern matches. Repeated global patterns restart at zero. Removal uses the original pattern object and removes its first registration. Pass the returned loader to `AssetManager.load` and retain it for `release`. The comparison exercises overlapping rules, repeated lookups, duplicate registration and unmatched URLs against r187. [URL handler comparisons](../../packages/assets/tests/loading-manager-handlers.test.mjs)

@@ -21,11 +21,15 @@ Implements the MVP tier of §73–75 in [`docs/SPECIFICATION.md`](../../docs/SPE
 - **`WidgetSkin`** — five optional hooks: `onAttach`, `onLayout`, `onStateChange` (any §75 flag, checkedness included), `onContentChange` (a value, an `indeterminate` flag, an image source — content with no layout or state transition), `onDetach`.
 - **`UI_STAGED`** — the frozen, dated list of everything §73–75 names that is _not_ implemented; read it before assuming a control exists.
 
-## Staged / not yet implemented (see `UI_STAGED` for reasons)
+## Editing, scrolling and embedded views (§73)
 
-- §73 controls that are genuinely blocked: text input (§56 selection/caret), scroll view and virtual list (§74 overflow + §67 clipping), embedded 3D viewport (§48 nested surface), menu and tooltip (a per-frame update hook no widget has — a hover delay needs §9 time, which the §10 loop owns), and list (a selection model plus the same overflow). Ten of the sixteen ship as of 2026-08-29 (RFC 0004, when the canvas view landed — its old blocker note, "immediate-mode drawing this package may not import", was wrong: the widget never draws, the skin does).
-- §74 grid and constraint layout; percentage sizing, overflow, RTL.
-- §75 reduced motion is accepted by the DOM mirror; menu and tooltip (the widgets that will animate) still wait on a per-frame update hook. Keyboard navigation and activation **shipped** 2026-08-07 (gap A-13); the hidden DOM mirror, screen-reader updates, high-contrast hook, and scalable text **shipped** 2026-09-06 (A-13 remainder).
+- `TextInput` handles a single line, grapheme-safe caret movement and selection. Use `select(anchor, caret)` for UTF-16 offsets and `insert(text)` for committed IME or clipboard text. The skin draws the selection and caret.
+- `ScrollView` stacks child widgets and clamps `scrollBy(delta)` against measured overflow. Feed wheel or drag distances in logical pixels. The skin clips the content to the viewport and the host restricts picking to that box.
+- `List` takes an item array. `VirtualList` takes a count and `itemAt` lookup. Both expose fixed-height `rows()` for the skin, with indices and logical top offsets. Connect row clicks to `choose(index)`. Arrow keys, Home, End and Enter work on the focused list.
+- `Menu` adds popup focus and Escape dismissal. `Tooltip` watches its target's focus and hover as the application calls `advance(seconds)` from its display loop.
+- `EmbeddedViewport` takes a scene and camera. After layout the skin draws that scene using `viewport()` into a private target and displays it like a canvas view. The application owns the target, camera projection, scene and disposal.
+
+The host supplies callbacks, surfaces and data sources for these widgets. Recreate them when loading an application. Grid and constraint layout, percentage sizing and RTL remain staged in `UI_STAGED`.
 
 Unit tests are colocated in `tests/` per §92.
 

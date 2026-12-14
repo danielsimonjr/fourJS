@@ -320,7 +320,7 @@ Content-Security-Policy:
 
 Widen `connect-src` to the origins `AssetManager` fetches from, and `img-src`
 to wherever textures come from. `worker-src 'self' blob:` is there for §88's
-staged worker modes; drop it until you use one.
+[worker modes](workers-and-cross-origin-isolation.md). Allow only the script origins your deployment needs.
 
 **This section is tested, not merely asserted.**
 `tests/integration/security-csp.test.ts` greps every `packages/*/src` file and
