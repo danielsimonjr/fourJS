@@ -27,9 +27,7 @@
  *   Exactly one illuminates a frame: the first visible, enabled hemisphere
  *   in scene-graph order, the same first-match rule the directional light
  *   uses. It is not a lamp — there is no Lambert `n·L` and it does not
- *   cast. A rectangular area light still needs the linearly-transformed-
- *   cosine machinery §68's "where supported" already hedges on, and stays
- *   absent rather than accepted-and-ignored;
+ *   cast. For a one-sided rectangular emitter use {@link RectAreaLight}.
  * - **shadows** (`castShadow` in §68's own example) ship at §69's
  *   shadow-map tier (R-18, 2026-08-09): {@link DirectionalLight.castShadow} and
  *   {@link DirectionalLightShadow}, which since W6.3 (2026-11-04) can be
@@ -37,7 +35,7 @@
  *   {@link PunctualLight.castShadow} / {@link PunctualLightShadow} for a point
  *   light (six cube faces) and a spot light (one perspective map), all packed
  *   into one **shadow atlas** per frame. See {@link DirectionalLightShadow} for
- *   the staged remainder (transparent masks, contact shadows);
+ *   cutout coverage and the separate screen-space contact extension;
  * - §68's **CSS color strings** denote sRGB values (§60a). A light option
  *   now accepts either a linear {@link ColorRGB} tuple or a CSS string
  *   (`#rgb`/`#rrggbb`, `rgb()`/`rgba()`); a string is parsed and decoded to
@@ -172,10 +170,7 @@ export type { ColorRGB } from "@fourjs/math";
  * *toward the light* casters are collected beyond a slice's sphere. The
  * default `cascades = 1` is byte-for-byte the pre-W6.3 single volume.
  *
- * ## Staged, with the date (2026-08-09, R-18; revised W6.3)
- *
- * §69 lists ten features. Named here rather than sketched, because each is
- * public shape:
+ * ## Caster coverage and contact shadows (§69)
  *
  * - **transparent shadow masks** — the caster pass writes coverage, not
  *   geometry alone: r187's `WebGLShadowMap` copies `material.alphaTest` onto
@@ -184,8 +179,8 @@ export type { ColorRGB } from "@fourjs/math";
  *   Both backends use the render item's `shadowCutout` snapshot for
  *   standard, lit, unlit and masked sprite casters. GPU-skinned lit and
  *   unlit meshes sample their mask on the deformed silhouette, including
- *   texture palettes. Contact shadows — a screen-space effect, and
- *   so §70's business rather than this record's — remain staged.
+ *   texture palettes. For short screen-space contact shadows on a depth
+ *   image, use the separate `contactShadowPass` in `@fourjs/render`.
  */
 export class DirectionalLightShadow {
   #mapSize: number;
