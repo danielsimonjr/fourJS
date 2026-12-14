@@ -1564,17 +1564,27 @@ export class AssetManager<TSignal = never> implements Disposable {
     options?: AssetLoadOptions,
   ): Promise<T>;
 
-  /** Load all named URLs together. Release the result once with releaseRecord. */
+  /**
+   * Load named URLs with an optional shared cancellation signal. An abort
+   * releases this batch's acquisitions, including aliases, without disturbing
+   * independent waiters. Release a successful result once with releaseRecord.
+   */
   load<K extends string>(
     urls: Readonly<Record<K, string>>,
+    options?: Pick<AssetLoadOptions, "signal">,
   ): Promise<Readonly<Record<K, unknown>>>;
   load<T>(
     url: string | Readonly<Record<string, string>>,
-    loader?: AssetLoader<T>,
+    loader?: AssetLoader<T> | Pick<AssetLoadOptions, "signal">,
     options?: AssetLoadOptions,
   ): Promise<T | Readonly<Record<string, unknown>>> {
-    if (typeof url !== "string") return this.#loadRecord(url);
-    if (!loader) throw new TypeError("Loading a single URL requires a loader.");
+    if (typeof url !== "string")
+      return this.#loadRecord(
+        url,
+        loader && "signal" in loader ? loader.signal : undefined,
+      );
+    if (!loader || !("load" in loader))
+      throw new TypeError("Loading a single URL requires a loader.");
     if (this.#disposed) {
       throw new FourError(
         "INVALID_APPLICATION_STATE",
@@ -1982,12 +1992,14 @@ export class AssetManager<TSignal = never> implements Disposable {
 
   async #loadRecord(
     urls: Readonly<Record<string, string>>,
+    signal?: AbortSignalLike,
   ): Promise<Readonly<Record<string, unknown>>> {
     if (this.#disposed || !this.#loaders)
       throw new FourError(
         "INVALID_APPLICATION_STATE",
         "Named loads require a live AssetManager with a loader registry.",
       );
+    if (signal?.aborted) throw abortFailure("record", "record");
     const registry = this.#loaders;
     // Resolve the entire plan before starting I/O. Never derive an import from a URL.
     const plan = Object.entries(urls).map(([name, url]) => {
@@ -2004,7 +2016,9 @@ export class AssetManager<TSignal = never> implements Disposable {
       return { name, url, loader };
     });
     const results = await Promise.allSettled(
-      plan.map(async ({ url, loader }) => this.load(url, loader)),
+      plan.map(async ({ url, loader }) =>
+        this.load(url, loader, signal ? { signal } : undefined),
+      ),
     );
     const refs: Disposable[] = [];
     const values: [string, unknown][] = [];
@@ -2021,9 +2035,11 @@ export class AssetManager<TSignal = never> implements Disposable {
       }
     }
     const failure = results.find((result) => result.status === "rejected");
-    if (failure || this.#disposed) {
+    // Even cache hits may have fulfilled before an abort in the same turn.
+    if (failure || this.#disposed || signal?.aborted) {
       disposeAll(refs);
       if (failure) throw failure.reason;
+      if (signal?.aborted) throw abortFailure("record", "record");
       throw new FourError(
         "INVALID_APPLICATION_STATE",
         "Manager disposed during named load.",
