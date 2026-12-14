@@ -11,6 +11,8 @@ export default defineConfig({
   // does not configure it. See docs/guides/performance-optimization.md.
   define: { __FOUR_DEV__: "false" },
   build: {
+    // One static entry with no split chunks or modulepreload links.
+    modulePreload: { polyfill: false },
     outDir: "dist",
   },
 });

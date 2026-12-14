@@ -78,7 +78,7 @@
  * a colour and those margins change with it.
  */
 
-import { AnimationSystem, animate } from "fourJS/animation";
+import { animate } from "fourJS/animation";
 import { Application } from "fourJS/application";
 import {
   capsuleGeometry,
@@ -88,7 +88,11 @@ import {
 } from "fourJS/geometry";
 import { LitMaterial } from "fourJS/materials";
 import { Vector3 } from "fourJS/math";
-import { MotionComponent, MotionSystem } from "fourJS/motion";
+import {
+  MotionComponent,
+  MotionSystem,
+  PRIORITY_ANIMATION_TARGETS,
+} from "fourJS/motion";
 import { Renderable } from "fourJS/render";
 import { WebglRenderer } from "fourJS/render-webgl";
 import {
@@ -126,9 +130,6 @@ const HEIGHT = 600;
 /** Full **vertical** field of view, in radians (§7a) — 45°. */
 const FIELD_OF_VIEW = Math.PI / 4;
 
-/** Where the camera stands, in world units. */
-const CAMERA_POSITION = new Vector3(0, 1.35, 6.4);
-
 /**
  * What the camera aims at, in **world** space — the middle of the arrangement,
  * a little above the ground plane at `y = −1.3`.
@@ -157,7 +158,7 @@ const camera = new PerspectiveCamera({
   near: 0.1,
   far: 100,
 });
-camera.transform.position.copy(CAMERA_POSITION);
+camera.transform.position.set(0, 1.35, 6.4);
 // Aim the camera's −Z axis at the scene (§44/§47's orientation helper). The
 // target is world-space whatever the camera is parented to, and world +Y is the
 // default `up`, which is right for everything but a straight-down shot.
@@ -190,9 +191,7 @@ renderer.resize(WIDTH, HEIGHT, window.devicePixelRatio);
  */
 const AMBIENT_LIGHT: readonly [number, number, number] = [0.16, 0.17, 0.21];
 
-app.scene.ambientLight[0] = AMBIENT_LIGHT[0];
-app.scene.ambientLight[1] = AMBIENT_LIGHT[1];
-app.scene.ambientLight[2] = AMBIENT_LIGHT[2];
+Object.assign(app.scene.ambientLight, AMBIENT_LIGHT);
 
 /**
  * Where the sun stands, in world units — 10 units from the origin, up, to the
@@ -233,7 +232,6 @@ const sun = new DirectionalLight({
   // brighter than its own colour.
   intensity: 1.25,
 });
-sun.name = "sun";
 sun.transform.position.copy(SUN_POSITION);
 // A light is aimed exactly as a camera is: one call, a world-space target. The
 // position itself does not reach the shader — a directional light contributes a
@@ -252,7 +250,6 @@ const ground = new Renderable(
   // Fully lit it is (48, 50, 51); it never reaches a mesh's margins.
   new LitMaterial({ color: [0.17, 0.175, 0.19, 1] }),
 );
-ground.name = "ground";
 ground.transform.position.set(0, -1.3, 0);
 ground.transform.rotation.setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2);
 
@@ -280,11 +277,9 @@ const sphereGeometryShared = sphereGeometry({
 const sphereMaterial = new LitMaterial({ color: [0.52, 0.44, 0.95, 1] });
 
 const nearSphere = new Renderable(sphereGeometryShared, sphereMaterial);
-nearSphere.name = "near-sphere";
 nearSphere.transform.position.set(-1.55, -0.3, 1.4);
 
 const farSphere = new Renderable(sphereGeometryShared, sphereMaterial);
-farSphere.name = "far-sphere";
 farSphere.transform.position.set(1.9, 0.15, -3.8);
 
 // (2) The torus — derived motion (§11, §38). A `MotionComponent` holds an
@@ -306,7 +301,6 @@ const torus = new Renderable(
   // otherwise would make the classifier a lie.
   new LitMaterial({ color: [0.98, 0.42, 0.14, 1] }),
 );
-torus.name = "torus";
 torus.transform.position.set(-0.15, 0.7, -0.8);
 // §42: exactly one system may write a node's transform, and it must say so.
 torus.transformAuthority = "kinematic";
@@ -335,7 +329,6 @@ const capsule = new Renderable(
   // satisfy all three.
   new LitMaterial({ color: [0.24, 0.85, 0.42, 1] }),
 );
-capsule.name = "capsule";
 capsule.transform.position.set(3.3, CAPSULE_LOW_Y, -3);
 // §42: the tween below writes as `"animation"`, and the two have to agree or
 // the write is refused and warns.
@@ -348,9 +341,7 @@ app.scene.add(camera, sun, ground, nearSphere, farSphere, torus, capsule);
 // Registration order does not matter — the registry runs them by priority, and
 // animation (300) runs before motion (400) whatever order they arrive in.
 const motionSystem = new MotionSystem();
-const animationSystem = new AnimationSystem();
 app.systems.register(motionSystem);
-app.systems.register(animationSystem);
 
 motionSystem.track(torus);
 
@@ -358,14 +349,25 @@ motionSystem.track(torus);
 // node as the target is also what lets the tween find the §42 authority that
 // gates it. Seconds everywhere (§7a); `yoyo` walks the same eased curve back
 // rather than snapping to the start.
-animationSystem.track(
-  animate(capsule)
-    .to({ "transform.position": new Vector3(3.3, CAPSULE_HIGH_Y, -3) }, 1.4)
-    .ease("sine-in-out")
-    .yoyo()
-    .repeat(Infinity)
-    .play(),
-);
+const bob = animate(capsule)
+  .to({ "transform.position": new Vector3(3.3, CAPSULE_HIGH_Y, -3) }, 1.4)
+  .ease("sine-in-out")
+  .yoyo()
+  .repeat(Infinity);
+// One persistent player can advance directly at the animation priority.
+// Use AnimationSystem when a scene tracks a changing set of players.
+app.systems.register({
+  priority: PRIORITY_ANIMATION_TARGETS,
+  initialize() {
+    bob.play();
+  },
+  fixedUpdate({ time }) {
+    bob.advance(time.fixedDeltaTime);
+  },
+  dispose() {
+    bob.stop();
+  },
+});
 
 // Interpolate the movers between simulation states when drawing (§43). The
 // ground, the two spheres and the camera never move, so they are left untracked
@@ -378,14 +380,11 @@ app.poses.track(capsule);
 const data = status.dataset;
 
 // These properties stay fixed for the lifetime of this scene.
-data["camera"] = "perspective";
 // Radians (§7a). The gate compares this against the value it computes the
 // expected projection from, so a changed field of view fails loudly rather
 // than silently moving every threshold.
 data["fov"] = camera.fieldOfView.toFixed(4);
 data["aspect"] = camera.aspect.toFixed(4);
-data["lights"] = "1";
-data["meshes"] = "5";
 
 /** Frames rendered since the loop started; mirrored onto `#status`. */
 let frameCount = 0;
@@ -398,16 +397,11 @@ let frameCount = 0;
  * Called from `update`, once per host frame, after every fixed step of that
  * frame has run: these are quantities a *frame* observes.
  */
-function publish(simulationTime: number): void {
+app.on("update", ({ simulationTime }) => {
   data["state"] = "running";
-  data["frames"] = String(frameCount);
+  data["frames"] = String(++frameCount);
   data["sim"] = simulationTime.toFixed(2);
-  status.textContent = `${data["sim"]} s · ${String(frameCount)} frames`;
-}
-
-app.on("update", (time) => {
-  frameCount += 1;
-  publish(time.simulationTime);
+  status.textContent = `${data["sim"]} s · ${data["frames"]} frames`;
 });
 
 // --- the frame loop ---------------------------------------------------------

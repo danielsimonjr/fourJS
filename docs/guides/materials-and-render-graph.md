@@ -212,18 +212,17 @@ batches. For a rigid hierarchy whose group priorities stay fixed, call
 with the same effective priority. To change those priorities, dispose the
 optimizer’s batches, edit the groups and batch the scene again.
 
-§66's other two keys ship as separate, opt-in verbs, for the recorded reason
-that both permute co-planar draws a 2D scene depends on
-(`render-list.ts`): key 3 (pipeline/material grouping) is
-`groupRenderListByPipeline`, and key 4 (depth) is `sortRenderListByDepth` on
-the per-view derived list (`view-list.ts`, R-8, 2026-08-09 — which is also
-where frustum culling landed). This paragraph claimed a default sort "by
-render layer, then kind (opaque unlit first, then blended sprites, then
-particles), then material" until 2026-08-05; no such comparator has ever
-existed, and until 2026-08-29 the correction overshot by claiming the sort
-was `renderLayer`/`renderOrder` "and nothing else". The backend does track
-the _current_ pipeline and only re-binds a program when the kind changes —
-a per-run state-change saving on an already-ordered list, not a sort.
+Depth overrides and materials with depth testing disabled keep their authored
+positions, splitting the perspective view list into independently sorted runs.
+A run with distinct projected float32 depths applies §66's pipeline and
+material grouping, then view depth, then explicit order within each layer,
+depth mode, transparency pass and group. Opaque draws go near to far,
+transparent draws far to near within a material. Use separate render layers
+when ordering coplanar overlays above a 3D world. Flat lists and orthographic
+views keep painter order by default, so a stroke can cover its fill.
+`groupRenderListByPipeline` and `sortRenderListByDepth` request grouping or
+full sorting explicitly. A view sort measures each item's origin. Large
+intersecting surfaces can cross even when their origins are far apart.
 
 Two GPU backends consume the list (this paragraph named only one until
 2026-08-29): the WebGL 2 backend (`WebglRenderer`, `fourJS/render-webgl`) and
