@@ -26,3 +26,23 @@ it.each([
     }
   },
 );
+
+it("preserves authored coefficients when the source fog changes after cloning", () => {
+  const linear = new Fog("#3167a4", 2.75, 93),
+    reference = new ThreeFog("#3167a4", 2.75, 93);
+  const copy = linear.clone(),
+    expected = reference.clone();
+  linear.near = reference.near = 4;
+  linear.far = reference.far = 70;
+  expect(linear.toJSON()).toEqual(reference.toJSON());
+  expect(copy.toJSON()).toEqual(expected.toJSON());
+  expect([copy.near, copy.far]).toEqual([2.75, 93]);
+  const haze = new FogExp2(0x8e91a8, 0.055),
+    exp = new ThreeExp(0x8e91a8, 0.055);
+  const layer = haze.clone(),
+    snapshot = exp.clone();
+  haze.density = exp.density = 0;
+  expect(haze.toJSON()).toEqual(exp.toJSON());
+  expect(layer.toJSON()).toEqual(snapshot.toJSON());
+  expect(layer.density).toBe(0.055);
+});

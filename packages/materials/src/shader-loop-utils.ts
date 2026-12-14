@@ -137,7 +137,7 @@ const NO_PHASE = ["none", "none", "none"] as const;
  * {@link ShaderEventNode.updateType} with `@fourjs/render`'s
  * `scheduleShaderUpdate` to run the callback at that boundary. Pipeline types
  * (`beforeRenderPipeline`, `afterRenderPipeline`) leave those phases `none`;
- * r187 registers them in `setup()`, which this class does not implement.
+ * {@link ShaderEventNode.setup} registers them on the pipeline context.
  */
 export class ShaderEventNode {
   readonly eventType: string;
@@ -157,6 +157,28 @@ export class ShaderEventNode {
     this.updateType = update;
     this.updateBeforeType = before;
     this.updateAfterType = after;
+  }
+
+  /** Pipeline events must register again when the pipeline is rebuilt. */
+  isCacheable(): boolean {
+    return false;
+  }
+
+  /**
+   * Register a pipeline hook during setup. The host owns both callback lists
+   * and invokes them around execution. Ordinary update events leave them alone.
+   */
+  setup(builder: {
+    context: {
+      onBeforePipelineCallbacks?: ((frame: unknown) => void)[];
+      onAfterPipelineCallbacks?: ((frame: unknown) => void)[];
+    };
+  }): null {
+    if (this.eventType === "beforeRenderPipeline")
+      builder.context.onBeforePipelineCallbacks?.push(this.callback);
+    else if (this.eventType === "afterRenderPipeline")
+      builder.context.onAfterPipelineCallbacks?.push(this.callback);
+    return null;
   }
 
   /** r187 `EventNode.update(frame)`. */

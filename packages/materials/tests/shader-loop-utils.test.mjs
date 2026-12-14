@@ -17,6 +17,7 @@ import {
   vec3,
 } from "three/tsl";
 import { DataTexture } from "three";
+import { EventNode as WebgpuEventNode } from "three/webgpu";
 import { ShaderGraphBuilder } from "../src/index.js";
 import { ShaderFunction } from "../src/shader-function.js";
 import {
@@ -77,14 +78,14 @@ it("matches r187 EventNode update phases for every event type", () => {
     expect(native.updateBeforeType, type).toBe(reference.updateBeforeType);
     expect(native.updateAfterType, type).toBe(reference.updateAfterType);
     expect(native.eventType).toBe(reference.eventType);
-    // Pipeline events stay on r187 `setup()`, which fourJS does not implement.
+    // Pipeline events register at setup without acquiring an update phase.
     if (type === "beforeRenderPipeline" || type === "afterRenderPipeline") {
       expect([
         native.updateType,
         native.updateBeforeType,
         native.updateAfterType,
       ]).toEqual(["none", "none", "none"]);
-      expect(typeof native.setup).toBe("undefined");
+      expect(typeof native.setup).toBe("function");
       expect(typeof reference.setup).toBe("function");
     }
     for (const hook of ["update", "updateBefore", "updateAfter"]) {
@@ -95,6 +96,52 @@ it("matches r187 EventNode update phases for every event type", () => {
   expect(frames).toHaveLength(types.length * 6);
   expect(frames.slice(0, 6)).toEqual([1, 1, 1, 1, 1, 1]);
   expect(() => new ShaderEventNode("frame", null)).toThrow(TypeError);
+});
+
+it("registers the same ordered callbacks as r187 when a pipeline is rebuilt", () => {
+  expect(WebgpuEventNode).toBe(EventNode);
+  const context = () => ({
+    onBeforePipelineCallbacks: [],
+    onAfterPipelineCallbacks: [],
+  });
+  const native = context(),
+    reference = context(),
+    log = [];
+  for (const [index, type] of [
+    "afterRenderPipeline",
+    "frame",
+    "beforeRenderPipeline",
+    "beforeRenderPipeline",
+    "unknown",
+  ].entries()) {
+    const callback = (frame) => log.push([index, frame]);
+    const original = new WebgpuEventNode(type, callback);
+    const own = new ShaderEventNode(type, callback);
+    expect(own.isCacheable()).toBe(original.isCacheable());
+    for (const pair of [
+      [{}, {}],
+      [native, reference],
+      [native, reference],
+    ]) {
+      const result = original.setup({
+        context: pair[1],
+        getNodeProperties: () => ({}),
+      });
+      expect(own.setup({ context: pair[0] })).toBe(result);
+      expect(pair[0]).toEqual(pair[1]);
+    }
+  }
+  expect(log).toEqual([]);
+  for (const callback of native.onBeforePipelineCallbacks) callback("before");
+  for (const callback of native.onAfterPipelineCallbacks) callback("after");
+  expect(log).toEqual([
+    [2, "before"],
+    [2, "before"],
+    [3, "before"],
+    [3, "before"],
+    [0, "after"],
+    [0, "after"],
+  ]);
 });
 
 it("matches DebugNode and SampleNode passthrough on the same inputs", () => {

@@ -38,3 +38,27 @@ it("rejects nonfinite angles before constructing the circle", () => {
     RangeError,
   );
 });
+
+it("recreates an open sector from authored parameters and copies its independent buffers", () => {
+  const params = {
+    radius: 4,
+    segments: 8,
+    thetaStart: 0.4,
+    thetaLength: -Math.PI,
+  };
+  const original = CircleGeometry.fromJSON(params);
+  const reference = new CircleGeometry();
+  reference.copy(original);
+  const native = circleSectorGeometry2D(params);
+  const copy = native.clone();
+  original.attributes.position.array.fill(0);
+  native.positions.fill(0);
+  expect(copy.positions).toEqual(reference.attributes.position.array);
+  expect(copy.uvs).toEqual(reference.attributes.uv.array);
+  expect(copy.positions[3]).toBeCloseTo(
+    params.radius * Math.cos(params.thetaStart),
+    6,
+  );
+  for (const geometry of [original, reference, native, copy])
+    geometry.dispose();
+});
