@@ -13,19 +13,19 @@ Run `node tools/check-parity-score.mjs --verify` after a frozen install. The sco
 
 ## Implementation follow-ups
 
-- [ ] Complete named-layer pointer filtering and check debug and editor draw order (§46). Physics and effect inclusion already have [integration](tests/integration/scene-layers.test.ts) and [effect](packages/render/tests/effect-pass-layers.test.ts) coverage.
-- [ ] Add vertical alignment and word spacing to [text layout](packages/text/src/text-layout.ts) (§56). Bidi, font fallback, rich spans and path layout landed in [#1411](https://github.com/danielsimonjr/fourJS/issues/1411).
-- [ ] Preserve conic paint parameters and antialias fringe widths in [scene documents](packages/fourjs/src/scene-serializers.ts) (§58, §79).
+- [x] Complete named-layer pointer filtering and check debug and editor draw order (§46). Physics and effect inclusion already have [integration](tests/integration/scene-layers.test.ts) and [effect](packages/render/tests/effect-pass-layers.test.ts) coverage. [#1580](https://github.com/danielsimonjr/fourJS/pull/1580)
+- [x] Add vertical alignment and word spacing to [text layout](packages/text/src/text-layout.ts) (§56). Bidi, font fallback, rich spans and path layout landed in [#1411](https://github.com/danielsimonjr/fourJS/issues/1411). [#1581](https://github.com/danielsimonjr/fourJS/pull/1581)
+- [x] Preserve conic paint parameters and antialias fringe widths in [scene documents](packages/fourjs/src/scene-serializers.ts) (§58, §79). [#1583](https://github.com/danielsimonjr/fourJS/pull/1583)
 - [ ] Extend [cutout shadow coverage](https://github.com/danielsimonjr/fourJS/issues/1387) to lit, sprite and skinned casters on WebGL2 and WebGPU.
-- [ ] Use texture palettes for shadow and ID passes when a rig exceeds 48 joints. [Palette layout](packages/render/src/skin-palette.ts)
-- [ ] Check adjacent SVG arc endpoints for spurious seam segments. [SVG path conversion](packages/geometry/src/svg-path.ts)
+- [x] Use texture palettes for shadow and ID passes when a rig exceeds 48 joints. [Palette layout](packages/render/src/skin-palette.ts) [#1584](https://github.com/danielsimonjr/fourJS/pull/1584) and [#1582](https://github.com/danielsimonjr/fourJS/pull/1582)
+- [x] Check adjacent SVG arc endpoints for spurious seam segments. [SVG path conversion](packages/geometry/src/svg-path.ts) [#1589](https://github.com/danielsimonjr/fourJS/pull/1589)
 - [ ] Support trail history and ribbons for GPU particle simulation. The [CPU trail suite](packages/particles/tests/trail.test.ts) documents the current GPU refusal.
-- [ ] Check regional GPU picking against [RFC 0005](docs/rfcs/0005-pixel-picking.md). Regional pixel readback alone does not resolve object IDs.
+- [x] Check regional GPU picking against [RFC 0005](docs/rfcs/0005-pixel-picking.md). Regional pixel readback alone does not resolve object IDs. [#1587](https://github.com/danielsimonjr/fourJS/pull/1587)
 
 ## Verification scope
 
 - **Owner hardware runs** remain with [#1414](https://github.com/danielsimonjr/fourJS/issues/1414). Record physical graphics, §86 timing, touch and raw-pointer permissions, direct worker presentation, headset features and driver residency in the [device table](docs/R187-PARITY-STATUS.md#physical-device-evidence).
-- **Consumer checks** are ongoing. Pick a new surface for each cycle. The [previous coverage map](docs/archive/TODO-2026-12-14.md#now) records packages and scenarios already exercised.
+- **Consumer checks** are ongoing. Pick a new surface for each cycle. The [editable stroke consumer](https://github.com/danielsimonjr/fourJS/pull/1579) checks the staged packages. The [previous coverage map](docs/archive/TODO-2026-12-14.md#now) records packages and scenarios already exercised.
 - **Memory guarantees** cover the bounded decoders and codecs. Process RSS, native heaps and host gzip internals are outside that guarantee. See the [security guide](docs/guides/security-and-untrusted-content.md) and [codec tests](packages/assets/tests/bounded-raw-codecs.test.ts).
 - **Compiler compatibility** stays isolated in [tools/docs](tools/docs/package.json) until TypeDoc supports the root compiler. Run `bun run docs` to exercise the isolated compiler.
 
