@@ -100,3 +100,7 @@ Verified against the tree 2026-09-10 (accepted and applied 2026-09-05):
 - Consistent: `bun install --frozen-lockfile`, `bun.lock` + `bunfig.toml`,
   `tsc -b` retained, no `pnpm-workspace.yaml`/`pnpm-lock.yaml`, CI on
   `oven-sh/setup-bun@v2`.
+
+## Post-acceptance corrections (2026-12-14)
+
+The September package-manager documentation list is complete. The benchmark instructions, compatibility guide, coverage notes and example READMEs no longer direct contributors to pnpm. The root `package.json` pins Bun and delegates linting to `tools/lint.mjs`.

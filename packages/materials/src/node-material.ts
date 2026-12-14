@@ -10,22 +10,20 @@
  * one row, and this class is what closes it instead — its shading is a graph
  * of closed operators (`shader-graph.ts`), never text.
  *
- * ## Unlit at this tier, stated rather than softened
+ * ## Lighting
  *
- * A node material does not see §68's directional light or the scene ambient
- * term (RFC 0001 §6, the MVP's sharpest limitation): enough for §70 effects,
- * procedural colour, exact §58 gradients, UV animation and screen-space work
- * — not enough for R-13's PBR path. R-17's light-uniform contract landed
- * 2026-08-09; graphs read it through the `"light"` node family (RFC 0001
- * addendum, accepted 2026-11-04): the renderer binds the members, the graph
- * declares no uniform.
+ * Graphs can read scene lighting through the `"light"` node family (RFC 0001
+ * addendum). The renderer binds these inputs without requiring the graph to
+ * declare a uniform.
  *
  * ## Uniform ownership is per material (RFC 0001 Q3, decided)
  *
  * A thousand materials may share one graph — the backend compiles **one**
  * program for them, keyed on the graph's structure — and each material owns
- * its own uniform values and texture bindings, uploaded per draw. Per-*node*
- * values would need a per-drawable uniform block and are deferred with it.
+ * its own uniform values and texture bindings, uploaded per draw. To vary a
+ * shared material by object on WebGL2 or WebGPU, install an `object` hook
+ * with `setShaderDrawHooks` from `@fourjs/render`. Write a value for every
+ * draw, including a fallback. Writes persist on this material until replaced.
  *
  * ## §79
  *

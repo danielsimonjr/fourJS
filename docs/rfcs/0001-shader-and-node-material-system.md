@@ -338,7 +338,7 @@ GraphEffect` — `OutputTransformEffect` (R-15, 2026-08-08) predates this RFC's
   are still absent") is not in the tree; the umbrella's serializers record
   those types as added 2026-08-07, this RFC's own date.
 
-**Residue (open, `TODO.md` "RFC 0001 residue"):** uniform blocks (WebGPU's
+**Archived residue (open at the September review, `TODO.md` "RFC 0001 residue"):** uniform blocks (WebGPU's
 node pipeline already packs an all-`vec4` `NodeUniforms` block by necessity;
 WebGL has none; no measurement), reusable functions / named subgraphs
 (nothing), conditional variants (nothing for graphs), storage buffers
@@ -346,3 +346,7 @@ WebGL has none; no measurement), reusable functions / named subgraphs
 aware graphs (still unlit; R-17's prerequisite exists), data-declared
 operators (the `SHADER_OPERATORS` hook exists), plus the missing pixel
 golden. Plan: `docs/plans/RFC-0001-RESIDUE_PLAN.md`.
+
+## Post-acceptance corrections (2026-12-14)
+
+The September follow-up list is complete. The shader extension addendum records std140 transport, functions, operators, variants, source maps, storage reads, specialization and scene lights. See `packages/materials/src/shader-operators.ts` and `benchmarks/shader-uniform-block.mjs`. The pixel check in `tests/browser/node-material.spec.ts` computes expected channels analytically. The GLSL and WGSL goldens live in `tests/determinism/golden/`.

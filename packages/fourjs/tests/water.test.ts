@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { planeGeometry } from "@fourjs/geometry";
 import { Texture, NullRenderer, RenderTarget } from "@fourjs/render";
-import { Scene, PerspectiveCamera } from "@fourjs/scene";
+import { Group, Scene, PerspectiveCamera } from "@fourjs/scene";
 import { WaterSurface } from "../src/water.js";
 import { buildWaterMaterial } from "../src/water-material.js";
 
@@ -118,4 +118,45 @@ it("uses independent sunlit and flow material inputs", () => {
   map.dispose();
   g.dispose();
   r.dispose();
+});
+
+it("tracks a translated parent plane, its reflected eye, and explicit time on repeat captures", () => {
+  const scene = new Scene(),
+    root = new Group(),
+    camera = new PerspectiveCamera(),
+    renderer = new NullRenderer();
+  const geometry = planeGeometry(),
+    map = texture();
+  const water = new WaterSurface(geometry, { mode: "sunlit", normalMap: map });
+  scene.add(root);
+  root.add(water);
+  water.position.set(0, 0, 1);
+  camera.position.set(1, 2, 6);
+  const captures: number[] = [];
+  const recorder: Pick<NullRenderer, "render" | "capabilities"> = {
+    capabilities: renderer.capabilities,
+    render(_scene, views) {
+      captures.push(views[0].camera.transform.worldMatrix.elements[14]);
+    },
+  };
+  try {
+    for (const [offset, time] of [
+      [1, 3.5],
+      [3, 0.25],
+    ]) {
+      root.position.set(0, 0, offset);
+      expect(water.capture(recorder, scene, camera, time)).toBe(true);
+      expect(water.material.getUniform("waterTime")[0]).toBe(time);
+      expect(water.material.getUniform("waterWorld")[14]).toBe(offset + 1);
+    }
+    expect(captures).toEqual([-2, 2]);
+    root.position.set(0, 0, 6);
+    expect(water.capture(recorder, scene, camera, 4)).toBe(false);
+    expect(captures).toHaveLength(2);
+  } finally {
+    water.dispose();
+    geometry.dispose();
+    map.dispose();
+    renderer.dispose();
+  }
 });

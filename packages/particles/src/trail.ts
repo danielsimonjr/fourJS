@@ -26,11 +26,10 @@ export const DEFAULT_TRAIL_MIN_DISTANCE = 0;
 export const DEFAULT_TRAIL_TAIL_WIDTH_FACTOR = 0;
 
 /**
- * §36 trail options, CPU simulation tier.
+ * §36 trail options for CPU and device simulation.
  *
  * Omit `trail` entirely (or set `enabled: false`) for no history. GPU
- * simulation refuses trails for the same reason it refuses §27 fields — the
- * device integrator does not mirror history yet.
+ * simulation keeps its history on the device.
  */
 export interface ParticleTrailOptions {
   /** When `false`, no ring buffer is allocated. Default `true` when `trail` is set. */
@@ -43,8 +42,7 @@ export interface ParticleTrailOptions {
   readonly length?: number;
 
   /**
-   * Ribbon half-width at the particle head, in world units. When omitted, each
-   * segment uses half the particle's current drawn size.
+   * Ribbon width in world units. Defaults to {@link DEFAULT_TRAIL_WIDTH}.
    */
   readonly width?: number;
 

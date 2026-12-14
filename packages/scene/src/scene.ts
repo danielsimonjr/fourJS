@@ -30,8 +30,7 @@
  *
  * ## Selector syntax
  *
- * `scene.query("Mesh.dynamic[visible=true]")` (§46) is **not implemented** —
- * see the TODO below.
+ * Use {@link QueryableScene} for the optional §46 selector syntax.
  */
 
 import type { Component, ComponentType } from "@fourjs/core";
@@ -96,13 +95,6 @@ export class Scene extends Node {
    */
   readonly ambientLight: ColorRGB = [0, 0, 0];
 
-  // TODO(§46, Phase 7+): selector syntax —
-  //   `query(selector: string): Node | null` / `queryAll(selector: string)`
-  // parsing `"Mesh.dynamic[visible=true]"` (type . tag [attribute = value]).
-  // Deliberately absent: the grammar, its escaping rules, and its interaction
-  // with layers are undefined by §46, and inventing them here would pin a
-  // public API by accident. The plan defers it past Phase 1 (WP-1.8).
-
   /** The node whose {@link Node.id} is `id`, or `null` (§46). */
   findById(id: string): Node | null {
     return findFirst(this, (node) => node.id === id);
@@ -142,5 +134,62 @@ export class Scene extends Node {
       this,
       (node) => node.getComponent(componentType) !== undefined,
     );
+  }
+}
+
+/**
+ * Scene with optional §46 selector syntax. Register application type names
+ * explicitly so a minifier can rename classes without changing queries.
+ *
+ * A selector contains an optional type, zero or more dot-prefixed tags,
+ * and an optional `[visible=true]` or `[visible=false]` suffix. Type and tag
+ * names use ASCII letters, digits, underscores and hyphens and start with
+ * a letter or underscore. No whitespace or escape sequences are interpreted.
+ * Visibility is local. Layers and ancestor visibility do not filter a search.
+ *
+ * @example
+ * ```ts
+ * const scene = new QueryableScene();
+ * scene.queryTypes.set("Mesh", Mesh);
+ * const first = scene.query("Mesh.dynamic[visible=true]");
+ * ```
+ */
+export class QueryableScene extends Scene {
+  /** Maps a selector type to an instanceof check. Unknown types match nothing. */
+  readonly queryTypes = new Map<string, NodeType<Node>>([
+    ["Node", Node],
+    ["Scene", Scene],
+  ]);
+
+  /** Return the first match in scene traversal order, including the root, or null. */
+  query(selector: string): Node | null {
+    return findFirst(this, this.#predicate(selector));
+  }
+
+  /** Return a fresh array in traversal order. Subsequent calls observe edits. */
+  queryAll(selector: string): Node[] {
+    const matches = this.#predicate(selector);
+    const result: Node[] = [];
+    this.traverse((node) => {
+      if (matches(node)) result.push(node);
+    });
+    return result;
+  }
+
+  #predicate(selector: string): (node: Node) => boolean {
+    if (typeof selector !== "string" || !selector || selector.length > 1024)
+      throw new RangeError("Expected a scene selector of 1 to 1024 characters");
+    const match =
+      /^([A-Za-z_][\w-]*)?((?:\.[A-Za-z_][\w-]*)*)(?:\[visible=(true|false)\])?$/.exec(
+        selector,
+      );
+    if (!match) throw new RangeError("Invalid scene selector");
+    const [, name, suffix, visible] = match;
+    const type = name ? this.queryTypes.get(name) : undefined;
+    const tags = suffix.split(".").slice(1);
+    return (node) =>
+      (!name || (type !== undefined && node instanceof type)) &&
+      (visible === undefined || node.visible === (visible === "true")) &&
+      tags.every((tag) => node.tags.has(tag));
   }
 }

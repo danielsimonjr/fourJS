@@ -165,6 +165,7 @@ function copyTypedState(target: Node, source: Node): void {
       target.skinningMode = source.preferredSkinningMode;
       target.skeleton = source.skeleton;
     } else target.geometry = source.geometry;
+    target.depthMode = source.depthMode;
     target.renderLayer = source.renderLayer;
     target.renderOrder = source.renderOrder;
     target.castShadow = source.castShadow;

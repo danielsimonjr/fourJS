@@ -37,7 +37,8 @@
  * | colour and size over lifetime | **ships** — two-stop linear ramp            |
  * | collision                   | **MVP tier** — `collisionPlaneY` bounce, plus `collisions: "depth-buffer"` kill-below-ground |
  * | GPU compute simulation      | **integrator tier ships** (R-31 wiring, 2026-08-29): `simulation: "gpu"` + a bound {@link ParticleGpuSimulation} — CPU spawn, GPU semi-implicit Euler under constant gravity plus an optional radial field. `collisions: "depth-buffer"` kills against a bound scene depth texture on WebGPU (`bindParticleSceneDepth`; `depth32float` render target), resting on `y = ground` when none is bound. |
- * | trails, attractors, custom data channels | staged (2026-08-02, P9-1): trails need a per-particle position-history channel (a ring buffer per slot) plus a ribbon render path — neither the SoA pool nor the "particles" render item carries history, and shipping a one-sample "trail" would be a lie; attractors are expressible today as a negative-strength {@link ../fields.js radialField}; custom data channels want a pool-layout extension API |
+ * | trails | CPU history and WebGPU device rings with ribbon drawing. |
+ * | attractors, custom data channels | Use a negative-strength radial field for attraction. Custom channels remain outside the pool layout. |
  *
  * `collisions: "depth-buffer"` is now an accepted option (R-31 residue /
  * R-32): the CPU path kills particles whose `y` falls below the ground
@@ -362,8 +363,8 @@ export interface ParticleEmitterOptions {
   readonly restitution?: number;
 
   /**
-   * Optional position-history trail (§36). CPU simulation only; refused when
-   * `simulation: "gpu"`. Omit for no trail.
+   * Optional position-history trail (§36). GPU mode requires a driver with
+   * device-resident trail support. Omit for no trail.
    */
   readonly trail?: ParticleTrailOptions;
 
@@ -485,6 +486,7 @@ export class ParticleEmitter {
 
   /** Per-slot position history, or `undefined` when trails are off. */
   readonly #trail: ParticleTrailStore | undefined;
+  readonly #gpuTrailLength: number;
   readonly #trailMinDistance: number;
   readonly #trailHeadWidth: number;
   readonly #trailTailWidthFactor: number;
@@ -575,6 +577,14 @@ export class ParticleEmitter {
     let gpuRadial: ParticleGpuRadialField | undefined;
     let gpuFields: readonly ParticleGpuField[] = [];
     if (simulation === "gpu") {
+      if (
+        this.#instanceFloats !== 8 &&
+        options.trail &&
+        options.trail.enabled !== false
+      )
+        throw new RangeError(
+          "GPU trails require the standard billboard stream.",
+        );
       if (authoredFields.length > 0) {
         gpuFields = resolveGpuFields(authoredFields);
         const only = gpuFields.length === 1 ? gpuFields[0] : undefined;
@@ -588,11 +598,6 @@ export class ParticleEmitter {
       ) {
         throw new RangeError(
           'ParticleEmitter: simulation "gpu" does not accept `collisionPlaneY` (§36 bounce plane is CPU-only; use collisions: "depth-buffer" for the ground stub)',
-        );
-      }
-      if (options.trail !== undefined && options.trail.enabled !== false) {
-        throw new RangeError(
-          'ParticleEmitter: simulation "gpu" does not accept `trail` (§36 CPU trail history is a follow-up on the device; R-31)',
         );
       }
       if (this.pool.capacity === 0) {
@@ -735,13 +740,16 @@ export class ParticleEmitter {
     );
 
     const trail = resolveTrailOptions(options.trail);
+    this.#gpuTrailLength = simulation === "gpu" ? (trail?.length ?? 0) : 0;
     if (trail === undefined) {
       this.#trail = undefined;
       this.#trailMinDistance = 0;
       this.#trailHeadWidth = -1;
       this.#trailTailWidthFactor = 0;
     } else {
-      this.#trail = new ParticleTrailStore(this.pool.capacity, trail.length!);
+      this.#trail = this.#gpuTrailLength
+        ? undefined
+        : new ParticleTrailStore(this.pool.capacity, trail.length!);
       this.#trailMinDistance = trail.minDistance!;
       this.#trailHeadWidth = trail.width!;
       this.#trailTailWidthFactor = trail.tailWidthFactor!;
@@ -827,10 +835,10 @@ export class ParticleEmitter {
 
   /** Whether this emitter records position-history trails. */
   get hasTrail(): boolean {
-    return this.#trail !== undefined;
+    return this.#trail !== undefined || this.#gpuTrailLength > 0;
   }
 
-  /** The trail store, or `undefined` when trails are disabled. */
+  /** CPU trail store. Device-resident trails have no host mirror. */
   get trailStore(): ParticleTrailStore | undefined {
     return this.#trail;
   }
@@ -946,6 +954,19 @@ export class ParticleEmitter {
             poolCapacity: this.pool.capacity,
           },
         },
+      );
+    }
+    if (this.#gpuTrailLength > 0) {
+      if (!simulation.enableTrails)
+        throw new FourError(
+          "UNSUPPORTED_GPU_FEATURE",
+          "The bound GPU simulation does not support particle trails.",
+        );
+      simulation.enableTrails(
+        this.#gpuTrailLength,
+        this.#trailMinDistance,
+        this.#trailHeadWidth,
+        this.#trailTailWidthFactor,
       );
     }
     this.#gpu = simulation;

@@ -103,6 +103,7 @@ export interface SkinnedLitPipeline {
  * GLSL; those live behind `registerSkinningPipeline`.
  */
 export interface SkinnedShadowPipeline {
+  readonly cutout?: import("./gl-shadow-registry.js").ShadowCasterPipeline["cutout"];
   /** Makes this the current program. */
   use(): void;
   /** Uploads the light's shadow view-projection, once per shadow pass. */
@@ -110,7 +111,7 @@ export interface SkinnedShadowPipeline {
   /** Uploads one caster's world matrix. */
   setModel(matrix: Matrix4): void;
   /** Uploads the item's joint palette — 16 floats per joint (§54). */
-  setJointMatrices(palette: Float32Array): void;
+  setJointMatrices(palette: Float32Array): boolean | void;
 }
 
 /**

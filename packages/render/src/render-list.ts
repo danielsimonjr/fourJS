@@ -347,6 +347,8 @@ interface RenderItemBase {
   renderOrder: number;
   /** §66 sort key 1, copied from the drawable node. */
   renderLayer: number;
+  /** Non-normal per-object override. Absent on ordinary material draws. */
+  depthMode?: Exclude<Renderable["depthMode"], "normal"> | undefined;
   /**
    * The drawable node's §46 layer mask, snapshotted at generation time (R-38,
    * 2026-08-08).
@@ -1363,11 +1365,15 @@ function selectSurfaceGroup(
 /** Resets the pooled fields shared by surfaces, mask writes and particle draws. */
 function writeNodeState(
   item: MutableRenderItem,
-  node: Node & Pick<Renderable<Material>, "renderLayer" | "renderOrder">,
+  node: Node &
+    Pick<Renderable<Material>, "renderLayer" | "renderOrder"> & {
+      depthMode?: Renderable["depthMode"];
+    },
   layers: LayerMask,
   clip: RenderItemClip | null,
 ): void {
   item.renderLayer = node.renderLayer;
+  item.depthMode = node.depthMode === "normal" ? undefined : node.depthMode;
   item.renderOrder = node.renderOrder;
   item.layers = layers;
   item.viewDepth = 0;
@@ -1930,6 +1936,14 @@ function collect(
   return next;
 }
 
+function depthRank(item: RenderItem): number {
+  return item.depthMode === "always-front"
+    ? 1
+    : item.depthMode === "always-back"
+      ? -1
+      : 0;
+}
+
 /**
  * The default comparator sorts by layer, transparency pass, group order, then
  * drawable render order. It returns zero
@@ -1965,6 +1979,7 @@ function compareDefaultRenderItems(a: RenderItem, b: RenderItem): number {
   }
   return (
     a.renderLayer - b.renderLayer ||
+    depthRank(a) - depthRank(b) ||
     Number(a.transparent) - Number(b.transparent) ||
     (a.groupRenderOrder ?? 0) - (b.groupRenderOrder ?? 0) ||
     a.renderOrder - b.renderOrder

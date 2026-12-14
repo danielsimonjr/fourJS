@@ -128,6 +128,13 @@ export function registerPipelineEventTest() {
     expect(actual.trace.some((row) => row.includes("culled"))).toBe(false);
     expect(actual.pixels).toEqual(expected.pixels);
     expect(actual.pixels[0]).not.toEqual(actual.pixels[1]);
+    // Left and center share one material. Each draw must capture its own
+    // red channel in both three-pixel views, even after a later uniform write.
+    for (const frame of actual.pixels) {
+      for (const offset of [0, 12]) {
+        expect(frame[offset]).toBeLessThan(frame[offset + 4]);
+      }
+    }
   });
   for (const [name, constructors] of [
     [

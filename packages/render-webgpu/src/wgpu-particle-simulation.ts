@@ -57,6 +57,7 @@
  * `computeShaders` capability is how an application asks first.
  */
 
+import { WgpuParticleTrails } from "./wgpu-particle-trails.js";
 import { FourError } from "@fourjs/core";
 
 import {
@@ -142,6 +143,29 @@ export interface ParticleDepthSource {
 export class WgpuParticleSimulation {
   /** `@fourjs/particles`' structural brand — a literal `true`. */
   readonly isParticleGpuSimulation = true;
+  #trails?: WgpuParticleTrails;
+  /** Optional resident history for the renderer's ribbon pass. */
+  get trails(): WgpuParticleTrails | undefined {
+    return this.#trails;
+  }
+  /** Configure device trails at emitter bind time, before spawning. */
+  enableTrails(
+    length: number,
+    minDistance: number,
+    width: number,
+    tailWidthFactor: number,
+  ): void {
+    this.#requireLive("enableTrails");
+    if (this.#trails) refuse("GPU trails already enabled", {});
+    this.#trails = new WgpuParticleTrails(
+      this.#device,
+      this.capacity,
+      length,
+      minDistance,
+      width,
+      tailWidthFactor,
+    );
+  }
 
   /** The emitting node's id this simulation is registered under. */
   readonly systemId: string;
@@ -378,6 +402,7 @@ export class WgpuParticleSimulation {
     if (sceneDepth && extras?.collisions === "depth-buffer") {
       this.#collideWithSceneDepth();
     }
+    this.#trails?.sample(this.#compute, this.#params, this.positions, count);
   }
 
   /** Whether a scene depth view is bound (`collisions: "depth-buffer"` kills against it). */
@@ -586,6 +611,7 @@ export class WgpuParticleSimulation {
     staging[1] = positionY;
     staging[2] = positionZ;
     writeComputeBuffer(this.#device, this.positions, staging, offset);
+    this.#trails?.spawn(index, staging);
     staging[0] = velocityX;
     staging[1] = velocityY;
     staging[2] = velocityZ;
@@ -644,6 +670,7 @@ export class WgpuParticleSimulation {
       targetOffset,
       bytes,
     );
+    this.#trails?.move(boundCopy, from, to);
     device.queue.submit([encoder.finish()]);
   }
 
@@ -663,6 +690,7 @@ export class WgpuParticleSimulation {
     this.velocities.dispose();
     this.#params.dispose();
     this.#scratch.destroy();
+    this.#trails?.dispose();
     this.#depthSource = null;
     this.#sceneDepth = null;
     this.#depthGroup = null;

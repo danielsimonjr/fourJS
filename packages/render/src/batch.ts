@@ -399,6 +399,7 @@ interface MutableRun {
  */
 function isInstanceable(item: RenderItem): item is InstanceableItem {
   if (
+    item.depthMode !== undefined ||
     item.drawCount !== undefined ||
     (item.kind !== "lit" && item.kind !== "standard")
   ) {
@@ -508,6 +509,7 @@ function contentVersionOf(
  */
 function isBatchable(item: RenderItem): item is BatchableItem {
   if (
+    item.depthMode !== undefined ||
     item.drawCount !== undefined ||
     (item.kind !== "unlit" && item.kind !== "sprite")
   ) {

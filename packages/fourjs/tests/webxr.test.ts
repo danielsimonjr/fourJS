@@ -1604,3 +1604,39 @@ it("supports a supplied media binding without any WebGL shape factory", async ()
   expect(native.destroy).toHaveBeenCalledOnce();
   h.renderer.dispose();
 });
+
+it("honors explicit depth refusal even when the host requests depth and the session exposes depth metadata", async () => {
+  const h = await harness();
+  const session = Object.assign(h.session, {
+    enabledFeatures: [],
+    depthUsage: "cpu-optimized" as const,
+    depthDataFormat: "float32" as const,
+    depthActive: true,
+  });
+  const getDepthInformation = vi.fn(() => null);
+  const onFrame = vi.fn();
+  const presentation = await startWebXRPresentation({
+    ...h,
+    session,
+    createLayer: () => h.layer,
+    depthSensing: true,
+    onFrame,
+  });
+  try {
+    const [id, callback] = [...session.callbacks][0];
+    session.callbacks.delete(id);
+    callback(1, {
+      getViewerPose: () => ({ views: [h.right, h.left] }),
+      getDepthInformation,
+    });
+    expect(getDepthInformation).not.toHaveBeenCalled();
+    expect(onFrame).toHaveBeenCalledOnce();
+    expect(onFrame.mock.calls[0][2]).toMatchObject([
+      { eye: "right", depth: null },
+      { eye: "left", depth: null },
+    ]);
+  } finally {
+    await presentation.end();
+    h.renderer.dispose();
+  }
+});

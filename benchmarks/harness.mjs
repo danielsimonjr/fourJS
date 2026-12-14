@@ -90,6 +90,16 @@ export const MEASUREMENT_NOTE =
 export const SUITE = Object.freeze(
   [
     {
+      file: "soft-body-step.mjs",
+      record: "soft-body-step",
+      what: "RFC 0011 solver cost for a 1,000-particle cloth",
+    },
+    {
+      file: "raster-upload.mjs",
+      record: "raster-upload",
+      what: "RFC 0004 WebGL regional and full texture upload bytes",
+    },
+    {
       file: "shader-uniform-block.mjs",
       record: "shader-uniform-block",
       what: "RFC 0001 std140 upload-call and byte comparison",
