@@ -157,7 +157,7 @@ export interface InspectorBackendMemory {
   readonly targets: number;
   /**
    * Colour-attachment bytes of those targets (resolve included), included in
-   * {@link textureBytes}. Matches {@link RendererResourceAllocations.targetColorBytes}.
+   * {@link textureBytes}. Matches {@link @fourjs/render!RendererResourceAllocations.targetColorBytes | RendererResourceAllocations.targetColorBytes}.
    */
   readonly targetColorBytes: number;
   /** Depth-attachment bytes of those targets, included in {@link textureBytes}. */

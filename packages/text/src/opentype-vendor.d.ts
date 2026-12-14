@@ -7,20 +7,6 @@
  * `parse` import in `opentype.ts`).
  */
 declare module "opentype.js/dist/opentype.mjs" {
-  export type OpenTypePathCommand =
-    | { type: "M"; x: number; y: number }
-    | { type: "L"; x: number; y: number }
-    | {
-        type: "C";
-        x: number;
-        y: number;
-        x1: number;
-        y1: number;
-        x2: number;
-        y2: number;
-      }
-    | { type: "Q"; x: number; y: number; x1: number; y1: number }
-    | { type: "Z" };
   export interface OpenTypeFont {
     unitsPerEm: number;
     ascender: number;
@@ -30,7 +16,7 @@ declare module "opentype.js/dist/opentype.mjs" {
       get(index: number): {
         unicodes: number[];
         advanceWidth?: number;
-        path: { commands: OpenTypePathCommand[] };
+        path: { commands: import("./opentype.js").OpenTypePathCommand[] };
       };
     };
     charToGlyphIndex(char: string): number;

@@ -230,7 +230,7 @@ export class RendererBlendMode {
   premultiplyAlpha = false;
 
   /**
-   * Builds a blending configuration; only {@link blending} follows the argument.
+   * Only {@link RendererBlendMode.blending} takes its value from the argument.
    *
    * @param blending The mode; defaults to `"normal"`.
    */
