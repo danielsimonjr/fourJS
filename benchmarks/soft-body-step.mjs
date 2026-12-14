@@ -45,6 +45,8 @@ assert.equal(checksum, repeat.checksum());
 const stats = summarize(measured);
 const output = writeResult("soft-body-step", {
   _note: MEASUREMENT_NOTE,
+  benchmark: "soft-body-step",
+  recordedAt: new Date().toISOString(),
   ...hostRecord(),
   cloth,
   fixedDeltaTime,
