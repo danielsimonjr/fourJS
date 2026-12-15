@@ -113,13 +113,10 @@ it("matches CompressedTextureLoader face and mip placement for a single DDS cube
     arrayBuffer: async () => encoded,
   }));
   try {
-    class CubeLoader extends CompressedTextureLoader {
-      parse(buffer, mips) {
-        return new DDSLoader().parse(buffer, mips);
-      }
-    }
-    const reference = await new CubeLoader().loadAsync(
-      "https://assets.test/cube.dds",
+    const loader = new CompressedTextureLoader();
+    loader.parse = (buffer, mips) => new DDSLoader().parse(buffer, mips);
+    const reference = await new Promise((resolve, reject) =>
+      loader.load("https://assets.test/cube.dds", resolve, undefined, reject),
     );
     const native = await createDdsBlockLoader({
       supportedFormats: ["bc1-rgba-unorm"],

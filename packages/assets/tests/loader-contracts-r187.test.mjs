@@ -12,6 +12,7 @@ import {
   createImageLoader,
   createTextureLoader,
   textLoader,
+  createTextLoader,
 } from "../src/index.js";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -66,13 +67,21 @@ it("matches default URL rewriting, Loader promises, cache hits and eviction with
 });
 
 it("preserves data texture rows for an unflipped, externally decoded surface", async () => {
-  class Raw extends DataTextureLoader {
-    parse(bytes) {
-      return { width: 1, height: 2, data: new Uint8Array(bytes), flipY: false };
-    }
-  }
+  const raw = new DataTextureLoader();
+  raw.parse = (bytes) => ({
+    width: 1,
+    height: 2,
+    data: new Uint8Array(bytes),
+    flipY: false,
+  });
   const bytes = Uint8Array.of(4, 3, 2, 1, 5, 6, 7, 8).buffer;
-  const raw = new Raw();
+  vi.stubGlobal("fetch", async () => ({
+    status: 200,
+    arrayBuffer: async () => bytes,
+  }));
+  const fetched = await new Promise((resolve, reject) =>
+    raw.load("https://assets.test/raw", resolve, undefined, reject),
+  );
   const ref = raw.createDataTexture(bytes);
   const actual = await createTextureLoader({
     decode: (b) => raw.parse(b),
@@ -83,6 +92,8 @@ it("preserves data texture rows for an unflipped, externally decoded surface", a
     ref.image.height,
     ref.image.data,
   ]);
+  expect(actual.data).toEqual(fetched.image.data);
+  fetched.dispose();
   ref.dispose();
   actual.dispose();
 });
@@ -97,20 +108,79 @@ it("delivers encoded bytes to bitmap decoders and propagates failures", async ()
     if (!width) throw new Error("invalid bitmap");
     return { width, height, close() {} };
   };
-  vi.stubGlobal("createImageBitmap", async (blob) =>
-    decode(await blob.arrayBuffer()),
-  );
+  vi.stubGlobal("createImageBitmap", async (blob, options) => ({
+    ...decode(await blob.arrayBuffer()),
+    orientation: options.imageOrientation,
+  }));
   const ref = new ImageBitmapLoader(),
-    native = createImageLoader(decode);
+    native = createImageLoader((bytes) =>
+      createImageBitmap(new Blob([bytes]), { imageOrientation: "flipY" }),
+    );
+  ref.setOptions({ imageOrientation: "flipY" });
   const load = async (url) => native.load(await fetch(url), url);
   const image = await load("good"),
-    expected = await ref.loadAsync("good");
+    expected = await new Promise((resolve, reject) =>
+      ref.load("good", resolve, undefined, reject),
+    );
   expect([image.width, image.height]).toEqual([
     expected.width,
     expected.height,
   ]);
+  expect(image.bitmap.orientation).toBe(expected.orientation);
   image.dispose();
   expected.close();
   await expect(ref.loadAsync("bad")).rejects.toThrow("invalid bitmap");
   await expect(load("bad")).rejects.toThrow("invalid bitmap");
+});
+
+it("decodes non-UTF-8 text with the same charset as r187 MIME overrides", async () => {
+  const bytes = Uint8Array.of(0x80, 0x20, 0xe9);
+  vi.stubGlobal("fetch", async () => ({
+    status: 200,
+    arrayBuffer: async () => bytes.buffer,
+  }));
+  const ref = new FileLoader();
+  ref.setMimeType('text/plain;charset="windows-1252"');
+  const url = "https://assets.test/text";
+  const manager = new AssetManager({ fetch: async () => new Response(bytes) });
+  const actual = await manager.load(url, createTextLoader("windows-1252"));
+  expect(actual).toBe(await ref.loadAsync(url));
+  expect(actual).toBe("€ é");
+  expect(await manager.load(url, textLoader)).not.toBe(actual);
+  expect(() => createTextLoader("unrecognized-label")).toThrow(RangeError);
+  manager.dispose();
+});
+
+it("cancels pending bitmap and file requests through transport signals", async () => {
+  const signals = [];
+  const pending = (request, options) =>
+    new Promise((_, reject) => {
+      const signal = options?.signal ?? request.signal;
+      signals.push(signal);
+      signal.addEventListener("abort", () => reject(signal.reason), {
+        once: true,
+      });
+    });
+  vi.stubGlobal("fetch", pending);
+  vi.stubGlobal("createImageBitmap", vi.fn());
+  const files = new FileLoader(),
+    images = new ImageBitmapLoader();
+  const a = files.loadAsync("https://cdn.test/a"),
+    b = images.loadAsync("https://cdn.test/b");
+  const manager = new AssetManager({
+    fetch: pending,
+    abortController: () => new AbortController(),
+  });
+  const c = manager.load("a", textLoader),
+    d = manager.load("b", createImageLoader(createImageBitmap));
+  const result = Promise.allSettled([a, b, c, d]);
+  files.abort();
+  images.abort();
+  manager.abort();
+  expect((await result).map((r) => r.status)).toEqual(
+    Array(4).fill("rejected"),
+  );
+  expect(signals.map((s) => s.aborted)).toEqual([true, true, true, true]);
+  expect(createImageBitmap).not.toHaveBeenCalled();
+  manager.dispose();
 });

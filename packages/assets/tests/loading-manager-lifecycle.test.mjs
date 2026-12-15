@@ -21,7 +21,8 @@ it("matches item counts and callback ordering across overlap, error and consecut
   const a = record(),
     b = record(),
     native = new AssetLoadingLifecycle(a.callbacks),
-    ref = Object.assign(new LoadingManager(), b.callbacks);
+    ref = new LoadingManager();
+  Object.assign(ref, b.callbacks);
   const run = (start) => {
     const done = start("a"),
       fail = start("b");

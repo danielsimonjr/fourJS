@@ -200,6 +200,20 @@ export class AnimationAction<Owner extends object = object> {
   }
   /** Starts destination playback and crossfades the two actions, optionally synchronizing clip durations. */
   crossFadeTo(other: AnimationAction, seconds: number, warp = false): this {
+    this.#crossFade(other, seconds, warp, true);
+    return this;
+  }
+  /** Schedules a fade from another action without activating this destination. Call play() to start it. */
+  crossFadeFrom(other: AnimationAction, seconds: number, warp = false): this {
+    other.#crossFade(this, seconds, warp, false);
+    return this;
+  }
+  #crossFade(
+    other: AnimationAction,
+    seconds: number,
+    warp: boolean,
+    activate: boolean,
+  ): void {
     if (this.host !== other.host)
       throw new Error("Crossfading requires actions on the same mixer.");
     if (warp && (!this.clip.duration || !other.clip.duration))
@@ -208,9 +222,11 @@ export class AnimationAction<Owner extends object = object> {
       );
     if (finite(seconds) < 0)
       throw new RangeError("Crossfade duration must be nonnegative.");
-    other.play();
+    if (activate) {
+      other.play();
+      other.enabled = true;
+    }
     this.fadeOut(seconds);
-    other.enabled = true;
     other.fadeIn(seconds);
     if (warp) {
       const ratio = this.clip.duration / other.clip.duration;
@@ -219,7 +235,6 @@ export class AnimationAction<Owner extends object = object> {
       other.warp(1 / ratio, 1, seconds);
       other.#restoreSpeed = other.timeScale;
     }
-    return this;
   }
 
   /** Advances this action once before the mixer accumulates all active poses.

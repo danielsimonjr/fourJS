@@ -54,3 +54,9 @@ The r187 `src/animation` directory contains eight infrastructure modules and six
 | QuaternionKeyframeTrack | `quaternionAdapter`                                                                | Spherical interpolation across cuts and retiming. [Rotation comparisons](../../packages/animation/tests/sampled-window.test.mjs)                                                                               |
 | StringKeyframeTrack     | `discreteAdapterFor<string>()`                                                     | Stepped string values and serialization. [Clip playback](../../packages/animation/tests/three-clip.test.ts)                                                                                                    |
 | VectorKeyframeTrack     | `vector2Adapter`, `vector3Adapter`, `vector4Adapter`                               | Vector components, dimensions and interpolation. [Adapter tests](../../packages/animation/tests/adapter-surface.test.ts)                                                                                       |
+
+## Incoming transitions
+
+Use `destination.crossFadeFrom(source, seconds, warp).play()` to schedule an incoming transition and then start playback. Scheduling by itself leaves a stopped destination inactive. The existing `source.crossFadeTo(destination, seconds, warp)` starts it immediately. Both actions must use the same mixer. [Timing and weight comparisons](../../packages/animation/tests/action-controls-r187.test.mjs) include time warping and cancellation.
+
+The original track buffer types are constructors stored on prototypes. The base time and value arrays use Float32Array. Boolean and string values use Array. The [binding comparisons](../../packages/animation/tests/clip-tools-r187.test.mjs) exercise the group factory that selects `PropertyBinding.Composite`. The method scan includes these five constructors in its catalogue.

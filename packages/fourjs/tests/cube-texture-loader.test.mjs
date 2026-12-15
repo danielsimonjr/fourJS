@@ -198,9 +198,22 @@ it("resolves image requests and preserves r187 texture orientation when faces fi
     close() {},
   });
   try {
-    const image = new ImageLoader().setPath("faces/").loadAsync("2");
-    const texture = new TextureLoader().setPath("faces/").loadAsync("3");
-    const cube = new CubeTextureLoader().setPath("faces/").loadAsync(urls);
+    const images = new ImageLoader(),
+      textures = new TextureLoader(),
+      cubes = new CubeTextureLoader();
+    images.setPath("faces/");
+    images.setCrossOrigin("use-credentials");
+    textures.setPath("faces/");
+    cubes.setPath("faces/");
+    const image = new Promise((resolve, reject) =>
+      images.load("2", resolve, undefined, reject),
+    );
+    const texture = new Promise((resolve, reject) =>
+      textures.load("3", resolve, undefined, reject),
+    );
+    const cube = new Promise((resolve, reject) =>
+      cubes.load(urls, resolve, undefined, reject),
+    );
     for (const img of pending.reverse()) img.dispatchEvent(new Event("load"));
     const [refImage, refTexture, refCube] = await Promise.all([
       image,
@@ -209,6 +222,7 @@ it("resolves image requests and preserves r187 texture orientation when faces fi
     ]);
     const nativeImage = await manager.load("2", createImageLoader(decode));
     expect(resolved).toEqual([refImage.url]);
+    expect(refImage.crossOrigin).toBe("use-credentials");
     expect([nativeImage.width, nativeImage.height]).toEqual([
       refImage.width,
       refImage.height,
