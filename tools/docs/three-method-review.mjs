@@ -25,9 +25,12 @@ export function methodIdentityErrors(ownMethods, baseline = initial) {
   return errors;
 }
 
+const swizzleFixture = "packages/materials/tests/r187-swizzle-methods.test.mjs";
+
 /** Partition the original 4,508 methods. No inference about equivalence from names. */
-export function reviewMethods(inventory) {
+export function reviewMethods(inventory, candidates = []) {
   const original = new Set(initial.recognized);
+  const compareSwizzles = candidates.includes(swizzleFixture);
   const rows = [];
   const families = {};
   for (const owner of Object.values(inventory.classes)) {
@@ -35,15 +38,25 @@ export function reviewMethods(inventory) {
     const counts = (families[family] ??= {
       initial: 0,
       direct: 0,
+      dynamic: 0,
       remaining: 0,
     });
     for (const key of owner.ownMethods) {
       if (original.has(key)) continue;
       const { sites } = inventory.ownMethods[key];
-      const state = sites.length ? "direct" : "remaining";
+      // This test enumerates the original methods on Node.prototype. A direct
+      // site wins if the same method is ever exercised both ways.
+      const fixture =
+        compareSwizzles &&
+        /^three\/webgpu:Node#(?:flip|set)(?:[XYZW]{1,4}|[RGBA]{1,4}|[STPQ]{1,4})$/.test(
+          key,
+        )
+          ? swizzleFixture
+          : undefined;
+      const state = sites.length ? "direct" : fixture ? "dynamic" : "remaining";
       counts.initial++;
       counts[state]++;
-      rows.push({ key, source: owner.sourceFile, state, sites });
+      rows.push({ key, source: owner.sourceFile, state, sites, fixture });
     }
   }
   return {

@@ -133,3 +133,28 @@ test("a newly recognized call cannot replace one of the original 501", () => {
   );
   assert.deepEqual(result.rows[0].sites, [site]);
 });
+
+test("only count enumerated swizzles on revisions containing the fixture", () => {
+  const keys = ["setXY", "flipQ", "flipR", "setXG", "setName"].map(
+    (name) => "three/webgpu:Node#" + name,
+  );
+  const inventory = {
+    classes: { node: { sourceFile: "nodes/core/Node.js", ownMethods: keys } },
+    ownMethods: Object.fromEntries(
+      keys.map((key, i) => [
+        key,
+        { sites: i === 1 ? [{ file: "other.mjs" }] : [] },
+      ]),
+    ),
+  };
+  assert.equal(reviewMethods(inventory).families.nodes.dynamic, 0);
+  const result = reviewMethods(inventory, [
+    "packages/materials/tests/r187-swizzle-methods.test.mjs",
+  ]);
+  assert.deepEqual(result.families.nodes, {
+    initial: 5,
+    direct: 1,
+    dynamic: 2,
+    remaining: 2,
+  });
+});

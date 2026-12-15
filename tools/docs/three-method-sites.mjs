@@ -397,7 +397,7 @@ const inventory = {
   externalBaseSites,
 };
 if (values.review) {
-  const review = reviewMethods(inventory);
+  const review = reviewMethods(inventory, candidates);
   if (values.json) console.log(JSON.stringify(review, null, 2));
   else {
     console.log("r187 method call changes since", review.baseline);
