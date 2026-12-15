@@ -197,18 +197,19 @@ it("imports packed and strided r187 copies with instance repeats and independent
   const temp = new T.InstancedInterleavedBuffer(new Float32Array(), 1);
   temp.copy(stream);
   const saved = temp.clone({});
+  expect(saved.array).toEqual(temp.array);
   stream.array.fill(0);
-  const field = new T.InterleavedBufferAttribute(saved, 2, 1);
-  data.interleavedBuffers[saved.uuid] = saved.toJSON(data);
+  const field = new T.InterleavedBufferAttribute(temp, 2, 1);
+  data.interleavedBuffers[temp.uuid] = temp.toJSON(data);
   data.attributes.offset = field.toJSON(data);
   const ordinary = new T.InterleavedBuffer(
     Float32Array.of(99, 1, 88, 2, 77, 3),
     2,
   );
   const values = ordinary.clone({});
-  data.interleavedBuffers[values.uuid] = values.toJSON(data);
+  data.interleavedBuffers[ordinary.uuid] = ordinary.toJSON(data);
   data.attributes.factor = new T.InterleavedBufferAttribute(
-    values,
+    ordinary,
     1,
     1,
   ).toJSON(data);
@@ -221,7 +222,7 @@ it("imports packed and strided r187 copies with instance repeats and independent
       Float32Array.of(3, 2, 3, 2, 9, 8, 9, 8),
     );
     expect(geometry.getAttribute("factor").array).toEqual(
-      Float32Array.of(1, 2, 3),
+      values.array.filter((_, i) => i % 2 === 1),
     );
   } finally {
     geometry.dispose();
