@@ -19,6 +19,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Preserve signed and unsigned RGBA integer data textures and full-precision 2D float textures in Three.js JSON.
 - Export PLY colors without alpha and support 16-bit integer and double channels in ASCII and both binary byte orders.
 
+### 2026-12-15 — WebGPU bundles and shadow predicates
+
+- Reuse eligible unlit WebGPU draw commands under `BundleGroup`. Preserve the group on copy, Three Object JSON import and export, and registered scene reload.
+- Allow all eight depth predicates in nearest planar and cube shadow filters. Compare r187 shadow shader selection, culling, triangle draws and depth formats.
+
 ### 2026-12-15 — Three.js r187 animation, asset and math fixes
 
 - Round key times, values and Bézier handles to binary32 before scaling animation frames to seconds.

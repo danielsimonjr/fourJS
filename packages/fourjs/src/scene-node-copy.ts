@@ -5,6 +5,7 @@ import {
   Camera,
   DirectionalLight,
   SunLight,
+  BundleGroup,
   Group,
   Gyroscope,
   HemisphereLight,
@@ -72,6 +73,7 @@ export function cloneSceneNode<T extends Node>(
   return copySceneNode(node, source, options) as T;
 }
 const constructors = [
+  BundleGroup,
   Group,
   Scene,
   Bone,
@@ -142,6 +144,8 @@ function copyLocalState(target: Node, source: Node): void {
   else if (target.hasCustomUp) target.up.set(0, 1, 0);
   if (target instanceof Group && source instanceof Group)
     target.groupRenderOrder = source.groupRenderOrder;
+  if (target instanceof BundleGroup && source instanceof BundleGroup)
+    target.static = source.static;
   target.clip = source.clip;
   target.hitTestMode = source.hitTestMode;
   target.tags = new Set(source.tags);

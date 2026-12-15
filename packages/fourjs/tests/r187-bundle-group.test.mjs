@@ -21,7 +21,18 @@ import {
   createRecordingGpu,
   withHostGpu,
 } from "../../../tests/integration/helpers/recording-gpu.js";
-import { parseThreeObject, writeThreeObject } from "../src/index.js";
+import {
+  decodeSceneDocument,
+  encodeSceneDocument,
+  serializeScene,
+  instantiateSceneNodes,
+} from "@fourjs/serialization";
+import {
+  cloneSceneNode,
+  registerSceneNodeTypes,
+  parseThreeObject,
+  writeThreeObject,
+} from "../src/index.js";
 
 it("matches r187 BundleGroup static policy, explicit revisions and serialized descendants", () => {
   const ref = new T.BundleGroup();
@@ -180,4 +191,34 @@ it("records eligible static commands once, updates uniforms, and falls back with
     plain.dispose();
     renderer.dispose();
   }
+});
+
+it("keeps static policy but creates fresh recording identities on copies and .four reload", () => {
+  const io = registerSceneNodeTypes();
+  const source = new BundleGroup();
+  source.add(new Group());
+  source.groupRenderOrder = 4;
+  source.needsUpdate = true;
+  for (const active of [false, true]) {
+    source.static = active;
+    const document = decodeSceneDocument(
+      encodeSceneDocument(serializeScene(source, io.components, io.write)),
+    );
+    const restored = instantiateSceneNodes(document, io.components, io.read)[0];
+    expect(restored.id).toBe(source.id);
+    for (const copy of [cloneSceneNode(source), restored]) {
+      expect(copy).toBeInstanceOf(BundleGroup);
+      expect(copy.static).toBe(active);
+      expect(copy.groupRenderOrder).toBe(4);
+      expect(copy.version).toBe(0);
+      expect(copy.children).toHaveLength(1);
+      if (active) expect(copy.renderBundleKey).not.toBe(source.renderBundleKey);
+    }
+  }
+  expect(() =>
+    io.read.nodeFactory({
+      type: io.write.nodeTypeOf(source),
+      data: { static: 42 },
+    }),
+  ).toThrow(/static/);
 });

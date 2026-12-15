@@ -226,6 +226,7 @@ import type {
 } from "@fourjs/render";
 import {
   Bone,
+  BundleGroup,
   DirectionalLight,
   SunLight,
   HemisphereLight,
@@ -350,6 +351,7 @@ export const MESH_NODE_TYPE = "render:mesh";
  * `Node` fallback would silently lose (A-15's failure mode).
  */
 export const BONE_NODE_TYPE = "scene:bone";
+const BUNDLE_GROUP_NODE_TYPE = "scene:bundle-group";
 
 /**
  * The document `type` a {@link Text} serializes as (§49, §56; R-28,
@@ -1841,6 +1843,7 @@ export function registerRenderSerializers(
         const constructor = node.constructor;
         if (constructor === Renderable) return RENDERABLE_NODE_TYPE;
         if (constructor === Mesh) return MESH_NODE_TYPE;
+        if (constructor === BundleGroup) return BUNDLE_GROUP_NODE_TYPE;
         if (constructor === Bone) return BONE_NODE_TYPE;
         if (constructor === Sprite) return SPRITE_NODE_TYPE;
         if (constructor === PerspectiveCamera) {
@@ -1867,6 +1870,8 @@ export function registerRenderSerializers(
       },
       nodeDataOf: (node: Node): JsonValue | undefined => {
         const constructor = node.constructor;
+        if (constructor === BundleGroup)
+          return { static: (node as BundleGroup).static };
         if (constructor === Scene) {
           const scene = node as Scene,
             fog = getSceneFog(scene),
@@ -2338,6 +2343,15 @@ export function registerRenderSerializers(
             );
           }
           return mesh;
+        }
+        if (document.type === BUNDLE_GROUP_NODE_TYPE) {
+          if (typeof data.static !== "boolean")
+            throw new RangeError("Invalid BundleGroup static flag.");
+          const group = new BundleGroup(
+            document.id === undefined ? {} : { id: document.id },
+          );
+          group.static = data.static;
+          return group;
         }
         if (document.type === BONE_NODE_TYPE) {
           // A bone's state is its node state, which the instantiator applies

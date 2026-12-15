@@ -97,3 +97,9 @@ All listed tags must match. Visibility tests the node's own flag independently o
 its parents and layers. Unknown types return no matches. Invalid syntax and strings
 outside the 1–1024 character range raise `RangeError`. Use `findByTag` for tags
 that need punctuation or spaces.
+
+## Reusing WebGPU draws
+
+Add meshes to a `BundleGroup` to let WebGPU record eligible unlit draws. Transforms, colors, visibility and sorting stay live. Set `group.needsUpdate = true` after structural edits. Set `group.static = false` to disable reuse for that subtree.
+
+WebGPU records one command bundle per eligible draw. Textured, vertex-colored, morphed, indirect and partial draws, multisampled and stencil passes, and backends without bundle support still use ordinary submission. Three Object JSON and the registered fourJS scene serializers preserve the static flag and group order. Reloading or cloning creates new recording identities.
