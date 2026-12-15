@@ -16,6 +16,8 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Three.js functional parity
 
+- [x] Verify remaining method explanations and extend comparisons for shader compilation, storage buffers, texture offsets, animation scheduling and live render targets. See the [method review](docs/R187-METHOD-REVIEW.md).
+
 - [x] Review the original 4,508 class methods by identity, including observed pipeline calls and [remaining gaps](docs/R187-METHOD-REVIEW.md).
 - [x] Provide opt-in [r187 import aliases](docs/guides/three-compatibility.md), verify unchanged JavaScript and TypeScript clients, and compare live WebGL and WebGPU canvas output.
 - [ ] Extend the supported subset with the remaining concrete operations and imports. Keep source injection excluded under RFC 0012 and hardware checks deferred under [#1414](https://github.com/danielsimonjr/fourJS/issues/1414).

@@ -2,16 +2,22 @@
 
 ## Results on 2026-12-15
 
-The original 4,508 entries now divide into four groups. The first three groups give 4,288 methods with test calls. Including the original 501, the scan accounts for calls to 4,789 of 5,009 methods. This is an execution inventory. It cannot measure feature completeness.
+The original 4,508 entries now divide into four groups. The first three groups give 4,337 methods with test calls. Including the original 501, the scan accounts for calls to 4,838 of 5,009 methods. This is an execution inventory. It cannot measure feature completeness.
 
 | Evidence for an originally unlocated method | Methods |
 | ------------------------------------------- | ------: |
-| Direct call or constructor expression       |   1,360 |
+| Direct call or constructor expression       |   1,398 |
 | Generated call by name                      |   2,305 |
-| Observed during a larger comparison         |     623 |
-| No recorded call                            |     220 |
+| Observed during a larger comparison         |     634 |
+| No recorded call                            |     171 |
 
-Of the remaining entries, 132 belong to nodes and 88 to renderers. The latter include 49 empty abstract backend dispatch hooks. Other entries include per-attachment blend and clear settings, storage buffer state, independent pass scissoring, shader builder internals and XR layers. Filter the JSON rows by `state === "remaining"` to see each method and its reason.
+Of the 171 remaining entries, 84 belong to nodes and 87 to renderers. They include 49 empty backend hooks and 28 abstract or empty node methods. The other 94 include builder internals, unsupported assignments, shader source handling, per-attachment blending and clears, independent pass scissoring, WebGL storage fallbacks, and XR layers. Filter the JSON rows by `state === "remaining"` for individual reasons. The parity check verifies the fixture references and rejects missing or obsolete reasons.
+
+### What the comparisons establish
+
+- The [browser scene](../tests/browser/fixtures/compat-scene-page.mjs) checks loop replacement and cancellation, live render target textures before and after resize, and sRGB canvas pixels. The [backend probe](../tests/browser/fixtures/r187-backend-page.mjs) compares uniform buffer limits and rendered pixels after r187 compiles asynchronously. The native graph compiler still runs synchronously.
+- The [compute lifecycle](../packages/render-webgpu/tests/r187-compute-phase.test.mjs) and [storage tests](../packages/render-webgpu/tests/r187-compute-storage.test.mjs) check dispatch and binding descriptions on recording devices. The [structured storage fixture](../packages/fourjs/tests/r187-node-struct-storage.test.mjs) checks flat typed records. It does not cover nested records or establish hardware performance.
+- [Texture offsets](../packages/fourjs/tests/r187-texture-offset.test.mjs) expose an r187 difference. Three.js constructs an offset for a 3D storage read but drops it on the path to the final shader. The native implementation applies the offset. [Browser probes](../tests/browser/fixtures/storage-image-page.mjs) check the sampled texels.
 
 ## Import coverage
 

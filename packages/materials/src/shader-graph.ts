@@ -1384,8 +1384,13 @@ function analyzeGraph(
               "Texture offset requires a surface color sample and one offset per spatial axis.",
             );
           for (let axis = 0; axis < offset.length; axis++) {
-            const value = offset[axis];
-            if (!Number.isInteger(value) || value < -8 || value > 7)
+            const value: unknown = offset[axis];
+            if (
+              typeof value !== "number" ||
+              !Number.isInteger(value) ||
+              value < -8 ||
+              value > 7
+            )
               refuse(
                 index,
                 "Texture offset must contain constant integers from -8 to 7.",
