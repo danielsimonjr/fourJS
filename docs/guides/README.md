@@ -1,8 +1,14 @@
 # fourJS guides
 
-Start with the [quick start](../../README.md#quick-start-93) and the
-[first 2D scene](../../examples/first-2d-scene/main.ts). The [example catalog](../../examples/README.md)
-lists runnable apps and build commands. For a specific type, use the [API map](../Architecture/API.md).
+Follow the [quick start](../../README.md#quick-start-93), then open
+[the first 2D scene](../../examples/first-2d-scene/main.ts). Use the
+[example catalog](../../examples/README.md) to run another scene or the
+[API map](../Architecture/API.md) to find a specific type.
+
+These guides use workspace imports such as `fourJS/scene`. For an npm
+installation, check [import names](../Architecture/API.md#import-spellings)
+and [version support](../COMPATIBILITY.md). To port a Three.js application,
+start with [the r187 migration guide](three-compatibility.md).
 
 ## Build a scene
 
@@ -130,14 +136,11 @@ const pose = solveTwoBoneIK(
 - Exactly one system owns a node’s transform at a time (§42).
 
 Section numbers refer to the [specification](../SPECIFICATION.md).
-Workspace examples use `fourJS/application`. With the published package, check
-your version’s exports and use `@danielsimonjr/fourjs/application`. See
-[import spellings](../Architecture/API.md#import-spellings).
 
-## Verified from outside
+## Examples and tests
 
-The [test inventory](../../tests/README.md) explains how to run these checks.
-Follow a public operation from a working example to its browser or integration test.
+Follow an example to its browser or integration test. The
+[test inventory](../../tests/README.md) explains how to run each suite.
 
 | Task                            | Evidence                                                                                                                                                                                                                                  |
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -149,7 +152,7 @@ Follow a public operation from a working example to its browser or integration t
 | Save a scene and solver state   | The [motor demo](../../examples/flagship/motor-digital-twin/main.ts) uses scene serialization and snapshots. Register scene node types before serializing a `Renderable`.                                                                 |
 | Animate and pick skinned meshes | [Skin palette tests](../../tests/integration/interpolated-skin-palettes.test.ts) cover local pose interpolation. [GPU picking tests](../../tests/integration/skinned-gpu-picking.test.ts) check deformed silhouettes on WebGL and WebGPU. |
 
-## Beside the guides
+## More resources
 
 Check [compatibility tables](../COMPATIBILITY.md) for platform, renderer,
 solver, format and plugin support. The [documentation index](../README.md)

@@ -4,7 +4,7 @@ The [fourJS](../../README.md) umbrella exposes the engine packages and owns the 
 
 ## Choose an import
 
-The published package is `@danielsimonjr/fourjs`. In this repository the same package is named `fourJS`. Use that shorter prefix for the workspace examples below.
+Install `@danielsimonjr/fourjs` from npm. This ES module runs without a canvas.
 
 ```ts
 import { Application } from "@danielsimonjr/fourjs/application";
@@ -15,6 +15,11 @@ app.start();
 app.step(1 / 60);
 app.dispose();
 ```
+
+In this repository, use the case-sensitive name `fourJS`. The examples below
+use the [workspace export map](./package.json). For an installed release, check
+its exports before changing the prefix. Version 0.1.0 predates the Three.js
+adapters and the PhysJS worker. See [TypeScript settings](../../docs/COMPATIBILITY.md#0-what-a-consumers-typescript-needs).
 
 | Goal                                   | Workspace import                                                                                                                                                                                                  |
 | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -30,6 +35,10 @@ app.dispose();
 For picking, pair `createPickProvider` with `registerPickingPipeline()` from `fourJS/render-webgl` or `fourJS/render-webgpu`. It adapts a rendering `PickingService` to the input system's `PickProvider` and can be omitted when unused.
 
 ## Find an implementation
+
+From the repository root, run `bun run find-api Mesh` to see where a name
+is exported, defined and tested. After `bun run build`, check the public
+declarations with `bun run test --package=fourjs -- tests/compat-types.test.mjs`.
 
 [The root index](./src/index.ts) lists the native namespaces and groups the umbrella's named exports by feature. Follow a link below, then the re-export to its implementation. The groups are internal files. The [package manifest](./package.json) defines public import paths.
 

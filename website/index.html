@@ -3,7 +3,11 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>fourJS</title>
+    <title>fourJS · Examples, guides and API</title>
+    <meta
+      name="description"
+      content="Try fourJS scenes in the browser, then explore the guides and API for 2D and 3D graphics, animation and physics."
+    />
     <!--
       Deployed to GitHub Pages by .github/workflows/docs.yml, which copies this
       file to the site root next to /api/, /guides/, and /examples/. Deliberately
@@ -29,205 +33,211 @@
       }
       body {
         margin: 0 auto;
-        padding: 3rem 1.25rem 5rem;
-        max-width: 46rem;
+        padding: 2rem 1.25rem 3rem;
+        max-width: 50rem;
         background: var(--bg);
         color: var(--fg);
         font:
-          16px/1.6 ui-sans-serif,
-          system-ui,
-          -apple-system,
-          "Segoe UI",
+          1rem/1.55 system-ui,
           sans-serif;
       }
-      h1 {
-        margin: 0 0 0.25rem;
-        font-size: 2rem;
-      }
-      h2 {
-        margin: 2.5rem 0 0.75rem;
-        padding-bottom: 0.35rem;
-        border-bottom: 1px solid var(--rule);
-        font-size: 1.15rem;
-      }
-      p.lede {
-        margin: 0 0 2rem;
-        color: var(--muted);
+      nav,
+      .start {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem 1.25rem;
+        align-items: center;
       }
       a {
         color: var(--link);
+        text-underline-offset: 0.2em;
+      }
+      a:hover {
+        text-decoration-thickness: 2px;
+      }
+      :focus-visible {
+        outline: 3px solid var(--link);
+        outline-offset: 4px;
+      }
+      h1 {
+        margin: 2.5rem 0 0;
+        font-size: 2.75rem;
+        letter-spacing: -0.04em;
+        line-height: 1.15;
+      }
+      header p {
+        margin: 0.75rem 0 1.5rem;
+        max-width: 52ch;
+        font-size: 1.15rem;
+      }
+      .primary {
+        background: var(--link);
+        color: var(--bg);
+        border-radius: 0.375rem;
+        padding: 0.6rem 1rem;
+        text-decoration: none;
+        font-weight: 600;
+      }
+      .primary:hover {
+        text-decoration: underline;
+      }
+      code {
+        font-size: 0.9rem;
+        overflow-wrap: anywhere;
+      }
+      h2 {
+        margin: 2.5rem 0 1rem;
+        padding-bottom: 0.4rem;
+        border-bottom: 1px solid var(--rule);
+        font-size: 1.25rem;
       }
       ul {
-        padding-left: 1.1rem;
+        list-style: none;
+        padding: 0;
+        display: grid;
+        gap: 1.25rem 2rem;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
       }
-      li {
-        margin: 0.4rem 0;
+      li a {
+        font-weight: 600;
       }
-      li span {
+      li p {
+        margin: 0.25rem 0 0;
         color: var(--muted);
+      }
+      details,
+      footer {
+        margin-top: 1.75rem;
+        font-size: 0.95rem;
+      }
+      summary {
+        cursor: pointer;
+        color: var(--link);
       }
       footer {
-        margin-top: 3rem;
         padding-top: 1rem;
         border-top: 1px solid var(--rule);
-        color: var(--muted);
-        font-size: 0.9rem;
       }
     </style>
   </head>
   <body>
-    <h1>fourJS</h1>
-    <p class="lede">
-      2D, 2.5D and 3D graphics, animation, motion and physics over one shared
-      scene graph.
-    </p>
-    <p>
-      Try the <a href="./examples/first-2d-scene/">first 2D scene</a> or run
-      <code>npm install @danielsimonjr/fourjs</code>. The
-      <a
-        href="https://github.com/danielsimonjr/fourJS/blob/main/README.md#quick-start-93"
-        >quick start</a
-      >
-      covers imports for the published release and the workspace.
-    </p>
-
-    <h2>Demos</h2>
-    <ul>
-      <li>
-        <a href="./examples/flagship/one-scene-everything-moves/"
-          >one-scene-everything-moves</a
-        >
-        <span
-          >— <strong>the §118 flagship</strong>: 2D art, lit 3D meshes, bodies,
-          joints, particles, world text and a screen-space UI panel in one
-          scene, with pause / slow motion / single-step.</span
-        >
-      </li>
-      <li>
-        <a href="./examples/flagship/motor-digital-twin/">motor-digital-twin</a>
-        <span
-          >— <strong>the §119 flagship</strong>: an electric-motor digital twin
-          — a motorised, bearing-constrained rotor on a sprung mount, a PID
-          speed loop, fault injection, engineering-unit readouts, waveform
-          charts, and record / seek / replay with save and reload.</span
-        >
-      </li>
-      <li>
-        <a href="./examples/first-2d-scene/">first-2d-scene</a>
-        <span>— shapes, input, picking, dragging, tweens and a timeline.</span>
-      </li>
-      <li>
-        <a href="./examples/first-3d-scene/">first-3d-scene</a>
-        <span>— perspective camera, lit 3D primitives.</span>
-      </li>
-      <li>
-        <a href="./examples/first-animated-scene/">first-animated-scene</a>
-        <span>— §93 name over first-2d-scene (tweens, clip, timeline).</span>
-      </li>
-      <li>
-        <a href="./examples/first-physics-scene/">first-physics-scene</a>
-        <span
-          >— §93 name over physics-playground (gravity, collisions,
-          impulses).</span
-        >
-      </li>
-      <li>
-        <a href="./examples/mixed-scene/">mixed-scene</a>
-        <span
-          >— §93 name over physics-playground (2D and 3D worlds side by
-          side).</span
-        >
-      </li>
-      <li>
-        <a href="./examples/physics-playground/">physics-playground</a>
-        <span
-          >— rigid bodies on the Rapier adapter, 2D + 3D through one API.</span
-        >
-      </li>
-      <li>
-        <a href="./examples/mechanism/">mechanism</a>
-        <span>— joints and a driven linkage.</span>
-      </li>
-      <li>
-        <a href="./examples/blending/">blending</a>
-        <span>— the animation-to-physics pipeline (§19).</span>
-      </li>
-      <li>
-        <a href="./examples/particles-demo/">particles-demo</a>
-        <span>— CPU particle emitters.</span>
-      </li>
-      <li>
-        <a href="./examples/ui-demo/">ui-demo</a>
-        <span>— retained-mode UI nodes in the scene graph.</span>
-      </li>
-      <li>
-        <a href="./examples/character-controller/">character-controller</a>
-        <span
-          >— §12 swept controller, first-person look, and a plane-tier
-          patrol.</span
-        >
-      </li>
-    </ul>
-
-    <h2>API reference</h2>
-    <ul>
-      <li>
-        <a href="./api/">Generated API documentation</a>
-        <span>— workspace packages, from their TypeScript declarations.</span>
-      </li>
-    </ul>
-
-    <h2>Guides</h2>
-    <ul>
-      <li>
-        <a href="./guides/">Browse all guides by task</a>
-        <span
-          >— scene setup, rendering, simulation, deployment and debugging.</span
-        >
-      </li>
-      <li>
+    <header>
+      <nav aria-label="Documentation">
+        <a href="./guides/">Guides</a>
+        <a href="./api/">API reference</a>
         <a href="./guides/three-compatibility.html">Move from Three.js r187</a>
-        <span>— route supported imports and verify a scene.</span>
-      </li>
-      <li>
+        <a href="https://github.com/danielsimonjr/fourJS">GitHub</a>
+      </nav>
+      <h1>fourJS</h1>
+      <p>
+        Build 2D and 3D scenes with animation and physics. Drag a shape in the
+        first example, then try building your own.
+      </p>
+      <div class="start">
+        <a class="primary" href="./examples/first-2d-scene/"
+          >Open the 2D scene</a
+        >
+        <a
+          href="https://github.com/danielsimonjr/fourJS/blob/main/README.md#quick-start-93"
+          >Quick start</a
+        >
+        <code>npm install @danielsimonjr/fourjs</code>
+      </div>
+    </header>
+    <main>
+      <h2>Explore a scene</h2>
+      <ul>
+        <li>
+          <a href="./examples/first-3d-scene/">3D lighting</a>
+          <p>
+            Compare how two spheres look at different distances from the camera.
+          </p>
+        </li>
+        <li>
+          <a href="./examples/ui-demo/">User interface</a>
+          <p>Navigate buttons with the keyboard or a pointer.</p>
+        </li>
+        <li>
+          <a href="./examples/character-controller/">Character controller</a>
+          <p>
+            Walk with WASD, jump with Space and look around with the arrow keys.
+          </p>
+        </li>
+        <li>
+          <a href="./examples/particles-demo/">Particle fountain</a>
+          <p>Click to add a burst and watch the particles bounce.</p>
+        </li>
+      </ul>
+      <h2>Experiment with physics</h2>
+      <ul>
+        <li>
+          <a href="./examples/physics-playground/">Physics playground</a>
+          <p>Apply impulses to objects in 2D and 3D side by side.</p>
+        </li>
+        <li>
+          <a href="./examples/mechanism/">Motorized linkage</a>
+          <p>Change the motor speed or let the linkage coast.</p>
+        </li>
+        <li>
+          <a href="./examples/blending/">Animation blending</a>
+          <p>
+            Hand an animated chain over to physics and blend back to animation.
+          </p>
+        </li>
+        <li>
+          <a href="./examples/flagship/motor-digital-twin/"
+            >Motor digital twin</a
+          >
+          <p>Introduce a fault, watch the charts and replay the simulation.</p>
+        </li>
+      </ul>
+      <h2>Combine systems</h2>
+      <p>
+        <a href="./examples/flagship/one-scene-everything-moves/"
+          >One scene, everything moves</a
+        >
+        combines meshes, joints, particles, text and controls. Pause the scene
+        and advance it one step at a time.
+      </p>
+      <p>
+        The
+        <a
+          href="https://github.com/danielsimonjr/fourJS/blob/main/examples/README.md"
+          >example catalog</a
+        >
+        includes the source and build commands for every demo, plus local
+        examples for Canvas 2D, glTF and soft bodies.
+      </p>
+      <details>
+        <summary>Alternate links to the same scenes</summary>
+        <p>
+          <a href="./examples/first-animated-scene/">First animation</a> opens
+          the 2D scene.
+          <a href="./examples/first-physics-scene/">First physics scene</a> and
+          <a href="./examples/mixed-scene/">Mixed 2D and 3D</a> open the physics
+          playground.
+        </p>
+      </details>
+    </main>
+    <footer>
+      <nav aria-label="Project resources">
         <a
           href="https://github.com/danielsimonjr/fourJS/blob/main/docs/README.md"
           >Developer documentation</a
         >
-        <span>— package sources, tests, architecture and requirements.</span>
-      </li>
-    </ul>
-
-    <h2>Specification</h2>
-    <ul>
-      <li>
-        <a
-          href="https://github.com/danielsimonjr/fourJS/blob/main/docs/SPECIFICATION.md"
-          >Specification</a
-        >
-        <span>— the working reference the implementation follows.</span>
-      </li>
-      <li>
         <a
           href="https://github.com/danielsimonjr/fourJS/blob/main/docs/COMPATIBILITY.md"
           >Compatibility tables</a
         >
-        <span
-          >— §90 browsers, render backends, solvers, formats, plugin API.</span
+        <a
+          href="https://github.com/danielsimonjr/fourJS/blob/main/docs/SPECIFICATION.md"
+          >Specification</a
         >
-      </li>
-      <li>
-        <a href="https://github.com/danielsimonjr/fourJS">Repository</a>
-      </li>
-    </ul>
-
-    <footer>
-      Guides are hosted under <code>/guides/</code> as HTML; the Markdown on
-      GitHub is the source. See
-      <a
-        href="https://github.com/danielsimonjr/fourJS/blob/main/website/README.md"
-        >website/README.md</a
-      >.
+        <a
+          href="https://github.com/danielsimonjr/fourJS/blob/main/website/README.md"
+          >How this site is built</a
+        >
+      </nav>
     </footer>
   </body>
 </html>

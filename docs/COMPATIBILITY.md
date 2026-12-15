@@ -1,108 +1,46 @@
 # fourJS compatibility tables
 
-The [r187 parity status index](R187-PARITY-STATUS.md) covers the core source directories, add-on families, TSL and WebGPU. The [r187 shader addon inventory](R187-SHADER-ADDONS.md) maps each upstream shader module to native rendering APIs, regression fixtures and remaining gaps. The [class method evidence guide](R187-METHOD-EVIDENCE.md) locates original method calls in tests for both main rendering entry points.
+Check [browser support](#1-browser-and-runtime-support-90), [renderers](#2-render-backends-and-capability-tiers-62),
+[physics solvers](#3-physics-solver-adapters-37-102), [file formats](#4-scene-replay-and-snapshot-format-versions-34-79-80)
+or [plugins](#5-plugin-api-versions-81). These tables describe the current workspace.
+`bun run check-compat` compares the generated renderer and solver tables with the capabilities reported by each implementation.
 
-The [published TSL inventory](R187-TSL-ENTRYPOINT.md) assigns all 819 r187 shader exports to their declaring source and identifies names outside the four existing inventories.
-
-§90 requires the project to publish compatibility tables for five things:
-browser support, WebGPU/WebGL feature tiers, physics solver adapters, scene
-format versions, and plugin API versions. This document is those five, and it
-is the first time they have been published — until 2026-08-07 every reference
-to them in the repository was forward-looking (`docs/GAP ANALYSIS v0.md`,
-A-26).
-
-Two rules govern everything below.
-
-**A row says what is true today, not what is planned.** Where a §90 row has no
-implementation behind it, the row says so and names the gap item, rather than
-describing an intention in the present tense. "Supported" is reserved for
-things something in this repository actually exercises.
-
-**The solver-adapter and renderer-backend tables are generated.** §37 says
-capability declarations "drive `solver: "auto"` selection (§20) and the
-compatibility tables of §90"; §62 says the same of `RendererCapabilities`.
-Section 2's live-declaration table and section 3 are emitted from constructed
-instances by `tools/generate-compatibility.mjs` and verified by its `--check`
-mode. A hand-maintained copy of a declaration that already exists is exactly
-how a compatibility table goes quietly wrong.
-
-[Release 0.1.0](https://github.com/danielsimonjr/fourJS/releases/tag/v0.1.0) shipped 24 packages on 2026-09-13. Workspace membership can change between releases. Check the installed package version separately from the file formats in section 4.
-
-**Decision of 2026-09-06.** The umbrella re-exports solver packages as subpaths, so the release includes them even when a package is reserved. Both [Box2D](../packages/physics-box2d/README.md) and [soft bodies](../packages/physics-soft/README.md) now have implementations.
-
-**TypeScript 7 is the ROOT compiler, and the root now has only one** (2026-09-08).
-This paragraph twice said something weaker and both readings were wrong: first _"do
-not lift the pin until TypeDoc accepts 7.x"_, which put the compiler on another
-project's release schedule; then _"two TypeScripts, deliberately"_, which was true
-for a day.
-
-- **Root: `typescript@7.0.2`.** Builds, type-checks, and backs the linter. Verified
-  from a clean tree: 24 packages, 315 `.d.ts` emitted, 7,246 tests across 282 files.
-- **Linting: `oxlint` + `oxlint-tsgolint`.** ESLint and typescript-eslint are no
-  longer dependencies. Oxlint's type-aware mode _requires_ TypeScript 7 — it is
-  `typescript-go` underneath — so the linter went from blocking the migration to
-  depending on it. `.oxlintrc.json` reproduces all 47 `recommendedTypeChecked`
-  rules plus the two repo-specific guards; lint runs in ~13 s where ESLint took
-  3 m 56 s.
-- **Docs: `tools/docs`**, a workspace package pinning `typedoc@0.28.20` and
-  `typescript@6.0.3` as **direct** dependencies. TypeDoc consumes the legacy
-  compiler API that TS 7 removed, and its own issue
-  ([TypeStrong/typedoc#3098](https://github.com/TypeStrong/typedoc/issues/3098)) is
-  open with no timeline, so it is isolated rather than waited on. Docs still build
-  at 0 errors / 24 warnings — unchanged from before the move.
-- **`typecheck:ts6` remains a CI gate.** TypeDoc still parses this source with 6.0.3,
-  so two compilers read the code and can disagree — 6.0 rejects the `.ts` import
-  extensions in three §93 examples that 5.9 and 7.0 accept. The gate turns that into
-  a red build instead of a docs build that silently stops covering part of the API.
-
-**Why a workspace package rather than a dev dependency.** `bun add --dev typedoc`
-does not work, and it is worth recording why so nobody retries it: a **peer**
-dependency resolves from the root, so Bun satisfied TypeDoc's `typescript` peer with
-the hoisted 7.0.2 and TypeDoc crashed. A **direct** dependency of a workspace member
-gets its own `node_modules`. Both paths were measured on 2026-09-08.
-
-TypeDoc also uses the workspace’s pinned `minimatch@11.0.10` for file discovery.
-The Bun patch for TypeDoc 0.28.20 uses the public partial-match API to traverse
-matching directories, including patterns with negation. Review the patch and
-override when TypeDoc supports this minimatch major directly. [Glob amplification advisory](https://github.com/advisories/GHSA-g3hv-75wg-m249) · [Escaping advisory](https://github.com/advisories/GHSA-c859-jr93-m5j4)
-
-The root carries **no** `typescript` version ignore in `.github/dependabot.yml` any
-more. Do not re-add one.
-
----
+For Three.js r187, start with the [migration guide](guides/three-compatibility.md)
+and [parity status](R187-PARITY-STATUS.md). See also the inventories for
+[method reviews](R187-METHOD-REVIEW.md), [method evidence](R187-METHOD-EVIDENCE.md),
+[shader add-ons](R187-SHADER-ADDONS.md)
+and [TSL exports](R187-TSL-ENTRYPOINT.md). For build tooling, see the
+[TypeScript and Bun migration notes](MIGRATION.md).
 
 ## 0. What a consumer's TypeScript needs
 
-Measured from a real consumer seat: a fresh project outside this workspace,
-installing the published-name tarballs and compiling against the shipped
-declarations.
+Use ES modules and set `moduleResolution` to `NodeNext` or `Bundler` so TypeScript
+reads the package export map. Check your installed version with
+`npm ls @danielsimonjr/fourjs`.
 
-| Setting            | Requirement                                   | Why                                                                                                                                           |
-| ------------------ | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `lib`              | **`esnext`** if you set `skipLibCheck: false` | `@dimforge/rapier2d-compat` and `rapier3d-compat` declare `Symbol.dispose`, which `es2022` does not carry. Their `.d.ts` then raise `TS2550`. |
-| `skipLibCheck`     | `true` is fine, `false` is supported          | fourJS's own declarations compile clean either way.                                                                                           |
-| `moduleResolution` | `nodenext` or `bundler`                       | The packages ship an `exports` map with no `main` fallback.                                                                                   |
-| module format      | **ESM only**                                  | Every package is `"type": "module"` and declares no `require` condition. `require()` fails with `ERR_PACKAGE_PATH_NOT_EXPORTED` by design.    |
+| Version                                                                      | TypeScript settings with `strict: true` and `skipLibCheck: false`                                                                                                                                |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Current workspace                                                            | The [consumer test](../packages/fourjs/tests/compat-types.test.mjs) checks the exported declarations with `target: "ES2022"`, `module: "NodeNext"` and `lib: ["ES2022", "DOM", "DOM.Iterable"]`. |
+| [Release 0.1.0](https://github.com/danielsimonjr/fourJS/releases/tag/v0.1.0) | If the Rapier declarations report `TS2550` for `Symbol.dispose`, add `"ESNext.Disposable"` to the existing `lib` array. You can keep the ES2022 target.                                          |
 
-With `lib: ["es2022", "dom"]` and `skipLibCheck: false`, a consumer importing all
-26 umbrella subpaths sees **69 errors, none of them from fourJS** — 33 from
-`rapier2d-compat` and 36 from `rapier3d-compat`. Changing `lib` to `esnext`
-takes the same project to zero. Neither number is an estimate; both were run.
+The current [Rapier adapter](../packages/physics-rapier/src/index.ts) includes
+the reference to `esnext.disposable` in its declarations. For available imports,
+check the [workspace export map](../packages/fourjs/package.json) or run
+`npm view @danielsimonjr/fourjs@0.1.0 exports --json` with your installed version.
 
 ## 1. Browser and runtime support (§90)
 
-Split deliberately into what is **verified** — something in this repository
-runs it and fails when it breaks — and what is **expected**, which is an
-engineering judgement with no gate behind it.
+The [browser tests](../tests/README.md) use Chromium with software rendering.
+Check hardware and browser combinations separately before deploying.
 
-| Target                                    | Status             | What backs the claim                                                                                                                                                                                                                                                                               |
-| ----------------------------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Node >= 20                                | verified           | Root `engines.node`. The unit suites, `tests/integration`, `tests/determinism` and every `tools/` script run here, headless and with no GPU.                                                                                                                                                       |
-| Headless Chromium, ANGLE over SwiftShader | verified           | `playwright.config.ts` launches with `--use-gl=angle --use-angle=swiftshader` and drives six built example sites (`bun run test:browser`); the `visual` project additionally compares committed SwiftShader goldens.                                                                               |
-| Chromium on a real GPU                    | expected           | The same code path with a different rasteriser. No gate runs it, which is why the browser suite asserts thresholds rather than pixels in the `chromium` project.                                                                                                                                   |
-| Firefox, Safari, other evergreen browsers | expected, untested | Nothing in the engine is Chromium-specific and the requirements below are all standard, but there is no Playwright project and no CI job for them. Do not read this row as support.                                                                                                                |
-| Browsers with WebGL 1 only                | not supported      | §120 fixes the MVP renderer tier at WebGL 2, and neither shipped GPU backend (section 2) has a WebGL 1 path. There is no WebGL 1 fallback and none is planned. (This row called `@fourjs/render-webgl` "the only backend" until 2026-08-29 — stale since WP-R1.1 shipped `@fourjs/render-webgpu`.) |
-| Deno, Bun, other non-Node runtimes        | untested           | The packages are plain ESM with no Node built-ins in the browser-safe set, so they are likely to work; nothing checks it.                                                                                                                                                                          |
+| Target                                       | Status                          | Evidence or limitation                                                                                                        |
+| -------------------------------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Node.js 22.22                                | verified                        | [CI](../.github/workflows/ci-work.yml) runs the package, integration and determinism tests headlessly.                        |
+| Headless Chromium with ANGLE and SwiftShader | verified                        | [Playwright](../playwright.config.ts) checks behavior in the browser suite and compares reference images in the visual suite. |
+| Chromium on a real GPU                       | expected                        | Software rendering cannot verify driver behavior.                                                                             |
+| Firefox, Safari and other evergreen browsers | untested                        | The browser suite runs in Chromium.                                                                                           |
+| WebGL 1 alone                                | unsupported for GPU rendering   | The WebGL backend requires WebGL 2.                                                                                           |
+| Deno, Bun and other non-Node runtimes        | unverified as application hosts | Bun runs workspace scripts. Check the APIs required by your application.                                                      |
 
 What an application needs at runtime:
 
@@ -117,65 +55,51 @@ What an application needs at runtime:
 
 ## 2. Render backends and capability tiers (§62)
 
-All five §62 backends ship. Register the backends the application can use.
+Pass a renderer instance to `Application` or register the backends you want
+and set `renderer: "auto"`. Automatic selection tries registered backends in
+the order below. A named backend must initialize successfully. For simulation
+without drawing, use `renderer: false`.
 
-| §62 backend | `RendererBackend` | Package                 | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| ----------- | ----------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| WebGPU      | `"webgpu"`        | `@fourjs/render-webgpu` | **shipped (WP-R1.1–R1.9, 2026-08-21…29; the R-1 plan is complete)** — `WebgpuRenderer` behind `registerWebgpuRenderer()`: unlit/sprite/lit/standard families, opt-in §65 batching, textures + samplers, §67 clips + §57 stencil parity, render targets / §70 effects / `readPixels`, the §69 directional shadow tier, §36 instanced particles, §82 compute, §60 node materials + §70 graph effects behind `registerWebgpuNodeMaterialPipeline()`, §71 picking behind `registerPickingPipeline()` (`createPickingService` throws until registered; the id pass draws one id per particle emitter on the CPU 8-float stream and a deformed silhouette for skinned meshes), and RFC 0003's skinned colour pair behind `registerSkinningPipeline()` (unlit + lit + §69 caster via `acquireShadow`). one-target GPU morph on unlit/lit/standard (2026-11-04), and normal/occlusion/emissive map sampling on the standard family. Absent, not stubbed: further morph targets / bone-texture palette |
-| WebGL 2     | `"webgl2"`        | `@fourjs/render-webgl`  | **shipped** — `WebglRenderer` behind `registerWebglRenderer()`; the §120 MVP tier, feature table below                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| headless    | `"null"`          | `@fourjs/render`        | **shipped** — `NullRenderer`, alongside the `Renderer` interface                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| Canvas 2D   | `"canvas2d"`      | `@fourjs/render-canvas` | **shipped (2026-11-04)** — `Canvas2dRenderer` behind `registerCanvasRenderer()`: each triangle projected on the CPU and filled flat; sprites via `drawImage`; RFC 0004 feedback refused. Declared by omission: no depth buffer, no lighting, no picking, no `readPixels`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| SVG         | `"svg"`           | `@fourjs/render-svg`    | **shipped (2026-11-04)** — `SvgRenderer` behind `registerSvgRenderer()`: retained `<polygon>` per unlit triangle (no DOM writes for a static scene). Declared by omission: no depth, lighting, textures, picking or `readPixels`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Backend      | Implementation                                            | Registration               | Typical use                                                             |
+| ------------ | --------------------------------------------------------- | -------------------------- | ----------------------------------------------------------------------- |
+| `"webgpu"`   | [`WebgpuRenderer`](../packages/render-webgpu/README.md)   | `registerWebgpuRenderer()` | GPU drawing, compute, materials and effects                             |
+| `"webgl2"`   | [`WebglRenderer`](../packages/render-webgl/README.md)     | `registerWebglRenderer()`  | GPU drawing, lighting and effects                                       |
+| `"canvas2d"` | [`Canvas2dRenderer`](../packages/render-canvas/README.md) | `registerCanvasRenderer()` | Flat projected triangles and image sprites in paint order               |
+| `"svg"`      | [`SvgRenderer`](../packages/render-svg/README.md)         | `registerSvgRenderer()`    | Retained vector shapes with viewport clipping and flat diffuse lighting |
 
-Registering the WebGPU backend is a real decision, not a free upgrade:
-`AUTO_RENDERER_ORDER` prefers WebGPU, so an application that calls
-`registerWebgpuRenderer()` and selects `"auto"` moves off WebGL 2 wherever a
-device is granted.
+[`NullRenderer`](../packages/render/README.md) provides the renderer interface
+for headless tests. Automatic selection never chooses it.
 
-What the WebGL 2 tier actually carries:
+### Optional GPU features
 
-| Feature                        | State                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Pipelines, compiled at init    | three — unlit, sprite, lit (`gl-program.ts`). This row said "seven" from 2026-08-29 until 2026-09-11, when the particle, effect and shadow pipelines moved behind the registered seams below (they had compiled at initialize since P9-3/R-6/R-18 and rode every bundle that carried `WebglRenderer`, including `first-2d-scene` and `ui-demo`, which use none of them), and "four" for the rest of that day until the owner authorised moving §59's standard pipeline (`gl-standard.ts`, R-13) behind a seam as well                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| Pipelines, registered (opt-in) | seven seams an application links by calling them — a bundle that never calls one pays nothing for it: `registerSkinningPipeline()` (§54 skinned unlit + lit, plus a lazy depth-only caster on the first skinned `castShadow`, RFC 0003), `registerPickingPipeline()` (§71 id-buffer pass, RFC 0005), `registerNodeMaterialPipeline()` (§60 GLSL emitter — one program compiled per distinct graph, on first draw, RFC 0001), and since 2026-09-11 `registerShadowPipeline()` (§69 depth-only caster, `gl-shadow.ts`, compiled on the first shadowed frame), `registerEffectPipeline()` (§70 full-screen copy / grade / output transform, `gl-effect.ts`, compiled on the first fixed effect pass) `registerParticlePipeline()` (§36 instanced billboards plus the lazy R-32 appearance and trail programs and both batch caches, `gl-particles.ts`, compiled on the first particle item) and `registerStandardPipeline()` (§59 metallic-roughness surface, `gl-standard.ts`, compiled on the first `StandardMaterial` item; owner decision). Each unregistered feature is skipped with one development warning naming the call — shadows fall back to unshadowed lighting; effects, particles and standard surfaces to absence, never a Lambert stand-in — and each is dropped on context loss and re-acquired lazily after restore, the skinned pair's rule |
-| Geometry                       | one vertex array object per geometry, cached and evicted (`gl-geometry.ts`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| Clip depth                     | `"negative-one-to-one"` (plan D8) — the WebGL convention, not WebGPU's                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| Context loss and restore (§61) | implemented; `contextlost`/`contextrestored` are emitted on `Renderer.events`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| Lighting (§68)                 | Up to four directional lights and eight positional lights in traversal order, plus scene ambient and hemisphere irradiance.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| Shadows (§69)                  | The primary directional light reserves up to four cascades. Three additional directional lights can share four shadow records with point and spot lights. A secondary directional cascade consumes one record and one tile. Each point light uses one record and six tiles. A spotlight uses one record and one tile. Lights whose entire map set cannot fit the atlas shade unshadowed. WebGL2 receivers use the registered shadow pipeline and atlas.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| Sprite batching (§65)          | **shipped, opt-in** (R-9, 2026-08-09): `renderer.batching = createGlBatching()` merges consecutive items sharing a pipeline and a material instance into one draw through the unlit program; without the opt-in it stays one draw call per sprite. Opt-in by measured decision — the batcher costs bundle bytes every non-batching application would otherwise carry (`gl-batch.ts`). This row said "absent — one draw call per sprite" until 2026-08-29                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| Post-processing (§70)          | copy, colour grade, the sRGB output transform (R-15) — behind `registerEffectPipeline()` since 2026-09-11 (unregistered: the pass is skipped once-warned, never quietly copied) — and §60 graph effects through `registerNodeMaterialPipeline()`; all driven as `RenderGraph` effect passes (R-6, 2026-08-07; RFC 0001, 2026-08-28)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| Anti-aliasing                  | `RendererOptions.antialias` is a hint; a backend that cannot honour it never fails initialization                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| Particles (§36)                | one instanced draw per `ParticleRenderable` (plan P9-3), plus the R-32 appearance tier and trails — behind `registerParticlePipeline()` since 2026-09-11 (unregistered: particle items are skipped once-warned; the §71 id pass then sees no particle batches either)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| Picking (§71)                  | id-buffer + fence read-back, behind `registerPickingPipeline()` (RFC 0005, 2026-08-29): one id per `Renderable`, one id per particle emitter (when `registerParticlePipeline()` has also been called, 2026-09-11), and a deformed silhouette for skinned meshes (`SkinnedIdProgram`, 2026-09-09)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+Register pipelines from the selected backend. Both GPU backends provide
+`registerPickingPipeline()` for ID-based picking and `registerSkinningPipeline()`
+for animated meshes. Use `registerWebgpuNodeMaterialPipeline()` on WebGPU and
+`registerNodeMaterialPipeline()` on WebGL 2 for shader graphs.
 
-§62's capability-reporting clause lists eleven fields. `RendererCapabilities`
-covers **all eleven** since WP-R1.1 (2026-08-21): `maxTextureSize`,
-`textureFormats`, `multisampling`, `floatRenderTargets`, `timestampQueries`,
-`storageBuffers`, `computeShaders`, `indirectDraw`,
-`compressedTextureFormats`, `shaderPrecision`, and — §62's "maximum uniforms
-and bindings", split into the two quantities a caller actually sizes against —
-`maxUniformBufferBytes` and `maxBindings`; plus `backend`, RFC 0003's
-`maximumSkinningJoints`, and R-30c's `maxAnisotropy`, fifteen members in all.
-(This paragraph said the record carried **two** of the eleven until 2026-08-29
-— true when WP-3.4 wrote it, stale since the WP-R1.1 widening.) Every member
-the widening added is **optional, and absent means "not reported"**:
-`undefined` is a third answer distinct from `false` — "this backend has not
-been taught to answer", not "this backend cannot" — preserving WP-3.4's
-original rule that a backend reports only what it has queried, because
-"capability negotiation is precisely the place where a confident wrong answer
-costs a crash". Concretely: `NullRenderer` answers every member with the
-floor (`maxAnisotropy` is `1`, isotropic); `WebgpuRenderer` answers from the
-device's own limits (and reports `maximumSkinningJoints` for RFC 0003's
-colour pair); `WebglRenderer` answers everything **except**
-`maxUniformBufferBytes` and `maxBindings`, and omits `maxAnisotropy` until
-the field is read after `initialize` — querying the anisotropy extension at
-initialization would move recorded GL transcripts (R-30b's lazy-query law,
-`webgl-renderer.ts`).
+WebGL 2 initializes the unlit, sprite and lit programs. Additional pipelines
+are available through the following imports from `fourJS/render-webgl`.
 
-The table below is the same record, read off constructed instances before
-`initialize` — adding a capability member or a backend column is then a
-generator change, not a prose edit.
+| Feature                     | How to enable it                                                                                                 |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Metallic and rough surfaces | `registerStandardPipeline()` for `StandardMaterial`                                                              |
+| Shadow maps                 | `registerShadowPipeline()` for depth casters and shadow receivers                                                |
+| Post-processing             | `registerEffectPipeline()` for copy, color grading and the sRGB output transform                                 |
+| Particles                   | `registerParticlePipeline()` for instanced particles, trails and emitter picking when picking is also registered |
+| Sprite batching             | Assign `createGlBatching()` to `renderer.batching` to combine consecutive compatible items.                      |
+
+The primary WebGL 2 directional light supports up to four shadow cascades.
+Additional directional, point and spot lights share four shadow records.
+Each secondary directional cascade or spot light uses one record and one tile.
+A point light needs one record and six tiles. If all maps for a light cannot
+fit, it contributes lighting without shadows.
+
+### Reading the capability table
+
+The generated table shows `RendererCapabilities` **before initialization**.
+An absent value means the backend has yet to report it. Only an explicit
+`true` satisfies a required capability. After initialization, check the actual
+device limits before sizing resources. WebGL 2 queries anisotropy on first use.
 
 <!-- BEGIN GENERATED: renderer-backends -->
 
@@ -216,37 +140,20 @@ generator change, not a prose edit.
 
 <!-- END GENERATED: renderer-backends -->
 
-§62's other half — "applications may declare required and optional
-capabilities" — landed with WP-R1.9 (2026-08-29):
-`RendererResolveOptions.capabilities` takes `required` and `optional` lists
-over the six declarable boolean names (`RENDERER_CAPABILITY_NAMES`:
-`multisampling`, `floatRenderTargets`, `timestampQueries`, `storageBuffers`,
-`computeShaders`, `indirectDraw`). `"auto"` skips a backend that does not
-affirm every required name (`undefined` never satisfies a requirement) and
-reports the skip as `"missing-capability"`; an explicitly named backend that
-falls short fails fast instead of downgrading; optional shortfalls are
-reported through `onCapabilityShortfall` and never gate selection. The
-numeric members and format lists are deliberately not declarable yet — a
-requirement over a quantity needs a threshold grammar, and none has a
-consumer.
+### Selecting a backend by capability
 
-§62's `renderer: "auto"` selection **is implemented** (R-2, closing gap A-8;
-registry landed 2026-08-07, the string form on `ApplicationOptions.renderer`
-with it — this paragraph said "not implemented" until 2026-08-29, which had
-been stale for three weeks). `ApplicationOptions.renderer` takes a `Renderer`
-instance, a backend name, or `"auto"`; a name resolves against the §62
-registry, into which an application opts each backend explicitly
-(`registerWebglRenderer()`, `registerWebgpuRenderer()`) — an explicit call,
-never a side-effect import, because every package declares
-`"sideEffects": false`. `"auto"` walks `AUTO_RENDERER_ORDER` (`webgpu`,
-`webgl2`, `canvas2d`, `svg`; `"null"` is never auto-chosen) and takes the
-first registered backend that reports support and initializes, reporting each
-one skipped through the `onFallback` callback — §62's diagnostics event; a
-named backend that cannot start fails fast with
-`RENDERER_INITIALIZATION_FAILED` (§89) rather than silently downgrading. An
-application still chooses its backends by importing them: nothing in
-`@fourjs/render` or the umbrella package imports a backend, and a bundle that
-hands `Application` a constructed instance carries no registry at all.
+On `Application`, set `rendererCapabilities.required` and
+`rendererCapabilities.optional` to arrays of capability names. The
+[registry](../packages/render/src/renderer-registry.ts) accepts `multisampling`,
+`floatRenderTargets`, `timestampQueries`, `storageBuffers`, `computeShaders`
+and `indirectDraw`. Check numeric limits and formats separately.
+
+- `"auto"` skips a backend that lacks a required feature. Use `onRendererFallback` to see why it was skipped.
+- An explicitly named backend fails with `RENDERER_INITIALIZATION_FAILED` when it cannot start.
+- `onRendererCapabilityShortfall` reports missing features. Optional features never block selection.
+
+These options apply to registry selection. With a renderer instance, the
+application chooses the backend directly. See [custom renderer backends](guides/custom-renderer-backends.md).
 
 ### Shader source compatibility (§60, RFC 0012)
 
@@ -273,14 +180,15 @@ verbatim, so they are documented-unverifiable and carry no parity credit.
 
 ## 3. Physics solver adapters (§37, §102)
 
-§102 defines the solver package set as `@fourjs/physics-rapier` and
-`@fourjs/physics-box2d`; `@fourjs/physics-soft` is §35's soft-body package, which is
-not a §37 adapter (ERRATA E-3) and has no column. The table below is generated from the adapters' own
-`PhysicsCapabilities` records, read off constructed instances before
-`initialize`, plus the two structural access seams
-(`SolverBodyAccess`, `SolverJointAccess`) probed member by member against
-`@fourjs/physics`'s emitted declarations. Regenerate with
-`node tools/generate-compatibility.mjs` after any adapter change.
+For rigid bodies, choose [Box2D](../packages/physics-box2d/README.md) for 2D
+or [Rapier](../packages/physics-rapier/README.md) or [PhysJS](../packages/physics-physjs/README.md)
+for 2D and 3D. For ropes, cloth and pressure bodies, use the separate
+[soft-body system](../packages/physics-soft/README.md).
+
+The table reads each adapter’s `PhysicsCapabilities` before initialization.
+The following sections cover body and joint access and limits that the
+declarations cannot express. Run `node tools/generate-compatibility.mjs` to
+refresh generated tables after an adapter change.
 
 <!-- BEGIN GENERATED: solver-adapters -->
 
@@ -510,12 +418,10 @@ shapes behind the tokens.
 | minor | backward-compatible feature  |
 | major | breaking API change          |
 
-The [publish mapping](../tools/apply-publish-names.mjs) stages the workspace umbrella `fourJS` as `@danielsimonjr/fourjs` and `@fourjs/<name>` as `@danielsimonjr/fourjs-<name>`. The [release workflow](../.github/workflows/release.yml) uses Changesets for versioning. ~~A-25 release machinery~~ shipped with the first release.
-
-Two things are deliberately _not_ governed by these numbers: the format
-versions of section 4 (§80 makes them independent) and a solver adapter's
-capability record, which is a declaration about the underlying solver build
-rather than about this project's API.
+The [release workflow](../.github/workflows/release.yml) uses Changesets.
+The [publish mapping](../tools/apply-publish-names.mjs) renames `fourJS` to
+`@danielsimonjr/fourjs` and `@fourjs/<name>` to `@danielsimonjr/fourjs-<name>`.
+File format versions and solver capabilities are independent of package versions.
 
 ## Regenerating and checking this document
 

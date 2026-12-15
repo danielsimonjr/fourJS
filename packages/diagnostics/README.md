@@ -1,8 +1,9 @@
 # @fourjs/diagnostics
 
-Diagnostics, determinism checksums, replay, and debug-draw data. Part of [fourJS](../../README.md).
-
-Implements §33–34 (checksums, snapshots, replay) and the data side of §41/§84–85 (debug visualization) from [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.md); shipped in Phases 1 and 10.
+Use `ReplayRecorder` and `ReplayPlayer` to reproduce a simulation, checksums
+to compare state and debug drawing to inspect the result. See [replay flow](../../docs/Architecture/DATAFLOW.md#serialization--replay-flow),
+the [motor example](../../examples/flagship/motor-digital-twin/main.ts)
+and [specification §33–34, §41 and §84–85](../../docs/SPECIFICATION.md).
 
 ## What's here
 

@@ -28,18 +28,21 @@ Run these commands from the repository root.
 
 ```sh
 bun install --frozen-lockfile
-bun run find-api Application
+bun run find-api Mesh
 bun run build
+bun run test --list
 bun run test --package=scene
-bun run coverage --package=scene
+bun run test --package=diagnostics -- tests/checksum.test.ts
 ```
 
-`find-api` reads the source directly and works before the first build.
-The build creates the package outputs that examples and downstream imports need.
-Try `bunx vite examples/first-2d-scene` to explore the
-[first scene](examples/first-2d-scene/main.ts). Use the [example catalog](examples/README.md)
-for individual build scripts or the [test inventory](tests/README.md) for
-cross-package checks.
+`find-api` reads the source directly. When several definitions share a name,
+choose the result matching your import. `--list` shows package folders.
+Paths after `--` are relative to the selected package. Run
+`bun run coverage --package=scene` for coverage across the entire package.
+
+After building, run `bunx vite examples/first-2d-scene` to open the
+[first scene](examples/first-2d-scene/main.ts). See the [example catalog](examples/README.md)
+for individual builds and the [test inventory](tests/README.md) for cross-package checks.
 
 | Command                  | What it runs                                                                             |
 | ------------------------ | ---------------------------------------------------------------------------------------- |
@@ -51,6 +54,7 @@ cross-package checks.
 | `bun run lint`           | Type-aware [Oxlint](tools/lint.mjs)                                                      |
 | `bun run format:check`   | Prettier formatting check                                                                |
 | `bun run check-docs`     | Documentation, inventory and navigation checks                                           |
+| `bun run check-compat`   | Compare renderer and solver tables with their declarations                               |
 | `bun run check-spec`     | Specification integrity                                                                  |
 | `bun run docs`           | TypeDoc API reference in `docs/api`                                                      |
 | `bun run examples:build` | [Build the browser fixtures](tools/ci/build-examples.mjs) with their Vite configurations |
@@ -63,57 +67,33 @@ reference warnings. Keep toolchain changes separate from feature work.
 
 ## 3. How work is organized: work packets
 
-Work is done in packets, not in free-form branches. The packet format (plan §2) is:
+The [implementation plan](docs/plans/IMPLEMENTATION_PLAN.md) defines packet
+format and phase order in §2. For a packet, list dependencies, required reading,
+files, steps and completion commands. Stay within the listed files and flag
+scope changes. Run every completion command before marking the work done.
+Use one commit per packet with the message `WP-<id>: <title>`.
 
-```
-WP-<phase>.<n> [H|S] <title>
-Depends: <packet ids or ->
-Reads:   <files/§ to read first>
-Files:   <exact files to create or edit>
-Steps:   <numbered, imperative>
-Done:    <shell commands that must succeed>
-```
+At a phase exit, record defects as follow-up packets. The maintainer updates
+the lockfile and tracking files. Start the next phase after the exit checks
+pass and `MEMORY.md`, `TODO.md` and `CHANGELOG.md` are current.
 
-Rules that apply to anyone executing a packet:
-
-1. **Scope.** Touch only the files the packet's `Files` list names. If the work seems to
-   need more, stop and say so rather than improvising.
-2. **Done means done.** A packet is complete only when its `Done` commands pass. Phase
-   exit packets _verify and fix nothing_ — they file defects as `WP-<phase>.<n>-fix<k>`
-   packets.
-3. **One commit per packet**, message `WP-<id>: <title>`, staging only the packet's files.
-   The lockfile is refreshed by the maintainer, not inside a feature packet.
-4. **Dependency direction** follows the plan's §3.1 matrix exactly; never add or reverse
-   an edge, and never add a package (§98, ERRATA E-3).
-5. **Conventions are non-negotiable** (plan §1, spec §7a/§7b): right-handed Y-up in both
-   2D and 3D, radians everywhere, **all times in seconds**, mutable math types with
-   `out`-parameter hot paths, no `Math.random`/`Date.now` in simulation code (§33),
-   one transform authority per node (§42), relative imports ending in `.js` (NodeNext).
-6. **Phases close in order.** Phase N+1 does not start before phase N's exit is green and
-   `MEMORY.md` / `TODO.md` / `CHANGELOG.md` are updated.
-
-Tracking files (`MEMORY.md`, `TODO.md`, `CHANGELOG.md`) are maintained at phase
-boundaries by the maintainer, not edited inside individual packets.
+Keep the [dependency matrix](docs/Architecture/ARCHITECTURE.md#layering-and-the-frozen-dependency-matrix)
+and package list intact. Use right-handed Y-up coordinates, radians and
+seconds. Give each transform one owner. Keep wall-clock time and `Math.random`
+out of simulation code. Use mutable math types and output parameters on hot
+paths, and `.js` suffixes for relative imports.
 
 ## 4. Architectural changes need an RFC
 
-Per specification **§95 (Governance)** and the plan's governance rule (§2), a major
-architectural change — including any packet that fixes a **new cross-package API surface
-not already pinned by the specification or plan §3.5** — requires an RFC or ADR accepted
-by the owner **before** implementation.
+Major architecture changes and new cross-package APIs outside the specification
+or plan §3.5 need an owner-approved RFC or ADR before implementation (§95).
+Small implementation choices inside a package can proceed directly.
 
-Process ([`docs/rfcs/README.md`](docs/rfcs/README.md)):
-
-1. Copy `docs/rfcs/0000-template.md` to `docs/rfcs/NNNN-short-title.md` (next free number).
-2. Fill in every section. §95 requires: context; proposed decision; alternatives;
-   consequences; compatibility analysis; prototype or benchmark where practical;
-   maintainer approval.
-3. The owner accepts, rejects, or requests changes; the decision and date are recorded in
-   the RFC header and echoed in `MEMORY.md`.
-
-Small implementation choices inside a single package do not need an RFC. If you are
-unsure, ask in the RFC's Context section whether the change crosses a package boundary —
-if it does, it needs one.
+Follow the [RFC process](docs/rfcs/README.md). Copy the [template](docs/rfcs/0000-template.md)
+to `docs/rfcs/NNNN-short-title.md` using the next free number. Complete every
+section, including alternatives, compatibility and a prototype or benchmark
+where practical. Record the owner’s decision and date in the header and in
+`MEMORY.md`.
 
 ## 5. Amending the specification
 

@@ -1,8 +1,8 @@
 # @fourjs/core
 
-Shared foundation infrastructure — the dependency-free base of every other package. Part of [fourJS](../../README.md).
-
-Implements §6a (component model), §6b (eventing), and the §83/§85 error model from [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.md); shipped in Phase 1 (§104), with later hoists of shared utilities.
+Use the shared event, component, lifecycle and determinism utilities in
+[fourJS](../../README.md). This package has no runtime dependencies.
+See [specification §6a, §6b, §83 and §85](../../docs/SPECIFICATION.md).
 
 ## What's here
 

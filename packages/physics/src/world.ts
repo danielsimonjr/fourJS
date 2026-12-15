@@ -359,33 +359,28 @@ export interface PhysicsWorldInit extends PhysicsWorldOptions {
   adapter?: PhysicsWorldAdapter;
 
   /**
-   * §20's `solver: "auto"` — or one §102 solver by name — resolved through
-   * `@fourjs/physics`'s solver registry (PH-19, 2026-08-07).
-   *
-   * The alternative to {@link PhysicsWorldInit.adapter}, and the reason it took
-   * this long: resolving a name means *something* has to map it to a class, and
-   * that something must not be this package, which would then have to import
-   * every §102 solver package — wasm images included — into every program that
-   * ever named `PhysicsWorld`. (That is the cost this design avoids; it says
-   * nothing about which solvers exist. Only `@fourjs/physics-rapier` ships an
-   * implementation today — `physics-box2d` and `physics-soft` are reserved
-   * stubs, as `docs/COMPATIBILITY.md` records.) So a solver package opts in
-   * explicitly and
-   * this option resolves against whatever the application actually imported:
+   * Select a registered rigid-body solver by name or use `"auto"` (§20, §37).
+   * Supply either this option or {@link PhysicsWorldInit.adapter}.
+   * Explicit registration keeps unused solvers and their WebAssembly modules
+   * out of applications that import `PhysicsWorld`.
    *
    * ```ts
-   * import { registerRapierSolver } from "@fourjs/physics-rapier";
+   * import { PhysicsWorld } from "fourJS/physics";
+   * import { registerRapierSolver } from "fourJS/physics-rapier";
    *
    * registerRapierSolver();
    * const world = new PhysicsWorld({ dimension: "3d", solver: "auto" });
+   * await world.initialize();
    * ```
    *
-   * `"auto"` takes the first registered solver whose §37 capabilities cover
-   * this world's `dimension` and `determinism` (§20, §37); a name is handed
-   * back unfiltered, so an unsatisfiable one fails with this constructor's own
-   * §21/§33 message. Either way the adapter arrives **uninitialized** and
-   * {@link PhysicsWorld.initialize} awaits it exactly as it awaits one you
-   * constructed yourself.
+   * Use `registerBox2dSolver()` from `fourJS/physics-box2d` for 2D, or
+   * `registerPhysJSSolver()` from `fourJS/physics-physjs` for 2D and 3D.
+   * For cloth, ropes and pressure bodies, use the separate `SoftBodySystem`
+   * from `fourJS/physics-soft`. See `docs/COMPATIBILITY.md` for capabilities.
+   *
+   * `"auto"` chooses the first supported registration matching the world's
+   * dimension and determinism. A named solver must satisfy both requirements.
+   * Await {@link PhysicsWorld.initialize} before adding bodies or stepping.
    */
   solver?: SolverSelection;
 

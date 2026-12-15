@@ -1,10 +1,19 @@
 # Cross-package test suites
 
-This file described §92's _taxonomy_ — the categories the specification asks for — until
-2026-08-05, and read as if each directory carried all of them. It now describes what is
-**committed here**, with §92's uncovered categories listed as such. Unit tests are
-colocated in each package (`packages/<name>/tests/`); performance measurements live in
-[`benchmarks/`](../benchmarks/) and are recorded, never gated.
+Run the [setup commands](../CONTRIBUTING.md#2-commands) first. Unit tests
+live in `packages/<name>/tests/`. From the repository root, list available
+packages, run one package or pass a file relative to the package after `--`.
+
+```sh
+bun run test --list
+bun run test --package=scene
+bun run test --package=diagnostics -- tests/checksum.test.ts
+```
+
+The suites below exercise several packages together. Before running browser
+tests, build the [example sites](../examples/README.md#build-and-preview) with
+`bun run examples:build` and install Chromium with `bunx playwright install chromium`
+if needed.
 
 | directory                            | runner                                      | committed coverage                                           |
 | ------------------------------------ | ------------------------------------------- | ------------------------------------------------------------ |
