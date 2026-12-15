@@ -87,6 +87,15 @@ it("plays native numeric, vector, color, quaternion and discrete tracks through 
     ".name",
     ".scale[x]",
   ]);
+  expect(ref.tracks.map((t) => t.constructor)).toEqual([
+    T.NumberKeyframeTrack,
+    T.VectorKeyframeTrack,
+    T.ColorKeyframeTrack,
+    T.QuaternionKeyframeTrack,
+    T.BooleanKeyframeTrack,
+    T.StringKeyframeTrack,
+    T.NumberKeyframeTrack,
+  ]);
   tracks.forEach((t, i) => compare(t, ref.tracks[i]));
   const root = new T.Object3D();
   root.material = { color: new T.Color() };
