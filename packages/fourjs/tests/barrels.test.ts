@@ -1,53 +1,60 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { threeAliases } from "../src/compat/aliases.js";
 
-/**
- * Barrel-wiring proof (WP-4.0-fix1): the umbrella's per-package barrels are
- * pure `export *` files, so nothing else executes them — the smoke test
- * imports the underlying `@fourjs/*` packages directly. Importing each barrel
- * from `src/` verifies the re-export actually resolves and re-exports at
- * least one named symbol, and gives the coverage gate a truthful signal
- * instead of a blanket exclude.
- *
- * Imports are lazy: starting every dynamic import at module load made the
- * first `await` pay the whole cold-start cost (physics-rapier wasm included)
- * and hit the 5 s default timeout on Windows even when this package ran alone.
- */
-const barrels: ReadonlyArray<readonly [string, () => Promise<object>]> = [
-  ["animation", () => import("../src/animation.js")],
-  ["assets", () => import("../src/assets.js")],
-  ["core", () => import("../src/core.js")],
-  ["diagnostics", () => import("../src/diagnostics.js")],
-  ["geometry", () => import("../src/geometry.js")],
-  ["input", () => import("../src/input.js")],
-  ["materials", () => import("../src/materials.js")],
-  ["math", () => import("../src/math.js")],
-  ["motion", () => import("../src/motion.js")],
-  ["particles", () => import("../src/particles.js")],
-  ["physics", () => import("../src/physics.js")],
-  ["physics-box2d", () => import("../src/physics-box2d.js")],
-  ["physics-physjs", () => import("../src/physics-physjs.js")],
-  ["physics-rapier", () => import("../src/physics-rapier.js")],
-  ["physics-soft", () => import("../src/physics-soft.js")],
-  ["render", () => import("../src/render.js")],
-  ["render-canvas", () => import("../src/render-canvas.js")],
-  ["render-svg", () => import("../src/render-svg.js")],
-  ["render-webgl", () => import("../src/render-webgl.js")],
-  ["render-webgpu", () => import("../src/render-webgpu.js")],
-  ["scene", () => import("../src/scene.js")],
-  ["serialization", () => import("../src/serialization.js")],
-  ["text", () => import("../src/text.js")],
-  ["text/harfbuzz", () => import("../src/text-harfbuzz.js")],
-  ["text/opentype", () => import("../src/text/opentype.js")],
-  ["ui", () => import("../src/ui.js")],
-  ["application", () => import("../src/application.js")],
-  ["index", () => import("../src/index.js")],
-];
+const manifest = JSON.parse(
+  readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+) as {
+  name: string;
+  exports: Record<string, { types: string; import: string }>;
+  dependencies: Record<string, string>;
+};
 
-describe("umbrella barrels", { timeout: 30_000 }, () => {
-  for (const [name, load] of barrels) {
-    it(`re-exports at least one symbol from ${name}`, async () => {
-      const module_ = await load();
-      expect(Object.keys(module_).length).toBeGreaterThan(0);
+describe("umbrella entry points", { timeout: 30_000 }, () => {
+  it("keeps every package, integration and compatibility alias addressable", () => {
+    const packages = Object.keys(manifest.dependencies)
+      .filter((name) => name.startsWith("@fourjs/"))
+      .map((name) => name.replace("@fourjs/", "./"));
+    expect(Object.keys(manifest.exports)).toEqual(
+      expect.arrayContaining([
+        ".",
+        ...packages,
+        "./application",
+        "./scene/audio",
+        "./text/node",
+        "./text/sdf",
+        "./text/harfbuzz",
+        "./text/opentype",
+        "./compat/aliases",
+        ...Object.values(threeAliases(".")),
+      ]),
+    );
+  });
+
+  // Resolve the actual targets. Several paths (e.g. text/sdf) differ from
+  // their filenames. Load lazily, with the broad root import last.
+  for (const [path, entry] of Object.entries(manifest.exports).reverse()) {
+    it(`maps ${path} to matching source, declarations and runtime exports`, async () => {
+      expect(entry.import).toMatch(/^\.\/dist\/.+\.js$/);
+      expect(entry.types).toBe(entry.import.replace(/\.js$/, ".d.ts"));
+      const types = new URL("../" + entry.types, import.meta.url);
+      expect(readFileSync(types, "utf8")).toMatch(/\bexport\b/);
+      const map = JSON.parse(
+        readFileSync(new URL(types.href + ".map"), "utf8"),
+      ) as { sources: [string] };
+      const source = entry.import
+        .replace("./dist/", "../src/")
+        .replace(/\.js$/, ".ts");
+      expect(new URL(map.sources[0], types).href).toBe(
+        new URL(source, import.meta.url).href,
+      );
+      const original = (await import(/* @vite-ignore */ source)) as object;
+      const compiled = (await import(
+        /* @vite-ignore */ manifest.name + path.slice(1)
+      )) as object;
+      const names = Object.keys(original).sort();
+      expect(names.length).toBeGreaterThan(0);
+      expect(Object.keys(compiled).sort()).toEqual(names);
     });
   }
 });

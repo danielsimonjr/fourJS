@@ -1,14 +1,53 @@
-# four
+# fourJS
 
-Migrating an existing Three.js application? The [r187 compatibility guide](../../docs/guides/three-compatibility.md) covers exact import aliases, supported scene data and the boundaries of the adapters.
+The [fourJS](../../README.md) umbrella exposes the engine packages and owns the integrations that use several of them. Start with `Application` for a simulation or a rendered scene. Import a package directly when you only need one part of the engine.
+
+## Choose an import
+
+The published package is `@danielsimonjr/fourjs`. In this repository the same package is named `fourJS`. Use that shorter prefix for the workspace examples below.
+
+```ts
+import { Application } from "@danielsimonjr/fourjs/application";
+
+const app = new Application({ renderer: false });
+await app.initialize();
+app.start();
+app.step(1 / 60);
+app.dispose();
+```
+
+| Goal                                   | Workspace import                                                                                                                                                                                                  |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Compose a scene with multiple packages | `import * as Four from "fourJS"` gives you `Four.Application`, `Four.scene`, `Four.renderWebgl` and the other native namespaces.                                                                                  |
+| Work with a single package             | Use `fourJS/math`, `fourJS/scene`, `fourJS/render-webgpu` or another path from the [export map](./package.json).                                                                                                  |
+| Use a helper that spans packages       | Import a named export such as `createPickProvider` or `instantiateCollada` from `fourJS`. Some subpaths include extra helpers. For example, `fourJS/geometry` adds city shapes to the exports of `Four.geometry`. |
+| Run the PhysJS worker                  | Import `fourJS/physics-physjs` explicitly. The root leaves this worker out of its module graph.                                                                                                                   |
+| Add text or spatial audio              | See `fourJS/text/node`, `fourJS/text/sdf`, `fourJS/text/opentype`, `fourJS/text/harfbuzz` and `fourJS/scene/audio`.                                                                                               |
+| Migrate Three.js code                  | Use `fourJS/compat/aliases` to opt into the exact routes listed in the [r187 compatibility guide](../../docs/guides/three-compatibility.md).                                                                      |
+
+`Application` connects the fixed-step scheduler, system registry, world transforms and frame events. Pass an existing renderer or register backends and select one by name or with `renderer: "auto"`. Dispose the renderer separately after disposing the application. The [application module](./src/application.ts) documents the lifecycle and the [specification](../../docs/SPECIFICATION.md) describes it in §45.
+
+For picking, pair `createPickProvider` with `registerPickingPipeline()` from `fourJS/render-webgl` or `fourJS/render-webgpu`. It adapts a rendering `PickingService` to the input system's `PickProvider` and can be omitted when unused.
+
+## Find an implementation
+
+[The root index](./src/index.ts) lists the native namespaces and groups the umbrella's named exports by feature. Follow a link below, then the re-export to its implementation. The groups are internal files. The [package manifest](./package.json) defines public import paths.
+
+| Feature                              | Source                                                                                                                                                                   |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Lifecycle, plugins and scene records | [Application and plugins](./src/exports/application.ts), [serialization](./src/exports/serialization.ts)                                                                 |
+| Asset processing                     | [Importers](./src/exports/importers.ts), [exporters](./src/exports/exporters.ts), [Three.js file formats](./src/exports/three-io.ts)                                     |
+| Character playback and geometry      | [Animation](./src/exports/animation.ts), [mesh tools](./src/exports/meshes.ts), [city assembly](./src/exports/city.ts), [city shapes](./src/exports/city-geometry.ts)    |
+| Drawing and interaction              | [Rendering](./src/exports/rendering.ts), [controls and picking](./src/exports/interaction.ts), [visual guides](./src/exports/guides.ts), [WebXR](./src/exports/webxr.ts) |
+| Text                                 | [Scene node](./src/text-node.ts), [SDF material](./src/sdf-text-material.ts)                                                                                             |
+
+The [tests](./tests/) include [entry point checks](./tests/barrels.test.ts) and [a Node consumer](./tests/fixtures/umbrella.mjs).
+
+## Loading assets
 
 `instantiateCollada(asset, textures)` builds native mesh nodes in metres with Y up. Geometry and material instances share resources. Supply image textures by authored URI and call `syncTransforms()` after sampling a COLLADA node animation. Each entry in `instance.morphs` accepts per-instance weights through `setWeights(weights)`. Dispose the instance when unloading the model. `createKmzSceneLoader({ images })` accepts a response or `parse(buffer)` and decodes the active scene’s image resources from its archive, and `createNativeColladaLoader({ images })` also accepts decoded DAE through `parse(xml, documentUrl)` and takes a document-relative image resolver for standalone DAE files. Both return scene instances that own their loaded textures.
 
 `instance.cameras` and `instance.lights` list optics in visual-scene traversal order. Each occurrence of a shared node has a distinct camera or emitter. Perspective lenses retain the authored aspect ratio and orthographic lenses use the parsed half extents. Clip distances and light ranges are in metres. Ambient emitters add constant lighting through native diffuse probes. The native punctual model uses inverse-square attenuation and hard spot cones. The quadratic coefficient sets the range to its reciprocal square root in document units. All source attenuation coefficients and the spot falloff exponent remain in light metadata.
-
-Umbrella package and application composition root. Part of [fourJS](../../README.md).
-
-Implements §45 and §98 of [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.md). `import * as Four from "fourJS"` exposes every workspace package as a namespace (`Four.scene`, `Four.physics`, `Four.animation`, …).
 
 Instanced glTF nodes retain their authored transform. Their child draws share primitive geometry, expose the local instance number in `metadata.gltfInstanceIndex`, and carry application-defined instance attributes under their glTF names.
 
@@ -75,13 +114,6 @@ For Quick Look placement, pass `{ anchoring: { type: "plane", alignment: "vertic
 `exportMeshSceneUsdz(root)` writes a mesh, line-segment and point hierarchy to a USDZ package. Each nonempty material group becomes a separately bound USD geometry prim under the original transform. Draw ranges select complete primitives and retain overlapping group draws, vertex attributes, point IDs and curve widths. A single material applies across the selected range. It exports authored positions, indices, normals, UVs, vertex display colors and opacity, visibility, local transforms, and standard, Lambert or unlit material values. Geometry is exported in bind pose.
 
 USDZ scene export embeds CPU-backed RGBA8 images in the package. Shared images and materials are stored once when their interpretation agrees. USD Preview Surface represents base color and opacity, emissive, metallic/roughness, normal, occlusion, clearcoat and clearcoat roughness maps. Each binding preserves its UV set, transform and independent wrap axes. Lambert surfaces use diffuse color with zero dielectric reflection. Unlit surfaces use emission. Normal images encode signed green orientation and normal scale in raw texels. Preview renderers derive the normal frame from mesh UVs and choose texture filtering. The export covers the listed Preview Surface inputs. Additional physical lobes and clearcoat-normal maps require another material model.
-
-## What's here
-
-- **`Application`** — the §45 composition root and the only API this package owns rather than re-exports: it wires the §10 fixed-step scheduler, the §39 system registry, world-transform resolution, and the `fixedUpdate` / `update` / `render` events (`ApplicationEventMap`), with an optional injected renderer.
-- **`createPickProvider`** — RFC 0005's four-line adapter: a `@fourjs/render` `PickingService` presented as `@fourjs/input`'s `PickProvider`. Import from `"fourJS"` (the umbrella root), not `fourJS/input`. Never referenced by `Application`; tree-shakes when unused. Pair with `registerPickingPipeline()` from `@fourjs/render-webgl` or `@fourjs/render-webgpu`.
-- **Namespace re-exports** — one namespace per package (`core`, `math`, `scene`, `geometry`, `materials`, `assets`, `motion`, `input`, `serialization`, `diagnostics`, `particles`, `text`, `render`, `animation`, `physics`, the render backends (including `renderCanvas` / `renderSvg`, with `registerCanvasRenderer` / `registerSvgRenderer`), `ui`, and the physics solver packages).
-- A renderer-free headless composition path via the `four/application` subpath.
 
 ## Present a scene in WebXR
 
@@ -279,14 +311,6 @@ A separation over 25 mm, loss of a fingertip or disconnection ends it.
 Listen for `"pinchstart"` and `"pinchend"` through `onInput`. The 25-joint
 hand and pinch lifecycle have been verified with a deterministic simulated
 runtime. Physical hand-tracking hardware remains unverified.
-
-## Notes and deviations
-
-- `ApplicationOptions.renderer` takes a `Renderer` **instance**, not §45's string union — string/`"auto"` backend selection is deferred to a §62 registry so this package never imports backends at runtime (recorded spec §45 departure).
-
-Unit tests are colocated in `tests/` per §92.
-
-Workspace name `four`; publishes as `@danielsimonjr/fourjs`.
 
 ## Spatial audio
 
