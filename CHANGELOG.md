@@ -11,7 +11,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2026-12-15 — Three.js r187 asset interchange
 
 - Read packed and interleaved clamped bytes into native unsigned geometry attributes.
-- Preserve signed and unsigned RGBA integer data textures in Three.js JSON.
+- Preserve signed and unsigned RGBA integer data textures and full-precision 2D float textures in Three.js JSON.
 - Export PLY colors without alpha and support 16-bit integer and double channels in ASCII and both binary byte orders.
 
 ### 2026-12-14 — Benchmark audit (#1707)

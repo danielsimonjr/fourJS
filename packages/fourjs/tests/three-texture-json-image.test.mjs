@@ -399,6 +399,134 @@ it("rejects invalid signed components and incompatible pixel formats", () => {
   expect(() => read(0, T.RGBAFormat)).toThrow(/integer storage/);
 });
 
+it("preserves unaligned RGBA32F pixels across JSON and both r187 readers", () => {
+  vi.stubGlobal("HTMLImageElement", class {});
+  const pixels = Float32Array.of(
+    1 + 2 ** -23,
+    -(2 ** -149),
+    1e30,
+    1,
+    -65505,
+    3,
+    0,
+    1,
+  );
+  const bytes = new Uint8Array(pixels.byteLength + 2).subarray(1, -1);
+  bytes.set(new Uint8Array(pixels.buffer));
+  const native = nativeTexture({
+    width: 1,
+    height: 2,
+    format: "rgba32float",
+    data: bytes,
+  });
+  const reference = linearR187DataTexture(
+    pixels,
+    1,
+    2,
+    T.RGBAFormat,
+    T.FloatType,
+  );
+  const refMeta = { textures: {}, images: {} };
+  const expected = reference.toJSON(refMeta);
+  const meta = { textures: {}, images: {} };
+  const actual = writeThreeTexture(native, meta);
+  expectSameTexture(actual, expected);
+  const doc = JSON.parse(
+    JSON.stringify({ textures: [actual], images: Object.values(meta.images) }),
+  );
+  const { fourJSFormat, ...url } = doc.images[0].url;
+  expect(fourJSFormat).toBe("rgba32float");
+  expectSameImage({ url }, refMeta.images[expected.image]);
+  const loader = new T.ObjectLoader();
+  const loaded = loader.parseTextures(
+    doc.textures,
+    loader.parseImages(doc.images),
+  )[actual.uuid];
+  expect(loaded.image.data).toEqual(pixels);
+  expect(loaded.type).toBe(T.FloatType);
+  const resources = parseThreeTextureResources(doc);
+  const legacy = {
+    textures: [{ ...expected, flipY: true }],
+    images: Object.values(refMeta.images),
+  };
+  expect(() => parseThreeTextureResources(legacy)).toThrow(/binary16/);
+  const preserved = parseThreeTextureResources(legacy, {
+    preserveFloat32: true,
+  });
+  try {
+    expect(resources.resolveTexture(actual.uuid).format).toBe("rgba32float");
+    expect(resources.resolveTexture(actual.uuid).source.data).toEqual(bytes);
+    const flipped = preserved.resolveTexture(expected.uuid);
+    expect(flipped.format).toBe("rgba32float");
+    expect(new Float32Array(flipped.source.data.buffer)).toEqual(
+      Float32Array.of(...pixels.slice(4), ...pixels.slice(0, 4)),
+    );
+  } finally {
+    resources.dispose();
+    preserved.dispose();
+    loaded.dispose();
+    native.dispose();
+    reference.dispose();
+  }
+});
+
+it("rejects a full precision marker on incompatible storage", () => {
+  const url = {
+    type: "Float32Array",
+    width: 1,
+    height: 1,
+    data: [1, 0, 0, 1],
+    fourJSFormat: "rgba32float",
+  };
+  for (const invalid of [
+    { ...url, type: "Uint8Array" },
+    { ...url, dimension: "array" },
+    { ...url, depth: 2 },
+    Array(6).fill(url),
+  ]) {
+    expect(() =>
+      parseThreeTextureResources({
+        textures: [{ uuid: "t", image: "i", type: T.FloatType }],
+        images: [{ uuid: "i", url: invalid }],
+      }),
+    ).toThrow(/RGBA32F/);
+  }
+});
+
+it("rejects RGBA32F values that JSON or typed arrays would silently change", () => {
+  const meta = { textures: {}, images: {} };
+  for (const value of [Infinity, -Infinity, NaN, -0]) {
+    const data = new Uint8Array(Float32Array.of(value, 0, 0, 1).buffer);
+    const texture = nativeTexture({
+      width: 1,
+      height: 1,
+      format: "rgba32float",
+      data,
+    });
+    expect(() => writeThreeTexture(texture, meta)).toThrow(/component/);
+    texture.dispose();
+  }
+  expect(meta).toEqual({ textures: {}, images: {} });
+  for (const value of [Infinity, NaN, null, 1e50, 1e-60, 1 + 2 ** -24]) {
+    const doc = {
+      textures: [{ uuid: "t", image: "i", type: T.FloatType }],
+      images: [
+        {
+          uuid: "i",
+          url: {
+            type: "Float32Array",
+            width: 1,
+            height: 1,
+            data: [value, 0, 0, 1],
+            fourJSFormat: "rgba32float",
+          },
+        },
+      ],
+    };
+    expect(() => parseThreeTextureResources(doc)).toThrow(/binary32/);
+  }
+});
+
 it("refuses to embed sources neither reader restores with the same texels", () => {
   const meta = { textures: {}, images: {} };
   // r187's `meta.images[this.uuid]` assumes both tables exist; fourJS says so
@@ -406,14 +534,6 @@ it("refuses to embed sources neither reader restores with the same texels", () =
   expect(() => writeThreeTexture(nativeTexture(), { textures: {} })).toThrow(
     /images table/,
   );
-  // The reader restores embedded float32 texels at binary16 precision, so an
-  // embedded record would not reload as the same pixels.
-  expect(() =>
-    writeThreeTexture(
-      nativeTexture({ format: "rgba32float", data: new Uint8Array(64) }),
-      meta,
-    ),
-  ).toThrow(/external Three texture/);
   // A texture with no CPU-side texels has nothing to embed.
   expect(() =>
     writeThreeTexture(new Texture({ width: 2, height: 2 }), meta),
@@ -720,20 +840,7 @@ it("embeds a 3x3 cube's six faces in face order, not only a square one", () => {
   }
 });
 
-it("refuses every format outside the embedded image table", () => {
-  // `docs/R187-TEXTURES.md` names rgba32float as the
-  // format the writer will not embed, and says the rest are matched. A format
-  // that slipped into neither list would write a record that reloads as
-  // different pixels, so enumerate the native formats rather than trusting the
-  // prose: each is either embedded with matching texels or refused.
-  const embedded = new Set([
-    "r8unorm",
-    "rg8unorm",
-    "rgba8unorm",
-    "rgba8uint",
-    "rgba8sint",
-    "rgba16float",
-  ]);
+it("embeds all uncompressed formats and restores their storage", () => {
   const texelBytesFor = {
     r8unorm: (n) => new Uint8Array(n),
     rg8unorm: (n) => new Uint8Array(n * 2),
@@ -756,14 +863,16 @@ it("refuses every format outside the embedded image table", () => {
       data: bytes(4),
     });
     const meta = { textures: {}, images: {} };
-    if (embedded.has(format)) {
-      const record = writeThreeTexture(texture, meta);
-      expect(meta.images[record.image]).toBeDefined();
-    } else {
-      expect(() => writeThreeTexture(texture, meta)).toThrow(
-        /external Three texture/,
-      );
-      expect(Object.keys(meta.images)).toEqual([]);
+    const record = writeThreeTexture(texture, meta);
+    const resources = parseThreeTextureResources({
+      textures: [record],
+      images: Object.values(meta.images),
+    });
+    try {
+      expect(resources.resolveTexture(record.uuid).format).toBe(format);
+    } finally {
+      resources.dispose();
+      texture.dispose();
     }
   }
 });

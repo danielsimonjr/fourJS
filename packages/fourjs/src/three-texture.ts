@@ -11,7 +11,7 @@ import {
 } from "@fourjs/render";
 
 type RecordData = Readonly<Record<string, unknown>>;
-type Pixels = Uint8Array | Uint16Array;
+type Pixels = Uint8Array | Uint16Array | Float32Array;
 /** Host decoders return tightly packed RGBA8 rows in the source image's top-to-bottom order. */
 export interface ThreeHostImage {
   readonly width: number;
@@ -20,6 +20,8 @@ export interface ThreeHostImage {
 }
 /** Host callbacks for resolving externally stored images or borrowing native texture resources. */
 export interface ThreeTextureImportOptions {
+  /** Keep unmarked 2D FloatType RGBA images at binary32 precision. Defaults to binary16. */
+  readonly preserveFloat32?: boolean;
   resolveImage?(url: string, uuid: string): ThreeHostImage | null | undefined;
   /** A caller-resolved material texture takes precedence over serialized source storage and remains caller-owned. */
   resolveTexture?(
@@ -111,6 +113,7 @@ function readImage(
   source: RecordData,
   id: string,
   options: ThreeTextureImportOptions,
+  cubeFace = false,
 ): ImagePixels {
   const host = typeof source.url === "string";
   if (host) {
@@ -153,7 +156,25 @@ function readImage(
     values.length < width * height
   )
     bad("image data length");
+  const marked = src.fourJSFormat === "rgba32float";
+  if (marked && src.type !== "Float32Array") bad("RGBA32F component type");
   if (src.type === "Float32Array") {
+    if (
+      marked ||
+      (options.preserveFloat32 && !cubeFace && !dimension && depth === 1)
+    ) {
+      if (cubeFace || dimension || depth !== 1) bad("RGBA32F dimensions");
+      const data = Float32Array.from(values, (v: unknown) => {
+        if (
+          typeof v !== "number" ||
+          Math.fround(v) !== v ||
+          !Number.isFinite(v)
+        )
+          bad("component outside exact finite binary32 range");
+        return v;
+      });
+      return { width, height, depth, data, host, type: 1015 };
+    }
     const data = Uint16Array.from(values, (v: unknown) => {
       if (typeof v !== "number" || !Number.isFinite(v) || Math.abs(v) > 65504)
         bad("Float32 component outside finite binary16 range");
@@ -212,11 +233,12 @@ function storage(image: ImagePixels, doc: RecordData) {
             ? 1
             : bad("pixel format");
   const half = image.data instanceof Uint16Array;
+  const full = image.data instanceof Float32Array;
   const texels = image.width * image.height * image.depth;
   if (
     (doc.type ?? 1009) !== image.type ||
     image.data.length !== texels * channels ||
-    (half && channels !== 4) ||
+    ((half || full) && channels !== 4) ||
     doc.internalFormat != null ||
     doc.compareFunction != null
   )
@@ -227,9 +249,11 @@ function storage(image: ImagePixels, doc: RecordData) {
     layerStride = image.width * image.height * outChannels;
   let pixels = image.data;
   if (flip || channels === 3) {
-    pixels = half
-      ? new Uint16Array(texels * outChannels)
-      : new Uint8Array(texels * outChannels);
+    pixels = full
+      ? new Float32Array(texels * outChannels)
+      : half
+        ? new Uint16Array(texels * outChannels)
+        : new Uint8Array(texels * outChannels);
     for (let layer = 0; layer < image.depth; layer++) {
       const layerFrom = layer * image.width * image.height * channels,
         layerTo = layer * layerStride;
@@ -253,13 +277,15 @@ function storage(image: ImagePixels, doc: RecordData) {
     ? image.type === 1010
       ? "rgba8sint"
       : "rgba8uint"
-    : half
-      ? "rgba16float"
-      : channels === 1
-        ? "r8unorm"
-        : channels === 2
-          ? "rg8unorm"
-          : "rgba8unorm";
+    : full
+      ? "rgba32float"
+      : half
+        ? "rgba16float"
+        : channels === 1
+          ? "r8unorm"
+          : channels === 2
+            ? "rg8unorm"
+            : "rgba8unorm";
   return {
     width: image.width,
     height: image.height,
@@ -359,19 +385,25 @@ export function threeImageSourceUuid(source: TextureSource): string {
   return sourceId(source);
 }
 
-/**
- * Native formats whose texels serialise into an r187 image table that both
- * the Three reader and fourJS's own reader restore with the same texels,
- * with each format's r187 `format` constant. `rgba32float` stays out: see `docs/R187-TEXTURES.md`.
- */
-const jsonImageFormats = new Map<string, number>([
-  ["r8unorm", 1028],
-  ["rg8unorm", 1030],
-  ["rgba8unorm", 1023],
-  ["rgba16float", 1023],
-  ["rgba8uint", 1033],
-  ["rgba8sint", 1033],
-]);
+/** Typed array views require aligned offsets, but texture byte slices need not be aligned. */
+function imageComponents(format: Texture["format"], bytes: Uint8Array) {
+  if (format === "rgba16float") return float16Words(bytes);
+  if (format === "rgba8sint")
+    return new Int8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (format !== "rgba32float") return bytes;
+  const aligned = bytes.byteOffset % 4 === 0 ? bytes : Uint8Array.from(bytes);
+  const floats = new Float32Array(
+    aligned.buffer,
+    aligned.byteOffset,
+    aligned.byteLength / 4,
+  );
+  // JSON.stringify converts non-finite values to null and negative zero to positive zero.
+  if (floats.some((value) => !Number.isFinite(value) || Object.is(value, -0)))
+    throw new RangeError(
+      "RGBA32F image component cannot round-trip through JSON.",
+    );
+  return floats;
+}
 
 /**
  * Serialises a native texture's CPU texels as r187 `TextureSource.toJSON`'s
@@ -394,7 +426,7 @@ export function threeImageURL(texture: Texture): Fields | Fields[] {
     { width, height, data } = source;
   if (
     !data ||
-    !jsonImageFormats.has(texture.format) ||
+    !jsonFormats.has(texture.format) ||
     source.levels ||
     source.cubeMips?.length ||
     source.radianceMips?.length ||
@@ -405,18 +437,14 @@ export function threeImageURL(texture: Texture): Fields | Fields[] {
     );
   const depth = texture.dimension === "cube" ? 1 : texture.depth;
   const image = (bytes: Uint8Array, perFace = false) => {
-    const pixels =
-      texture.format === "rgba16float"
-        ? float16Words(bytes)
-        : texture.format === "rgba8sint"
-          ? new Int8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-          : bytes;
+    const pixels = imageComponents(texture.format, bytes);
     const table: Fields = {
       data: Array.from(pixels),
       width,
       height,
       type: pixels.constructor.name,
     };
+    if (texture.format === "rgba32float") table.fourJSFormat = texture.format;
     if (!perFace && depth > 1) table.depth = depth;
     if (
       !perFace &&
@@ -706,7 +734,7 @@ export function parseThreeTextureResources(
           if (Array.isArray(src.url)) {
             if (src.url.length !== 6) bad("cube face count");
             image = src.url.map((url: unknown) =>
-              readImage({ url }, imageId, options),
+              readImage({ url }, imageId, options, true),
             );
           } else image = readImage(src, imageId, options);
           decoded.set(imageId, image);

@@ -113,6 +113,18 @@ Both use r187 `RGBAIntegerFormat` (1033). Unsigned `rgba8uint` uses
 The [image tests](../packages/fourjs/tests/three-texture-json-image.test.mjs)
 reload native records with r187 and r187 records with fourJS.
 
+For linear 2D `rgba32float`, the writer adds `fourJSFormat: "rgba32float"`
+after the four standard `Float32Array` image fields. r187 ignores the extra
+key. fourJS uses it to restore binary32 precision. To preserve unmarked
+r187 2D float images, pass `{ preserveFloat32: true }` to
+`parseThreeTextureResources`. The default for unmarked images remains
+binary16, including the finite range check. Full precision imports require
+finite components exactly representable as binary32. The writer rejects
+non-finite values and negative zero because JSON serialization would change
+them. The [image tests](../packages/fourjs/tests/three-texture-json-image.test.mjs)
+cover unaligned storage, flipped rows, subnormals and values outside the
+binary16 range.
+
 ### Divergences
 
 r187's bare `Texture` wraps a host image, so its own defaults are `flipY: true`,
@@ -149,9 +161,6 @@ name the reason rather than omissions made to pass a test:
   data-texture pixel-table shape instead — the shape the Three reader and
   fourJS's own reader restore identically. A `url` a caller resolves
   externally keeps its string form through `ThreeTextureImportOptions`.
-- `rgba32float` is not embedded: the reader restores embedded float32 texels
-  at binary16 precision and rejects components outside the finite binary16
-  range, so an embedded record would not reload as the same pixels.
 - a texture with no CPU-side texels has nothing to embed, and a cube with
   authored `cubeMips` or `radianceMips` (including a GGX-prefiltered
   environment whose chain `Texture.cubeMips` reports) would embed only its base

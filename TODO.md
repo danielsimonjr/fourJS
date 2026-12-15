@@ -16,7 +16,7 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Three.js functional parity
 
-- [x] Compare [clamped geometry attributes](packages/geometry/tests/three-geometry-json.test.ts), [integer texture records](packages/fourjs/tests/three-texture-json-image.test.mjs) and [PLY color formats](packages/geometry/tests/ply-reference.test.mjs) with r187. Review 16 additional math, scene and camera comparisons in the [public export index](docs/R187-PUBLIC-EXPORTS.md).
+- [x] Compare [clamped geometry attributes](packages/geometry/tests/three-geometry-json.test.ts), [integer and float texture records](packages/fourjs/tests/three-texture-json-image.test.mjs) and [PLY color formats](packages/geometry/tests/ply-reference.test.mjs) with r187. Review 16 additional math, scene and camera comparisons in the [public export index](docs/R187-PUBLIC-EXPORTS.md).
 
 The [Phase 2 index](https://github.com/danielsimonjr/fourJS/issues/1415) links 31 follow-ups. The parent closed when the issues and the [score guard](tools/check-parity-score.mjs) were in place. Each child records its comparison scope and supporting tests. Partial coverage in a family can include unsupported upstream behavior.
 
