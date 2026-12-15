@@ -850,7 +850,7 @@ export {
   type ShaderRenderTextureOptions,
 } from "./shader-render-texture.js";
 export { MultiscaleBloomPass } from "./multiscale-bloom.js";
-export { markTextureUpdateRanges } from "./texture-updates.js";
+export { markTextureUpdateRanges } from "./texture-component-ranges.js";
 export {
   copyTextureSource,
   cloneDataTexture,
