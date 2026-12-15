@@ -219,7 +219,7 @@ it("checks externally supplied material JSON and reports the offending field", (
     { ...basic, textures: [{}] },
     { ...basic, envMapRotation: {} },
     { ...basic, envMapRotation: [1] },
-    { ...basic, blending: 0, transparent: true },
+    { ...basic, blending: 99, transparent: true },
     { ...basic, blending: 5, blendSrc: 999 },
     { ...basic, color: 0.25 },
     { ...basic, color: 0x1000000 },

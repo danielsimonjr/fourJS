@@ -112,6 +112,19 @@ it("preserves straight-alpha blend behavior across r187 presets", () => {
     expect(ref.blending).toBe(T.NoBlending);
     expect(blendStateFor(materialBlend(material))).toBeUndefined();
   });
+  compare(
+    { blending: T.NoBlending, transparent: true, opacity: 0.35 },
+    (material, ref) => {
+      expect(ref.blending).toBe(T.NoBlending);
+      expect(material.transparent).toBe(ref.transparent);
+      expect(material.opacity).toBeCloseTo(ref.opacity);
+      const replace = { operation: "add", srcFactor: "one", dstFactor: "zero" };
+      expect(blendStateFor(materialBlend(material))).toEqual({
+        color: replace,
+        alpha: replace,
+      });
+    },
+  );
 });
 it("rejects malformed custom equations, destinations, constants and incompatible factors", () => {
   const doc = { type: "MeshBasicMaterial", blending: T.CustomBlending };

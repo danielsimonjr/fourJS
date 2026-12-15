@@ -317,7 +317,12 @@ export function parseThreeMaterial(
       ],
     });
   } else if (blend === 1) state.blendMode = "source-over";
-  else if (!(blend === 0 && !state.transparent)) fail("blending");
+  else if (blend === 0) {
+    // Transparent sorting and sprite draws can enable blending independently.
+    // Replace both RGB and alpha while retaining the original draw order.
+    if (state.transparent || sprite)
+      state.blendMode = customBlending({ src: "one", dst: "zero" });
+  } else fail("blending");
   const polygon = bool("polygonOffset", false),
     factor = num("polygonOffsetFactor", 0),
     units = num("polygonOffsetUnits", 0);
