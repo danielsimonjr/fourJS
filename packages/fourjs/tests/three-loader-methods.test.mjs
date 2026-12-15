@@ -5,9 +5,10 @@ import {
   NodeMaterialLoader,
   NodeObjectLoader,
   UniformNode,
+  TextureNode,
   MeshBasicNodeMaterial,
 } from "three/webgpu";
-import { uniform } from "three/tsl";
+import { uniform, texture } from "three/tsl";
 import { AssetManager, resolveAssetUri } from "@fourjs/assets";
 import { NodeMaterialBuilder } from "@fourjs/materials";
 import {
@@ -338,4 +339,26 @@ it("keeps r187 registered material constructors outside the native serialized ma
   expect(ref).toBeInstanceOf(TestMaterial);
   expect(() => parseThreeMaterial(json)).toThrow();
   ref.dispose();
+});
+
+it("resolves the same texture UUID even though r187 fails before built-in TextureNode deserialization", () => {
+  const map = new T.DataTexture(Uint8Array.of(1, 2, 3, 255), 1, 1);
+  const meta = { textures: {}, images: {} };
+  map.toJSON(meta);
+  const resources = parseThreeTextureResources({
+    textures: Object.values(meta.textures),
+    images: Object.values(meta.images),
+  });
+  const loader = new NodeLoader();
+  loader.setTextures({ [map.uuid]: map });
+  loader.setNodes({ TextureNode });
+  const data = texture(map).toJSON();
+  expect(loader.textures[data.value]).toBe(map);
+  expect(() => loader.parse(data)).toThrow(/uuid/);
+  const node = parseThreeShaderNode(data, new NodeMaterialBuilder(), resources);
+  expect(Object.values(node.textures)).toEqual([
+    resources.resolveTexture(map.uuid),
+  ]);
+  resources.dispose();
+  map.dispose();
 });

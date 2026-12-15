@@ -2,7 +2,10 @@ import { expect, it } from "vitest";
 import * as T from "three";
 import { AnimationActionMixer, parseThreeAnimationClip } from "../src/index.js";
 
-function pairs() {
+it.each([
+  ["scheduled playback and envelope cancellation", false],
+  ["incoming activation and warped crossfades", true],
+])("compares %s with r187", (_, crossfade) => {
   const root = new T.Object3D();
   root.x = 3;
   const target = { x: 3 };
@@ -38,50 +41,46 @@ function pairs() {
     expect(a.running).toBe(r.isRunning());
     expect(a.scheduled).toBe(r.isScheduled());
   }
-  return { step, a, b, r, s };
-}
-it("tracks scheduled playback, explicit weights, speed envelopes, cancellation and reset", () => {
-  const { a, r, step } = pairs();
-  r.startAt(0.5);
-  a.startAt(0.5);
-  r.setLoop(T.LoopPingPong, 2);
-  a.setLoop("pingpong", 2);
-  r.setEffectiveWeight(0.75);
-  a.setWeight(0.75);
-  r.setEffectiveTimeScale(2);
-  a.setTimeScale(2);
-  r.play();
-  a.play();
-  step(0.25);
-  step(0.5);
-  step(2);
-  r.reset();
-  a.reset();
-  r.setDuration(8);
-  a.setDuration(8);
-  r.fadeIn(1);
-  a.fadeIn(1);
-  step(0.25);
-  r.stopFading();
-  a.stopFading();
-  r.warp(0.5, 1, 1);
-  a.warp(0.5, 1, 1);
-  step(0.5);
-  r.stopWarping();
-  a.stopWarping();
-  step(0.125);
-  r.fadeOut(1);
-  a.fadeOut(1);
-  r.halt(1);
-  a.halt(1);
-  step(0.5);
-  step(0.625);
-  r.stop();
-  a.stop();
-  step(0);
-});
-it("keeps an incoming action unscheduled until play and coordinates both warped fades", () => {
-  const { a, b, r, s, step } = pairs();
+  if (!crossfade) {
+    r.startAt(0.5);
+    a.startAt(0.5);
+    r.setLoop(T.LoopPingPong, 2);
+    a.setLoop("pingpong", 2);
+    r.setEffectiveWeight(0.75);
+    a.setWeight(0.75);
+    r.setEffectiveTimeScale(2);
+    a.setTimeScale(2);
+    r.play();
+    a.play();
+    step(0.25);
+    step(0.5);
+    step(2);
+    r.reset();
+    a.reset();
+    r.setDuration(8);
+    a.setDuration(8);
+    r.fadeIn(1);
+    a.fadeIn(1);
+    step(0.25);
+    r.stopFading();
+    a.stopFading();
+    r.warp(0.5, 1, 1);
+    a.warp(0.5, 1, 1);
+    step(0.5);
+    r.stopWarping();
+    a.stopWarping();
+    step(0.125);
+    r.fadeOut(1);
+    a.fadeOut(1);
+    r.halt(1);
+    a.halt(1);
+    step(0.5);
+    step(0.625);
+    r.stop();
+    a.stop();
+    step(0);
+    return;
+  }
   r.play();
   a.play();
   step(0.125);
