@@ -23,6 +23,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Added a [method review](docs/R187-METHOD-REVIEW.md) separating direct calls, generated names, methods observed during pipeline tests and outstanding cases. The import inventory reports runtime names separately.
 - Extended native comparisons for batch editing, skin weights, draw ordering, lighting, shadow and environment maps, and node graph construction. Fixed delayed WebGL timer queries, context capability reporting, and stale renderer state.
 
+### 2026-12-15 — Rendering, asset loading and replay
+
+- Aligned rendering, capture and picking at shared viewport edges on odd-sized targets. Failed pick updates invalidate previous results.
+- Kept stream deadlines active through body reads. Asset graph failures now release their own references and leave shared owners intact.
+- Shared numeric checksum encoding between diagnostics and physics. Soft-body checksums reject unsafe quantization and preserve valid replay digests.
+
 ### 2026-12-15 — Three.js method comparisons
 
 - Apply all 2,040 r187 set and flip spellings to typed vector expressions with `shaderSwizzleMethod`.

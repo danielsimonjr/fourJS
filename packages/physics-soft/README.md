@@ -38,7 +38,7 @@ Pass `world` (anything with `raycast`, normally a `PhysicsWorld`) and particles 
 
 ## Snapshots and determinism
 
-`createSnapshot()` returns `{ version: 1, kind: "soft-bodies", bodies: [{ id, kind, particleCount, positions, previous, velocities }] }` with exact float64 arrays; `restoreSnapshot(snapshot)` refuses mismatched bodies. `checksum()` is an FNV-1a hash over positions, previous and velocities using the 1e-6-quantized `PhysicsWorld.checksum` encoding. Tier: `same-runtime` (§33); no RNG is used.
+`createSnapshot()` returns `{ version: 1, kind: "soft-bodies", bodies: [{ id, kind, particleCount, positions, previous, velocities }] }` with exact float64 arrays; `restoreSnapshot(snapshot)` refuses mismatched bodies. `checksum()` visits bodies in tracking order. For each body it hashes positions, previous positions and velocities using the same [1e-6 numeric encoding](../core/src/checksum.ts) as `PhysicsWorld.checksum`. A non-finite value or an unsafe integer after quantization raises `RangeError`. The determinism tier is `same-runtime` (§33). No RNG is used.
 
 ## Out of scope
 

@@ -203,6 +203,7 @@ import {
   toSiMass,
   type PhysicsWorldUnits,
 } from "./world-units.js";
+import { createWorldChecksum } from "./world-checksum.js";
 import type { JointBreakEvent, PhysicsEvent } from "./events.js";
 import type { Joint, JointBinding, JointBreakPayload } from "./joints.js";
 import {
@@ -281,18 +282,6 @@ const PHYSICS_AUTHORITY = "physics";
 
 /** The §42 authority §19's blend pipeline writes under (plan P7-4). */
 const BLENDED_AUTHORITY = "blended";
-
-/** Quantization grid of §33's checksum: values snap to multiples of 1e-6. */
-const QUANTIZATION_SCALE = 1e6;
-
-/** FNV-1a 32-bit offset basis — also the digest of an empty world. */
-const FNV_OFFSET_BASIS = 2166136261;
-
-/** FNV-1a 32-bit prime. */
-const FNV_PRIME = 16777619;
-
-/** 2^32, the word boundary of §33's two-word float encoding. */
-const TWO_POW_32 = 4294967296;
 
 /**
  * §41's distance-from-origin limit, in world units — the figure
@@ -659,59 +648,6 @@ interface JointRegistration {
 }
 
 /**
- * Quantizes one value to §33's 1e-6 grid, normalizing `-0` to `+0` first.
- *
- * Identical to `@fourjs/diagnostics`'s D6 hasher, which `@fourjs/physics` may not
- * import (the frozen dependency matrix gives this package core, math, scene, and
- * motion only). The two implementations must agree byte for byte; see
- * {@link PhysicsWorld.checksum}.
- */
-function quantize(x: number): number {
-  if (!Number.isFinite(x)) {
-    throw new RangeError(
-      `Checksum inputs must be finite numbers (§33 quantization is undefined for ${String(x)}).`,
-    );
-  }
-  const normalized = x === 0 ? 0 : x;
-  const q = Math.round(normalized * QUANTIZATION_SCALE);
-  if (Math.abs(q) > Number.MAX_SAFE_INTEGER) {
-    throw new RangeError(
-      `Checksum input ${String(x)} quantizes to ${String(q)}, outside the 53-bit-safe range ` +
-        `(±${String(Number.MAX_SAFE_INTEGER)}); §41 supports coordinates within ~1e5 units of the origin.`,
-    );
-  }
-  return q === 0 ? 0 : q;
-}
-
-/** Absorbs the four little-endian bytes of a 32-bit word into an FNV-1a state. */
-function absorbWord(state: number, word: number): number {
-  const w = word >>> 0;
-  let h = state;
-  h = Math.imul(h ^ (w & 0xff), FNV_PRIME) >>> 0;
-  h = Math.imul(h ^ ((w >>> 8) & 0xff), FNV_PRIME) >>> 0;
-  h = Math.imul(h ^ ((w >>> 16) & 0xff), FNV_PRIME) >>> 0;
-  h = Math.imul(h ^ ((w >>> 24) & 0xff), FNV_PRIME) >>> 0;
-  return h;
-}
-
-/** Absorbs one float as its quantized low then high uint32 word (§33, D6). */
-function absorbFloat(state: number, x: number): number {
-  const q = quantize(x);
-  let low = q % TWO_POW_32;
-  if (low < 0) {
-    low += TWO_POW_32;
-  }
-  const high = (q - low) / TWO_POW_32;
-  return absorbWord(absorbWord(state, low), high);
-}
-
-/**
- * A simulated world (§20) driven by one solver adapter.
- *
- * See the module header for the pipeline, the pose contract, and what the world
- * does not own.
- */
-/**
  * The adapter a {@link PhysicsWorldInit} names: the instance it carries, or the
  * one its `solver` selection resolves to (§20, §37; PH-19).
  *
@@ -917,16 +853,8 @@ export class PhysicsWorld {
    */
   readonly #visitCenterOfMass = new Vector3();
 
-  /** Checksum scratch, so a per-step checksum allocates nothing (§7b, D7). */
-  readonly #checksumPosition = new Vector3();
+  readonly #checksum: () => number;
 
-  readonly #checksumRotation = new Quaternion();
-
-  readonly #checksumLinear = new Vector3();
-
-  readonly #checksumAngular = new Vector3();
-
-  /** Break-monitoring scratch, so the per-step joint pass allocates nothing. */
   /** Last `collisionstay` interest forwarded to the adapter; `null` until the first step. */
   #stayInterest: boolean | null = null;
 
@@ -1041,6 +969,7 @@ export class PhysicsWorld {
     }
 
     this.#adapter = adapter;
+    this.#checksum = createWorldChecksum(adapter);
     this.#dimension = init.dimension;
     this.#units = resolvePhysicsWorldUnits(init.units);
     this.#localPlane = resolveLocalPlane(init.localPlane);
@@ -2643,42 +2572,15 @@ export class PhysicsWorld {
    * to this world's registry — there should be none — are still hashed, because
    * §33 says "each existing body".
    *
-   * The algorithm is D6's, byte for byte identical to
-   * `@fourjs/diagnostics`'s `hashFloats`; it is re-implemented here because the
-   * frozen dependency matrix gives `@fourjs/physics` core, math, scene, and motion
-   * only. `tests/world.test.ts` pins the digest of a known world so the two
-   * cannot drift apart silently.
+   * Uses the same allocation-free numeric encoding in `@fourjs/core` as
+   * `@fourjs/diagnostics`'s `hashFloats`.
    *
-   * Allocates nothing.
-   *
-   * @throws RangeError if a body's state contains a non-finite value, which has
-   * no meaningful quantization and would silently poison a golden hash
+   * @throws RangeError if a value is non-finite or quantizes outside the
+   * safe integer range.
    */
   checksum(): number {
     this.#requireReady();
-    const position = this.#checksumPosition;
-    const rotation = this.#checksumRotation;
-    const linear = this.#checksumLinear;
-    const angular = this.#checksumAngular;
-    let state = FNV_OFFSET_BASIS >>> 0;
-    this.#adapter.forEachBody((handle) => {
-      this.#adapter.getBodyTransform(handle, position, rotation);
-      this.#adapter.getBodyVelocities(handle, linear, angular);
-      state = absorbFloat(state, position.x);
-      state = absorbFloat(state, position.y);
-      state = absorbFloat(state, position.z);
-      state = absorbFloat(state, rotation.x);
-      state = absorbFloat(state, rotation.y);
-      state = absorbFloat(state, rotation.z);
-      state = absorbFloat(state, rotation.w);
-      state = absorbFloat(state, linear.x);
-      state = absorbFloat(state, linear.y);
-      state = absorbFloat(state, linear.z);
-      state = absorbFloat(state, angular.x);
-      state = absorbFloat(state, angular.y);
-      state = absorbFloat(state, angular.z);
-    });
-    return state >>> 0;
+    return this.#checksum();
   }
 
   /**

@@ -66,6 +66,7 @@ import type { Node, Viewport } from "@fourjs/scene";
 import { validateReadbackRegion } from "./read-pixels.js";
 import { isParticleDrawable } from "./particles.js";
 import { Renderable } from "./renderable.js";
+import { type PixelRect, resolveViewRect } from "./viewport-pixels.js";
 import type { Renderer } from "./renderer.js";
 
 /**
@@ -383,6 +384,71 @@ function decodeAt(texel: Uint8Array, i: number): number {
     texel[i + 2] * 0x10000 +
     texel[i + 3] * 0x1000000
   );
+}
+
+/** Reject missing drawing surfaces and empty raster views before issuing a picking pass. */
+export function resolvePickViewport(
+  view: Viewport,
+  surfaceWidth: number,
+  surfaceHeight: number,
+  out: PixelRect,
+): PixelRect {
+  if (!(surfaceWidth >= 1 && surfaceHeight >= 1)) {
+    throw new FourError(
+      "INVALID_APPLICATION_STATE",
+      "§71: the renderer's drawing surface has zero size — call " +
+        "Renderer.resize() before the first picking pass (§85).",
+      { context: { surfaceWidth, surfaceHeight } },
+    );
+  }
+  const rect = resolveViewRect(view, surfaceWidth, surfaceHeight, out);
+  if (!(rect.width > 0 && rect.height > 0)) {
+    throw new FourError(
+      "INVALID_APPLICATION_STATE",
+      `§71: viewport "${view.id}" resolves to a zero-area rectangle; ` +
+        "there is no pixel to pick against (§85, RFC 0005).",
+      {
+        context: {
+          viewport: view.id,
+          width: rect.width,
+          height: rect.height,
+        },
+      },
+    );
+  }
+
+  return rect;
+}
+
+/** Only the last successfully drawn pass for the exact viewport object can be read. */
+export function requirePickPass<T extends { readonly viewport: Viewport }>(
+  pass: T | null,
+  viewport: Viewport,
+  updated: boolean,
+): T {
+  if (pass === null) {
+    throw new FourError(
+      "INVALID_APPLICATION_STATE",
+      "§71: there is no id buffer to read — update() has not drawn one " +
+        "(or its last attempt was skipped, §61); a stale answer would be " +
+        "indistinguishable from “nothing there” (§85, RFC 0005).",
+      { context: { updated } },
+    );
+  }
+  if (viewport !== pass.viewport) {
+    throw new FourError(
+      "INVALID_APPLICATION_STATE",
+      "§71: this pick names a viewport the last update() did not draw — " +
+        "the id buffer holds exactly one view's pass (§85, RFC 0005).",
+      {
+        context: {
+          requested: viewport.id,
+          drawn: pass.viewport.id,
+        },
+      },
+    );
+  }
+  return pass;
 }
 
 /** Validate a point or viewport-local region before translating to target texels. */

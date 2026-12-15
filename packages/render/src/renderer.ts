@@ -679,7 +679,8 @@ export interface Renderer extends Disposable {
    *   (§48). Fractions are resolved against the size last given to
    *   {@link Renderer.resize}, multiplied by the resolution — so a normalized
    *   full-surface view stays correct across resizes with no per-frame work by
-   *   the application.
+   *   the application. Raster backends round normalized edges to shared pixel
+   *   boundaries. Absolute pixel offsets and extents round independently.
    * - The rectangle's origin is the **bottom-left** corner with +Y up, matching
    *   the world convention (§7a) and the clip space of the D8 projections. A
    *   backend whose native scissor rectangle is top-left based flips on the way

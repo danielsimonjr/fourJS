@@ -11,18 +11,12 @@ Implements §6a (component model), §6b (eventing), and the §83/§85 error mode
 - **Errors** — `FourError` / `FourErrorCode` / `isFourError` (§83, §85).
 - **Lifecycle** — `Disposable` and `disposeAll`.
 - **`SeededRandom`** — xorshift128 with splitmix32 seeding; the deterministic RNG the §33–34 machinery relies on (`@fourjs/motion` and `@fourjs/particles` re-export it).
+- **Replay checksums (§33)** — [`CHECKSUM_SEED` and `appendChecksumFloat`](src/checksum.ts) encode each number on a 1e-6 grid. The rigid and soft-body systems choose which state to visit and in what order. Use `@fourjs/diagnostics` for `hashFloats`, `hashText` and incremental checksums.
 - **JSON utilities** — `JsonValue` and `cloneJsonValue` (refuses payloads carrying a `__proto__` own key).
 - **`DEFAULT_GRAVITY_Y`** — the shared gravity convention (§7a: right-handed Y-up world; gravity is negative Y in both 2D and 3D).
-- **Space modes (§8)** — `SpaceMode`, `SPACE_MODES`, `DEFAULT_SPACE_MODE`, `isSimulationSpaceMode`. Vocabulary only, hoisted here for the `DEFAULT_GRAVITY_Y` reason: §8's two halves belong to pillars that may not import each other. `@fourjs/physics` is the one consumer today (`RigidBody.space`); **no renderer places a node by a §8 mode** — read the header of `src/space.ts` before authoring one.
-- **Unit system (§40)** — `UnitSystem`, `SI_UNITS`, `resolveUnitSystem`, and the `…ToDisplay` / `…FromDisplay` / `format…` helpers. **Display and authoring conversion only** (spec rev 1.3): declaring a unit system changes nothing the engine computes — every API signature stays radians, seconds, and world units, and the helpers are barred from simulation paths because their arithmetic is inexact in the last bits (§33–§34). Read the header of `src/units.ts` before using them.
-
-## Staged / not yet implemented
-
-- §101's _"unit application in simulation"_ — `@fourjs/physics` reading `scale.lengthToMeters` for the §41 precision envelope (2026-08-07).
-- Serializing the unit system into the §79 document header, so a scene reloads in its authored units; waits on a format revision (2026-08-07).
-- Text parsing of authored units (`"90°"` → radians) — the numeric direction (`angleFromDisplay`) is what §40 asks for; a locale-aware parser is not (2026-08-07).
-- The plugin host (§81).
-- §8's **node-level** declaration — a one-field `NodeSpace` component. Blocked on its §79 serializer: a component class carries a `static typeName`, and one with no registered serializer makes `serializeScene` throw, so the class and its registration in `registerSceneNodeTypes` (umbrella package) must land together, with the render-side consumer that gives `screen`/`viewport`/`camera`/`billboard` a meaning (2026-08-09, PH-12).
+- **Space modes (§8)** — `SpaceMode` and `isSimulationSpaceMode` describe the frames available to `RigidBody.space`. Use `NodeSpace` and `NodeSpaceView` in `@fourjs/scene` to declare and resolve per-view placement for overlays.
+- **Units (§40)** — [`UnitSystem`](src/units.ts) supplies display and authoring conversions. Use `parseAngle` to read labelled degrees or radians. Engine APIs take radians, seconds and world units. A `PhysicsWorld` can use the length and mass scale factors to convert authored values at the solver boundary. Scene documents do not persist the display unit system.
+- **Plugins (§81)** — `PluginHost` installs plugins and resolves the capabilities defined by individual packages.
 
 Unit tests are colocated in `tests/` per §92.
 

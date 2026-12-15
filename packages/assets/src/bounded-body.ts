@@ -22,10 +22,20 @@ export interface ByteReaderLike {
   releaseLock?(): void;
 }
 
+/** Start cancellation without letting a faulty transport hide the error or block unlocking. */
+export function cancelReader(reader: ByteReaderLike, reason?: unknown): void {
+  try {
+    void reader.cancel?.(reason)?.catch(() => undefined);
+  } catch {
+    // A synchronous cancellation failure is also best-effort.
+  }
+}
+
 /** Counts bytes across readers of a single response before delivering each chunk. */
 export function boundBody(
   source: ReadableBodyLike,
   validate: (size: number) => void,
+  openReaders?: Set<ByteReaderLike>,
 ): ReadableBodyLike {
   let size = 0;
   return {
@@ -35,10 +45,11 @@ export function boundBody(
       const releaseLock = (): void => {
         if (!released) {
           released = true;
+          openReaders?.delete(checked);
           reader.releaseLock?.();
         }
       };
-      return {
+      const checked: ByteReaderLike = {
         async read() {
           const result = await reader.read();
           if (!result.done && result.value) {
@@ -46,13 +57,8 @@ export function boundBody(
             try {
               validate(size);
             } catch (error) {
-              try {
-                await reader.cancel?.(error);
-              } catch {
-                /* Keep the byte-limit error. */
-              } finally {
-                releaseLock();
-              }
+              cancelReader(reader, error);
+              releaseLock();
               throw error;
             }
           }
@@ -63,6 +69,8 @@ export function boundBody(
         },
         releaseLock,
       };
+      openReaders?.add(checked);
+      return checked;
     },
   };
 }

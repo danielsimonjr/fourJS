@@ -978,6 +978,24 @@ describe("WebgpuRenderer.render", () => {
     expect(descriptor.depthStencilAttachment.depthLoadOp).toBe("load");
   });
 
+  it("flips rounded upper-right pixels and bounds empty item scissors on odd targets", () => {
+    harness.renderer.resize(101, 55);
+    const root = createRoot();
+    const child = renderable(triangle());
+    child.scissor = { x: 150, y: 60, width: 10, height: 10 };
+    root.add(child);
+    harness.renderer.render(root, [
+      createView({ x: 0.5, y: 0.5, width: 0.5, height: 0.5 }),
+    ]);
+    const rect = [51, 0, 50, 27];
+    expect(
+      harness.gpu.callsOf("pass.setViewport")[0]?.args.slice(0, 4),
+    ).toEqual(rect);
+    expect(
+      harness.gpu.callsOf("pass.setScissorRect").map((c) => c.args),
+    ).toEqual([rect, [0, 0, 0, 0], rect]);
+  });
+
   it("flips §48's bottom-left rectangle into WebGPU's top-left one", () => {
     harness.renderer.render(createRoot(), [
       createView({ x: 0, y: 0, width: 1, height: 0.5 }),

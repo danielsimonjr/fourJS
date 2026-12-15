@@ -1,3 +1,4 @@
+import { resolveViewRect } from "./viewport-pixels.js";
 import type { Viewport } from "@fourjs/scene";
 import type { RenderItem, StandardRenderItem } from "./render-list.js";
 import { RenderTarget, type RenderTargetFormat } from "./render-target.js";
@@ -51,6 +52,7 @@ function captureTarget(
 }
 /** Per-camera opaque scene color and per-material optical fields for refraction and thin films. */
 export class TransmissionCapture {
+  readonly #rect = { x: 0, y: 0, width: 0, height: 0 };
   #renderingItems: RenderItem[] | null = null;
   /** Items collected by the outer frame while a capture is rendered. */
   get renderingItems() {
@@ -179,8 +181,12 @@ export class TransmissionCapture {
     const live = new Set<string>();
     try {
       for (const view of views) {
-        const w = Math.round(view.width * (view.normalized ? width : 1)),
-          h = Math.round(view.height * (view.normalized ? height : 1));
+        const { width: w, height: h } = resolveViewRect(
+          view,
+          width,
+          height,
+          this.#rect,
+        );
         if (w <= 0 || h <= 0) continue;
         live.add(view.id);
         const captureView: Viewport = {

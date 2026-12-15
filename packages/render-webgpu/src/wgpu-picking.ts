@@ -92,7 +92,10 @@ import {
   collectPickCandidates,
   decodePickId,
   decodePickRegion,
+  type PixelRect,
   resolvePickRegion,
+  resolvePickViewport,
+  requirePickPass,
   type PickRegionRequest,
   type PickRegionResult,
   encodePickId,
@@ -349,14 +352,6 @@ const SKINNED_ID_WEIGHTS_LAYOUT: GpuVertexBufferLayout = Object.freeze({
   ]),
 });
 
-/** One pass's resolved viewport rectangle, in target pixels (§7a, bottom-left). */
-interface PassRect {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
 type MeshIdPipeline = (
   topology: WgpuGeometryRecord["topology"],
   material: RenderItem["material"],
@@ -461,7 +456,7 @@ interface PassState {
   /** The `Viewport` object the pass drew — `pick` refuses any other (§85). */
   readonly viewport: PickView;
   /** The resolved rectangle NDC maps into (§7a). */
-  readonly rect: PassRect;
+  readonly rect: PixelRect;
   /** The colour texture the ids were drawn into. */
   readonly record: WgpuRenderTargetRecord;
   /** This pass's update ordinal — `PickResult.frame`. */
@@ -486,25 +481,10 @@ const passProjection = new Matrix4();
 const passView = new Matrix4();
 const passFrustum = new Frustum();
 const idScratch = new Float32Array(4);
-const rectScratch: PassRect = { x: 0, y: 0, width: 0, height: 0 };
+const rectScratch: PixelRect = { x: 0, y: 0, width: 0, height: 0 };
 
 /** The lifecycle refusal code `NullRenderer` and `Application` use (§83, §89). */
 const LIFECYCLE_ERROR_CODE = "INVALID_APPLICATION_STATE";
-
-/** §48's rectangle resolution — `webgpu-renderer.ts`'s `resolveRect`, restated. */
-function resolvePassRect(
-  view: PickView,
-  surfaceWidth: number,
-  surfaceHeight: number,
-): PassRect {
-  const scaleX = view.normalized === true ? surfaceWidth : 1;
-  const scaleY = view.normalized === true ? surfaceHeight : 1;
-  rectScratch.x = Math.round(view.x * scaleX);
-  rectScratch.y = Math.round(view.y * scaleY);
-  rectScratch.width = Math.max(0, Math.round(view.width * scaleX));
-  rectScratch.height = Math.max(0, Math.round(view.height * scaleY));
-  return rectScratch;
-}
 
 /**
  * `@fourjs/render`'s `PickingService`, executed on the WebGPU backend — see
@@ -611,30 +591,16 @@ export class WebgpuPickingService implements PickingService {
     const host = this.#host;
     const surfaceWidth = host.surfaceWidth();
     const surfaceHeight = host.surfaceHeight();
-    if (!(surfaceWidth >= 1 && surfaceHeight >= 1)) {
-      throw new FourError(
-        LIFECYCLE_ERROR_CODE,
-        "§71: the renderer's drawing surface has zero size — call " +
-          "Renderer.resize() before the first picking pass (§85).",
-        { context: { surfaceWidth, surfaceHeight } },
-      );
-    }
-    const rect = resolvePassRect(view, surfaceWidth, surfaceHeight);
-    if (!(rect.width > 0 && rect.height > 0)) {
-      throw new FourError(
-        LIFECYCLE_ERROR_CODE,
-        `§71: viewport "${view.id}" resolves to a zero-area rectangle; ` +
-          "there is no pixel to pick against (§85, RFC 0005).",
-        {
-          context: {
-            viewport: view.id,
-            width: rect.width,
-            height: rect.height,
-          },
-        },
-      );
-    }
+    const rect = resolvePickViewport(
+      view,
+      surfaceWidth,
+      surfaceHeight,
+      rectScratch,
+    );
 
+    // Invalidate before rebuilding the id table. Even a failed update can
+    // change which nodes the previous buffer's pixels would identify.
+    this.#pass = null;
     collectPickCandidates(root, this.#ids, this.#indexByMatrix);
     assertEncodableCandidateCount(this.#ids.length);
 
@@ -647,13 +613,11 @@ export class WebgpuPickingService implements PickingService {
       renderTargets === null ||
       host.deviceLost()
     ) {
-      this.#pass = null;
       return;
     }
 
     const compiled = this.#acquirePipeline(device, geometries);
     if (compiled === null) {
-      this.#pass = null;
       return;
     }
 
@@ -674,7 +638,6 @@ export class WebgpuPickingService implements PickingService {
     }
     const record = renderTargets.acquire(target);
     if (record === null || record.depthView === null) {
-      this.#pass = null;
       return;
     }
     const depthView = record.depthView;
@@ -695,7 +658,6 @@ export class WebgpuPickingService implements PickingService {
     });
 
     this.#updateCount += 1;
-    this.#pass = null;
 
     packedDraws.length = 0;
     packedParticleDraws.length = 0;
@@ -916,29 +878,11 @@ export class WebgpuPickingService implements PickingService {
         { context: { method: "pick", disposed: true } },
       );
     }
-    const pass = this.#pass;
-    if (pass === null) {
-      throw new FourError(
-        LIFECYCLE_ERROR_CODE,
-        "§71: there is no id buffer to read — update() has not drawn one " +
-          "(or its last attempt was skipped, §61); a stale answer would be " +
-          "indistinguishable from “nothing there” (§85, RFC 0005).",
-        { context: { updated: this.#updateCount > 0 } },
-      );
-    }
-    if (request.viewport !== pass.viewport) {
-      throw new FourError(
-        LIFECYCLE_ERROR_CODE,
-        "§71: this pick names a viewport the last update() did not draw — " +
-          "the id buffer holds exactly one view's pass (§85, RFC 0005).",
-        {
-          context: {
-            requested: request.viewport.id,
-            drawn: pass.viewport.id,
-          },
-        },
-      );
-    }
+    const pass = requirePickPass(
+      this.#pass,
+      request.viewport,
+      this.#updateCount > 0,
+    );
     const region = resolvePickRegion(request, pass.rect);
     const ids = (pass.ids ??= this.#ids.slice());
 
@@ -1385,7 +1329,7 @@ export class WebgpuPickingService implements PickingService {
     layout: GpuBindGroupLayout,
     record: WgpuRenderTargetRecord,
     depthView: GpuTextureView,
-    rect: PassRect,
+    rect: PixelRect,
     draws: readonly PackedDraw[],
     particleDraws: readonly PackedParticleDraw[],
     particleCache: WgpuParticleCache | null,

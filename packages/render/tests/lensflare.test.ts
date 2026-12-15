@@ -37,7 +37,12 @@ it("reprojects source transforms, live optical settings, layer masks and target 
     throw new Error("Expected native shader graph");
   const u = pass.effect.uniforms!;
   expect(u.light).toEqual([0.75, 0.5, 0.5, 1]);
-  expect(u.viewport).toEqual([0, 0, 1, 1]);
+  const firstViewport = u.viewport;
+  source.resize(101, 55);
+  Object.assign(view, { x: 0.5, y: 0.5, width: 0.5, height: 0.5 });
+  expect(u.viewport).toEqual([51 / 101, 28 / 55, 50 / 101, 27 / 55]);
+  expect(firstViewport).toEqual([0, 0, 1, 1]);
+  Object.assign(view, { x: 0, y: 0, width: 1, height: 1 });
   element.size = 6;
   element.distance = 1;
   element.color = [0.1, 0.2, 0.3];

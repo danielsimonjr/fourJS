@@ -24,28 +24,23 @@
  * the exact argument that hoisted `DEFAULT_GRAVITY_Y` here on 2026-08-04,
  * applied to a type instead of to a number.
  *
- * ## Who reads this today, and who does not — read before authoring a mode
+ * ## Consumers
  *
- * | Consumer | State |
- * | --- | --- |
- * | `@fourjs/physics` | **ships** (PH-8/PH-12): `RigidBody.space` declares the frame a body is solved in, and `PhysicsWorld.addBody` refuses every value it cannot honour — which is §8's second sentence, enforced. |
- * | renderer / camera / UI | **declaration shipped** (`NodeSpace` in `@fourjs/scene`, 2026-09-06). Presentation modes persist; a render/UI consumer still has to *place* by them. Screen-space presentation remains §47/§48/§74's business. |
+ * `RigidBody.space` declares the simulation frame. Use `"world"` for world
+ * coordinates or `"local-plane"` for a plane-relative pose (default XY).
+ * `PhysicsWorld.addBody` requires an explicit plane mapping for bodies in
+ * screen or viewport space.
  *
- * So this module makes §8 *sayable* everywhere and makes the physics half of it
- * *true*. It does not by itself make anything render in screen space.
- *
- * ## The node-level declaration shipped 2026-09-06
- *
- * `NodeSpace` (`@fourjs/scene`) plus `NODE_SPACE_SERIALIZER`, registered by
- * `registerSceneNodeTypes`. `"local-plane"` is accepted by `PhysicsWorld.addBody`
- * when the world has a plane (or the default XY plane).
+ * `NodeSpace` in `@fourjs/scene` declares a frame on a scene node.
+ * `registerSceneNodeTypes` registers its serializer. For custom drawing and
+ * overlays, use `NodeSpaceView` to resolve placement for each camera.
+ * The stock draw lists use their own cameras and sprite billboards.
  */
 
 /**
  * §8's space modes, transcribed member-for-member.
  *
- * - `"world"` — the scene's own frame; the default, and the only frame the
- *   simulation runs in today.
+ * - `"world"` — the scene's own frame and the default.
  * - `"screen"` — pixels of the output surface.
  * - `"viewport"` — normalized coordinates of the active viewport.
  * - `"camera"` — the active camera's eye frame.

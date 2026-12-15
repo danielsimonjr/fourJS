@@ -428,10 +428,18 @@ describe("snapshots", () => {
     system.restoreSnapshot(system.createSnapshot());
   });
 
-  it("rejects a non-finite checksum input", () => {
+  it.each([
+    NaN,
+    Infinity,
+    -Infinity,
+    1e10,
+    -1e10,
+    Number.MAX_VALUE,
+    -Number.MAX_VALUE,
+  ])("rejects an unsafe checksum input %s", (value) => {
     const system = new SoftBodySystem();
     const body = system.track(new SoftBody(rope));
-    body.solver.positions[0] = NaN;
+    body.solver.positions[0] = value;
     expect(() => system.checksum()).toThrow(RangeError);
   });
 });
