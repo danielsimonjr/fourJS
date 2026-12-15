@@ -54,7 +54,7 @@ function makeMapBytes() {
   const data = new Uint8Array(16 * 16 * 4);
   for (let y = 0; y < 16; y++)
     for (let x = 0; x < 16; x++)
-      data.set([48 + 9 * x, 56 + 8 * y, 232, 255], 4 * (16 * y + x));
+      data.set([48 + 9 * x, 56 + 8 * y, 232, 190 - 7 * x], 4 * (16 * y + x));
   return data;
 }
 
@@ -97,7 +97,15 @@ function quadArrays(mode) {
   };
 }
 
-function nativeMapMaterial(op, textures, uniforms, side, mapName, scale) {
+function nativeMapMaterial(
+  op,
+  textures,
+  uniforms,
+  side,
+  mapName,
+  scale,
+  unpackNormalMode,
+) {
   const b = new NodeMaterialBuilder();
   const materialSide =
     side === "back" ? "back" : side === "double" ? "double" : "front";
@@ -130,6 +138,7 @@ function nativeMapMaterial(op, textures, uniforms, side, mapName, scale) {
     uniforms.bumpScale = [scale];
   } else {
     packedNormal = shaderNormalMap(b, b.sampler(mapName, texUv), {
+      unpackNormalMode,
       scale: b.uniform("normalScale", "vec2"),
       positionView: viewPosition,
       normalView: normals.view,
@@ -161,7 +170,7 @@ function nativeMapMaterial(op, textures, uniforms, side, mapName, scale) {
   return material;
 }
 
-function referenceMapMaterial(op, tex, scale, side) {
+function referenceMapMaterial(op, tex, scale, side, unpackNormalMode) {
   const material = new T.MeshBasicNodeMaterial({
     side:
       side === "back"
@@ -178,6 +187,8 @@ function referenceMapMaterial(op, tex, scale, side) {
   else if (op === "normalMap")
     normalNode = normalMap(sample, vec2(float(scale), float(scale)));
   else normalNode = new NormalMapNode(sample, vec2(float(scale), float(scale)));
+  if (unpackNormalMode !== undefined)
+    normalNode.unpackNormalMode = unpackNormalMode;
   material.fragmentNode = vec4(normalNode.mul(0.5).add(0.5), 1);
   return material;
 }
@@ -361,11 +372,27 @@ window.shaderBumpNormalProbe = async (gpu) => {
   const trash = [];
   try {
     for (const side of ["front", "double"]) {
-      for (const [op, bytes, mapName, scale] of [
+      for (const [op, bytes, mapName, scale, packing, referencePacking] of [
         ["bumpMap", bumpBytes, "bumpMap", 8],
         ["BumpMapNode", bumpBytes, "bumpMap", 8],
         ["normalMap", mapBytes, "normalMap", 1],
-        ["NormalMapNode", mapBytes, "normalMap", 1],
+        ["NormalMapNode", mapBytes, "normalMap", 1, "", T.NoNormalPacking],
+        [
+          "NormalRGPacking",
+          mapBytes,
+          "normalMap",
+          0.65,
+          "rg",
+          T.NormalRGPacking,
+        ],
+        [
+          "NormalGAPacking",
+          mapBytes,
+          "normalMap",
+          0.65,
+          "ga",
+          T.NormalGAPacking,
+        ],
       ]) {
         const tex = referenceTexture(bytes);
         const uniforms = {};
@@ -383,8 +410,15 @@ window.shaderBumpNormalProbe = async (gpu) => {
           side,
           mapName,
           scale,
+          packing,
         );
-        const refMat = referenceMapMaterial(op, tex, scale, side);
+        const refMat = referenceMapMaterial(
+          op,
+          tex,
+          scale,
+          side,
+          referencePacking,
+        );
         try {
           const stats = await compareDraw(
             native,

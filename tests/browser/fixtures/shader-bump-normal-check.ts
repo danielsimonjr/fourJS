@@ -6,6 +6,8 @@ const MAP_OPS = [
   "BumpMapNode",
   "normalMap",
   "NormalMapNode",
+  "NormalRGPacking",
+  "NormalGAPacking",
 ] as const;
 
 const FACING_OPS = [
