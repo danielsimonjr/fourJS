@@ -140,6 +140,7 @@ it("checks numeric dimensions, time ordering, unsupported bindings and metadata"
     { type: "matrix" },
     { times: [0, 0] },
     { times: [0, Infinity] },
+    { values: [0, Number.MAX_VALUE] },
     { values: [false, 1] },
     { interpolation: 999 },
     { type: "boolean", interpolation: 2301 },
