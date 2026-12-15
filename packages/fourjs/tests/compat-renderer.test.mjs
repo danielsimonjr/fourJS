@@ -6,6 +6,8 @@ import {
   WebGLRenderer,
   WebGLRenderTarget,
   MeshBasicNodeMaterial,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
   Mesh,
   Scene,
   PerspectiveCamera,
@@ -215,3 +217,20 @@ it("invalidates old WebGL frames even if the same callback is reinstalled", () =
   expect(loop.mock.calls).toEqual([[12]]);
   r.dispose();
 });
+
+it.each([MeshBasicMaterial, MeshStandardMaterial])(
+  "retains a live target as a %s map across resize",
+  (Material) => {
+    const target = new WebGLRenderTarget(10, 10);
+    const value = new Material({ map: target.texture });
+    expect(value.map).toBe(target.texture);
+    expect(value.native.map).toBe(target.native.colorTexture);
+    target.setSize(7, 4);
+    expect(value.native.map.width).toBe(7);
+    expect(() => value.toJSON()).toThrow(/Render target/);
+    value.map = null;
+    expect(value.native.map).toBeNull();
+    value.dispose();
+    target.dispose();
+  },
+);

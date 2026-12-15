@@ -30,6 +30,11 @@ export function mount(canvas: HTMLCanvasElement) {
       new THREE.BoxGeometry(),
       new THREE.MeshBasicMaterial({ color: 0xaa3322 }),
     );
+  const target = new THREE.WebGLRenderTarget(8, 8);
+  const panel = new THREE.MeshBasicMaterial({ map: target.texture });
+  panel.map = target.texture;
+  panel.dispose();
+  target.dispose();
   scene.add(box);
   const position = box.geometry.getAttribute("position");
   position.setXYZ(0, 0.5, 0.75, 0.5);

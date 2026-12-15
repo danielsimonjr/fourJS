@@ -10,6 +10,8 @@ import {
   Scene as RefScene,
   StandardNodeLibrary,
   Renderer,
+  GLSLNodeBuilder,
+  WGSLNodeBuilder,
   WebGLBackend,
   WebGLCapabilities,
   WebGPUBackend,
@@ -107,6 +109,14 @@ const runProbe = async (gpu) => {
           throw Error("feature " + feature);
       }
     }
+    const bindingLimit = gpu
+      ? new WGSLNodeBuilder(null, ref).getUniformBufferLimit()
+      : new GLSLNodeBuilder(null, ref).getUniformBufferLimit();
+    if (
+      bindingLimit <= 0 ||
+      bindingLimit !== native.capabilities.maxUniformBufferBytes
+    )
+      throw Error("uniform block limit " + bindingLimit);
     ref.initTexture(refSnapshot);
     if (!gpu) {
       const caps = new WebGLCapabilities(gl);
@@ -522,6 +532,7 @@ window.backendProbe = (gpu) =>
   observe(
     gpu
       ? {
+          NodeBuilder: "getUniformBufferLimit buildAsync",
           Backend:
             "delete get getBufferAttribute getOcclusionData getTimestampUID updateTimeStampUID",
           Lighting: "beginRender finishRender getNode",
@@ -532,6 +543,7 @@ window.backendProbe = (gpu) =>
             "addBundle beginBundle createBindings createNodeBuilder createProgram createRenderPipeline createUniformBuffer deleteBindGroupData destroyCanvasTarget destroyProgram destroyUniformBuffer dispose draw finishBundle getRenderCacheKey init needsRenderUpdate updateBinding updateSize",
         }
       : {
+          NodeBuilder: "getUniformBufferLimit buildAsync",
           Backend:
             "delete get getBufferAttribute getOcclusionData getTimestampUID has set updateTimeStampUID",
           GLSLNodeBuilder:

@@ -92,6 +92,27 @@ async function sample(T, gpu) {
     cube.rotation.y = 0.7;
     material.color.setHex(0x20d060);
     colors.push(await read());
+    const target = new T.WebGLRenderTarget(4, 4);
+    const surface = new T.MeshBasicMaterial({ map: target.texture });
+    try {
+      const swatch = new T.Scene();
+      swatch.background = new T.Color(0xff00ff);
+      r.setRenderTarget(target);
+      r.render(swatch, camera);
+      r.setRenderTarget(null);
+      cube.material = surface;
+      colors.push(await read());
+      target.setSize(8, 8);
+      swatch.background.setHex(0x00ffff);
+      r.setRenderTarget(target);
+      r.render(swatch, camera);
+      r.setRenderTarget(null);
+      colors.push(await read());
+    } finally {
+      cube.material = material;
+      surface.dispose();
+      target.dispose();
+    }
     if (gpu) {
       const node = new T.MeshBasicNodeMaterial({ colorNode: vec3(1, 0, 0) });
       cube.material = node;

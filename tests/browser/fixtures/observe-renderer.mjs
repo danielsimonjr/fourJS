@@ -1,4 +1,5 @@
 import {
+  NodeBuilder,
   Backend,
   Renderer,
   Lighting,
@@ -9,6 +10,7 @@ import {
 } from "three/webgpu";
 
 const classes = {
+  NodeBuilder,
   Backend,
   Renderer,
   Lighting,

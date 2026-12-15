@@ -1,4 +1,8 @@
 import { resourceTables, libraries } from "./json-resources.js";
+import {
+  isRenderTargetTexture,
+  type RenderTargetTexture,
+} from "@fourjs/render";
 import type { Texture } from "./texture.js";
 import { materialResourceUuid } from "./material-id.js";
 import { UnlitMaterial, type StandardMaterial } from "@fourjs/materials";
@@ -126,7 +130,7 @@ export class MaterialColor extends Color {
 /** Constructor and update options for the native unlit material adapter. */
 export interface MeshBasicMaterialParameters {
   color?: ColorRepresentation;
-  map?: Texture | null;
+  map?: Texture | RenderTargetTexture | null;
   opacity?: number;
   transparent?: boolean;
   depthTest?: boolean;
@@ -149,7 +153,7 @@ export abstract class MeshMaterialView<
   uuid = materialResourceUuid();
   userData: Record<string, unknown> = {};
   readonly #material: M;
-  #map: Texture | null = null;
+  #map: Texture | RenderTargetTexture | null = null;
   readonly #color: MaterialColor;
   /** The compatibility mesh supplies wireframe geometry for this mode. */
   wireframe = false;
@@ -164,11 +168,13 @@ export abstract class MeshMaterialView<
   get native(): M {
     return this.#material;
   }
-  get map(): Texture | null {
+  get map(): Texture | RenderTargetTexture | null {
     return this.#map;
   }
-  set map(value: Texture | null) {
-    this.#material.map = value?.native ?? null;
+  set map(value: Texture | RenderTargetTexture | null) {
+    this.#material.map = isRenderTargetTexture(value)
+      ? value
+      : (value?.native ?? null);
     this.#map = value;
   }
   get color(): Color {
@@ -253,6 +259,10 @@ export abstract class MeshMaterialView<
   }
   toJSON(meta?: unknown): Record<string, unknown> {
     const tables = resourceTables(meta);
+    if (isRenderTargetTexture(this.#map))
+      throw new TypeError(
+        "Render target pixels cannot be embedded in scene JSON.",
+      );
     const map = this.#map?.toJSON(tables);
     return {
       ...(meta === undefined || typeof meta === "string"

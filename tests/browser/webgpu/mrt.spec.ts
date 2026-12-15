@@ -85,6 +85,8 @@ canvasTest(
       [64, 128, 192, 255],
       [128, 64, 32, 255],
       [32, 208, 96, 255],
+      [255, 0, 255, 255],
+      [0, 255, 255, 255],
     ]);
     for (const frames of [gl, gpu]) {
       reference.forEach((rgba, i) =>
@@ -93,6 +95,6 @@ canvasTest(
         ),
       );
     }
-    expect(gpu[3]).toEqual([255, 0, 0, 255]);
+    expect(gpu[5]).toEqual([255, 0, 0, 255]);
   },
 );
