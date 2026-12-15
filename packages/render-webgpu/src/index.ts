@@ -501,6 +501,7 @@ export {
   ShaderAtomicFunctionNode,
   ShaderBarrierNode,
   ShaderComputeElement,
+  ShaderComputeStorageNode,
   ShaderWorkgroupInfoNode,
   shaderComputeLiteral,
 } from "./shader-compute-class.js";

@@ -1,6 +1,6 @@
 /**
- * The WGSL spellings of r187's three compute node classes —
- * `AtomicFunctionNode`, `BarrierNode` and `WorkgroupInfoNode` — as the
+ * The WGSL spellings of r187's compute node classes —
+ * `AtomicFunctionNode`, `BarrierNode`, `StorageBufferNode` and `WorkgroupInfoNode` — as the
  * application-facing half of §82's compute tier (parity packet #1397a).
  *
  * These are text emitters rather than graph nodes because `@fourjs/materials`'
@@ -11,7 +11,7 @@
  * statement an application splices into its kernel and refuses the inputs the
  * language refuses (`RangeError`, never a silently wrong snippet).
  *
- * The three classes own:
+ * The emitters cover the following operations.
  *
  * - {@link ShaderAtomicFunctionNode} — one `atomicAdd`-family call against a
  *   storage or workgroup element, with the pointer spelled `&words[1u]` and
@@ -23,6 +23,7 @@
  *   `textureBarrier()` statement. The scope is the argument, as in r187: the
  *   statement name is `${scope}Barrier`, so a scope the language does not have
  *   cannot reach a shader.
+ * - {@link ShaderComputeStorageNode} — one storage declaration and its matching compute binding.
  * - {@link ShaderWorkgroupInfoNode} — the `var<workgroup>` declaration for a
  *   buffer shared by one workgroup's invocations, plus element addresses into
  *   it. r187's constructor is `(scope, bufferType, bufferCount = 0)` with the
@@ -32,6 +33,8 @@
  * from these emitters compiles once and reuses its pipeline (§82's cache is
  * keyed on the source string).
  */
+
+import type { ComputeBinding, ComputeBuffer } from "@fourjs/render";
 
 /** The element types a compute buffer or workgroup array can hold here. */
 export type ShaderComputeElementType = "u32" | "i32" | "f32";
@@ -283,6 +286,8 @@ const WGSL_RESERVED = new Set([
 function isWgslIdentifier(name: string): boolean {
   return (
     WGSL_IDENTIFIER.test(name) &&
+    name !== "_" &&
+    !name.startsWith("__") &&
     !WGSL_KEYWORDS.has(name) &&
     !WGSL_RESERVED.has(name)
   );
@@ -567,5 +572,94 @@ export class ShaderWorkgroupInfoNode {
       throw new RangeError(
         `A workgroup buffer needs a name before it can be ${action}; call setName().`,
       );
+  }
+}
+
+/**
+ * A scalar storage array for group zero of a compute pass. The declaration
+ * and binding capture the same access mode, even if the node is later reused.
+ */
+export class ShaderComputeStorageNode {
+  readonly #name: string;
+  readonly #type: ShaderComputeElementType;
+  #access: "readOnly" | "readWrite" = "readWrite";
+  #atomic = false;
+
+  constructor(name: string, type: "uint" | "int" | "float") {
+    if (!isWgslIdentifier(name))
+      throw new RangeError("Storage arrays require a WGSL identifier.");
+    if (!Object.hasOwn(WGSL_ELEMENT_TYPES, type))
+      throw new RangeError("Storage elements must be uint, int or float.");
+    this.#name = name;
+    this.#type = WGSL_ELEMENT_TYPES[type];
+  }
+
+  /** Access requested for the next binding, in r187 spelling. */
+  get access(): "readOnly" | "readWrite" {
+    return this.#access;
+  }
+
+  /** Select a storage access supported by WGSL. An atomic array always requires write access. */
+  setAccess(value: "readOnly" | "readWrite"): this {
+    if (value !== "readOnly" && value !== "readWrite")
+      throw new RangeError("Storage access must be readOnly or readWrite.");
+    if (this.#atomic && value === "readOnly")
+      throw new RangeError("Atomic storage requires readWrite access.");
+    this.#access = value;
+    return this;
+  }
+
+  /** Make subsequent declarations and layout entries read-only. */
+  toReadOnly(): this {
+    return this.setAccess("readOnly");
+  }
+
+  /** Whether each scalar is declared as a WGSL atomic. */
+  get isAtomic(): boolean {
+    return this.#atomic;
+  }
+
+  /** Enable or disable atomic integer storage. */
+  setAtomic(value: boolean): this {
+    if (typeof value !== "boolean")
+      throw new RangeError("The storage atomic flag must be boolean.");
+    if (value && (this.#type === "f32" || this.#access === "readOnly"))
+      throw new RangeError(
+        "Atomic storage requires a readWrite integer array.",
+      );
+    this.#atomic = value;
+    return this;
+  }
+
+  /** Enable atomic integer storage. */
+  toAtomic(): this {
+    return this.setAtomic(true);
+  }
+
+  /** Address an element using a literal index or a scalar index variable. */
+  element(index: number | string): ShaderComputeElement {
+    if (typeof index === "number" && index > 0xffffffff)
+      throw new RangeError("Storage index exceeds the u32 range.");
+    return new ShaderComputeElement(this.#name, index, this.#type);
+  }
+
+  /** Bind a live allocation at the given compute pass slot. The caller retains ownership. */
+  bind(
+    slot: number,
+    buffer: ComputeBuffer,
+  ): {
+    readonly declaration: string;
+    readonly binding: ComputeBinding;
+  } {
+    if (!Number.isInteger(slot) || slot < 0 || slot > 0xffffffff)
+      throw new RangeError("Storage binding slot must be a u32.");
+    if (buffer.isComputeBuffer !== true || buffer.disposed)
+      throw new RangeError("Storage binding requires a live compute buffer.");
+    const read = this.#access === "readOnly";
+    const type = this.#atomic ? ATOMIC_WGSL_TYPES[this.#type] : this.#type;
+    return {
+      declaration: `@binding(${slot}) @group(0) var<storage, ${read ? "read" : "read_write"}> ${this.#name}: array<${type}>;`,
+      binding: { buffer, access: read ? "read-only" : "read-write" },
+    };
   }
 }
