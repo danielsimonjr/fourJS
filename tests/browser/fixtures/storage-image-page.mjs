@@ -39,33 +39,44 @@ window.storageImageProbe = async function () {
   await reference.init();
   const rows = [];
   try {
-    for (const [volume, mipLevel] of [
-      [false, 0],
-      [false, 1],
-      [true, 0],
-      [true, 1],
+    for (const [dimension, mipLevel] of [
+      ["2d", 0],
+      ["2d", 1],
+      ["3d", 0],
+      ["3d", 1],
+      ["array", 1],
     ]) {
-      const width = 5,
+      const volume = dimension === "3d",
+        array = dimension === "array",
+        width = 5,
         height = 3,
-        depth = volume ? 2 : 1,
+        depth = array ? 3 : volume ? 2 : 1,
         count = width * height * depth;
       const image = native.createStorageTexture({
         width: width << mipLevel,
         height: height << mipLevel,
         mipLevelCount: mipLevel + 1,
         ...(volume && { depth: depth << mipLevel }),
+        // Mips reduce volume depth but leave the layer count unchanged.
+        ...(array && { layers: depth }),
       });
-      const referenceImage = volume
-        ? new T.Storage3DTexture(image.width, image.height, image.depth)
-        : new T.StorageTexture(image.width, image.height);
+      const referenceImage = array
+        ? new T.StorageArrayTexture(image.width, image.height, depth)
+        : volume
+          ? new T.Storage3DTexture(image.width, image.height, image.depth)
+          : new T.StorageTexture(image.width, image.height);
       referenceImage.generateMipmaps = mipLevel > 0;
       const refBuffer = new T.StorageBufferAttribute(
         new Uint32Array(count * 4),
         4,
       );
       const expected = storage(refBuffer, "uvec4", count);
-      const coords = volume ? "id" : "id.xy";
-      const textureType = volume ? "texture_storage_3d" : "texture_storage_2d";
+      const coords = array ? "id.xy,id.z" : volume ? "id" : "id.xy";
+      const textureType = array
+        ? "texture_storage_2d_array"
+        : volume
+          ? "texture_storage_3d"
+          : "texture_storage_2d";
       const output = native.createComputeBuffer({ size: count * 16 });
       const writer = new ComputePass({
         workgroups: [width, height, depth],
@@ -107,7 +118,7 @@ window.storageImageProbe = async function () {
           : storageTexture(referenceImage);
         target.setMipLevel(mipLevel);
         if (mipLevel) target.setAccess(NodeAccess.WRITE_ONLY);
-        textureStore(target, texel, color);
+        textureStore(array ? target.depth(globalId.z) : target, texel, color);
       })().compute([width, height, depth], [1, 1, 1]);
       const referenceReader = Fn(() => {
         const source = volume
@@ -116,16 +127,17 @@ window.storageImageProbe = async function () {
         source.setMipLevel(mipLevel);
         if (mipLevel) source.setAccess(NodeAccess.READ_ONLY);
         else source.toReadOnly();
+        const layer = array ? source.depth(globalId.z) : source;
         expected
           .element(index)
-          .assign(uvec4(source.load(texel).mul(255).round()));
+          .assign(uvec4(layer.load(texel).mul(255).round()));
       })().compute([width, height, depth], [1, 1, 1]);
       const graph = new NodeMaterialBuilder();
       graph.output.color = graph.loadTexel(
         "image",
-        volume ? [4, 2, 1] : [4, 2],
+        depth > 1 ? [4, 2, depth - 1] : [4, 2],
         mipLevel,
-        volume ? "3d" : "2d",
+        dimension,
       );
       const material = graph.build({ textures: { image } }),
         geometry = planeGeometry({ width: 2, height: 2 }),
