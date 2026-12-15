@@ -1,5 +1,18 @@
 # Three.js r187 method review
 
+## Results on 2026-12-15
+
+The original 4,508 entries now divide into four groups. The first three groups give 4,288 methods with test calls. Including the original 501, the scan accounts for calls to 4,789 of 5,009 methods. This is an execution inventory. It cannot measure feature completeness.
+
+| Evidence for an originally unlocated method | Methods |
+| ------------------------------------------- | ------: |
+| Direct call or constructor expression       |   1,360 |
+| Generated call by name                      |   2,305 |
+| Observed during a larger comparison         |     623 |
+| No recorded call                            |     220 |
+
+Of the remaining entries, 132 belong to nodes and 88 to renderers. The latter include 49 empty abstract backend dispatch hooks. Other entries include per-attachment blend and clear settings, storage buffer state, independent pass scissoring, shader builder internals and XR layers. Filter the JSON rows by `state === "remaining"` to see each method and its reason.
+
 ## Import coverage
 
 After a workspace build, run the following to see which named imports a migrating application can resolve. The JSON includes the complete missing-name list and type differences for each module. The [migration guide](guides/three-compatibility.md) explains how to install the exact aliases and how to interpret the results.
