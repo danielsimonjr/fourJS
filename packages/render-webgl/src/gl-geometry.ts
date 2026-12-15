@@ -190,18 +190,6 @@ export interface GeometryRecord {
   readonly indexType: number | null;
 }
 
-/** Fixed optional streams shared by allocation and cleanup. */
-const OPTIONAL_ATTRIBUTES = [
-  ["normals", "normalBuffer"],
-  ["uvs", "uvBuffer"],
-  ["colors", "colorBuffer"],
-  ["joints", "jointBuffer"],
-  ["weights", "weightBuffer"],
-  ["positions1", "position1Buffer"],
-  ["normals1", "normal1Buffer"],
-  ["tangents", "tangentBuffer"],
-] as const;
-
 /** Mutable only while a new record's optional buffers are being allocated. */
 type AllocatingGeometryRecord = {
   -readonly [Key in keyof GeometryRecord]: GeometryRecord[Key];
@@ -216,12 +204,10 @@ export const GEOMETRY_RING_SLOTS = 3;
 /** Refreshes after which a geometry counts as per-frame dynamic (§65). */
 export const GEOMETRY_RING_PROMOTE_AFTER = 2;
 
-/**
- * Streams in ring order: position first, then {@link OPTIONAL_ATTRIBUTES}.
- * `[geometry key, record field, attribute location, components, GL type]`.
+/** Fixed optional streams shared by allocation, upload and cleanup.
+ * Each row holds the geometry key, record field, attribute location, components and GL type.
  */
-const RING_STREAMS = [
-  ["positions", "positionBuffer", POSITION_ATTRIBUTE_LOCATION, 3, GL.FLOAT],
+const OPTIONAL_ATTRIBUTES = [
   ["normals", "normalBuffer", NORMAL_ATTRIBUTE_LOCATION, 3, GL.FLOAT],
   ["uvs", "uvBuffer", UV_ATTRIBUTE_LOCATION, 2, GL.FLOAT],
   ["colors", "colorBuffer", COLOR_ATTRIBUTE_LOCATION, 4, GL.FLOAT],
@@ -231,6 +217,21 @@ const RING_STREAMS = [
   ["normals1", "normal1Buffer", NORMAL1_ATTRIBUTE_LOCATION, 3, GL.FLOAT],
   ["tangents", "tangentBuffer", TANGENT_ATTRIBUTE_LOCATION, 4, GL.FLOAT],
 ] as const;
+
+/** The ring includes the mandatory position buffer before the optional streams. */
+const RING_STREAMS = [
+  ["positions", "positionBuffer", POSITION_ATTRIBUTE_LOCATION, 3, GL.FLOAT],
+  ...OPTIONAL_ATTRIBUTES,
+] as const;
+
+function streamUsage(
+  geometry: CacheableGeometry,
+  key: (typeof RING_STREAMS)[number][0],
+) {
+  const hints: Partial<Record<typeof key, number>> | undefined =
+    geometry.webglUsage;
+  return hints?.[key];
+}
 
 /** The `bufferSubData` entry point, optional on structural test contexts. */
 interface SubDataContext {
@@ -561,7 +562,11 @@ export class GeometryCache {
         if (sizes[ring.cursor] === data.byteLength) {
           sub.bufferSubData(GL.ARRAY_BUFFER, 0, data);
         } else {
-          gl.bufferData(GL.ARRAY_BUFFER, data, DYNAMIC_DRAW);
+          gl.bufferData(
+            GL.ARRAY_BUFFER,
+            data,
+            streamUsage(geometry, key) ?? DYNAMIC_DRAW,
+          );
           sizes[ring.cursor] = data.byteLength;
         }
       }
@@ -718,8 +723,8 @@ export class GeometryCache {
   }
 
   /**
-   * Shared writer, deliberately unrolled: dynamic-key loops cost more for the
-   * many small geometries in a 2D scene (see the counting-seam benchmark).
+   * Upload positions directly. Skip absent buffers before looking up optional
+   * streams so small meshes avoid reading unused attributes and their hints.
    * Only initial uploads configure attributes; refreshes keep VAO attachments.
    */
   #writeGeometry(
@@ -734,61 +739,27 @@ export class GeometryCache {
       record.positionBuffer,
       geometry.positions,
       POSITION_ATTRIBUTE_LOCATION,
+      geometry.webglUsage?.positions,
     );
-    this.#writeAttribute(
-      setup,
-      record.normalBuffer,
-      geometry.normals,
-      NORMAL_ATTRIBUTE_LOCATION,
-    );
-    this.#writeAttribute(
-      setup,
-      record.uvBuffer,
-      this.#uvData(geometry),
-      UV_ATTRIBUTE_LOCATION,
-      geometry.uvs1 ? 4 : 2,
-    );
-    this.#writeAttribute(
-      setup,
-      record.colorBuffer,
-      geometry.colors,
-      COLOR_ATTRIBUTE_LOCATION,
-      4,
-    );
-    this.#writeAttribute(
-      setup,
-      record.jointBuffer,
-      geometry.joints,
-      JOINTS_ATTRIBUTE_LOCATION,
-      4,
-      GL.UNSIGNED_SHORT,
-    );
-    this.#writeAttribute(
-      setup,
-      record.weightBuffer,
-      geometry.weights,
-      WEIGHTS_ATTRIBUTE_LOCATION,
-      4,
-    );
-    this.#writeAttribute(
-      setup,
-      record.position1Buffer,
-      geometry.positions1,
-      POSITION1_ATTRIBUTE_LOCATION,
-    );
-    this.#writeAttribute(
-      setup,
-      record.normal1Buffer,
-      geometry.normals1,
-      NORMAL1_ATTRIBUTE_LOCATION,
-    );
-    this.#writeAttribute(
-      setup,
-      record.tangentBuffer,
-      geometry.tangents,
-      TANGENT_ATTRIBUTE_LOCATION,
-      4,
-    );
+    for (const [
+      key,
+      field,
+      location,
+      components,
+      type,
+    ] of OPTIONAL_ATTRIBUTES) {
+      const buffer = record[field];
+      if (buffer === null) continue;
+      this.#writeAttribute(
+        setup,
+        buffer,
+        key === "uvs" ? this.#uvData(geometry) : geometry[key],
+        location,
+        streamUsage(geometry, key),
+        key === "uvs" && geometry.uvs1 ? 4 : components,
+        type,
+      );
+    }
     const extra = geometry.extraMorphTargets;
     if (extra !== undefined) {
       for (let j = 0; j < extra.length; j += 1) {
@@ -827,7 +798,11 @@ export class GeometryCache {
       indices = Uint32Array.from(indices);
     const gl = this.#gl;
     gl.bindBuffer(GL.ELEMENT_ARRAY_BUFFER, buffer);
-    gl.bufferData(GL.ELEMENT_ARRAY_BUFFER, indices, GL.STATIC_DRAW);
+    gl.bufferData(
+      GL.ELEMENT_ARRAY_BUFFER,
+      indices,
+      geometry.webglUsage?.indices ?? GL.STATIC_DRAW,
+    );
     return indices instanceof Uint16Array ? GL.UNSIGNED_SHORT : GL.UNSIGNED_INT;
   }
 
@@ -837,13 +812,14 @@ export class GeometryCache {
     buffer: GlBuffer | null,
     data: Float32Array | Uint16Array | undefined,
     location: number,
+    usage?: number,
     components = 3,
     type: number = GL.FLOAT,
   ): void {
     if (data !== undefined) {
       const gl = this.#gl;
       gl.bindBuffer(GL.ARRAY_BUFFER, buffer);
-      gl.bufferData(GL.ARRAY_BUFFER, data, GL.STATIC_DRAW);
+      gl.bufferData(GL.ARRAY_BUFFER, data, usage ?? GL.STATIC_DRAW);
       if (setup) {
         gl.enableVertexAttribArray(location);
         gl.vertexAttribPointer(location, components, type, false, 0, 0);

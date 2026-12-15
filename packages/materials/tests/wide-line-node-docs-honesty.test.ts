@@ -269,26 +269,32 @@ it("no row's band is the clear colour", () => {
 
 // --- Ledger and doc honesty ----------------------------------------------
 
-/**
- * `Line2NodeMaterial`, `PointsNodeMaterial` and `SpriteNodeMaterial` are not
- * `three/tsl` keys, so a ledger delta of 0 means none of them appears in
- * `parity-score.json`. The packet says exactly this; a later edit that added
- * one would inflate the score past 819 without a named TSL comparison.
- */
-it("no node line/point/sprite material name is credited in the score", () => {
-  const score = read("docs/parity-score.json");
-  for (const name of [
-    "Line2NodeMaterial",
-    "PointsNodeMaterial",
-    "SpriteNodeMaterial",
-  ])
-    expect(score, `${name} must not be a credited key`).not.toContain(name);
-  const parsed = JSON.parse(score) as {
+// The score stores independent TSL and public-surface evidence maps.
+// Point and sprite imports have package comparisons. Wide lines have browser evidence.
+it("keeps node line, point and sprite materials outside TSL credit", () => {
+  const parsed = JSON.parse(read("docs/parity-score.json")) as {
+    credited: Record<string, unknown>;
+    publicSurface: { comparedOutsideTsl: Record<string, string> };
     inventoryCredit: number;
     outsideBehavioralCredit: number;
     creditedLowerBound: number;
     totalPublicBindings: number;
   };
+  const comparisons = parsed.publicSurface.comparedOutsideTsl;
+  for (const name of [
+    "Line2NodeMaterial",
+    "PointsNodeMaterial",
+    "SpriteNodeMaterial",
+  ])
+    expect(parsed.credited).not.toHaveProperty(name);
+  for (const name of ["PointsNodeMaterial", "SpriteNodeMaterial"])
+    expect(comparisons[name]).toBe(
+      "packages/fourjs/tests/r187-surface-import.test.mjs",
+    );
+  expect(comparisons).not.toHaveProperty("Line2NodeMaterial");
+  expect(read("docs/R187-PUBLIC-EXPORTS.md")).toMatch(
+    /^\|\s*Browser\s*\|\s*`Line2NodeMaterial`\s*\|.*node-wide-line-page\.mjs/m,
+  );
   expect(parsed.totalPublicBindings).toBe(819);
   expect(parsed.inventoryCredit + parsed.outsideBehavioralCredit).toBe(
     parsed.creditedLowerBound,

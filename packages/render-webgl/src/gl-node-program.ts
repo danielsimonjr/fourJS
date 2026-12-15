@@ -3,6 +3,7 @@ import {
   isShaderComparison,
   isShaderIntegerType,
   shaderIntegerLiteral,
+  shaderVaryingName,
   shaderPackingExpression,
   resolveNodeEnvironment,
   writeEffectViewport,
@@ -350,7 +351,7 @@ function nodeExpression(
         ? "uint(gl_VertexID)"
         : "uint(gl_InstanceID)";
     case "interpolate":
-      return `v_value${node.source}`;
+      return shaderVaryingName(node.source, node.mode);
     case "viewport":
       return "passViewport";
     case "screenSize":
@@ -798,8 +799,21 @@ export function emitShaderGraphGlsl(
   for (const field of fragmentCustom)
     vertex += `out ${field.type} v_named_${field.name};\n`;
   vertex += "\nuniform mat4 viewProjection;\nuniform mat4 model;\n";
-  for (const id of analysis.varyingSources)
-    vertex += `${isShaderIntegerType(analysis.nodeTypes[id]) ? "flat " : ""}out ${analysis.nodeTypes[id]} v_value${id};\n`;
+  const crossingDeclarations = (direction: "in" | "out") => {
+    let declarations = "";
+    for (const { source: id, mode } of analysis.varyingFields) {
+      const type = analysis.nodeTypes[id];
+      const qualifier =
+        mode === "centroid"
+          ? "centroid "
+          : mode === "flat" || isShaderIntegerType(type)
+            ? "flat "
+            : "";
+      declarations += `${qualifier}${direction} ${type} ${shaderVaryingName(id, mode)};\n`;
+    }
+    return declarations;
+  };
+  vertex += crossingDeclarations("out");
   if (
     graph.nodes.some(
       (n, i) => n.kind === "light" && analysis.offsetReachable[i],
@@ -855,8 +869,8 @@ export function emitShaderGraphGlsl(
     clipDistances.length
   ) {
     vertex += emitLocals(graph, analysis, analysis.offsetReachable, "vertex");
-    for (const id of analysis.varyingSources)
-      vertex += `  v_value${id} = n${id};\n`;
+    for (const { source: id, mode } of analysis.varyingFields)
+      vertex += `  ${shaderVaryingName(id, mode)} = n${id};\n`;
   }
   for (const [i, group] of clipGroups.entries()) {
     const values = group.map((id) => "n" + id);
@@ -876,8 +890,7 @@ export function emitShaderGraphGlsl(
 
   let fragment = fragmentHeader;
   for (const i of clipGroups.keys()) fragment += `in vec4 v_clip${i};\n`;
-  for (const id of analysis.varyingSources)
-    fragment += `${isShaderIntegerType(analysis.nodeTypes[id]) ? "flat " : ""}in ${analysis.nodeTypes[id]} v_value${id};\n`;
+  fragment += crossingDeclarations("in");
   for (const name of fragmentAttributes) {
     fragment += `in ${VARYING_TYPES[name]} ${VARYING_NAMES[name]};\n`;
   }

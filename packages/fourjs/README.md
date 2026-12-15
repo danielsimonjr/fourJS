@@ -624,9 +624,11 @@ The VRML instance disposes embedded textures along with its generated materials 
 
 The importer decodes sRGB hex colors into linear RGB, applies emission and sheen intensities, maps depth, side and stencil state, and preserves centered per-slot UV rotations with nonuniform or mirrored repeat. Native metallic and roughness sampling shares one texture’s B and G channels. Unsupported authored settings, including independent active metallic/roughness maps, light-map UV transforms, wireframe and shader materials, produce a field-specific error.
 
-Custom blend records can specify separate RGB and alpha factors and equations. A missing alpha field inherits its RGB counterpart. With `NoBlending`, transparent draws retain their sort order and replace all four destination channels. The importer rejects the premultiplied multiply and subtract presets.
+Custom blend records can specify separate RGB and alpha factors and equations. A missing alpha field inherits its RGB counterpart. With `NoBlending`, transparent draws retain their sort order and replace all four destination channels. The multiply and subtractive presets require `premultipliedAlpha: true` and a supported `MeshBasicMaterial` or `MeshBasicNodeMaterial` surface. The resulting graphs keep material opacity live and preserve destination alpha. Other premultiplied input is rejected.
 
 The importer accepts constant surface inputs on `MeshStandardNodeMaterial`, `MeshPhysicalNodeMaterial`, `PointsNodeMaterial`, `SpriteNodeMaterial`, `LineBasicNodeMaterial` and `LineDashedNodeMaterial`. These become native materials with fixed values. Dynamic overrides on these six types are unsupported. Basic node materials can also sample color, alpha and baked light maps.
+
+When writing Three Object JSON, untextured physical surfaces retain their physical factors, sheen and HDR emission. The writer includes current blend factors, equations and constants. Supply external material records for mapped physical surfaces, edited graph textures or changes that would require rewriting a premultiplied graph.
 
 ### Three.js texture resources
 

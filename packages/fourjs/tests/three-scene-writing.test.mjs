@@ -298,3 +298,38 @@ it("shares ordered animation attachments across nodes and plays a reloaded clip 
     first.dispose();
   }
 });
+
+it("keeps WebGL2 attribute usage when Three scenes pass through native geometry", () => {
+  const source = new T.BufferGeometry().copy(new T.PlaneGeometry());
+  source.getAttribute("position").setUsage(T.DynamicDrawUsage);
+  source.getAttribute("normal").setUsage(T.StaticReadUsage);
+  source.getAttribute("uv").setUsage(T.StreamReadUsage);
+  source.setAttribute(
+    "temperature",
+    new T.Uint8BufferAttribute([0, 1, 2, 3], 1).setUsage(T.DynamicCopyUsage),
+  );
+  const mesh = new T.Mesh(source, new T.MeshBasicMaterial());
+  const asset = parseThreeObject(mesh.toJSON());
+  try {
+    const doc = writeThreeObject(asset.root);
+    const restored = new T.ObjectLoader().parse(
+      JSON.parse(JSON.stringify(doc)),
+    );
+    try {
+      for (const [key, attribute] of Object.entries(source.attributes)) {
+        expect(restored.geometry.getAttribute(key).usage, key).toBe(
+          attribute.usage,
+        );
+      }
+      // Three serializes only the array and type for an index.
+      expect(doc.geometries[0].data.index).not.toHaveProperty("usage");
+    } finally {
+      restored.geometry.dispose();
+      restored.material.dispose();
+    }
+  } finally {
+    asset.dispose();
+    source.dispose();
+    mesh.material.dispose();
+  }
+});

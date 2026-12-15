@@ -10,6 +10,7 @@ interface NodeMaterialSource {
   textureIds: string[];
   textures: Doc[];
   images: Doc[];
+  bindings: { name: string; id?: string; version?: number }[];
 }
 // A parsed scene supplies one image index to every material. Share snapshots of
 // embedded image bytes across those materials without retaining the whole index.
@@ -89,6 +90,15 @@ export function rememberNodeMaterialSource(
       nodes: [...needed.values()],
       textures: usedTextures,
     }),
+    bindings:
+      native instanceof NodeMaterial &&
+      (source.type === "MeshBasicMaterial" ||
+        source.type === "MeshBasicNodeMaterial")
+        ? native.reflection.textures.map(({ name }) => {
+            const texture = native.getTexture(name);
+            return { name, id: texture?.id, version: texture?.version };
+          })
+        : [],
     textureIds: [...textureIds],
     images: usedImages,
     uniforms,
@@ -96,7 +106,7 @@ export function rememberNodeMaterialSource(
 }
 
 /** Packs linear emission into Three's sRGB color and an intensity that retains HDR values. */
-function writeEmission(
+export function writeEmission(
   material: Record<string, unknown>,
   rgb: ArrayLike<number>,
 ) {
@@ -120,7 +130,43 @@ export function readNodeMaterialSource(native: Material) {
     material.opacity = native.opacity * native.baseColor[3];
     writeEmission(material, native.emissive);
   } else if (native instanceof NodeMaterial) {
-    if (inputs.colorNode === undefined)
+    const basic =
+      material.type === "MeshBasicMaterial" ||
+      material.type === "MeshBasicNodeMaterial";
+    if (basic) {
+      const forcedOpaque =
+        (material.blending ?? 1) === 1 && !material.transparent;
+      const opaque = native.blendMode === "source-over" && !native.transparent;
+      if (
+        forcedOpaque !== opaque &&
+        (inputs.colorNode !== undefined ||
+          inputs.opacityNode !== undefined ||
+          material.map !== undefined ||
+          material.alphaMap !== undefined ||
+          native.opacity !== 1)
+      )
+        throw new TypeError(
+          "Supply a material record for the edited opaque coverage of this graph.",
+        );
+      for (const binding of source.bindings) {
+        const texture = native.getTexture(binding.name);
+        if (
+          !texture ||
+          texture.disposed ||
+          texture.id !== binding.id ||
+          texture.version !== binding.version
+        )
+          throw new TypeError(
+            "Supply a material record for an edited graph texture.",
+          );
+      }
+      if (inputs.opacityNode !== undefined && native.opacity !== 1)
+        throw new TypeError(
+          "Cannot combine an imported opacityNode with an additional opacity multiplier.",
+        );
+    }
+    // A basic graph bakes its fallback albedo as a constant.
+    if (!basic && inputs.colorNode === undefined)
       material.color = writeThreeColor(
         native.getUniform(
           material.type === "MeshToonNodeMaterial" ? "color" : "tint",

@@ -10,7 +10,7 @@ import {
   type MaterialTexture,
   type TextureUvTransform,
   NodeMaterialBuilder,
-  type NodeMaterial,
+  NodeMaterial,
   type MaterialOptions,
   type ShaderGraphBuilder,
   type ShaderExpression,
@@ -354,6 +354,17 @@ function usesOpacity(options: MatcapMaterialOptions | ClassicLightingOptions) {
   );
 }
 
+const opacityUniform = "threeMaterialOpacity";
+
+/** The backends apply material opacity to alpha after evaluating the graph.
+ * Mirror that live value for the RGB product at the same per-draw read. */
+class PremultipliedBasicMaterial extends NodeMaterial {
+  override getUniform(name: string): Float32Array {
+    if (name === opacityUniform) this.setUniform(name, this.opacity);
+    return super.getUniform(name);
+  }
+}
+
 /** Builds the unlit surface represented by MeshBasicNodeMaterial color and opacity inputs. */
 export function buildThreeNodeMaterial(
   inputs: Doc,
@@ -367,6 +378,8 @@ export function buildThreeNodeMaterial(
     lightMap: unknown;
     lightMapIntensity: number;
   },
+  premultiplied: boolean,
+  opaque: boolean,
 ): { material: NodeMaterial; nodeUniforms: ReadonlyMap<string, string> } {
   for (const key of Object.keys(inputs))
     if (key !== "colorNode" && key !== "opacityNode") invalid(key);
@@ -393,7 +406,7 @@ export function buildThreeNodeMaterial(
     );
   }
   let opacity = state.opacity ?? 1;
-  if (!state.transparent) {
+  if (opaque) {
     color = builder.vec4(color.swizzle("xyz"), 1);
     opacity = 1;
   } else if (inputs.opacityNode !== undefined) {
@@ -411,14 +424,22 @@ export function buildThreeNodeMaterial(
       color.swizzle("w").multiply(green),
     );
   }
+  if (premultiplied) {
+    const alpha = color.swizzle("w");
+    const coverage = alpha.multiply(builder.uniform(opacityUniform, "float"));
+    color = builder.vec4(color.swizzle("xyz").multiply(coverage), alpha);
+  }
   builder.output.color = color;
+  const options = {
+    ...state,
+    opacity,
+    uniforms: graph.uniforms,
+    textures: graph.textures,
+  };
   return {
-    material: builder.build({
-      ...state,
-      opacity,
-      uniforms: graph.uniforms,
-      textures: graph.textures,
-    }),
+    material: premultiplied
+      ? new PremultipliedBasicMaterial(builder.graph(), options)
+      : builder.build(options),
     nodeUniforms: graph.uniformNames,
   };
 }

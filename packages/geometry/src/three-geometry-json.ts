@@ -1,3 +1,4 @@
+import { checkedUsage, type WebglGeometryUsage } from "./buffer-usage.js";
 import { setMorphColorTargets } from "./morph-colors.js";
 import {
   BufferAttribute,
@@ -6,6 +7,7 @@ import {
 } from "./buffer-attribute.js";
 import {
   BufferGeometry,
+  setWebglGeometryUsage,
   MAX_MORPH_TARGETS,
   type BufferGeometryOptions,
   type GeometryDrawMode,
@@ -161,6 +163,7 @@ export function parseThreeBufferGeometry(
       width as AttributeSize,
       a.normalized === true,
       instanced ? "instance" : "vertex",
+      checkedUsage(layout.usage),
     );
   }
   function floats(a: BufferAttribute, width: number): Float32Array {
@@ -169,7 +172,9 @@ export function parseThreeBufferGeometry(
     if (!(a.array instanceof Float32Array)) reserve(a.count * width * 4);
     return a.toFloat32();
   }
-  const positions = floats(attribute(attributes.position), 3),
+  const position = attribute(attributes.position);
+  const hints: WebglGeometryUsage = { positions: position.webglUsage };
+  const positions = floats(position, 3),
     native: BufferGeometryOptions = { positions, mode: options.mode };
   const custom = new Map<string, BufferAttribute>();
   for (const [key, value] of Object.entries(attributes)) {
@@ -177,21 +182,27 @@ export function parseThreeBufferGeometry(
     const a = attribute(value);
     switch (key) {
       case "normal":
+        hints.normals = a.webglUsage;
         native.normals = floats(a, 3);
         break;
       case "uv":
+        hints.uvs = a.webglUsage ?? hints.uvs;
         native.uvs = floats(a, 2);
         break;
       case "uv1":
+        hints.uvs ??= a.webglUsage;
         native.uvs1 = floats(a, 2);
         break;
       case "tangent":
+        hints.tangents = a.webglUsage;
         native.tangents = floats(a, 4);
         break;
       case "skinWeight":
+        hints.weights = a.webglUsage;
         native.weights = floats(a, 4);
         break;
       case "skinIndex": {
+        hints.joints = a.webglUsage;
         const source = floats(a, 4);
         reserve(source.length * 2);
         native.joints = Uint16Array.from(source, (value) => {
@@ -202,6 +213,7 @@ export function parseThreeBufferGeometry(
         break;
       }
       case "color": {
+        hints.colors = a.webglUsage;
         if (a.itemSize === 3) {
           const rgb = floats(a, 3);
           reserve(a.count * 16);
@@ -293,6 +305,8 @@ export function parseThreeBufferGeometry(
       : natural(count)
     : undefined;
   const geometry = new BufferGeometry(native);
+  if (Object.values(hints).some((value) => value !== undefined))
+    setWebglGeometryUsage(geometry, hints);
   if (instanceCount !== undefined)
     geometry.drawRange.instanceCount = instanceCount;
   try {

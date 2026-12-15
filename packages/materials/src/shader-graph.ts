@@ -47,6 +47,9 @@ import { ShaderGraphError } from "./shader-diagnostics.js";
 /** A node's identity inside one graph — its index in {@link ShaderGraph.nodes}. */
 export type ShaderNodeId = number;
 
+/** Portable overrides for perspective-correct float and flat integer defaults. */
+export type ShaderInterpolation = "flat" | "centroid";
+
 /** The value shape flowing along an edge (§60 "reflection metadata"). */
 export type ShaderFloatType =
   "float" | "vec2" | "vec3" | "vec4" | "mat2" | "mat3" | "mat4";
@@ -341,7 +344,11 @@ export type ShaderNode =
       readonly index: ShaderNodeId;
     }
   | { readonly kind: "meshIndex"; readonly scope: "vertex" | "instance" }
-  | { readonly kind: "interpolate"; readonly source: ShaderNodeId }
+  | {
+      readonly kind: "interpolate";
+      readonly source: ShaderNodeId;
+      readonly mode?: ShaderInterpolation;
+    }
   | {
       readonly kind: "compose";
       readonly type: ShaderValueType;
@@ -568,6 +575,11 @@ export interface ShaderGraphAnalysis {
   readonly offsetReachable: readonly boolean[];
   /** Vertex results interpolated into the fragment stage, in graph order. */
   readonly varyingSources: readonly number[];
+  /** Distinct stage crossings. One vertex result can feed multiple sampling modes. */
+  readonly varyingFields: readonly {
+    readonly source: ShaderNodeId;
+    readonly mode: ShaderInterpolation | undefined;
+  }[];
 }
 
 /**
@@ -1454,6 +1466,17 @@ function analyzeGraph(
             !isShaderIntegerType(types[node.source]))
         )
           refuse(index, "interpolation requires a surface scalar or vector");
+        if (
+          node.mode !== undefined &&
+          node.mode !== "flat" &&
+          node.mode !== "centroid"
+        )
+          refuse(index, "unsupported interpolation mode");
+        if (node.mode === "centroid" && isShaderIntegerType(types[node.source]))
+          refuse(
+            index,
+            "centroid interpolation requires a floating-point value",
+          );
         types.push(types[node.source]);
         break;
       case "viewport":
@@ -1902,7 +1925,10 @@ function analyzeGraph(
       null,
       "clipDistances require a surface graph and at most eight planes",
     );
-  const varyings = new Set<ShaderNodeId>();
+  const varyings = new Map<
+    ShaderNodeId,
+    Set<ShaderInterpolation | undefined>
+  >();
   const colorReachable = markReachable(
     nodes,
     colorRoots,
@@ -1910,7 +1936,10 @@ function analyzeGraph(
     varyings,
     counts?.fragment,
   );
-  const varyingSources = [...varyings].sort((a, b) => a - b);
+  const varyingSources = [...varyings.keys()].sort((a, b) => a - b);
+  const varyingFields = varyingSources.flatMap((source) =>
+    [...varyings.get(source)!].map((mode) => ({ source, mode })),
+  );
   const vertexRoots = [...varyingSources];
   for (const id of distances) {
     if (
@@ -2119,6 +2148,7 @@ function analyzeGraph(
     colorReachable,
     offsetReachable,
     varyingSources,
+    varyingFields,
   };
 }
 
@@ -2139,7 +2169,7 @@ function markReachable(
   nodes: readonly ShaderNode[],
   roots: readonly ShaderNodeId[],
   defines: Readonly<Record<string, boolean>> | undefined,
-  varyings?: Set<ShaderNodeId>,
+  varyings?: Map<ShaderNodeId, Set<ShaderInterpolation | undefined>>,
   counts?: number[],
 ): boolean[] {
   const reachable = nodes.map(() => false);
@@ -2157,9 +2187,17 @@ function markReachable(
       continue;
     }
     const node = nodes[index];
-    if (varyings && node.kind === "meshIndex") varyings.add(index);
-    if (varyings && node.kind === "interpolate") {
-      varyings.add(node.source);
+    if (
+      varyings &&
+      (node.kind === "meshIndex" || node.kind === "interpolate")
+    ) {
+      const source = node.kind === "meshIndex" ? index : node.source;
+      let modes = varyings.get(source);
+      if (!modes) {
+        modes = new Set();
+        varyings.set(source, modes);
+      }
+      modes.add(node.kind === "meshIndex" ? undefined : node.mode);
       continue;
     }
     if (node.kind === "select") {

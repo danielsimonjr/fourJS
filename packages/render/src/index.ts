@@ -897,6 +897,7 @@ export { ShadowView } from "./shadow-view.js";
 
 export {
   shaderIntegerLiteral,
+  shaderVaryingName,
   shaderPackingExpression,
 } from "./shader-packing.js";
 export {

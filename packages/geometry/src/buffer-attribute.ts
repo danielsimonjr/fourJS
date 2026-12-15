@@ -1,3 +1,4 @@
+import { checkedUsage, type WebglBufferUsage } from "./buffer-usage.js";
 import { noteGeometry } from "./resource-memory.js";
 
 /** Numeric storage accepted for a named vertex or instance input. */
@@ -51,7 +52,10 @@ export class BufferAttribute {
     readonly itemSize: AttributeSize,
     readonly normalized = false,
     readonly rate: AttributeRate = "vertex",
+    /** WebGL2 allocation hint for this named attribute. */
+    readonly webglUsage?: WebglBufferUsage,
   ) {
+    checkedUsage(webglUsage);
     if (!(
       array instanceof Float32Array ||
       array instanceof Int8Array ||
@@ -180,6 +184,7 @@ export class BufferAttribute {
       this.itemSize,
       this.normalized,
       this.rate,
+      this.webglUsage,
     );
     copy.semantic = this.semantic;
     return copy as this;

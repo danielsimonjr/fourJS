@@ -8,6 +8,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-15 — Remaining r187 public exports
+
+- Review all 449 remaining names outside TSL. Check that each of the 513 names has one documented result, with browser tests, exclusions and differing behavior listed separately.
+- Preserve physical layers, HDR emission, blend state and WebGL vertex usage hints in Object JSON. Import integer textures with one to three channels and premultiplied multiply and subtractive blending for basic materials.
+- Accept explicit WebGL2 buffer usage hints and flat and centroid interpolation. Correct the WebGPU end-of-pass timestamp descriptor.
+
 ### 2026-12-15 — Three.js r187 host and scene behavior
 
 - Preserve empty hosted asset path segments, tiny curve sweeps and shadow filter settings across scene copies and reloads.

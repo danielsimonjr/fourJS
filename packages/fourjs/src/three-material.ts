@@ -1,5 +1,14 @@
+import {
+  blendFactors,
+  blendEquations,
+  threeAdditive,
+  threeReplacement,
+  threeSubtractive,
+  threeMultiply,
+} from "./three-blending.js";
 import { jsonLoader, type AssetLoader } from "@fourjs/assets";
 import { Matrix3, Matrix4 } from "@fourjs/math";
+import { threePhysicalSheen } from "./three-physical-material.js";
 import { rememberNodeMaterialSource } from "./three-node-export.js";
 import { ThreeToonNodeMaterial } from "./three-toon-node-material.js";
 import { ThreeShadowNodeMaterial } from "./three-shadow-node-material.js";
@@ -121,31 +130,6 @@ const stencilOps: Readonly<Record<number, StencilOp>> = {
   34055: "increment-wrap",
   34056: "decrement-wrap",
 };
-// r187's contiguous AddEquation…MaxEquation and ZeroFactor…OneMinusConstantAlphaFactor IDs.
-const blendEquations = [
-  "add",
-  "subtract",
-  "reverse-subtract",
-  "min",
-  "max",
-] as const;
-const blendFactors = [
-  "zero",
-  "one",
-  "src",
-  "one-minus-src",
-  "src-alpha",
-  "one-minus-src-alpha",
-  "dst-alpha",
-  "one-minus-dst-alpha",
-  "dst",
-  "one-minus-dst",
-  "src-alpha-saturated",
-  "constant-color",
-  "one-minus-constant-color",
-  "constant-alpha",
-  "one-minus-constant-alpha",
-] as const;
 const defaults: Document = {
   dithering: false,
   clipIntersection: false,
@@ -164,7 +148,6 @@ const defaults: Document = {
   blendEquationAlpha: null,
   blendColor: 0,
   blendAlpha: 0,
-  premultipliedAlpha: false,
 };
 
 /** Preserves Three's centered scale-after-rotation UV transform. */
@@ -188,7 +171,10 @@ function uv(definition: Document | undefined): TextureUvTransform | undefined {
 // These producers share a native path with their plain material when all
 // surface inputs can be reduced to constants. Never discard an authored graph.
 const metallicFields = ["metalness", "roughness"];
-const constantSurfaces = new Map<string, { type: string; fields: string[] }>([
+const constantSurfaces = /* @__PURE__ */ new Map<
+  string,
+  { type: string; fields: string[] }
+>([
   [
     "MeshStandardNodeMaterial",
     { type: "MeshStandardMaterial", fields: metallicFields },
@@ -351,13 +337,18 @@ export function parseThreeMaterial(
       ? null
       : (sides[number(shadow, "shadowSide")] ?? fail("shadowSide"));
   const blend = num("blending", 1);
-  if (blend === 2) {
-    state.blendMode = customBlending({
-      src: "src-alpha",
-      dst: "one",
-      srcAlpha: "one",
-      dstAlpha: "one",
-    });
+  const premultiplied = bool("premultipliedAlpha", false);
+  const destinationBlend = blend === 3 || blend === 4;
+  if (
+    premultiplied !== destinationBlend ||
+    (premultiplied && !nodeBasic && type !== "MeshBasicMaterial")
+  )
+    fail("premultipliedAlpha");
+  const basicGraph = nodeBasic || premultiplied;
+  if (destinationBlend) {
+    state.blendMode = blend === 3 ? threeSubtractive : threeMultiply;
+  } else if (blend === 2) {
+    state.blendMode = threeAdditive;
   } else if (blend === 5) {
     // An omitted or null alpha field inherits the corresponding RGB field.
     const component = <T extends string>(
@@ -394,8 +385,7 @@ export function parseThreeMaterial(
   else if (blend === 0) {
     // Transparent sorting and sprite draws can enable blending independently.
     // Replace both RGB and alpha while retaining the original draw order.
-    if (state.transparent || sprite)
-      state.blendMode = customBlending({ src: "one", dst: "zero" });
+    if (state.transparent || sprite) state.blendMode = threeReplacement;
   } else fail("blending");
   const polygon = bool("polygonOffset", false),
     factor = num("polygonOffsetFactor", 0),
@@ -538,7 +528,7 @@ export function parseThreeMaterial(
       : undefined;
   const mapId = get("map");
   if (toonConstants?.color) config.baseColor = toonConstants.color;
-  else if (!nodeBasic && !overrides?.color && !toonInputs?.inputs.colorNode)
+  else if (!basicGraph && !overrides?.color && !toonInputs?.inputs.colorNode)
     bind("map", mapId);
   if (nodeToon && !state.transparent && !state.alphaToCoverage && blend === 1)
     config.alphaCutoff ??= 0;
@@ -882,6 +872,8 @@ export function parseThreeMaterial(
     config.normalMapFlipY = normal[0] !== normal[1] && normal[0] === -normal[1];
     config.normalScaleY = config.normalMapFlipY ? -normal[1] : normal[1];
   }
+  const sheen = physical ? num("sheen", 0) : 0;
+  const sheenColor = physical ? num("sheenColor", 0) : 0;
   if (physical) {
     for (const key of [
       "clearcoat",
@@ -910,11 +902,7 @@ export function parseThreeMaterial(
       get("specularColor", 0xffffff),
       "specularColor",
     );
-    config.sheenColor = color(
-      get("sheenColor", 0),
-      "sheenColor",
-      num("sheen", 0),
-    );
+    config.sheenColor = color(sheenColor, "sheenColor", sheen);
     config.sheenRoughness = parameter("sheenRoughness", 1);
     config.attenuationColor = color(
       get("attenuationColor", 0xffffff),
@@ -986,8 +974,10 @@ export function parseThreeMaterial(
     : undefined;
   if (sprite && (vertexColors || transforms.map?.texCoord))
     fail("Sprite vertexColors or secondary UV channel");
-  if (nodeBasic) {
-    const { inputs, nodes } = nodeInputs();
+  if (basicGraph) {
+    const { inputs, nodes } = nodeBasic
+      ? nodeInputs()
+      : { inputs: {}, nodes: [] };
     const maps = {
       map: mapId,
       alphaMap: get("alphaMap"),
@@ -997,19 +987,30 @@ export function parseThreeMaterial(
     if (vertexColors || alpha || alphaHash || state.alphaToCoverage)
       fail("node material surface");
     if (fields.size) fail([...fields].join(", "));
-    return {
-      uuid: id,
-      name,
-      userData,
-      ...buildThreeNodeMaterial(
-        inputs,
-        nodes,
-        baseColor,
-        state,
-        nodeTexture,
-        maps,
-      ),
-    };
+    const indexed = "get" in nodes ? nodes : indexThreeShaderNodes(nodes);
+    const opaque = blend === 1 && !state.transparent;
+    const built = buildThreeNodeMaterial(
+      inputs,
+      indexed,
+      baseColor,
+      state,
+      nodeTexture,
+      maps,
+      premultiplied,
+      opaque,
+    );
+    // Retain only the bindings the imported graph uses. Inactive inputs may
+    // refer to external textures or nodes outside the supported grammar.
+    const source: Record<string, unknown> = { ...doc };
+    if (inputs.colorNode !== undefined) delete source.map;
+    if (inputs.opacityNode !== undefined || opaque) delete source.alphaMap;
+    if (opaque) {
+      const active = { ...inputs };
+      delete active.opacityNode;
+      source.inputNodes = active;
+    }
+    retainSource(built.material, source, indexed, built.nodeUniforms);
+    return { uuid: id, name, userData, ...built };
   }
   const gradientMap = toon ? lookupImage("gradientMap") : undefined;
   if (fields.size) fail([...fields].join(", "));
@@ -1042,6 +1043,8 @@ export function parseThreeMaterial(
               gradientMap,
             })
           : new StandardMaterial(config);
+  if (physical && material instanceof StandardMaterial)
+    threePhysicalSheen.set(material, { strength: sheen, color: sheenColor });
   if (material instanceof ThreeToonNodeMaterial && toonNodes) {
     const baked: Record<string, unknown> = { ...doc, inputNodes: {} };
     if (toonConstants?.color) delete baked.map;
