@@ -1,4 +1,3 @@
-/** URL edges survive cache eviction. A traversal owns one reference per distinct URL. */
 import { disposeAll, FourError, type Disposable } from "@fourjs/core";
 
 /** The result of {@link AssetManager.loadGraph}. */
@@ -6,7 +5,8 @@ export interface AssetGraph<T> {
   /** The asset at the root URL. */
   readonly root: T;
   /**
-   * Every URL the walk loaded, root included, in first-visit order.
+   * Each URL in acquisition order, including the root. Registered children
+   * load before their parent. Newly declared dependencies load afterward.
    * Each entry holds one `load` reference — pair with {@link AssetManager.release}.
    */
   readonly loaded: ReadonlyMap<string, unknown>;
@@ -30,6 +30,11 @@ function declaredDependencies(value: unknown): readonly string[] {
   return urls;
 }
 
+/**
+ * Tracks URL dependencies across cache evictions. Each traversal acquires one
+ * reference per URL. A failed traversal releases those references and leaves
+ * the previously registered edges intact.
+ */
 export class AssetDependencies {
   readonly #edges = new Map<string, Set<string>>();
 
