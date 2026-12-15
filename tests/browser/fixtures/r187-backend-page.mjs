@@ -9,6 +9,7 @@ import {
   StandardNodeLibrary,
   Renderer,
   WebGLBackend,
+  WebGLCapabilities,
   WebGPUBackend,
   CanvasTarget,
   OrthographicCamera as RefCamera,
@@ -67,6 +68,17 @@ window.backendProbe = async (gpu) => {
     )
       throw Error("context");
     const context = gpu ? wg.getContext() : gl.getContext();
+    if (!gpu) {
+      const caps = new WebGLCapabilities(gl);
+      if (
+        native.capabilities.maxUniformBufferBytes !==
+          caps.getUniformBufferLimit() ||
+        native.capabilities.maxBindings !==
+          context.getParameter(context.MAX_TEXTURE_IMAGE_UNITS) ||
+        native.capabilities.maxAnisotropy !== ref.getMaxAnisotropy()
+      )
+        throw Error("device limits");
+    }
     if (
       context !== ref.getContext() ||
       context.canvas !== ref.domElement ||

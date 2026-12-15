@@ -1021,18 +1021,8 @@ function asContext(value: unknown): ParticleGlContext | null {
  * - `compressedTextureFormats` — the context extensions and upload entry point determine
  *   the supported engine formats.
  *
- * ## What is deliberately **not** reported, and why
- *
- * §62's "maximum uniforms and bindings" is `MAX_UNIFORM_BLOCK_SIZE` and
- * `MAX_TEXTURE_IMAGE_UNITS` — two more `getParameter` calls at initialization.
- * The recorded law from R-30b applies verbatim: *a capability query must be
- * lazy if the alternative moves recorded transcripts.* Two extra `getParameter`
- * calls in `initialize` would move every landed integration transcript for a
- * number nothing in the engine reads yet. So both members are **omitted**, and
- * `undefined` says exactly that — "this backend has not been taught to answer"
- * — which is the third state the widened record exists to keep available
- * (`renderer.ts`). They join the §62 report the day something needs them, with
- * the query where the need is.
+ * Uniform block bytes and fragment texture units are read lazily. A capability
+ * query during initialization changes the recorded GL transcript (R-30b).
  *
  * `maxAnisotropy` follows the same law, with a tighter reading: the
  * `EXT_texture_filter_anisotropic` query lives on a **getter**, so
@@ -1075,6 +1065,25 @@ const WEBGL_STATIC_CAPABILITIES = Object.freeze({
 /** Reads the §62 limits this tier can honestly report. */
 function readCapabilities(gl: ParticleGlContext): RendererCapabilities {
   const maxTextureSize = gl.getParameter(GL.MAX_TEXTURE_SIZE);
+  // A lost or partial context can return null. Keep that limit unreported
+  // until a live context responds, then cache it for this capabilities record.
+  const lazyLimit = (parameter: number) => {
+    let cached: number | undefined;
+    return () => {
+      if (cached === undefined) {
+        const value = gl.getParameter(parameter);
+        if (
+          typeof value === "number" &&
+          Number.isSafeInteger(value) &&
+          value > 0
+        )
+          cached = value;
+      }
+      return cached;
+    };
+  };
+  const uniformBytes = lazyLimit(GL.MAX_UNIFORM_BLOCK_SIZE);
+  const textureUnits = lazyLimit(GL.MAX_TEXTURE_IMAGE_UNITS);
   let maxAnisotropy: number | undefined;
   let timestampQueries: boolean | undefined;
   let floatTargets: boolean | undefined;
@@ -1083,6 +1092,12 @@ function readCapabilities(gl: ParticleGlContext): RendererCapabilities {
     maxTextureSize: typeof maxTextureSize === "number" ? maxTextureSize : 0,
     ...WEBGL_STATIC_CAPABILITIES,
     canvasAntialias: gl.getContextAttributes?.()?.antialias,
+    get maxUniformBufferBytes() {
+      return uniformBytes();
+    },
+    get maxBindings() {
+      return textureUnits();
+    },
     get maxSamples() {
       return Number(gl.getParameter(0x8d57)) || 1;
     },
