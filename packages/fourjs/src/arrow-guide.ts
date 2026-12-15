@@ -84,6 +84,21 @@ export class ArrowGuide extends Group {
     return this;
   }
 
+  /** Copies the displayed arrow while keeping each guide's geometry and material independently disposable. */
+  copy(source: ArrowGuide): this {
+    this.position.copy(source.position);
+    this.rotation.copy(source.rotation);
+    this.scale.copy(source.scale);
+    this.visible = source.visible;
+    this.shaft.visible = source.shaft.visible;
+    this.shaft.scale.copy(source.shaft.scale);
+    this.head.visible = source.head.visible;
+    this.head.position.copy(source.head.position);
+    this.head.scale.copy(source.head.scale);
+    this.material.setColor(...source.material.color);
+    return this;
+  }
+
   /** Releases the resources created for both parts of this guide. */
   dispose(): void {
     this.shaft.geometry.dispose();

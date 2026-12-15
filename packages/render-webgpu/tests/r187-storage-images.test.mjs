@@ -27,26 +27,36 @@ it("maps the r187 storage shapes to distinct compute layouts and preserves array
     renderer = new WebgpuRenderer();
   await withHostGpu(gpu.gpu, () => renderer.initialize({ canvas: gpu.canvas }));
   try {
-    for (const { Ref, extra, viewDimension, slices } of [
-      { Ref: StorageTexture, extra: {}, viewDimension: "2d", slices: 1 },
+    const plane = new StorageTexture(1, 1);
+    const volume = new Storage3DTexture(1, 1, 1);
+    const array = new StorageArrayTexture(1, 1, 1);
+    for (const { ref, resize, extra, viewDimension, slices } of [
       {
-        Ref: Storage3DTexture,
+        ref: plane,
+        resize: () => plane.setSize(6, 4),
+        extra: {},
+        viewDimension: "2d",
+        slices: 1,
+      },
+      {
+        ref: volume,
+        resize: () => volume.setSize(6, 4, 4),
         extra: { depth: 4 },
         viewDimension: "3d",
         slices: 2,
       },
       {
-        Ref: StorageArrayTexture,
+        ref: array,
+        resize: () => array.setSize(6, 4, 4),
         extra: { layers: 4 },
         viewDimension: "2d-array",
         slices: 4,
       },
     ]) {
-      const ref = new Ref(1, 1, 1);
       let invalidations = 0;
       ref.addEventListener("dispose", () => invalidations++);
-      ref.setSize(6, 4, 4);
-      ref.setSize(6, 4, 4);
+      resize();
+      resize();
       expect(invalidations).toBe(1);
       const texture = renderer.createStorageTexture({
         width: 6,
@@ -164,12 +174,33 @@ it("matches integral drawing-buffer dimensions across canvas targets and backend
       native.resize(w, h, scale);
       const expected = [gpu.canvas.width, gpu.canvas.height];
       expect(expected).toEqual([w * scale, h * scale]);
-      for (const ref of [target, renderer, webgpu]) {
-        ref.setDrawingBufferSize(w, h, scale);
-        expect(ref.getDrawingBufferSize(new Vector2()).toArray()).toEqual(
-          expected,
-        );
-      }
+      target.setDrawingBufferSize(w, h, scale);
+      renderer.setCanvasTarget(target);
+      expect(renderer.getCanvasTarget()).toBe(target);
+      expect(renderer.getDrawingBufferSize(new Vector2()).toArray()).toEqual(
+        expected,
+      );
+      expect(target.getPixelRatio()).toBe(scale);
+      target.setPixelRatio(1);
+      target.setSize(h, w, false);
+      native.resize(h, w);
+      expect(target.getSize(new Vector2()).toArray()).toEqual([
+        gpu.canvas.width,
+        gpu.canvas.height,
+      ]);
+      expect(renderer.getSize(new Vector2()).toArray()).toEqual([
+        gpu.canvas.width,
+        gpu.canvas.height,
+      ]);
+      native.resize(w, h, scale);
+      renderer.setDrawingBufferSize(w, h, scale);
+      expect(target.getDrawingBufferSize(new Vector2()).toArray()).toEqual(
+        expected,
+      );
+      webgpu.setDrawingBufferSize(w, h, scale);
+      expect(webgpu.getDrawingBufferSize(new Vector2()).toArray()).toEqual(
+        expected,
+      );
       expect(backend.getDrawingBufferSize().toArray()).toEqual(expected);
     }
   } finally {

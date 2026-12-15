@@ -1021,18 +1021,8 @@ function asContext(value: unknown): ParticleGlContext | null {
  * - `compressedTextureFormats` — the context extensions and upload entry point determine
  *   the supported engine formats.
  *
- * ## What is deliberately **not** reported, and why
- *
- * §62's "maximum uniforms and bindings" is `MAX_UNIFORM_BLOCK_SIZE` and
- * `MAX_TEXTURE_IMAGE_UNITS` — two more `getParameter` calls at initialization.
- * The recorded law from R-30b applies verbatim: *a capability query must be
- * lazy if the alternative moves recorded transcripts.* Two extra `getParameter`
- * calls in `initialize` would move every landed integration transcript for a
- * number nothing in the engine reads yet. So both members are **omitted**, and
- * `undefined` says exactly that — "this backend has not been taught to answer"
- * — which is the third state the widened record exists to keep available
- * (`renderer.ts`). They join the §62 report the day something needs them, with
- * the query where the need is.
+ * Uniform block bytes and fragment texture units are read lazily. A capability
+ * query during initialization changes the recorded GL transcript (R-30b).
  *
  * `maxAnisotropy` follows the same law, with a tighter reading: the
  * `EXT_texture_filter_anisotropic` query lives on a **getter**, so
@@ -1075,6 +1065,16 @@ const WEBGL_STATIC_CAPABILITIES = Object.freeze({
 /** Reads the §62 limits this tier can honestly report. */
 function readCapabilities(gl: ParticleGlContext): RendererCapabilities {
   const maxTextureSize = gl.getParameter(GL.MAX_TEXTURE_SIZE);
+  // A lost or partial context can return null. Keep that limit unreported
+  // until a live context responds, then cache it for this capabilities record.
+  const limit = (parameter: number) => {
+    const value = gl.getParameter(parameter);
+    return typeof value === "number" && value > 0 && Number.isSafeInteger(value)
+      ? value
+      : undefined;
+  };
+  let uniformBytes: number | undefined;
+  let textureUnits: number | undefined;
   let maxAnisotropy: number | undefined;
   let timestampQueries: boolean | undefined;
   let floatTargets: boolean | undefined;
@@ -1083,6 +1083,12 @@ function readCapabilities(gl: ParticleGlContext): RendererCapabilities {
     maxTextureSize: typeof maxTextureSize === "number" ? maxTextureSize : 0,
     ...WEBGL_STATIC_CAPABILITIES,
     canvasAntialias: gl.getContextAttributes?.()?.antialias,
+    get maxUniformBufferBytes() {
+      return (uniformBytes ??= limit(GL.MAX_UNIFORM_BLOCK_SIZE));
+    },
+    get maxBindings() {
+      return (textureUnits ??= limit(GL.MAX_TEXTURE_IMAGE_UNITS));
+    },
     get maxSamples() {
       return Number(gl.getParameter(0x8d57)) || 1;
     },
@@ -1108,6 +1114,18 @@ function readCapabilities(gl: ParticleGlContext): RendererCapabilities {
       return timestampQueries;
     },
   } satisfies RendererCapabilities);
+}
+
+// All passes set the clip rectangle before the viewport, including atlas tiles.
+function setViewRectangle(
+  gl: Pick<ParticleGlContext, "scissor" | "viewport">,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+) {
+  gl.scissor(x, y, width, height);
+  gl.viewport(x, y, width, height);
 }
 
 /**
@@ -1151,16 +1169,14 @@ function applyEffectDestination(
   const dest = pass.rect;
   if (dest === undefined) {
     // Same order as every other path in this file: scissor, then viewport.
-    gl.scissor(0, 0, width, height);
-    gl.viewport(0, 0, width, height);
+    setViewRectangle(gl, 0, 0, width, height);
     return;
   }
   const x = Math.round(dest.x);
   const y = Math.round(dest.y);
   const w = Math.max(0, Math.round(dest.width));
   const h = Math.max(0, Math.round(dest.height));
-  gl.scissor(x, y, w, h);
-  gl.viewport(x, y, w, h);
+  setViewRectangle(gl, x, y, w, h);
 }
 
 function resolveRect(
@@ -2408,8 +2424,13 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
           height: viewScissorH,
         };
         let itemScissorActive = false;
-        gl.scissor(viewScissorX, viewScissorY, viewScissorW, viewScissorH);
-        gl.viewport(viewScissorX, viewScissorY, viewScissorW, viewScissorH);
+        setViewRectangle(
+          gl,
+          viewScissorX,
+          viewScissorY,
+          viewScissorW,
+          viewScissorH,
+        );
 
         let mask = GL.DEPTH_BUFFER_BIT;
         const clearColor = getSceneBackgroundColor(root) ?? view.clearColor;
@@ -3875,8 +3896,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     if (this.#gl !== null) {
       throw new FourError(
         LIFECYCLE_ERROR_CODE,
-        "WebglRenderer.initialize() was called twice; a renderer acquires one " +
-          "context (§61).",
+        "WebglRenderer.initialize() was called twice (§61).",
         { context: { method: "initialize" } },
       );
     }
@@ -3895,7 +3915,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     const raw = canvas.getContext("webgl2", {
       alpha: options?.alpha ?? true,
       powerPreference: options?.powerPreference,
-      antialias: options?.antialias ?? false,
+      antialias: this.#antialias,
       depth: true,
       stencil: this.#stencil,
     });
@@ -3903,9 +3923,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     if (gl === null) {
       throw new FourError(
         "RENDERER_INITIALIZATION_FAILED",
-        "The canvas did not provide a WebGL 2 context (§62). WebGL 2 may be " +
-          "unavailable, blocked, or the canvas may already hold a context of " +
-          "another type.",
+        "The canvas did not provide a WebGL 2 context (§62). Check context support and canvas reuse.",
         { context: { received: raw === null ? "null" : typeof raw } },
       );
     }
@@ -4641,8 +4659,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     // to honour, and the scissor has to be opened to the full attachment or the
     // clear below would only reach the previous view's rectangle
     // (`SCISSOR_TEST` is enabled for the renderer's lifetime).
-    gl.scissor(0, 0, record.width, record.height);
-    gl.viewport(0, 0, record.width, record.height);
+    setViewRectangle(gl, 0, 0, record.width, record.height);
     applyMaterialState(gl, state, undefined, false);
     gl.clearDepth(1);
     // Depth only. The colour attachment is written by the caster stage and read
@@ -4663,8 +4680,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         // viewport rectangle, and the scissor is the belt to that brace.
         const x = (tile % columns) * tileSize;
         const y = Math.floor(tile / columns) * tileSize;
-        gl.scissor(x, y, tileSize, tileSize);
-        gl.viewport(x, y, tileSize, tileSize);
+        setViewRectangle(gl, x, y, tileSize, tileSize);
       }
       if (retained) gl.clear(GL.DEPTH_BUFFER_BIT);
       shadowProgram.use();
@@ -4794,8 +4810,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     if (this.#disposed) {
       throw new FourError(
         LIFECYCLE_ERROR_CODE,
-        `WebglRenderer.${method}() was called on a disposed renderer; ` +
-          "disposal is terminal (§83).",
+        `WebglRenderer.${method}() was called on a disposed renderer (§83).`,
         { context: { method, disposed: true } },
       );
     }

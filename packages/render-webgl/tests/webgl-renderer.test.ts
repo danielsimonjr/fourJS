@@ -190,6 +190,8 @@ interface FakeGlOptions {
   linkStatus?: boolean;
   /** `getParameter(MAX_TEXTURE_SIZE)`. Default 4096. */
   maxTextureSize?: unknown;
+  maxUniformBlockSize?: unknown;
+  maxTextureImageUnits?: unknown;
   /** When false, `createShader` returns null. Default true. */
   allocateShaders?: boolean;
   /** When false, `createProgram` returns null. Default true. */
@@ -323,6 +325,8 @@ function createFakeGl(options: FakeGlOptions = {}): FakeGl {
     compileStatus = true,
     linkStatus = true,
     maxTextureSize = 4096,
+    maxUniformBlockSize = 16384,
+    maxTextureImageUnits = 16,
     allocateShaders = true,
     allocatePrograms = true,
     failProgramAt = 0,
@@ -634,6 +638,8 @@ function createFakeGl(options: FakeGlOptions = {}): FakeGl {
       if (pname === GL.GPU_DISJOINT_EXT) {
         return timerDisjoint;
       }
+      if (pname === GL.MAX_UNIFORM_BLOCK_SIZE) return maxUniformBlockSize;
+      if (pname === GL.MAX_TEXTURE_IMAGE_UNITS) return maxTextureImageUnits;
       return maxTextureSize;
     },
     enable(capability) {
@@ -1835,16 +1841,30 @@ describe("WebglRenderer — initialization (§61, §62)", () => {
     // still one getParameter (MAX_TEXTURE_SIZE). See the dedicated test.
     expect(Object.hasOwn(capabilities, "maxAnisotropy")).toBe(true);
 
-    // §62's "maximum uniforms and bindings" is deliberately **not** reported:
-    // two more `getParameter` calls at initialization would move every landed
-    // integration transcript for a number nothing reads yet (R-30b's recorded
-    // lazy-query law). `undefined` says "not reported", which is a third
-    // answer distinct from a confident wrong one.
-    expect(capabilities.maxUniformBufferBytes).toBeUndefined();
-    expect(capabilities.maxBindings).toBeUndefined();
     expect(gl.countOf("getParameter")).toBe(1);
   });
-
+  it("reads each binding limit once on demand", async () => {
+    const { renderer, gl } = await initialized({
+      maxUniformBlockSize: 32768,
+      maxTextureImageUnits: 32,
+    });
+    const caps = renderer.capabilities;
+    expect(gl.countOf("getParameter")).toBe(1);
+    expect(caps.maxUniformBufferBytes).toBe(32768);
+    expect(caps.maxUniformBufferBytes).toBe(32768);
+    expect(gl.countOf("getParameter")).toBe(2);
+    expect(caps.maxBindings).toBe(32);
+    expect(caps.maxBindings).toBe(32);
+    expect(gl.countOf("getParameter")).toBe(3);
+  });
+  it("keeps unavailable binding limits distinct from zero", async () => {
+    const { renderer } = await initialized({
+      maxUniformBlockSize: null,
+      maxTextureImageUnits: NaN,
+    });
+    expect(renderer.capabilities.maxUniformBufferBytes).toBeUndefined();
+    expect(renderer.capabilities.maxBindings).toBeUndefined();
+  });
   it("reports maxAnisotropy from the extension after init, not during it (R-30c)", async () => {
     const { renderer, gl } = await initialized({ maxAnisotropy: 8 });
 

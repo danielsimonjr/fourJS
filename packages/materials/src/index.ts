@@ -91,6 +91,7 @@ export type {
 export { Material, resolveMaterialSide } from "./material.js";
 export type { NodeMaterialOptions } from "./node-material.js";
 export { NodeMaterial } from "./node-material.js";
+export { cloneNodeMaterial } from "./clone-node-material.js";
 export {
   NODE_MATERIAL_REFRESH_UNIFORMS,
   NodeMaterialObserver,

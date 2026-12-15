@@ -15,6 +15,7 @@
  * - {@link ShaderComputeBuiltinNode} — one compute-stage builtin. r187's five
  *   exported builtins (`numWorkgroups`, `workgroupId`, `globalId`, `localId`
  *   as `uvec3`, `subgroupSize` as `uint`) all construct this one class; the
+ *   three scalar index builtins come from its WGSL builder. The
  *   WGSL attribute names, parameter spellings and component accesses are the
  *   r187 WGSL builder's own (`@builtin(local_invocation_id) localId:
  *   vec3<u32>`), so a kernel built from the emitted text compiles and reads
@@ -38,11 +39,18 @@
  *   `enable subgroups;` directive the call requires ships with the node.
  */
 
-/** The five compute builtins r187 exports from `ComputeBuiltinNode.js`. */
+/** The compute builtin and index identifiers emitted by the r187 WGSL builder. */
 export type ShaderComputeBuiltinName =
-  "numWorkgroups" | "workgroupId" | "globalId" | "localId" | "subgroupSize";
+  | "numWorkgroups"
+  | "workgroupId"
+  | "globalId"
+  | "localId"
+  | "subgroupSize"
+  | "invocationLocalIndex"
+  | "invocationSubgroupIndex"
+  | "subgroupIndex";
 
-/** The node-type spellings r187's five builtin exports declare. */
+/** The node-type spellings of r187 compute builtin and index values. */
 export type ShaderComputeBuiltinNodeType = "uvec3" | "uint";
 
 /** One builtin's WGSL attribute name, declared node type and WGSL type. */
@@ -58,7 +66,7 @@ interface ShaderComputeBuiltinSpelling {
 }
 
 /**
- * The five builtins' WGSL spellings — r187's WGSL builder declares each
+ * Compute builtins and scalar indices — r187's WGSL builder declares each
  * compute builtin as a `@builtin(...)` attribute whose parameter it names
  * after the TSL export (`localId`, not `local_invocation_id`), and requests
  * `subgroup_size` only on adapters that enable the `subgroups` feature.
@@ -90,6 +98,24 @@ const BUILTIN_SPELLINGS: Readonly<
     wgslType: "vec3<u32>",
     requiresSubgroups: false,
   },
+  invocationLocalIndex: {
+    attribute: "local_invocation_index",
+    nodeType: "uint",
+    wgslType: "u32",
+    requiresSubgroups: false,
+  },
+  invocationSubgroupIndex: {
+    attribute: "subgroup_invocation_id",
+    nodeType: "uint",
+    wgslType: "u32",
+    requiresSubgroups: true,
+  },
+  subgroupIndex: {
+    attribute: "subgroup_id",
+    nodeType: "uint",
+    wgslType: "u32",
+    requiresSubgroups: true,
+  },
   subgroupSize: {
     attribute: "subgroup_size",
     nodeType: "uint",
@@ -120,7 +146,7 @@ const VECTOR_BUILTIN_NAMES: readonly ShaderComputeBuiltinName[] = [
 export class ShaderComputeBuiltinNode {
   /** The builtin's r187 name, e.g. `localId` — also the WGSL parameter name. */
   builtinName: ShaderComputeBuiltinName;
-  /** The r187 node-type spelling (`'uvec3'`, or `'uint'` for `subgroupSize`). */
+  /** The r187 node-type spelling (`'uvec3'`, or `'uint'` for scalar indices and subgroup size). */
   readonly nodeType: ShaderComputeBuiltinNodeType;
 
   constructor(builtinName: string, nodeType: string) {
@@ -136,7 +162,7 @@ export class ShaderComputeBuiltinNode {
     const spelling = BUILTIN_SPELLINGS[builtinName as ShaderComputeBuiltinName];
     if (spelling === undefined)
       throw new RangeError(
-        `Unknown compute builtin ${JSON.stringify(builtinName)}; r187's five exports are ${Object.keys(BUILTIN_SPELLINGS).join(", ")}.`,
+        `Unknown compute builtin ${JSON.stringify(builtinName)}; supported identifiers are ${Object.keys(BUILTIN_SPELLINGS).join(", ")}.`,
       );
     if (nodeType !== spelling.nodeType)
       throw new RangeError(
@@ -148,6 +174,13 @@ export class ShaderComputeBuiltinNode {
   /** Whether the builtin needs the `subgroups` language feature and device feature. */
   get requiresSubgroups(): boolean {
     return BUILTIN_SPELLINGS[this.builtinName].requiresSubgroups;
+  }
+
+  /** Only subgroup ordinals also require the subgroup_id language feature.
+   * Check WebgpuRenderer.supportsSubgroupIndex before dispatching such kernels.
+   */
+  get requiresSubgroupIndex(): boolean {
+    return this.builtinName === "subgroupIndex";
   }
 
   /** The builtin's WGSL attribute name, e.g. `local_invocation_id`. */
@@ -165,7 +198,7 @@ export class ShaderComputeBuiltinNode {
     return this.builtinName;
   }
 
-  /** Renames the builtin (r187 `setBuiltinName`); the name must stay one of the five. */
+  /** Renames the builtin (r187 `setBuiltinName`); the node type must stay the same. */
   setBuiltinName(builtinName: string): this {
     this.builtinName = ShaderComputeBuiltinNode.validate(
       builtinName,

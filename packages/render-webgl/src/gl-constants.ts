@@ -154,7 +154,11 @@ export const TEXTURE_2D_ARRAY = 0x8c1a;
 export const TEXTURE_3D = 0x806f;
 /** `GL_TEXTURE_WRAP_R`. */
 export const TEXTURE_WRAP_R = 0x8072;
-/** `GL_MAX_TEXTURE_SIZE`, the one §62 limit the MVP reports. */
+/** Maximum byte length of a single WebGL 2 uniform block. */
+export const MAX_UNIFORM_BLOCK_SIZE = 0x8a30;
+/** Number of texture units addressable by the fragment stage. */
+export const MAX_TEXTURE_IMAGE_UNITS = 0x8872;
+/** Maximum texture dimension. */
 export const MAX_TEXTURE_SIZE = 0x0d33;
 /** `GL_UNSIGNED_BYTE` — the RGBA8 texel component type. */
 export const UNSIGNED_BYTE = 0x1401;
