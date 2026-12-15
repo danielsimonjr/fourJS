@@ -518,5 +518,6 @@ export {
 export type {
   ShaderComputeBuiltinName,
   ShaderComputeBuiltinNodeType,
+  ShaderComputeFrame,
   ShaderComputeSize,
 } from "./shader-compute-dispatch.js";

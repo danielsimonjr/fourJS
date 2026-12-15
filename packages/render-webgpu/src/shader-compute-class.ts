@@ -456,17 +456,12 @@ const ATOMIC_WGSL_TYPES: Readonly<Record<ShaderComputeElementType, string>> =
   Object.freeze({ u32: "atomic<u32>", i32: "atomic<i32>", f32: "atomic<f32>" });
 
 /**
- * A `var<workgroup>` buffer shared by one workgroup's invocations — r187
- * `WorkgroupInfoNode`.
- *
- * r187's constructor is `(scope, bufferType, bufferCount = 0)` with the scope
- * string `'Workgroup'`, and both are accepted verbatim. {@link element}
- * addresses one slot, which is what makes a slot readable by a lane other than
- * the one that wrote it once a barrier separates the two writes from the read.
+ * A statically sized WGSL array — r187 `WorkgroupInfoNode`.
+ * In `Workgroup` scope the lanes share the array and synchronize access using
+ * barriers. In `Private` scope each invocation gets its own array.
  */
 export class ShaderWorkgroupInfoNode {
-  /** The address space; `'Workgroup'` is the one r187 uses. */
-  readonly scope: string;
+  #scope: "Workgroup" | "Private" = "Workgroup";
   /** The buffer's element type, in r187's spelling (`'uint'`, `'int'`, `'float'`). */
   readonly bufferType: string;
   /** The number of elements. */
@@ -482,10 +477,7 @@ export class ShaderWorkgroupInfoNode {
   #atomic = false;
 
   constructor(scope: string, bufferType: string, bufferCount = 0) {
-    if (scope !== "Workgroup")
-      throw new RangeError(
-        `r187's workgroup buffers use the scope 'Workgroup'; got ${JSON.stringify(scope)}.`,
-      );
+    this.setScope(scope);
     const elementType = WGSL_ELEMENT_TYPES[bufferType];
     if (!Object.hasOwn(WGSL_ELEMENT_TYPES, bufferType))
       throw new RangeError(
@@ -495,11 +487,27 @@ export class ShaderWorkgroupInfoNode {
       throw new RangeError(
         `A workgroup buffer count must be a non-negative integer; got ${String(bufferCount)}.`,
       );
-    this.scope = scope;
     this.bufferType = bufferType;
     this.bufferCount = bufferCount;
     this.elementType = bufferType;
     this.wgslElementType = elementType;
+  }
+
+  /** The address space used for this array's declaration. */
+  get scope(): "Workgroup" | "Private" {
+    return this.#scope;
+  }
+
+  /** Change address space without invalidating existing element references. */
+  setScope(scope: string): this {
+    if (scope !== "Workgroup" && scope !== "Private")
+      throw new RangeError(
+        `An array needs scope 'Workgroup' or 'Private'; got ${JSON.stringify(scope)}.`,
+      );
+    if (scope === "Private" && this.#atomic)
+      throw new RangeError("WGSL private arrays cannot contain atomics.");
+    this.#scope = scope;
+    return this;
   }
 
   /** Whether the buffer's declaration is atomic. */
@@ -517,6 +525,11 @@ export class ShaderWorkgroupInfoNode {
     return this;
   }
 
+  /** @deprecated Use {@link setName}. */
+  label(name: string): this {
+    return this.setName(name);
+  }
+
   /** Marks the buffer atomic (r187 `toAtomic`). WGSL has no `atomic<f32>`. */
   toAtomic(): this {
     return this.setAtomic(true);
@@ -526,6 +539,8 @@ export class ShaderWorkgroupInfoNode {
   setAtomic(value: boolean): this {
     if (typeof value !== "boolean")
       throw new RangeError("A workgroup buffer atomic flag must be boolean.");
+    if (value && this.scope === "Private")
+      throw new RangeError("WGSL private arrays cannot contain atomics.");
     if (value && this.wgslElementType === "f32")
       throw new RangeError(
         "WGSL has no atomic<f32>; only u32 and i32 workgroup buffers can be atomic.",
@@ -544,13 +559,13 @@ export class ShaderWorkgroupInfoNode {
     return `${this.scope}Array`;
   }
 
-  /** The `var<workgroup>` declaration, e.g. `var<workgroup> shared: array<u32, 4>;`. */
+  /** The scoped array declaration, e.g. `var<workgroup> shared: array<u32, 4>;`. */
   declaration(): string {
     this.#requireName("declared");
     const element = this.#atomic
       ? ATOMIC_WGSL_TYPES[this.wgslElementType]
       : this.wgslElementType;
-    return `var<workgroup> ${this.name}: array<${element}, ${String(this.bufferCount)}>;`;
+    return `var<${this.scope.toLowerCase()}> ${this.name}: array<${element}, ${String(this.bufferCount)}>;`;
   }
 
   /**

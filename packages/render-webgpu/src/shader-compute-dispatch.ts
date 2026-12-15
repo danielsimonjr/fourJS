@@ -39,6 +39,12 @@
  *   `enable subgroups;` directive the call requires ships with the node.
  */
 
+import {
+  COMPUTE_ENTRY_POINT,
+  type ComputeDispatcher,
+  type ComputePassDescriptor,
+} from "@fourjs/render";
+
 /** The compute builtin and index identifiers emitted by the r187 WGSL builder. */
 export type ShaderComputeBuiltinName =
   | "numWorkgroups"
@@ -279,6 +285,19 @@ export const MAX_COMPUTE_WORKGROUPS_PER_DIMENSION = 65535;
 /** A compute grid axis count: a number, or the per-axis array `compute()` takes. */
 export type ShaderComputeSize = number | readonly number[];
 
+/** Inputs for a compute node's before-frame dispatch. */
+export interface ShaderComputeFrame {
+  readonly renderer: ComputeDispatcher;
+  /** The active compute node, to avoid scheduling the node from itself. */
+  readonly compute?: ShaderComputeNode | null;
+  /** Omit for an immediate dispatch. Scheduled frames start at 1, as in r187. */
+  readonly frameId?: number;
+  /** Trusted WGSL module declarations for the entry point and its bindings. */
+  readonly declarations?: string;
+  readonly bindings?: ComputePassDescriptor["bindings"];
+  readonly maxWorkgroupsPerDimension?: number;
+}
+
 /**
  * A dispatched compute kernel — r187 `ComputeNode`.
  *
@@ -309,6 +328,18 @@ export class ShaderComputeNode {
   /** The explicit dispatch size `compute()` sets when its count is an array. */
   dispatchSize: ShaderComputeSize | null = null;
 
+  /** Diagnostic pass label, independent of the WGSL entry point. */
+  name = "";
+  onInitFunction:
+    | ((
+        this: ShaderComputeNode,
+        event: { renderer: ComputeDispatcher },
+      ) => void)
+    | null = null;
+  #initialized = new WeakSet<ComputeDispatcher>();
+  readonly #active = new WeakSet<ComputeDispatcher>();
+  readonly #lastFrame = new WeakMap<ComputeDispatcher, number>();
+
   constructor(computeNode: string, workgroupSize: readonly number[]) {
     if (typeof computeNode !== "string")
       throw new RangeError(
@@ -332,6 +363,83 @@ export class ShaderComputeNode {
     }
     this.computeNode = computeNode;
     this.workgroupSize = workgroupSize;
+  }
+
+  setName(name: string): this {
+    this.name = name;
+    return this;
+  }
+
+  /** @deprecated Use {@link setName}. */
+  label(name: string): this {
+    return this.setName(name);
+  }
+
+  /** Called once per renderer before preparing the first dispatch. */
+  onInit(callback: ShaderComputeNode["onInitFunction"]): this {
+    this.onInitFunction = callback;
+    return this;
+  }
+
+  /** Reinitialize on the next dispatch. The renderer owns its pipeline cache. */
+  dispose(): void {
+    this.#initialized = new WeakSet();
+  }
+
+  getUpdateBeforeType(
+    frame: Pick<ShaderComputeFrame, "compute">,
+  ): "frame" | "none" {
+    return frame.compute === this ? "none" : "frame";
+  }
+
+  /**
+   * Submit this kernel to a compute dispatcher. Providing a frame id enables
+   * r187 NodeFrame's once-per-frame scheduling across multiple draws.
+   */
+  updateBefore(frame: ShaderComputeFrame): void {
+    const { renderer, frameId } = frame;
+    if (
+      this.getUpdateBeforeType(frame) === "none" ||
+      this.#active.has(renderer) ||
+      (frameId !== undefined &&
+        frameId === (this.#lastFrame.get(renderer) ?? 0))
+    )
+      return;
+
+    this.#active.add(renderer);
+    try {
+      if (!this.#initialized.has(renderer)) this.onInitFunction?.({ renderer });
+      const limit =
+        frame.maxWorkgroupsPerDimension ?? MAX_COMPUTE_WORKGROUPS_PER_DIMENSION;
+      const workgroups = this.workgroups(limit);
+      if (
+        typeof this.count === "number" &&
+        (!Number.isInteger(this.count) ||
+          this.count < 0 ||
+          this.count > 0xffffffff)
+      )
+        throw new RangeError("A numeric compute count must fit a WGSL u32.");
+      if (workgroups.some((n) => !Number.isInteger(n) || n < 0 || n > limit))
+        throw new RangeError(
+          "Compute workgroup counts must be integers between zero and the per-dimension limit.",
+        );
+      renderer.compute({
+        ...(this.name && { label: this.name }),
+        workgroups,
+        bindings: frame.bindings ?? [],
+        shader: [
+          frame.declarations ?? "",
+          this.workgroupSizeDirective(),
+          `fn ${COMPUTE_ENTRY_POINT}(${this.countGuardBuiltinParameters().join(", ")}) {`,
+          this.flowStatements(),
+          "}",
+        ].join("\n"),
+      });
+      this.#initialized.add(renderer);
+      if (frameId !== undefined) this.#lastFrame.set(renderer, frameId);
+    } finally {
+      this.#active.delete(renderer);
+    }
   }
 
   /**
