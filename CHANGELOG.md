@@ -19,6 +19,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Preserve signed and unsigned RGBA integer data textures and full-precision 2D float textures in Three.js JSON.
 - Export PLY colors without alpha and support 16-bit integer and double channels in ASCII and both binary byte orders.
 
+### 2026-12-15 — Three.js r187 animation, asset and math fixes
+
+- Round key times, values and Bézier handles to binary32 before scaling animation frames to seconds.
+- Read carriage-return-only PLY headers without dropping a leading line feed byte from the binary payload.
+- Preserve compatible subclasses when cloning Euler angles, quaternions, vectors and 3×3 matrices.
+
 ### 2026-12-14 — Benchmark audit (#1707)
 
 - Validate isolated measurements, solver identities and supported percentiles. Check benchmark contracts and types on pull requests.
