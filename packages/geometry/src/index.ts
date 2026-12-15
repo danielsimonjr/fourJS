@@ -11,11 +11,7 @@ export {
   dequantizeAttribute,
   type QuantizedAttribute,
 } from "./quantize-attribute.js";
-export {
-  setWebglGeometryUsage,
-  type WebglBufferUsage,
-  type WebglGeometryUsage,
-} from "./buffer-usage.js";
+export type { WebglBufferUsage, WebglGeometryUsage } from "./buffer-usage.js";
 export const PACKAGE_NAME = "@fourjs/geometry";
 
 export type {
@@ -31,6 +27,7 @@ export {
   BufferGeometry,
   geometryPrimitiveRange,
   setGeometryInstanceCount,
+  setWebglGeometryUsage,
   MAX_MORPH_TARGETS,
 } from "./buffer-geometry.js";
 // --- R-21: §53 geometry base + bounding volume (begin) ---

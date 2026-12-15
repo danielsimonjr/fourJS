@@ -1,8 +1,4 @@
-import {
-  setWebglGeometryUsage,
-  checkedUsage,
-  type WebglGeometryUsage,
-} from "./buffer-usage.js";
+import { checkedUsage, type WebglGeometryUsage } from "./buffer-usage.js";
 import { setMorphColorTargets } from "./morph-colors.js";
 import {
   BufferAttribute,
@@ -11,6 +7,7 @@ import {
 } from "./buffer-attribute.js";
 import {
   BufferGeometry,
+  setWebglGeometryUsage,
   MAX_MORPH_TARGETS,
   type BufferGeometryOptions,
   type GeometryDrawMode,

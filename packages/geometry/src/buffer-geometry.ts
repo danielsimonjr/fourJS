@@ -110,7 +110,10 @@
  * never runs on a draw path. `resource-memory.ts` documents the design.
  */
 
-import type { WebglGeometryUsage } from "./buffer-usage.js";
+import {
+  checkedGeometryUsage,
+  type WebglGeometryUsage,
+} from "./buffer-usage.js";
 import type {
   BufferAttribute,
   GeometryAttributes,
@@ -1459,4 +1462,15 @@ export function copyGeometryDrawState(
   for (const group of source.groups)
     result.addGroup(group.start, group.count, group.materialIndex);
   return result;
+}
+
+/** Set immutable WebGL2 allocation hints once, before first upload. UV sets share one buffer. */
+export function setWebglGeometryUsage<T extends BufferGeometry>(
+  geometry: T,
+  usage: WebglGeometryUsage,
+): T {
+  Object.defineProperty(geometry, "webglUsage", {
+    value: checkedGeometryUsage(usage),
+  });
+  return geometry;
 }

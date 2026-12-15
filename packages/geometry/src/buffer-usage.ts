@@ -1,4 +1,3 @@
-import type { BufferGeometry } from "./buffer-geometry.js";
 // WebGL2 bufferData usage tokens, grouped by frequency (draw, read, copy).
 const usageHints = [
   0x88e0, 0x88e1, 0x88e2, 0x88e4, 0x88e5, 0x88e6, 0x88e8, 0x88e9, 0x88ea,
@@ -30,11 +29,10 @@ export type WebglGeometryUsage = Partial<
   Record<(typeof streams)[number], WebglBufferUsage>
 >;
 
-/** Set immutable WebGL2 allocation hints once, before first upload. UV sets share one buffer. */
-export function setWebglGeometryUsage<T extends BufferGeometry>(
-  geometry: T,
+/** Validate stream names and snapshot the hints before attaching them to a geometry. */
+export function checkedGeometryUsage(
   usage: WebglGeometryUsage,
-): T {
+): Readonly<WebglGeometryUsage> {
   if (!usage || typeof usage !== "object" || Array.isArray(usage))
     throw new TypeError("Expected a WebGL2 usage map.");
   const hints = { ...usage };
@@ -43,8 +41,5 @@ export function setWebglGeometryUsage<T extends BufferGeometry>(
       throw new RangeError("Unknown WebGL2 geometry stream: " + key);
     checkedUsage(hint);
   }
-  Object.defineProperty(geometry, "webglUsage", {
-    value: Object.freeze(hints),
-  });
-  return geometry;
+  return Object.freeze(hints);
 }
