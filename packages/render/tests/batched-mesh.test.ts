@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BufferAttribute, BufferGeometry } from "@fourjs/geometry";
 import { NodeMaterialBuilder, UnlitMaterial } from "@fourjs/materials";
-import { Matrix4, Vector3 } from "@fourjs/math";
+import { Box3, Matrix4, Sphere, Vector3 } from "@fourjs/math";
 import {
   OrthographicCamera,
   Scene,
@@ -251,4 +251,89 @@ it("compacts batch draw ordinals independently for visibility and each camera or
   batch.dispose();
   material.dispose();
   source.dispose();
+});
+
+it("replaces every copy of a batch shape, preserving tints and transforms and recomputing hidden bounds", () => {
+  const { batch, material, first, second, g, h } = setup();
+  const box = new Box3(),
+    sphere = new Sphere();
+  expect(batch.getBoundingBoxAt(g, box)).toBe(box);
+  expect(box.min.toArray()).toEqual([-1, -1, 0]);
+  box.makeEmpty();
+  expect(batch.getBoundingSphereAt(h, sphere)).toBe(sphere);
+  expect(sphere.radius).toBeCloseTo(Math.SQRT2);
+  expect(batch.getBoundingBoxAt(g, box).max.toArray()).toEqual([1, 1, 0]);
+  const third = batch.addInstance(h);
+  batch.setDrawRangeAt(second, 3, 3);
+  batch.setMatrixAt(third, new Matrix4().makeTranslation(10, 0, 0));
+  batch.setVisibleAt(third, false);
+  batch.setColorAt(second, [1, 0.5, 0.25, 1]);
+  const previous = batch.getGeometryAt(h)!;
+  const changed = new BufferGeometry({
+    positions: Float32Array.of(-2, 0, 0, 2, 0, 0, 0, 1, 0, 99, 99, 99),
+    indices: Uint16Array.of(0, 1, 2),
+  });
+  expect(batch.setGeometryAt(h, changed)).toBe(h);
+  changed.dispose();
+  expect(previous.disposed).toBe(true);
+  expect(batch.getDrawRangeAt(second)).toEqual({ start: 0, count: 3 });
+  expect(batch.getColorAt(second)).toEqual([1, 0.5, 0.25, 1]);
+  expect(batch.getVisibleAt(third)).toBe(false);
+  expect(batch.geometry.drawCount).toBe(6);
+  expect(batch.getBoundingBoxAt(h, box).max.toArray()).toEqual([2, 1, 0]);
+  expect(batch.computeBoundingBox().max.x).toBe(12);
+  expect(batch.computeBoundingBox(box).min.x).toBe(-2);
+  expect(
+    batch.computeBoundingSphere().containsPoint(new Vector3(12, 0, 0)),
+  ).toBe(true);
+  expect(batch.computeBoundingSphere(sphere)).toBe(sphere);
+  expect(() => batch.setGeometryAt(h, changed)).toThrow(/live/);
+  expect(() => batch.getBoundingBoxAt(27, box)).toThrow(/handle/);
+  for (const id of [first, second, third]) batch.deleteInstance(id);
+  expect(batch.computeBoundingBox().isEmpty()).toBe(true);
+  expect(batch.computeBoundingSphere().isEmpty()).toBe(true);
+  batch.dispose();
+  material.dispose();
+});
+
+it("re-evaluates custom camera order and rejects lost or duplicated batch ranges", () => {
+  const { batch, material, first, second } = setup();
+  const eye = new OrthographicCamera(),
+    scene = new Scene();
+  scene.add(eye, batch);
+  eye.position.z = 4;
+  batch.setMatrixAt(second, new Matrix4().makeTranslation(0, 0, -2));
+  batch.setDrawRangeAt(second, 3, 3);
+  resolveWorldTransforms(scene);
+  const view = () => batch.visitCameraGeometry(eye, () => {});
+  let reverse = true;
+  batch.setCustomSort((items, camera) => {
+    expect(camera).toBe(eye);
+    expect(items).toEqual([
+      { index: first, start: 0, count: 3, z: 4 },
+      { index: second, start: 3, count: 3, z: 6 },
+    ]);
+    if (reverse) items.reverse();
+  });
+  expect(view().indices).toEqual(Uint16Array.of(3, 4, 5, 0, 1, 2));
+  reverse = false;
+  expect(view().indices).toEqual(Uint16Array.of(0, 1, 2, 3, 4, 5));
+  batch.setCustomSort((items) => {
+    items.pop();
+  });
+  expect(view).toThrow(/removed/);
+  batch.setCustomSort((items) => {
+    items[1] = items[0];
+  });
+  expect(view).toThrow(/once/);
+  batch.scale.x = 0;
+  resolveWorldTransforms(scene);
+  batch.setCustomSort((items) => {
+    expect(items.map((x) => x.z)).toEqual([4, 6]);
+  });
+  expect(view().drawCount).toBe(6);
+  expect(batch.setCustomSort(null)).toBe(batch);
+  expect(view().indices).toEqual(Uint16Array.of(0, 1, 2, 3, 4, 5));
+  batch.dispose();
+  material.dispose();
 });

@@ -1,3 +1,4 @@
+import { implementsMethods } from "./gl-context-methods.js";
 import { woodShaders } from "@fourjs/render";
 import { getSceneBackgroundColor, countDraw } from "@fourjs/render";
 import type { ShadowMapCapture } from "@fourjs/render";
@@ -961,12 +962,12 @@ const SPRITE_TEXTURE_UNIT = 0;
  * is not the parent's `HTMLCanvasElement`).
  */
 function requireCanvas(value: unknown): WebglCanvas {
-  const canvas = value as Partial<WebglCanvas> | null | undefined;
   if (
-    typeof canvas !== "object" ||
-    typeof canvas?.getContext !== "function" ||
-    typeof canvas.addEventListener !== "function" ||
-    typeof canvas.removeEventListener !== "function"
+    !implementsMethods(value, [
+      "getContext",
+      "addEventListener",
+      "removeEventListener",
+    ])
   ) {
     throw new FourError(
       "RENDERER_INITIALIZATION_FAILED",
@@ -985,16 +986,9 @@ function requireCanvas(value: unknown): WebglCanvas {
  * `RENDERER_INITIALIZATION_FAILED` with the reason attached).
  */
 function asContext(value: unknown): ParticleGlContext | null {
-  if (typeof value !== "object" || value === null) {
-    return null;
-  }
-  const candidate = value as Record<string, unknown>;
-  for (const name of REQUIRED_CONTEXT_METHODS) {
-    if (typeof candidate[name] !== "function") {
-      return null;
-    }
-  }
-  return value as ParticleGlContext;
+  return implementsMethods(value, REQUIRED_CONTEXT_METHODS)
+    ? (value as ParticleGlContext)
+    : null;
 }
 
 /**
@@ -1106,12 +1100,10 @@ function readCapabilities(gl: ParticleGlContext): RendererCapabilities {
       return Object.freeze(["rgba8", ...queryCompressedFormats(gl)]);
     },
     get maxAnisotropy(): number {
-      maxAnisotropy ??= queryMaxAnisotropy(gl);
-      return maxAnisotropy;
+      return (maxAnisotropy ??= queryMaxAnisotropy(gl));
     },
     get timestampQueries(): boolean {
-      timestampQueries ??= hasDisjointTimerQuery(gl);
-      return timestampQueries;
+      return (timestampQueries ??= hasDisjointTimerQuery(gl));
     },
   } satisfies RendererCapabilities);
 }
@@ -3923,7 +3915,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     if (gl === null) {
       throw new FourError(
         "RENDERER_INITIALIZATION_FAILED",
-        "The canvas did not provide a WebGL 2 context (§62). Check context support and canvas reuse.",
+        "The canvas did not provide a WebGL 2 context (§62).",
         { context: { received: raw === null ? "null" : typeof raw } },
       );
     }

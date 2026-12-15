@@ -14,6 +14,7 @@ export {
 export { DirectionalLightHelper } from "./directional-light-helper.js";
 export { ArrowGuide, type ArrowGuideOptions } from "./arrow-guide.js";
 export { PlaneGuide } from "./plane-guide.js";
+export { createPanoramaPmrem } from "./panorama-pmrem.js";
 export { instantiateFbx, type FbxInstance } from "./fbx.js";
 // The umbrella package (§98): one namespace per workspace package, plus the
 // §45 composition root, which is the only API `four` owns rather than re-exports.

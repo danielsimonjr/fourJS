@@ -1,6 +1,6 @@
 /**
  * `PassNode` (§63, r187 `nodes/display/PassNode.js`) — a named scene render
- * pass. A pass owns one render target, draws its scene with its camera into it,
+ * pass. A pass owns a render target and an optional previous output, draws its scene,
  * and hands the colour attachment to later draws as an ordinary texture. The
  * r187 graph reaches the same texture through `passTexture`; here the sampled
  * image is the pass target's colour attachment, bound by name on a graph
@@ -31,8 +31,11 @@ import {
   isToonShaderMaterial,
   type Material,
 } from "@fourjs/materials";
+import type { Vector4 } from "@fourjs/math";
 import {
+  assertLayerMask,
   createFullscreenViewport,
+  type LayerMask,
   type Camera,
   type Node,
 } from "@fourjs/scene";
@@ -105,10 +108,20 @@ export class PassNode {
   /** The options the pass was constructed with. */
   readonly options: PassNodeOptions;
 
-  /** The pass's render target; the colour attachment is the pass output. */
-  readonly renderTarget: RenderTarget;
-
+  #target: RenderTarget;
+  #previous?: RenderTarget;
+  #outputNode?: PassTexture;
+  #previousNode?: PassTexture;
+  #resolutionScale = 1;
+  #targetScale = 1;
+  #viewport: readonly [number, number, number, number] | null = null;
+  #layers: LayerMask | null = null;
   #disposed = false;
+
+  /** Current target. Requesting history enables alternating targets on each render. */
+  get renderTarget(): RenderTarget {
+    return this.#target;
+  }
 
   constructor(
     scope: string,
@@ -125,7 +138,7 @@ export class PassNode {
     this.camera = camera;
     this.options = options;
     const depth = scope === PassNode.DEPTH || options.depthBuffer !== false;
-    this.renderTarget = new RenderTarget({
+    this.#target = new RenderTarget({
       width: options.width ?? 1,
       height: options.height ?? 1,
       depth,
@@ -148,9 +161,130 @@ export class PassNode {
     return this.renderTarget.colorTexture;
   }
 
-  /** Resizes the pass target, as r187 `PassNode.setSize` does. */
+  /** Lazily allocates the previous colour output. Its contents are undefined before the first draw. */
+  getPreviousTexture(name = "output"): RenderTargetTexture {
+    this.getTexture(name);
+    if (this.#disposed || this.#target.disposed)
+      throw new Error("A disposed pass cannot allocate history.");
+    const { width, height, depth, depthTexture } = this.#target;
+    this.#previous ??= new RenderTarget({ width, height, depth, depthTexture });
+    return this.#previous.colorTexture;
+  }
+
+  /** Swap active and previous outputs, leaving a pass without history untouched. */
+  toggleTexture(name = "output"): void {
+    this.getTexture(name);
+    if (!this.#previous) return;
+    const active = this.#target;
+    this.#target = this.#previous;
+    this.#previous = active;
+  }
+
+  /** A stable selector for the current output across swaps. */
+  getTextureNode(name = "output"): PassTexture {
+    this.getTexture(name);
+    return (this.#outputNode ??= new PassTexture(this, "output"));
+  }
+
+  /** A stable selector for the prior output across swaps. */
+  getPreviousTextureNode(name = "output"): PassTexture {
+    this.getPreviousTexture(name);
+    return (this.#previousNode ??= new PassTexture(this, "previous"));
+  }
+
+  /** Set the scale applied at the next setSize call. */
+  setResolutionScale(scale: number): this {
+    if (!Number.isFinite(scale) || scale <= 0)
+      throw new RangeError(
+        "Pass resolution scale must be finite and positive.",
+      );
+    this.#resolutionScale = scale;
+    return this;
+  }
+
+  /** Resolution multiplier, initially one. */
+  getResolutionScale(): number {
+    return this.#resolutionScale;
+  }
+
+  /** Set the resolution multiplier on this pass.
+   * @deprecated Use setResolutionScale.
+   */
+  setResolution(scale: number): this {
+    return this.setResolutionScale(scale);
+  }
+
+  /** Read the current resolution multiplier.
+   * @deprecated Use getResolutionScale.
+   */
+  getResolution(): number {
+    return this.getResolutionScale();
+  }
+
+  /**
+   * Restrict the next pass draw to an r187 target viewport in logical pixels.
+   * The input is copied and scaled at draw time. Its top-left origin follows
+   * the r187 common renderer. Pass null to restore the full target.
+   */
+  setViewport(rect: Pick<Vector4, "x" | "y" | "z" | "w"> | null): void;
+  setViewport(x: number, y: number, width: number, height: number): void;
+  setViewport(
+    x: number | Pick<Vector4, "x" | "y" | "z" | "w"> | null,
+    y?: number,
+    width?: number,
+    height?: number,
+  ): void {
+    if (x === null) {
+      this.#viewport = null;
+      return;
+    }
+    const rect =
+      typeof x === "number"
+        ? ([x, y, width, height] as const)
+        : ([x.x, x.y, x.z, x.w] as const);
+    const [left, top, w, h] = rect;
+    if (
+      top === undefined ||
+      w === undefined ||
+      h === undefined ||
+      !rect.every(Number.isFinite) ||
+      w <= 0 ||
+      h <= 0
+    )
+      throw new RangeError(
+        "Pass viewport requires finite coordinates and positive extents.",
+      );
+    this.#viewport = [left, top, w, h];
+  }
+
+  /** Override the camera's visibility mask for this pass only. Clear with null. */
+  setLayers(layers: LayerMask | null): this {
+    if (layers !== null) assertLayerMask(layers, "PassNode layers");
+    this.#layers = layers;
+    return this;
+  }
+
+  /** The explicit pass mask or null when the camera mask applies. */
+  getLayers(): LayerMask | null {
+    return this.#layers;
+  }
+
+  /** Scale and floor both target extents, retaining history when the size is unchanged. */
   setSize(width: number, height: number): void {
-    this.renderTarget.resize(width, height);
+    if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height))
+      throw new RangeError("Pass dimensions must be integer pixels.");
+    const w = Math.floor(width * this.#resolutionScale);
+    const h = Math.floor(height * this.#resolutionScale);
+    if (this.#target.disposed || this.#previous?.disposed)
+      throw new Error("Cannot resize a disposed pass target.");
+    if (this.#target.width !== w || this.#target.height !== h)
+      this.#target.resize(w, h);
+    if (
+      this.#previous &&
+      (this.#previous.width !== w || this.#previous.height !== h)
+    )
+      this.#previous.resize(w, h);
+    this.#targetScale = this.#resolutionScale;
   }
 
   /**
@@ -159,14 +293,40 @@ export class PassNode {
    * `PassNode.updateBefore`.
    */
   render(renderer: Pick<Renderer, "render">): void {
-    if (this.#disposed || this.renderTarget.disposed)
+    if (
+      this.#disposed ||
+      this.renderTarget.disposed ||
+      this.#previous?.disposed
+    )
       throw Error("A disposed pass cannot render.");
     const clear = this.options.clearColor ?? DEFAULT_CLEAR_COLOR;
+    const view = createFullscreenViewport(this.camera);
+    if (this.#viewport) {
+      const [left, top, width, height] = this.#viewport;
+      const scale = this.#targetScale;
+      view.normalized = false;
+      view.x = Math.floor(left * scale);
+      view.width = Math.floor(width * scale);
+      view.height = Math.floor(height * scale);
+      view.y = this.renderTarget.height - Math.floor(top * scale) - view.height;
+      if (
+        ![view.x, view.y, view.width, view.height].every(
+          Number.isSafeInteger,
+        ) ||
+        view.width === 0 ||
+        view.height === 0
+      )
+        throw new RangeError(
+          "Scaled pass viewport must occupy at least one pixel.",
+        );
+    }
+    if (this.#previous) this.toggleTexture();
     renderer.render(
       this.scene,
       [
         {
-          ...createFullscreenViewport(this.camera),
+          ...view,
+          ...(this.#layers === null ? {} : { layerMask: this.#layers }),
           clearColor: [clear[0], clear[1], clear[2], clear[3]],
         },
       ],
@@ -179,7 +339,8 @@ export class PassNode {
   dispose(): void {
     if (this.#disposed) return;
     this.#disposed = true;
-    this.renderTarget.dispose();
+    this.#target.dispose();
+    this.#previous?.dispose();
   }
 }
 
@@ -187,12 +348,22 @@ export class PassNode {
 export class PassTexture {
   /** The pass the texture belongs to. */
   readonly pass: PassNode;
-  /** The selected texture — normally the pass output. */
-  readonly texture: RenderTargetTexture;
+  readonly #source: RenderTargetTexture | "output" | "previous";
 
-  constructor(pass: PassNode, texture: RenderTargetTexture) {
+  /** A concrete texture stays fixed. Output selectors track the pass as history swaps. */
+  constructor(
+    pass: PassNode,
+    texture: RenderTargetTexture | "output" | "previous",
+  ) {
     this.pass = pass;
-    this.texture = texture;
+    this.#source = texture;
+  }
+
+  /** Resolve the selected attachment for the current draw. */
+  get texture(): RenderTargetTexture {
+    if (this.#source === "output") return this.pass.getTexture();
+    if (this.#source === "previous") return this.pass.getPreviousTexture();
+    return this.#source;
   }
 }
 

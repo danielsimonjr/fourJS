@@ -34,36 +34,35 @@ it("matches Lighting.createNode point light selection and order", () => {
   lighting.dispose();
 });
 
-it.each([BasicNodeLibrary, StandardNodeLibrary])(
-  "reflects the RGB and exposure inputs selected by %s",
-  (Library) => {
-    const lib = new Library();
-    for (const [key, mode] of [
-      [LinearToneMapping, "linear"],
-      [ReinhardToneMapping, "reinhard"],
-      [CineonToneMapping, "cineon"],
-      [ACESFilmicToneMapping, "aces-filmic"],
-      [AgXToneMapping, "agx"],
-      [NeutralToneMapping, "neutral"],
-    ]) {
-      const fn = lib.getToneMappingFunction(key);
-      const ref = fn(vec3(1), float(2));
-      const b = new NodeMaterialBuilder();
-      const mapped = shaderToneMapRgb(
-        b,
-        b.uniform("color", "vec3"),
-        mode,
-        b.uniform("exposure", "float"),
+it.each([
+  ["basic", new BasicNodeLibrary()],
+  ["standard", new StandardNodeLibrary()],
+])("reflects the RGB and exposure inputs selected by %s", (_name, lib) => {
+  for (const [key, mode] of [
+    [LinearToneMapping, "linear"],
+    [ReinhardToneMapping, "reinhard"],
+    [CineonToneMapping, "cineon"],
+    [ACESFilmicToneMapping, "aces-filmic"],
+    [AgXToneMapping, "agx"],
+    [NeutralToneMapping, "neutral"],
+  ]) {
+    const fn = lib.getToneMappingFunction(key);
+    const ref = fn(vec3(1), float(2));
+    const b = new NodeMaterialBuilder();
+    const mapped = shaderToneMapRgb(
+      b,
+      b.uniform("color", "vec3"),
+      mode,
+      b.uniform("exposure", "float"),
+    );
+    b.output.color = b.vec4(mapped, 1);
+    const material = b.build();
+    try {
+      expect(material.reflection.uniforms).toEqual(
+        ref.shaderNode.layout.inputs,
       );
-      b.output.color = b.vec4(mapped, 1);
-      const material = b.build();
-      try {
-        expect(material.reflection.uniforms).toEqual(
-          ref.shaderNode.layout.inputs,
-        );
-      } finally {
-        material.dispose();
-      }
+    } finally {
+      material.dispose();
     }
-  },
-);
+  }
+});

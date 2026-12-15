@@ -185,7 +185,7 @@ function main() {
     const { families, ownMethods } = JSON.parse(
       execFileSync(
         process.execPath,
-        ["tools/docs/three-method-sites.mjs", "--json"],
+        ["tools/docs/three-method-sites.mjs", "--json", "--verify-review"],
         { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
       ),
     );

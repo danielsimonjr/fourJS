@@ -9,6 +9,7 @@ import {
 } from "@fourjs/materials";
 import {
   RenderTarget,
+  ShaderVelocityBindings,
   Texture,
   collectSceneLights,
   createSceneLights,
@@ -228,5 +229,86 @@ it("selects only shadow casters and refreshes the spot shadow dimensions next fr
     expect(ref.getLights(renderObject.lightsNode, frame++)).toEqual(snapshot);
   }
   for (const light of lights) light.dispose();
+  dispose();
+});
+
+it("distinguishes dynamic instance streams from static and stream upload hints", () => {
+  const { builder, dispose } = fixture();
+  const observer = new W.NodeMaterialObserver(builder);
+  const mesh = new W.InstancedMesh(
+    builder.object.geometry,
+    builder.material,
+    2,
+  );
+  mesh.setColorAt(0, new W.Color(0x336699));
+  for (const [usage, hint] of [
+    [W.StaticDrawUsage, 0x88e4],
+    [W.StreamDrawUsage, 0x88e0],
+    [W.DynamicDrawUsage, 0x88e8],
+  ]) {
+    mesh.instanceColor.setUsage(usage);
+    const colors = new BufferAttribute(
+      new Float32Array(6),
+      3,
+      false,
+      "instance",
+      hint,
+    );
+    expect(observer.hasDynamicInstancing(mesh)).toBe(
+      colors.rate === "instance" && colors.webglUsage === 0x88e8,
+    );
+    mesh.instanceColor.needsUpdate = true;
+    colors.markDirty();
+    expect(colors.version).toBe(1);
+    expect(mesh.instanceColor.version).toBeGreaterThan(0);
+  }
+  mesh.dispose();
+  dispose();
+});
+
+it("retains previous and current poses only when velocity is an active output", () => {
+  const { builder, dispose } = fixture();
+  const observer = new W.NodeMaterialObserver(builder);
+  const velocityOutput = new W.MRTNode({ velocity: vec3(0) });
+  const colorOutput = new W.MRTNode({ color: vec3(1) });
+  for (const [mrt, write] of [
+    [null, false],
+    [colorOutput, false],
+    [velocityOutput, true],
+  ]) {
+    const b = new NodeMaterialBuilder();
+    const velocity = new ShaderVelocityBindings(b);
+    const motion = velocity.read();
+    b.output.color = write ? b.vec4(motion, 0, 1) : b.constant([1, 1, 1, 1]);
+    const material = b.build();
+    const matrices = material.reflection.uniforms.filter(
+      (u) => u.type === "mat4",
+    );
+    expect(matrices.length).toBe(
+      observer.needsVelocity({ getMRT: () => mrt }) ? 2 : 0,
+    );
+    material.dispose();
+  }
+  dispose();
+});
+
+it("invalidates vertex inputs when the owning geometry releases its attributes", () => {
+  const { builder, renderObject, dispose } = fixture();
+  const observer = new W.NodeMaterialObserver(builder);
+  const geometry = new BufferGeometry({ positions: new Float32Array(9) });
+  const attribute = new W.BufferAttribute(new Float32Array(3), 1);
+  builder.object.geometry.setAttribute("weight", attribute);
+  geometry.setAttribute("weight", new BufferAttribute(new Float32Array(3), 1));
+  const { attributes } = renderObject._geometries;
+  attributes.set(attribute, {});
+  const data = observer.getRenderObjectData(renderObject);
+  expect(observer.hasDisposedAttributes(renderObject, data)).toBe(
+    !geometry.getAttribute("weight"),
+  );
+  attributes.delete(attribute);
+  geometry.dispose();
+  expect(observer.hasDisposedAttributes(renderObject, data)).toBe(
+    !geometry.getAttribute("weight"),
+  );
   dispose();
 });

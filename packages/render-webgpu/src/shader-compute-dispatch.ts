@@ -39,6 +39,12 @@
  *   `enable subgroups;` directive the call requires ships with the node.
  */
 
+import {
+  COMPUTE_ENTRY_POINT,
+  type ComputeDispatcher,
+  type ComputePassDescriptor,
+} from "@fourjs/render";
+
 /** The compute builtin and index identifiers emitted by the r187 WGSL builder. */
 export type ShaderComputeBuiltinName =
   | "numWorkgroups"
@@ -144,6 +150,8 @@ const VECTOR_BUILTIN_NAMES: readonly ShaderComputeBuiltinName[] = [
  * module that fails to compile rather than a silent zero.
  */
 export class ShaderComputeBuiltinNode {
+  /** Preserve the r187 node sharing flag across document round trips. */
+  global = false;
   /** The builtin's r187 name, e.g. `localId` — also the WGSL parameter name. */
   builtinName: ShaderComputeBuiltinName;
   /** The r187 node-type spelling (`'uvec3'`, or `'uint'` for scalar indices and subgroup size). */
@@ -154,21 +162,57 @@ export class ShaderComputeBuiltinNode {
     this.nodeType = BUILTIN_SPELLINGS[this.builtinName].nodeType;
   }
 
+  private static checkedName(builtinName: string): ShaderComputeBuiltinName {
+    if (
+      typeof builtinName !== "string" ||
+      !Object.hasOwn(BUILTIN_SPELLINGS, builtinName)
+    )
+      throw new RangeError(
+        `Unknown compute builtin ${JSON.stringify(builtinName)}; supported identifiers are ${Object.keys(BUILTIN_SPELLINGS).join(", ")}.`,
+      );
+    return builtinName as ShaderComputeBuiltinName;
+  }
+
   /** Validates one (name, type) pair and returns the accepted builtin name. */
   private static validate(
     builtinName: string,
     nodeType: string,
   ): ShaderComputeBuiltinName {
-    const spelling = BUILTIN_SPELLINGS[builtinName as ShaderComputeBuiltinName];
-    if (spelling === undefined)
-      throw new RangeError(
-        `Unknown compute builtin ${JSON.stringify(builtinName)}; supported identifiers are ${Object.keys(BUILTIN_SPELLINGS).join(", ")}.`,
-      );
+    const name = ShaderComputeBuiltinNode.checkedName(builtinName);
+    const spelling = BUILTIN_SPELLINGS[name];
     if (nodeType !== spelling.nodeType)
       throw new RangeError(
         `The ${builtinName} builtin is declared ${spelling.nodeType} in r187, not ${JSON.stringify(nodeType)}.`,
       );
-    return builtinName as ShaderComputeBuiltinName;
+    return name;
+  }
+
+  /** Look up the exact identifier in the active builder stage's registered keys.
+   * A WGSL attribute such as local_invocation_id is distinct from its localId parameter.
+   */
+  hasBuiltin(registered: ReadonlySet<string>): boolean {
+    return registered.has(this.builtinName);
+  }
+
+  /** Write r187's node-specific fields. The surrounding graph owns UUIDs. */
+  serialize(): { global: boolean; _builtinName: ShaderComputeBuiltinName } {
+    return { global: this.global, _builtinName: this.builtinName };
+  }
+
+  /** Restore a builtin from r187 node fields. Its type is implied by the identifier. */
+  static deserialize(data: {
+    global: boolean;
+    _builtinName: string;
+  }): ShaderComputeBuiltinNode {
+    if (typeof data?.global !== "boolean")
+      throw new TypeError("Expected a boolean compute builtin sharing flag.");
+    const name = ShaderComputeBuiltinNode.checkedName(data._builtinName);
+    const node = new ShaderComputeBuiltinNode(
+      name,
+      BUILTIN_SPELLINGS[name].nodeType,
+    );
+    node.global = data.global;
+    return node;
   }
 
   /** Whether the builtin needs the `subgroups` language feature and device feature. */
@@ -241,6 +285,19 @@ export const MAX_COMPUTE_WORKGROUPS_PER_DIMENSION = 65535;
 /** A compute grid axis count: a number, or the per-axis array `compute()` takes. */
 export type ShaderComputeSize = number | readonly number[];
 
+/** Inputs for a compute node's before-frame dispatch. */
+export interface ShaderComputeFrame {
+  readonly renderer: ComputeDispatcher;
+  /** The active compute node, to avoid scheduling the node from itself. */
+  readonly compute?: ShaderComputeNode | null;
+  /** Omit for an immediate dispatch. Scheduled frames start at 1, as in r187. */
+  readonly frameId?: number;
+  /** Trusted WGSL module declarations for the entry point and its bindings. */
+  readonly declarations?: string;
+  readonly bindings?: ComputePassDescriptor["bindings"];
+  readonly maxWorkgroupsPerDimension?: number;
+}
+
 /**
  * A dispatched compute kernel — r187 `ComputeNode`.
  *
@@ -271,6 +328,18 @@ export class ShaderComputeNode {
   /** The explicit dispatch size `compute()` sets when its count is an array. */
   dispatchSize: ShaderComputeSize | null = null;
 
+  /** Diagnostic pass label, independent of the WGSL entry point. */
+  name = "";
+  onInitFunction:
+    | ((
+        this: ShaderComputeNode,
+        event: { renderer: ComputeDispatcher },
+      ) => void)
+    | null = null;
+  #initialized = new WeakSet<ComputeDispatcher>();
+  readonly #active = new WeakSet<ComputeDispatcher>();
+  readonly #lastFrame = new WeakMap<ComputeDispatcher, number>();
+
   constructor(computeNode: string, workgroupSize: readonly number[]) {
     if (typeof computeNode !== "string")
       throw new RangeError(
@@ -294,6 +363,86 @@ export class ShaderComputeNode {
     }
     this.computeNode = computeNode;
     this.workgroupSize = workgroupSize;
+  }
+
+  setName(name: string): this {
+    this.name = name;
+    return this;
+  }
+
+  /**
+   * Set the name used for this compute dispatch.
+   * @deprecated Use {@link setName}.
+   */
+  label(name: string): this {
+    return this.setName(name);
+  }
+
+  /** Called once per renderer before preparing the first dispatch. */
+  onInit(callback: ShaderComputeNode["onInitFunction"]): this {
+    this.onInitFunction = callback;
+    return this;
+  }
+
+  /** Reinitialize on the next dispatch. The renderer owns its pipeline cache. */
+  dispose(): void {
+    this.#initialized = new WeakSet();
+  }
+
+  getUpdateBeforeType(
+    frame: Pick<ShaderComputeFrame, "compute">,
+  ): "frame" | "none" {
+    return frame.compute === this ? "none" : "frame";
+  }
+
+  /**
+   * Submit this kernel to a compute dispatcher. Providing a frame id enables
+   * r187 NodeFrame's once-per-frame scheduling across multiple draws.
+   */
+  updateBefore(frame: ShaderComputeFrame): void {
+    const { renderer, frameId } = frame;
+    if (
+      this.getUpdateBeforeType(frame) === "none" ||
+      this.#active.has(renderer) ||
+      (frameId !== undefined &&
+        frameId === (this.#lastFrame.get(renderer) ?? 0))
+    )
+      return;
+
+    this.#active.add(renderer);
+    try {
+      if (!this.#initialized.has(renderer)) this.onInitFunction?.({ renderer });
+      const limit =
+        frame.maxWorkgroupsPerDimension ?? MAX_COMPUTE_WORKGROUPS_PER_DIMENSION;
+      const workgroups = this.workgroups(limit);
+      if (
+        typeof this.count === "number" &&
+        (!Number.isInteger(this.count) ||
+          this.count < 0 ||
+          this.count > 0xffffffff)
+      )
+        throw new RangeError("A numeric compute count must fit a WGSL u32.");
+      if (workgroups.some((n) => !Number.isInteger(n) || n < 0 || n > limit))
+        throw new RangeError(
+          "Compute workgroup counts must be integers between zero and the per-dimension limit.",
+        );
+      renderer.compute({
+        ...(this.name && { label: this.name }),
+        workgroups,
+        bindings: frame.bindings ?? [],
+        shader: [
+          frame.declarations ?? "",
+          this.workgroupSizeDirective(),
+          `fn ${COMPUTE_ENTRY_POINT}(${this.countGuardBuiltinParameters().join(", ")}) {`,
+          this.flowStatements(),
+          "}",
+        ].join("\n"),
+      });
+      this.#initialized.add(renderer);
+      if (frameId !== undefined) this.#lastFrame.set(renderer, frameId);
+    } finally {
+      this.#active.delete(renderer);
+    }
   }
 
   /**
@@ -442,6 +591,34 @@ const SUBGROUP_METHODS = Object.freeze([
   "quadBroadcast",
 ]);
 
+type SubgroupInputs = { aNode?: string; bNode?: string };
+type SubgroupRecord = { method: string; inputNodes?: SubgroupInputs };
+
+// Serialized operands are graph IDs. Only the caller's trusted bindings can
+// supply WGSL expressions, even when the input document contains arbitrary text.
+function subgroupInputs(method: string, inputs: SubgroupInputs): void {
+  const binary =
+    method === "subgroupBroadcast" ||
+    method === "quadBroadcast" ||
+    method.startsWith("subgroupShuffle");
+  if (
+    typeof inputs !== "object" ||
+    inputs === null ||
+    Array.isArray(inputs) ||
+    (inputs.aNode !== undefined) !== (method !== "subgroupElect") ||
+    Object.keys(inputs).length !==
+      (binary ? 2 : method === "subgroupElect" ? 0 : 1) ||
+    (inputs.bNode !== undefined) !== binary ||
+    Object.entries(inputs).some(
+      ([key, id]) =>
+        (key !== "aNode" && key !== "bNode") ||
+        typeof id !== "string" ||
+        !id.length,
+    )
+  )
+    throw new RangeError("Invalid subgroup operand references.");
+}
+
 /**
  * One subgroup (wave) intrinsic call — r187 `SubgroupFunctionNode`.
  *
@@ -530,6 +707,48 @@ export class ShaderSubgroupFunctionNode {
     this.method = method;
     this.aNode = aNode;
     this.bNode = bNode;
+  }
+
+  /** Write r187 fields using the containing graph's UUID for each operand slot.
+   * No WGSL expression text is embedded in the record.
+   */
+  serialize(inputNodes: SubgroupInputs = {}): SubgroupRecord {
+    subgroupInputs(this.method, inputNodes);
+    if (
+      (this.aNode !== null) !== (inputNodes.aNode !== undefined) ||
+      (this.bNode !== null) !== (inputNodes.bNode !== undefined)
+    )
+      throw new RangeError(
+        "Expected references matching the supplied subgroup operands.",
+      );
+    return this.aNode === null
+      ? { method: this.method }
+      : { method: this.method, inputNodes: { ...inputNodes } };
+  }
+
+  /** Resolve an r187 call's UUIDs against trusted, already-lowered operand expressions. */
+  static deserialize(
+    data: SubgroupRecord,
+    operands: ReadonlyMap<string, string>,
+  ): ShaderSubgroupFunctionNode {
+    if (
+      typeof data?.method !== "string" ||
+      !SUBGROUP_METHODS.includes(data.method)
+    )
+      throw new RangeError("Unknown subgroup method.");
+    const { inputNodes: inputs = {} } = data;
+    subgroupInputs(data.method, inputs);
+    const resolve = (id?: string) => {
+      if (id === undefined) return null;
+      const expression = operands.get(id);
+      if (!expression) throw new RangeError("Unresolved subgroup operand.");
+      return expression;
+    };
+    return new ShaderSubgroupFunctionNode(
+      data.method,
+      resolve(inputs.aNode),
+      resolve(inputs.bNode),
+    );
   }
 
   /** The `enable subgroups;` directive the call's module must carry. */

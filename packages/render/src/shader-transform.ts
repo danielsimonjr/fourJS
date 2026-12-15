@@ -3,7 +3,7 @@ import {
   type BufferGeometry,
 } from "@fourjs/geometry";
 import { Matrix3, Matrix4, Sphere, Vector3 } from "@fourjs/math";
-import { Camera, resolveWorldTransform, type Node } from "@fourjs/scene";
+import { Camera, resolveWorldTransform, Node } from "@fourjs/scene";
 import type { ShaderDrawContext } from "./shader-draw-hooks.js";
 import type { ShaderPropertyValue } from "./shader-property-bindings.js";
 
@@ -108,4 +108,57 @@ export function createShaderTransformReader(
       };
     }
   }
+}
+
+const objectScopes = {
+  worldMatrix: "world",
+  position: "position",
+  viewPosition: "viewPosition",
+  direction: "direction",
+  scale: "scale",
+  radius: "radius",
+} as const satisfies Record<string, ShaderTransformMember>;
+
+/** r187 Object3DNode payload. The containing node table owns UUIDs and child records. */
+export interface ShaderObjectTransformJSON {
+  readonly type: "Object3DNode";
+  readonly scope: keyof typeof objectScopes;
+  readonly inputNodes: { readonly uniformNode: string };
+}
+
+/** Write the scope and uniform link. Like r187, omit the live scene object. */
+export function serializeShaderObjectTransform(
+  member: (typeof objectScopes)[keyof typeof objectScopes],
+  uniformNode: string,
+): ShaderObjectTransformJSON {
+  const scope = member === "world" ? "worldMatrix" : member;
+  if (!Object.hasOwn(objectScopes, scope) || objectScopes[scope] !== member)
+    throw new RangeError("Unsupported object transform member.");
+  if (typeof uniformNode !== "string" || !uniformNode.length)
+    throw new TypeError("Expected an object transform uniform UUID.");
+  return { type: "Object3DNode", scope, inputNodes: { uniformNode } };
+}
+
+/** Restore the uniform link and bind its per-draw reader to an explicit scene node. */
+export function deserializeShaderObjectTransform(
+  data: ShaderObjectTransformJSON,
+  source: Node,
+) {
+  if (
+    data?.type !== "Object3DNode" ||
+    typeof data.scope !== "string" ||
+    !Object.hasOwn(objectScopes, data.scope)
+  )
+    throw new RangeError("Invalid Object3DNode type or scope.");
+  const member = objectScopes[data.scope];
+  const uniformNode = data.inputNodes?.uniformNode;
+  if (typeof uniformNode !== "string" || !uniformNode.length)
+    throw new TypeError("Expected an object transform uniform UUID.");
+  if (!(source instanceof Node))
+    throw new TypeError("Expected an explicit scene node.");
+  return {
+    member,
+    uniformNode,
+    read: createShaderTransformReader(member, source),
+  };
 }

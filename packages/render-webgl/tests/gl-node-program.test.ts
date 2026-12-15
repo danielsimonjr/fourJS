@@ -10,6 +10,10 @@
  * `tests/integration/node-materials.test.ts`.
  */
 
+import {
+  atlasFootprints,
+  denseScreenSample,
+} from "../../../tests/integration/helpers/texture-offset-graphs.js";
 import { resetDevWarnings } from "@fourjs/core";
 import { Matrix4 } from "@fourjs/math";
 import {
@@ -1656,3 +1660,209 @@ it("emits reachable procedural noise in displacement and screen passes", () => {
   );
   expect(emitShaderGraphGlsl(screen).fragment).not.toContain("mxPerlin(");
 });
+
+it("queries clipping only on demand and disables plane state even when the draw fails", () => {
+  const enabled = new Set<number>();
+  const getExtension = vi.fn((name: string) =>
+    name === "WEBGL_clip_cull_distance" ? {} : null,
+  );
+  const gl = Object.assign(createFakeGl(), {
+    getExtension,
+    getParameter: () => 2,
+    enable: (value: number) => enabled.add(value),
+    disable: (value: number) => enabled.delete(value),
+    bindVertexArray: () => {
+      expect([...enabled]).toEqual([0x3000, 0x3001]);
+      throw new Error("driver failure");
+    },
+  });
+  const cache = new GlNodeProgramCache(gl);
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "constant", type: "vec4", value: [1, 0, 0, 1] },
+      { kind: "constant", type: "float", value: [0.5] },
+    ],
+    color: 0,
+  };
+  try {
+    cache.acquire(graph);
+    expect(getExtension).not.toHaveBeenCalledWith("WEBGL_clip_cull_distance");
+    const program = cache.acquire({ ...graph, clipDistances: [1, 1] })!;
+    expect(() =>
+      program.drawSurface({} as never, { geometry: {} } as never),
+    ).toThrow("driver failure");
+    expect(enabled.size).toBe(0);
+    cache.acquire({ ...graph, clipDistances: [1, 1, 1] });
+    expect(
+      getExtension.mock.calls.filter(
+        ([name]) => name === "WEBGL_clip_cull_distance",
+      ),
+    ).toHaveLength(1);
+    const sources = gl
+      .callsOf("shaderSource")
+      .map((call) => String(call.args[1]));
+    expect(sources.filter((s) => s.includes("gl_ClipDistance"))).toHaveLength(
+      1,
+    );
+    expect(sources.filter((s) => s.includes("v_clip0"))).toHaveLength(2);
+  } finally {
+    cache.dispose();
+  }
+});
+
+it("places the texel offset before bias, after gradients and within the gather footprint", () => {
+  const offset = [1, -1] as const;
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "attribute", name: "uv" },
+      { kind: "constant", type: "float", value: [1] },
+      { kind: "texture", name: "image", uv: 0, bias: 1, offset },
+      { kind: "texture", name: "image", uv: 0, grad: [0, 0], offset },
+      { kind: "texture", name: "image", uv: 0, gather: 2, offset },
+      { kind: "binary", op: "add", left: 2, right: 3 },
+      { kind: "binary", op: "add", left: 4, right: 5 },
+    ],
+    color: 6,
+  };
+  const { fragment } = emitShaderGraphGlsl(graph);
+  expect(fragment).toContain("textureOffset(s_image, n0, ivec2(1, -1), n1)");
+  expect(fragment).toContain(
+    "textureGradOffset(s_image, n0, n0, n0, ivec2(1, -1))",
+  );
+  expect(fragment).toContain(
+    "gatherChannel(s_image, n0 + vec2(ivec2(1, -1)) / vec2(textureSize(s_image, 0)), 2)",
+  );
+});
+
+it("emits signed volume offsets in texel loads and filtered samples", () => {
+  const offset = [0, -1, 1] as const;
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "constant", type: "vec3", value: [0.5, 1, 0] },
+      { kind: "constant", type: "float", value: [0] },
+      {
+        kind: "texture",
+        name: "image",
+        uv: 0,
+        dimension: "3d",
+        load: true,
+        level: 1,
+        offset,
+      },
+      {
+        kind: "texture",
+        name: "image",
+        uv: 0,
+        dimension: "3d",
+        level: 1,
+        offset,
+      },
+      { kind: "binary", op: "add", left: 2, right: 3 },
+    ],
+    color: 4,
+  };
+  const code = emitShaderGraphGlsl(graph).fragment;
+  expect(code).toContain(
+    "texelFetchOffset(s_image, ivec3(n0), int(n1), ivec3(0, -1, 1))",
+  );
+  expect(code).toContain("textureLodOffset(s_image, n0, n1, ivec3(0, -1, 1))");
+});
+
+it("uploads independent pixel ratios and padded UV transforms for a gated screen sample", () => {
+  const emitted = emitShaderGraphGlsl(denseScreenSample());
+  expect(emitted.fragment).toContain("uniform float screenPixelRatio;");
+  expect(emitted.fragment).toContain("float n0 = screenPixelRatio;");
+  expect(emitted.fragment).toContain("if (n2 <= 0.0) discard;");
+  expect(emitted.fragment).toContain("mat2(u_rotate.xy, u_rotate.zw)");
+  expect(emitted.fragment).toContain("texture(s_source, n5)");
+  const gl = createFakeGl();
+  const program = GlNodeProgram.create(gl, emitted);
+  try {
+    program.setScreenUniforms(
+      { rotate: [0, 1, -1, 0] },
+      640,
+      480,
+      undefined,
+      2.5,
+    );
+    program.setScreenUniforms(undefined, 320, 240);
+    expect(gl.callsOf("uniform1f").map((c) => c.args)).toEqual([
+      [gl.uniformLocations.get("screenPixelRatio"), 2.5],
+      [gl.uniformLocations.get("screenPixelRatio"), 1],
+    ]);
+    expect(gl.callsOf("uniform4fv")[0].args).toEqual([
+      gl.uniformLocations.get("u_rotate"),
+      [0, 1, -1, 0],
+    ]);
+  } finally {
+    program.dispose();
+  }
+});
+
+it("retains one atlas binding across two signed offsets and an authored clip transform", () => {
+  const graph = atlasFootprints();
+  const { vertex, fragment } = emitShaderGraphGlsl(graph);
+  expect(vertex).toContain("mat4 n3 = model;");
+  expect(vertex).toContain("mat4 n4 = viewProjection;");
+  expect(vertex).toContain("gl_Position = n6;");
+  expect(vertex).toContain("centroid out vec2");
+  expect(fragment).toContain("centroid in vec2");
+  expect(fragment).toContain("gl_FragCoord.z");
+  expect(fragment).toContain("gl_PointCoord.x, 1.0 - gl_PointCoord.y");
+  expect(fragment).toContain("textureOffset(s_atlas, n12, ivec2(-8, 7))");
+  expect(fragment).toContain("textureOffset(s_atlas, n11, ivec2(7, -8))");
+  expect(fragment).toContain("n9 != 0.0 ? n13 : n14");
+  const gl = createFakeGl(),
+    cache = new GlNodeProgramCache(gl);
+  try {
+    const program = cache.acquire(graph)!;
+    program.use();
+    program.setModel(new Matrix4());
+    program.setViewProjection(new Matrix4());
+    expect(gl.callsOf("uniform1i")).toHaveLength(1);
+    expect(gl.callsOf("uniformMatrix4fv").map((c) => c.args[0])).toEqual([
+      gl.uniformLocations.get("model"),
+      gl.uniformLocations.get("viewProjection"),
+    ]);
+    expect(cache.acquire(atlasFootprints())).toBe(program);
+    const changed = atlasFootprints();
+    const nodes = changed.nodes.slice();
+    nodes[14] = { kind: "texture", name: "atlas", uv: 11, offset: [1, 0] };
+    expect(cache.acquire({ ...changed, nodes })).not.toBe(program);
+    expect(cache.programCount).toBe(2);
+  } finally {
+    cache.dispose();
+  }
+});
+
+it.each([false, true])(
+  "keeps the texture draw on fragment clipping without a usable GL plane limit (extension %s)",
+  (available) => {
+    const getParameter = vi.fn(() => null);
+    const gl = Object.assign(createFakeGl(), {
+      getExtension: (name: string) =>
+        available && name === "WEBGL_clip_cull_distance" ? {} : null,
+      getParameter,
+    });
+    const cache = new GlNodeProgramCache(gl);
+    try {
+      const graph = { ...atlasFootprints(), clipDistances: [1] };
+      expect(cache.acquire(graph)).not.toBeNull();
+      expect(
+        getParameter.mock.calls.filter((args) => Number(args.at(0)) === 0x0d32),
+      ).toHaveLength(available ? 1 : 0);
+      const sources = gl.callsOf("shaderSource").map((c) => String(c.args[1]));
+      expect(sources).toHaveLength(2);
+      for (const source of sources) {
+        expect(source).toContain("v_clip0");
+        expect(source).not.toContain("gl_ClipDistance");
+      }
+      expect(sources[1]).toContain("textureOffset(s_atlas");
+    } finally {
+      cache.dispose();
+    }
+  },
+);

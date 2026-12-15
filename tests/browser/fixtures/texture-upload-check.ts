@@ -370,7 +370,7 @@ export function registerTextureUploadTest(): void {
       "[data-shader-clip='ready']",
     );
     const gpu = info.project.name === "webgpu";
-    for (const omit of gpu ? [false, true] : [false]) {
+    for (const omit of [false, true]) {
       const result = await page.evaluate(
         async ([isGPU, fallback]) =>
           (
@@ -409,13 +409,9 @@ export function registerTextureUploadTest(): void {
       expect(
         result.rows.some((row) => row.mode === "alpha" && row.edges > 0),
       ).toBe(true);
-      if (gpu) {
-        expect(result.features.enabled).toBe(
-          result.features.available && !omit,
-        );
-        expect(result.features.hardware).toBe(result.features.enabled);
-        expect(result.features.fallback).toBe(!result.features.enabled);
-      }
+      expect(result.features.enabled).toBe(result.features.available && !omit);
+      expect(result.features.hardware).toBe(result.features.enabled);
+      expect(result.features.fallback).toBe(!result.features.enabled);
     }
   });
   test("indexed uniform arrays match r187 across two uploads and all scalar, vector, color and square matrix shapes", async ({

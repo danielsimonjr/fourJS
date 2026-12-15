@@ -408,6 +408,7 @@ export function parseThreeMaterial(
   const env = get("envMapRotation", [0, 0, 0, "XYZ"]);
   if (
     !classic &&
+    !basicGraph &&
     (!Array.isArray(env) ||
       env.length !== 4 ||
       env.slice(0, 3).some((n) => n !== 0))
@@ -415,7 +416,8 @@ export function parseThreeMaterial(
     fail("envMapRotation");
   const refractionRatio = num("refractionRatio", 0.98),
     envIntensity = num("envMapIntensity", 1);
-  if (!classic && refractionRatio !== 0.98) fail("refractionRatio");
+  if (!classic && !basicGraph && refractionRatio !== 0.98)
+    fail("refractionRatio");
   if (!classic && envIntensity !== 1) fail("envMapIntensity");
   const authoredColor = [
     ...color(get("color", shadowOnly ? 0 : 0xffffff), "color"),
@@ -726,8 +728,7 @@ export function parseThreeMaterial(
     retainSource(built.material, doc, nodes, built.nodeUniforms);
     return { uuid: id, name, userData, ...built };
   }
-  if (classic || dynamicToon) {
-    const custom = toonInputs ?? (classicNode ? nodeInputs() : undefined);
+  function readEnvironment() {
     const reflectivity = num("reflectivity", 1),
       envId = get("envMap");
     const combine =
@@ -758,6 +759,19 @@ export function parseThreeMaterial(
         mapping === 302 || mapping === 304 ? "refraction" : "reflection";
       cache.set(envId, resolved);
     }
+    return {
+      environmentMap,
+      environmentMode,
+      environmentCombine: combine,
+      environmentRotation,
+      reflectivity,
+      refractionRatio,
+    };
+  }
+  if (classic || dynamicToon) {
+    const custom = toonInputs ?? (classicNode ? nodeInputs() : undefined);
+    const environment = readEnvironment();
+    const { environmentMap } = environment;
     const alphaId = get("alphaMap");
     const alphaMap = toonInputs?.inputs.opacityNode
       ? undefined
@@ -805,12 +819,7 @@ export function parseThreeMaterial(
         aoMap: transforms.occlusionMap,
         lightMap: transforms.lightMap,
       },
-      environmentMap,
-      environmentMode,
-      environmentCombine: combine,
-      environmentRotation,
-      reflectivity,
-      refractionRatio,
+      ...environment,
       alphaMap,
       alphaCutoff: alpha,
       alphaHash,
@@ -841,7 +850,7 @@ export function parseThreeMaterial(
     };
   }
   if (basic) {
-    if (num("reflectivity", 1) !== 1) fail("reflectivity");
+    if (!basicGraph && num("reflectivity", 1) !== 1) fail("reflectivity");
   } else {
     config.roughness = parameter("roughness", 1);
     config.metalness = parameter("metalness", 0);
@@ -983,12 +992,17 @@ export function parseThreeMaterial(
       alphaMap: get("alphaMap"),
       lightMap: get("lightMap"),
       lightMapIntensity: num("lightMapIntensity", 1),
+      aoMap: get("aoMap"),
+      aoMapIntensity: num("aoMapIntensity", 1),
+      specularMap: get("specularMap"),
+      ...readEnvironment(),
     };
-    if (vertexColors || alpha || alphaHash || state.alphaToCoverage)
-      fail("node material surface");
+    if (premultiplied && state.alphaToCoverage && alpha)
+      fail("premultiplied alpha with smooth coverage");
     if (fields.size) fail([...fields].join(", "));
     const indexed = "get" in nodes ? nodes : indexThreeShaderNodes(nodes);
-    const opaque = blend === 1 && !state.transparent;
+    const opaque = blend === 1 && !state.transparent && !state.alphaToCoverage;
+    const ignoreOpacity = opaque && !alpha && !alphaHash;
     const built = buildThreeNodeMaterial(
       inputs,
       indexed,
@@ -997,14 +1011,15 @@ export function parseThreeMaterial(
       nodeTexture,
       maps,
       premultiplied,
-      opaque,
+      { opaque, vertexColors, alpha, alphaHash, nodeBasic },
     );
     // Retain only the bindings the imported graph uses. Inactive inputs may
     // refer to external textures or nodes outside the supported grammar.
     const source: Record<string, unknown> = { ...doc };
     if (inputs.colorNode !== undefined) delete source.map;
-    if (inputs.opacityNode !== undefined || opaque) delete source.alphaMap;
-    if (opaque) {
+    if (inputs.opacityNode !== undefined || ignoreOpacity)
+      delete source.alphaMap;
+    if (ignoreOpacity) {
       const active = { ...inputs };
       delete active.opacityNode;
       source.inputNodes = active;

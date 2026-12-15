@@ -1952,7 +1952,10 @@ function compareDefaultRenderItems(a: RenderItem, b: RenderItem): number {
   return comparePass(a, b) || a.renderOrder - b.renderOrder;
 }
 
-function comparePass(a: RenderItem, b: RenderItem): number {
+/** Pass boundaries stay fixed when a view requests a custom order.
+ * @internal
+ */
+export function comparePass(a: RenderItem, b: RenderItem): number {
   // §67's mask draws first, ahead of every other key (R-23): the stencil
   // buffer must be complete before the first clipped fragment is tested, and
   // nothing else in §66's order can be allowed to interleave content between a

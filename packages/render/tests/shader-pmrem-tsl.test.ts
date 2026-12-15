@@ -11,7 +11,7 @@
 
 import { PMREMGenerator as ReferencePMREMGenerator } from "three/tsl";
 import * as Three from "three";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   PMREM_GGX_SAMPLES,
   PMREM_INTEGRATION_LEVELS,
@@ -24,6 +24,7 @@ import {
   pmremCubeDirection,
   pmremLodToRoughness,
   type PmremCube,
+  type PmremResult,
 } from "../src/index.js";
 import { decodeFloat16, float16Words } from "../src/float16.js";
 import { NullRenderer, type Renderer } from "../src/renderer.js";
@@ -381,45 +382,6 @@ describe("three/tsl PMREMGenerator capture and publishing", () => {
     for (const [channel, value] of rgba.entries()) texel[channel] = value;
   }
 
-  // A capture resolves up to r187's 256-texel floor and filters 33 million
-  // samples, so these rows get the plan's own headroom rather than the 5 s
-  // default.
-  it(
-    "captures, de-interleaves the atlas and publishes a cube texture",
-    { timeout: 120_000 },
-    async () => {
-      const renderer = captureRenderer(256, (face, texel) =>
-        solid(texel, FACE_COLOURS[face]),
-      );
-      await renderer.initialize();
-      const generator = new PmremGenerator(renderer);
-      const result = await generator.fromScene(new Scene(), 0);
-      expect(result.texture.dimension).toBe("cube");
-      expect(result.texture.width).toBe(256);
-      expect(result.texture.format).toBe("rgba16float");
-      expect(result.texture.colorSpace).toBe("linear");
-      // Level 0 is the capture itself, so face 4's solid teal must appear at its
-      // own index and not at any other face's — a de-interleave that transposes
-      // the 3×2 atlas rows would move it.
-      const words = new Uint16Array(
-        result.texture.data!.buffer,
-        result.texture.data!.byteOffset,
-        result.texture.data!.byteLength / 2,
-      );
-      for (let face = 0; face < 6; face++) {
-        const index = ((face * 256 + 200) * 256 + 130) * 4;
-        for (const [channel, value] of FACE_COLOURS[face].entries())
-          expect(
-            Math.abs(decodeFloat16(words[index + channel]) - value),
-            `face ${face} channel ${channel}`,
-          ).toBeLessThan(0.001);
-      }
-      expect(generator.size).toBe(256);
-      expect(generator.maxLod).toBe(5);
-      expect(result.maxLod).toBe(5);
-    },
-  );
-
   it("reports an incomplete readback rather than publishing a partial capture", async () => {
     const renderer = Object.assign(new NullRenderer(), {
       readPixels: (): Promise<ArrayBuffer> =>
@@ -568,58 +530,98 @@ describe("three/tsl PMREMGenerator capture and publishing", () => {
     return Array.from(words.slice(index, index + 4), decodeFloat16);
   }
 
-  it(
-    "reuses the generator across captures and leaves returned textures alive after dispose",
-    { timeout: 120_000 },
-    async () => {
-      const first = captureRenderer(256, (face, texel) =>
-        solid(texel, FACE_COLOURS[face]),
+  describe("successive captures with one PMREM generator", () => {
+    let generator: PmremGenerator;
+    let sharp: PmremResult;
+    let blurred: PmremResult;
+    let redOnly = false;
+
+    // Each 256-texel capture filters 33 million samples. Reuse the first
+    // result for both checks and keep each capture within its own timeout.
+    beforeAll(async () => {
+      const renderer = captureRenderer(256, (face, texel) =>
+        solid(texel, redOnly && face !== 0 ? [0, 0, 0, 1] : FACE_COLOURS[face]),
       );
-      await first.initialize();
-      const generator = new PmremGenerator(first);
-      const sharp = await generator.fromScene(new Scene(), 0);
+      await renderer.initialize();
+      generator = new PmremGenerator(renderer);
+      sharp = await generator.fromScene(new Scene(), 0);
+    }, 120_000);
 
-      // The same generator captures a red-on-black box with fromScene's own
-      // sigma argument, so the blur is tied to the call's second argument and
-      // not only to createPmremCube.
-      const second = captureRenderer(256, (face, texel) =>
-        solid(texel, face === 0 ? [1, 0, 0, 1] : [0, 0, 0, 1]),
+    afterAll(() => {
+      blurred?.texture.dispose();
+      sharp?.texture.dispose();
+      generator?.dispose();
+    });
+
+    it("captures, de-interleaves the atlas and publishes a cube texture", () => {
+      const result = sharp;
+      expect(result.texture.dimension).toBe("cube");
+      expect(result.texture.width).toBe(256);
+      expect(result.texture.format).toBe("rgba16float");
+      expect(result.texture.colorSpace).toBe("linear");
+      // Level 0 is the capture itself, so face 4's solid teal must appear at its
+      // own index and not at any other face's — a de-interleave that transposes
+      // the 3×2 atlas rows would move it.
+      const words = new Uint16Array(
+        result.texture.data!.buffer,
+        result.texture.data!.byteOffset,
+        result.texture.data!.byteLength / 2,
       );
-      await second.initialize();
-      const blurred = await generator.fromScene(new Scene(), 0.6);
-      expect(blurred.texture).not.toBe(sharp.texture);
-      expect(generator.size).toBe(256);
-      expect(generator.maxLod).toBe(5);
-
-      // The blur pulled the black neighbours into the red face's centre; a
-      // fromScene that dropped its sigma would publish the sharp 1.0 again.
-      const sharpCentre = resultTexel(sharp.texture, 0, 0, 128, 128)[0];
-      const blurredCentre = resultTexel(blurred.texture, 0, 0, 128, 128)[0];
-      expect(sharpCentre).toBeGreaterThan(0.99);
-      expect(blurredCentre).toBeLessThan(sharpCentre - 0.1);
-      expect(blurredCentre).toBeGreaterThan(0.2);
-
-      // The first capture is untouched by the second: every face still reads
-      // its own colour at its own index, so the two results share no buffer.
       for (let face = 0; face < 6; face++) {
-        const texel = resultTexel(sharp.texture, 0, face, 130, 200);
+        const index = ((face * 256 + 200) * 256 + 130) * 4;
         for (const [channel, value] of FACE_COLOURS[face].entries())
           expect(
-            Math.abs(texel[channel] - value),
+            Math.abs(decodeFloat16(words[index + channel]) - value),
             `face ${face} channel ${channel}`,
           ).toBeLessThan(0.001);
       }
+      expect(generator.size).toBe(256);
+      expect(generator.maxLod).toBe(5);
+      expect(result.maxLod).toBe(5);
+    });
 
-      // Disposing the generator leaves the returned textures to the caller —
-      // r187's dispose has the same contract ("The PMREMs it returned belong
-      // to the caller and are not disposed").
-      generator.dispose();
-      expect(generator.disposed).toBe(true);
-      expect(sharp.texture.disposed).toBe(false);
-      expect(sharp.texture.data!.byteLength).toBe(6 * 256 * 256 * 8);
-      expect(blurred.texture.radianceMips).toHaveLength(8);
-    },
-  );
+    it(
+      "reuses the generator across captures and leaves returned textures alive after dispose",
+      { timeout: 120_000 },
+      async () => {
+        // Change the source of the original renderer. The generator retains
+        // that renderer for the duration of its lifetime.
+        redOnly = true;
+        blurred = await generator.fromScene(new Scene(), 0.6);
+        expect(blurred.texture).not.toBe(sharp.texture);
+        expect(generator.size).toBe(256);
+        expect(generator.maxLod).toBe(5);
+
+        // The blur pulled the black neighbours into the red face's centre; a
+        // fromScene that dropped its sigma would publish the sharp 1.0 again.
+        const sharpCentre = resultTexel(sharp.texture, 0, 0, 128, 128)[0];
+        const blurredCentre = resultTexel(blurred.texture, 0, 0, 128, 128)[0];
+        expect(sharpCentre).toBeGreaterThan(0.99);
+        expect(blurredCentre).toBeLessThan(sharpCentre - 0.1);
+        expect(blurredCentre).toBeGreaterThan(0.2);
+
+        // The first capture is untouched by the second: every face still reads
+        // its own colour at its own index, so the two results share no buffer.
+        for (let face = 0; face < 6; face++) {
+          const texel = resultTexel(sharp.texture, 0, face, 130, 200);
+          for (const [channel, value] of FACE_COLOURS[face].entries())
+            expect(
+              Math.abs(texel[channel] - value),
+              `face ${face} channel ${channel}`,
+            ).toBeLessThan(0.001);
+        }
+
+        // Disposing the generator leaves the returned textures to the caller —
+        // r187's dispose has the same contract ("The PMREMs it returned belong
+        // to the caller and are not disposed").
+        generator.dispose();
+        expect(generator.disposed).toBe(true);
+        expect(sharp.texture.disposed).toBe(false);
+        expect(sharp.texture.data!.byteLength).toBe(6 * 256 * 256 * 8);
+        expect(blurred.texture.radianceMips).toHaveLength(8);
+      },
+    );
+  });
 
   it(
     "preserves within-face texel positions through the atlas de-interleave",

@@ -1,5 +1,6 @@
 import {
   graphSurfaceNormal,
+  graphWorldSurfaceNormal,
   type SurfaceNormalMaps,
 } from "./graph-surface-normal.js";
 import type { Matrix3 } from "@fourjs/math";
@@ -161,6 +162,79 @@ export function shaderPhongShininess(
   return value.max(0.0001);
 }
 
+/** Mixes the reflected or refracted environment into lit RGB, preserving the source alpha separately. */
+export function shaderBasicEnvironment(
+  g: NodeMaterialBuilder,
+  result: ShaderExpression,
+  options: Pick<
+    ClassicLightingOptions,
+    "side" | "environmentMode" | "environmentRotation" | "environmentCombine"
+  > & { environmentMap: MaterialTexture },
+  specularStrength?: ShaderExpression,
+  surface?: { normal: ShaderExpression; view: ShaderExpression },
+): ShaderExpression {
+  if (!surface) {
+    const local = g.attribute("position");
+    const position = g.output.positionOffset
+      ? g.interpolate(local.add(g.output.positionOffset))
+      : local;
+    const world = g.modelMatrix().multiply(g.vec4(position, 1)).swizzle("xyz");
+    const normal = graphWorldSurfaceNormal(
+      g,
+      position,
+      { side: options.side },
+      {},
+      {},
+    );
+    const { right, up, w2 } = graphCameraBasis(g);
+    const view = right
+      .cross(up)
+      .mix(
+        g.light("cameraPosition").subtract(world),
+        g.constant(1e-12).step(w2),
+      )
+      .normalize();
+    surface = { normal, view };
+  }
+  const { normal, view } = surface;
+  const incident = view.negate(),
+    ray =
+      options.environmentMode === "refraction"
+        ? incident.refract(normal, g.uniform("refractionRatio", "float"))
+        : incident.reflect(normal);
+  const direction = options.environmentRotation
+    ? g.constant(Array.from(options.environmentRotation.elements)).multiply(ray)
+    : ray;
+  const env =
+    options.environmentMap.dimension === "cube"
+      ? g.sampler("environmentMap", direction, "cube")
+      : g.sampler(
+          "environmentMap",
+          g.vec2(
+            direction
+              .swizzle("z")
+              .atan2(direction.swizzle("x"))
+              .multiply(0.5 / Math.PI)
+              .add(0.5),
+            g
+              .unary("asin", direction.swizzle("y").clamp(-1, 1))
+              .multiply(1 / Math.PI)
+              .add(0.5),
+          ),
+        );
+
+  const rgb = env.swizzle("xyz"),
+    strength = g
+      .uniform("reflectivity", "float")
+      .multiply(specularStrength ?? 1);
+  return options.environmentCombine === "add"
+    ? result.add(rgb.multiply(strength))
+    : result.mix(
+        options.environmentCombine === "mix" ? rgb : result.multiply(rgb),
+        strength,
+      );
+}
+
 /** Builds a Lambert or Blinn–Phong graph for ambient, directional, point and spot lights. */
 export function createClassicLightingMaterial(
   options: ClassicLightingOptions,
@@ -220,6 +294,7 @@ function buildLighting(
       cutoff: classic.alphaCutoff,
       hash: classic.alphaHash,
       smooth: classic.alphaToCoverage,
+      ...(inputs && { discardEqual: true }),
       opaque,
     };
   const alphaMap =
@@ -532,46 +607,14 @@ function buildLighting(
         ? emission.multiply(sample("emissiveMap").swizzle("xyz"))
         : emission,
     );
-    if (classic.environmentMap) {
-      const incident = view.negate(),
-        ray =
-          classic.environmentMode === "refraction"
-            ? incident.refract(normal, g.uniform("refractionRatio", "float"))
-            : incident.reflect(normal);
-      const direction = classic.environmentRotation
-        ? g
-            .constant(Array.from(classic.environmentRotation.elements))
-            .multiply(ray)
-        : ray;
-      const env =
-        classic.environmentMap.dimension === "cube"
-          ? g.sampler("environmentMap", direction, "cube")
-          : g.sampler(
-              "environmentMap",
-              g.vec2(
-                direction
-                  .swizzle("z")
-                  .atan2(direction.swizzle("x"))
-                  .multiply(0.5 / Math.PI)
-                  .add(0.5),
-                g
-                  .unary("asin", direction.swizzle("y").clamp(-1, 1))
-                  .multiply(1 / Math.PI)
-                  .add(0.5),
-              ),
-            );
-      const rgb = env.swizzle("xyz"),
-        strength = g
-          .uniform("reflectivity", "float")
-          .multiply(specularStrength ?? one);
-      if (classic.environmentCombine === "add")
-        result = result.add(rgb.multiply(strength));
-      else
-        result = result.mix(
-          classic.environmentCombine === "mix" ? rgb : result.multiply(rgb),
-          strength,
-        );
-    }
+    if (classic.environmentMap)
+      result = shaderBasicEnvironment(
+        g,
+        result,
+        { ...classic, environmentMap: classic.environmentMap },
+        specularStrength,
+        { normal, view },
+      );
   }
   let alpha = inputs?.color?.swizzle("w") ?? texel?.swizzle("w") ?? one;
   if (inputs?.opacity) alpha = alpha.multiply(inputs.opacity);

@@ -10,7 +10,14 @@ import type {
   NodeMaterial,
   ShaderGraphBuilder,
 } from "@fourjs/materials";
-import { Frustum, Matrix4, type ColorRGBA } from "@fourjs/math";
+import {
+  Box3,
+  Frustum,
+  Matrix4,
+  Sphere,
+  Vector3,
+  type ColorRGBA,
+} from "@fourjs/math";
 import type { Camera, Viewport } from "@fourjs/scene";
 import type { RenderItem } from "./render-list.js";
 import { Renderable, type RenderableOptions } from "./renderable.js";
@@ -45,6 +52,14 @@ export function shaderBatchInputs(builder: ShaderGraphBuilder) {
     tangent: builder.customAttribute(tangentAttribute, "vec3"),
   };
 }
+
+interface SortEntry {
+  readonly index: number;
+  readonly z: number;
+  readonly start: number;
+  readonly count: number;
+}
+type SortCallback = (entries: SortEntry[], camera: Camera) => void;
 
 interface Instance {
   id: number;
@@ -132,6 +147,11 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
   #poseRevision = 0;
   #packedRevision = 0;
   #sortMode: BatchSortMode = "automatic";
+  #customSort: SortCallback | null = null;
+  readonly #shapeBounds = new WeakMap<
+    BufferGeometry,
+    { version: number; box: Box3; sphere: Sphere }
+  >();
   #disposed = false;
   readonly #modelView = new Matrix4();
   readonly #clip = new Matrix4();
@@ -174,9 +194,24 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
       throw new RangeError("Invalid batch sort mode.");
     this.#sortMode = value;
   }
+  /** Reorders visible instance ranges for each camera. Depth is positive
+   * in front of the eye. The callback must retain each entry exactly once. */
+  setCustomSort(callback: SortCallback | null): this {
+    this.#customSort = callback;
+    this.#rangeRevision++;
+    return this;
+  }
+
   /** Copies a rigid shape and returns its persistent geometry ID. */
   addGeometry(source: BufferGeometry, id = this.#nextGeometry): number {
     validateId(id, this.#nextGeometry);
+    const snapshot = this.#snapshot(source);
+    this.#nextGeometry = id + 1;
+    this.#shapes.set(id, snapshot);
+    return id;
+  }
+
+  #snapshot(source: BufferGeometry): BufferGeometry {
     if (this.#disposed) throw new Error("Batch is disposed.");
     if (
       source.disposed ||
@@ -197,10 +232,83 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
       throw new RangeError(
         "Batch geometry topology and vertex attributes must match.",
       );
-    const snapshot = source.clone();
-    this.#nextGeometry = id + 1;
+    return source.clone();
+  }
+
+  /** Replaces this shape for all its instances, retaining their transforms,
+   * tints and visibility. As with setGeometryIdAt, ranges reset to full. */
+  setGeometryAt(id: number, source: BufferGeometry): number {
+    const previous = requireHandle(this.#shapes, id, "geometry");
+    const snapshot = this.#snapshot(source);
+    const staged = new Map<Instance, BufferGeometry>();
+    try {
+      for (const i of this.#instances.values())
+        if (i.geometryId === id)
+          staged.set(i, transformGeometry(snapshot, i.matrix));
+    } catch (error) {
+      snapshot.dispose();
+      for (const baked of staged.values()) baked.dispose();
+      throw error;
+    }
     this.#shapes.set(id, snapshot);
+    for (const [i, baked] of staged) {
+      i.baked.dispose();
+      i.baked = baked;
+      i.start = 0;
+      i.count = baked.drawCount;
+    }
+    previous.dispose();
+    this.#layoutDirty = true;
     return id;
+  }
+
+  #bounds(id: number) {
+    const g = requireHandle(this.#shapes, id, "geometry");
+    const cached = this.#shapeBounds.get(g);
+    if (cached && cached.version === g.version) return cached;
+    const box = new Box3().makeEmpty(),
+      sphere = new Sphere(),
+      point = new Vector3();
+    const vertex = (i: number) =>
+      point.fromArray(g.positions, 3 * (g.indices?.[i] ?? i));
+    for (let i = 0; i < g.drawCount; i++) box.expandByPoint(vertex(i));
+    box.getCenter(sphere.center);
+    let radiusSq = 0;
+    for (let i = 0; i < g.drawCount; i++)
+      radiusSq = Math.max(radiusSq, sphere.center.distanceToSquared(vertex(i)));
+    sphere.radius = Math.sqrt(radiusSq);
+    const bounds = { version: g.version, box, sphere };
+    this.#shapeBounds.set(g, bounds);
+    return bounds;
+  }
+
+  /** Copies the local box of the vertices referenced by a registered shape. */
+  getBoundingBoxAt(id: number, target: Box3): Box3 {
+    return target.copy(this.#bounds(id).box);
+  }
+  /** Copies the local bounding sphere centered on the shape's local box. */
+  getBoundingSphereAt(id: number, target: Sphere): Sphere {
+    return target.copy(this.#bounds(id).sphere);
+  }
+  /** Encloses every live instance in batch space, including hidden ones. */
+  computeBoundingBox(target = new Box3()): Box3 {
+    const box = new Box3();
+    target.makeEmpty();
+    for (const i of this.#instances.values())
+      target.union(
+        this.getBoundingBoxAt(i.geometryId, box).applyMatrix4(i.matrix),
+      );
+    return target;
+  }
+  /** Merges live instance spheres, including hidden instances, in batch space. */
+  computeBoundingSphere(target = new Sphere()): Sphere {
+    const sphere = new Sphere();
+    target.makeEmpty();
+    for (const i of this.#instances.values())
+      target.union(
+        this.getBoundingSphereAt(i.geometryId, sphere).applyMatrix4(i.matrix),
+      );
+    return target;
   }
   /** Releases a registered shape after its last instance has been removed. */
   deleteGeometry(id: number): void {
@@ -557,6 +665,7 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
       z = e[10] * direction;
     if (
       !this.perObjectFrustumCulled &&
+      !this.#customSort &&
       record &&
       record.pose === this.#poseRevision &&
       record.revision === this.#rangeRevision &&
@@ -580,7 +689,41 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
       const center = i.baked.computeBounds().center;
       i.depth = -(center.x * x + center.y * y + center.z * z);
     }
-    if (this.sortMode !== "none")
+    if (this.sortMode !== "none" && this.#customSort) {
+      // A user sort may depend on camera translation or application state.
+      // Never reorder the canonical instance table or reuse a previous order.
+      const localFromView = this.#modelView.clone();
+      const invertible = localFromView.determinant() !== 0;
+      if (invertible) localFromView.invert();
+      const eye = new Vector3().setFromMatrixPosition(localFromView);
+      const forward = new Vector3(0, 0, -1).transformDirection(localFromView);
+      const center = new Vector3();
+      const items = entries.map((i) => ({
+        index: i.id,
+        start: i.start,
+        count: i.count,
+        z: invertible
+          ? center
+              .copy(this.#bounds(i.geometryId).sphere.center)
+              .applyMatrix4(i.matrix)
+              .sub(eye)
+              .dot(forward)
+          : i.depth * direction - e[14],
+      }));
+      const remaining = new Map(
+        items.map((entry, index) => [entry, entries[index]]),
+      );
+      this.#customSort(items, camera);
+      if (items.length !== entries.length)
+        throw new RangeError("Batch sort removed or inserted entries.");
+      for (const [k, item] of items.entries()) {
+        const instance = remaining.get(item);
+        if (!instance)
+          throw new RangeError("Batch sort must keep every entry once.");
+        entries[k] = instance;
+        remaining.delete(item);
+      }
+    } else if (this.sortMode !== "none")
       entries.sort((a, b) => a.depth - b.depth || a.id - b.id);
     if (!record) {
       const geometry = new BufferGeometry({
@@ -645,6 +788,7 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
     for (const i of this.#instances.values()) i.baked.dispose();
     for (const v of this.#views.values()) v.geometry.dispose();
     this.#shapes.clear();
+    this.#customSort = null;
     this.#instances.clear();
     this.#views.clear();
     super.geometry.dispose();

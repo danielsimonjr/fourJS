@@ -1,12 +1,19 @@
 import { expect, it, vi } from "vitest";
-import { WebGLBackend, WebGLCapabilities } from "three/webgpu";
+import {
+  WebGLBackend,
+  WebGLCapabilities,
+  GLSLNodeBuilder,
+  VideoTexture as RefVideo,
+  NoColorSpace,
+} from "three/webgpu";
 import {
   WebGLUtils,
   RGBA_BPTC_Format,
   SRGBColorSpace,
   LinearSRGBColorSpace,
 } from "three";
-import { Texture } from "@fourjs/render";
+import { GL } from "../src/gl-program.js";
+import { Texture, VideoTexture } from "@fourjs/render";
 import { createRecordingGl } from "../../../tests/integration/helpers/recording-gl.js";
 import {
   TextureCache,
@@ -78,4 +85,50 @@ it("matches r187 WebGLUtils BC7 enum conversion on both upload paths", () => {
     texture.dispose();
   }
   cache.dispose();
+});
+
+it("matches r187 video orientation and sRGB conversion with native bottom-first uploads", () => {
+  const video = { readyState: 2, videoWidth: 1, videoHeight: 2 };
+  const surface = {
+    width: 1,
+    height: 2,
+    getContext: () => ({
+      drawImage() {},
+      clearRect() {},
+      getImageData: () => ({
+        data: new Uint8Array([1, 2, 3, 255, 4, 5, 6, 255]),
+      }),
+    }),
+  };
+  const recorder = createRecordingGl();
+  const cache = new TextureCache(recorder.gl);
+  const builder = new GLSLNodeBuilder(null, {});
+  const ref = new RefVideo(video);
+  try {
+    for (const [space, refSpace] of [
+      ["srgb", SRGBColorSpace],
+      ["linear", NoColorSpace],
+    ]) {
+      const native = new VideoTexture(video, { surface, colorSpace: space });
+      try {
+        ref.colorSpace = refSpace;
+        expect(native.update()).toBe(true);
+        cache.acquire(native);
+        const upload = recorder.callsOf("texImage2D").at(-1).args;
+        // Native canvas readback normalizes the rows before the GL upload.
+        expect(builder.isFlipY()).toBe(true);
+        expect(ref.flipY).toBe(true);
+        expect(Array.from(upload.at(-1))).toEqual([4, 5, 6, 255, 1, 2, 3, 255]);
+        // r187 converts in its shader. The native internal format does this on fetch.
+        expect(upload[2] === GL.SRGB8_ALPHA8).toBe(
+          builder.needsToWorkingColorSpace(ref),
+        );
+      } finally {
+        native.dispose();
+      }
+    }
+  } finally {
+    cache.dispose();
+    ref.dispose();
+  }
 });

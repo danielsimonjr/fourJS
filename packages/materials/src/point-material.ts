@@ -1,3 +1,4 @@
+import { rotateShaderPosition } from "./shader-uv.js";
 import { NodeMaterial, type NodeMaterialOptions } from "./node-material.js";
 import type {
   ShaderExpression,
@@ -77,11 +78,15 @@ export function shaderPointSpriteClipPosition(
   center: ShaderOperand,
   pixelSize: ShaderOperand,
   viewportSize: ShaderOperand,
+  rotation?: ShaderOperand,
 ): ShaderExpression {
   const clip = builder.modelViewProjection().multiply(builder.vec4(center, 1));
-  const offset = builder
-    .attribute("position")
-    .swizzle("xy")
+  const corner = builder.attribute("position").swizzle("xy");
+  const offset = (
+    rotation === undefined
+      ? corner
+      : rotateShaderPosition(builder, corner, rotation)
+  )
     .multiply(pixelSize)
     .multiply(2)
     .divide(viewportSize)
@@ -101,6 +106,8 @@ export interface ShaderPointNodeOverrides {
   positionNode?: ShaderOperand;
   /** Point-size multiplier — r187's `scaleNode` field. */
   scaleNode?: ShaderOperand;
+  /** Rotate the unit corner before multiplying by the rectangular pixel size. */
+  rotationNode?: ShaderOperand;
 }
 
 /**
@@ -126,5 +133,11 @@ export function shaderPointSpriteNodeClipPosition(
       : builder
           .expression(pixelSize)
           .multiply(builder.expression(overrides.scaleNode));
-  return shaderPointSpriteClipPosition(builder, position, size, viewportSize);
+  return shaderPointSpriteClipPosition(
+    builder,
+    position,
+    size,
+    viewportSize,
+    overrides.rotationNode,
+  );
 }

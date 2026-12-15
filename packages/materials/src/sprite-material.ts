@@ -270,17 +270,23 @@ export interface ShaderSpriteNodeOverrides {
   rotationNode?: ShaderOperand;
   /** Fallback when `rotationNode` is unset — r187's `materialRotation`. */
   materialRotation?: ShaderOperand;
+  /** Normalized sprite anchor. The center of the unit quad is [0.5, 0.5]. */
+  center?: ShaderOperand;
+  /** Disable perspective shrinkage by scaling the offset by the center's clip W. */
+  sizeAttenuation?: boolean;
+  /** Project the camera-facing corner directly when the view rotates. */
+  projectionMatrix?: ShaderExpression;
 }
 
 /**
- * Builds r187 `SpriteNodeMaterial`'s vertex position for an axis-aligned
- * orthographic view with the per-node overrides applied. r187's
+ * Builds r187 `SpriteNodeMaterial`'s vertex position for a camera-facing
+ * quad with the per-node overrides applied. r187's
  * `setupPositionView` multiplies `modelViewMatrix` by `vec3(positionNode ||
  * 0)` for the center, scales the geometry corner by `modelWorldMatrix`
  * column lengths and `vec2(scaleNode)`, rotates with `rotationNode ||
  * materialRotation`, and adds the corner in view space before projection.
- * Perspective size attenuation (`sizeAttenuation === false` on a perspective
- * camera) is out of scope for this orthographic fixture family.
+ * Supply the camera projection for rotated views. Axis-aligned views may
+ * use the built-in view-projection matrix since the offset has w = 0.
  */
 export function shaderSpriteNodeClipPosition(
   builder: ShaderGraphBuilder,
@@ -298,7 +304,12 @@ export function shaderSpriteNodeClipPosition(
   if (overrides.scaleNode !== undefined) {
     scale = scale.multiply(builder.expression(overrides.scaleNode));
   }
-  let aligned = builder.attribute("position").swizzle("xy").multiply(scale);
+  let corner = builder.attribute("position").swizzle("xy");
+  if (overrides.center !== undefined)
+    corner = corner.subtract(
+      builder.expression(overrides.center).subtract(0.5),
+    );
+  let aligned = corner.multiply(scale);
   const rotation =
     overrides.rotationNode !== undefined
       ? builder.expression(overrides.rotationNode)
@@ -309,8 +320,10 @@ export function shaderSpriteNodeClipPosition(
   const centerClip = builder
     .modelViewProjection()
     .multiply(builder.vec4(position, 1));
-  const cornerClip = builder
-    .viewProjection()
-    .multiply(builder.vec4(aligned, 0, 0));
+  if (overrides.sizeAttenuation === false)
+    aligned = aligned.multiply(centerClip.swizzle("w"));
+  const cornerClip = (
+    overrides.projectionMatrix ?? builder.viewProjection()
+  ).multiply(builder.vec4(aligned, 0, 0));
   return centerClip.add(cornerClip);
 }

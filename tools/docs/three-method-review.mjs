@@ -28,7 +28,25 @@ export function methodIdentityErrors(ownMethods, baseline = initial) {
 const swizzleFixture = "packages/materials/tests/r187-swizzle-methods.test.mjs";
 
 /** Partition the original 4,508 methods. No inference about equivalence from names. */
-export function reviewMethods(inventory, candidates = []) {
+export function reviewMethods(inventory, candidates = [], evidence = {}) {
+  const recorded = new Map();
+  const files = new Set(candidates);
+  for (const type of ["dynamic", "indirect"]) {
+    for (const [file, owners] of Object.entries(evidence[type] ?? {})) {
+      if (!files.has(file))
+        throw new Error("Missing r187 comparison fixture: " + file);
+      for (const [owner, names] of Object.entries(owners)) {
+        for (const name of names.split(" ")) {
+          const key = owner + name;
+          if (!Object.hasOwn(inventory.ownMethods, key))
+            throw new Error("Unknown r187 method: " + key);
+          if (recorded.has(key))
+            throw new Error("Repeated r187 evidence: " + key);
+          recorded.set(key, { type, file });
+        }
+      }
+    }
+  }
   const original = new Set(initial.recognized);
   const compareSwizzles = candidates.includes(swizzleFixture);
   const rows = [];
@@ -39,6 +57,7 @@ export function reviewMethods(inventory, candidates = []) {
       initial: 0,
       direct: 0,
       dynamic: 0,
+      indirect: 0,
       remaining: 0,
     });
     for (const key of owner.ownMethods) {
@@ -46,17 +65,27 @@ export function reviewMethods(inventory, candidates = []) {
       const { sites } = inventory.ownMethods[key];
       // This test enumerates the original methods on Node.prototype. A direct
       // site wins if the same method is ever exercised both ways.
+      const observation = recorded.get(key);
       const fixture =
         compareSwizzles &&
         /^three\/webgpu:Node#(?:flip|set)(?:[XYZW]{1,4}|[RGBA]{1,4}|[STPQ]{1,4})$/.test(
           key,
         )
           ? swizzleFixture
-          : undefined;
-      const state = sites.length ? "direct" : fixture ? "dynamic" : "remaining";
+          : observation?.file;
+      const state = sites.length
+        ? "direct"
+        : (observation?.type ?? (fixture ? "dynamic" : "remaining"));
       counts.initial++;
       counts[state]++;
-      rows.push({ key, source: owner.sourceFile, state, sites, fixture });
+      rows.push({
+        key,
+        source: owner.sourceFile,
+        state,
+        sites,
+        fixture,
+        reason: state === "remaining" ? evidence.remaining?.[key] : undefined,
+      });
     }
   }
   return {
@@ -65,4 +94,23 @@ export function reviewMethods(inventory, candidates = []) {
     families,
     rows,
   };
+}
+
+/** Require an explanation for each outstanding method and retire stale explanations. */
+export function methodReasonErrors(review, reasons = {}) {
+  const missing = new Set(
+    review.rows
+      .filter((row) => row.state === "remaining")
+      .map((row) => row.key),
+  );
+  const errors = [];
+  for (const key of missing) {
+    if (typeof reasons[key] !== "string" || !reasons[key].trim())
+      errors.push("Missing r187 method disposition: " + key);
+  }
+  for (const key of Object.keys(reasons)) {
+    if (!missing.has(key))
+      errors.push("Obsolete r187 method disposition: " + key);
+  }
+  return errors;
 }

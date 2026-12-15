@@ -31,9 +31,8 @@ export const SHADER_REFLECTOR_FLIP = "shaderReflectorFlip";
 /**
  * r187
  * {@link https://github.com/mrdoob/three.js/blob/r187/src/nodes/utils/ReflectorNode.js | ReflectorNode}
- * constructor parameters, option by option. `depth`, `generateMipmaps` and
- * `defaultTexture` have no counterpart in this helper: the capture is a plain
- * half-float colour target and the comparison reads its colour only.
+ * constructor parameters, option by option. The capture uses a half-float
+ * colour target. Custom default textures and mip generation are unsupported.
  */
 export interface ShaderReflectorOptions {
   /**
@@ -60,6 +59,12 @@ export interface ShaderReflectorOptions {
    * another reflector's capture is already in progress. Default `true`.
    */
   readonly bounces?: boolean;
+  /**
+   * Request a sampleable depth attachment for passes reading the reflected
+   * scene's depth. Requires a single-sample capture. By default the target
+   * still performs depth testing with a renderbuffer.
+   */
+  readonly depth?: boolean;
   /**
    * Raster samples per pixel of the capture target; a positive power of two.
    * Default `1`.
@@ -174,6 +179,7 @@ export class ShaderReflector {
       width: 1,
       height: 1,
       depth: true,
+      depthTexture: options.depth ?? false,
       format: "rgba16float",
       samples,
     });

@@ -230,6 +230,10 @@ test("the umbrella's subpath exports survive the rewrite intact (§91 tree-shaki
     "./render-webgl",
     "./application",
     "./text/harfbuzz",
+    "./compat/three",
+    "./compat/webgpu",
+    "./compat/tsl",
+    "./compat/aliases",
     "./text/node",
   ]) {
     assert.ok(keys.includes(subpath), `umbrella export "${subpath}" was lost`);
@@ -243,12 +247,21 @@ test("the umbrella's subpath exports survive the rewrite intact (§91 tree-shaki
     );
   }
 
-  // Every subpath other than "." and "./application" names a package the
+  // Outside the umbrella entry points, every subpath names a package the
   // umbrella depends on, so a renamed dependency map and an unrenamed export
   // map cannot drift apart unnoticed.
   const deps = new Set(Object.keys(rewritten.dependencies));
   for (const subpath of keys) {
     if (subpath === "." || subpath === "./application") continue;
+    if (subpath.startsWith("./compat/")) {
+      const name = subpath.slice(2).replace(/\.js$/, "");
+      assert.deepEqual(rewritten.exports[subpath], {
+        types: "./dist/" + name + ".d.ts",
+        import: "./dist/" + name + ".js",
+      });
+      assert.ok(existsSync(join(root, "packages/fourjs/src", name + ".ts")));
+      continue;
+    }
     assert.ok(
       deps.has(PUBLISH_PREFIX + subpath.slice(2).split("/")[0]),
       `umbrella subpath "${subpath}" has no matching published dependency`,

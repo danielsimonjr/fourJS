@@ -1,4 +1,11 @@
-import { UnlitMaterial } from "@fourjs/materials";
+import { resourceTables, libraries } from "./json-resources.js";
+import {
+  isRenderTargetTexture,
+  type RenderTargetTexture,
+} from "@fourjs/render";
+import type { Texture } from "./texture.js";
+import { materialResourceUuid } from "./material-id.js";
+import { UnlitMaterial, type StandardMaterial } from "@fourjs/materials";
 import {
   packRgbHex,
   parseColorRGB,
@@ -51,8 +58,13 @@ export class Color {
     this.setRGB(this.r, this.g, b);
   }
 
-  set(value: ColorRepresentation): this {
-    if (typeof value === "number") return this.setHex(value);
+  set(value: ColorRepresentation): this;
+  set(r: number, g: number, b: number): this;
+  set(value: ColorRepresentation, g?: number, b?: number): this {
+    if (typeof value === "number")
+      return g !== undefined && b !== undefined
+        ? this.setRGB(value, g, b)
+        : this.setHex(value);
     if (typeof value === "string") {
       const rgb = parseColorRGB(value);
       return this.setRGB(...srgbToLinearRGB(rgb, rgb));
@@ -102,12 +114,15 @@ export class Color {
 
 // A mesh can retain the native material for its entire lifetime. Forward even
 // channel assignments immediately so cached uniforms cannot lag behind edits.
-class MaterialColor extends Color {
-  constructor(private readonly material: UnlitMaterial) {
+/** Forwards changes, including individual channel assignments, to the material. */
+export class MaterialColor extends Color {
+  constructor(
+    private readonly update: (r: number, g: number, b: number) => void,
+  ) {
     super();
   }
   override setRGB(r: number, g: number, b: number): this {
-    this.material.setColor(r, g, b);
+    this.update(r, g, b);
     return super.setRGB(r, g, b);
   }
 }
@@ -115,6 +130,7 @@ class MaterialColor extends Color {
 /** Constructor and update options for the native unlit material adapter. */
 export interface MeshBasicMaterialParameters {
   color?: ColorRepresentation;
+  map?: Texture | RenderTargetTexture | null;
   opacity?: number;
   transparent?: boolean;
   depthTest?: boolean;
@@ -125,28 +141,41 @@ export interface MeshBasicMaterialParameters {
   visible?: boolean;
   wireframe?: boolean;
   name?: string;
+  userData?: Record<string, unknown>;
 }
 
-/** Compatibility view over a single native unlit material. */
-export class MeshBasicMaterial {
+/** Shared render state of the built-in compatibility mesh materials. */
+export abstract class MeshMaterialView<
+  M extends UnlitMaterial | StandardMaterial,
+> {
   readonly isMaterial = true;
-  readonly isMeshBasicMaterial = true;
-  readonly type = "MeshBasicMaterial";
-  readonly #material = new UnlitMaterial({ blendMode: "source-over" });
-  readonly #color = new MaterialColor(this.#material);
+  abstract readonly type: string;
+  uuid = materialResourceUuid();
+  userData: Record<string, unknown> = {};
+  readonly #material: M;
+  #map: Texture | RenderTargetTexture | null = null;
+  readonly #color: MaterialColor;
   /** The compatibility mesh supplies wireframe geometry for this mode. */
   wireframe = false;
   name = "";
-  constructor(options: MeshBasicMaterialParameters = {}) {
-    try {
-      this.setValues(options);
-    } catch (error) {
-      this.#material.dispose();
-      throw error;
-    }
+  protected constructor(material: M) {
+    this.#material = material;
+    this.#color = new MaterialColor((r, g, b) => {
+      if ("setBaseColor" in material) material.setBaseColor(r, g, b);
+      else material.setColor(r, g, b);
+    });
   }
-  get native(): UnlitMaterial {
+  get native(): M {
     return this.#material;
+  }
+  get map(): Texture | RenderTargetTexture | null {
+    return this.#map;
+  }
+  set map(value: Texture | RenderTargetTexture | null) {
+    this.#material.map = isRenderTargetTexture(value)
+      ? value
+      : (value?.native ?? null);
+    this.#map = value;
   }
   get color(): Color {
     return this.#color;
@@ -209,10 +238,13 @@ export class MeshBasicMaterial {
     this.#material.side = sides[value];
   }
   setValues(options: MeshBasicMaterialParameters): void {
+    if (options.map !== undefined) this.map = options.map;
     if (options.color !== undefined) this.#color.set(options.color);
     if (options.opacity !== undefined) this.opacity = options.opacity;
     if (options.side !== undefined) this.side = options.side;
     if (options.name !== undefined) this.name = options.name;
+    if (options.userData !== undefined)
+      this.userData = structuredClone(options.userData);
     for (const field of [
       "transparent",
       "depthTest",
@@ -225,14 +257,104 @@ export class MeshBasicMaterial {
       if (options[field] !== undefined) this[field] = options[field];
     }
   }
+  toJSON(meta?: unknown): Record<string, unknown> {
+    const tables = resourceTables(meta);
+    if (isRenderTargetTexture(this.#map))
+      throw new TypeError(
+        "Render target pixels cannot be embedded in scene JSON.",
+      );
+    const map = this.#map?.toJSON(tables);
+    return {
+      ...(meta === undefined || typeof meta === "string"
+        ? libraries(tables)
+        : {}),
+      metadata: {
+        version: 4.7,
+        type: "Material",
+        generator: "Material.toJSON",
+      },
+      uuid: this.uuid,
+      type: this.type,
+      name: this.name,
+      color: this.color.getHex(),
+      ...(map && { map: map.uuid }),
+      // Emit r187's fixed state for options without a mutable facade setting.
+      blending: 1,
+      shadowSide: null,
+      blendSrc: 204,
+      blendDst: 205,
+      blendEquation: 100,
+      blendSrcAlpha: null,
+      blendDstAlpha: null,
+      blendEquationAlpha: null,
+      blendColor: 0,
+      blendAlpha: 0,
+      depthFunc: 3,
+      clipIntersection: false,
+      clipShadows: false,
+      stencilWriteMask: 255,
+      stencilFunc: 519,
+      stencilRef: 0,
+      stencilFuncMask: 255,
+      stencilFail: 7680,
+      stencilZFail: 7680,
+      stencilZPass: 7680,
+      stencilWrite: false,
+      polygonOffset: false,
+      polygonOffsetFactor: 0,
+      polygonOffsetUnits: 0,
+      dithering: false,
+      alphaTest: 0,
+      alphaHash: false,
+      alphaToCoverage: false,
+      premultipliedAlpha: false,
+      forceSinglePass: false,
+      allowOverride: true,
+      toneMapped: true,
+      envMapRotation: [0, 0, 0, "XYZ"],
+      wireframeLinewidth: 1,
+      wireframeLinecap: "round",
+      wireframeLinejoin: "round",
+      fog: true,
+      ...(this.type === "MeshBasicMaterial" && {
+        reflectivity: 1,
+        refractionRatio: 0.98,
+      }),
+      opacity: this.opacity,
+      side: this.side,
+      transparent: this.transparent,
+      depthWrite: this.depthWrite,
+      depthTest: this.depthTest,
+      colorWrite: this.colorWrite,
+      visible: this.visible,
+      vertexColors: this.vertexColors,
+      wireframe: this.wireframe,
+      ...(Object.keys(this.userData).length && { userData: this.userData }),
+    };
+  }
+  dispose(): void {
+    this.#material.dispose();
+  }
+}
+
+/** Compatibility view over a single native unlit material. */
+export class MeshBasicMaterial extends MeshMaterialView<UnlitMaterial> {
+  readonly isMeshBasicMaterial = true;
+  readonly type = "MeshBasicMaterial";
+  constructor(options: MeshBasicMaterialParameters = {}) {
+    super(new UnlitMaterial({ blendMode: "source-over" }));
+    try {
+      super.setValues(options);
+    } catch (error) {
+      this.dispose();
+      throw error;
+    }
+  }
   copy(source: MeshBasicMaterial): this {
     this.setValues(source);
     return this;
   }
   clone(): MeshBasicMaterial {
     return new MeshBasicMaterial(this);
-  }
-  dispose(): void {
-    this.#material.dispose();
   }
 }

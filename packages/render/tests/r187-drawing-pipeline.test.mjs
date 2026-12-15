@@ -101,54 +101,55 @@ it("matches StandardDrawingPipeline orthographic culling across both horizontal 
   }
 });
 
-it.each([T.DirectRenderPipeline, T.RenderPipeline, T.PostProcessing])(
-  "matches successful pipeline callback order for %s",
-  (Pipeline) => {
-    const actual = [],
-      expected = [];
-    const graph = new RenderGraph(),
-      native = new NullRenderer();
-    graph.events.on("beforeRenderPipeline", () => actual.push("before"));
-    graph.events.on("afterRenderPipeline", () => actual.push("after"));
-    graph.addPass("draw", {
-      kind: "custom",
-      execute: () => actual.push("draw"),
-    });
-    const renderer = new T.WebGPURenderer({ canvas: { width: 1, height: 1 } });
-    renderer.render = () => expected.push("draw");
-    const pipeline = new Pipeline(renderer);
-    const scene = new T.Scene(),
-      camera = new T.OrthographicCamera();
-    try {
-      // First draw creates the context where r187 registers compiled TSL callbacks.
+it.each([
+  ["DirectRenderPipeline", (renderer) => new T.DirectRenderPipeline(renderer)],
+  ["RenderPipeline", (renderer) => new T.RenderPipeline(renderer)],
+  ["PostProcessing", (renderer) => new T.PostProcessing(renderer)],
+])("matches successful pipeline callback order for %s", (_name, create) => {
+  const actual = [],
+    expected = [];
+  const graph = new RenderGraph(),
+    native = new NullRenderer();
+  graph.events.on("beforeRenderPipeline", () => actual.push("before"));
+  graph.events.on("afterRenderPipeline", () => actual.push("after"));
+  graph.addPass("draw", {
+    kind: "custom",
+    execute: () => actual.push("draw"),
+  });
+  const renderer = new T.WebGPURenderer({ canvas: { width: 1, height: 1 } });
+  renderer.render = () => expected.push("draw");
+  const pipeline = create(renderer);
+  const scene = new T.Scene(),
+    camera = new T.OrthographicCamera();
+  try {
+    // First draw creates the context where r187 registers compiled TSL callbacks.
+    pipeline.render(scene, camera);
+    expected.length = 0;
+    pipeline._contextData.onBeforePipelineCallbacks.push(() =>
+      expected.push("before"),
+    );
+    pipeline._contextData.onAfterPipelineCallbacks.push(() =>
+      expected.push("after"),
+    );
+    for (let frame = 0; frame < 2; frame++) {
       pipeline.render(scene, camera);
-      expected.length = 0;
-      pipeline._contextData.onBeforePipelineCallbacks.push(() =>
-        expected.push("before"),
-      );
-      pipeline._contextData.onAfterPipelineCallbacks.push(() =>
-        expected.push("after"),
-      );
-      for (let frame = 0; frame < 2; frame++) {
-        pipeline.render(scene, camera);
-        graph.execute(native);
-      }
-      expect(actual).toEqual(expected);
-      expect(actual).toEqual([
-        "before",
-        "draw",
-        "after",
-        "before",
-        "draw",
-        "after",
-      ]);
-    } finally {
-      pipeline.dispose();
-      graph.dispose();
-      native.dispose();
+      graph.execute(native);
     }
-  },
-);
+    expect(actual).toEqual(expected);
+    expect(actual).toEqual([
+      "before",
+      "draw",
+      "after",
+      "before",
+      "draw",
+      "after",
+    ]);
+  } finally {
+    pipeline.dispose();
+    graph.dispose();
+    native.dispose();
+  }
+});
 
 it("matches r187 fractional roughness at every level of the captured cube", () => {
   for (const count of [0, 1, 4, 7, 9])

@@ -70,10 +70,42 @@ import {
 
 import { computeWorldBoundingSphere, type BoundingSphere } from "./bounds.js";
 import {
+  comparePass,
   compareRenderItems,
   viewLayerMask,
   type RenderItem,
 } from "./render-list.js";
+
+/** A stable in-pass comparator. Pooled items are valid only until the next list build. */
+export type RenderItemSort = (
+  a: Readonly<RenderItem>,
+  b: Readonly<RenderItem>,
+) => number;
+
+/**
+ * Per-view custom ordering for the WebGL and WebGPU color passes. Callbacks
+ * receive positive forward distances in viewDepth, including orthographic views.
+ * Ties retain normal draw order. Set a comparator to null to restore defaults.
+ * Masks, layer and group boundaries, and forced depth draws retain their places.
+ */
+export class RenderListSorting {
+  constructor(
+    public opaqueSort: RenderItemSort | null = null,
+    public transparentSort: RenderItemSort | null = null,
+  ) {}
+  /** Apply the selected comparators after culling and the default depth sort. */
+  apply(items: RenderItem[], view: Viewport): void {
+    if (items.length < 2 || (!this.opaqueSort && !this.transparentSort)) return;
+    if (view.camera.projectionMatrix.elements[15] !== 0)
+      measureDepth(items, view.camera.viewMatrix);
+    sortViewPasses(items, this);
+  }
+}
+
+/** Optional sorting policy for one viewport. */
+export interface RenderListViewport extends Viewport {
+  sorting?: RenderListSorting;
+}
 
 /**
  * Optional arguments of {@link buildViewRenderList}.
@@ -157,7 +189,7 @@ const scratchSphere: BoundingSphere = { center: new Vector3(), radius: 0 };
  */
 export function buildViewRenderList(
   source: readonly RenderItem[],
-  view: Viewport,
+  view: RenderListViewport,
   out: RenderItem[],
   options: ViewRenderListOptions = {},
 ): RenderItem[] {
@@ -199,7 +231,38 @@ export function buildViewRenderList(
       varied = false;
     }
   }
+  view.sorting?.apply(out, view);
   return out;
+}
+
+function sortViewPasses(items: RenderItem[], sorting: RenderListSorting): void {
+  const { opaqueSort, transparentSort } = sorting;
+  for (let start = 0; start < items.length;) {
+    const first = items[start];
+    const compare = first.transparent ? transparentSort : opaqueSort;
+    let end = start + 1;
+    if (
+      compare &&
+      !first.clip?.maskPass &&
+      !first.depthMode &&
+      first.material?.depthTest !== false
+    ) {
+      while (
+        end < items.length &&
+        items[end].material?.depthTest !== false &&
+        comparePass(first, items[end]) === 0
+      )
+        end++;
+      if (end - start > 1) {
+        if (start === 0 && end === items.length) items.sort(compare);
+        else {
+          const run = items.slice(start, end).sort(compare);
+          for (let i = start; i < end; i++) items[i] = run[i - start];
+        }
+      }
+    }
+    start = end;
+  }
 }
 
 /** Selects layers, LOD and view-dependent geometry without computing world bounds. */

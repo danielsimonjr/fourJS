@@ -95,3 +95,51 @@ export function overrideShaderInputs(
   }
   return values[result];
 }
+
+/** Apply ambient occlusion to opaque material inputs inside a typed lighting graph. */
+export function shaderBuiltinAOContext(ao: ShaderExpression) {
+  return {
+    getAO(
+      input: ShaderExpression | null,
+      transparent = false,
+    ): ShaderExpression | null {
+      if (transparent) return input;
+      return input === null ? ao : input.multiply(ao);
+    },
+  };
+}
+
+/**
+ * Modulate environment light by occlusion while adding unoccluded indirect
+ * diffuse light. r187 divides the added term by the same bounded AO that the
+ * lighting model subsequently multiplies into its entire indirect term.
+ */
+export function shaderBuiltinGIContext(
+  ao: ShaderExpression,
+  indirect: ShaderExpression,
+) {
+  const bounded = ao.max(0.001);
+  return {
+    ...shaderBuiltinAOContext(bounded),
+    getGI(
+      input: ShaderExpression | null,
+      transparent = false,
+    ): ShaderExpression | null {
+      if (transparent) return input;
+      const light = indirect.divide(bounded);
+      return input === null ? light : input.add(light);
+    },
+  };
+}
+
+/** Scale the selected light's shadow contribution, preserving other lights by identity. */
+export function shaderBuiltinShadowContext(
+  factor: ShaderExpression,
+  light: object,
+) {
+  return {
+    getShadow(input: ShaderExpression, source: object): ShaderExpression {
+      return source === light ? input.multiply(factor) : input;
+    },
+  };
+}

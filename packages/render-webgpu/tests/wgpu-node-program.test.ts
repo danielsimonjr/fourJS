@@ -13,6 +13,10 @@
  * emission golden in `tests/determinism/shader-graph-wgsl.test.ts`.
  */
 
+import {
+  atlasFootprints,
+  denseScreenSample,
+} from "../../../tests/integration/helpers/texture-offset-graphs.js";
 import { resetDevWarnings } from "@fourjs/core";
 import { Matrix4, type Vector3 } from "@fourjs/math";
 import {
@@ -1516,6 +1520,36 @@ describe("WgpuNodePipelineStore — §70 graph effects", () => {
       "texture_depth_2d",
     );
     expect(emitShaderGraphWgsl(graph).code).toContain("texture_2d<f32>");
+  });
+  it("packs pixel ratio independently of the screen UV transform and applies the density gate", () => {
+    const graph = denseScreenSample();
+    const shader = emitShaderGraphWgsl(graph);
+    expect(shader.usesScreenDPR).toBe(true);
+    expect(shader.code).toContain("node.params.w");
+    expect(shader.code).toContain("if (n2 <= 0.0) { discard; }");
+    const { gpu, store, source, view } = effectHarness();
+    const effect = {
+      kind: "graph",
+      graph,
+      uniforms: { rotate: [0, 1, -1, 0] },
+    } as const;
+    store.renderGraphEffect(
+      effect,
+      source,
+      null,
+      "rgba8unorm",
+      view,
+      0,
+      null,
+      undefined,
+      480,
+      640,
+      undefined,
+      2.5,
+    );
+    expect(Array.from(lastUpload(gpu)).slice(0, 8)).toEqual([
+      0, 640, 480, 2.5, 0, 1, -1, 0,
+    ]);
   });
   it("packs the viewport after all authored uniform lanes", () => {
     const graph: ShaderGraph = {
@@ -3138,4 +3172,93 @@ it("emits reachable procedural noise in displacement and screen passes", () => {
     "mxCell3(vec3f(n0,0.0), true)",
   );
   expect(emitShaderGraphWgsl(screen).code).not.toContain("mxPerlin(");
+});
+
+it("emits signed volume offsets in texel loads and filtered samples", () => {
+  const offset = [0, -1, 1] as const;
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "constant", type: "vec3", value: [0.5, 1, 0] },
+      { kind: "constant", type: "float", value: [0] },
+      {
+        kind: "texture",
+        name: "image",
+        uv: 0,
+        dimension: "3d",
+        load: true,
+        level: 1,
+        offset,
+      },
+      {
+        kind: "texture",
+        name: "image",
+        uv: 0,
+        dimension: "3d",
+        level: 1,
+        offset,
+      },
+      { kind: "binary", op: "add", left: 2, right: 3 },
+    ],
+    color: 4,
+  };
+  const code = emitShaderGraphWgsl(graph).code;
+  expect(code).toContain(
+    "textureLoad(t_image, vec3<i32>(n0) + vec3<i32>(0, -1, 1), i32(n1))",
+  );
+  expect(code).toContain(
+    "textureSampleLevel(t_image, s_image, n0, n1, vec3<i32>(0, -1, 1))",
+  );
+});
+
+it("retains a common texture binding across two signed footprints and an authored clip transform", () => {
+  const shader = emitShaderGraphWgsl(atlasFootprints());
+  expect(shader.textures).toEqual(["atlas"]);
+  expect(shader.code).toContain("node.model;");
+  expect(shader.code).toContain("node.viewProjection;");
+  expect(shader.code).toContain("@interpolate(perspective, centroid)");
+  expect(shader.code).toContain("input.position.z");
+  expect(shader.code).toContain(
+    "textureSample(t_atlas, s_atlas, n12, vec2<i32>(-8, 7))",
+  );
+  expect(shader.code).toContain(
+    "textureSample(t_atlas, s_atlas, n11, vec2<i32>(7, -8))",
+  );
+  expect(shader.code).toContain("select(n14, n13, n9 != 0.0)");
+});
+
+it("keeps a signed spatial offset separate from the layer for filtered and unfiltered array reads", () => {
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "constant", type: "vec3", value: [1, 2, 3] },
+      { kind: "constant", type: "float", value: [1] },
+      {
+        kind: "texture",
+        dimension: "array",
+        name: "layers",
+        uv: 0,
+        level: 1,
+        offset: [-1, 2],
+      },
+      {
+        kind: "texture",
+        dimension: "array",
+        name: "layers",
+        uv: 0,
+        level: 1,
+        load: true,
+        offset: [-1, 2],
+      },
+      { kind: "binary", op: "add", left: 2, right: 3 },
+    ],
+    color: 4,
+  };
+  const { code } = emitShaderGraphWgsl(graph);
+  expect(code).toContain(
+    "textureSampleLevel(t_layers, s_layers, n0.xy, i32(round(n0.z)), n1, vec2<i32>(-1, 2))",
+  );
+  expect(code).toContain(
+    "textureLoad(t_layers, vec2<i32>(n0.xy) + vec2<i32>(-1, 2), i32(n0.z), i32(n1))",
+  );
 });

@@ -147,7 +147,8 @@ export function shaderOperatorNode(
   b: ShaderOperand,
 ): ShaderExpression {
   const mapped = OPERATOR_OPS[op];
-  if (!mapped) throw new RangeError(`shaderOperatorNode: unknown op ${op}`);
+  if (!Object.hasOwn(OPERATOR_OPS, op))
+    throw new RangeError(`shaderOperatorNode: unknown op ${op}`);
   return builder.binary(mapped, builder.expression(a), b);
 }
 
@@ -185,6 +186,17 @@ const PACK_FLOAT_OPS = {
   unorm: "packUnorm2x16",
 } as const;
 
+function validatePacking(encoding: string, layout: string): void {
+  if (
+    !Object.hasOwn(PACK_FLOAT_OPS, encoding) ||
+    (layout !== "2x16" && layout !== "4x8") ||
+    (encoding === "float16" && layout === "4x8")
+  )
+    throw new RangeError(
+      `Unsupported floating-point packing: ${encoding} ${layout}.`,
+    );
+}
+
 /** Mirrors a `PackFloatNode` (`encoding`, `vectorNode`, optional `layout`). */
 export function shaderPackFloatNode(
   builder: ShaderGraphBuilder,
@@ -192,6 +204,7 @@ export function shaderPackFloatNode(
   vector: ShaderOperand,
   layout: "2x16" | "4x8" = "2x16",
 ): ShaderExpression {
+  validatePacking(encoding, layout);
   if (layout === "4x8") {
     const op = encoding === "snorm" ? "packSnorm4x8" : "packUnorm4x8";
     return builder.packed(op, vector);
@@ -212,6 +225,7 @@ export function shaderUnpackFloatNode(
   word: ShaderOperand,
   layout: "2x16" | "4x8" = "2x16",
 ): ShaderExpression {
+  validatePacking(encoding, layout);
   if (layout === "4x8") {
     const op = encoding === "snorm" ? "unpackSnorm4x8" : "unpackUnorm4x8";
     return builder.packed(op, word);
@@ -237,6 +251,8 @@ export function shaderPacked4x8IntegerNode(
   a: ShaderOperand,
   b?: ShaderOperand,
 ): ShaderExpression {
+  if (!Object.hasOwn(PACKED_4X8_OPS, method))
+    throw new RangeError(`Unknown packed integer operation ${method}.`);
   const op = PACKED_4X8_OPS[method];
   return b === undefined ? builder.packed(op, a) : builder.packed(op, a, b);
 }

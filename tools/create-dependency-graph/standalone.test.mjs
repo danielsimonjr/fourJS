@@ -42,7 +42,10 @@ test("the standalone Node bin includes its scanner and writes a graph outside th
     join(packageDir, "package.json"),
     JSON.stringify({
       name: "@sample/math",
-      exports: { ".": "./src/index.ts" },
+      exports: {
+        ".": "./src/index.ts",
+        "./addons/square.js": { import: "./dist/addons/square.js" },
+      },
     }),
   );
   writeFileSync(
@@ -52,6 +55,11 @@ test("the standalone Node bin includes its scanner and writes a graph outside th
   writeFileSync(
     join(source, "util.ts"),
     "export function double(n:number) {return n*2;}\nexport function uncalled() {return 42;} // uncalled() is an example in a comment\n",
+  );
+  mkdirSync(join(source, "addons"));
+  writeFileSync(
+    join(source, "addons", "square.ts"),
+    "export function square(n:number) {return n*n;}\n",
   );
   const docs = join(root, "docs", "Architecture");
   execFileSync(process.execPath, ["-e", "require('./graph.cjs')"], {
@@ -66,6 +74,11 @@ test("the standalone Node bin includes its scanner and writes a graph outside th
     graph.modules["packages/sample"]["packages/sample/src/index.ts"]
       .internalDependencies,
     [{ file: "./util.js", imports: ["double"] }],
+  );
+  assert.ok(
+    graph.modules["packages/sample/addons"][
+      "packages/sample/src/addons/square.ts"
+    ],
   );
   const report = readFileSync(join(docs, "unused-analysis.md"), "utf8");
   const candidates = report

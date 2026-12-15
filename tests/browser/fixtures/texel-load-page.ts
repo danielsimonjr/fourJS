@@ -39,7 +39,7 @@ async function probe(
   dimension: "2d" | "array" | "3d" = "2d",
   query: boolean | "tall" | "wide" = false,
   gather?: 0 | 2,
-  scoped: boolean | "blur" = false,
+  scoped: boolean | "blur" | "offset" = false,
 ) {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
@@ -112,7 +112,13 @@ async function probe(
       ),
       gather,
     );
-  if (scoped === "blur") {
+  if (scoped === "offset") {
+    const sample =
+      gather === undefined
+        ? graph.sampler("map", graph.uv()).level(level)
+        : graph.output.color;
+    graph.output.color = sample.offset([1, -1]);
+  } else if (scoped === "blur") {
     graph.output.color = shaderBlurredTexture(
       graph,
       "map",
@@ -197,7 +203,13 @@ async function probe(
       rm,
       vec2(uv().x.sub(0.125), mip.mul(0.375)),
     ).gather(gather);
-  if (scoped === "blur") {
+  if (scoped === "offset") {
+    const sample =
+      gather === undefined
+        ? texture(rm, uv()).level(mip)
+        : texture(rm, vec2(uv().x.sub(0.125), mip.mul(0.375))).gather(gather);
+    ra.fragmentNode = sample.offset(ivec2(1, -1));
+  } else if (scoped === "blur") {
     ra.fragmentNode = texture(rm, vec2(uv().x, 0.125)).blur(mip.mul(0.5));
   } else if (scoped) {
     const coordinates = sample((coord) =>

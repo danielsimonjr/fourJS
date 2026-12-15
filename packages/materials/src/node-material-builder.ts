@@ -55,6 +55,7 @@ import {
   type ShaderNode,
   type ShaderNodeId,
   type ShaderStorageElementType,
+  type ShaderTextureOffset,
   type ShaderUnaryOp,
   type ShaderValueType,
 } from "./shader-graph.js";
@@ -139,6 +140,14 @@ export class ShaderExpression {
   /** Samples this texture using explicit spatial gradients in the fragment stage. */
   grad(dx: ShaderOperand, dy: ShaderOperand): ShaderExpression {
     return this.#builder.textureLod(this, "grad", dx, dy);
+  }
+
+  /** Offsets a surface color sample by constant texels at the selected mip.
+   * Use two integers for 2D and array textures, three for volumes. Each
+   * component must fit the portable range [-8, 7]. A later offset replaces this one.
+   */
+  offset(value: ShaderTextureOffset): ShaderExpression {
+    return this.#builder.textureOffset(this, value);
   }
 
   /** Transposes a square matrix. */
@@ -1479,6 +1488,22 @@ export class ShaderGraphBuilder {
   }
 
   /**
+   * Copy a texture sample with a constant offset for each spatial axis.
+   * @internal
+   */
+  textureOffset(
+    sample: ShaderExpression,
+    offset: ShaderTextureOffset,
+  ): ShaderExpression {
+    const node = this.#nodes[this.expression(sample).nodeId];
+    if (node.kind !== "texture")
+      throw new RangeError(
+        "Texture offsets require a texture sample and an integer tuple.",
+      );
+    return this.push({ ...node, offset: [...offset] });
+  }
+
+  /**
    * Returns a new sample, preserving the original expression.
    * @internal
    */
@@ -1499,6 +1524,7 @@ export class ShaderGraphBuilder {
       ...(node.integer && { integer: node.integer }),
       ...(node.load && { load: true }),
       ...(node.gather !== undefined && { gather: node.gather }),
+      ...(node.offset && { offset: node.offset }),
       ...(mode === "grad"
         ? {
             grad: [

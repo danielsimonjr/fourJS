@@ -1,0 +1,35 @@
+/** Opt-in compatibility entry point for applications migrating from Three.js. */
+export * from "./constants.js";
+export * from "./math.js";
+export { EventDispatcher, Layers, type Event } from "./events.js";
+export { Object3D, Group, Scene } from "./object3d.js";
+export { Camera, PerspectiveCamera, OrthographicCamera } from "./cameras.js";
+export {
+  FrontSide,
+  BackSide,
+  DoubleSide,
+  Color,
+  MeshBasicMaterial,
+  type ColorRepresentation,
+  type MeshBasicMaterialParameters,
+} from "./basic.js";
+export * from "./geometry.js";
+export * from "./shapes.js";
+export * from "./lights.js";
+export * from "./mesh.js";
+export {
+  WebGLRenderer,
+  WebGLRenderTarget,
+  RenderTarget,
+  type RendererOptions,
+} from "./renderer.js";
+export { Raycaster, type Intersection } from "./raycaster.js";
+export * from "./animation.js";
+export * from "./standard.js";
+export * from "./texture.js";
+export {
+  ObjectLoader,
+  BufferGeometryLoader,
+  AnimationLoader,
+} from "./loaders.js";
+export { Controls } from "./controls.js";

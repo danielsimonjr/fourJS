@@ -80,6 +80,9 @@ export {
 } from "./shader-property-bindings.js";
 export {
   createShaderTransformReader,
+  serializeShaderObjectTransform,
+  deserializeShaderObjectTransform,
+  type ShaderObjectTransformJSON,
   type ShaderTransformMember,
 } from "./shader-transform.js";
 export { GaussianSplatMesh } from "./gaussian-mesh.js";
@@ -611,8 +614,13 @@ export {
   isNormalizedByteFormat,
 } from "./texture.js";
 export type { TextureFormat } from "./texture.js";
-export type { ViewRenderListOptions } from "./view-list.js";
+export type {
+  RenderItemSort,
+  RenderListViewport,
+  ViewRenderListOptions,
+} from "./view-list.js";
 export {
+  RenderListSorting,
   buildViewRenderList,
   buildUnculledViewRenderList,
   sortRenderListByDepth,

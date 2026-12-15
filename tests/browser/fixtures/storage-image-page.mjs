@@ -1,3 +1,4 @@
+import { observe } from "./observe-renderer.mjs";
 import { ComputePass } from "fourJS";
 import {
   WebgpuRenderer,
@@ -29,7 +30,7 @@ import {
   textureBarrier,
 } from "three/tsl";
 
-window.storageImageProbe = async function () {
+const runProbe = async function () {
   registerWebgpuNodeMaterialPipeline();
   const native = new WebgpuRenderer();
   await native.initialize({ canvas: document.createElement("canvas") });
@@ -128,17 +129,28 @@ window.storageImageProbe = async function () {
         if (mipLevel) source.setAccess(NodeAccess.READ_ONLY);
         else source.toReadOnly();
         const layer = array ? source.depth(globalId.z) : source;
+        // Keep the oracle unshifted. r187 StorageTextureNode.generateSnippet
+        // drops the offset operand even when generateOffset returned it.
         expected
           .element(index)
           .assign(uvec4(layer.load(texel).mul(255).round()));
       })().compute([width, height, depth], [1, 1, 1]);
       const graph = new NodeMaterialBuilder();
-      graph.output.color = graph.loadTexel(
-        "image",
-        depth > 1 ? [4, 2, depth - 1] : [4, 2],
-        mipLevel,
-        dimension,
-      );
+      graph.output.color = mipLevel
+        ? graph
+            .loadTexel(
+              "image",
+              volume ? [3, 3, 0] : array ? [3, 3, depth - 1] : [3, 3],
+              mipLevel,
+              dimension,
+            )
+            .offset(volume ? [1, -1, 1] : [1, -1])
+        : graph.loadTexel(
+            "image",
+            depth > 1 ? [4, 2, depth - 1] : [4, 2],
+            mipLevel,
+            dimension,
+          );
       const material = graph.build({ textures: { image } }),
         geometry = planeGeometry({ width: 2, height: 2 }),
         rt = new RenderTarget({ width: 1, height: 1 });
@@ -204,6 +216,16 @@ window.storageImageProbe = async function () {
   }
   return rows;
 };
+window.storageImageProbe = () =>
+  observe(
+    {
+      WGSLNodeBuilder:
+        "generateStorageTextureLoad generateTextureStore getNodeAccess getStorageAccess isFlipY",
+      WebGPUBackend:
+        "beginCompute compute createComputePipeline finishCompute updateBindings",
+    },
+    () => runProbe(),
+  );
 document.body.dataset.storageImage = "ready";
 
 window.storageIntegerProbe = async function () {
