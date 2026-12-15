@@ -54,4 +54,25 @@ export function registerTextureAccessorTests() {
     expect(frames[0].actual).not.toEqual(frames[1].actual);
     expect(frames[1].actual).not.toEqual(frames[2].actual);
   });
+
+  for (const channel of [undefined, 2] as const)
+    test(
+      "typed texel offset matches r187 " +
+        (channel === undefined ? "explicit mip" : "gather"),
+      async ({ page }, info) => {
+        await loadProbe(
+          page,
+          "texel-load-page.ts",
+          "[data-texel-load='ready']",
+        );
+        const frames = await page.evaluate(
+          ({ gpu, channel }) =>
+            window.texelLoadProbe(gpu, "2d", false, channel, "offset"),
+          { gpu: info.project.name === "webgpu", channel },
+        );
+        for (const frame of frames)
+          expect(frame.actual).toEqual(frame.expected);
+        expect(frames[0].actual).not.toEqual(frames[1].actual);
+      },
+    );
 }

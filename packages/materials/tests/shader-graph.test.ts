@@ -762,3 +762,47 @@ it("rejects unsupported interpolation controls before either backend emits sourc
     ),
   ).toThrow(/floating-point/);
 });
+
+it("copies only the spatial offset and keeps integer offsets out of the reference walk", () => {
+  const b = new NodeMaterialBuilder();
+  const base = b.sampler("volume", [0, 0, 0], "3d");
+  const v: [number, number, number] = [1, 0, -1];
+  b.output.color = base.offset(v).level(2);
+  v[0] = 4;
+  const graph = freezeShaderGraph(b.graph());
+  const node = graph.nodes[graph.color];
+  if (node.kind !== "texture") throw Error("expected texture");
+  expect(node.offset).toEqual([1, 0, -1]);
+  expect(Object.isFrozen(node.offset)).toBe(true);
+  const ids: number[] = [];
+  forEachShaderNodeReference(node, (id) => ids.push(id));
+  expect(ids).toEqual([node.uv, node.level]);
+  expect(() => b.constant(1).offset([1, 0])).toThrow(/texture sample/);
+  b.output.color = base.offset([0, 1]);
+  expect(() => b.graph()).toThrow(/offset/i);
+});
+
+it("requires finite in-range integer offsets and a noninteger surface binding", () => {
+  const b = new NodeMaterialBuilder();
+  const read = b.loadTexel("map", [1, 2]);
+  for (const n of [NaN, Infinity, -9, 8, 0.125]) {
+    b.output.color = read.offset([n, 1]);
+    expect(() => b.graph()).toThrow(/offset/i);
+  }
+  expect(() =>
+    analyzeShaderGraph({
+      domain: "surface",
+      nodes: [
+        { kind: "attribute", name: "uv" },
+        {
+          kind: "texture",
+          integer: "uint",
+          name: "map",
+          uv: 0,
+          offset: [0, 1],
+        },
+      ],
+      color: 1,
+    }),
+  ).toThrow(/offset/i);
+});

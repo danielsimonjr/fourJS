@@ -621,15 +621,25 @@ function nodeExpression(
       return `vec2<f32>(textureDimensions(t_${node.name}, i32(n${String(node.level)})).xy)`;
     case "texture": {
       const uv = `n${String(node.uv)}`;
+      const d = node.offset;
+      const delta = d
+        ? d.length === 3
+          ? `vec3<i32>(${+d[0]}, ${+d[1]}, ${+d[2]})`
+          : `vec2<i32>(${+d[0]}, ${+d[1]})`
+        : "";
+      const offset = delta ? ", " + delta : "";
       if (node.gather !== undefined)
-        return `textureGather(${node.gather}, t_${node.name}, s_${node.name}, ${uv})`;
+        return `textureGather(${node.gather}, t_${node.name}, s_${node.name}, ${uv}${offset})`;
       if (node.load) {
+        // textureLoad accepts no offset operand. Add after integer conversion,
+        // leaving the independent array layer and mip arguments untouched.
+        const shift = delta ? " + " + delta : "";
         const coords =
           node.dimension === "array"
-            ? `vec2<i32>(${uv}.xy), i32(${uv}.z)`
+            ? `vec2<i32>(${uv}.xy)${shift}, i32(${uv}.z)`
             : node.dimension === "3d"
-              ? `vec3<i32>(${uv})`
-              : `vec2<i32>(${uv})`;
+              ? `vec3<i32>(${uv})${shift}`
+              : `vec2<i32>(${uv})${shift}`;
         return `textureLoad(t_${node.name}, ${coords}, i32(n${String(node.level)}))`;
       }
       if (node.integer)
@@ -656,7 +666,7 @@ function nodeExpression(
           ? ""
           : ", n" + String(lod);
       if (node.dimension === "array")
-        return `${fn}(t_${node.name}, s_${node.name}, ${uv}.xy, i32(round(${uv}.z))${extra})`;
+        return `${fn}(t_${node.name}, s_${node.name}, ${uv}.xy, i32(round(${uv}.z))${extra}${offset})`;
       // Screen-domain samples flip `v` (module header: a sampled target
       // stores its picture top-down here); surface-domain samples do not.
       const coordinate = flip ? `vec2<f32>(${uv}.x, 1.0 - ${uv}.y)` : uv;
@@ -664,7 +674,7 @@ function nodeExpression(
         const dims = "vec2<i32>(textureDimensions(t_sourceDepth))";
         return `vec4<f32>(textureLoad(t_sourceDepth,clamp(vec2<i32>(${coordinate}*vec2<f32>(${dims})),vec2<i32>(0),${dims}-vec2<i32>(1)),0))`;
       }
-      return `${fn}(t_${node.name}, s_${node.name}, ${coordinate}${extra})`;
+      return `${fn}(t_${node.name}, s_${node.name}, ${coordinate}${extra}${offset})`;
     }
     case "modelMatrix":
     case "viewProjection":

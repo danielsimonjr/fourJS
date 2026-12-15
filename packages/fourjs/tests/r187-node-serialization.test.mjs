@@ -183,6 +183,8 @@ it("preserves 2D gather channels and derivatives, rejecting unrepresentable r187
         const keys = new Set();
         for (const node of [
           sample.bias(0.5),
+          sample.offset(S.ivec2(-1, 2)).bias(0.5),
+          sample.gather(2).offset(S.ivec2(1, 0)),
           sample.grad(S.vec2(1, 0), S.vec2(0, 1)),
           sample.gather(0),
           sample.gather(1),
@@ -197,6 +199,8 @@ it("preserves 2D gather channels and derivatives, rejecting unrepresentable r187
           const nodes = imported(document);
           const tex = nodes.at(-1);
           expect(tex.kind).toBe("texture");
+          if (restored.offsetNode)
+            expect(tex.offset).toEqual(restored.offsetNode.value.toArray());
           if (restored.gatherNode)
             expect(tex.gather).toBe(restored.gatherNode.value);
           else if (restored.gradNode)
@@ -207,7 +211,8 @@ it("preserves 2D gather channels and derivatives, rejecting unrepresentable r187
         }
         expect(keys.size).toBeGreaterThan(1);
         for (const root of [
-          sample.offset(S.ivec2(1, 0)),
+          sample.offset(S.ivec2(8, 0)),
+          sample.offset(S.uniform(new T.Vector2(1, 0))),
           sample.depth(1),
           sample.blur(0.25),
           sample.gather(4),

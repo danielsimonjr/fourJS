@@ -331,17 +331,32 @@ function nodeExpression(
         : VARYING_NAMES[node.name];
     case "textureSize":
       return `vec2(textureSize(s_${node.name}, int(n${String(node.level)})).xy)`;
-    case "texture":
-      if (node.gather !== undefined)
-        return `gatherChannel(s_${node.name}, n${String(node.uv)}, ${node.gather})`;
+    case "texture": {
+      const d = node.offset;
+      const delta = d
+        ? d.length === 3
+          ? `ivec3(${+d[0]}, ${+d[1]}, ${+d[2]})`
+          : `ivec2(${+d[0]}, ${+d[1]})`
+        : "";
+      const suffix = delta ? "Offset" : "";
+      const offset = delta ? ", " + delta : "";
+      if (node.gather !== undefined) {
+        const shift = delta
+          ? ` + vec2(${delta}) / vec2(textureSize(s_${node.name}, 0))`
+          : "";
+        return `gatherChannel(s_${node.name}, n${String(node.uv)}${shift}, ${node.gather})`;
+      }
       if (node.load)
-        return `texelFetch(s_${node.name}, ${node.dimension === "array" || node.dimension === "3d" ? "ivec3" : "ivec2"}(n${String(node.uv)}), int(n${String(node.level)}))`;
+        return `texelFetch${suffix}(s_${node.name}, ${node.dimension === "array" || node.dimension === "3d" ? "ivec3" : "ivec2"}(n${String(node.uv)}), int(n${String(node.level)})${offset})`;
       if (node.integer)
         return `vec4(texelFetch(s_${node.name}, clamp(ivec2(n${node.uv}), ivec2(0), textureSize(s_${node.name},0)-ivec2(1)), 0))`;
       if (node.grad)
-        return `textureGrad(s_${node.name}, n${node.uv}, n${node.grad[0]}, n${node.grad[1]})`;
-      const lod = node.level ?? node.bias;
-      return `${node.level !== undefined ? "textureLod" : "texture"}(s_${node.name}, n${String(node.uv)}${lod !== undefined ? ", n" + String(lod) : ""})`;
+        return `textureGrad${suffix}(s_${node.name}, n${node.uv}, n${node.grad[0]}, n${node.grad[1]}${offset})`;
+      if (node.level !== undefined)
+        return `textureLod${suffix}(s_${node.name}, n${node.uv}, n${node.level}${offset})`;
+      // GLSL takes the optional mip bias after the offset.
+      return `texture${suffix}(s_${node.name}, n${node.uv}${offset}${node.bias !== undefined ? ", n" + node.bias : ""})`;
+    }
     case "modelMatrix":
     case "viewProjection":
       return node.kind === "modelMatrix" ? "model" : "viewProjection";

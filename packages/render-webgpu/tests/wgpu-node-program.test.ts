@@ -3139,3 +3139,40 @@ it("emits reachable procedural noise in displacement and screen passes", () => {
   );
   expect(emitShaderGraphWgsl(screen).code).not.toContain("mxPerlin(");
 });
+
+it("emits signed volume offsets in texel loads and filtered samples", () => {
+  const offset = [0, -1, 1] as const;
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "constant", type: "vec3", value: [0.5, 1, 0] },
+      { kind: "constant", type: "float", value: [0] },
+      {
+        kind: "texture",
+        name: "image",
+        uv: 0,
+        dimension: "3d",
+        load: true,
+        level: 1,
+        offset,
+      },
+      {
+        kind: "texture",
+        name: "image",
+        uv: 0,
+        dimension: "3d",
+        level: 1,
+        offset,
+      },
+      { kind: "binary", op: "add", left: 2, right: 3 },
+    ],
+    color: 4,
+  };
+  const code = emitShaderGraphWgsl(graph).code;
+  expect(code).toContain(
+    "textureLoad(t_image, vec3<i32>(n0) + vec3<i32>(0, -1, 1), i32(n1))",
+  );
+  expect(code).toContain(
+    "textureSampleLevel(t_image, s_image, n0, n1, vec3<i32>(0, -1, 1))",
+  );
+});

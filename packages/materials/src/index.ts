@@ -155,6 +155,7 @@ export type {
   ShaderReflection,
   ShaderStorageElementType,
   ShaderStorageReflection,
+  ShaderTextureOffset,
   ShaderTextureReflection,
   ShaderUnaryOp,
   ShaderIntegerType,

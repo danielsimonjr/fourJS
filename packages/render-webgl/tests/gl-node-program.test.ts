@@ -1706,3 +1706,63 @@ it("queries clipping only on demand and disables plane state even when the draw 
     cache.dispose();
   }
 });
+
+it("places the texel offset before bias, after gradients and within the gather footprint", () => {
+  const offset = [1, -1] as const;
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "attribute", name: "uv" },
+      { kind: "constant", type: "float", value: [1] },
+      { kind: "texture", name: "image", uv: 0, bias: 1, offset },
+      { kind: "texture", name: "image", uv: 0, grad: [0, 0], offset },
+      { kind: "texture", name: "image", uv: 0, gather: 2, offset },
+      { kind: "binary", op: "add", left: 2, right: 3 },
+      { kind: "binary", op: "add", left: 4, right: 5 },
+    ],
+    color: 6,
+  };
+  const { fragment } = emitShaderGraphGlsl(graph);
+  expect(fragment).toContain("textureOffset(s_image, n0, ivec2(1, -1), n1)");
+  expect(fragment).toContain(
+    "textureGradOffset(s_image, n0, n0, n0, ivec2(1, -1))",
+  );
+  expect(fragment).toContain(
+    "gatherChannel(s_image, n0 + vec2(ivec2(1, -1)) / vec2(textureSize(s_image, 0)), 2)",
+  );
+});
+
+it("emits signed volume offsets in texel loads and filtered samples", () => {
+  const offset = [0, -1, 1] as const;
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "constant", type: "vec3", value: [0.5, 1, 0] },
+      { kind: "constant", type: "float", value: [0] },
+      {
+        kind: "texture",
+        name: "image",
+        uv: 0,
+        dimension: "3d",
+        load: true,
+        level: 1,
+        offset,
+      },
+      {
+        kind: "texture",
+        name: "image",
+        uv: 0,
+        dimension: "3d",
+        level: 1,
+        offset,
+      },
+      { kind: "binary", op: "add", left: 2, right: 3 },
+    ],
+    color: 4,
+  };
+  const code = emitShaderGraphGlsl(graph).fragment;
+  expect(code).toContain(
+    "texelFetchOffset(s_image, ivec3(n0), int(n1), ivec3(0, -1, 1))",
+  );
+  expect(code).toContain("textureLodOffset(s_image, n0, n1, ivec3(0, -1, 1))");
+});

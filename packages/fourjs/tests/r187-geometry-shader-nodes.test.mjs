@@ -207,6 +207,9 @@ it("matches 3D sample coordinates, integer offsets and boundary-aware six-tap vo
       const image = new T.Data3DTexture(new Uint8Array(64), 4, 4, 4);
       image.minFilter = image.magFilter = T.LinearFilter;
       const node = new T.Texture3DNode(image);
+      // 3D sampling ignores texture matrix updates, including explicit requests.
+      node.setUpdateMatrix(true);
+      expect(node.updateMatrix).toBe(false);
       const b = compile(node.normal(L.uniform(new T.Vector3(0.3, 0.5, 0.7))));
       const offset = [1, -1, 2],
         base = [0, 2, 1];
@@ -267,24 +270,18 @@ it("matches 3D sample coordinates, integer offsets and boundary-aware six-tap vo
         expect(nativeFaces).toHaveLength(6);
         expect(nativeFaces).toEqual(faces);
         const h = new Builder();
-        h.output.color = h.loadTexel(
-          "volume",
-          h.constant(base).add(offset),
-          0,
-          "3d",
-        );
+        h.output.color = h.loadTexel("volume", base, 0, "3d").offset(offset);
         const load = h.graph(),
           coords = load.nodes[load.nodes[load.color].uv];
-        expect(coords.op).toBe("add");
+        expect(coords.kind).toBe("constant");
         const operands = [
           ...read.fragmentShader.matchAll(/vec3<i32>\( ([-\d, ]+) \)/g),
         ].map((m) => m[1].split(",").map(Number));
-        expect(operands).toEqual([
-          load.nodes[coords.left].value,
-          load.nodes[coords.right].value,
-        ]);
+        expect(operands).toEqual([coords.value, load.nodes[load.color].offset]);
         expect(read.fragmentShader).toContain("textureLoad(");
-        expect(wgsl(load).code).toContain("textureLoad(t_volume, vec3<i32>");
+        expect(wgsl(load).code).toContain(
+          "textureLoad(t_volume, vec3<i32>(n0) + vec3<i32>(1, -1, 2),",
+        );
       } finally {
         release(b);
         release(read);

@@ -154,6 +154,7 @@ function readGraph(
           "biasNode",
           "gradNode",
           "gatherNode",
+          "offsetNode",
         ].includes(name)
       )
         invalid("texture " + name);
@@ -199,6 +200,21 @@ function readGraph(
       samplerNames.set(uuid, name);
       textures[name] = texture;
     }
+    let offset: readonly [number, number] | undefined;
+    if (input.offsetNode !== undefined) {
+      const delta = byId(nodes, input.offsetNode);
+      const v = delta.value;
+      if (
+        delta.type !== "ConstNode" ||
+        delta.nodeType !== "ivec2" ||
+        delta.valueType !== "vec2" ||
+        !Array.isArray(v) ||
+        v.length !== 2 ||
+        ![v[0], v[1]].every((x) => Number.isInteger(x) && x >= -8 && x <= 7)
+      )
+        invalid("texture offset");
+      offset = [v[0], v[1]];
+    }
     if (input.gatherNode !== undefined) {
       const selector = byId(nodes, input.gatherNode);
       const channel = selector.value;
@@ -212,9 +228,11 @@ function readGraph(
         (channel !== 0 && channel !== 1 && channel !== 2 && channel !== 3)
       )
         invalid("gather channel");
-      return builder.gatherTexture(name, uv, channel);
+      const gather = builder.gatherTexture(name, uv, channel);
+      return offset ? gather.offset(offset) : gather;
     }
-    const result = builder.sampler(name, uv);
+    const base = builder.sampler(name, uv);
+    const result = offset ? base.offset(offset) : base;
     if (input.levelNode !== undefined)
       return result.level(resolve(input.levelNode));
     if (input.biasNode !== undefined)
