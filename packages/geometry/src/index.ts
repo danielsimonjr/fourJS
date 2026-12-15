@@ -11,6 +11,11 @@ export {
   dequantizeAttribute,
   type QuantizedAttribute,
 } from "./quantize-attribute.js";
+export {
+  setWebglGeometryUsage,
+  type WebglBufferUsage,
+  type WebglGeometryUsage,
+} from "./buffer-usage.js";
 export const PACKAGE_NAME = "@fourjs/geometry";
 
 export type {

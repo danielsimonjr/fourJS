@@ -406,7 +406,7 @@ export interface GpuRenderPassDescriptor {
   readonly timestampWrites?: {
     readonly querySet: GpuQuerySet;
     readonly beginningOfPassWriteIndex?: number;
-    readonly endingOfPassWriteIndex?: number;
+    readonly endOfPassWriteIndex?: number;
   };
 }
 

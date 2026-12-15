@@ -144,6 +144,7 @@ export type {
   ShaderDomain,
   ShaderGraph,
   ShaderGraphAnalysis,
+  ShaderInterpolation,
   ShaderNode,
   ShaderNodeId,
   ShaderLightArrayMember,

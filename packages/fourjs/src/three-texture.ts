@@ -302,7 +302,8 @@ function storage(image: ImagePixels, doc: RecordData) {
   }
   if (format === 1023 && (doc.type === 1017 || doc.type === 1018))
     image = unpackRgba16(image, doc.type);
-  const integerFormat = format === 1033;
+  const integerFormat =
+    format === 1029 || format === 1031 || format === 1032 || format === 1033;
   if (
     integerFormat
       ? image.host || (image.type !== 1009 && image.type !== 1010)
@@ -310,13 +311,13 @@ function storage(image: ImagePixels, doc: RecordData) {
   )
     bad("integer storage");
   const channels =
-    format === 1023 || integerFormat
+    format === 1023 || format === 1033
       ? 4
-      : format === 1022
+      : format === 1022 || format === 1032
         ? 3
-        : format === 1030
+        : format === 1030 || format === 1031
           ? 2
-          : format === 1028
+          : format === 1028 || format === 1029
             ? 1
             : bad("pixel format");
   const half = image.data instanceof Uint16Array;
@@ -332,10 +333,10 @@ function storage(image: ImagePixels, doc: RecordData) {
     bad("storage");
   const flip = flag(doc.flipY, image.host);
   const stride = image.width * channels,
-    outChannels = channels === 3 ? 4 : channels,
+    outChannels = integerFormat || channels === 3 ? 4 : channels,
     layerStride = image.width * image.height * outChannels;
   let pixels = image.data;
-  if (flip || channels === 3) {
+  if (flip || channels !== outChannels) {
     pixels = full
       ? new Float32Array(texels * outChannels)
       : half
@@ -347,15 +348,17 @@ function storage(image: ImagePixels, doc: RecordData) {
       for (let y = 0; y < image.height; y++) {
         const from = layerFrom + (flip ? image.height - 1 - y : y) * stride,
           to = layerTo + y * image.width * outChannels;
-        if (channels !== 3)
+        if (channels === outChannels)
           pixels.set(image.data.subarray(from, from + stride), to);
         else
           for (let x = 0; x < image.width; x++) {
+            const offset = from + x * channels;
             pixels.set(
-              image.data.subarray(from + x * 3, from + x * 3 + 3),
+              image.data.subarray(offset, offset + channels),
               to + x * 4,
             );
-            pixels[to + x * 4 + 3] = 255;
+            // Missing colors stay zero. Integer one and unorm one have distinct encodings.
+            pixels[to + x * 4 + 3] = integerFormat ? 1 : 255;
           }
       }
     }

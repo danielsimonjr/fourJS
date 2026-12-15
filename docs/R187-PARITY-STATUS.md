@@ -248,7 +248,9 @@ The 1,899 entry-point/name pairs contain **1,332 distinct public names**. Two na
 
 Run `node tools/check-parity-score.mjs --verify` to check all three bundle name sets and the minimum number of methods with recognized calls in each of the [16 source families](../tools/docs/r187-method-floors.json). Of the **513 names outside TSL**, 434 occur on both other routes, seven only on `three` and 72 only on `three/webgpu`. The [score](parity-score.json) keeps the TSL lower bound separate. Its `publicSurface.comparedOutsideTsl` map links [reviewed comparisons and the complete route inventory](R187-PUBLIC-EXPORTS.md).
 
-To expand that map, review a differential assertion, add the exported name and test path in [public-surface.mjs](../tools/docs/public-surface.mjs), then run `node tools/check-parity-score.mjs --write` and verify again. The check rejects removal of existing comparisons against a supplied baseline. Static calls never add credit automatically.
+Each of the 513 names has an entry in the [comparison index](R187-PUBLIC-EXPORTS.md). The index lists browser comparisons, excluded names and known differences separately. Only package comparisons count toward `comparedOutsideTsl`. No comparison covers every possible use of a binding.
+
+To expand that map, review a differential assertion, update the entry and totals in the index, add the exported name and test path in [public-surface.mjs](../tools/docs/public-surface.mjs), then run `node tools/check-parity-score.mjs --write` and verify again. The check rejects removal of existing comparisons against a supplied baseline. Static calls never add credit automatically.
 
 - **Mapped** means a merged ledger covers every upstream module in the stated directory. Individual rows give the implementation or composition and the type of evidence.
 - **Partial** identifies specific native behavior with evidence. The rest of the family requires assessment. A native-only fixture establishes a capability; only a differential fixture compares the reference result.

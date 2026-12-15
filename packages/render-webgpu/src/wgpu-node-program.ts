@@ -3,6 +3,7 @@ import {
   isShaderComparison,
   isShaderIntegerType,
   shaderIntegerLiteral,
+  shaderVaryingName,
   shaderPackingExpression,
   resolveNodeEnvironment,
   writeEffectViewport,
@@ -675,7 +676,7 @@ function nodeExpression(
         ? `input.v_value${index}`
         : `${node.scope}Index`;
     case "interpolate":
-      return `input.v_value${node.source}`;
+      return `input.${shaderVaryingName(node.source, node.mode)}`;
     case "screenCoordinate":
       return "input.position.xy";
     case "viewport":
@@ -1184,11 +1185,22 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>, inWorldSpace:bo
   for (const [index, input] of customVaryings.entries()) {
     fields += `  @location(${String(fragmentAttributes.length + index)}) ${customInputName(input)} : ${WGSL_TYPES[input.type]},\n`;
   }
-  for (const [index, id] of analysis.varyingSources.entries()) {
-    fields += `  @location(${fragmentAttributes.length + customVaryings.length + index}) ${isShaderIntegerType(analysis.nodeTypes[id]) ? "@interpolate(flat) " : ""}v_value${id} : ${WGSL_TYPES[analysis.nodeTypes[id]]},\n`;
+  for (const [
+    index,
+    { source: id, mode },
+  ] of analysis.varyingFields.entries()) {
+    const qualifier =
+      mode === "centroid"
+        ? "@interpolate(perspective, centroid) "
+        : mode === "flat"
+          ? "@interpolate(flat, either) "
+          : isShaderIntegerType(analysis.nodeTypes[id])
+            ? "@interpolate(flat) "
+            : "";
+    fields += `  @location(${fragmentAttributes.length + customVaryings.length + index}) ${qualifier}${shaderVaryingName(id, mode)} : ${WGSL_TYPES[analysis.nodeTypes[id]]},\n`;
   }
   for (const i of clipGroups.keys())
-    fields += `  @location(${fragmentAttributes.length + customVaryings.length + analysis.varyingSources.length + i}) clip${i} : vec4<f32>,\n`;
+    fields += `  @location(${fragmentAttributes.length + customVaryings.length + analysis.varyingFields.length + i}) clip${i} : vec4<f32>,\n`;
   if (hardwareClip) code += "\nstruct FragmentInput {\n" + fields + "};\n";
   code += "\nstruct VertexOutput {\n" + fields;
   if (hardwareClip)
@@ -1234,8 +1246,8 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>, inWorldSpace:bo
     clipDistances.length
   ) {
     code += emitLocals(graph, context, analysis.offsetReachable, "vertex");
-    for (const id of analysis.varyingSources)
-      code += `  output.v_value${id} = n${id};\n`;
+    for (const { source: id, mode } of analysis.varyingFields)
+      code += `  output.${shaderVaryingName(id, mode)} = n${id};\n`;
   }
   if (hardwareClip)
     code += `  output.distances = array<f32, ${clipDistances.length}>(${clipDistances.map((id) => "n" + id).join(", ")});\n`;

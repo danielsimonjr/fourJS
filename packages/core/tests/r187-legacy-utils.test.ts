@@ -392,7 +392,7 @@ describe("r187 legacy utility audit", () => {
     }
   });
 
-  it("maps exactly eleven rows and records a reason on every no-equivalent row", () => {
+  it("maps exactly twelve rows and records a reason on every no-equivalent row", () => {
     const rows = auditRows();
     const mapped = [...rows.entries()]
       .filter(([, row]) => row.fourJSName !== "no equivalent")
@@ -408,6 +408,7 @@ describe("r187 legacy utility audit", () => {
         "ColorManagement",
         "MathUtils",
         "Source",
+        "UniformsUtils",
         "warn",
         "warnOnce",
       ].sort(),
@@ -692,7 +693,7 @@ describe("r187 legacy utility audit", () => {
     consoleWarn.mockRestore();
   });
 
-  it("probes the declined r187 helpers so the table records their behaviour", () => {
+  it("probes r187 utility behavior and limits on native equivalents", () => {
     expect(typeof ThreeWebGLUtils).toBe("function");
     expect(typeof createCanvasElement).toBe("function");
 

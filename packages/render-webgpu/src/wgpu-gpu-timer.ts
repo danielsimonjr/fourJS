@@ -127,7 +127,7 @@ export class WgpuGpuTimer {
     | {
         readonly querySet: GpuQuerySet;
         readonly beginningOfPassWriteIndex: number;
-        readonly endingOfPassWriteIndex: number;
+        readonly endOfPassWriteIndex: number;
       }
     | undefined {
     this.#requireLive();
@@ -147,7 +147,7 @@ export class WgpuGpuTimer {
     return {
       querySet: resources.querySet,
       beginningOfPassWriteIndex: 0,
-      endingOfPassWriteIndex: 1,
+      endOfPassWriteIndex: 1,
     };
   }
 

@@ -50,6 +50,7 @@ import {
   type ShaderTernaryOp,
   type ShaderDomain,
   type ShaderGraph,
+  type ShaderInterpolation,
   type ShaderLightMember,
   type ShaderNode,
   type ShaderNodeId,
@@ -1066,10 +1067,16 @@ export class ShaderGraphBuilder {
     return this.push({ kind: "customAttribute", name, type, rate });
   }
 
-  /** Evaluate a scalar or vector per vertex and interpolate it perspective-correctly for fragment shading. */
-  interpolate(value: ShaderOperand): ShaderExpression {
+  /** Use perspective-correct float or flat integer interpolation by default.
+   * Centroid requires floating-point input. Flat makes no cross-backend vertex selection guarantee.
+   */
+  interpolate(
+    value: ShaderOperand,
+    mode?: ShaderInterpolation,
+  ): ShaderExpression {
     return this.push({
       kind: "interpolate",
+      ...(mode === undefined ? {} : { mode }),
       source: this.expression(value).nodeId,
     });
   }

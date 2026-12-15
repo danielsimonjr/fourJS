@@ -740,3 +740,25 @@ it("preserves all eight integer result types through scalar choices", () => {
     ),
   ).toThrow(/matching/);
 });
+
+it("rejects unsupported interpolation controls before either backend emits source", () => {
+  for (const mode of ["linear", "sample", "first", "flat, either", null]) {
+    expect(() =>
+      analyzeShaderGraph(
+        colorOnly([
+          VEC4,
+          { kind: "interpolate", source: 0, mode: mode as never },
+        ]),
+      ),
+    ).toThrow(/interpolation mode/);
+  }
+  expect(() =>
+    analyzeShaderGraph(
+      colorOnly([
+        { kind: "meshIndex", scope: "instance" },
+        { kind: "interpolate", source: 0, mode: "centroid" },
+        VEC4,
+      ]),
+    ),
+  ).toThrow(/floating-point/);
+});

@@ -170,7 +170,7 @@ export class GlNamedAttributes {
           gl.bufferData(
             GL.ARRAY_BUFFER,
             decoded ? source.toFloat32() : source.array,
-            GL.STATIC_DRAW,
+            source.webglUsage ?? GL.STATIC_DRAW,
           );
         stream.source = new WeakRef(source);
         stream.version = version;

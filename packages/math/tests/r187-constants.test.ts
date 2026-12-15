@@ -392,6 +392,12 @@ describe("r187 constants.js audit", () => {
       const members = quotedMembers(row.fourJSValue);
       const scalar = row.fourJSValue.replace(/^`|`$/g, "").trim();
       const numericCell = /^\d+$/.test(scalar);
+      if (identifier === "WebglBufferUsage") {
+        const tokens = source.match(/const usageHints = \[([^\]]+)\]/)?.[1];
+        expect(tokens?.split(",").map(Number), name).toContain(values[name]);
+        expect(Number(scalar)).toBe(values[name]);
+        continue;
+      }
       if (numericCell && members.length === 0) {
         const v = exportConstValue(source, identifier);
         expect(v, `export const ${identifier}`).not.toBeNull();
@@ -642,8 +648,8 @@ describe("r187 constants.js audit", () => {
       if (row.fourJSName !== "no equivalent") mapped++;
     }
     const absent = rows.size - mapped;
-    expect(mapped).toBe(145);
-    expect(absent).toBe(66);
+    expect(mapped).toBe(156);
+    expect(absent).toBe(55);
   });
 
   it("does not export a fourJS REVISION constant", () => {

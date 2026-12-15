@@ -107,11 +107,19 @@ compares it the same way:
   cannot change what the document carries.
 
 The writer and reader support nearest-filtered 2D integer maps without mips.
-Both use r187 `RGBAIntegerFormat` (1033). Unsigned `rgba8uint` uses
+The writer emits r187 `RGBAIntegerFormat` (1033). Unsigned `rgba8uint` uses
 `UnsignedByteType` and a `Uint8Array` table. Signed `rgba8sint` uses
 `ByteType` and an `Int8Array` table with components from −128 through 127.
 The [image tests](../packages/fourjs/tests/three-texture-json-image.test.mjs)
 reload native records with r187 and r187 records with fourJS.
+
+The reader also accepts signed and unsigned byte tables with
+`RedIntegerFormat`, `RGIntegerFormat` and `RGBIntegerFormat`. It fills missing
+green and blue channels with zero and sets alpha to integer one. Export
+keeps the expanded four-channel layout. The [integer image checks](../packages/fourjs/tests/three-integer-texels.test.mjs)
+compare the source and expanded tables through r187 ObjectLoader for both
+row orientations. This covers JSON import without requiring the r187
+renderer to support these formats on a device.
 
 For linear 2D `rgba32float`, the writer adds `fourJSFormat: "rgba32float"`
 after the four standard `Float32Array` image fields. r187 ignores the extra

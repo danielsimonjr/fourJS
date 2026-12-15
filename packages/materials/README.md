@@ -416,3 +416,7 @@ Use `materialXPerlin(builder, point, { channels: 3 })` for signed gradient color
 `materialXUnifiedNoise(builder, mode, point, options)` combines coordinate frequency and offset, jitter, color range and optional clamping. Modes 0 through 3 select Perlin, cell, Worley and fractal noise. The mode may be a live scalar expression. Supply a numeric mode to build only that field. The input coordinates, frequency, offset, jitter and output interval can vary per fragment. These functions also support vertex displacement and saved graphs.
 
 The raster checks compare native WebGL2 and WebGPU output with r187 and an independent numeric evaluator. RGB and RGBA fractal fields use the r187 WebGPU reference for both native renderers. The r187 RGBA fragment shader can exhaust SwiftShader during WebGL2 compilation.
+
+### Vertex interpolation
+
+Use `builder.interpolate(value)` to evaluate a scalar or vector in the vertex stage. Floating-point results use perspective-correct interpolation and integers use flat interpolation. Pass `"flat"` for a constant value across each primitive or `"centroid"` for centroid sampling of a floating-point result. Reusing the same expression with different modes shares the vertex calculation. The fragment stage receives a separate field for each mode.
