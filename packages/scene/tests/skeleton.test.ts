@@ -122,6 +122,45 @@ describe("Skeleton — construction (§85)", () => {
     expect(skeleton.jointCount).toBe(1);
   });
 
+  it("resolves duplicate names in joint order and observes later renames", () => {
+    const parent = new Bone();
+    const child = new Bone();
+    parent.add(child);
+    parent.name = child.name = "joint";
+    const rig = new Skeleton([child, parent]);
+
+    expect(rig.getBoneByName("joint")).toBe(child);
+    child.name = "tip";
+    expect(rig.getBoneByName("joint")).toBe(parent);
+    expect(rig.getBoneByName("tip")).toBe(child);
+    expect(rig.getBoneByName("missing")).toBeUndefined();
+  });
+
+  it("clones a shared rig with a fresh independently updated palette", () => {
+    const root = new Group();
+    const bone = new Bone();
+    root.add(bone);
+    const binds = new Float32Array(IDENTITY);
+    binds[13] = -2;
+    const rig = new Skeleton([bone], binds);
+    bone.transform.position.set(0, 5, 0);
+    rig.update(root);
+
+    const copy = rig.clone();
+    expect(copy.bones).not.toBe(rig.bones);
+    expect(copy.bones[0]).toBe(bone);
+    expect(copy.inverseBindMatrices).toBe(binds);
+    expect(copy.jointMatrices).not.toBe(rig.jointMatrices);
+    expect(jointOf(copy, 0)).toEqual(Array.from(IDENTITY));
+
+    bone.transform.position.set(0, 7, 0);
+    copy.update(root);
+    expect(jointOf(copy, 0)[13]).toBe(5);
+    expect(jointOf(rig, 0)[13]).toBe(3);
+    rig.update(root);
+    expect(rig.jointMatrices).toEqual(copy.jointMatrices);
+  });
+
   it("starts its palette at the identity — a pre-update upload is the bind pose", () => {
     const skeleton = new Skeleton([new Bone(), new Bone()]);
     expect(jointOf(skeleton, 0)).toEqual(Array.from(IDENTITY));
