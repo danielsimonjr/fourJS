@@ -1,3 +1,5 @@
+import { Matrix3 } from "@fourjs/math";
+import { isRenderTargetTexture } from "@fourjs/render";
 import { StandardMaterial } from "@fourjs/materials";
 import {
   Color,
@@ -40,6 +42,37 @@ export class MeshStandardMaterial extends MeshMaterialView<StandardMaterial> {
       throw error;
     }
   }
+  // Mesh.syncResources reads native before each draw. Track the last uploaded
+  // matrix per material since a texture can be shared by several surfaces.
+  #uploadedMatrix?: Matrix3;
+  #syncMap(map: MeshStandardMaterial["map"]) {
+    if (!map || isRenderTargetTexture(map)) {
+      if (this.#uploadedMatrix) {
+        super.native.setTextureTransform("map", null);
+        this.#uploadedMatrix = undefined;
+      }
+      return;
+    }
+    if (map.matrixAutoUpdate) map.updateMatrix();
+    if (this.#uploadedMatrix?.equals(map.matrix)) return;
+    super.native.setTextureTransform("map", { matrix: map.matrix });
+    (this.#uploadedMatrix ??= new Matrix3()).copy(map.matrix);
+  }
+  override get map(): MeshMaterialView<StandardMaterial>["map"] {
+    return super.map;
+  }
+  override set map(value: MeshMaterialView<StandardMaterial>["map"]) {
+    // Resolve potentially invalid image data before changing either binding.
+    if (value && !isRenderTargetTexture(value) && value.native.disposed)
+      throw new Error("Cannot bind a disposed texture.");
+    this.#syncMap(value);
+    super.map = value;
+  }
+  override get native() {
+    this.#syncMap(super.map);
+    return super.native;
+  }
+
   get emissive(): Color {
     return this.#emissive;
   }
