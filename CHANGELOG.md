@@ -8,6 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-15 — Three.js r187 host and scene behavior
+
+- Preserve empty hosted asset path segments, tiny curve sweeps and shadow filter settings across scene copies and reloads.
+- Add an optional development console handler and a document-scoped canvas factory. Compare resource loading, simulated audio, geometry, cameras, lighting, timing and scene traversal with r187.
+
 ### 2026-12-15 — Three.js r187 parity decisions
 
 - Accepted RFC 0012 (#1638). Keep typed shader graphs and offline GLSL conversion. The four runtime source helpers remain excluded from behavioral credit.

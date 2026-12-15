@@ -16,6 +16,8 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Three.js functional parity
 
+- [x] Check host, loader, scene and geometry behavior outside TSL. See [host resources](docs/guides/three-core-resources.md), [shadow copies](packages/fourjs/tests/light-copy-r187.test.mjs), [audio](packages/fourjs/tests/audio-r187.test.mjs) and [asset paths](packages/assets/tests/asset-uri.test.mjs).
+
 - [x] Check [fractional animation frames](packages/animation/tests/three-clip-writing.test.mjs), [PLY header boundaries](packages/assets/tests/ply-r187.test.mjs) and [rotation](packages/math/tests/quaternion.test.ts) and [vector and matrix](packages/math/tests/clone-subclasses.test.ts) subclasses against r187. Record 16 more reviewed bindings in the [public export index](docs/R187-PUBLIC-EXPORTS.md).
 
 - [x] Compare [clamped geometry attributes](packages/geometry/tests/three-geometry-json.test.ts), [integer and float texture records](packages/fourjs/tests/three-texture-json-image.test.mjs) and [PLY color formats](packages/geometry/tests/ply-reference.test.mjs) with r187. Review 16 additional math, scene and camera comparisons in the [public export index](docs/R187-PUBLIC-EXPORTS.md).
