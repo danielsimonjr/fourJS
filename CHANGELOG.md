@@ -13,6 +13,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Accepted RFC 0012 (#1638). Keep typed shader graphs and offline GLSL conversion. The four runtime source helpers remain excluded from behavioral credit.
 - Deferred the six physical device checks in #1414 until suitable hardware is available. All six remain unverified.
 
+### 2026-12-15 — Three.js r187 material and renderer comparisons
+
+- Support separate color and alpha blend state, packed RGBA imports, six additional constant-input node material types and basic material light maps.
+- Merge typed uniform snapshots and decode RG and GA normal maps in material graphs.
+- Compute, sample and read back WebGPU storage texture arrays with fixed layer counts across mip levels.
+
 ### 2026-12-15 — Three.js r187 asset interchange
 
 - Read packed and interleaved clamped bytes into native unsigned geometry attributes.

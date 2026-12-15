@@ -20,6 +20,8 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 - [x] Compare [clamped geometry attributes](packages/geometry/tests/three-geometry-json.test.ts), [integer and float texture records](packages/fourjs/tests/three-texture-json-image.test.mjs) and [PLY color formats](packages/geometry/tests/ply-reference.test.mjs) with r187. Review 16 additional math, scene and camera comparisons in the [public export index](docs/R187-PUBLIC-EXPORTS.md).
 
+- [x] Compare [material inputs](packages/fourjs/tests/r187-surface-import.test.mjs), [storage images](packages/render-webgpu/tests/r187-storage-images.test.mjs) and [draw state](packages/fourjs/tests/three-state-constants.test.mjs) with r187. Record supported [constant conversions](docs/R187-CONSTANTS.md).
+
 The [Phase 2 index](https://github.com/danielsimonjr/fourJS/issues/1415) links 31 follow-ups. The parent closed when the issues and the [score guard](tools/check-parity-score.mjs) were in place. Each child records its comparison scope and supporting tests. Partial coverage in a family can include unsupported upstream behavior.
 
 - [x] Review [513 names outside TSL](https://github.com/danielsimonjr/fourJS/issues/1548) and [class methods by family](https://github.com/danielsimonjr/fourJS/issues/1549). A recognized call can be setup or cleanup. Credit a comparison only after reviewing the assertion.

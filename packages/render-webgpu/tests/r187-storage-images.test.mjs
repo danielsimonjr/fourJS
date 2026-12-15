@@ -27,10 +27,20 @@ it("maps the r187 storage shapes to distinct compute layouts and preserves array
     renderer = new WebgpuRenderer();
   await withHostGpu(gpu.gpu, () => renderer.initialize({ canvas: gpu.canvas }));
   try {
-    for (const [Ref, extra, viewDimension, slices] of [
-      [StorageTexture, {}, "2d", 1],
-      [Storage3DTexture, { depth: 4 }, "3d", 2],
-      [StorageArrayTexture, { layers: 4 }, "2d-array", 4],
+    for (const { Ref, extra, viewDimension, slices } of [
+      { Ref: StorageTexture, extra: {}, viewDimension: "2d", slices: 1 },
+      {
+        Ref: Storage3DTexture,
+        extra: { depth: 4 },
+        viewDimension: "3d",
+        slices: 2,
+      },
+      {
+        Ref: StorageArrayTexture,
+        extra: { layers: 4 },
+        viewDimension: "2d-array",
+        slices: 4,
+      },
     ]) {
       const ref = new Ref(1, 1, 1);
       let invalidations = 0;
