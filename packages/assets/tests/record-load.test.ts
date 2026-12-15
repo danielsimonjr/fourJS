@@ -111,3 +111,13 @@ it("handles abort between cache fulfillment and publishing the record", async ()
   expect(manager.refCount("a.txt", textLoader)).toBe(1);
   manager.dispose();
 });
+
+it("does not release a fresh slot when releasing a record acquired before clear", async () => {
+  const { manager } = setup();
+  const record = await manager.load({ name: "a.txt" });
+  manager.clear();
+  await manager.load("a.txt", textLoader);
+  expect(manager.releaseRecord(record)).toBe(true);
+  expect(manager.refCount("a.txt", textLoader)).toBe(1);
+  manager.dispose();
+});

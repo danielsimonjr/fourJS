@@ -69,6 +69,14 @@ Use `propertyNames` to map vendor field names to their PLY equivalents before de
 
 Use `createXyzLoader()` to read ASCII XYZ or XYZRGB point clouds with the asset manager. For text already in memory, call `parseXyz(text, maximumDecodedBytes?)` to build the same attributes synchronously. Pass the result to `new BufferGeometry(cloud)` and use a vertex-color unlit material for colored clouds. The loader converts 0–255 sRGB into linear RGBA, and fills missing colors with white in mixed files.
 
+## Asset manager internals
+
+Start in [asset-manager.ts](src/asset-manager.ts) for public methods, cache keys, waiter cancellation and reference ownership. A named record or a failed graph traversal can release only the cache entries it acquired. Clearing the cache and loading the same URL again creates a separate entry.
+
+[asset-dependencies.ts](src/asset-dependencies.ts) walks registered children before each parent and declared children afterward. Shared descendants count once per traversal. A failed traversal releases its references in reverse order and discards any newly discovered edges. A successful `loadGraph` result holds one reference for every URL in `loaded`. Release each URL with its corresponding loader.
+
+[asset-transport.ts](src/asset-transport.ts) checks response metadata, applies deadlines and composes byte limits, progress and hashing. [bounded-body.ts](src/bounded-body.ts) counts bytes across reads and handles reader cleanup. A raw stream's deadline includes time spent waiting for chunks and pauses between pulls. Finish the stream or return its iterator when done. To cancel a stalled read immediately, abort its signal or call `assets.abort()`.
+
 ## Named URL records (§76)
 
 Pass a loader registry to the manager. URL handlers take precedence over lowercase file extensions. The manager resolves every URL before fetching and releases successful acquisitions if another entry fails.

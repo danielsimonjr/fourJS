@@ -1,7 +1,28 @@
+import { AssetDependencies, type AssetGraph } from "./asset-dependencies.js";
+export type { AssetGraph } from "./asset-dependencies.js";
 import type { AssetLoadingLifecycle } from "./loading-lifecycle.js";
-import type { ReadableBodyLike } from "./bounded-body.js";
 export type { ReadableBodyLike, ByteReaderLike } from "./bounded-body.js";
-import { boundBody, collectBody, concatChunks } from "./bounded-body.js";
+import {
+  abortFailure,
+  assetLoadFailure,
+  fetchAssetResponse,
+  hashingResponse,
+  iterateBody,
+  PendingAsset,
+  progressingResponse,
+  responseFromBytes,
+  type AssetProgressEvent,
+  type FetchResponse,
+  type HashSink,
+  type TimerLike,
+} from "./asset-transport.js";
+export type {
+  AssetProgressEvent,
+  FetchResponse,
+  ResponseHeadersLike,
+  TimerLike,
+} from "./asset-transport.js";
+
 /**
  * The asset manager (§76) — one cache, one refcount, one fetch per asset.
  *
@@ -274,7 +295,6 @@ import {
   FourError,
   devWarnOnce,
   disposeAll,
-  isFourError,
   type Disposable,
 } from "@fourjs/core";
 
@@ -284,71 +304,6 @@ import {
   type DigestLike,
   type TextDecodeLike,
 } from "./content-hash.js";
-
-/**
- * The subset of a `fetch` response this package reads.
- *
- * Structural on purpose, exactly as `@fourjs/input` declares its pointer events:
- * the DOM/undici `Response` satisfies it, and so does `{ ok: true, status: 200,
- * … }` in a test. Naming `Response` would drag a DOM lib into a package that
- * must build under plain `lib.es2022`.
- */
-export interface FetchResponse {
-  /** Whether the status is in the 2xx range. */
-  readonly ok: boolean;
-  /** The HTTP status code; `0` is acceptable for non-HTTP transports. */
-  readonly status: number;
-  /**
-   * The response headers, if the transport has any (§96).
-   *
-   * Optional because a non-HTTP transport — or a unit test's fake — has none,
-   * and because it was added after the interface shipped; the DOM's `Headers`
-   * satisfies it structurally, so a real `Response` still needs no adapter.
-   * The manager reads exactly one header from it, `content-length`, to refuse
-   * an over-budget body before downloading it.
-   */
-  readonly headers?: ResponseHeadersLike;
-  /**
-   * Declared body size in bytes when the transport has no header map.
-   *
-   * Optional: a real `Response` already exposes this via
-   * `headers.get("content-length")`, which the manager reads first. A test
-   * fake — or a non-HTTP transport — may set the field instead. Either
-   * source is the same number: an early bound, never the whole §96 check.
-   */
-  readonly contentLength?: number;
-  /**
-   * A chunked body, when the transport can yield one (§76 streaming).
-   *
-   * Structural: the DOM's `ReadableStream` satisfies {@link ReadableBodyLike}
-   * (`getReader()` → `{ read(), releaseLock? }`). Absent on a one-shot fake,
-   * in which case {@link AssetManager.stream} yields the whole
-   * {@link FetchResponse.arrayBuffer} once.
-   */
-  readonly body?: ReadableBodyLike | null;
-  /** The body as bytes. */
-  arrayBuffer(): Promise<ArrayBuffer>;
-  /** The body decoded as UTF-8 text. */
-  text(): Promise<string>;
-  /** The body parsed as JSON. */
-  json(): Promise<unknown>;
-}
-
-/**
- * One progress notification from {@link AssetManager.load} (§76).
- *
- * `total` is `null` when the transport did not declare a size — a missing
- * `content-length`, a non-HTTP body, a fake with neither headers nor
- * {@link FetchResponse.contentLength}. `loaded` is bytes observed so far.
- */
-export interface AssetProgressEvent {
-  /** Bytes read (or reported) so far. */
-  readonly loaded: number;
-  /** Declared size, or `null` when unknown. */
-  readonly total: number | null;
-  /** The URL this event belongs to. */
-  readonly url: string;
-}
 
 /**
  * The injected Worker seam for `decodeInWorker` (§76).
@@ -391,17 +346,6 @@ export interface AssetWithDependencies {
   readonly dependencies: readonly string[];
 }
 
-/** The result of {@link AssetManager.loadGraph}. */
-export interface AssetGraph<T> {
-  /** The asset at the root URL. */
-  readonly root: T;
-  /**
-   * Every URL the walk loaded, root included, in first-visit order.
-   * Each entry holds one `load` reference — pair with {@link AssetManager.release}.
-   */
-  readonly loaded: ReadonlyMap<string, unknown>;
-}
-
 /** Per-call options for {@link AssetManager.loadWithDependencies} / {@link AssetManager.loadGraph}. */
 export interface AssetGraphLoadOptions extends AssetLoadOptions {
   /**
@@ -410,40 +354,6 @@ export interface AssetGraphLoadOptions extends AssetLoadOptions {
    * documents). Mixed graphs (glTF + binaries) pass a second loader.
    */
   readonly dependencyLoader?: AssetLoader<unknown>;
-}
-
-/**
- * The one thing this package needs from a header collection: a case-insensitive
- * lookup returning the value or `null`.
- *
- * Structural, exactly as {@link FetchResponse} is: the DOM's `Headers` has this
- * `get`, and a test satisfies it with `{ get: () => "1024" }`.
- */
-export interface ResponseHeadersLike {
-  /** The header's value, or `null` when it is absent. */
-  get(name: string): string | null;
-}
-
-/**
- * The timer seam behind {@link AssetManagerOptions.timeoutSeconds}.
- *
- * Injected rather than reached for, like every other IO in this module, so a
- * unit test can expire a deadline without a wall clock and without fake global
- * timers. `globalThis` satisfies it structurally and is the default.
- *
- * **Milliseconds appear here and nowhere else.** Every fourJS API is in
- * seconds (§7a) — {@link AssetManagerOptions.timeoutSeconds} included — but
- * `setTimeout` is a platform primitive whose unit is fixed, so the conversion
- * happens at this boundary and the boundary says so in the parameter name.
- */
-export interface TimerLike {
-  /**
-   * Schedules `callback` after `delayMilliseconds`, returning a handle for
-   * {@link TimerLike.clearTimeout}.
-   */
-  setTimeout(callback: () => void, delayMilliseconds: number): unknown;
-  /** Cancels a pending callback; a stale handle is a no-op. */
-  clearTimeout(handle: unknown): void;
 }
 
 /**
@@ -757,47 +667,6 @@ export interface AssetManagerOptions<TSignal = never> {
   readonly watch?: AssetWatchLike;
 }
 
-/** A single cancellable fetch/decode or sequential raw stream read. */
-class PendingAsset {
-  failure?: FourError;
-  #reject?: (reason: FourError) => void;
-  constructor(
-    readonly url: string,
-    readonly loader: string,
-    readonly cancel: () => void,
-  ) {}
-
-  abort(): void {
-    if (this.failure) return;
-    this.failure = abortFailure(this.url, this.loader);
-    this.#reject?.(this.failure);
-    this.cancel();
-  }
-
-  throwIfAborted(): void {
-    if (this.failure) throw this.failure;
-  }
-
-  wait<T>(work: Promise<T>, discard?: (value: T) => void): Promise<T> {
-    const cancelled = new Promise<never>((_resolve, reject) => {
-      this.#reject = reject;
-      if (this.failure) reject(this.failure);
-    });
-    return Promise.race([
-      cancelled,
-      work.then((value) => {
-        if (this.failure) {
-          discard?.(value);
-          throw this.failure;
-        }
-        return value;
-      }),
-    ]).finally(() => {
-      this.#reject = undefined;
-    });
-  }
-}
-
 /** One cache slot: a pending or settled load, plus its reference count. */
 interface CacheEntry {
   /** Shared cancellation while this entry still has a pending transport or decoder. */
@@ -825,13 +694,6 @@ interface CacheEntry {
    * pass; see the module comment's rule 3.
    */
   hash: string | undefined;
-  /**
-   * Cancels this load's request, or `undefined` when the manager was given no
-   * {@link AssetManagerOptions.abortController}. Called at most once — by the
-   * last waiter to abort, or by the §96 deadline — and never after the load has
-   * settled, where it would be a no-op anyway.
-   */
-  readonly abort: (() => void) | undefined;
   /**
    * Per-waiter progress callbacks for this load. A waiter that provided
    * {@link AssetLoadOptions.onProgress} is added here and removed when its
@@ -959,114 +821,6 @@ function positiveLimit(
 }
 
 /**
- * The declared body size from a response's `content-length`, or `undefined`
- * when there is no usable one (§96).
- *
- * A missing header, a non-HTTP transport with no headers at all, and a header
- * that is not a non-negative number all read the same way — "unknown" — and
- * fall through to the post-read bound. A `content-length` is a claim by the
- * party that sent the bytes, so it can only ever be a cheap *early* refusal,
- * never the whole check.
- */
-function declaredContentLength(response: FetchResponse): number | undefined {
-  const header = response.headers?.get("content-length");
-  if (header !== undefined && header !== null) {
-    const declared = Number(header);
-    if (Number.isFinite(declared) && declared >= 0) {
-      return declared;
-    }
-    // An unusable header is "unknown", same as a missing one — fall through
-    // to the optional field so a non-HTTP transport can still declare a size.
-  }
-  const field = response.contentLength;
-  if (typeof field === "number" && Number.isFinite(field) && field >= 0) {
-    return field;
-  }
-  return undefined;
-}
-
-/**
- * Copies the identity fields of a response onto a view that replaces the
- * body accessors — so a bounded / hashed / progress wrapper still looks
- * like the transport's response to a loader that reads `ok` / `headers`.
- */
-function viewResponse(
-  response: FetchResponse,
-  accessors: Pick<FetchResponse, "arrayBuffer" | "text" | "json">,
-  body: ReadableBodyLike | null | undefined = response.body,
-): FetchResponse {
-  return {
-    ok: response.ok,
-    status: response.status,
-    headers: response.headers,
-    contentLength: response.contentLength,
-    body,
-    arrayBuffer: accessors.arrayBuffer,
-    text: accessors.text,
-    json: accessors.json,
-  };
-}
-
-/**
- * Pulls the body as chunks: `body.getReader` when present, otherwise one
- * `arrayBuffer()` yield. Shared by {@link AssetManager.stream} and a
- * loader's {@link AssetLoader.loadStream}.
- */
-async function* iterateBody(
-  response: FetchResponse,
-  pending?: PendingAsset,
-): AsyncGenerator<Uint8Array> {
-  const reader = response.body?.getReader();
-  if (reader !== undefined) {
-    let complete = false;
-    try {
-      for (;;) {
-        if (pending?.failure) throw pending.failure;
-        const work = reader.read();
-        const result = await (pending ? pending.wait(work) : work);
-        if (result.done) {
-          complete = true;
-          return;
-        }
-        const value = result.value;
-        if (value !== undefined && value.byteLength > 0) {
-          yield value;
-        }
-      }
-    } finally {
-      try {
-        if (!complete) await reader.cancel?.();
-      } catch {
-        // A transport cancellation failure must preserve the original read error.
-      } finally {
-        reader.releaseLock?.();
-      }
-    }
-    return;
-  }
-  const work = response.arrayBuffer();
-  yield new Uint8Array(await (pending ? pending.wait(work) : work));
-}
-
-/** `{ dependencies: string[] }` on a loader result, or an empty list. */
-function declaredDependencies(value: unknown): readonly string[] {
-  if (typeof value !== "object" || value === null) {
-    return [];
-  }
-  const deps = (value as { dependencies?: unknown }).dependencies;
-  if (!Array.isArray(deps)) {
-    return [];
-  }
-  const urls: string[] = [];
-  for (const item of deps) {
-    if (typeof item === "string") {
-      urls.push(item);
-    }
-  }
-  return urls;
-}
-
-/**
  * Reads the worker's reply as bytes. Accepts an `ArrayBuffer`,
  * `{ buffer }`, `{ type: "decoded", buffer }`, or an echo of the outbound
  * `{ type: "decode", buffer }` so a test fake can post the message back
@@ -1162,212 +916,6 @@ function decodeWithWorker(
 }
 
 /**
- * A {@link FetchResponse} over already-decoded bytes — what the loader
- * sees after a worker transform, so `arrayBuffer` / `text` / `json` stay
- * consistent with each other.
- */
-function responseFromBytes(
-  bytes: ArrayBuffer,
-  template: FetchResponse,
-): FetchResponse {
-  const textOf = (): string => new TextDecoder().decode(bytes);
-  return {
-    ok: template.ok,
-    status: template.status,
-    headers: template.headers,
-    contentLength: bytes.byteLength,
-    arrayBuffer: () => Promise.resolve(bytes),
-    text: () => Promise.resolve(textOf()),
-    json: () => Promise.resolve(JSON.parse(textOf()) as unknown),
-  };
-}
-
-/** Observes direct reader consumption without bypassing a response view's instrumentation. */
-function observeBody(
-  source: ReadableBodyLike | null | undefined,
-  onStart: () => (chunk?: Uint8Array) => void | Promise<void>,
-): ReadableBodyLike | null | undefined {
-  if (!source) return source;
-  return {
-    getReader() {
-      const reader = source.getReader();
-      const observe = onStart();
-      let finished = false;
-      return {
-        async read() {
-          const result = await reader.read();
-          if (!finished && (result.done || result.value?.byteLength)) {
-            finished = result.done;
-            await observe(result.done ? undefined : result.value);
-          }
-          return result;
-        },
-        cancel: (reason) => reader.cancel?.(reason),
-        releaseLock: () => reader.releaseLock?.(),
-      };
-    },
-  };
-}
-/**
- * Wraps a response so body reads report {@link AssetProgressEvent}s.
- *
- * When `body.getReader` exists, `arrayBuffer` / `text` / `json` consume
- * that reader so a streaming transport produces incremental events. A
- * one-shot body reports once, after the matching accessor resolves.
- */
-function progressingResponse(
-  response: FetchResponse,
-  url: string,
-  total: number | null,
-  report: (event: AssetProgressEvent) => void,
-): FetchResponse {
-  let loaded = 0;
-  let bytes: Promise<ArrayBuffer> | undefined;
-  const emit = (next: number): void => {
-    loaded = next;
-    report({ loaded, total, url });
-  };
-  const body = observeBody(response.body, () => {
-    emit(0);
-    return (chunk) => {
-      if (chunk) emit(loaded + chunk.byteLength);
-    };
-  });
-  const read = async (): Promise<ArrayBuffer> => {
-    if (body) return collectBody(body);
-    emit(0);
-    const data = await response.arrayBuffer();
-    emit(data.byteLength);
-    return data;
-  };
-  const once = (): Promise<ArrayBuffer> => (bytes ??= read());
-  const progressing: FetchResponse = viewResponse(
-    response,
-    {
-      arrayBuffer: once,
-      async text(): Promise<string> {
-        return new TextDecoder().decode(await once());
-      },
-      async json(): Promise<unknown> {
-        return JSON.parse(await progressing.text()) as unknown;
-      },
-    },
-    body,
-  );
-  return progressing;
-}
-
-/**
- * Wraps a response so its body accessors refuse an over-budget payload (§96).
- *
- * The wrapper is what the *loader* sees, so a decoder is never handed bytes the
- * application declined to accept. Stream chunks are checked before delivery.
- * Text-only transports measure the UTF-8 representation of their payload.
- * `json()` is routed through the bounded `text()` rather than the underlying
- * `json()`, because a parsed value has no size to measure once it exists.
- *
- * @param response the response to bound
- * @param maximumBytes the caller's limit; assumed finite (callers skip the
- *   wrapper entirely for `Infinity`, so an unlimited manager pays nothing)
- * @param refuse builds the `ASSET_LOAD_FAILED` for an observed size
- * @returns a {@link FetchResponse} view over the same response
- */
-function boundedResponse(
-  response: FetchResponse,
-  maximumBytes: number,
-  refuse: (observed: number) => FourError,
-): FetchResponse {
-  const validate = (size: number): void => {
-    if (size > maximumBytes) throw refuse(size);
-  };
-  const body = response.body && boundBody(response.body, validate);
-  const bounded: FetchResponse = viewResponse(
-    response,
-    {
-      async arrayBuffer(): Promise<ArrayBuffer> {
-        if (body) return collectBody(body);
-        const data = await response.arrayBuffer();
-        validate(data.byteLength);
-        return data;
-      },
-      async text(): Promise<string> {
-        if (body) return new TextDecoder().decode(await collectBody(body));
-        const text = await response.text();
-        validate(new TextEncoder().encode(text).byteLength);
-        return text;
-      },
-      async json(): Promise<unknown> {
-        return JSON.parse(await bounded.text()) as unknown;
-      },
-    },
-    body,
-  );
-  return bounded;
-}
-
-/** Where a hashed load's digest is deposited on its way to the cache entry. */
-interface HashSink {
-  /** Assigned once, by the first (and only) read of the body. */
-  hash: string | undefined;
-}
-
-/**
- * Wraps a response so the bytes a loader reads are hashed on the way through
- * (§76, §79).
- *
- * The body is read **once**, as bytes, and every accessor is derived from that
- * one read: that is what makes the hash a property of the URL rather than of
- * the loader that happened to observe it, which is the only form a manifest can
- * record. `json()` goes through the decoded text for the same reason the
- * bounded view does — a parsed value has no bytes left to hash.
- *
- * @param response the response to hash (already bounded by §96's limit)
- * @param digest the caller's hash implementation
- * @param decodeText the UTF-8 decoder, absent on a runtime that has none
- * @param sink receives the hash; the manager reads it after the loader returns
- * @param refuseText builds the failure for a text read with no decoder
- * @returns a {@link FetchResponse} view over the same response
- */
-function hashingResponse(
-  response: FetchResponse,
-  digest: DigestLike,
-  decodeText: TextDecodeLike | undefined,
-  sink: HashSink,
-  refuseText: () => FourError,
-): FetchResponse {
-  let bytes: Promise<ArrayBuffer> | undefined;
-  const read = async (): Promise<ArrayBuffer> => {
-    const data = await response.arrayBuffer();
-    sink.hash = await digest(data);
-    return data;
-  };
-  const once = (): Promise<ArrayBuffer> => (bytes ??= read());
-  const hashed: FetchResponse = viewResponse(
-    response,
-    {
-      arrayBuffer: once,
-      async text(): Promise<string> {
-        if (decodeText === undefined) {
-          throw refuseText();
-        }
-        return decodeText(await once());
-      },
-      async json(): Promise<unknown> {
-        return JSON.parse(await hashed.text()) as unknown;
-      },
-    },
-    observeBody(response.body, () => {
-      const chunks: Uint8Array[] = [];
-      return async (chunk) => {
-        if (chunk) chunks.push(chunk.slice());
-        else sink.hash = await digest(concatChunks(chunks));
-      };
-    }),
-  );
-  return hashed;
-}
-
-/**
  * Deduplicating, reference-counted asset cache (§76).
  *
  * See the module comment for cache identity, coalescing, failure, and disposal
@@ -1385,6 +933,7 @@ export class AssetManager<TSignal = never> implements Disposable {
    */
   readonly #lifecycle?: AssetLoadingLifecycle;
   readonly #pending = new Set<PendingAsset>();
+  readonly #streams = new Set<PendingAsset>();
   readonly #entries = new Map<AssetLoader<unknown>, Map<string, CacheEntry>>();
 
   readonly #fetch: ErasedFetch | undefined;
@@ -1421,7 +970,7 @@ export class AssetManager<TSignal = never> implements Disposable {
    * Independent of the cache: an edge survives eviction so a later
    * {@link AssetManager.loadWithDependencies} still knows the children.
    */
-  readonly #dependencies = new Map<string, Set<string>>();
+  readonly #dependencies = new AssetDependencies();
 
   #disposed = false;
 
@@ -1532,7 +1081,7 @@ export class AssetManager<TSignal = never> implements Disposable {
 
   /** Cancels current pending loads and active raw streams. Settled references and future requests remain usable. */
   abort(): this {
-    const pending = [...this.#pending];
+    const pending = [...this.#pending, ...this.#streams];
     this.#pending.clear();
     for (const operation of pending) operation.abort();
     return this;
@@ -1585,6 +1134,34 @@ export class AssetManager<TSignal = never> implements Disposable {
       );
     if (!loader || !("load" in loader))
       throw new TypeError("Loading a single URL requires a loader.");
+    return this.#load(url, loader, options);
+  }
+
+  /** Capture the exact slot before any application callback can clear or replace it. */
+  async #acquire<T>(
+    url: string,
+    loader: AssetLoader<T>,
+    options?: AssetLoadOptions,
+  ): Promise<Disposable & { value: T }> {
+    let slot: CacheEntry | undefined;
+    const value = await this.#load(url, loader, options, (entry) => {
+      slot = entry;
+    });
+    return {
+      value,
+      dispose: () => {
+        if (slot && this.#entries.get(loader)?.get(url) === slot)
+          this.release(url, loader);
+      },
+    };
+  }
+
+  #load<T>(
+    url: string,
+    loader: AssetLoader<T>,
+    options?: AssetLoadOptions,
+    acquired?: (entry: CacheEntry) => void,
+  ): Promise<T> {
     if (this.#disposed) {
       throw new FourError(
         "INVALID_APPLICATION_STATE",
@@ -1632,6 +1209,7 @@ export class AssetManager<TSignal = never> implements Disposable {
         );
       }
       existing.refCount += 1;
+      acquired?.(existing);
       const joined = existing.promise as Promise<T>;
       const guarded =
         signal === undefined
@@ -1646,29 +1224,7 @@ export class AssetManager<TSignal = never> implements Disposable {
       return this.#withProgress(verified, existing, options?.onProgress);
     }
 
-    const fetchImpl = this.#fetch;
-    if (fetchImpl === undefined) {
-      throw new FourError(
-        "INVALID_APPLICATION_STATE",
-        `Cannot load "${url}": no fetch implementation. Pass { fetch } to the ` +
-          `AssetManager constructor — this runtime has no global fetch.`,
-        { context: { url, loader: loader.name } },
-      );
-    }
-
-    // §96's deadline needs a timer. Missing one is diagnosed exactly like a
-    // missing fetch — loudly, at the first load that would have needed it,
-    // naming both ways out — rather than by silently dropping the limit.
-    const timer = this.#timer;
-    if (timer === undefined && Number.isFinite(this.#timeoutSeconds)) {
-      throw new FourError(
-        "INVALID_APPLICATION_STATE",
-        `Cannot load "${url}": timeoutSeconds is ${String(this.#timeoutSeconds)} ` +
-          `but this runtime has no setTimeout. Pass { timer } to the AssetManager ` +
-          `constructor, or { timeoutSeconds: Number.POSITIVE_INFINITY } to drop the §96 deadline.`,
-        { context: { url, loader: loader.name, limitName: "timeoutSeconds" } },
-      );
-    }
+    const fetchImpl = this.#requireTransport(url, loader.name, "load");
 
     // The entry must exist before the first `await` inside `#run`, so that a
     // second synchronous `load` of the same key coalesces onto this promise.
@@ -1685,24 +1241,20 @@ export class AssetManager<TSignal = never> implements Disposable {
       value: undefined,
       evicted: false,
       hash: undefined,
-      abort:
-        handle === undefined
-          ? undefined
-          : (): void => {
-              handle.abort();
-            },
       progress: new Set(),
       lastProgress: undefined,
     };
     const pending = new PendingAsset(url, loader.name, () => {
       entry.evicted = true;
       this.#evict(loader, url, entry);
-      entry.abort?.();
+      handle?.abort();
     });
+    acquired?.(entry);
     entry.pending = pending;
     this.#pending.add(pending);
-    const work = this.#withDeadline(
-      pending.wait(
+    pending.start(this.#timer, this.#timeoutSeconds);
+    const work = pending
+      .wait(
         this.#run(
           fetchImpl,
           url,
@@ -1712,40 +1264,39 @@ export class AssetManager<TSignal = never> implements Disposable {
           sink,
           entry,
           options?.decodeInWorker === true,
+          pending,
         ),
         disposeValue,
-      ),
-      timer,
-      url,
-      loader.name,
-      entry.abort,
-    ).then(
-      (value): T => {
-        entry.pending = undefined;
-        this.#pending.delete(pending);
-        if (pending.failure) {
-          disposeValue(value);
-          throw pending.failure;
-        }
-        entry.settled = true;
-        entry.value = value;
-        entry.hash = sink.hash;
-        // Released (or cleared) while the fetch was in flight: honour the
-        // release now that there is something to dispose.
-        if (entry.refCount <= 0 || entry.evicted) {
+      )
+      .then(
+        (value): T => {
+          pending.finish();
+          entry.pending = undefined;
+          this.#pending.delete(pending);
+          if (pending.failure) {
+            disposeValue(value);
+            throw pending.failure;
+          }
+          entry.settled = true;
+          entry.value = value;
+          entry.hash = sink.hash;
+          // Released (or cleared) while the fetch was in flight: honour the
+          // release now that there is something to dispose.
+          if (entry.refCount <= 0 || entry.evicted) {
+            this.#evict(loader, url, entry);
+            disposeValue(value);
+          }
+          return value;
+        },
+        (error: unknown): never => {
+          pending.finish();
+          entry.pending = undefined;
+          this.#pending.delete(pending);
+          // Failures are never cached (§76 "retries").
           this.#evict(loader, url, entry);
-          disposeValue(value);
-        }
-        return value;
-      },
-      (error: unknown): never => {
-        entry.pending = undefined;
-        this.#pending.delete(pending);
-        // Failures are never cached (§76 "retries").
-        this.#evict(loader, url, entry);
-        throw error;
-      },
-    );
+          throw error;
+        },
+      );
     const promise = this.#lifecycle
       ? work.then(
           (value) => {
@@ -1818,19 +1369,7 @@ export class AssetManager<TSignal = never> implements Disposable {
    */
   registerDependency(parentUrl: string, childUrl: string): void {
     this.#assertUsable("register a dependency");
-    if (parentUrl === childUrl) {
-      throw new FourError(
-        "INVALID_APPLICATION_STATE",
-        `Cannot register "${parentUrl}" as a dependency of itself.`,
-        { context: { url: parentUrl, reason: "dependency-cycle" } },
-      );
-    }
-    const children = this.#dependencies.get(parentUrl);
-    if (children === undefined) {
-      this.#dependencies.set(parentUrl, new Set([childUrl]));
-      return;
-    }
-    children.add(childUrl);
+    this.#dependencies.register(parentUrl, childUrl);
   }
 
   /**
@@ -1839,14 +1378,7 @@ export class AssetManager<TSignal = never> implements Disposable {
    * @returns `true` if an edge was removed.
    */
   unregisterDependency(parentUrl: string, childUrl: string): boolean {
-    const children = this.#dependencies.get(parentUrl);
-    if (children === undefined || !children.delete(childUrl)) {
-      return false;
-    }
-    if (children.size === 0) {
-      this.#dependencies.delete(parentUrl);
-    }
-    return true;
+    return this.#dependencies.unregister(parentUrl, childUrl);
   }
 
   /**
@@ -1854,8 +1386,7 @@ export class AssetManager<TSignal = never> implements Disposable {
    * edges returns an empty array — never `undefined`.
    */
   dependenciesOf(url: string): readonly string[] {
-    const children = this.#dependencies.get(url);
-    return children === undefined ? [] : [...children];
+    return this.#dependencies.children(url);
   }
 
   /**
@@ -1875,23 +1406,32 @@ export class AssetManager<TSignal = never> implements Disposable {
     loader: AssetLoader<T>,
     options?: AssetGraphLoadOptions,
   ): Promise<T> {
-    return this.#walkGraph(url, loader, options, false).then(
-      (graph) => graph.root,
-    );
+    return this.loadGraph(url, loader, options).then((graph) => graph.root);
   }
 
   /**
    * Loads `rootUrl` and walks declared + registered dependencies (§76).
    *
    * @returns The root asset and a map of every URL the walk loaded (root
-   *   included). Each map entry holds one reference.
+   *   included). Each map entry holds one reference. A failed walk releases
+   *   its acquisitions and discards newly discovered edges.
    */
-  loadGraph<T>(
+  async loadGraph<T>(
     rootUrl: string,
     loader: AssetLoader<T>,
     options?: AssetGraphLoadOptions,
   ): Promise<AssetGraph<T>> {
-    return this.#walkGraph(rootUrl, loader, options, true);
+    this.#assertUsable("load a dependency graph");
+    const childLoader = options?.dependencyLoader ?? loader;
+    return this.#dependencies.load(
+      rootUrl,
+      () => this.#acquire(rootUrl, loader, options),
+      (url) => this.#acquire(url, childLoader, options),
+      () => {
+        this.#assertUsable("load a dependency graph");
+        if (options?.signal?.aborted) throw abortFailure(rootUrl, loader.name);
+      },
+    );
   }
 
   /**
@@ -1909,25 +1449,43 @@ export class AssetManager<TSignal = never> implements Disposable {
     options?: Pick<AssetLoadOptions, "signal">,
   ): AsyncIterable<Uint8Array> {
     this.#assertUsable("stream");
+    return this.#stream(
+      url,
+      options,
+      this.#requireTransport(url, "stream", "stream"),
+    );
+  }
+
+  #requireTransport(
+    url: string,
+    loader: string,
+    action: "load" | "stream",
+  ): ErasedFetch {
     const fetchImpl = this.#fetch;
     if (fetchImpl === undefined) {
       throw new FourError(
         "INVALID_APPLICATION_STATE",
-        `Cannot stream "${url}": no fetch implementation. Pass { fetch } to the ` +
+        `Cannot ${action} "${url}": no fetch implementation. Pass { fetch } to the ` +
           `AssetManager constructor — this runtime has no global fetch.`,
-        { context: { url, loader: "stream" } },
+        { context: { url, loader } },
       );
     }
-    if (this.#timer === undefined && Number.isFinite(this.#timeoutSeconds)) {
+
+    // §96's deadline needs a timer. Missing one is diagnosed exactly like a
+    // missing fetch — loudly, at the first load that would have needed it,
+    // naming both ways out — rather than by silently dropping the limit.
+    const timer = this.#timer;
+    if (timer === undefined && Number.isFinite(this.#timeoutSeconds)) {
       throw new FourError(
         "INVALID_APPLICATION_STATE",
-        `Cannot stream "${url}": timeoutSeconds is ${String(this.#timeoutSeconds)} ` +
+        `Cannot ${action} "${url}": timeoutSeconds is ${String(this.#timeoutSeconds)} ` +
           `but this runtime has no setTimeout. Pass { timer } to the AssetManager ` +
           `constructor, or { timeoutSeconds: Number.POSITIVE_INFINITY } to drop the §96 deadline.`,
-        { context: { url, loader: "stream", limitName: "timeoutSeconds" } },
+        { context: { url, loader, limitName: "timeoutSeconds" } },
       );
     }
-    return this.#stream(url, options, fetchImpl);
+
+    return fetchImpl;
   }
 
   /**
@@ -2016,8 +1574,8 @@ export class AssetManager<TSignal = never> implements Disposable {
       return { name, url, loader };
     });
     const results = await Promise.allSettled(
-      plan.map(async ({ url, loader }) =>
-        this.load(url, loader, signal ? { signal } : undefined),
+      plan.map(({ url, loader }) =>
+        this.#acquire(url, loader, signal ? { signal } : undefined),
       ),
     );
     const refs: Disposable[] = [];
@@ -2026,12 +1584,8 @@ export class AssetManager<TSignal = never> implements Disposable {
       if (result.status === "fulfilled") {
         const entry = plan[index];
         if (!entry) continue;
-        values.push([entry.name, result.value]);
-        refs.push({
-          dispose: () => {
-            this.release(entry.url, entry.loader);
-          },
-        });
+        values.push([entry.name, result.value.value]);
+        refs.push(result.value);
       }
     }
     const failure = results.find((result) => result.status === "rejected");
@@ -2076,7 +1630,8 @@ export class AssetManager<TSignal = never> implements Disposable {
   }
 
   /**
-   * Clears the cache and refuses further loads. Idempotent; queries
+   * Aborts active raw streams, clears the cache and refuses further loads.
+   * Pending cache entries retain the disposal behavior of {@link clear}. Queries
    * ({@link get}, {@link has}, {@link refCount}, {@link release}) stay callable
    * and answer as they would for an empty cache, so teardown order between an
    * owner and its assets cannot turn into a crash.
@@ -2086,6 +1641,7 @@ export class AssetManager<TSignal = never> implements Disposable {
       return;
     }
     this.#disposed = true;
+    for (const stream of this.#streams) stream.abort();
     this.#dependencies.clear();
     this.clear();
   }
@@ -2140,163 +1696,63 @@ export class AssetManager<TSignal = never> implements Disposable {
     }
   }
 
-  async #walkGraph<T>(
-    rootUrl: string,
-    loader: AssetLoader<T>,
-    options: AssetGraphLoadOptions | undefined,
-    collect: boolean,
-  ): Promise<AssetGraph<T>> {
-    this.#assertUsable("load a dependency graph");
-    const childLoader = options?.dependencyLoader ?? loader;
-    const loaded = new Map<string, unknown>();
-    const visiting = new Set<string>();
-    const walk = async (
-      url: string,
-      urlLoader: AssetLoader<unknown>,
-    ): Promise<unknown> => {
-      if (loaded.has(url)) {
-        return loaded.get(url);
-      }
-      if (visiting.has(url)) {
-        throw new FourError(
-          "ASSET_LOAD_FAILED",
-          `Dependency cycle involving "${url}".`,
-          { context: { url, reason: "dependency-cycle" } },
-        );
-      }
-      visiting.add(url);
-      for (const child of this.dependenciesOf(url)) {
-        await walk(child, childLoader);
-      }
-      const value = await this.load(url, urlLoader, options);
-      loaded.set(url, value);
-      for (const child of declaredDependencies(value)) {
-        this.registerDependency(url, child);
-        await walk(child, childLoader);
-      }
-      visiting.delete(url);
-      return value;
-    };
-    const root = (await walk(rootUrl, loader)) as T;
-    return { root, loaded: collect ? loaded : new Map([[rootUrl, root]]) };
-  }
-
   async *#stream(
     url: string,
     options: Pick<AssetLoadOptions, "signal"> | undefined,
     fetchImpl: ErasedFetch,
   ): AsyncGenerator<Uint8Array> {
     const signal = options?.signal;
-    const isAborted = (): boolean => signal !== undefined && signal.aborted;
-    if (isAborted()) {
-      throw abortFailure(url, "stream");
-    }
-    const timer = this.#timer;
+    this.#assertUsable("stream");
+    if (signal?.aborted) throw abortFailure(url, "stream");
     const handle = this.#abortController?.();
-    let aborted = false;
     let body: AsyncGenerator<Uint8Array> | undefined;
-    const pending = new PendingAsset(url, "stream", () => {
-      aborted = true;
-      handle?.abort();
-      // A consumer may be paused at a yielded chunk and never ask for the next one.
-      void body?.return(undefined).catch(() => undefined);
-      this.#pending.delete(pending);
-      if (body) finish?.(true);
-    });
-    this.#pending.add(pending);
-    const onAbort = () => pending.abort();
-    if (signal !== undefined) {
-      signal.addEventListener("abort", onAbort);
-    }
-    const finish = this.#lifecycle?.start(url);
-    const refuse = (observed: number): FourError =>
-      new FourError(
-        "ASSET_LOAD_FAILED",
-        `"${url}" is ${String(observed)} bytes, over the ${String(this.#maximumBytes)}-byte limit (§96).`,
-        {
-          context: {
-            url,
-            loader: "stream",
-            limitName: "maximumBytes",
-            limit: this.#maximumBytes,
-            observed,
-          },
-        },
-      );
-    try {
-      pending.throwIfAborted();
-      const response = await this.#withDeadline(
-        pending.wait(
-          (async (): Promise<FetchResponse> => {
-            let fetched: FetchResponse;
-            try {
-              fetched = await fetchImpl(this.resolveURL(url), handle?.signal);
-            } catch (error) {
-              throw assetLoadFailure(
-                `Fetch failed for "${url}".`,
-                { url, loader: "stream" },
-                error,
-              );
-            }
-            if (!fetched.ok) {
-              throw new FourError(
-                "ASSET_LOAD_FAILED",
-                `Fetch failed for "${url}": HTTP ${String(fetched.status)}.`,
-                {
-                  context: {
-                    url,
-                    loader: "stream",
-                    status: fetched.status,
-                  },
-                },
-              );
-            }
-            const declared = declaredContentLength(fetched);
-            if (
-              declared !== undefined &&
-              Number.isFinite(this.#maximumBytes) &&
-              declared > this.#maximumBytes
-            ) {
-              throw refuse(declared);
-            }
-            return fetched;
-          })(),
-        ),
-        timer,
-        url,
-        "stream",
-        handle === undefined
-          ? undefined
-          : (): void => {
-              handle.abort();
-            },
-      );
-      if (aborted || isAborted()) {
-        throw abortFailure(url, "stream");
+    let finish: ((failed?: boolean) => void) | undefined;
+    const cleanup = (failed: boolean): void => {
+      if (this.#streams.delete(pending)) {
+        pending.finish();
+        signal?.removeEventListener("abort", onAbort);
       }
-      let loaded = 0;
+      finish?.(failed);
+    };
+    const pending = new PendingAsset(url, "stream", () => {
+      // A consumer can stop requesting chunks without returning the iterator.
+      void body?.return(undefined).catch(() => undefined);
+      cleanup(true);
+      handle?.abort();
+    });
+    const onAbort = () => pending.abort();
+    this.#streams.add(pending);
+    let failed = false;
+    try {
+      signal?.addEventListener("abort", onAbort);
+      finish = this.#lifecycle?.start(url);
+      pending.throwIfAborted();
+      pending.start(this.#timer, this.#timeoutSeconds);
+      const { response } = await pending.wait(
+        fetchAssetResponse(
+          () => fetchImpl(this.resolveURL(url), handle?.signal),
+          pending,
+          this.#maximumBytes,
+          true,
+        ),
+      );
+      pending.throwIfAborted();
       body = iterateBody(response, pending);
       for await (const chunk of body) {
-        if (aborted || isAborted()) {
-          throw abortFailure(url, "stream");
-        }
-        loaded += chunk.byteLength;
-        if (
-          Number.isFinite(this.#maximumBytes) &&
-          loaded > this.#maximumBytes
-        ) {
-          throw refuse(loaded);
-        }
+        pending.throwIfAborted();
         yield chunk;
         pending.throwIfAborted();
       }
+      pending.throwIfAborted();
     } catch (error) {
-      finish?.(true);
-      throw error;
+      failed = true;
+      throw assetLoadFailure(
+        `Reading "${url}" failed.`,
+        { url, loader: "stream" },
+        error,
+      );
     } finally {
-      this.#pending.delete(pending);
-      finish?.();
-      signal?.removeEventListener("abort", onAbort);
+      cleanup(failed);
     }
   }
 
@@ -2483,70 +1939,6 @@ export class AssetManager<TSignal = never> implements Disposable {
     entry.pending?.abort();
   }
 
-  /**
-   * Bounds `work` by {@link AssetManagerOptions.timeoutSeconds} (§96).
-   *
-   * The deadline covers transport *and* decode, because §96's requirement names
-   * "expensive decoders" and both failure modes look identical to a caller. On
-   * expiry the returned promise rejects, `abort` (when the manager has one)
-   * cancels the request, and `load`'s own rejection handler evicts the entry, so
-   * the key is immediately retryable. A decode that has already begun still runs
-   * to its end — no signal can reach inside a loader — but its result is
-   * discarded, and `work` settling clears the timer either way.
-   *
-   * An infinite timeout returns `work` untouched, so a manager that opted out
-   * pays nothing: no timer, no extra promise, no behavioural difference from
-   * the build before §96 landed.
-   */
-  #withDeadline<T>(
-    work: Promise<T>,
-    timer: TimerLike | undefined,
-    url: string,
-    loaderName: string,
-    abort: (() => void) | undefined,
-  ): Promise<T> {
-    const seconds = this.#timeoutSeconds;
-    // A missing timer is only reachable with an infinite deadline — `load`
-    // refuses a finite one without a timer before it ever gets here — so the
-    // two conditions describe the same opt-out from either side.
-    if (timer === undefined || !Number.isFinite(seconds)) {
-      return work;
-    }
-    let handle: unknown = undefined;
-    // A race rather than a hand-rolled resolve/reject pair, so this promise can
-    // only ever be rejected with the one `FourError` below — `work`'s own
-    // failures reach the caller through `work`, unwrapped and unreclassified.
-    const deadline = new Promise<never>((_resolve, reject) => {
-      handle = timer.setTimeout(() => {
-        // Cancel first, reject second: the caller's promise and the socket
-        // should not be able to observe each other in the wrong order.
-        abort?.();
-        reject(
-          new FourError(
-            "ASSET_LOAD_FAILED",
-            `Loading "${url}" exceeded the ${String(seconds)} s limit (§96).`,
-            {
-              context: {
-                url,
-                loader: loaderName,
-                limitName: "timeoutSeconds",
-                limit: seconds,
-              },
-            },
-          ),
-        );
-      }, seconds * 1000);
-    });
-    return Promise.race([
-      work.finally(() => {
-        // Settled either way: release the timer so a completed load never
-        // holds one open (and, in Node, never keeps the process alive).
-        timer.clearTimeout(handle);
-      }),
-      deadline,
-    ]);
-  }
-
   /** Fetch, status-check, decode — every failure normalized to `FourError`. */
   async #run<T>(
     fetchImpl: ErasedFetch,
@@ -2557,66 +1949,28 @@ export class AssetManager<TSignal = never> implements Disposable {
     sink: HashSink,
     entry: CacheEntry,
     decodeInWorker: boolean,
+    pending: PendingAsset,
   ): Promise<T> {
-    let response: FetchResponse;
-    try {
-      response = await fetchImpl(this.resolveURL(url), signal);
-    } catch (error) {
-      throw assetLoadFailure(
-        `Fetch failed for "${url}".`,
-        { url, loader: loader.name },
-        error,
-      );
-    }
-
-    if (!response.ok) {
-      throw new FourError(
-        "ASSET_LOAD_FAILED",
-        `Fetch failed for "${url}": HTTP ${String(response.status)}.`,
-        { context: { url, loader: loader.name, status: response.status } },
-      );
-    }
-
-    // §96 input-size limit, in two halves: refuse the declared length before
-    // reading anything, then bound what the body actually yields, because the
-    // declaration comes from the same party as the bytes.
-    const maximumBytes = this.#maximumBytes;
-    if (Number.isFinite(maximumBytes)) {
-      const refuse = (observed: number): FourError =>
-        new FourError(
-          "ASSET_LOAD_FAILED",
-          `"${url}" is ${String(observed)} bytes, over the ${String(maximumBytes)}-byte limit (§96).`,
-          {
-            context: {
-              url,
-              loader: loader.name,
-              status: response.status,
-              limitName: "maximumBytes",
-              limit: maximumBytes,
-              observed,
-            },
-          },
-        );
-      const declared = declaredContentLength(response);
-      if (declared !== undefined && declared > maximumBytes) {
-        throw refuse(declared);
-      }
-      response = boundedResponse(response, maximumBytes, refuse);
-    }
-
-    const total = declaredContentLength(response) ?? null;
+    const factory = this.#workerFactory;
+    const useWorker = decodeInWorker && factory !== undefined;
+    // Hashing and worker decoding consume the body before calling the loader.
+    const loadStream =
+      !useWorker && !digest ? loader.loadStream?.bind(loader) : undefined;
+    const fetched = await fetchAssetResponse(
+      () => fetchImpl(this.resolveURL(url), signal),
+      pending,
+      this.#maximumBytes,
+      loadStream !== undefined,
+    );
+    const { total } = fetched;
+    let response = fetched.response;
     const report = (event: AssetProgressEvent): void => {
       this.#emitProgress(entry, event);
     };
     // Progress wraps *before* hashing so a hashed load still reports as
     // the (single) body read happens. The waiter is subscribed before this
     // await returns — `load` attaches `onProgress` in the same turn.
-    if (
-      entry.progress.size > 0 &&
-      (digest !== undefined ||
-        (decodeInWorker && this.#workerFactory !== undefined) ||
-        !loader.loadStream)
-    ) {
+    if (entry.progress.size > 0 && !loadStream) {
       response = progressingResponse(response, url, total, report);
     }
 
@@ -2645,8 +1999,6 @@ export class AssetManager<TSignal = never> implements Disposable {
     // Worker decoding consumes the (already hashed, already bounded) body
     // and hands the loader a synthetic response over the decoded bytes.
     // No factory → in-process, exactly as before this seam existed.
-    const factory = this.#workerFactory;
-    const useWorker = decodeInWorker && factory !== undefined;
     if (useWorker) {
       try {
         const bytes = await response.arrayBuffer();
@@ -2662,15 +2014,9 @@ export class AssetManager<TSignal = never> implements Disposable {
     }
 
     try {
-      // loadStream only when the body is still a stream — hashing and the
-      // worker both already pulled it into a buffer.
-      if (
-        !useWorker &&
-        digest === undefined &&
-        typeof loader.loadStream === "function"
-      ) {
+      if (loadStream) {
         const chunks = this.#progressingChunks(response, url, total, report);
-        return await loader.loadStream(chunks, url);
+        return await loadStream(chunks, url);
       }
       const value = await loader.load(
         response,
@@ -2715,34 +2061,4 @@ function disposeValue(value: unknown): void {
   if (isDisposable(value)) {
     value.dispose();
   }
-}
-
-/**
- * Wraps `cause` as `ASSET_LOAD_FAILED`, unless it already is a `FourError` — a
- * loader that diagnosed its own failure keeps its code and message.
- */
-function assetLoadFailure(
-  message: string,
-  context: Record<string, unknown>,
-  cause: unknown,
-): unknown {
-  if (isFourError(cause)) {
-    return cause;
-  }
-  return new FourError("ASSET_LOAD_FAILED", message, { context, cause });
-}
-
-/**
- * The rejection a cancelled load produces (§76).
- *
- * `context.reason` discriminates it from every other `ASSET_LOAD_FAILED` — a
- * caller that retries on failure but not on cancellation needs that distinction,
- * and §89's code list has no cancellation member to give it one.
- */
-function abortFailure(url: string, loaderName: string): FourError {
-  return new FourError(
-    "ASSET_LOAD_FAILED",
-    `Loading "${url}" was aborted by the caller.`,
-    { context: { url, loader: loaderName, reason: "aborted" } },
-  );
 }
