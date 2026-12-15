@@ -1,6 +1,7 @@
 export { SplitSimulation, type SimulationStep } from "./split-simulation.js";
 export { WorkerPool, type PoolWorker } from "./worker-pool.js";
 export { radixSort, type RadixSortOptions } from "./radix-sort.js";
+export { CHECKSUM_SEED, appendChecksumFloat } from "./checksum.js";
 export { encodeFloat16, decodeFloat16 } from "./float16.js";
 export const PACKAGE_NAME = "@fourjs/core";
 
