@@ -299,6 +299,7 @@ export {
   shaderSetNode,
   shaderSplitNode,
   shaderStorageElementNode,
+  shaderSwizzleMethod,
 } from "./shader-structural.js";
 export type {
   ShaderFunctionDefinition,
