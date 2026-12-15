@@ -2,29 +2,33 @@
 
 ## Build an application
 
-| Task                        | Start here                                                                                                                                                                                                                          |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Run a scene                 | [Install or build from source](../README.md#quick-start-93), open the [first 2D scene](../examples/first-2d-scene/main.ts), then pick another [example](../examples/README.md).                                                     |
-| Find a public API           | Look up a task in the [API reference map](Architecture/API.md) or browse the [guides](guides/README.md). Check [import spellings](Architecture/API.md#import-spellings) against your package version.                               |
-| Move from Three.js          | Compare [the same scene in both engines](guides/from-three.md). Use the [r187 migration guide](guides/three-compatibility.md) for import aliases and the [parity tracker](R187-PARITY-STATUS.md) for evidence and outstanding gaps. |
-| Choose a renderer or solver | Check the [compatibility tables](COMPATIBILITY.md) for runtime support, capabilities and file formats.                                                                                                                              |
-| Debug a scene               | Check [development warnings](guides/development-warnings.md) and [transform ownership](guides/transform-authority.md). For frame time or memory issues, start with [performance measurements](guides/performance-optimization.md).  |
+Start with the [quick start](../README.md#quick-start-93) or open the
+[first 2D scene](../examples/first-2d-scene/main.ts). The [example catalog](../examples/README.md)
+includes local build commands.
+
+| Task                        | Where to look                                                                                                                                         |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Learn a feature             | [Guides by task](guides/README.md) · [API map](Architecture/API.md)                                                                                   |
+| Check an import             | [Workspace and npm names](Architecture/API.md#import-spellings) · [TypeScript settings](COMPATIBILITY.md#0-what-a-consumers-typescript-needs)         |
+| Move from Three.js          | [Compare scenes](guides/from-three.md) · [Route r187 imports](guides/three-compatibility.md) · [Known gaps](R187-PARITY-STATUS.md)                    |
+| Choose a renderer or solver | [Platforms and capabilities](COMPATIBILITY.md)                                                                                                        |
+| Debug a scene               | [Warnings](guides/development-warnings.md) · [Transform ownership](guides/transform-authority.md) · [Performance](guides/performance-optimization.md) |
 
 ## Work on the engine
 
-- **Locate code.** The [package map](Architecture/OVERVIEW.md#package-map-25-packages)
-  links each package README, public entry point and tests. After installing dependencies, run
-  `bun run find-api Application` from the repository root to locate a public
-  symbol before the first build.
-- **Follow a frame.** Trace [data flow](Architecture/DATAFLOW.md), then check the
-  [dependency rules](Architecture/ARCHITECTURE.md) and [package responsibilities](Architecture/COMPONENTS.md).
-- **Verify a change.** Start with [contributor commands](../CONTRIBUTING.md#2-commands)
-  and the [test inventory](../tests/README.md). For performance work, follow the
-  [benchmark instructions](../benchmarks/README.md).
-- **Check a requirement.** Section numbers refer to the [working specification](SPECIFICATION.md).
-  Use the [conformance records](conformance/README.md) and [MVP audit](AUDIT-120.md)
-  to find implementation evidence. Propose architectural changes through the
-  [RFC process](rfcs/README.md).
+After installing dependencies, run `bun run find-api Mesh` from the repository
+root. It reads source before the first build. For `Mesh`, choose the native
+renderer or the Three.js adapter to match your import.
+
+- The [package map](Architecture/OVERVIEW.md#package-map-25-packages) links to each README, source entry and test directory.
+- [Find the code and tests](Architecture/OVERVIEW.md#where-shared-rules-live) for viewport rounding, asset ownership, replay checksums and umbrella exports.
+- [Data flow](Architecture/DATAFLOW.md), [package responsibilities](Architecture/COMPONENTS.md) and [dependency rules](Architecture/ARCHITECTURE.md) explain how features fit together.
+- [Contributor commands](../CONTRIBUTING.md#2-commands), [test inventory](../tests/README.md) and [benchmarks](../benchmarks/README.md) explain how to verify a change.
+
+Section numbers refer to the [working specification](SPECIFICATION.md).
+Check [conformance records](conformance/README.md) and the [MVP audit](AUDIT-120.md)
+for implementation evidence. Propose architectural changes through the
+[RFC process](rfcs/README.md).
 
 ## Generated references and history
 

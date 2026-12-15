@@ -1,53 +1,31 @@
 # @fourjs/assets
 
-Asset system. Part of [fourJS](../../README.md).
+Use `AssetManager` to load models, images and data in [fourJS](../../README.md).
+Choose a loader for the format and keep the loader object for as long as you
+need the asset. See [the glTF example](../../examples/gltf-model/main.ts) for
+a complete scene.
 
-Implements the MVP tier of §76–78 in [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.md); shipped in Phase 11 (§113a).
+```ts
+import { AssetManager, textLoader } from "fourJS/assets";
 
-`createMaterialXLoader()` reads named MaterialX surface materials linked to
-`standard_surface` definitions. Authored scalar and color values may be literal
-inputs or references to top-level constant nodes.
-Named graph outputs may use interface inputs, constant colors and component-wise
-add, subtract, multiply, divide, power, minimum and maximum operations. Scalar
-operands broadcast across color components. Constant graphs also evaluate vector magnitude, normalization, distance, dot and cross products. The `mix` node blends scalars, vectors or colors with either a shared weight or one weight per component.
+const assets = new AssetManager();
+const url = "./message.txt";
+const message = await assets.load(url, textLoader);
+try {
+  console.log(message);
+} finally {
+  assets.release(url, textLoader);
+}
+```
 
-Use `combine2`, `combine3` and `combine4` to pack components, and `extract` to read a vector element or a column of a serialized `matrix33` or `matrix44`. The matching `separate2`, `separate3` and `separate4` nodes expose named scalar outputs such as `outg` or `outy`. A connection without an output selector uses the first separated component.
-
-MaterialX image nodes retain the resolved image URL, declared color space and
-primary or secondary texture coordinates. A constant factor can tint an image
-inside a named node graph. `surface.expressions` retains sampled arithmetic,
-vector operations and channel routing as a typed graph. Shared inputs reference
-the same image descriptor.
-
-## HDR JPEG XL
-
-Import `createJxlLoader` from `@fourjs/assets/jxl`. The returned first-frame
-asset can be passed directly to `new Texture(asset)`. Its `rgba16float` pixels
-use linear sRGB, straight alpha, and bottom-row-first storage with linear filtering.
-
-The default decoder uses native JPEG XL with linear float16 Canvas2D and
-unlimited HDR headroom where supported. Otherwise it loads the portable JPEG XL
-decoder on demand, converts source primaries to linear Rec.709, and packs binary16
-components. PQ and HLG use 203 cd/m² as extended-sRGB reference white. Select `decoder: "native"` or `"portable"` to require one path.
-The portable decoder accepts enumerated color encodings and supported RGB/gray
-ICC profiles. Unsupported profiles produce a decode error.
-
-The loader checks the encoded byte count and the codestream dimensions before
-decoding. `maximumBytes` and `maximumDecodedBytes` each default to 64 MiB;
-`maximumExpansionRatio` defaults to 1,000 output bytes per encoded byte. The
-decoded limit counts eight output bytes per texel. Browser and JavaScript
-decoder intermediates can use more memory. Requesting a hard
-`maximumWorkingBytes` fails at loader creation.
+Loads share work when both the URL and the loader object match. Pair each
+successful load with one release. The last release disposes disposable assets.
+For a dependency graph, see [asset loading](../../docs/Architecture/DATAFLOW.md#asset-loading).
+For implementation details, see [asset manager internals](#asset-manager-internals)
+and [§76–78 of the specification](../../docs/SPECIFICATION.md).
 
 ## What's here
 
-Use `createPlyLoader({ vertexProperties: ["temperature"] })` to retain authored scalar vertex data. The returned `asset.properties.temperature` follows the same vertex order as positions, including duplicated vertices at face UV seams. To pack components into a vector, pass `vertexProperties: { velocity: ["vx", "vy", "vz"] }`. The result includes `properties.velocity` in vertex-major order and `propertySizes.velocity`. Matching component types retain their scalar width. Mixed component types use float64 to preserve their values. Requested streams count toward the decoded byte limit.
-
-Each requested PLY property retains its declared integer or floating-point type. Unsigned 32-bit labels and double-precision measurements retain their original values.
-
-Use `propertyNames` to map vendor field names to their PLY equivalents before decoding. For example, `{ Xpos: "x", diffuseRed: "red", corners: "vertex_indices" }` maps coordinate, color and face-list fields. Custom property requests use the mapped names.
-
-- **`AssetManager`** — deduplicating, reference-counted cache over an injectable `fetch` (`FetchLike`); concurrent requests for the same URL coalesce into one load, and releasing the last reference disposes the asset.
 - **§96 untrusted-content limits** — `maximumBytes` (default `DEFAULT_MAXIMUM_BYTES`, 64 MiB) checked against the declared `content-length` _and_ against the body a loader reads, plus `timeoutSeconds` (default `DEFAULT_TIMEOUT_SECONDS`, 30 s) over transport and decode together, through an injectable `TimerLike`. Both finite by default; see [`docs/guides/security-and-untrusted-content.md`](../../docs/guides/security-and-untrusted-content.md).
 - **PCD point clouds** — `createPcdLoader()` reads ASCII, interleaved binary, and LZF-compressed field-major records. Pass `{ littleEndian: false }` for big-endian field values. The LZF size prefix stays little-endian. It retains organized grid dimensions, positions, normals, linearized RGB/RGBA, intensity, and signed or unsigned integer labels in file order. Encoded input and total decoded attribute and LZF storage have independent 64 MiB limits by default.
 - **Cancellation (§76)** — `load(url, loader, { signal })` takes any `AbortSignalLike` (the DOM's `AbortSignal` fits with no adapter). An aborted load rejects with `ASSET_LOAD_FAILED` / `context.reason === "aborted"` and hands back the reference it took, so it must not be released; a coalesced load survives one waiter's abort and is abandoned only when the last one goes; `release` is not `abort`. Pass `abortController: () => new AbortController()` to extend cancellation to the request itself (`canAbortTransport` reports whether it was), which also cancels a request that outran `timeoutSeconds`.
@@ -111,6 +89,51 @@ For §77 texture dimensions, mipmaps, sampling, compression, video, targets and 
 Unit tests are colocated in `tests/` per §92.
 
 Workspace name `@fourjs/assets`; publishes as `@danielsimonjr/fourjs-assets`.
+
+## PLY attributes
+
+Use `createPlyLoader({ vertexProperties: ["temperature"] })` to retain authored scalar vertex data. The returned `asset.properties.temperature` follows the same vertex order as positions, including duplicated vertices at face UV seams. To pack components into a vector, pass `vertexProperties: { velocity: ["vx", "vy", "vz"] }`. The result includes `properties.velocity` in vertex-major order and `propertySizes.velocity`. Matching component types retain their scalar width. Mixed component types use float64 to preserve their values. Requested streams count toward the decoded byte limit.
+
+Each requested PLY property retains its declared integer or floating-point type. Unsigned 32-bit labels and double-precision measurements retain their original values.
+
+Use `propertyNames` to map vendor field names to their PLY equivalents before decoding. For example, `{ Xpos: "x", diffuseRed: "red", corners: "vertex_indices" }` maps coordinate, color and face-list fields. Custom property requests use the mapped names.
+
+## MaterialX
+
+`createMaterialXLoader()` reads named MaterialX surface materials linked to
+`standard_surface` definitions. Authored scalar and color values may be literal
+inputs or references to top-level constant nodes.
+Named graph outputs may use interface inputs, constant colors and component-wise
+add, subtract, multiply, divide, power, minimum and maximum operations. Scalar
+operands broadcast across color components. Constant graphs also evaluate vector magnitude, normalization, distance, dot and cross products. The `mix` node blends scalars, vectors or colors with either a shared weight or one weight per component.
+
+Use `combine2`, `combine3` and `combine4` to pack components, and `extract` to read a vector element or a column of a serialized `matrix33` or `matrix44`. The matching `separate2`, `separate3` and `separate4` nodes expose named scalar outputs such as `outg` or `outy`. A connection without an output selector uses the first separated component.
+
+MaterialX image nodes retain the resolved image URL, declared color space and
+primary or secondary texture coordinates. A constant factor can tint an image
+inside a named node graph. `surface.expressions` retains sampled arithmetic,
+vector operations and channel routing as a typed graph. Shared inputs reference
+the same image descriptor.
+
+## HDR JPEG XL
+
+Import `createJxlLoader` from `@fourjs/assets/jxl`. The returned first-frame
+asset can be passed directly to `new Texture(asset)`. Its `rgba16float` pixels
+use linear sRGB, straight alpha, and bottom-row-first storage with linear filtering.
+
+The default decoder uses native JPEG XL with linear float16 Canvas2D and
+unlimited HDR headroom where supported. Otherwise it loads the portable JPEG XL
+decoder on demand, converts source primaries to linear Rec.709, and packs binary16
+components. PQ and HLG use 203 cd/m² as extended-sRGB reference white. Select `decoder: "native"` or `"portable"` to require one path.
+The portable decoder accepts enumerated color encodings and supported RGB/gray
+ICC profiles. Unsupported profiles produce a decode error.
+
+The loader checks the encoded byte count and the codestream dimensions before
+decoding. `maximumBytes` and `maximumDecodedBytes` each default to 64 MiB;
+`maximumExpansionRatio` defaults to 1,000 output bytes per encoded byte. The
+decoded limit counts eight output bytes per texel. Browser and JavaScript
+decoder intermediates can use more memory. Requesting a hard
+`maximumWorkingBytes` fails at loader creation.
 
 ## 3MF build packages
 

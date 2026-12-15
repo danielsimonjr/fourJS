@@ -1,13 +1,12 @@
 # fourJS - Data Flow Documentation
 
-**Version**: Unreleased (implementation plan complete — Phases 0–11 closed per `MEMORY.md`)
-**Last Updated**: 2026-12-14
+Trace a frame from [`Application.step`](../../packages/fourjs/src/application.ts)
+through simulation, input, rendering and replay. The host supplies elapsed time
+in seconds. Render interpolation leaves the simulation state unchanged. Physics
+events are dispatched after the solver step.
 
-Companion documents: [ARCHITECTURE.md](./ARCHITECTURE.md) (system design), [OVERVIEW.md](./OVERVIEW.md) (orientation), [COMPONENTS.md](./COMPONENTS.md) (per-package catalog), [API.md](./API.md) (API surface), [TEST_COVERAGE.md](./TEST_COVERAGE.md) (test counts). Plain `§N` citations refer to [`docs/SPECIFICATION.md`](../SPECIFICATION.md).
-
-Every flow below is verified against the shipped source — the file that implements each stage is named inline. The load-bearing invariants repeat across all five flows: **time is injected, never read** (§33); **all times are seconds** (§7a); **iteration order is insertion order, never hash order** (§33); **render interpolation never feeds back into simulation state** (§42/§43); **events dispatch after the step, never during it** (§6b).
-
----
+See the [package map](OVERVIEW.md#package-map-25-packages), [API by task](API.md)
+and [specification](../SPECIFICATION.md) for the numbered sections.
 
 ## Table of Contents
 
@@ -16,7 +15,8 @@ Every flow below is verified against the shipped source — the file that implem
 3. [The §19 Physics-Animation Blending Pipeline](#the-19-physics-animation-blending-pipeline)
 4. [Pointer Input Flow](#pointer-input-flow)
 5. [Physics Event Flow](#physics-event-flow)
-6. [Serialization & Replay Flow](#serialization--replay-flow)
+6. [Asset loading](#asset-loading)
+7. [Serialization & Replay Flow](#serialization--replay-flow)
 
 ---
 
@@ -31,7 +31,7 @@ One frame of a fully composed application moves data through the layers like thi
 └───────────────────────────┬──────────────────────────────────────────┘
                             ▼
 ┌──────────────────────────────────────────────────────────────────────┐
-│  four/src/application.ts — Application (composition root, §45)       │
+│  fourjs/src/application.ts — Application (composition root, §45)     │
 │      scheduler.step(elapsedSeconds)                                  │
 └───────────────────────────┬──────────────────────────────────────────┘
                             ▼
@@ -343,6 +343,19 @@ Each dispatch allocates one `ScenePointerEvent` and one path array — deliberat
 The two-pass split is why a listener on one world's body always observes every **other** world in a finished state — nothing can be caught mid-solve (§108's mixed 2D+3D application relies on this). Events removed mid-flight are still delivered: a body removed after step 6 keeps its queued events, delivered with component references that remain valid on the final state.
 
 ---
+
+## Asset loading
+
+1. `AssetManager.loadGraph` loads registered dependencies before their parent.
+2. Loading a URL with the same loader object reuses a pending or cached result when available. For a new
+   request, the transport reads the response and the loader decodes it.
+3. The graph follows additional dependencies declared by the decoded asset.
+4. On success, call `release(url, loader)` once per URL in `graph.loaded` when finished. Use the same loader object that loaded each URL, including a separate `dependencyLoader` if supplied. On
+   failure, the manager releases the references this graph acquired. Other
+   users of the same URLs retain their references.
+
+See [asset manager internals](../../packages/assets/README.md#asset-manager-internals)
+and [graph tests](../../packages/assets/tests/asset-dependencies.test.ts).
 
 ## Serialization & Replay Flow
 

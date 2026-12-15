@@ -1,8 +1,8 @@
 # Tools
 
-Repository tooling (build scripts, code generation, release/CI helpers) supporting the
-toolchain baseline of §91 (revision 1.14 / RFC 0006): Bun workspace, Vitest, Playwright,
-Oxlint, Prettier, TypeDoc, Vite, Changesets (choices recorded in `MEMORY.md`).
+Start with the [contributor commands](../CONTRIBUTING.md#2-commands).
+Run `bun run find-api Mesh` from the repository root to locate a public API
+and see the test command for each package that defines it.
 
 ## Run checks for one package
 
@@ -126,7 +126,7 @@ head_sha=$(node tools/ci/verified-pr.mjs "$pr_number" danielsimonjr/fourJS) &&
   ```
 
 - `apply-publish-names.mjs` — §98 publish-name mapping (added 2026-08-07, gap A-25).
-  Rewrites `@fourjs/x` → `@danielsimonjr/fourjs-x` (and `four` → `@danielsimonjr/fourjs`)
+  Rewrites `@fourjs/x` → `@danielsimonjr/fourjs-x` (and `fourJS` → `@danielsimonjr/fourjs`)
   into a **staging copy**, never in place: package manifests, `workspace:*` ranges
   (resolved the way the workspace protocol publishes), and quoted workspace specifiers in emitted `.js`/`.d.ts`
   (tsc writes workspace names straight through, so manifests alone would publish 24
@@ -201,12 +201,9 @@ head_sha=$(node tools/ci/verified-pr.mjs "$pr_number" danielsimonjr/fourJS) &&
 
 ### Why `graph:check` gates CI
 
-fourJS targets the browser. `graph:check` asserts that every package's `.` (main) entry
-stays free of `node:` builtins. A `node:` import that reaches a main entry is a shipping
-bug — the package breaks in a browser — yet it is invisible to `tsc` and to unit tests,
-which run under Node and resolve `node:` happily. As of the initial run all 24 packages
-pass, so the gate starts green and catches the first regression rather than documenting an
-existing mess.
+`bun run graph:check` checks each package’s main entry for imports of Node
+built-ins. A Node-based unit test can pass even if a transitive `node:` import
+would break a browser build. See [dependency rules](../docs/Architecture/ARCHITECTURE.md#layering-and-the-frozen-dependency-matrix).
 
 ### Origin
 

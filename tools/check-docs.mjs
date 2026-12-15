@@ -109,6 +109,14 @@ if (realExamples.length === 0) {
   );
 }
 
+// The local catalog also includes entry points outside the Pages deployment.
+const exampleCatalog = read("examples/README.md") ?? "";
+for (const dir of realExamples) {
+  if (!exampleCatalog.includes(`](${dir}/)`)) {
+    errors.push(`examples/README.md: missing link to ${dir}/`);
+  }
+}
+
 // A reference is "marked" if the placeholder marker appears in the mention's own
 // Markdown block — the line itself plus its wrapped continuation lines. The
 // window deliberately stops at the next table row, list item, heading or blank

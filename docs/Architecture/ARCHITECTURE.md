@@ -1,14 +1,9 @@
 # fourJS - System Architecture
 
-**Package and backend review** · 2026-12-01. The [§120 audit](../AUDIT-120.md)
-records current MVP scope. The original Phase 0–11 measurements below are
-historical snapshots.
-
-Section references like "§42" mean [`../SPECIFICATION.md`](../SPECIFICATION.md)
-numbering. For the newcomer-facing what-and-why, read
-[OVERVIEW.md](./OVERVIEW.md) first.
-
----
+Start with the [package map](OVERVIEW.md#package-map-25-packages) to locate a feature
+or [follow a frame](DATAFLOW.md) to see the execution order. Section numbers refer
+to the [specification](../SPECIFICATION.md). The [MVP audit](../AUDIT-120.md)
+records tested capabilities and limits.
 
 ## Table of Contents
 
@@ -37,58 +32,16 @@ transform-authority model.
 
 ### Key Statistics
 
-This table preserves the Phase 0–11 graph snapshot from August 2026. The
-[committed graph](dependency-graph.json) records its own generation date,
-module count, reachable source files and exports. Run `bun run graph` to
-regenerate the index for the checked-out revision.
-
-| Metric                          | Value                                |
-| ------------------------------- | ------------------------------------ |
-| Packages                        | 24 (`@fourjs/*` + umbrella `fourJS`) |
-| Source files                    | 354 TypeScript files                 |
-| Lines of code                   | 164,674                              |
-| Total exports                   | 3,469                                |
-| Re-exports (barrel)             | 2,190                                |
-| Classes                         | 213                                  |
-| Interfaces                      | 642                                  |
-| Functions                       | 580                                  |
-| Type guards                     | 29                                   |
-| Type-only imports               | 442                                  |
-| Runtime circular dependencies   | 0                                    |
-| Type-only circular dependencies | 8                                    |
+Run `bun run check-docs` for package, example and test suite counts. The
+[dependency graph](dependency-graph.json) records modules and exports as of
+its generation date. Run `bun run graph` to regenerate it for your checkout.
 
 ### Package Distribution
 
-The file counts below describe the August 2026 package inventory. Current
-backend and solver entry points are listed in the [API map](API.md#renderer-and-physics-packages).
-
-| Package                                                        | Files  | Key Exports                                                                                                                                                                                                      |
-| -------------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `core`                                                         | 14     | `EventEmitter`, `ComponentRegistry`, `FourError`, `Disposable`/`disposeAll`, `SeededRandom`, `JsonValue`/`cloneJsonValue`, `DEFAULT_GRAVITY_Y`                                                                   |
-| `math`                                                         | 11     | `Vector2/3/4`, `Matrix3/4`, `Quaternion`, `ColorRGBA`, `DepthRange`                                                                                                                                              |
-| `scene`                                                        | 17     | `Node`, `Group`, `Scene`, `Transform`, `PerspectiveCamera`/`OrthographicCamera`, `Viewport`, `DirectionalLight`, `TransformAuthority` + `warnAuthorityConflict`, `PoseBuffer`, `PoseTarget`                      |
-| `geometry`                                                     | 13     | `BufferGeometry`, `boxGeometry`, `planeGeometry`, `circleGeometry2D`                                                                                                                                             |
-| `materials`                                                    | 17     | `UnlitMaterial`, `LitMaterial`, `SpriteMaterial` (all carrying a `kind` discriminant)                                                                                                                            |
-| `assets`                                                       | 15     | `AssetManager`, `ImageAsset`, `textLoader`/`jsonLoader`/`binaryLoader`/`createImageLoader`                                                                                                                       |
-| `motion`                                                       | 24     | `Scheduler`, `SystemRegistry`, `TimeState`, `MotionComponent`/`MotionSystem`, `KinematicController`, `INTEGRATORS`, eight trajectory classes, `PIDController`, `SpringDamper`, `SteeringAgent`, `solveTwoBoneIK` |
-| `input`                                                        | 9      | `PointerInput`, `ScenePointerEvent`, `pick`/`createPickRay`, `DragManager`                                                                                                                                       |
-| `serialization`                                                | 5      | `SceneDocument`, `validateSceneDocument`, `encodeSceneDocument`/`decodeSceneDocument`, `SceneMigrationRegistry`, `ComponentSerializerRegistry`                                                                   |
-| `diagnostics`                                                  | 12     | `createChecksum`/`hashFloats`, `ReplayRecorder`, `ReplayPlayer`, `DebugDrawBuffer`, collect\* debug providers, `DEBUG_DRAW_STAGED`                                                                               |
-| `particles`                                                    | 9      | `ParticleEmitter`, `ParticleSystem`, `ParticlePool`, `ParticleRenderable`, §27 field factories (`uniformGravityField`, `vortexField`, `turbulenceField`, …)                                                      |
-| `text`                                                         | 6      | `BUILTIN_FONT`, `createBitmapFont`, `buildGlyphAtlas`, `layoutText`                                                                                                                                              |
-| `render`                                                       | 34     | `Renderer` (interface), `NullRenderer`, `Renderable`, `Sprite`, `Texture`, `buildRenderList`/`buildInterpolatedRenderList`, `collectSceneLights`, `ParticleDrawable`                                             |
-| `animation`                                                    | 14     | `Tween`/`animate`, `Timeline`, `AnimationClip`/`AnimationTrack`, `AnimationMixer`, `AnimationSystem`, 34-key easing registry, value adapters                                                                     |
-| `physics`                                                      | 25     | `PhysicsWorld`, `RigidBody`, `Collider`, `PhysicsMaterial`, six joint classes, `PhysicsSystem`, `PhysicsSolverAdapter`, `SolverBodyAccess`, `SolverJointAccess`, `PhysicsCapabilities`                           |
-| `physics-rapier`                                               | 8      | `Rapier2dAdapter`, `Rapier3dAdapter`, conversion helpers                                                                                                                                                         |
-| `render-webgl`                                                 | 25     | `WebglRenderer`, `UnlitProgram`/`SpriteProgram`/`LitProgram`/`ParticleProgram`, `GeometryCache`, `TextureCache`, the structural `GL` seam                                                                        |
-| `ui`                                                           | 16     | `UIWidget`, `Panel`, `Button`, `Label`, `WidgetSkin`, layout types                                                                                                                                               |
-| `fourJS`                                                       | 35     | `Application` + one re-export module per workspace package                                                                                                                                                       |
-| `physics-box2d`, `physics-soft`, `render-canvas`, `render-svg` | 1 each | Early inventory recorded only `PACKAGE_NAME`                                                                                                                                                                     |
-| `render-webgpu`                                                | 30     | `WebgpuRenderer`, `registerWebgpuRenderer`, pipeline/bind-group/WGSL testing seams (§62 backend 1; R-1 complete 2026-08-29)                                                                                      |
-
-Package-by-package detail lives in [COMPONENTS.md](./COMPONENTS.md); the full
-per-file import/export listing is autogenerated into
-[DEPENDENCY_GRAPH.md](./DEPENDENCY_GRAPH.md).
+The [package map](OVERVIEW.md#package-map-25-packages) links each package to
+its documentation, source and tests. The [component reference](COMPONENTS.md)
+explains the interfaces between packages. For a named export, run
+`bun run find-api Mesh` from the repository root, replacing `Mesh` with the symbol.
 
 ---
 
@@ -190,37 +143,14 @@ per-file import/export listing is autogenerated into
 
 ## Layering and the Frozen Dependency Matrix
 
-The package graph is not emergent — it was **pinned before the first line of
-implementation** in the implementation plan
-([`../plans/IMPLEMENTATION_PLAN.md`](../plans/IMPLEMENTATION_PLAN.md) §3.1). The table records the original build waves. The [dependency graph](dependency-graph.json)
-and each package manifest show the edges for the revision they describe.
+The [package dependencies](COMPONENTS.md#package-dependencies) list the direct
+imports declared by the workspace manifests, grouped by build order.
+The [original plan](../plans/IMPLEMENTATION_PLAN.md) §3.1 records the initial
+matrix. Later decisions include the [PhysJS adapter](../rfcs/0010-physjs-solver-adapter.md).
 
-| Wave | Package                                                           | Direct deps                            |
-| ---- | ----------------------------------------------------------------- | -------------------------------------- |
-| 1    | `core`                                                            | —                                      |
-| 1    | `math`                                                            | —                                      |
-| 2    | `scene`                                                           | core, math                             |
-| 2    | `geometry`                                                        | core, math                             |
-| 2    | `materials`                                                       | core, math                             |
-| 2    | `assets`                                                          | core                                   |
-| 3    | `motion`                                                          | core, math, scene                      |
-| 3    | `input`                                                           | core, math, scene                      |
-| 3    | `serialization`                                                   | core, math, scene                      |
-| 3    | `diagnostics`                                                     | core, math, scene                      |
-| 3    | `particles`                                                       | core, math, scene                      |
-| 3    | `text`                                                            | core, math, geometry                   |
-| 3    | `render`                                                          | core, math, scene, geometry, materials |
-| 4    | `animation`                                                       | core, math, scene, motion              |
-| 4    | `physics`                                                         | core, math, scene, motion              |
-| 4    | `render-webgpu` / `render-webgl` / `render-canvas` / `render-svg` | core, math, render                     |
-| 4    | `ui`                                                              | core, math, scene, input, text         |
-| 5    | `physics-rapier` / `physics-box2d` / `physics-soft`               | physics                                |
-| 6    | `fourJS`                                                          | all 23 above                           |
-
-The 2026-08-01 amendment records that `physics-rapier` additionally
-declares `@fourjs/core` + `@fourjs/math` directly, because the adapter genuinely
-imports both and "transitives implied" should not hide a real import — no new
-edge, both were already transitively present via `physics`.
+Start with [the package map](OVERVIEW.md#package-map-25-packages) to find the
+owner of a feature. Check [shared rules](OVERVIEW.md#where-shared-rules-live)
+before adding a second implementation.
 
 ### Why the matrix is frozen
 
@@ -244,12 +174,12 @@ reverse an edge without an owner decision (RFC/ADR per §95).
 
 **Trade-offs**:
 
-- Some functionality must be duplicated or duck-typed rather than imported
-  (see below): the FNV-1a checksum exists in both `diagnostics` and
-  `physics`; `PARTICLE_INSTANCE_FLOATS` exists in both `particles` and
-  `render`. Both duplications are deliberate, allowlisted in
-  `duplicate-allowlist.json`, and pinned against drift by tests.
-- Notably, `animation` and `physics` may not import each other — `scene` is
+- Packages share low-level rules through `core`. For instance, diagnostics
+  and physics both use the [checksum encoder](../../packages/core/src/checksum.ts).
+  Each caller still chooses the fields and the order in which it visits them.
+- Some contracts span packages without a direct import. The particle and render
+  packages agree on the instance stride `PARTICLE_INSTANCE_FLOATS`.
+- `animation` and `physics` may not import each other. `scene` is
   their shared home, which is why `PoseTarget`, `PoseBuffer`, and the
   transform-authority machinery live in `@fourjs/scene` rather than either
   pillar.
@@ -344,19 +274,12 @@ on both sides, with drift caught by tests rather than the compiler:
 | `PARTICLE_INSTANCE_FLOATS` (instance stride)                                                                        | duplicated constant in both | same                                                                                                                                                                                    |
 | `ReplayTarget` duck-types `PhysicsWorld` (apps wrap world + input-applier)                                          | `diagnostics` ↔ `physics`   | no edge either direction                                                                                                                                                                |
 | Debug-draw providers (`DebugBodyAccess`, `DebugJointAccess`, …) accept solver-access shapes structurally            | `diagnostics` ↔ `physics`   | same                                                                                                                                                                                    |
-| §33 FNV-1a checksum duplicated in physics' `world.ts`, pinned against the `diagnostics` reference implementation    | `physics` ↔ `diagnostics`   | no `physics → diagnostics` edge                                                                                                                                                         |
 | Light discovery (`isDirectionalLightSource` brand + ambient duck-read)                                              | `render` → `scene`          | edge **exists** — duck-typed anyway so `render-webgl`'s doubles-only tests can fake lights; here drift _is_ type-pinned (render's tests assign the real scene classes to the contracts) |
 
-**Why not just add the edges?** Each of these consumers needs a few fields of
-the producer, not its package: an edge would pull a whole pillar into the
-dependency cone (and its wave), permanently, for a stride constant or a
-`step()` signature. Duck-typing keeps the contract exactly as wide as its
-use. The cost — silent drift — is managed explicitly: cross-package contract
-tests exercise the real classes against the duck types, and the
-duplicate-symbol CI gate (`bun run graph:duplicates`) fails on any duplicated
-symbol not listed in `duplicate-allowlist.json` (legitimately independent
-forever) or `duplicate-baseline.json` (an accepted, shrinking backlog —
-currently empty).
+These interfaces let a consumer request just the fields it uses. Cross-package
+tests check that the real classes satisfy those interfaces. Run
+`bun run graph:duplicates` against a fresh graph to compare duplicate symbols
+with the [accepted baseline](duplicate-baseline.json).
 
 ---
 
@@ -494,10 +417,13 @@ The architecture makes that a testable property rather than a hope:
 2. **Stable iteration order.** Checksums visit bodies (including sleeping
    ones) in monotonic body-id order — ids the adapters mint themselves,
    because Rapier handles are unordered.
-3. **Checksums.** `createChecksum`/`hashFloats` (FNV-1a over float
-   sequences, `@fourjs/diagnostics`) digest simulation state; committed golden
-   digests are verified both in-process and in a freshly spawned Node
-   process, with sensitivity evidence (a perturbed input changes the digest).
+3. **Checksums.** [Core](../../packages/core/src/checksum.ts) rounds each value
+   to a 1e-6 grid and feeds the grid index to FNV-1a. It rejects non-finite
+   values and unsafe indices. Diagnostics exposes `createChecksum` and
+   `hashFloats`. [Rigid bodies](../../packages/physics/src/world-checksum.ts)
+   and [soft bodies](../../packages/physics-soft/src/soft-body.ts) use the
+   same encoder. [Determinism tests](../../tests/determinism/checksum.test.ts)
+   check the results across processes.
 4. **Snapshots (§34).** `PhysicsWorld.createSnapshot()` /
    `restoreSnapshot()` with versioned envelopes carrying the body-id
    registry; restore refuses mismatched world configuration field-by-field
@@ -600,54 +526,25 @@ in CI.
 
 ## Build & Packaging
 
-- **Toolchain** (§91, exact pins in plan §3.2): strict TypeScript, ESM
-  only, Bun workspace (`>= 1.4.2`), Vitest, Playwright, **Oxlint** (type-aware),
-  Prettier, Vite 8, TypeDoc and Changesets. The [release workflow](../../.github/workflows/release.yml) manages version PRs and publishing. ESLint and typescript-eslint were removed 2026-09-08. Task orchestration is
-  `bun run --filter './packages/*'` (Turborepo was replaced 2026-08-03).
-- **The ROOT is TypeScript 7.0.2 only** (2026-09-08). TS 7 is the Go port: its
-  package exports `.` as `lib/version.cjs` plus `unstable/*` modules, so the
-  legacy `import ts from "typescript"` compiler API is gone, and every tool that
-  consumed it breaks rather than degrades.
-- **One consumer of TypeScript 6 survives, and it is isolated.** TypeDoc lives in
-  the `tools/docs` workspace package with `typescript@6.0.3` as a **direct**
-  dependency, so it resolves its own compiler and constrains nothing above it.
-  A peer dependency cannot do this — `bun add --dev typedoc` at the root resolves
-  the peer to the hoisted 7.0.2 and TypeDoc dies with `Cannot read properties of
-undefined (reading 'PropertyDeclaration')`. Measured both ways.
-- **Linting is Oxlint, and that is what freed the root.** typescript-eslint
-  refuses TS 7 by name; Oxlint's type-aware mode _requires_ TS 7 (it is
-  `typescript-go` underneath). All 47 `recommendedTypeChecked` rules are
-  reproduced in `.oxlintrc.json`, 16 of them mutation-verified.
+Run the [contributor commands](../../CONTRIBUTING.md#2-commands) from the
+repository root. The [root manifest](../../package.json) pins Bun and the
+TypeScript 7 compiler. Each package builds with `tsc -b` and its own
+`tsconfig.build.json`. Project references follow the dependency matrix.
+Relative imports use `.js` suffixes for NodeNext resolution.
 
-  Consequences a reader needs:
-  - Every `tsc` invocation **names its compiler by path**. Both packages install
-    a binary called `tsc`, so `node_modules/.bin/tsc` is decided by install
-    order — it silently pointed at TS 7 while `typescript` resolved to 6.0.3.
-    Package builds run `node ../../node_modules/ts7/bin/tsc`; nothing relies on
-    the ambiguous shim.
-  - Two compilers read this source, and they **do** disagree. `typecheck:ts6`
-    is a CI gate for exactly that: it caught TS 6 rejecting the `.ts` import
-    extensions in three §93 examples that 5.9 and 7.0 both accept.
+The [docs workspace](../../tools/docs/package.json) pins TypeScript 6 because
+TypeDoc uses its compiler API. Keep this dependency local to that workspace.
+Run `bun run typecheck:ts6` to check that both compilers can read the sources.
 
-- **Build**: `tsc -b` with project references mirroring the §3.1 matrix. Each
-  package carries two tsconfigs — `tsconfig.json` (dev/lint, `noEmit`) and
-  `tsconfig.build.json` (declaration-emitting, `references` per dependency).
-  Relative imports use `.js` suffixes (NodeNext resolution).
-- **Exports**: every package is `"sideEffects": false` with a types-first
-  exports map; the umbrella `fourJS` additionally exposes one subpath per
-  workspace package (`fourJS/scene`, `fourJS/math`, …) carrying the §91
-  tree-shaking requirement. Publish mapping: `fourJS` → `@danielsimonjr/fourjs`,
-  `@fourjs/<name>` → `@danielsimonjr/fourjs-<name>` when packaging for npm.
-- **CI gates** beyond build/test/lint/docs:
-  - **§86 payload budget**: [size-limit](../../.size-limit.json) sets a 150 kB
-    gzip ceiling for the minimal 2D app and separate ceilings for the other
-    measured examples. The original 33.28 kB result was a Phase 0–11 measurement.
-    Solver wasm is outside this budget.
-  - **Graph gates**: `bun run graph:check` checks browser entry points and
-    `bun run graph:duplicates` rejects unallowlisted duplicate symbols.
-  - **Spec checker**: `node tools/check-spec.mjs` after any spec edit
-    (section sequence, fence balance, TOC anchors, banned terms).
-  - Coverage thresholds ≥ 95% are tooling-enforced at package level.
+The [umbrella export map](../../packages/fourjs/package.json) defines public
+ES module paths. The [release workflow](../../.github/workflows/release.yml)
+uses Changesets and [stages the published names](../../tools/apply-publish-names.mjs).
+See [import spellings](API.md#import-spellings) for the corresponding npm names.
+
+- `bun run size` checks [gzip budgets](../../.size-limit.json) after `bun run examples:build`.
+- `bun run graph:check` checks browser entry points. `bun run graph:duplicates` checks for new duplicate symbols.
+- `bun run check-spec` verifies specification numbering, headings and references.
+- `bun run coverage` checks each package against the 95% thresholds.
 
 ---
 
@@ -682,20 +579,13 @@ undefined (reading 'PropertyDeclaration')`. Measured both ways.
 | `tests/browser/`     | Browser interaction gates (ANGLE/SwiftShader-pinned Chromium)                                               |
 | `benchmarks/`        | Performance harness with committed measurement records                                                      |
 
-Two testing postures worth knowing:
+Unit tests use a fake WebGL context and scripted solver adapters to exercise
+cases that are hard to trigger in a browser. Integration and browser tests
+exercise the implementations together.
 
-- **Fakes at the seams**: the WebGL backend is unit-tested against a fake GL
-  implementing the structural seam; adapters are exercised both against fakes
-  and against live Rapier; scripted adapters prove behaviors Rapier cannot
-  express (e.g. joint breakage).
-- **Benchmarks record, they don't advertise**: the committed particle number
-  is "100k particles + 3 fields = 16.54 ms/step mean on a 4-core CI Xeon" —
-  a measurement, explicitly not a 60 fps claim. Other recorded findings:
-  contacts + events are ~88% of a physics step's cost; a clean scene pass is
-  only ~3× cheaper than full recompute.
-
-[TEST_COVERAGE.md](./TEST_COVERAGE.md) holds the test counts and the
-per-package breakdown. This document does not repeat them.
+See the [test inventory](../../tests/README.md) for current commands and the
+[coverage report](TEST_COVERAGE.md) for historical counts. [Benchmarks](../../benchmarks/README.md)
+record performance for particular workloads and machines.
 
 ---
 
