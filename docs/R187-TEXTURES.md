@@ -106,6 +106,13 @@ compares it the same way:
   key. The record holds a copy, so editing the caller's object afterwards
   cannot change what the document carries.
 
+The writer and reader support nearest-filtered 2D integer maps without mips.
+Both use r187 `RGBAIntegerFormat` (1033). Unsigned `rgba8uint` uses
+`UnsignedByteType` and a `Uint8Array` table. Signed `rgba8sint` uses
+`ByteType` and an `Int8Array` table with components from −128 through 127.
+The [image tests](../packages/fourjs/tests/three-texture-json-image.test.mjs)
+reload native records with r187 and r187 records with fourJS.
+
 ### Divergences
 
 r187's bare `Texture` wraps a host image, so its own defaults are `flipY: true`,
@@ -142,13 +149,6 @@ name the reason rather than omissions made to pass a test:
   data-texture pixel-table shape instead — the shape the Three reader and
   fourJS's own reader restore identically. A `url` a caller resolves
   externally keeps its string form through `ThreeTextureImportOptions`.
-- `rgba8uint` and `rgba8sint` are not embedded. r187's
-  `RGBAIntegerFormat` (1033) has no entry in the Three reader's pixel-format
-  table, and its `ByteType` images are `Int8Array` records the reader's
-  component-type table also rejects, so an embedded record could not reload
-  through `parseThreeTextureResources`. The format and type constants
-  themselves are correct — the sampler rows pin them — but the write throws;
-  supply the texture record and an external image record instead.
 - `rgba32float` is not embedded: the reader restores embedded float32 texels
   at binary16 precision and rejects components outside the finite binary16
   range, so an embedded record would not reload as the same pixels.

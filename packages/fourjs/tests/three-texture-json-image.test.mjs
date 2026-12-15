@@ -325,6 +325,80 @@ it("writes non-empty userData and omits empty userData like r187", () => {
   ).toBe(false);
 });
 
+it.each([
+  ["rgba8uint", Uint8Array, T.UnsignedByteType],
+  ["rgba8sint", Int8Array, T.ByteType],
+])(
+  "round-trips %s through r187 and native image tables",
+  (format, ArrayType, type) => {
+    vi.stubGlobal("HTMLImageElement", class {});
+    const bytes = Uint8Array.of(42, 0, 127, 128, 255, 43).subarray(1, 5);
+    const pixels = new ArrayType(
+      bytes.buffer,
+      bytes.byteOffset,
+      bytes.byteLength,
+    );
+    const reference = linearR187DataTexture(
+      pixels,
+      1,
+      1,
+      T.RGBAIntegerFormat,
+      type,
+    );
+    const refMeta = { textures: {}, images: {} };
+    const expected = reference.toJSON(refMeta);
+    const meta = { textures: {}, images: {} };
+    const actual = writeThreeTexture(
+      nativeTexture({ width: 1, height: 1, format, data: bytes }),
+      meta,
+    );
+    expectSameTexture(actual, expected);
+    expectSameImage(meta.images[actual.image], refMeta.images[expected.image]);
+    const loader = new T.ObjectLoader();
+    const loaded = loader.parseTextures(
+      [actual],
+      loader.parseImages(Object.values(meta.images)),
+    )[actual.uuid];
+    expect(loaded.image.data).toEqual(pixels);
+    expect(loaded.type).toBe(type);
+    expect(loaded.format).toBe(T.RGBAIntegerFormat);
+    const resources = parseThreeTextureResources({
+      textures: [expected],
+      images: Object.values(refMeta.images),
+    });
+    try {
+      const native = resources.resolveTexture(expected.uuid);
+      expect(native.format).toBe(format);
+      expect(native.source.data).toEqual(bytes);
+    } finally {
+      resources.dispose();
+      loaded.dispose();
+      reference.dispose();
+    }
+  },
+);
+
+it("rejects invalid signed components and incompatible pixel formats", () => {
+  const read = (value, format = T.RGBAIntegerFormat) =>
+    parseThreeTextureResources({
+      textures: [{ uuid: "t", image: "i", format, type: T.ByteType }],
+      images: [
+        {
+          uuid: "i",
+          url: {
+            width: 1,
+            height: 1,
+            type: "Int8Array",
+            data: [value, 0, 0, 0],
+          },
+        },
+      ],
+    });
+  for (const value of [-129, 128, 0.5])
+    expect(() => read(value)).toThrow(/component/);
+  expect(() => read(0, T.RGBAFormat)).toThrow(/integer storage/);
+});
+
 it("refuses to embed sources neither reader restores with the same texels", () => {
   const meta = { textures: {}, images: {} };
   // r187's `meta.images[this.uuid]` assumes both tables exist; fourJS says so
@@ -332,14 +406,6 @@ it("refuses to embed sources neither reader restores with the same texels", () =
   expect(() => writeThreeTexture(nativeTexture(), { textures: {} })).toThrow(
     /images table/,
   );
-  // r187's integer format constant has no pixel-format entry in the Three
-  // reader's table, so an embedded record cannot reload.
-  expect(() =>
-    writeThreeTexture(nativeTexture({ format: "rgba8uint" }), meta),
-  ).toThrow(/external Three texture/);
-  expect(() =>
-    writeThreeTexture(nativeTexture({ format: "rgba8sint" }), meta),
-  ).toThrow(/external Three texture/);
   // The reader restores embedded float32 texels at binary16 precision, so an
   // embedded record would not reload as the same pixels.
   expect(() =>
@@ -654,9 +720,9 @@ it("embeds a 3x3 cube's six faces in face order, not only a square one", () => {
   }
 });
 
-it("refuses every format outside the embedded image table, not only the three named", () => {
-  // `docs/R187-TEXTURES.md` names rgba8uint, rgba8sint and rgba32float as the
-  // formats the writer will not embed, and says the rest are matched. A format
+it("refuses every format outside the embedded image table", () => {
+  // `docs/R187-TEXTURES.md` names rgba32float as the
+  // format the writer will not embed, and says the rest are matched. A format
   // that slipped into neither list would write a record that reloads as
   // different pixels, so enumerate the native formats rather than trusting the
   // prose: each is either embedded with matching texels or refused.
@@ -664,6 +730,8 @@ it("refuses every format outside the embedded image table, not only the three na
     "r8unorm",
     "rg8unorm",
     "rgba8unorm",
+    "rgba8uint",
+    "rgba8sint",
     "rgba16float",
   ]);
   const texelBytesFor = {

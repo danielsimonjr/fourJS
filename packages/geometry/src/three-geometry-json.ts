@@ -37,6 +37,8 @@ const storage = {
   Float32Array,
   Int8Array,
   Uint8Array,
+  // Three has already clamped these serialized bytes. Keep strict range checks on import.
+  Uint8ClampedArray: Uint8Array,
   Int16Array,
   Uint16Array,
   Int32Array,

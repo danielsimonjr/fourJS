@@ -169,10 +169,19 @@ function readImage(
       type: 1015,
     };
   }
+  const signed = src.type === "Int8Array";
   const half = src.type === "Uint16Array";
-  if (!half && src.type !== "Uint8Array" && src.type !== "Uint8ClampedArray")
+  if (
+    !signed &&
+    !half &&
+    src.type !== "Uint8Array" &&
+    src.type !== "Uint8ClampedArray"
+  )
     bad("image component type");
-  const read = (v: unknown) => integer(v, 0, half ? 65535 : 255, "component");
+  const read = (v: unknown) =>
+    signed
+      ? integer(v, -128, 127, "component")
+      : integer(v, 0, half ? 65535 : 255, "component");
   return {
     width,
     height,
@@ -180,13 +189,20 @@ function readImage(
     dimension,
     data: half ? Uint16Array.from(values, read) : Uint8Array.from(values, read),
     host,
-    type: half ? 1016 : 1009,
+    type: half ? 1016 : signed ? 1010 : 1009,
   };
 }
 function storage(image: ImagePixels, doc: RecordData) {
   const format = doc.format ?? 1023;
+  const integerFormat = format === 1033;
+  if (
+    integerFormat
+      ? image.host || (image.type !== 1009 && image.type !== 1010)
+      : image.type === 1010
+  )
+    bad("integer storage");
   const channels =
-    format === 1023
+    format === 1023 || integerFormat
       ? 4
       : format === 1022
         ? 3
@@ -233,13 +249,17 @@ function storage(image: ImagePixels, doc: RecordData) {
       }
     }
   }
-  const nativeFormat = half
-    ? "rgba16float"
-    : channels === 1
-      ? "r8unorm"
-      : channels === 2
-        ? "rg8unorm"
-        : "rgba8unorm";
+  const nativeFormat = integerFormat
+    ? image.type === 1010
+      ? "rgba8sint"
+      : "rgba8uint"
+    : half
+      ? "rgba16float"
+      : channels === 1
+        ? "r8unorm"
+        : channels === 2
+          ? "rg8unorm"
+          : "rgba8unorm";
   return {
     width: image.width,
     height: image.height,
@@ -342,14 +362,15 @@ export function threeImageSourceUuid(source: TextureSource): string {
 /**
  * Native formats whose texels serialise into an r187 image table that both
  * the Three reader and fourJS's own reader restore with the same texels,
- * with each format's r187 `format` constant. `rgba8uint`, `rgba8sint` and
- * `rgba32float` stay out: see `docs/R187-TEXTURES.md`.
+ * with each format's r187 `format` constant. `rgba32float` stays out: see `docs/R187-TEXTURES.md`.
  */
 const jsonImageFormats = new Map<string, number>([
   ["r8unorm", 1028],
   ["rg8unorm", 1030],
   ["rgba8unorm", 1023],
   ["rgba16float", 1023],
+  ["rgba8uint", 1033],
+  ["rgba8sint", 1033],
 ]);
 
 /**
@@ -385,7 +406,11 @@ export function threeImageURL(texture: Texture): Fields | Fields[] {
   const depth = texture.dimension === "cube" ? 1 : texture.depth;
   const image = (bytes: Uint8Array, perFace = false) => {
     const pixels =
-      texture.format === "rgba16float" ? float16Words(bytes) : bytes;
+      texture.format === "rgba16float"
+        ? float16Words(bytes)
+        : texture.format === "rgba8sint"
+          ? new Int8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+          : bytes;
     const table: Fields = {
       data: Array.from(pixels),
       width,

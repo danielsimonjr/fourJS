@@ -98,7 +98,7 @@ Linear extrusion accepts any finite signed depth. A zero bevel thickness keeps t
 
 - Pass a material array to `Mesh` or `Renderable` and call `geometry.addGroup(start, count, materialIndex)` for each draw. Indexed geometry measures intervals in indices, and non-indexed geometry measures them in vertices. `setDrawRange(start, count)` intersects every group. Overlapping groups issue independent draws, while gaps and unavailable material slots contribute no geometry. A single material draws the whole selected range.
 - **`BufferGeometry`** — positions, optional normals, index (`GeometryIndexArray`), draw mode (`GeometryDrawMode`, including `"lines"`), and bounds (`GeometryBounds`).
-- **PLY export** — `exportPly(meshes, format)` writes indexed or unindexed triangles, or point clouds, with optional affine transforms, normals, UVs, and vertex colors. The default format is `"ascii"`. Choose `"binary_little_endian"` or `"binary_big_endian"` for binary output. RGB uses sRGB bytes and alpha uses linear bytes.
+- **PLY export** — `exportPly(meshes, format)` writes indexed or unindexed triangles, or point clouds, with optional affine transforms, normals, UVs, and vertex colors. The default format is `"ascii"`. Choose `"binary_little_endian"` or `"binary_big_endian"` for binary output. By default, RGB uses sRGB bytes and alpha uses linear bytes.
 - **Box factories** — `boxGeometry` builds the standard six quads. `segmentedBoxGeometry` accepts `widthSegments`, `heightSegments` and `depthSegments` (positive integers, default 1). Material slots follow +X, −X, +Y, −Y, +Z, −Z.
 - **2D primitive factories** — `planeGeometry`, `circleGeometry2D`, `polygonGeometry2D`, each with an options type.
 - `shapeGeometry({ outline, holes })` builds a lit planar shape with +Z normals and XY texture coordinates. Pass an array of shapes to assign each surface its own material group. Call `shapeGeometry()` to create a unit-width triangle.
@@ -232,7 +232,7 @@ Use `boxLineGeometry({ width: 6, widthSegments: 3 })` to draw a box with rectang
 
 PLY export accepts named scalar vertex streams in each mesh’s `properties` map. Missing streams on other meshes default to zero. Pass `excludeAttributes` as the third argument to omit color, normal, UV or index data. Omitting indices writes triangle vertices as a point cloud.
 
-Set `colorType: "float"` to export PLY colors with sub-byte precision. RGB uses the sRGB transfer function and alpha stays linear.
+Set `colorType` to `"ushort"`, `"float"` or `"double"` for higher precision than the default `"uchar"`. Use `excludeAttributes: ["alpha"]` for RGB-only readers. RGB uses the sRGB transfer function and alpha stays linear.
 
 Custom PLY properties use the scalar type of the supplied typed array. Ordinary number arrays and fields with mixed types across meshes use double precision.
 
@@ -313,7 +313,7 @@ Call `sampler.setWeights("density")` to switch streams or `sampler.setWeights()`
 
 The reader accepts explicit attribute data, including packed and interleaved buffers, normalized integer attributes, material groups, up to four position/normal/tangent morphs, and custom vertex and instance attributes. Instance divisors expand into individual rows. Custom keys that cannot serve as native shader identifiers retain the original key in the attribute's `semantic`. `maximumDecodedBytes` bounds cumulative typed-array allocations, including expansion.
 
-Parameter-only shapes such as an unmodified Three `BoxGeometry` require the corresponding shape constructor. This reader accepts Float32 and signed/unsigned 8-, 16- and 32-bit integer attributes with one to four components. Usage hints and GPU-specific attribute type hints are outside the exchange surface. Geometry JSON does not serialize the draw range. Native instance placement and the number of submitted instances are selected by the application.
+Parameter-only shapes such as an unmodified Three `BoxGeometry` require the corresponding shape constructor. This reader accepts Float32 and signed/unsigned 8-, 16- and 32-bit integer attributes with one to four components. Serialized `Uint8ClampedArray` values load into native `Uint8Array` storage. Subsequent raw writes follow native unsigned-byte semantics. Usage hints and GPU-specific attribute type hints are outside the exchange surface. Geometry JSON does not serialize the draw range. Native instance placement and the number of submitted instances are selected by the application.
 
 `samplePathContours(path, divisions)` returns one polyline for each drawable subpath with fixed curve subdivisions. Lines contribute endpoints, Bézier segments use the specified count, and elliptical arcs use twice that count. `appendPathSpline(path, knots)` extends a path through 2D points using a uniform Catmull–Rom curve expressed as editable cubic Bézier segments. Both helpers use the native `Path` format, including curved outlines and holes. For a filled shape use `path.fillRings(tolerance)` to obtain its outlines and associated holes under the path’s fill rule.
 

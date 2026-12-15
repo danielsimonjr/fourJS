@@ -8,30 +8,46 @@ Each link identifies a differential fixture. Credit applies only to its tested o
 
 | Export                        | Assertion                                                                                      |
 | ----------------------------- | ---------------------------------------------------------------------------------------------- |
+| `Box2`                        | [Point containment and distance](../packages/math/tests/box2.test.ts)                          |
 | `Box3`                        | [Point bounds](../packages/math/tests/bounds3.test.ts)                                         |
 | `BoxGeometry`                 | [Segmented face groups](../packages/geometry/tests/segmented-box.test.mjs)                     |
 | `CapsuleGeometry`             | [Positions, normals and UVs](../packages/geometry/tests/capsule-body-reference.test.mjs)       |
 | `CircleGeometry`              | [Sector geometry](../packages/geometry/tests/circle-sector.test.mjs)                           |
+| `Color`                       | [Packed RGB and CSS output](../packages/math/tests/color-scalar-reference.test.ts)             |
 | `ConeGeometry`                | [Low-segment draw counts and UVs](../packages/geometry/tests/low-segment-revolutions.test.mjs) |
 | `CylinderGeometry`            | [Low-segment draw counts and UVs](../packages/geometry/tests/low-segment-revolutions.test.mjs) |
 | `DodecahedronGeometry`        | [Face positions, normals and UVs](../packages/geometry/tests/polyhedron-streams.test.mjs)      |
+| `Euler`                       | [Rotation matrix extraction](../packages/math/tests/quaternion.test.ts)                        |
 | `ExtrudeGeometry`             | [Bevel positions and groups](../packages/geometry/tests/default-extrusion.test.mjs)            |
 | `Float16BufferAttribute`      | [Binary16 values](../packages/geometry/tests/attribute-aliases.test.mjs)                       |
 | `Float32BufferAttribute`      | [Packed component reads and writes](../packages/geometry/tests/attribute-aliases.test.mjs)     |
+| `Fog`                         | [Linear range, cloning and JSON](../packages/render/tests/fog-values.test.mjs)                 |
+| `FogExp2`                     | [Density, cloning and JSON](../packages/render/tests/fog-values.test.mjs)                      |
 | `IcosahedronGeometry`         | [Face positions, normals and UVs](../packages/geometry/tests/polyhedron-streams.test.mjs)      |
 | `Int16BufferAttribute`        | [Packed component reads and writes](../packages/geometry/tests/attribute-aliases.test.mjs)     |
 | `Int32BufferAttribute`        | [Packed component reads and writes](../packages/geometry/tests/attribute-aliases.test.mjs)     |
 | `Int8BufferAttribute`         | [Packed component reads and writes](../packages/geometry/tests/attribute-aliases.test.mjs)     |
 | `LatheGeometry`               | [Low-segment draw counts and UVs](../packages/geometry/tests/low-segment-revolutions.test.mjs) |
+| `Line3`                       | [Closest points between segments](../packages/math/tests/line3.test.ts)                        |
+| `MathUtils`                   | [Angles and power-of-two rounding](../packages/math/tests/math-utils.test.ts)                  |
+| `Matrix2`                     | [Element order and identity](../packages/math/tests/matrix2.test.ts)                           |
+| `Matrix3`                     | [In-place products](../packages/math/tests/three-alias-boundaries.test.mjs)                    |
+| `Matrix4`                     | [In-place products](../packages/math/tests/three-alias-boundaries.test.mjs)                    |
 | `OctahedronGeometry`          | [Face positions, normals and UVs](../packages/geometry/tests/polyhedron-streams.test.mjs)      |
+| `OrthographicCamera`          | [View offsets and depth conventions](../packages/scene/tests/camera-family-ledger.test.mjs)    |
+| `PerspectiveCamera`           | [View offsets and depth conventions](../packages/scene/tests/camera-family-ledger.test.mjs)    |
+| `Plane`                       | [Signed point distance](../packages/math/tests/plane-triangle.test.ts)                         |
 | `PlaneGeometry`               | [Positions, UVs and winding](../packages/geometry/tests/plane-segments.test.mjs)               |
 | `PolyhedronGeometry`          | [Face positions, normals and UVs](../packages/geometry/tests/polyhedron-streams.test.mjs)      |
+| `Ray`                         | [Box, sphere, plane and triangle hits](../packages/math/tests/ray.test.ts)                     |
 | `RingGeometry`                | [Sweep positions and UVs](../packages/geometry/tests/ring-sweep-reference.test.mjs)            |
+| `Scene`                       | [Copied fog and sky settings](../packages/fourjs/tests/scene-render-state.test.mjs)            |
 | `ShapeGeometry`               | [Area and groups](../packages/geometry/tests/shape-geometry.test.mjs)                          |
 | `Sphere`                      | [Bounding radius](../packages/math/tests/bounds3.test.ts)                                      |
 | `SphericalHarmonics3`         | [Harmonic basis](../packages/math/tests/three-vector-arithmetic.test.ts)                       |
 | `StereoCamera`                | [Per-eye projection](../packages/scene/tests/camera-family-ledger.test.mjs)                    |
 | `TetrahedronGeometry`         | [Face positions, normals and UVs](../packages/geometry/tests/polyhedron-streams.test.mjs)      |
+| `Triangle`                    | [Area and closest points](../packages/math/tests/plane-triangle.test.ts)                       |
 | `TubeGeometry`                | [Indices and UVs](../packages/geometry/tests/curve-tube.test.mjs)                              |
 | `Uint16BufferAttribute`       | [Packed component reads and writes](../packages/geometry/tests/attribute-aliases.test.mjs)     |
 | `Uint32BufferAttribute`       | [Packed component reads and writes](../packages/geometry/tests/attribute-aliases.test.mjs)     |
