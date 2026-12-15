@@ -13,6 +13,7 @@ import {
 } from "@fourjs/scene";
 import { COPY_EFFECT, type EffectRenderPass } from "./effect-pass.js";
 import type { RenderTarget, RenderTargetTexture } from "./render-target.js";
+import { resolveViewRect } from "./viewport-pixels.js";
 import type { Texture } from "./texture.js";
 
 /** A textured, additive square measured in framebuffer pixels. Distance 0 anchors it to the source, 0.5 to the viewport center and 1 to the opposite side. */
@@ -147,14 +148,14 @@ export function createLensflarePasses(
     ];
   const pos = new Vector4(),
     projection = new Matrix4();
+  const rect = { x: 0, y: 0, width: 0, height: 0 };
   function viewport() {
-    const sx = view.normalized ? source.width : 1,
-      sy = view.normalized ? source.height : 1;
+    resolveViewRect(view, source.width, source.height, rect);
     return [
-      Math.round(view.x * sx) / source.width,
-      Math.round(view.y * sy) / source.height,
-      Math.max(1, Math.round(view.width * sx)) / source.width,
-      Math.max(1, Math.round(view.height * sy)) / source.height,
+      rect.x / source.width,
+      rect.y / source.height,
+      Math.max(1, rect.width) / source.width,
+      Math.max(1, rect.height) / source.height,
     ];
   }
   function light(node: Lensflare) {

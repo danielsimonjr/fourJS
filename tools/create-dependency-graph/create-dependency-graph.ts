@@ -151,6 +151,8 @@ interface WorkspacePackage {
   // exactly like src/index.ts; without them every symbol reachable only through
   // a subpath entry is false-flagged as unused.
   extraEntries: string[];
+  // Public specifier after the package name → repo-relative implementation.
+  subpathSources: Map<string, string>;
 }
 
 interface WorkspaceDependency {
@@ -311,9 +313,9 @@ function tsupConfigEntries(rootDir: string, pkgDir: string): string[] {
 }
 
 /**
- * Source files of a package's `exports` subpath entries other than "." —
- * `"./internal": { import: "./dist/internal.js" }` maps to `src/internal.ts`.
- * Returned paths are repo-relative (e.g. "core/src/internal.ts").
+ * Resolve package entry points once for both graph roots and imports.
+ * A public path like "./text/harfbuzz" can target "./dist/text-harfbuzz.js"
+ * and therefore come from "src/text-harfbuzz.ts".
  */
 function exportsSubpathEntries(
   rootDir: string,
@@ -323,20 +325,32 @@ function exportsSubpathEntries(
     bin?: Record<string, string> | string;
     scripts?: Record<string, string>;
   },
-): string[] {
+): Pick<WorkspacePackage, "extraEntries" | "subpathSources"> {
   const entries: string[] = [];
-  const addIfExists = (srcPath: string): void => {
+  const subpathSources = new Map<string, string>();
+  const addIfExists = (srcPath: string): string | undefined => {
+    if (!existsSync(join(rootDir, srcPath))) return undefined;
     const norm = srcPath.replace(/\\/g, "/");
-    if (existsSync(join(rootDir, srcPath)) && !entries.includes(norm)) {
-      entries.push(norm);
-    }
+    if (!entries.includes(norm)) entries.push(norm);
+    return norm;
   };
-  if (pkg.exports && typeof pkg.exports === "object") {
-    for (const key of Object.keys(pkg.exports)) {
-      if (key === "." || !key.startsWith("./")) continue;
-      const name = key.slice(2); // "./internal" → "internal"
-      addIfExists(join(pkgDir, "src", `${name}.ts`));
-    }
+  for (const [key, entry] of Object.entries(pkg.exports ?? {})) {
+    if (!key.startsWith("./")) continue;
+    const target =
+      entry && typeof entry === "object" && "import" in entry
+        ? entry.import
+        : entry;
+    const file =
+      typeof target === "string"
+        ? /^\.\/(?:dist|src)\/(.+)\.[cm]?[jt]s$/.exec(target)?.[1]
+        : undefined;
+    const subpath = key.slice(2);
+    // Bundlers can rename outputs. If a target has no matching source, keep
+    // the conventional key-based lookup, including ESM add-on .js suffixes.
+    const source =
+      (file ? addIfExists(join(pkgDir, "src", file + ".ts")) : undefined) ??
+      addIfExists(join(pkgDir, "src", subpath.replace(/\.js$/, "") + ".ts"));
+    if (source) subpathSources.set(subpath, source);
   }
   // `bin` entries (e.g. workbook's mtsw CLI → "./dist/cli.js" → src/cli.ts) are build
   // roots too: nothing imports them, so without seeding them the whole CLI subtree is
@@ -384,7 +398,7 @@ function exportsSubpathEntries(
   if (hasConfigDrivenTsup) {
     for (const entry of tsupConfigEntries(rootDir, pkgDir)) addIfExists(entry);
   }
-  return entries;
+  return { extraEntries: entries, subpathSources };
 }
 
 /**
@@ -533,7 +547,7 @@ function detectWorkspaces(rootDir: string): Map<string, WorkspacePackage> {
                   name: pkg.name,
                   directory: pkgDir.replace(/\\/g, "/"),
                   srcDir: srcDir.replace(/\\/g, "/"),
-                  extraEntries: exportsSubpathEntries(rootDir, pkgDir, pkg),
+                  ...exportsSubpathEntries(rootDir, pkgDir, pkg),
                 });
               }
             } catch {
@@ -553,7 +567,7 @@ function detectWorkspaces(rootDir: string): Map<string, WorkspacePackage> {
                 name: pkg.name,
                 directory: pattern.replace(/\\/g, "/"),
                 srcDir: srcDir.replace(/\\/g, "/"),
-                extraEntries: exportsSubpathEntries(rootDir, pattern, pkg),
+                ...exportsSubpathEntries(rootDir, pattern, pkg),
               });
             }
           } catch {
@@ -1660,7 +1674,11 @@ function workspaceEntryPath(
 ): string | undefined {
   const ws = workspaceMap.get(packageName);
   if (!ws) return undefined;
-  return `${ws.srcDir}/${subpath ?? "index"}.ts`;
+  if (!subpath) return `${ws.srcDir}/index.ts`;
+  return (
+    ws.subpathSources.get(subpath) ??
+    `${ws.srcDir}/${subpath.replace(/\.js$/, "")}.ts`
+  );
 }
 
 /**

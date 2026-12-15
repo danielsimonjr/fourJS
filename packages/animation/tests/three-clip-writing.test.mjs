@@ -87,6 +87,15 @@ it("plays native numeric, vector, color, quaternion and discrete tracks through 
     ".name",
     ".scale[x]",
   ]);
+  expect(ref.tracks.map((t) => t.constructor)).toEqual([
+    T.NumberKeyframeTrack,
+    T.VectorKeyframeTrack,
+    T.ColorKeyframeTrack,
+    T.QuaternionKeyframeTrack,
+    T.BooleanKeyframeTrack,
+    T.StringKeyframeTrack,
+    T.NumberKeyframeTrack,
+  ]);
   tracks.forEach((t, i) => compare(t, ref.tracks[i]));
   const root = new T.Object3D();
   root.material = { color: new T.Color() };
@@ -253,4 +262,63 @@ it("binds re-exported tracks to the complete dotted node name in r187", () => {
     writeThreeAnimationTrack(reserved, { mapPath: () => "eye.position[x]" })
       .name,
   ).toBe("eye.position[x]");
+});
+
+it("matches r187 key transitions and Bézier controls after fractional frame conversion", () => {
+  const json = {
+    name: "fractional",
+    duration: -1,
+    fps: 30,
+    tracks: [
+      {
+        name: ".visible",
+        type: "bool",
+        times: [0, 0.3],
+        values: [false, true],
+      },
+      {
+        name: ".opacity",
+        type: "number",
+        times: [0, 1.2],
+        values: [0.1, 0.9],
+        interpolation: T.InterpolateBezier,
+        settings: {
+          inTangents: [0, 0.1, 0.6, 0.7],
+          outTangents: [0.3, 0.4, 1.2, 0.9],
+        },
+      },
+    ],
+  };
+  const reference = T.AnimationClip.parse(json);
+  const clip = parseThreeAnimationClip(json);
+  const discrete = reference.tracks[0].createInterpolant();
+  // 0.01 s lies between the results of one and two float32 conversions.
+  for (const t of [0.01, reference.tracks[0].times[1]]) {
+    expect(clip.tracks[0].sample(t, false)).toBe(discrete.evaluate(t)[0]);
+  }
+  expect(clip.duration).toBe(reference.duration);
+  const written = writeThreeAnimationClip(clip).tracks[1];
+  const expected = reference.toJSON().tracks[1];
+  expect(written.times).toEqual(expected.times);
+  expect(written.values).toEqual(expected.values);
+  expect(written.settings).toEqual(expected.settings);
+});
+
+it("matches KeyframeTrack serialization for stepped numeric keys", () => {
+  const reference = new T.NumberKeyframeTrack(
+    ".opacity",
+    [0, 1, 2],
+    [1, 0.5, 0],
+    T.InterpolateDiscrete,
+  );
+  const native = new AnimationTrack({
+    path: ".opacity",
+    adapter: numberAdapter,
+    times: [0, 1, 2],
+    values: [1, 0.5, 0],
+    interpolation: "step",
+  });
+  expect(writeThreeAnimationTrack(native)).toEqual(
+    T.KeyframeTrack.toJSON(reference),
+  );
 });

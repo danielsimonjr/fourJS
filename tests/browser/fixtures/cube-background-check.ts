@@ -3871,6 +3871,37 @@ export function registerCubeBackgroundTest(): void {
     if (r.restored) expect(r.restored).toEqual([0x8006, 0x8006, 0, 0, 0, 0]);
   });
 
+  test("premultiplied multiply and subtractive draws track live opacity and retain r187 destination alpha", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "custom-blend-page.ts",
+      "[data-custom-blend='ready']",
+    );
+    const rows = await page.evaluate(
+      (gpu) => window.fourPremultipliedBlend(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(6);
+    for (const { blending, mode, frames } of rows) {
+      const label = JSON.stringify({ blending, mode, frames });
+      expect(frames, label).toHaveLength(5);
+      for (const { value, actual, expected } of frames) {
+        expect(actual[3], label).toBe(204);
+        expect(expected[3], label).toBe(204);
+        if (value === 0) expect(actual, label).toEqual([51, 102, 153, 204]);
+        for (let channel = 0; channel < 3; channel++)
+          expect(
+            Math.abs(actual[channel] - expected[channel]),
+            label,
+          ).toBeLessThanOrEqual(2);
+      }
+      expect(new Set(frames.map((f) => f.actual.join())).size, label).toBe(4);
+      expect(frames.at(-1)?.actual, label).toEqual(frames[0].actual);
+    }
+  });
+
   test("scalar volume projections match r187 for maximum intensity and lit isosurfaces", async ({
     page,
   }, info) => {

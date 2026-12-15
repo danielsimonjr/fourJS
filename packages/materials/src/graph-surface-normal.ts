@@ -21,6 +21,8 @@ export interface ShaderNormalMapOptions {
   scale?: ShaderOperand;
   /** Tangent-space (default) or object-space encoded normals. */
   normalMapType?: "tangent" | "object";
+  /** Empty reads RGB. Tangent-space RG or GA maps reconstruct positive Z before scaling. */
+  unpackNormalMode?: "" | "rg" | "ga";
   /** View-space position for derivative TBN; defaults to a `positionView` uniform. */
   positionView?: ShaderExpression;
   /** View-space base normal; defaults to a `normalView` uniform. */
@@ -157,8 +159,27 @@ export function shaderNormalMap(
   const two = b.constant(2);
   const one = b.constant(1);
   let map = b.expression(sample);
-  if (b.typeOf(map) === "vec4") map = map.swizzle("xyz");
-  map = map.multiply(two).subtract(one);
+  const mode = options.unpackNormalMode ?? "";
+  const type = b.typeOf(map);
+  if (mode === "") {
+    if (type === "vec4") map = map.swizzle("xyz");
+    map = map.multiply(two).subtract(one);
+  } else {
+    if (options.normalMapType === "object")
+      throw new RangeError("Packed normal maps require tangent space.");
+    if (mode !== "rg" && mode !== "ga")
+      throw new RangeError("Unsupported normal packing.");
+    if (
+      type !== "vec4" &&
+      (mode === "ga" || (type !== "vec2" && type !== "vec3"))
+    )
+      throw new RangeError("Missing packed normal channels.");
+    map = map
+      .swizzle(mode === "rg" ? "xy" : "yw")
+      .multiply(two)
+      .subtract(one)
+      .unpackNormal();
+  }
   if (options.scale !== undefined) {
     const scale = b.expression(options.scale);
     map = b.vec3(map.swizzle("xy").multiply(scale), map.swizzle("z"));

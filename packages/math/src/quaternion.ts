@@ -275,11 +275,14 @@ export class Quaternion {
   }
 
   /**
-   * Allocates a new quaternion with the same components. The clone has no
-   * change hook. This is the only method constructing a quaternion (§7b).
+   * Uses the same constructor with the original components. The source
+   * change hook is not copied. This is the only method constructing a quaternion (§7b).
    */
-  clone(): Quaternion {
-    return new Quaternion(this.x, this.y, this.z, this.w);
+  clone(): this {
+    const Rotation = this.constructor as new (
+      ...args: ConstructorParameters<typeof Quaternion>
+    ) => this;
+    return new Rotation(this.x, this.y, this.z, this.w);
   }
 
   /** Resets this quaternion to the identity rotation `(0, 0, 0, 1)`. */

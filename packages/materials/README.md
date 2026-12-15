@@ -153,6 +153,8 @@ Use `builder.triplanarTexture("albedo", { ySampler: "top", scale: 2 })` to proje
 
 Use `new ShaderUniformArray("bones", "mat4", 8)` to declare eight runtime-indexed uniform matrices. Call `bones.element(builder, index)` for a shader value, then `bones.set(material, flatComponents)` to bind or update the values. The index truncates and clamps to the table bounds. Matrices use column-major order. For screen passes, pass `bones.bindings(flatComponents)` in the uniform map. Each element uses an ordinary named uniform slot; reserve the generated names (for example `bones_0`) for the array. Signed and unsigned integer scalar/vector arrays use a second slot per entry to preserve all 32 bits. Array size is limited by the graph and the backend's available uniforms.
 
+To change only selected components, call `bones.addUpdateRange(start, count)` before `bones.set(material, flatComponents)`. Each range counts scalar entries in the full flat array. A successful set consumes the ranges for that material. Validation failure leaves both the material and the pending ranges intact. Call `bones.clearUpdateRanges()` to restore whole-array updates. These ranges limit host-side uniform edits. The renderer decides how much data to upload.
+
 Declare a typed record with `new ShaderStructType({ tint: "vec3", id: "uint" })`. Use `type.create(builder, { tint: [0.2, 0.4, 0.6], id: 7 })` to initialize the fields. A record can read or assign an expression by field name. Earlier reads retain the value before the assignment. Use `type.element(builder, records, index)` to select a record at a shader-computed index. The graph serializes these operations as checked field expressions.
 
 Use `type.pack(records)` for a WebGPU storage-buffer upload. `type.members` gives the byte offsets and `type.byteStride` gives the spacing between records. Pack matrices in column-major order. Each three-float column in a `mat3` occupies 16 bytes.
@@ -208,6 +210,8 @@ For a constant-pixel-width dashed stroke, enable `pathUvs` on `wideLineGeometry`
 Set `builder.alphaDiscard` on a surface graph to clip at a positive cutoff, apply object-space hashed alpha, or combine both. The cutoff is applied to the output alpha times material opacity. The optional smooth cutoff uses fragment derivatives for alpha-to-coverage, and the opaque option writes unit alpha for surviving samples.
 
 `MaterialUniformGroup` shares live typed uniform storage between compatible node materials. Add named values using their shader types, bind one or more materials, and call `set` to publish a change. The release function from `bind` detaches a material at its current values. Use `copyTo(material)` to copy the current values into a compatible material. For object, render, animation-frame or manual update timing, pass the group to `ShaderUniformGroup` in `@fourjs/render`. Cloning copies the group's values; disposal detaches all borrowers. Graph-selected std140 layout and backend buffer allocation remain per material.
+
+Use `MaterialUniformGroup.merge([defaults, overrides])` to create an unbound snapshot. For each repeated name, the last group supplies both the shader type and the value. Later edits to any group stay local to that group and its borrowers. All inputs must be live. The result owns typed numeric storage and checks compatibility when you bind it to a material.
 
 Classic lighting samples a material-owned environment binding with the final surface normal and camera ray. Supply a native cube or a latitude–longitude 2D texture, select reflection or refraction, and combine the sampled color with the lit surface using multiply, mix or add. A borrowed environment texture can be shared across materials.
 
@@ -383,7 +387,7 @@ To give a `ShaderFunction` an integer input, include its name in `parameters` an
 
 `applyShaderClipping(builder, position, { union, intersection, mode })` accepts a surface position and arrays of four-component plane equations in the same coordinate space. An equation keeps points for which `dot(normal, position) + constant >= 0`. A union clips at any rejecting plane. An intersection clips where all its planes reject the point. Assign the output color first when using `"alpha"` mode. It smooths each edge using the pixel-space distance derivative and modulates fragment alpha.
 
-`"hardware"` mode writes up to eight union planes through `builder.output.clipDistances`. WebGPU requests the optional `clip-distances` feature when the adapter advertises it. WebGL2 and WebGPU devices without that feature interpolate the signed distances and discard fragments outside the planes. Custom graphs can supply their own vertex-computable float expressions to the same output. Intersection planes and unions exceeding eight planes use fragment coverage.
+`"hardware"` mode writes up to eight union planes through `builder.output.clipDistances`. WebGPU requests the optional `clip-distances` feature when the adapter advertises it. WebGL2 checks `WEBGL_clip_cull_distance` on the first clipped draw and uses hardware clipping within the device limit. When the active backend cannot clip those planes in hardware, it interpolates the signed distances and discards fragments outside the planes. Custom graphs can supply their own vertex-computable float expressions to the same output. Intersection planes and unions exceeding eight planes use fragment coverage.
 
 Surface graphs can read `builder.builtin("fragmentCoordinate")` for lower-left physical pixel centers, `builder.builtin("fragmentDepth")` for window depth, and `builder.builtin("frontFacing")` for a zero-or-one facing value.
 
@@ -414,3 +418,7 @@ Use `materialXPerlin(builder, point, { channels: 3 })` for signed gradient color
 `materialXUnifiedNoise(builder, mode, point, options)` combines coordinate frequency and offset, jitter, color range and optional clamping. Modes 0 through 3 select Perlin, cell, Worley and fractal noise. The mode may be a live scalar expression. Supply a numeric mode to build only that field. The input coordinates, frequency, offset, jitter and output interval can vary per fragment. These functions also support vertex displacement and saved graphs.
 
 The raster checks compare native WebGL2 and WebGPU output with r187 and an independent numeric evaluator. RGB and RGBA fractal fields use the r187 WebGPU reference for both native renderers. The r187 RGBA fragment shader can exhaust SwiftShader during WebGL2 compilation.
+
+### Vertex interpolation
+
+Use `builder.interpolate(value)` to evaluate a scalar or vector in the vertex stage. Floating-point results use perspective-correct interpolation and integers use flat interpolation. Pass `"flat"` for a constant value across each primitive or `"centroid"` for centroid sampling of a floating-point result. Reusing the same expression with different modes shares the vertex calculation. The fragment stage receives a separate field for each mode.

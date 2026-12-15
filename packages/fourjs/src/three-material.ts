@@ -1,5 +1,14 @@
+import {
+  blendFactors,
+  blendEquations,
+  threeAdditive,
+  threeReplacement,
+  threeSubtractive,
+  threeMultiply,
+} from "./three-blending.js";
 import { jsonLoader, type AssetLoader } from "@fourjs/assets";
 import { Matrix3, Matrix4 } from "@fourjs/math";
+import { threePhysicalSheen } from "./three-physical-material.js";
 import { rememberNodeMaterialSource } from "./three-node-export.js";
 import { ThreeToonNodeMaterial } from "./three-toon-node-material.js";
 import { ThreeShadowNodeMaterial } from "./three-shadow-node-material.js";
@@ -139,7 +148,6 @@ const defaults: Document = {
   blendEquationAlpha: null,
   blendColor: 0,
   blendAlpha: 0,
-  premultipliedAlpha: false,
 };
 
 /** Preserves Three's centered scale-after-rotation UV transform. */
@@ -160,7 +168,52 @@ function uv(definition: Document | undefined): TextureUvTransform | undefined {
   };
 }
 
-/** Parses a MeshBasicMaterial, MeshStandardMaterial or MeshPhysicalMaterial from Three material.toJSON(). */
+// These producers share a native path with their plain material when all
+// surface inputs can be reduced to constants. Never discard an authored graph.
+const metallicFields = ["metalness", "roughness"];
+const constantSurfaces = /* @__PURE__ */ new Map<
+  string,
+  { type: string; fields: string[] }
+>([
+  [
+    "MeshStandardNodeMaterial",
+    { type: "MeshStandardMaterial", fields: metallicFields },
+  ],
+  [
+    "MeshPhysicalNodeMaterial",
+    {
+      type: "MeshPhysicalMaterial",
+      fields: [
+        ...metallicFields,
+        "clearcoat",
+        "clearcoatRoughness",
+        "diffuseRoughness",
+        "specularIntensity",
+        "ior",
+        "iridescence",
+        "iridescenceIOR",
+        "transmission",
+        "thickness",
+        "attenuationDistance",
+        "dispersion",
+        "retroreflectivity",
+        "sheenRoughness",
+      ],
+    },
+  ],
+  ["PointsNodeMaterial", { type: "PointsMaterial", fields: ["size"] }],
+  ["SpriteNodeMaterial", { type: "SpriteMaterial", fields: ["rotation"] }],
+  ["LineBasicNodeMaterial", { type: "LineBasicMaterial", fields: [] }],
+  [
+    "LineDashedNodeMaterial",
+    {
+      type: "LineDashedMaterial",
+      fields: ["dashSize", "gapSize", "dashScale"],
+    },
+  ],
+]);
+
+/** Reads supported Three material JSON, including constant node surface overrides. */
 export function parseThreeMaterial(
   input: unknown,
   options: ThreeMaterialImportOptions = {},
@@ -178,7 +231,10 @@ export function parseThreeMaterial(
     const v = get(field, fallback);
     return typeof v === "boolean" ? v : fail(field);
   }
-  const type = get("type"),
+  const producer = get("type"),
+    surface =
+      typeof producer === "string" ? constantSurfaces.get(producer) : undefined,
+    type = surface?.type ?? producer,
     sprite = type === "SpriteMaterial",
     point = type === "PointsMaterial",
     line = type === "LineBasicMaterial" || type === "LineDashedMaterial",
@@ -215,6 +271,28 @@ export function parseThreeMaterial(
     type !== "MeshStandardMaterial"
   )
     fail("type " + String(type));
+  const customSurface = surface ? nodeInputs() : undefined;
+  const overrides =
+    customSurface &&
+    parseThreeSurfaceConstants(
+      customSurface.inputs,
+      customSurface.nodes,
+      !basic,
+      surface?.fields,
+    );
+  function parameter(field: string, fallback: number) {
+    const authored = num(field, fallback);
+    return (
+      overrides?.scalars.get(field === "scale" ? "dashScale" : field) ??
+      authored
+    );
+  }
+  function parameterMap(field: string) {
+    const uuid = get(field);
+    return overrides?.scalars.has(field.slice(0, -3)) ? undefined : uuid;
+  }
+  if (producer === "PointsNodeMaterial" && num("rotation", 0) !== 0)
+    fail("rotation");
   const id = get("uuid"),
     name = get("name", ""),
     userData = record(get("userData", {}), "userData");
@@ -235,7 +313,10 @@ export function parseThreeMaterial(
   }
   const state: MaterialOptions = {
     opacity: num("opacity", 1),
-    transparent: bool("transparent", sprite || shadowOnly),
+    transparent: bool(
+      "transparent",
+      sprite || shadowOnly || producer === "PointsNodeMaterial",
+    ),
     depthTest: bool("depthTest", true),
     depthWrite: bool("depthWrite", true),
     colorWrite: bool("colorWrite", true),
@@ -246,21 +327,66 @@ export function parseThreeMaterial(
     side: sides[num("side", 0)] ?? fail("side"),
     depthFunc: depths[num("depthFunc", 3)] ?? fail("depthFunc"),
   };
+  if (overrides?.opacity !== undefined) {
+    state.opacity = overrides.opacity;
+    get("alphaMap");
+  }
   const shadow = get("shadowSide", null);
   state.shadowSide =
     shadow === null
       ? null
       : (sides[number(shadow, "shadowSide")] ?? fail("shadowSide"));
   const blend = num("blending", 1);
-  if (blend === 2) {
+  const premultiplied = bool("premultipliedAlpha", false);
+  const destinationBlend = blend === 3 || blend === 4;
+  if (
+    premultiplied !== destinationBlend ||
+    (premultiplied && !nodeBasic && type !== "MeshBasicMaterial")
+  )
+    fail("premultipliedAlpha");
+  const basicGraph = nodeBasic || premultiplied;
+  if (destinationBlend) {
+    state.blendMode = blend === 3 ? threeSubtractive : threeMultiply;
+  } else if (blend === 2) {
+    state.blendMode = threeAdditive;
+  } else if (blend === 5) {
+    // An omitted or null alpha field inherits the corresponding RGB field.
+    const component = <T extends string>(
+      field: string,
+      fallback: number | null,
+      table: readonly T[],
+      base: number,
+    ) => {
+      const v = get(field, fallback);
+      if (v === null && fallback === null) return undefined;
+      return table[number(v, field) - base] ?? fail(field);
+    };
+    const equation = (field: string, fallback: number | null) =>
+      component(field, fallback, blendEquations, 100);
+    const factor = (field: string, fallback: number | null) =>
+      component(field, fallback, blendFactors, 200);
+    const dst = factor("blendDst", 205);
+    const dstAlpha = factor("blendDstAlpha", null);
+    if (dst === "src-alpha-saturated") fail("blendDst");
+    if (dstAlpha === "src-alpha-saturated") fail("blendDstAlpha");
     state.blendMode = customBlending({
-      src: "src-alpha",
-      dst: "one",
-      srcAlpha: "one",
-      dstAlpha: "one",
+      equation: equation("blendEquation", 100),
+      src: factor("blendSrc", 204),
+      dst,
+      equationAlpha: equation("blendEquationAlpha", null),
+      srcAlpha: factor("blendSrcAlpha", null),
+      dstAlpha,
+      constant: [
+        ...color(get("blendColor", 0), "blendColor"),
+        num("blendAlpha", 0),
+      ],
     });
   } else if (blend === 1) state.blendMode = "source-over";
-  else if (!(blend === 0 && !state.transparent)) fail("blending");
+  else if (blend === 0) {
+    // Transparent sorting and sprite draws can enable blending independently.
+    // Replace both RGB and alpha while retaining the original draw order.
+    if (state.transparent || sprite) state.blendMode = threeReplacement;
+  } else fail("blending");
   const polygon = bool("polygonOffset", false),
     factor = num("polygonOffsetFactor", 0),
     units = num("polygonOffsetUnits", 0);
@@ -277,11 +403,12 @@ export function parseThreeMaterial(
   };
   if (stencil) state.stencil = new StencilState(stencilOptions);
   for (const [field, neutral] of Object.entries(defaults))
-    if (get(field, neutral) !== neutral) fail(field);
+    if (fields.has(field) && get(field, neutral) !== neutral) fail(field);
   if (!physical && num("retroreflectivity", 0) !== 0) fail("retroreflectivity");
   const env = get("envMapRotation", [0, 0, 0, "XYZ"]);
   if (
     !classic &&
+    !basicGraph &&
     (!Array.isArray(env) ||
       env.length !== 4 ||
       env.slice(0, 3).some((n) => n !== 0))
@@ -289,12 +416,14 @@ export function parseThreeMaterial(
     fail("envMapRotation");
   const refractionRatio = num("refractionRatio", 0.98),
     envIntensity = num("envMapIntensity", 1);
-  if (!classic && refractionRatio !== 0.98) fail("refractionRatio");
+  if (!classic && !basicGraph && refractionRatio !== 0.98)
+    fail("refractionRatio");
   if (!classic && envIntensity !== 1) fail("envMapIntensity");
-  const baseColor = [
+  const authoredColor = [
     ...color(get("color", shadowOnly ? 0 : 0xffffff), "color"),
     1,
   ] as const;
+  const baseColor = overrides?.color ?? authoredColor;
   const alpha = num("alphaTest", 0),
     vertexColors = bool("vertexColors", false),
     alphaHash = bool("alphaHash", false);
@@ -401,7 +530,8 @@ export function parseThreeMaterial(
       : undefined;
   const mapId = get("map");
   if (toonConstants?.color) config.baseColor = toonConstants.color;
-  else if (!toonInputs?.inputs.colorNode) bind("map", mapId);
+  else if (!basicGraph && !overrides?.color && !toonInputs?.inputs.colorNode)
+    bind("map", mapId);
   if (nodeToon && !state.transparent && !state.alphaToCoverage && blend === 1)
     config.alphaCutoff ??= 0;
   if (toonConstants?.opacity !== undefined) {
@@ -598,8 +728,7 @@ export function parseThreeMaterial(
     retainSource(built.material, doc, nodes, built.nodeUniforms);
     return { uuid: id, name, userData, ...built };
   }
-  if (classic || dynamicToon) {
-    const custom = toonInputs ?? (classicNode ? nodeInputs() : undefined);
+  function readEnvironment() {
     const reflectivity = num("reflectivity", 1),
       envId = get("envMap");
     const combine =
@@ -630,6 +759,19 @@ export function parseThreeMaterial(
         mapping === 302 || mapping === 304 ? "refraction" : "reflection";
       cache.set(envId, resolved);
     }
+    return {
+      environmentMap,
+      environmentMode,
+      environmentCombine: combine,
+      environmentRotation,
+      reflectivity,
+      refractionRatio,
+    };
+  }
+  if (classic || dynamicToon) {
+    const custom = toonInputs ?? (classicNode ? nodeInputs() : undefined);
+    const environment = readEnvironment();
+    const { environmentMap } = environment;
     const alphaId = get("alphaMap");
     const alphaMap = toonInputs?.inputs.opacityNode
       ? undefined
@@ -677,12 +819,7 @@ export function parseThreeMaterial(
         aoMap: transforms.occlusionMap,
         lightMap: transforms.lightMap,
       },
-      environmentMap,
-      environmentMode,
-      environmentCombine: combine,
-      environmentRotation,
-      reflectivity,
-      refractionRatio,
+      ...environment,
       alphaMap,
       alphaCutoff: alpha,
       alphaHash,
@@ -713,17 +850,17 @@ export function parseThreeMaterial(
     };
   }
   if (basic) {
-    if (num("reflectivity", 1) !== 1) fail("reflectivity");
+    if (!basicGraph && num("reflectivity", 1) !== 1) fail("reflectivity");
   } else {
-    config.roughness = num("roughness", 1);
-    config.metalness = num("metalness", 0);
+    config.roughness = parameter("roughness", 1);
+    config.metalness = parameter("metalness", 0);
     config.emissive = color(
       get("emissive", 0),
       "emissive",
       num("emissiveIntensity", 1),
     );
-    const rough = get("roughnessMap"),
-      metal = get("metalnessMap");
+    const rough = parameterMap("roughnessMap"),
+      metal = parameterMap("metalnessMap");
     if (rough != null && rough === metal) bind("metalRoughnessMap", rough);
     else {
       bind("roughnessMap", rough);
@@ -731,7 +868,8 @@ export function parseThreeMaterial(
     }
     bind("normalMap", get("normalMap"));
     const emissiveMap = get("emissiveMap");
-    if (toonConstants?.emissive) config.emissive = toonConstants.emissive;
+    if (overrides?.emissive) config.emissive = overrides.emissive;
+    else if (toonConstants?.emissive) config.emissive = toonConstants.emissive;
     else bind("emissiveMap", emissiveMap);
     bind("occlusionMap", get("aoMap"));
     bind("lightMap", get("lightMap"));
@@ -743,6 +881,8 @@ export function parseThreeMaterial(
     config.normalMapFlipY = normal[0] !== normal[1] && normal[0] === -normal[1];
     config.normalScaleY = config.normalMapFlipY ? -normal[1] : normal[1];
   }
+  const sheen = physical ? num("sheen", 0) : 0;
+  const sheenColor = physical ? num("sheenColor", 0) : 0;
   if (physical) {
     for (const key of [
       "clearcoat",
@@ -756,34 +896,33 @@ export function parseThreeMaterial(
       "retroreflectivity",
       "diffuseRoughness",
     ] as const)
-      config[key] = num(key, 0);
-    config.iridescenceIOR = num("iridescenceIOR", 1.3);
+      config[key] = parameter(key, 0);
+    config.iridescenceIOR = parameter("iridescenceIOR", 1.3);
     config.iridescenceThicknessRange = [
       num("iridescenceThicknessMinimum", 100),
       num("iridescenceThicknessMaximum", 400),
     ];
     const reflectivity = num("reflectivity", 0.5);
-    config.ior = (1 + 0.4 * reflectivity) / (1 - 0.4 * reflectivity);
-    config.specularIntensity = num("specularIntensity", 1);
+    config.ior =
+      overrides?.scalars.get("ior") ??
+      (1 + 0.4 * reflectivity) / (1 - 0.4 * reflectivity);
+    config.specularIntensity = parameter("specularIntensity", 1);
     config.specularColor = color(
       get("specularColor", 0xffffff),
       "specularColor",
     );
-    config.sheenColor = color(
-      get("sheenColor", 0),
-      "sheenColor",
-      num("sheen", 0),
-    );
-    config.sheenRoughness = num("sheenRoughness", 1);
+    config.sheenColor = color(sheenColor, "sheenColor", sheen);
+    config.sheenRoughness = parameter("sheenRoughness", 1);
     config.attenuationColor = color(
       get("attenuationColor", 0xffffff),
       "attenuationColor",
     );
     const distance = get("attenuationDistance", Infinity);
     config.attenuationDistance =
-      distance === null || distance === Infinity
+      overrides?.scalars.get("attenuationDistance") ??
+      (distance === null || distance === Infinity
         ? Infinity
-        : number(distance, "attenuationDistance");
+        : number(distance, "attenuationDistance"));
     for (const key of [
       "clearcoatMap",
       "clearcoatRoughnessMap",
@@ -799,7 +938,7 @@ export function parseThreeMaterial(
       "sheenRoughnessMap",
       "diffuseRoughnessMap",
     ] as const)
-      bind(key, get(key));
+      bind(key, parameterMap(key));
     const normal = pair(
       get("clearcoatNormalScale", [1, 1]),
       "clearcoatNormalScale",
@@ -812,7 +951,10 @@ export function parseThreeMaterial(
       : normal[1];
   }
   const pointOptions = point
-    ? { size: num("size", 1), sizeAttenuation: bool("sizeAttenuation", true) }
+    ? {
+        size: parameter("size", 1),
+        sizeAttenuation: bool("sizeAttenuation", true),
+      }
     : undefined;
   if (line) {
     // Native WebGL2 and WebGPU render one-pixel hardware lines.
@@ -822,7 +964,11 @@ export function parseThreeMaterial(
   }
   const lineDash =
     type === "LineDashedMaterial"
-      ? ([num("dashSize", 3), num("gapSize", 1), num("scale", 1)] as const)
+      ? ([
+          parameter("dashSize", 3),
+          parameter("gapSize", 1),
+          parameter("scale", 1),
+        ] as const)
       : undefined;
   if (
     lineDash &&
@@ -831,29 +977,55 @@ export function parseThreeMaterial(
     fail("dashSize/gapSize");
   const spriteOptions = sprite
     ? {
-        rotation: num("rotation", 0),
+        rotation: parameter("rotation", 0),
         sizeAttenuation: bool("sizeAttenuation", true),
       }
     : undefined;
   if (sprite && (vertexColors || transforms.map?.texCoord))
     fail("Sprite vertexColors or secondary UV channel");
-  if (nodeBasic) {
-    const { inputs, nodes } = nodeInputs();
-    if (
-      config.map ||
-      vertexColors ||
-      alpha ||
-      alphaHash ||
-      state.alphaToCoverage
-    )
-      fail("node material surface");
-    if (fields.size) fail([...fields].join(", "));
-    return {
-      uuid: id,
-      name,
-      userData,
-      ...buildThreeNodeMaterial(inputs, nodes, baseColor, state, nodeTexture),
+  if (basicGraph) {
+    const { inputs, nodes } = nodeBasic
+      ? nodeInputs()
+      : { inputs: {}, nodes: [] };
+    const maps = {
+      map: mapId,
+      alphaMap: get("alphaMap"),
+      lightMap: get("lightMap"),
+      lightMapIntensity: num("lightMapIntensity", 1),
+      aoMap: get("aoMap"),
+      aoMapIntensity: num("aoMapIntensity", 1),
+      specularMap: get("specularMap"),
+      ...readEnvironment(),
     };
+    if (premultiplied && state.alphaToCoverage && alpha)
+      fail("premultiplied alpha with smooth coverage");
+    if (fields.size) fail([...fields].join(", "));
+    const indexed = "get" in nodes ? nodes : indexThreeShaderNodes(nodes);
+    const opaque = blend === 1 && !state.transparent && !state.alphaToCoverage;
+    const ignoreOpacity = opaque && !alpha && !alphaHash;
+    const built = buildThreeNodeMaterial(
+      inputs,
+      indexed,
+      baseColor,
+      state,
+      nodeTexture,
+      maps,
+      premultiplied,
+      { opaque, vertexColors, alpha, alphaHash, nodeBasic },
+    );
+    // Retain only the bindings the imported graph uses. Inactive inputs may
+    // refer to external textures or nodes outside the supported grammar.
+    const source: Record<string, unknown> = { ...doc };
+    if (inputs.colorNode !== undefined) delete source.map;
+    if (inputs.opacityNode !== undefined || ignoreOpacity)
+      delete source.alphaMap;
+    if (ignoreOpacity) {
+      const active = { ...inputs };
+      delete active.opacityNode;
+      source.inputNodes = active;
+    }
+    retainSource(built.material, source, indexed, built.nodeUniforms);
+    return { uuid: id, name, userData, ...built };
   }
   const gradientMap = toon ? lookupImage("gradientMap") : undefined;
   if (fields.size) fail([...fields].join(", "));
@@ -886,6 +1058,8 @@ export function parseThreeMaterial(
               gradientMap,
             })
           : new StandardMaterial(config);
+  if (physical && material instanceof StandardMaterial)
+    threePhysicalSheen.set(material, { strength: sheen, color: sheenColor });
   if (material instanceof ThreeToonNodeMaterial && toonNodes) {
     const baked: Record<string, unknown> = { ...doc, inputNodes: {} };
     if (toonConstants?.color) delete baked.map;

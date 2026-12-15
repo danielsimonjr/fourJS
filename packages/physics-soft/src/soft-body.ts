@@ -3,7 +3,13 @@
  * `SoftBodySystem` that steps it: PBD substeps, optional one-way raycast
  * coupling to a rigid world, geometry publication, snapshot and checksum.
  */
-import { FourError, type Component, type ComponentHost } from "@fourjs/core";
+import {
+  CHECKSUM_SEED,
+  appendChecksumFloat,
+  FourError,
+  type Component,
+  type ComponentHost,
+} from "@fourjs/core";
 import { BufferGeometry } from "@fourjs/geometry";
 import { Matrix4, Vector3 } from "@fourjs/math";
 import { Node, resolveWorldTransform } from "@fourjs/scene";
@@ -351,36 +357,6 @@ export interface SoftBodySnapshot {
   readonly bodies: readonly SoftBodySnapshotEntry[];
 }
 
-const FNV_OFFSET_BASIS = 2166136261;
-const FNV_PRIME = 16777619;
-const TWO_POW_32 = 4294967296;
-
-function absorbWord(state: number, word: number): number {
-  const w = word >>> 0;
-  let h = state;
-  h = Math.imul(h ^ (w & 0xff), FNV_PRIME) >>> 0;
-  h = Math.imul(h ^ ((w >>> 8) & 0xff), FNV_PRIME) >>> 0;
-  h = Math.imul(h ^ ((w >>> 16) & 0xff), FNV_PRIME) >>> 0;
-  h = Math.imul(h ^ ((w >>> 24) & 0xff), FNV_PRIME) >>> 0;
-  return h;
-}
-
-/**
- * Absorbs one float as its 1e-6-quantized low then high uint32 word. This is
- * `PhysicsWorld.checksum`'s and `@fourjs/diagnostics`'s `hashFloats` encoding
- * (D6); re-implemented because the dependency matrix excludes diagnostics.
- */
-function absorbFloat(state: number, x: number): number {
-  if (!Number.isFinite(x)) {
-    throw new RangeError(`Checksum inputs must be finite numbers, got ${x}`);
-  }
-  const q = Math.round((x === 0 ? 0 : x) * 1e6);
-  let low = q % TWO_POW_32;
-  if (low < 0) low += TWO_POW_32;
-  const high = (q - low) / TWO_POW_32;
-  return absorbWord(absorbWord(state, low), high);
-}
-
 /** Default gravity, m/s^2 (Appendix A). */
 const DEFAULT_GRAVITY = { x: 0, y: -9.81, z: 0 } as const;
 
@@ -587,22 +563,25 @@ export class SoftBodySystem implements SimulationSystem {
    * FNV-1a checksum (uint32) over every tracked body's positions, previous
    * positions and velocities, in track order, quantized to 1e-6 like
    * `PhysicsWorld.checksum`. Allocates nothing.
+   *
+   * @throws RangeError if a value is non-finite or quantizes outside the
+   * safe integer range.
    */
   checksum(): number {
-    let state = FNV_OFFSET_BASIS >>> 0;
+    let state = CHECKSUM_SEED;
     for (const b of this.#bodies) {
       const s = b.solver;
       for (let i = 0; i < s.positions.length; i++) {
-        state = absorbFloat(state, s.positions[i]);
+        state = appendChecksumFloat(state, s.positions[i]);
       }
       for (let i = 0; i < s.previous.length; i++) {
-        state = absorbFloat(state, s.previous[i]);
+        state = appendChecksumFloat(state, s.previous[i]);
       }
       for (let i = 0; i < s.velocities.length; i++) {
-        state = absorbFloat(state, s.velocities[i]);
+        state = appendChecksumFloat(state, s.velocities[i]);
       }
     }
-    return state >>> 0;
+    return state;
   }
 
   initialize(_context: SimulationContext): void {}

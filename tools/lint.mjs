@@ -25,10 +25,12 @@
  * a failed build fails the lint, and `--` arguments still reach oxlint.
  */
 
-import { existsSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
+
+import { packageDirectories } from "./workspace-packages.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -64,19 +66,11 @@ export function isLintEntry(argv1, metaUrl = import.meta.url) {
   return Boolean(argv1) && metaUrl === pathToFileURL(argv1).href;
 }
 
-/**
- * Package directories under `packagesRoot` that carry a declaration build.
- *
- * A package is buildable when it has a `tsconfig.build.json`; that is also the
- * glob the root `build` script filters on.
- */
+/** Workspace packages that have a TypeScript declaration build. */
 export function buildablePackages(packagesRoot) {
-  return readdirSync(packagesRoot, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .filter((name) =>
-      existsSync(join(packagesRoot, name, "tsconfig.build.json")),
-    );
+  return packageDirectories(packagesRoot).filter((name) =>
+    existsSync(join(packagesRoot, name, "tsconfig.build.json")),
+  );
 }
 
 /**

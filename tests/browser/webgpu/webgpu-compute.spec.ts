@@ -243,6 +243,7 @@ test("writes, loads and samples storage images and volumes like r187", async ({
     [1, 1],
     [2, 0],
     [2, 1],
+    [3, 1], // Three array layers, including the last layer at mip one.
   ]);
   for (const {
     depth,

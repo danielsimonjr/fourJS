@@ -38,6 +38,18 @@ export class ExternalTexture implements MaterialTexture {
     return this.#record;
   }
 
+  /** Another independent wrapper borrowing the same host allocation and owner. */
+  clone(): ExternalTexture {
+    if (!this.#owner || !this.#record)
+      throw new Error("Cannot clone a disposed external texture.");
+    return new ExternalTexture(
+      this.width,
+      this.height,
+      this.#owner,
+      this.#record,
+    );
+  }
+
   /** Drops this wrapper's references. The caller retains ownership of the allocation. */
   dispose(): void {
     this.#record = this.#owner = null;

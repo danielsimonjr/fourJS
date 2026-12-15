@@ -11,7 +11,7 @@ import {
 } from "@fourjs/render";
 
 type RecordData = Readonly<Record<string, unknown>>;
-type Pixels = Uint8Array | Uint16Array;
+type Pixels = Uint8Array | Uint16Array | Uint32Array | Float32Array;
 /** Host decoders return tightly packed RGBA8 rows in the source image's top-to-bottom order. */
 export interface ThreeHostImage {
   readonly width: number;
@@ -20,6 +20,8 @@ export interface ThreeHostImage {
 }
 /** Host callbacks for resolving externally stored images or borrowing native texture resources. */
 export interface ThreeTextureImportOptions {
+  /** Keep unmarked 2D FloatType RGBA images at binary32 precision. Defaults to binary16. */
+  readonly preserveFloat32?: boolean;
   resolveImage?(url: string, uuid: string): ThreeHostImage | null | undefined;
   /** A caller-resolved material texture takes precedence over serialized source storage and remains caller-owned. */
   resolveTexture?(
@@ -111,6 +113,7 @@ function readImage(
   source: RecordData,
   id: string,
   options: ThreeTextureImportOptions,
+  cubeFace = false,
 ): ImagePixels {
   const host = typeof source.url === "string";
   if (host) {
@@ -153,7 +156,25 @@ function readImage(
     values.length < width * height
   )
     bad("image data length");
+  const marked = src.fourJSFormat === "rgba32float";
+  if (marked && src.type !== "Float32Array") bad("RGBA32F component type");
   if (src.type === "Float32Array") {
+    if (
+      marked ||
+      (options.preserveFloat32 && !cubeFace && !dimension && depth === 1)
+    ) {
+      if (cubeFace || dimension || depth !== 1) bad("RGBA32F dimensions");
+      const data = Float32Array.from(values, (v: unknown) => {
+        if (
+          typeof v !== "number" ||
+          Math.fround(v) !== v ||
+          !Number.isFinite(v)
+        )
+          bad("component outside exact finite binary32 range");
+        return v;
+      });
+      return { width, height, depth, data, host, type: 1015 };
+    }
     const data = Uint16Array.from(values, (v: unknown) => {
       if (typeof v !== "number" || !Number.isFinite(v) || Math.abs(v) > 65504)
         bad("Float32 component outside finite binary16 range");
@@ -169,10 +190,27 @@ function readImage(
       type: 1015,
     };
   }
+  if (src.type === "Uint32Array") {
+    if (values.length !== width * height * depth) bad("packed RGB word count");
+    const data = Uint32Array.from(values, (v: unknown) =>
+      integer(v, 0, 0xffffffff, "packed RGB word"),
+    );
+    // The same image may be referenced with different packed texture types.
+    return { width, height, depth, dimension, data, host, type: 1014 };
+  }
+  const signed = src.type === "Int8Array";
   const half = src.type === "Uint16Array";
-  if (!half && src.type !== "Uint8Array" && src.type !== "Uint8ClampedArray")
+  if (
+    !signed &&
+    !half &&
+    src.type !== "Uint8Array" &&
+    src.type !== "Uint8ClampedArray"
+  )
     bad("image component type");
-  const read = (v: unknown) => integer(v, 0, half ? 65535 : 255, "component");
+  const read = (v: unknown) =>
+    signed
+      ? integer(v, -128, 127, "component")
+      : integer(v, 0, half ? 65535 : 255, "component");
   return {
     width,
     height,
@@ -180,66 +218,164 @@ function readImage(
     dimension,
     data: half ? Uint16Array.from(values, read) : Uint8Array.from(values, read),
     host,
-    type: half ? 1016 : 1009,
+    type: half ? 1016 : signed ? 1010 : 1009,
   };
 }
+/** Expand r187 UNSIGNED_SHORT_4_4_4_4 / 5_5_5_1 words in high-to-low RGBA order. */
+function unpackRgba16(image: ImagePixels, type: 1017 | 1018): ImagePixels {
+  const words = image.data;
+  if (
+    !(words instanceof Uint16Array) ||
+    words.length !== image.width * image.height * image.depth
+  )
+    bad("packed RGBA storage");
+  const data = new Uint8Array(words.length * 4);
+  const rgb = (v: number) => Math.round(((v & 31) * 255) / 31);
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i],
+      start = 4 * i;
+    if (type === 1017) {
+      data[start] = (word >>> 12) * 17;
+      data[start + 1] = ((word >>> 8) & 15) * 17;
+      data[start + 2] = ((word >>> 4) & 15) * 17;
+      data[start + 3] = (word & 15) * 17;
+    } else {
+      data[start] = rgb(word >>> 11);
+      data[start + 1] = rgb(word >>> 6);
+      data[start + 2] = rgb(word >>> 1);
+      data[start + 3] = (word & 1) * 255;
+    }
+  }
+  return { ...image, type, data };
+}
+
+/** Both unsigned packed RGB layouts fit exactly in binary16, including subnormals. */
+function unpackRgb32(words: Uint32Array, type: 35902 | 35899): Uint16Array {
+  const data = new Uint16Array(words.length * 4);
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i],
+      start = i * 4;
+    if (type === 35902) {
+      // RGB9_E5 shares a biased exponent across three nine-bit integers.
+      const scale = 2 ** ((word >>> 27) - 24);
+      data[start] = encodeFloat16((word & 511) * scale);
+      data[start + 1] = encodeFloat16(((word >>> 9) & 511) * scale);
+      data[start + 2] = encodeFloat16(((word >>> 18) & 511) * scale);
+    } else {
+      // R11F_G11F_B10F uses the binary16 exponent and fewer mantissa bits.
+      const r = word & 2047,
+        g = (word >>> 11) & 2047,
+        b = word >>> 22;
+      if (r >= 31 * 64 || g >= 31 * 64 || b >= 31 * 32)
+        bad("non-finite packed RGB");
+      data[start] = r << 4;
+      data[start + 1] = g << 4;
+      data[start + 2] = b << 5;
+    }
+    data[start + 3] = 0x3c00;
+  }
+  return data;
+}
+
 function storage(image: ImagePixels, doc: RecordData) {
-  const format = doc.format ?? 1023;
+  let format = doc.format ?? 1023;
+  if (image.data instanceof Uint32Array) {
+    if (format !== 1022 || (doc.type !== 35902 && doc.type !== 35899))
+      bad("packed RGB storage");
+    image = {
+      ...image,
+      data: unpackRgb32(image.data, doc.type),
+      type: doc.type,
+    };
+    format = 1023;
+  }
+  if (format === 1021) {
+    if (
+      image.type !== 1009 ||
+      image.data.length !== image.width * image.height * image.depth
+    )
+      bad("alpha storage");
+    const data = new Uint8Array(image.data.length * 4);
+    for (let i = 0; i < image.data.length; i++) data[i * 4 + 3] = image.data[i];
+    image = { ...image, data };
+    format = 1023;
+  }
+  if (format === 1023 && (doc.type === 1017 || doc.type === 1018))
+    image = unpackRgba16(image, doc.type);
+  const integerFormat =
+    format === 1029 || format === 1031 || format === 1032 || format === 1033;
+  if (
+    integerFormat
+      ? image.host || (image.type !== 1009 && image.type !== 1010)
+      : image.type === 1010
+  )
+    bad("integer storage");
   const channels =
-    format === 1023
+    format === 1023 || format === 1033
       ? 4
-      : format === 1022
+      : format === 1022 || format === 1032
         ? 3
-        : format === 1030
+        : format === 1030 || format === 1031
           ? 2
-          : format === 1028
+          : format === 1028 || format === 1029
             ? 1
             : bad("pixel format");
   const half = image.data instanceof Uint16Array;
+  const full = image.data instanceof Float32Array;
   const texels = image.width * image.height * image.depth;
   if (
     (doc.type ?? 1009) !== image.type ||
     image.data.length !== texels * channels ||
-    (half && channels !== 4) ||
+    ((half || full) && channels !== 4) ||
     doc.internalFormat != null ||
     doc.compareFunction != null
   )
     bad("storage");
   const flip = flag(doc.flipY, image.host);
   const stride = image.width * channels,
-    outChannels = channels === 3 ? 4 : channels,
+    outChannels = integerFormat || channels === 3 ? 4 : channels,
     layerStride = image.width * image.height * outChannels;
   let pixels = image.data;
-  if (flip || channels === 3) {
-    pixels = half
-      ? new Uint16Array(texels * outChannels)
-      : new Uint8Array(texels * outChannels);
+  if (flip || channels !== outChannels) {
+    pixels = full
+      ? new Float32Array(texels * outChannels)
+      : half
+        ? new Uint16Array(texels * outChannels)
+        : new Uint8Array(texels * outChannels);
     for (let layer = 0; layer < image.depth; layer++) {
       const layerFrom = layer * image.width * image.height * channels,
         layerTo = layer * layerStride;
       for (let y = 0; y < image.height; y++) {
         const from = layerFrom + (flip ? image.height - 1 - y : y) * stride,
           to = layerTo + y * image.width * outChannels;
-        if (channels !== 3)
+        if (channels === outChannels)
           pixels.set(image.data.subarray(from, from + stride), to);
         else
           for (let x = 0; x < image.width; x++) {
+            const offset = from + x * channels;
             pixels.set(
-              image.data.subarray(from + x * 3, from + x * 3 + 3),
+              image.data.subarray(offset, offset + channels),
               to + x * 4,
             );
-            pixels[to + x * 4 + 3] = 255;
+            // Missing colors stay zero. Integer one and unorm one have distinct encodings.
+            pixels[to + x * 4 + 3] = integerFormat ? 1 : 255;
           }
       }
     }
   }
-  const nativeFormat = half
-    ? "rgba16float"
-    : channels === 1
-      ? "r8unorm"
-      : channels === 2
-        ? "rg8unorm"
-        : "rgba8unorm";
+  const nativeFormat = integerFormat
+    ? image.type === 1010
+      ? "rgba8sint"
+      : "rgba8uint"
+    : full
+      ? "rgba32float"
+      : half
+        ? "rgba16float"
+        : channels === 1
+          ? "r8unorm"
+          : channels === 2
+            ? "rg8unorm"
+            : "rgba8unorm";
   return {
     width: image.width,
     height: image.height,
@@ -249,7 +385,11 @@ function storage(image: ImagePixels, doc: RecordData) {
     data: new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.byteLength),
   } as const;
 }
-function textureSource(image: ImagePixels, doc: RecordData): TextureSource {
+/** Convert decoded pixels and serialized sampling options into a native texture source. */
+export function textureSource(
+  image: ImagePixels,
+  doc: RecordData,
+): TextureSource {
   const source = storage(image, doc);
   const [s, t] = pair(doc.wrap, 1001);
   const min = integer(
@@ -339,18 +479,25 @@ export function threeImageSourceUuid(source: TextureSource): string {
   return sourceId(source);
 }
 
-/**
- * Native formats whose texels serialise into an r187 image table that both
- * the Three reader and fourJS's own reader restore with the same texels,
- * with each format's r187 `format` constant. `rgba8uint`, `rgba8sint` and
- * `rgba32float` stay out: see `docs/R187-TEXTURES.md`.
- */
-const jsonImageFormats = new Map<string, number>([
-  ["r8unorm", 1028],
-  ["rg8unorm", 1030],
-  ["rgba8unorm", 1023],
-  ["rgba16float", 1023],
-]);
+/** Typed array views require aligned offsets, but texture byte slices need not be aligned. */
+function imageComponents(format: Texture["format"], bytes: Uint8Array) {
+  if (format === "rgba16float") return float16Words(bytes);
+  if (format === "rgba8sint")
+    return new Int8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (format !== "rgba32float") return bytes;
+  const aligned = bytes.byteOffset % 4 === 0 ? bytes : Uint8Array.from(bytes);
+  const floats = new Float32Array(
+    aligned.buffer,
+    aligned.byteOffset,
+    aligned.byteLength / 4,
+  );
+  // JSON.stringify converts non-finite values to null and negative zero to positive zero.
+  if (floats.some((value) => !Number.isFinite(value) || Object.is(value, -0)))
+    throw new RangeError(
+      "RGBA32F image component cannot round-trip through JSON.",
+    );
+  return floats;
+}
 
 /**
  * Serialises a native texture's CPU texels as r187 `TextureSource.toJSON`'s
@@ -373,7 +520,7 @@ export function threeImageURL(texture: Texture): Fields | Fields[] {
     { width, height, data } = source;
   if (
     !data ||
-    !jsonImageFormats.has(texture.format) ||
+    !jsonFormats.has(texture.format) ||
     source.levels ||
     source.cubeMips?.length ||
     source.radianceMips?.length ||
@@ -384,14 +531,14 @@ export function threeImageURL(texture: Texture): Fields | Fields[] {
     );
   const depth = texture.dimension === "cube" ? 1 : texture.depth;
   const image = (bytes: Uint8Array, perFace = false) => {
-    const pixels =
-      texture.format === "rgba16float" ? float16Words(bytes) : bytes;
+    const pixels = imageComponents(texture.format, bytes);
     const table: Fields = {
       data: Array.from(pixels),
       width,
       height,
       type: pixels.constructor.name,
     };
+    if (texture.format === "rgba32float") table.fourJSFormat = texture.format;
     if (!perFace && depth > 1) table.depth = depth;
     if (
       !perFace &&
@@ -681,7 +828,7 @@ export function parseThreeTextureResources(
           if (Array.isArray(src.url)) {
             if (src.url.length !== 6) bad("cube face count");
             image = src.url.map((url: unknown) =>
-              readImage({ url }, imageId, options),
+              readImage({ url }, imageId, options, true),
             );
           } else image = readImage(src, imageId, options);
           decoded.set(imageId, image);

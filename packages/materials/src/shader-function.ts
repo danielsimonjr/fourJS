@@ -177,12 +177,14 @@ export class ShaderFunction {
       return selected.call(
         builder,
         ...args.map((arg, i) =>
-          convertOverloadArgument(
-            builder,
-            arg,
-            types[i],
-            selected.inputs[i].type,
-          ),
+          types[i] === selected.inputs[i].type
+            ? arg
+            : formatShaderFloat(
+                builder,
+                arg,
+                types[i],
+                SHADER_VALUE_COMPONENTS[selected.inputs[i].type],
+              ),
         ),
       );
     };
@@ -289,19 +291,17 @@ function isNamedShaderArgument(
   );
 }
 
-/** Applies the scalar and vector conversions of an overloaded function call. */
-function convertOverloadArgument(
+/** r187 NodeBuilder.format for a numeric scalar or vector going to a floating-point width. @internal */
+export function formatShaderFloat(
   builder: ShaderGraphBuilder,
   arg: ShaderExpression,
   actual: ShaderValueType,
-  expected: ShaderValueType,
+  to: number,
 ): ShaderExpression {
-  if (actual === expected) return arg;
   const value = isShaderIntegerType(actual)
     ? builder.packed(`${actual}ToFloat`, arg)
     : arg;
-  const from = SHADER_VALUE_COMPONENTS[actual],
-    to = SHADER_VALUE_COMPONENTS[expected];
+  const from = SHADER_VALUE_COMPONENTS[actual];
   if (from === to) return value;
   if (from > to) return value.swizzle("xyz".slice(0, to));
   if (from === 1) {

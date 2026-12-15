@@ -406,12 +406,14 @@ export interface GpuRenderPassDescriptor {
   readonly timestampWrites?: {
     readonly querySet: GpuQuerySet;
     readonly beginningOfPassWriteIndex?: number;
-    readonly endingOfPassWriteIndex?: number;
+    readonly endOfPassWriteIndex?: number;
   };
 }
 
 /** The commands a render pass records. */
 export interface GpuRenderPassEncoder {
+  /** Optional bundle execution. Clears the pass pipeline, buffer and binding state. */
+  executeBundles?(bundles: readonly object[]): void;
   /** Dynamic blend constant for the current render pass. */
   setBlendConstant?(constant: readonly [number, number, number, number]): void;
   /** Starts counting passing samples. */
@@ -696,7 +698,7 @@ export interface GpuBindGroupLayoutEntry {
   /** Typed storage-image binding for a compute kernel. */
   readonly storageTexture?: {
     readonly format: string;
-    readonly viewDimension: "2d" | "3d";
+    readonly viewDimension: "2d" | "2d-array" | "3d";
     readonly access: "read-only" | "write-only" | "read-write";
   };
   /** Sampler binding shape — group 1's `mapSampler` (§77). */
@@ -733,6 +735,19 @@ export interface GpuBindGroupEntry {
 
 /** The device: everything the backend allocates and submits through. */
 export interface GpuDevice {
+  /** Optional recording for compatible static draws. */
+  createRenderBundleEncoder?(descriptor: {
+    readonly colorFormats: readonly string[];
+    readonly depthStencilFormat?: string;
+  }): Pick<
+    GpuRenderPassEncoder,
+    | "setPipeline"
+    | "setBindGroup"
+    | "setVertexBuffer"
+    | "setIndexBuffer"
+    | "draw"
+    | "drawIndexed"
+  > & { finish(): object };
   /** Adapter identity supplied by modern WebGPU implementations. */
   readonly adapterInfo?: { readonly isFallbackAdapter?: boolean };
   /** The submission queue. */

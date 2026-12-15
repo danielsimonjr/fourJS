@@ -190,3 +190,39 @@ it("samples standalone baked light directly and packs HDR irradiance with occlus
   ]);
   capture.dispose();
 });
+
+it("captures only the upper-right view's rasterized pixels", () => {
+  const captures = new TransmissionCapture();
+  const viewport = {
+    ...createFullscreenViewport(new OrthographicCamera()),
+    x: 0.5,
+    y: 0.5,
+    width: 0.5,
+    height: 0.5,
+  };
+  const glass = {
+    kind: "standard",
+    material: { transmission: 1 },
+  } as RenderItem;
+  const targets: RenderTarget[] = [];
+  captures.prepare(
+    [glass],
+    [viewport],
+    101,
+    55,
+    "rgba8",
+    false,
+    (_, view, target) => {
+      expect(view).toMatchObject({
+        x: 0,
+        y: 0,
+        width: 50,
+        height: 27,
+        normalized: false,
+      });
+      targets.push(target);
+    },
+  );
+  expect(targets).toMatchObject([{ width: 50, height: 27 }]);
+  captures.dispose();
+});

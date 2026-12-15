@@ -51,6 +51,29 @@ async function initialize(renderer, gpu, omitClipDistances) {
     fallback: false,
   };
   if (!gpu) {
+    const gl = canvas.getContext("webgl2", { antialias: false });
+    const extension = gl.getExtension.bind(gl);
+    const shaderSource = gl.shaderSource.bind(gl);
+    features.available = gl
+      .getSupportedExtensions()
+      .includes("WEBGL_clip_cull_distance");
+    gl.getExtension = (name) => {
+      if (name !== "WEBGL_clip_cull_distance") return extension(name);
+      const ext = omitClipDistances ? null : extension(name);
+      features.enabled = !!ext;
+      return ext;
+    };
+    gl.shaderSource = (shader, source) => {
+      features.hardware ||= source.includes("out float gl_ClipDistance[");
+      features.fallback ||= source.includes("any(lessThan(v_clip0");
+      shaderSource(shader, source);
+    };
+    features.checkState = () => {
+      if (features.enabled)
+        for (let i = 0; i < 8; i++)
+          if (gl.isEnabled(0x3000 + i))
+            throw Error("Clip distance leaked from the draw");
+    };
     await renderer.initialize({ canvas });
     return features;
   }
@@ -257,6 +280,7 @@ window.shaderClipProbe = async (gpu, omitClipDistances) => {
             mesh.position.z = refMesh.position.z = phase ? -0.61 : 0.13;
             resolveWorldTransforms(scene);
             renderer.render(scene, [view], undefined, target);
+            features.checkState?.();
             reference.setRenderTarget(other);
             reference.render(refScene, refCamera);
             const actual = new Uint8Array(await renderer.readPixels(target)),
@@ -320,6 +344,7 @@ window.shaderClipProbe = async (gpu, omitClipDistances) => {
     renderer.dispose();
     reference.dispose();
   }
+  delete features.checkState;
   return { features, rows };
 };
 document.body.dataset.shaderClip = "ready";

@@ -133,15 +133,56 @@ const emittedWarnings = new Set<string>();
 export const DEV_WARNING_PREFIX = "[fourJS]";
 const PREFIX = DEV_WARNING_PREFIX;
 
+/** Receives prefixed diagnostic messages in development builds. */
+export type DevConsoleFunction = (
+  level: "log" | "warn" | "error",
+  message: string,
+  ...details: unknown[]
+) => void;
+
+let devConsole: DevConsoleFunction | null = null;
+
+/** Returns the current development message handler, or null for the host console. */
+export function getDevConsoleFunction(): DevConsoleFunction | null {
+  return devConsole;
+}
+
+/** Routes development messages to a handler. Pass null to restore the host console. */
+export function setDevConsoleFunction(
+  handler: DevConsoleFunction | null,
+): void {
+  devConsole = handler;
+}
+
+function diagnostic(
+  level: Parameters<DevConsoleFunction>[0],
+  message: string,
+  details: unknown[],
+): void {
+  const text = `${PREFIX} ${message}`;
+  if (devConsole) devConsole(level, text, ...details);
+  else console[level](text, ...details);
+}
+
+/** Reports an informational development message. */
+export function devLog(message: string, ...details: unknown[]): void {
+  if (DEV) diagnostic("log", message, details);
+}
+
+/** Reports a development diagnostic without changing control flow or replacing thrown errors. */
+export function devError(message: string, ...details: unknown[]): void {
+  if (DEV) diagnostic("error", message, details);
+}
+
 /**
- * Writes a development warning to `console.warn`, prefixed with `[fourJS]`.
+ * Writes a development warning to the current handler or `console.warn`, prefixed with `[fourJS]`.
  *
  * A no-op in a production build. Prefer `if (DEV) devWarn(…)` whenever the
  * message costs anything to build (see the module header).
  */
-export function devWarn(message: string): void {
+export function devWarn(message: string, ...details: unknown[]): void {
   if (!DEV) return;
-  console.warn(`${PREFIX} ${message}`);
+  diagnostic("warn", message, details);
 }
 
 /**
@@ -156,11 +197,15 @@ export function devWarn(message: string): void {
  *
  * A no-op returning `false` in a production build.
  */
-export function devWarnOnce(key: string, message: string): boolean {
+export function devWarnOnce(
+  key: string,
+  message: string,
+  ...details: unknown[]
+): boolean {
   if (!DEV) return false;
   if (emittedWarnings.has(key)) return false;
   emittedWarnings.add(key);
-  console.warn(`${PREFIX} ${message}`);
+  diagnostic("warn", message, details);
   return true;
 }
 

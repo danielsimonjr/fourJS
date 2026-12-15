@@ -97,6 +97,11 @@ export class InterleavedStream {
 
 class InterleavedField extends BufferAttribute {
   #editing = -1;
+  // Renderer caches hold packed fields, so dirty ranges use packed scalar
+  // offsets rather than offsets into the original strided source.
+  readonly #range = [{ start: 0, count: 0 }];
+  readonly #rangesSince = (version: number) =>
+    version === this.version - 1 ? this.#range : undefined;
   constructor(
     readonly source: InterleavedStream,
     readonly offset: number,
@@ -124,6 +129,10 @@ class InterleavedField extends BufferAttribute {
         this.array.set(field, (i * repeat + j) * itemSize);
     }
     super.markDirty();
+    this.#range[0].start = start * repeat * itemSize;
+    this.#range[0].count = count * repeat * itemSize;
+    this.uploadRangesSince =
+      count === source.count ? undefined : this.#rangesSince;
   }
   override setComponent(index: number, component: number, value: number): this {
     this.#editing = index;

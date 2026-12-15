@@ -90,6 +90,7 @@ import type {
 import {
   ALL_LAYERS,
   type Group,
+  type BundleGroup,
   getGroupRenderOrder,
   DEFAULT_LAYER_MASK,
   isLODGroup,
@@ -317,6 +318,8 @@ interface RenderItemBase {
   geometry: BufferGeometry;
   /** Nearest enclosing group order. A custom draw item can omit it to use the default of zero. */
   groupRenderOrder?: number;
+  /** Opaque static bundle revision inherited from the closest bundle group. */
+  renderBundleKey?: object | null;
   /** §66 sort key 5, copied from the drawable node. */
   renderOrder: number;
   /** §66 sort key 1, copied from the drawable node. */
@@ -1541,6 +1544,7 @@ function collect(
   inheritedLod: LodRange | null,
   override: Material | null,
   parentGroupOrder: number,
+  inheritedBundle: object | null,
 ): number {
   if (!node.visible || !node.enabled) {
     return count;
@@ -1872,11 +1876,14 @@ function collect(
   }
 
   const lod = levelRange(node, inheritedLod, pool, poses, alpha);
+  const key = (node as BundleGroup).renderBundleKey;
+  const bundle = key === undefined ? inheritedBundle : key;
   const groupOrder = (node as Group).groupRenderOrder ?? parentGroupOrder;
   for (let i = count; i < next; i++) {
     const item = out[i];
     item.lod = lod;
     item.groupRenderOrder = groupOrder;
+    item.renderBundleKey = bundle;
     if (
       !pool.permute &&
       i > 0 &&
@@ -1905,6 +1912,7 @@ function collect(
       lod,
       override,
       groupOrder,
+      bundle,
     );
   }
   return next;
@@ -1944,7 +1952,10 @@ function compareDefaultRenderItems(a: RenderItem, b: RenderItem): number {
   return comparePass(a, b) || a.renderOrder - b.renderOrder;
 }
 
-function comparePass(a: RenderItem, b: RenderItem): number {
+/** Pass boundaries stay fixed when a view requests a custom order.
+ * @internal
+ */
+export function comparePass(a: RenderItem, b: RenderItem): number {
   // §67's mask draws first, ahead of every other key (R-23): the stencil
   // buffer must be complete before the first clipped fragment is tested, and
   // nothing else in §66's order can be allowed to interleave content between a
@@ -2187,6 +2198,7 @@ function collectRenderList(
     enclosingLevels(root, pool, poses, alpha),
     (root as Scene).overrideMaterial ?? null,
     getGroupRenderOrder(root.parent),
+    null,
   );
   out.length = count;
   if (pool.permute) out.sort(compareDefaultRenderItems);

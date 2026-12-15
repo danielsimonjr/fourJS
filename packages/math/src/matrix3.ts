@@ -257,11 +257,12 @@ export class Matrix3 {
   }
 
   /**
-   * Allocates a new matrix with the same elements. The clone has no change
-   * hook. This is the only allocating method on the type (§7b).
+   * Copies elements into a new instance of the same class without copying the
+   * source change hook. This is the only allocating method on the type (§7b).
    */
-  clone(): Matrix3 {
-    return new Matrix3().copy(this);
+  clone(): this {
+    const Matrix = this.constructor as new () => this;
+    return new Matrix().fromArray(this.elements);
   }
 
   /**

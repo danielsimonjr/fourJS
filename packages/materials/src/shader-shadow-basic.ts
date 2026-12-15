@@ -1,3 +1,4 @@
+import type { DepthFunc } from "./material.js";
 import type {
   ShaderExpression,
   ShaderGraphBuilder,
@@ -45,35 +46,57 @@ function shadowTexel(
 
 /** Applies the shadow map's depth-compare predicate to one stored texel. */
 function compareDepth(
+  b: ShaderGraphBuilder,
   texel: ShaderExpression,
   reference: ShaderExpression,
-  reversedDepth: boolean,
+  options: { compare?: DepthFunc; reversedDepth?: boolean },
 ): ShaderExpression {
-  return reversedDepth
-    ? reference.compare(">=", texel)
-    : texel.compare(">=", reference);
+  switch (
+    options.compare ??
+    (options.reversedDepth === true ? "gequal" : "lequal")
+  ) {
+    case "never":
+      return b.constant(0);
+    case "always":
+      return b.constant(1);
+    case "less":
+      return reference.compare("<", texel);
+    case "lequal":
+      return texel.compare(">=", reference);
+    case "equal":
+      return reference.compare("==", texel);
+    case "notequal":
+      return reference.compare("!=", texel);
+    case "greater":
+      return reference.compare(">", texel);
+    case "gequal":
+      return reference.compare(">=", texel);
+    default:
+      throw new RangeError("Invalid shadow depth comparison.");
+  }
 }
 
 /**
  * The r187 `BasicShadowFilter` planar filter: an unfiltered shadow map whose
  * result is the binary depth comparison of the texel at `shadowCoord.xy`
- * against `shadowCoord.z`. The bound sampler must be a depth-storing data
- * texture — a color map's channels are not depth samples — and the comparison
- * is the hardware `sampler2DShadow` predicate, which for nearest filtering is
- * the same `step(reference, stored)` r187 falls back to without compare
- * support.
+ * against `shadowCoord.z`. Bind a nearest-filtered depth data texture.
+ * Set `compare` to test reference depth against stored depth explicitly.
+ * It overrides the default `"lequal"` or `"gequal"` for reversed depth.
+ * This comparison runs in the graph after sampling. It does not implement
+ * hardware interpolation of comparison results.
  */
 export function shaderBasicShadowFilter(
   b: ShaderGraphBuilder,
   depthTexture: string,
   shadowCoord: ShaderOperand,
-  options: ShaderPlanarShadowFilterOptions = {},
+  options: ShaderPlanarShadowFilterOptions & { compare?: DepthFunc } = {},
 ): ShaderExpression {
   const coord = b.expression(shadowCoord);
   return compareDepth(
+    b,
     shadowTexel(b, depthTexture, coord, options.depthLayer),
     coord.swizzle("z"),
-    options.reversedDepth === true,
+    options,
   );
 }
 
@@ -81,19 +104,21 @@ export function shaderBasicShadowFilter(
  * The r187 `BasicPointShadowFilter` point filter: the binary depth comparison
  * of the shadow cube map texel along `bd3D` against `dp`. `bd3D` is the
  * direction from the light to the fragment and `dp` the precomputed reference
- * depth — arguments are a direction and a depth, not a uv.
+ * depth. Use nearest filtering and set `compare` to override the default
+ * depth predicate as in {@link shaderBasicShadowFilter}.
  */
 export function shaderBasicPointShadowFilter(
   b: ShaderGraphBuilder,
   depthTexture: string,
   bd3D: ShaderOperand,
   dp: ShaderOperand,
-  options: ShaderPointShadowFilterOptions = {},
+  options: ShaderPointShadowFilterOptions & { compare?: DepthFunc } = {},
 ): ShaderExpression {
   return compareDepth(
+    b,
     b.sampler(depthTexture, b.expression(bd3D), "cube").swizzle("x"),
     b.expression(dp),
-    options.reversedDepth === true,
+    options,
   );
 }
 

@@ -30,12 +30,16 @@ it("matches r187 FileLoader transport options while retaining managed request ow
       status: 200,
       text: async () => "mesh",
     }));
-    const reference = new FileLoader()
-      .setWithCredentials(true)
-      .setRequestHeader(policy.headers)
-      .setPriority("high")
-      .setCache("no-store");
-    expect(await reference.loadAsync(endpoint)).toBe("mesh");
+    const reference = new FileLoader();
+    reference.setWithCredentials(true);
+    reference.setRequestHeader(policy.headers);
+    reference.setPriority("high");
+    reference.setCache("no-store");
+    reference.setResponseType("text");
+    const data = await new Promise((resolve, reject) =>
+      reference.load(endpoint, resolve, undefined, reject),
+    );
+    expect(data).toBe("mesh");
   } finally {
     vi.unstubAllGlobals();
   }

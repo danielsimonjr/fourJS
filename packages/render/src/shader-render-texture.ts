@@ -19,6 +19,13 @@ export interface ShaderRenderTextureOptions {
   readonly format?: RenderTargetFormat;
 }
 
+function validateScale(scale: number): void {
+  if (!(scale > 0 && Number.isFinite(scale)))
+    throw new RangeError(
+      "Shader texture resolution scale must be finite and positive.",
+    );
+}
+
 /** Renders a screen shader into a persistent, sampleable color attachment. */
 export class ShaderRenderTexture {
   readonly target: RenderTarget;
@@ -40,14 +47,15 @@ export class ShaderRenderTexture {
       );
     this.#size = options.size && [...options.size];
     this.#resolutionScale = options.resolutionScale ?? 1;
+    validateScale(this.#resolutionScale);
     this.autoUpdate = options.autoUpdate ?? true;
     const [width, height] = this.#size ?? [1, 1];
     // r187 `RTTNode` constructs `new RenderTarget(width ?? 1, height ?? 1)` and
     // applies `resolutionScale` only in `setSize` (auto-resize or explicit
     // `setResolutionScale`), not at construction time for a fixed size.
     this.target = new RenderTarget({
-      width: this.#size ? width : this.#extent(width),
-      height: this.#size ? height : this.#extent(height),
+      width,
+      height,
       depth: false,
       format: options.format ?? "rgba16float",
     });
@@ -57,18 +65,39 @@ export class ShaderRenderTexture {
     return this.#resolutionScale;
   }
   set resolutionScale(scale: number) {
-    if (!(scale > 0 && Number.isFinite(scale)))
+    this.setResolutionScale(scale);
+  }
+
+  /** The scale used on explicit resizes and automatic source-size updates. */
+  getResolutionScale(): number {
+    return this.#resolutionScale;
+  }
+
+  /** Apply a multiplier to the original fixed size, even when reapplying the initial option. */
+  setResolutionScale(scale: number): this {
+    validateScale(scale);
+    this.#resolutionScale = scale;
+    if (this.#size) this.setSize(...this.#size);
+    else this.invalidate();
+    return this;
+  }
+
+  /** Resize the attachment using the active scale and schedule a redraw. */
+  setSize(width: number, height: number): void {
+    if (
+      !Number.isSafeInteger(width) ||
+      width < 1 ||
+      !Number.isSafeInteger(height) ||
+      height < 1
+    )
       throw new RangeError(
-        "Shader texture resolution scale must be finite and positive.",
+        "Shader texture size must contain positive integers.",
       );
-    if (scale !== this.#resolutionScale) {
-      this.#resolutionScale = scale;
-      if (this.#size) {
-        const [width, height] = this.#size;
-        this.target.resize(this.#extent(width), this.#extent(height));
-      }
-      this.invalidate();
-    }
+    const w = this.#extent(width);
+    const h = this.#extent(height);
+    if (this.target.width !== w || this.target.height !== h)
+      this.target.resize(w, h);
+    this.invalidate();
   }
 
   #extent(value: number): number {

@@ -1,6 +1,8 @@
+import { Matrix3 } from "@fourjs/math";
 import { expect, it } from "vitest";
 import {
   createSubsurfaceMaterial,
+  shaderBasicEnvironment,
   analyzeShaderGraph,
   graphForTangentStream,
   createClassicLightingMaterial,
@@ -160,6 +162,7 @@ it("validates graph alpha discard rules and snapshots authored classic cutoffs",
   g.output.color = g.constant([1, 1, 1, 1]);
   for (const invalid of [
     { cutoff: -1 },
+    { cutoff: 0.5, discardEqual: 1 },
     { cutoff: Infinity },
     { hash: 2 },
     { opaque: 2 },
@@ -474,4 +477,46 @@ it("exposes a rectangular emitter's world frame and validates its authored respo
   );
   expect(() => model(true)).toThrow(/linear RGB/);
   material.dispose();
+});
+
+it("builds masked panoramic and cube environments even without a supplied lighting surface", () => {
+  for (const dimension of ["cube", "2d"] as const) {
+    const map = {
+      id: "environment",
+      version: 0,
+      width: 1,
+      height: 1,
+      dimension,
+      data: null,
+      disposed: false,
+    };
+    for (const environmentCombine of ["add", "mix", "multiply"] as const) {
+      const g = new NodeMaterialBuilder();
+      if (dimension === "2d") g.output.positionOffset = g.constant([0.1, 0, 0]);
+      const result = shaderBasicEnvironment(
+        g,
+        g.constant([0.2, 0.4, 0.9]),
+        {
+          environmentCombine,
+          environmentMap: map,
+          environmentMode: dimension === "2d" ? "refraction" : "reflection",
+          environmentRotation: new Matrix3(),
+          side: "double",
+        },
+        g.constant(0.75),
+      );
+      g.output.color = g.vec4(result, 1);
+      const material = g.build({ textures: { environmentMap: map } });
+      expect(material.reflection.attributes).toContain("normal");
+      expect(material.getTexture("environmentMap")).toBe(map);
+      expect(
+        material.reflection.uniforms.some((u) => u.name === "refractionRatio"),
+      ).toBe(dimension === "2d");
+      const node = material.graph.nodes[result.nodeId];
+      expect(node.kind === "binary" ? node.op : node.kind).toBe(
+        environmentCombine === "add" ? "add" : "mix",
+      );
+      material.dispose();
+    }
+  }
 });

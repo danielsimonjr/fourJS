@@ -14,7 +14,8 @@ import {
   layoutText,
   type GlyphAtlas,
 } from "../src/index.js";
-import { shapeParagraphWithBidi } from "../src/bidi.js";
+import { bidiClassOf, shapeParagraphWithBidi } from "../src/bidi.js";
+import { bidiClassOf as lookup } from "../src/bidi-class-lookup.js";
 import { registerDefaultParagraphBidi } from "../src/text-layout.js";
 import type { ShapeQuery, ShapedRun, ShapingEngine } from "../src/shaping.js";
 
@@ -459,13 +460,22 @@ describe("packet constraints (index, ui-demo, size-limit, typing)", () => {
     ]);
   });
 
+  it("shares the Unicode class lookup with the embedding algorithm", () => {
+    expect(bidiClassOf).toBe(lookup);
+  });
+
   it("adds JSDoc on new bidi exports and forbids any / ts-ignore in bidi sources", () => {
     const bidi = readFileSync(join(ROOT, "packages/text/src/bidi.ts"), "utf8");
     const classes = readFileSync(
       join(ROOT, "packages/text/src/bidi-classes.ts"),
       "utf8",
     );
-    expect(bidi).toMatch(/\/\*\*[\s\S]*export function bidiClassOf/);
+    const lookupSource = readFileSync(
+      join(ROOT, "packages/text/src/bidi-class-lookup.ts"),
+      "utf8",
+    );
+    expect(lookupSource).toMatch(/\/\*\*[\s\S]*export function bidiClassOf/);
+    expect(lookupSource).not.toMatch(/@ts-ignore|@ts-expect-error|\bany\b/);
     expect(bidi).toMatch(/\/\*\*[\s\S]*export function resolveParagraphLevels/);
     expect(bidi).toMatch(
       /\/\*\*[\s\S]*export function logicalIndicesInVisualOrder/,

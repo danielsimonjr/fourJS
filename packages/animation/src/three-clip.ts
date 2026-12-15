@@ -46,6 +46,10 @@ function numeric(v: unknown): number {
     invalid("expected a finite number");
   return v;
 }
+/** r187 stores numeric keys and Bézier handles in Float32Array before scaling. */
+function trackFloat(value: unknown): number {
+  return numeric(Math.fround(numeric(value)));
+}
 function text(v: unknown): string {
   if (typeof v !== "string") invalid("expected a string");
   return v;
@@ -152,7 +156,10 @@ function parseTrack(
     t.times === undefined && t.keys !== undefined
       ? flattenThreeKeyframes(list(t.keys), "value")
       : t;
-  const times = list(authored.times).map((v) => Math.fround(numeric(v) / fps));
+  const frameTime = 1 / fps;
+  const seconds = (frame: unknown) =>
+    Math.fround(trackFloat(frame) * frameTime);
+  const times = list(authored.times).map(seconds);
   const inputs = list(authored.values),
     width = inputs.length / times.length;
   if (!Number.isSafeInteger(width) || width < 1)
@@ -184,8 +191,8 @@ function parseTrack(
         for (const c of components) {
           const base = (i * width + Math.max(c, 0)) * 2;
           result.push(
-            Math.fround(numeric(raw[base]) / fps),
-            c < 0 ? alpha : numeric(raw[base + 1]),
+            seconds(raw[base]),
+            c < 0 ? alpha : trackFloat(raw[base + 1]),
           );
         }
       return result;
@@ -215,7 +222,7 @@ function parseTrack(
       ),
     ];
   }
-  const nums = inputs.map(numeric);
+  const nums = inputs.map(trackFloat);
   const values = <T>(make: (x: number, y: number, z: number, w: number) => T) =>
     times.map((_, i) =>
       make(

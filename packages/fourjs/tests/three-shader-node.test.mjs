@@ -9,6 +9,8 @@ import {
   MeshMatcapNodeMaterial,
   MeshToonNodeMaterial,
   NodeObjectLoader,
+  NodeLoader,
+  NodeMaterialLoader,
   UniformNode,
   MeshLambertNodeMaterial,
   MeshPhongNodeMaterial,
@@ -149,9 +151,9 @@ it("rejects malformed and unsupported serialized graphs before creating a native
       ...material,
       inputNodes: { positionNode: "missing" },
     }),
-  ).toThrow(/positionNode/);
-  expect(() => parseThreeMaterial({ ...material, vertexColors: true })).toThrow(
-    /surface/,
+  ).toThrow(/missing/);
+  expect(() => parseThreeMaterial({ ...material, vertexColors: 1 })).toThrow(
+    /vertexColors/,
   );
   expect(() => parseThreeMaterial({ ...material, unexpected: true })).toThrow(
     /unexpected/,
@@ -228,7 +230,11 @@ it("imports Lambert and Phong scene and standalone inputs, including shared and 
     m.shininessNode = null;
     expect(parseThreeMaterial(m.toJSON()).nodeUniforms.size).toBe(0);
     m.normalNode = vec3(1, 0, 0);
-    expect(() => parseThreeMaterial(m.toJSON())).toThrow(/normalNode/);
+    m.positionNode = vec3(0, 1, 0);
+    const overridden = parseThreeMaterial(m.toJSON()).material;
+    expect(overridden.graph.positionOffset).toBeDefined();
+    expect(overridden.reflection.attributes).not.toContain("normal");
+    overridden.dispose();
     m.dispose();
   }
   const invalid = new MeshPhongNodeMaterial();
@@ -501,4 +507,29 @@ it("retains constant and geometry-based toon normal and position inputs even wit
   asset.dispose();
   mesh.geometry.dispose();
   m.dispose();
+});
+
+it("resolves a serialized scalar despite r187 NodeLoader's read-only UUID and matches NodeMaterialLoader linkage", () => {
+  const alpha = uniform(0.375),
+    data = alpha.toJSON();
+  const loader = new NodeLoader().setNodes({ UniformNode });
+  expect(() => loader.parse(data)).toThrow(/uuid/);
+  const native = parseThreeShaderNode(data, new NodeMaterialBuilder());
+  const key = native.uniformNames.get(alpha.uuid);
+  expect(native.uniforms[key]).toEqual(alpha.value);
+  const basic = new MeshBasicNodeMaterial({ transparent: true });
+  basic.opacityNode = alpha;
+  const json = basic.toJSON();
+  const ref = new NodeMaterialLoader()
+    .setNodeMaterials({ MeshBasicNodeMaterial })
+    .setNodes({ [alpha.uuid]: alpha })
+    .parse(json);
+  const asset = parseThreeMaterial(json);
+  expect(ref.opacityNode).toBe(alpha);
+  expect(
+    asset.material.getUniform(asset.nodeUniforms.get(ref.opacityNode.uuid))[0],
+  ).toBe(ref.opacityNode.value);
+  asset.material.dispose();
+  ref.dispose();
+  basic.dispose();
 });

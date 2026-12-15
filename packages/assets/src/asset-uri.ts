@@ -22,8 +22,12 @@ export function resolveAssetUri(baseUrl: string, uri: string): string {
   const relative = suffixStart < 0 ? uri : uri.slice(0, suffixStart);
   const rooted = !!authority || path.startsWith("/");
   const segments: string[] = [];
-  for (const segment of (directory + relative).split("/")) {
-    if (!segment || segment === ".") continue;
+  const parts = (directory + relative).split("/");
+  for (const [i, segment] of parts.entries()) {
+    // Hosted URLs can distinguish /a//b from /a/b. Without a fixed authority,
+    // keep collapsing separators so dot removal cannot introduce a //host.
+    if (!segment && (!authority || i === 0 || i === parts.length - 1)) continue;
+    if (segment === ".") continue;
     if (segment === "..") {
       if (segments.length && segments[segments.length - 1] !== "..")
         segments.pop();
@@ -32,7 +36,7 @@ export function resolveAssetUri(baseUrl: string, uri: string): string {
   }
   const resolved = segments.join("/");
   const trailing =
-    resolved && /(?:\/|(?:^|\/)\.\.?)$/.test(relative) ? "/" : "";
+    segments.length > 0 && /(?:\/|(?:^|\/)\.\.?)$/.test(relative) ? "/" : "";
   return authority + (rooted ? "/" : "") + resolved + trailing + suffix;
 }
 

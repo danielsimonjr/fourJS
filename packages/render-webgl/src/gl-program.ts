@@ -2625,9 +2625,11 @@ void main(){
 
 /** Creates the native two-layer OVR variant of the ordinary unlit mesh shader. */
 export function createStereoUnlitProgram(gl: WebglContext) {
+  const version = "#version 300 es";
+  const header = version + "\n#extension GL_OVR_multiview2 : require";
   const vertex = VERTEX_SHADER_SOURCE.replace(
-    "#version 300 es",
-    "#version 300 es\n#extension GL_OVR_multiview2 : require\nlayout(num_views=2) in;",
+    version,
+    header + "\nlayout(num_views=2) in;",
   )
     .replace(
       "uniform mat4 viewProjection;",
@@ -2641,7 +2643,7 @@ export function createStereoUnlitProgram(gl: WebglContext) {
     gl,
     "stereo-unlit",
     vertex,
-    FRAGMENT_SHADER_SOURCE,
+    FRAGMENT_SHADER_SOURCE.replace(version, header),
     (handle, uniform) => {
       const program = new UnlitProgram(gl, handle, uniform);
       const location = uniform("rightViewProjection");

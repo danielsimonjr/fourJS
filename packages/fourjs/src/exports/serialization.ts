@@ -1,0 +1,58 @@
+// §79 scene records, resource loading and copies. The umbrella composes the
+// node types owned by scene, UI, rendering and motion.
+export type {
+  SceneNodeTypeOptions,
+  SceneNodeTypeSupport,
+  SceneResourceCatalog,
+  SceneSerializationSupport,
+  UnknownResourcePolicy,
+} from "../scene-serializers.js";
+export {
+  BUTTON_NODE_TYPE,
+  CHECKBOX_NODE_TYPE,
+  CIRCLE_NODE_TYPE,
+  DIRECTIONAL_LIGHT_NODE_TYPE,
+  HEMISPHERE_LIGHT_NODE_TYPE,
+  RECT_AREA_LIGHT_NODE_TYPE,
+  LIGHT_PROBE_NODE_TYPE,
+  ELLIPSE_NODE_TYPE,
+  IMAGE_NODE_TYPE,
+  LABEL_NODE_TYPE,
+  ORTHOGRAPHIC_CAMERA_NODE_TYPE,
+  PANEL_NODE_TYPE,
+  PATH_SHAPE_NODE_TYPE,
+  PERSPECTIVE_CAMERA_NODE_TYPE,
+  POINT_LIGHT_NODE_TYPE,
+  POLYGON_NODE_TYPE,
+  PROGRESS_NODE_TYPE,
+  RADIO_BUTTON_NODE_TYPE,
+  RECTANGLE_NODE_TYPE,
+  REGULAR_POLYGON_NODE_TYPE,
+  RENDERABLE_NODE_TYPE,
+  RING_NODE_TYPE,
+  SECTOR_NODE_TYPE,
+  SLIDER_NODE_TYPE,
+  SPOT_LIGHT_NODE_TYPE,
+  SPRITE_NODE_TYPE,
+  STAR_NODE_TYPE,
+  TEXT_NODE_TYPE,
+  TOGGLE_NODE_TYPE,
+  composeSceneNodeTypes,
+  registerPhysicsSerializers,
+  registerRenderSerializers,
+  registerSceneNodeTypes,
+  registerShapeSerializers,
+  registerTextSerializers,
+  registerUISerializers,
+  resourceCatalog,
+  restoreNodeId,
+} from "../scene-serializers.js";
+export {
+  cloneSceneNode,
+  copySceneNode,
+  type SceneNodeCopyOptions,
+} from "../scene-node-copy.js";
+export {
+  preloadManifestIntoCatalog,
+  type PreloadManifestIntoCatalogOptions,
+} from "../manifest-catalog.js";

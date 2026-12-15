@@ -47,6 +47,7 @@ import { registerGraphicsProbeTest } from "../fixtures/graphics-probe-check.js";
 
 import { DRAW_UNIFORM_BYTES, unlitShaderSource } from "@fourjs/render-webgpu";
 import { expect, test } from "@playwright/test";
+import { loadProbe } from "../fixtures/cube-background-check.js";
 
 /** Restates `PORT` in `playwright.config.ts` — the site whose origin is borrowed. */
 const PORT = 4173;
@@ -329,3 +330,202 @@ test.describe("WebGPU, on a real adapter", () => {
 });
 
 registerGraphicsProbeTest(true);
+
+test("reuses BundleGroup commands with live transforms, explicit invalidation and a following draw", async ({
+  page,
+}) => {
+  await loadProbe(page, "bundle-group-page.mjs", "[data-bundle-group='ready']");
+  const rows = await page.evaluate(() =>
+    (
+      window as unknown as { bundleGroupProbe(): Promise<number[][]> }
+    ).bundleGroupProbe(),
+  );
+  expect(rows).toEqual([
+    [1, 255, 255, 0],
+    [1, 255, 0, 255],
+    [2, 255, 255, 0],
+    [2, 255, 0, 255],
+  ]);
+});
+for (const gpu of [false, true])
+  test(
+    "r187 backend offscreen pass and clears on " + (gpu ? "WebGPU" : "WebGL"),
+    async ({ page }) => {
+      await loadProbe(
+        page,
+        "r187-backend-page.mjs",
+        "[data-backend-probe=ready]",
+      );
+      const pixels = await page.evaluate(
+        (gpu) =>
+          (
+            window as unknown as {
+              backendProbe(gpu: boolean): Promise<number[][]>;
+            }
+          ).backendProbe(gpu),
+        gpu,
+      );
+      expect(pixels).toEqual([
+        [255, 0, 0, 255, 64],
+        [0, 255, 0, 255, 0],
+        [0, 255, 0, 255, 6],
+        [0, 0, 255, 255, 0],
+        [255, 255, 0, 255, 64],
+        [0, 0, 0, 255, 0],
+        [0, 0, 0, 255, 0],
+        [0, 0, 0, 255, 24],
+        ...(gpu
+          ? [
+              [255, 0, 255, 255, 48],
+              [0, 0, 0, 255, 48],
+            ]
+          : []),
+        [20, 30, 50, 255, 0],
+        [20, 30, 150, 255, 0],
+        [20, 30, 150, 255, 0],
+      ]);
+    },
+  );
+test("r187 backend WebGLRenderer keeps indexed targets drawable after context loss", async ({
+  page,
+}) => {
+  await loadProbe(
+    page,
+    "r187-webgl-context-page.mjs",
+    "[data-webgl-context-probe=ready]",
+  );
+  const rows = await page.evaluate(() =>
+    (
+      window as unknown as { webglContextProbe(): Promise<number[][]> }
+    ).webglContextProbe(),
+  );
+  expect(rows).toEqual([
+    [255, 255, 0],
+    [255, 255, 0],
+  ]);
+});
+
+test("r187 backend cube targets convert panorama latitudes and clear all six faces", async ({
+  page,
+}) => {
+  await loadProbe(
+    page,
+    "r187-cube-clear-page.mjs",
+    "[data-cube-clear-probe=ready]",
+  );
+  const samples = await page.evaluate(() =>
+    (
+      window as unknown as { cubeClearProbe(): Promise<number[][]> }
+    ).cubeClearProbe(),
+  );
+  const green = [0, 255, 0, 255];
+  expect(samples).toEqual([
+    green,
+    green,
+    [255, 0, 0, 255],
+    [0, 0, 255, 255],
+    green,
+    green,
+    [51, 102, 204, 255],
+  ]);
+});
+test("r187 backend PMREM prewarms panorama and cube inputs and reuses the destination", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  await loadProbe(
+    page,
+    "r187-cube-clear-page.mjs",
+    "[data-cube-clear-probe=ready]",
+  );
+  const samples = await page.evaluate(() =>
+    (
+      window as unknown as { pmremInputsProbe(): Promise<number[][]> }
+    ).pmremInputsProbe(),
+  );
+  expect(samples).toEqual([40, 80, 120, 160].map((n) => [n, 60, 180, 255]));
+});
+
+for (const mode of ["classic", "gl", "gpu"]) {
+  test("r187 backend sort callbacks and reset on " + mode, async ({ page }) => {
+    await loadProbe(
+      page,
+      "r187-sort-query-page.mjs",
+      "[data-sort-probe=ready]",
+    );
+    const samples = await page.evaluate(
+      (mode) =>
+        (
+          window as unknown as { sortProbe(mode: string): Promise<number[][]> }
+        ).sortProbe(mode),
+      mode,
+    );
+    expect(samples).toEqual([
+      [255, 0],
+      [0, 255],
+      [0, 0],
+    ]);
+  });
+}
+for (const gpu of [false, true]) {
+  test(
+    "r187 backend occlusion query on " + (gpu ? "WebGPU" : "WebGL"),
+    async ({ page }) => {
+      await loadProbe(
+        page,
+        "r187-sort-query-page.mjs",
+        "[data-sort-probe=ready]",
+      );
+      const visible = await page.evaluate(
+        (gpu) =>
+          (
+            window as unknown as {
+              occlusionProbe(gpu: boolean): Promise<boolean[]>;
+            }
+          ).occlusionProbe(gpu),
+        gpu,
+      );
+      expect(visible).toEqual([false, true, true]);
+    },
+  );
+}
+
+test("r187 backend hardware depth comparison agrees with native WebGL PCF", async ({
+  page,
+}) => {
+  await loadProbe(
+    page,
+    "r187-shadow-compare-page.mjs",
+    "[data-shadow-compare=ready]",
+  );
+  const taps = await page.evaluate(() =>
+    (
+      window as unknown as { shadowCompareProbe(): Promise<number[][]> }
+    ).shadowCompareProbe(),
+  );
+  expect(taps).toEqual([
+    [255, 255],
+    [170, 170],
+    [57, 57],
+    [0, 0],
+  ]);
+});
+
+test("r187 backend classic nodes and removable output effects", async ({
+  page,
+}) => {
+  await loadProbe(
+    page,
+    "r187-classic-effect-page.mjs",
+    "[data-classic-effect=ready]",
+  );
+  const frames = await page.evaluate(() =>
+    (
+      window as unknown as { classicEffectProbe(): Promise<number[][]> }
+    ).classicEffectProbe(),
+  );
+  expect(frames).toEqual([
+    [0, 0, 255, 255],
+    [255, 0, 0, 255],
+  ]);
+});

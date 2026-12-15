@@ -3,6 +3,7 @@ import {
   isShaderComparison,
   isShaderIntegerType,
   shaderIntegerLiteral,
+  shaderVaryingName,
   shaderPackingExpression,
   resolveNodeEnvironment,
   writeEffectViewport,
@@ -620,15 +621,25 @@ function nodeExpression(
       return `vec2<f32>(textureDimensions(t_${node.name}, i32(n${String(node.level)})).xy)`;
     case "texture": {
       const uv = `n${String(node.uv)}`;
+      const d = node.offset;
+      const delta = d
+        ? d.length === 3
+          ? `vec3<i32>(${+d[0]}, ${+d[1]}, ${+d[2]})`
+          : `vec2<i32>(${+d[0]}, ${+d[1]})`
+        : "";
+      const offset = delta ? ", " + delta : "";
       if (node.gather !== undefined)
-        return `textureGather(${node.gather}, t_${node.name}, s_${node.name}, ${uv})`;
+        return `textureGather(${node.gather}, t_${node.name}, s_${node.name}, ${uv}${offset})`;
       if (node.load) {
+        // textureLoad accepts no offset operand. Add after integer conversion,
+        // leaving the independent array layer and mip arguments untouched.
+        const shift = delta ? " + " + delta : "";
         const coords =
           node.dimension === "array"
-            ? `vec2<i32>(${uv}.xy), i32(${uv}.z)`
+            ? `vec2<i32>(${uv}.xy)${shift}, i32(${uv}.z)`
             : node.dimension === "3d"
-              ? `vec3<i32>(${uv})`
-              : `vec2<i32>(${uv})`;
+              ? `vec3<i32>(${uv})${shift}`
+              : `vec2<i32>(${uv})${shift}`;
         return `textureLoad(t_${node.name}, ${coords}, i32(n${String(node.level)}))`;
       }
       if (node.integer)
@@ -655,7 +666,7 @@ function nodeExpression(
           ? ""
           : ", n" + String(lod);
       if (node.dimension === "array")
-        return `${fn}(t_${node.name}, s_${node.name}, ${uv}.xy, i32(round(${uv}.z))${extra})`;
+        return `${fn}(t_${node.name}, s_${node.name}, ${uv}.xy, i32(round(${uv}.z))${extra}${offset})`;
       // Screen-domain samples flip `v` (module header: a sampled target
       // stores its picture top-down here); surface-domain samples do not.
       const coordinate = flip ? `vec2<f32>(${uv}.x, 1.0 - ${uv}.y)` : uv;
@@ -663,7 +674,7 @@ function nodeExpression(
         const dims = "vec2<i32>(textureDimensions(t_sourceDepth))";
         return `vec4<f32>(textureLoad(t_sourceDepth,clamp(vec2<i32>(${coordinate}*vec2<f32>(${dims})),vec2<i32>(0),${dims}-vec2<i32>(1)),0))`;
       }
-      return `${fn}(t_${node.name}, s_${node.name}, ${coordinate}${extra})`;
+      return `${fn}(t_${node.name}, s_${node.name}, ${coordinate}${extra}${offset})`;
     }
     case "modelMatrix":
     case "viewProjection":
@@ -675,7 +686,7 @@ function nodeExpression(
         ? `input.v_value${index}`
         : `${node.scope}Index`;
     case "interpolate":
-      return `input.v_value${node.source}`;
+      return `input.${shaderVaryingName(node.source, node.mode)}`;
     case "screenCoordinate":
       return "input.position.xy";
     case "viewport":
@@ -1184,11 +1195,22 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>, inWorldSpace:bo
   for (const [index, input] of customVaryings.entries()) {
     fields += `  @location(${String(fragmentAttributes.length + index)}) ${customInputName(input)} : ${WGSL_TYPES[input.type]},\n`;
   }
-  for (const [index, id] of analysis.varyingSources.entries()) {
-    fields += `  @location(${fragmentAttributes.length + customVaryings.length + index}) ${isShaderIntegerType(analysis.nodeTypes[id]) ? "@interpolate(flat) " : ""}v_value${id} : ${WGSL_TYPES[analysis.nodeTypes[id]]},\n`;
+  for (const [
+    index,
+    { source: id, mode },
+  ] of analysis.varyingFields.entries()) {
+    const qualifier =
+      mode === "centroid"
+        ? "@interpolate(perspective, centroid) "
+        : mode === "flat"
+          ? "@interpolate(flat, either) "
+          : isShaderIntegerType(analysis.nodeTypes[id])
+            ? "@interpolate(flat) "
+            : "";
+    fields += `  @location(${fragmentAttributes.length + customVaryings.length + index}) ${qualifier}${shaderVaryingName(id, mode)} : ${WGSL_TYPES[analysis.nodeTypes[id]]},\n`;
   }
   for (const i of clipGroups.keys())
-    fields += `  @location(${fragmentAttributes.length + customVaryings.length + analysis.varyingSources.length + i}) clip${i} : vec4<f32>,\n`;
+    fields += `  @location(${fragmentAttributes.length + customVaryings.length + analysis.varyingFields.length + i}) clip${i} : vec4<f32>,\n`;
   if (hardwareClip) code += "\nstruct FragmentInput {\n" + fields + "};\n";
   code += "\nstruct VertexOutput {\n" + fields;
   if (hardwareClip)
@@ -1234,8 +1256,8 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>, inWorldSpace:bo
     clipDistances.length
   ) {
     code += emitLocals(graph, context, analysis.offsetReachable, "vertex");
-    for (const id of analysis.varyingSources)
-      code += `  output.v_value${id} = n${id};\n`;
+    for (const { source: id, mode } of analysis.varyingFields)
+      code += `  output.${shaderVaryingName(id, mode)} = n${id};\n`;
   }
   if (hardwareClip)
     code += `  output.distances = array<f32, ${clipDistances.length}>(${clipDistances.map((id) => "n" + id).join(", ")});\n`;
@@ -1273,7 +1295,7 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>, inWorldSpace:bo
       const cutoff = wgslNumber(rule.cutoff);
       code += rule.smooth
         ? `  alpha = smoothstep(${cutoff}, ${cutoff} + max(fwidth(alpha), 1e-8), alpha); if (alpha == 0.0) { discard; }\n`
-        : `  if (alpha < ${cutoff}) { discard; }\n`;
+        : `  if (alpha ${rule.discardEqual ? "<=" : "<"} ${cutoff}) { discard; }\n`;
     }
     if (rule.hash)
       code += "  if (alpha < hashThreshold(input.v_position)) { discard; }\n";

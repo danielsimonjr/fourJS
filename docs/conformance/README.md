@@ -21,5 +21,5 @@ The [§120 table](../AUDIT-120.md) breaks down the MVP checklist. [Integration t
 
 - Distance and gear constraints use post-step projections. The gear implementation assumes parallel Z shafts. Native solver reaction data is unavailable for these projections.
 - Weighted transparency and contact shadows operate on supplied CPU images. GPU data requires readback. WebGPU device replacement is explicit.
-- The host supplies gamepad samples, device capabilities and platform services. Software browser checks leave physical devices, drivers, peripherals and assistive technology to the owner in [#1414](https://github.com/danielsimonjr/fourJS/issues/1414).
-- The [RFC 0012 decision](https://github.com/danielsimonjr/fourJS/issues/1638) remains with the owner.
+- The host supplies gamepad samples, device capabilities and platform services. The owner deferred physical device checks until hardware is available under [#1414](https://github.com/danielsimonjr/fourJS/issues/1414).
+- The owner [accepted RFC 0012](https://github.com/danielsimonjr/fourJS/issues/1638) on 2026-12-15. The shader source restrictions remain in force.

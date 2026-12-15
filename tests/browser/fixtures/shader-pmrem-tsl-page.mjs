@@ -240,7 +240,9 @@ window.pmremTslProbe = async (gpu) => {
   await ref.init();
   ref.outputColorSpace = T.LinearSRGBColorSpace;
   const generator = new PmremGenerator(native);
-  const referenceGenerator = new RefPMREMGenerator(ref);
+  if (T.PMREMGenerator !== RefPMREMGenerator)
+    throw Error("r187 entry points disagree on the PMREM implementation");
+  const referenceGenerator = new T.PMREMGenerator(ref);
   try {
     const result = await generator.fromScene(nativeBox(), 0);
     const target = referenceGenerator.fromScene(referenceBox(), 0);
@@ -299,7 +301,10 @@ window.pmremTslProbe = async (gpu) => {
     // above zero must blur on both engines, and a far plane below the box
     // walls (two units away) must clip them to the background on both engines.
     const blurredNative = await generator.fromScene(nativeBox(), 0.35);
-    const blurredReference = referenceGenerator.fromScene(referenceBox(), 0.35);
+    const blurredReference = await referenceGenerator.fromSceneAsync(
+      referenceBox(),
+      0.35,
+    );
     const clippedNative = await generator.fromScene(nativeBox(), 0, 0.1, 1.5);
     const clippedReference = referenceGenerator.fromScene(
       referenceBox(),

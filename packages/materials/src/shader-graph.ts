@@ -47,6 +47,13 @@ import { ShaderGraphError } from "./shader-diagnostics.js";
 /** A node's identity inside one graph — its index in {@link ShaderGraph.nodes}. */
 export type ShaderNodeId = number;
 
+/** Signed, compile-time texel displacement. Array layers are never displaced. */
+export type ShaderTextureOffset =
+  readonly [number, number] | readonly [number, number, number];
+
+/** Portable overrides for perspective-correct float and flat integer defaults. */
+export type ShaderInterpolation = "flat" | "centroid";
+
 /** The value shape flowing along an edge (§60 "reflection metadata"). */
 export type ShaderFloatType =
   "float" | "vec2" | "vec3" | "vec4" | "mat2" | "mat3" | "mat4";
@@ -276,6 +283,7 @@ export type ShaderNode =
       readonly load?: true;
       /** Channel to gather from the four neighboring base-level texels. */
       readonly gather?: 0 | 1 | 2 | 3;
+      readonly offset?: ShaderTextureOffset;
       readonly dimension?: ShaderTextureReflection["dimension"];
       readonly name: string;
       readonly uv: ShaderNodeId;
@@ -341,7 +349,11 @@ export type ShaderNode =
       readonly index: ShaderNodeId;
     }
   | { readonly kind: "meshIndex"; readonly scope: "vertex" | "instance" }
-  | { readonly kind: "interpolate"; readonly source: ShaderNodeId }
+  | {
+      readonly kind: "interpolate";
+      readonly source: ShaderNodeId;
+      readonly mode?: ShaderInterpolation;
+    }
   | {
       readonly kind: "compose";
       readonly type: ShaderValueType;
@@ -470,6 +482,8 @@ export interface ShaderGraph {
     /** Optional float coverage node. Uses material opacity for the test and preserves the original output alpha. */
     readonly source?: ShaderNodeId;
     readonly cutoff?: number;
+    /** Include equality in the hard cutoff test, as in r187 NodeMaterial. */
+    readonly discardEqual?: boolean;
     readonly hash?: boolean;
     readonly smooth?: boolean;
     readonly opaque?: boolean;
@@ -568,6 +582,11 @@ export interface ShaderGraphAnalysis {
   readonly offsetReachable: readonly boolean[];
   /** Vertex results interpolated into the fragment stage, in graph order. */
   readonly varyingSources: readonly number[];
+  /** Distinct stage crossings. One vertex result can feed multiple sampling modes. */
+  readonly varyingFields: readonly {
+    readonly source: ShaderNodeId;
+    readonly mode: ShaderInterpolation | undefined;
+  }[];
 }
 
 /**
@@ -1077,10 +1096,11 @@ function analyzeGraph(
   // The alias is `unknown` so `Array.isArray` cannot narrow `nodes` itself to
   // `any[]` (its guard type erases a `readonly` element type).
   if (graph.alphaDiscard) {
-    const { cutoff, hash, smooth, opaque } = graph.alphaDiscard;
+    const { cutoff, hash, smooth, opaque, discardEqual } = graph.alphaDiscard;
     if (
       graph.domain !== "surface" ||
       (cutoff !== undefined && (!Number.isFinite(cutoff) || cutoff < 0)) ||
+      (discardEqual !== undefined && typeof discardEqual !== "boolean") ||
       (hash !== undefined && typeof hash !== "boolean") ||
       (smooth !== undefined && typeof smooth !== "boolean") ||
       (opaque !== undefined && typeof opaque !== "boolean")
@@ -1350,6 +1370,33 @@ function analyzeGraph(
           types.push("vec2");
           break;
         }
+        if (node.offset !== undefined) {
+          const offset = node.offset;
+          if (
+            graph.domain !== "surface" ||
+            dimension === "cube" ||
+            node.integer !== undefined ||
+            !Array.isArray(offset) ||
+            offset.length !== (dimension === "3d" ? 3 : 2)
+          )
+            refuse(
+              index,
+              "Texture offset requires a surface color sample and one offset per spatial axis.",
+            );
+          for (let axis = 0; axis < offset.length; axis++) {
+            const value: unknown = offset[axis];
+            if (
+              typeof value !== "number" ||
+              !Number.isInteger(value) ||
+              value < -8 ||
+              value > 7
+            )
+              refuse(
+                index,
+                "Texture offset must contain constant integers from -8 to 7.",
+              );
+          }
+        }
         if (
           node.gather !== undefined &&
           (!Number.isInteger(node.gather) ||
@@ -1454,6 +1501,17 @@ function analyzeGraph(
             !isShaderIntegerType(types[node.source]))
         )
           refuse(index, "interpolation requires a surface scalar or vector");
+        if (
+          node.mode !== undefined &&
+          node.mode !== "flat" &&
+          node.mode !== "centroid"
+        )
+          refuse(index, "unsupported interpolation mode");
+        if (node.mode === "centroid" && isShaderIntegerType(types[node.source]))
+          refuse(
+            index,
+            "centroid interpolation requires a floating-point value",
+          );
         types.push(types[node.source]);
         break;
       case "viewport":
@@ -1902,7 +1960,10 @@ function analyzeGraph(
       null,
       "clipDistances require a surface graph and at most eight planes",
     );
-  const varyings = new Set<ShaderNodeId>();
+  const varyings = new Map<
+    ShaderNodeId,
+    Set<ShaderInterpolation | undefined>
+  >();
   const colorReachable = markReachable(
     nodes,
     colorRoots,
@@ -1910,7 +1971,10 @@ function analyzeGraph(
     varyings,
     counts?.fragment,
   );
-  const varyingSources = [...varyings].sort((a, b) => a - b);
+  const varyingSources = [...varyings.keys()].sort((a, b) => a - b);
+  const varyingFields = varyingSources.flatMap((source) =>
+    [...varyings.get(source)!].map((mode) => ({ source, mode })),
+  );
   const vertexRoots = [...varyingSources];
   for (const id of distances) {
     if (
@@ -2119,6 +2183,7 @@ function analyzeGraph(
     colorReachable,
     offsetReachable,
     varyingSources,
+    varyingFields,
   };
 }
 
@@ -2139,7 +2204,7 @@ function markReachable(
   nodes: readonly ShaderNode[],
   roots: readonly ShaderNodeId[],
   defines: Readonly<Record<string, boolean>> | undefined,
-  varyings?: Set<ShaderNodeId>,
+  varyings?: Map<ShaderNodeId, Set<ShaderInterpolation | undefined>>,
   counts?: number[],
 ): boolean[] {
   const reachable = nodes.map(() => false);
@@ -2157,9 +2222,17 @@ function markReachable(
       continue;
     }
     const node = nodes[index];
-    if (varyings && node.kind === "meshIndex") varyings.add(index);
-    if (varyings && node.kind === "interpolate") {
-      varyings.add(node.source);
+    if (
+      varyings &&
+      (node.kind === "meshIndex" || node.kind === "interpolate")
+    ) {
+      const source = node.kind === "meshIndex" ? index : node.source;
+      let modes = varyings.get(source);
+      if (!modes) {
+        modes = new Set();
+        varyings.set(source, modes);
+      }
+      modes.add(node.kind === "meshIndex" ? undefined : node.mode);
       continue;
     }
     if (node.kind === "select") {
@@ -2283,8 +2356,9 @@ export function freezeShaderGraph(graph: ShaderGraph): ShaderGraph {
       Object.freeze(node.parts);
     } else if (node.kind === "ternary") {
       Object.freeze(node.inputs);
-    } else if (node.kind === "texture" && node.grad) {
-      Object.freeze(node.grad);
+    } else if (node.kind === "texture") {
+      if (node.grad) Object.freeze(node.grad);
+      if (node.offset) Object.freeze(node.offset);
     }
     Object.freeze(node);
   }

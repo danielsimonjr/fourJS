@@ -9,7 +9,7 @@ name: Release
 # workflow still succeeds and simply maintains the version PR. Adding the secret
 # is the owner's decision (§94 0.1) and is the one action that turns this on.
 #
-# The published names are not the workspace names — `four` and `@fourjs/*` become
+# The published names are not the workspace names — `fourJS` and `@fourjs/*` become
 # `@danielsimonjr/fourjs` and `@danielsimonjr/fourjs-*` (spec §98 rev 1.6).
 # `tools/apply-publish-names.mjs` applies that mapping into a staging directory
 # outside the checkout and the publish runs from there, so a failed or cancelled
@@ -125,12 +125,9 @@ jobs:
         if: steps.current.outputs.verified == 'true'
         uses: changesets/action@v2
         with:
-          # v2 renamed these inputs (v1 names: version / title / commit).
-          # It errors out rather than warning, so the old names fail the job.
           version-script: bun run release:version
-          # An empty `publish` means "do not publish" to the action, so this
-          # expression is the whole owner gate.
-          publish: ${{ steps.npm.outputs.configured == 'true' && 'bun run release:publish' || '' }}
+          # Changesets v2 only maintains the version PR when this input is empty.
+          publish-script: ${{ steps.npm.outputs.configured == 'true' && 'bun run release:publish' || '' }}
           pr-title: "Release: version packages"
           commit-message: "chore: version packages"
         env:

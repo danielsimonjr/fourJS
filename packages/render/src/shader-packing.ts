@@ -1,6 +1,7 @@
 import type {
   ShaderBinaryOp,
   ShaderIntegerType,
+  ShaderInterpolation,
   ShaderUnaryOp,
 } from "@fourjs/materials";
 
@@ -127,4 +128,17 @@ export function shaderPackingExpression(
     default:
       return undefined;
   }
+}
+
+/** Distinct names for stage crossings that share a vertex result but use different sampling. */
+export function shaderVaryingName(
+  source: number,
+  mode: ShaderInterpolation | undefined,
+): string {
+  const base = "v_value" + source;
+  return mode === "flat"
+    ? base + "_flat"
+    : mode === "centroid"
+      ? base + "_centroid"
+      : base;
 }

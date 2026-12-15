@@ -227,7 +227,6 @@ const camera = new OrthographicCamera({
   far: 20,
 });
 camera.transform.position.set(0, 0, 10);
-camera.updateProjectionMatrix();
 
 const view = createFullscreenViewport(camera);
 view.clearColor = [0.051, 0.059, 0.078, 1];

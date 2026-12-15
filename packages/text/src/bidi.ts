@@ -6,18 +6,13 @@
  * `node tools/generate-bidi-classes.mjs`). Embedding levels follow TR9
  * (weak/neutral/bracket rules and I1/I2, including AL-as-R).
  */
-import { bidiClassOf as lookupBidiClassOf } from "./bidi-class-lookup.js";
-import type { BidiClassCode } from "./bidi-classes.js";
 // Census/graph roots only follow `.ts` imports; `embedding-levels.js` is `.js`.
 import "./bidi/char-types.js";
 import { getEmbeddingLevels } from "./bidi/embedding-levels.js";
 import { readShapeSpanCuts } from "./text-layout-support.js";
 import type { ShapedRun, ShapeQuery, ShapingEngine } from "./shaping-types.js";
 
-/** Returns the UCD `DerivedBidiClass` for a scalar value (Unicode 15.1.0 table). */
-export function bidiClassOf(codePoint: number): BidiClassCode {
-  return lookupBidiClassOf(codePoint);
-}
+export { bidiClassOf } from "./bidi-class-lookup.js";
 
 /**
  * Resolves embedding levels (UAX #9) for one paragraph, one level per UTF-16 code

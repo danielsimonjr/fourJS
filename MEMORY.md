@@ -6736,3 +6736,28 @@ noiseResolution` scales **per pixel**; fourJS's existing
 ## 2026-12-14 — Benchmark measurement policy (#1707)
 
 Compare matching workloads and runtime identities across built revisions. Preserve isolated output and run order. The committed measurement manifest is historical. Require deterministic correctness and reporting checks in CI while keeping elapsed times advisory. Software browser runs exercise the workloads. Physical-device results remain in #1414.
+
+## 2026-12-15 — Owner decisions on Three.js parity
+
+- The owner accepted [RFC 0012](docs/rfcs/0012-shader-source-compatibility.md) under [#1638](https://github.com/danielsimonjr/fourJS/issues/1638). This supersedes the proposed status recorded above. The decision preserves §§60 and 96 and the existing shader checks. The four raw-source names remain in the 819-name inventory without credit.
+- The owner deferred all six [physical device checks](docs/R187-PARITY-STATUS.md#physical-device-evidence) under [#1414](https://github.com/danielsimonjr/fourJS/issues/1414) until suitable devices are available. Software development can proceed. Require dated hardware evidence before claiming validation.
+
+## 2026-12-15 — Three.js class method investigation
+
+The method review starts at 7ea7f88. Keep direct call sites, dynamically tested operations and unchanged application imports separate. Counting a call never establishes equivalence for all inputs. The original 501 calls are pinned by identity to prevent one new site hiding a different lost site.
+
+## 2026-12-15 — Opt-in r187 imports
+
+The owner approved the opt-in compatibility layer described by [RFC 0013](docs/rfcs/0013-three-compatibility.md). Keep independent native entry points and exact module aliases. The unchanged consumer tests run against the pinned reference and built declarations. Run the [import and method inventories](docs/R187-METHOD-REVIEW.md) separately. A matched public name, an observed backend hook and an application-level comparison answer different questions. RFC 0012 and the six deferred device trials in #1414 remain in force.
+
+## 2026-12-15 — Method evidence maintenance
+
+The parity check now validates the [fixture index](tools/docs/r187-method-fixtures.json) against the scanned commit. Remove the reason for a previously unobserved method when committing evidence that covers it. Native 3D storage reads honor constant texel offsets. The pinned r187 path drops them, so keep the [regression comparison](packages/fourjs/tests/r187-texture-offset.test.mjs) explicit.
+
+## 2026-12-15 — Finding public code (#1732)
+
+Start at [docs/README.md](docs/README.md). For an exact export use `bun run find-api Mesh` after a frozen install. The command reads current source with the compiler in `tools/docs`. Package discovery lives in `tools/workspace-packages.mjs`. The umbrella groups under `packages/fourjs/src/exports` are internal. Keep public paths in the manifest and run `bun run check-docs` when adding guides or changing catalog links.
+
+## 2026-12-15 — Changesets v2 workflow inputs (#1742)
+
+Use `version-script` and `publish-script` with Changesets v2. An empty publish script keeps the workflow in version-only mode. The owner controls publication through the existing npm credential setting. The workflow tests evaluate the actual expression with synthetic inputs.

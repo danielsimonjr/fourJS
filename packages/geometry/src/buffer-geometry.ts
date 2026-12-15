@@ -110,6 +110,10 @@
  * never runs on a draw path. `resource-memory.ts` documents the design.
  */
 
+import {
+  checkedGeometryUsage,
+  type WebglGeometryUsage,
+} from "./buffer-usage.js";
 import type {
   BufferAttribute,
   GeometryAttributes,
@@ -612,6 +616,9 @@ export class BufferGeometry extends Geometry {
    * — never a legal version — so the first `computeBounds()` always computes.
    */
   #boundsVersion = -1;
+
+  /** Immutable WebGL2 hints for the base vertex and index streams. */
+  declare readonly webglUsage?: Readonly<WebglGeometryUsage>;
 
   constructor(options: BufferGeometryOptions) {
     super();
@@ -1425,6 +1432,10 @@ export function copyGeometryStreams(
     indices,
     mode: source.mode,
   });
+  if (source.webglUsage)
+    Object.defineProperty(copyGeometry, "webglUsage", {
+      value: source.webglUsage,
+    });
   source.attributes?.copyTo(copyGeometry, order);
   if (source.morphColors) copyGeometry.morphColors = source.morphColors;
   return copyGeometry;
@@ -1451,4 +1462,15 @@ export function copyGeometryDrawState(
   for (const group of source.groups)
     result.addGroup(group.start, group.count, group.materialIndex);
   return result;
+}
+
+/** Set immutable WebGL2 allocation hints once, before first upload. UV sets share one buffer. */
+export function setWebglGeometryUsage<T extends BufferGeometry>(
+  geometry: T,
+  usage: WebglGeometryUsage,
+): T {
+  Object.defineProperty(geometry, "webglUsage", {
+    value: checkedGeometryUsage(usage),
+  });
+  return geometry;
 }

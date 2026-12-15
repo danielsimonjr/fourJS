@@ -8,6 +8,75 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-15 — Release workflow
+
+- Corrected the Changesets v2 publish script input. The workflow maintains the version PR when npm credentials are absent.
+
+### 2026-12-15 — Package navigation and imports
+
+- Added a [task index](docs/README.md), a complete guide catalog and links to each package's source and tests. Fixed links and section anchors on the published guide pages.
+- Added `bun run find-api Mesh` and package filters for tests and coverage. Empty selections now fail with an explanation.
+- Grouped the umbrella exports by feature, checked all 41 public paths and fixed strict ES2022 type checking for browser clients that use Rapier.
+
+### 2026-12-15 — Three.js r187 application compatibility
+
+- Preserved render target maps through resize, applied standard and physical material UV transforms, and cancelled superseded WebGPU animation callbacks during startup.
+- Added typed texture offsets, partial uniform array edits, compute dispatch lifecycle and storage bindings, and round trips for selected compute and object node records. Documented the r187 storage offset difference in the [method review](docs/R187-METHOD-REVIEW.md).
+
+- Added opt-in umbrella subpaths for scenes, live geometry and materials, transform animation, JSON loading, controls, typed shader expressions and WebGL and WebGPU rendering. The [migration guide](docs/guides/three-compatibility.md) lists supported routes and limits.
+- Added a [method review](docs/R187-METHOD-REVIEW.md) separating direct calls, generated names, methods observed during pipeline tests and outstanding cases. The import inventory reports runtime names separately.
+- Extended native comparisons for batch editing, skin weights, draw ordering, lighting, shadow and environment maps, and node graph construction. Fixed delayed WebGL timer queries, context capability reporting, and stale renderer state.
+
+### 2026-12-15 — Rendering, asset loading and replay
+
+- Aligned rendering, capture and picking at shared viewport edges on odd-sized targets. Failed pick updates invalidate previous results.
+- Kept stream deadlines active through body reads. Asset graph failures now release their own references and leave shared owners intact.
+- Shared numeric checksum encoding between diagnostics and physics. Soft-body checksums reject unsafe quantization and preserve valid replay digests.
+
+### 2026-12-15 — Three.js method comparisons
+
+- Apply all 2,040 r187 set and flip spellings to typed vector expressions with `shaderSwizzleMethod`.
+- Track class method calls relative to the 501-method baseline, with dynamic fixtures listed separately.
+
+### 2026-12-15 — Remaining r187 public exports
+
+- Review all 449 remaining names outside TSL. Check that each of the 513 names has one documented result, with browser tests, exclusions and differing behavior listed separately.
+- Preserve physical layers, HDR emission, blend state and WebGL vertex usage hints in Object JSON. Import integer textures with one to three channels and premultiplied multiply and subtractive blending for basic materials.
+- Accept explicit WebGL2 buffer usage hints and flat and centroid interpolation. Correct the WebGPU end-of-pass timestamp descriptor.
+
+### 2026-12-15 — Three.js r187 host and scene behavior
+
+- Preserve empty hosted asset path segments, tiny curve sweeps and shadow filter settings across scene copies and reloads.
+- Add an optional development console handler and a document-scoped canvas factory. Compare resource loading, simulated audio, geometry, cameras, lighting, timing and scene traversal with r187.
+
+### 2026-12-15 — Three.js r187 parity decisions
+
+- Accepted RFC 0012 (#1638). Keep typed shader graphs and offline GLSL conversion. The four runtime source helpers remain excluded from behavioral credit.
+- Deferred the six physical device checks in #1414 until suitable hardware is available. All six remain unverified.
+
+### 2026-12-15 — Three.js r187 material and renderer comparisons
+
+- Support separate color and alpha blend state, packed RGBA imports, six additional constant-input node material types and basic material light maps.
+- Merge typed uniform snapshots and decode RG and GA normal maps in material graphs.
+- Compute, sample and read back WebGPU storage texture arrays with fixed layer counts across mip levels.
+
+### 2026-12-15 — Three.js r187 asset interchange
+
+- Read packed and interleaved clamped bytes into native unsigned geometry attributes.
+- Preserve signed and unsigned RGBA integer data textures and full-precision 2D float textures in Three.js JSON.
+- Export PLY colors without alpha and support 16-bit integer and double channels in ASCII and both binary byte orders.
+
+### 2026-12-15 — WebGPU bundles and shadow predicates
+
+- Reuse eligible unlit WebGPU draw commands under `BundleGroup`. Preserve the group on copy, Three Object JSON import and export, and registered scene reload.
+- Allow all eight depth predicates in nearest planar and cube shadow filters. Compare r187 shadow shader selection, culling, triangle draws and depth formats.
+
+### 2026-12-15 — Three.js r187 animation, asset and math fixes
+
+- Round key times, values and Bézier handles to binary32 before scaling animation frames to seconds.
+- Read carriage-return-only PLY headers without dropping a leading line feed byte from the binary payload.
+- Preserve compatible subclasses when cloning Euler angles, quaternions, vectors and 3×3 matrices.
+
 ### 2026-12-14 — Benchmark audit (#1707)
 
 - Validate isolated measurements, solver identities and supported percentiles. Check benchmark contracts and types on pull requests.

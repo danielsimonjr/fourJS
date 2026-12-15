@@ -4,6 +4,10 @@ Backend-independent renderer interface and render preparation. Part of [fourJS](
 
 Implements the MVP tier of §61–66 in [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.md); shipped across Phases 3, 3a, and 9. The logical scene never depends on a concrete backend — backends (`render-webgl`, …) implement the `Renderer` interface defined here.
 
+### Viewport coordinates
+
+Change raster pixel rounding in [viewport-pixels.ts](src/viewport-pixels.ts). Renderers, picking passes and captures share `resolveViewRect`. It writes a bottom-left rectangle into caller-owned storage. For a target 101 pixels wide, the left and right halves span 51 and 50 pixels. Backends handle native coordinate flips. SVG keeps continuous coordinates.
+
 ### Select visible nodes in a rectangle
 
 Register the backend's picking pipeline, then call `update` with the resolved scene and viewport. WebGL2 and WebGPU read an entire selection rectangle in one transfer. The rectangle starts at the viewport's lower-left corner and uses device texels. Positive integer extents must fit within the viewport.

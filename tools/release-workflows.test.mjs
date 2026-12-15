@@ -279,11 +279,44 @@ test("serializes privileged main-only work after verification and preserves the 
     publish.steps.indexOf(changesets),
   );
   assert.equal(changesets.if, "steps.current.outputs.verified == 'true'");
-  assert.equal(
-    changesets.with.publish,
-    "${{ steps.npm.outputs.configured == 'true' && 'bun run release:publish' || '' }}",
-  );
   assert.equal(changesets.env.NODE_AUTH_TOKEN, "${{ secrets.NPM_TOKEN }}");
+});
+
+test("Changesets v2 receives a publish script only when npm credentials are configured", (t) => {
+  assert.deepEqual(Object.keys(changesets.with).sort(), [
+    "commit-message",
+    "pr-title",
+    "publish-script",
+    "version-script",
+  ]);
+  assert.equal(changesets.with["version-script"], "bun run release:version");
+  const script = new Parser(
+    new Lexer(changesets.with["publish-script"].slice(3, -2)).lex().tokens,
+    ["steps"],
+    [],
+  ).parse();
+  const selected = (configured) => {
+    const steps = { npm: { outputs: { configured } } };
+    const context = JSON.parse(JSON.stringify({ steps }), data.reviver);
+    return new Evaluator(script, context).evaluate().value;
+  };
+  assert.equal(selected(undefined), "");
+  const detect = publish.steps.find((step) => step.id === "npm");
+  assert.equal(detect.env.NPM_TOKEN, "${{ secrets.NPM_TOKEN }}");
+  const dir = mkdtempSync(join(tmpdir(), "four-npm-gate-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  for (const [token, expected] of [
+    ["", ""],
+    ["synthetic-test-input", "bun run release:publish"],
+  ]) {
+    const output = join(dir, token ? "present" : "absent");
+    execFileSync("bash", ["-ec", detect.run], {
+      env: { GITHUB_OUTPUT: output, NPM_TOKEN: token },
+    });
+    const result = readFileSync(output, "utf8").trim();
+    assert.equal(result, "configured=" + String(Boolean(token)));
+    assert.equal(selected(result.split("=")[1]), expected);
+  }
 });
 
 test("accepts the verified SHA, skips an older SHA and fails closed when main cannot be read", (t) => {

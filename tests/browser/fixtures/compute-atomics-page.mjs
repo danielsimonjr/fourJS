@@ -1,3 +1,4 @@
+import { observe } from "./observe-renderer.mjs";
 import { WebgpuRenderer } from "@fourjs/render-webgpu";
 import { StorageBufferAttribute, WebGPURenderer } from "three/webgpu";
 import {
@@ -68,7 +69,7 @@ function expectedWords(signed) {
   return out;
 }
 
-window.computeAtomicsProbe = async () => {
+const runProbe = async () => {
   const native = new WebgpuRenderer(),
     ref = new WebGPURenderer({ canvas: document.createElement("canvas") });
   await native.initialize({ canvas: document.createElement("canvas") });
@@ -172,4 +173,6 @@ var<workgroup> tally:atomic<u32>;
     ref.dispose();
   }
 };
+window.computeAtomicsProbe = () =>
+  observe({ WGSLNodeBuilder: "getScopedArray" }, () => runProbe());
 document.body.dataset.computeAtomics = "ready";

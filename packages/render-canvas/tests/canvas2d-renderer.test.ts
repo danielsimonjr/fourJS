@@ -2,7 +2,12 @@ import { FourError, isFourError, resetDevWarnings } from "@fourjs/core";
 import { Sprite } from "@fourjs/render";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { Canvas2dRenderer, cssColor } from "../src/index.js";
+import {
+  Canvas2dRenderer,
+  cssColor,
+  type PixelRect,
+  resolveViewRect,
+} from "../src/index.js";
 import {
   FakeSurface,
   TestCamera,
@@ -117,6 +122,19 @@ describe("clear ordering and viewport confinement", () => {
     expect(ctx.named("rect(")).toEqual(["rect(10,50,50,30)"]);
     expect(ctx.named("clearRect")).toEqual(["clearRect(10,50,50,30)"]);
     expect(ctx.named("fillRect")).toEqual(["fillRect(10,50,50,30)"]);
+  });
+
+  it("keeps the exported rectangle independent of the Canvas top-left clip", async () => {
+    const { renderer, ctx, camera } = await make(101, 55);
+    const viewport = view(camera, { x: 0.5, y: 0.5, width: 0.5, height: 0.5 });
+    const rect: PixelRect = { x: 0, y: 0, width: 0, height: 0 };
+    expect(resolveViewRect(viewport, 101, 55, rect)).toBe(rect);
+    renderer.render(root(), [viewport, view(camera)]);
+    expect(ctx.named("rect(")).toEqual([
+      "rect(51,0,50,27)",
+      "rect(0,0,101,55)",
+    ]);
+    expect(rect).toEqual({ x: 51, y: 28, width: 50, height: 27 });
   });
 
   it("scales normalized rectangles by the buffer size", async () => {

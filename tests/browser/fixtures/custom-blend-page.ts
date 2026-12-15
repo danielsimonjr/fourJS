@@ -1,4 +1,7 @@
 import * as THREE from "three";
+import * as T from "three/webgpu";
+import { uniform, vec4 } from "three/tsl";
+import { parseThreeObject } from "fourJS";
 import { planeGeometry } from "@fourjs/geometry";
 import {
   customBlending,
@@ -7,8 +10,14 @@ import {
   type BlendFactor,
 } from "@fourjs/materials";
 import { Mesh, RenderTarget } from "@fourjs/render";
-import { WebglRenderer } from "@fourjs/render-webgl";
-import { WebgpuRenderer } from "@fourjs/render-webgpu";
+import {
+  WebglRenderer,
+  registerNodeMaterialPipeline,
+} from "@fourjs/render-webgl";
+import {
+  WebgpuRenderer,
+  registerWebgpuNodeMaterialPipeline,
+} from "@fourjs/render-webgpu";
 import {
   Scene,
   OrthographicCamera,
@@ -189,10 +198,116 @@ async function probe(backend: "webgl" | "webgpu") {
     renderer.dispose();
   }
 }
+
+async function premultipliedProbe(gpu: boolean) {
+  registerNodeMaterialPipeline();
+  registerWebgpuNodeMaterialPipeline();
+  const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
+  const reference = new T.WebGPURenderer({
+    canvas: document.createElement("canvas"),
+    forceWebGL: !gpu,
+    alpha: true,
+  });
+  const target = new RenderTarget({ width: 1, height: 1 });
+  const rt = new T.RenderTarget(1, 1);
+  rt.texture.colorSpace = T.NoColorSpace;
+  const geometry = new T.PlaneGeometry(2, 2);
+  const rc = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
+  const camera = new OrthographicCamera({
+    left: -1,
+    right: 1,
+    top: 1,
+    bottom: -1,
+    near: 0.1,
+    far: 10,
+  });
+  camera.position.z = rc.position.z = 2;
+  const view = {
+    ...createFullscreenViewport(camera),
+    clearColor: [...background] as [number, number, number, number],
+  };
+  const rows = [];
+  try {
+    await native.initialize({ canvas: document.createElement("canvas") });
+    await reference.init();
+    if (gpu && !("isWebGPUBackend" in reference.backend))
+      throw new Error("Expected the r187 WebGPU backend");
+    // r187 premultiplies the clear color on both paths with alpha enabled.
+    reference.setClearColor(new T.Color(0.25, 0.5, 0.75), background[3]);
+    reference.setRenderTarget(rt);
+    for (const blending of [
+      T.MultiplyBlending,
+      T.SubtractiveBlending,
+    ] as const) {
+      for (const mode of ["material", "colorNode", "opacityNode"] as const) {
+        const options = {
+          blending,
+          premultipliedAlpha: true,
+          transparent: mode !== "colorNode",
+          color: 0x6595c4,
+        };
+        const source =
+          mode === "material"
+            ? new T.MeshBasicMaterial(options)
+            : new T.MeshBasicNodeMaterial(options);
+        const opacity = uniform(0.25);
+        if (source instanceof T.MeshBasicNodeMaterial) {
+          source.colorNode = vec4(0.75, 0.25, 0.5, 0.5);
+          if (mode === "opacityNode") source.opacityNode = opacity;
+        }
+        const scene = new T.Scene().add(new T.Mesh(geometry, source));
+        const asset = parseThreeObject(scene.toJSON());
+        try {
+          const imported = asset.materials.get(source.uuid);
+          if (imported?.material.kind !== "node")
+            throw new Error("Expected an imported unlit graph");
+          const name = imported.nodeUniforms?.get(opacity.uuid);
+          resolveWorldTransforms(asset.root);
+          const frames = [];
+          // Reuse one imported graph throughout so stale opacity is visible.
+          for (const value of [0.25, 1, 0, 0.625, 0.25]) {
+            if (mode === "opacityNode") {
+              if (!name) throw new Error("Missing imported opacity uniform");
+              opacity.value = value;
+              imported.material.setUniform(name, value);
+            } else {
+              imported.material.opacity = source.opacity = value;
+            }
+            native.render(asset.root, [view], undefined, target);
+            reference.render(scene, rc);
+            frames.push({
+              value,
+              actual: Array.from(
+                new Uint8Array(await native.readPixels(target)),
+              ).slice(0, 4),
+              expected: Array.from(
+                await reference.readRenderTargetPixelsAsync(rt, 0, 0, 1, 1),
+              ).slice(0, 4),
+            });
+          }
+          rows.push({ blending, mode, frames });
+        } finally {
+          asset.dispose();
+          source.dispose();
+        }
+      }
+    }
+    return rows;
+  } finally {
+    geometry.dispose();
+    target.dispose();
+    native.dispose();
+    rt.dispose();
+    await reference.dispose();
+  }
+}
+
 declare global {
   interface Window {
     fourCustomBlend: typeof probe;
+    fourPremultipliedBlend: typeof premultipliedProbe;
   }
 }
 window.fourCustomBlend = probe;
+window.fourPremultipliedBlend = premultipliedProbe;
 document.body.dataset["customBlend"] = "ready";

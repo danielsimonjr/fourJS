@@ -226,6 +226,7 @@ import type {
 } from "@fourjs/render";
 import {
   Bone,
+  BundleGroup,
   DirectionalLight,
   SunLight,
   HemisphereLight,
@@ -350,6 +351,7 @@ export const MESH_NODE_TYPE = "render:mesh";
  * `Node` fallback would silently lose (A-15's failure mode).
  */
 export const BONE_NODE_TYPE = "scene:bone";
+const BUNDLE_GROUP_NODE_TYPE = "scene:bundle-group";
 
 /**
  * The document `type` a {@link Text} serializes as (§49, §56; R-28,
@@ -881,6 +883,30 @@ function readScissor(data: { readonly [key: string]: JsonValue }): {
   return { scissor: { x, y, width, height } };
 }
 
+/** Shared shadow controls keep the same validation on directional and punctual lights. */
+function commonShadowOptions(
+  data: ReturnType<typeof record>,
+): Record<string, number> {
+  const options: Record<string, number> = {};
+  for (const key of ["mapSize", "mapType", "blurSamples"]) {
+    const value = readFinite(data[key]);
+    if (value !== undefined && Number.isInteger(value) && value >= 1)
+      options[key] = value;
+  }
+  const radius = readFinite(data.radius);
+  if (radius !== undefined && radius >= 0) options.radius = radius;
+  const bias = readFinite(data.bias);
+  if (bias !== undefined) options.bias = bias;
+  const strength = readFinite(data.intensity);
+  if (strength !== undefined && strength >= 0 && strength <= 1)
+    options.intensity = strength;
+  const normalBias = readFinite(data.normalBias);
+  if (normalBias !== undefined && normalBias >= 0) {
+    options.normalBias = normalBias;
+  }
+  return options;
+}
+
 /**
  * A `DirectionalLight`'s §69 shadow settings, filtered to the values
  * `DirectionalLightShadow` will actually accept (R-18, 2026-08-09).
@@ -903,21 +929,7 @@ function readShadowOptions(
   readonly [key: string]: number | boolean;
 } {
   const data = record(value);
-  const options: Record<string, number> = {};
-
-  const mapSize = readFinite(data.mapSize);
-  if (mapSize !== undefined && Number.isInteger(mapSize) && mapSize >= 1) {
-    options.mapSize = mapSize;
-  }
-  const bias = readFinite(data.bias);
-  if (bias !== undefined) options.bias = bias;
-  const strength = readFinite(data.intensity);
-  if (strength !== undefined && strength >= 0 && strength <= 1)
-    options.intensity = strength;
-  const normalBias = readFinite(data.normalBias);
-  if (normalBias !== undefined && normalBias >= 0) {
-    options.normalBias = normalBias;
-  }
+  const options = commonShadowOptions(data);
   const extent = readFinite(data.extent);
   if (extent !== undefined && extent > 0) options.extent = extent;
 
@@ -997,6 +1009,9 @@ function directionalShadowJson(light: DirectionalLight): {
   ).shadow;
   const pick = (shadow: DirectionalLight["shadow"]) => ({
     mapSize: shadow.mapSize,
+    mapType: shadow.mapType,
+    radius: shadow.radius,
+    blurSamples: shadow.blurSamples,
     bias: shadow.bias,
     ...(shadow.intensity === 1 ? {} : { intensity: shadow.intensity }),
     normalBias: shadow.normalBias,
@@ -1019,6 +1034,9 @@ function punctualShadowJson(light: PointLight | SpotLight): {
   const reference = (referencePunctual ??= new PointLight()).shadow;
   const pick = (shadow: PointLight["shadow"]) => ({
     mapSize: shadow.mapSize,
+    mapType: shadow.mapType,
+    radius: shadow.radius,
+    blurSamples: shadow.blurSamples,
     bias: shadow.bias,
     ...(shadow.intensity === 1 ? {} : { intensity: shadow.intensity }),
     normalBias: shadow.normalBias,
@@ -1057,20 +1075,7 @@ function readNearFar(
  */
 function readPunctualShadowOptions(value: JsonValue | undefined) {
   const data = record(value);
-  const options: Record<string, number> = {};
-  const mapSize = readFinite(data.mapSize);
-  if (mapSize !== undefined && Number.isInteger(mapSize) && mapSize >= 1) {
-    options.mapSize = mapSize;
-  }
-  const bias = readFinite(data.bias);
-  if (bias !== undefined) options.bias = bias;
-  const strength = readFinite(data.intensity);
-  if (strength !== undefined && strength >= 0 && strength <= 1)
-    options.intensity = strength;
-  const normalBias = readFinite(data.normalBias);
-  if (normalBias !== undefined && normalBias >= 0) {
-    options.normalBias = normalBias;
-  }
+  const options = commonShadowOptions(data);
   readNearFar(data, options, (referencePunctual ??= new PointLight()).shadow);
   const up = readFiniteTriple(data.cameraUp);
   const cameraUp = up ? new Vector3(...up) : undefined;
@@ -1841,6 +1846,7 @@ export function registerRenderSerializers(
         const constructor = node.constructor;
         if (constructor === Renderable) return RENDERABLE_NODE_TYPE;
         if (constructor === Mesh) return MESH_NODE_TYPE;
+        if (constructor === BundleGroup) return BUNDLE_GROUP_NODE_TYPE;
         if (constructor === Bone) return BONE_NODE_TYPE;
         if (constructor === Sprite) return SPRITE_NODE_TYPE;
         if (constructor === PerspectiveCamera) {
@@ -1867,6 +1873,8 @@ export function registerRenderSerializers(
       },
       nodeDataOf: (node: Node): JsonValue | undefined => {
         const constructor = node.constructor;
+        if (constructor === BundleGroup)
+          return { static: (node as BundleGroup).static };
         if (constructor === Scene) {
           const scene = node as Scene,
             fog = getSceneFog(scene),
@@ -2338,6 +2346,15 @@ export function registerRenderSerializers(
             );
           }
           return mesh;
+        }
+        if (document.type === BUNDLE_GROUP_NODE_TYPE) {
+          if (typeof data.static !== "boolean")
+            throw new RangeError("Invalid BundleGroup static flag.");
+          const group = new BundleGroup(
+            document.id === undefined ? {} : { id: document.id },
+          );
+          group.static = data.static;
+          return group;
         }
         if (document.type === BONE_NODE_TYPE) {
           // A bone's state is its node state, which the instantiator applies

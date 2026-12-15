@@ -52,3 +52,24 @@ it("replaces filter chains, restores routing after failure and disconnects only 
   expect(edges.get(bus.output)?.size).toBe(0);
   expect(() => bus.setFilters([])).toThrow("disposed");
 });
+
+it("guards source lifetime, context and feedback across filter changes", () => {
+  const { node, edges } = graph(),
+    out = node(),
+    filter = node(),
+    source = node(),
+    bus = new AudioBus(out);
+  bus.setFilters([filter]);
+  for (const bad of [graph().node(), out, bus.output, bus.input, filter])
+    expect(() => bus.connectSource(bad)).toThrow(RangeError);
+  const release = bus.connectSource(source);
+  expect(bus.connectSource(source)).toBe(release);
+  expect(() => bus.setFilters([source])).toThrow(RangeError);
+  release();
+  bus.connectSource(source);
+  release();
+  expect(edges.get(source)?.has(bus.input)).toBe(true);
+  bus.dispose();
+  expect(edges.get(source)?.size).toBe(0);
+  expect(() => bus.connectSource(source)).toThrow("disposed");
+});

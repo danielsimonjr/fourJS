@@ -980,6 +980,39 @@ describe("WebglPickingService.update — the id pass", () => {
     ]);
   });
 
+  it("draws and reads only the rounded upper-right pixels on an odd target", async () => {
+    const { gl, state, service, camera } = createRig({ canFence: false });
+    state.surfaceWidth = 101;
+    state.surfaceHeight = 55;
+    const viewport = createView(camera, {
+      x: 0.5,
+      y: 0.5,
+      width: 0.5,
+      height: 0.5,
+    });
+    service.update(drawable(), viewport);
+    expect(gl.callsOf("viewport")[0].args).toEqual([51, 28, 50, 27]);
+    expect(gl.callsOf("scissor")[0].args).toEqual([51, 28, 50, 27]);
+    await service.pick({ viewport, ndcX: 1, ndcY: 1 });
+    expect(gl.callsOf("readPixels")[0].args.slice(0, 4)).toEqual([
+      100, 54, 1, 1,
+    ]);
+  });
+
+  it("drops the previous pass when preparation throws after rebuilding the id table", async () => {
+    const { service, view, camera } = createRig();
+    service.update(drawable(), view);
+    camera.updateViewMatrix = () => {
+      throw new Error("failed camera update");
+    };
+    expect(() => service.update(drawable(), view)).toThrow(
+      "failed camera update",
+    );
+    await expect(
+      service.pick({ viewport: view, ndcX: 0, ndcY: 0 }),
+    ).rejects.toThrow(/no id buffer/);
+  });
+
   it("resizes the id target when the drawing buffer resizes", () => {
     const { gl, service, state, view } = createRig();
     const root = createRoot();

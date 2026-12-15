@@ -1146,6 +1146,10 @@ describe("PhysicsWorld §33 checksum", () => {
     world.step(0.25);
 
     const body = adapter.body(1);
+    body.position.set(4294.967297, -4294.967297, 5e-7);
+    body.rotation.set(0.1, 0.2, 0.3, 0.4);
+    body.linearVelocity.set(1, 2, 3);
+    body.angularVelocity.set(-4, -5, -6);
     const expected = referenceChecksum([
       body.position.x,
       body.position.y,
@@ -1211,11 +1215,17 @@ describe("PhysicsWorld §33 checksum", () => {
     expect(afterRecreate).not.toBe(withBoth);
   });
 
-  it("rejects a non-finite body state (§33)", async () => {
+  it("restarts from the seed after a non-finite body state (§33)", async () => {
     const { adapter, world } = await readyWorld();
     world.addBody(dynamicNode());
-    adapter.body(1).position.set(Number.POSITIVE_INFINITY, 0, 0);
+    world.addBody(dynamicNode());
+    const before = world.checksum();
+    const position = adapter.body(2).position;
+    const x = position.x;
+    position.x = Infinity;
     expect(() => world.checksum()).toThrow(RangeError);
+    position.x = x;
+    expect(world.checksum()).toBe(before);
   });
 
   it("rejects a state outside the 53-bit-safe quantized range (§41)", async () => {

@@ -6,11 +6,18 @@ import { dirname, join, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import ts from "typescript";
-import { revisionTestProgram, testRevision } from "./three-test-sources.mjs";
+import { methodReasonErrors, reviewMethods } from "./three-method-review.mjs";
+import {
+  methodFixturesAt,
+  revisionTestProgram,
+  testRevision,
+} from "./three-test-sources.mjs";
 
 const { values } = parseArgs({
   options: {
     ref: { type: "string", default: "HEAD" },
+    "verify-review": { type: "boolean", default: false },
+    review: { type: "boolean", default: false },
     json: { type: "boolean", default: false },
   },
 });
@@ -313,11 +320,13 @@ for (const file of candidates) {
   walk(source, (node) => {
     if (ts.isNewExpression(node)) {
       const ctor = receiver(node.expression);
-      if (ctor?.kind === "class")
+      if (ctor?.kind === "class") {
         ctor.owner.record.constructions.push(location(node, ctor.owner));
-      return;
-    }
-    if (!ts.isCallExpression(node)) return;
+        return;
+      }
+      // Several function-valued members are constructors. In particular
+      // KeyframeTrack.TimeBufferType cannot be called without new.
+    } else if (!ts.isCallExpression(node)) return;
     const callee = unwrapped(node.expression),
       name = property(callee);
     if (name === undefined || name.startsWith("_")) return;
@@ -394,7 +403,20 @@ const inventory = {
   ownMethods,
   externalBaseSites,
 };
-if (values.json) console.log(JSON.stringify(inventory, null, 2));
+const evidence =
+  values.review || values["verify-review"] ? methodFixturesAt(revision) : null;
+const review = evidence && reviewMethods(inventory, candidates, evidence);
+if (values["verify-review"]) {
+  const errors = methodReasonErrors(review, evidence.remaining);
+  assert.ok(!errors.length, errors.join("\n"));
+}
+if (values.review) {
+  if (values.json) console.log(JSON.stringify(review, null, 2));
+  else {
+    console.log("r187 method call changes since", review.baseline);
+    console.table(review.families);
+  }
+} else if (values.json) console.log(JSON.stringify(inventory, null, 2));
 else {
   console.log("r187 class method call sites at", revision);
   console.log(

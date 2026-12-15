@@ -252,12 +252,13 @@ export function shaderFn(
   builder: ShaderGraphBuilder,
   body: (stack: ShaderTslStack) => ShaderOperand,
 ): ShaderExpression {
+  const previous = shaderGetCurrentStack();
   const stack = new ShaderTslStack(builder);
   shaderSetCurrentStack(stack);
   try {
     return builder.expression(body(stack));
   } finally {
-    shaderSetCurrentStack(null);
+    shaderSetCurrentStack(previous);
   }
 }
 
@@ -298,19 +299,34 @@ export function shaderStack(operand: ShaderOperand): ShaderExpression {
 /** Fluent if/else authoring (r187 `If().Else()`). */
 export class ShaderIfBuilder {
   readonly #condition: ShaderExpression;
-  readonly #then: () => void | ShaderOperand;
+  readonly #builder: ShaderGraphBuilder;
+  readonly #then: void | ShaderOperand;
+  readonly #alternatives: {
+    condition: ShaderExpression;
+    value: ShaderOperand;
+  }[] = [];
 
   constructor(
     stack: ShaderTslStack,
     condition: ShaderOperand,
     thenCallback: () => void | ShaderOperand,
   ) {
+    this.#builder = stack.builder;
     this.#condition = stack.builder.expression(condition);
-    this.#then = thenCallback;
+    this.#then = thenCallback();
   }
 
   recordThen(callback: () => void): void {
     callback();
+  }
+
+  /** Append a value alternative. Like the initial branch, it is authored once. */
+  elseIf(condition: ShaderOperand, callback: () => ShaderOperand): this {
+    this.#alternatives.push({
+      condition: this.#builder.expression(condition),
+      value: callback(),
+    });
+    return this;
   }
 
   /** Records the taken branch as a choose between prior callbacks. */
@@ -323,10 +339,14 @@ export class ShaderIfBuilder {
    * color is this expression, matching r187's assignment inside `If`/`Else`.
    */
   elseValue(callback: () => ShaderOperand): ShaderExpression {
-    const whenTrue = this.#then();
-    if (whenTrue === undefined)
+    if (this.#then === undefined)
       throw new TypeError("shaderIf elseValue requires a then-branch value.");
-    return this.#condition.compare("!=", 0).choose(whenTrue, callback());
+    let fallback = this.#builder.expression(callback());
+    for (let i = this.#alternatives.length - 1; i >= 0; i--) {
+      const { condition, value } = this.#alternatives[i];
+      fallback = condition.compare("!=", 0).choose(value, fallback);
+    }
+    return this.mergeChoose(this.#then, fallback);
   }
 
   /** Returns a merged expression for a simple if/else pair on one variable. */
@@ -386,11 +406,7 @@ export class ShaderTslStack {
     condition: ShaderOperand,
     callback: () => void | ShaderOperand,
   ): ShaderIfBuilder {
-    const branch = new ShaderIfBuilder(this, condition, callback);
-    branch.recordThen(() => {
-      callback();
-    });
-    return branch;
+    return new ShaderIfBuilder(this, condition, callback);
   }
 
   switchBranch(selector: ShaderOperand): ShaderTslSwitchBuilder {

@@ -69,6 +69,7 @@ export { ShaderOperatorRegistry } from "./shader-operators.js";
 export {
   createClassicLightingMaterial,
   shaderPhongShininess,
+  shaderBasicEnvironment,
   type ClassicLightingOptions,
   type ClassicLightingInputs,
   type SurfaceLightingModel,
@@ -91,6 +92,7 @@ export type {
 export { Material, resolveMaterialSide } from "./material.js";
 export type { NodeMaterialOptions } from "./node-material.js";
 export { NodeMaterial } from "./node-material.js";
+export { cloneNodeMaterial } from "./clone-node-material.js";
 export {
   NODE_MATERIAL_REFRESH_UNIFORMS,
   NodeMaterialObserver,
@@ -144,6 +146,7 @@ export type {
   ShaderDomain,
   ShaderGraph,
   ShaderGraphAnalysis,
+  ShaderInterpolation,
   ShaderNode,
   ShaderNodeId,
   ShaderLightArrayMember,
@@ -152,6 +155,7 @@ export type {
   ShaderReflection,
   ShaderStorageElementType,
   ShaderStorageReflection,
+  ShaderTextureOffset,
   ShaderTextureReflection,
   ShaderUnaryOp,
   ShaderIntegerType,
@@ -290,6 +294,7 @@ export type {
   ShaderTslAuthoringNode,
 } from "./shader-tsl-authoring.js";
 export {
+  type ShaderSwizzleSuffix,
   shaderArrayElementNode,
   shaderConvertNode,
   shaderFlipNode,
@@ -298,6 +303,7 @@ export {
   shaderSetNode,
   shaderSplitNode,
   shaderStorageElementNode,
+  shaderSwizzleMethod,
 } from "./shader-structural.js";
 export type {
   ShaderFunctionDefinition,
@@ -363,6 +369,9 @@ export {
 export type { ShaderInputContext } from "./shader-input-overrides.js";
 export {
   mergeShaderInputContexts,
+  shaderBuiltinAOContext,
+  shaderBuiltinGIContext,
+  shaderBuiltinShadowContext,
   overrideShaderInputs,
 } from "./shader-input-overrides.js";
 export { MaterialUniformGroup } from "./uniform-group.js";

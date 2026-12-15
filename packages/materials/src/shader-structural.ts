@@ -9,13 +9,14 @@ import {
   type ShaderGraphBuilder,
   type ShaderOperand,
 } from "./node-material-builder.js";
-import { shaderConvert } from "./shader-constructors.js";
+import { resolveConvertTarget, shaderConvert } from "./shader-constructors.js";
 import {
   isShaderStorageElementType,
   SHADER_VALUE_COMPONENTS,
   type ShaderStorageElementType,
   type ShaderValueType,
 } from "./shader-graph.js";
+import { formatShaderFloat } from "./shader-function.js";
 import { ShaderStructValue } from "./shader-struct.js";
 
 /** Lane letters r187 `vectorComponents` orders by type width. */
@@ -42,7 +43,38 @@ export function shaderConvertNode(
   source: ShaderOperand,
   convertTo: string,
 ): ShaderExpression {
-  return shaderConvert(builder, source, convertTo);
+  const value = builder.expression(source);
+  const actual = builder.typeOf(value);
+  const target = resolveConvertTarget(actual, convertTo);
+  if (target === actual) return value;
+  if (target === "mat2" && !actual.startsWith("mat")) {
+    const width = SHADER_VALUE_COMPONENTS[actual] === 1 ? 1 : 4;
+    return builder.mat2(formatShaderFloat(builder, value, actual, width));
+  }
+  if (
+    (actual === "mat4" && target === "mat3") ||
+    (actual === "mat3" && target === "mat2")
+  ) {
+    // Select each retained column with a basis vector, dropping the final row.
+    const size = actual === "mat4" ? 4 : 3;
+    const columns = Array.from({ length: size - 1 }, (_, column) => {
+      const basis = Array.from({ length: size }, (_, row) =>
+        Number(column === row),
+      );
+      return value
+        .multiply(builder.constant(basis))
+        .swizzle(size === 4 ? "xyz" : "xy");
+    });
+    return builder.matrixFromColumns(...columns);
+  }
+  if (!actual.startsWith("mat") && /^(?:float|vec[234])$/.test(target))
+    return formatShaderFloat(
+      builder,
+      value,
+      actual,
+      SHADER_VALUE_COMPONENTS[target],
+    );
+  return shaderConvert(builder, value, target);
 }
 
 /**
@@ -55,7 +87,19 @@ export function shaderSplitNode(
   components = "x",
 ): ShaderExpression {
   const node = builder.expression(source);
-  if (SHADER_VALUE_COMPONENTS[builder.typeOf(node)] === 1) return node;
+  const type = builder.typeOf(node);
+  const width = SHADER_VALUE_COMPONENTS[type];
+  if (width === 1) return node;
+  // r187 can read z and w from a narrower float vector, extending with 0 and 1.
+  if (type.startsWith("vec") && /^[xyzw]{1,4}$/.test(components)) {
+    const required = Math.max(
+      ...Array.from(components, (lane) => VECTOR_LANES.indexOf(lane) + 1),
+    );
+    if (required > width)
+      return formatShaderFloat(builder, node, type, required).swizzle(
+        components,
+      );
+  }
   return node.swizzle(components);
 }
 
@@ -185,6 +229,78 @@ export function shaderSetNode(
     default:
       return builder.vec4(...parts);
   }
+}
+
+type Swizzle<L extends string> =
+  L | `${L}${L}` | `${L}${L}${L}` | `${L}${L}${L}${L}`;
+/** Generated lane names in one of the three r187 swizzle alphabets. */
+export type ShaderSwizzleSuffix =
+  | Swizzle<"X" | "Y" | "Z" | "W">
+  | Swizzle<"R" | "G" | "B" | "A">
+  | Swizzle<"S" | "T" | "P" | "Q">;
+
+/**
+ * Apply a generated r187 `flip*` or `set*` method to a floating-point vector.
+ * For example, `shaderSwizzleMethod(b, color, "setA", opacity)` builds a
+ * new expression. No properties are installed on expression prototypes.
+ *
+ * r187 sorts normalized letters lexically (w precedes x), retaining repeats.
+ * Flip consumes matches in xyzw order. Set writes a contiguous run from the
+ * first sorted letter, even for names such as `setXZ` or `setXX`.
+ */
+export function shaderSwizzleMethod(
+  builder: ShaderGraphBuilder,
+  source: ShaderOperand,
+  method: `flip${ShaderSwizzleSuffix}`,
+): ShaderExpression;
+export function shaderSwizzleMethod(
+  builder: ShaderGraphBuilder,
+  source: ShaderOperand,
+  method: `set${ShaderSwizzleSuffix}`,
+  target: ShaderOperand,
+): ShaderExpression;
+export function shaderSwizzleMethod(
+  builder: ShaderGraphBuilder,
+  source: ShaderOperand,
+  method: string,
+  target?: ShaderOperand,
+): ShaderExpression {
+  const match =
+    typeof method === "string" &&
+    /^(flip|set)([XYZW]{1,4}|[RGBA]{1,4}|[STPQ]{1,4})$/.exec(method);
+  if (!match || (match[1] === "set") !== (target !== undefined))
+    throw new RangeError(
+      "Expected a generated flip method or a set method with one target.",
+    );
+  const node = builder.expression(source);
+  const type = builder.typeOf(node);
+  if (!type.startsWith("vec"))
+    throw new RangeError("Swizzle methods require a floating-point vector.");
+  const letters = Array.from(
+    match[2],
+    (lane) => VECTOR_LANES["XYZWRGBASTPQ".indexOf(lane) % 4],
+  )
+    .sort()
+    .join("");
+  if (target === undefined) return shaderFlipNode(builder, node, letters);
+
+  const replacement = builder.expression(target);
+  const actual = builder.typeOf(replacement);
+  scalarOrVector(actual, "Swizzle method target");
+  const start = VECTOR_LANES.indexOf(letters[0]);
+  // GLSL consumes only the prefix of the last constructor argument that
+  // fits the source. Trim it explicitly for the portable typed graph.
+  const lanes = VECTOR_LANES.slice(0, SHADER_VALUE_COMPONENTS[type]).slice(
+    start,
+    start + letters.length,
+  );
+  if (!lanes) return node;
+  return shaderSetNode(
+    builder,
+    node,
+    lanes,
+    formatShaderFloat(builder, replacement, actual, lanes.length),
+  );
 }
 
 /**

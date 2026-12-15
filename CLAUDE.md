@@ -6,11 +6,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 fourJS is a unified JS/TS framework combining 2D/2.5D/3D graphics, animation, motion, and
 rigid-body and soft-body physics, and particles in a shared scene model. The original
-implementation plan (§103–§113a) completed on 2026-08-02. The current workspace
-package map and verification commands are in [AGENTS.md](AGENTS.md#7-package-map-packages).
+implementation plan (§103–§113a) completed on 2026-08-02. See the
+[package map](docs/Architecture/OVERVIEW.md#package-map-25-packages) for entry
+points and tests, and [contributor commands](CONTRIBUTING.md#2-commands) for
+verification.
 
 Toolchain (§91, RFC 0006): strict TypeScript, ESM with `.js` import suffixes, Bun
-workspace, Vitest, Playwright, ESLint, Prettier, Vite, TypeDoc, Changesets. Common
+workspace, Vitest, Playwright, Oxlint, Prettier, Vite, TypeDoc, Changesets. Common
 commands: `bun run build`, `bun run test`, `bun run test:suites`,
 `bun run test:browser`, `bun run lint`, `bun run coverage`, `bun run docs` (always with `run`),
 `bun run graph` + `graph:check`/`graph:duplicates`, `bun run check-spec`, `bun run size`.

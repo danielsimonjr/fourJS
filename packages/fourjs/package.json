@@ -9,6 +9,10 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./compat/three": {
+      "types": "./dist/compat/three.d.ts",
+      "import": "./dist/compat/three.js"
+    },
     "./core": {
       "types": "./dist/core.d.ts",
       "import": "./dist/core.js"
@@ -128,6 +132,42 @@
     "./scene/audio": {
       "types": "./dist/scene-audio.d.ts",
       "import": "./dist/scene-audio.js"
+    },
+    "./compat/webgpu": {
+      "types": "./dist/compat/webgpu.d.ts",
+      "import": "./dist/compat/webgpu.js"
+    },
+    "./compat/tsl": {
+      "types": "./dist/compat/tsl.d.ts",
+      "import": "./dist/compat/tsl.js"
+    },
+    "./compat/aliases": {
+      "types": "./dist/compat/aliases.d.ts",
+      "import": "./dist/compat/aliases.js"
+    },
+    "./compat/addons/math/ImprovedNoise.js": {
+      "types": "./dist/compat/addons/math/ImprovedNoise.d.ts",
+      "import": "./dist/compat/addons/math/ImprovedNoise.js"
+    },
+    "./compat/addons/math/SimplexNoise.js": {
+      "types": "./dist/compat/addons/math/SimplexNoise.d.ts",
+      "import": "./dist/compat/addons/math/SimplexNoise.js"
+    },
+    "./compat/addons/loaders/STLLoader.js": {
+      "types": "./dist/compat/addons/loaders/STLLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/STLLoader.js"
+    },
+    "./compat/addons/loaders/PLYLoader.js": {
+      "types": "./dist/compat/addons/loaders/PLYLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/PLYLoader.js"
+    },
+    "./compat/addons/loaders/XYZLoader.js": {
+      "types": "./dist/compat/addons/loaders/XYZLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/XYZLoader.js"
+    },
+    "./compat/addons/controls/OrbitControls.js": {
+      "types": "./dist/compat/addons/controls/OrbitControls.d.ts",
+      "import": "./dist/compat/addons/controls/OrbitControls.js"
     }
   },
   "files": [

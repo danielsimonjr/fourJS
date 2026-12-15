@@ -89,3 +89,39 @@ it.each(["ascii", "binary_little_endian", "binary_big_endian"])(
     reference.dispose();
   },
 );
+
+it.each(["ascii", "binary_little_endian", "binary_big_endian"])(
+  "matches r187 PLY header offsets with CR, CRLF and LF (%s)",
+  (format) => {
+    const encoder = new TextEncoder();
+    for (const ending of ["\r", "\r\n", "\n"]) {
+      const header = encoder.encode(
+        [
+          "ply",
+          "format " + format + " 1.0",
+          "element vertex 1",
+          "property uchar x",
+          "property uchar y",
+          "property uchar z",
+          "end_header",
+          "",
+        ].join(ending),
+      );
+      // The first binary byte is LF, even after a CR-only header.
+      const body =
+        format === "ascii"
+          ? encoder.encode("10 13 42" + ending)
+          : Uint8Array.of(10, 13, 42);
+      const bytes = new Uint8Array(header.length + body.length);
+      bytes.set(header);
+      bytes.set(body, header.length);
+      const reference = new PLYLoader().parse(bytes.buffer);
+      const mesh = createPlyLoader().parse(bytes);
+      expect([...mesh.positions]).toEqual([10, 13, 42]);
+      expect([...mesh.positions]).toEqual([
+        ...reference.attributes.position.array,
+      ]);
+      reference.dispose();
+    }
+  },
+);

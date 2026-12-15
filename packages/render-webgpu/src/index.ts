@@ -501,6 +501,7 @@ export {
   ShaderAtomicFunctionNode,
   ShaderBarrierNode,
   ShaderComputeElement,
+  ShaderComputeStorageNode,
   ShaderWorkgroupInfoNode,
   shaderComputeLiteral,
 } from "./shader-compute-class.js";
@@ -517,5 +518,6 @@ export {
 export type {
   ShaderComputeBuiltinName,
   ShaderComputeBuiltinNodeType,
+  ShaderComputeFrame,
   ShaderComputeSize,
 } from "./shader-compute-dispatch.js";

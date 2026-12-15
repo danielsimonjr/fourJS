@@ -79,7 +79,16 @@
     <h1>fourJS</h1>
     <p class="lede">
       2D, 2.5D and 3D graphics, animation, motion and physics over one shared
-      scene graph. Not yet published to npm.
+      scene graph.
+    </p>
+    <p>
+      Try the <a href="./examples/first-2d-scene/">first 2D scene</a> or run
+      <code>npm install @danielsimonjr/fourjs</code>. The
+      <a
+        href="https://github.com/danielsimonjr/fourJS/blob/main/README.md#quick-start-93"
+        >quick start</a
+      >
+      covers imports for the published release and the workspace.
     </p>
 
     <h2>Demos</h2>
@@ -169,225 +178,23 @@
     </ul>
 
     <h2>Guides</h2>
-    <p>
-      Hosted here as HTML (rendered at deploy time from
-      <code>docs/guides/*.md</code>). The Markdown on GitHub remains the
-      editable source.
-    </p>
     <ul>
       <li>
-        <a href="./guides/">Guides index</a>
-        <span>
-          —
-          <a
-            href="https://github.com/danielsimonjr/four.js/tree/main/docs/guides"
-            >Markdown on GitHub</a
-          >.
-        </span>
-      </li>
-      <li>
-        <a href="./guides/scene-graph-and-transforms.html"
-          >The scene graph and transforms</a
+        <a href="./guides/">Browse all guides by task</a>
+        <span
+          >— scene setup, rendering, simulation, deployment and debugging.</span
         >
-        <span>
-          —
-          <a
-            href="https://github.com/danielsimonjr/four.js/blob/main/docs/guides/scene-graph-and-transforms.md"
-            >.md</a
-          >.
-        </span>
       </li>
       <li>
-        <a href="./guides/cameras-and-coordinate-conversion.html"
-          >Cameras and coordinate conversion</a
+        <a href="./guides/three-compatibility.html">Move from Three.js r187</a>
+        <span>— route supported imports and verify a scene.</span>
+      </li>
+      <li>
+        <a
+          href="https://github.com/danielsimonjr/fourJS/blob/main/docs/README.md"
+          >Developer documentation</a
         >
-        <span>
-          —
-          <a
-            href="https://github.com/danielsimonjr/four.js/blob/main/docs/guides/cameras-and-coordinate-conversion.md"
-            >.md</a
-          >.
-        </span>
-      </li>
-      <li>
-        <a href="./guides/fixed-step-simulation.html">Fixed-step simulation</a>
-        <span>
-          —
-          <a
-            href="https://github.com/danielsimonjr/four.js/blob/main/docs/guides/fixed-step-simulation.md"
-            >.md</a
-          >.
-        </span>
-      </li>
-      <li>
-        <a href="./guides/transform-authority.html">Transform authority</a>
-        <span>
-          —
-          <a
-            href="https://github.com/danielsimonjr/four.js/blob/main/docs/guides/transform-authority.md"
-            >.md</a
-          >.
-        </span>
-      </li>
-      <li>
-        <a href="./guides/materials-and-render-graph.html"
-          >Materials and the render graph</a
-        >
-        <span>
-          —
-          <a
-            href="https://github.com/danielsimonjr/four.js/blob/main/docs/guides/materials-and-render-graph.md"
-            >.md</a
-          >.
-        </span>
-      </li>
-      <li>
-        <a href="./guides/collision-filtering.html">Collision filtering</a>
-        <span>
-          —
-          <a
-            href="https://github.com/danielsimonjr/four.js/blob/main/docs/guides/collision-filtering.md"
-            >.md</a
-          >.
-        </span>
-      </li>
-      <li>
-        <a href="./guides/units-and-numerical-stability.html"
-          >Units and numerical stability</a
-        >
-        <span>
-          —
-          <a
-            href="https://github.com/danielsimonjr/four.js/blob/main/docs/guides/units-and-numerical-stability.md"
-            >.md</a
-          >.
-        </span>
-      </li>
-      <li>
-        <a href="./guides/workers-and-cross-origin-isolation.html"
-          >Workers and cross-origin isolation</a
-        >
-        <span>
-          —
-          <a
-            href="https://github.com/danielsimonjr/four.js/blob/main/docs/guides/workers-and-cross-origin-isolation.md"
-            >.md</a
-          >.
-        </span>
-      </li>
-      <li>
-        <a href="./guides/performance-optimization.html"
-          >Performance optimization</a
-        >
-        <span>
-          —
-          <a
-            href="https://github.com/danielsimonjr/four.js/blob/main/docs/guides/performance-optimization.md"
-            >.md</a
-          >.
-        </span>
-      </li>
-      <li>
-        <a href="./guides/custom-shaders.html">Custom shaders</a>
-        <span>
-          —
-          <a
-            href="https://github.com/danielsimonjr/four.js/blob/main/docs/guides/custom-shaders.md"
-            >.md</a
-          >.
-        </span>
-      </li>
-      <li>
-        <a href="./guides/custom-solver-adapters.html"
-          >Custom solver adapters</a
-        >
-        <span>
-          —
-          <a
-            href="https://github.com/danielsimonjr/four.js/blob/main/docs/guides/custom-solver-adapters.md"
-            >.md</a
-          >.
-        </span>
-      </li>
-      <li>
-        <a href="./guides/engineering-dashboard.html"
-          >The engineering dashboard</a
-        >
-        <span>
-          —
-          <a
-            href="https://github.com/danielsimonjr/four.js/blob/main/docs/guides/engineering-dashboard.md"
-            >.md</a
-          >.
-        </span>
-      </li>
-      <li>
-        <a href="./guides/digital-twin.html">The digital twin</a>
-        <span>
-          —
-          <a
-            href="https://github.com/danielsimonjr/four.js/blob/main/docs/guides/digital-twin.md"
-            >.md</a
-          >.
-        </span>
-      </li>
-      <li>
-        <a href="./guides/security-and-untrusted-content.html"
-          >Security and untrusted content</a
-        >
-        <span>
-          —
-          <a
-            href="https://github.com/danielsimonjr/four.js/blob/main/docs/guides/security-and-untrusted-content.md"
-            >.md</a
-          >.
-        </span>
-      </li>
-      <li>
-        <a href="./guides/raster-painting.html"
-          >Raster painting and dynamic textures</a
-        >
-        <span>
-          —
-          <a
-            href="https://github.com/danielsimonjr/four.js/blob/main/docs/guides/raster-painting.md"
-            >.md</a
-          >.
-        </span>
-      </li>
-      <li>
-        <a href="./guides/custom-renderer-backends.html"
-          >Custom renderer backends</a
-        >
-        <span>
-          —
-          <a
-            href="https://github.com/danielsimonjr/four.js/blob/main/docs/guides/custom-renderer-backends.md"
-            >.md</a
-          >.
-        </span>
-      </li>
-      <li>
-        <a href="./guides/geometry-3d-primitives.html"
-          >3D geometry generators</a
-        >
-        <span>
-          —
-          <a
-            href="https://github.com/danielsimonjr/four.js/blob/main/docs/guides/geometry-3d-primitives.md"
-            >.md</a
-          >.
-        </span>
-      </li>
-      <li>
-        <a href="./guides/development-warnings.html">Development warnings</a>
-        <span>
-          —
-          <a
-            href="https://github.com/danielsimonjr/four.js/blob/main/docs/guides/development-warnings.md"
-            >.md</a
-          >.
-        </span>
+        <span>— package sources, tests, architecture and requirements.</span>
       </li>
     </ul>
 
@@ -395,14 +202,14 @@
     <ul>
       <li>
         <a
-          href="https://github.com/danielsimonjr/four.js/blob/main/docs/SPECIFICATION.md"
+          href="https://github.com/danielsimonjr/fourJS/blob/main/docs/SPECIFICATION.md"
           >Specification</a
         >
         <span>— the working reference the implementation follows.</span>
       </li>
       <li>
         <a
-          href="https://github.com/danielsimonjr/four.js/blob/main/docs/COMPATIBILITY.md"
+          href="https://github.com/danielsimonjr/fourJS/blob/main/docs/COMPATIBILITY.md"
           >Compatibility tables</a
         >
         <span
@@ -410,7 +217,7 @@
         >
       </li>
       <li>
-        <a href="https://github.com/danielsimonjr/four.js">Repository</a>
+        <a href="https://github.com/danielsimonjr/fourJS">Repository</a>
       </li>
     </ul>
 
@@ -418,7 +225,7 @@
       Guides are hosted under <code>/guides/</code> as HTML; the Markdown on
       GitHub is the source. See
       <a
-        href="https://github.com/danielsimonjr/four.js/blob/main/website/README.md"
+        href="https://github.com/danielsimonjr/fourJS/blob/main/website/README.md"
         >website/README.md</a
       >.
     </footer>

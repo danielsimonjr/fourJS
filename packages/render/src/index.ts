@@ -80,6 +80,9 @@ export {
 } from "./shader-property-bindings.js";
 export {
   createShaderTransformReader,
+  serializeShaderObjectTransform,
+  deserializeShaderObjectTransform,
+  type ShaderObjectTransformJSON,
   type ShaderTransformMember,
 } from "./shader-transform.js";
 export { GaussianSplatMesh } from "./gaussian-mesh.js";
@@ -179,6 +182,7 @@ export {
   type StereoDisplayInputs,
 } from "./stereo-display.js";
 
+export { type PixelRect, resolveViewRect } from "./viewport-pixels.js";
 export type { ScissorRect } from "./scissor.js";
 export { intersectScissor, scissorsEqual } from "./scissor.js";
 
@@ -436,6 +440,8 @@ export {
   decodePickId,
   decodePickRegion,
   resolvePickRegion,
+  resolvePickViewport,
+  requirePickPass,
   encodePickId,
   supportsPicking,
 } from "./picking.js";
@@ -611,8 +617,13 @@ export {
   isNormalizedByteFormat,
 } from "./texture.js";
 export type { TextureFormat } from "./texture.js";
-export type { ViewRenderListOptions } from "./view-list.js";
+export type {
+  RenderItemSort,
+  RenderListViewport,
+  ViewRenderListOptions,
+} from "./view-list.js";
 export {
+  RenderListSorting,
   buildViewRenderList,
   buildUnculledViewRenderList,
   sortRenderListByDepth,
@@ -850,6 +861,7 @@ export {
   type ShaderRenderTextureOptions,
 } from "./shader-render-texture.js";
 export { MultiscaleBloomPass } from "./multiscale-bloom.js";
+export { markTextureUpdateRanges } from "./texture-component-ranges.js";
 export {
   copyTextureSource,
   cloneDataTexture,
@@ -897,6 +909,7 @@ export { ShadowView } from "./shadow-view.js";
 
 export {
   shaderIntegerLiteral,
+  shaderVaryingName,
   shaderPackingExpression,
 } from "./shader-packing.js";
 export {

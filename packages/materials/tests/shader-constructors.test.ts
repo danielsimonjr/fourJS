@@ -181,7 +181,7 @@ it("covers matrix constructors, convert, split, and element", () => {
   );
   expect(
     b.typeOf(shaderConvert(b, shaderVec3(b, 1, 2, 3), "ivec3|uvec3")),
-  ).toBe("ivec3");
+  ).toBe("uvec3");
   expect(b.typeOf(shaderConvert(b, shaderVec3(b, 1, 2, 3), "uvec3"))).toBe(
     "uvec3",
   );

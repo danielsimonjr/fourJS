@@ -28,7 +28,8 @@ function point(value: unknown): Point2D {
   const [x, y] = value as number[];
   return { x, y };
 }
-function sampleCurve(c: RecordData, divisions: number): Point2D[] {
+/** Samples an r187 shape section in parameter order, before seam removal and triangulation. */
+export function sampleCurve(c: RecordData, divisions: number): Point2D[] {
   let count = divisions,
     at: (u: number) => Point2D;
   if (c.type === "LineCurve") {
@@ -45,8 +46,10 @@ function sampleCurve(c: RecordData, divisions: number): Point2D[] {
       rot = scalar(c, "aRotation", 0);
     const raw = end - start,
       same = Math.abs(raw) < Number.EPSILON;
-    let sweep = ((raw % turn) + turn) % turn;
-    if (!same && sweep < Number.EPSILON) sweep = turn;
+    // Adding a full turn to a small positive angle can erase the sweep.
+    let sweep = raw % turn;
+    if (sweep < 0) sweep += turn;
+    if (sweep < Number.EPSILON) sweep = same ? 0 : turn;
     if (!same && c.aClockwise === true)
       sweep = sweep === turn ? -turn : sweep - turn;
     at = (t) => {

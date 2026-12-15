@@ -1,3 +1,4 @@
+import { StaticDrawBundles } from "./wgpu-static-bundle.js";
 import {
   createCountedComputeKernel,
   type CountedComputeKernel,
@@ -157,6 +158,8 @@ import {
   isSkinnedLitItem,
   isSkinnedUnlitItem,
   intersectScissor,
+  resolveViewRect,
+  type PixelRect,
   validateReadbackRegion,
   type EffectRenderPass,
   type InstancedRun,
@@ -644,34 +647,6 @@ function readCapabilities(device: GpuDevice): RendererCapabilities {
   } satisfies RendererCapabilities);
 }
 
-/** The resolved viewport rectangle, in §48's bottom-left pixel convention. */
-interface PixelRect {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-/**
- * Resolves a viewport's rectangle into drawing-buffer pixels — the same
- * arithmetic `webgl-renderer.ts` performs, kept identical on purpose so that
- * "the same viewport covers the same pixels on both backends" is true by
- * construction rather than by coincidence (§48).
- */
-function resolveRect(
-  view: Viewport,
-  bufferWidth: number,
-  bufferHeight: number,
-  out: PixelRect,
-): void {
-  const scaleX = view.normalized === true ? bufferWidth : 1;
-  const scaleY = view.normalized === true ? bufferHeight : 1;
-  out.x = Math.round(view.x * scaleX);
-  out.y = Math.round(view.y * scaleY);
-  out.width = Math.max(0, Math.round(view.width * scaleX));
-  out.height = Math.max(0, Math.round(view.height * scaleY));
-}
-
 /**
  * Intersects a per-item §67 scissor with the view rectangle and issues
  * `setScissorRect` in WebGPU's top-left space. Returns whether a restore
@@ -688,6 +663,11 @@ function applyWgpuItemScissor(
     return false;
   }
   const cut = intersectScissor(view, item);
+  // WebGPU validates the origin even when a disjoint scissor covers no pixels.
+  if (cut.width === 0 || cut.height === 0) {
+    pass.setScissorRect(0, 0, 0, 0);
+    return true;
+  }
   const top = Math.max(0, surfaceHeight - (cut.y + cut.height));
   pass.setScissorRect(cut.x, top, cut.width, cut.height);
   return true;
@@ -1129,6 +1109,7 @@ export class WebgpuRenderer implements Renderer {
 
   /** The format `#depthTexture` holds — §67's clip frames upgrade it. */
   #depthFormat = DEPTH_FORMAT;
+  #staticBundles: StaticDrawBundles | undefined;
 
   /**
    * The colour format of the surface the **current** `render` call draws
@@ -1956,8 +1937,12 @@ export class WebgpuRenderer implements Renderer {
     for (const view of views) {
       shaderViewIndex++;
       alphaToCoverage = false;
-      resolveRect(view, surfaceWidth, surfaceHeight, this.#rect);
-      const rect = this.#rect;
+      const rect = resolveViewRect(
+        view,
+        surfaceWidth,
+        surfaceHeight,
+        this.#rect,
+      );
       if (rect.width === 0 || rect.height === 0) {
         continue;
       }
@@ -1966,12 +1951,8 @@ export class WebgpuRenderer implements Renderer {
       // clause §61 writes for "a backend whose native scissor rectangle is
       // top-left based".
       const top = Math.max(0, surfaceHeight - (rect.y + rect.height));
-      const viewScissor: ScissorRect = {
-        x: rect.x,
-        y: rect.y,
-        width: rect.width,
-        height: rect.height,
-      };
+      // Draw hooks may retain this view after the scratch rect is reused.
+      const viewScissor = { ...rect };
       let itemScissorActive = false;
       // The clear primitive always writes far depth. Collapse its depth range
       // for an explicit §48 clear, then restore it before drawing scene items.
@@ -3194,6 +3175,41 @@ export class WebgpuRenderer implements Renderer {
           this.#writeMorphWeight(block, item.morphWeights, morph, false);
         }
 
+        // Eligible draws bind their entire pipeline state. Bundle execution
+        // resets these bindings, so subsequent draws also bind their own state.
+        if (
+          item.renderBundleKey &&
+          item.kind === "unlit" &&
+          !frameStencil &&
+          pass === nativePass &&
+          !vertexColors &&
+          !useMap &&
+          !morph &&
+          !record.indirect &&
+          item.drawCount === undefined &&
+          (this.#staticBundles ??= new StaticDrawBundles()).execute(
+            device,
+            pass,
+            item.renderBundleKey,
+            item.worldMatrix,
+            record,
+            pipeline,
+            bindGroup,
+            block * UNIFORM_STRIDE_BYTES,
+            this.#frameFormat,
+            depthFormat,
+          )
+        ) {
+          if (statistics)
+            countDraw(
+              statistics,
+              record.topology === "triangle-list",
+              record.count,
+            );
+          block++;
+          continue;
+        }
+
         pass.setPipeline(pipeline);
         pass.setBindGroup(
           0,
@@ -3709,7 +3725,10 @@ export class WebgpuRenderer implements Renderer {
     if (
       !Number.isSafeInteger(slice) ||
       slice < 0 ||
-      slice >= Math.max(1, texture.depth >> mipLevel)
+      slice >=
+        (texture.dimension === "array"
+          ? texture.depth
+          : Math.max(1, texture.depth >> mipLevel))
     )
       throw new RangeError("Storage texture slice is out of range.");
     const pixels = await readTexturePixels(
@@ -4556,6 +4575,7 @@ export class WebgpuRenderer implements Renderer {
     this.#particles = null;
     this.#pipelines = null;
     this.#pipelineMemo.reset();
+    this.#staticBundles = undefined;
     this.#uniformBuffer = null;
     this.#bindGroup = null;
     this.#bindGroupLayout = null;
@@ -5801,6 +5821,7 @@ export class WebgpuRenderer implements Renderer {
       }
       this.#deviceLost = true;
       this.#pipelineMemo.reset();
+      this.#staticBundles = undefined;
       this.#environmentGroups = new WeakMap();
       this.#shadowRefresh = new ShadowAtlasRefresh();
       this.#geometries?.forget();

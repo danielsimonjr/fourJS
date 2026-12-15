@@ -1,5 +1,7 @@
 import { writeThreeAnimationClip, type AnimationClip } from "@fourjs/animation";
-import { readNodeMaterialSource } from "./three-node-export.js";
+import { writeThreeBlending } from "./three-blending.js";
+import { writeThreePhysicalMaterial } from "./three-physical-material.js";
+import { readNodeMaterialSource, writeEmission } from "./three-node-export.js";
 import { ThreeToonNodeMaterial } from "./three-toon-node-material.js";
 import { ThreeShadowNodeMaterial } from "./three-shadow-node-material.js";
 import type { BufferAttribute, BufferGeometry } from "@fourjs/geometry";
@@ -12,6 +14,7 @@ import {
   PointMaterial,
   ShadowMaterial,
   SpriteMaterial,
+  STANDARD_TEXTURE_SLOTS,
   StandardMaterial,
   ToonMaterial,
   UnlitMaterial,
@@ -40,6 +43,7 @@ import {
 import { importedNodeAnimations } from "./three-object-data.js";
 import {
   Bone,
+  BundleGroup,
   Group,
   isLODGroup,
   MorphWeights,
@@ -90,6 +94,7 @@ function attributeRecord(attribute: BufferAttribute) {
     type: array.constructor.name,
     array: Array.from(array),
     normalized: !attribute.isFloat16BufferAttribute && attribute.normalized,
+    ...(attribute.webglUsage !== undefined && { usage: attribute.webglUsage }),
   };
 }
 
@@ -98,7 +103,8 @@ function geometryRecord(g: BufferGeometry): Fields {
   const put = (
     name: string,
     itemSize: number,
-    array?: Float32Array | Uint16Array,
+    array: Float32Array | Uint16Array | undefined,
+    usage?: number,
   ) => {
     if (array)
       attributes[name] = {
@@ -106,16 +112,17 @@ function geometryRecord(g: BufferGeometry): Fields {
         type: array.constructor.name,
         array: Array.from(array),
         normalized: false,
+        ...(usage !== undefined && { usage }),
       };
   };
-  put("position", 3, g.positions);
-  put("normal", 3, g.normals);
-  put("color", 4, g.colors);
-  put("uv", 2, g.uvs);
-  put("uv1", 2, g.uvs1);
-  put("tangent", 4, g.tangents);
-  put("skinIndex", 4, g.joints);
-  put("skinWeight", 4, g.weights);
+  put("position", 3, g.positions, g.webglUsage?.positions);
+  put("normal", 3, g.normals, g.webglUsage?.normals);
+  put("color", 4, g.colors, g.webglUsage?.colors);
+  put("uv", 2, g.uvs, g.webglUsage?.uvs);
+  put("uv1", 2, g.uvs1, g.webglUsage?.uvs);
+  put("tangent", 4, g.tangents, g.webglUsage?.tangents);
+  put("skinIndex", 4, g.joints, g.webglUsage?.joints);
+  put("skinWeight", 4, g.weights, g.webglUsage?.weights);
   for (const [name, attribute] of g.attributes?.entries() ?? []) {
     if (g.morphColors?.names.includes(name)) continue;
     const key = attribute.semantic ?? name;
@@ -255,20 +262,18 @@ function materialRecord(m: Material, mode: string, imported?: Fields): Fields {
     };
   } else if (m instanceof StandardMaterial && mode === "triangles") {
     if (
-      m.map ||
-      m.normalMap ||
-      m.metalRoughnessMap ||
+      STANDARD_TEXTURE_SLOTS.some((slot) => m[slot]) ||
+      m.roughnessMap ||
       (m instanceof ToonMaterial && m.gradientMap) ||
-      m.emissiveMap ||
-      m.occlusionMap ||
       m.lightMap
     )
       throw new TypeError(
         "Supply a material record and texture definitions for mapped materials.",
       );
     record = {
-      type:
-        m instanceof ThreeToonNodeMaterial
+      type: m.unlit
+        ? "MeshBasicMaterial"
+        : m instanceof ThreeToonNodeMaterial
           ? "MeshToonNodeMaterial"
           : m instanceof ToonMaterial
             ? "MeshToonMaterial"
@@ -276,16 +281,21 @@ function materialRecord(m: Material, mode: string, imported?: Fields): Fields {
       ...(m instanceof ThreeToonNodeMaterial && { inputNodes: {} }),
       color: color(m.baseColor),
       opacity: m.opacity * m.baseColor[3],
-      emissive: color(m.emissive),
-      ...(!(m instanceof ToonMaterial) && {
-        metalness: m.metalness,
-        roughness: m.roughness,
-      }),
+      ...(!m.unlit &&
+        !(m instanceof ToonMaterial) && {
+          ...writeThreePhysicalMaterial(m),
+          metalness: m.metalness,
+          roughness: m.roughness,
+        }),
       vertexColors: m.vertexColors,
       alphaTest: m.alphaCutoff ?? 0,
+      alphaHash: m.alphaHash,
+      flatShading: m.flatShading,
     };
+    if (!m.unlit) writeEmission(record, m.emissive);
   } else
     throw new TypeError("Supply a Three material record for this surface.");
+  writeThreeBlending(m, record);
   return {
     ...record,
     side: ["front", "back", "double"].indexOf(m.side),
@@ -450,6 +460,10 @@ export function writeThreeObject(
         distance: level.distance,
         hysteresis: level.hysteresis,
       }));
+    } else if (node instanceof BundleGroup) {
+      result.type = "BundleGroup";
+      result.static = node.static;
+      result.renderOrder = node.groupRenderOrder ?? 0;
     } else if (node instanceof Group && node.constructor === Group) {
       result.type = node.groupRenderOrder === undefined ? "Object3D" : "Group";
       if (node.groupRenderOrder) result.renderOrder = node.groupRenderOrder;

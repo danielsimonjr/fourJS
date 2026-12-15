@@ -25,6 +25,8 @@ export interface StorageTextureOptions {
   readonly height: number;
   /** Omit for a 2D image. Supplying a depth, including one, creates a 3D volume. */
   readonly depth?: number;
+  /** Fixed layer count for a 2D array. Mutually exclusive with volume depth. */
+  readonly layers?: number;
   /** Number of writable mip levels, including level zero. Defaults to one. */
   readonly mipLevelCount?: number;
   /** WGSL storage texel format. Defaults to normalized RGBA8. */
@@ -36,7 +38,7 @@ export interface StorageTextureOptions {
 /** GPU-resident image shared by compute bindings and material texture slots on its creating device. */
 export class WgpuStorageTexture extends ExternalTexture {
   readonly isStorageTexture = true;
-  readonly dimension: "2d" | "3d";
+  readonly dimension: "2d" | "3d" | "array";
   readonly depth: number;
   readonly format: StorageTextureFormat;
   #texture: GpuTexture | null;
@@ -51,14 +53,30 @@ export class WgpuStorageTexture extends ExternalTexture {
     private readonly readable: boolean,
     released: (texture: WgpuStorageTexture) => void,
   ) {
-    const { width, height, depth = 1, format = "rgba8unorm" } = options;
+    const { width, height, layers, format = "rgba8unorm" } = options;
+    const array = layers !== undefined;
+    if (array && options.depth !== undefined)
+      throw new RangeError(
+        "Specify storage texture layers or volume depth, not both.",
+      );
     const dimension = options.depth === undefined ? "2d" : "3d";
+    const viewDimension = array ? "2d-array" : dimension;
+    const depth = array ? layers : (options.depth ?? 1);
+    if (
+      array &&
+      (!Number.isSafeInteger(layers) ||
+        layers < 1 ||
+        layers > (device.limits?.maxTextureArrayLayers ?? 256))
+    )
+      throw new RangeError(
+        "Storage texture layers exceed the supported range.",
+      );
     const maximum =
       device.limits?.[
         dimension === "2d" ? "maxTextureDimension2D" : "maxTextureDimension3D"
       ] ?? (dimension === "2d" ? 8192 : 2048);
     if (
-      ![width, height, depth].every(
+      !(array ? [width, height] : [width, height, depth]).every(
         (n) => Number.isSafeInteger(n) && n > 0 && n <= maximum,
       )
     )
@@ -68,7 +86,8 @@ export class WgpuStorageTexture extends ExternalTexture {
     if (!["rgba8unorm", "rgba8uint", "rgba8sint", "r32uint"].includes(format))
       throw new RangeError(`Unsupported storage texture format: ${format}`);
     const levels = options.mipLevelCount ?? 1;
-    const maxLevels = 1 + Math.floor(Math.log2(Math.max(width, height, depth)));
+    const maxLevels =
+      1 + Math.floor(Math.log2(Math.max(width, height, array ? 1 : depth)));
     if (!Number.isInteger(levels) || levels < 1 || levels > maxLevels)
       throw new RangeError(
         `Storage texture mip count must be from 1 to ${maxLevels}.`,
@@ -78,7 +97,7 @@ export class WgpuStorageTexture extends ExternalTexture {
       byteLength +=
         Math.max(1, width >> level) *
         Math.max(1, height >> level) *
-        Math.max(1, depth >> level) *
+        (array ? depth : Math.max(1, depth >> level)) *
         4;
     const texture = device.createTexture({
       mipLevelCount: levels,
@@ -93,7 +112,7 @@ export class WgpuStorageTexture extends ExternalTexture {
     });
     let record;
     try {
-      const view = texture.createView({ dimension });
+      const view = texture.createView({ dimension: viewDimension });
       const sampleType = integerSampleType(format) ?? "float";
       const filter = sampleType === "float" ? "linear" : "nearest";
       const sampler = device.createSampler({
@@ -105,7 +124,7 @@ export class WgpuStorageTexture extends ExternalTexture {
       });
       const layout = createTextureBindGroupLayout(
         device,
-        dimension,
+        viewDimension,
         sampleType,
       );
       const bindGroup = device.createBindGroup({
@@ -121,7 +140,7 @@ export class WgpuStorageTexture extends ExternalTexture {
         sampler,
         bindGroup,
         version: 0,
-        dimension,
+        dimension: array ? "array" : dimension,
         depth,
         levels,
         byteLength,
@@ -131,7 +150,7 @@ export class WgpuStorageTexture extends ExternalTexture {
       throw error;
     }
     super(width, height, device, record);
-    this.dimension = dimension;
+    this.dimension = array ? "array" : dimension;
     this.depth = depth;
     this.format = format;
     this.#texture = texture;
@@ -181,7 +200,7 @@ export class WgpuStorageTexture extends ExternalTexture {
     let view = this.#views.get(level);
     if (!view) {
       view = texture.createView({
-        dimension: this.dimension,
+        dimension: this.dimension === "array" ? "2d-array" : this.dimension,
         baseMipLevel: level,
         mipLevelCount: 1,
       });

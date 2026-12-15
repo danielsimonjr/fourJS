@@ -2,9 +2,21 @@
 
 Use this list for active work. Keep the supporting tests and scope limits with each change. The [roadmap](ROADMAP.md) records shipped features.
 
+## Changesets v2 (#1742)
+
+- [x] ~~Correct the release input and verify both credential states.~~ [#1742](https://github.com/danielsimonjr/fourJS/issues/1742) records the workflow warning and regression check.
+
+## Developer navigation (#1732)
+
+- [x] ~~Connect public imports to implementation, guides and focused tests.~~ The [documentation hub](docs/README.md) covers the package map, API lookup, compatibility and examples. [#1732](https://github.com/danielsimonjr/fourJS/issues/1732) tracks the related runtime work.
+
 ## Benchmark audit (#1707)
 
 - [x] ~~Validate measurements and expand CPU, browser and comparison coverage.~~ [Issue #1707](https://github.com/danielsimonjr/fourJS/issues/1707) maps all 13 items to pull requests and evidence. Physical-device runs remain with the owner in #1414.
+
+## Shared runtime behavior (#1732)
+
+- [x] ~~Centralize viewport calculations, asset request and dependency handling, and replay checksum encoding.~~ [#1736](https://github.com/danielsimonjr/fourJS/issues/1736), [#1737](https://github.com/danielsimonjr/fourJS/issues/1737) and [#1738](https://github.com/danielsimonjr/fourJS/issues/1738) record the ownership boundaries and regression tests.
 
 ## Implementation audit (#1692)
 
@@ -16,12 +28,33 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Three.js functional parity
 
+- [x] Verify remaining method explanations and extend comparisons for shader compilation, storage buffers, texture offsets, animation scheduling and live render targets. See the [method review](docs/R187-METHOD-REVIEW.md).
+
+- [x] Review the original 4,508 class methods by identity, including observed pipeline calls and [remaining gaps](docs/R187-METHOD-REVIEW.md).
+- [x] Provide opt-in [r187 import aliases](docs/guides/three-compatibility.md), verify unchanged JavaScript and TypeScript clients, and compare live WebGL and WebGPU canvas output.
+- [ ] Extend the supported subset with the remaining concrete operations and imports. Keep source injection excluded under RFC 0012 and hardware checks deferred under [#1414](https://github.com/danielsimonjr/fourJS/issues/1414).
+
+- [x] Guard all 501 original method calls by identity and track the [original 4,508 methods](docs/R187-METHOD-EVIDENCE.md). Compare the 2,040 generated set and flip methods with r187.
+- [x] Extend direct method comparisons and test unchanged application imports on the opt-in compatibility entry points.
+
+- [x] Review the remaining 449 r187 bindings outside TSL. The [comparison index](docs/R187-PUBLIC-EXPORTS.md) accounts for all 513 names, separating package assertions from browser checks, exclusions and upstream differences. [Inventory tests](tools/check-parity-score.test.mjs) verify membership and category counts.
+
+- [x] Check host, loader, scene and geometry behavior outside TSL. See [host resources](docs/guides/three-core-resources.md), [shadow copies](packages/fourjs/tests/light-copy-r187.test.mjs), [audio](packages/fourjs/tests/audio-r187.test.mjs) and [asset paths](packages/assets/tests/asset-uri.test.mjs).
+
+- [x] Check [fractional animation frames](packages/animation/tests/three-clip-writing.test.mjs), [PLY header boundaries](packages/assets/tests/ply-r187.test.mjs) and [rotation](packages/math/tests/quaternion.test.ts) and [vector and matrix](packages/math/tests/clone-subclasses.test.ts) subclasses against r187. Record 16 more reviewed bindings in the [public export index](docs/R187-PUBLIC-EXPORTS.md).
+
+- [x] Compare [clamped geometry attributes](packages/geometry/tests/three-geometry-json.test.ts), [integer and float texture records](packages/fourjs/tests/three-texture-json-image.test.mjs) and [PLY color formats](packages/geometry/tests/ply-reference.test.mjs) with r187. Review 16 additional math, scene and camera comparisons in the [public export index](docs/R187-PUBLIC-EXPORTS.md).
+
+- [x] Compare [material inputs](packages/fourjs/tests/r187-surface-import.test.mjs), [storage images](packages/render-webgpu/tests/r187-storage-images.test.mjs) and [draw state](packages/fourjs/tests/three-state-constants.test.mjs) with r187. Record supported [constant conversions](docs/R187-CONSTANTS.md).
+
 The [Phase 2 index](https://github.com/danielsimonjr/fourJS/issues/1415) links 31 follow-ups. The parent closed when the issues and the [score guard](tools/check-parity-score.mjs) were in place. Each child records its comparison scope and supporting tests. Partial coverage in a family can include unsupported upstream behavior.
 
 - [x] Review [513 names outside TSL](https://github.com/danielsimonjr/fourJS/issues/1548) and [class methods by family](https://github.com/danielsimonjr/fourJS/issues/1549). A recognized call can be setup or cleanup. Credit a comparison only after reviewing the assertion.
 - [x] Work through the [eight partial core directories](docs/R187-PARITY-STATUS.md#core-source-directories) (#1550–1557) and [21 partial add-on directories](docs/R187-PARITY-STATUS.md#add-on-families) (#1558–1578). Record tested parameters, backend differences and unsupported cases in the corresponding ledger.
 
-Run `node tools/check-parity-score.mjs --verify` after a frozen install. The score covers 1,332 distinct public names across the three entry points. TSL has 815 credited names out of 819. The four raw-source helpers remain outside the supported subset described in proposed [RFC 0012](docs/rfcs/0012-shader-source-compatibility.md).
+- [x] Check [bundle replay](tests/browser/webgpu/webgpu-unlit.spec.ts), [nearest depth comparisons](packages/materials/tests/shader-depth-compare-r187.test.mjs) and [raster state](packages/render-webgl/tests/r187-raster-state.test.mjs).
+
+Run `node tools/check-parity-score.mjs --verify` after a frozen install. The score covers 1,332 distinct public names across the three entry points. TSL has 815 credited names out of 819. The four raw-source helpers remain outside the supported subset described in the accepted [RFC 0012](docs/rfcs/0012-shader-source-compatibility.md).
 
 ## Implementation follow-ups
 
@@ -44,8 +77,8 @@ Run `node tools/check-parity-score.mjs --verify` after a frozen install. The sco
 
 ## Verification scope
 
-- **RFC 0012** awaits [owner disposition](https://github.com/danielsimonjr/fourJS/issues/1638). The implementation already enforces the documented shader boundary.
-- **Owner hardware runs** remain with [#1414](https://github.com/danielsimonjr/fourJS/issues/1414). Record physical graphics, §86 timing, touch and raw-pointer permissions, direct worker presentation, headset features and driver residency in the [device table](docs/R187-PARITY-STATUS.md#physical-device-evidence).
+- **RFC 0012** was [accepted by the owner](https://github.com/danielsimonjr/fourJS/issues/1638) on 2026-12-15. The existing runtime restrictions remain in force.
+- **Physical verification** was [deferred by the owner](https://github.com/danielsimonjr/fourJS/issues/1414) until suitable hardware is available. Record physical graphics, §86 timing, touch and raw-pointer permissions, direct worker presentation, headset features and driver residency in the [device table](docs/R187-PARITY-STATUS.md#physical-device-evidence).
 - **Consumer checks** are ongoing. Pick a new surface for each cycle. The [editable stroke consumer](https://github.com/danielsimonjr/fourJS/pull/1579) checks the staged packages. The [previous coverage map](docs/archive/TODO-2026-12-14.md#now) records packages and scenarios already exercised.
 - **Memory guarantees** cover the bounded decoders and codecs. Process RSS, native heaps and host gzip internals are outside that guarantee. See the [security guide](docs/guides/security-and-untrusted-content.md) and [codec tests](packages/assets/tests/bounded-raw-codecs.test.ts).
 - **Compiler compatibility** stays isolated in [tools/docs](tools/docs/package.json) until TypeDoc supports the root compiler. Run `bun run docs` to exercise the isolated compiler.

@@ -55,7 +55,7 @@ export {
 export type { TrackballRigOptions } from "./trackball.js";
 export { DEFAULT_TRACKBALL_RADIUS, TrackballRig } from "./trackball.js";
 export { Gyroscope } from "./gyroscope.js";
-export { Group, getGroupRenderOrder } from "./group.js";
+export { Group, BundleGroup, getGroupRenderOrder } from "./group.js";
 export { LOD, isLODGroup, isLODVisible, type LODLevel } from "./lod.js";
 export type {
   NodeSpaceOptions,

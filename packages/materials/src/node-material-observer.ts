@@ -134,6 +134,7 @@ interface TextureTransformSnapshot {
   readonly center: readonly [number, number];
   readonly rotation: number;
   readonly matrix?: readonly number[];
+  readonly matrixAutoUpdate?: boolean;
 }
 
 function readVec2(
@@ -161,6 +162,9 @@ function snapshotTextureTransform(
     center: readVec2(texture["center"], [0, 0]),
     rotation: typeof texture["rotation"] === "number" ? texture["rotation"] : 0,
     ...(matrix?.elements && { matrix: matrix.elements.slice() }),
+    ...(typeof texture["matrixAutoUpdate"] === "boolean" && {
+      matrixAutoUpdate: texture["matrixAutoUpdate"],
+    }),
   };
 }
 
@@ -186,10 +190,15 @@ function sameTextureTransform(
   const samePair = (left: readonly number[], right: readonly number[]) =>
     left.length === right.length &&
     left.every((component, index) => component === right[index]);
-  if (!samePair(a.offset, b.offset)) return false;
-  if (!samePair(a.repeat, b.repeat)) return false;
-  if (!samePair(a.center, b.center)) return false;
-  if (a.rotation !== b.rotation) return false;
+  // The current mode selects which state drives the UVs. Structural
+  // texture records without a mode still track both representations.
+  if (b.matrixAutoUpdate !== false) {
+    if (!samePair(a.offset, b.offset)) return false;
+    if (!samePair(a.repeat, b.repeat)) return false;
+    if (!samePair(a.center, b.center)) return false;
+    if (a.rotation !== b.rotation) return false;
+    if (b.matrixAutoUpdate) return true;
+  }
   if (a.matrix === undefined && b.matrix === undefined) return true;
   if (a.matrix === undefined || b.matrix === undefined) return false;
   return samePair(a.matrix, b.matrix);
@@ -209,7 +218,15 @@ function snapshotValue(value: unknown): unknown {
   if (ArrayBuffer.isView(value) && "length" in value)
     return Array.from(value as unknown as ArrayLike<number>, Number);
   const record = value as Record<string, unknown>;
-  if (record["isTexture"] === true) {
+  // Native MaterialTexture objects use a string id and a content version.
+  if (
+    record["isTexture"] === true ||
+    (typeof record["id"] === "string" &&
+      typeof record["version"] === "number" &&
+      "width" in record &&
+      "height" in record &&
+      "data" in record)
+  ) {
     return {
       id: record["id"],
       version: record["version"],
@@ -218,6 +235,12 @@ function snapshotValue(value: unknown): unknown {
       transform: snapshotTextureTransform(record),
     } satisfies TextureObserverSnapshot;
   }
+  if (
+    typeof record["r"] === "number" &&
+    typeof record["g"] === "number" &&
+    typeof record["b"] === "number"
+  )
+    return [record["r"], record["g"], record["b"]];
   if (typeof record["x"] === "number")
     return [record["x"], record["y"] ?? 0, record["z"] ?? 0, record["w"] ?? 0];
   return value;
@@ -246,7 +269,7 @@ function sameSnapshot(a: unknown, b: unknown): boolean {
  *
  * ```ts
  * const observer = new NodeMaterialObserver();
- * observer.observe(material).refresh;  // true: first pass seeds the snapshot
+ * observer.observe(material).refresh;  // false: first pass seeds the snapshot
  * material.roughness = 0.6;
  * observer.observe(material).changed;  // ["roughness"]
  * ```
@@ -312,8 +335,11 @@ export class NodeMaterialObserver {
     const record = material as Record<string, unknown>;
     const changed: string[] = [];
     for (const name of this.#tracked) {
-      if (!(name in record)) continue;
-      const value = snapshotValue(record[name]);
+      // StandardMaterial exposes its albedo as baseColor. Report it under
+      // r187's "color" name to preserve the ordered refresh list.
+      const key = name === "color" && !("color" in record) ? "baseColor" : name;
+      if (!(key in record) && !previous.has(name)) continue;
+      const value = snapshotValue(record[key]);
       const prior = previous.get(name);
       if (seed) {
         previous.set(name, value);

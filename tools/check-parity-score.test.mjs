@@ -277,9 +277,10 @@ test("outside-TSL inventory lists each public binding once under its routes", as
     import("three/tsl"),
   ]);
   const doc = readFileSync(join(root, "docs/R187-PUBLIC-EXPORTS.md"), "utf8");
+  const byName = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
   const expected = Object.keys({ ...core, ...gpu })
     .filter((name) => !Object.hasOwn(tsl, name))
-    .sort();
+    .sort(byName);
   const names = [];
   for (const [, route, count, list] of doc.matchAll(
     /^\*\*(both|three|three\/webgpu) \((\d+)\)\*\* — (.+)\.$/gm,
@@ -293,7 +294,7 @@ test("outside-TSL inventory lists each public binding once under its routes", as
     }
     names.push(...entries);
   }
-  assert.deepEqual(names.sort(), expected);
+  assert.deepEqual(names.sort(byName), expected);
   const score = JSON.parse(
     readFileSync(join(root, "docs/parity-score.json"), "utf8"),
   );
@@ -303,5 +304,43 @@ test("outside-TSL inventory lists each public binding once under its routes", as
   assert.deepEqual(
     Object.fromEntries(rows.map(([, name, path]) => [name, path])),
     score.publicSurface.comparedOutsideTsl,
+  );
+  // Object.fromEntries hides duplicates, so compare the full multiset too.
+  const other = [
+    ...doc.matchAll(
+      /^\|\s*(Browser|Excluded|Divergence)\s*\|\s*`(\w+)`\s*\|\s*\[.+?\]\(\.\.\/(.+?)\)/gm,
+    ),
+  ];
+  const reviewed = rows.map(([, name]) => name);
+  const counts = {
+    Package: rows.length,
+    Browser: 0,
+    Excluded: 0,
+    Divergence: 0,
+  };
+  for (const [, category, name, path] of other) {
+    reviewed.push(name);
+    counts[category]++;
+    assert.match(path, /^(docs|packages|tests)\/[\w./-]+$/, name);
+    assert.ok(!path.split("/").includes(".."), name);
+    const source = readFileSync(join(root, path), "utf8");
+    if (category === "Browser") assert.match(path, /^tests\/browser\//, name);
+    if (category === "Divergence")
+      assert.match(
+        path,
+        /^packages\/[\w-]+\/tests\/.+\.test\.[cm]?[jt]s$/,
+        name,
+      );
+    if (category === "Browser" || category === "Divergence")
+      assert.ok(source.includes(name), `${path} must mention ${name}`);
+  }
+  assert.deepEqual(reviewed.sort(byName), expected);
+  const totals = [...doc.matchAll(/^\|\s*(\w+)\s*\|\s*(\d+)\s*\|$/gm)];
+  assert.equal(totals.length, Object.keys(counts).length);
+  assert.deepEqual(
+    Object.fromEntries(
+      totals.map(([, label, value]) => [label, Number(value)]),
+    ),
+    counts,
   );
 });

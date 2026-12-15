@@ -140,6 +140,7 @@ export {
   createImageLoader,
   jsonLoader,
   textLoader,
+  createTextLoader,
 } from "./loaders.js";
 
 export { createGzipLoader } from "./gzip.js";

@@ -38,6 +38,13 @@ export class BoxGuide extends Mesh<UnlitMaterial> {
     return this;
   }
 
+  /** Tracks the same target and color as another guide, keeping independent wireframe resources. */
+  copy(source: BoxGuide): this {
+    this.target = source.target;
+    this.material.setColor(...source.material.color);
+    return this.update();
+  }
+
   /** Releases the guide's owned wireframe geometry and material. */
   override dispose(): void {
     this.geometry.dispose();

@@ -788,7 +788,8 @@ export class WgpuComputeCache {
           layout: {
             ...base,
             storageTexture: {
-              viewDimension: texture.dimension,
+              viewDimension:
+                texture.dimension === "array" ? "2d-array" : texture.dimension,
               format: texture.format,
               access,
             },

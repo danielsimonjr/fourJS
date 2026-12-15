@@ -165,6 +165,7 @@ export class CubeRenderTarget {
   readonly #views: Viewport[] = [];
   readonly #texture: Texture;
   #disposed = false;
+  #clearVersion = 0;
 
   constructor(size = 1, options: CubeRenderTargetOptions = {}) {
     if (!Number.isSafeInteger(size) || size <= 0)
@@ -222,9 +223,45 @@ export class CubeRenderTarget {
     return this.size;
   }
 
-  /** The cube texture the most recent {@link CubeRenderTarget.capture} published. */
+  /** The stable cube texture published by capture and clear operations. */
   get texture(): Texture {
     return this.#texture;
+  }
+
+  /**
+   * Replaces all six published faces with a uniform linear RGBA colour.
+   * RGBA8 channels clamp to [0, 1]. Half-float faces preserve finite HDR
+   * values within the representable range. Depth and stencil belong to the
+   * private capture atlas and are never part of the published cube.
+   * A pending capture still returns its pixels without replacing this clear.
+   */
+  clearColor(color: readonly [number, number, number, number]): void {
+    if (this.#disposed || this.#texture.disposed)
+      throw new Error("Cannot clear a disposed cube render target.");
+    const half = this.#format === "rgba16float";
+    if (
+      color.length !== 4 ||
+      !Array.from(color).every(
+        (value) =>
+          Number.isFinite(value) && (!half || Math.abs(value) <= 65504),
+      )
+    )
+      throw new RangeError(
+        "A cube clear requires four finite, representable color channels.",
+      );
+    const texel = half
+      ? Uint16Array.from(color, encodeFloat16)
+      : Uint8Array.from(color, (value) =>
+          Math.round(Math.max(0, Math.min(1, value)) * 255),
+        );
+    const count = 6 * this.size * this.size * 4;
+    const faces = half ? new Uint16Array(count) : new Uint8Array(count);
+    for (let i = 0; i < count; i += 4) faces.set(texel, i);
+    this.#texture.source = {
+      ...this.#texture.source,
+      data: new Uint8Array(faces.buffer),
+    };
+    this.#clearVersion++;
   }
 
   /** Face cameras in cube-face order, for diagnostics and capture overrides. */
@@ -270,6 +307,7 @@ export class CubeRenderTarget {
       camera.updateProjectionMatrix(depthRange);
       camera.updateViewMatrix();
     }
+    const clearVersion = this.#clearVersion;
     renderer.render(scene, this.#views, undefined, this.#target);
     const buffer = await renderer.readPixels(this.#target);
     const pixels =
@@ -278,7 +316,12 @@ export class CubeRenderTarget {
         : new Float32Array(buffer);
     if (pixels.length !== 3 * this.size * 2 * this.size * 4)
       throw new RangeError("Incomplete cube render target readback.");
-    this.#publish(pixels);
+    if (
+      !this.#disposed &&
+      !this.#texture.disposed &&
+      clearVersion === this.#clearVersion
+    )
+      this.#publish(pixels);
     return pixels;
   }
 
