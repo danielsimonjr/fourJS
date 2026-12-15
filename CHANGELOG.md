@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-15 — Release workflow
+
+- Corrected the Changesets v2 publish script input. The workflow maintains the version PR when npm credentials are absent.
+
 ### 2026-12-15 — Package navigation and imports
 
 - Added a [task index](docs/README.md), a complete guide catalog and links to each package's source and tests. Fixed links and section anchors on the published guide pages.
