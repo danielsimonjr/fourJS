@@ -144,6 +144,8 @@ const VECTOR_BUILTIN_NAMES: readonly ShaderComputeBuiltinName[] = [
  * module that fails to compile rather than a silent zero.
  */
 export class ShaderComputeBuiltinNode {
+  /** Preserve the r187 node sharing flag across document round trips. */
+  global = false;
   /** The builtin's r187 name, e.g. `localId` — also the WGSL parameter name. */
   builtinName: ShaderComputeBuiltinName;
   /** The r187 node-type spelling (`'uvec3'`, or `'uint'` for scalar indices and subgroup size). */
@@ -154,21 +156,57 @@ export class ShaderComputeBuiltinNode {
     this.nodeType = BUILTIN_SPELLINGS[this.builtinName].nodeType;
   }
 
+  private static checkedName(builtinName: string): ShaderComputeBuiltinName {
+    if (
+      typeof builtinName !== "string" ||
+      !Object.hasOwn(BUILTIN_SPELLINGS, builtinName)
+    )
+      throw new RangeError(
+        `Unknown compute builtin ${JSON.stringify(builtinName)}; supported identifiers are ${Object.keys(BUILTIN_SPELLINGS).join(", ")}.`,
+      );
+    return builtinName as ShaderComputeBuiltinName;
+  }
+
   /** Validates one (name, type) pair and returns the accepted builtin name. */
   private static validate(
     builtinName: string,
     nodeType: string,
   ): ShaderComputeBuiltinName {
-    const spelling = BUILTIN_SPELLINGS[builtinName as ShaderComputeBuiltinName];
-    if (spelling === undefined)
-      throw new RangeError(
-        `Unknown compute builtin ${JSON.stringify(builtinName)}; supported identifiers are ${Object.keys(BUILTIN_SPELLINGS).join(", ")}.`,
-      );
+    const name = ShaderComputeBuiltinNode.checkedName(builtinName);
+    const spelling = BUILTIN_SPELLINGS[name];
     if (nodeType !== spelling.nodeType)
       throw new RangeError(
         `The ${builtinName} builtin is declared ${spelling.nodeType} in r187, not ${JSON.stringify(nodeType)}.`,
       );
-    return builtinName as ShaderComputeBuiltinName;
+    return name;
+  }
+
+  /** Look up the exact identifier in the active builder stage's registered keys.
+   * A WGSL attribute such as local_invocation_id is distinct from its localId parameter.
+   */
+  hasBuiltin(registered: ReadonlySet<string>): boolean {
+    return registered.has(this.builtinName);
+  }
+
+  /** Write r187's node-specific fields. The surrounding graph owns UUIDs. */
+  serialize(): { global: boolean; _builtinName: ShaderComputeBuiltinName } {
+    return { global: this.global, _builtinName: this.builtinName };
+  }
+
+  /** Restore a builtin from r187 node fields. Its type is implied by the identifier. */
+  static deserialize(data: {
+    global: boolean;
+    _builtinName: string;
+  }): ShaderComputeBuiltinNode {
+    if (typeof data?.global !== "boolean")
+      throw new TypeError("Expected a boolean compute builtin sharing flag.");
+    const name = ShaderComputeBuiltinNode.checkedName(data._builtinName);
+    const node = new ShaderComputeBuiltinNode(
+      name,
+      BUILTIN_SPELLINGS[name].nodeType,
+    );
+    node.global = data.global;
+    return node;
   }
 
   /** Whether the builtin needs the `subgroups` language feature and device feature. */
@@ -442,6 +480,34 @@ const SUBGROUP_METHODS = Object.freeze([
   "quadBroadcast",
 ]);
 
+type SubgroupInputs = { aNode?: string; bNode?: string };
+type SubgroupRecord = { method: string; inputNodes?: SubgroupInputs };
+
+// Serialized operands are graph IDs. Only the caller's trusted bindings can
+// supply WGSL expressions, even when the input document contains arbitrary text.
+function subgroupInputs(method: string, inputs: SubgroupInputs): void {
+  const binary =
+    method === "subgroupBroadcast" ||
+    method === "quadBroadcast" ||
+    method.startsWith("subgroupShuffle");
+  if (
+    typeof inputs !== "object" ||
+    inputs === null ||
+    Array.isArray(inputs) ||
+    (inputs.aNode !== undefined) !== (method !== "subgroupElect") ||
+    Object.keys(inputs).length !==
+      (binary ? 2 : method === "subgroupElect" ? 0 : 1) ||
+    (inputs.bNode !== undefined) !== binary ||
+    Object.entries(inputs).some(
+      ([key, id]) =>
+        (key !== "aNode" && key !== "bNode") ||
+        typeof id !== "string" ||
+        !id.length,
+    )
+  )
+    throw new RangeError("Invalid subgroup operand references.");
+}
+
 /**
  * One subgroup (wave) intrinsic call — r187 `SubgroupFunctionNode`.
  *
@@ -530,6 +596,48 @@ export class ShaderSubgroupFunctionNode {
     this.method = method;
     this.aNode = aNode;
     this.bNode = bNode;
+  }
+
+  /** Write r187 fields using the containing graph's UUID for each operand slot.
+   * No WGSL expression text is embedded in the record.
+   */
+  serialize(inputNodes: SubgroupInputs = {}): SubgroupRecord {
+    subgroupInputs(this.method, inputNodes);
+    if (
+      (this.aNode !== null) !== (inputNodes.aNode !== undefined) ||
+      (this.bNode !== null) !== (inputNodes.bNode !== undefined)
+    )
+      throw new RangeError(
+        "Expected references matching the supplied subgroup operands.",
+      );
+    return this.aNode === null
+      ? { method: this.method }
+      : { method: this.method, inputNodes: { ...inputNodes } };
+  }
+
+  /** Resolve an r187 call's UUIDs against trusted, already-lowered operand expressions. */
+  static deserialize(
+    data: SubgroupRecord,
+    operands: ReadonlyMap<string, string>,
+  ): ShaderSubgroupFunctionNode {
+    if (
+      typeof data?.method !== "string" ||
+      !SUBGROUP_METHODS.includes(data.method)
+    )
+      throw new RangeError("Unknown subgroup method.");
+    const { inputNodes: inputs = {} } = data;
+    subgroupInputs(data.method, inputs);
+    const resolve = (id?: string) => {
+      if (id === undefined) return null;
+      const expression = operands.get(id);
+      if (!expression) throw new RangeError("Unresolved subgroup operand.");
+      return expression;
+    };
+    return new ShaderSubgroupFunctionNode(
+      data.method,
+      resolve(inputs.aNode),
+      resolve(inputs.bNode),
+    );
   }
 
   /** The `enable subgroups;` directive the call's module must carry. */
