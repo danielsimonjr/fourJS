@@ -6741,3 +6741,7 @@ Compare matching workloads and runtime identities across built revisions. Preser
 
 - The owner accepted [RFC 0012](docs/rfcs/0012-shader-source-compatibility.md) under [#1638](https://github.com/danielsimonjr/fourJS/issues/1638). This supersedes the proposed status recorded above. The decision preserves §§60 and 96 and the existing shader checks. The four raw-source names remain in the 819-name inventory without credit.
 - The owner deferred all six [physical device checks](docs/R187-PARITY-STATUS.md#physical-device-evidence) under [#1414](https://github.com/danielsimonjr/fourJS/issues/1414) until suitable devices are available. Software development can proceed. Require dated hardware evidence before claiming validation.
+
+## 2026-12-15 — Three.js class method investigation
+
+The method review starts at 7ea7f88. Keep direct call sites, dynamically tested operations and unchanged application imports separate. Counting a call never establishes equivalence for all inputs. The original 501 calls are pinned by identity to prevent one new site hiding a different lost site.

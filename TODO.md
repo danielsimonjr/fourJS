@@ -16,6 +16,9 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Three.js functional parity
 
+- [x] Guard all 501 original method calls by identity and track the [remaining 4,508 methods](docs/R187-METHOD-EVIDENCE.md). Compare the 2,040 generated set and flip methods with r187.
+- [ ] Extend direct method comparisons and test unchanged application imports on the opt-in compatibility entry points.
+
 - [x] Review the remaining 449 r187 bindings outside TSL. The [comparison index](docs/R187-PUBLIC-EXPORTS.md) accounts for all 513 names, separating package assertions from browser checks, exclusions and upstream differences. [Inventory tests](tools/check-parity-score.test.mjs) verify membership and category counts.
 
 - [x] Check host, loader, scene and geometry behavior outside TSL. See [host resources](docs/guides/three-core-resources.md), [shadow copies](packages/fourjs/tests/light-copy-r187.test.mjs), [audio](packages/fourjs/tests/audio-r187.test.mjs) and [asset paths](packages/assets/tests/asset-uri.test.mjs).

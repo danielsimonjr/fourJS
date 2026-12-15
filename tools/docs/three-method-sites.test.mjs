@@ -1,3 +1,4 @@
+import { methodIdentityErrors, reviewMethods } from "./three-method-review.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -99,4 +100,61 @@ test("attributes direct r187 calls to the public declaring class and ignores unc
     "three/webgpu:WebGPURenderer",
   );
   assert.equal(result.classes["three:Vector3"].constructions.length, 3);
+});
+
+test("a newly recognized call cannot replace one of the original 501", () => {
+  const oldKey = "three:Vector3#normalize";
+  const newKey = "three:Vector3#setScalar";
+  const site = { file: "fixture.mjs", line: 7 };
+  const ownMethods = {
+    [oldKey]: { sites: [] },
+    [newKey]: { sites: [site] },
+  };
+  const errors = methodIdentityErrors(ownMethods);
+  assert.ok(errors.includes("The set of r187 method identities changed"));
+  assert.ok(errors.includes("Missing original method call: " + oldKey));
+  const blankKey = "three:Vector3#getComponent";
+  ownMethods[blankKey] = { sites: [] };
+  const result = reviewMethods({
+    classes: {
+      vector: {
+        sourceFile: "math/Vector3.js",
+        ownMethods: [oldKey, newKey, blankKey],
+      },
+    },
+    ownMethods,
+  });
+  assert.deepEqual(
+    result.rows.map(({ key, state }) => [key, state]),
+    [
+      [newKey, "direct"],
+      [blankKey, "remaining"],
+    ],
+  );
+  assert.deepEqual(result.rows[0].sites, [site]);
+});
+
+test("only count enumerated swizzles on revisions containing the fixture", () => {
+  const keys = ["setXY", "flipQ", "flipR", "setXG", "setName"].map(
+    (name) => "three/webgpu:Node#" + name,
+  );
+  const inventory = {
+    classes: { node: { sourceFile: "nodes/core/Node.js", ownMethods: keys } },
+    ownMethods: Object.fromEntries(
+      keys.map((key, i) => [
+        key,
+        { sites: i === 1 ? [{ file: "other.mjs" }] : [] },
+      ]),
+    ),
+  };
+  assert.equal(reviewMethods(inventory).families.nodes.dynamic, 0);
+  const result = reviewMethods(inventory, [
+    "packages/materials/tests/r187-swizzle-methods.test.mjs",
+  ]);
+  assert.deepEqual(result.families.nodes, {
+    initial: 5,
+    direct: 1,
+    dynamic: 2,
+    remaining: 2,
+  });
 });

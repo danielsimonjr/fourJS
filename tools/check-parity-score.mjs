@@ -12,6 +12,7 @@ import {
   validateParityScoreDocument,
 } from "./docs/parity-score-ledger.mjs";
 
+import { methodIdentityErrors } from "./docs/three-method-review.mjs";
 import { methodCoverageErrors } from "./docs/public-surface.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -181,7 +182,7 @@ function main() {
   });
   errors.push(...result.errors);
   if (values.verify) {
-    const { families } = JSON.parse(
+    const { families, ownMethods } = JSON.parse(
       execFileSync(
         process.execPath,
         ["tools/docs/three-method-sites.mjs", "--json"],
@@ -192,6 +193,7 @@ function main() {
       readFileSync(join(root, "tools/docs/r187-method-floors.json"), "utf8"),
     );
     errors.push(...methodCoverageErrors(families, floors));
+    errors.push(...methodIdentityErrors(ownMethods));
     const rows = Object.values(families);
     console.log(
       "Recognized method calls on",

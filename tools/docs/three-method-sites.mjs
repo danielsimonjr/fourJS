@@ -6,11 +6,13 @@ import { dirname, join, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import ts from "typescript";
+import { reviewMethods } from "./three-method-review.mjs";
 import { revisionTestProgram, testRevision } from "./three-test-sources.mjs";
 
 const { values } = parseArgs({
   options: {
     ref: { type: "string", default: "HEAD" },
+    review: { type: "boolean", default: false },
     json: { type: "boolean", default: false },
   },
 });
@@ -394,7 +396,14 @@ const inventory = {
   ownMethods,
   externalBaseSites,
 };
-if (values.json) console.log(JSON.stringify(inventory, null, 2));
+if (values.review) {
+  const review = reviewMethods(inventory, candidates);
+  if (values.json) console.log(JSON.stringify(review, null, 2));
+  else {
+    console.log("r187 method call changes since", review.baseline);
+    console.table(review.families);
+  }
+} else if (values.json) console.log(JSON.stringify(inventory, null, 2));
 else {
   console.log("r187 class method call sites at", revision);
   console.log(

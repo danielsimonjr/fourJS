@@ -16,6 +16,7 @@ import {
   type ShaderStorageElementType,
   type ShaderValueType,
 } from "./shader-graph.js";
+import { formatShaderFloat } from "./shader-function.js";
 import { ShaderStructValue } from "./shader-struct.js";
 
 /** Lane letters r187 `vectorComponents` orders by type width. */
@@ -185,6 +186,77 @@ export function shaderSetNode(
     default:
       return builder.vec4(...parts);
   }
+}
+
+type Swizzle<L extends string> =
+  L | `${L}${L}` | `${L}${L}${L}` | `${L}${L}${L}${L}`;
+type SwizzleSuffix =
+  | Swizzle<"X" | "Y" | "Z" | "W">
+  | Swizzle<"R" | "G" | "B" | "A">
+  | Swizzle<"S" | "T" | "P" | "Q">;
+
+/**
+ * Apply a generated r187 `flip*` or `set*` method to a floating-point vector.
+ * For example, `shaderSwizzleMethod(b, color, "setA", opacity)` builds a
+ * new expression. No properties are installed on expression prototypes.
+ *
+ * r187 sorts normalized letters lexically (w precedes x), retaining repeats.
+ * Flip consumes matches in xyzw order. Set writes a contiguous run from the
+ * first sorted letter, even for names such as `setXZ` or `setXX`.
+ */
+export function shaderSwizzleMethod(
+  builder: ShaderGraphBuilder,
+  source: ShaderOperand,
+  method: `flip${SwizzleSuffix}`,
+): ShaderExpression;
+export function shaderSwizzleMethod(
+  builder: ShaderGraphBuilder,
+  source: ShaderOperand,
+  method: `set${SwizzleSuffix}`,
+  target: ShaderOperand,
+): ShaderExpression;
+export function shaderSwizzleMethod(
+  builder: ShaderGraphBuilder,
+  source: ShaderOperand,
+  method: string,
+  target?: ShaderOperand,
+): ShaderExpression {
+  const match =
+    typeof method === "string" &&
+    /^(flip|set)([XYZW]{1,4}|[RGBA]{1,4}|[STPQ]{1,4})$/.exec(method);
+  if (!match || (match[1] === "set") !== (target !== undefined))
+    throw new RangeError(
+      "Expected a generated flip method or a set method with one target.",
+    );
+  const node = builder.expression(source);
+  const type = builder.typeOf(node);
+  if (!type.startsWith("vec"))
+    throw new RangeError("Swizzle methods require a floating-point vector.");
+  const letters = Array.from(
+    match[2],
+    (lane) => VECTOR_LANES["XYZWRGBASTPQ".indexOf(lane) % 4],
+  )
+    .sort()
+    .join("");
+  if (target === undefined) return shaderFlipNode(builder, node, letters);
+
+  const replacement = builder.expression(target);
+  const actual = builder.typeOf(replacement);
+  scalarOrVector(actual, "Swizzle method target");
+  const start = VECTOR_LANES.indexOf(letters[0]);
+  // GLSL consumes only the prefix of the last constructor argument that
+  // fits the source. Trim it explicitly for the portable typed graph.
+  const lanes = VECTOR_LANES.slice(0, SHADER_VALUE_COMPONENTS[type]).slice(
+    start,
+    start + letters.length,
+  );
+  if (!lanes) return node;
+  return shaderSetNode(
+    builder,
+    node,
+    lanes,
+    formatShaderFloat(builder, replacement, actual, lanes.length),
+  );
 }
 
 /**

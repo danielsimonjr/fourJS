@@ -8,6 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-15 — Three.js method comparisons
+
+- Apply all 2,040 r187 set and flip spellings to typed vector expressions with `shaderSwizzleMethod`.
+- Track class method calls relative to the 501-method baseline, with dynamic fixtures listed separately.
+
 ### 2026-12-15 — Remaining r187 public exports
 
 - Review all 449 remaining names outside TSL. Check that each of the 513 names has one documented result, with browser tests, exclusions and differing behavior listed separately.

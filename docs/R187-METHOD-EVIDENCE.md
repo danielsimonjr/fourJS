@@ -1,5 +1,9 @@
 # Finding class method comparisons for Three.js r187
 
+See the [current method review](R187-METHOD-REVIEW.md) for changes since the 501-method baseline and separate counts for dynamically invoked operations.
+
+## Earlier scan
+
 At [fourJS revision 2650d08a9](https://github.com/danielsimonjr/fourJS/commit/2650d08a9a4ca24f72a21cecf8107413b678b04d), tests contained **4,075 recognizable calls to 415 different original class methods** imported through `three` or `three/webgpu`. The scan considered 579 committed JavaScript and TypeScript test files that mention either route. Source locations help reviewers find an assertion, identify what the application can do through fourJS, and check its test result before recording functional parity.
 
 ## Reproduce the index
