@@ -435,6 +435,8 @@ function capture<K extends keyof RendererState>(
   value: RendererState[K] | undefined,
 ): void {
   if (value !== undefined) state[key] = value;
+  // A shared scratch record may have been filled by a richer host last frame.
+  else if (Object.hasOwn(state, key)) delete state[key];
 }
 
 /**
@@ -457,10 +459,8 @@ export function saveRendererState(
   capture(state, "renderObjectFunction", renderer.getRenderObjectFunction?.());
   capture(state, "pixelRatio", renderer.getPixelRatio?.());
   capture(state, "mrt", renderer.getMRT?.());
-  const clearColor =
-    renderer.getClearColor?.(state.clearColor ?? new Color4()) ??
-    state.clearColor;
-  if (clearColor !== undefined) state.clearColor = clearColor;
+  const clearColor = renderer.getClearColor?.(state.clearColor ?? new Color4());
+  capture(state, "clearColor", clearColor);
   capture(state, "clearAlpha", renderer.getClearAlpha?.());
   capture(state, "autoClear", renderer.autoClear);
   capture(state, "autoClearColor", renderer.autoClearColor);
