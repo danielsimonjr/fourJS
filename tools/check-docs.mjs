@@ -23,11 +23,13 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { checkAllLedgerLinks } from "./ci/parity-ledgers.mjs";
+import { workspacePackages } from "./workspace-packages.mjs";
 import { testCatalog } from "./test-catalog.mjs";
 import { strippedOfComments } from "./strip-comments.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const errors = [];
+const packages = workspacePackages(root);
 
 /** Reads a repo-relative file, or returns null if it is absent. */
 function read(rel) {
@@ -384,13 +386,7 @@ function prosePaths() {
       }
     }
   }
-  const packages = join(root, "packages");
-  if (existsSync(packages)) {
-    for (const name of readdirSync(packages)) {
-      const readme = join("packages", name, "README.md");
-      if (existsSync(join(root, readme))) paths.add(readme);
-    }
-  }
+  for (const { relDir } of packages) paths.add(relDir + "/README.md");
   return [...paths].filter((p) => {
     if (!existsSync(join(root, p)) || QUOTES_DEFECTS.has(p)) return false;
     // Generated Architecture dumps quote whatever the tree said the day they
@@ -505,11 +501,7 @@ for (const rel of prosePaths()) {
 // 4. Verify the workspace package count and the live cross-package test catalog.
 // ---------------------------------------------------------------------------
 
-const packageCount = existsSync(join(root, "packages"))
-  ? readdirSync(join(root, "packages")).filter((name) =>
-      existsSync(join(root, "packages", name, "package.json")),
-    ).length
-  : 0;
+const packageCount = packages.length;
 
 const readme = read("README.md");
 if (readme === null) {

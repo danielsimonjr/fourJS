@@ -51,10 +51,11 @@
 // TypeScript source would re-implement a const evaluator and would quietly
 // disagree with what an application actually gets.
 
-import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+import { workspacePackages } from "./workspace-packages.mjs";
 import {
   FORMATS_BEGIN as FORMATS_MARKER_BEGIN,
   FORMATS_END as FORMATS_MARKER_END,
@@ -157,13 +158,13 @@ for (const [name, members] of SEAMS) {
 // ---------------------------------------------------------------------------
 
 const packagesDir = join(root, "packages");
-const solverPackageDirs = readdirSync(packagesDir)
-  // physics-soft is §35's soft-body package, not a §37 solver adapter (ERRATA
-  // E-3); it is noted below the table instead of being probed for an adapter.
-  .filter((name) => name.startsWith("physics-") && name !== "physics-soft")
-  .sort();
+const packages = workspacePackages(root);
+// physics-soft is §35's soft-body package, outside the §37 solver adapters.
+const solverPackages = packages.filter(
+  ({ name }) => name.startsWith("physics-") && name !== "physics-soft",
+);
 
-if (solverPackageDirs.length === 0) {
+if (solverPackages.length === 0) {
   fail("no packages/physics-* directory found — is the workspace intact?");
 }
 
@@ -172,15 +173,11 @@ const adapters = [];
 /** Solver packages that export no adapter class — §102's reserved stubs. */
 const reserved = [];
 
-for (const dir of solverPackageDirs) {
-  const packageDir = join(packagesDir, dir);
-  const manifest = JSON.parse(
-    readFileSync(join(packageDir, "package.json"), "utf8"),
-  );
-  const barrel = join(packageDir, "dist", "index.js");
+for (const { name, dir, manifest } of solverPackages) {
+  const barrel = join(dir, "dist", "index.js");
   if (!existsSync(barrel)) {
     fail(
-      `${manifest.name} is not built (${dir}/dist/index.js is missing) — run \`bun run build\``,
+      `${manifest.name} is not built (${name}/dist/index.js is missing) — run \`bun run build\``,
     );
   }
   const module = await import(pathToFileURL(barrel).href);
@@ -430,19 +427,15 @@ if (typeof renderModule.NullRenderer !== "function") {
   });
 }
 
-const rendererPackageDirs = readdirSync(packagesDir)
-  .filter((name) => name.startsWith("render-"))
-  .sort();
+const rendererPackages = packages.filter(({ name }) =>
+  name.startsWith("render-"),
+);
 
-for (const dir of rendererPackageDirs) {
-  const packageDir = join(packagesDir, dir);
-  const manifest = JSON.parse(
-    readFileSync(join(packageDir, "package.json"), "utf8"),
-  );
-  const barrel = join(packageDir, "dist", "index.js");
+for (const { name, dir, manifest } of rendererPackages) {
+  const barrel = join(dir, "dist", "index.js");
   if (!existsSync(barrel)) {
     fail(
-      `${manifest.name} is not built (${dir}/dist/index.js is missing) — run \`bun run build\``,
+      `${manifest.name} is not built (${name}/dist/index.js is missing) — run \`bun run build\``,
     );
   }
   const module = await import(pathToFileURL(barrel).href);

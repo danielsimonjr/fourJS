@@ -1,134 +1,142 @@
 /**
- * Run a command (or package script) across every `packages/*` directory
- * (RFC 0006).
- *
- * Replaces `pnpm -r --filter "./packages/*" …` for workspace sweeps. Packages
- * are visited in lexicographic order. Use `--concurrency=N` to bound parallel
- * work (CI runners OOM / time out glyph-atlas suites when every package runs
- * at once). The first non-zero exit wins; in-flight siblings are still allowed
- * to finish so logs stay readable, then the process exits with that status.
- *
- * Usage:
- *   bun tools/run-in-packages.mjs [--concurrency=N] [--shard=I/N] <cmd> [args…]
- *   bun tools/run-in-packages.mjs [--concurrency=N] [--shard=I/N] --script <name>
+ * Run a command or Bun script in library packages (RFC 0006). See tools/README.md.
+ * Root test and coverage scripts put their commands before user options.
+ * An explicit -- separates arguments intended only for the child process.
  */
-
-import { readdirSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { workspacePackages } from "./workspace-packages.mjs";
 
-// `fileURLToPath`, not `.pathname`: on Windows the latter yields a leading-slash
-// POSIX path (`/C:/Users/...`), which `join` turns into `\C:\Users\...` and every
-// filesystem call then rejects — `bun run test` and `bun run coverage` both died
-// before a single package ran. Invisible on CI, where no translation is needed.
-// This matches check-docs.mjs, check-spec.mjs, apply-publish-names.mjs and
-// generate-compatibility.mjs, which all already resolve their root this way.
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const packagesRoot = join(root, "packages");
-const argv = process.argv.slice(2);
+const root = fileURLToPath(new URL("../", import.meta.url));
 
-let concurrency = 1;
-let scriptName = null;
-let shard = 1;
-let shardCount = 1;
-const cmdArgs = [];
+function parseOptions(argv) {
+  let concurrency = 1;
+  let selector, shard, script;
+  let list = false;
+  const command = [];
+  const boundary = argv.indexOf("--");
+  const childArgs = boundary < 0 ? [] : argv.slice(boundary + 1);
+  const args = boundary < 0 ? argv : argv.slice(0, boundary);
 
-for (let i = 0; i < argv.length; i++) {
-  const arg = argv[i];
-  if (arg.startsWith("--shard=")) {
-    const selection = /^--shard=(\d+)\/(\d+)$/.exec(arg);
-    if (!selection) throw new Error("Expected --shard=index/count.");
-    shard = Number(selection[1]);
-    shardCount = Number(selection[2]);
-    if (shard < 1 || shard > shardCount || !Number.isSafeInteger(shardCount))
-      throw new Error("Shard index must be between one and the shard count.");
-    continue;
-  }
-  if (arg === "--sequential") {
-    concurrency = 1;
-    continue;
-  }
-  if (arg.startsWith("--concurrency=")) {
-    concurrency = Number(arg.slice("--concurrency=".length));
-    continue;
-  }
-  if (arg === "--concurrency") {
-    concurrency = Number(argv[++i]);
-    continue;
-  }
-  if (arg === "--script") {
-    scriptName = argv[++i];
-    continue;
-  }
-  cmdArgs.push(arg);
-}
-
-if (
-  !Number.isInteger(concurrency) ||
-  concurrency < 1 ||
-  (scriptName == null && cmdArgs.length === 0) ||
-  (scriptName != null && cmdArgs.length !== 0)
-) {
-  console.error(
-    "usage: bun tools/run-in-packages.mjs [--concurrency=N] [--shard=I/N] (<cmd> [args…] | --script <name>)",
-  );
-  process.exit(2);
-}
-
-const packages = readdirSync(packagesRoot)
-  .filter((name) => {
-    try {
-      return statSync(join(packagesRoot, name)).isDirectory();
-    } catch {
-      return false;
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === "--list") {
+      list = true;
+    } else if (arg.startsWith("--package=")) {
+      if (selector !== undefined) throw Error("Select one package.");
+      selector = arg.slice("--package=".length);
+      if (!selector) throw Error("Expected --package=<folder-or-name>.");
+    } else if (arg.startsWith("--shard=")) {
+      if (shard) throw Error("Select one shard.");
+      const match = /^--shard=(\d+)\/(\d+)$/.exec(arg);
+      if (!match) throw Error("Expected --shard=index/count.");
+      const index = Number(match[1]),
+        count = Number(match[2]);
+      if (index < 1 || index > count || !Number.isSafeInteger(count))
+        throw Error("Shard index must be between one and the shard count.");
+      shard = { index, count };
+    } else if (arg === "--sequential") {
+      concurrency = 1;
+    } else if (arg === "--concurrency" || arg.startsWith("--concurrency=")) {
+      const value =
+        arg === "--concurrency"
+          ? args[++i]
+          : arg.slice("--concurrency=".length);
+      concurrency = Number(value);
+      if (!Number.isSafeInteger(concurrency) || concurrency < 1)
+        throw Error("Expected a positive integer for --concurrency.");
+    } else if (arg === "--script") {
+      if (script) throw Error("Select one script.");
+      script = args[++i];
+      if (!script || script.startsWith("-"))
+        throw Error("Expected --script <name>.");
+    } else if (/^--(?:package|shard|list|script|sequential)(?:=|$)/.test(arg)) {
+      throw Error(
+        "Invalid runner option " + arg + ". Use -- before child flags.",
+      );
+    } else {
+      command.push(arg);
     }
-  })
-  .sort()
-  .filter((_, index) => index % shardCount === shard - 1);
+  }
 
-function runOne(name) {
-  const cwd = join(packagesRoot, name);
-  const command = scriptName == null ? cmdArgs[0] : "bun";
-  const args =
-    scriptName == null ? cmdArgs.slice(1) : ["run", "--silent", scriptName];
-  console.log(`\n▸ ${name}`);
+  if (script && command.length) throw Error("Pass script arguments after --.");
+  if (script) command.push("bun", "run", "--silent", script);
+  if ((!list && !command.length) || command[0]?.startsWith("-"))
+    throw Error("Expected a command, --script <name> or --list.");
+  return {
+    list,
+    selector,
+    shard,
+    concurrency,
+    command: command.concat(childArgs),
+  };
+}
+
+function selectPackages(packages, { selector, shard }) {
+  let target;
+  if (selector) {
+    const matches = packages.filter(
+      ({ name, manifest }) => selector === name || selector === manifest.name,
+    );
+    if (matches.length === 0)
+      throw Error(
+        "Unknown package " + selector + ". Run with --list to see folders.",
+      );
+    if (matches.length > 1) throw Error("Ambiguous package " + selector);
+    target = matches[0];
+  }
+  // Apply the shard to the full ordered list, even with a package filter.
+  const selected = packages.filter(
+    (pkg, i) =>
+      (!shard || i % shard.count === shard.index - 1) &&
+      (!target || target === pkg),
+  );
+  if (selected.length === 0) throw Error("No workspace packages selected.");
+  return selected;
+}
+
+function runOne({ name, dir }, [command, ...args]) {
+  console.log("\n▸ " + name);
   return new Promise((resolve) => {
     const child = spawn(command, args, {
-      cwd,
+      cwd: dir,
       stdio: "inherit",
       shell: false,
-      env: process.env,
     });
     child.on("error", (error) => {
       console.error(error);
       resolve(1);
     });
-    child.on("exit", (code, signal) => {
-      if (signal) {
-        resolve(1);
-        return;
-      }
-      resolve(code ?? 1);
-    });
+    child.on("exit", (code) => resolve(code ?? 1));
   });
 }
 
 async function main() {
+  const options = parseOptions(process.argv.slice(2));
+  const packages = selectPackages(workspacePackages(root), options);
+  if (options.list) {
+    for (const pkg of packages) console.log(pkg.name);
+    return;
+  }
+
   let next = 0;
   let failure = 0;
   const workers = Array.from(
-    { length: Math.min(concurrency, packages.length) },
+    { length: Math.min(options.concurrency, packages.length) },
     async () => {
       while (next < packages.length) {
-        const index = next++;
-        const code = await runOne(packages[index]);
+        const code = await runOne(packages[next++], options.command);
         if (code !== 0 && failure === 0) failure = code;
       }
     },
   );
   await Promise.all(workers);
-  if (failure !== 0) process.exit(failure);
+  process.exitCode = failure;
 }
 
-await main();
+try {
+  await main();
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 2;
+}

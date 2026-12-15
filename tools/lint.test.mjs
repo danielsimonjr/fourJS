@@ -34,6 +34,7 @@ function fakeRepo(packages) {
   for (const [name, state] of Object.entries(packages)) {
     const dir = join(repositoryRoot, "packages", name);
     mkdirSync(join(dir, "src"), { recursive: true });
+    writeFileSync(join(dir, "package.json"), JSON.stringify({ name }));
     if (state !== "no-build-config") {
       writeFileSync(join(dir, "tsconfig.build.json"), "{}");
     }

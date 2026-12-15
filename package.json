@@ -37,7 +37,7 @@
     "graph:query": "bun tools/query-dependency-graph/query-dependency-graph.mjs --emit",
     "graph:test": "node --test tools/query-dependency-graph/query-dependency-graph.test.mjs tools/create-dependency-graph/generated-banner.test.mjs",
     "lint": "bun tools/lint.mjs",
-    "lint:test": "node --test tools/lint.test.mjs",
+    "lint:test": "node --test tools/lint.test.mjs tools/workspace-packages.test.mjs",
     "mechanism:build": "bunx vite build examples/mechanism",
     "particles-demo:build": "bunx vite build examples/particles-demo",
     "playground:build": "bunx vite build examples/physics-playground",
