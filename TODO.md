@@ -6,6 +6,10 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 - [x] ~~Validate measurements and expand CPU, browser and comparison coverage.~~ [Issue #1707](https://github.com/danielsimonjr/fourJS/issues/1707) maps all 13 items to pull requests and evidence. Physical-device runs remain with the owner in #1414.
 
+## Shared runtime behavior (#1732)
+
+- [x] ~~Centralize viewport calculations, asset request and dependency handling, and replay checksum encoding.~~ [#1736](https://github.com/danielsimonjr/fourJS/issues/1736), [#1737](https://github.com/danielsimonjr/fourJS/issues/1737) and [#1738](https://github.com/danielsimonjr/fourJS/issues/1738) record the ownership boundaries and regression tests.
+
 ## Implementation audit (#1692)
 
 - [x] ~~Resolve the implementation audit findings and record regression coverage.~~ The [sprint tracker](https://github.com/danielsimonjr/fourJS/issues/1692) links items 01–21 to the changes and tests. Hardware evidence stays with #1414.
