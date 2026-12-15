@@ -19,9 +19,12 @@ export type PlyFormat = "ascii" | "binary_little_endian" | "binary_big_endian";
 export interface PlyExportOptions {
   /** Preserve double precision after applying world transforms when requested. */
   readonly positionType?: "float" | "double";
-  /** Store encoded RGBA as normalized bytes (default) or floating-point channels. */
-  readonly colorType?: "uchar" | "float";
-  readonly excludeAttributes?: readonly ("color" | "normal" | "uv" | "index")[];
+  /** Store encoded RGBA as normalized bytes (default), normalized 16-bit integers or floating-point channels. */
+  readonly colorType?: "uchar" | "ushort" | "float" | "double";
+  /** Exclude alpha alone for RGB-only readers, or color for all channels. */
+  readonly excludeAttributes?: readonly (
+    "color" | "alpha" | "normal" | "uv" | "index"
+  )[];
 }
 
 const scalarTypes = {
@@ -113,7 +116,7 @@ function finiteFloat(value: number): number {
  * Writes native triangle and point geometries to a PLY 1.0 file. Triangle meshes
  * share one vertex index space. Indexed points are written in draw order,
  * including repeated samples. Missing normals and UVs use zero, missing
- * colors use opaque white. RGB channels are sRGB bytes and alpha is linear.
+ * colors use opaque white. RGB channels use sRGB and alpha is linear.
  */
 export function exportPly(
   meshes: readonly PlyMesh[],
@@ -141,9 +144,12 @@ export function exportPly(
   if (positionType !== "float" && positionType !== "double")
     throw new RangeError("Unknown PLY position storage type.");
   const colorType = options.colorType ?? "uchar";
-  if (colorType !== "float" && colorType !== "uchar")
+  if (!["uchar", "ushort", "float", "double"].includes(colorType))
     throw new RangeError("Unknown PLY color storage type.");
   const exclude = new Set(options.excludeAttributes);
+  const channels = exclude.has("alpha")
+    ? ["red", "green", "blue"]
+    : ["red", "green", "blue", "alpha"];
   const submissions = meshes
     .map((mesh) => {
       if (mesh.geometry.mode === "lines")
@@ -247,7 +253,7 @@ export function exportPly(
   if (uvs) floatFields.push("s", "t");
   for (const name of floatFields) header.push("property float " + name);
   if (colors)
-    for (const name of ["red", "green", "blue", "alpha"])
+    for (const name of channels)
       header.push("property " + colorType + " " + name);
   let propertyBytes = 0;
   for (const [name, type] of properties) {
@@ -268,7 +274,9 @@ export function exportPly(
       (3 * scalarTypes[positionType][0].BYTES_PER_ELEMENT +
         4 * floatFields.length +
         propertyBytes +
-        (colors ? (colorType === "float" ? 16 : 4) : 0)) +
+        (colors
+          ? channels.length * scalarTypes[colorType][0].BYTES_PER_ELEMENT
+          : 0)) +
       faces * (writeMaterials ? 17 : 13),
   );
   const v = new Vector3();
@@ -315,13 +323,19 @@ export function exportPly(
           writer.float(finiteFloat(geometry.uvs?.[2 * j + 1] ?? 0));
         }
         if (colors)
-          for (let c = 0; c < 4; c++) {
+          for (let c = 0; c < channels.length; c++) {
             const value = geometry.colors?.[4 * j + c] ?? 1;
             if (!(value >= 0 && value <= 1))
               throw new RangeError("PLY colors must be in the unit range.");
             const encoded = c === 3 ? value : linearToSrgb(value);
             if (colorType === "float") writer.float(Math.fround(encoded));
-            else writer.byte(Math.round(encoded * 255));
+            else if (colorType === "double")
+              writer.property(encoded, colorType);
+            else
+              writer.property(
+                Math.round(encoded * (colorType === "ushort" ? 65535 : 255)),
+                colorType,
+              );
           }
         for (const [name, type] of properties) {
           const value =

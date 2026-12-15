@@ -286,3 +286,41 @@ it("replaces color poses atomically and validates relative or absolute color lay
   expect(() => parseThreeBufferGeometry(source.toJSON())).toThrow(/morph/);
   source.dispose();
 });
+
+it("imports r187 clamped bytes from packed and interleaved attributes", () => {
+  const original = triangle();
+  original.setAttribute(
+    "color",
+    new THREE.Uint8ClampedBufferAttribute(
+      [-1, 128, 320, 255, 0, 64, 0, 255, 0],
+      3,
+      true,
+    ),
+  );
+  const buffer = new THREE.InterleavedBuffer(
+    new Uint8ClampedArray([0, 0, 0, 255, 0, 0, 0, 128, 0, 0, 0, 1]),
+    4,
+  );
+  original.setAttribute(
+    "weight",
+    new THREE.InterleavedBufferAttribute(buffer, 1, 3),
+  );
+  const data = JSON.parse(JSON.stringify(original.toJSON()));
+  const oracle = new THREE.BufferGeometryLoader().parse(data);
+  const { geometry } = parseThreeBufferGeometry(data);
+  const weight = geometry.getAttribute("weight")!;
+  expect(weight.array).toBeInstanceOf(Uint8Array);
+  for (let i = 0; i < 3; i++) {
+    expect(weight.getX(i)).toBe(oracle.getAttribute("weight").getX(i));
+    for (let c = 0; c < 3; c++) {
+      expect(geometry.colors![4 * i + c]).toBeCloseTo(
+        oracle.getAttribute("color").getComponent(i, c),
+        6,
+      );
+    }
+  }
+  data.data.attributes.color.array[0] = 256;
+  expect(() => parseThreeBufferGeometry(data)).toThrow(
+    /outside geometry attribute storage/,
+  );
+});
