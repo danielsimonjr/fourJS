@@ -2,6 +2,10 @@
 
 Use this list for active work. Keep the supporting tests and scope limits with each change. The [roadmap](ROADMAP.md) records shipped features.
 
+## Developer navigation (#1732)
+
+- [x] ~~Connect public imports to implementation, guides and focused tests.~~ The [documentation hub](docs/README.md) covers the package map, API lookup, compatibility and examples. [#1732](https://github.com/danielsimonjr/fourJS/issues/1732) tracks the related runtime work.
+
 ## Benchmark audit (#1707)
 
 - [x] ~~Validate measurements and expand CPU, browser and comparison coverage.~~ [Issue #1707](https://github.com/danielsimonjr/fourJS/issues/1707) maps all 13 items to pull requests and evidence. Physical-device runs remain with the owner in #1414.

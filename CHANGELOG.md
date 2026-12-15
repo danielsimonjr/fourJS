@@ -8,6 +8,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-15 — Package navigation and imports
+
+- Added a [task index](docs/README.md), a complete guide catalog and links to each package's source and tests. Fixed links and section anchors on the published guide pages.
+- Added `bun run find-api Mesh` and package filters for tests and coverage. Empty selections now fail with an explanation.
+- Grouped the umbrella exports by feature, checked all 41 public paths and fixed strict ES2022 type checking for browser clients that use Rapier.
+
 ### 2026-12-15 — Three.js r187 application compatibility
 
 - Preserved render target maps through resize, applied standard and physical material UV transforms, and cancelled superseded WebGPU animation callbacks during startup.

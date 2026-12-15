@@ -6753,3 +6753,7 @@ The owner approved the opt-in compatibility layer described by [RFC 0013](docs/r
 ## 2026-12-15 — Method evidence maintenance
 
 The parity check now validates the [fixture index](tools/docs/r187-method-fixtures.json) against the scanned commit. Remove the reason for a previously unobserved method when committing evidence that covers it. Native 3D storage reads honor constant texel offsets. The pinned r187 path drops them, so keep the [regression comparison](packages/fourjs/tests/r187-texture-offset.test.mjs) explicit.
+
+## 2026-12-15 — Finding public code (#1732)
+
+Start at [docs/README.md](docs/README.md). For an exact export use `bun run find-api Mesh` after a frozen install. The command reads current source with the compiler in `tools/docs`. Package discovery lives in `tools/workspace-packages.mjs`. The umbrella groups under `packages/fourjs/src/exports` are internal. Keep public paths in the manifest and run `bun run check-docs` when adding guides or changing catalog links.
