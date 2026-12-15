@@ -160,16 +160,13 @@ function updateController(
   referenceSpace: object,
 ): void {
   const { source } = controller;
-  pose(
-    controller.targetRay,
-    frame.getPose?.(source.targetRaySpace, referenceSpace)?.transform,
-  );
-  pose(
-    controller.grip,
-    source.gripSpace
-      ? frame.getPose?.(source.gripSpace, referenceSpace)?.transform
-      : undefined,
-  );
+  const grip = source.gripSpace
+    ? frame.getPose?.(source.gripSpace, referenceSpace)
+    : null;
+  const ray = frame.getPose?.(source.targetRaySpace, referenceSpace);
+  // Some OpenXR runtimes expose only the grip pose for a tracked controller.
+  pose(controller.targetRay, (ray ?? grip)?.transform);
+  pose(controller.grip, grip?.transform);
 }
 
 /** Tracks XR input sources by identity for one presentation. */
@@ -182,6 +179,18 @@ export function trackWebXRInputs(
   const runtime = session as WebXRSession & InputEvents;
   let active = false;
   function update(controller: WebXRController, frame: WebXRFrame): void {
+    // The system UI has focus. Do not poll stale poses or generate moves
+    // until the runtime exposes input again.
+    if (
+      frame.session &&
+      "visibilityState" in frame.session &&
+      frame.session.visibilityState === "visible-blurred"
+    ) {
+      controller.targetRay.visible = false;
+      controller.grip.visible = false;
+      if (controller.hand) controller.hand.visible = false;
+      return;
+    }
     updateController(controller, frame, referenceSpace);
     const type = controller.hand?.update(frame, referenceSpace);
     if (type) notify?.({ type, controller, frame });
