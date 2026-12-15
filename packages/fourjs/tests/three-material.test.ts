@@ -52,9 +52,15 @@ it("loads real basic JSON with identifiers, linear color, depth, stencil and bor
     expect.objectContaining({ uuid: map.uuid }),
   );
   const rgba = (asset.material as UnlitMaterial).color;
-  original.color
+  const loaded = new THREE.MaterialLoader()
+    .setTextures({ [map.uuid]: map })
+    .parse(original.toJSON()) as THREE.MeshBasicMaterial;
+  expect(asset.material.opacity).toBe(loaded.opacity);
+  expect(loaded.map).toBe(map);
+  loaded.color
     .toArray()
     .forEach((value, i) => expect(rgba[i]).toBeCloseTo(value, 9));
+  loaded.dispose();
   asset.material.dispose();
   expect(tex.disposed).toBe(false);
   tex.dispose();

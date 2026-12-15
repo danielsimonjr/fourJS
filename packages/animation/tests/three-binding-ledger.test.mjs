@@ -9,6 +9,8 @@ import {
   flattenThreeKeyframes,
   parseThreeAnimationClip,
   AnimationMixer,
+  AnimationTargetGroup,
+  AnimationActionMixer,
   SceneAnimationTarget,
 } from "../src/index.ts";
 it("matches qualified paths, Unicode nodes, dotted names and indexed properties against the r187 parser", () => {
@@ -156,4 +158,34 @@ it("counts the scoped binding and utility methods from the reference itself", as
     "setValue",
     "unbind",
   ]);
+});
+
+it("matches group participation across removal, resubscription and eviction", () => {
+  const a = new T.Object3D(),
+    b = new T.Object3D();
+  const ref = new T.AnimationObjectGroup(a, b),
+    mixer = new T.AnimationMixer(ref);
+  const wire = new T.AnimationClip("motion", 1, [
+    new T.NumberKeyframeTrack(".position[x]", [0, 1], [0, 8]),
+  ]);
+  mixer.clipAction(wire).play();
+  const x = { v: 0 },
+    y = { v: 0 },
+    group = new AnimationTargetGroup(x, y);
+  const action = new AnimationActionMixer(group);
+  action
+    .action(parseThreeAnimationClip(wire.toJSON(), { mapPath: () => "v" }))
+    .play();
+  for (const operation of ["remove", "add", "uncache"]) {
+    ref[operation](b);
+    group[operation](y);
+    mixer.update(0.125);
+    action.advance(0.125);
+    expect([group.size, group.cachedSize]).toEqual([
+      ref.stats.objects.inUse,
+      ref.stats.objects.total,
+    ]);
+    expect(x.v).toBe(a.position.x);
+    if (operation === "add") expect(y.v).toBe(b.position.x);
+  }
 });

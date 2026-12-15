@@ -1,5 +1,16 @@
-import { AssetManager } from "@fourjs/assets";
-import { CubeTexture, DataTexture, DataUtils } from "three";
+import {
+  AssetManager,
+  createImageLoader,
+  createTextureLoader,
+} from "@fourjs/assets";
+import {
+  CubeTextureLoader,
+  ImageLoader,
+  TextureLoader,
+  CubeTexture,
+  DataTexture,
+  DataUtils,
+} from "three";
 import { HDRCubeTextureLoader } from "three/addons/loaders/HDRCubeTextureLoader.js";
 import { expect, it, vi } from "vitest";
 import { createCubeTextureLoader } from "../src/index.js";
@@ -160,4 +171,66 @@ it("coalesces repeated URLs and releases every completed request after failed, c
   });
   await expect(uneven(manager, repeated)).rejects.toThrow(/shape/);
   manager.dispose();
+});
+
+it("resolves image requests and preserves r187 texture orientation when faces finish in reverse order", async () => {
+  const pending = [];
+  class Image extends EventTarget {
+    set src(url) {
+      this.url = url;
+      this.width = this.height = 2;
+      this.data = rgba(Number(url.split("/").pop()));
+      pending.push(this);
+    }
+  }
+  vi.stubGlobal("document", { createElementNS: () => new Image() });
+  const resolved = [];
+  const manager = new AssetManager({
+    fetch: async (url) => {
+      resolved.push(url);
+      return new Response(Uint8Array.of(Number(url.split("/").pop())));
+    },
+  }).setURLModifier((url) => "faces/" + url);
+  const decode = (bytes) => ({
+    width: 2,
+    height: 2,
+    data: rgba(new Uint8Array(bytes)[0]),
+    close() {},
+  });
+  try {
+    const image = new ImageLoader().setPath("faces/").loadAsync("2");
+    const texture = new TextureLoader().setPath("faces/").loadAsync("3");
+    const cube = new CubeTextureLoader().setPath("faces/").loadAsync(urls);
+    for (const img of pending.reverse()) img.dispatchEvent(new Event("load"));
+    const [refImage, refTexture, refCube] = await Promise.all([
+      image,
+      texture,
+      cube,
+    ]);
+    const nativeImage = await manager.load("2", createImageLoader(decode));
+    expect(resolved).toEqual([refImage.url]);
+    expect([nativeImage.width, nativeImage.height]).toEqual([
+      refImage.width,
+      refImage.height,
+    ]);
+    const native = await manager.load("3", createTextureLoader({ decode }));
+    const rows = refTexture.image.data;
+    expect(refTexture.flipY).toBe(true);
+    expect([...native.data]).toEqual([...rows.slice(8), ...rows.slice(0, 8)]);
+    const packed = await createCubeTextureLoader({ format: "rgba8", decode })(
+      manager,
+      urls,
+    );
+    compareFaces(
+      packed,
+      refCube.images.map((img) => img.data),
+      false,
+    );
+    packed.dispose();
+    refTexture.dispose();
+    refCube.dispose();
+  } finally {
+    manager.dispose();
+    vi.unstubAllGlobals();
+  }
 });

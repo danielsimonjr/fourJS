@@ -303,3 +303,22 @@ it("matches r187 key transitions and Bézier controls after fractional frame con
   expect(written.values).toEqual(expected.values);
   expect(written.settings).toEqual(expected.settings);
 });
+
+it("matches KeyframeTrack serialization for stepped numeric keys", () => {
+  const reference = new T.NumberKeyframeTrack(
+    ".opacity",
+    [0, 1, 2],
+    [1, 0.5, 0],
+    T.InterpolateDiscrete,
+  );
+  const native = new AnimationTrack({
+    path: ".opacity",
+    adapter: numberAdapter,
+    times: [0, 1, 2],
+    values: [1, 0.5, 0],
+    interpolation: "step",
+  });
+  expect(writeThreeAnimationTrack(native)).toEqual(
+    T.KeyframeTrack.toJSON(reference),
+  );
+});
