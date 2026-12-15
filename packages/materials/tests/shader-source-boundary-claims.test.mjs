@@ -85,45 +85,28 @@ describe("RFC 0012 ledger claims", () => {
     );
   });
 
-  it("counts the four names among the twelve uncredited, not outside 819", () => {
-    // The plan's prose says these names "do not count toward 819"; the
-    // inventory lists them like any other `three/tsl` binding under
-    // `nodes/code`, so they are four of the twelve *uncredited* names inside
-    // the 819 denominator rather than four names outside it. The RFC's own
-    // wording ("no parity credit is claimed") is correct; this pins the list
-    // the plan uses so the arithmetic cannot drift into a smaller denominator
-    // unnoticed. Totals come from `docs/parity-score.json` so remainder
-    // packets do not fight over a hardcoded remaining count.
+  it("includes the four excluded helpers in the pinned r187 denominator", async () => {
     const doc = JSON.parse(read("docs/parity-score.json"));
-    expect(doc.totalPublicBindings - doc.creditedLowerBound).toBe(
-      doc.totalPublicBindings -
-        doc.inventoryCredit -
-        doc.outsideBehavioralCredit,
-    );
-
-    const plan = read("docs/plans/THREEJS-PARITY-PLAN.md");
-    const list =
-      /twelve uncredited three\/tsl names[^:]*:\s*([\s\S]*?)\.\s/.exec(plan);
-    expect(list).not.toBeNull();
-    const named = list[1]
-      .split(",")
-      .map((name) => name.replace(/[`\s.]/g, ""))
-      .filter(Boolean);
-    expect(named).toHaveLength(12);
-    for (const name of ["glsl", "glslFn", "wgsl", "wgslFn"]) {
-      expect(named).toContain(name);
-    }
+    const names = Object.keys(await import("three/tsl"));
+    expect(doc.totalPublicBindings).toBe(names.length);
+    expect(
+      names.filter((name) => !Object.hasOwn(doc.credited, name)).sort(),
+    ).toEqual(["glsl", "glslFn", "wgsl", "wgslFn"]);
+    expect(doc.creditedLowerBound).toBe(names.length - 4);
   });
 
-  it("records the status the plan requires for a decision the owner has not accepted", () => {
-    // The plan's acceptance criterion for this packet is explicit: "Header
-    // status **proposed** ... The owner accepts or rejects later. Do not mark
-    // the RFC accepted yourself." The RFC header reads "accepted".
-    const rfc = read("docs/rfcs/0012-shader-source-compatibility.md");
-    const status = /- \*\*Status:\*\* (\S+)/.exec(rfc);
-    expect(status?.[1]).toBe("proposed");
-    expect(read("CHANGELOG.md")).toMatch(/Proposed RFC 0012/);
-    expect(read("CHANGELOG.md")).not.toMatch(/Accepted RFC 0012/);
+  it("records the owner's acceptance of RFC 0012 in the RFC, index and changelog", () => {
+    const file = "0012-shader-source-compatibility.md";
+    const rfc = read("docs/rfcs/" + file);
+    expect(rfc).toContain("- **Status:** accepted 2026-12-15");
+    expect(rfc).toContain("- **Owner decision:** accepted 2026-12-15");
+    expect(rfc).toContain(
+      "https://github.com/danielsimonjr/fourJS/issues/1638",
+    );
+    expect(read("docs/rfcs/README.md")).toContain(
+      `accepted [RFC 0012](${file}) on 2026-12-15`,
+    );
+    expect(read("CHANGELOG.md")).toContain("Accepted RFC 0012");
   });
 });
 

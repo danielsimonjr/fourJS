@@ -6736,3 +6736,8 @@ noiseResolution` scales **per pixel**; fourJS's existing
 ## 2026-12-14 — Benchmark measurement policy (#1707)
 
 Compare matching workloads and runtime identities across built revisions. Preserve isolated output and run order. The committed measurement manifest is historical. Require deterministic correctness and reporting checks in CI while keeping elapsed times advisory. Software browser runs exercise the workloads. Physical-device results remain in #1414.
+
+## 2026-12-15 — Owner decisions on Three.js parity
+
+- The owner accepted [RFC 0012](docs/rfcs/0012-shader-source-compatibility.md) under [#1638](https://github.com/danielsimonjr/fourJS/issues/1638). This supersedes the proposed status recorded above. The decision preserves §§60 and 96 and the existing shader checks. The four raw-source names remain in the 819-name inventory without credit.
+- The owner deferred all six [physical device checks](docs/R187-PARITY-STATUS.md#physical-device-evidence) under [#1414](https://github.com/danielsimonjr/fourJS/issues/1414) until suitable devices are available. Software development can proceed. Require dated hardware evidence before claiming validation.

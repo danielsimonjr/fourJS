@@ -1,8 +1,8 @@
 # RFC 0012: Shader source compatibility — Three GLSL, shader chunks and dynamic node expressions
 
-- **Status:** proposed
+- **Status:** accepted 2026-12-15
 - **Date:** 2026-12-03
-- **Owner decision:** pending (issue [#1405](https://github.com/danielsimonjr/fourJS/issues/1405) records the decision for owner accept or reject)
+- **Owner decision:** accepted 2026-12-15 ([#1638](https://github.com/danielsimonjr/fourJS/issues/1638)). The existing shader input restrictions remain in force. No specification amendment is required.
 - **Spec sections affected:** §57 (materials), §60 (shader system, revision 1.11), §62 (backends), §79–§80 (scene format), §89 (`FourError` codes), §96 (security boundaries), §98 (package architecture)
 
 ## Context
@@ -30,7 +30,7 @@ The r187 names involved (`three@0.187.0`) are `glsl`, `glslFn`, `wgsl`,
 `ShaderChunk` include route, and `expression()`-style dynamic node expression
 strings in node materials and serialized node JSON.
 
-## Proposed decision
+## Decision
 
 1. **Arbitrary Three GLSL program compatibility is a non-goal.** fourJS's
    supported shader surface is a typed shader graph compiled by
