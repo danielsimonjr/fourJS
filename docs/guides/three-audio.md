@@ -17,3 +17,7 @@ The [Chromium test](../../tests/browser/spatial-audio.spec.ts) runs the [same si
 A translated, rotated parent and a pitched listener exercise all nine position, forward and up components after rendering. The comparison checks the settled pose. r187 schedules listener updates on its timer while the native plugin accepts an explicit deadline. The r187 listener applies its master gain before its filter. A native bus applies output gain after its filters. These linear gain filters commute. Use a separate upstream bus to put master gain before a nonlinear effect.
 
 All five modules above expose public behavior. The r187 listener timer and playback bookkeeping are implementation details. These offline checks cover mixing and scheduling. Physical playback, hardware latency and browser autoplay permission require a device session.
+
+## Routing external sources
+
+Pass a media element source, stream source or other node from the same Web Audio context to `bus.connectSource(source)`. The returned function disconnects that input from the bus. Calling it twice is safe. Disposing the bus disconnects outstanding inputs. The application retains control of playback and any other routes. [Connection tests](../../packages/fourjs/tests/audio-bus.test.ts) cover ownership and invalid connections.

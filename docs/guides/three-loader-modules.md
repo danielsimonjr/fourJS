@@ -300,3 +300,9 @@ The 53 top-level files above expose the format entry points. Another 20 files im
 - For direct geometry parsing, [binary STL](../../packages/assets/tests/stl-reference.test.mjs) compares positions and normals against r187 and rejects a truncated facet. [The ASCII and color cases](../../packages/assets/tests/stl.test.ts) exercise multi-solid files and binary attributes separately.
 - For formats that refer to other resources, keep the document URL and resource root distinct. [The glTF comparison](../../packages/assets/tests/gltf-resource-path.test.mjs) resolves geometry from a different directory. [Asset management tests](../../packages/assets/tests/asset-manager.test.ts) cover cancellation and shared requests.
 - For compressed assets, account for decoder availability and allocation limits independently. [Draco](../../packages/assets/tests/bounded-draco.test.ts) and [Basis](../../packages/assets/tests/bounded-basis.test.ts) exercise bounded decoding. [Rhino tests](../../packages/assets/tests/rhino.test.ts) use a decoder interface. A successful fixture does not guarantee a deployment has installed its decoder.
+
+## Standalone geometry and encoded text
+
+`createThreeBufferGeometryLoader({ maximumDecodedBytes })` reads standalone BufferGeometry JSON. The asset manager owns the native geometry until release. The parsed record retains the source UUID. r187 allocates a new identity. [Loader comparisons](../../packages/fourjs/tests/three-loader-methods.test.mjs) also check scene and node tables, including the known read-only UUID failure.
+
+Use `createTextLoader(encoding)` for an explicit TextDecoder label. Reuse that loader for repeated requests to the same asset. The [transport checks](../../packages/assets/tests/loader-contracts-r187.test.mjs) exercise concrete loaders. The r187 base Loader has an empty load hook and its abort hook returns the loader.
