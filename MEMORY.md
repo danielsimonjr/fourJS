@@ -6761,3 +6761,9 @@ Start at [docs/README.md](docs/README.md). For an exact export use `bun run find
 ## 2026-12-15 — Changesets v2 workflow inputs (#1742)
 
 Use `version-script` and `publish-script` with Changesets v2. An empty publish script keeps the workflow in version-only mode. The owner controls publication through the existing npm credential setting. The workflow tests evaluate the actual expression with synthetic inputs.
+
+## 2026-12-15 — Documentation after the refactor
+
+Check published examples against the installed npm package. In a clean project with `@danielsimonjr/fourjs@0.1.0`, strict ES2022 declaration checking passed with `ESNext.Disposable` added to the DOM libraries. The workspace Rapier adapter includes the reference itself. The [consumer test](packages/fourjs/tests/compat-types.test.mjs) checks the current declarations.
+
+The [catalog](examples/README.md) covers every tracked demo entry point. The local build includes Canvas 2D, glTF and soft bodies. [Pages](.github/workflows/docs.yml) publishes three alternate URLs for existing scenes. `bun run check-docs` checks the local catalog and deployed demo links separately.

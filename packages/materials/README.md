@@ -1,45 +1,53 @@
 # @fourjs/materials
 
-Surface graphs can read `builder.vertexColor(index)`. Set zero reads the geometry’s packed RGBA colors. Positive indices read `color1`, `color2` and subsequent named vertex streams. Missing sets produce opaque white, including when one material is shared across differently colored geometries.
+Set the appearance of a [fourJS](../../README.md) surface with a material.
+Start with `UnlitMaterial` for flat color, `LitMaterial` for diffuse lighting
+or `StandardMaterial` for metallic and rough surfaces. See the
+[materials guide](../../docs/guides/materials-and-render-graph.md) and
+[specification §57–60](../../docs/SPECIFICATION.md).
 
-Materials and shading. Part of [fourJS](../../README.md).
-
-Implements the MVP tier of §57–60 in [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.md); shipped in Phases 3 and 3a.
-
-`PointMaterial` controls the size, perspective attenuation, base color, vertex colors, sprite texture and alpha cutoff of a native `PointCloud`. Set `sizeAttenuation: false` for constant pixel footprints.
-
-`HullOutlineMaterial` shades expanded back faces for closed triangle meshes with normals. Its mutable `thickness` is measured in clip space. `setColor([r,g,b])` updates the linear ink color. For other view-dependent shaders, `ShaderGraphBuilder.modelViewProjection()` supplies the current draw's model-to-clip transform in surface graphs.
+Use `fourJS/materials` in workspace applications or `@fourjs/materials` for
+the individual package. Its npm name is `@danielsimonjr/fourjs-materials`.
 
 ## What's here
 
 - **`Material`** — the §57 base: the seven shared members (`stencil` among them, R-7) every class below extends.
 - **`UnlitMaterial`** — flat-color material (`ColorRGBA`, re-exported from `@fourjs/math`); color is read per draw, so in-place tuple animation works.
 - **`SpriteMaterial`** — textured-quad material over the `SpriteTexture` contract (§55/§77 MVP tier), used by `@fourjs/render`'s `Sprite`.
-- **`LitMaterial`** (§68, 2026-08-04) — the Lambert diffuse tier: `color × (ambient + lightColor · max(N·−L, 0))`.
+- **`LitMaterial`** (§68) — the Lambert diffuse tier: `color × (ambient + lightColor · max(N·−L, 0))`.
+- **`StandardMaterial`** (§59) — glTF-compatible metallic-roughness: `baseColor`, `metalness`, `roughness`, `emissive`, and the `map` / `metalRoughnessMap` / `emissiveMap` / `normalMap` / `occlusionMap` slots. On WebGL 2 it draws behind `registerStandardPipeline()`; without that call the renderer **skips** those draws and says so (§59).
   A standard material with `alphaCutoff` discards fragments whose base alpha falls below the threshold. Base alpha includes the base colour, opacity, base-colour texture and enabled vertex alpha. With `vertexColors: true`, the standard surface multiplies its base RGBA by the interpolated geometry colours. Colourless primitives retain their base colour. Surviving fragments are opaque. The same coverage applies to picking and shadow casters.
-
-- **`StandardMaterial`** (§59, 2026-08-08) — glTF-compatible metallic-roughness: `baseColor`, `metalness`, `roughness`, `emissive`, and the `map` / `metalRoughnessMap` / `emissiveMap` / `normalMap` / `occlusionMap` slots. On WebGL 2 it draws behind `registerStandardPipeline()`; without that call the renderer **skips** those draws and says so (§59).
   The dielectric clearcoat layer accepts linear `clearcoatMap` (red strength), `clearcoatRoughnessMap` (green roughness), and `clearcoatNormalMap` (tangent-space RGB). Each slot has independent UV selection and transforms. `clearcoatNormalScale` scales the tangent-space XY components.
-- **`StencilState`** (§57, 2026-08-21) — the per-material stencil packet, with `MAX_STENCIL_VALUE`.
-- **The node-material shader system** (§60, RFC 0001, 2026-08-28) — `ShaderGraphBuilder` / `ShaderExpression` / `ShaderFunction` / `ShaderOperatorRegistry` build the IR, `analyzeShaderGraph` + `freezeShaderGraph` + `forEachShaderNodeReference` validate and walk it, `NodeMaterialBuilder` compiles it into a `NodeMaterial`, and `ShaderVariantSet` + `createShaderSourceMap` carry the variants. Bounds are `MAX_SHADER_GRAPH_NODES` / `MAX_SHADER_GRAPH_TEXTURES`; the emitters register from the backends (`registerNodeMaterialPipeline()`, `registerWebgpuNodeMaterialPipeline()`).
+- **`StencilState`** (§57) — the per-material stencil packet, with `MAX_STENCIL_VALUE`.
+- **The node-material shader system** (§60, RFC 0001) — `ShaderGraphBuilder` / `ShaderExpression` / `ShaderFunction` / `ShaderOperatorRegistry` build the IR, `analyzeShaderGraph` + `freezeShaderGraph` + `forEachShaderNodeReference` validate and walk it, `NodeMaterialBuilder` compiles it into a `NodeMaterial`, and `ShaderVariantSet` + `createShaderSourceMap` carry the variants. Bounds are `MAX_SHADER_GRAPH_NODES` / `MAX_SHADER_GRAPH_TEXTURES`; the emitters register from the backends (`registerNodeMaterialPipeline()`, `registerWebgpuNodeMaterialPipeline()`).
 - **`liveMaterialCount`** (§83) — the material half of the resource-accounting pair.
 
-_Corrected 2026-09-19 (dogfood cycle 9): this section listed only `UnlitMaterial` and `SpriteMaterial`, and the section below called `StandardMaterial`, lighting and the node-material system "staged". All three had shipped — lighting on 2026-08-04, `StandardMaterial` on 2026-08-08, the node-material system on 2026-08-28. Measured from a consumer seat against the staged, packed, installed packages: the `fourJS/materials` subpath resolves **26** exports, and an `UnlitMaterial`, a `LitMaterial` and a `StandardMaterial` drew **20,128**, **14,923** and **6,636** pixels in one WebGL 2 frame in Chrome. [`docs/guides/materials-and-render-graph.md`](../../docs/guides/materials-and-render-graph.md) had already been corrected; this file had not._
+## Points, outlines and vertex colors
+
+`PointMaterial` controls the size, perspective attenuation, base color, vertex colors, sprite texture and alpha cutoff of a native `PointCloud`. Set `sizeAttenuation: false` for constant pixel footprints.
+
+`HullOutlineMaterial` shades expanded back faces for closed triangle meshes with normals. Its mutable `thickness` is measured in clip space. `setColor([r,g,b])` updates the linear ink color. For other view-dependent shaders, `ShaderGraphBuilder.modelViewProjection()` supplies the current draw's model-to-clip transform in surface graphs.
+
+Surface graphs can read `builder.vertexColor(index)`. Set zero reads the geometry’s packed RGBA colors. Positive indices read `color1`, `color2` and subsequent named vertex streams. Missing sets produce opaque white, including when one material is shared across differently colored geometries.
+
+## Standard material maps
 
 Use `new StandardMaterial({ roughnessMap, metalnessMap })` to multiply the roughness factor by green from one image and the metalness factor by blue from another. A missing image leaves the corresponding scalar unchanged. Use `setMetalRoughnessMaps(roughness, metalness)` to replace both sources. The caller owns the sources, and marked texel edits appear on the next draw. Separate maps share one GPU texture binding. Distinct images require live, linear CPU-backed R8, RG8 or RGBA8 texels of equal dimensions and sampler settings, or one 1×1 input. Set the UVs separately through the `roughnessMap` and `metalnessMap` transform slots. USDZ can store both UV transforms. glTF requires both active channels to share one UV set and transform.
 
-## Staged / not yet implemented
+## Sprite regions and custom shading
 
-- The separate `PhysicalMaterial` class. `ShaderMaterial` is permanently unshipped (spec rev 1.11).
-- §55 texture frame regions — sprites currently map whole textures; the paints/fills/strokes model of §58.
+Set the frame region on the [sprite](../render/src/sprite.ts). The
+[renderer](../render/README.md) handles paints and strokes. For programmable
+shading, follow the [custom shader guide](../../docs/guides/custom-shaders.md).
+See the [node material tests](tests/node-material.test.ts) for shader examples.
 
-Unit tests are colocated in `tests/` per §92.
-
-Workspace name `@fourjs/materials`; publishes as `@danielsimonjr/fourjs-materials`.
+## Toon shading
 
 `ToonMaterial` shades each direct light with two diffuse bands. Its optional `gradientMap` samples the red channel from left to right as the surface normal turns toward the light. A nearest-filtered linear texture produces discrete bands. Gradient lookup works on geometry without texture coordinates. Ambient light, baked light and emission retain their continuous response. Use the forward renderer for toon surfaces.
 
 Use `createToonShaderMaterial({ style, lightDirection, lightColor, ambientColor, baseColor, lineColors })` for the four r187 addon styles. Choose `"rim"`, `"bands"`, `"hatching"` or `"dotted"`. Colors are linear RGB and the directional vector is in view space. The node-material pipeline interpolates the vertex results before shading and anchors the ink patterns in physical framebuffer pixels. Change lighting or ink with `setUniform("lightColor", rgb)` or `setUniform("lineColor1", rgb)`.
+
+## Standard material shading
 
 `StandardMaterial.flatShading` uses the geometric face normal for each triangle, including on indexed meshes with shared vertices and meshes without authored normals. Toggle it per material to switch between faceted and smooth lighting. Base and clearcoat normal maps perturb the selected normal on both WebGL2 and WebGPU.
 

@@ -8,6 +8,13 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-15 — Documentation and examples
+
+- Separated the npm and workspace quick starts and documented the TypeScript settings for 0.1.0.
+- Organized the example catalog and site by task, with alternate demo URLs grouped separately.
+- Updated the application and solver API documentation. Added links from the architecture overview to shared viewport, asset and replay code and tests.
+- Added checks for missing example catalog entries and mismatches between landing page links and the Pages workflow.
+
 ### 2026-12-15 — Release workflow
 
 - Corrected the Changesets v2 publish script input. The workflow maintains the version PR when npm credentials are absent.

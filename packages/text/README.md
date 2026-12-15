@@ -1,8 +1,12 @@
 # @fourjs/text
 
-Text at §56's MVP bitmap tier. Part of [fourJS](../../README.md).
+Lay out text in [fourJS](../../README.md) with the built-in bitmap font or
+a [distance-field atlas](#single-channel-signed-distance-text). For scripts
+that need shaping, use [HarfBuzz](#optional-shaping-rfc-0008).
 
-Implements the MVP text tier of §56 in [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.md); shipped in Phase 3a (§106a). Three pieces, each usable on its own; the package **produces data, never nodes** — its dependencies are `core`, `math`, and `geometry` only, so the atlas is emitted in exactly the shape `@fourjs/render`'s `TextureSource` accepts and node assembly happens elsewhere.
+Import layout tools from `fourJS/text` and the scene node from `fourJS/text/node`.
+The [UI example](../../examples/ui-demo/main.ts) shows how to render labels.
+See [specification §56](../../docs/SPECIFICATION.md) for text conventions.
 
 ## What's here
 

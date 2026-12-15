@@ -1,11 +1,10 @@
 # fourJS - Component Reference
 
-**Version**: Unreleased (implementation plan complete — Phases 0–11 closed per `MEMORY.md`; §120 MVP at 43/43 shipped-or-MVP after the 2026-08-04 lighting packet)
-**Last Updated**: 2026-12-14
-
-Companion documents: [ARCHITECTURE.md](./ARCHITECTURE.md) (system design), [OVERVIEW.md](./OVERVIEW.md) (orientation), [DATAFLOW.md](./DATAFLOW.md) (runtime flows), [API.md](./API.md) (API surface), [TEST_COVERAGE.md](./TEST_COVERAGE.md) (test counts). Plain `§N` citations refer to [`docs/SPECIFICATION.md`](../SPECIFICATION.md). Every export named below is verified against [`package-export-surfaces.json`](./package-export-surfaces.json) (written by `bun run graph`); the dependency edges are the frozen §3.1 matrix from [`docs/plans/IMPLEMENTATION_PLAN.md`](../plans/IMPLEMENTATION_PLAN.md).
-
----
+Use the [package map](OVERVIEW.md#package-map-25-packages) to open a package’s
+README, source or tests. This page explains how the components work together.
+See [public APIs](API.md), [frame order](DATAFLOW.md) and the
+[dependency rules](ARCHITECTURE.md#layering-and-the-frozen-dependency-matrix).
+Section numbers refer to the [specification](../SPECIFICATION.md).
 
 ## Table of Contents
 
@@ -330,6 +329,7 @@ Key exports:
 - **Render list (§64/§66)** — `buildRenderList`, `buildInterpolatedRenderList` (§43 poses **and** skinned palettes via `Skeleton.update(..., worldOf)` — composed locals, never a lerp of `jointMatrices`), `RenderItem` discriminated by `RenderItemKind` (unlit / lit / sprite / particles / node / skinned-unlit / skinned-lit), sorted by render layer → opaque/transparent → explicit `renderOrder` → scene-graph order (deterministic, §33).
 - **Drawables** — `Renderable` (§49), `Mesh` (§54, optional `skeleton`), `Sprite` + `Texture`/`TextureSource` (§55).
 - **Lights (§68)** — `collectSceneLights` packs light sources in scene order. `MAX_DIRECTIONAL_LIGHTS` bounds the directional array. `packStandardLightClusters` supports the optional clustered lighting path.
+- **Viewports** — [`resolveViewRect`](../../packages/render/src/viewport-pixels.ts) rounds shared edges in drawing-buffer pixels for drawing and picking. Each backend handles its own Y orientation.
 - **Particle contract** — `ParticleDrawable`, `isParticleDrawable`, `particleQuadGeometry`, `PARTICLE_INSTANCE_FLOATS` and offsets: the duck-typed seam `@fourjs/particles` satisfies (the matrix forbids the edge in either direction).
 
 ---
@@ -364,9 +364,14 @@ Key exports: `WebglRenderer`, `WebglContext`/`WebglCanvas` (structural seams —
 
 ### fourJS (umbrella)
 
-**Purpose**: The §45 `Application` composition root — the only API this package owns — plus one namespace re-export per workspace package (`Four.scene`, `Four.physics`, …). A renderer-free headless composition path ships as the `four/application` subpath.
+Use `fourJS/application` for the §45 `Application` lifecycle, including headless
+simulation. The [umbrella](../../packages/fourjs/src/index.ts) also exports
+native package namespaces such as `Four.scene` and helpers that combine
+packages, such as `createPickProvider`. [Find an implementation](../../packages/fourjs/README.md#find-an-implementation)
+lists the source files by feature.
 
-**Spec**: §45, §98, §10 (loop), §39 (registry wiring). **Direct deps**: all 24 packages (wave 6). **Status**: implemented.
+Import `fourJS/physics-physjs` explicitly to load the PhysJS worker. Use
+[Three.js aliases](../guides/three-compatibility.md) only for supported routes.
 
 ```typescript
 export class Application extends EventEmitter<ApplicationEventMap> {
@@ -374,7 +379,7 @@ export class Application extends EventEmitter<ApplicationEventMap> {
   readonly scene: Scene; // owned
   readonly scheduler: Scheduler; // §10; callbacks belong to Application
   readonly systems: SystemRegistry; // §39 — features register here (D5)
-  readonly renderer: Renderer | null; // injected INSTANCE, never a string
+  readonly renderer: Renderer | null; // injected or selected during initialization
   readonly views: Viewport[]; // §48, drawn in order; empty = draws nothing
   readonly poses: PoseBuffer; // §43 — empty until something tracks a node
   initialize(): Promise<void>; // idempotent; awaits renderer.initialize
@@ -403,17 +408,23 @@ Key exports: `PointerInput` (NDC normalization with the +Y-up flip, picking, cap
 
 ### @fourjs/assets
 
-**Purpose**: The MVP asset tier — an `AssetManager` with a coalescing, refcounted cache and pluggable typed loaders.
+[`AssetManager`](../../packages/assets/src/asset-manager.ts) caches by URL and loader identity,
+shares in-flight work and tracks references. [Transport](../../packages/assets/src/asset-transport.ts)
+handles fetch, cancellation and deadlines through the last response byte.
+[Dependency loading](../../packages/assets/src/asset-dependencies.ts) tracks the URLs
+acquired by a graph so a failed load can release its own references.
 
-**Spec**: §76–78 MVP tier (§113a). **Direct deps**: `core`. **Status**: implemented with glTF loading through `createGltfLoader`.
-
-Key exports: `AssetManager`, `AssetLoader`, `textLoader`, `jsonLoader`, `binaryLoader`, `createImageLoader`, `ImageAsset` (disposal wrapper), plus the structural seams `FetchLike`/`FetchResponse`/`ImageBitmapLike`/`ImageDecodeLike`.
+Use `textLoader`, `jsonLoader` or `binaryLoader` for basic data. For models,
+start with the [glTF example](../../examples/gltf-model/main.ts). See the
+[asset package](../../packages/assets/README.md) for loader options and formats.
 
 ---
 
 ### @fourjs/text
 
-**Purpose**: §56's MVP bitmap text tier — a built-in 6×12 font (95 glyphs), glyph atlases in exactly the shape `@fourjs/render`'s `TextureSource` accepts, and layout. **Produces data, never nodes** (deps are `core`, `math`, `geometry` only).
+The [text package](../../packages/text/README.md) provides bitmap, SDF and MSDF
+text layout and atlases. The umbrella combines these with scene nodes and
+materials. Use `fourJS/text/harfbuzz` for optional shaping.
 
 **Spec**: §56 with optional HarfBuzz shaping (RFC 0008). **Direct deps**: `core`, `math`, `geometry`. **Status**: implemented.
 
@@ -485,7 +496,7 @@ Wave 6   fourJS ─────────── all 24 above
 
 Where the matrix forbids an edge the codebase needs, the standing pattern is a **duck-typed structural contract with drift pinned by tests**, never a new edge:
 
-- `render` ↔ `particles`: `ParticleDrawable` + the `PARTICLE_INSTANCE_FLOATS` layout constant (duplicated by design, allowlisted).
+- `render` ↔ `particles`: `ParticleDrawable` + the `PARTICLE_INSTANCE_FLOATS` layout constant (defined in both packages).
 - `diagnostics` → `physics`: `ReplayTarget`/`ReplaySnapshot` mirror `PhysicsWorld`'s checksum/snapshot surface; the `Debug*Access` provider shapes mirror the solver-access seams.
 - `scene` → `motion`: `POSE_SNAPSHOT_PRIORITY` duplicates `PRIORITY_SNAPSHOT` (a test asserts equality).
 - `particles`/`ui` → `motion`: `ParticleSystem` and the widgets satisfy `SimulationSystem`/`Pickable` structurally.

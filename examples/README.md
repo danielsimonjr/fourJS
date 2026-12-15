@@ -1,123 +1,68 @@
 # Examples
 
-Runnable examples planned by the documentation plan (§93) and the flagship demonstrations
-(§118–119). Every major feature should have a runnable example (§93).
-
-**Sixteen example sites are implemented.** Thirteen have a dedicated build script. The other
-three are §93 entry points that import an existing scene. Each of the sixteen has its own
-`index.html` and `main.ts`.
-
 ## Running one
 
+From the repository root, install dependencies and build the workspace once.
+Then start Vite and open the URL it prints.
+
 ```sh
-bunx vite examples/first-2d-scene     # dev server; open the URL it prints
-bun run example:build                 # production build into examples/first-2d-scene/dist
+bun install --frozen-lockfile
+bun run build
+bunx vite examples/first-2d-scene
 ```
 
-From the repository root, `bun run examples:build` builds the thirteen sites with dedicated
-scripts. Each production build creates a local `dist/` directory. To build one of the three
-additional entry points, run its direct Vite command listed below. Use the full directory path
-for nested sites, for example `bunx vite examples/flagship/motor-digital-twin`.
+Replace `first-2d-scene` with any directory below. For example, run
+`bunx vite examples/flagship/motor-digital-twin` to try the motor simulation.
+The links open the source. The last column builds one site for production.
 
-Serve a production build with `bunx vite preview examples/<name>`. The JavaScript gzip budgets
-enforced by CI are in the [size-limit configuration](../.size-limit.json).
+## Start with a scene
 
-- [`first-2d-scene/`](first-2d-scene/) — **Implemented.** First 2D scene (§93) grown into
-  the interactive demo: shapes, motion, picking, dragging, text, animation
-  (`bun run example:build`).
-- [`blending/`](blending/) — **Implemented.** The §110 Phase 7 demonstration: an articulated
-  chain cycling between animated, ragdoll and blended-recovery control on a click — pose
-  targets, §19 weights, velocity inheritance, live continuity measurement
-  (`bun run blending:build`).
-- [`particles-demo/`](particles-demo/) — **Implemented.** The §112 Phase 9 demonstration: a
-  seeded CPU particle fountain under §27 force fields (gravity, drag, vortex), bouncing off a
-  §36 collision plane, plus a click burst — each system drawn as one instanced draw call
-  (`bun run particles-demo:build`). The example runs without Wasm. The 100 000-particle half of
-  §112 is measured headlessly by `benchmarks/particles-100k.mjs`.
-- [`mechanism/`](mechanism/) — **Implemented.** The §109 Phase 6 demonstration: a
-  motor-driven slider–crank — rotating shaft, hinges, limited slider, spring buffer,
-  limit-switch lamps, click-to-coast motor with speed controls
-  (`bun run mechanism:build`).
-- [`physics-playground/`](physics-playground/) — **Implemented.** The §108 Phase 5 exit
-  demonstration: a 2D world and a 3D world stepping side by side through one API —
-  gravity, collisions, click impulses, sensor zones (`bun run playground:build`).
-  Since 2026-08-29 it is also the worked example of §39's steps 8 and 9: dispatch split
-  to `PhysicsEventSystem` at 900 (PH-21), with a `ZoneTallySystem` at
-  `PRIORITY_SENSOR_UPDATE` (800) re-measuring each zone through a §30 overlap query that
-  the step-9 listeners consume for the repaint.
-  Fulfils the role sketched for `first-physics-scene/` (that directory is now a thin
-  re-export of this page, 2026-09-06).
-- [`ui-demo/`](ui-demo/) — **Implemented.** §73–§75's retained-mode UI: a `@fourjs/ui` panel of
-  buttons and labels laid out by the package and skinned by the application, driven by real
-  pointer and keyboard input, with a drawn focus ring (`bun run ui-demo:build`). Listed
-  here from 2026-08-05; it shipped earlier and this file had never mentioned it.
-- [`canvas-backend/`](canvas-backend/) uses the Canvas 2D renderer to draw an orthographic
-  scene containing a disc and a box. The browser comparison reads the canvas with and without
-  the meshes. Build it with `bun run canvas-backend:build`.
-- [`soft-body/`](soft-body/) uses WebGL to draw a cloth pinned at two corners and a rope pinned
-  at one end. The page reports how far they fall under gravity, and the browser comparison
-  checks a repeatable simulation digest. Build it with `bun run soft-body:build`.
-- [`gltf-model/`](gltf-model/) — **Implemented.** §78's loader, end to end: `createGltfLoader`
-  handed to `AssetManager.load`, then `instantiateGltf` into live nodes
-  (`bun run gltf-model:build`). It exists because §78 shipped tested but undemonstrated, and it
-  shows the two things a first attempt gets wrong — the entry point is `createGltfLoader` rather
-  than a `loadGltf`, and a `.gltf` naming an external buffer needs `{ fetch }` or the load fails
-  on the `.bin` the manager never sees.
+| Example                        | What to try                                                 | Build                          |
+| ------------------------------ | ----------------------------------------------------------- | ------------------------------ |
+| [2D shapes](first-2d-scene/)   | Drag a shape and watch the tweens and timeline.             | `bun run example:build`        |
+| [3D lighting](first-3d-scene/) | Compare the sizes of two spheres at different depths.       | `bun run first-3d-scene:build` |
+| [Canvas 2D](canvas-backend/)   | Draw a disc and a box with an orthographic camera.          | `bun run canvas-backend:build` |
+| [glTF model](gltf-model/)      | Load a model with `AssetManager` and instantiate its nodes. | `bun run gltf-model:build`     |
+| [User interface](ui-demo/)     | Move focus between controls with the keyboard.              | `bun run ui-demo:build`        |
 
-- [`first-3d-scene/`](first-3d-scene/) — **Implemented (2026-08-07).** §93's first 3D
-  scene, and the first example of any kind to use a `PerspectiveCamera`: two identical
-  spheres at different depths (the projection measured in pixels, not asserted by class
-  name), a tumbling torus, a bobbing capsule and a ground plane, all `LitMaterial` under one
-  `DirectionalLight` plus scene ambient (§47, §53, §57, §68).
-  Build it with `bun run first-3d-scene:build`. It runs without Wasm.
-  This entry read "**not yet written; directory is a placeholder** … the one placeholder
-  with no stand-in" until that date.
-- [`character-controller/`](character-controller/) — **Implemented (2026-08-29).** The
-  §12 controller family in one first-person page (the PH-11/PH-11b follow-up): a
-  `SweptCharacterController` capsule walked with WASD through §30 shape casts — walls
-  slide it, three stair risers are climbed by the step-up, Space jumps — with
-  `FirstPersonLook` on a child eye node (§44's yaw ∘ pitch decomposition, mouse-drag and
-  arrow-key look) and a plane-tier `CharacterController` patrolling a circle with no
-  physics body at all, all under the §39 input → kinematics → solve ordering. Build it
-  with `bun run character:build`; it carries **one** Rapier wasm image (a
-  directly-constructed `Rapier3dAdapter`).
-- [`first-animated-scene/`](first-animated-scene/) — **Implemented (2026-09-06) as a thin
-  entry.** §93's first animated scene: `main.ts` imports `first-2d-scene/`, which already
-  runs the tweens, clip and timeline. No dedicated Playwright project — it shares
-  `first-2d-scene`'s browser gate. Build locally with `bunx vite build examples/first-animated-scene`. The Pages workflow also builds this entry.
-- [`first-physics-scene/`](first-physics-scene/) — **Implemented (2026-09-06) as a thin
-  entry.** §93's first physics scene: `main.ts` imports `physics-playground/`. Shares that
-  page's browser gate. Build locally with `bunx vite build examples/first-physics-scene`. The Pages workflow also builds this entry.
-- [`mixed-scene/`](mixed-scene/) — **Implemented (2026-09-06) as a thin entry.** §93's
-  mixed 2D/3D/physics example: `main.ts` imports `physics-playground/`, which steps a 2D
-  and a 3D world side by side. Shares that page's browser gate. Build locally with
-  `bunx vite build examples/mixed-scene`. The Pages workflow also builds this entry.
-- [`flagship/one-scene-everything-moves/`](flagship/one-scene-everything-moves/) —
-  **Implemented (2026-08-07).** §118's flagship, "One Scene, Everything Moves": every item
-  on §118's list in one scene, one fixed-step loop and one frame — a textured lit cube spun
-  by a `MotionComponent`, a 2D vector orbit, a `SpringJoint` pendulum, a bouncing body whose
-  §29 landings fire a particle burst and a re-launch impulse, a motorised `HingeJoint`, two
-  world-space labels (one rides the bouncing body), a `@fourjs/ui` panel drawn by a second,
-  screen-space viewport under §47's `ScreenCamera` (it was parented to the camera until
-  2026-08-21, when R-37's camera landed and the workaround was retired), a §16 `Timeline`,
-  and pause / slow-motion / single-step controls that are keyboard-operable. It is also the first example to select its backend _and_ its solver
-  through the §62/§37 registries (`renderer: "auto"`, `solver: "auto"`), and the first to
-  assemble the §113 debug overlay from `@fourjs/diagnostics` streams.
-  Build it with `bun run flagship:build`; it carries **both** Rapier wasm images (the cost
-  of `registerRapierSolver()`, measured). This entry read "**not yet
-  written; directory is a placeholder**" until that date.
-- [`flagship/motor-digital-twin/`](flagship/motor-digital-twin/) —
-  **Implemented (2026-08-08).** §119's engineering flagship, "Electric Motor Digital
-  Twin": a motorised shaft on two coaxial bearing `HingeJoint`s inside a stator that
-  hangs on a §28 slider-and-spring mount, so a deliberate rotor unbalance produces real
-  vibration; a `PIDController` closing the speed loop on the shaft's measured
-  `angularVelocity`; two physical faults (a bearing rub driven by a §28 **slider** motor,
-  and a supply sag expressed as a derated actuator); a lumped thermal model with a trip;
-  two scrolling waveform charts drawn as one `"lines"` draw call; and a §34 record / seek /
-  replay audit paired with a §79 save-and-reload that round-trips byte-identically.
-  It is the first example to read §84's `app.stats`, the first to use §40's unit-conversion
-  helpers (RPM, degrees, millimetres, milliseconds at the display edge only), and the only
-  one built in **development** mode, because §84's statistics path is gated on
-  `__FOUR_DEV__` (A-4). Build it with `bun run twin:build`; it carries **one** Rapier wasm
-  image (a directly-constructed `Rapier3dAdapter`). This entry read
-  "**not yet written; directory is a placeholder**" until that date.
+For a glTF file with an external buffer, `createGltfLoader()` uses the global
+`fetch`. If your runtime lacks one, supply `createGltfLoader({ fetch })`. See
+[the loader example](gltf-model/main.ts) and [asset handling](../packages/assets/README.md).
+
+## Explore motion and physics
+
+| Example                                       | What to try                                                        | Build                          |
+| --------------------------------------------- | ------------------------------------------------------------------ | ------------------------------ |
+| [Physics playground](physics-playground/)     | Click to apply impulses in the 2D and 3D worlds.                   | `bun run playground:build`     |
+| [Character controller](character-controller/) | Use WASD to move, Space to jump and the arrow keys to look around. | `bun run character:build`      |
+| [Motorized linkage](mechanism/)               | Change the speed of a slider–crank or let it coast.                | `bun run mechanism:build`      |
+| [Animation blending](blending/)               | Switch a chain between animation and ragdoll physics.              | `bun run blending:build`       |
+| [Particle fountain](particles-demo/)          | Click to add a burst and watch particles bounce.                   | `bun run particles-demo:build` |
+| [Soft bodies](soft-body/)                     | Compare a cloth pinned at two corners with a hanging rope.         | `bun run soft-body:build`      |
+
+## Combine systems
+
+| Example                                                             | What to try                                                                           | Build                    |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------ |
+| [One scene, everything moves](flagship/one-scene-everything-moves/) | Pause, slow down or step through a scene with meshes, joints, particles, text and UI. | `bun run flagship:build` |
+| [Motor digital twin](flagship/motor-digital-twin/)                  | Change the target speed, introduce a fault, then record and replay the result.        | `bun run twin:build`     |
+
+## Build and preview
+
+`bun run examples:build` builds the 13 sites above. Each writes to its own
+`dist/` directory. After a build, run `bunx vite preview examples/first-2d-scene`
+to serve that site or `bun run size` to check the [bundle limits](../.size-limit.json)
+after building the full set.
+
+Three additional entry points reuse existing scenes. Edit the shared scene
+to change its behavior. Build these paths individually when testing their URLs.
+
+| Entry point                                 | Shared scene                              | Build                                           |
+| ------------------------------------------- | ----------------------------------------- | ----------------------------------------------- |
+| [First animation](first-animated-scene/)    | [2D shapes](first-2d-scene/)              | `bunx vite build examples/first-animated-scene` |
+| [First physics scene](first-physics-scene/) | [Physics playground](physics-playground/) | `bunx vite build examples/first-physics-scene`  |
+| [Mixed 2D and 3D](mixed-scene/)             | [Physics playground](physics-playground/) | `bunx vite build examples/mixed-scene`          |
+
+The [Pages workflow](../.github/workflows/docs.yml) lists the sites available
+online. For implementation details, see the [guides](../docs/guides/README.md)
+and [browser tests](../tests/README.md).

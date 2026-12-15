@@ -2,6 +2,10 @@
 
 Use this list for active work. Keep the supporting tests and scope limits with each change. The [roadmap](ROADMAP.md) records shipped features.
 
+## Documentation after the refactor
+
+- [x] ~~Simplify setup, examples and package navigation.~~ The [quick start](README.md#quick-start-93) separates npm and workspace imports. The [architecture guide](docs/Architecture/OVERVIEW.md#where-shared-rules-live) links shared behavior to source and tests. Documentation checks cover the [example catalog](examples/README.md) and [Pages links](website/index.html).
+
 ## Changesets v2 (#1742)
 
 - [x] ~~Correct the release input and verify both credential states.~~ [#1742](https://github.com/danielsimonjr/fourJS/issues/1742) records the workflow warning and regression check.

@@ -1,48 +1,27 @@
 /**
  * The `Application` composition root (§45, plan D4).
  *
- * §45's Application "owns the default scene, renderer, time system, simulation
- * scheduler, input routing, assets, diagnostics, cameras, and viewports". This
- * is the current subset of that object: the scene, the simulation scheduler,
- * the §39 system registry, the §48 viewport list, the §43 pose buffer, the
- * surface size ({@link Application.resize}), and — optionally — a §61 renderer,
- * wired together and re-emitting the §10 main-loop events.
+ * `Application` connects a scene, a scheduler, registered systems and a
+ * list of views. The host calls {@link Application.step} with elapsed seconds.
+ * Supply a renderer to draw each frame or omit it for headless simulation.
  *
- * ## What §45 names, and where each of its members stands (A-6, 2026-08-08)
- *
- * The note that stood here through 2026-08-07 said the missing systems "arrive
- * with the phases that build them (§103)", and then — once every phase had
- * landed — that their absence was a gap. A-6 is that gap, closed member by
- * member. §45's sentence is that the Application "owns the default scene,
- * renderer, time system, simulation scheduler, input routing, assets,
- * diagnostics, cameras, and viewports", and its `ApplicationOptions` block
- * lists thirteen options. This is where each one ended up:
+ * ## Application options
  *
  * | §45 names | here |
  * | --- | --- |
  * | scene, scheduler, time, cameras/viewports | {@link Application.scene}, {@link Application.scheduler}, {@link Application.time}, {@link Application.views} |
- * | `renderer`, `antialias`, `canvas`, `width`/`height`/`resolution` | R-2/A-8 and A-7, 2026-08-07 |
+ * | `renderer`, `antialias`, `canvas`, `width`/`height`/`resolution` | {@link ApplicationOptions.renderer} and {@link Application.resize} |
  * | `fixedTimeStep`, `maximumSubSteps` | the scheduler's, from construction |
  * | `physics` | {@link Application.physics} — a world, stepped at §39 step 6 |
  * | assets | {@link Application.assets} — §76's `app.assets.load(…)` |
  * | `autoResize` | {@link ApplicationOptions.autoResize}, through an injected {@link SurfaceObserver} |
  * | `reducedMotion` | {@link Application.reducedMotion} — §75's application-level policy |
- * | diagnostics | {@link Application.stats}, §84's named surface (A-1) |
+ * | diagnostics | {@link Application.stats}, per-frame statistics (§84) |
  * | `alpha`, `powerPreference` | Renderer initialization hints |
  * | input routing | Optional host-supplied router with application-owned lifetime |
  *
- * ## Why the composition root lives here
- *
- * Plan D4: `@fourjs/motion`'s {@link Scheduler} is an event-free
- * `step(elapsedSeconds)` state machine and knows nothing about events, scenes,
- * or renderers; `@fourjs/scene` knows nothing about time. The `four` umbrella
- * package is the one place that already depends on both, so it is where the
- * loop is *composed* — and §45 requires exactly that the wrapper be optional:
- * "The application must permit advanced users to construct and own these
- * systems independently rather than requiring the convenience wrapper." Every
- * part of this class is reachable separately (`new Scheduler`, `new Scene`,
- * `new SystemRegistry`, `resolveWorldTransforms`); `Application` only saves
- * you the wiring below.
+ * Use {@link Scheduler}, `Scene` and `SystemRegistry` independently if the
+ * host already manages the frame loop.
  *
  * ## The wiring, and what it guarantees
  *
@@ -172,11 +151,7 @@ import {
   type Viewport,
   type WorldTransformStats,
 } from "@fourjs/scene";
-// Type-only, and deliberately so: the emitted JavaScript of this module must
-// not import a renderer *backend*. `four/application` is the headless
-// composition subpath (WP-2.7-fix2) — a program that never names a backend
-// must not pull one in, and a backend arrives here as an *instance* the
-// application author constructed (see `ApplicationOptions.renderer`).
+// Keep fourJS/application usable without loading a renderer backend.
 import type {
   RenderStatistics,
   Renderer,
@@ -187,17 +162,7 @@ import type {
   RendererRegistry,
   RendererSelection,
 } from "@fourjs/render";
-// The two values this module takes from `@fourjs/render` (R-2/A-8 and A-5,
-// 2026-08-07), and the reason the sentence above says "backend" rather than
-// "package": each is a leaf function that names no backend and no other module
-// of that package. `resolveRenderer` is `renderer-registry.ts`'s eight-line
-// front door and deliberately does not reference `RendererRegistry`, so a
-// bundle whose application hands this class a constructed renderer keeps this
-// function and its message and drops the registry, the §62 preference walk,
-// and every backend with it. The alternative, a `switch` over the §45 string,
-// would make `four` import all five backends and cost every program a renderer
-// it never uses (§91; MEMORY 2026-08-01). `textureMemoryBytes` reads
-// `resource-memory.ts`'s module-level §83 total and pulls in nothing else.
+// The registry resolves only backends registered by the host.
 import {
   resolveRenderer,
   textureMemoryBytes,
@@ -303,11 +268,8 @@ export type SurfaceResize = (
  * The §45 `autoResize` seam: subscribes `onResize` to the host's surface-size
  * changes and returns the unsubscribe.
  *
- * A function the host supplies rather than a `ResizeObserver` this package
- * constructs — the discipline `PointerInput` uses for `PointerSurface` and this
- * class already uses for {@link ApplicationOptions.now}. `four/application`
- * compiles with no DOM lib and must run in Node, in a worker, and in a headless
- * test, so it names no DOM type; in a browser the whole adapter is five lines:
+ * The host supplies the observer so `fourJS/application` can also run in
+ * Node and workers. In a browser, adapt `ResizeObserver` as follows.
  *
  * ```ts
  * const app = new Application({
@@ -352,68 +314,45 @@ export interface ApplicationOptions {
   maximumSubSteps?: number;
 
   /**
-   * The backend that draws the scene (§45, §61) — an instance, or §45's string
-   * form — or `false` (the default) for a headless application that draws
-   * nothing.
+   * Pass a renderer instance, a registered backend name or `"auto"`.
+   * The default `false` runs the simulation without drawing (§45, §61).
+   *
+   * With an instance, {@link Application.renderer} is available immediately.
    *
    * ```ts
-   * import { WebglRenderer } from "@fourjs/render-webgl";
+   * import { Application } from "fourJS/application";
+   * import { WebglRenderer } from "fourJS/render-webgl";
+   * import { createFullscreenViewport } from "fourJS/scene";
    *
-   * const app = new Application({ renderer: new WebglRenderer(), canvas });
-   * app.views.push(createFullscreenViewport(camera));
-   * await app.initialize();          // awaits renderer.initialize({ canvas })
+   * const app = new Application({
+   *   renderer: new WebglRenderer(),
+   *   canvas,
+   *   views: [createFullscreenViewport(camera)],
+   * });
+   * await app.initialize();
    * app.start();
    * ```
    *
-   * ## The string form (R-2/A-8, 2026-08-07)
-   *
-   * §45 spells this option `"auto" | "webgpu" | "webgl2" | "canvas2d" | "svg"`,
-   * and since 2026-08-01 this class took an instance instead, because
-   * resolving a string to a class would mean `four` importing every backend
-   * package at runtime: every program — the headless and determinism ones
-   * included — would carry a WebGL renderer it never uses (§91; the deferral is
-   * recorded in MEMORY, and the payload evidence was a 14.88 kB example).
-   *
-   * The string now works, and that reason is intact, because `four` still
-   * imports no backend. A backend package registers itself into
-   * `@fourjs/render`'s §62 registry when the application asks it to, and the
-   * string is resolved against whatever was registered:
+   * With a name or `"auto"`, register the backends you want before calling
+   * {@link Application.initialize}. The registry initializes the selected
+   * renderer. {@link Application.renderer} stays `null` until selection succeeds.
    *
    * ```ts
-   * import { registerWebglRenderer } from "@fourjs/render-webgl";
+   * import { Application } from "fourJS/application";
+   * import { registerWebglRenderer } from "fourJS/render-webgl";
    *
-   * registerWebglRenderer();                    // the app names its backends
+   * registerWebglRenderer();
    * const app = new Application({ renderer: "auto", canvas, antialias: true });
-   * await app.initialize();                     // resolves, then initializes
-   * app.renderer;                               // the WebglRenderer, from here on
+   * await app.initialize();
    * ```
    *
-   * `"auto"` prefers WebGPU, then WebGL 2, then a 2D backend (§62), skipping
-   * any that is unregistered, reports itself unsupported, or fails to
-   * initialize — each skip reported through
-   * {@link ApplicationOptions.onRendererFallback}. A named backend fails fast
-   * with `RENDERER_INITIALIZATION_FAILED` (§62, §89) rather than downgrading,
-   * and so does `"auto"` when nothing is left, naming every backend that *is*
-   * registered (§85).
+   * `"auto"` tries WebGPU, WebGL 2, Canvas 2D and SVG in order (§62).
+   * Use {@link ApplicationOptions.onRendererFallback} to inspect skipped
+   * backends. If none can start, or a named backend fails, initialization
+   * rejects with `RENDERER_INITIALIZATION_FAILED`.
    *
-   * Three consequences worth stating:
-   *
-   * 1. **{@link Application.renderer} is `null` until
-   *    {@link Application.initialize} resolves** when a string is used — there
-   *    is no renderer to hold before then. With an instance it is set at
-   *    construction, exactly as before.
-   * 2. **The registry initializes the renderer it built.** §62's fallback is
-   *    defined in terms of `initialize` failing, so the selection has to be the
-   *    one calling it; this class does not call it a second time.
-   * 3. **Passing an instance stays fully supported**, and is what §45 requires
-   *    ("the application must permit advanced users to construct and own these
-   *    systems independently").
-   *
-   * The application **initializes** the renderer (see
-   * {@link Application.initialize}) and **drives** it once per frame, but does
-   * not own it: {@link Application.dispose} leaves it alone (§83 — whoever
-   * created a resource disposes it), including one the registry built on its
-   * behalf.
+   * Dispose the renderer separately after {@link Application.dispose},
+   * including a renderer selected by the registry (§83).
    */
   renderer?: Renderer | RendererSelection | false;
 
@@ -682,25 +621,26 @@ export interface ApplicationOptions {
   input?: { dispose(): void };
 
   /**
-   * The §76 asset manager this application publishes as
-   * {@link Application.assets}.
+   * Share a host-created manager through {@link Application.assets} (§76).
+   * Supply the same loader object when loading and releasing a URL.
    *
    * ```ts
-   * const app = new Application({ assets: new AssetManager() });
-   * const { robot } = await app.assets!.load({ robot: "/models/robot.glb" });
+   * import { Application } from "fourJS/application";
+   * import { AssetManager, textLoader } from "fourJS/assets";
+   *
+   * const assets = new AssetManager();
+   * const app = new Application({ assets });
+   * const url = "./message.txt";
+   * const message = await assets.load(url, textLoader);
+   * try {
+   *   console.log(message);
+   * } finally {
+   *   assets.release(url, textLoader);
+   * }
    * ```
    *
-   * §45's prose says the Application owns assets and §76's example reads
-   * `app.assets.load(…)`, but §45's option block lists no `assets` option and
-   * `AssetManager` takes host seams of its own (`fetch`, a timer, §96 limits),
-   * so it arrives here constructed — the same rule as
-   * {@link ApplicationOptions.renderer}'s instance form. Constructing a default
-   * one would also make `four/application` import `@fourjs/assets` in every
-   * bundle, which is the cost the whole file is written to avoid.
-   *
-   * Held, not driven: nothing in the frame loop touches it, and
-   * {@link Application.dispose} leaves it alone (§83 — you constructed it, you
-   * dispose it, exactly as with the renderer).
+   * The host chooses the transport and limits. Dispose the manager when all
+   * users are finished. {@link Application.dispose} leaves it available (§83).
    */
   assets?: AssetManager;
 

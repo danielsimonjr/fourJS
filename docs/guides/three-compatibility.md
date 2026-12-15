@@ -4,7 +4,12 @@ The opt-in adapters run supported scene code on fourJS. Start with one scene and
 
 ## Route imports
 
-In a project using a build of the umbrella package with these entry points, configure Vite as follows.
+Check for `./compat/aliases` in your version’s export map first. The published
+`@danielsimonjr/fourjs@0.1.0` lacks this entry point. To try the adapters now,
+[build the workspace](../../README.md#run-the-workspace-example) and use the
+workspace spelling below.
+
+For a package that exports `./compat/aliases`, configure Vite with the published name.
 
 ```js
 import { defineConfig } from "vite";

@@ -1,36 +1,17 @@
 # fourJS — Project Overview
 
-_"One scene. Every dimension. Everything moves."_
-
-A unified TypeScript framework combining 2D, 2.5D, and 3D graphics with
-animation, motion systems, and physics in a **single shared scene model**: 2D
-shapes, 3D meshes, text, UI, rigid bodies, joints, and particle emitters all
-live in one scene graph with one clock, one transform-authority model, one
-event system, and one set of conventions. Deterministic fixed-step simulation
-with snapshots and replay is a first-class requirement, not an afterthought.
-
-In this workspace use `fourJS/application` and `@fourjs/scene`. The corresponding
-published names are `@danielsimonjr/fourjs/application` and
-`@danielsimonjr/fourjs-scene`. See [import spellings](API.md#import-spellings)
-and the [quick start](../../README.md#quick-start-93) for version checks.
-
-Section references like "§42" mean [`docs/SPECIFICATION.md`](../SPECIFICATION.md)
-numbering — the working reference whose current revision is whatever tops the
-amendments table at its top. The outward-facing why-exist case is
-[`docs/POSITIONING.md`](../POSITIONING.md).
+Start with the [quick start](../../README.md#quick-start-93) to run a scene.
+Use the [package map](#package-map-25-packages) to find its implementation,
+or run `bun run find-api Mesh` with any public name. See [import spellings](API.md#import-spellings)
+when switching between this checkout and an installed release.
 
 ## Why it exists, in one paragraph
 
-An interactive 2D/3D web app today is an integration project: three.js for 3D,
-Pixi or Canvas for 2D, Rapier or Matter for physics, GSAP for animation, DOM
-for UI — five libraries, five scene models, five clocks, five coordinate
-conventions. The glue is where projects bleed: render meshes chasing physics
-bodies a frame late, tweens fighting physics for the same transform,
-milliseconds in one API and seconds in another, and no story for determinism
-or replay. fourJS's bet is that **the integration itself is the product**.
-The first audience is engineering/simulation web apps and digital twins (which
-need determinism, replay, explicit units, and mixed 2D diagrams + 3D models),
-then interactive-content developers, then games.
+A 2D diagram and a 3D model can share one clock, scene graph and event
+system. In the [motor example](../../examples/flagship/motor-digital-twin/),
+a simulation drives the shaft, readouts and charts. Each transform has one
+owner, so animation and physics can hand off control predictably. See
+[transform authority](../guides/transform-authority.md) and [frame order](DATAFLOW.md).
 
 ## The four pillars
 
@@ -105,6 +86,15 @@ into [DEPENDENCY_GRAPH.md](./DEPENDENCY_GRAPH.md); the layering rules and the
 frozen dependency matrix behind it are explained in
 [ARCHITECTURE.md](./ARCHITECTURE.md).
 
+## Where shared rules live
+
+| Task                                              | Implementation                                                                                                                                                                      | Tests                                                                                                                                       |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Map viewports to pixels for rendering and picking | [Viewport edges](../../packages/render/src/viewport-pixels.ts)                                                                                                                      | [Odd sizes and shared edges](../../packages/render/tests/viewport-pixels.test.ts)                                                           |
+| Load and release assets                           | [Cache](../../packages/assets/src/asset-manager.ts), [transport](../../packages/assets/src/asset-transport.ts), [dependency graph](../../packages/assets/src/asset-dependencies.ts) | [Transport](../../packages/assets/tests/asset-transport.test.ts), [graph ownership](../../packages/assets/tests/asset-dependencies.test.ts) |
+| Check simulation state on replay                  | [Number encoding](../../packages/core/src/checksum.ts), [rigid-body order](../../packages/physics/src/world-checksum.ts)                                                            | [Encoding](../../packages/core/tests/checksum.test.ts), [determinism](../../tests/determinism/checksum.test.ts)                             |
+| Expose a feature across packages                  | [Umbrella exports by feature](../../packages/fourjs/README.md#find-an-implementation)                                                                                               | [Consumer declarations](../../packages/fourjs/tests/compat-types.test.mjs)                                                                  |
+
 ## Package map (25 packages)
 
 Select a package name for its README, **Source** for its public entry point or
@@ -166,27 +156,15 @@ Choose a rigid-body solver through the [adapter contract](../guides/custom-solve
 
 ## Current implementation status
 
-All thirteen phases of the implementation plan (§103–§113a, executed via
-[`docs/plans/IMPLEMENTATION_PLAN.md`](../plans/IMPLEMENTATION_PLAN.md)) are
-closed, and the §120 MVP audit stands at **43/43 items shipped-or-MVP**. Test
-and payload counts live in [`COMPATIBILITY.md`](../COMPATIBILITY.md) and the
-coverage gates — they are not restated here so this paragraph cannot rot.
+The [MVP audit](../AUDIT-120.md) records evidence and limits for the
+[implementation plan](../plans/IMPLEMENTATION_PLAN.md). Check [backend and solver support](../COMPATIBILITY.md)
+and [Three.js r187 coverage](../R187-PARITY-STATUS.md) separately.
 
-The [MVP audit](../AUDIT-120.md) records current evidence and limits by capability.
-In particular, the [joint descriptor](../../packages/physics/src/descriptors.ts)
-and [validation tests](../../packages/physics/tests/joints.test.ts) retain the
-native descriptor boundary. [Distance and gear constraints](../../packages/physics/src/projected-joints.ts) run after the native solve. A rope limits maximum separation
-and cannot stand in for a rigid distance constraint.
-
-For a fresh inventory run `bun run graph` followed by `bun run graph:query`.
-The latter refreshes reverse dependencies and browser safety. Run
-`bun run graph:check`, `bun run graph:duplicates` and `bun run graph:test`
-to check the results. Committed reports describe the dates printed in them.
-Check candidates in [unused-analysis.md](unused-analysis.md) against subpath
-exports and source references before removal. For instance, HarfBuzz registers
-the bidi hook in [its entry point](../../packages/text/src/harfbuzz/index.ts),
-and [the GL program](../../packages/render-webgl/src/gl-program.ts) reserves
-attribute locations 8 and 9 for a second joint and weight stream.
+Reports reflect their generation dates. To refresh them, run `bun run graph`
+and `bun run graph:query`. Check results with `bun run graph:check`,
+`bun run graph:duplicates` and `bun run graph:test`. Review
+[unused candidates](unused-analysis.md) against subpath exports and source
+references before removing anything.
 
 ## Related documentation
 

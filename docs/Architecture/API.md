@@ -1,20 +1,9 @@
 # fourJS — API Reference Map
 
-A curated map of the public API, organized by consumer task. For the system
-design behind these surfaces see [ARCHITECTURE.md](ARCHITECTURE.md) and
-[OVERVIEW.md](OVERVIEW.md); for per-package internals see
-[COMPONENTS.md](COMPONENTS.md); for how data moves through a frame see
-[DATAFLOW.md](DATAFLOW.md). This document is deliberately **not**
-per-member-exhaustive — TypeDoc (`bun run docs`) generates that — it names
-the entry points for each task, gives their contracts and main signatures,
-and links into the prose guides in [`docs/guides/`](../guides/README.md).
-
-The workspace package manifests and their exported declarations define the current
-API. The [export inventory](package-export-surfaces.json) records the names found
-by `bun run graph` on its recorded generation date. Section references like "§45" mean
-[`docs/SPECIFICATION.md`](../SPECIFICATION.md) numbering.
-
----
+Choose a task below or run `bun run find-api Mesh` from the repository root
+to find a symbol, its imports, source and tests. Run `bun run docs` for the
+full TypeDoc reference. See also the [package map](OVERVIEW.md#package-map-25-packages),
+[guides](../guides/README.md) and [specification](../SPECIFICATION.md).
 
 ## Table of Contents
 
@@ -38,36 +27,24 @@ by `bun run graph` on its recorded generation date. Section references like "§4
 
 ## Import spellings
 
-Use `fourJS/<subpath>` in this workspace or `@danielsimonjr/fourjs/<subpath>`
-with the published umbrella. Workspace packages also export their APIs under
-`@fourjs/*`. The root entry includes namespaces for common packages. Import
-PhysJS from its explicit subpath so other applications do not load its worker.
+Examples here use the case-sensitive workspace name `fourJS`. After installing
+from npm, use the published name and check the exports for your version.
 
-```typescript
-// 1. Umbrella subpaths — workspace imports.
-//    Tree-shaken: importing "fourJS/scene" pulls in no renderer, no physics.
-import { Application } from "fourJS/application";
-import { Group, OrthographicCamera } from "fourJS/scene";
-import { Vector3 } from "fourJS/math";
+| Task                             | Workspace            | npm                                 |
+| -------------------------------- | -------------------- | ----------------------------------- |
+| Start a simulation               | `fourJS/application` | `@danielsimonjr/fourjs/application` |
+| Use a scene through the umbrella | `fourJS/scene`       | `@danielsimonjr/fourjs/scene`       |
+| Use the scene package directly   | `@fourjs/scene`      | `@danielsimonjr/fourjs-scene`       |
 
-// 2. The umbrella root also exports package namespaces (§98).
-import * as Four from "fourJS";
-const pid = new Four.motion.PIDController({ kp: 8, ki: 2, kd: 0.4 });
+Import `Application` from `fourJS/application` for a renderer-free entry point.
+For several packages at once, `import * as Four from "fourJS"` exposes
+namespaces such as `Four.scene` and `Four.motion`.
 
-// 3. Workspace package names — what the umbrella re-exports.
-import { PhysicsWorld } from "@fourjs/physics";
-```
-
-`fourJS/application` is the **headless composition subpath**: its emitted
-JavaScript imports no renderer package, so a program that never names a
-backend never carries one (§86). Backend packages (`fourJS/render-webgl`,
-`fourJS/physics-rapier`) are always imported explicitly, by the application
-author.
-
-The [workspace umbrella manifest](../../packages/fourjs/package.json) lists its
-public subpaths. Individual packages publish as `@danielsimonjr/fourjs-<name>`.
-
----
+The [workspace export map](../../packages/fourjs/package.json) also includes
+`fourJS/physics-physjs` for the worker and `fourJS/compat/aliases` for
+[Three.js migration](../guides/three-compatibility.md). Both require explicit
+imports and postdate npm 0.1.0. See [version and TypeScript guidance](../COMPATIBILITY.md)
+and [how to find an implementation](../../packages/fourjs/README.md#find-an-implementation).
 
 ## Bootstrapping an Application
 
@@ -437,16 +414,17 @@ and the [solver capability tables](../COMPATIBILITY.md) for §§37, 90 and 102.
 | Symbol                                                                 | Contract                                                                                                                                         |
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `Rapier2dAdapter` / `Rapier3dAdapter`                                  | 2D and 3D adapters over Rapier 0.21.0 (`-compat` wasm, decoded inside `initialize()`). Swapping the adapter is the only line that changes (§20). |
+| `Box2dAdapter`                                                         | 2D rigid bodies through `fourJS/physics-box2d`.                                                                                                  |
+| `PhysJSAdapter2D` / `PhysJSAdapter3D`                                  | TypeScript solvers through the explicit `fourJS/physics-physjs` entry point.                                                                     |
 | `PhysicsSolverAdapter` / `PhysicsWorldAdapter` (`fourJS/physics`)      | The contract a new solver implements: lifecycle, body/collider/joint registration, step, queries, `drainEvents`, snapshots.                      |
 | `PhysicsCapabilities`                                                  | What the adapter honestly declares (e.g. `reportsJointReactions: false` on Rapier — breakable joints are refused there).                         |
 | `SolverBodyAccess` / `SolverJointAccess` (`fourJS/physics`)            | Required engine seams beyond §37's sketch: per-handle transform/velocity/force/kinematic accessors and live joint limit/motor commands.          |
 | `initializeRapier2d` / `initializeRapier3d`, `RAPIER_2D` / `RAPIER_3D` | Direct wasm-module access for advanced hosts.                                                                                                    |
 
-Adapter capability deviations that leak into application behavior (measured,
-recorded): Rapier motor `maxTorque` is a force-based **gain**, not §28's hard
-cap; custom §32 sleep thresholds use per-body timers in the adapters;
-velocities written after `world.addBody` reach no solver — author them on the
-descriptor.
+Set initial velocities on the body descriptor. To change a live body under
+physics authority, call `world.setLinearVelocity` or `world.setAngularVelocity`.
+Check [solver differences](../COMPATIBILITY.md#deviations-the-capability-record-cannot-express)
+before relying on motor limits, sleep thresholds or joint reactions.
 
 ---
 
@@ -708,13 +686,16 @@ console.log(player.verifyChecksum()); // true ⇔ the run reproduced the recordi
 
 ## Renderer and physics packages
 
-| Workspace subpath                                                | Public entry points and use                                                                                                                                         |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`fourJS/render-webgpu`](../../packages/render-webgpu/README.md) | `WebgpuRenderer` renders GPU materials and compute work. `registerWebgpuRenderer()` enables selection through the renderer registry.                                |
-| [`fourJS/render-canvas`](../../packages/render-canvas/README.md) | `Canvas2dRenderer` draws supported scene items to a 2D canvas context. `registerCanvasRenderer()` enables the `canvas2d` selection.                                 |
-| [`fourJS/render-svg`](../../packages/render-svg/README.md)       | `SvgRenderer` renders supported geometry into a retained SVG tree. `registerSvgRenderer()` enables the `svg` selection.                                             |
-| [`fourJS/physics-box2d`](../../packages/physics-box2d/README.md) | `Box2dAdapter` supports 2D rigid bodies, joints, scene queries and snapshots. `registerBox2dSolver()` adds it to a solver registry.                                 |
-| [`fourJS/physics-soft`](../../packages/physics-soft/README.md)   | Attach a `SoftBody` to a node and register `SoftBodySystem` to simulate rope, cloth or pressure meshes in fixed steps. Its geometry can be drawn by a `Renderable`. |
+| Workspace subpath                                                  | Public entry points and use                                                                                                                                         |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`fourJS/render-webgl`](../../packages/render-webgl/README.md)     | `WebglRenderer` draws WebGL 2 scenes. Call `registerWebglRenderer()` to include it in automatic selection.                                                          |
+| [`fourJS/render-webgpu`](../../packages/render-webgpu/README.md)   | `WebgpuRenderer` renders GPU materials and compute work. `registerWebgpuRenderer()` enables selection through the renderer registry.                                |
+| [`fourJS/render-canvas`](../../packages/render-canvas/README.md)   | `Canvas2dRenderer` draws supported scene items to a 2D canvas context. `registerCanvasRenderer()` enables the `canvas2d` selection.                                 |
+| [`fourJS/render-svg`](../../packages/render-svg/README.md)         | `SvgRenderer` renders supported geometry into a retained SVG tree. `registerSvgRenderer()` enables the `svg` selection.                                             |
+| [`fourJS/physics-rapier`](../../packages/physics-rapier/README.md) | `Rapier2dAdapter` and `Rapier3dAdapter` initialize their WebAssembly solvers asynchronously.                                                                        |
+| [`fourJS/physics-physjs`](../../packages/physics-physjs/README.md) | `PhysJSAdapter2D` and `PhysJSAdapter3D` provide TypeScript solvers.                                                                                                 |
+| [`fourJS/physics-box2d`](../../packages/physics-box2d/README.md)   | `Box2dAdapter` supports 2D rigid bodies, joints, scene queries and snapshots. `registerBox2dSolver()` adds it to a solver registry.                                 |
+| [`fourJS/physics-soft`](../../packages/physics-soft/README.md)     | Attach a `SoftBody` to a node and register `SoftBodySystem` to simulate rope, cloth or pressure meshes in fixed steps. Its geometry can be drawn by a `Renderable`. |
 
 `physics-matter` / `physics-cannon` do not exist and must not be added
 without a spec amendment (ERRATA E-3).

@@ -1,14 +1,22 @@
 # @fourjs/render
 
-Backend-independent renderer interface and render preparation. Part of [fourJS](../../README.md).
+Prepare a [fourJS](../../README.md) scene for drawing, build render lists
+and pick visible objects. Choose a [backend](../../docs/COMPATIBILITY.md#2-render-backends-and-capability-tiers-62)
+at application setup. Each implements the `Renderer` interface defined here.
+See [specification §61–66](../../docs/SPECIFICATION.md).
 
-Implements the MVP tier of §61–66 in [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.md); shipped across Phases 3, 3a, and 9. The logical scene never depends on a concrete backend — backends (`render-webgl`, …) implement the `Renderer` interface defined here.
+## Viewport coordinates
 
-### Viewport coordinates
+Drawing, picking and captures share [`resolveViewRect(view, width, height, out)`](src/viewport-pixels.ts).
+Pass the drawing-buffer dimensions in pixels. The function writes a rectangle
+with a bottom-left origin into `out` and returns it.
 
-Change raster pixel rounding in [viewport-pixels.ts](src/viewport-pixels.ts). Renderers, picking passes and captures share `resolveViewRect`. It writes a bottom-left rectangle into caller-owned storage. For a target 101 pixels wide, the left and right halves span 51 and 50 pixels. Backends handle native coordinate flips. SVG keeps continuous coordinates.
+Normalized views round their shared edges together. On a 101-pixel target the
+left half occupies 51 pixels and the right half occupies 50. Absolute sizes
+round independently. Backends handle the Y flip. SVG keeps continuous
+coordinates. See [viewport tests](tests/viewport-pixels.test.ts).
 
-### Select visible nodes in a rectangle
+## Select visible nodes in a rectangle
 
 Register the backend's picking pipeline, then call `update` with the resolved scene and viewport. WebGL2 and WebGPU read an entire selection rectangle in one transfer. The rectangle starts at the viewport's lower-left corner and uses device texels. Positive integer extents must fit within the viewport.
 
@@ -29,17 +37,17 @@ picker?.dispose();
 
 Each visible node appears once, ordered by its first pixel scanning left to right from the bottom row up. Fully hidden nodes and clear pixels contribute no IDs. Results refer to the update that started the read, even if a later update changes the scene before the promise resolves. A point pick still reads just one texel using normalized device coordinates.
 
-### Inverted-hull outlines
+## Inverted-hull outlines
 
 Attach a silhouette with `new MeshOutline(mesh, new HullOutlineMaterial({ thickness: 0.025, color: [0, 0, 0] }))`. The source mesh supplies position, normal, deformation and group ranges. Register the native node-material pipeline before drawing. Back faces expand along projected normals in each viewport, and the depth buffer preserves the fill and nearer occluders. An array of outline materials selects an ink by geometry group. The source owns the outline child. Remove it to detach the effect and dispose caller-owned inks when finished.
 
-### Scalar volume projection
+## Scalar volume projection
 
 Use `WebglScalarVolumePass` or `WebgpuScalarVolumePass` from the corresponding backend. Call `pass.render(renderer, target, { data, colorMap, mode: "mip" }, camera)` to project the maximum red-channel scalar from a linear 3D texture. Set `mode: "isosurface"` and `threshold` to light the first threshold crossing. Both modes map `colorLimits` (default `[0, 1]`) through the center row of the 2D color map. Set `mode: "emission"` for a Beer–Lambert emission–absorption march instead: `steps` (1–887) fixes the sample count along the camera-to-exit ray and `scattering` tints the per-channel density that drives both the attenuation and the emission of each step. Emission accepts invertible affine `matrixWorld` transforms. Both shaders measure each ray’s step in world space, tested against r187 and a CPU oracle for shear and non-uniform scale ([#1508](https://github.com/danielsimonjr/fourJS/issues/1508)).
 
 `matrixWorld` maps voxel coordinates to world space. The first voxel center is at the origin. The default pass replaces the target image and writes transparent pixels for empty rays. To compose with opaque geometry, first render the scene into a target with depth, then set `depthComposite: true` when projecting into the same target. As in the r187 back-face shader, visible fragments test and write the **exit face of the volume box**. Opaque geometry inside the box therefore occludes the volume along that ray. Empty rays preserve the existing color and depth. Both modes take up to 887 voxel-length steps per ray. Dispose the pass separately from the caller-owned textures and target.
 
-### Planar mesh shadows
+## Planar mesh shadows
 
 Create a `PlanarShadow(caster)`, add it to the scene and call `shadow.update(plane, light)` after moving the caster, light, receiver or shadow parent. Use a world-space plane expressed as `normal.dot(point) + constant = 0`. A light with `w = 1` supplies a position, and `w = 0` supplies the direction toward a directional light. A parallel direction or point light on the plane returns `false` and leaves the last valid transform intact. Hide the shadow for that frame. A zero-cleared stencil attachment limits overlapping projected triangles to a single blend. The default shadow is black with 60% opacity. The caller owns the caster, and `shadow.dispose()` releases the shadow's material.
 
