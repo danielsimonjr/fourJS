@@ -17,16 +17,28 @@ import {
   Color,
   RenderTarget as RefTarget,
   BufferAttribute,
+  DataTexture,
+  Box2,
+  Vector2,
+  NearestMipmapNearestFilter,
 } from "three/webgpu";
-import { RenderTarget } from "@fourjs/render";
+import { Texture, RenderTarget } from "@fourjs/render";
 import {
   Scene,
   OrthographicCamera,
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
-import { WebglRenderer, GeometryCache } from "@fourjs/render-webgl";
-import { WebgpuRenderer, WgpuGeometryCache } from "@fourjs/render-webgpu";
+import {
+  copyWebglTextureRegion,
+  WebglRenderer,
+  GeometryCache,
+} from "@fourjs/render-webgl";
+import {
+  copyWebgpuTextureRegion,
+  WebgpuRenderer,
+  WgpuGeometryCache,
+} from "@fourjs/render-webgpu";
 
 window.backendProbe = async (gpu) => {
   const canvas = document.createElement("canvas");
@@ -237,6 +249,72 @@ window.backendProbe = async (gpu) => {
       await pixels();
     }
     if (draws !== 2) throw Error("draw count " + draws);
+    // Raw GL blits obey the previous draw scissor. The native copy helper
+    // temporarily disables and restores it around its own blit.
+    if (!gpu) gl.setScissorTest(false);
+    // Each 2x2 block has constant color so the half-size mip is exact even
+    // when the GPU chooses a different order for the four additions.
+    const data = new Uint8Array(16 * 16 * 4);
+    for (let i = 0; i < 256; i++)
+      data.set([20 + 10 * ((i % 16) >> 1), 30 + 10 * (i >> 5), 50, 255], 4 * i);
+    const image = new Texture({
+      width: 16,
+      height: 16,
+      data,
+      role: "data",
+      mipmaps: true,
+      minFilter: "nearest-mipmap-nearest",
+    });
+    const src = new DataTexture(data, 16, 16);
+    src.generateMipmaps = true;
+    src.minFilter = NearestMipmapNearestFilter;
+    const options = {
+      width: 16,
+      height: 16,
+      depth: 1,
+      levels: 5,
+      image: src.image,
+    };
+    const copy = gpu ? copyWebgpuTextureRegion : copyWebglTextureRegion;
+    const box = new Box2(new Vector2(), new Vector2(8, 8));
+    try {
+      if (!(await native.prepareTexture(image)))
+        throw Error("native texture preparation");
+      if (gpu) wg.createTexture(src, options);
+      else gl.createTexture(src, options);
+      for (const blue of [50, 150]) {
+        if (blue === 150) {
+          for (let i = 2; i < data.length; i += 4) data[i] = blue;
+          image.markDirty();
+        }
+        if (gpu) {
+          wg.updateTexture(src, options);
+          wg.generateMipmaps(src);
+          wg.copyTextureToTexture(src, rt.texture, box, null, 1, 0);
+        } else {
+          gl.updateTexture(src, options);
+          gl.generateMipmaps(src);
+          gl.copyTextureToTexture(src, rt.texture, box, null, 1, 0);
+        }
+        copy(native, image, target, { sourceMip: 1, extent: [8, 8, 1] });
+        await pixels();
+      }
+      const alt = new DataTexture(data, 16, 16);
+      alt.needsUpdate = true;
+      try {
+        await ref.initTextureAsync(alt);
+        ref.copyTextureToTexture(alt, rt.texture, box);
+        copy(native, image, target, { extent: [8, 8, 1] });
+        await pixels();
+      } finally {
+        alt.dispose();
+      }
+    } finally {
+      if (gpu) wg.destroyTexture(src);
+      else gl.destroyTexture(src);
+      image.dispose();
+      src.dispose();
+    }
     // Acquire and mutate an indexed mesh independently of the renderers' internal caches.
     const cache = gpu
       ? new WgpuGeometryCache(native.nativeDevice)
