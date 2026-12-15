@@ -47,6 +47,7 @@ import { registerGraphicsProbeTest } from "../fixtures/graphics-probe-check.js";
 
 import { DRAW_UNIFORM_BYTES, unlitShaderSource } from "@fourjs/render-webgpu";
 import { expect, test } from "@playwright/test";
+import { loadProbe } from "../fixtures/cube-background-check.js";
 
 /** Restates `PORT` in `playwright.config.ts` — the site whose origin is borrowed. */
 const PORT = 4173;
@@ -329,3 +330,20 @@ test.describe("WebGPU, on a real adapter", () => {
 });
 
 registerGraphicsProbeTest(true);
+
+test("reuses BundleGroup commands with live transforms, explicit invalidation and a following draw", async ({
+  page,
+}) => {
+  await loadProbe(page, "bundle-group-page.mjs", "[data-bundle-group='ready']");
+  const rows = await page.evaluate(() =>
+    (
+      window as unknown as { bundleGroupProbe(): Promise<number[][]> }
+    ).bundleGroupProbe(),
+  );
+  expect(rows).toEqual([
+    [1, 255, 255, 0],
+    [1, 255, 0, 255],
+    [2, 255, 255, 0],
+    [2, 255, 0, 255],
+  ]);
+});

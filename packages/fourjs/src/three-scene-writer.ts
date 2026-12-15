@@ -40,6 +40,7 @@ import {
 import { importedNodeAnimations } from "./three-object-data.js";
 import {
   Bone,
+  BundleGroup,
   Group,
   isLODGroup,
   MorphWeights,
@@ -450,6 +451,10 @@ export function writeThreeObject(
         distance: level.distance,
         hysteresis: level.hysteresis,
       }));
+    } else if (node instanceof BundleGroup) {
+      result.type = "BundleGroup";
+      result.static = node.static;
+      result.renderOrder = node.groupRenderOrder ?? 0;
     } else if (node instanceof Group && node.constructor === Group) {
       result.type = node.groupRenderOrder === undefined ? "Object3D" : "Group";
       if (node.groupRenderOrder) result.renderOrder = node.groupRenderOrder;

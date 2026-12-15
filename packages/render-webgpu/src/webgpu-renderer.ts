@@ -1,3 +1,4 @@
+import { StaticDrawBundles } from "./wgpu-static-bundle.js";
 import {
   createCountedComputeKernel,
   type CountedComputeKernel,
@@ -1129,6 +1130,7 @@ export class WebgpuRenderer implements Renderer {
 
   /** The format `#depthTexture` holds — §67's clip frames upgrade it. */
   #depthFormat = DEPTH_FORMAT;
+  #staticBundles: StaticDrawBundles | undefined;
 
   /**
    * The colour format of the surface the **current** `render` call draws
@@ -3194,6 +3196,41 @@ export class WebgpuRenderer implements Renderer {
           this.#writeMorphWeight(block, item.morphWeights, morph, false);
         }
 
+        // Eligible draws bind their entire pipeline state. Bundle execution
+        // resets these bindings, so subsequent draws also bind their own state.
+        if (
+          item.renderBundleKey &&
+          item.kind === "unlit" &&
+          !frameStencil &&
+          pass === nativePass &&
+          !vertexColors &&
+          !useMap &&
+          !morph &&
+          !record.indirect &&
+          item.drawCount === undefined &&
+          (this.#staticBundles ??= new StaticDrawBundles()).execute(
+            device,
+            pass,
+            item.renderBundleKey,
+            item.worldMatrix,
+            record,
+            pipeline,
+            bindGroup,
+            block * UNIFORM_STRIDE_BYTES,
+            this.#frameFormat,
+            depthFormat,
+          )
+        ) {
+          if (statistics)
+            countDraw(
+              statistics,
+              record.topology === "triangle-list",
+              record.count,
+            );
+          block++;
+          continue;
+        }
+
         pass.setPipeline(pipeline);
         pass.setBindGroup(
           0,
@@ -4556,6 +4593,7 @@ export class WebgpuRenderer implements Renderer {
     this.#particles = null;
     this.#pipelines = null;
     this.#pipelineMemo.reset();
+    this.#staticBundles = undefined;
     this.#uniformBuffer = null;
     this.#bindGroup = null;
     this.#bindGroupLayout = null;
@@ -5801,6 +5839,7 @@ export class WebgpuRenderer implements Renderer {
       }
       this.#deviceLost = true;
       this.#pipelineMemo.reset();
+      this.#staticBundles = undefined;
       this.#environmentGroups = new WeakMap();
       this.#shadowRefresh = new ShadowAtlasRefresh();
       this.#geometries?.forget();
