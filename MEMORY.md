@@ -6767,3 +6767,9 @@ Use `version-script` and `publish-script` with Changesets v2. An empty publish s
 Check published examples against the installed npm package. In a clean project with `@danielsimonjr/fourjs@0.1.0`, strict ES2022 declaration checking passed with `ESNext.Disposable` added to the DOM libraries. The workspace Rapier adapter includes the reference itself. The [consumer test](packages/fourjs/tests/compat-types.test.mjs) checks the current declarations.
 
 The [catalog](examples/README.md) covers every tracked demo entry point. The local build includes Canvas 2D, glTF and soft bodies. [Pages](.github/workflows/docs.yml) publishes three alternate URLs for existing scenes. `bun run check-docs` checks the local catalog and deployed demo links separately.
+
+## 2026-12-15 — Rhino codec versions (#1720)
+
+fourJS uses rhino3dm 9.2.0. Keep its JavaScript and WebAssembly files together when upgrading. Release native iterators and their entries even if a decode limit interrupts the load.
+
+The Three.js r187 reference loader calls 8.x methods such as `doc.objects()`. Only the browser comparison uses the `rhino3dm-r187` development alias pinned to 8.35.0. Check the upstream loader before changing that pin.
