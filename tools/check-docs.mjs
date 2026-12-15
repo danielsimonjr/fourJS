@@ -22,6 +22,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { navigationErrors } from "./docs/check-navigation.mjs";
 import { checkAllLedgerLinks } from "./ci/parity-ledgers.mjs";
 import { workspacePackages } from "./workspace-packages.mjs";
 import { testCatalog } from "./test-catalog.mjs";
@@ -616,6 +617,8 @@ try {
 } catch (error) {
   errors.push(error.message);
 }
+
+errors.push(...navigationErrors(root, packages));
 
 if (errors.length) {
   console.error(`check-docs: ${errors.length} problem(s)`);

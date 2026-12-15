@@ -139,6 +139,22 @@ head_sha=$(node tools/ci/verified-pr.mjs "$pr_number" danielsimonjr/fourJS) &&
                                    # .changeset/README.md)
   ```
 
+- `docs/find-api.mjs` — locate an exact, case-sensitive public export. Run after
+  `bun install --frozen-lockfile`. The lookup follows the current source, including
+  uncommitted re-exports. It works before a build and does not execute package code.
+
+  ```sh
+  bun run find-api Application
+  bun run find-api Mesh
+  ```
+
+  Each result gives a definition with a line number, its package guide, a focused
+  test command and the import paths for workspace and release builds. Check your
+  installed version for new paths. A type-only path uses `import type`. For names
+  such as `Mesh`, check which definition your scene uses. To find callers instead,
+  query the dependency graph below. Run `bun run check-docs` to verify the guide
+  catalog, package map and local links in navigation pages.
+
 - `create-dependency-graph/` (**CDG**) — full-parse generator. Walks every workspace
   package and writes `docs/Architecture/` (dependency graph, file inventory, export
   surfaces, duplicate symbols, unused/dormant analysis). Heavy; run it when structure
