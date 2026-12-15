@@ -567,3 +567,27 @@ it("updates cumulative section lengths and closes a composed curve like r187", (
   expect(() => path.add(broken)).toThrow(RangeError);
   expect(path.getCurveLengths()).toEqual(lengths);
 });
+
+it("matches r187 Curve distance mapping for a nonuniform parametric section", () => {
+  class Reference extends three.Curve<three.Vector3> {
+    constructor() {
+      super();
+    }
+    override getPoint(t: number, out = new three.Vector3()) {
+      return out.set(t * t, 1 - t, t * t * t);
+    }
+  }
+  const ref = new Reference();
+  const section = new CubicBezierTrajectory({
+    p0: new Vector3(0, 1, 0),
+    p1: new Vector3(0, 2 / 3, 0),
+    p2: new Vector3(1 / 3, 1 / 3, 0),
+    p3: new Vector3(1, 0, 1),
+    duration: 2,
+  });
+  const path = new ArcLengthPath([section]);
+  expect(path.length).toBeCloseTo(ref.getLength(), 12);
+  for (const u of [0, 0.05, 0.25, 0.5, 0.9, 1]) {
+    expectPoint(path.getPointAt(u), ref.getPointAt(u));
+  }
+});

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { Path as ReferencePath, ShapePath, Vector2 } from "three";
+import { Path as ReferencePath, ShapePath, SplineCurve, Vector2 } from "three";
 import {
   Path,
   appendPathSpline,
@@ -50,8 +50,12 @@ it("preserves the r187 spline, including repeated knots, inside editable Bézier
     new Vector2(5, 2),
   ];
   const path = appendPathSpline(new Path(), knots);
-  const spline = new ReferencePath().splineThru(knots).curves[0];
+  const spline = new SplineCurve([new Vector2(), ...knots]);
   const [points] = samplePathContours(path, 12);
+  matches(
+    points,
+    new ReferencePath().splineThru(knots).curves[0].getPoints(48),
+  );
   matches(
     points,
     Array.from({ length: 49 }, (_, i) => spline.getPoint(i / 48)),

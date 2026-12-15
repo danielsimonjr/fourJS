@@ -245,6 +245,9 @@ function copyTypedState(target: Node, source: Node): void {
     const a = target.shadow,
       b = source.shadow;
     a.mapSize = b.mapSize;
+    a.mapType = b.mapType;
+    a.radius = b.radius;
+    a.blurSamples = b.blurSamples;
     a.bias = b.bias;
     a.intensity = b.intensity;
     a.autoUpdate = b.autoUpdate;

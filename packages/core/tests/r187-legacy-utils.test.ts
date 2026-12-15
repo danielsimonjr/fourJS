@@ -392,7 +392,7 @@ describe("r187 legacy utility audit", () => {
     }
   });
 
-  it("maps exactly six rows and records a reason on every no-equivalent row", () => {
+  it("maps exactly eleven rows and records a reason on every no-equivalent row", () => {
     const rows = auditRows();
     const mapped = [...rows.entries()]
       .filter(([, row]) => row.fourJSName !== "no equivalent")
@@ -400,6 +400,11 @@ describe("r187 legacy utility audit", () => {
     expect(mapped.sort()).toEqual(
       [
         "Clock",
+        "createCanvasElement",
+        "error",
+        "getConsoleFunction",
+        "setConsoleFunction",
+        "log",
         "ColorManagement",
         "MathUtils",
         "Source",

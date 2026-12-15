@@ -1,4 +1,5 @@
-import { expect, it } from "vitest";
+import { CompressedTextureLoader } from "three";
+import { expect, it, vi } from "vitest";
 import { DDSLoader } from "three/addons/loaders/DDSLoader.js";
 import { RGB_BPTC_SIGNED_Format, RGB_BPTC_UNSIGNED_Format } from "three";
 import { Texture } from "@fourjs/render";
@@ -103,4 +104,34 @@ it("checks DX10 resource shape, filter capabilities, byte limits and all faces b
   const small = createDdsBlockLoader({ maximumBytes: all.byteLength - 1 });
   expect(() => small.parse(all)).toThrow();
   await expect(small.load(new Response(all), "test.dds")).rejects.toThrow();
+});
+
+it("matches CompressedTextureLoader face and mip placement for a single DDS cube", async () => {
+  const encoded = dds("DXT1", 0, true);
+  vi.stubGlobal("fetch", async () => ({
+    status: 200,
+    arrayBuffer: async () => encoded,
+  }));
+  try {
+    class CubeLoader extends CompressedTextureLoader {
+      parse(buffer, mips) {
+        return new DDSLoader().parse(buffer, mips);
+      }
+    }
+    const reference = await new CubeLoader().loadAsync(
+      "https://assets.test/cube.dds",
+    );
+    const native = await createDdsBlockLoader({
+      supportedFormats: ["bc1-rgba-unorm"],
+    }).load(new Response(encoded), "cube.dds");
+    expect(reference.image).toHaveLength(6);
+    expect(native.levels).toHaveLength(3);
+    for (const [level, bytes] of native.levels.entries())
+      expect([...bytes]).toEqual(
+        reference.image.flatMap((face) => [...face.mipmaps[level].data]),
+      );
+    reference.dispose();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

@@ -50,3 +50,20 @@ it("extracts containing directories and preserves empty child references", () =>
   );
   expect(assetDirectory("models/../meshes/robot.glb#part/1")).toBe("meshes/");
 });
+
+it("preserves significant empty segments in hosted asset paths without changing authority", () => {
+  const base = "https://cdn.example/a//models/scene.json?token=42";
+  const directory = LoaderUtils.extractUrlBase(base);
+  expect(assetDirectory(base)).toBe(directory);
+  for (const child of ["maps//a.png?x=1#layer", "maps//", "img.png"]) {
+    expect(resolveAssetUri(base, child)).toBe(
+      LoaderUtils.resolveURL(child, directory),
+    );
+  }
+  expect(resolveAssetUri(base, "../maps//../a.png")).toBe(
+    new URL("../maps//../a.png", base).href,
+  );
+  expect(resolveAssetUri("/a/scene.json", "..//elsewhere.example/img")).toBe(
+    "/elsewhere.example/img",
+  );
+});
