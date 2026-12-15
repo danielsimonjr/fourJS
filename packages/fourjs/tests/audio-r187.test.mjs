@@ -11,6 +11,7 @@ import { Group } from "@fourjs/scene";
 import { Vector3 } from "@fourjs/math";
 import {
   AudioBufferPlayer,
+  AudioBus,
   AudioFrequencyAnalyser,
   SpatialAudioPlugin,
   createAudioBufferLoader,
@@ -22,7 +23,16 @@ afterEach(() => {
 });
 
 function context() {
-  const node = () => ({ connect() {}, disconnect() {} });
+  const node = () => ({
+    context: ctx,
+    outputs: new Set(),
+    connect(dest) {
+      this.outputs.add(dest);
+    },
+    disconnect(dest) {
+      this.outputs.delete(dest);
+    },
+  });
   const param = () => ({
     value: 0,
     linearRampToValueAtTime(v) {
@@ -39,12 +49,14 @@ function context() {
     return result;
   };
   const starts = [];
-  return {
+  const ctx = {
     currentTime: 2,
     starts,
-    listener: pose(),
+
     createPanner: pose,
-    createGain: node,
+    createGain: () => ({ ...node(), gain: param() }),
+    createMediaStreamSource: (mediaStream) => ({ ...node(), mediaStream }),
+    createMediaElementSource: (mediaElement) => ({ ...node(), mediaElement }),
     createAnalyser: () => ({
       get frequencyBinCount() {
         return this.fftSize / 2;
@@ -61,11 +73,16 @@ function context() {
       start(...args) {
         starts.push(args);
       },
-      addEventListener() {},
+      addEventListener(type, callback) {
+        if (type === "ended") ctx.end = callback;
+      },
       removeEventListener() {},
       stop() {},
     }),
   };
+  ctx.listener = pose();
+  ctx.destination = node();
+  return ctx;
 }
 
 it("preserves the context of existing audio when the default changes and matches delayed clip starts and bins", () => {
@@ -160,7 +177,14 @@ it("gives the audio decoder a transferable copy while retaining the response", a
   const response = { status: 200, arrayBuffer: async () => bytes };
   vi.stubGlobal("fetch", async () => response);
   AudioContext.setContext({ decodeAudioData });
-  const expected = await new AudioLoader().loadAsync("https://audio.test/tone");
+  const expected = await new Promise((resolve, reject) =>
+    new AudioLoader().load(
+      "https://audio.test/tone",
+      resolve,
+      undefined,
+      reject,
+    ),
+  );
   const actual = await createAudioBufferLoader({ decodeAudioData }).load(
     response,
     "tone",
@@ -168,4 +192,145 @@ it("gives the audio decoder a transferable copy while retaining the response", a
   expect(actual).toEqual(expected);
   expect(actual.samples).toEqual([1, 2, 3]);
   expect(bytes.byteLength).toBe(3);
+});
+
+it("routes externally controlled media nodes through replaceable filters and disconnects only bus edges", () => {
+  const c = context();
+  AudioContext.setContext(c);
+  const listener = new AudioListener(),
+    audio = new Audio(listener),
+    bus = new AudioBus(c.destination);
+  const media = {},
+    stream = {},
+    a = c.createGain(),
+    b = c.createGain();
+  expect(AudioContext.getContext()).toBe(bus.input.context);
+  audio.setMediaElementSource(media);
+  const element = c.createMediaElementSource(media);
+  const release = bus.connectSource(element);
+  expect(audio.source.mediaElement).toBe(element.mediaElement);
+  expect(audio.source.outputs.has(audio.getOutput())).toBe(
+    element.outputs.has(bus.input),
+  );
+  expect(audio.getOutput().outputs.has(listener.getInput())).toBe(
+    bus.output.outputs.has(c.destination),
+  );
+  audio.disconnect();
+  release();
+  expect(audio.source.outputs.size).toBe(element.outputs.size);
+  audio.connect();
+  const again = bus.connectSource(element);
+  release();
+  expect(audio.source.outputs.size).toBe(element.outputs.size);
+  again();
+  audio.disconnect();
+  audio.setMediaStreamSource(stream);
+  const live = c.createMediaStreamSource(stream);
+  live.connect(b);
+  bus.connectSource(live);
+  expect(audio.source.mediaStream).toBe(live.mediaStream);
+  audio.setFilters([a, b]);
+  bus.setFilters([a, b]);
+  expect(audio.getFilters()).toEqual(bus.filters);
+  expect(audio.source.outputs.has(a)).toBe(bus.input.outputs.has(a));
+  audio.setFilter(a);
+  bus.setFilters([a]);
+  expect(audio.getFilter()).toBe(bus.filters[0]);
+  audio.setVolume(0.6);
+  bus.output.gain.setTargetAtTime(0.6, c.currentTime, 0.01);
+  expect(audio.getVolume()).toBe(bus.output.gain.value);
+  listener.setMasterVolume(0.4);
+  bus.input.gain.setTargetAtTime(0.4, c.currentTime, 0.01);
+  expect(listener.getMasterVolume()).toBe(bus.input.gain.value);
+  listener.setFilter(b);
+  bus.setFilters([b]);
+  expect(listener.getFilter()).toBe(bus.filters[0]);
+  bus.dispose();
+  expect(live.outputs).toEqual(new Set([b]));
+});
+
+it("compares idle voice copies, loop and pitch controls, pause, stop and natural completion", () => {
+  const c = context(),
+    n = context(),
+    buffer = { duration: 4 };
+  AudioContext.setContext(c);
+  const listener = new AudioListener(),
+    audio = new Audio(listener);
+  audio.setBuffer(buffer);
+  audio.setPlaybackRate(1.5);
+  audio.setDetune(100);
+  audio.setLoop(true);
+  const player = new AudioBufferPlayer(n, buffer, n.destination);
+  player.playbackRate = 1.5;
+  player.detune = 100;
+  player.setLoop(true);
+  const r = new Audio(listener);
+  r.copy(audio);
+  const voice = player.clone();
+  expect(voice.playbackRate).toBe(r.getPlaybackRate());
+  expect(voice.detune).toBe(r.getDetune());
+  r.play();
+  voice.play();
+  expect(voice.playing).toBe(r.isPlaying);
+  expect(r.getLoop()).toBe(true);
+  r.pause();
+  voice.pause();
+  expect(voice.playing).toBe(r.isPlaying);
+  r.play();
+  voice.play();
+  r.stop();
+  voice.stop();
+  expect(voice.playing).toBe(r.isPlaying);
+  r.setLoop(false);
+  voice.setLoop(false);
+  r.play();
+  voice.play();
+  r.onEnded();
+  n.end();
+  expect(voice.playing).toBe(r.isPlaying);
+  expect(voice.position).toBe(0);
+});
+
+it("routes a positive-Z emitter with the same distance, cone and gain settings", () => {
+  const c = context(),
+    n = context();
+  AudioContext.setContext(c);
+  const listener = new AudioListener(),
+    r = new PositionalAudio(listener);
+  r.setNodeSource(c.createGain());
+  r.setRefDistance(2);
+  r.setRolloffFactor(0.75);
+  r.setMaxDistance(32);
+  r.setDistanceModel("exponential");
+  r.setDirectionalCone(30, 60, 0.2);
+  const root = new Group(),
+    plugin = new SpatialAudioPlugin(root, n.listener);
+  const { panner, dispose } = plugin.createPanner(
+    root,
+    n.destination,
+    (p) =>
+      Object.assign(p, {
+        refDistance: 2,
+        rolloffFactor: 0.75,
+        maxDistance: 32,
+        distanceModel: "exponential",
+        coneInnerAngle: 30,
+        coneOuterAngle: 60,
+        coneOuterGain: 0.2,
+      }),
+    "positive-z",
+  );
+  expect(panner.refDistance).toBe(r.getRefDistance());
+  expect(panner.rolloffFactor).toBe(r.getRolloffFactor());
+  expect(panner.maxDistance).toBe(r.getMaxDistance());
+  expect(panner.distanceModel).toBe(r.getDistanceModel());
+  for (const key of ["coneInnerAngle", "coneOuterAngle", "coneOuterGain"])
+    expect(panner[key]).toBe(r.getOutput()[key]);
+  r.disconnect();
+  expect(r.getOutput().outputs.size).toBe(0);
+  r.connect();
+  expect(r.getOutput().outputs.size).toBe(panner.outputs.size);
+  dispose();
+  r.disconnect();
+  expect(r.getOutput().outputs.size).toBe(panner.outputs.size);
 });
