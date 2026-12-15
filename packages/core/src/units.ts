@@ -3,11 +3,10 @@
  *
  * ## Read this before using anything below
  *
- * Declaring a {@link UnitSystem} **does not change what the engine computes**.
- * There is no unit mode. Nothing in `@fourjs/scene`, `@fourjs/motion`,
- * `@fourjs/physics`, or any renderer reads a `UnitSystem`, and no engine
- * signature anywhere takes one. Internally and at every API boundary fourJS is
- * and stays:
+ * Display selections in a {@link UnitSystem} leave the simulation unchanged.
+ * A `PhysicsWorld` can separately accept the record's length and mass scale
+ * factors via its `units` option to convert values at the solver boundary.
+ * Engine APIs use the following conventions.
  *
  * - **angles in radians** — always, no exceptions (§7a);
  * - **times in seconds** — tween durations, timeline positions, clip keys,
