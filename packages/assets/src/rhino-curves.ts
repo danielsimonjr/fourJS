@@ -1,5 +1,5 @@
 import { FourError } from "@fourjs/core";
-import type { Curve, Polyline, RhinoModule } from "rhino3dm";
+import type { Curve, Point3d, RhinoModule } from "rhino3dm";
 
 /** Converts OpenNURBS model curves into indexed line segments in file coordinates. */
 export function visitRhinoCurveSegments(
@@ -9,19 +9,21 @@ export function visitRhinoCurveSegments(
   reserve: (bytes: number) => void,
   release: (handle: object) => void,
 ): void {
-  function append(count: number, point: (n: number) => number[]) {
+  function append(count: number, point: (n: number) => Point3d) {
     if (count < 2) return;
     reserve(count * 12 + (count - 1) * 8);
     const positions = new Float32Array(count * 3);
     const indices = new Uint32Array((count - 1) * 2);
     for (let n = 0; n < count; n++) {
-      const p = point(n);
-      if (p.length !== 3 || !p.every(Number.isFinite))
+      const { X, Y, Z } = point(n);
+      if (!Number.isFinite(X) || !Number.isFinite(Y) || !Number.isFinite(Z))
         throw new FourError(
           "UNTRUSTED_INPUT_REJECTED",
           "Invalid 3DM curve point.",
         );
-      positions.set(p, n * 3);
+      positions[n * 3] = X;
+      positions[n * 3 + 1] = Y;
+      positions[n * 3 + 2] = Z;
       if (n > 0) {
         indices[(n - 1) * 2] = n - 1;
         indices[(n - 1) * 2 + 1] = n;
@@ -35,16 +37,16 @@ export function visitRhinoCurveSegments(
     } else if (c instanceof codec.PolylineCurve) {
       append(c.pointCount, (n) => c.point(n));
     } else if (c instanceof codec.NurbsCurve && c.degree === 1) {
-      const polyline = c.tryGetPolyline() as Polyline | null;
+      const [success, polyline] = c.tryGetPolyline();
       if (polyline) {
         try {
-          append(polyline.count, (n) => polyline.get(n));
+          if (success) append(polyline.count, (n) => polyline.get(n));
         } finally {
           release(polyline);
         }
       }
     } else {
-      const [start, end] = c.domain;
+      const { T0: start, T1: end } = c.domain;
       const count =
         c instanceof codec.ArcCurve
           ? Math.max(2, Math.floor(c.angleDegrees / 5))

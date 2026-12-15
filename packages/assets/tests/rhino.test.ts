@@ -68,16 +68,16 @@ it("rejects oversized input, decoded meshes and invalid archives", async () => {
 
 it("retains plain point clouds and reports an extrusion without render meshes", async () => {
   const doc = new codec.File3dm(),
-    table = doc.objects(),
+    table = doc.objects,
     attr = new codec.ObjectAttributes(),
     cloud = new codec.PointCloud();
-  cloud.add([0, 0, 1]);
+  cloud.add({ X: 0, Y: 0, Z: 1 });
   table.addPointCloud(cloud, attr);
   const curve = new codec.PolylineCurve([
-    [0, 0, 0],
-    [1, 0, 0],
-    [1, 1, 0],
-    [0, 0, 0],
+    { X: 0, Y: 0, Z: 0 },
+    { X: 1, Y: 0, Z: 0 },
+    { X: 1, Y: 1, Z: 0 },
+    { X: 0, Y: 0, Z: 0 },
   ]);
   const extrusion = codec.Extrusion.create(curve, 1, true);
   const id = table.addExtrusion(extrusion, attr);
@@ -166,7 +166,7 @@ it("reads all four world emitters and records unsupported linear lights by UUID"
 
 it("charges world light numeric components against the model decode limit", () => {
   const doc = new codec.File3dm(),
-    table = doc.objects(),
+    table = doc.objects,
     attrs = new codec.ObjectAttributes(),
     light = new codec.Light();
   try {
@@ -190,6 +190,8 @@ it("preflights SubD growth before refinement and mesh allocation, then reuses th
   const bytes = Uint8Array.from(
     readFileSync(new URL("./fixtures/rhino/subd_creases.3dm", import.meta.url)),
   ).buffer;
+  const objects = vi.spyOn(codec.File3dmObjectTable.prototype, "iterator");
+  const faces = vi.spyOn(codec.SubDFaceList.prototype, "iterator");
   const subdivide = vi.spyOn(codec.SubD.prototype, "subdivide");
   const mesh = vi.spyOn(codec.Mesh, "createFromSubDControlNet");
   try {
@@ -214,7 +216,19 @@ it("preflights SubD growth before refinement and mesh allocation, then reuses th
     expect(refined.skipped).toEqual([]);
     expect(refined.objects[0].primitives[0].indices).toHaveLength(2304);
     expect(subdivide).toHaveBeenCalledWith(3);
+    // The three failed traversals and the two successful ones all acquired
+    // native iterators. Embind exposes isDeleted() only at runtime.
+    for (const spy of [objects, faces]) {
+      expect(spy).toHaveBeenCalledTimes(5);
+      for (const result of spy.mock.results) {
+        if (result.type !== "return") throw result.value;
+        const handle = result.value as unknown as { isDeleted(): boolean };
+        expect(handle.isDeleted()).toBe(true);
+      }
+    }
   } finally {
+    objects.mockRestore();
+    faces.mockRestore();
     mesh.mockRestore();
     subdivide.mockRestore();
   }

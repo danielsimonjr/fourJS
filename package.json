@@ -104,6 +104,7 @@
     "oxlint-tsgolint": "7.0.2009",
     "prettier": "3.10.2",
     "size-limit": "14.3.0",
+    "rhino3dm-r187": "npm:rhino3dm@8.35.0",
     "three": "0.187.0",
     "typescript": "7.0.2",
     "vite": "8.4.2",

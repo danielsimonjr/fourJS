@@ -60,13 +60,6 @@ export interface RhinoAsset {
   /** Model-space objects owned by each block definition, in authored order. */
   readonly definitions?: ReadonlyMap<string, readonly RhinoObject[]>;
 }
-type Buffers = {
-  position: Float32Array;
-  normal?: Float32Array;
-  uv?: Float32Array;
-  color?: Float32Array;
-  index?: Uint32Array;
-};
 function invalid(message: string): never {
   throw new FourError("UNTRUSTED_INPUT_REJECTED", message, {
     context: { loader: "rhino3dm" },
@@ -80,14 +73,6 @@ export interface RhinoLoaderOptions extends Pick<
 > {
   /** Catmull-Clark steps before creating a SubD display mesh. Zero displays the authored cage. Defaults to three. */
   readonly subdivisionLevel?: number;
-}
-
-// rhino3dm 8.35 implements these operations but omits their runtime arguments
-// and face iterator from its TypeScript declarations.
-interface SubDFaceIterator {
-  count: number;
-  first(): { edgeCount: number };
-  next(): { edgeCount: number };
 }
 
 /** Loads OpenNURBS world lights, curves, meshes, points, subdivided control nets, block placements and stored Brep or extrusion display meshes. */
@@ -131,17 +116,23 @@ export function createRhinoLoader(
           baseHandle.delete.call(handle);
         }
       }
+      // Both the iterator and each value it yields own native handles.
+      // Release the current value first if decoding fails during traversal.
+      function visitHandles<T>(
+        iterator: Iterable<T>,
+        visit: (value: T) => void,
+      ) {
+        withHandle(iterator, (entries) => {
+          for (const entry of entries) withHandle(entry, visit);
+        });
+      }
       let remaining = limits.maximumDecodedBytes;
       function reserve(count: number) {
         if (!Number.isSafeInteger(count) || count < 0 || count > remaining)
           invalid("3DM exceeds maximumDecodedBytes.");
         remaining -= count;
       }
-      function subdDisplayMesh(source: SubD): Mesh | null {
-        const subd = source as SubD & {
-          faces(): SubDFaceIterator;
-          subdivide(level: number): boolean;
-        };
+      function subdDisplayMesh(subd: SubD): Mesh | null {
         // One quad per original face corner after the first Catmull-Clark
         // step, then four per quad. At level zero an n-gon can fan into n
         // triangles. Each fully split triangle stores three positions, three
@@ -153,61 +144,51 @@ export function createRhinoLoader(
         const maximumCorners = Math.floor(
           remaining / (bytesPerTriangle * trianglesPerCorner),
         );
-        const corners = withHandle(subd.faces(), (faces) => {
-          let count = 0;
-          for (let i = 0; i < faces.count; i++) {
-            const face = i === 0 ? faces.first() : faces.next();
-            const n = withHandle(face, (f) => f.edgeCount);
-            if (!Number.isSafeInteger(n) || n < 3)
+        let corners = 0;
+        withHandle(subd.faces, (faces) =>
+          visitHandles(faces.iterator(), ({ edgeCount }) => {
+            if (!Number.isSafeInteger(edgeCount) || edgeCount < 3)
               invalid("Invalid 3DM SubD face.");
-            count += n;
-            if (count > maximumCorners)
+            corners += edgeCount;
+            if (corners > maximumCorners)
               invalid("3DM SubD refinement exceeds maximumDecodedBytes.");
-          }
-          return count;
-        });
+          }),
+        );
         if (corners === 0) return null;
         if (subdivisionLevel > 0 && !subd.subdivide(subdivisionLevel))
           invalid("Could not refine 3DM SubD.");
-        const factory = codec.Mesh as unknown as {
-          createFromSubDControlNet(
-            s: SubD,
-            includeTextureCoordinates: boolean,
-          ): Mesh | null;
-        };
-        return factory.createFromSubDControlNet(subd, false);
+        return codec.Mesh.createFromSubDControlNet(subd);
       }
       function primitive(
         source: Mesh | PointCloud,
       ): RhinoPrimitive | undefined {
         const mesh = source instanceof codec.Mesh;
         const vertices = mesh
-          ? withHandle(source.vertices(), (v) => v.count)
+          ? withHandle(source.vertices, (v) => v.count)
           : source.count;
         const indices = mesh
           ? withHandle(
-              source.faces(),
+              source.faces,
               (f) => 3 * f.triangleCount + 6 * f.quadCount,
             )
           : 0;
         if (!vertices || (mesh && !indices)) return;
         const colors = mesh
-          ? withHandle(source.vertexColors(), (v) => v.count) > 0
+          ? withHandle(source.vertexColors, (v) => v.count) > 0
           : source.containsColors;
         const normals = mesh || source.containsNormals;
         const uvs =
-          mesh && withHandle(source.textureCoordinates(), (v) => v.count) > 0;
+          mesh && withHandle(source.textureCoordinates, (v) => v.count) > 0;
         reserve(
           4 *
             (vertices *
               (3 + (normals ? 3 : 0) + (uvs ? 2 : 0) + (colors ? 7 : 0)) +
               indices),
         );
-        // The 8.32 bindings expose the same bulk method on PointCloud and Mesh; the PointCloud declaration omits it.
-        const data = (
-          source as unknown as { toThreejsBuffers(rotate: boolean): Buffers }
-        ).toThreejsBuffers(false);
-        const { position, normal, uv, color, index } = data;
+        const data = source.toThreejsBuffers(false);
+        const { position, normal, color } = data;
+        const index = "index" in data ? data.index : undefined;
+        const uv = "uv" in data ? data.uv : undefined;
         if (
           position.length !== vertices * 3 ||
           (index?.length ?? 0) !== indices ||
@@ -239,18 +220,18 @@ export function createRhinoLoader(
         };
       }
       return withHandle(doc, (d) => {
-        const layers = withHandle(d.layers(), (table) =>
+        const layers = withHandle(d.layers, (table) =>
           Array.from({ length: table.count }, (_, i) =>
             withHandle(table.get(i), (l) => ({
               id: l.id,
               parentId: l.parentLayerId,
               index: l.index,
               name: l.name,
-              visible: l.visible,
+              visible: l.isVisible,
             })),
           ),
         );
-        const memberIds = withHandle(d.instanceDefinitions(), (table) => {
+        const memberIds = withHandle(d.instanceDefinitions, (table) => {
           const ids = new Map<string, readonly string[]>();
           for (let i = 0; i < table.count; i++)
             withHandle(table.get(i), (definition) => {
@@ -267,129 +248,126 @@ export function createRhinoLoader(
         const memberObjects = new Map<string, RhinoObject>();
         const objects: RhinoObject[] = [],
           skipped: string[] = [];
-        withHandle(d.objects(), (table) => {
-          for (let i = 0; i < table.count; i++)
-            withHandle(table.get(i), (o) =>
-              withHandle(o.attributes(), (a) => {
-                let instance: RhinoObject["instance"];
-                let dot:
-                  | Omit<NonNullable<RhinoObject["textDot"]>, "background">
-                  | undefined;
-                let light: RhinoLight | undefined;
-                const parts: RhinoPrimitive[] = [];
-                const append = (mesh: Mesh | PointCloud) => {
-                  const p = primitive(mesh);
-                  if (p) parts.push(p);
-                };
-                if (a.activeSpace !== codec.ActiveSpace.PageSpace)
-                  withHandle(o.geometry(), (g) => {
-                    if (g instanceof codec.TextDot) {
-                      const { text, fontFace, fontHeight, point } = g;
-                      if (
-                        point.length !== 3 ||
-                        !point.every(Number.isFinite) ||
-                        !Number.isFinite(fontHeight) ||
-                        fontHeight <= 0
-                      )
-                        invalid("Invalid 3DM text dot.");
-                      reserve(4 * 8 + 4 + 2 * (text.length + fontFace.length));
-                      dot = { text, fontFace, fontHeight, point };
-                    } else if (g instanceof codec.Light) {
-                      light = readRhinoLight(codec, g, a.castsShadows);
-                      if (light)
-                        reserve(
-                          lightComponents[light.type] *
-                            Float64Array.BYTES_PER_ELEMENT,
-                        );
-                    } else if (g instanceof codec.InstanceReference) {
-                      if (memberIds.has(g.parentIdefId)) {
-                        reserve(16 * 8);
-                        const transform = withHandle(g.xform, (x) =>
-                          x.toFloatArray(false),
-                        );
-                        if (
-                          transform.length !== 16 ||
-                          !transform.every(Number.isFinite)
-                        )
-                          invalid("Invalid 3DM block transform.");
-                        instance = { definitionId: g.parentIdefId, transform };
-                      }
-                    } else if (g instanceof codec.Curve) {
-                      visitRhinoCurveSegments(
-                        codec,
-                        g,
-                        (positions, indices) =>
-                          parts.push({ mode: "lines", positions, indices }),
-                        reserve,
-                        (handle) => baseHandle.delete.call(handle),
-                      );
-                    } else if (
-                      g instanceof codec.Mesh ||
-                      g instanceof codec.PointCloud
+        withHandle(d.objects, (table) =>
+          visitHandles(table.iterator(), (o) =>
+            withHandle(o.attributes, (a) => {
+              let instance: RhinoObject["instance"];
+              let dot:
+                | Omit<NonNullable<RhinoObject["textDot"]>, "background">
+                | undefined;
+              let light: RhinoLight | undefined;
+              const parts: RhinoPrimitive[] = [];
+              const append = (mesh: Mesh | PointCloud) => {
+                const p = primitive(mesh);
+                if (p) parts.push(p);
+              };
+              if (a.space !== codec.ActiveSpace.PageSpace)
+                withHandle(o.geometry, (g) => {
+                  if (g instanceof codec.TextDot) {
+                    const {
+                      text,
+                      fontFace,
+                      fontHeight,
+                      point: { X, Y, Z },
+                    } = g;
+                    const point = [X, Y, Z];
+                    if (
+                      !point.every(Number.isFinite) ||
+                      !Number.isFinite(fontHeight) ||
+                      fontHeight <= 0
                     )
-                      append(g);
-                    else if (g instanceof codec.Point) {
-                      reserve(12);
-                      parts.push({
-                        mode: "points",
-                        positions: new Float32Array(g.location),
-                      });
-                    } else if (g instanceof codec.SubD) {
-                      const mesh = subdDisplayMesh(g);
-                      if (mesh) withHandle(mesh, append);
-                    } else if (g instanceof codec.Extrusion) {
-                      const cached = g.getMesh(codec.MeshType.Any);
-                      if (cached) withHandle(cached, append);
-                    } else if (g instanceof codec.Brep)
-                      withHandle(g.faces(), (faces) => {
-                        for (let j = 0; j < faces.count; j++)
-                          withHandle(faces.get(j), (face) => {
-                            const cached = face.getMesh(codec.MeshType.Any);
-                            if (cached) withHandle(cached, append);
-                          });
-                      });
-                  });
-                if (!parts.length && !instance && !light && !dot) {
-                  skipped.push(a.id);
-                  return;
-                }
-                const c = (
-                  a as unknown as {
-                    drawColor(document: typeof d): {
-                      r: number;
-                      g: number;
-                      b: number;
-                      a: number;
-                    };
-                  }
-                ).drawColor(d);
-                const object = {
-                  id: a.id,
-                  name: a.name,
-                  layerIndex: a.layerIndex,
-                  visible: a.visible,
-                  color: [
-                    linearMeshChannel(c.r / 255),
-                    linearMeshChannel(c.g / 255),
-                    linearMeshChannel(c.b / 255),
-                    c.a / 255,
-                  ] as const,
-                  primitives: parts,
-                  ...(instance && { instance }),
-                  ...(dot && {
-                    textDot: {
-                      ...dot,
-                      background: [c.r, c.g, c.b, c.a] as const,
-                    },
-                  }),
-                  ...(light && { light }),
-                };
-                if (a.isInstanceDefinitionObject)
-                  memberObjects.set(a.id, object);
-                else objects.push(object);
-              }),
-            );
-        });
+                      invalid("Invalid 3DM text dot.");
+                    reserve(4 * 8 + 4 + 2 * (text.length + fontFace.length));
+                    dot = { text, fontFace, fontHeight, point };
+                  } else if (g instanceof codec.Light) {
+                    light = readRhinoLight(codec, g, a.castsShadows);
+                    if (light)
+                      reserve(
+                        lightComponents[light.type] *
+                          Float64Array.BYTES_PER_ELEMENT,
+                      );
+                  } else if (g instanceof codec.InstanceReferenceGeometry) {
+                    if (memberIds.has(g.parentIdefId)) {
+                      reserve(16 * 8);
+                      const transform = codec.Transform.toFloatArray(
+                        g.xform,
+                        false,
+                      );
+                      if (
+                        transform.length !== 16 ||
+                        !transform.every(Number.isFinite)
+                      )
+                        invalid("Invalid 3DM block transform.");
+                      instance = { definitionId: g.parentIdefId, transform };
+                    }
+                  } else if (g instanceof codec.Curve) {
+                    visitRhinoCurveSegments(
+                      codec,
+                      g,
+                      (positions, indices) =>
+                        parts.push({ mode: "lines", positions, indices }),
+                      reserve,
+                      (handle) => baseHandle.delete.call(handle),
+                    );
+                  } else if (
+                    g instanceof codec.Mesh ||
+                    g instanceof codec.PointCloud
+                  )
+                    append(g);
+                  else if (g instanceof codec.Point) {
+                    reserve(12);
+                    const { X, Y, Z } = g.location;
+                    parts.push({
+                      mode: "points",
+                      positions: new Float32Array([X, Y, Z]),
+                    });
+                  } else if (g instanceof codec.SubD) {
+                    const mesh = subdDisplayMesh(g);
+                    if (mesh) withHandle(mesh, append);
+                  } else if (g instanceof codec.Extrusion) {
+                    const cached = g.getMesh(codec.MeshType.Any);
+                    if (cached) withHandle(cached, append);
+                  } else if (g instanceof codec.Brep)
+                    withHandle(g.faces, (faces) => {
+                      for (let j = 0; j < faces.count; j++)
+                        withHandle(faces.get(j), (face) => {
+                          const cached = face.getMesh(codec.MeshType.Any);
+                          if (cached) withHandle(cached, append);
+                        });
+                    });
+                });
+              if (!parts.length && !instance && !light && !dot) {
+                skipped.push(a.objectId);
+                return;
+              }
+              const c = a.drawColor(d);
+              const object = {
+                id: a.objectId,
+                name: a.name,
+                layerIndex: a.layerIndex,
+                visible: a.visible,
+                color: [
+                  linearMeshChannel(c.r / 255),
+                  linearMeshChannel(c.g / 255),
+                  linearMeshChannel(c.b / 255),
+                  c.a / 255,
+                ] as const,
+                primitives: parts,
+                ...(instance && { instance }),
+                ...(dot && {
+                  textDot: {
+                    ...dot,
+                    background: [c.r, c.g, c.b, c.a] as const,
+                  },
+                }),
+                ...(light && { light }),
+              };
+              if (a.isInstanceDefinitionObject)
+                memberObjects.set(a.objectId, object);
+              else objects.push(object);
+            }),
+          ),
+        );
         const definitions = new Map<string, readonly RhinoObject[]>();
         for (const [id, members] of memberIds) {
           const children: RhinoObject[] = [];

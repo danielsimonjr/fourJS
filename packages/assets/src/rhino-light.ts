@@ -1,5 +1,5 @@
 import { FourError } from "@fourjs/core";
-import type { Light, RhinoModule } from "rhino3dm";
+import type { Light, RhinoModule, Vector3d } from "rhino3dm";
 
 /** Native world-light settings from OpenNURBS, expressed in the file's local coordinate system. */
 export type RhinoLight = {
@@ -28,13 +28,13 @@ export type RhinoLight = {
     }
 );
 
-function vector(values: number[]): RhinoLight["position"] {
-  if (values.length !== 3 || !values.every(Number.isFinite))
+function vector({ X, Y, Z }: Vector3d): RhinoLight["position"] {
+  if (!Number.isFinite(X) || !Number.isFinite(Y) || !Number.isFinite(Z))
     throw new FourError(
       "UNTRUSTED_INPUT_REJECTED",
       "Invalid 3DM light vector.",
     );
-  return [values[0], values[1], values[2]];
+  return [X, Y, Z];
 }
 
 /** Reads the four Rhino world emitter types with native scene equivalents. */
@@ -54,8 +54,8 @@ export function readRhinoLight(
     ].includes(kind)
   )
     return;
-  const { r, g, b } = light.diffuse as { r: number; g: number; b: number };
-  const color = vector([r / 255, g / 255, b / 255]);
+  const { r, g, b } = light.diffuse;
+  const color = vector({ X: r / 255, Y: g / 255, Z: b / 255 });
   const intensity = light.intensity;
   if (!Number.isFinite(intensity) || intensity < 0)
     throw new FourError(
