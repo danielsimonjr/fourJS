@@ -9,11 +9,10 @@ live in one scene graph with one clock, one transform-authority model, one
 event system, and one set of conventions. Deterministic fixed-step simulation
 with snapshots and replay is a first-class requirement, not an afterthought.
 
-Workspace packages are `@fourjs/*`-scoped (umbrella: `fourJS`); they publish as
-**`@danielsimonjr/fourjs`** (umbrella) and **`@danielsimonjr/fourjs-<name>`**
-(sub-packages). The in-repo release line is **0.1.0** (`CHANGELOG.md`,
-2026-09-13). Consumers import the umbrella subpaths (`fourJS/…`); workspace
-names stay `@fourjs/*`.
+In this workspace use `fourJS/application` and `@fourjs/scene`. The corresponding
+published names are `@danielsimonjr/fourjs/application` and
+`@danielsimonjr/fourjs-scene`. See [import spellings](API.md#import-spellings)
+and the [quick start](../../README.md#quick-start-93) for version checks.
 
 Section references like "§42" mean [`docs/SPECIFICATION.md`](../SPECIFICATION.md)
 numbering — the working reference whose current revision is whatever tops the
@@ -108,37 +107,40 @@ frozen dependency matrix behind it are explained in
 
 ## Package map (25 packages)
 
-The 24 scoped packages support the `fourJS` umbrella. Waves group packages by their workspace dependencies. See [Components](COMPONENTS.md#package-dependencies) for direct imports.
+Select a package name for its README, **Source** for its public entry point or
+**Tests** for its unit tests. Waves group packages by their workspace dependencies.
+See [direct imports](COMPONENTS.md#package-dependencies) for the dependency order.
 
-| Package          | Wave | Responsibility                                                                                                                                             | Status                    |
-| ---------------- | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| `core`           | 1    | Eventing (§6b), component model (§6a), `FourError` (§89), disposal (§83), `SeededRandom`, JSON utilities                                                   | Shipped                   |
-| `math`           | 1    | Vector2/3/4, Matrix3/4, Quaternion, `ColorRGBA`, math conventions (§7b)                                                                                    | Shipped                   |
-| `scene`          | 2    | Node/Group/Scene, transforms, cameras + viewports (§47–48), directional/hemisphere/point/spot lights, transform authority (§42), `PoseBuffer`/`PoseTarget` | Shipped                   |
-| `geometry`       | 2    | `BufferGeometry` + 2D primitives + eleven §53 3D primitives (box, plane, and the nine revolution/sweep builders)                                           | Shipped                   |
-| `materials`      | 2    | `UnlitMaterial`, `LitMaterial`, `SpriteMaterial`, `StandardMaterial`, `NodeMaterial` (§57–§60)                                                             | Shipped                   |
-| `assets`         | 2    | `AssetManager`, built-in loaders, `ImageAsset`, glTF 2.0 core (§76, §78)                                                                                   | Shipped                   |
-| `motion`         | 3    | Clock/`TimeState`, §10 scheduler, §39 system registry, `MotionComponent`, integrators, trajectories, kinematics, steering, PID, IK                         | Shipped                   |
-| `input`          | 3    | Pointer input, propagation, picking, dragging (§71–72)                                                                                                     | Shipped                   |
-| `serialization`  | 3    | `SceneDocument`, validation, migrations (§79–80)                                                                                                           | Shipped                   |
-| `diagnostics`    | 3    | Checksums, replay recorder/player, debug draw, solver stats (§33–34, §84)                                                                                  | Shipped                   |
-| `particles`      | 3    | Emitters, SoA pools, §27 force fields (§36)                                                                                                                | Shipped                   |
-| `text`           | 3    | Bitmap font, glyph atlas, layout (§56 MVP); opt-in HarfBuzz shaping (`@fourjs/text/harfbuzz`)                                                              | Shipped                   |
-| `render`         | 3    | §61 `Renderer` interface, render lists, sprites, textures, light collection                                                                                | Shipped                   |
-| `animation`      | 4    | Tweens, easing, timelines, clips/tracks, mixer, animation system (Part III)                                                                                | Shipped                   |
-| `physics`        | 4    | The stable physics API: world, bodies, colliders, joints, queries, adapter contract (§101)                                                                 | Shipped                   |
-| `render-webgl`   | 4    | WebGL 2 backend: structural GL seam, caches (§62)                                                                                                          | Shipped                   |
-| `render-webgpu`  | 4    | WebGPU backend — unlit/sprite/lit/standard, clips, shadows, compute, node materials (§62)                                                                  | Shipped (R-1, 2026-08-29) |
-| `render-canvas`  | 4    | Canvas 2D backend                                                                                                                                          | Shipped                   |
-| `render-svg`     | 4    | SVG backend                                                                                                                                                | Shipped                   |
-| `ui`             | 4    | Retained-mode widgets, layout, keyboard traversal, `WidgetSkin` seam (§73–75)                                                                              | Shipped                   |
-| `physics-rapier` | 5    | Rapier 2D + 3D solver adapters (§102)                                                                                                                      | Shipped                   |
-| `physics-box2d`  | 5    | Box2D solver adapter                                                                                                                                       | Shipped                   |
-| `physics-soft`   | 5    | Soft bodies / deformables (§35, not a solver adapter)                                                                                                      | Shipped                   |
-| `physics-physjs` | 5    | PhysJS adapters for both dimensions (RFC 0010)                                                                                                             | Shipped                   |
-| `fourJS`         | 6    | Umbrella: the §45 `Application` composition root + one namespace/subpath per package                                                                       | Shipped                   |
+| Package                                                     | Wave | Responsibility                                                                             | Implementation                                                                                       |
+| ----------------------------------------------------------- | ---- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| [`core`](../../packages/core/README.md)                     | 1    | Events, components, units, plugins, disposal, errors, seeded randomness and JSON utilities | [Source](../../packages/core/src/index.ts) · [Tests](../../packages/core/tests/)                     |
+| [`math`](../../packages/math/README.md)                     | 1    | Vectors, matrices, quaternions, colors and math conventions (§7b)                          | [Source](../../packages/math/src/index.ts) · [Tests](../../packages/math/tests/)                     |
+| [`scene`](../../packages/scene/README.md)                   | 2    | Nodes, layers, transform authority (§42), cameras, lights, viewports and pose buffers      | [Source](../../packages/scene/src/index.ts) · [Tests](../../packages/scene/tests/)                   |
+| [`geometry`](../../packages/geometry/README.md)             | 2    | 2D paths and tessellation, 3D primitives and `BufferGeometry`                              | [Source](../../packages/geometry/src/index.ts) · [Tests](../../packages/geometry/tests/)             |
+| [`materials`](../../packages/materials/README.md)           | 2    | Material families, paints, shaders and node materials                                      | [Source](../../packages/materials/src/index.ts) · [Tests](../../packages/materials/tests/)           |
+| [`assets`](../../packages/assets/README.md)                 | 2    | Asset cache, loaders, images and glTF (§76, §78)                                           | [Source](../../packages/assets/src/index.ts) · [Tests](../../packages/assets/tests/)                 |
+| [`motion`](../../packages/motion/README.md)                 | 3    | Scheduler, systems, integration, camera controls, steering, trajectories, PID and IK       | [Source](../../packages/motion/src/index.ts) · [Tests](../../packages/motion/tests/)                 |
+| [`input`](../../packages/input/README.md)                   | 3    | Keyboard, pointer and gamepad input, event propagation, picking and dragging               | [Source](../../packages/input/src/index.ts) · [Tests](../../packages/input/tests/)                   |
+| [`serialization`](../../packages/serialization/README.md)   | 3    | Scene documents, `.four.json` and `.four` formats, validation and migrations               | [Source](../../packages/serialization/src/index.ts) · [Tests](../../packages/serialization/tests/)   |
+| [`diagnostics`](../../packages/diagnostics/README.md)       | 3    | Statistics, validation, debug drawing, checksums and replay                                | [Source](../../packages/diagnostics/src/index.ts) · [Tests](../../packages/diagnostics/tests/)       |
+| [`particles`](../../packages/particles/README.md)           | 3    | Emitters, particle pools and force fields (§27, §36)                                       | [Source](../../packages/particles/src/index.ts) · [Tests](../../packages/particles/tests/)           |
+| [`text`](../../packages/text/README.md)                     | 3    | Glyph atlases, layout, shaping and optional HarfBuzz integration                           | [Source](../../packages/text/src/index.ts) · [Tests](../../packages/text/tests/)                     |
+| [`render`](../../packages/render/README.md)                 | 3    | Renderer interface (§61), render graph, lists, sprites, textures and lights                | [Source](../../packages/render/src/index.ts) · [Tests](../../packages/render/tests/)                 |
+| [`animation`](../../packages/animation/README.md)           | 4    | Tweens, timelines, clips, tracks, mixers, state machines and blending                      | [Source](../../packages/animation/src/index.ts) · [Tests](../../packages/animation/tests/)           |
+| [`physics`](../../packages/physics/README.md)               | 4    | Stable API for worlds, bodies, joints, queries, events, snapshots and solver adapters      | [Source](../../packages/physics/src/index.ts) · [Tests](../../packages/physics/tests/)               |
+| [`render-webgl`](../../packages/render-webgl/README.md)     | 4    | WebGL 2 backend, pipelines and caches                                                      | [Source](../../packages/render-webgl/src/index.ts) · [Tests](../../packages/render-webgl/tests/)     |
+| [`render-webgpu`](../../packages/render-webgpu/README.md)   | 4    | WebGPU backend, pipelines and compute                                                      | [Source](../../packages/render-webgpu/src/index.ts) · [Tests](../../packages/render-webgpu/tests/)   |
+| [`render-canvas`](../../packages/render-canvas/README.md)   | 4    | Canvas 2D backend                                                                          | [Source](../../packages/render-canvas/src/index.ts) · [Tests](../../packages/render-canvas/tests/)   |
+| [`render-svg`](../../packages/render-svg/README.md)         | 4    | SVG backend                                                                                | [Source](../../packages/render-svg/src/index.ts) · [Tests](../../packages/render-svg/tests/)         |
+| [`ui`](../../packages/ui/README.md)                         | 4    | Widgets, layout, keyboard navigation and accessibility mirror                              | [Source](../../packages/ui/src/index.ts) · [Tests](../../packages/ui/tests/)                         |
+| [`physics-rapier`](../../packages/physics-rapier/README.md) | 5    | Rapier 2D + 3D solver adapters (§102)                                                      | [Source](../../packages/physics-rapier/src/index.ts) · [Tests](../../packages/physics-rapier/tests/) |
+| [`physics-box2d`](../../packages/physics-box2d/README.md)   | 5    | Box2D solver adapter for 2D                                                                | [Source](../../packages/physics-box2d/src/index.ts) · [Tests](../../packages/physics-box2d/tests/)   |
+| [`physics-soft`](../../packages/physics-soft/README.md)     | 5    | Ropes, cloth and pressure bodies (§35)                                                     | [Source](../../packages/physics-soft/src/index.ts) · [Tests](../../packages/physics-soft/tests/)     |
+| [`physics-physjs`](../../packages/physics-physjs/README.md) | 5    | PhysJS adapters for both dimensions (RFC 0010)                                             | [Source](../../packages/physics-physjs/src/index.ts) · [Tests](../../packages/physics-physjs/tests/) |
+| [`fourJS`](../../packages/fourjs/README.md)                 | 6    | Umbrella exports, `Application` (§45) and Three.js compatibility entry points              | [Source](../../packages/fourjs/src/index.ts) · [Tests](../../packages/fourjs/tests/)                 |
 
-[`physics-soft`](../../packages/physics-soft/README.md) provides deformable bodies and a simulation system. Rigid-body solver registration is separate.
+`physics-soft` provides a separate simulation system for deformable bodies.
+Choose a rigid-body solver through the [adapter contract](../guides/custom-solver-adapters.md).
 
 ## Conventions everything assumes
 
@@ -188,6 +190,7 @@ attribute locations 8 and 9 for a second joint and weight stream.
 
 ## Related documentation
 
+- [Documentation index](../README.md) — choose a task or find a command
 - [ARCHITECTURE.md](./ARCHITECTURE.md) — in-depth technical architecture: the
   frozen dependency matrix, the seams, determinism, the fixed-step loop
 - [COMPONENTS.md](./COMPONENTS.md) — package-by-package breakdown
@@ -197,11 +200,11 @@ attribute locations 8 and 9 for a second joint and weight stream.
 - [TEST_COVERAGE.md](./TEST_COVERAGE.md) — test-coverage report
 - [../SPECIFICATION.md](../SPECIFICATION.md) — the working specification (§1–120 + lettered sections + appendices)
 - [../POSITIONING.md](../POSITIONING.md) — why the project exists
-- [../guides/README.md](../guides/README.md) — the thirteen prose guides (§93)
+- [../guides/README.md](../guides/README.md) — guides by task and Three.js r187 comparisons
 
 <!-- repo-map:no-verification -->
 
 ## Verification
 
-`repo-tools check` does not check this document, because it states no number that the gate measures.
-The package count in the package map is a hand count. Test and payload counts are not stated here.
+`repo-tools check` skips this overview. Run `bun run check-docs` from the
+repository root to compare the package map and guide catalog with the workspace.
