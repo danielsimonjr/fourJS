@@ -1487,7 +1487,10 @@ export class ShaderGraphBuilder {
     return this.push({ kind: "viewProjection" });
   }
 
-  /** @internal */
+  /**
+   * Copy a texture sample with a constant offset for each spatial axis.
+   * @internal
+   */
   textureOffset(
     sample: ShaderExpression,
     offset: ShaderTextureOffset,

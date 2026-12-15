@@ -525,7 +525,10 @@ export class ShaderWorkgroupInfoNode {
     return this;
   }
 
-  /** @deprecated Use {@link setName}. */
+  /**
+   * Name the private or shared array in the generated kernel.
+   * @deprecated Use {@link setName}.
+   */
   label(name: string): this {
     return this.setName(name);
   }

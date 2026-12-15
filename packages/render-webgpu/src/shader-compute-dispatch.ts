@@ -370,7 +370,10 @@ export class ShaderComputeNode {
     return this;
   }
 
-  /** @deprecated Use {@link setName}. */
+  /**
+   * Set the name used for this compute dispatch.
+   * @deprecated Use {@link setName}.
+   */
   label(name: string): this {
     return this.setName(name);
   }

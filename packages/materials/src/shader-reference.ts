@@ -66,7 +66,10 @@ export class ShaderReferenceNode {
     return this;
   }
 
-  /** @deprecated Use setName instead. */
+  /**
+   * Name the uniform used to bind this reference.
+   * @deprecated Use {@link setName}.
+   */
   label(name: string): this {
     return this.setName(name);
   }
