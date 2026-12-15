@@ -190,3 +190,23 @@ it("checks the exact upstream base and derived callable inventories", () => {
     "interpolate_",
   ]);
 });
+
+it("matches r187 Interpolant interval selection, end clamps and buffer reuse on seeks", () => {
+  class Reference extends three.Interpolant {
+    interpolate_(right) {
+      return this.copySampleValue_(right - 1);
+    }
+  }
+  class Native extends PackedInterpolant {
+    interpolate(left) {
+      this.copySample(left);
+    }
+  }
+  const output = new Float64Array(width);
+  const native = new Native(times, values, width, output);
+  const ref = new Reference(times, values, width, new Float64Array(width));
+  for (const t of [-1, 0, 0.3, 2, 1.1, 0.29, 1.7, 0, 3]) {
+    expect(native.evaluate(t)).toBe(output);
+    expect(output).toEqual(ref.evaluate(t));
+  }
+});

@@ -29,6 +29,27 @@ const path = new THREE.CubicBezierCurve3(
   new THREE.Vector3(2, 1, 3),
   new THREE.Vector3(1, 0, 5),
 );
+it("preserves a narrow r187 ArcCurve sweep during shape import", () => {
+  // Scaling the angle by this radius makes the tiny arc span two world units.
+  const narrow = new THREE.Shape();
+  const radius = 2 ** 53;
+  const arc = new THREE.ArcCurve(-radius, 0, radius, 0, Number.EPSILON);
+  narrow.add(arc);
+  narrow.currentPoint.copy(arc.getPoint(1));
+  narrow.lineTo(3, 2);
+  narrow.lineTo(3, 0);
+  narrow.closePath();
+  const geometry = new THREE.ShapeGeometry(narrow, 2);
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial());
+  const asset = parseThreeObject(JSON.parse(JSON.stringify(mesh.toJSON())));
+  try {
+    const imported = asset.geometries.get(geometry.uuid)!.geometry;
+    // Native triangulation skips collinear points when indexing the sampled contour.
+    expect(imported.positions).toEqual(geometry.attributes.position.array);
+  } finally {
+    asset.dispose();
+  }
+});
 const cases = [
   new THREE.ShapeGeometry([]),
   new THREE.ExtrudeGeometry([]),
