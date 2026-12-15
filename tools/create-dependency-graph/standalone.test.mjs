@@ -45,6 +45,8 @@ test("the standalone Node bin includes its scanner and writes a graph outside th
       exports: {
         ".": "./src/index.ts",
         "./addons/square.js": { import: "./dist/addons/square.js" },
+        "./arithmetic/cube": { import: "./dist/cube.js" },
+        "./arithmetic/fourth": "./dist/fourth.js",
       },
     }),
   );
@@ -60,6 +62,16 @@ test("the standalone Node bin includes its scanner and writes a graph outside th
   writeFileSync(
     join(source, "addons", "square.ts"),
     "export function square(n:number) {return n*n;}\n",
+  );
+  // The public subpath can differ from the emitted filename. Both routes
+  // must be roots even without static imports from a test or another file.
+  writeFileSync(
+    join(source, "cube.ts"),
+    "export const cube = (n:number) => n ** 3;\n",
+  );
+  writeFileSync(
+    join(source, "fourth.ts"),
+    "export const fourth = (n:number) => n ** 4;\n",
   );
   const docs = join(root, "docs", "Architecture");
   execFileSync(process.execPath, ["-e", "require('./graph.cjs')"], {
@@ -80,6 +92,8 @@ test("the standalone Node bin includes its scanner and writes a graph outside th
       "packages/sample/src/addons/square.ts"
     ],
   );
+  assert.ok(graph.modules["packages/sample"]["packages/sample/src/cube.ts"]);
+  assert.ok(graph.modules["packages/sample"]["packages/sample/src/fourth.ts"]);
   const report = readFileSync(join(docs, "unused-analysis.md"), "utf8");
   const candidates = report
     .split("## Unreferenced Anywhere")[1]
