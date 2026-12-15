@@ -2,6 +2,37 @@ import * as Legacy from "fourJS/compat/three";
 import * as Modern from "fourJS/compat/webgpu";
 import { vec3 } from "fourJS/compat/tsl";
 import * as Three from "three";
+import { WebGPURenderer } from "three/webgpu";
+
+async function checkLoops(adapter) {
+  const reference = new WebGPURenderer();
+  try {
+    const frames = [[], []];
+    const draw = (i) => (time) => {
+      if (Number.isFinite(time)) frames[i].push(time);
+    };
+    const original = draw(0),
+      replacement = draw(1);
+    for (const callback of [original, replacement, null]) {
+      await reference.setAnimationLoop(callback);
+      if (reference.getAnimationLoop() !== callback)
+        throw new Error("reference animation loop identity");
+      await new Promise(requestAnimationFrame);
+    }
+    for (const callback of [original, replacement, null]) {
+      await adapter.setAnimationLoop(callback);
+      if (adapter.getAnimationLoop() !== callback)
+        throw new Error("adapter animation loop identity");
+      await new Promise(requestAnimationFrame);
+    }
+    if (frames.some((ticks) => ticks.length !== 2 || ticks[1] <= ticks[0]))
+      throw new Error(
+        "expected one frame per renderer for each active callback",
+      );
+  } finally {
+    reference.dispose();
+  }
+}
 
 async function sample(T, gpu) {
   const r = gpu
@@ -9,7 +40,7 @@ async function sample(T, gpu) {
     : new T.WebGLRenderer();
   if (gpu) {
     document.body.append(r.domElement);
-    await r.init();
+    await checkLoops(r);
     r.native.nativeDevice.pushErrorScope("validation");
   }
   const colors = [];

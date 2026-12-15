@@ -9,6 +9,13 @@ export { IESSpotLight, ProjectorLight } from "./webgpu-lights.js";
 /** Await init before the first synchronous draw or call renderAsync. */
 export class WebGPURenderer extends SceneRenderer<WebgpuRenderer> {
   readonly isWebGPURenderer = true;
+  #loopRequest = 0;
+  /** Initialize before starting a loop. Later requests supersede pending ones. */
+  async setAnimationLoop(callback: ((time: number) => void) | null) {
+    const request = ++this.#loopRequest;
+    if (callback && !this.ready) await this.init();
+    if (request === this.#loopRequest) this.scheduleLoop(callback);
+  }
   constructor(options: RendererOptions = {}) {
     registerWebgpuNodeMaterialPipeline();
     super(new WebgpuRenderer(), options);

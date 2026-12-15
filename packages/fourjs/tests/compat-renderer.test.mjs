@@ -128,20 +128,21 @@ it("waits for WebGPU initialization once across async renders and cancels old fr
   expect(d.initialize).toHaveBeenCalledTimes(1);
   expect(d.resize).toHaveBeenCalledWith(10, 20);
   expect(d.effect).toHaveBeenCalledTimes(2);
-  expect(() => r.setAnimationLoop(() => {})).toThrow(/scheduler/);
+  await expect(r.setAnimationLoop(() => {})).rejects.toThrow(/scheduler/);
+  expect(r.getAnimationLoop()).toBeNull();
   const frames = [],
     cancel = vi.fn(),
     loop = vi.fn();
   vi.stubGlobal("requestAnimationFrame", (cb) => frames.push(cb));
   vi.stubGlobal("cancelAnimationFrame", cancel);
-  r.setAnimationLoop(loop);
+  await r.setAnimationLoop(loop);
   frames[0](12);
-  r.setAnimationLoop(null);
+  await r.setAnimationLoop(null);
   expect(cancel).toHaveBeenCalledWith(2);
   frames[1](13);
   expect(loop.mock.calls).toEqual([[12]]);
   r.dispose();
-  expect(() => r.setAnimationLoop(loop)).toThrow(/live/);
+  await expect(r.setAnimationLoop(loop)).rejects.toThrow(/live/);
   const other = new WebGPURenderer({ canvas: c });
   const pending = other.init();
   other.dispose();
@@ -170,4 +171,47 @@ it("reuses node graphs for draw-state changes and rebuilds for expression change
   m.colorNode = vec2(0, 0);
   expect(() => m.native).toThrow(/colorNode/);
   m.dispose();
+});
+
+it("starts only the last requested loop after WebGPU initialization and cancels on disposal", async () => {
+  const c = canvas(),
+    d = device(WebgpuRenderer, c);
+  const frames = [],
+    first = vi.fn(),
+    last = vi.fn();
+  vi.stubGlobal("requestAnimationFrame", (cb) => frames.push(cb));
+  const r = new WebGPURenderer({ canvas: c });
+  const pending = [r.setAnimationLoop(first), r.setAnimationLoop(last)];
+  expect(r.getAnimationLoop()).toBeNull();
+  await Promise.all(pending);
+  expect(d.initialize).toHaveBeenCalledTimes(1);
+  expect(r.getAnimationLoop()).toBe(last);
+  expect(frames).toHaveLength(1);
+  frames[0](30);
+  expect(last).toHaveBeenCalledWith(30);
+  r.dispose();
+  frames[1](40);
+  expect(last).toHaveBeenCalledTimes(1);
+  expect(r.getAnimationLoop()).toBeNull();
+  const next = new WebGPURenderer({ canvas: c });
+  const start = next.setAnimationLoop(first);
+  next.dispose();
+  await start;
+  expect(next.getAnimationLoop()).toBeNull();
+  expect(frames).toHaveLength(2);
+});
+
+it("invalidates old WebGL frames even if the same callback is reinstalled", () => {
+  const c = canvas();
+  device(WebglRenderer, c);
+  const frames = [],
+    loop = vi.fn();
+  vi.stubGlobal("requestAnimationFrame", (cb) => frames.push(cb));
+  const r = new WebGLRenderer({ canvas: c });
+  expect(r.setAnimationLoop(loop)).toBeUndefined();
+  r.setAnimationLoop(loop);
+  frames[0](0);
+  frames[1](12);
+  expect(loop.mock.calls).toEqual([[12]]);
+  r.dispose();
 });

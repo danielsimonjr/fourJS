@@ -94,7 +94,8 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
   #target: RenderTarget | null = null;
   #output?: NativeTarget;
   #frame?: number;
-  #loop?: (time: number) => void;
+  #loop: ((time: number) => void) | null = null;
+  #generation = 0;
   #ready = false;
   #disposed = false;
   #initializing?: Promise<void>;
@@ -259,26 +260,38 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
     buffer.set(pixels);
     return buffer;
   }
-  setAnimationLoop(callback: ((time: number) => void) | null) {
+  protected get ready() {
+    return this.#ready;
+  }
+  /** Return the currently scheduled frame callback, or null when stopped. */
+  getAnimationLoop() {
+    return this.#loop;
+  }
+  protected scheduleLoop(callback: ((time: number) => void) | null) {
+    const generation = ++this.#generation;
     if (this.#frame !== undefined) host.cancelAnimationFrame?.(this.#frame);
     this.#frame = undefined;
-    this.#loop = callback ?? undefined;
+    this.#loop = null;
     if (!callback) return;
     if (!host.requestAnimationFrame || this.#disposed)
       throw new Error(
         "A live renderer and animation frame scheduler are required.",
       );
     const tick = (time: number) => {
-      if (this.#loop !== callback) return;
+      if (generation !== this.#generation) return;
       this.#frame = host.requestAnimationFrame!(tick);
       callback(time);
     };
     this.#frame = host.requestAnimationFrame(tick);
+    this.#loop = callback;
   }
+  abstract setAnimationLoop(
+    callback: ((time: number) => void) | null,
+  ): void | Promise<void>;
   dispose() {
     if (this.#disposed) return;
     this.#disposed = true;
-    this.setAnimationLoop(null);
+    void this.setAnimationLoop(null);
     this.#output?.dispose();
     this.native.dispose();
   }
@@ -297,6 +310,9 @@ export class WebGLRenderer extends SceneRenderer<WebglRenderer> {
       void ready.catch(() => undefined);
       throw new Error("WebGL2 initialization failed.");
     }
+  }
+  setAnimationLoop(callback: ((time: number) => void) | null) {
+    this.scheduleLoop(callback);
   }
   getContext() {
     return this.domElement.getContext("webgl2");
