@@ -1,12 +1,2 @@
 export * from "@fourjs/geometry";
-export {
-  streetlightGeometry,
-  trafficlightGeometry,
-  trashcanGeometry,
-  benchGeometry,
-  hydrantGeometry,
-} from "./city-furniture.js";
-export { streetTreeGeometry } from "./city-street-tree.js";
-export { sidewalkGeometry } from "./city-sidewalk.js";
-export { pedestrianGeometry, pedestrianInstances } from "./city-pedestrian.js";
-export { carGeometry, carInstances } from "./city-car.js";
+export * from "./exports/city-geometry.js";

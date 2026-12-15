@@ -55,6 +55,7 @@ import {
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { packageDirectories } from "./workspace-packages.mjs";
 import { blankedComments, strippedOfComments } from "./strip-comments.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -343,15 +344,8 @@ export function readWorkspacePackages(root = DEFAULT_ROOT) {
     if (pattern.endsWith("/*")) {
       const parent = join(root, pattern.slice(0, -2));
       if (!existsSync(parent)) continue;
-      for (const name of readdirSync(parent)) {
-        const dir = join(parent, name);
-        if (
-          statSync(dir).isDirectory() &&
-          existsSync(join(dir, "package.json"))
-        ) {
-          dirs.push(dir);
-        }
-      }
+      for (const name of packageDirectories(parent))
+        dirs.push(join(parent, name));
     } else if (existsSync(join(root, pattern, "package.json"))) {
       dirs.push(join(root, pattern));
     }

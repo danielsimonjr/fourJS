@@ -20,7 +20,7 @@ WebGPU, Canvas2D and SVG have native renderer implementations.
 Package coverage gates enforce at least 95% for lines, statements, functions and branches.
 Run `bun run test` for the current package test results. The [test suite inventory](tests/README.md)
 lists cross-package, determinism, browser and visual suites. The [example catalog](examples/README.md)
-lists runnable sites with build commands. Run `node tools/check-docs.mjs` to verify the package,
+lists runnable sites with build commands. Run `bun run check-docs` to verify the package,
 suite and example counts against this checkout. The [architecture overview](docs/Architecture/OVERVIEW.md)
 maps the packages, and [benchmarks](benchmarks/) record performance measurements.
 
@@ -31,6 +31,8 @@ License: MIT (`LICENSE`).
 
 ## 2. Documentation inventory
 
+Start with the [documentation index](docs/README.md) to find a guide or reference by task.
+
 | File                                     | Role                                                                                                                                                                                                                                                                                                                                       |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `docs/SPECIFICATION.md`                  | **The working reference** — current revision is whatever tops the amendments table in the file (hardcoded revision numbers elsewhere go stale). Parts I–XIII, sections 1–120 plus lettered insertions (6a, 6b, 7a, 7b, 60a, 106a, 113a) and Appendices A–B; no duplicates. § numbering 1–120 is frozen — new sections use letter suffixes. |
@@ -40,7 +42,7 @@ License: MIT (`LICENSE`).
 | `docs/rfcs/`                             | RFC/ADR home (§95 + plan governance gate): process README and template.                                                                                                                                                                                                                                                                    |
 | `docs/archive/four-js-specification.pdf` | Original source (65 pages), archived unchanged. **Still contains the numbering defects** — translate its references via the errata map.                                                                                                                                                                                                    |
 | `docs/ERRATA.md`                         | Correction log: the PDF's defects, how each was resolved, and the PDF→Markdown numbering map.                                                                                                                                                                                                                                              |
-| `README.md`                              | Project summary; points at the spec and errata.                                                                                                                                                                                                                                                                                            |
+| `README.md`                              | Installation, workspace setup and the first scene.                                                                                                                                                                                                                                                                                         |
 | `TODO.md`                                | Task tracker (root). Check it at session start; update it as work completes.                                                                                                                                                                                                                                                               |
 | `CHANGELOG.md`                           | Chronological log of notable repository changes (root). Add entries for substantive changes.                                                                                                                                                                                                                                               |
 | `MEMORY.md`                              | Cross-session memory (root): decisions, standing facts, open questions, gotchas. Append, don't rewrite; supersede old decisions with dated entries.                                                                                                                                                                                        |
@@ -377,11 +379,12 @@ See §7 below (package map).
 
 ## 6. Toolchain, standards, and testing (spec §91–95)
 
-When implementation begins, the prescribed baseline is: **strict TypeScript** (no implicit
-`any`), **ESM**, **Bun workspace**, **Vitest**, **Playwright**,
-**ESLint**, **Prettier**, **API Extractor or TypeDoc**, **Vite**, **Changesets**, **GitHub
-Actions**. Requirements: documented public APIs, tree-shakable modules, package-boundary
-checks, browser compatibility matrix, changelogs.
+The workspace uses **strict TypeScript** (no implicit `any`), **ESM**, **Bun**,
+**Vitest**, **Playwright**, **Oxlint**, **Prettier**, **TypeDoc**, **Vite**,
+**Changesets** and **GitHub Actions**. See [toolchain migration](docs/MIGRATION.md)
+and [contributor commands](CONTRIBUTING.md#2-commands) for the current setup.
+Document public APIs, preserve tree shaking and package boundaries, and keep
+the compatibility matrix and changelogs current.
 
 Test taxonomy (§92):
 
@@ -413,33 +416,14 @@ The §98 workspace contains 25 package directories. The umbrella in `packages/fo
 has the workspace name `fourJS`. The other packages use the `@fourjs/` workspace scope.
 The published umbrella is `@danielsimonjr/fourjs`.
 
-| Package                                                        | Layer / responsibility                                                                                                                                                                                                                                |
-| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `core`                                                         | Foundation: eventing (§6b), component model (§6a), unit system (§40), plugin host (§81), `FourError` (§89), lifecycle/validation infrastructure                                                                                                       |
-| `math`                                                         | Vector2/3/4, Matrix3/4, Quaternion, Transform math; math conventions (§7b)                                                                                                                                                                            |
-| `scene`                                                        | Node, Group, Scene, transforms, layers, queries                                                                                                                                                                                                       |
-| `motion`                                                       | Clocks, fixed-step scheduler, MotionComponent, velocity/acceleration, kinematic controllers, path following, **camera rigs/controls** (§44, §47), trajectories, spring motion, steering, interpolation, **transform authority** (§99, Motion Package) |
-| `animation`                                                    | Tweens, easing, timelines, clips, tracks, state machines, blend trees, skeletons, IK, physics-animation blending (§100, Animation Package)                                                                                                            |
-| `physics`                                                      | **Stable public API**: body/collider descriptors, materials, constraints, joints, force fields, queries, event normalization, solver adapters, snapshots, unit application (unit system lives in `core`), debug data (§101, Physics Package)          |
-| `physics-rapier`, `physics-box2d`, `physics-physjs`            | Solver adapters implementing the shared adapter interface, declaring capability differences (§102, Solver Packages). _No `physics-matter`/`physics-cannon` — see ERRATA E-3._                                                                         |
-| `physics-soft`                                                 | Soft bodies and deformables (not a solver adapter)                                                                                                                                                                                                    |
-| `particles`                                                    | Particle emitters and simulation                                                                                                                                                                                                                      |
-| `geometry`                                                     | 2D/3D geometry, path model, tessellation module (§52)                                                                                                                                                                                                 |
-| `materials`                                                    | Material families, paints, node materials                                                                                                                                                                                                             |
-| `render`                                                       | Backend-independent renderer interface, render graph                                                                                                                                                                                                  |
-| `render-webgpu`, `render-webgl`, `render-canvas`, `render-svg` | Rendering backends                                                                                                                                                                                                                                    |
-| `input`                                                        | Pointer/keyboard/gamepad input, event propagation, picking                                                                                                                                                                                            |
-| `assets`                                                       | Asset manager, loaders (glTF, images, fonts)                                                                                                                                                                                                          |
-| `text`                                                         | Typography, shaping, SDF rendering                                                                                                                                                                                                                    |
-| `ui`                                                           | Retained-mode UI controls, layout, accessibility mirror                                                                                                                                                                                               |
-| `serialization`                                                | `.four.json` / `.four` formats, migration                                                                                                                                                                                                             |
-| `diagnostics`                                                  | Stats, debug overlays, validation warnings                                                                                                                                                                                                            |
-| `fourjs`                                                       | Umbrella package (the `import * as Four from "fourJS"` surface); hosts the §45 `Application` composition root (rev 1.4)                                                                                                                               |
+The [package map](docs/Architecture/OVERVIEW.md#package-map-25-packages) links
+every package README, entry point and test directory. Use
+`bun run find-api Application` to locate a symbol in the workspace.
 
-Dependency direction to preserve: `math`/`core` at the bottom; `scene`, `motion`, `animation`
-above them; `physics` defines the API that `physics-*` adapters implement; `render` defines
-the interface that `render-*` backends implement; the logical scene never depends on a
-concrete backend; `four` aggregates everything.
+Preserve dependency direction. `core` and `math` form the foundation. The
+`physics` and `render` contracts are independent of their concrete adapters
+and backends. Keep the logical scene backend-independent and compose the
+implementations in `fourJS`. See [erratum E-3](docs/ERRATA.md) for solver naming.
 
 ## 8. Rules and guardrails for agents
 

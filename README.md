@@ -8,14 +8,45 @@ physics in a single shared scene model. 2D shapes, 3D meshes, sprites, text, UI 
 rigid bodies, joints, and particle emitters are all nodes and components in one scene
 graph, over one fixed-step simulation loop with interpolated rendering.
 
-The 25 workspace packages build and run their tests in CI. All **43/43** items in the specification’s MVP checklist have shipped. The December 1 audit records 39 as shipped and four at a narrower tier, covering named layers, physics debug drawing, 2D paths and strokes, and typography. The first public release shipped 24 packages on 2026-09-13. [§120 audit and evidence](docs/AUDIT-120.md) · [Release notes](https://github.com/danielsimonjr/fourJS/releases/tag/v0.1.0)
+[Documentation](docs/README.md) · [Guides](docs/guides/README.md) · [Examples](examples/README.md) · [Package map](docs/Architecture/OVERVIEW.md#package-map-25-packages) · [Three.js migration](docs/guides/three-compatibility.md) · [Contributing](CONTRIBUTING.md)
+
+CI builds and tests 25 workspace packages. The [§120 audit](docs/AUDIT-120.md#verdict)
+covers **43/43** MVP requirements. It records narrower support for named layers,
+physics debug drawing, 2D paths and strokes, and typography.
+The [first public release](https://github.com/danielsimonjr/fourJS/releases/tag/v0.1.0)
+shipped 24 packages. Check the exports of your installed version before adopting
+a feature from this checkout.
 
 ## Quick start (§93)
 
-Install the published release with `npm install @danielsimonjr/fourjs`.
-To run the current workspace examples below, clone the repository and build the workspace
-(`bun install && bun run build`), then run any example with
-`bunx vite examples/first-2d-scene`. The smallest program looks like this:
+### Use the published package
+
+In an existing browser project, run `npm install @danielsimonjr/fourjs`.
+Use the published scope when importing the application.
+
+```js
+import { Application } from "@danielsimonjr/fourjs/application";
+```
+
+Use `npm ls @danielsimonjr/fourjs` to find your version. To check which subpaths
+it exposes, substitute that version in `npm view @danielsimonjr/fourjs@0.1.0 exports --json`.
+
+### Run the workspace example
+
+From the repository root, use the Bun version pinned in [package.json](package.json).
+Build the packages before starting Vite so it can resolve their exports.
+
+```sh
+bun install --frozen-lockfile
+bun run build
+bunx vite examples/first-2d-scene
+```
+
+Open the local URL Vite prints and drag a shape. The [first 2D scene](examples/first-2d-scene/main.ts)
+uses the case-sensitive workspace name `fourJS`. Individual workspace packages use
+`@fourjs/*`. The following shorter version needs a page with a `<canvas>` and a
+TypeScript entry point. For a browser test of this program, see the
+[quick start test](tests/browser/readme.spec.ts).
 
 ```ts
 import { Application } from "fourJS/application";
@@ -74,72 +105,41 @@ requestAnimationFrame(function frame(now) {
 });
 ```
 
-> The snippet is illustrative; the compiling, running version of every idea in it is
-> `examples/first-2d-scene/main.ts`, which adds picking, dragging, sprites, text, and
-> authored animation on top. Start there.
-
-**One rule to know before you animate anything (§42).** Exactly one system owns a node's
-transform. The snippet above writes `circle.position` by hand, which works because the default
-owner is `"manual"` — but the moment a tween, an `AnimationMixer` or a motion system should
-move that node instead, say so:
-
-```
-circle.transformAuthority = "animation";   // or "kinematic", "physics", "manual"
-```
-
-Without it the write is **refused, not applied**: the node simply does not move, and the engine
-explains why on the console (`a "animation" system tried to write the transform of node … owned
-by "manual" authority`). The refusal is deliberate — two systems writing one transform is how a
-replay stops reproducing (§33) — but it is easier to read here than to meet at runtime.
+**Give each transform one owner.** The example writes `circle.position` directly,
+so the default `"manual"` owner works. To drive the circle with a tween, set
+`circle.transformAuthority = "animation"` first. A conflicting write leaves the
+circle in place and triggers a development warning. See [transform authority](docs/guides/transform-authority.md).
 
 ## Examples
 
-Each example is a small Vite app; build them all with `bun run examples:build` or serve one
-directly with `bunx vite examples/<name>`.
-
-| Example                               | Shows                                                                                                                                                                                                           |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `first-2d-scene`                      | Scene/render/motion pillars, §13 trajectories, tweens/clips/timelines, picking, dragging, text                                                                                                                  |
-| `first-3d-scene`                      | Perspective camera, §53 3D primitives, §68 directional light + ambient, lit materials                                                                                                                           |
-| `physics-playground`                  | Rigid bodies on the Rapier adapter, mixed 2D/3D worlds, §42 authority                                                                                                                                           |
-| `mechanism`                           | §28 joints: a slider-crank driven by a motor, with live limits                                                                                                                                                  |
-| `blending`                            | §19 physics-animation blending: animated ↔ ragdoll ↔ recovering, in-place re-typing                                                                                                                             |
-| `particles-demo`                      | SoA particle core, §27 force fields, one-draw-call instanced rendering                                                                                                                                          |
-| `ui-demo`                             | @fourjs/ui widgets (panel/buttons/labels), app-supplied skins, keyboard focus, §72 pointer events                                                                                                               |
-| `gltf-model`                          | §78 glTF: `createGltfLoader` + `instantiateGltf`, and the `{ fetch }` an external `.bin` needs                                                                                                                  |
-| `flagship/one-scene-everything-moves` | **§118's flagship**: 2D art, lit 3D meshes, bodies, joints, particles, world text and a screen-space UI panel in one scene; pause/slow-motion/step; §62/§37 `"auto"`                                            |
-| `flagship/motor-digital-twin`         | **§119's flagship**: a motorised, bearing-constrained rotor on a sprung mount; PID speed control, fault injection, §40 unit readouts, §84 statistics, waveform charts, §34 record/seek/replay and §79 save/load |
+Try the [3D scene](examples/first-3d-scene/main.ts) for perspective and lighting,
+or use the [example catalog](examples/README.md) to choose a runnable app and
+its build command.
 
 ## The four pillars
 
-- **Scene** — one graph (`@fourjs/scene`): nodes, typed events (§6b), components (§6a),
+- **Scene** — one graph (`@fourjs/scene`) with nodes, typed events (§6b), components (§6a),
   transform authority (§42), cameras and viewports.
-- **Render** — a backend-independent interface (`@fourjs/render`) with a WebGL 2 backend
-  (`@fourjs/render-webgl`); WebGPU/Canvas/SVG tiers are reserved interfaces (§62).
+- **Render** — a shared [renderer interface](packages/render/src/index.ts)
+  with WebGL 2, WebGPU, Canvas 2D and SVG backends. Explore the [WebGL implementation](packages/render-webgl/src/index.ts)
+  and [its tests](packages/render-webgl/tests/).
 - **Motion** — integrators, trajectories, kinematic control, steering, PID, springs,
   seeded randomness (`@fourjs/motion`), and authored animation (`@fourjs/animation`).
-- **Physics** — a stable API (`@fourjs/physics`) over pluggable solver adapters (§37);
-  `@fourjs/physics-rapier` ships 2D and 3D Rapier solvers with determinism goldens,
-  snapshots, and bit-identical replay (§33–§34, `@fourjs/diagnostics`).
+- **Physics** — the `@fourjs/physics` API with Rapier, Box2D and PhysJS
+  adapters. Check [solver capabilities](docs/COMPATIBILITY.md) before choosing one.
 
-Conventions everywhere: right-handed **Y-up world in both 2D and 3D**, radians, **all
-times in seconds**, fixed-step simulation with render interpolation (§10). See
-`docs/guides/` for prose guides and `CLAUDE.md`/`AGENTS.md` for contributor orientation.
+The world is right-handed and Y-up in 2D and 3D. Angles use radians and time
+uses seconds. The [fixed-step guide](docs/guides/fixed-step-simulation.md)
+explains how rendering interpolates between simulation steps.
 
 ## Development
 
-```sh
-bun install --frozen-lockfile   # workspace install (Bun >= 1.2; RFC 0006)
-bun run build                   # tsc -b across packages/* (sequential)
-bun run test                    # per-package unit tests (Vitest)
-bun run test:suites             # cross-package integration + determinism suites
-bun run test:browser            # Playwright + SwiftShader browser gates
-bun run lint                    # oxlint (type-aware, via tsgolint/TypeScript 7)
-bun run docs                    # TypeDoc API reference
-bun run check-spec              # specification consistency checks
-bun run graph                   # regenerate docs/Architecture (dependency graph)
-bun run size                    # §86 payload budget (150 kB gzip ceiling)
-```
+After installing dependencies, use `bun run find-api Application` to locate a
+public symbol directly in source, even before building. Once built, run
+`bun run test --package=scene` for one package’s tests. The
+[contributor guide](CONTRIBUTING.md#2-commands) lists verification commands,
+and the [package map](docs/Architecture/OVERVIEW.md#package-map-25-packages)
+links each package to its source and tests.
 
 ## Specification
 
@@ -150,21 +150,14 @@ duplicates). Its amendments table records each revision. The original
 preserved unchanged and **frozen at the pre-1.0 text**; [docs/ERRATA.md](docs/ERRATA.md)
 documents its known defects and the old-to-new numbering map.
 
-The [§120 MVP audit](docs/AUDIT-120.md#verdict) records the outcome for each of the 43
-release requirements. The [Three.js r187 parity tracker](docs/R187-PARITY-STATUS.md)
-links the feature comparisons and lists the remaining gaps.
-
-Publish naming (§98): the umbrella package publishes as `@danielsimonjr/fourjs`, the
-sub-packages as `@danielsimonjr/fourjs-<name>`; workspace names remain `four`/`@fourjs/*`.
-
 ## Compatibility
 
-[docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) carries §90's five tables — browser and
-runtime support (what is _tested_ versus what is merely expected), the §62 render-backend
-tiers, the physics solver adapters, the scene/replay/snapshot format versions, and the
-plugin API (n/a: §81 is unimplemented). The solver-adapter block is generated from the
-adapters' own §37 capability declarations by `node tools/generate-compatibility.mjs`;
-`--check` fails if the committed document has drifted from them.
+The [compatibility tables](docs/COMPATIBILITY.md) list browser and runtime
+support, renderer tiers, physics solvers, file formats and the plugin API.
+Run `bun run check-compat` to compare generated entries with package declarations.
+
+For Three.js r187, see the [import and migration guide](docs/guides/three-compatibility.md)
+and the [parity tracker](docs/R187-PARITY-STATUS.md) for evidence and remaining gaps.
 
 ## License
 

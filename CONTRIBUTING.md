@@ -1,54 +1,65 @@
 # Contributing to fourJS
 
-Thanks for your interest. This document describes how work happens in this repository
-today. Please read it before opening a pull request — the process here is unusual, because
-the project is being built from a frozen specification through a work-packet plan.
-
-By participating you agree to abide by the [Code of Conduct](CODE_OF_CONDUCT.md).
-The project is MIT licensed ([LICENSE](LICENSE)); contributions are accepted under the
-same license.
+Start with the [documentation index](docs/README.md) for a task or the
+[package map](docs/Architecture/OVERVIEW.md#package-map-25-packages) for source
+and tests. Contributions use the [MIT license](LICENSE) and follow the
+[Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## 1. Current state of the repository
 
-- The **specification** — [`docs/SPECIFICATION.md`](docs/SPECIFICATION.md), currently
-  whatever revision tops its amendments table — is the working reference for everything
-  in this repository. Parts I–XIII, sections 1–120 plus lettered insertions (6a, 6b, 7a,
-  7b, 60a, …) and Appendices A–B.
-- The **executable plan** is
-  [`docs/plans/IMPLEMENTATION_PLAN.md`](docs/plans/IMPLEMENTATION_PLAN.md):
-  small, self-contained **work packets** dispatched one at a time, phase by phase.
-- **Implementation of the plan (§103–§113a) is complete.** Post-plan work continues via
-  RFCs and gap filings. Check `TODO.md` and `CHANGELOG.md` for where things stand.
-- Supporting docs: [`docs/POSITIONING.md`](docs/POSITIONING.md) (why the project exists),
-  [`docs/ERRATA.md`](docs/ERRATA.md) (the archived PDF's defects and its numbering map),
-  [`AGENTS.md`](AGENTS.md) (detailed orientation for contributors and AI agents),
-  `MEMORY.md` (decisions and standing facts).
+The [specification](docs/SPECIFICATION.md) is the working reference. The
+[original implementation plan](docs/plans/IMPLEMENTATION_PLAN.md) is complete.
+See [open work](TODO.md), [changes](CHANGELOG.md) and [decisions](MEMORY.md)
+for current context. [AGENTS.md](AGENTS.md) covers repository conventions.
+
+When changing rendering or physics, start at the public contract in
+[`@fourjs/render`](packages/render/README.md) or [`@fourjs/physics`](packages/physics/README.md).
+Keep GPU handles, shader programs and solver objects private to their backend
+or adapter. Select an implementation at application setup and check its
+[capabilities](docs/COMPATIBILITY.md). Keep shared scene code independent of
+concrete backends. The [renderer](docs/guides/custom-renderer-backends.md) and
+[solver](docs/guides/custom-solver-adapters.md) guides explain these boundaries.
 
 ## 2. Commands
 
-The workspace is a **Bun** monorepo (Bun ≥ 1.2, ESM only, strict TypeScript; RFC 0006).
-Root scripts, and the level each one gates (plan §8, "Verification stack"):
+Use Bun 1.4.2 as pinned in [package.json](package.json). CI uses Node.js 22.22
+for the Node-based tools. This workspace uses strict TypeScript and ESM.
+Run these commands from the repository root.
 
-| Command                         | Purpose                                                                | Gate                        |
-| ------------------------------- | ---------------------------------------------------------------------- | --------------------------- |
-| `bun install --frozen-lockfile` | Install; never change the lockfile by hand                             | always                      |
-| `bun run build`                 | `tsc -b` across `packages/*` (sequential)                              | every change                |
-| `bun run test`                  | Per-package unit tests (Vitest)                                        | every change                |
-| `bun run test:suites`           | Root cross-package suites in `tests/`                                  | phase exits                 |
-| `bun run lint`                  | ESLint (type-checked)                                                  | every change                |
-| `bun run format`                | Prettier write                                                         | as needed                   |
-| `bun run check-spec`            | `tools/check-spec.mjs` — spec integrity                                | any change touching `docs/` |
-| `bun run docs`                  | TypeDoc API docs into `docs/api`                                       | CI                          |
-| `bun run example:build`         | Build `examples/first-2d-scene`                                        | CI                          |
-| `bun run examples:build`        | Build all 13 browser fixture applications with their own Vite configs  | CI                          |
-| `bun run size`                  | Check all nine example gzip budgets, including the §86 150 kB 2D limit | CI                          |
+```sh
+bun install --frozen-lockfile
+bun run find-api Application
+bun run build
+bun run test --package=scene
+bun run coverage --package=scene
+```
 
-The aggregate example build runs each app’s Vite configuration in one Node process. Use the individual build script when working on a single example. [Example build command](tools/ci/build-examples.mjs)
+`find-api` reads the source directly and works before the first build.
+The build creates the package outputs that examples and downstream imports need.
+Try `bunx vite examples/first-2d-scene` to explore the
+[first scene](examples/first-2d-scene/main.ts). Use the [example catalog](examples/README.md)
+for individual build scripts or the [test inventory](tests/README.md) for
+cross-package checks.
 
-Generated API signatures link to the exact committed declaration when a type has no public documentation page. A GitHub checkout supplies the revision for those links. Unresolved references still produce TypeDoc warnings. [Source link resolver](tools/docs/source-type-links.mjs)
+| Command                  | What it runs                                                                             |
+| ------------------------ | ---------------------------------------------------------------------------------------- |
+| `bun run build`          | Sequential workspace package builds                                                      |
+| `bun run test`           | All package unit tests                                                                   |
+| `bun run coverage`       | Package coverage with thresholds                                                         |
+| `bun run test:suites`    | Cross-package and determinism suites                                                     |
+| `bun run test:browser`   | Playwright browser checks                                                                |
+| `bun run lint`           | Type-aware [Oxlint](tools/lint.mjs)                                                      |
+| `bun run format:check`   | Prettier formatting check                                                                |
+| `bun run check-docs`     | Documentation, inventory and navigation checks                                           |
+| `bun run check-spec`     | Specification integrity                                                                  |
+| `bun run docs`           | TypeDoc API reference in `docs/api`                                                      |
+| `bun run examples:build` | [Build the browser fixtures](tools/ci/build-examples.mjs) with their Vite configurations |
+| `bun run size`           | Example gzip budgets, after `bun run examples:build`                                     |
 
-These scripts live in the root `package.json`. Toolchain versions are **pinned exactly** —
-do not install, upgrade, or add dependencies as part of an unrelated change.
+The [TypeDoc workspace](tools/docs/package.json) pins its own compiler. When a
+type has no public documentation page, the [source link resolver](tools/docs/source-type-links.mjs)
+links to its declaration at the checkout revision. Investigate any unresolved
+reference warnings. Keep toolchain changes separate from feature work.
 
 ## 3. How work is organized: work packets
 
@@ -125,7 +136,8 @@ Amendments are an **owner decision**. When one is made:
 
 - Branch from the default branch; keep the change to one packet's worth of work.
 - Before opening a PR, run at minimum `bun run build`, `bun run test`, and
-  `bun run lint`; add `bun run check-spec` if you touched anything under `docs/`.
+  `bun run lint`. Run `bun run check-docs` for documentation changes and
+  `bun run check-spec` for anything under `docs/`.
 - Describe which packet (or which spec section) the change implements, and call out
   anything you had to decide that the packet or spec did not pin down.
 - CI runs the full verification stack; it must be green before merge.

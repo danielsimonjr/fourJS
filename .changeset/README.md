@@ -17,7 +17,7 @@ What follows is only what is specific to this repository.
 
 ## Published names are not workspace names
 
-The workspace calls its packages `four` and `@fourjs/*`. npm publishes them as `@danielsimonjr/fourjs`
+The workspace calls its packages `fourJS` and `@fourjs/*`. npm publishes them as `@danielsimonjr/fourjs`
 and `@danielsimonjr/fourjs-<name>` (owner decision 2026-07-29, spec §98 revision 1.6). Changesets
 works entirely in **workspace** names: a changeset file names `@fourjs/scene`, not
 `@danielsimonjr/fourjs-scene`. The rename is applied last, mechanically, by
@@ -34,23 +34,13 @@ capability table needs to know which interface revision an adapter was built aga
 is `linked`: when several members are released together they take the same version number. They are
 deliberately not `fixed`, which would force every member into every release whether it changed or not.
 
-## `ignore` is empty, and that is not an oversight
+## Keep workspace dependencies available
 
-The intent was to `ignore` the five reserved stubs (`@fourjs/physics-box2d`, `@fourjs/physics-soft`,
-`@fourjs/render-webgpu`, `@fourjs/render-canvas`, `@fourjs/render-svg`) so they never publish. Changesets
-rejects that configuration, and it is right to:
-
-```
-The package "four" depends on the skipped package "@fourjs/physics-box2d",
-but "four" is not being skipped. Please add "four" to the `ignore` option.
-```
-
-The umbrella package lists all five in its `dependencies` and re-exports each as a subpath
-(`four/render-canvas`, `four/physics-soft`, …). An ignored package is one npm never sees, so
-`@danielsimonjr/fourjs` would install with five unresolvable dependencies. Ignoring them requires
-first changing how the umbrella depends on them — dropping those subpaths, or making the five
-optional peers — which is a packaging decision for the owner and a change to `packages/**`, not to
-this file. Until then the stubs publish alongside everything else; each one's README says what it is.
+The umbrella package depends on the solver and renderer packages and re-exports
+them through paths such as `fourJS/render-canvas` and `fourJS/physics-soft`.
+Changesets rejects an ignored package when a released package depends on it.
+Keep `ignore` empty so that installed consumers can resolve these dependencies.
+Use `bun run publish-names` after building to check the release mapping.
 
 ## The publish is an owner step
 

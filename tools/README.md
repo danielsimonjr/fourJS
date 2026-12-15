@@ -2,10 +2,35 @@
 
 Repository tooling (build scripts, code generation, release/CI helpers) supporting the
 toolchain baseline of §91 (revision 1.14 / RFC 0006): Bun workspace, Vitest, Playwright,
-ESLint, Prettier, TypeDoc, Vite, Changesets (choices recorded in `MEMORY.md`).
+Oxlint, Prettier, TypeDoc, Vite, Changesets (choices recorded in `MEMORY.md`).
 
-> Task orchestration is `bun run --filter './packages/*'` (sequential for `build`,
-> parallel for `test`). Library emit remains `tsc -b`. See RFC 0006 and `CHANGELOG.md`.
+## Run checks for one package
+
+Run `bun run build` after a fresh install. It builds library packages sequentially with
+`tsc -b`. From the repository root, use the same test and coverage scripts as CI.
+
+```sh
+bun run test --list
+bun run test --package=diagnostics
+bun run test --package=@fourjs/diagnostics -- tests/checksum.test.ts
+bun run coverage --package=fourJS
+bun run coverage --shard=1/2 --list
+```
+
+- `--list` prints one package folder per line without running tests.
+- `--package=` selects one exact folder or workspace package name. For example,
+  `fourjs` and `fourJS` both select the umbrella package.
+- `--` forwards subsequent arguments to the child command. Run the whole selected
+  package when measuring coverage to include every test in its thresholds.
+- `--shard=1/2` and `--shard=2/2` take alternating entries from the full sorted
+  list. A package filter preserves that assignment. Empty selections fail.
+
+[The runner](run-in-packages.mjs) launches up to four packages at once for these
+root scripts. Use `--sequential` for one at a time. [Package discovery](workspace-packages.mjs)
+includes direct children of `packages/` with a `package.json`. Lint, documentation,
+compatibility checks and release staging use the same rule. Staging also reads
+explicit workspace entries such as `tools/docs`. Run `bun run lint:test` to check the
+runner and lint startup decisions.
 
 ## Checking a pull request for merge
 
@@ -113,6 +138,22 @@ head_sha=$(node tools/ci/verified-pr.mjs "$pr_number" danielsimonjr/fourJS) &&
   bun run release:publish             # staging + npm publish loop (owner-gated; see
                                    # .changeset/README.md)
   ```
+
+- `docs/find-api.mjs` — locate an exact, case-sensitive public export. Run after
+  `bun install --frozen-lockfile`. The lookup follows the current source, including
+  uncommitted re-exports. It works before a build and does not execute package code.
+
+  ```sh
+  bun run find-api Application
+  bun run find-api Mesh
+  ```
+
+  Each result gives a definition with a line number, its package guide, a focused
+  test command and the import paths for workspace and release builds. Check your
+  installed version for new paths. A type-only path uses `import type`. For names
+  such as `Mesh`, check which definition your scene uses. To find callers instead,
+  query the dependency graph below. Run `bun run check-docs` to verify the guide
+  catalog, package map and local links in navigation pages.
 
 - `create-dependency-graph/` (**CDG**) — full-parse generator. Walks every workspace
   package and writes `docs/Architecture/` (dependency graph, file inventory, export

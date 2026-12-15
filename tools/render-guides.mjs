@@ -13,12 +13,14 @@
 // docs/guides/ are rewritten to the GitHub blob so they still resolve.
 
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { headingId } from "./markdown-headings.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const guidesDir = join(root, "docs", "guides");
-const GITHUB_BLOB = "https://github.com/danielsimonjr/four.js/blob/main";
+const GITHUB_BLOB = "https://github.com/danielsimonjr/fourJS/blob/main";
 
 function readOutDir(argv) {
   const eq = argv.find((arg) => arg.startsWith("--out="));
@@ -169,6 +171,11 @@ function escapeHtml(text) {
     .replace(/"/g, "&quot;");
 }
 
+/** Maps a guide source filename to its deployed page. */
+function htmlFilename(name) {
+  return name === "README.md" ? "index.html" : name.replace(/\.md$/, ".html");
+}
+
 /**
  * Rewrites a Markdown href so it still works on Pages.
  * Same-folder `.md` → `.html`. Paths that leave `docs/guides/` go to GitHub.
@@ -182,14 +189,12 @@ function rewriteHref(href) {
     return href;
   }
   const hash = href.includes("#") ? href.slice(href.indexOf("#")) : "";
-  const path = hash ? href.slice(0, href.indexOf("#")) : href;
+  const path = posix.normalize(hash ? href.slice(0, href.indexOf("#")) : href);
   if (path.startsWith("../")) {
-    const repoPath = `docs/${path.replace(/^\.\.\//, "")}`;
+    const repoPath = posix.join("docs/guides", path);
     return `${GITHUB_BLOB}/${repoPath}${hash}`;
   }
-  if (path.endsWith(".md")) {
-    return `${path.slice(0, -3)}.html${hash}`;
-  }
+  if (path.endsWith(".md")) return htmlFilename(path) + hash;
   return href;
 }
 
@@ -201,13 +206,16 @@ function inline(text) {
     slots.push(html);
     return key;
   };
-  let s = text.replace(/`([^`]+)`/g, (_, code) =>
-    protect(`<code>${escapeHtml(code)}</code>`),
-  );
-  s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, href) =>
-    protect(
-      `<a href="${escapeHtml(rewriteHref(href.trim()))}">${inline(label)}</a>`,
-    ),
+  // Match links before processing code spans inside their labels. This
+  // keeps each set of placeholders local to its own inline() call.
+  let s = text.replace(
+    /`([^`]+)`|\[([^\]]+)\]\(([^)]+)\)/g,
+    (_, code, label, href) =>
+      code !== undefined
+        ? protect(`<code>${escapeHtml(code)}</code>`)
+        : protect(
+            `<a href="${escapeHtml(rewriteHref(href.trim()))}">${inline(label)}</a>`,
+          ),
   );
   s = escapeHtml(s);
   s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
@@ -223,7 +231,7 @@ function firstHeading(markdown) {
 }
 
 /** A very small CommonMark-ish subset: ATX headings, fences, lists, tables. */
-function markdownToHtml(markdown) {
+function markdownToHtml(markdown, usedIds = new Set()) {
   const lines = markdown.replace(/\r\n/g, "\n").split("\n");
   const out = [];
   let i = 0;
@@ -261,9 +269,9 @@ function markdownToHtml(markdown) {
     if (/^#{1,6}\s/.test(line)) {
       flushParagraph();
       const level = line.match(/^#+/)[0].length;
-      out.push(
-        `<h${level}>${inline(line.replace(/^#{1,6}\s+/, ""))}</h${level}>`,
-      );
+      const title = line.replace(/^#{1,6}\s+/, "");
+      const id = headingId(title, usedIds);
+      out.push(`<h${level} id="${id}">${inline(title)}</h${level}>`);
       i += 1;
       continue;
     }
@@ -281,7 +289,9 @@ function markdownToHtml(markdown) {
         quote.push(lines[i].replace(/^>\s?/, ""));
         i += 1;
       }
-      out.push(`<blockquote>${markdownToHtml(quote.join("\n"))}</blockquote>`);
+      out.push(
+        `<blockquote>${markdownToHtml(quote.join("\n"), usedIds)}</blockquote>`,
+      );
       continue;
     }
 
@@ -399,8 +409,7 @@ const guideFiles = files.filter((name) => name !== "README.md");
 for (const name of files) {
   const markdown = readFileSync(join(guidesDir, name), "utf8");
   const title = firstHeading(markdown);
-  const htmlName =
-    name === "README.md" ? "index.html" : name.replace(/\.md$/, ".html");
+  const htmlName = htmlFilename(name);
   const html = page({
     title,
     sourceRel: `docs/guides/${name}`,

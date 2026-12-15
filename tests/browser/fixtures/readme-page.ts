@@ -17,11 +17,11 @@
  * The block below is README.md's Quick start ` ```ts ` fence, restated, with
  * two mechanical adaptations the fixture Vite lib build requires:
  *
- * 1. **Imports.** The README writes `four/application`, `four/geometry`, …
+ * 1. **Imports.** The README writes `fourJS/application`, `fourJS/geometry`, …
  *    — the umbrella subpaths an examples/ Vite config resolves. Fixture
  *    pages resolve workspace packages the same way `batching-page.ts` does
  *    (`@fourjs/geometry`, `@fourjs/materials`, …). `Application` lives on the
- *    umbrella package, so that one import stays `four/application`.
+ *    umbrella package, so that one import stays `fourJS/application`.
  * 2. **Ready flag.** After `start()` the fixture sets
  *    `body[data-readme-ready]`, which the spec waits for. The README has
  *    no such hook; it is not part of the program under test.
