@@ -347,3 +347,32 @@ test("reuses BundleGroup commands with live transforms, explicit invalidation an
     [2, 255, 0, 255],
   ]);
 });
+for (const gpu of [false, true])
+  test(
+    "r187 backend offscreen pass and clears on " + (gpu ? "WebGPU" : "WebGL"),
+    async ({ page }) => {
+      await loadProbe(
+        page,
+        "r187-backend-page.mjs",
+        "[data-backend-probe=ready]",
+      );
+      const pixels = await page.evaluate(
+        (gpu) =>
+          (
+            window as unknown as {
+              backendProbe(gpu: boolean): Promise<number[][]>;
+            }
+          ).backendProbe(gpu),
+        gpu,
+      );
+      expect(pixels).toEqual([
+        [255, 0, 0, 255, 64],
+        [0, 255, 0, 255, 0],
+        [0, 0, 255, 255, 0],
+        [255, 255, 0, 255, 64],
+        [0, 0, 0, 255, 0],
+        [0, 0, 0, 255, 0],
+        [0, 0, 0, 255, 24],
+      ]);
+    },
+  );
