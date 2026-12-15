@@ -41,7 +41,7 @@ For picking, pair `createPickProvider` with `registerPickingPipeline()` from `fo
 | Drawing and interaction              | [Rendering](./src/exports/rendering.ts), [controls and picking](./src/exports/interaction.ts), [visual guides](./src/exports/guides.ts), [WebXR](./src/exports/webxr.ts) |
 | Text                                 | [Scene node](./src/text-node.ts), [SDF material](./src/sdf-text-material.ts)                                                                                             |
 
-The [tests](./tests/) include [entry point checks](./tests/barrels.test.ts) and [a Node consumer](./tests/fixtures/umbrella.mjs).
+The package tests include [entry point checks](./tests/barrels.test.ts) and [a Node consumer](./tests/fixtures/umbrella.mjs).
 
 ## Loading assets
 
