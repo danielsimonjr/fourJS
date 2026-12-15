@@ -99,8 +99,13 @@ it("expands serialized instance divisors and preserves finite and unlimited inst
     original.clone().instanceCount,
   );
   expect(result.geometry.getAttribute("offset")?.rate).toBe("instance");
+  const attr = original.getAttribute(
+    "offset",
+  ) as THREE.InstancedBufferAttribute;
   expect(result.geometry.getAttribute("offset")?.array).toEqual(
-    new Uint16Array([2, 2, 4, 4]),
+    Uint16Array.from({ length: attr.count * attr.meshPerAttribute }, (_, i) =>
+      attr.getX(Math.floor(i / attr.meshPerAttribute)),
+    ),
   );
   for (const invalid of [-1, 1.5, NaN]) {
     expect(() => {

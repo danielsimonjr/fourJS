@@ -392,6 +392,7 @@ export {
 } from "./animation-path-guide.js";
 
 export type { FbxAnimationTarget } from "./fbx-animation.js";
+export { createCanvasElement } from "./canvas-element.js";
 export { FrameTimer } from "./frame-timer.js";
 export {
   PointerLockControls,
