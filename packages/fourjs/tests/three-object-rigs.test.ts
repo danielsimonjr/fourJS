@@ -49,8 +49,9 @@ function skinned() {
   scene.add(a, b, root);
   scene.updateMatrixWorld(true);
   const shared = new THREE.Skeleton([root, tip]);
+  a.bindMode = THREE.AttachedBindMode;
   a.bind(shared, a.matrixWorld);
-  b.bindMode = "detached";
+  b.bindMode = THREE.DetachedBindMode;
   b.bind(shared, new THREE.Matrix4().makeTranslation(-0.5, 0.2, 0.1));
   const wire = scene.toJSON();
   return { root, tip, a, b, shared, g, scene, wire };

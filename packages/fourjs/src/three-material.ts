@@ -121,6 +121,31 @@ const stencilOps: Readonly<Record<number, StencilOp>> = {
   34055: "increment-wrap",
   34056: "decrement-wrap",
 };
+// r187's contiguous AddEquation…MaxEquation and ZeroFactor…OneMinusConstantAlphaFactor IDs.
+const blendEquations = [
+  "add",
+  "subtract",
+  "reverse-subtract",
+  "min",
+  "max",
+] as const;
+const blendFactors = [
+  "zero",
+  "one",
+  "src",
+  "one-minus-src",
+  "src-alpha",
+  "one-minus-src-alpha",
+  "dst-alpha",
+  "one-minus-dst-alpha",
+  "dst",
+  "one-minus-dst",
+  "src-alpha-saturated",
+  "constant-color",
+  "one-minus-constant-color",
+  "constant-alpha",
+  "one-minus-constant-alpha",
+] as const;
 const defaults: Document = {
   dithering: false,
   clipIntersection: false,
@@ -259,6 +284,38 @@ export function parseThreeMaterial(
       srcAlpha: "one",
       dstAlpha: "one",
     });
+  } else if (blend === 5) {
+    // An omitted or null alpha field inherits the corresponding RGB field.
+    const component = <T extends string>(
+      field: string,
+      fallback: number | null,
+      table: readonly T[],
+      base: number,
+    ) => {
+      const v = get(field, fallback);
+      if (v === null && fallback === null) return undefined;
+      return table[number(v, field) - base] ?? fail(field);
+    };
+    const equation = (field: string, fallback: number | null) =>
+      component(field, fallback, blendEquations, 100);
+    const factor = (field: string, fallback: number | null) =>
+      component(field, fallback, blendFactors, 200);
+    const dst = factor("blendDst", 205);
+    const dstAlpha = factor("blendDstAlpha", null);
+    if (dst === "src-alpha-saturated") fail("blendDst");
+    if (dstAlpha === "src-alpha-saturated") fail("blendDstAlpha");
+    state.blendMode = customBlending({
+      equation: equation("blendEquation", 100),
+      src: factor("blendSrc", 204),
+      dst,
+      equationAlpha: equation("blendEquationAlpha", null),
+      srcAlpha: factor("blendSrcAlpha", null),
+      dstAlpha,
+      constant: [
+        ...color(get("blendColor", 0), "blendColor"),
+        num("blendAlpha", 0),
+      ],
+    });
   } else if (blend === 1) state.blendMode = "source-over";
   else if (!(blend === 0 && !state.transparent)) fail("blending");
   const polygon = bool("polygonOffset", false),
@@ -277,7 +334,7 @@ export function parseThreeMaterial(
   };
   if (stencil) state.stencil = new StencilState(stencilOptions);
   for (const [field, neutral] of Object.entries(defaults))
-    if (get(field, neutral) !== neutral) fail(field);
+    if (fields.has(field) && get(field, neutral) !== neutral) fail(field);
   if (!physical && num("retroreflectivity", 0) !== 0) fail("retroreflectivity");
   const env = get("envMapRotation", [0, 0, 0, "XYZ"]);
   if (

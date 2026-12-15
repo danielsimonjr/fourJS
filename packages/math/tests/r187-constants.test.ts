@@ -642,8 +642,8 @@ describe("r187 constants.js audit", () => {
       if (row.fourJSName !== "no equivalent") mapped++;
     }
     const absent = rows.size - mapped;
-    expect(mapped).toBe(137);
-    expect(absent).toBe(74);
+    expect(mapped).toBe(142);
+    expect(absent).toBe(69);
   });
 
   it("does not export a fourJS REVISION constant", () => {

@@ -213,8 +213,38 @@ function readImage(
     type: half ? 1016 : signed ? 1010 : 1009,
   };
 }
+/** Expand r187 UNSIGNED_SHORT_4_4_4_4 / 5_5_5_1 words in high-to-low RGBA order. */
+function unpackRgba16(image: ImagePixels, type: 1017 | 1018): ImagePixels {
+  const words = image.data;
+  if (
+    !(words instanceof Uint16Array) ||
+    words.length !== image.width * image.height * image.depth
+  )
+    bad("packed RGBA storage");
+  const data = new Uint8Array(words.length * 4);
+  const rgb = (v: number) => Math.round(((v & 31) * 255) / 31);
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i],
+      start = 4 * i;
+    if (type === 1017) {
+      data[start] = (word >>> 12) * 17;
+      data[start + 1] = ((word >>> 8) & 15) * 17;
+      data[start + 2] = ((word >>> 4) & 15) * 17;
+      data[start + 3] = (word & 15) * 17;
+    } else {
+      data[start] = rgb(word >>> 11);
+      data[start + 1] = rgb(word >>> 6);
+      data[start + 2] = rgb(word >>> 1);
+      data[start + 3] = (word & 1) * 255;
+    }
+  }
+  return { ...image, type, data };
+}
+
 function storage(image: ImagePixels, doc: RecordData) {
   const format = doc.format ?? 1023;
+  if (format === 1023 && (doc.type === 1017 || doc.type === 1018))
+    image = unpackRgba16(image, doc.type);
   const integerFormat = format === 1033;
   if (
     integerFormat
