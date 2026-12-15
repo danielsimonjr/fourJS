@@ -7,7 +7,11 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import ts from "typescript";
 import { reviewMethods } from "./three-method-review.mjs";
-import { revisionTestProgram, testRevision } from "./three-test-sources.mjs";
+import {
+  methodFixturesAt,
+  revisionTestProgram,
+  testRevision,
+} from "./three-test-sources.mjs";
 
 const { values } = parseArgs({
   options: {
@@ -315,11 +319,13 @@ for (const file of candidates) {
   walk(source, (node) => {
     if (ts.isNewExpression(node)) {
       const ctor = receiver(node.expression);
-      if (ctor?.kind === "class")
+      if (ctor?.kind === "class") {
         ctor.owner.record.constructions.push(location(node, ctor.owner));
-      return;
-    }
-    if (!ts.isCallExpression(node)) return;
+        return;
+      }
+      // Several function-valued members are constructors. In particular
+      // KeyframeTrack.TimeBufferType cannot be called without new.
+    } else if (!ts.isCallExpression(node)) return;
     const callee = unwrapped(node.expression),
       name = property(callee);
     if (name === undefined || name.startsWith("_")) return;
@@ -397,7 +403,11 @@ const inventory = {
   externalBaseSites,
 };
 if (values.review) {
-  const review = reviewMethods(inventory, candidates);
+  const review = reviewMethods(
+    inventory,
+    candidates,
+    methodFixturesAt(revision),
+  );
   if (values.json) console.log(JSON.stringify(review, null, 2));
   else {
     console.log("r187 method call changes since", review.baseline);

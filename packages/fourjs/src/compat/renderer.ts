@@ -1,0 +1,304 @@
+import { Rectangle2 } from "@fourjs/math";
+import {
+  createFullscreenViewport,
+  resolveWorldTransforms,
+} from "@fourjs/scene";
+import {
+  RenderTarget as NativeTarget,
+  setSceneFog,
+  OUTPUT_TRANSFORM_EFFECT,
+} from "@fourjs/render";
+import {
+  registerEffectPipeline,
+  registerStandardPipeline,
+  registerNodeMaterialPipeline,
+  WebglRenderer,
+} from "@fourjs/render-webgl";
+import type { WebgpuRenderer } from "@fourjs/render-webgpu";
+import { Color, type ColorRepresentation } from "./basic.js";
+import { Mesh } from "./mesh.js";
+import { Scene, type Object3D } from "./object3d.js";
+import type { Camera } from "./cameras.js";
+import type { Vector2 } from "./math.js";
+
+interface Surface {
+  width: number;
+  height: number;
+  style?: { width: string; height: string };
+  getContext(id: "webgl2"): unknown;
+}
+type BrowserCanvas = typeof globalThis extends {
+  HTMLCanvasElement: { prototype: infer T };
+}
+  ? T & Surface
+  : Surface;
+interface Host {
+  document?: { createElement(name: "canvas"): BrowserCanvas };
+  requestAnimationFrame?(cb: (time: number) => void): number;
+  cancelAnimationFrame?(id: number): void;
+}
+const host: Host = globalThis as Host;
+
+/** Canvas options common to the explicit WebGL and WebGPU adapters. */
+export interface RendererOptions {
+  canvas?: BrowserCanvas;
+  /** Allow copying the WebGPU presentation texture. */
+  canvasCapture?: boolean;
+  alpha?: boolean;
+  antialias?: boolean;
+  stencil?: boolean;
+  powerPreference?: "high-performance" | "low-power";
+}
+import { SRGBColorSpace, LinearSRGBColorSpace } from "./texture.js";
+
+/** Resizable linear RGBA8 target, with optional depth attachment. */
+export class RenderTarget {
+  readonly isRenderTarget = true;
+  readonly native: NativeTarget;
+  constructor(width = 1, height = 1, options: { depthBuffer?: boolean } = {}) {
+    this.native = new NativeTarget({
+      width,
+      height,
+      depth: options.depthBuffer ?? true,
+    });
+  }
+  get width() {
+    return this.native.width;
+  }
+  get height() {
+    return this.native.height;
+  }
+  get texture() {
+    return this.native.colorTexture;
+  }
+  setSize(width: number, height: number) {
+    this.native.resize(width, height);
+  }
+  dispose() {
+    this.native.dispose();
+  }
+}
+/** Resizable color attachment for WebGL rendering and readback. */
+export class WebGLRenderTarget extends RenderTarget {
+  readonly isWebGLRenderTarget = true;
+}
+
+/** Shared scene, canvas and render target behavior for the compatibility backends. */
+export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
+  readonly domElement: BrowserCanvas;
+  #width: number;
+  #height: number;
+  #pixelRatio = 1;
+  #alpha: number;
+  readonly #clear = new Color(0);
+  #target: RenderTarget | null = null;
+  #output?: NativeTarget;
+  #frame?: number;
+  #loop?: (time: number) => void;
+  #ready = false;
+  #disposed = false;
+  #initializing?: Promise<void>;
+  autoClear = true;
+  outputColorSpace: typeof SRGBColorSpace | typeof LinearSRGBColorSpace =
+    SRGBColorSpace;
+  protected constructor(
+    readonly native: B,
+    private readonly options: RendererOptions,
+  ) {
+    const canvas = options.canvas ?? host.document?.createElement("canvas");
+    if (!canvas) throw new TypeError("Provide a canvas outside a browser.");
+    this.domElement = canvas;
+    this.#width = canvas.width;
+    this.#height = canvas.height;
+    this.#alpha = options.alpha ? 0 : 1;
+  }
+  init(): Promise<void> {
+    if (this.#disposed) throw new Error("Renderer is disposed.");
+    if (!this.#initializing) {
+      const pending = this.native.initialize({
+        ...this.options,
+        canvas: this.domElement,
+        alpha: this.options.alpha ?? false,
+      });
+      // The native WebGL path acquires its context synchronously. WebGPU
+      // always requires the caller to await init or renderAsync.
+      this.#ready =
+        this.native instanceof WebglRenderer && this.native.initialized;
+      this.#initializing = pending.then(() => {
+        if (this.#disposed) return;
+        if (!this.#ready) this.#resize();
+        this.#ready = true;
+      });
+    }
+    return this.#initializing;
+  }
+  get capabilities() {
+    return this.native.capabilities;
+  }
+  getPixelRatio() {
+    return this.#pixelRatio;
+  }
+  setPixelRatio(value: number) {
+    if (!Number.isFinite(value) || value <= 0)
+      throw new RangeError("Invalid pixel ratio.");
+    this.#pixelRatio = value;
+    this.setSize(this.#width, this.#height, false);
+  }
+  getSize(target: Vector2) {
+    return target.set(this.#width, this.#height);
+  }
+  getDrawingBufferSize(target: Vector2) {
+    return target.set(this.domElement.width, this.domElement.height);
+  }
+  #resize() {
+    this.native.resize(
+      Math.floor(this.#width * this.#pixelRatio),
+      Math.floor(this.#height * this.#pixelRatio),
+    );
+  }
+  setSize(width: number, height: number, updateStyle = true) {
+    if (
+      !Number.isFinite(width) ||
+      !Number.isFinite(height) ||
+      width < 0 ||
+      height < 0
+    )
+      throw new RangeError("Invalid renderer size.");
+    this.#width = width;
+    this.#height = height;
+    if (this.#ready) this.#resize();
+    else {
+      this.domElement.width = Math.floor(width * this.#pixelRatio);
+      this.domElement.height = Math.floor(height * this.#pixelRatio);
+    }
+    if (updateStyle && this.domElement.style) {
+      this.domElement.style.width = String(width) + "px";
+      this.domElement.style.height = String(height) + "px";
+    }
+  }
+  setClearColor(color: ColorRepresentation, alpha = 1) {
+    this.#clear.set(color);
+    this.#alpha = alpha;
+    return this;
+  }
+  getClearColor(target: Color) {
+    return target.copy(this.#clear);
+  }
+  setClearAlpha(alpha: number) {
+    this.#alpha = alpha;
+  }
+  getClearAlpha() {
+    return this.#alpha;
+  }
+  setRenderTarget(target: RenderTarget | null) {
+    this.#target = target;
+  }
+  getRenderTarget() {
+    return this.#target;
+  }
+  render(scene: Object3D, camera: Camera): void {
+    if (this.#disposed || !this.#ready)
+      throw new Error(
+        "Expected a live initialized renderer. Await init() before rendering.",
+      );
+    const { width, height } = this.domElement;
+    if (!this.#target && (!width || !height)) return;
+    const view = createFullscreenViewport(camera.native);
+    const background = scene instanceof Scene ? scene.background : null;
+    if (background || this.autoClear)
+      view.clearColor = background
+        ? [...background.native, 1]
+        : [...this.#clear.native, this.#alpha];
+    if (scene instanceof Scene)
+      setSceneFog(scene.native, scene.fog?.native ?? null);
+    scene.updateMatrixWorld();
+    if (!camera.parent) camera.updateMatrixWorld();
+    scene.traverseVisible((node) => {
+      if (node instanceof Mesh) node.syncResources();
+    });
+    resolveWorldTransforms(scene.native);
+    // Render transparencies in linear light and perform the transfer once,
+    // after blending. Off-screen targets stay in linear working space.
+    if (!this.#target && this.outputColorSpace === SRGBColorSpace) {
+      this.#output ??= new NativeTarget({
+        width,
+        height,
+        depth: true,
+        format: this.capabilities.floatRenderTargets ? "rgba16float" : "rgba8",
+      });
+      if (this.#output.width !== width || this.#output.height !== height)
+        this.#output.resize(width, height);
+      this.native.render(scene.native, [view], undefined, this.#output);
+      this.native.renderEffect({
+        kind: "effect",
+        source: this.#output.colorTexture,
+        effect: OUTPUT_TRANSFORM_EFFECT,
+      });
+    } else
+      this.native.render(scene.native, [view], undefined, this.#target?.native);
+  }
+  async renderAsync(scene: Object3D, camera: Camera) {
+    await this.init();
+    this.render(scene, camera);
+  }
+  async readRenderTargetPixelsAsync(
+    target: RenderTarget,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    buffer?: Uint8Array,
+  ) {
+    const pixels = new Uint8Array(
+      await this.native.readPixels(
+        target.native,
+        new Rectangle2(x, y, width, height),
+      ),
+    );
+    if (!buffer) return pixels;
+    buffer.set(pixels);
+    return buffer;
+  }
+  setAnimationLoop(callback: ((time: number) => void) | null) {
+    if (this.#frame !== undefined) host.cancelAnimationFrame?.(this.#frame);
+    this.#frame = undefined;
+    this.#loop = callback ?? undefined;
+    if (!callback) return;
+    if (!host.requestAnimationFrame || this.#disposed)
+      throw new Error(
+        "A live renderer and animation frame scheduler are required.",
+      );
+    const tick = (time: number) => {
+      if (this.#loop !== callback) return;
+      this.#frame = host.requestAnimationFrame!(tick);
+      callback(time);
+    };
+    this.#frame = host.requestAnimationFrame(tick);
+  }
+  dispose() {
+    if (this.#disposed) return;
+    this.#disposed = true;
+    this.setAnimationLoop(null);
+    this.#output?.dispose();
+    this.native.dispose();
+  }
+}
+
+/** Synchronous WebGL2 initialization, with explicit failure on unsupported canvases. */
+export class WebGLRenderer extends SceneRenderer<WebglRenderer> {
+  readonly isWebGLRenderer = true;
+  constructor(options: RendererOptions = {}) {
+    registerEffectPipeline();
+    registerStandardPipeline();
+    registerNodeMaterialPipeline();
+    super(new WebglRenderer(), options);
+    const ready = this.init();
+    if (!this.native.initialized) {
+      void ready.catch(() => undefined);
+      throw new Error("WebGL2 initialization failed.");
+    }
+  }
+  getContext() {
+    return this.domElement.getContext("webgl2");
+  }
+}

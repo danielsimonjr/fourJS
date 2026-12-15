@@ -11,6 +11,7 @@
  * 3. the cull's every failure mode keeps the item.
  */
 
+import { RenderListSorting } from "../src/index.js";
 import { BufferGeometry, boxGeometry, planeGeometry } from "@fourjs/geometry";
 import { SpriteMaterial, UnlitMaterial } from "@fourjs/materials";
 import {
@@ -738,4 +739,39 @@ describe("§66 view ordering", () => {
     const items = frameList(scene);
     expect(buildViewRenderList(items, perspective, [])).toEqual(items);
   });
+});
+
+it("isolates per-view custom sorts and retains disabled depth and layer boundaries", () => {
+  const { view } = orthoView();
+  const scene = new Scene();
+  const nodes = Array.from({ length: 9 }, (_, i) => {
+    const node = quad(
+      0,
+      0,
+      -i,
+      1,
+      new UnlitMaterial({ transparent: i >= 5, depthTest: i !== 2 }),
+    );
+    node.renderOrder = i;
+    node.renderLayer = i > 6 ? 1 : 0;
+    scene.add(node);
+    return node;
+  });
+  resolveWorldTransforms(scene);
+  const items = buildRenderList(scene, []);
+  const custom = {
+    ...view,
+    sorting: new RenderListSorting(
+      (a, b) => b.viewDepth - a.viewDepth,
+      (a, b) => b.renderOrder - a.renderOrder,
+    ),
+  };
+  const order = (v: Viewport) =>
+    buildViewRenderList(items, v, []).map((item) => item.renderOrder);
+  expect(order(custom)).toEqual([1, 0, 2, 4, 3, 6, 5, 8, 7]);
+  expect(order(view)).toEqual(nodes.map((n) => n.renderOrder));
+  custom.sorting.transparentSort = null;
+  expect(order(custom)).toEqual([1, 0, 2, 4, 3, 5, 6, 7, 8]);
+  custom.sorting.opaqueSort = null;
+  expect(order(custom)).toEqual(nodes.map((n) => n.renderOrder));
 });

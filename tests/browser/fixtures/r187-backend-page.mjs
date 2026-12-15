@@ -1,7 +1,9 @@
+import { observe } from "./observe-renderer.mjs";
 import { planeGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
-import { Mesh } from "@fourjs/render";
+import { Rectangle2 } from "@fourjs/math";
 import {
+  BundleGroup as RefBundle,
   Mesh as RefMesh,
   MeshBasicNodeMaterial,
   PlaneGeometry,
@@ -17,30 +19,35 @@ import {
   Color,
   RenderTarget as RefTarget,
   BufferAttribute,
+  IndirectStorageBufferAttribute,
+  FramebufferTexture,
   DataTexture,
   Box2,
   Vector2,
   NearestMipmapNearestFilter,
 } from "three/webgpu";
-import { Texture, RenderTarget } from "@fourjs/render";
+import { Mesh, Texture, RenderTarget } from "@fourjs/render";
 import {
+  BundleGroup,
   Scene,
   OrthographicCamera,
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
 import {
+  copyWebglFramebufferToTexture,
   copyWebglTextureRegion,
   WebglRenderer,
   GeometryCache,
 } from "@fourjs/render-webgl";
 import {
+  copyWebgpuFramebufferToTexture,
   copyWebgpuTextureRegion,
   WebgpuRenderer,
   WgpuGeometryCache,
 } from "@fourjs/render-webgpu";
 
-window.backendProbe = async (gpu) => {
+const runProbe = async (gpu) => {
   const canvas = document.createElement("canvas");
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
   const gl = new WebGLBackend(),
@@ -65,6 +72,13 @@ window.backendProbe = async (gpu) => {
   const material = new UnlitMaterial({ color: [1, 0, 1, 1] });
   const refGeometry = new PlaneGeometry(2, 2);
   const refMaterial = new MeshBasicNodeMaterial({ color: 0xff00ff });
+  const snapshot = new Texture({
+    width: 3,
+    height: 2,
+    role: "data",
+    data: new Uint8Array(24),
+  });
+  const refSnapshot = new FramebufferTexture(3, 2);
   const result = [];
   try {
     if (
@@ -80,6 +94,20 @@ window.backendProbe = async (gpu) => {
     )
       throw Error("context");
     const context = gpu ? wg.getContext() : gl.getContext();
+    if (gpu) {
+      for (const feature of [
+        "texture-compression-bc",
+        "float32-filterable",
+        "subgroups",
+      ]) {
+        if (
+          native.hasDeviceFeature(feature) !==
+          (await ref.hasFeatureAsync(feature))
+        )
+          throw Error("feature " + feature);
+      }
+    }
+    ref.initTexture(refSnapshot);
     if (!gpu) {
       const caps = new WebGLCapabilities(gl);
       if (
@@ -187,15 +215,24 @@ window.backendProbe = async (gpu) => {
         pass.viewportValue.minDepth = 0;
         pass.viewportValue.maxDepth = 1;
         pass.scissorValue.set(0, 0, 8, 8);
+        const region = new Rectangle2(2, 3, 3, 2),
+          rectangle = new Vector4(2, 3, 3, 2);
         if (gpu) {
+          copyWebgpuFramebufferToTexture(native, target, snapshot, { region });
           wg.beginRender(pass);
           wg.updateViewport(pass);
           wg.updateScissor(pass);
+          wg.copyFramebufferToTexture(refSnapshot, pass, rectangle);
           wg.finishRender(pass);
         } else {
+          copyWebglFramebufferToTexture(native, snapshot, {
+            source: target,
+            region,
+          });
           gl.beginRender(pass);
           gl.updateViewport(pass);
           gl.updateScissor(pass);
+          gl.copyFramebufferToTexture(refSnapshot, pass, rectangle);
           gl.finishRender(pass);
         }
       } else if (index === 1) {
@@ -210,6 +247,17 @@ window.backendProbe = async (gpu) => {
         await ref.clearStencilAsync();
       }
       await pixels();
+      if (index === 1) {
+        const copy = gpu ? copyWebgpuTextureRegion : copyWebglTextureRegion;
+        copy(native, snapshot, target, { destinationOrigin: [2, 3, 0] });
+        ref.copyTextureToTexture(
+          refSnapshot,
+          rt.texture,
+          null,
+          new Vector2(2, 3),
+        );
+        await pixels();
+      }
     }
     ref.setClearColor(new Color(0, 0, 0));
     ref.setClearStencil(0);
@@ -228,8 +276,10 @@ window.backendProbe = async (gpu) => {
       rc = new RefCamera(-1, 1, 1, -1, 0.1, 10);
     camera.position.set(0, 0, 5);
     rc.position.z = 5;
-    scene.add(new Mesh(geometry, material));
-    refScene.add(new RefMesh(refGeometry, refMaterial));
+    const item = new Mesh(geometry, material),
+      original = new RefMesh(refGeometry, refMaterial);
+    scene.add(item);
+    refScene.add(original);
     resolveWorldTransforms(scene);
     rt.viewport.copy(ref.getViewport(new Vector4()));
     rt.scissor.copy(ref.getScissor(new Vector4()));
@@ -249,6 +299,32 @@ window.backendProbe = async (gpu) => {
       await pixels();
     }
     if (draws !== 2) throw Error("draw count " + draws);
+    if (gpu) {
+      const group = new BundleGroup(),
+        refGroup = new RefBundle();
+      group.add(item);
+      scene.add(group);
+      refGroup.add(original);
+      refScene.add(refGroup);
+      ref.setRenderObjectFunction(null);
+      for (const x of [-0.5, 0.5]) {
+        item.position.set(x, 0, 0);
+        original.position.x = x;
+        resolveWorldTransforms(scene);
+        native.render(
+          scene,
+          [{ ...createFullscreenViewport(camera), clearColor: [0, 0, 0, 1] }],
+          undefined,
+          target,
+        );
+        rt.viewport.set(0, 0, 8, 8);
+        rt.scissorTest = false;
+        ref.setClearDepth(1);
+        ref.clear();
+        ref.render(refScene, rc);
+        await pixels();
+      }
+    }
     // Raw GL blits obey the previous draw scissor. The native copy helper
     // temporarily disables and restores it around its own blit.
     if (!gpu) gl.setScissorTest(false);
@@ -380,6 +456,24 @@ window.backendProbe = async (gpu) => {
       }
     }
     if (gpu) {
+      const commands = new IndirectStorageBufferAttribute(
+        new Uint32Array([2, 3, 1]),
+        1,
+      );
+      const indirect = native.createComputeBuffer({
+        data: commands.array,
+        indirect: true,
+      });
+      try {
+        wg.createIndirectStorageAttribute(commands);
+        const ours = new Uint32Array(await native.readComputeBuffer(indirect));
+        const theirs = new Uint32Array(await wg.getArrayBufferAsync(commands));
+        if (ours.join() !== theirs.join() || ours.join() !== "2,3,1")
+          throw Error("indirect commands");
+      } finally {
+        indirect.dispose();
+        wg.destroyAttribute(commands);
+      }
       const attribute = new BufferAttribute(new Uint32Array([4, 8, 12, 16]), 1);
       const buffer = native.createComputeBuffer({ data: attribute.array });
       wg.createStorageAttribute(attribute);
@@ -415,11 +509,38 @@ window.backendProbe = async (gpu) => {
     material.dispose();
     refGeometry.dispose();
     refMaterial.dispose();
+    snapshot.dispose();
+    refSnapshot.dispose();
     surface.dispose();
     target.dispose();
     rt.dispose();
-    ref.dispose();
+    await ref.dispose();
     native.dispose();
   }
 };
+window.backendProbe = (gpu) =>
+  observe(
+    gpu
+      ? {
+          Backend:
+            "delete get getBufferAttribute getOcclusionData getTimestampUID updateTimeStampUID",
+          Lighting: "beginRender finishRender getNode",
+          Renderer: "getOutputRenderTarget",
+          WGSLNodeBuilder:
+            "buildCode getDeclarationName getFunctionOperator getPropertyName getScopedArrays getStructs getUniformFromNode getUniforms getVar getVars isAvailable",
+          WebGPUBackend:
+            "addBundle beginBundle createBindings createNodeBuilder createProgram createRenderPipeline createUniformBuffer deleteBindGroupData destroyCanvasTarget destroyProgram destroyUniformBuffer dispose draw finishBundle getRenderCacheKey init needsRenderUpdate updateBinding updateSize",
+        }
+      : {
+          Backend:
+            "delete get getBufferAttribute getOcclusionData getTimestampUID has set updateTimeStampUID",
+          GLSLNodeBuilder:
+            "buildCode getPropertyName getStructs getTransforms getUniformFromNode getUniforms isAvailable",
+          Lighting: "beginRender finishRender getNode",
+          Renderer: "getOutputRenderTarget",
+          WebGLBackend:
+            "createBindings createNodeBuilder createProgram createRenderPipeline createUniformBuffer deleteVertexState destroyPipeline destroyProgram destroyUniformBuffer dispose draw getRenderCacheKey init initRenderTarget needsRenderUpdate updateBinding updateBindings",
+        },
+    () => runProbe(gpu),
+  );
 document.body.dataset.backendProbe = "ready";

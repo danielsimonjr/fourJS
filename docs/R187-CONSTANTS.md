@@ -21,6 +21,15 @@ spellings. This audit covers constants only; the legacy utility exports live in 
 separate [legacy-utility audit](R187-LEGACY-UTILS.md) (#1406b). No `three/tsl` name is credited here and
 `docs/parity-score.json` stays at **815 of 819** (ledger delta 0).
 
+### Compatibility aliases
+
+The table describes the native fourJS API. The opt-in `fourJS/compat/three` and
+`fourJS/compat/webgpu` entry points also expose all 211 constants under their
+original r187 names and values. Their `REVISION` identifies the targeted
+compatibility revision. The [alias tests](../packages/fourjs/tests/compat-constants.test.mjs)
+check both entry points against r187. An identifier alone does not guarantee
+runtime support for a texture format, interpolation mode or renderer feature.
+
 ### Import behavior and limits
 
 - [WebGL allocation checks](../packages/render-webgl/tests/geometry-usage-r187.test.mjs) compare the nine WebGL2 buffer usage hints with r187. These hints select allocation policy. Read and copy hints do not initiate transfers.
@@ -61,7 +70,7 @@ separate [legacy-utility audit](R187-LEGACY-UTILS.md) (#1406b). No `three/tsl` n
 
 | r187 name                          | r187 value                                                                                      | fourJS name                                                               | fourJS value                                                                                                 |
 | ---------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `REVISION`                         | `"187"`                                                                                         | no equivalent                                                             | fourJS versions its packages through package.json and `PLUGIN_API_VERSION`; there is no `REVISION` constant. |
+| `REVISION`                         | `"187"`                                                                                         | no equivalent                                                             | Native fourJS uses package.json with `PLUGIN_API_VERSION`. Only the compatibility aliases expose `REVISION`. |
 | `MOUSE`                            | `{"LEFT":0,"MIDDLE":1,"RIGHT":2,"ROTATE":0,"DOLLY":1,"PAN":2}`                                  | no equivalent                                                             | fourJS input propagates the DOM `MouseEvent.button` index directly; there is no button-name table.           |
 | `TOUCH`                            | `{"ROTATE":0,"PAN":1,"DOLLY_PAN":2,"DOLLY_ROTATE":3}`                                           | no equivalent                                                             | touch input arrives as pointer events; there is no gesture-name table.                                       |
 | `CullFaceNone`                     | `0`                                                                                             | no equivalent                                                             | face culling is derived from `MaterialSide` by the backends; there are no cull-face codes.                   |

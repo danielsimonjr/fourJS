@@ -1656,3 +1656,53 @@ it("emits reachable procedural noise in displacement and screen passes", () => {
   );
   expect(emitShaderGraphGlsl(screen).fragment).not.toContain("mxPerlin(");
 });
+
+it("queries clipping only on demand and disables plane state even when the draw fails", () => {
+  const enabled = new Set<number>();
+  const getExtension = vi.fn((name: string) =>
+    name === "WEBGL_clip_cull_distance" ? {} : null,
+  );
+  const gl = Object.assign(createFakeGl(), {
+    getExtension,
+    getParameter: () => 2,
+    enable: (value: number) => enabled.add(value),
+    disable: (value: number) => enabled.delete(value),
+    bindVertexArray: () => {
+      expect([...enabled]).toEqual([0x3000, 0x3001]);
+      throw new Error("driver failure");
+    },
+  });
+  const cache = new GlNodeProgramCache(gl);
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "constant", type: "vec4", value: [1, 0, 0, 1] },
+      { kind: "constant", type: "float", value: [0.5] },
+    ],
+    color: 0,
+  };
+  try {
+    cache.acquire(graph);
+    expect(getExtension).not.toHaveBeenCalledWith("WEBGL_clip_cull_distance");
+    const program = cache.acquire({ ...graph, clipDistances: [1, 1] })!;
+    expect(() =>
+      program.drawSurface({} as never, { geometry: {} } as never),
+    ).toThrow("driver failure");
+    expect(enabled.size).toBe(0);
+    cache.acquire({ ...graph, clipDistances: [1, 1, 1] });
+    expect(
+      getExtension.mock.calls.filter(
+        ([name]) => name === "WEBGL_clip_cull_distance",
+      ),
+    ).toHaveLength(1);
+    const sources = gl
+      .callsOf("shaderSource")
+      .map((call) => String(call.args[1]));
+    expect(sources.filter((s) => s.includes("gl_ClipDistance"))).toHaveLength(
+      1,
+    );
+    expect(sources.filter((s) => s.includes("v_clip0"))).toHaveLength(2);
+  } finally {
+    cache.dispose();
+  }
+});

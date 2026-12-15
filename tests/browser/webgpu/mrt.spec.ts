@@ -1,7 +1,7 @@
 import { registerMrtTest } from "../fixtures/mrt-check.js";
 registerMrtTest("webgpu");
 
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { loadProbe } from "../fixtures/cube-background-check.js";
 test("copies a resolved native framebuffer rectangle like r187 WebGPU", async ({
   page,
@@ -22,29 +22,38 @@ test("copies a resolved native framebuffer rectangle like r187 WebGPU", async ({
     [0.3125, 0.1875, 2.5, 1],
   ]);
 });
-test("copies WebGPU canvas colors before presentation and after resize", async ({
-  browser,
-  playwright,
-}, info) => {
-  // Headless Linux needs a Vulkan swap-chain backing to present a real canvas.
-  // Limit this compositor mode to the canvas probe; the other GPU tests render offscreen.
-  const dedicated =
-    process.platform === "linux"
-      ? await playwright.chromium.launch({
-          ...info.project.use.launchOptions,
-          args: [
-            "--enable-unsafe-webgpu",
-            "--use-webgpu-adapter=swiftshader",
-            "--enable-features=Vulkan,DefaultANGLEVulkan,VulkanFromANGLE",
-            "--enable-vulkan",
-            "--disable-vulkan-surface",
-            "--use-vulkan=swiftshader",
-            "--use-angle=swiftshader",
-          ],
-        })
-      : undefined;
-  const page = await (dedicated ?? browser).newPage();
-  try {
+function canvasTest(name: string, check: (page: Page) => Promise<void>) {
+  test(name, async ({ browser, playwright }, info) => {
+    // Headless Linux needs a Vulkan swap-chain backing to present a real canvas.
+    // Limit this compositor mode to the canvas probe; the other GPU tests render offscreen.
+    const dedicated =
+      process.platform === "linux"
+        ? await playwright.chromium.launch({
+            ...info.project.use.launchOptions,
+            args: [
+              "--enable-unsafe-webgpu",
+              "--use-webgpu-adapter=swiftshader",
+              "--enable-features=Vulkan,DefaultANGLEVulkan,VulkanFromANGLE",
+              "--enable-vulkan",
+              "--disable-vulkan-surface",
+              "--use-vulkan=swiftshader",
+              "--use-angle=swiftshader",
+            ],
+          })
+        : undefined;
+    const page = await (dedicated ?? browser).newPage();
+    try {
+      await check(page);
+    } finally {
+      await page.close();
+      await dedicated?.close();
+    }
+  });
+}
+
+canvasTest(
+  "copies WebGPU canvas colors before presentation and after resize",
+  async (page) => {
     await loadProbe(
       page,
       "webgpu-framebuffer-copy-page.mjs",
@@ -60,8 +69,30 @@ test("copies WebGPU canvas colors before presentation and after resize", async (
       255, 0, 255, 255, 255, 0, 255,
     ];
     expect(rows).toEqual([pixels, pixels]);
-  } finally {
-    await page.close();
-    await dedicated?.close();
-  }
-});
+  },
+);
+
+canvasTest(
+  "compatibility scenes preserve live meshes and sRGB canvas output",
+  async (page) => {
+    await loadProbe(page, "compat-scene-page.mjs", "[data-compat-scene=ready]");
+    const [reference, gl, gpu] = await page.evaluate(() =>
+      (
+        window as unknown as { compatScene(): Promise<number[][][]> }
+      ).compatScene(),
+    );
+    expect(reference).toEqual([
+      [64, 128, 192, 255],
+      [128, 64, 32, 255],
+      [32, 208, 96, 255],
+    ]);
+    for (const frames of [gl, gpu]) {
+      reference.forEach((rgba, i) =>
+        rgba.forEach((v, k) =>
+          expect(Math.abs(v - frames[i][k])).toBeLessThanOrEqual(1),
+        ),
+      );
+    }
+    expect(gpu[3]).toEqual([255, 0, 0, 255]);
+  },
+);

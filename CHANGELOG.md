@@ -8,6 +8,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-15 — Three.js r187 application compatibility
+
+- Added opt-in umbrella subpaths for scenes, live geometry and materials, transform animation, JSON loading, controls, typed shader expressions and WebGL and WebGPU rendering. The [migration guide](docs/guides/three-compatibility.md) lists supported routes and limits.
+- Added a [method review](docs/R187-METHOD-REVIEW.md) separating direct calls, generated names, methods observed during pipeline tests and outstanding cases. The import inventory reports runtime names separately.
+- Extended native comparisons for batch editing, skin weights, draw ordering, lighting, shadow and environment maps, and node graph construction. Fixed delayed WebGL timer queries, context capability reporting, and stale renderer state.
+
 ### 2026-12-15 — Three.js method comparisons
 
 - Apply all 2,040 r187 set and flip spellings to typed vector expressions with `shaderSwizzleMethod`.

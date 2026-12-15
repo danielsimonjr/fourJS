@@ -14,35 +14,38 @@ import { createRecordingGpu } from "../../../tests/integration/helpers/recording
 function r187Comparison(userAgent) {
   // r187 switches comparison samplers off on Android.
   vi.stubGlobal("navigator", { userAgent });
-  let backend;
   try {
-    backend = new T.WebGPUBackend();
+    const backend = new T.WebGPUBackend();
+    backend.device = { createSampler: (descriptor) => ({ ...descriptor }) };
+    const renderer = {
+      backend,
+      currentSamples: 1,
+      hasFeature: () => false,
+      hasCompatibility: (name) => backend.hasCompatibility(name),
+      debug: { diagnostics: {} },
+    };
+    backend.renderer = renderer;
+    const depth = new T.DepthTexture(8, 8);
+    depth.compareFunction = T.LessEqualCompare;
+    const coord = uniform(new T.Vector3()).setName("coord");
+    const textureNode = texture(depth, coord.xy).compare(coord.z);
+    const binding = { texture: depth, textureNode };
+    backend.updateSampler(binding);
+    const builder = new T.WGSLNodeBuilder(null, renderer);
+    builder.setShaderStage("fragment");
+    const { code } = builder.flowStagesNode(textureNode, "float");
+    const hardware = backend.hasCompatibility(T.Compatibility.TEXTURE_COMPARE);
+    const operation = hardware
+      ? builder.generateTextureCompare(depth, "shadowMap", "tap", "receiver")
+      : null;
+    const sampler = backend.get(binding).sampler;
+    backend.destroySampler(binding);
+    expect(backend.get(binding).sampler).toBeUndefined();
+    depth.dispose();
+    return { hardware, sampler, code, operation };
   } finally {
     vi.unstubAllGlobals();
   }
-  backend.device = { createSampler: (descriptor) => ({ ...descriptor }) };
-  const renderer = {
-    backend,
-    currentSamples: 1,
-    hasFeature: () => false,
-    hasCompatibility: (name) => backend.hasCompatibility(name),
-    debug: { diagnostics: {} },
-  };
-  backend.renderer = renderer;
-  const depth = new T.DepthTexture(8, 8);
-  depth.compareFunction = T.LessEqualCompare;
-  const coord = uniform(new T.Vector3()).setName("coord");
-  const textureNode = texture(depth, coord.xy).compare(coord.z);
-  const binding = { texture: depth, textureNode };
-  backend.updateSampler(binding);
-  const builder = new T.WGSLNodeBuilder(null, renderer);
-  builder.setShaderStage("fragment");
-  const { code } = builder.flowStagesNode(textureNode, "float");
-  return {
-    hardware: backend.hasCompatibility(T.Compatibility.TEXTURE_COMPARE),
-    sampler: backend.get(binding).sampler,
-    code,
-  };
 }
 
 function sampling({
@@ -71,7 +74,14 @@ it("matches the r187 hardware depth comparison sampler and shader operation", ()
   expect(ref.hardware).toBe(true);
   expect(sampling(descriptor)).toEqual(sampling(ref.sampler));
   expect(ref.code).toContain("textureSampleCompare(");
-  expect(SHADOW_FACTOR_WGSL).toContain("textureSampleCompareLevel(");
+  // The native shadow PCF loop uses explicit level zero because its control
+  // flow is nonuniform. The sampler, UV and comparison arguments agree.
+  expect(SHADOW_FACTOR_WGSL.replaceAll(/\s+/g, "")).toContain(
+    ref.operation
+      .replaceAll(/\s+/g, "")
+      .replace("textureSampleCompare(", "textureSampleCompareLevel(")
+      .replace("shadowMap_sampler", "shadowSampler"),
+  );
 });
 
 it("matches the r187 no-comparison fallback with an explicitly authored nearest depth test", () => {
@@ -107,6 +117,7 @@ it("matches the r187 no-comparison fallback with an explicitly authored nearest 
     );
   } finally {
     textures.dispose();
+    expect(textures.samplerCount).toBe(0);
     map.dispose();
   }
 });

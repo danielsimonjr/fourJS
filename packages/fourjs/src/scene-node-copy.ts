@@ -1,4 +1,4 @@
-import { Matrix3 } from "@fourjs/math";
+import { Matrix3, Matrix4 } from "@fourjs/math";
 import type { Material } from "@fourjs/materials";
 import {
   Bone,
@@ -22,6 +22,10 @@ import {
   setNodeWorldMatrix,
 } from "@fourjs/scene";
 import {
+  BatchedMesh,
+  CameraFacingSprite,
+  PointCloud,
+  Sprite,
   Mesh,
   Renderable,
   getCubeBackgroundSettings,
@@ -57,7 +61,57 @@ export function cloneSceneNode<T extends Node>(
       source.bindGeometry,
       source.material as Material | readonly Material[],
     );
-  else if (source instanceof Renderable && source.constructor === Renderable)
+  else if (
+    source instanceof BatchedMesh &&
+    source.constructor === BatchedMesh
+  ) {
+    const batch = new BatchedMesh(source.material as Material, {
+      sortMode: source.sortMode,
+      perObjectFrustumCulled: source.perObjectFrustumCulled,
+    });
+    try {
+      for (const id of source.geometryIds())
+        batch.addGeometry(source.getGeometryAt(id)!, id);
+      if (source.instanceColorsAllocated) batch.markInstanceColorsAllocated();
+      const matrix = new Matrix4();
+      for (const id of source.instanceIds()) {
+        batch.addInstance(source.getGeometryIdAt(id), id);
+        batch.setMatrixAt(id, source.getMatrixAt(id, matrix));
+        if (source.instanceColorsAllocated)
+          batch.setColorAt(id, source.getColorAt(id));
+        batch.setVisibleAt(id, source.getVisibleAt(id));
+        const { start, count } = source.getDrawRangeAt(id);
+        batch.setDrawRangeAt(id, start, count);
+      }
+    } catch (error) {
+      batch.dispose();
+      throw error;
+    }
+    node = batch;
+  } else if (source instanceof PointCloud && source.constructor === PointCloud)
+    node = new PointCloud(source.source, source.material);
+  else if (
+    source instanceof Sprite &&
+    [Sprite, CameraFacingSprite].some((type) => source.constructor === type)
+  ) {
+    const settings = {
+      width: source.width,
+      height: source.height,
+      anchor: source.anchor,
+      frame: source.frame ?? undefined,
+      uvMatrix: source.uvMatrix?.clone(),
+    };
+    node =
+      source instanceof CameraFacingSprite
+        ? new CameraFacingSprite(source.material, {
+            ...settings,
+            billboardMode: source.billboardMode,
+            sizeMode: source.sizeMode,
+            screenRotation: source.screenRotation,
+            sizeAttenuation: source.sizeAttenuation,
+          })
+        : new Sprite(source.material, settings);
+  } else if (source instanceof Renderable && source.constructor === Renderable)
     node = new Renderable(
       source.geometry,
       source.material as Material | readonly Material[],
@@ -70,7 +124,7 @@ export function cloneSceneNode<T extends Node>(
       );
     node = new type();
   }
-  return copySceneNode(node, source, options) as T;
+  return copyAuthoredState(node, source, options) as T;
 }
 const constructors = [
   BundleGroup,
@@ -168,7 +222,14 @@ function copyTypedState(target: Node, source: Node): void {
       target.geometry = source.bindGeometry;
       target.skinningMode = source.preferredSkinningMode;
       target.skeleton = source.skeleton;
-    } else target.geometry = source.geometry;
+    } else if (!(
+      target instanceof Sprite ||
+      target instanceof PointCloud ||
+      target instanceof BatchedMesh
+    )) {
+      // Sprites, point clouds and batches own their view-dependent geometry.
+      target.geometry = source.geometry;
+    }
     target.depthMode = source.depthMode;
     target.renderLayer = source.renderLayer;
     target.renderOrder = source.renderOrder;
@@ -312,6 +373,14 @@ export function copySceneNode<T extends Node>(
     throw new TypeError(
       `Cannot copy unregistered node class ${source.constructor.name}.`,
     );
+  return copyAuthoredState(target, source, options);
+}
+
+function copyAuthoredState<T extends Node>(
+  target: T,
+  source: Node,
+  options: SceneNodeCopyOptions,
+): T {
   let registry = options.components;
   const list = Array.from(source.components);
   if (list.length) registry ??= registerSceneNodeTypes().components;

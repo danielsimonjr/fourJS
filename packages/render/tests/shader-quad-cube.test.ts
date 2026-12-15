@@ -307,3 +307,41 @@ describe("CubeRenderTarget", () => {
     cube.dispose();
   });
 });
+
+it("clears every published cube texel without a pending capture overwriting it", async () => {
+  const cube = new CubeRenderTarget(2),
+    texture = cube.texture;
+  const { renderer } = stubRenderer("webgl2", () =>
+    Promise.resolve(new ArrayBuffer(96)),
+  );
+  const pending = cube.capture(renderer, new Scene());
+  const version = texture.version;
+  cube.clearColor([2, 0.5, -1, 1]);
+  expect(cube.texture).toBe(texture);
+  expect(texture.version).toBe(version + 1);
+  expect(await pending).toEqual(new Uint8Array(96));
+  expect(texture.data).toEqual(
+    Uint8Array.from({ length: 96 }, (_, i) => [255, 128, 0, 255][i % 4]),
+  );
+  expect(() => cube.clearColor([0, Infinity, 0, 1])).toThrow(RangeError);
+  expect(texture.version).toBe(version + 1);
+  cube.dispose();
+  expect(() => cube.clearColor([0, 0, 0, 1])).toThrow(/disposed/);
+});
+
+it("retains negative and HDR binary16 cube clears", () => {
+  const cube = new CubeRenderTarget(1, { format: "rgba16float" });
+  try {
+    cube.clearColor([-1, 0, 2, 1]);
+    const data = cube.texture.data!;
+    expect(new Uint16Array(data.buffer, data.byteOffset, 24)).toEqual(
+      Uint16Array.from(
+        { length: 24 },
+        (_, i) => [0xbc00, 0, 0x4000, 0x3c00][i % 4],
+      ),
+    );
+    expect(() => cube.clearColor([0, 65505, 0, 1])).toThrow(RangeError);
+  } finally {
+    cube.dispose();
+  }
+});

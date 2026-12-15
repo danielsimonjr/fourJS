@@ -28,7 +28,10 @@
  * ```
  */
 
-import type { ShaderFloatType } from "./shader-graph.js";
+import {
+  SHADER_VALUE_COMPONENTS,
+  type ShaderFloatType,
+} from "./shader-graph.js";
 import type {
   ShaderExpression,
   ShaderGraphBuilder,
@@ -109,15 +112,46 @@ export class ShaderReferenceNode {
   }
 
   /** Points the reference at `object` — r187's `updateReference` for an explicit object. */
-  updateReference(object: ShaderReferenceTarget | null = this.object): void {
+  updateReference(
+    object: ShaderReferenceTarget | null = this.object,
+  ): ShaderReferenceTarget | null {
     this.reference = object;
+    return this.reference;
   }
 
   /** The live value as the uniform's components; `number[]` for array-like values. */
   read(): number | number[] {
     const value = this.getValueFromReference();
+    if (
+      Array.isArray(value) &&
+      value.some((item) => typeof item === "object")
+    ) {
+      // r187 uniform arrays store objects, fourJS bindings take tightly packed
+      // element data without the GPU buffer's per-column or per-vector padding.
+      const width = SHADER_VALUE_COMPONENTS[this.uniformType];
+      return value.flatMap((item) => {
+        const lanes = this.#readValue(item);
+        if (!Array.isArray(lanes) || lanes.length !== width)
+          throw new TypeError("Invalid shader reference array element.");
+        return lanes;
+      });
+    }
+    return this.#readValue(value);
+  }
+
+  #readValue(value: unknown): number | number[] {
     if (typeof value === "number") return value;
     if (typeof value === "object" && value !== null) {
+      if (this.uniformType.startsWith("mat") && "elements" in value) {
+        const { elements } = value;
+        if (
+          (!Array.isArray(elements) && !ArrayBuffer.isView(elements)) ||
+          !("length" in elements) ||
+          elements.length !== SHADER_VALUE_COMPONENTS[this.uniformType]
+        )
+          throw new TypeError("Invalid shader reference matrix width.");
+        return Array.from(elements as ArrayLike<number>);
+      }
       const record = value as Record<string, number>;
       if (typeof record["x"] === "number") {
         const lanes = [
@@ -128,14 +162,14 @@ export class ShaderReferenceNode {
         ];
         // A scalar reference reads the first lane, as r187's uniform does when
         // its type is `float` and the referred value is a vector.
-        return componentsOf(this.uniformType) === 1
+        return SHADER_VALUE_COMPONENTS[this.uniformType] === 1
           ? lanes[0]
-          : lanes.slice(0, componentsOf(this.uniformType));
+          : lanes.slice(0, SHADER_VALUE_COMPONENTS[this.uniformType]);
       }
       if ("r" in record && "g" in record)
         return [record["r"], record["g"], record["b"] ?? 0].slice(
           0,
-          componentsOf(this.uniformType),
+          SHADER_VALUE_COMPONENTS[this.uniformType],
         );
       if (ArrayBuffer.isView(value) || Array.isArray(value))
         return Array.from(value as unknown as ArrayLike<number>, Number);
@@ -144,14 +178,6 @@ export class ShaderReferenceNode {
       `Reference ${JSON.stringify(this.property)} is not a number or vector.`,
     );
   }
-}
-
-function componentsOf(type: ShaderReferenceType): number {
-  return typeof type === "string" && type.length === 4
-    ? Number(type[3])
-    : type === "float"
-      ? 1
-      : 0;
 }
 
 /**

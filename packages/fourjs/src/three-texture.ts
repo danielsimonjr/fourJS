@@ -385,7 +385,11 @@ function storage(image: ImagePixels, doc: RecordData) {
     data: new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.byteLength),
   } as const;
 }
-function textureSource(image: ImagePixels, doc: RecordData): TextureSource {
+/** Convert decoded pixels and serialized sampling options into a native texture source. */
+export function textureSource(
+  image: ImagePixels,
+  doc: RecordData,
+): TextureSource {
   const source = storage(image, doc);
   const [s, t] = pair(doc.wrap, 1001);
   const min = integer(

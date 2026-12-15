@@ -43,6 +43,7 @@ export class AnimationAction<Owner extends object = object> {
   timeScale = 1;
   #mode: ActionLoop = "repeat";
   #repetitions = Infinity;
+  #pingPongFinish: "endpoint" | "r187" = "endpoint";
   #loops = 0;
   #started = false;
   #start: number | undefined;
@@ -129,8 +130,16 @@ export class AnimationAction<Owner extends object = object> {
     this.#start = finite(time);
     return this;
   }
-  /** Configures how many traversals play before completion. */
-  setLoop(mode: ActionLoop, repetitions = Infinity): this {
+  /**
+   * Configures playback repetitions. Ping-pong normally holds the endpoint
+   * reached. r187 samples with the crossed loop count on the finish tick
+   * only, then resumes sampling with the previously stored loop count.
+   */
+  setLoop(
+    mode: ActionLoop,
+    repetitions = Infinity,
+    pingPongFinish: "endpoint" | "r187" = "endpoint",
+  ): this {
     if (
       repetitions !== Infinity &&
       (!Number.isInteger(repetitions) || repetitions < 1)
@@ -139,6 +148,7 @@ export class AnimationAction<Owner extends object = object> {
         "Animation repetitions must be a positive integer or Infinity.",
       );
     this.#mode = mode;
+    this.#pingPongFinish = pingPongFinish;
     this.#repetitions = mode === "once" ? 1 : repetitions;
     return this;
   }
@@ -276,9 +286,15 @@ export class AnimationAction<Owner extends object = object> {
     }
     const step = delta * this.#effectiveSpeed;
     const duration = this.clip.duration;
+    const r187PingPong =
+      this.#mode === "pingpong" && this.#pingPongFinish === "r187";
     if (step !== 0 && !this.#started) {
       this.#started = true;
-      if (step < 0 && this.time === 0 && this.#mode !== "once")
+      if (
+        step < 0 &&
+        (this.time === 0 || r187PingPong) &&
+        this.#mode !== "once"
+      )
         this.#loops = -1;
     }
     let next = this.time + step;
@@ -288,9 +304,11 @@ export class AnimationAction<Owner extends object = object> {
       crossed = duration ? Math.floor(next / duration) : Math.sign(step);
       const remaining = this.#repetitions - this.#loops;
       if (duration === 0 || Math.abs(crossed) >= remaining) {
-        this.#loops += Number.isFinite(remaining)
-          ? Math.max(0, remaining - 1)
-          : 0;
+        if (!r187PingPong) {
+          this.#loops += Number.isFinite(remaining)
+            ? Math.max(0, remaining - 1)
+            : 0;
+        }
         next = step > 0 ? duration : 0;
         if (this.clampWhenFinished) this.paused = true;
         else this.enabled = false;
@@ -302,8 +320,15 @@ export class AnimationAction<Owner extends object = object> {
       }
     }
     this.time = next;
+    let sampleLoop = this.#loops;
+    if (r187PingPong) {
+      if (event === "finished") sampleLoop += Math.abs(crossed);
+      // A reverse start may finish before a loop count is ever stored.
+      // r187 samples the raw local time when paused in that initial state.
+      else if (step === 0 && sampleLoop === -1) sampleLoop = 0;
+    }
     this.#sampleTime =
-      this.#mode === "pingpong" && this.#loops % 2 ? duration - next : next;
+      this.#mode === "pingpong" && sampleLoop % 2 ? duration - next : next;
     if (event === "finished")
       emit?.({ type: event, action: this, direction: Math.sign(step) });
     else if (event === "loop")

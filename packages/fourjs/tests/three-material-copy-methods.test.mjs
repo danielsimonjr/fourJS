@@ -2,12 +2,27 @@ import { expect, it } from "vitest";
 import * as T from "three";
 import {
   cloneNodeMaterial,
+  NodeMaterialBuilder,
   StandardMaterial,
   ToonMaterial,
   UnlitMaterial,
   ShadowMaterial,
 } from "@fourjs/materials";
-import { Texture } from "@fourjs/render";
+import {
+  Mesh,
+  Texture,
+  NullRenderer,
+  beginShaderDrawUpdates,
+  setShaderDrawHooks,
+  buildRenderList,
+} from "@fourjs/render";
+import { planeGeometry } from "@fourjs/geometry";
+import { emitShaderGraphGlsl } from "@fourjs/render-webgl";
+import {
+  Scene,
+  OrthographicCamera,
+  createFullscreenViewport,
+} from "@fourjs/scene";
 import { parseThreeMaterial } from "../src/three-material.js";
 import { MeshBasicMaterial } from "../src/compat/basic.js";
 
@@ -299,4 +314,50 @@ it("rejects r187 shader records after copy and deserialization", () => {
   original.dispose();
   copied.dispose();
   restored.dispose();
+});
+
+// The stock r187 callbacks are empty. Compare their default effect and the
+// native typed per-draw alternative. Arbitrary source patches remain excluded.
+it("preserves the stock material program key across draw-time value updates", () => {
+  const ref = new T.Material();
+  const scene = new Scene();
+  const b = new NodeMaterialBuilder();
+  b.output.color = b.uniform("tint", "vec4");
+  const material = b.build();
+  const geometry = planeGeometry();
+  const mesh = new Mesh(geometry, material);
+  scene.add(mesh);
+  const renderer = new NullRenderer();
+  const [item] = buildRenderList(scene, []);
+  const view = createFullscreenViewport(new OrthographicCamera());
+  const key = ref.customProgramCacheKey();
+  const program = emitShaderGraphGlsl(material.graph);
+  const shader = {
+    vertexShader: program.vertex,
+    fragmentShader: program.fragment,
+  };
+  ref.onBeforeCompile(shader, null);
+  expect(shader).toEqual({
+    vertexShader: program.vertex,
+    fragmentShader: program.fragment,
+  });
+  ref.onBeforeRender(null, null, null, null, null, null);
+  expect(ref.opacity).toBe(material.opacity);
+  setShaderDrawHooks(material, {
+    beforeObject: ({ item }) => {
+      item.material.opacity = 0.4;
+    },
+  });
+  ref.onBeforeRender = function () {
+    this.opacity = 0.4;
+  };
+  ref.onBeforeRender(null, null, null, null, null, null);
+  beginShaderDrawUpdates(renderer, scene).beforeDraw(item, view, 0);
+  expect(material.opacity).toBe(ref.opacity);
+  expect(material.opacity).toBe(0.4);
+  expect(ref.customProgramCacheKey() === key).toBe(
+    emitShaderGraphGlsl(material.graph).fragment === program.fragment,
+  );
+  setShaderDrawHooks(material, null);
+  for (const value of [ref, material, geometry, renderer]) value.dispose();
 });

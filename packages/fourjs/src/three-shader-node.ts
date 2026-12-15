@@ -1,9 +1,13 @@
 import {
   MAX_SHADER_GRAPH_NODES,
+  shaderConvertNode,
+  shaderRotateNode,
+  shaderSplitNode,
   createNormalMaterial,
   createMatcapMaterial,
   type MatcapMaterialOptions,
   createClassicLightingMaterial,
+  shaderBasicEnvironment,
   type ClassicLightingOptions,
   type NormalMaterialOptions,
   integerSampleType,
@@ -149,13 +153,17 @@ function readGraph(
           "levelNode",
           "biasNode",
           "gradNode",
+          "gatherNode",
         ].includes(name)
       )
         invalid("texture " + name);
     if (
-      [input.levelNode, input.biasNode, input.gradNode].filter(
-        (value) => value !== undefined,
-      ).length > 1
+      [
+        input.levelNode,
+        input.biasNode,
+        input.gradNode,
+        input.gatherNode,
+      ].filter((value) => value !== undefined).length > 1
     )
       invalid("conflicting texture mip selectors");
     if (input.referenceNode !== undefined) {
@@ -190,6 +198,21 @@ function readGraph(
       samplerCount.set(builder, index + 1);
       samplerNames.set(uuid, name);
       textures[name] = texture;
+    }
+    if (input.gatherNode !== undefined) {
+      const selector = byId(nodes, input.gatherNode);
+      const channel = selector.value;
+      if (
+        selector.type !== "ConstNode" ||
+        selector.valueType !== "float" ||
+        (selector.nodeType != null &&
+          selector.nodeType !== "int" &&
+          selector.nodeType !== "uint" &&
+          selector.nodeType !== "float") ||
+        (channel !== 0 && channel !== 1 && channel !== 2 && channel !== 3)
+      )
+        invalid("gather channel");
+      return builder.gatherTexture(name, uv, channel);
     }
     const result = builder.sampler(name, uv);
     if (input.levelNode !== undefined)
@@ -254,9 +277,36 @@ function readGraph(
         else invalid(node.method);
         break;
       }
-      case "SplitNode":
-        result = arg("node").swizzle(id(node.components));
+      case "SplitNode": {
+        const components = id(node.components);
+        if (!/^[xyzw]{1,4}$/.test(components)) invalid("components");
+        result = shaderSplitNode(builder, arg("node"), components);
         break;
+      }
+      case "ConvertNode": {
+        const target = id(node.convertTo);
+        if (
+          !/^(?:float|vec[234]|color)(?:\|(?:float|vec[234]|color))*$/.test(
+            target,
+          )
+        )
+          invalid("conversion");
+        result = shaderConvertNode(builder, arg("node"), target);
+        break;
+      }
+      case "RotateNode": {
+        const order = (
+          ["XYZ", "XZY", "YXZ", "YZX", "ZXY", "ZYX"] as const
+        ).find((item) => item === node.order);
+        if (!order) invalid("rotation order");
+        result = shaderRotateNode(
+          builder,
+          arg("positionNode"),
+          arg("rotationNode"),
+          order,
+        );
+        break;
+      }
       case "JoinNode": {
         const elements = records(input.nodes);
         if (!elements.length || elements.length > 4) invalid("join arity");
@@ -277,6 +327,10 @@ function readGraph(
       case "TextureNode":
         if (node.sampler !== true) invalid("unfiltered texture");
         result = sample(node.value, input, node.updateMatrix === true);
+        break;
+      case "VertexColorNode":
+        if (typeof node.index !== "number") invalid("vertex color index");
+        result = builder.vertexColor(node.index);
         break;
       case "AttributeNode":
         if (
@@ -377,14 +431,40 @@ export function buildThreeNodeMaterial(
     alphaMap: unknown;
     lightMap: unknown;
     lightMapIntensity: number;
-  },
+    aoMap: unknown;
+    aoMapIntensity: number;
+    specularMap: unknown;
+  } & Pick<
+    ClassicLightingOptions,
+    | "environmentMap"
+    | "environmentMode"
+    | "environmentCombine"
+    | "environmentRotation"
+    | "reflectivity"
+    | "refractionRatio"
+  >,
   premultiplied: boolean,
-  opaque: boolean,
+  surface: {
+    opaque: boolean;
+    vertexColors: boolean;
+    alpha: number;
+    alphaHash: boolean;
+    nodeBasic: boolean;
+  },
 ): { material: NodeMaterial; nodeUniforms: ReadonlyMap<string, string> } {
+  const { opaque, vertexColors, alpha, alphaHash, nodeBasic } = surface;
   for (const key of Object.keys(inputs))
-    if (key !== "colorNode" && key !== "opacityNode") invalid(key);
+    if (key !== "colorNode" && key !== "opacityNode" && key !== "positionNode")
+      invalid(key);
   const builder = new NodeMaterialBuilder(),
     graph = readGraph(builder, nodes, resolveTexture);
+  if (inputs.positionNode !== undefined) {
+    const position = graph.resolve(inputs.positionNode);
+    if (builder.typeOf(position) !== "vec3") invalid("positionNode type");
+    builder.output.positionOffset = position.subtract(
+      builder.attribute("position"),
+    );
+  }
   let color = asColor(
     builder,
     inputs.colorNode === undefined
@@ -393,6 +473,7 @@ export function buildThreeNodeMaterial(
   );
   if (inputs.colorNode === undefined && maps.map != null)
     color = color.multiply(graph.sample(maps.map));
+  if (vertexColors) color = color.multiply(builder.attribute("color"));
   if (maps.lightMap != null) {
     // BasicLightingModel multiplies diffuse RGB by baked irradiance once,
     // independently of coverage. The map uses its own UV channel and matrix.
@@ -405,8 +486,43 @@ export function buildThreeNodeMaterial(
       color.swizzle("w"),
     );
   }
+  if (maps.aoMap != null) {
+    const visibility = graph
+      .sample(maps.aoMap)
+      .swizzle("x")
+      .subtract(1)
+      .multiply(maps.aoMapIntensity)
+      .add(1);
+    color = builder.vec4(
+      color.swizzle("xyz").multiply(visibility),
+      color.swizzle("w"),
+    );
+  }
+  if (maps.environmentMap) {
+    const rgb = shaderBasicEnvironment(
+      builder,
+      color.swizzle("xyz"),
+      { ...maps, side: state.side, environmentMap: maps.environmentMap },
+      maps.specularMap == null
+        ? undefined
+        : graph.sample(maps.specularMap).swizzle("x"),
+    );
+    graph.textures.environmentMap = maps.environmentMap;
+    graph.uniforms.reflectivity = maps.reflectivity ?? 1;
+    if (maps.environmentMode === "refraction")
+      graph.uniforms.refractionRatio = maps.refractionRatio ?? 0.98;
+    color = builder.vec4(rgb, color.swizzle("w"));
+  }
   let opacity = state.opacity ?? 1;
-  if (opaque) {
+  if (alpha || alphaHash)
+    builder.alphaDiscard = {
+      cutoff: alpha,
+      hash: alphaHash,
+      smooth: state.alphaToCoverage,
+      opaque,
+      discardEqual: nodeBasic,
+    };
+  if (opaque && !alpha && !alphaHash) {
     color = builder.vec4(color.swizzle("xyz"), 1);
     opacity = 1;
   } else if (inputs.opacityNode !== undefined) {
@@ -551,7 +667,8 @@ export function buildThreeClassicNodeMaterial(
         "colorNode",
         "opacityNode",
         "emissiveNode",
-        ...(options.model === "toon" ? ["normalNode", "positionNode"] : []),
+        "normalNode",
+        "positionNode",
         ...(options.model === "phong" ? ["specularNode", "shininessNode"] : []),
       ].includes(key)
     )

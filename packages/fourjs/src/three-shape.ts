@@ -28,7 +28,8 @@ function point(value: unknown): Point2D {
   const [x, y] = value as number[];
   return { x, y };
 }
-function sampleCurve(c: RecordData, divisions: number): Point2D[] {
+/** Samples an r187 shape section in parameter order, before seam removal and triangulation. */
+export function sampleCurve(c: RecordData, divisions: number): Point2D[] {
   let count = divisions,
     at: (u: number) => Point2D;
   if (c.type === "LineCurve") {

@@ -1,6 +1,10 @@
 import { expect, it } from "vitest";
 import {
   Backend,
+  Storage3DTexture,
+  MirroredRepeatWrapping,
+  RepeatWrapping,
+  ClampToEdgeWrapping,
   BlendMode,
   Color,
   InspectorBase as RefInspector,
@@ -12,6 +16,8 @@ import {
 } from "three/webgpu";
 import {
   RendererBlendMode,
+  Texture,
+  copyTextureSource,
   InspectorBase,
   saveRendererState,
   restoreRendererState,
@@ -118,4 +124,46 @@ it("leaves a running inspector frame intact across optional GPU hooks and ends i
   native.dispose();
   ref.dispose();
   expect(events).toEqual([false, false]);
+});
+
+it("copies the r187 volume's wrapR independently of S and T into an existing descriptor", () => {
+  const refSource = new Storage3DTexture(2, 3, 4),
+    ref = new Storage3DTexture();
+  const source = new Texture({
+    dimension: "3d",
+    width: 2,
+    height: 3,
+    depth: 4,
+    wrapR: "mirrored-repeat",
+    wrapS: "repeat",
+  });
+  const destination = new Texture({ width: 1, height: 1 });
+  try {
+    refSource.wrapR = MirroredRepeatWrapping;
+    refSource.wrapS = RepeatWrapping;
+    expect(ref.copy(refSource)).toBe(ref);
+    destination.source = copyTextureSource(source.source);
+    expect([destination.width, destination.height, destination.depth]).toEqual([
+      ref.image.width,
+      ref.image.height,
+      ref.image.depth,
+    ]);
+    const names = new Map([
+      [MirroredRepeatWrapping, "mirrored-repeat"],
+      [RepeatWrapping, "repeat"],
+      [ClampToEdgeWrapping, "clamp-to-edge"],
+    ]);
+    expect([destination.wrapS, destination.wrapT, destination.wrapR]).toEqual(
+      [ref.wrapS, ref.wrapT, ref.wrapR].map((v) => names.get(v)),
+    );
+    refSource.wrapR = RepeatWrapping;
+    source.source = { ...source.source, wrapR: "repeat" };
+    expect(destination.wrapR).toBe(names.get(ref.wrapR));
+    expect(destination.wrapR).not.toBe(source.wrapR);
+  } finally {
+    ref.dispose();
+    refSource.dispose();
+    destination.dispose();
+    source.dispose();
+  }
 });

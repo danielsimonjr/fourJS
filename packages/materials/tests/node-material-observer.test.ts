@@ -406,3 +406,44 @@ describe("challenger: the dirty report after texture and side edits", () => {
     });
   });
 });
+
+it("tracks native texture records and partial transforms across automatic and manual modes", () => {
+  const observer = new NodeMaterialObserver();
+  const map: Record<string, unknown> = {
+    id: "texture-1",
+    version: 1,
+    width: 1,
+    height: 1,
+    data: new Uint8Array(4),
+  };
+  const target = { map, color: { r: 1, g: 0, b: 0 } };
+  const changed = () => observer.observe(target).changed;
+  expect(changed()).toEqual([]);
+  target.color.g = 0.25;
+  map["version"] = 2;
+  expect(changed()).toEqual(["color", "map"]);
+  map["offset"] = { x: 0 };
+  expect(changed()).toEqual(["map"]);
+  map["center"] = {};
+  expect(changed()).toEqual([]);
+  map["repeat"] = { x: 1, y: 2 };
+  expect(changed()).toEqual(["map"]);
+  map["center"] = { x: 0.5, y: 0.5 };
+  expect(changed()).toEqual(["map"]);
+  map["rotation"] = 1;
+  expect(changed()).toEqual(["map"]);
+  const matrix = { elements: [1, 0, 0, 0, 1, 0, 0, 0, 1] };
+  map["matrix"] = matrix;
+  expect(changed()).toEqual(["map"]);
+  map["matrixAutoUpdate"] = true;
+  matrix.elements[7] = 2;
+  expect(changed()).toEqual([]);
+  map["matrixAutoUpdate"] = false;
+  expect(changed()).toEqual(["map"]);
+  map["rotation"] = 0.1;
+  expect(changed()).toEqual([]);
+  delete map["matrix"];
+  expect(changed()).toEqual(["map"]);
+  delete map["offset"];
+  expect(changed()).toEqual(["map"]);
+});

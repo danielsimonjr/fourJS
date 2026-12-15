@@ -18,11 +18,13 @@ export interface ShaderUpdateTiming {
 }
 
 type DrawUpdate = (context: ShaderDrawContext) => void;
+type Phase = "before" | "update" | "after";
+type Completed = Partial<Record<Phase, WeakSet<object>>>;
 interface Frame {
   id: number;
   time: number;
   deltaTime: number;
-  completed: WeakSet<DrawUpdate>;
+  completed: Completed;
 }
 interface Clock {
   start: number;
@@ -32,7 +34,7 @@ interface Clock {
 interface Render {
   frame: Frame;
   timing: ShaderUpdateTiming;
-  completed: WeakSet<DrawUpdate>;
+  completed: Completed;
 }
 const clocks = new WeakMap<Renderer, Clock>();
 const renders = new WeakMap<object, Render>();
@@ -55,7 +57,7 @@ function currentRender(draw: ShaderDrawContext): Render {
       id: scoped ?? draw.frameId,
       time: now - clock.start,
       deltaTime: now - clock.last,
-      completed: new WeakSet(),
+      completed: {},
     };
     clock.last = now;
     if (scoped !== undefined) clock.scoped = frame;
@@ -64,7 +66,7 @@ function currentRender(draw: ShaderDrawContext): Render {
   render = {
     frame,
     timing: { frameId: id, renderId: draw.frameId, time, deltaTime },
-    completed: new WeakSet(),
+    completed: {},
   };
   renders.set(key, render);
   return render;
@@ -73,7 +75,9 @@ function currentRender(draw: ShaderDrawContext): Render {
 /**
  * Wraps a beforeObject, object or afterObject hook with a shader update frequency.
  * Share a wrapper across materials for one update at the chosen boundary. Use
- * separate wrappers for independently scheduled phases. Returning false retries
+ * separate wrappers for independently scheduled phases. An optional reference
+ * can instead share completion across wrappers (for example per material), with
+ * independent before/update/after phases matching r187 NodeFrame. Returning false retries
  * on the next eligible draw. A thrown callback also releases the reservation.
  */
 export function scheduleShaderUpdate(
@@ -82,25 +86,34 @@ export function scheduleShaderUpdate(
     context: ShaderDrawContext,
     timing: ShaderUpdateTiming,
   ) => boolean | void,
+  options?: {
+    readonly reference: (context: ShaderDrawContext) => object;
+    readonly phase?: Phase;
+  },
 ): DrawUpdate {
   if (!["none", "frame", "render", "object"].includes(frequency))
     throw new RangeError("Unknown shader update frequency.");
+  const phase = options?.phase ?? "update";
+  if (phase !== "update" && phase !== "before" && phase !== "after")
+    throw new RangeError("Unknown shader update phase.");
   const run: DrawUpdate = (draw) => {
     if (frequency === "none") return;
     const render = currentRender(draw);
-    const completed =
+    const scope =
       frequency === "frame"
         ? render.frame.completed
         : frequency === "render"
           ? render.completed
           : undefined;
-    if (completed?.has(run)) return;
-    completed?.add(run);
+    const key = options ? options.reference(draw) : run;
+    const completed = scope ? (scope[phase] ??= new WeakSet()) : undefined;
+    if (completed?.has(key)) return;
+    completed?.add(key);
     let accepted = false;
     try {
       accepted = update(draw, render.timing) !== false;
     } finally {
-      if (!accepted) completed?.delete(run);
+      if (!accepted) completed?.delete(key);
     }
   };
   return run;

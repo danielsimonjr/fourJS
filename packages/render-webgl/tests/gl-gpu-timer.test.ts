@@ -135,6 +135,29 @@ describe("GlGpuTimer", () => {
     expect(gl.created).toHaveLength(2);
   });
 
+  it("invalidates all overlapping queries when the disjoint flag clears on read", () => {
+    const timer = armedTimer();
+    const gl = fakeGl({ available: false });
+    for (let i = 0; i < 2; i++) {
+      timer.begin(gl);
+      timer.end(gl);
+    }
+    gl.available = true;
+    gl.disjoint = true;
+    gl.getParameter = () => {
+      const result = gl.disjoint;
+      gl.disjoint = false;
+      return result;
+    };
+    timer.begin(gl);
+    timer.end(gl);
+    expect(timer.lastGpuFrameTimeSeconds).toBeNaN();
+    timer.begin(gl);
+    expect(timer.lastGpuFrameTimeSeconds).toBeCloseTo(0.002);
+    timer.dispose(gl);
+    expect(gl.deleted).toHaveLength(2);
+  });
+
   it("ignores a non-finite query result", () => {
     const timer = armedTimer();
     const gl = fakeGl({ result: Number.POSITIVE_INFINITY });

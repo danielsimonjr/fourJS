@@ -9,7 +9,7 @@ import {
   type ShaderGraphBuilder,
   type ShaderOperand,
 } from "./node-material-builder.js";
-import { shaderConvert } from "./shader-constructors.js";
+import { resolveConvertTarget, shaderConvert } from "./shader-constructors.js";
 import {
   isShaderStorageElementType,
   SHADER_VALUE_COMPONENTS,
@@ -43,7 +43,38 @@ export function shaderConvertNode(
   source: ShaderOperand,
   convertTo: string,
 ): ShaderExpression {
-  return shaderConvert(builder, source, convertTo);
+  const value = builder.expression(source);
+  const actual = builder.typeOf(value);
+  const target = resolveConvertTarget(actual, convertTo);
+  if (target === actual) return value;
+  if (target === "mat2" && !actual.startsWith("mat")) {
+    const width = SHADER_VALUE_COMPONENTS[actual] === 1 ? 1 : 4;
+    return builder.mat2(formatShaderFloat(builder, value, actual, width));
+  }
+  if (
+    (actual === "mat4" && target === "mat3") ||
+    (actual === "mat3" && target === "mat2")
+  ) {
+    // Select each retained column with a basis vector, dropping the final row.
+    const size = actual === "mat4" ? 4 : 3;
+    const columns = Array.from({ length: size - 1 }, (_, column) => {
+      const basis = Array.from({ length: size }, (_, row) =>
+        Number(column === row),
+      );
+      return value
+        .multiply(builder.constant(basis))
+        .swizzle(size === 4 ? "xyz" : "xy");
+    });
+    return builder.matrixFromColumns(...columns);
+  }
+  if (!actual.startsWith("mat") && /^(?:float|vec[234])$/.test(target))
+    return formatShaderFloat(
+      builder,
+      value,
+      actual,
+      SHADER_VALUE_COMPONENTS[target],
+    );
+  return shaderConvert(builder, value, target);
 }
 
 /**
@@ -56,7 +87,19 @@ export function shaderSplitNode(
   components = "x",
 ): ShaderExpression {
   const node = builder.expression(source);
-  if (SHADER_VALUE_COMPONENTS[builder.typeOf(node)] === 1) return node;
+  const type = builder.typeOf(node);
+  const width = SHADER_VALUE_COMPONENTS[type];
+  if (width === 1) return node;
+  // r187 can read z and w from a narrower float vector, extending with 0 and 1.
+  if (type.startsWith("vec") && /^[xyzw]{1,4}$/.test(components)) {
+    const required = Math.max(
+      ...Array.from(components, (lane) => VECTOR_LANES.indexOf(lane) + 1),
+    );
+    if (required > width)
+      return formatShaderFloat(builder, node, type, required).swizzle(
+        components,
+      );
+  }
   return node.swizzle(components);
 }
 
@@ -190,7 +233,8 @@ export function shaderSetNode(
 
 type Swizzle<L extends string> =
   L | `${L}${L}` | `${L}${L}${L}` | `${L}${L}${L}${L}`;
-type SwizzleSuffix =
+/** Generated lane names in one of the three r187 swizzle alphabets. */
+export type ShaderSwizzleSuffix =
   | Swizzle<"X" | "Y" | "Z" | "W">
   | Swizzle<"R" | "G" | "B" | "A">
   | Swizzle<"S" | "T" | "P" | "Q">;
@@ -207,12 +251,12 @@ type SwizzleSuffix =
 export function shaderSwizzleMethod(
   builder: ShaderGraphBuilder,
   source: ShaderOperand,
-  method: `flip${SwizzleSuffix}`,
+  method: `flip${ShaderSwizzleSuffix}`,
 ): ShaderExpression;
 export function shaderSwizzleMethod(
   builder: ShaderGraphBuilder,
   source: ShaderOperand,
-  method: `set${SwizzleSuffix}`,
+  method: `set${ShaderSwizzleSuffix}`,
   target: ShaderOperand,
 ): ShaderExpression;
 export function shaderSwizzleMethod(

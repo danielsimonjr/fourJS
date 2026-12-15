@@ -1,3 +1,4 @@
+import { observe } from "./observe-renderer.mjs";
 import { ComputePass } from "fourJS";
 import {
   WebgpuRenderer,
@@ -29,7 +30,7 @@ import {
   textureBarrier,
 } from "three/tsl";
 
-window.storageImageProbe = async function () {
+const runProbe = async function () {
   registerWebgpuNodeMaterialPipeline();
   const native = new WebgpuRenderer();
   await native.initialize({ canvas: document.createElement("canvas") });
@@ -204,6 +205,16 @@ window.storageImageProbe = async function () {
   }
   return rows;
 };
+window.storageImageProbe = () =>
+  observe(
+    {
+      WGSLNodeBuilder:
+        "generateStorageTextureLoad generateTextureStore getNodeAccess getStorageAccess isFlipY",
+      WebGPUBackend:
+        "beginCompute compute createComputePipeline finishCompute updateBindings",
+    },
+    () => runProbe(),
+  );
 document.body.dataset.storageImage = "ready";
 
 window.storageIntegerProbe = async function () {

@@ -482,7 +482,7 @@ export class ShaderWorkgroupInfoNode {
         `r187's workgroup buffers use the scope 'Workgroup'; got ${JSON.stringify(scope)}.`,
       );
     const elementType = WGSL_ELEMENT_TYPES[bufferType];
-    if (elementType === undefined)
+    if (!Object.hasOwn(WGSL_ELEMENT_TYPES, bufferType))
       throw new RangeError(
         `Unknown workgroup buffer type ${JSON.stringify(bufferType)}; use uint, int or float.`,
       );
@@ -514,11 +514,18 @@ export class ShaderWorkgroupInfoNode {
 
   /** Marks the buffer atomic (r187 `toAtomic`). WGSL has no `atomic<f32>`. */
   toAtomic(): this {
-    if (this.wgslElementType === "f32")
+    return this.setAtomic(true);
+  }
+
+  /** Sets or clears atomic element declarations without changing the buffer's identity. */
+  setAtomic(value: boolean): this {
+    if (typeof value !== "boolean")
+      throw new RangeError("A workgroup buffer atomic flag must be boolean.");
+    if (value && this.wgslElementType === "f32")
       throw new RangeError(
         "WGSL has no atomic<f32>; only u32 and i32 workgroup buffers can be atomic.",
       );
-    this.#atomic = true;
+    this.#atomic = value;
     return this;
   }
 

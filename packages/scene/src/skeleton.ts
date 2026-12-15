@@ -255,6 +255,16 @@ export class Skeleton {
     return this.bones.length;
   }
 
+  /** Resolves the first matching bone in joint-index order. */
+  getBoneByName(name: string): Bone | undefined {
+    return this.bones.find((bone) => bone.name === name);
+  }
+
+  /** Shares the joint graph and bind data, with an independent pose palette. */
+  clone(): Skeleton {
+    return new Skeleton(this.bones, this.inverseBindMatrices);
+  }
+
   /**
    * Rewrites {@link Skeleton.jointMatrices} from the bones' current world
    * matrices, relative to `skinRoot` — the mesh node whose `worldMatrix` the

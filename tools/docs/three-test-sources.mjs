@@ -64,3 +64,10 @@ export function revisionTestProgram(revision, importPattern) {
     tests: ts.createProgram(candidates, compilerOptions, host),
   };
 }
+
+/** Read the evidence table for the same committed tree as its fixtures. */
+export function methodFixturesAt(revision) {
+  const file = "tools/docs/r187-method-fixtures.json";
+  if (!git("ls-tree", "--name-only", revision, "--", file).trim()) return {};
+  return JSON.parse(git("show", revision + ":" + file));
+}

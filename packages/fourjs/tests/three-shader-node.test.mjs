@@ -151,9 +151,9 @@ it("rejects malformed and unsupported serialized graphs before creating a native
       ...material,
       inputNodes: { positionNode: "missing" },
     }),
-  ).toThrow(/positionNode/);
-  expect(() => parseThreeMaterial({ ...material, vertexColors: true })).toThrow(
-    /surface/,
+  ).toThrow(/missing/);
+  expect(() => parseThreeMaterial({ ...material, vertexColors: 1 })).toThrow(
+    /vertexColors/,
   );
   expect(() => parseThreeMaterial({ ...material, unexpected: true })).toThrow(
     /unexpected/,
@@ -230,7 +230,11 @@ it("imports Lambert and Phong scene and standalone inputs, including shared and 
     m.shininessNode = null;
     expect(parseThreeMaterial(m.toJSON()).nodeUniforms.size).toBe(0);
     m.normalNode = vec3(1, 0, 0);
-    expect(() => parseThreeMaterial(m.toJSON())).toThrow(/normalNode/);
+    m.positionNode = vec3(0, 1, 0);
+    const overridden = parseThreeMaterial(m.toJSON()).material;
+    expect(overridden.graph.positionOffset).toBeDefined();
+    expect(overridden.reflection.attributes).not.toContain("normal");
+    overridden.dispose();
     m.dispose();
   }
   const invalid = new MeshPhongNodeMaterial();

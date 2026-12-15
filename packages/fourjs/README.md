@@ -1,5 +1,7 @@
 # four
 
+Migrating an existing Three.js application? The [r187 compatibility guide](../../docs/guides/three-compatibility.md) covers exact import aliases, supported scene data and the boundaries of the adapters.
+
 `instantiateCollada(asset, textures)` builds native mesh nodes in metres with Y up. Geometry and material instances share resources. Supply image textures by authored URI and call `syncTransforms()` after sampling a COLLADA node animation. Each entry in `instance.morphs` accepts per-instance weights through `setWeights(weights)`. Dispose the instance when unloading the model. `createKmzSceneLoader({ images })` accepts a response or `parse(buffer)` and decodes the active scene’s image resources from its archive, and `createNativeColladaLoader({ images })` also accepts decoded DAE through `parse(xml, documentUrl)` and takes a document-relative image resolver for standalone DAE files. Both return scene instances that own their loaded textures.
 
 `instance.cameras` and `instance.lights` list optics in visual-scene traversal order. Each occurrence of a shared node has a distinct camera or emitter. Perspective lenses retain the authored aspect ratio and orthographic lenses use the parsed half extents. Clip distances and light ranges are in metres. Ambient emitters add constant lighting through native diffuse probes. The native punctual model uses inverse-square attenuation and hard spot cones. The quadratic coefficient sets the range to its reciprocal square root in document units. All source attenuation coefficients and the spot falloff exponent remain in light metadata.
@@ -629,6 +631,18 @@ Custom blend records can specify separate RGB and alpha factors and equations. A
 The importer accepts constant surface inputs on `MeshStandardNodeMaterial`, `MeshPhysicalNodeMaterial`, `PointsNodeMaterial`, `SpriteNodeMaterial`, `LineBasicNodeMaterial` and `LineDashedNodeMaterial`. These become native materials with fixed values. Dynamic overrides on these six types are unsupported. Basic node materials can also sample color, alpha and baked light maps.
 
 When writing Three Object JSON, untextured physical surfaces retain their physical factors, sheen and HDR emission. The writer includes current blend factors, equations and constants. Supply external material records for mapped physical surfaces, edited graph textures or changes that would require rewriting a premultiplied graph.
+
+### Compatibility constants
+
+`fourJS/compat/three` and `fourJS/compat/webgpu` expose all 211 r187 constant names, including the legacy `MipMap` filter spellings and the mouse and touch action tables. `REVISION` is the targeted Three.js compatibility revision (`"187"`). Use the fourJS package version to identify the installed release.
+
+The aliases provide the original identifiers so imports and serialized values remain stable. Each API still validates the settings it supports. For example, `DataTexture` accepts unsigned bytes and transform tracks support linear and discrete interpolation. See the [native mappings and renderer limits](../../docs/R187-CONSTANTS.md).
+
+### Compatibility spotlights
+
+Import `IESSpotLight` and `ProjectorLight` from `fourJS/compat/webgpu`. Assign an angular intensity profile to `iesMap` or a slide to `map`. Copies share those textures, so keep them alive while any light uses them. Set a positive `ProjectorLight.aspect` to fix the lens ratio, or use `null` to follow the slide dimensions on world matrix updates.
+
+`Light.registerNode(Constructor)` makes a light node constructor available to host node builders for instances of that light class. Native rendering reads the light settings directly and does not invoke custom constructors.
 
 ### Three.js texture resources
 

@@ -131,6 +131,7 @@ export function createMatcapMaterial(
       cutoff: alphaCutoff,
       hash: alphaHash,
       smooth: state.alphaToCoverage,
+      ...(inputs && { discardEqual: true }),
       opaque,
     };
   const textures: Record<string, MaterialTexture> = {};

@@ -27,3 +27,7 @@ crosses a package boundary; if yes, it needs one.
 The owner accepted [RFC 0012](0012-shader-source-compatibility.md) on 2026-12-15
 ([#1638](https://github.com/danielsimonjr/fourJS/issues/1638)). It records the
 existing limits on Three GLSL, shader chunks and dynamic node expressions.
+
+## Three.js migration
+
+[RFC 0013](0013-three-compatibility.md) records the approved opt-in r187 entry points, native object ownership and exact import aliases.

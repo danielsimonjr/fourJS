@@ -334,7 +334,8 @@ function exportsSubpathEntries(
   if (pkg.exports && typeof pkg.exports === "object") {
     for (const key of Object.keys(pkg.exports)) {
       if (key === "." || !key.startsWith("./")) continue;
-      const name = key.slice(2); // "./internal" → "internal"
+      // ESM add-on routes preserve the .js suffix in the public specifier.
+      const name = key.slice(2).replace(/\.js$/, "");
       addIfExists(join(pkgDir, "src", `${name}.ts`));
     }
   }
@@ -1660,7 +1661,7 @@ function workspaceEntryPath(
 ): string | undefined {
   const ws = workspaceMap.get(packageName);
   if (!ws) return undefined;
-  return `${ws.srcDir}/${subpath ?? "index"}.ts`;
+  return `${ws.srcDir}/${subpath?.replace(/\.js$/, "") ?? "index"}.ts`;
 }
 
 /**

@@ -1,5 +1,16 @@
 # Three.js r187 method review
 
+## Import coverage
+
+After a workspace build, run the following to see which named imports a migrating application can resolve. The JSON includes the complete missing-name list and type differences for each module. The [migration guide](guides/three-compatibility.md) explains how to install the exact aliases and how to interpret the results.
+
+```sh
+node tools/docs/three-compat-surface.mjs
+node tools/docs/three-compat-surface.mjs --json > compatibility-exports.json
+```
+
+Every route is counted separately. The same constructor can appear on two paths. A matching name and JavaScript type do not establish constructor options, shader semantics or device behavior.
+
 ## Changes since the 501-method baseline
 
 At [7ea7f88](https://github.com/danielsimonjr/fourJS/commit/7ea7f88784ed89a4f2ab61c8c907b0aba5cfcee0), the direct call scan found 501 of 5,009 class methods. Run the following after a frozen install to inspect the other 4,508 methods on a committed revision.
@@ -13,6 +24,7 @@ Each row identifies the original declaring class, method and source file. The [b
 
 - **Direct** means the scanner recognized at least one call. Follow the file and line to inspect what the test asserts. Setup and cleanup calls also appear.
 - **Dynamic** means a listed test exercises the method by name. The [swizzle test](../packages/materials/tests/r187-swizzle-methods.test.mjs) enumerates all 2,040 generated `set` and `flip` methods on r187's Node prototype. It compares the emitted lanes with evaluated native graphs for a four-component input. It also checks narrower inputs separately. This covers the tested graph operations, without claiming a driver compiled every expression.
-- **Remaining** means neither source of evidence located a call. An operation may already exist under a different name or appear in an indirect call.
+- **Indirect** means a fixture intercepted a call on the original r187 prototype during a larger comparison. The fixture verifies that the call occurred. Its assertions concern the whole operation. The method may have untested argument combinations and side effects.
+- **Remaining** means no test call was identified. The JSON rows include reasons where available, including abstract dispatch hooks, backend-specific work and concrete features still missing.
 
-A method with both direct and dynamic evidence counts once, under direct. The separate [public export inventory](R187-PUBLIC-EXPORTS.md) counts names across entry points.
+Each method counts once. A direct call takes priority over a generated call, which takes priority over an indirect observation. The [fixture index](../tools/docs/r187-method-fixtures.json) belongs to the scanned revision. Its keys combine the declaring class and a space-separated list of method names. Constructor-valued properties on keyframe tracks and PropertyBinding are invoked with `new`. The separate [public export inventory](R187-PUBLIC-EXPORTS.md) counts names across entry points.

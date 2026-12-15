@@ -6745,3 +6745,7 @@ Compare matching workloads and runtime identities across built revisions. Preser
 ## 2026-12-15 — Three.js class method investigation
 
 The method review starts at 7ea7f88. Keep direct call sites, dynamically tested operations and unchanged application imports separate. Counting a call never establishes equivalence for all inputs. The original 501 calls are pinned by identity to prevent one new site hiding a different lost site.
+
+## 2026-12-15 — Opt-in r187 imports
+
+The owner approved the opt-in compatibility layer described by [RFC 0013](docs/rfcs/0013-three-compatibility.md). Keep independent native entry points and exact module aliases. The unchanged consumer tests run against the pinned reference and built declarations. Run the [import and method inventories](docs/R187-METHOD-REVIEW.md) separately. A matched public name, an observed backend hook and an application-level comparison answer different questions. RFC 0012 and the six deferred device trials in #1414 remain in force.

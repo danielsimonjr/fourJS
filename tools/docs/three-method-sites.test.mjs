@@ -30,6 +30,7 @@ test("attributes direct r187 calls to the public declaring class and ignores unc
       'const { Box3: B } = await import("three"); new B().expandByScalar(1);',
       "new GL(renderer).dispose(); new G.PMREMGenerator(renderer).dispose();",
       "const legacy = new T.WebGLRenderer(); legacy.setSize(32, 64); legacy.render(scene, camera); if (false) v.constructor();",
+      "const track = new T.KeyframeTrack(); new track.TimeBufferType(values); new T.PropertyBinding.Composite();",
     ].join("\n"),
   );
   git("add", "tests/calls.mjs");
@@ -90,6 +91,8 @@ test("attributes direct r187 calls to the public declaring class and ignores unc
     "three/webgpu:PMREMGenerator#dispose": [11],
     "three:WebGLRenderer@setSize": [12],
     "three:WebGLRenderer@render": [12],
+    "three:KeyframeTrack#TimeBufferType": [13],
+    "three:PropertyBinding.Composite": [13],
   });
   assert.equal(
     result.ownMethods["three:Object3D#lookAt"].sites[0].receiver,
@@ -155,6 +158,37 @@ test("only count enumerated swizzles on revisions containing the fixture", () =>
     initial: 5,
     direct: 1,
     dynamic: 2,
+    indirect: 0,
     remaining: 2,
   });
+});
+
+test("indirect calls require the named r187 fixture and never replace a direct site", () => {
+  const key = "three/webgpu:Node#build";
+  const inventory = {
+    classes: { node: { sourceFile: "nodes/core/Node.js", ownMethods: [key] } },
+    ownMethods: { [key]: { sites: [] } },
+  };
+  const file = "pipeline.test.mjs";
+  const indirect = { [file]: { "three/webgpu:Node#": "build" } };
+  const review = () => reviewMethods(inventory, [file], { indirect }).rows[0];
+  assert.equal(review().state, "indirect");
+  assert.equal(review().fixture, file);
+  assert.throws(
+    () => reviewMethods(inventory, [], { indirect }),
+    /Missing r187/,
+  );
+  assert.throws(
+    () => reviewMethods(inventory, [file], { dynamic: indirect, indirect }),
+    /Repeated/,
+  );
+  assert.throws(
+    () =>
+      reviewMethods(inventory, [file], {
+        dynamic: { [file]: { "three/webgpu:Node#": "typo" } },
+      }),
+    /Unknown/,
+  );
+  inventory.ownMethods[key].sites.push({ file, line: 2 });
+  assert.equal(review().state, "direct");
 });

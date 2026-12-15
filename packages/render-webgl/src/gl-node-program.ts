@@ -133,6 +133,8 @@ const effectUniformScratch = new Float32Array(1);
 
 /** What the emitter hands the program class — source plus binding metadata. */
 export interface EmittedNodeShader {
+  /** Number of WEBGL_clip_cull_distance planes enabled for this draw. */
+  readonly hardwareClipCount?: number;
   readonly tangentFrame?: boolean;
   readonly customAttributes?: readonly ShaderCustomAttribute[];
   readonly domain: ShaderDomain;
@@ -650,7 +652,10 @@ function attributesUsed(
 /**
  * Emits GLSL ES 3.00 for `graph` — both stages plus the binding metadata the
  * program class resolves locations from. Request `writePointSize` for a surface
- * vertex shader that can also draw one-pixel point lists.
+ * vertex shader that can also draw one-pixel point lists. Set
+ * `supportsClipDistances` only when WEBGL_clip_cull_distance is enabled and
+ * the plane count fits MAX_CLIP_DISTANCES_WEBGL. Otherwise the fragment
+ * stage tests interpolated distances.
  *
  * Pure and deterministic: the same graph emits the same bytes, every time, on
  * every platform (§33 — pinned by `tests/determinism/`'s golden). Validation
@@ -660,6 +665,7 @@ function attributesUsed(
 export function emitShaderGraphGlsl(
   graph: ShaderGraph,
   writePointSize = false,
+  supportsClipDistances = false,
 ): EmittedNodeShader {
   const analysis = analyzeShaderGraph(graph);
   if (analysis.reflection.storage.length > 0) {
@@ -753,8 +759,9 @@ export function emitShaderGraphGlsl(
   // subgraph and forwards a varying for every attribute the colour subgraph
   // reads; the fragment stage evaluates the colour subgraph.
   const clipDistances = graph.clipDistances ?? [];
+  const hardwareClip = supportsClipDistances && clipDistances.length > 0;
   const clipGroups = Array.from(
-    { length: Math.ceil(clipDistances.length / 4) },
+    { length: hardwareClip ? 0 : Math.ceil(clipDistances.length / 4) },
     (_, i) => clipDistances.slice(i * 4, i * 4 + 4),
   );
   const fragmentAttributes = attributesUsed(graph, analysis.colorReachable);
@@ -774,6 +781,7 @@ export function emitShaderGraphGlsl(
   if (tangentFrame) declared.add("normal");
   let vertex =
     "#version 300 es\n" +
+    (hardwareClip ? "#extension GL_ANGLE_clip_cull_distance : require\n" : "") +
     materialXNoiseSource(graph, false, analysis.offsetReachable);
   for (const name of ATTRIBUTE_ORDER) {
     if (declared.has(name) && !(name === "uv" && declared.has("uv1"))) {
@@ -849,6 +857,8 @@ export function emitShaderGraphGlsl(
     .filter((t) => vertexTextures.has(t.name))
     .map(samplerDeclaration)
     .join("");
+  if (hardwareClip)
+    vertex += `out float gl_ClipDistance[${clipDistances.length}];\n`;
   for (const index of clipGroups.keys()) vertex += `out vec4 v_clip${index};\n`;
   vertex += "\nvoid main() {\n";
   if (tangentFrame)
@@ -872,6 +882,9 @@ export function emitShaderGraphGlsl(
     for (const { source: id, mode } of analysis.varyingFields)
       vertex += `  ${shaderVaryingName(id, mode)} = n${id};\n`;
   }
+  if (hardwareClip)
+    for (const [i, id] of clipDistances.entries())
+      vertex += `  gl_ClipDistance[${i}] = n${id};\n`;
   for (const [i, group] of clipGroups.entries()) {
     const values = group.map((id) => "n" + id);
     while (values.length < 4) values.push("1.0");
@@ -1039,7 +1052,7 @@ vec4 gatherChannel(sampler2D image, vec2 uv, int channel) {
       const cutoff = glslNumber(rule.cutoff);
       fragment += rule.smooth
         ? `  alpha = smoothstep(${cutoff}, ${cutoff} + max(fwidth(alpha), 1e-8), alpha); if (alpha == 0.0) discard;\n`
-        : `  if (alpha < ${cutoff}) discard;\n`;
+        : `  if (alpha ${rule.discardEqual ? "<=" : "<"} ${cutoff}) discard;\n`;
     }
     if (rule.hash)
       fragment += "  if (alpha < hashThreshold(v_position)) discard;\n";
@@ -1048,6 +1061,7 @@ vec4 gatherChannel(sampler2D image, vec2 uv, int channel) {
 
   return {
     domain: "surface",
+    ...(hardwareClip && { hardwareClipCount: clipDistances.length }),
     ...(graph.clipPosition !== undefined && { customClip: true }),
     ...(rule?.opaque && !rule.cutoff && !rule.hash && { ignoresOpacity: true }),
     ...(analysis.reflection.directionalShadow && {
@@ -1116,6 +1130,7 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
   readonly #profileOptics: boolean;
 
   readonly #tangentFrame: boolean;
+  readonly #hardwareClipCount: number;
   #named?: GlNamedAttributes;
   readonly #gl: WebglContext;
 
@@ -1175,6 +1190,7 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
         this.#profileSampler =
           gl.getUniformLocation(program, "shadowMap") ?? undefined;
       this.#tangentFrame = !!emitted.tangentFrame;
+      this.#hardwareClipCount = emitted.hardwareClipCount ?? 0;
       if (emitted.directionalShadow) {
         if (emitted.selectedSun) {
           this.#selectedSun = requireUniform(
@@ -1573,6 +1589,21 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
 
   /** Submits the active geometry interval and returns its rendered instance count. */
   drawSurface(record: GeometryRecord, item: NodeRenderItem): number {
+    if (!this.#hardwareClipCount) return this.#draw(record, item);
+    // Plane enables are global GL state. Restore them even if a named
+    // attribute draw fails, so the next program can omit gl_ClipDistance.
+    const first = 0x3000; // CLIP_DISTANCE0_WEBGL
+    for (let i = 0; i < this.#hardwareClipCount; i++)
+      this.#gl.enable(first + i);
+    try {
+      return this.#draw(record, item);
+    } finally {
+      for (let i = 0; i < this.#hardwareClipCount; i++)
+        this.#gl.disable(first + i);
+    }
+  }
+
+  #draw(record: GeometryRecord, item: NodeRenderItem): number {
     if (
       this.#named ||
       Number.isFinite(item.geometry.drawRange?.instanceCount)
@@ -1645,6 +1676,7 @@ export class GlNodeProgramCache implements NodeMaterialPrograms {
 
   /** Distinguishes the one-time warnings of distinct failed graphs. */
   #failureSerial = 0;
+  #clipLimit: number | undefined;
 
   #disposed = false;
 
@@ -1665,7 +1697,17 @@ export class GlNodeProgramCache implements NodeMaterialPrograms {
     let emitted: EmittedNodeShader;
     try {
       // The same program serves every mesh topology that uses this graph.
-      emitted = emitShaderGraphGlsl(graph, true);
+      const count = graph.clipDistances?.length ?? 0;
+      if (count && this.#clipLimit === undefined) {
+        const extension = this.#gl.getExtension?.("WEBGL_clip_cull_distance");
+        const limit = extension ? this.#gl.getParameter(0x0d32) : 0; // MAX_CLIP_DISTANCES_WEBGL
+        this.#clipLimit = typeof limit === "number" ? limit : 0;
+      }
+      emitted = emitShaderGraphGlsl(
+        graph,
+        true,
+        count > 0 && count <= (this.#clipLimit ?? 0),
+      );
     } catch (error: unknown) {
       // A malformed graph reached the frame without passing through
       // `NodeMaterial`'s constructor (a hand-built item, a structural

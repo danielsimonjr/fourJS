@@ -20,6 +20,7 @@
  *   or a completed non-disjoint sample is missing. The field stays `NaN`.
  */
 
+import { implementsMethods } from "./gl-context-methods.js";
 import { GL, type GlQuery } from "./gl-program.js";
 
 /** The query surface this helper needs, all optional on `WebglContext`. */
@@ -50,9 +51,11 @@ export class GlGpuTimer {
 
   #active: GlQuery | null = null;
 
-  #pending: GlQuery | null = null;
+  // Always poll in submission order. Keep a second slot for a delayed
+  // result and stop issuing samples when both slots are in flight.
+  readonly #pending: GlQuery[] = [];
 
-  #spare: GlQuery | null = null;
+  readonly #spare: GlQuery[] = [];
 
   /** Start issuing queries on subsequent {@link GlGpuTimer.begin} calls. */
   arm(): void {
@@ -70,11 +73,13 @@ export class GlGpuTimer {
    */
   isSupported(gl: TimerGl): boolean {
     this.#supported ??=
-      gl.getExtension?.("EXT_disjoint_timer_query_webgl2") != null &&
-      typeof gl.createQuery === "function" &&
-      typeof gl.beginQuery === "function" &&
-      typeof gl.endQuery === "function" &&
-      typeof gl.getQueryParameter === "function";
+      hasDisjointTimerQuery(gl) &&
+      implementsMethods(gl, [
+        "createQuery",
+        "beginQuery",
+        "endQuery",
+        "getQueryParameter",
+      ]);
     return this.#supported;
   }
 
@@ -87,7 +92,8 @@ export class GlGpuTimer {
       return;
     }
     this.#poll(gl);
-    const query = this.#acquire(gl);
+    if (this.#pending.length >= 2) return;
+    const query = this.#spare.pop() ?? gl.createQuery!();
     if (query === null) {
       return;
     }
@@ -104,7 +110,7 @@ export class GlGpuTimer {
       return;
     }
     gl.endQuery?.(GL.TIME_ELAPSED_EXT);
-    this.#pending = this.#active;
+    this.#pending.push(this.#active);
     this.#active = null;
   }
 
@@ -114,8 +120,8 @@ export class GlGpuTimer {
    */
   forget(): void {
     this.#active = null;
-    this.#pending = null;
-    this.#spare = null;
+    this.#pending.length = 0;
+    this.#spare.length = 0;
     this.#supported = null;
     this.lastGpuFrameTimeSeconds = Number.NaN;
   }
@@ -125,44 +131,33 @@ export class GlGpuTimer {
    * may be armed again; the next `begin` reallocates.
    */
   dispose(gl: TimerGl): void {
-    if (this.#active !== null) {
-      gl.deleteQuery?.(this.#active);
-    }
-    if (this.#pending !== null) {
-      gl.deleteQuery?.(this.#pending);
-    }
-    if (this.#spare !== null) {
-      gl.deleteQuery?.(this.#spare);
-    }
+    // The two slots are disjoint across active, pending and spare.
+    if (this.#active !== null) this.#pending.push(this.#active);
+    this.#pending.push(...this.#spare);
+    for (const query of this.#pending) gl.deleteQuery?.(query);
     this.forget();
   }
 
-  #acquire(gl: TimerGl): GlQuery | null {
-    if (this.#spare !== null) {
-      const spare = this.#spare;
-      this.#spare = null;
-      return spare;
-    }
-    return gl.createQuery?.() ?? null;
-  }
-
   #poll(gl: TimerGl): void {
-    const pending = this.#pending;
-    if (pending === null || gl.getQueryParameter === undefined) {
-      return;
-    }
-    if (gl.getQueryParameter(pending, GL.QUERY_RESULT_AVAILABLE) !== true) {
-      return;
-    }
-    const disjoint = gl.getParameter(GL.GPU_DISJOINT_EXT) === true;
-    if (!disjoint) {
+    while (this.#pending.length > 0) {
+      const pending = this.#pending[0];
+      if (gl.getQueryParameter?.(pending, GL.QUERY_RESULT_AVAILABLE) !== true)
+        return;
+      const disjoint = gl.getParameter(GL.GPU_DISJOINT_EXT) === true;
+      if (disjoint) {
+        // Reading GPU_DISJOINT_EXT clears it. Discard every outstanding
+        // measurement from that interval, including the second query.
+        this.#spare.push(...this.#pending);
+        this.#pending.length = 0;
+        return;
+      }
       const nanoseconds = gl.getQueryParameter(pending, GL.QUERY_RESULT);
       if (typeof nanoseconds === "number" && Number.isFinite(nanoseconds)) {
         this.lastGpuFrameTimeSeconds = nanoseconds * 1e-9;
       }
+      this.#spare.push(pending);
+      this.#pending.shift();
     }
-    this.#spare = pending;
-    this.#pending = null;
   }
 }
 

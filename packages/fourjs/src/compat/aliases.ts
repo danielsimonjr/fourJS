@@ -1,0 +1,29 @@
+/** Exact routes for a bundler, import map generator or Node resolve hook.
+ * Workspace tests pass "fourJS" for the package name.
+ */
+export function threeAliases(packageName = "@danielsimonjr/fourjs") {
+  const prefix = packageName + "/compat/";
+  return Object.freeze({
+    three: prefix + "three",
+    "three/webgpu": prefix + "webgpu",
+    "three/addons/controls/OrbitControls.js":
+      prefix + "addons/controls/OrbitControls.js",
+    "three/tsl": prefix + "tsl",
+    "three/addons/math/ImprovedNoise.js":
+      prefix + "addons/math/ImprovedNoise.js",
+    "three/addons/math/SimplexNoise.js": prefix + "addons/math/SimplexNoise.js",
+    "three/addons/loaders/PLYLoader.js": prefix + "addons/loaders/PLYLoader.js",
+    "three/addons/loaders/STLLoader.js": prefix + "addons/loaders/STLLoader.js",
+    "three/addons/loaders/XYZLoader.js": prefix + "addons/loaders/XYZLoader.js",
+  });
+}
+
+/** Exact regular expressions for Vite and Rollup's alias plugin. */
+export function threeViteAliases(packageName?: string) {
+  return Object.entries(threeAliases(packageName)).map(
+    ([name, replacement]) => ({
+      find: new RegExp("^" + name.replaceAll(".", "\\.") + "$"),
+      replacement,
+    }),
+  );
+}

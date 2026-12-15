@@ -1285,7 +1285,7 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>, inWorldSpace:bo
       const cutoff = wgslNumber(rule.cutoff);
       code += rule.smooth
         ? `  alpha = smoothstep(${cutoff}, ${cutoff} + max(fwidth(alpha), 1e-8), alpha); if (alpha == 0.0) { discard; }\n`
-        : `  if (alpha < ${cutoff}) { discard; }\n`;
+        : `  if (alpha ${rule.discardEqual ? "<=" : "<"} ${cutoff}) { discard; }\n`;
     }
     if (rule.hash)
       code += "  if (alpha < hashThreshold(input.v_position)) { discard; }\n";

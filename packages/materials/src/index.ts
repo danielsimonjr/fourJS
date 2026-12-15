@@ -69,6 +69,7 @@ export { ShaderOperatorRegistry } from "./shader-operators.js";
 export {
   createClassicLightingMaterial,
   shaderPhongShininess,
+  shaderBasicEnvironment,
   type ClassicLightingOptions,
   type ClassicLightingInputs,
   type SurfaceLightingModel,
@@ -292,6 +293,7 @@ export type {
   ShaderTslAuthoringNode,
 } from "./shader-tsl-authoring.js";
 export {
+  type ShaderSwizzleSuffix,
   shaderArrayElementNode,
   shaderConvertNode,
   shaderFlipNode,
@@ -366,6 +368,9 @@ export {
 export type { ShaderInputContext } from "./shader-input-overrides.js";
 export {
   mergeShaderInputContexts,
+  shaderBuiltinAOContext,
+  shaderBuiltinGIContext,
+  shaderBuiltinShadowContext,
   overrideShaderInputs,
 } from "./shader-input-overrides.js";
 export { MaterialUniformGroup } from "./uniform-group.js";

@@ -202,3 +202,87 @@ it("shares r187 indexed vertex and fragment-facing builtins across the two stage
     "vec2<f32>(input.position.x,node.params.z-input.position.y)",
   );
 });
+
+it.each([1, 5, 8])(
+  "emits %i hardware clip distances on opted-in backends and retains the portable fallback",
+  (count) => {
+    const b = new NodeMaterialBuilder(),
+      p = b.attribute("position");
+    const distances = Array.from({ length: count }, (_, i) =>
+      p.swizzle(i % 2 ? "y" : "x").add(i / 16),
+    );
+    b.output.color = b.vec4(1, 0, 0, 1);
+    b.output.clipDistances = distances;
+    const graph = b.graph();
+    const gl = new GLSLNodeBuilder({}, renderer),
+      wg = new WGSLNodeBuilder(null, renderer);
+    wg.shaderStage = gl.shaderStage = "vertex";
+    gl.enableHardwareClipping(count);
+    wg.enableHardwareClipping(count);
+    // r187 de-duplicates explicit requests made by more than one expression.
+    gl.enableExtension("GL_ANGLE_clip_cull_distance", "require");
+    wg.enableClipDistances();
+    const { vertex, fragment, hardwareClipCount } = emitShaderGraphGlsl(
+      graph,
+      false,
+      true,
+    );
+    const { code } = emitShaderGraphWgsl(graph, undefined, false, true, true);
+    expect(hardwareClipCount).toBe(count);
+    expect(vertex.split("\n")[1]).toBe(gl.getExtensions("vertex"));
+    expect(compact(vertex)).toContain(compact(gl.builtins.vertex[0]));
+    expect(code.split("\n")[0]).toBe(wg.getDirectives("vertex"));
+    const builtin = wg.getClipDistance().split(".")[1];
+    expect(compact(code)).toContain(
+      compact(wg.getBuiltins("vertex")).replace(builtin, "distances"),
+    );
+    for (const [i, v] of distances.entries())
+      expect(vertex).toContain(
+        gl.getClipDistance() + "[" + i + "] = n" + v.nodeId + ";",
+      );
+    expect(code).toContain(
+      "output.distances = array<f32, " +
+        count +
+        ">(" +
+        distances.map((d) => "n" + d.nodeId).join(", ") +
+        ");",
+    );
+    expect(fragment).not.toContain("v_clip");
+    const fallback = emitShaderGraphGlsl(graph);
+    expect(fallback.vertex).not.toContain("gl_ClipDistance");
+    expect(fallback.fragment.match(/if \(any\(lessThan\(v_clip/g)).toHaveLength(
+      Math.ceil(count / 4),
+    );
+  },
+);
+
+it("keeps sampler names valid across distinct r187 GLSL and WGSL keyword sets", () => {
+  const b = new NodeMaterialBuilder();
+  const uv = b.uv();
+  b.output.color = b
+    .sampler("for", uv)
+    .add(b.sampler("float", uv))
+    .add(b.sampler("var", uv));
+  const graph = b.graph();
+  const { fragment } = emitShaderGraphGlsl(graph);
+  const { code } = emitShaderGraphWgsl(graph);
+  const gl = new GLSLNodeBuilder(null, renderer);
+  const wg = new WGSLNodeBuilder(null, renderer);
+  for (const [name, glReserved, wgReserved] of [
+    ["for", true, true],
+    ["float", true, false],
+    ["var", false, true],
+  ]) {
+    expect(gl.isReservedKeyword(name)).toBe(glReserved);
+    expect(wg.isReservedKeyword(name)).toBe(wgReserved);
+    expect(fragment).toContain("uniform sampler2D s_" + name + ";");
+    expect(gl.isReservedKeyword("s_" + name)).toBe(false);
+    expect(code).toContain("var s_" + name + " : sampler;");
+    expect(code).toContain("textureSample(t_" + name + ", s_" + name + ",");
+    expect(wg.isReservedKeyword("s_" + name)).toBe(false);
+    expect(wg.isReservedKeyword("t_" + name)).toBe(false);
+  }
+  expect(code).toContain(
+    wg.generateVarStatement("VertexOutput", "output") + ";",
+  );
+});

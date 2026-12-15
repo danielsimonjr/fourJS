@@ -203,7 +203,12 @@ function spriteClip(
   {
     corner = [0.5, 0.5],
     matrix = IDENTITY,
-  }: { corner?: readonly [number, number]; matrix?: Matrix } = {},
+    projection = IDENTITY,
+  }: {
+    corner?: readonly [number, number];
+    matrix?: Matrix;
+    projection?: Matrix;
+  } = {},
 ): number[] {
   const b = new NodeMaterialBuilder();
   const uniform = b.uniform("center", "vec3");
@@ -213,7 +218,7 @@ function spriteClip(
     position: [corner[0], corner[1], 0],
     uniform: () => [...center],
     matrix: (kind) => {
-      const table = matrices(matrix);
+      const table = matrices(matrix, projection);
       return table[kind];
     },
   });
@@ -355,4 +360,31 @@ it("sprite helper projects through the model matrix, as r187 does", () => {
       (kind) => kind === "modelViewProjection" || kind === "modelMatrix",
     ),
   ).toBe(true);
+});
+
+it("rotates a point corner before applying per-axis size", () => {
+  const clip = pointClip(
+    [0, 0, 0],
+    { rotationNode: Math.PI / 2, scaleNode: [2, 1] },
+    { corner: [0.5, 0.25] },
+  );
+  expect(clip[0]).toBeCloseTo(-0.125, 10);
+  expect(clip[1]).toBeCloseTo(0.25, 10);
+});
+
+it("pivots the sprite at its normalized anchor and preserves screen size with attenuation disabled", () => {
+  const options = {
+    center: [0, 1],
+    rotationNode: Math.PI / 2,
+    sizeAttenuation: false,
+  };
+  const corner = spriteClip([0, 0, 0], options, { projection: PERSPECTIVE });
+  expect(corner[0]).toBeCloseTo(0, 10);
+  expect(corner[1] / corner[3]).toBeCloseTo(1, 10);
+  const anchor = spriteClip([0, 0, 0], options, {
+    projection: PERSPECTIVE,
+    corner: [-0.5, 0.5],
+  });
+  expect(anchor[0]).toBeCloseTo(0, 10);
+  expect(anchor[1]).toBeCloseTo(0, 10);
 });

@@ -368,11 +368,18 @@ for (const gpu of [false, true])
       expect(pixels).toEqual([
         [255, 0, 0, 255, 64],
         [0, 255, 0, 255, 0],
+        [0, 255, 0, 255, 6],
         [0, 0, 255, 255, 0],
         [255, 255, 0, 255, 64],
         [0, 0, 0, 255, 0],
         [0, 0, 0, 255, 0],
         [0, 0, 0, 255, 24],
+        ...(gpu
+          ? [
+              [255, 0, 255, 255, 48],
+              [0, 0, 0, 255, 48],
+            ]
+          : []),
         [20, 30, 50, 255, 0],
         [20, 30, 150, 255, 0],
         [20, 30, 150, 255, 0],
@@ -395,5 +402,130 @@ test("r187 backend WebGLRenderer keeps indexed targets drawable after context lo
   expect(rows).toEqual([
     [255, 255, 0],
     [255, 255, 0],
+  ]);
+});
+
+test("r187 backend cube targets convert panorama latitudes and clear all six faces", async ({
+  page,
+}) => {
+  await loadProbe(
+    page,
+    "r187-cube-clear-page.mjs",
+    "[data-cube-clear-probe=ready]",
+  );
+  const samples = await page.evaluate(() =>
+    (
+      window as unknown as { cubeClearProbe(): Promise<number[][]> }
+    ).cubeClearProbe(),
+  );
+  const green = [0, 255, 0, 255];
+  expect(samples).toEqual([
+    green,
+    green,
+    [255, 0, 0, 255],
+    [0, 0, 255, 255],
+    green,
+    green,
+    [51, 102, 204, 255],
+  ]);
+});
+test("r187 backend PMREM prewarms panorama and cube inputs and reuses the destination", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  await loadProbe(
+    page,
+    "r187-cube-clear-page.mjs",
+    "[data-cube-clear-probe=ready]",
+  );
+  const samples = await page.evaluate(() =>
+    (
+      window as unknown as { pmremInputsProbe(): Promise<number[][]> }
+    ).pmremInputsProbe(),
+  );
+  expect(samples).toEqual([40, 80, 120, 160].map((n) => [n, 60, 180, 255]));
+});
+
+for (const mode of ["classic", "gl", "gpu"]) {
+  test("r187 backend sort callbacks and reset on " + mode, async ({ page }) => {
+    await loadProbe(
+      page,
+      "r187-sort-query-page.mjs",
+      "[data-sort-probe=ready]",
+    );
+    const samples = await page.evaluate(
+      (mode) =>
+        (
+          window as unknown as { sortProbe(mode: string): Promise<number[][]> }
+        ).sortProbe(mode),
+      mode,
+    );
+    expect(samples).toEqual([
+      [255, 0],
+      [0, 255],
+      [0, 0],
+    ]);
+  });
+}
+for (const gpu of [false, true]) {
+  test(
+    "r187 backend occlusion query on " + (gpu ? "WebGPU" : "WebGL"),
+    async ({ page }) => {
+      await loadProbe(
+        page,
+        "r187-sort-query-page.mjs",
+        "[data-sort-probe=ready]",
+      );
+      const visible = await page.evaluate(
+        (gpu) =>
+          (
+            window as unknown as {
+              occlusionProbe(gpu: boolean): Promise<boolean[]>;
+            }
+          ).occlusionProbe(gpu),
+        gpu,
+      );
+      expect(visible).toEqual([false, true, true]);
+    },
+  );
+}
+
+test("r187 backend hardware depth comparison agrees with native WebGL PCF", async ({
+  page,
+}) => {
+  await loadProbe(
+    page,
+    "r187-shadow-compare-page.mjs",
+    "[data-shadow-compare=ready]",
+  );
+  const taps = await page.evaluate(() =>
+    (
+      window as unknown as { shadowCompareProbe(): Promise<number[][]> }
+    ).shadowCompareProbe(),
+  );
+  expect(taps).toEqual([
+    [255, 255],
+    [170, 170],
+    [57, 57],
+    [0, 0],
+  ]);
+});
+
+test("r187 backend classic nodes and removable output effects", async ({
+  page,
+}) => {
+  await loadProbe(
+    page,
+    "r187-classic-effect-page.mjs",
+    "[data-classic-effect=ready]",
+  );
+  const frames = await page.evaluate(() =>
+    (
+      window as unknown as { classicEffectProbe(): Promise<number[][]> }
+    ).classicEffectProbe(),
+  );
+  expect(frames).toEqual([
+    [0, 0, 255, 255],
+    [255, 0, 0, 255],
   ]);
 });

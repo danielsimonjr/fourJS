@@ -611,8 +611,13 @@ export {
   isNormalizedByteFormat,
 } from "./texture.js";
 export type { TextureFormat } from "./texture.js";
-export type { ViewRenderListOptions } from "./view-list.js";
+export type {
+  RenderItemSort,
+  RenderListViewport,
+  ViewRenderListOptions,
+} from "./view-list.js";
 export {
+  RenderListSorting,
   buildViewRenderList,
   buildUnculledViewRenderList,
   sortRenderListByDepth,

@@ -37,7 +37,21 @@ function evaluateNode(node, values, env) {
     case "constant":
       return [...node.value];
     case "attribute":
+      if (node.name === "color" && env.color) return [...env.color];
       return node.name === "uv" ? [...env.uv] : [0, 0, 0, 0];
+    case "arrayElement": {
+      const index = Math.max(
+        0,
+        Math.min(node.elements.length - 1, Math.trunc(values[node.index][0])),
+      );
+      return values[node.elements[index]];
+    }
+    case "ternary": {
+      if (node.op !== "choose")
+        throw new Error(`unsupported ternary ${node.op}`);
+      const [condition, yes, no] = node.inputs;
+      return values[values[condition][0] !== 0 ? yes : no];
+    }
     case "uniform": {
       const value = env.uniforms[node.name];
       if (Array.isArray(value)) return [...value];
@@ -65,10 +79,16 @@ function evaluateNode(node, values, env) {
     case "unary": {
       const source = values[node.source];
       switch (node.op) {
+        case "cos":
+          return source.map(Math.cos);
+        case "sin":
+          return source.map(Math.sin);
         case "length":
           return [Math.hypot(...source)];
         case "saturate":
           return source.map((v) => Math.min(1, Math.max(0, v)));
+        case "fract":
+          return source.map((v) => v - Math.floor(v));
         case "abs":
           return source.map((v) => Math.abs(v));
         case "negate":
@@ -81,6 +101,12 @@ function evaluateNode(node, values, env) {
       const left = values[node.left];
       const right = values[node.right];
       switch (node.op) {
+        case ">":
+          return [Number(left[0] > right[0])];
+        case "==":
+          return [Number(left[0] === right[0])];
+        case "!=":
+          return [Number(left[0] !== right[0])];
         case "add":
           return broadcast(left, right, (a, b) => a + b);
         case "subtract":
@@ -95,8 +121,14 @@ function evaluateNode(node, values, env) {
           return broadcast(left, right, (a, b) => a / b);
         case "dot":
           return [left.reduce((sum, v, i) => sum + v * right[i], 0)];
+        case "pow":
+          return broadcast(left, right, Math.pow);
+        case "mod":
+          return broadcast(left, right, (a, b) => a - b * Math.floor(a / b));
         case "step":
           return broadcast(left, right, (edge, x) => (x < edge ? 0 : 1));
+        case "min":
+          return broadcast(left, right, Math.min);
         case "max":
           return broadcast(left, right, Math.max);
         case "cross":

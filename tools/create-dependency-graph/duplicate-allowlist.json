@@ -2,6 +2,160 @@
   "note": "Entries here are legitimately-independent own-definitions that detectDuplicateSymbols would otherwise flag as TRUE_DUPLICATE. Matched by (name, file) — `names` supports a trailing '*' wildcard or exact literal '*' for match-all; `filesGlob` supports a trailing '/**' prefix match or an exact repo-relative file path. A duplicate name is only fully explained away (tag ALLOWLISTED) when ALL of its non-alias-delegation, non-dispatch-variant definers match an entry here.",
   "entries": [
     {
+      "names": ["clamp"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/tsl.ts",
+        "packages/fourjs/src/city-surface-color.ts"
+      ],
+      "reason": "The r187 expression builds a deferred graph with optional interval bounds. The procedural color utility clamps CPU numbers."
+    },
+    {
+      "names": ["OrbitControls"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/controls/OrbitControls.ts",
+        "packages/fourjs/src/map-controls.ts"
+      ],
+      "reason": "The add-on receives a compatible camera and DOM events and follows the r187 orbit control lifecycle."
+    },
+    {
+      "names": ["SimplexNoise"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/math/SimplexNoise.ts",
+        "packages/math/src/gradient-noise.ts"
+      ],
+      "reason": "The r187 add-on accepts a random provider and exposes the original add-on methods."
+    },
+    {
+      "names": ["AnimationAction", "AnimationClip", "AnimationMixer"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/animation.ts",
+        "packages/animation/src/action.ts",
+        "packages/animation/src/clip.ts",
+        "packages/animation/src/mixer.ts"
+      ],
+      "reason": "The r187 facade resolves named transform tracks and routes actions to the native mixer."
+    },
+    {
+      "names": ["OrthographicCamera", "PerspectiveCamera"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/cameras.ts",
+        "packages/scene/src/camera.ts"
+      ],
+      "reason": "The compatibility cameras expose mutable lens parameters and explicitly update their native projection."
+    },
+    {
+      "names": ["Fog", "FogExp2"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/fog.ts",
+        "packages/render/src/fog-values.ts"
+      ],
+      "reason": "The compatibility entry maps editable r187 colors and serialization to native fog values."
+    },
+    {
+      "names": ["BufferAttribute", "BufferGeometry"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/geometry.ts",
+        "packages/geometry/src/buffer-attribute.ts",
+        "packages/geometry/src/buffer-geometry.ts"
+      ],
+      "reason": "The r187 adapter exposes editable attributes and translates their updates into native geometry streams."
+    },
+    {
+      "names": [
+        "DirectionalLight",
+        "HemisphereLight",
+        "LightProbe",
+        "PointLight",
+        "RectAreaLight",
+        "SpotLight"
+      ],
+      "filesGlob": [
+        "packages/fourjs/src/compat/lights.ts",
+        "packages/scene/src/light.ts"
+      ],
+      "reason": "Scene-facing light nodes expose r187 colors, targets and shadow settings over native emitters."
+    },
+    {
+      "names": [
+        "Box3",
+        "Euler",
+        "Frustum",
+        "MathUtils",
+        "Plane",
+        "Quaternion",
+        "Sphere",
+        "Triangle",
+        "Vector2",
+        "Vector3",
+        "Vector4"
+      ],
+      "filesGlob": [
+        "packages/fourjs/src/compat/math.ts",
+        "packages/math/src/box3.ts",
+        "packages/math/src/euler.ts",
+        "packages/math/src/frustum.ts",
+        "packages/math/src/math-utils.ts",
+        "packages/math/src/plane.ts",
+        "packages/math/src/quaternion.ts",
+        "packages/math/src/sphere.ts",
+        "packages/math/src/triangle.ts",
+        "packages/math/src/vector2.ts",
+        "packages/math/src/vector3.ts",
+        "packages/math/src/vector4.ts"
+      ],
+      "reason": "The r187 entry extends or adapts native primitives with the original constructor names, overloads and mutating return values."
+    },
+    {
+      "names": ["Mesh"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/mesh.ts",
+        "packages/render/src/mesh.ts"
+      ],
+      "reason": "A compatible Mesh owns editable geometry and material views and synchronizes them with its native render mesh."
+    },
+    {
+      "names": ["Group", "Scene"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/object3d.ts",
+        "packages/scene/src/group.ts",
+        "packages/scene/src/scene.ts"
+      ],
+      "reason": "Group and Scene have r187 hierarchy and serialization methods over native nodes."
+    },
+    {
+      "names": ["RenderTarget", "RendererOptions"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/renderer.ts",
+        "packages/render/src/render-target.ts",
+        "packages/render/src/renderer.ts"
+      ],
+      "reason": "The r187 canvas adapters translate sizing, output and target ownership into the native renderer API."
+    },
+    {
+      "names": ["Path"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/shapes.ts",
+        "packages/geometry/src/path.ts"
+      ],
+      "reason": "An r187 path records editable curve commands for the native tessellator."
+    },
+    {
+      "names": ["Texture"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/texture.ts",
+        "packages/render/src/texture.ts"
+      ],
+      "reason": "A mutable r187 sampler and image source publish changes to a native texture."
+    },
+    {
+      "names": ["mix"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/tsl.ts",
+        "packages/fourjs/src/skyscraper-palette.ts"
+      ],
+      "reason": "The TSL function builds a deferred shader expression. The palette function interpolates numeric CPU colors."
+    },
+    {
       "names": ["is*"],
       "filesGlob": [
         "core/src/is.ts",

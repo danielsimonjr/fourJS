@@ -57,7 +57,7 @@ function referenceFragment(m, rgba) {
   return [...read(rgb.aNode).map((c) => c * factor), ...read(alpha)];
 }
 
-function fragment(m, sample) {
+function fragment(m, sample, color) {
   const uniforms = Object.fromEntries(
     m.reflection.uniforms.map(({ name }) => [name, [...m.getUniform(name)]]),
   );
@@ -65,6 +65,7 @@ function fragment(m, sample) {
     uniforms,
     uv: [0.25, 0.5],
     sample,
+    color,
   });
   // Both native node fragment stages multiply the graph's alpha by opacity.
   rgba[3] *= m.opacity;
@@ -243,9 +244,10 @@ it("rejects straight-alpha multiply/subtractive and unsupported premultiplied co
       parseThreeMaterial({
         ...input,
         premultipliedAlpha: true,
-        vertexColors: true,
+        alphaToCoverage: true,
+        alphaTest: 0.4,
       }),
-    ).toThrow(/surface/);
+    ).toThrow(/smooth coverage/);
     expect(() =>
       parseThreeMaterial({
         ...input,
@@ -268,3 +270,33 @@ it("rejects straight-alpha multiply/subtractive and unsupported premultiplied co
       }),
     ).toThrow(/premultipliedAlpha/);
 });
+
+it.each(presets)(
+  "multiplies vertex alpha before premultiplying preset %i",
+  (blending) => {
+    const source = new T.MeshBasicMaterial({
+      blending,
+      transparent: true,
+      premultipliedAlpha: true,
+      vertexColors: true,
+      opacity: 0.5,
+    });
+    const ref = library.fromMaterial(source);
+    const { material } = parseThreeMaterial(source.toJSON());
+    try {
+      for (const alpha of [0, 0.25, 1]) {
+        const rgb = [0.25, 0.5, 0.75];
+        check(
+          material,
+          ref,
+          fragment(material, undefined, [...rgb, alpha]),
+          referenceFragment(ref, [...rgb, alpha * source.opacity]),
+        );
+      }
+    } finally {
+      material.dispose();
+      ref.dispose();
+      source.dispose();
+    }
+  },
+);

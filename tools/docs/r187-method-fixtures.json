@@ -1,0 +1,227 @@
+{
+  "dynamic": {
+    "packages/fourjs/tests/r187-tsl-compat.test.mjs": {
+      "three/webgpu:Node#": "abs absAssign acos acosAssign acosh acoshAssign add addAssign all allAssign and andAssign any anyAssign asin asinAssign asinh asinhAssign assign atan atanAssign atanh atanhAssign bitAnd bitAndAssign bitNot bitNotAssign bitOr bitOrAssign bitXor bitXorAssign cbrt cbrtAssign ceil ceilAssign clamp clampAssign convert convertAssign cos cosAssign cosh coshAssign cross crossAssign dFdx dFdxAssign dFdy dFdyAssign decrement decrementAssign decrementBefore decrementBeforeAssign degrees degreesAssign determinant difference differenceAssign distance distanceAssign div divAssign dot dotAssign equal equalAssign exp exp2 exp2Assign expAssign faceForward faceForwardAssign floor floorAssign fract fractAssign fwidth fwidthAssign greaterThan greaterThanAssign greaterThanEqual greaterThanEqualAssign increment incrementAssign incrementBefore incrementBeforeAssign inverse inverseAssign inverseSqrt inverseSqrtAssign length lengthAssign lengthSq lengthSqAssign lessThan lessThanAssign lessThanEqual lessThanEqualAssign log log2 log2Assign logAssign max maxAssign min minAssign mix mixAssign mod modAssign mulAssign negate negateAssign normalize normalizeAssign not notAssign notEqual notEqualAssign oneMinus oneMinusAssign or orAssign pow pow2 pow2Assign pow3 pow3Assign pow4 pow4Assign powAssign radians radiansAssign reciprocal reciprocalAssign reflect reflectAssign refract refractAssign remap remapAssign remapClamp remapClampAssign round roundAssign saturate saturateAssign select selectAssign shiftLeft shiftLeftAssign shiftRight shiftRightAssign sign signAssign sin sinAssign sinh sinhAssign smoothstep smoothstepAssign sqrt sqrtAssign step stepAssign sub subAssign tan tanAssign tanh tanhAssign toBVec2 toBVec2Assign toBVec3 toBVec3Assign toBVec4 toBVec4Assign toBool toBoolAssign toColor toColorAssign toConst toFloat toFloatAssign toIVec2 toIVec2Assign toIVec3 toIVec3Assign toIVec4 toIVec4Assign toInt toIntAssign toMat2 toMat2Assign toMat3 toMat3Assign toMat4 toMat4Assign toUVec2 toUVec2Assign toUVec3 toUVec3Assign toUVec4 toUVec4Assign toUint toUintAssign toVar toVec2 toVec2Assign toVec3 toVec3Assign toVec4 toVec4Assign transformDirection transformDirectionAssign transformNormalByInverseViewMatrix transformNormalByInverseViewMatrixAssign transformNormalByViewMatrix transformNormalByViewMatrixAssign transpose transposeAssign trunc truncAssign xor xorAssign"
+    },
+    "packages/fourjs/tests/r187-tsl-effects.test.mjs": {
+      "three/webgpu:Node#": "colorSpaceToWorking colorSpaceToWorkingAssign debug debugAssign elementAssign rand randAssign renderOutput renderOutputAssign toConstAssign toVarAssign toVaryingAssign toVertexStage toVertexStageAssign toneMapping toneMappingAssign transformNormal transformNormalAssign workingToColorSpace workingToColorSpaceAssign"
+    },
+    "packages/fourjs/tests/r187-tsl-scopes.test.mjs": {
+      "three/webgpu:Node#": "bypassAssign cache cacheAssign contextAssign isolateAssign overrideNode overrideNodeAssign overrideNodes overrideNodesAssign toStackAssign"
+    },
+    "packages/materials/tests/r187-lighting-contexts.test.mjs": {
+      "three/webgpu:AssignNode#": "generateNodeType",
+      "three/webgpu:ContextNode#": "getMemberType getScope",
+      "three/webgpu:Node#": "builtinAOContext builtinAOContextAssign builtinGIContext builtinGIContextAssign builtinShadowContext builtinShadowContextAssign getMemberType"
+    },
+    "packages/render/tests/shader-update.test.mjs": {
+      "three/webgpu:EventNode#": "update updateAfter updateBefore",
+      "three/webgpu:Node#": "getUpdateAfterType getUpdateBeforeType onFrameUpdate onReference",
+      "three/webgpu:NodeFrame#": "updateAfterNode updateBeforeNode updateNode"
+    }
+  },
+  "indirect": {
+    "packages/fourjs/tests/r187-environment-node-frames.test.mjs": {
+      "three/webgpu:PMREMNode#": "setup updateFromTexture"
+    },
+    "packages/fourjs/tests/r187-geometry-shader-nodes.test.mjs": {
+      "three/webgpu:BufferAttributeNode#": "generate generateNodeType getHash getInputType getObjectAttribute setInstanced setup",
+      "three/webgpu:ClippingNode#": "isCacheable setup setupAlphaToCoverage setupDefault setupHardwareClipping",
+      "three/webgpu:RangeNode#": "generateNodeType getConstNode getVectorLength isCacheable setup",
+      "three/webgpu:Texture3DNode#": "generateOffset generateUV getDefaultUV getInputType normal",
+      "three/webgpu:VaryingNode#": "setInterpolation"
+    },
+    "packages/fourjs/tests/r187-mrt-outputs.test.mjs": {
+      "three/webgpu:MRTNode#": "get has merge setup",
+      "three/webgpu:OutputStructNode#": "generate generateNodeType isCacheable"
+    },
+    "packages/fourjs/tests/r187-node-bindings.test.mjs": {
+      "three/webgpu:ArrayElementNode#": "generate isCacheable",
+      "three/webgpu:BufferNode#": "getInputType",
+      "three/webgpu:InputNode#": "getInputType",
+      "three/webgpu:MaterialReferenceNode#": "updateReference",
+      "three/webgpu:Node#": "deserialize getSerializeChildren getUpdateType onUpdate serialize",
+      "three/webgpu:NodeBuilder#": "getTypeFromArray getTypeFromAttribute getUniformFromNode",
+      "three/webgpu:ReferenceAttributeNode#": "generateNodeType getAttribute getValueFromReference setup",
+      "three/webgpu:ReferenceBaseNode#": "element generateNodeType getValueFromReference isCacheable setGroup setNodeType setup update updateReference updateValue",
+      "three/webgpu:ReferenceElementNode#": "generate generateNodeType",
+      "three/webgpu:ReferenceNode#": "element generateNodeType getValueFromReference isCacheable setGroup setName setNodeType setup update updateReference updateValue",
+      "three/webgpu:RendererReferenceNode#": "updateReference",
+      "three/webgpu:UniformArrayNode#": "generateNodeType getElementType getPaddedType onUpdate setup update updateBuffer",
+      "three/webgpu:UniformGroupNode#": "deserialize isCacheable serialize update",
+      "three/webgpu:UniformNode#": "generate getGroup getInputType getSharedNode getUniformHash onUpdate setGroup setName",
+      "three/webgpu:UserDataNode#": "updateReference"
+    },
+    "packages/fourjs/tests/r187-node-compute.test.mjs": {
+      "three/webgpu:ArrayElementNode#": "getScope",
+      "three/webgpu:AtomicFunctionNode#": "generate generateNodeType getInputType isCacheable",
+      "three/webgpu:BarrierNode#": "isCacheable setup",
+      "three/webgpu:BufferNode#": "getElementType",
+      "three/webgpu:ComputeBuiltinNode#": "generate generateNodeType getHash isCacheable",
+      "three/webgpu:ComputeNode#": "generate isCacheable setup",
+      "three/webgpu:Node#": "compute computeKernel",
+      "three/webgpu:StorageArrayElementNode#": "generate setup",
+      "three/webgpu:StorageBufferNode#": "generate generateNodeType getHash getInputType",
+      "three/webgpu:StorageTexture3DNode#": "generateUV getDefaultUV setUpdateMatrix",
+      "three/webgpu:StorageTextureNode#": "clone generate generateSnippet generateStore getInputType getTransformedUV setAccess setMipLevel setup store toReadOnly toReadWrite toWriteOnly",
+      "three/webgpu:SubgroupFunctionNode#": "generate generateNodeType getInputType setup",
+      "three/webgpu:TextureNode#": "load setSampler",
+      "three/webgpu:WorkgroupInfoNode#": "element generate getElementType getInputType isCacheable setAtomic setName toAtomic"
+    },
+    "packages/fourjs/tests/r187-node-flow.test.mjs": {
+      "three/webgpu:ArrayElementNode#": "getMemberType",
+      "three/webgpu:ArrayNode#": "generate generateNodeType getArrayCount getElementType getMemberType",
+      "three/webgpu:IndexNode#": "generate isCacheable",
+      "three/webgpu:MemberNode#": "generate generateNodeType hasMember isCacheable",
+      "three/webgpu:Node#": "get toArray",
+      "three/webgpu:NodeBuilder#": "generateArray generateStruct getStructTypeFromNode",
+      "three/webgpu:StackNode#": "Case Default Else ElseIf Switch",
+      "three/webgpu:StructNode#": "generate generateNodeType getMemberType isCacheable",
+      "three/webgpu:StructTypeNode#": "generateNodeType getMemberType setup",
+      "three/webgpu:VarNode#": "getElementType getMemberType"
+    },
+    "packages/fourjs/tests/r187-node-packed.test.mjs": {
+      "three/webgpu:BitcastNode#": "generate generateNodeType",
+      "three/webgpu:BitcountNode#": "setup",
+      "three/webgpu:PackFloatNode#": "generate generateNodeType",
+      "three/webgpu:Packed4x8IntegerNode#": "deserialize generate generateNodeType getInputType serialize setup",
+      "three/webgpu:UnpackFloatNode#": "generate generateNodeType"
+    },
+    "packages/fourjs/tests/r187-node-pipeline.test.mjs": {
+      "three/webgpu:AONode#": "setup",
+      "three/webgpu:AmbientLightNode#": "setup",
+      "three/webgpu:AnalyticLightNode#": "getHash getLightVector setup setupDirect setupDirectRectArea setupShadow setupShadowNode update",
+      "three/webgpu:ArrayElementNode#": "generateNodeType",
+      "three/webgpu:AttributeNode#": "generate generateNodeType getAttributeName getContextAttribute getHash getShared isCacheable",
+      "three/webgpu:BasicEnvironmentNode#": "setup",
+      "three/webgpu:BasicLightMapNode#": "setup",
+      "three/webgpu:BumpMapNode#": "setup",
+      "three/webgpu:BypassNode#": "generate generateNodeType isCacheable",
+      "three/webgpu:CodeNode#": "generate getIncludes isCacheable",
+      "three/webgpu:ConstNode#": "generateConst",
+      "three/webgpu:ContextNode#": "getFlowContextData",
+      "three/webgpu:CubeMapNode#": "setup updateBefore",
+      "three/webgpu:CubeTextureNode#": "generateUV getDefaultUV getInputType setUpdateMatrix setupUV",
+      "three/webgpu:DirectionalLightNode#": "setupDirect",
+      "three/webgpu:ExpressionNode#": "generate isCacheable",
+      "three/webgpu:FrontFacingNode#": "generate isCacheable",
+      "three/webgpu:FunctionCallNode#": "generate generateNodeType",
+      "three/webgpu:FunctionNode#": "generate generateNodeType getInputs getNodeFunction",
+      "three/webgpu:HemisphereLightNode#": "setup update",
+      "three/webgpu:IESSpotLightNode#": "getSpotAttenuation update",
+      "three/webgpu:IrradianceNode#": "setup",
+      "three/webgpu:IsolateNode#": "build generateNodeType",
+      "three/webgpu:LightProbeNode#": "setup",
+      "three/webgpu:LightingContextNode#": "getContext setup",
+      "three/webgpu:LightsNode#": "getBuiltinLights getHash getLightNodes getLights isCacheable setLights setup setupDirectLight setupDirectRectAreaLight setupLights setupLightsNode",
+      "three/webgpu:LoopNode#": "generate getProperties getVarName isCacheable setup",
+      "three/webgpu:MaterialNode#": "getCache getColor getFloat getTexture isCacheable setup",
+      "three/webgpu:Node#": "bypass call dispose getElementType isolate onObjectUpdate onRenderUpdate toInspector toVarying",
+      "three/webgpu:NodeBuilder#": "addFlow addInclude addSubBuild buildFunctionNode buildUpdateNodes createBlock createCubeRenderTarget createRenderTarget flowChildNode flowNode flowNodeFromShaderStage flowShaderNode getActiveStack getAttribute getAttributesArray getBindGroupArray getBindings getCache getCacheFromNode getCodeFromNode getCodes getComponentTypeFromTexture getElementType getFlowData getHash getNodeUniform getOutputType getSignature getVaryingFromNode hasGeometryAttribute hasWriteUsage isDeterministic isFlatShading isOpaque needsToWorkingColorSpace prebuild removeSubBuild setCache sortBindingGroups",
+      "three/webgpu:NormalMapNode#": "setup",
+      "three/webgpu:Object3DNode#": "generate generateNodeType isCacheable",
+      "three/webgpu:ParameterNode#": "generate getHash",
+      "three/webgpu:PhongLightingModel#": "direct indirect",
+      "three/webgpu:PhysicalLightingModel#": "ambientOcclusion computeMultiscattering direct directRectArea finish indirect indirectDiffuse indirectSpecular start",
+      "three/webgpu:PointLightNode#": "setupDirect setupShadowNode update",
+      "three/webgpu:PointShadowNode#": "getShadowFilterFn setupRenderTarget setupShadowCoord setupShadowFilter",
+      "three/webgpu:ProjectorLightNode#": "getSpotAttenuation update",
+      "three/webgpu:RectAreaLightNode#": "setupDirectRectArea",
+      "three/webgpu:ScreenNode#": "generate generateNodeType isCacheable setup",
+      "three/webgpu:ShadowBaseNode#": "disposeShadowMaterial isCacheable setupShadowPosition",
+      "three/webgpu:ShadowNode#": "dispose setup setupRenderTarget setupShadow setupShadowCoord setupShadowFilter",
+      "three/webgpu:SplitNode#": "getScope",
+      "three/webgpu:SpotLightNode#": "getSpotAttenuation setupDirect update",
+      "three/webgpu:StackNode#": "If addToStackBefore",
+      "three/webgpu:SubBuildNode#": "build generateNodeType",
+      "three/webgpu:TextureNode#": "clone compare generate generateNodeType generateSnippet generateUV getBase getDefaultUV getInputType getTransformedUV getUniformHash level sample setUpdateMatrix setup setupUV size updateReference",
+      "three/webgpu:TextureSizeNode#": "generate isCacheable",
+      "three/webgpu:VarNode#": "build generate generateNodeType getArrayCount isCacheable",
+      "three/webgpu:VaryingNode#": "analyze generate generateNodeType getHash isCacheable setup setupVarying",
+      "three/webgpu:ViewportTextureNode#": "clone getTextureForReference updateReference"
+    },
+    "packages/fourjs/tests/r187-node-serialization.test.mjs": {
+      "three/webgpu:AttributeNode#": "deserialize serialize setAttributeName",
+      "three/webgpu:ConstNode#": "deserialize serialize",
+      "three/webgpu:ConvertNode#": "deserialize serialize",
+      "three/webgpu:InputNode#": "serialize",
+      "three/webgpu:MathNode#": "deserialize serialize",
+      "three/webgpu:Node#": "customCacheKey getCacheKey toJSON",
+      "three/webgpu:OperatorNode#": "deserialize serialize",
+      "three/webgpu:RotateNode#": "customCacheKey deserialize generateNodeType getOrder serialize setOrder setup",
+      "three/webgpu:SplitNode#": "deserialize serialize",
+      "three/webgpu:TextureNode#": "bias blur customCacheKey depth deserialize gather getSampler grad isSampleCompare offset serialize",
+      "three/webgpu:VertexColorNode#": "deserialize generate getAttributeName serialize"
+    },
+    "packages/fourjs/tests/r187-shadow-node-frames.test.mjs": {
+      "three/webgpu:AnalyticLightNode#": "disposeShadow",
+      "three/webgpu:PointShadowNode#": "renderShadow",
+      "three/webgpu:ShadowBaseNode#": "getShadowMaterial getShadowRenderObjectFunction",
+      "three/webgpu:ShadowNode#": "renderShadow updateBefore updateShadow vsmPass"
+    },
+    "packages/fourjs/tests/r187-tsl-compat.test.mjs": {
+      "three/webgpu:AssignNode#": "generate isCacheable needsSplitAssign setup",
+      "three/webgpu:ConditionalNode#": "generate generateNodeType isCacheable setup",
+      "three/webgpu:ConstNode#": "generate",
+      "three/webgpu:ContextNode#": "analyze generateNodeType isCacheable setup",
+      "three/webgpu:ConvertNode#": "generate generateNodeType",
+      "three/webgpu:InputNode#": "isCacheable",
+      "three/webgpu:JoinNode#": "generate generateNodeType",
+      "three/webgpu:MathNode#": "generate generateNodeType getInputType setup",
+      "three/webgpu:Node#": "analyze build context generate generateNodeType getArrayCount getChildren getHash getNodeType getScope getShared isCacheable isGlobal setup toAssignable traverse updateReference",
+      "three/webgpu:NodeBuilder#": "addChain addContext addFlowCode addFlowTab addLineFlowCode addNode addSequentialNode addStack changeComponentType declareBeforeBlock flowBuildStage format generateConst generateVarStatement getBuildStage getClosestSubBuild getComponentType getContext getDataFromNode getDeclarationName getFunctionOperator getIntegerType getMethod getNodeFromHash getNodeProperties getPromotedComponentType getPropertyName getSubBuildOutput getSubBuildProperty getType getTypeFromLength getTypeLength getVar getVarFromNode getVars getVectorFromMatrix getVectorType increaseUsage isAvailable isContextAssign isInteger isMatrix isReference isScalar isVector registerDeclaration removeActiveStack removeChain removeFlowTab removeStack setActiveStack setBuildStage setContext setHashNode",
+      "three/webgpu:NodeCache#": "getData setData",
+      "three/webgpu:OperatorNode#": "generate generateNodeType getOperatorMethod",
+      "three/webgpu:PropertyNode#": "generate getHash getNodeType isCacheable",
+      "three/webgpu:SplitNode#": "generate generateNodeType getComponentType getVectorLength isCacheable",
+      "three/webgpu:StackNode#": "addToStack build generateNodeType isCacheable setup"
+    },
+    "packages/fourjs/tests/r187-tsl-effects.test.mjs": {
+      "three/webgpu:ColorSpaceNode#": "resolveColorSpace setup",
+      "three/webgpu:DebugNode#": "analyze generate generateNodeType setup",
+      "three/webgpu:NodeBuilder#": "generateLetStatement",
+      "three/webgpu:RenderOutputNode#": "getToneMapping setToneMapping setup",
+      "three/webgpu:ToneMappingNode#": "customCacheKey getToneMapping setToneMapping setup"
+    },
+    "packages/fourjs/tests/r187-tsl-scopes.test.mjs": {
+      "three/webgpu:IsolateNode#": "getParent isCacheable setParent"
+    },
+    "packages/fourjs/tests/r187-view-nodes.test.mjs": {
+      "three/webgpu:MaxMipLevelNode#": "update",
+      "three/webgpu:PassNode#": "getResolution setResolution setViewport",
+      "three/webgpu:PointUVNode#": "generate isCacheable",
+      "three/webgpu:ReflectorNode#": "clone dispose getDepthNode setup",
+      "three/webgpu:SampleNode#": "isCacheable sample setup",
+      "three/webgpu:ScreenNode#": "update",
+      "three/webgpu:ToonOutlinePassNode#": "dispose updateBefore",
+      "three/webgpu:VelocityNode#": "setProjectionMatrix setup update updateAfter",
+      "three/webgpu:ViewportDepthNode#": "generate isCacheable setup",
+      "three/webgpu:ViewportTextureNode#": "updateBefore"
+    },
+    "tests/browser/fixtures/compute-atomics-page.mjs": {
+      "three/webgpu:WGSLNodeBuilder#": "getScopedArray"
+    },
+    "tests/browser/fixtures/r187-backend-page.mjs": {
+      "three/webgpu:Backend#": "delete getBufferAttribute getOcclusionData getTimestampUID has set updateTimeStampUID",
+      "three/webgpu:GLSLNodeBuilder#": "buildCode getPropertyName getStructs getTransforms getUniformFromNode getUniforms isAvailable",
+      "three/webgpu:Lighting#": "beginRender finishRender getNode",
+      "three/webgpu:WGSLNodeBuilder#": "buildCode getDeclarationName getFunctionOperator getPropertyName getScopedArrays getStructs getUniformFromNode getUniforms getVar getVars isAvailable",
+      "three/webgpu:WebGLBackend#": "createBindings createNodeBuilder createProgram createRenderPipeline createUniformBuffer deleteVertexState destroyPipeline destroyProgram destroyUniformBuffer dispose draw getRenderCacheKey init initRenderTarget needsRenderUpdate updateBinding updateBindings",
+      "three/webgpu:WebGPUBackend#": "addBundle beginBundle createBindings createNodeBuilder createProgram createRenderPipeline createUniformBuffer deleteBindGroupData destroyCanvasTarget destroyProgram destroyUniformBuffer dispose draw finishBundle getRenderCacheKey init needsRenderUpdate updateBinding updateSize"
+    },
+    "tests/browser/fixtures/r187-classic-effect-page.mjs": {
+      "three:WebGLRenderer@": "renderBufferDirect"
+    },
+    "tests/browser/fixtures/r187-cube-clear-page.mjs": {
+      "three/webgpu:WGSLNodeBuilder#": "generateTextureDimension generateTextureLod generateWrapFunction"
+    },
+    "tests/browser/fixtures/r187-sort-query-page.mjs": {
+      "three/webgpu:WebGLBackend#": "resetState resolveOccludedAsync",
+      "three/webgpu:WebGPUBackend#": "resolveOccludedAsync"
+    },
+    "tests/browser/fixtures/storage-image-page.mjs": {
+      "three/webgpu:WGSLNodeBuilder#": "generateStorageTextureLoad generateTextureStore getNodeAccess getStorageAccess isFlipY",
+      "three/webgpu:WebGPUBackend#": "beginCompute compute createComputePipeline finishCompute updateBindings"
+    }
+  }
+}

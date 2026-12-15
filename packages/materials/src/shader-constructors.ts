@@ -363,18 +363,26 @@ export function shaderMat4(
   );
 }
 
-/** Pick the same-width target from a TSL `convert(node, "type|altType")` string. */
-function resolveConvertTarget(
+/** Pick the last same-width target, or the first fallback, from a TSL `convert(node, "type|altType")` string. */
+export function resolveConvertTarget(
   from: ShaderValueType,
   types: string,
 ): ShaderValueType {
-  const widths = SHADER_VALUE_COMPONENTS[from];
-  for (const name of types.split("|")) {
-    if (!Object.hasOwn(SHADER_VALUE_COMPONENTS, name)) continue;
+  let selected: ShaderValueType | undefined;
+  for (const item of types.split("|")) {
+    const name = item === "color" ? "vec3" : item;
+    if (!Object.hasOwn(SHADER_VALUE_COMPONENTS, name))
+      throw new RangeError(`Unknown shader conversion type ${item}.`);
     const candidate = name as ShaderValueType;
-    if (SHADER_VALUE_COMPONENTS[candidate] === widths) return candidate;
+    if (
+      !selected ||
+      SHADER_VALUE_COMPONENTS[candidate] === SHADER_VALUE_COMPONENTS[from]
+    )
+      selected = candidate;
   }
-  return types.split("|")[0] as ShaderValueType;
+  if (!selected)
+    throw new RangeError("A shader conversion target is required.");
+  return selected;
 }
 
 /** TSL `convert(node, types)` with width preservation and packed integer lanes. */

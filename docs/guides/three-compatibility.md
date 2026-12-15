@@ -1,0 +1,75 @@
+# Moving a Three.js r187 application to fourJS
+
+The opt-in adapters run supported scene code on fourJS. Start with one scene and its dependencies. The [JavaScript fixture](../../packages/fourjs/tests/fixtures/migrating-scene.mjs) and [TypeScript fixture](../../tests/fixtures/compat-client.mts) show the same application source running or compiling under either resolver.
+
+## Route imports
+
+In a project using a build of the umbrella package with these entry points, configure Vite as follows.
+
+```js
+import { defineConfig } from "vite";
+import { threeViteAliases } from "@danielsimonjr/fourjs/compat/aliases";
+
+export default defineConfig({
+  resolve: { alias: threeViteAliases() },
+});
+```
+
+Inside the monorepo use `fourJS/compat/aliases` and call `threeViteAliases("fourJS")` after a workspace build. The helper uses exact matches. Unsupported imports keep their normal resolution. Remove unneeded dependencies on Three.js to catch accidental fallbacks. Avoid passing instances between the two engines.
+
+Other resolvers can use `threeAliases()`. It returns package specifiers, which must be resolved to URLs before use in a browser import map. For TypeScript, point each exact `paths` key at the corresponding declaration in the package export map. The [consumer test](../../packages/fourjs/tests/compat-types.test.mjs) builds that mapping and checks for unintended Three.js declarations.
+
+| Application import                       | Umbrella package subpath                    |
+| ---------------------------------------- | ------------------------------------------- |
+| `three`                                  | `./compat/three`                            |
+| `three/webgpu`                           | `./compat/webgpu`                           |
+| `three/tsl`                              | `./compat/tsl`                              |
+| `three/addons/controls/OrbitControls.js` | `./compat/addons/controls/OrbitControls.js` |
+| `three/addons/loaders/PLYLoader.js`      | `./compat/addons/loaders/PLYLoader.js`      |
+| `three/addons/loaders/STLLoader.js`      | `./compat/addons/loaders/STLLoader.js`      |
+| `three/addons/loaders/XYZLoader.js`      | `./compat/addons/loaders/XYZLoader.js`      |
+| `three/addons/math/ImprovedNoise.js`     | `./compat/addons/math/ImprovedNoise.js`     |
+| `three/addons/math/SimplexNoise.js`      | `./compat/addons/math/SimplexNoise.js`      |
+
+## Draw a scene
+
+```js
+import {
+  BoxGeometry,
+  Mesh,
+  MeshBasicMaterial,
+  PerspectiveCamera,
+  Scene,
+  WebGLRenderer,
+} from "three";
+
+const renderer = new WebGLRenderer();
+renderer.setSize(640, 480);
+document.body.append(renderer.domElement);
+const scene = new Scene();
+const camera = new PerspectiveCamera(60, 640 / 480, 0.1, 30);
+camera.position.z = 3;
+const geometry = new BoxGeometry();
+const material = new MeshBasicMaterial({ color: 0x4080c0 });
+const cube = new Mesh(geometry, material);
+scene.add(cube);
+renderer.setAnimationLoop((time) => {
+  cube.rotation.y = time / 1000;
+  renderer.render(scene, camera);
+});
+```
+
+On teardown call `renderer.setAnimationLoop(null)`, dispose the geometry and material after their last use, then dispose the renderer. Cloned meshes can share resources. Dispose controls to release their DOM listeners.
+
+For WebGPU import `WebGPURenderer` from `three/webgpu` and await `renderer.init()` before the first synchronous render, or use `renderAsync`. WebGL requires a WebGL 2 context. Canvas output uses sRGB by default. Offscreen render targets stay linear. Canvas tests use Chromium software adapters. Hardware presentation and XR session behavior still require [device evidence](../R187-PARITY-STATUS.md#physical-device-evidence).
+
+## Check the application contract
+
+- **Scenes** support live transforms, parenting, groups, perspective and orthographic cameras, lights, shadow settings, solid backgrounds, fog, mesh picking and orbit controls. Recompute projection matrices after editing lens settings.
+- **Geometry** supports editable buffer attributes and common solids, paths, shapes and extrusions. Mark modified streams with `needsUpdate`. Validate custom attribute layouts and geometry extensions explicitly.
+- **Materials** include unlit, standard and physical views. The WebGPU entry also accepts typed color and opacity expressions on `MeshBasicNodeMaterial`. A constant or class name alone does not establish support for every renderer state.
+- **Scene JSON** preserves UUID references to shared geometry, materials, shapes, embedded unsigned-byte textures and transform clips in the supported subset. The adapter expects one material per mesh and a base map on the primary UV channel. External image URLs, cube and floating-point image records, additional maps, skeletal rigs and instancing require separate handling.
+- **Animation** supports packed position, scale, quaternion and scalar transform tracks. Actions bind to the root, a name or a UUID. Check custom track types, interpolation and property bindings separately.
+- **Shaders** support deferred numeric expressions and selected typed operations. [RFC 0012](../rfcs/0012-shader-source-compatibility.md) excludes arbitrary GLSL and WGSL input. No runtime compilation of supplied shader strings or source patches is provided.
+
+Use [the method review](../R187-METHOD-REVIEW.md) to find native comparisons. Those comparisons include internal renderer behavior, constructor slots and empty base methods. Some have no public adapter. The aliases do not provide a universal substitute for every r187 package, add-on or private module.

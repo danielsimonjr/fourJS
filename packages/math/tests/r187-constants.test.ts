@@ -1,5 +1,5 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import * as THREE_CONSTANTS from "three/src/constants.js";
@@ -13,14 +13,14 @@ type ConstantValue = string | number | Record<string, string | number>;
  * The r187 side is read from the installed package at test time. Mapped fourJS
  * cells resolve to the cited identifier's declared union or `export const`
  * value, decode blend factors and equations to GL enums, and reject a
- * `no equivalent` row when a same-named `export const` exists at the r187 value.
+ * `no equivalent` row when a same-named native `export const` has the r187 value.
  */
 
 const here = dirname(fileURLToPath(import.meta.url));
 let repoRoot = here;
 while (!(
-  exists(join(repoRoot, "docs/R187-CONSTANTS.md")) &&
-  exists(join(repoRoot, "node_modules/three/src/constants.js"))
+  existsSync(join(repoRoot, "docs/R187-CONSTANTS.md")) &&
+  existsSync(join(repoRoot, "node_modules/three/src/constants.js"))
 )) {
   const parent = dirname(repoRoot);
   expect(
@@ -69,15 +69,6 @@ function docRows(): Map<string, DocRow> {
     });
   }
   return rows;
-}
-
-function exists(path: string): boolean {
-  try {
-    readFileSync(path);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 function readPkgSource(reference: string): { path: string; source: string } {
@@ -228,7 +219,7 @@ function resolveTsSibling(fromFile: string, specifier: string): string | null {
   const bare = specifier.replace(/\.js$/u, "");
   for (const candidate of [`${bare}.ts`, `${bare}.mts`, `${bare}.js`]) {
     const path = join(dirname(fromFile), candidate);
-    if (exists(path) && !statSync(path).isDirectory()) return path;
+    if (existsSync(path) && !statSync(path).isDirectory()) return path;
   }
   return null;
 }
@@ -262,20 +253,27 @@ function followValueReexports(
   visiting.delete(file);
 }
 
-function packageExportConsts(): Map<string, number | string> {
-  const out = new Map<string, number | string>();
+const compatDir = join(repoRoot, "packages/fourjs/src/compat");
+function packageExportConsts() {
+  const native = new Map<string, number | string>();
+  const revisions = new Map<string, number | string>();
   const packagesDir = join(repoRoot, "packages");
   for (const pkg of readdirSync(packagesDir)) {
     const src = join(packagesDir, pkg, "src");
-    if (!exists(src)) continue;
+    if (!existsSync(src)) continue;
     walkTs(src, (file, source) => {
-      for (const [name, value] of collectLiteralBindings(source)) {
-        out.set(name, value);
+      const bindings = collectLiteralBindings(source);
+      followValueReexports(file, source, bindings, new Set());
+      const revision = bindings.get("REVISION");
+      if (revision !== undefined) revisions.set(file, revision);
+      // The mapping table describes native representations. The opt-in
+      // aliases are checked separately against both public r187 modules.
+      if (!file.startsWith(compatDir + sep)) {
+        for (const [name, value] of bindings) native.set(name, value);
       }
-      followValueReexports(file, source, out, new Set());
     });
   }
-  return out;
+  return { native, revisions };
 }
 
 function walkTs(
@@ -317,6 +315,7 @@ const LEGACY_MIPMAP_ALIASES = new Set([
 ]);
 
 describe("r187 constants.js audit", () => {
+  const { native, revisions } = packageExportConsts();
   it("parses one export const per installed module export", () => {
     const runtimeNames = Object.keys(values);
     expect(sourceExports.length).toBe(runtimeNames.length);
@@ -529,13 +528,15 @@ describe("r187 constants.js audit", () => {
     expect(byTarget.get(minRef)?.size).toBe(4);
   });
 
-  it('does not mark "no equivalent" when a same-named export const exists', () => {
+  it('does not mark "no equivalent" when a same-named native export exists', () => {
     const rows = docRows();
-    const exports = packageExportConsts();
+    expect(native.get("WebGLCoordinateSystem")).toBe(
+      values.WebGLCoordinateSystem,
+    );
     for (const { name } of sourceExports) {
       const row = rows.get(name)!;
       if (row.fourJSName !== "no equivalent") continue;
-      const found = exports.get(name);
+      const found = native.get(name);
       if (found === undefined) continue;
       const r187 = values[name];
       const same =
@@ -652,9 +653,9 @@ describe("r187 constants.js audit", () => {
     expect(absent).toBe(55);
   });
 
-  it("does not export a fourJS REVISION constant", () => {
-    const exports = packageExportConsts();
-    expect(exports.has("REVISION")).toBe(false);
+  it("reserves REVISION for the pinned compatibility constants file", () => {
+    expect(native.has("REVISION")).toBe(false);
+    expect([...revisions]).toEqual([[join(compatDir, "constants.ts"), "187"]]);
   });
 
   it('documents LinearSRGBColorSpace as "linear", not three\'s "srgb-linear"', () => {

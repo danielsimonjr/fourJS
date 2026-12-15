@@ -477,6 +477,8 @@ export interface ShaderGraph {
     /** Optional float coverage node. Uses material opacity for the test and preserves the original output alpha. */
     readonly source?: ShaderNodeId;
     readonly cutoff?: number;
+    /** Include equality in the hard cutoff test, as in r187 NodeMaterial. */
+    readonly discardEqual?: boolean;
     readonly hash?: boolean;
     readonly smooth?: boolean;
     readonly opaque?: boolean;
@@ -1089,10 +1091,11 @@ function analyzeGraph(
   // The alias is `unknown` so `Array.isArray` cannot narrow `nodes` itself to
   // `any[]` (its guard type erases a `readonly` element type).
   if (graph.alphaDiscard) {
-    const { cutoff, hash, smooth, opaque } = graph.alphaDiscard;
+    const { cutoff, hash, smooth, opaque, discardEqual } = graph.alphaDiscard;
     if (
       graph.domain !== "surface" ||
       (cutoff !== undefined && (!Number.isFinite(cutoff) || cutoff < 0)) ||
+      (discardEqual !== undefined && typeof discardEqual !== "boolean") ||
       (hash !== undefined && typeof hash !== "boolean") ||
       (smooth !== undefined && typeof smooth !== "boolean") ||
       (opaque !== undefined && typeof opaque !== "boolean")
