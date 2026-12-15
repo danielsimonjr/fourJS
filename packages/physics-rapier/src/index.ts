@@ -1,3 +1,7 @@
+// Rapier's WASM declarations use Symbol.dispose. Keep the library reference
+// in the published types so a strict ES2022 browser client can resolve it.
+/// <reference lib="esnext.disposable" preserve="true" />
+
 /**
  * `@fourjs/physics-rapier` — the Rapier solver adapters (§37, §102, §108).
  *
