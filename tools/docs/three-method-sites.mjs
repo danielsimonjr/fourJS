@@ -6,7 +6,7 @@ import { dirname, join, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import ts from "typescript";
-import { reviewMethods } from "./three-method-review.mjs";
+import { methodReasonErrors, reviewMethods } from "./three-method-review.mjs";
 import {
   methodFixturesAt,
   revisionTestProgram,
@@ -16,6 +16,7 @@ import {
 const { values } = parseArgs({
   options: {
     ref: { type: "string", default: "HEAD" },
+    "verify-review": { type: "boolean", default: false },
     review: { type: "boolean", default: false },
     json: { type: "boolean", default: false },
   },
@@ -402,12 +403,14 @@ const inventory = {
   ownMethods,
   externalBaseSites,
 };
+const evidence =
+  values.review || values["verify-review"] ? methodFixturesAt(revision) : null;
+const review = evidence && reviewMethods(inventory, candidates, evidence);
+if (values["verify-review"]) {
+  const errors = methodReasonErrors(review, evidence.remaining);
+  assert.ok(!errors.length, errors.join("\n"));
+}
 if (values.review) {
-  const review = reviewMethods(
-    inventory,
-    candidates,
-    methodFixturesAt(revision),
-  );
   if (values.json) console.log(JSON.stringify(review, null, 2));
   else {
     console.log("r187 method call changes since", review.baseline);

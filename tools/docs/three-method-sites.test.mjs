@@ -1,4 +1,8 @@
-import { methodIdentityErrors, reviewMethods } from "./three-method-review.mjs";
+import {
+  methodIdentityErrors,
+  methodReasonErrors,
+  reviewMethods,
+} from "./three-method-review.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -191,4 +195,31 @@ test("indirect calls require the named r187 fixture and never replace a direct s
   );
   inventory.ownMethods[key].sites.push({ file, line: 2 });
   assert.equal(review().state, "direct");
+});
+
+test("require reasons for all remaining methods and retire reasons when calls appear", () => {
+  const key = "three/webgpu:Node#build";
+  const inventory = {
+    classes: { node: { sourceFile: "nodes/core/Node.js", ownMethods: [key] } },
+    ownMethods: { [key]: { sites: [] } },
+  };
+  const remaining = { [key]: "Compiler stage unavailable." };
+  const first = reviewMethods(inventory, [], { remaining });
+  assert.equal(first.rows[0].reason, remaining[key]);
+  assert.deepEqual(methodReasonErrors(first, remaining), []);
+  for (const reasons of [undefined, { [key]: "  " }, { [key]: true }]) {
+    assert.deepEqual(methodReasonErrors(first, reasons), [
+      "Missing r187 method disposition: " + key,
+    ]);
+  }
+  const file = "probe.mjs";
+  const second = reviewMethods(inventory, [file], {
+    remaining,
+    indirect: { [file]: { "three/webgpu:Node#": "build" } },
+  });
+  assert.equal(second.rows[0].reason, undefined);
+  assert.deepEqual(methodReasonErrors(second, remaining), [
+    "Obsolete r187 method disposition: " + key,
+  ]);
+  assert.deepEqual(methodReasonErrors(second), []);
 });

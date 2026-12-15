@@ -95,3 +95,22 @@ export function reviewMethods(inventory, candidates = [], evidence = {}) {
     rows,
   };
 }
+
+/** Require an explanation for each outstanding method and retire stale explanations. */
+export function methodReasonErrors(review, reasons = {}) {
+  const missing = new Set(
+    review.rows
+      .filter((row) => row.state === "remaining")
+      .map((row) => row.key),
+  );
+  const errors = [];
+  for (const key of missing) {
+    if (typeof reasons[key] !== "string" || !reasons[key].trim())
+      errors.push("Missing r187 method disposition: " + key);
+  }
+  for (const key of Object.keys(reasons)) {
+    if (!missing.has(key))
+      errors.push("Obsolete r187 method disposition: " + key);
+  }
+  return errors;
+}
