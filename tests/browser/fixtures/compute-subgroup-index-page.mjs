@@ -1,4 +1,7 @@
-import { WebgpuRenderer } from "@fourjs/render-webgpu";
+import {
+  ShaderComputeBuiltinNode,
+  WebgpuRenderer,
+} from "@fourjs/render-webgpu";
 import { StorageBufferAttribute, WebGPURenderer } from "three/webgpu";
 import * as t from "three/tsl";
 
@@ -41,17 +44,27 @@ window.computeSubgroupIndexProbe = async () => {
       .compute([groups, 1, 1], [groupSize]);
 
     try {
+      const local = new ShaderComputeBuiltinNode(
+        "invocationLocalIndex",
+        "uint",
+      );
+      const ordinal = new ShaderComputeBuiltinNode("subgroupIndex", "uint");
+      const lane = new ShaderComputeBuiltinNode(
+        "invocationSubgroupIndex",
+        "uint",
+      );
+      const width = new ShaderComputeBuiltinNode("subgroupSize", "uint");
       const shader = `enable subgroups;
 @group(0) @binding(0) var<storage,read_write> output:array<u32>;
 @compute @workgroup_size(${groupSize}) fn computeMain(
-  @builtin(global_invocation_id) id:vec3u, @builtin(local_invocation_index) local:u32,
-  @builtin(subgroup_id) ordinal:u32, @builtin(num_subgroups) total:u32,
-  @builtin(subgroup_invocation_id) lane:u32, @builtin(subgroup_size) width:u32) {
+  @builtin(global_invocation_id) id:vec3u, ${local.parameter()},
+  ${ordinal.parameter()}, @builtin(num_subgroups) total:u32,
+  ${lane.parameter()}, ${width.parameter()}) {
   let base=id.x*${columns}u;
-  output[base]=ordinal;
-  output[base+1u]=lane;
-  output[base+2u]=width;
-  output[base+3u]=subgroupBroadcastFirst(local);
+  output[base]=${ordinal.value()};
+  output[base+1u]=${lane.value()};
+  output[base+2u]=${width.value()};
+  output[base+3u]=subgroupBroadcastFirst(${local.value()});
   output[base+4u]=total;
 }`;
       const pass = { shader, workgroups: [groups, 1, 1], bindings: [buffer] };
