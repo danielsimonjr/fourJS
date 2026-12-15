@@ -29,6 +29,8 @@ The [Phase 2 index](https://github.com/danielsimonjr/fourJS/issues/1415) links 3
 - [x] Review [513 names outside TSL](https://github.com/danielsimonjr/fourJS/issues/1548) and [class methods by family](https://github.com/danielsimonjr/fourJS/issues/1549). A recognized call can be setup or cleanup. Credit a comparison only after reviewing the assertion.
 - [x] Work through the [eight partial core directories](docs/R187-PARITY-STATUS.md#core-source-directories) (#1550–1557) and [21 partial add-on directories](docs/R187-PARITY-STATUS.md#add-on-families) (#1558–1578). Record tested parameters, backend differences and unsupported cases in the corresponding ledger.
 
+- [x] Check [bundle replay](tests/browser/webgpu/webgpu-unlit.spec.ts), [nearest depth comparisons](packages/materials/tests/shader-depth-compare-r187.test.mjs) and [raster state](packages/render-webgl/tests/r187-raster-state.test.mjs).
+
 Run `node tools/check-parity-score.mjs --verify` after a frozen install. The score covers 1,332 distinct public names across the three entry points. TSL has 815 credited names out of 819. The four raw-source helpers remain outside the supported subset described in the accepted [RFC 0012](docs/rfcs/0012-shader-source-compatibility.md).
 
 ## Implementation follow-ups

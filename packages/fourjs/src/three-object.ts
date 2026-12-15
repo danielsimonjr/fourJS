@@ -39,6 +39,7 @@ import { bindThreeEnvironment } from "./three-environment.js";
 import { readThreeColor } from "./three-color.js";
 import {
   Bone,
+  BundleGroup,
   Group,
   LOD,
   MorphWeights,
@@ -396,6 +397,14 @@ export function parseThreeObject(
               );
           }
           break;
+        case "BundleGroup": {
+          const group = new BundleGroup();
+          if (d.static !== undefined && typeof d.static !== "boolean")
+            throw new RangeError("Invalid Three BundleGroup static flag.");
+          group.static = d.static !== false;
+          node = group;
+          break;
+        }
         case "Object3D":
         case "Group":
           node = new Group();
@@ -579,7 +588,9 @@ export function parseThreeObject(
       // Synthetic containers and Object3D inherit the enclosing order. Three Group starts a new scope even at zero.
       if (node instanceof Group)
         node.groupRenderOrder =
-          d.type === "Group" ? finite(d.renderOrder ?? 0) : undefined;
+          d.type === "Group" || d.type === "BundleGroup"
+            ? finite(d.renderOrder ?? 0)
+            : undefined;
       restoreNodeId(node, key);
       nodes.set(key, node);
       if (parent) parent.add(node);
