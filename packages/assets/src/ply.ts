@@ -122,12 +122,15 @@ export function plyHeader(
   names?: ReadonlyMap<string, string>,
 ) {
   const header = bytes.subarray(0, MAX_HEADER);
+  // Infer CR-only records from the magic line. Looking ahead after
+  // end_header would mistake a leading 0x0a payload byte for part of CRLF.
+  const terminator = header[3] === 13 && header[4] !== 10 ? 13 : 10;
   const elements: Element[] = [];
   let cursor = 0,
     format = "";
   let current: Element | undefined;
   while (cursor < header.length) {
-    const end = header.indexOf(10, cursor);
+    const end = header.indexOf(terminator, cursor);
     if (end < 0) break;
     const line = String.fromCharCode(...header.subarray(cursor, end)).trim();
     if (cursor === 0 && line !== "ply") invalidPly("Missing PLY identifier.");
