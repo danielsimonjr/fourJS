@@ -376,3 +376,21 @@ for (const gpu of [false, true])
       ]);
     },
   );
+test("r187 backend WebGLRenderer keeps indexed targets drawable after context loss", async ({
+  page,
+}) => {
+  await loadProbe(
+    page,
+    "r187-webgl-context-page.mjs",
+    "[data-webgl-context-probe=ready]",
+  );
+  const rows = await page.evaluate(() =>
+    (
+      window as unknown as { webglContextProbe(): Promise<number[][]> }
+    ).webglContextProbe(),
+  );
+  expect(rows).toEqual([
+    [255, 255, 0],
+    [255, 255, 0],
+  ]);
+});
