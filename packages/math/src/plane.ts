@@ -108,19 +108,11 @@ export class Plane {
     const t = -distance / denominator;
     return t >= 0 && t <= 1 ? line.at(t, target) : null;
   }
-  /**
-   * Tests whether a segment touches or crosses a nondegenerate plane.
-   * Set includeContact to false to require a strict crossing, as in r187.
-   */
-  intersectsLine(line: Line3, includeContact = true): boolean {
-    if (includeContact) {
-      return (
-        this.normal.lengthSq() > 0 && this.intersectLine(line, point) !== null
-      );
-    }
-    const start = this.normal.dot(line.start) + this.constant;
-    const end = this.normal.dot(line.end) + this.constant;
-    return (start < 0 && end > 0) || (start > 0 && end < 0);
+  /** Tests whether the closed segment touches or crosses a nondegenerate plane. */
+  intersectsLine(line: Line3): boolean {
+    return (
+      this.normal.lengthSq() > 0 && this.intersectLine(line, point) !== null
+    );
   }
   /** Tests an axis-aligned volume using its two support points along the normal. */
   intersectsBox(box: {
