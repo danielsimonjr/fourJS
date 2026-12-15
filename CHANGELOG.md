@@ -8,6 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-15 — Three.js r187 parity decisions
+
+- Accepted RFC 0012 (#1638). Keep typed shader graphs and offline GLSL conversion. The four runtime source helpers remain excluded from behavioral credit.
+- Deferred the six physical device checks in #1414 until suitable hardware is available. All six remain unverified.
+
 ### 2026-12-15 — Three.js r187 asset interchange
 
 - Read packed and interleaved clamped bytes into native unsigned geometry attributes.

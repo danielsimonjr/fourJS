@@ -1,6 +1,6 @@
 # Performance, process and package requirements
 
-References use the repository paths in [the specification](../SPECIFICATION.md). A package name followed by a file means its source directory under `packages/`. Test filenames refer to the corresponding package tests or the explicitly named suite. Performance values below are targets. Hardware evidence belongs to [#1414](https://github.com/danielsimonjr/fourJS/issues/1414).
+References use the repository paths in [the specification](../SPECIFICATION.md). A package name followed by a file means its source directory under `packages/`. Test filenames refer to the corresponding package tests or the explicitly named suite. Performance values below are targets. On 2026-12-15 the owner deferred [physical measurements](../R187-PARITY-STATUS.md#physical-device-evidence) until suitable hardware is available ([#1414](https://github.com/danielsimonjr/fourJS/issues/1414)).
 
 ### 86. Performance Targets
 
@@ -9,8 +9,8 @@ References use the repository paths in [the specification](../SPECIFICATION.md).
 | 100,000 batched sprites at 60 FPS                      | `benchmarks/render-batching.mjs` measures CPU batch construction. Record FPS on hardware.                                                                           |
 | 50,000 simple shapes at 60 FPS                         | The rectangle workload in the same script exercises grouping and splitting. Measure GPU submission and FPS on device.                                               |
 | 100,000 visible mesh instances where GPU limits permit | `render/tests/batch-instanced.test.ts` checks the instanced path. Visible count and sustained throughput need the target GPU.                                       |
-| 5,000 retained nodes                                   | `benchmarks/ui-layout.mjs` measures layout. Physical rendering remains open.                                                                                        |
-| 20,000 animated glyphs                                 | `benchmarks/text-layout.mjs` measures layout and geometry. Physical submission remains open.                                                                        |
+| 5,000 retained nodes                                   | `benchmarks/ui-layout.mjs` measures layout. Physical rendering is unverified.                                                                                       |
+| 20,000 animated glyphs                                 | `benchmarks/text-layout.mjs` measures layout and geometry. Physical submission is unverified.                                                                       |
 | 25,000 CPU particles                                   | `benchmarks/particles-100k.mjs` exercises the pool at scale. Interpret host throughput separately from end-to-end frames.                                           |
 | 100,000+ GPU particles                                 | `tests/browser/webgpu/webgpu-gpu-particles.spec.ts` checks compute behavior. See §112 for the device test.                                                          |
 | 5,000 active simple bodies                             | `benchmarks/physics-step.mjs` includes 5,000 bodies. The solver step is one part of a frame.                                                                        |
@@ -25,7 +25,7 @@ References use the repository paths in [the specification](../SPECIFICATION.md).
 ### 88. Threading and Workers
 
 - Main thread input, simulation and rendering share the application loop in `examples/first-2d-scene/main.ts`.
-- Worker rendering transfers the surface. DOM and input forwarding remain with the host. `input/worker-canvas-input.ts` and [offscreen tests](../../tests/browser/offscreen.spec.ts) check forwarding, resizing and teardown. Direct physical WebGPU presentation is owner-run.
+- Worker rendering transfers the surface. DOM and input forwarding remain with the host. `input/worker-canvas-input.ts` and [offscreen tests](../../tests/browser/offscreen.spec.ts) check forwarding, resizing and teardown. Direct WebGPU presentation on physical hardware remains unverified.
 - Split mode exchanges simulation state through shared or transferred buffers. `core/tests/split-simulation.test.ts` exercises transport selection when isolation or shared storage is unavailable. The [deployment guide](../guides/workers-and-cross-origin-isolation.md) covers COOP and COEP.
 
 ### 89. Error Model
@@ -97,4 +97,4 @@ References use the repository paths in [the specification](../SPECIFICATION.md).
 
 ### 95. Governance
 
-The lead-maintainer model and delegation by subsystem are optional. [RFC procedure](../rfcs/README.md) and [template](../rfcs/0000-template.md) record context, decision, alternatives, consequences, compatibility, prototype or benchmark where practical, and approval. The pending RFC 0012 decision remains with the owner under [#1638](https://github.com/danielsimonjr/fourJS/issues/1638).
+The lead-maintainer model and delegation by subsystem are optional. [RFC procedure](../rfcs/README.md) and [template](../rfcs/0000-template.md) record context, decision, alternatives, consequences, compatibility, prototype or benchmark where practical, and approval. The owner accepted RFC 0012 on 2026-12-15 under [#1638](https://github.com/danielsimonjr/fourJS/issues/1638).

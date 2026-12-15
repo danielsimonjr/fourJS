@@ -921,13 +921,11 @@ twice inside one animation tick (r187's node frame advances once per tick).
 Lane 0 changes on every measured frame; the fixture asserts both engines
 reproduce the CPU schedule exactly.
 
-The four language wrappers — `glsl`, `glslFn`, `wgsl` and `wgslFn` — are
-**documented-unverifiable**, not credited. They inject raw GLSL or WGSL source at
-runtime, and §96 together with RFC 0001 forbids a source-string material at
-every tier. Issue #1405 owns the decision record and the guard that refuses raw
-source; the materials package exports none of the four spellings, which the
-package test asserts. They stay out of `parity-score.json` and do not count
-toward 819.
+The four language wrappers — `glsl`, `glslFn`, `wgsl` and `wgslFn` — inject
+raw shader source at runtime. The owner [accepted the exclusion](https://github.com/danielsimonjr/fourJS/issues/1638)
+on 2026-12-15. All four remain in the inventory of 819 public bindings and
+receive no behavioral credit. The [package test](../packages/materials/tests/shader-code-wrappers.test.ts)
+checks that the materials package exports none of these names.
 
 | Group                 | Newly counted bindings | Evidence                                                                                                                                                                                                                                                                                                           |
 | --------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

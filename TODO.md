@@ -23,7 +23,7 @@ The [Phase 2 index](https://github.com/danielsimonjr/fourJS/issues/1415) links 3
 - [x] Review [513 names outside TSL](https://github.com/danielsimonjr/fourJS/issues/1548) and [class methods by family](https://github.com/danielsimonjr/fourJS/issues/1549). A recognized call can be setup or cleanup. Credit a comparison only after reviewing the assertion.
 - [x] Work through the [eight partial core directories](docs/R187-PARITY-STATUS.md#core-source-directories) (#1550–1557) and [21 partial add-on directories](docs/R187-PARITY-STATUS.md#add-on-families) (#1558–1578). Record tested parameters, backend differences and unsupported cases in the corresponding ledger.
 
-Run `node tools/check-parity-score.mjs --verify` after a frozen install. The score covers 1,332 distinct public names across the three entry points. TSL has 815 credited names out of 819. The four raw-source helpers remain outside the supported subset described in proposed [RFC 0012](docs/rfcs/0012-shader-source-compatibility.md).
+Run `node tools/check-parity-score.mjs --verify` after a frozen install. The score covers 1,332 distinct public names across the three entry points. TSL has 815 credited names out of 819. The four raw-source helpers remain outside the supported subset described in the accepted [RFC 0012](docs/rfcs/0012-shader-source-compatibility.md).
 
 ## Implementation follow-ups
 
@@ -46,8 +46,8 @@ Run `node tools/check-parity-score.mjs --verify` after a frozen install. The sco
 
 ## Verification scope
 
-- **RFC 0012** awaits [owner disposition](https://github.com/danielsimonjr/fourJS/issues/1638). The implementation already enforces the documented shader boundary.
-- **Owner hardware runs** remain with [#1414](https://github.com/danielsimonjr/fourJS/issues/1414). Record physical graphics, §86 timing, touch and raw-pointer permissions, direct worker presentation, headset features and driver residency in the [device table](docs/R187-PARITY-STATUS.md#physical-device-evidence).
+- **RFC 0012** was [accepted by the owner](https://github.com/danielsimonjr/fourJS/issues/1638) on 2026-12-15. The existing runtime restrictions remain in force.
+- **Physical verification** was [deferred by the owner](https://github.com/danielsimonjr/fourJS/issues/1414) until suitable hardware is available. Record physical graphics, §86 timing, touch and raw-pointer permissions, direct worker presentation, headset features and driver residency in the [device table](docs/R187-PARITY-STATUS.md#physical-device-evidence).
 - **Consumer checks** are ongoing. Pick a new surface for each cycle. The [editable stroke consumer](https://github.com/danielsimonjr/fourJS/pull/1579) checks the staged packages. The [previous coverage map](docs/archive/TODO-2026-12-14.md#now) records packages and scenarios already exercised.
 - **Memory guarantees** cover the bounded decoders and codecs. Process RSS, native heaps and host gzip internals are outside that guarantee. See the [security guide](docs/guides/security-and-untrusted-content.md) and [codec tests](packages/assets/tests/bounded-raw-codecs.test.ts).
 - **Compiler compatibility** stays isolated in [tools/docs](tools/docs/package.json) until TypeDoc supports the root compiler. Run `bun run docs` to exercise the isolated compiler.
