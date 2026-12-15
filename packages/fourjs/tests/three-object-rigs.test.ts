@@ -70,6 +70,13 @@ it("resolves later joint UUIDs and matches r187 bone transforms for shared attac
   const reference = [p.a, p.b].map(
     (o) => oracle.getObjectByProperty("uuid", o.uuid) as THREE.SkinnedMesh,
   );
+  const expectedSkeleton = reference[0].skeleton;
+  expect(nativeA.skeleton!.bones.map((bone) => bone.id)).toEqual(
+    expectedSkeleton.bones.map((bone) => bone.uuid),
+  );
+  expect(nativeA.skeleton!.inverseBindMatrices).toEqual(
+    Float32Array.from(expectedSkeleton.boneInverses.flatMap((m) => m.elements)),
+  );
   for (const t of [0, 0.5, 1]) {
     tip.rotation.setFromAxisAngle(new Vector3(0, 0, 1), t);
     rt.rotation.z = t;
@@ -77,6 +84,9 @@ it("resolves later joint UUIDs and matches r187 bone transforms for shared attac
     reference.forEach((n, i) => n.position.set(0.2 + i + t, 0.1, -0.3));
     oracle.updateMatrixWorld(true);
     resolveWorldTransforms(asset.root);
+    rt.matrixWorld.elements.forEach((v, i) =>
+      expect(tip.transform.worldMatrix.elements[i]).toBeCloseTo(v, 5),
+    );
     const items = buildRenderList(asset.root, []);
     expect(items.length).toBe(2);
     for (let i = 0; i < 2; i++)
