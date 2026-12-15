@@ -1,5 +1,11 @@
 # Three r187 functional parity status
 
+## Application compatibility on 2026-12-15
+
+The [migration guide](guides/three-compatibility.md) covers the opt-in aliases for `three`, `three/webgpu`, `three/tsl` and six add-ons. Run `node tools/docs/three-compat-surface.mjs --json` after a build for unresolved imports by module. These adapters support a subset of r187 applications. Check scene records, material options, shader operations and external resources before switching an application.
+
+The [method review](R187-METHOD-REVIEW.md) identifies calls to 4,838 of 5,009 methods and records why 171 lack a known test call. That inventory includes internal methods used during larger comparisons. See [public export evidence](R187-PUBLIC-EXPORTS.md), [shader source limits](rfcs/0012-shader-source-compatibility.md) and [physical device evidence](#physical-device-evidence) for separate constraints.
+
 ## Progress on 2026-12-01 (roadmap refresh 2026-12-09)
 
 fourJS has shipped both requested shape builders and has direct comparisons for all 178 inventoried shader math and utility functions, all 193 shader accessors, and all 46 named exports in the six GPU compute modules. The core-node inventory has direct comparisons for all 120 top-level names. The core, math and accessor inventories cover all 491 distinct names. These counts describe named operations in specific fixtures. Three.js r187 has 1,332 distinct public names across its three overlapping bundles, plus add-ons, so a project-wide completion percentage would need broader evidence. This snapshot uses fourJS main at `c88396b5a`. [Pinned fourJS source](https://github.com/danielsimonjr/fourJS/tree/c88396b5a2b45b3e949d9353cad869532cc13270) · [Reference inventory](#reading-and-reproducing-the-counts)
