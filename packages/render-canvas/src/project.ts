@@ -9,45 +9,14 @@
  * happens here, on the way in, and never leaks into a caller.
  */
 
-/** A viewport rectangle in drawing-buffer pixels, §48 bottom-left origin. */
-export interface PixelRect {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
+import type { PixelRect } from "@fourjs/render";
+export { type PixelRect, resolveViewRect } from "@fourjs/render";
 
 /** A projected point: canvas pixels (top-left origin) and clip-space `w`. */
 export interface ProjectedPoint {
   x: number;
   y: number;
   w: number;
-}
-
-/**
- * Resolves a viewport into drawing-buffer pixels (§48): `normalized`
- * fractions multiply the buffer size, pixel rectangles are used verbatim.
- * Values are rounded and extents clamped at zero.
- */
-export function resolveViewRect(
-  view: {
-    readonly x: number;
-    readonly y: number;
-    readonly width: number;
-    readonly height: number;
-    readonly normalized?: boolean;
-  },
-  bufferWidth: number,
-  bufferHeight: number,
-  out: PixelRect,
-): PixelRect {
-  const sx = view.normalized === true ? bufferWidth : 1;
-  const sy = view.normalized === true ? bufferHeight : 1;
-  out.x = Math.round(view.x * sx);
-  out.y = Math.round(view.y * sy);
-  out.width = Math.max(0, Math.round(view.width * sx));
-  out.height = Math.max(0, Math.round(view.height * sy));
-  return out;
 }
 
 /**

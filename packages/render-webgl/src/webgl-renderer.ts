@@ -81,6 +81,7 @@ import {
   createSceneLights,
   isRenderTargetTexture,
   intersectScissor,
+  resolveViewRect,
   validateReadbackRegion,
   COLOR_GRADE_DEFAULTS,
   type EffectRenderPass,
@@ -406,12 +407,6 @@ const clipProjection = new Matrix4(),
 const viewFrustum = new Frustum();
 
 /**
- * How the per-view derivation is asked to cull, allocated once so the view loop
- * passes no fresh object per view. The `frustum` field is the module's own, so
- * re-extracting the planes updates this record too.
- */
-
-/**
  * The frame's collected lighting (§68), module-owned and reused exactly as
  * {@link renderList} is, and safe for the same reason: `render` collects and
  * consumes it synchronously. Only refreshed for frames that contain a lit
@@ -419,7 +414,7 @@ const viewFrustum = new Frustum();
  */
 const sceneLights = createSceneLights();
 
-/** Resolved viewport rectangle in drawing-buffer pixels, reused per view. */
+/** Reuse the resolved pixel rectangle and culling inputs for every view. */
 const rect = { x: 0, y: 0, width: 0, height: 0 };
 const viewListOptions = { frustum: viewFrustum, pixels: rect };
 
@@ -1121,25 +1116,6 @@ function setViewRectangle(
 }
 
 /**
- * Resolves a viewport's rectangle into drawing-buffer pixels, into the shared
- * {@link rect} (§48; the semantics are pinned on `Renderer.render`).
- *
- * `normalized` fractions multiply the drawing-buffer size — i.e. the size last
- * given to `resize`, times the resolution. Pixel rectangles are used verbatim:
- * the shared contract multiplies by the resolution *only* for the normalized
- * case, so an unnormalized rectangle is read as drawing-buffer pixels, which is
- * also the only reading under which `scissor` and `viewport` take the numbers
- * unchanged (ambiguity resolved here; decision, WP-3.5).
- *
- * No flip: WebGL's `viewport` and `scissor` origin is already the bottom-left
- * corner with +Y up, which is the convention §48 and §7a state. The "backends
- * whose native rectangle is top-left based flip on the way in" clause is for
- * Canvas 2D and SVG.
- *
- * Values are rounded (GL takes integers) and extents are clamped at zero, since
- * a negative width or height is a GL error rather than an empty rectangle.
- */
-/**
  * Viewport and scissor for a §70 effect pass (R-6 follow-up).
  *
  * Omitted `pass.rect` covers the whole destination — the pre-follow-up
@@ -1150,38 +1126,35 @@ function setViewRectangle(
  * the previous view.
  */
 function applyEffectDestination(
-  gl: {
-    viewport(x: number, y: number, width: number, height: number): void;
-    scissor(x: number, y: number, width: number, height: number): void;
-  },
+  gl: ParticleGlContext,
+  state: GlState,
+  destination: RenderTargetRecord | null,
   pass: EffectRenderPass,
   width: number,
   height: number,
 ): void {
-  const dest = pass.rect;
-  if (dest === undefined) {
-    // Same order as every other path in this file: scissor, then viewport.
-    setViewRectangle(gl, 0, 0, width, height);
-    return;
+  if (destination) {
+    gl.bindFramebuffer(
+      GL.FRAMEBUFFER,
+      destination.multisample?.framebuffer ?? destination.framebuffer,
+    );
   }
-  const x = Math.round(dest.x);
-  const y = Math.round(dest.y);
-  const w = Math.max(0, Math.round(dest.width));
-  const h = Math.max(0, Math.round(dest.height));
-  setViewRectangle(gl, x, y, w, h);
-}
-
-function resolveRect(
-  view: RenderView,
-  bufferWidth: number,
-  bufferHeight: number,
-): void {
-  const scaleX = view.normalized === true ? bufferWidth : 1;
-  const scaleY = view.normalized === true ? bufferHeight : 1;
-  rect.x = Math.round(view.x * scaleX);
-  rect.y = Math.round(view.y * scaleY);
-  rect.width = Math.max(0, Math.round(view.width * scaleX));
-  rect.height = Math.max(0, Math.round(view.height * scaleY));
+  const dest = pass.rect;
+  if (!dest) {
+    setViewRectangle(gl, 0, 0, width, height);
+  } else {
+    setViewRectangle(
+      gl,
+      Math.round(dest.x),
+      Math.round(dest.y),
+      Math.max(0, Math.round(dest.width)),
+      Math.max(0, Math.round(dest.height)),
+    );
+  }
+  // An effect replaces its destination. Disabling the depth test also
+  // disables depth writes, so the existing depth mask can stay enabled.
+  applyBlendState(gl, state, false, "normal");
+  applyDepthColorState(gl, state, false, true, true);
 }
 
 /**
@@ -2403,26 +2376,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         // *clear* too, whether or not the test is enabled. Restored here for
         // the same reason, and equally free when no material named a stencil.
         restoreStencilWriteMask(gl, state);
-        resolveRect(view, surfaceWidth, surfaceHeight);
-        // Captured: the view rectangle every per-item scissor restores to.
-        const viewScissorX = rect.x;
-        const viewScissorY = rect.y;
-        const viewScissorW = rect.width;
-        const viewScissorH = rect.height;
-        const viewScissor: ScissorRect = {
-          x: viewScissorX,
-          y: viewScissorY,
-          width: viewScissorW,
-          height: viewScissorH,
-        };
+        resolveViewRect(view, surfaceWidth, surfaceHeight, rect);
+        // Draw hooks may retain this view after the scratch rect is reused.
+        const viewScissor = { ...rect };
+        const { x, y, width, height } = viewScissor;
         let itemScissorActive = false;
-        setViewRectangle(
-          gl,
-          viewScissorX,
-          viewScissorY,
-          viewScissorW,
-          viewScissorH,
-        );
+        setViewRectangle(gl, x, y, width, height);
 
         let mask = GL.DEPTH_BUFFER_BIT;
         const clearColor = getSceneBackgroundColor(root) ?? view.clearColor;
@@ -2574,7 +2533,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             renderItemFace(item, viewMirrored),
           );
           if (itemScissorActive) {
-            gl.scissor(viewScissorX, viewScissorY, viewScissorW, viewScissorH);
+            gl.scissor(x, y, width, height);
             itemScissorActive = false;
           }
           // §65 (R-9), and only when the application assigned a batcher: does a
@@ -3298,7 +3257,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         }
         state.face = applyGlFace(gl, state.face, 0);
         if (itemScissorActive) {
-          gl.scissor(viewScissorX, viewScissorY, viewScissorW, viewScissorH);
+          gl.scissor(x, y, width, height);
         }
       }
       resolveSurface?.();
@@ -3514,26 +3473,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     let textureBound = false;
 
     try {
-      if (destinationRecord !== null) {
-        gl.bindFramebuffer(
-          GL.FRAMEBUFFER,
-          destinationRecord.multisample?.framebuffer ??
-            destinationRecord.framebuffer,
-        );
-      }
-      // Full destination, or `pass.rect` when the pass names a rectangle
-      // (R-6 follow-up). `SCISSOR_TEST` is on for this renderer's lifetime,
-      // so the rectangle has to be written or the previous view's would clip
-      // the blit.
-      applyEffectDestination(gl, pass, width, height);
-
-      // An effect *replaces* its destination: no blending, so a chain is
-      // predictable, and no depth test, so the triangle is never rejected by
-      // whatever depth the destination happens to hold. Disabling the depth
-      // test also disables depth *writes* in GL, so `depthMask` needs no
-      // change and none is issued.
-      applyBlendState(gl, state, false, "normal");
-      applyDepthColorState(gl, state, false, true, true);
+      applyEffectDestination(gl, state, destinationRecord, pass, width, height);
 
       effectProgram.use();
       effectProgram.setSampler(EFFECT_TEXTURE_UNIT);
@@ -4507,17 +4447,16 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
           renderTargets,
         );
         if (!attachments) return;
-      } else if (destinationRecord !== null) {
-        gl.bindFramebuffer(
-          GL.FRAMEBUFFER,
-          destinationRecord.multisample?.framebuffer ??
-            destinationRecord.framebuffer,
-        );
       }
-      // Full destination, or `pass.rect` — same helper as the fixed path.
-      applyEffectDestination(gl, pass, width, height);
-      applyBlendState(gl, state, false, "normal");
-      applyDepthColorState(gl, state, false, true, true);
+      // bindAttachments already selected the framebuffer for this pass.
+      applyEffectDestination(
+        gl,
+        state,
+        attachments ? null : destinationRecord,
+        pass,
+        width,
+        height,
+      );
 
       program.use();
       program.setScreenUniforms(

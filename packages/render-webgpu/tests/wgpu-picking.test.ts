@@ -971,6 +971,43 @@ describe("WebgpuPickingService.update — the id pass", () => {
     expect(gpu.countOf("pass.drawIndexed")).toBe(0);
   });
 
+  it("draws and reads only the rounded upper-right pixels on an odd target", async () => {
+    const { gpu, state, service, camera } = createRig();
+    state.surfaceWidth = 101;
+    state.surfaceHeight = 55;
+    const viewport = createView(camera, {
+      x: 0.5,
+      y: 0.5,
+      width: 0.5,
+      height: 0.5,
+    });
+    service.update(drawable(), viewport);
+    expect(gpu.callsOf("pass.setViewport")[0]?.args.slice(0, 4)).toEqual([
+      51, 0, 50, 27,
+    ]);
+    expect(gpu.callsOf("pass.setScissorRect")[0]?.args).toEqual([
+      51, 0, 50, 27,
+    ]);
+    await service.pick({ viewport, ndcX: 1, ndcY: 1 });
+    expect(
+      gpu.callsOf("encoder.copyTextureToBuffer")[0]?.args[0],
+    ).toMatchObject({ origin: [100, 0] });
+  });
+
+  it("drops the previous pass when preparation throws after rebuilding the id table", async () => {
+    const { service, view, camera } = createRig();
+    service.update(drawable(), view);
+    camera.updateViewMatrix = () => {
+      throw new Error("failed camera update");
+    };
+    expect(() => service.update(drawable(), view)).toThrow(
+      "failed camera update",
+    );
+    await expect(
+      service.pick({ viewport: view, ndcX: 0, ndcY: 0 }),
+    ).rejects.toThrow(/no id buffer/);
+  });
+
   it("resizes the id target when the drawing buffer resizes", () => {
     const { gpu, service, state, view } = createRig();
     const triangle = drawable();

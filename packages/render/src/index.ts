@@ -182,6 +182,7 @@ export {
   type StereoDisplayInputs,
 } from "./stereo-display.js";
 
+export { type PixelRect, resolveViewRect } from "./viewport-pixels.js";
 export type { ScissorRect } from "./scissor.js";
 export { intersectScissor, scissorsEqual } from "./scissor.js";
 
@@ -439,6 +440,8 @@ export {
   decodePickId,
   decodePickRegion,
   resolvePickRegion,
+  resolvePickViewport,
+  requirePickPass,
   encodePickId,
   supportsPicking,
 } from "./picking.js";

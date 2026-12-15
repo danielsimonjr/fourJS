@@ -2517,6 +2517,22 @@ describe("WebglRenderer.render — viewport and clear semantics (§61, §48)", (
     expect(names).toContain("clearDepth");
   });
 
+  it("renders overlapping views on an odd-sized target in bottom-left coordinates", async () => {
+    const { renderer, gl, camera } = await initialized();
+    renderer.resize(101, 55);
+    gl.reset();
+    renderer.render(createRoot(), [
+      createView(camera),
+      createView(camera, { x: 0.5, y: 0.5, width: 0.5, height: 0.5 }),
+    ]);
+    for (const call of ["scissor", "viewport"]) {
+      expect(gl.callsOf(call).map((c) => c.args)).toEqual([
+        [0, 0, 101, 55],
+        [51, 28, 50, 27],
+      ]);
+    }
+  });
+
   it("resolves a normalized rectangle against the drawing-buffer size", async () => {
     const { renderer, gl, camera } = await initialized();
     renderer.resize(400, 300, 2);

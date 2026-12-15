@@ -91,7 +91,10 @@ import {
   collectPickCandidates,
   decodePickId,
   decodePickRegion,
+  type PixelRect,
   resolvePickRegion,
+  resolvePickViewport,
+  requirePickPass,
   type PickRegionRequest,
   type PickRegionResult,
   encodePickId,
@@ -568,14 +571,6 @@ export class SkinnedIdProgram {
   }
 }
 
-/** One pass's resolved viewport rectangle, in target pixels. */
-interface PassRect {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
 /** What one successful {@link WebglPickingService.update} leaves behind. */
 interface PassState {
   /** Snapshot once on first read so later updates cannot change pending results. */
@@ -584,7 +579,7 @@ interface PassState {
   /** The `Viewport` object the pass drew — `pick` refuses any other (§85). */
   readonly viewport: PickView;
   /** The resolved rectangle NDC maps into. */
-  readonly rect: PassRect;
+  readonly rect: PixelRect;
   /** The framebuffer the ids were drawn into. */
   readonly record: RenderTargetRecord;
   /** This pass's update ordinal — `PickResult.frame`. */
@@ -620,22 +615,7 @@ const passViewProjection = new Matrix4(),
   passProjection = new Matrix4();
 const passFrustum = new Frustum();
 const idScratch = new Float32Array(4);
-const rectScratch: PassRect = { x: 0, y: 0, width: 0, height: 0 };
-
-/** §48's rectangle resolution — `webgl-renderer.ts`'s `resolveRect`, restated. */
-function resolvePassRect(
-  view: PickView,
-  surfaceWidth: number,
-  surfaceHeight: number,
-): PassRect {
-  const scaleX = view.normalized === true ? surfaceWidth : 1;
-  const scaleY = view.normalized === true ? surfaceHeight : 1;
-  rectScratch.x = Math.round(view.x * scaleX);
-  rectScratch.y = Math.round(view.y * scaleY);
-  rectScratch.width = Math.max(0, Math.round(view.width * scaleX));
-  rectScratch.height = Math.max(0, Math.round(view.height * scaleY));
-  return rectScratch;
-}
+const rectScratch: PixelRect = { x: 0, y: 0, width: 0, height: 0 };
 
 /**
  * One tick of the fence poll — a macrotask where the host has `setTimeout`
@@ -733,39 +713,19 @@ export class WebglPickingService implements PickingService {
       );
     }
 
-    // §85's refusals first — they are caller mistakes and fire whatever the
-    // context's state is. The surface size gates the rectangle resolution: a
-    // renderer that was never resized has a 0×0 drawing buffer, and every
-    // NDC→pixel mapping over it would be meaningless.
     const host = this.#host;
     const surfaceWidth = host.surfaceWidth();
     const surfaceHeight = host.surfaceHeight();
-    if (!(surfaceWidth >= 1 && surfaceHeight >= 1)) {
-      throw new FourError(
-        LIFECYCLE_ERROR_CODE,
-        "§71: the renderer's drawing surface has zero size — call " +
-          "Renderer.resize() before the first picking pass (§85).",
-        { context: { surfaceWidth, surfaceHeight } },
-      );
-    }
-    const rect = resolvePassRect(view, surfaceWidth, surfaceHeight);
-    if (!(rect.width > 0 && rect.height > 0)) {
-      throw new FourError(
-        LIFECYCLE_ERROR_CODE,
-        `§71: viewport "${view.id}" resolves to a zero-area rectangle; ` +
-          "there is no pixel to pick against (§85, RFC 0005).",
-        {
-          context: {
-            viewport: view.id,
-            width: rect.width,
-            height: rect.height,
-          },
-        },
-      );
-    }
+    const rect = resolvePickViewport(
+      view,
+      surfaceWidth,
+      surfaceHeight,
+      rectScratch,
+    );
 
-    // The §33 table, rebuilt per pass in traversal order, and its size
-    // refused before anything is drawn (§85).
+    // Invalidate before rebuilding the id table. Even a failed update can
+    // change which nodes the previous buffer's pixels would identify.
+    this.#pass = null;
     collectPickCandidates(root, this.#ids, this.#indexByMatrix);
     assertEncodableCandidateCount(this.#ids.length);
 
@@ -782,13 +742,11 @@ export class WebglPickingService implements PickingService {
       renderTargets === null ||
       host.contextLost()
     ) {
-      this.#pass = null;
       return;
     }
 
     const program = this.#acquireProgram(gl, geometries);
     if (program === null) {
-      this.#pass = null;
       return;
     }
 
@@ -823,7 +781,6 @@ export class WebglPickingService implements PickingService {
     if (record === null) {
       // An incomplete framebuffer or a refused allocation skips the pass
       // (§61), exactly as the frame renderer skips an off-screen frame.
-      this.#pass = null;
       return;
     }
 
@@ -845,10 +802,6 @@ export class WebglPickingService implements PickingService {
     });
 
     this.#updateCount += 1;
-    // Dropped before drawing, not after: if the pass throws mid-draw the old
-    // buffer's ids no longer describe the table just built, and a pick
-    // against them would resolve wrong nodes rather than refusing.
-    this.#pass = null;
     this.#drawPass(
       gl,
       geometries,
@@ -895,29 +848,11 @@ export class WebglPickingService implements PickingService {
         { context: { method: "pick", disposed: true } },
       );
     }
-    const pass = this.#pass;
-    if (pass === null) {
-      throw new FourError(
-        LIFECYCLE_ERROR_CODE,
-        "§71: there is no id buffer to read — update() has not drawn one " +
-          "(or its last attempt was skipped, §61); a stale answer would be " +
-          "indistinguishable from “nothing there” (§85, RFC 0005).",
-        { context: { updated: this.#updateCount > 0 } },
-      );
-    }
-    if (request.viewport !== pass.viewport) {
-      throw new FourError(
-        LIFECYCLE_ERROR_CODE,
-        "§71: this pick names a viewport the last update() did not draw — " +
-          "the id buffer holds exactly one view's pass (§85, RFC 0005).",
-        {
-          context: {
-            requested: request.viewport.id,
-            drawn: pass.viewport.id,
-          },
-        },
-      );
-    }
+    const pass = requirePickPass(
+      this.#pass,
+      request.viewport,
+      this.#updateCount > 0,
+    );
     const region = resolvePickRegion(request, pass.rect);
     const ids = (pass.ids ??= this.#ids.slice());
 
@@ -1163,7 +1098,7 @@ export class WebglPickingService implements PickingService {
     particleBatches: ParticleBatchCache | null,
     program: IdPassProgram,
     record: RenderTargetRecord,
-    rect: PassRect,
+    rect: PixelRect,
     viewItems: readonly RenderItem[],
     view: PickView,
   ): void {
@@ -1502,7 +1437,7 @@ export class WebglPickingService implements PickingService {
     gl: WebglContext,
     entry: FenceReadEntryPoints,
     pass: PassState,
-    { x: px, y: py, width, height }: PassRect,
+    { x: px, y: py, width, height }: PixelRect,
     texel: Uint8Array,
     fallback: () => void,
   ): Promise<void> {
