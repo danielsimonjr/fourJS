@@ -36,9 +36,12 @@ export class Euler {
   copy(other: Euler): this {
     return this.set(other.x, other.y, other.z, other.order);
   }
-  /** Creates an independent copy. */
-  clone(): Euler {
-    return new Euler(this.x, this.y, this.z, this.order);
+  /** Creates an independent copy using the same constructor. */
+  clone(): this {
+    const Rotation = this.constructor as new (
+      ...args: ConstructorParameters<typeof Euler>
+    ) => this;
+    return new Rotation(this.x, this.y, this.z, this.order);
   }
   /** Compares angle values and order exactly. */
   equals(other: Euler): boolean {

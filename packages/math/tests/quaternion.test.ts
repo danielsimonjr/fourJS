@@ -969,3 +969,29 @@ describe("intrinsic Euler orientation", () => {
     ).toBeCloseTo(1, 9);
   });
 });
+
+it("clones Euler subclasses with their angles and intrinsic order like r187", () => {
+  class Angles extends Euler {}
+  class ReferenceAngles extends three.Euler {}
+  const source = new Angles(1, -2, 3, "YZX");
+  const reference = new ReferenceAngles(1, -2, 3, "YZX").clone();
+  const clone = source.clone();
+  expect(reference).toBeInstanceOf(ReferenceAngles);
+  expect(clone).toBeInstanceOf(Angles);
+  source.set(0, 0, 0, "XYZ");
+  expect(clone.toArray()).toEqual(reference.toArray());
+});
+
+it("clones quaternion subclasses like r187 without inheriting the change hook", () => {
+  class Rotation extends Quaternion {}
+  class ReferenceRotation extends three.Quaternion {}
+  const source = new Rotation(-1, 2, -3, 4);
+  const reference = new ReferenceRotation(-1, 2, -3, 4).clone();
+  source.onChanged = () => {};
+  const clone = source.clone();
+  expect(reference).toBeInstanceOf(ReferenceRotation);
+  expect(clone).toBeInstanceOf(Rotation);
+  source.identity();
+  expect(clone.toArray()).toEqual(reference.toArray());
+  expect(clone.onChanged).toBeUndefined();
+});
