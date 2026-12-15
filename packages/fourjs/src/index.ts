@@ -332,6 +332,7 @@ export { CameraHelper } from "./camera-helper.js";
 export { CascadeShadowHelper } from "./cascade-shadow-helper.js";
 export { LightProbeGridHelper } from "./light-probe-grid-helper.js";
 export { createThreeAnimationLoader } from "./three-animation-loader.js";
+export { createThreeBufferGeometryLoader } from "./three-buffer-geometry-loader.js";
 export { instantiateBvh, type BvhInstance } from "./bvh.js";
 
 export { bakeRetargetClip, type BakeRetargetOptions } from "./retarget-clip.js";

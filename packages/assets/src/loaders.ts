@@ -55,6 +55,17 @@ import {
   type TextureLoaderOptions,
 } from "./texture.js";
 
+/** Decodes text with an explicit WHATWG encoding label. Reuse the loader for cache hits. */
+export function createTextLoader(encoding: string): AssetLoader<string> {
+  const decoder = new TextDecoder(encoding);
+  return {
+    name: "text-" + decoder.encoding,
+    async load(response) {
+      return decoder.decode(await response.arrayBuffer());
+    },
+  };
+}
+
 /** Loads a response body as UTF-8 text (§76: JSON/SVG/shader sources). */
 export const textLoader: AssetLoader<string> = {
   name: "text",

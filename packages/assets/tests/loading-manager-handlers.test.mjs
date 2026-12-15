@@ -30,6 +30,23 @@ it("matches r187 first-match, regular expression state and identity-based remova
     return results;
   }
   expect(exercise(native)).toEqual(exercise(upstream));
+  const uri = "alias",
+    handle = /scene/;
+  const manager = new AssetManager();
+  const rewrite = (url) => (url === "alias" ? "scene.gltf" : url);
+  manager.setURLModifier(rewrite);
+  upstream.setURLModifier(rewrite);
+  upstream.addHandler(handle, jsonLoader);
+  native.addHandler(handle, jsonLoader);
+  expect(native.getHandler(manager.resolveURL(uri))).toBe(
+    upstream.getHandler(upstream.resolveURL(uri)),
+  );
+  upstream.removeHandler(handle);
+  native.removeHandler(handle);
+  expect(native.getHandler("scene.gltf")).toBe(
+    upstream.getHandler("scene.gltf"),
+  );
+  manager.dispose();
 });
 it("reuses the selected decoder identity for native cache ownership", async () => {
   const registry = new AssetLoaderRegistry().addHandler(/\.txt$/, textLoader);
