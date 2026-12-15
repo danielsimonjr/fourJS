@@ -58,6 +58,29 @@ export interface ShaderReference {
  * uniform type, the object, and the live value.
  */
 export class ShaderReferenceNode {
+  /** Name for subsequently built uniform slots. A null name uses the property path. */
+  name: string | null = null;
+
+  setName(name: string): this {
+    this.name = name;
+    return this;
+  }
+
+  /** @deprecated Use setName instead. */
+  label(name: string): this {
+    return this.setName(name);
+  }
+
+  /** Allocate a named graph slot and keep its reader live across reference changes. */
+  bind(builder: ShaderGraphBuilder): ShaderReference {
+    const name = this.name ?? "ref_" + this.properties.join("_");
+    return {
+      node: builder.uniform(name, this.uniformType),
+      name,
+      read: () => this.read(),
+    };
+  }
+
   /** The dotted property path, e.g. `"settings.gain"`. */
   readonly property: string;
   /** The uniform type the value is carried as. */
@@ -192,11 +215,5 @@ export function shaderReference(
   object: ShaderReferenceTarget | null = null,
   count: number | null = null,
 ): ShaderReference {
-  const reference = new ShaderReferenceNode(name, type, object, count);
-  const uniformName = "ref_" + name.replace(/\./g, "_");
-  return {
-    node: builder.uniform(uniformName, type),
-    name: uniformName,
-    read: () => reference.read(),
-  };
+  return new ShaderReferenceNode(name, type, object, count).bind(builder);
 }

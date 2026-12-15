@@ -80,6 +80,9 @@ export {
 } from "./shader-property-bindings.js";
 export {
   createShaderTransformReader,
+  serializeShaderObjectTransform,
+  deserializeShaderObjectTransform,
+  type ShaderObjectTransformJSON,
   type ShaderTransformMember,
 } from "./shader-transform.js";
 export { GaussianSplatMesh } from "./gaussian-mesh.js";
