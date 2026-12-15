@@ -2,6 +2,10 @@
 
 Use this list for active work. Keep the supporting tests and scope limits with each change. The [roadmap](ROADMAP.md) records shipped features.
 
+## Changesets v2 (#1742)
+
+- [x] ~~Correct the release input and verify both credential states.~~ [#1742](https://github.com/danielsimonjr/fourJS/issues/1742) records the workflow warning and regression check.
+
 ## Developer navigation (#1732)
 
 - [x] ~~Connect public imports to implementation, guides and focused tests.~~ The [documentation hub](docs/README.md) covers the package map, API lookup, compatibility and examples. [#1732](https://github.com/danielsimonjr/fourJS/issues/1732) tracks the related runtime work.

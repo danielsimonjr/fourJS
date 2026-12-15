@@ -6757,3 +6757,7 @@ The parity check now validates the [fixture index](tools/docs/r187-method-fixtur
 ## 2026-12-15 — Finding public code (#1732)
 
 Start at [docs/README.md](docs/README.md). For an exact export use `bun run find-api Mesh` after a frozen install. The command reads current source with the compiler in `tools/docs`. Package discovery lives in `tools/workspace-packages.mjs`. The umbrella groups under `packages/fourjs/src/exports` are internal. Keep public paths in the manifest and run `bun run check-docs` when adding guides or changing catalog links.
+
+## 2026-12-15 — Changesets v2 workflow inputs (#1742)
+
+Use `version-script` and `publish-script` with Changesets v2. An empty publish script keeps the workflow in version-only mode. The owner controls publication through the existing npm credential setting. The workflow tests evaluate the actual expression with synthetic inputs.
