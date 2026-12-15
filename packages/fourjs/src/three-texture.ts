@@ -11,7 +11,7 @@ import {
 } from "@fourjs/render";
 
 type RecordData = Readonly<Record<string, unknown>>;
-type Pixels = Uint8Array | Uint16Array | Float32Array;
+type Pixels = Uint8Array | Uint16Array | Uint32Array | Float32Array;
 /** Host decoders return tightly packed RGBA8 rows in the source image's top-to-bottom order. */
 export interface ThreeHostImage {
   readonly width: number;
@@ -190,6 +190,14 @@ function readImage(
       type: 1015,
     };
   }
+  if (src.type === "Uint32Array") {
+    if (values.length !== width * height * depth) bad("packed RGB word count");
+    const data = Uint32Array.from(values, (v: unknown) =>
+      integer(v, 0, 0xffffffff, "packed RGB word"),
+    );
+    // The same image may be referenced with different packed texture types.
+    return { width, height, depth, dimension, data, host, type: 1014 };
+  }
   const signed = src.type === "Int8Array";
   const half = src.type === "Uint16Array";
   if (
@@ -213,8 +221,87 @@ function readImage(
     type: half ? 1016 : signed ? 1010 : 1009,
   };
 }
+/** Expand r187 UNSIGNED_SHORT_4_4_4_4 / 5_5_5_1 words in high-to-low RGBA order. */
+function unpackRgba16(image: ImagePixels, type: 1017 | 1018): ImagePixels {
+  const words = image.data;
+  if (
+    !(words instanceof Uint16Array) ||
+    words.length !== image.width * image.height * image.depth
+  )
+    bad("packed RGBA storage");
+  const data = new Uint8Array(words.length * 4);
+  const rgb = (v: number) => Math.round(((v & 31) * 255) / 31);
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i],
+      start = 4 * i;
+    if (type === 1017) {
+      data[start] = (word >>> 12) * 17;
+      data[start + 1] = ((word >>> 8) & 15) * 17;
+      data[start + 2] = ((word >>> 4) & 15) * 17;
+      data[start + 3] = (word & 15) * 17;
+    } else {
+      data[start] = rgb(word >>> 11);
+      data[start + 1] = rgb(word >>> 6);
+      data[start + 2] = rgb(word >>> 1);
+      data[start + 3] = (word & 1) * 255;
+    }
+  }
+  return { ...image, type, data };
+}
+
+/** Both unsigned packed RGB layouts fit exactly in binary16, including subnormals. */
+function unpackRgb32(words: Uint32Array, type: 35902 | 35899): Uint16Array {
+  const data = new Uint16Array(words.length * 4);
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i],
+      start = i * 4;
+    if (type === 35902) {
+      // RGB9_E5 shares a biased exponent across three nine-bit integers.
+      const scale = 2 ** ((word >>> 27) - 24);
+      data[start] = encodeFloat16((word & 511) * scale);
+      data[start + 1] = encodeFloat16(((word >>> 9) & 511) * scale);
+      data[start + 2] = encodeFloat16(((word >>> 18) & 511) * scale);
+    } else {
+      // R11F_G11F_B10F uses the binary16 exponent and fewer mantissa bits.
+      const r = word & 2047,
+        g = (word >>> 11) & 2047,
+        b = word >>> 22;
+      if (r >= 31 * 64 || g >= 31 * 64 || b >= 31 * 32)
+        bad("non-finite packed RGB");
+      data[start] = r << 4;
+      data[start + 1] = g << 4;
+      data[start + 2] = b << 5;
+    }
+    data[start + 3] = 0x3c00;
+  }
+  return data;
+}
+
 function storage(image: ImagePixels, doc: RecordData) {
-  const format = doc.format ?? 1023;
+  let format = doc.format ?? 1023;
+  if (image.data instanceof Uint32Array) {
+    if (format !== 1022 || (doc.type !== 35902 && doc.type !== 35899))
+      bad("packed RGB storage");
+    image = {
+      ...image,
+      data: unpackRgb32(image.data, doc.type),
+      type: doc.type,
+    };
+    format = 1023;
+  }
+  if (format === 1021) {
+    if (
+      image.type !== 1009 ||
+      image.data.length !== image.width * image.height * image.depth
+    )
+      bad("alpha storage");
+    const data = new Uint8Array(image.data.length * 4);
+    for (let i = 0; i < image.data.length; i++) data[i * 4 + 3] = image.data[i];
+    image = { ...image, data };
+    format = 1023;
+  }
+  if (format === 1023 && (doc.type === 1017 || doc.type === 1018))
+    image = unpackRgba16(image, doc.type);
   const integerFormat = format === 1033;
   if (
     integerFormat

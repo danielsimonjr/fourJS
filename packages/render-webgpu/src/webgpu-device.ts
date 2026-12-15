@@ -696,7 +696,7 @@ export interface GpuBindGroupLayoutEntry {
   /** Typed storage-image binding for a compute kernel. */
   readonly storageTexture?: {
     readonly format: string;
-    readonly viewDimension: "2d" | "3d";
+    readonly viewDimension: "2d" | "2d-array" | "3d";
     readonly access: "read-only" | "write-only" | "read-write";
   };
   /** Sampler binding shape — group 1's `mapSampler` (§77). */

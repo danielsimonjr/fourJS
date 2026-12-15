@@ -154,7 +154,7 @@ function exportConstValue(
 function propertyUnion(source: string, property: string): Set<string> | null {
   const prop = new RegExp(`${property}\\??:\\s*([^;\\n]+)`).exec(source);
   if (!prop) return null;
-  return new Set([...prop[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]));
+  return new Set([...prop[1].matchAll(/"([^"]*)"/g)].map((m) => m[1]));
 }
 
 function interfacePropertyUnion(
@@ -642,8 +642,8 @@ describe("r187 constants.js audit", () => {
       if (row.fourJSName !== "no equivalent") mapped++;
     }
     const absent = rows.size - mapped;
-    expect(mapped).toBe(137);
-    expect(absent).toBe(74);
+    expect(mapped).toBe(145);
+    expect(absent).toBe(66);
   });
 
   it("does not export a fourJS REVISION constant", () => {

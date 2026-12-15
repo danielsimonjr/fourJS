@@ -134,8 +134,12 @@ function readGraph(
   const textures: Record<string, MaterialTexture> = {},
     samplerNames = new Map<string, string>();
 
-  function sample(node: Doc, input: Doc): ShaderExpression {
-    const uuid = id(node.value);
+  function sample(
+    value: unknown,
+    input: Doc = {},
+    updateMatrix = true,
+  ): ShaderExpression {
+    const uuid = id(value);
     for (const name of Object.keys(input))
       if (
         ![
@@ -159,7 +163,6 @@ function readGraph(
       if (base.type !== "TextureNode" || base.value !== uuid)
         invalid("texture reference");
     }
-    if (node.sampler !== true) invalid("unfiltered texture");
     const binding =
       resolveTexture?.(uuid) ?? invalid("unresolved texture " + uuid);
     const { texture, transform } = binding;
@@ -175,7 +178,7 @@ function readGraph(
           ? builder.attribute("uv1")
           : builder.uv()
         : resolve(input.uvNode);
-    if (node.updateMatrix === true && transform?.matrix)
+    if (updateMatrix && transform?.matrix)
       uv = builder
         .constant(Array.from(transform.matrix.elements))
         .multiply(builder.vec3(uv, 1))
@@ -272,7 +275,8 @@ function readGraph(
         break;
       }
       case "TextureNode":
-        result = sample(node, input);
+        if (node.sampler !== true) invalid("unfiltered texture");
+        result = sample(node.value, input, node.updateMatrix === true);
         break;
       case "AttributeNode":
         if (
@@ -291,7 +295,7 @@ function readGraph(
     visiting.delete(key);
     return result;
   }
-  return { resolve, uniforms, uniformNames, textures };
+  return { resolve, sample, uniforms, uniformNames, textures };
 }
 
 /** Imports the root and reachable records from a Three Node.toJSON() document into a native shader graph. */
@@ -356,7 +360,13 @@ export function buildThreeNodeMaterial(
   nodes: readonly unknown[] | ReadonlyMap<string, Doc>,
   fallback: Value,
   state: MaterialOptions,
-  resolveTexture?: ResolveTexture,
+  resolveTexture: ResolveTexture,
+  maps: {
+    map: unknown;
+    alphaMap: unknown;
+    lightMap: unknown;
+    lightMapIntensity: number;
+  },
 ): { material: NodeMaterial; nodeUniforms: ReadonlyMap<string, string> } {
   for (const key of Object.keys(inputs))
     if (key !== "colorNode" && key !== "opacityNode") invalid(key);
@@ -368,6 +378,20 @@ export function buildThreeNodeMaterial(
       ? builder.constant(fallback)
       : graph.resolve(inputs.colorNode),
   );
+  if (inputs.colorNode === undefined && maps.map != null)
+    color = color.multiply(graph.sample(maps.map));
+  if (maps.lightMap != null) {
+    // BasicLightingModel multiplies diffuse RGB by baked irradiance once,
+    // independently of coverage. The map uses its own UV channel and matrix.
+    const baked = graph
+      .sample(maps.lightMap)
+      .swizzle("xyz")
+      .multiply(maps.lightMapIntensity / Math.PI);
+    color = builder.vec4(
+      color.swizzle("xyz").multiply(baked),
+      color.swizzle("w"),
+    );
+  }
   let opacity = state.opacity ?? 1;
   if (!state.transparent) {
     color = builder.vec4(color.swizzle("xyz"), 1);
@@ -380,6 +404,12 @@ export function buildThreeNodeMaterial(
       color.swizzle("w").multiply(alpha),
     );
     opacity = 1;
+  } else if (maps.alphaMap != null) {
+    const green = graph.sample(maps.alphaMap).swizzle("y");
+    color = builder.vec4(
+      color.swizzle("xyz"),
+      color.swizzle("w").multiply(green),
+    );
   }
   builder.output.color = color;
   return {
@@ -549,12 +579,14 @@ export function buildThreeClassicNodeMaterial(
   return { material, nodeUniforms };
 }
 
-/** Resolves constant surface inputs on imported toon and shadow receiver materials. */
+/** Resolves constant surface inputs, allowing only the scalar controls of the selected material. */
 export function parseThreeSurfaceConstants(
   inputs: Doc,
   definitions: readonly unknown[] | ReadonlyMap<string, Doc>,
   emissiveAllowed = false,
+  scalarFields: readonly string[] = [],
 ): {
+  scalars: ReadonlyMap<string, number>;
   emissive?: [number, number, number];
   color?: [number, number, number, number];
   opacity?: number;
@@ -563,7 +595,8 @@ export function parseThreeSurfaceConstants(
     if (
       key !== "colorNode" &&
       key !== "opacityNode" &&
-      !(emissiveAllowed && key === "emissiveNode")
+      !(emissiveAllowed && key === "emissiveNode") &&
+      !scalarFields.some((field) => key === field + "Node")
     )
       invalid(key);
   const nodes =
@@ -575,10 +608,19 @@ export function parseThreeSurfaceConstants(
     const { value: v } = typedNodeValue(record);
     return typeof v === "number" ? [v] : v;
   }
+  const scalars = new Map<string, number>();
+  for (const field of scalarFields) {
+    const key = field + "Node";
+    const v = value(key);
+    if (v === undefined) continue;
+    if (v.length !== 1) invalid(key + " requires a scalar");
+    scalars.set(field, v[0]);
+  }
   const rgb = value("colorNode"),
     alpha = value("opacityNode"),
     emission = value("emissiveNode");
   return {
+    scalars,
     ...(rgb && {
       color:
         rgb.length === 1

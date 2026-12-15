@@ -624,7 +624,13 @@ The VRML instance disposes embedded textures along with its generated materials 
 
 The importer decodes sRGB hex colors into linear RGB, applies emission and sheen intensities, maps depth, side and stencil state, and preserves centered per-slot UV rotations with nonuniform or mirrored repeat. Native metallic and roughness sampling shares one texture’s B and G channels. Unsupported authored settings, including independent active metallic/roughness maps, light-map UV transforms, wireframe and shader materials, produce a field-specific error.
 
+Custom blend records can specify separate RGB and alpha factors and equations. A missing alpha field inherits its RGB counterpart. With `NoBlending`, transparent draws retain their sort order and replace all four destination channels. The importer rejects the premultiplied multiply and subtract presets.
+
+The importer accepts constant surface inputs on `MeshStandardNodeMaterial`, `MeshPhysicalNodeMaterial`, `PointsNodeMaterial`, `SpriteNodeMaterial`, `LineBasicNodeMaterial` and `LineDashedNodeMaterial`. These become native materials with fixed values. Dynamic overrides on these six types are unsupported. Basic node materials can also sample color, alpha and baked light maps.
+
 ### Three.js texture resources
+
+Packed RGBA 4/4/4/4 and 5/5/5/1 data imports expand to normalized RGBA bytes. Unsigned-byte alpha imports use zero RGB. Packed finite R11G11B10 and shared-exponent RGB9E5 values expand exactly to opaque RGBA16F.
 
 `parseThreeTextureResources(document, { resolveImage, resolveTexture })` reads the `textures` and `images` arrays in an Object3D or material export. To import a standalone texture, pass `{ textures: [texture.toJSON()], images: [texture.source.toJSON()] }`. For external or data URLs, supply a synchronous `resolveImage(url, sourceUuid)` returning already-decoded, top-row-first RGBA8 pixels. `createThreeTextureLoader(options)` reads the same document through an AssetManager.
 

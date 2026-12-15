@@ -80,13 +80,22 @@ export class MaterialUniformGroup {
     for (const [name, entry] of this.#entries)
       material.setUniform(name, entry.value);
   }
-  /** Creates an independently editable group containing snapshots of the current values. */
-  clone(): MaterialUniformGroup {
-    this.#live();
+  /** Combines live groups into an unbound snapshot. The last declaration of each name supplies both type and value. */
+  static merge(groups: readonly MaterialUniformGroup[]): MaterialUniformGroup {
+    const entries = new Map<string, Entry>();
+    for (const group of groups) {
+      group.#live();
+      for (const [name, entry] of group.#entries) entries.set(name, entry);
+    }
+    // Copy only the winning values. No source binding changes if validation fails.
     const copy = new MaterialUniformGroup();
-    for (const [name, entry] of this.#entries)
+    for (const [name, entry] of entries)
       copy.add(name, entry.type, entry.value);
     return copy;
+  }
+  /** Creates an independently editable group containing snapshots of the current values. */
+  clone(): MaterialUniformGroup {
+    return MaterialUniformGroup.merge([this]);
   }
   /** Detaches all materials and releases the group's storage. */
   dispose(): void {

@@ -3709,7 +3709,10 @@ export class WebgpuRenderer implements Renderer {
     if (
       !Number.isSafeInteger(slice) ||
       slice < 0 ||
-      slice >= Math.max(1, texture.depth >> mipLevel)
+      slice >=
+        (texture.dimension === "array"
+          ? texture.depth
+          : Math.max(1, texture.depth >> mipLevel))
     )
       throw new RangeError("Storage texture slice is out of range.");
     const pixels = await readTexturePixels(
