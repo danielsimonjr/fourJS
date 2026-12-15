@@ -13,6 +13,7 @@ export const BackSide = 1;
 export const DoubleSide = 2;
 const sides = ["front", "back", "double"] as const;
 
+/** A live color, packed sRGB hex value, or supported CSS spelling. */
 export type ColorRepresentation = Color | number | string;
 
 /** Linear RGB components with sRGB hex and CSS input. */
@@ -111,6 +112,7 @@ class MaterialColor extends Color {
   }
 }
 
+/** Constructor and update options for the native unlit material adapter. */
 export interface MeshBasicMaterialParameters {
   color?: ColorRepresentation;
   opacity?: number;
