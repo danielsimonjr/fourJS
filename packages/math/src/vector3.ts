@@ -63,11 +63,14 @@ export class Vector3 {
   }
 
   /**
-   * Allocates a new vector with the same components. The clone has no change
-   * hook. This is the only method that constructs another vector (§7b).
+   * Passes the components to the same constructor without copying the source
+   * change hook. This is the only method that constructs another vector (§7b).
    */
-  clone(): Vector3 {
-    return new Vector3(this.x, this.y, this.z);
+  clone(): this {
+    const Vector = this.constructor as new (
+      ...args: ConstructorParameters<typeof Vector3>
+    ) => this;
+    return new Vector(this.x, this.y, this.z);
   }
 
   /** Adds `v` component-wise. */
