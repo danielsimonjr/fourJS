@@ -774,6 +774,7 @@ export class RenderBatcher {
     ) {
       return null;
     }
+    if (first.staticInstances) return first.staticInstances;
     const clip = first.clip ?? null;
     const scissor = first.scissor ?? null;
     let count = 1;
@@ -862,6 +863,7 @@ export class RenderBatcher {
     if (!isBatchable(first)) {
       return null;
     }
+    if (first.staticBatch) return first.staticBatch;
     const material: BatchableMaterial = first.material;
     // §67's clip for the whole run (R-23) — see `RenderBatch.clip`. `?? null`
     // so a structurally-typed item predating the field compares equal to the

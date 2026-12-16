@@ -9,6 +9,7 @@
  * `tests/browser/fixtures/shader-pmrem-tsl-check.ts`.
  */
 
+import { createHash } from "node:crypto";
 import { PMREMGenerator as ReferencePMREMGenerator } from "three/tsl";
 import * as Three from "three";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -249,6 +250,21 @@ describe("three/tsl PMREMGenerator native equivalents", () => {
       );
     });
     for (const cosine of cosines) expect(cosine).toBeGreaterThan(0.99);
+  });
+
+  it("preserves the original integrated bytes for a nonuniform HDR cube", () => {
+    // Capture from the per-texel reference implementation before direction caching.
+    const size = 16;
+    const faces = Float32Array.from(
+      { length: 24 * size * size },
+      (_, i) => ((i * 123457) % 100003) / 30000,
+    );
+    const hash = createHash("sha256");
+    for (const level of createPmremCube(faces, { size }).levels)
+      hash.update(level);
+    expect(hash.digest("hex")).toBe(
+      "fb19712696edc72b260e7545b56869fd34a4dd8d7ef5756eecc894e029386833",
+    );
   });
 
   it("blurs a capture before filtering when sigma is positive", () => {

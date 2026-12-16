@@ -7,6 +7,7 @@ import { Text } from "fourJS";
 import { buildGlyphAtlas } from "@fourjs/text";
 import { Panel, Button } from "@fourjs/ui";
 import { PhysicsWorld, RigidBody, Collider } from "@fourjs/physics";
+import { Rapier2dAdapter } from "@fourjs/physics-rapier";
 import { Box2dAdapter } from "@fourjs/physics-box2d";
 import { Vector2, Vector3 } from "@fourjs/math";
 import { Timeline, tween } from "@fourjs/animation";
@@ -17,7 +18,7 @@ import type { Options } from "./cases.ts";
 const dt = 1 / 60;
 /** Build the scenario and return its fixed-step update, verification and teardown hooks. */
 export async function workload(
-  { scenario, count }: Options,
+  { scenario, count, solver }: Options,
   renderer: WebgpuRenderer | WebglRenderer,
 ) {
   const scene = new Scene();
@@ -186,7 +187,8 @@ export async function workload(
     case "mixed": {
       const world = new PhysicsWorld({
         dimension: "2d",
-        adapter: new Box2dAdapter(),
+        adapter:
+          solver === "rapier" ? new Rapier2dAdapter() : new Box2dAdapter(),
         gravity: new Vector3(0, -0.03, 0),
         sleeping: { enabled: false },
       });

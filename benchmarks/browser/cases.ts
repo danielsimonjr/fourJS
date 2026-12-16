@@ -21,6 +21,8 @@ export interface Options {
   scenario: Scenario;
   backend: "webgl2" | "webgpu";
   count: number;
+  solver: "rapier" | "box2d";
+  prepared?: boolean;
   smoke: boolean;
   warmup: number;
   frames: number;

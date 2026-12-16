@@ -494,26 +494,24 @@ function ggxRadiance(
   else for (let c = 0; c < 4; c++) out[c] = out[c] / weight;
 }
 
-/**
- * The GGX lobe integrated over every texel of a small source mip — r187's
- * `ggxIntegration`, which the roughest levels use because it is noise free
- * where importance sampling is not.
- */
-function integratedRadiance(
+// Integration visits the same directions for every output texel. Only the
+// hemisphere and weight depend on the output normal. Keep both samples in
+// double precision and preserve the original face, row and column order.
+interface IntegrationPoint {
+  dx: number;
+  dy: number;
+  dz: number;
+  inverseDistance: number;
+  positive: Float64Array;
+  negative: Float64Array;
+}
+
+function integrationPoints(
   sampler: CubeSampler,
-  nx: number,
-  ny: number,
-  nz: number,
-  roughness: number,
   sourceLod: number,
-  out: Float64Array,
-  scratch: Float64Array,
-): void {
-  out[0] = out[1] = out[2] = out[3] = 0;
-  const alpha = roughness * roughness,
-    alpha2 = alpha * alpha;
+): IntegrationPoint[] {
+  const points: IntegrationPoint[] = [];
   const texel = 2 / PMREM_INTEGRATION_SIZE;
-  let weight = 0;
   for (let face = 0; face < 3; face++)
     for (let y = 0; y < PMREM_INTEGRATION_SIZE; y++)
       for (let x = 0; x < PMREM_INTEGRATION_SIZE; x++) {
@@ -523,24 +521,44 @@ function integratedRadiance(
           dy = face === 1 ? 1 : face === 2 ? v : u,
           dz = face === 0 ? v : face === 1 ? v : 1;
         const inverseDistance = 1 / Math.sqrt(u * u + v * v + 1);
-        const along = nx * dx + ny * dy + nz * dz;
-        const sign = along < 0 ? -1 : 1;
-        const ndotl = Math.abs(along) * inverseDistance;
-        const denominator = alpha2 + 1 + (alpha2 - 1) * ndotl;
-        const sample =
-          (ndotl * inverseDistance * inverseDistance * inverseDistance) /
-          (denominator * denominator);
-        sampler.accumulate(
-          sourceLod,
-          dx * sign,
-          dy * sign,
-          dz * sign,
-          sample,
-          out,
-          scratch,
-        );
-        weight += sample;
+
+        const positive = new Float64Array(4);
+        const negative = new Float64Array(4);
+        sampler.sample(sourceLod, dx, dy, dz, positive);
+        sampler.sample(sourceLod, -dx, -dy, -dz, negative);
+        points.push({ dx, dy, dz, inverseDistance, positive, negative });
       }
+  return points;
+}
+
+/**
+ * The GGX lobe integrated over every texel of a small source mip — r187's
+ * `ggxIntegration`, which the roughest levels use because it is noise free
+ * where importance sampling is not.
+ */
+function integratedRadiance(
+  points: readonly IntegrationPoint[],
+  nx: number,
+  ny: number,
+  nz: number,
+  roughness: number,
+  out: Float64Array,
+): void {
+  out[0] = out[1] = out[2] = out[3] = 0;
+  const alpha = roughness * roughness,
+    alpha2 = alpha * alpha;
+  let weight = 0;
+  for (const { dx, dy, dz, inverseDistance, positive, negative } of points) {
+    const along = nx * dx + ny * dy + nz * dz;
+    const rgba = along < 0 ? negative : positive;
+    const ndotl = Math.abs(along) * inverseDistance;
+    const denominator = alpha2 + 1 + (alpha2 - 1) * ndotl;
+    const sample =
+      (ndotl * inverseDistance * inverseDistance * inverseDistance) /
+      (denominator * denominator);
+    for (let c = 0; c < 4; c++) out[c] += rgba[c] * sample;
+    weight += sample;
+  }
   if (weight === 0) out[0] = out[1] = out[2] = 0;
   else for (let c = 0; c < 4; c++) out[c] = out[c] / weight;
 }
@@ -666,7 +684,10 @@ export function createPmremCube(
   }
   capture = quantizeLevel(capture);
   const sampler = new CubeSampler(pyramidOf(capture, size));
-  const sourceLod = Math.log2(size / PMREM_INTEGRATION_SIZE);
+  const points =
+    size > 1
+      ? integrationPoints(sampler, Math.log2(size / PMREM_INTEGRATION_SIZE))
+      : [];
   const levels: Uint8Array[] = [encodeLevel(capture)];
   const filtered = new Float64Array(4),
     scratch = new Float64Array(4);
@@ -694,16 +715,7 @@ export function createPmremCube(
             ny = direction[1] / length,
             nz = direction[2] / length;
           if (integrate)
-            integratedRadiance(
-              sampler,
-              nx,
-              ny,
-              nz,
-              roughness,
-              sourceLod,
-              filtered,
-              scratch,
-            );
+            integratedRadiance(points, nx, ny, nz, roughness, filtered);
           else
             ggxRadiance(
               sampler,

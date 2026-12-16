@@ -56,6 +56,15 @@ to attribute long frames before changing code. Timing differences are advisory.
 | texture                    | Rewrite and upload a 1024² RGBA texture each frame. Require an actual texture upload call                                                                 |
 | pick                       | Update ID pass, dispatch one center pick, await completion and verify the exact node ID every frame                                                       |
 
+## Profile and compare
+
+The production build sets `__FOUR_DEV__` to `false`. Use separate output files for each run.
+
+- Add `--profile` to record a Chromium CPU profile beside the JSON file for each case. Profiling disables minification.
+- Add `--prepared` to compile static sprites, shapes, meshes and the idle scene before warmup. Each case records `prepareMs`. The runner compares every output byte with a separate draw of the source scene.
+- Add `--rapier` to compare the 2D Rapier adapter with the default Box2D adapter. Both use the same body count, gravity, timestep and sleeping policy.
+- Add `--throughput` to disable Chromium frame pacing and GPU vertical synchronization. This measures callback throughput. Use the default headed run to check display pacing. GPU submissions can overlap.
+
 ## Reading the record
 
 - `samples` contains per-frame CPU update, transform resolution, render submission

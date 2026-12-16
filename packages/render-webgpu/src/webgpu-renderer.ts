@@ -162,6 +162,7 @@ import {
   type PixelRect,
   validateReadbackRegion,
   type EffectRenderPass,
+  type StaticBatchScene,
   type InstancedRun,
   type RenderBatch,
   type PickingService,
@@ -1522,7 +1523,11 @@ export class WebgpuRenderer implements Renderer {
     this.#frameFormat =
       targetRecord === null ? this.#format : targetRecord.colorFormat;
 
+    const prepared = (
+      root as typeof root & Partial<Pick<StaticBatchScene, "resolveStaticDraw">>
+    ).resolveStaticDraw?.(views, interpolation, this.batching);
     const originalItems =
+      prepared?.items ??
       this.#transmission.renderingItems ??
       (interpolation === undefined
         ? buildRenderList(root, this.#renderList)
@@ -2151,7 +2156,11 @@ export class WebgpuRenderer implements Renderer {
           const batch = batching.next(viewItems, index);
           if (
             batch !== null &&
-            !geometries.hasIndirectRun(viewItems, index, batch.items)
+            !geometries.hasIndirectRun(
+              viewItems,
+              index,
+              prepared ? 1 : batch.items,
+            )
           ) {
             // §55 and §57 resolve their texture from different fields; the
             // batch carries whichever one its material named (`batch.ts`). A
@@ -2381,6 +2390,7 @@ export class WebgpuRenderer implements Renderer {
             index += instRun.items - 1;
           }
         }
+        prepared?.checkInstances(instRun);
         // A shaded draw asks the cache for the normal stream too (WP-R1.5);
         // a mask does not — coverage, not shading — and every other kind
         // passes the default `false`, i.e. exactly the call it always made.

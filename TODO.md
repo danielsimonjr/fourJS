@@ -2,6 +2,12 @@
 
 Use this list for active work. Keep the supporting tests and scope limits with each change. The [roadmap](ROADMAP.md) records shipped features.
 
+## Frame performance
+
+- [x] Profile the Radeon workloads and check prepared draws against the original pixels.
+- [x] Reuse static draw streams, unchanged layout positions and environment filter samples.
+- [ ] Verify sustained presentation on a host with a measured 60 Hz browser callback rate.
+
 ## Windows verification
 
 - [x] Verify the RGBA8 offscreen copy on WebGL and WebGPU.
