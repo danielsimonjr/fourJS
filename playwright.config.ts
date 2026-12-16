@@ -322,6 +322,7 @@ const examplePreviews = [
   ["gltf-model", GLTF_MODEL_PORT],
   ["canvas-backend", CANVAS_BACKEND_PORT],
   ["soft-body", SOFT_BODY_PORT],
+  ["three-gallery", 4186],
 ] as const;
 
 export default defineConfig({

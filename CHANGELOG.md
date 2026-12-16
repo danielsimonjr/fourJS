@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-16 — Interactive examples
+
+- Add nine Three.js studies so readers can inspect fourJS geometry and motion with an external renderer.
+
 ### 2026-12-15 — Frame preparation
 
 - Update the architecture count because render items now refer to batch types.

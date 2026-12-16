@@ -1,5 +1,8 @@
 # Examples
 
+Run `bunx vite examples/three-gallery` to explore [nine interactive studies](three-gallery/README.md)
+that pair fourJS geometry, motion, and math with Three.js rendering.
+
 ## Running one
 
 From the repository root, install dependencies and build the workspace once.

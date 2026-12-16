@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>fourJS × Three.js</title>
+    <link rel="stylesheet" href="./style.css" />
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <aside>
+      <strong>fourJS <span>× Three.js</span></strong>
+      <input
+        type="search"
+        placeholder="Filter studies"
+        aria-label="Filter studies"
+      />
+      <nav aria-label="Studies"></nav>
+      <p hidden>No matching studies</p>
+    </aside>
+    <main>
+      <header>
+        <small></small>
+        <h1></h1>
+        <p></p>
+      </header>
+      <section><canvas aria-label="Interactive 3D study"></canvas></section>
+      <footer>
+        <label><span></span><input type="range" min="0" max="100" /></label
+        ><button id="play">Pause</button><button id="reset">Reset</button>
+      </footer>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

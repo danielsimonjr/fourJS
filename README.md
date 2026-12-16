@@ -121,6 +121,9 @@ circle in place and triggers a development warning. See [transform authority](do
 
 ## Examples
 
+Run `bunx vite examples/three-gallery` to explore [nine interactive studies](examples/three-gallery/README.md)
+that pair fourJS geometry, motion, and math with Three.js rendering.
+
 Choose a scene in the [example catalog](examples/README.md) or follow a
 [guide](docs/guides/README.md). The [fixed-step guide](docs/guides/fixed-step-simulation.md)
 explains why the example passes elapsed seconds to `app.step`.

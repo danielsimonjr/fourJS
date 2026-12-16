@@ -2,6 +2,10 @@
 
 Use this list for active work. Keep the supporting tests and scope limits with each change. The [roadmap](ROADMAP.md) records shipped features.
 
+## Gallery
+
+- [x] Integrate and verify nine Three.js studies on current main.
+
 ## Frame performance
 
 - [x] Profile the Radeon workloads and check prepared draws against the original pixels.
