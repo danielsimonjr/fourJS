@@ -1,5 +1,16 @@
 # @fourjs/render-webgl
 
+## 0.3.0
+
+### Minor Changes
+
+- 15a5021: Compile compatible static draws once with `compileStaticBatch`. Cache environment filter samples and avoid redundant layout writes.
+
+### Patch Changes
+
+- Updated dependencies [15a5021]
+  - @fourjs/render@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes

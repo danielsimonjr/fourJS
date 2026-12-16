@@ -1,5 +1,17 @@
 # four
 
+## 0.2.1
+
+### Patch Changes
+
+- Updated dependencies [15a5021]
+  - @fourjs/render@0.3.0
+  - @fourjs/render-webgl@0.3.0
+  - @fourjs/render-webgpu@0.3.0
+  - @fourjs/ui@0.2.1
+  - @fourjs/render-canvas@0.3.0
+  - @fourjs/render-svg@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes
