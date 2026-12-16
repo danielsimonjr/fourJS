@@ -2,6 +2,12 @@
 
 Use this list for active work. Keep the supporting tests and scope limits with each change. The [roadmap](ROADMAP.md) records shipped features.
 
+## Starfall Pier
+
+- [x] Build a fourJS theme park with a working roller coaster, Ferris wheel and onboard cameras.
+- [x] Add more independent fourJS studies based on the Three.js example catalog.
+- [x] Link each scene on the landing page and verify the Pages build and browser controls.
+
 ## Native scenes
 
 - [x] Build additional standalone studies and check each control in a browser.

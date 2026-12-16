@@ -22,7 +22,7 @@ bodies. Pages publishes three alternate URLs to the 2D scene and
 physics playground. When adding a demo, check the [example catalog](../examples/README.md),
 the workflow and the landing page together.
 
-The Periapsis cover is a Chromium capture of the running example. The workflow copies [the image](periapsis.jpg) with the landing page.
+The [Starfall Pier](starfall-pier.jpg) and [Periapsis](periapsis.jpg) covers show the running examples in Chromium. The workflow copies both images with the landing page.
 
 ## Verify guide navigation
 

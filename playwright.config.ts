@@ -35,7 +35,7 @@ import { defineConfig } from "@playwright/test";
  * because both sides of its comparison are SwiftShader. See the comment on the
  * `visual` project for the scope of the exception.
  *
- * Run **all ten** builds first — or just `bun run examples:build`, which is the
+ * Build the examples first — or just `bun run examples:build`, which is the
  * one place they are listed: the web servers below serve the *built* `dist`
  * directories, which are gitignored and may be absent.
  *
@@ -338,6 +338,13 @@ const examplePreviews = [
   ["prism-lights", 4199],
   ["scatter-garden", 4200],
   ["periapsis", 4201],
+  ["enamel-vase", 4202],
+  ["tide-surface", 4203],
+  ["phase-tracer", 4204],
+  ["neon-type", 4205],
+  ["spiral-galaxy", 4206],
+  ["golden-spiral", 4207],
+  ["starfall-pier", 4208],
 ] as const;
 
 export default defineConfig({

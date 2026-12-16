@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Starfall Pier · fourJS</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <canvas
+      aria-label="Starfall Pier. Drag to orbit the park. Scroll to zoom. Press Space to pause or play."
+      tabindex="0"
+    ></canvas>
+    <div id="loading" role="status">Lighting the pier…</div>
+    <header>
+      <div class="identity">
+        <svg
+          width="52"
+          height="52"
+          viewBox="-25 -25 50 50"
+          fill="none"
+          stroke="currentColor"
+          aria-hidden="true"
+        >
+          <circle r="22" stroke-width="1.5" />
+          <path
+            d="M0-21 4-6 15-15 7-3 21 0 6 4 15 15 3 7 0 21-4 6-15 15-7 3-21 0-6-4-15-15-3-7Z"
+            fill="currentColor"
+            stroke="none"
+          />
+          <circle r="2.5" fill="#25324a" />
+        </svg>
+        <div>
+          <small>fourJS &nbsp; / &nbsp; Boardwalk</small>
+          <h1>Starfall Pier</h1>
+        </div>
+      </div>
+      <button id="night" aria-pressed="false">
+        <svg
+          width="17"
+          height="17"
+          viewBox="0 0 24 24"
+          fill="currentColor"
+          aria-hidden="true"
+        >
+          <path d="M19.5 16A9.5 9.5 0 0 1 8 4a9.5 9.5 0 1 0 11.5 12Z" />
+          <path
+            d="M17 1l1.5 4L22 6.5l-3.5 1.4L17 12l-1.5-4.1L12 6.5 15.5 5z"
+          /></svg
+        ><span>Night</span>
+      </button>
+    </header>
+    <footer>
+      <div class="readout">
+        <span id="caption">Drag to orbit · Scroll to zoom</span
+        ><span id="speed"></span>
+      </div>
+      <div class="controls">
+        <div class="modes" role="group" aria-label="View">
+          <button id="park" aria-pressed="true">Park</button>
+          <button id="coaster" aria-pressed="false">Coaster</button>
+          <button id="wheel" aria-pressed="false">Ferris wheel</button>
+        </div>
+        <div class="transport">
+          <button id="play" aria-label="Pause">
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 16 16"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path id="icon" d="M3 2h4v12H3zm6 0h4v12H9z" />
+            </svg>
+          </button>
+          <input
+            id="seek"
+            type="range"
+            min="0"
+            max="100"
+            step="0.1"
+            value="0"
+            aria-label="Ride position"
+          />
+          <output id="time">0.0 s</output>
+          <button id="reset" aria-label="Reset" title="Reset">
+            <svg
+              width="19"
+              height="19"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3 4v6h6M4 9a9 9 0 1 1 1 9" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </footer>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
