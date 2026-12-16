@@ -69,10 +69,11 @@ test("require real links in the guide catalog and package map", (t) => {
 test("identify broken headings, missing files, malformed URLs and escaped paths on their source page", (t) => {
   const { root, check, write } = fixture(t);
   write("../outside.md");
-  symlinkSync(join(root, "../outside.md"), join(root, "external.md"));
+  write("../external/outside.md");
+  symlinkSync(join(root, "../external"), join(root, "external"), "junction");
   write(
     "docs/README.md",
-    "[Missing](old.md) [Heading](#title) [Escape](../../outside.md) [Symlink](../external.md) [Malformed](bad%zz)",
+    "[Missing](old.md) [Heading](#title) [Escape](../../outside.md) [Symlink](../external/outside.md) [Malformed](bad%zz)",
   );
   const errors = check();
   assert.equal(errors.length, 5);

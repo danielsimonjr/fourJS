@@ -1402,33 +1402,35 @@ test("the checked-merge CLI binds documentation evidence to the PR repository an
     conclusion: "success",
   });
   file("jobs", { total_count: 1, jobs: [job] });
+  // Intercept gh before the CLI loads. Windows cannot execute a POSIX PATH shim.
+  const stub = join(dir, "github.cjs");
   writeFileSync(
-    join(dir, "gh"),
-    [
-      "#!/bin/sh",
-      'case "$1 $2" in',
-      '  "pr view") cat "$FIXTURE/pr";;',
-      '  "api repos/example/four/actions/runs/7") cat "$FIXTURE/run";;',
-      '  "api repos/example/four/actions/runs/7/jobs?per_page=100") cat "$FIXTURE/jobs";;',
-      "  *) exit 2;;",
-      "esac",
-    ].join("\n"),
-    { mode: 0o755 },
+    stub,
+    `
+    const responses = new Map([
+      ["pr view", "pr"],
+      ["api repos/example/four/actions/runs/7", "run"],
+      ["api repos/example/four/actions/runs/7/jobs?per_page=100", "jobs"],
+    ]);
+    require("node:child_process").execFileSync = (command, args) => {
+      const file = responses.get(args.slice(0, 2).join(" "));
+      if (command !== "gh" || !file) throw new Error("Unexpected command");
+      return require("node:fs").readFileSync(require("node:path").join(__dirname, file), "utf8");
+    };
+    require("node:module").syncBuiltinESMExports();
+  `,
   );
   const run = () =>
     spawnSync(
       process.execPath,
       [
+        "--require",
+        stub,
         fileURLToPath(new URL("./ci/verified-pr.mjs", import.meta.url)),
         "42",
         "example/four",
       ],
       {
-        env: {
-          ...process.env,
-          FIXTURE: dir,
-          PATH: dir + ":" + process.env.PATH,
-        },
         encoding: "utf8",
       },
     );
@@ -1834,7 +1836,12 @@ test("saves all four downloaded fonts together and recollects exact archives aft
   const run = (mocks, script, env) =>
     spawnSync("bash", ["-ec", mocks + "\n" + script], {
       encoding: "utf8",
-      env: { ...process.env, RUNNER_TEMP: dir, GITHUB_OUTPUT: output, ...env },
+      env: {
+        ...process.env,
+        RUNNER_TEMP: dir.replaceAll("\\", "/"),
+        GITHUB_OUTPUT: output,
+        ...env,
+      },
     });
   try {
     for (const mode of [
