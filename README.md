@@ -121,7 +121,7 @@ circle in place and triggers a development warning. See [transform authority](do
 
 ## Examples
 
-Explore [nine interactive 3D scenes](examples/README.md#interactive-3d-scenes) rendered by fourJS.
+Fly through [Periapsis](examples/periapsis/README.md) or explore [15 interactive 3D scenes](examples/README.md#interactive-3d-scenes) rendered by fourJS.
 
 Choose a scene in the [example catalog](examples/README.md) or follow a
 [guide](docs/guides/README.md). The [fixed-step guide](docs/guides/fixed-step-simulation.md)

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Periapsis · fourJS</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <canvas
+      id="space"
+      aria-label="Orbital transfer station. Drag to orbit and scroll to zoom."
+      tabindex="0"
+    ></canvas>
+    <div id="loading" role="status">Establishing uplink…</div>
+    <header>
+      <div class="identity">
+        <svg
+          width="40"
+          height="40"
+          viewBox="0 0 40 40"
+          fill="none"
+          stroke="currentColor"
+        >
+          <circle cx="20" cy="20" r="14" />
+          <ellipse
+            cx="20"
+            cy="20"
+            rx="20"
+            ry="6"
+            transform="rotate(-38 20 20)"
+          />
+          <circle cx="30" cy="11" r="2" fill="currentColor" />
+        </svg>
+        <div>
+          <h1>Periapsis</h1>
+          <small>fourJS / orbital operations</small>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="audio" aria-pressed="false">Sound</button
+        ><button id="toggle" aria-expanded="false" aria-controls="panel">
+          Instruments
+        </button>
+      </div>
+    </header>
+    <aside id="panel" hidden>
+      <h2>Flight instruments</h2>
+      <dl>
+        <dt>Graphics</dt>
+        <dd id="backend"></dd>
+        <dt>Draw calls</dt>
+        <dd id="draws"></dd>
+        <dt>Triangles</dt>
+        <dd id="triangles"></dd>
+        <dt>Freighters</dt>
+        <dd id="ships"></dd>
+        <dt>Mean speed</dt>
+        <dd id="speed"></dd>
+      </dl>
+      <label
+        >Drive power <output id="level">65%</output
+        ><input id="power" type="range" value="65" min="0" max="100"
+      /></label>
+      <label><input type="checkbox" checked id="bloom" /> Lens bloom</label>
+      <div class="actions">
+        <button id="save">Export SVG</button><button id="reset">Reset</button>
+      </div>
+      <a id="solver" href="?solver=rapier">Try Rapier</a> ·
+      <a id="switch" href="?gpu=1">Try WebGPU</a>
+    </aside>
+    <main>
+      <div class="readout">
+        <small id="mode">Station orbit</small>
+        <div id="clock">00:00.0</div>
+        <span id="hint">Drag to orbit · Scroll to zoom</span>
+      </div>
+      <div class="radar">
+        <canvas
+          id="radar"
+          width="220"
+          height="220"
+          aria-label="Orbital radar"
+        ></canvas
+        ><small>Local space</small>
+      </div>
+    </main>
+    <div id="scrub" hidden>
+      <label
+        >Flight path
+        <input type="range" id="track" min="0" max="18" step="0.01" value="0"
+      /></label>
+    </div>
+    <footer>
+      <div class="actions" aria-label="Camera modes">
+        <button id="orbit" aria-pressed="true">Orbit</button
+        ><button id="survey" aria-pressed="false">Survey</button
+        ><button id="flight" aria-pressed="false">Fly through</button>
+      </div>
+      <div class="actions">
+        <button id="play">Pause</button><button id="pulse">Pulse</button>
+      </div>
+    </footer>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

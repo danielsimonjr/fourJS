@@ -8,6 +8,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-16 — Periapsis and six 3D studies
+
+- Add a flyable orbital station to compare native rendering backends, physics solvers and a shared flight path.
+- Publish six standalone fourJS scenes for terrain, convex geometry, spline extrusion, colored lines, lighting and surface sampling.
+- Exercise the controls in Chromium and link each example from the website.
+
 ### 2026-12-16 — Interactive examples
 
 - Link nine standalone fourJS scenes from the website so readers can explore geometry, motion and fields in the browser.

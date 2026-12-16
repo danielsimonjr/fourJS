@@ -1,8 +1,21 @@
 # Examples
 
+## Periapsis
+
+Launch [the orbital station](periapsis/) with `bunx vite examples/periapsis`.
+Run `bun run periapsis:build` for its production build.
+
 ## Interactive 3D scenes
 
 Drag to orbit. Scroll to zoom. Pause to compare settings.
+
+The new studies explore [terrain](https://threejs.org/examples/#webgl_geometry_terrain),
+[convex hulls](https://threejs.org/examples/#webgl_geometry_convex),
+[spline extrusion](https://threejs.org/examples/#webgl_geometry_extrude_splines),
+[colored lines](https://threejs.org/examples/#webgl_lines_colors),
+[moving lights](https://threejs.org/examples/#webgl_lights) and
+[surface sampling](https://threejs.org/examples/#webgl_instancing_scatter).
+The links show the reference topics. Each local study uses fourJS for its scene and rendering.
 
 - [Nested orbits](nested-orbits/) — `bunx vite examples/nested-orbits`
 - [Trefoil knot](trefoil-knot/) — `bunx vite examples/trefoil-knot`
@@ -13,6 +26,12 @@ Drag to orbit. Scroll to zoom. Pause to compare settings.
 - [Pinwheel](pinwheel/) — `bunx vite examples/pinwheel`
 - [Ripple grid](ripple-grid/) — `bunx vite examples/ripple-grid`
 - [Crystal shell](crystal-shell/) — `bunx vite examples/crystal-shell`
+- [Terrain atlas](terrain-atlas/) — `bunx vite examples/terrain-atlas`
+- [Convex lantern](convex-lantern/) — `bunx vite examples/convex-lantern`
+- [Spline ribbon](spline-ribbon/) — `bunx vite examples/spline-ribbon`
+- [Color loom](color-loom/) — `bunx vite examples/color-loom`
+- [Prism lights](prism-lights/) — `bunx vite examples/prism-lights`
+- [Scatter garden](scatter-garden/) — `bunx vite examples/scatter-garden`
 
 ## Running one
 
@@ -63,7 +82,7 @@ For a glTF file with an external buffer, `createGltfLoader()` uses the global
 
 ## Build and preview
 
-`bun run examples:build` builds the 13 sites above. Each writes to its own
+`bun run examples:build` builds the 29 sites above. Each writes to its own
 `dist/` directory. After a build, run `bunx vite preview examples/first-2d-scene`
 to serve that site or `bun run size` to check the [bundle limits](../.size-limit.json)
 after building the full set.
