@@ -1,5 +1,11 @@
 # @fourjs/ui
 
+## 0.2.1
+
+### Patch Changes
+
+- 15a5021: Compile compatible static draws once with `compileStaticBatch`. Cache environment filter samples and avoid redundant layout writes.
+
 ## 0.2.0
 
 ### Minor Changes

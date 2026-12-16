@@ -8,6 +8,13 @@
 - `registerCanvasRenderer(registry?)` / `isCanvas2dSupported()` fill the `canvas2d` rung of `AUTO_RENDERER_ORDER`.
 - RFC 0004: a texture sourced from the surface being rendered is refused with `FourError("INVALID_RENDER_GRAPH")`.
 
+## 0.3.0
+
+### Patch Changes
+
+- Updated dependencies [15a5021]
+  - @fourjs/render@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes
