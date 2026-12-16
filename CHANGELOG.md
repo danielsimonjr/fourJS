@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-16 — Interactive examples
+
+- Link nine standalone fourJS scenes from the website so readers can explore geometry, motion and fields in the browser.
+
 ### 2026-12-15 — Frame preparation
 
 - Update the architecture count because render items now refer to batch types.
