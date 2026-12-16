@@ -22,7 +22,7 @@ import {
   validateParityScoreDocument,
 } from "./docs/parity-score-ledger.mjs";
 
-const root = new URL("..", import.meta.url).pathname;
+const root = join(import.meta.dirname, "..");
 
 test("the committed parity score matches ledger regeneration", () => {
   const result = spawnSync(

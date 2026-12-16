@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 
@@ -212,9 +212,10 @@ function scanDeclarations(dir: string): void {
 }
 
 function pinnedSourcePath(path: string): string {
-  const prefix = "node_modules/three/";
-  const at = path.indexOf(prefix);
-  return path.slice(at + prefix.length).replaceAll("\\", "/");
+  return relative(join(repoRoot, "node_modules/three"), path).replaceAll(
+    "\\",
+    "/",
+  );
 }
 
 scanDeclarations(join(repoRoot, "node_modules/three/src"));

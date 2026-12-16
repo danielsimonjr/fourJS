@@ -2,6 +2,12 @@
 
 Use this list for active work. Keep the supporting tests and scope limits with each change. The [roadmap](ROADMAP.md) records shipped features.
 
+## Windows verification
+
+- [x] Verify the RGBA8 offscreen copy on WebGL and WebGPU.
+- [x] Match software adapters and isolate shader CLI cases.
+- [x] Correct the audit paths, navigation fixture, workflow mocks and benchmark icon request.
+
 ## Production dependencies (#1720)
 
 - [x] ~~Update 3DM decoding and font parsing.~~ The [Rhino loader](packages/assets/README.md#rhino-3dm) uses rhino3dm 9.2.0. Tests check native handle cleanup on failed and successful loads and compare results with Three.js r187. Font tests cover opentype.js 2.0.1.

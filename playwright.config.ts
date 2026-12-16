@@ -126,29 +126,19 @@ function findPreinstalledChromium(): string | undefined {
 /**
  * Launch arguments for the `webgpu` project.
  *
- * Non-Windows is **byte-identical to what CI runs today** (103/103 green): a Windows-only
- * defect must not change the argv of the platform that already works.
- *
- * On Windows, `--use-angle=swiftshader` is dropped and `--use-webgpu-adapter=swiftshader`
- * takes its place. That flag is what denies Dawn an adapter here — it governs ANGLE, which
- * is WebGL's rasteriser, and is still exactly right for the `chromium` and `visual`
- * projects. The replacement keeps the property the config actually cares about: the gate
- * measures a **software** adapter (`google` / `swiftshader`), not this machine's NVIDIA
- * one, so a developer box and CI still measure the same thing.
+ * WebGPU tests also render WebGL references. Select SwiftShader for ANGLE
+ * so hardware rounding does not change those references. On Windows, select
+ * the Dawn adapter explicitly as well. The headed benchmarks use separate flags.
  */
 function webgpuLaunchArgs(): string[] {
-  if (process.platform !== "win32") {
-    return [
-      "--use-gl=angle",
-      "--use-angle=swiftshader",
-      "--enable-unsafe-webgpu",
-    ];
-  }
-  return [
+  const args = [
     "--use-gl=angle",
+    "--use-angle=swiftshader",
     "--enable-unsafe-webgpu",
-    "--use-webgpu-adapter=swiftshader",
   ];
+  if (process.platform === "win32")
+    args.push("--use-webgpu-adapter=swiftshader");
+  return args;
 }
 
 /** Preview port for `examples/first-2d-scene` — the suite's `baseURL`. */

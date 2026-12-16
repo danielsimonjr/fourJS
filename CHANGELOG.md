@@ -8,6 +8,14 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-15 — Windows verification and browser benchmarks
+
+- Resolve audit paths on Windows. Test directory escapes without special symlink privileges.
+- Keep GitHub CLI requests inside the workflow test fixture. Use forward slashes for Git Bash archive checks.
+- Use the offscreen source format for the WebGPU reference copy.
+- Match WebGL reference and WebGPU test adapters on Windows. Test each shader CLI invocation separately.
+- Supply an inline icon so Chromium does not request a missing file during the first benchmark.
+
 ### 2026-12-15 — Rhino 3DM and OpenType
 
 - Updated the 3DM loader to rhino3dm 9.2.0. Supply the matching JavaScript and WebAssembly files. Node.js users need Node 22 or later.
