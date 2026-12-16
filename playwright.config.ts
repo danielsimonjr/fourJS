@@ -322,7 +322,15 @@ const examplePreviews = [
   ["gltf-model", GLTF_MODEL_PORT],
   ["canvas-backend", CANVAS_BACKEND_PORT],
   ["soft-body", SOFT_BODY_PORT],
-  ["three-gallery", 4186],
+  ["nested-orbits", 4186],
+  ["trefoil-knot", 4187],
+  ["porcelain-wave", 4188],
+  ["orbital-planes", 4189],
+  ["spring-ripple", 4190],
+  ["elastic-tower", 4191],
+  ["pinwheel", 4192],
+  ["ripple-grid", 4193],
+  ["crystal-shell", 4194],
 ] as const;
 
 export default defineConfig({

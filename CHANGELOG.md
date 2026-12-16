@@ -10,7 +10,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ### 2026-12-16 — Interactive examples
 
-- Add nine Three.js studies so readers can inspect fourJS geometry and motion with an external renderer.
+- Link nine standalone fourJS scenes from the website so readers can explore geometry, motion and fields in the browser.
 
 ### 2026-12-15 — Frame preparation
 

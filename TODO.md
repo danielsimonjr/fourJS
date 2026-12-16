@@ -4,7 +4,9 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Gallery
 
-- [x] Integrate and verify nine Three.js studies on current main.
+- [x] Give each study a standalone example directory and website link.
+
+- [x] Render all nine scenes with the native fourJS WebGL backend.
 
 ## Frame performance
 

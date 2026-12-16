@@ -52,7 +52,7 @@ jobs:
       # Examples linked from the project site. Named once, looped over
       # twice. Nested flagships (`flagship/<demo>`) are taken as written —
       # the `vite build` path, `--base` and `mkdir -p` all accept a slash.
-      EXAMPLES: first-2d-scene first-3d-scene first-animated-scene first-physics-scene mixed-scene physics-playground mechanism blending particles-demo ui-demo character-controller flagship/one-scene-everything-moves flagship/motor-digital-twin
+      EXAMPLES: first-2d-scene first-3d-scene first-animated-scene first-physics-scene mixed-scene physics-playground mechanism blending particles-demo ui-demo character-controller flagship/one-scene-everything-moves flagship/motor-digital-twin nested-orbits trefoil-knot porcelain-wave orbital-planes spring-ripple elastic-tower pinwheel ripple-grid crystal-shell
     steps:
       - name: Checkout
         uses: actions/checkout@v7

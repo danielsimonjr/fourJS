@@ -1,7 +1,18 @@
 # Examples
 
-Run `bunx vite examples/three-gallery` to explore [nine interactive studies](three-gallery/README.md)
-that pair fourJS geometry, motion, and math with Three.js rendering.
+## Interactive 3D scenes
+
+Drag to orbit. Scroll to zoom. Pause to compare settings.
+
+- [Nested orbits](nested-orbits/) — `bunx vite examples/nested-orbits`
+- [Trefoil knot](trefoil-knot/) — `bunx vite examples/trefoil-knot`
+- [Porcelain wave](porcelain-wave/) — `bunx vite examples/porcelain-wave`
+- [Orbital planes](orbital-planes/) — `bunx vite examples/orbital-planes`
+- [Spring ripple](spring-ripple/) — `bunx vite examples/spring-ripple`
+- [Elastic tower](elastic-tower/) — `bunx vite examples/elastic-tower`
+- [Pinwheel](pinwheel/) — `bunx vite examples/pinwheel`
+- [Ripple grid](ripple-grid/) — `bunx vite examples/ripple-grid`
+- [Crystal shell](crystal-shell/) — `bunx vite examples/crystal-shell`
 
 ## Running one
 
