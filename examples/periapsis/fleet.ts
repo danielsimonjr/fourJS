@@ -168,6 +168,11 @@ export async function buildFleet(scene: Scene, useRapier: boolean) {
   reset();
   return {
     count: ships.length,
+    craft: ships.map((ship) => ship.craft),
+    pick(origin: Vector3, direction: Vector3) {
+      const hit = world.raycast({ origin, direction, mode: "first" })[0];
+      return hit ? ships.findIndex((ship) => ship.body === hit.body) : -1;
+    },
     get speed() {
       return speed;
     },

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Vector3 } from "fourJS/math";
 import { CatmullRomTrajectory } from "fourJS/motion";
-import { Scene } from "fourJS/scene";
+import { Scene, resolveWorldTransform } from "fourJS/scene";
 import {
   createDefaultComponentSerializers,
   decodeSceneDocument,
@@ -44,7 +44,19 @@ describe("Periapsis", () => {
           for (let i = 0; i < 30; i++) fleet.step(1 / 60, 0.65);
           return fleet.speed;
         }
+        const origin = new Vector3();
+        const down = new Vector3(0, -1, 0);
+        function checkPicking() {
+          for (const [i, craft] of fleet.craft.entries()) {
+            origin.setFromMatrixPosition(resolveWorldTransform(craft));
+            origin.y += 1;
+            expect(fleet.pick(origin, down)).toBe(i);
+          }
+          expect(fleet.pick(origin.set(100, 1, 0), down)).toBe(-1);
+        }
+        checkPicking();
         const steady = fly(false);
+        checkPicking();
         expect(steady).toBeGreaterThan(0);
         fleet.reset();
         const fast = fly(true);

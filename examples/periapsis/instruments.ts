@@ -11,6 +11,7 @@ import {
   createFullscreenViewport,
   resolveWorldTransform,
   resolveWorldTransforms,
+  type Node,
   type PerspectiveCamera,
 } from "fourJS/scene";
 
@@ -124,6 +125,7 @@ export async function instruments(canvas: HTMLCanvasElement) {
     }),
     orange,
   );
+  const contacts: { craft: Node; marker: Renderable }[] = [];
   const direction = new Vector3();
   resolveWorldTransforms(scene);
 
@@ -141,7 +143,17 @@ export async function instruments(canvas: HTMLCanvasElement) {
       }
       pointer.renderOrder = order++;
     },
+    track(ships: readonly Node[]) {
+      const blip = planeGeometry({ width: 0.93, height: 0.93 });
+      for (const craft of ships)
+        contacts.push({ craft, marker: plot(blip, ice, 0, 0, Math.PI / 4) });
+      pointer.renderOrder = order++;
+    },
     draw(observer: PerspectiveCamera) {
+      for (const contact of contacts) {
+        const position = resolveWorldTransform(contact.craft).elements;
+        contact.marker.position.set(position[12], -position[14], 0);
+      }
       const world = resolveWorldTransform(observer).elements;
       pointer.position.set(world[12], -world[14], 0);
       observer.getWorldDirection(direction);

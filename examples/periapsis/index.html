@@ -10,7 +10,7 @@
   <body>
     <canvas
       id="space"
-      aria-label="Orbital transfer station. Drag to orbit and scroll to zoom."
+      aria-label="Orbital transfer station. Drag to orbit and scroll to zoom. Select a ship or press 1 to 4 to follow it."
       tabindex="0"
     ></canvas>
     <div id="loading" role="status">Establishing uplink…</div>
@@ -60,6 +60,12 @@
         <dd id="speed"></dd>
       </dl>
       <label
+        >Follow ship
+        <select id="ship">
+          <option value="">Station</option>
+        </select>
+      </label>
+      <label
         >Drive power <output id="level">65%</output
         ><input id="power" type="range" value="65" min="0" max="100"
       /></label>
@@ -74,7 +80,9 @@
       <div class="readout">
         <small id="mode">Station orbit</small>
         <div id="clock">00:00.0</div>
-        <span id="hint">Drag to orbit · Scroll to zoom</span>
+        <span id="hint"
+          >Drag to orbit · Scroll to zoom · Select a ship to follow</span
+        >
       </div>
       <div class="radar">
         <canvas

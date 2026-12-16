@@ -27,6 +27,12 @@ test("Periapsis renders a working flight console and exports its live chart", as
   const stage = page.locator("#space");
   const before = await stage.screenshot();
   expect(before.length).toBeGreaterThan(45000);
+  // At the fixed initial pose the first ship projects to (511, 309).
+  await stage.click({ position: { x: 511, y: 309 } });
+  await expect(page.locator("#mode")).toHaveText("Freighter 01");
+  expect(before.equals(await stage.screenshot())).toBe(false);
+  await stage.press("4");
+  await expect(page.locator("#mode")).toHaveText("Freighter 04");
   await page.getByRole("button", { name: "Survey" }).click();
   await expect
     .poll(async () => before.equals(await stage.screenshot()))
@@ -52,5 +58,10 @@ test("Periapsis renders a working flight console and exports its live chart", as
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     375,
   );
+  await page.getByRole("combobox", { name: "Follow ship" }).selectOption("1");
+  await expect(page.locator("#mode")).toHaveText("Freighter 02");
+  await expect(page.locator("#panel")).toBeHidden();
+  await page.getByRole("button", { name: "Orbit" }).click();
+  await expect(page.locator("#mode")).toHaveText("Station orbit");
   expect(errors).toEqual([]);
 });
