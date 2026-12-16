@@ -19,6 +19,10 @@ Keep the physics binary and its integrity manifest in `assets/wasm` beside the b
 4. Select **Instruments** to adjust drive power, switch bloom, inspect the draw counts or export the radar as SVG.
 5. Select **Orbit** or **Survey** to leave the flight path. Drag to rotate the camera. Scroll to zoom.
 
+Select a freighter in the scene to follow it. You can also select **Follow ship** in **Instruments**.
+Use keys 1 to 4 with the scene focused to switch ships. Select **Orbit** to return to the station.
+The camera uses a fourJS follow rig in the selected ship’s local frame.
+
 With focus on the scene, press Space to pause or resume. Press P to pulse the drive.
 The simulation starts paused when the browser requests reduced motion.
 **Sound** enables a short spatial noise effect. Sound starts off.

@@ -13,6 +13,8 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Add a flyable orbital station to compare native rendering backends, physics solvers and a shared flight path.
 - Publish six standalone fourJS scenes for terrain, convex geometry, spline extrusion, colored lines, lighting and surface sampling.
 - Exercise the controls in Chromium and link each example from the website.
+- Let visitors follow any freighter to see how its guidance and exhaust change during a drive pulse.
+  Use a fourJS pick ray, the active physics solver and a camera rig. Show the four ships on the radar and in SVG exports.
 
 ### 2026-12-16 — Interactive examples
 

@@ -2,9 +2,9 @@ import { animate, Timeline } from "fourJS/animation";
 import { Application } from "fourJS/application";
 import { AssetManager, textLoader } from "fourJS/assets";
 import { createFrameStats, recordRenderStatistics } from "fourJS/diagnostics";
-import { KeyboardInput } from "fourJS/input";
+import { KeyboardInput, createPickRay } from "fourJS/input";
 import { Vector3 } from "fourJS/math";
-import { CatmullRomTrajectory } from "fourJS/motion";
+import { CatmullRomTrajectory, FollowRig } from "fourJS/motion";
 import {
   createBloomPasses,
   createRenderStatistics,
@@ -20,6 +20,7 @@ import {
   DirectionalLight,
   PerspectiveCamera,
   createFullscreenViewport,
+  resolveWorldTransform,
   resolveWorldTransforms,
 } from "fourJS/scene";
 import {
@@ -98,6 +99,7 @@ async function start() {
   const updateSky = buildSpace(app.scene);
   const station = buildStation(app.scene);
   const fleet = await buildFleet(app.scene, useRapier);
+  chart.track(fleet.craft);
   const booms = await buildBooms(app.scene);
   const sails = rig(app);
   await app.initialize();
@@ -144,7 +146,12 @@ async function start() {
     yaw = 0.35,
     pitch = 0.19,
     zoom = 1;
-  let mode: "orbit" | "survey" | "flight" = "orbit";
+  let mode: "orbit" | "survey" | "flight" | "follow" = "orbit";
+  const chase = new FollowRig({ frame: "target" });
+  let followed = fleet.craft[0];
+  const ship = element<HTMLSelectElement>("ship");
+  for (let i = 0; i < fleet.count; i++)
+    ship.add(new Option("Freighter 0" + String(i + 1), String(i)));
   let audio: ReturnType<typeof driveAudio> | undefined;
   const burst = { value: 0 };
   const flash = new Timeline().at(
@@ -172,7 +179,33 @@ async function start() {
     const aspect = Math.min(1, camera.aspect);
     const travel = (seconds - flightStart) % duration;
     let warp = burst.value;
-    if (mode === "flight") {
+    if (mode === "follow") {
+      const distance = (1.55 * zoom) / Math.max(0.55, aspect);
+      chase.offset.set(
+        Math.sin(yaw) * Math.cos(pitch) * distance,
+        Math.sin(pitch) * distance,
+        Math.cos(yaw) * Math.cos(pitch) * distance,
+      );
+      chase.apply(camera, 0);
+      target.setFromMatrixPosition(resolveWorldTransform(followed));
+      // Keep the camera clear of the gate while the ship passes through or around it.
+      const eye = camera.position;
+      const clearance = Math.max(
+        0,
+        Math.min(1, (1.65 - Math.abs(eye.z)) / 0.85),
+      );
+      if (clearance > 0) {
+        const radius = Math.hypot(eye.x, eye.y);
+        const innerLane = Math.abs(target.x) < 2.48;
+        const limit = innerLane
+          ? Math.min(1.45, radius)
+          : Math.max(3.45, radius);
+        if (radius > 0) {
+          const scale = 1 + clearance * (limit / radius - 1);
+          eye.set(eye.x * scale, eye.y * scale, eye.z);
+        }
+      }
+    } else if (mode === "flight") {
       if (!paused) track.valueAsNumber = travel;
       course.samplePosition(travel, camera.position);
       // Look through the aperture before gradually turning back towards the departing ring.
@@ -203,11 +236,11 @@ async function start() {
     seconds += dt;
     if (seconds - fired < 0.45) flash.seek(seconds - fired);
     else burst.value = 0;
-    const warp = aim();
     station(seconds, drive());
-    updateSky(seconds, warp);
     sails.drive(seconds, drive());
     app.step(dt);
+    const warp = aim();
+    updateSky(seconds, warp);
     resolveWorldTransforms(app.scene);
     audio?.update();
     resetRenderStatistics(counts);
@@ -261,22 +294,28 @@ async function start() {
   }
   function select(next: typeof mode) {
     mode = next;
+    if (next !== "follow") ship.value = "";
+    chase.target = next === "follow" ? followed : null;
     element("scrub").hidden = mode !== "flight";
     track.valueAsNumber = 0;
     for (const key of ["orbit", "survey", "flight"])
       element(key).setAttribute("aria-pressed", String(next === key));
     element("mode").textContent =
-      next === "flight"
-        ? "Transit · 18 s loop"
-        : next === "survey"
-          ? "Polar survey"
-          : "Station orbit";
+      next === "follow"
+        ? ship.selectedOptions[0].text
+        : next === "flight"
+          ? "Transit · 18 s loop"
+          : next === "survey"
+            ? "Polar survey"
+            : "Station orbit";
     element("hint").textContent =
       next === "flight"
         ? "Select Orbit to leave the flight path"
-        : "Drag to orbit · Scroll to zoom";
-    pitch = next === "survey" ? 1.07 : 0.19;
-    yaw = next === "survey" ? -0.79 : 0.35;
+        : next === "follow"
+          ? "Drag to look around · Orbit to leave"
+          : "Drag to orbit · Scroll to zoom · Select a ship to follow";
+    pitch = next === "survey" ? 1.07 : next === "follow" ? 0.27 : 0.19;
+    yaw = next === "survey" ? -0.79 : next === "follow" ? Math.PI - 0.24 : 0.35;
     zoom = 1;
     flightStart = seconds;
     if (next === "flight") {
@@ -285,6 +324,18 @@ async function start() {
     }
     draw();
   }
+  function follow(index: number) {
+    followed = fleet.craft[index];
+    ship.value = String(index);
+    panel.hidden = true;
+    element("toggle").setAttribute("aria-expanded", "false");
+    canvas.focus();
+    select("follow");
+  }
+  ship.onchange = () => {
+    if (ship.value === "") select("orbit");
+    else follow(Number(ship.value));
+  };
   element("flight").onclick = () => select("flight");
   element("orbit").onclick = () => select("orbit");
   element("survey").onclick = () => select("survey");
@@ -332,12 +383,37 @@ async function start() {
     bloom.checked = true;
     select("orbit");
   };
+  let downX = 0,
+    downY = 0,
+    dragging = false;
   canvas.onpointerdown = (e) => {
+    if (!e.isPrimary || e.button !== 0) return;
+    downX = e.clientX;
+    downY = e.clientY;
+    dragging = false;
     canvas.focus();
     canvas.setPointerCapture(e.pointerId);
   };
+  canvas.onpointerup = (e) => {
+    if (!canvas.hasPointerCapture(e.pointerId) || dragging || mode === "flight")
+      return;
+    const bounds = canvas.getBoundingClientRect();
+    const origin = new Vector3();
+    createPickRay(
+      camera,
+      (2 * (e.clientX - bounds.left)) / bounds.width - 1,
+      1 - (2 * (e.clientY - bounds.top)) / bounds.height,
+      origin,
+      direction,
+    );
+    const index = fleet.pick(origin, direction);
+    if (index >= 0) follow(index);
+  };
   canvas.onpointermove = (e) => {
     if (mode === "flight" || !canvas.hasPointerCapture(e.pointerId)) return;
+    if (!dragging && Math.hypot(e.clientX - downX, e.clientY - downY) < 4)
+      return;
+    dragging = true;
     yaw -= e.movementX * 0.008;
     pitch = Math.min(1.52, Math.max(-1.52, pitch + e.movementY * 0.008));
     draw();
@@ -355,6 +431,7 @@ async function start() {
       e.preventDefault();
       play.click();
     }
+    if (/^Digit[1-4]$/.test(e.code)) follow(Number(e.code.slice(-1)) - 1);
     if (e.code === "KeyP") element("pulse").click();
   });
   const observer = new ResizeObserver(resize);

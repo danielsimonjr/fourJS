@@ -6,7 +6,8 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 - [x] Build additional standalone studies and check each control in a browser.
 - [x] Build and verify the Periapsis sci-fi showcase and document its feature coverage.
-- [ ] Publish the new examples on the landing page and verify the deployed links.
+- [x] Select and follow freighters with fourJS raycasts and a chase camera.
+- [x] Publish the new examples on the landing page and verify the deployed links.
 
 ## Gallery
 

@@ -133,6 +133,15 @@ button[aria-pressed="true"] {
   color: var(--mint);
   background: #12343fe6;
 }
+select {
+  padding: 6px;
+  font: inherit;
+  color: var(--mint);
+  background: var(--glass);
+  border: 1px solid #bedbff50;
+  border-radius: 4px;
+}
+select:focus-visible,
 button:focus-visible,
 a:focus-visible,
 input:focus-visible {
