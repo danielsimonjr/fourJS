@@ -18,28 +18,41 @@ const script = fileURLToPath(
 const shader = `uniform float unused; uniform vec3 tint; uniform sampler2D map;
   vec4 shade(vec2 p) { vec4 x = texture2D(map, p); return vec4(x.rgb * tint, x.a); }`;
 
-it("keeps native JSON as the default and emits identical modules from Node and Bun", () => {
-  const dir = mkdtempSync(join(process.cwd(), ".offline-glsl-"));
-  try {
-    const path = join(dir, "effect.glsl");
-    writeFileSync(path, shader);
-    for (const command of ["node", "bun"]) {
-      const run = (...args) =>
-        execFileSync(command, [script, ...args], { encoding: "utf8" });
-      const json = JSON.stringify(transpileGlsl(shader), null, 2) + "\n";
-      expect(run(path)).toBe(json);
-      expect(run("--format=json", path)).toBe(json);
-      expect(run(path, "--format", "tsl")).toBe(transpileGlslToTsl(shader));
-      const invalid = spawnSync(command, [script, "--format=hlsl", path], {
-        encoding: "utf8",
-      });
-      expect(invalid.status).not.toBe(0);
-      expect(invalid.stderr).toContain("json|tsl");
-    }
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
+for (const command of ["node", "bun"]) {
+  it.each(["default", "json", "tsl", "invalid"])(
+    command + " GLSL CLI handles %s format",
+    (format) => {
+      const dir = mkdtempSync(join(process.cwd(), ".offline-glsl-"));
+      try {
+        const path = join(dir, "effect.glsl");
+        writeFileSync(path, shader);
+        if (format === "invalid") {
+          const invalid = spawnSync(command, [script, "--format=hlsl", path], {
+            encoding: "utf8",
+          });
+          expect(invalid.status).not.toBe(0);
+          expect(invalid.stderr).toContain("json|tsl");
+          return;
+        }
+        const args =
+          format === "tsl"
+            ? [path, "--format", "tsl"]
+            : format === "json"
+              ? ["--format=json", path]
+              : [path];
+        const expected =
+          format === "tsl"
+            ? transpileGlslToTsl(shader)
+            : JSON.stringify(transpileGlsl(shader), null, 2) + "\n";
+        expect(
+          execFileSync(command, [script, ...args], { encoding: "utf8" }),
+        ).toBe(expected);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  );
+}
 
 it("imports a reusable TSL factory with named bindings and prunes unused uniforms", () => {
   const source = transpileGlslToTsl(shader);

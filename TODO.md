@@ -4,6 +4,7 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Windows verification
 
+- [x] Match software adapters and isolate shader CLI cases.
 - [x] Correct the audit paths, navigation fixture, workflow mocks and benchmark icon request.
 
 ## Production dependencies (#1720)

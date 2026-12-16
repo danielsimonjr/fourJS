@@ -12,6 +12,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Resolve audit paths on Windows. Test directory escapes without special symlink privileges.
 - Keep GitHub CLI requests inside the workflow test fixture. Use forward slashes for Git Bash archive checks.
+- Match WebGL reference and WebGPU test adapters on Windows. Test each shader CLI invocation separately.
 - Supply an inline icon so Chromium does not request a missing file during the first benchmark.
 
 ### 2026-12-15 — Rhino 3DM and OpenType
