@@ -81,6 +81,9 @@ const runProbe = async (gpu) => {
     data: new Uint8Array(24),
   });
   const refSnapshot = new FramebufferTexture(3, 2);
+  // The source is an RGBA8 offscreen target. The preferred canvas format
+  // can be BGRA8 on Windows, which WebGPU cannot copy from RGBA8.
+  if (gpu) refSnapshot.internalFormat = "rgba8unorm";
   const result = [];
   try {
     if (
