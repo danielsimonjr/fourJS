@@ -24,11 +24,8 @@ import { instantiateRhino } from "../../packages/fourjs/src/rhino.js";
 async function serveRhinoReference(page: Page, bytes: ArrayBuffer) {
   const modules = createRequire(import.meta.url),
     build = dirname(modules.resolve("three"));
-  const codecPath = dirname(
-    createRequire(
-      new URL("../../packages/assets/package.json", import.meta.url),
-    ).resolve("rhino3dm"),
-  );
+  // Three.js r187 calls the 8.x methods (including doc.objects()).
+  const codecPath = dirname(modules.resolve("rhino3dm-r187"));
   const files = new Map([
     [
       "/3DMLoader.js",

@@ -2,6 +2,10 @@
 
 Use this list for active work. Keep the supporting tests and scope limits with each change. The [roadmap](ROADMAP.md) records shipped features.
 
+## Production dependencies (#1720)
+
+- [x] ~~Update 3DM decoding and font parsing.~~ The [Rhino loader](packages/assets/README.md#rhino-3dm) uses rhino3dm 9.2.0. Tests check native handle cleanup on failed and successful loads and compare results with Three.js r187. Font tests cover opentype.js 2.0.1.
+
 ## Documentation after the refactor
 
 - [x] ~~Simplify setup, examples and package navigation.~~ The [quick start](README.md#quick-start-93) separates npm and workspace imports. The [architecture guide](docs/Architecture/OVERVIEW.md#where-shared-rules-live) links shared behavior to source and tests. Documentation checks cover the [example catalog](examples/README.md) and [Pages links](website/index.html).

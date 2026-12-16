@@ -205,6 +205,6 @@
     "@fourjs/physics-physjs": "workspace:*"
   },
   "devDependencies": {
-    "rhino3dm": "8.35.0"
+    "rhino3dm": "9.2.0"
   }
 }

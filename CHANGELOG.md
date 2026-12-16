@@ -8,6 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-15 — Rhino 3DM and OpenType
+
+- Updated the 3DM loader to rhino3dm 9.2.0. Supply the matching JavaScript and WebAssembly files. Node.js users need Node 22 or later.
+- Updated opentype.js to 2.0.1.
+
 ### 2026-12-15 — Documentation and examples
 
 - Separated the npm and workspace quick starts and documented the TypeScript settings for 0.1.0.
