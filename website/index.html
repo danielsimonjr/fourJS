@@ -3,6 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
     <title>fourJS · Examples, guides and API</title>
     <meta
       name="description"
@@ -105,6 +106,46 @@
         margin: 0.25rem 0 0;
         color: var(--muted);
       }
+      .feature {
+        display: grid;
+        grid-template-columns: minmax(0, 1.5fr) minmax(14rem, 1fr);
+        color: #ecfaff;
+        background: #07101f;
+        margin-top: 2rem;
+        border-radius: 0.75rem;
+        text-decoration: none;
+        overflow: hidden;
+      }
+      .feature img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      .feature span {
+        align-self: center;
+        padding: 1.5rem;
+      }
+      .feature strong {
+        display: block;
+        font-size: 1.6rem;
+        letter-spacing: -0.03em;
+      }
+      .feature b {
+        display: block;
+        margin-top: 1rem;
+        color: #89eff4;
+      }
+      .feature:hover b {
+        text-decoration: underline;
+      }
+      @media (max-width: 40rem) {
+        .feature {
+          grid-template-columns: 1fr;
+        }
+        .feature img {
+          height: auto;
+        }
+      }
       details,
       footer {
         margin-top: 1.75rem;
@@ -145,6 +186,20 @@
       </div>
     </header>
     <main>
+      <a class="feature" href="./examples/periapsis/">
+        <img
+          src="./periapsis.jpg"
+          width="1080"
+          height="588"
+          alt="A transfer gate above the rings of a blue gas giant"
+        />
+        <span
+          ><strong>Periapsis</strong>Fly through the orbital gate, pulse the
+          engines and trace the flight path on radar.<b
+            >Launch the simulation →</b
+          ></span
+        >
+      </a>
       <h2>Explore a scene</h2>
       <ul>
         <li>
@@ -211,6 +266,33 @@
           <a href="./examples/pinwheel/">Pinwheel</a> ·
           <a href="./examples/ripple-grid/">Ripple grid</a> ·
           <a href="./examples/crystal-shell/">Crystal shell</a>
+        </li>
+      </ul>
+      <h2>Experiment with shape and light</h2>
+      <ul>
+        <li>
+          <a href="./examples/terrain-atlas/">Terrain atlas</a>
+          <p>Raise an island and follow its changing shoreline.</p>
+        </li>
+        <li>
+          <a href="./examples/convex-lantern/">Convex lantern</a>
+          <p>Change the width of a faceted hull.</p>
+        </li>
+        <li>
+          <a href="./examples/spline-ribbon/">Spline ribbon</a>
+          <p>Roll a rectangular profile along a winding curve.</p>
+        </li>
+        <li>
+          <a href="./examples/color-loom/">Color loom</a>
+          <p>Twist colored threads into a woven surface.</p>
+        </li>
+        <li>
+          <a href="./examples/prism-lights/">Prism lights</a>
+          <p>Move three lights around polished spheres.</p>
+        </li>
+        <li>
+          <a href="./examples/scatter-garden/">Scatter garden</a>
+          <p>Grow petals along the surface normals of a sphere.</p>
         </li>
       </ul>
       <h2>Combine systems</h2>

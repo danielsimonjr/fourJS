@@ -2,6 +2,12 @@
 
 Use this list for active work. Keep the supporting tests and scope limits with each change. The [roadmap](ROADMAP.md) records shipped features.
 
+## Native scenes
+
+- [x] Build additional standalone studies and check each control in a browser.
+- [x] Build and verify the Periapsis sci-fi showcase and document its feature coverage.
+- [ ] Publish the new examples on the landing page and verify the deployed links.
+
 ## Gallery
 
 - [x] Give each study a standalone example directory and website link.

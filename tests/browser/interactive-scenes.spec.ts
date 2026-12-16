@@ -10,6 +10,12 @@ const titles = [
   "Pinwheel",
   "Ripple grid",
   "Crystal shell",
+  "Terrain atlas",
+  "Convex lantern",
+  "Spline ribbon",
+  "Color loom",
+  "Prism lights",
+  "Scatter garden",
 ];
 for (const [index, title] of titles.entries()) {
   test(title + " responds to input while paused", async ({ page }) => {

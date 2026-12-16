@@ -1,0 +1,72 @@
+{
+  "formatVersion": 1,
+  "nodes": [
+    {
+      "id": "node-1",
+      "name": "Periapsis transfer",
+      "type": "group",
+      "children": [
+        {
+          "id": "node-2",
+          "name": "Waypoint 1",
+          "type": "group",
+          "transform": { "position": { "x": 3, "y": 1.6, "z": 8.2 } }
+        },
+        {
+          "id": "node-3",
+          "name": "Waypoint 2",
+          "type": "group",
+          "transform": { "position": { "x": 1.6, "y": 1.1, "z": 6.4 } }
+        },
+        {
+          "id": "node-4",
+          "name": "Waypoint 3",
+          "type": "group",
+          "transform": { "position": { "x": 0.35, "y": 0.22, "z": 4.2 } }
+        },
+        {
+          "id": "node-5",
+          "name": "Waypoint 4",
+          "type": "group",
+          "transform": { "position": { "x": 0, "y": 0, "z": 1.8 } }
+        },
+        {
+          "id": "node-6",
+          "name": "Waypoint 5",
+          "type": "group",
+          "transform": { "position": { "x": 0, "y": 0, "z": -1.8 } }
+        },
+        {
+          "id": "node-7",
+          "name": "Waypoint 6",
+          "type": "group",
+          "transform": { "position": { "x": 0, "y": 0, "z": -5 } }
+        },
+        {
+          "id": "node-8",
+          "name": "Waypoint 7",
+          "type": "group",
+          "transform": { "position": { "x": 1.4, "y": 0.9, "z": -8 } }
+        },
+        {
+          "id": "node-9",
+          "name": "Waypoint 8",
+          "type": "group",
+          "transform": { "position": { "x": 6, "y": 2.1, "z": -6 } }
+        },
+        {
+          "id": "node-10",
+          "name": "Waypoint 9",
+          "type": "group",
+          "transform": { "position": { "x": 8, "y": 1.4, "z": 0.6 } }
+        },
+        {
+          "id": "node-11",
+          "name": "Waypoint 10",
+          "type": "group",
+          "transform": { "position": { "x": 6, "y": 1, "z": 6 } }
+        }
+      ]
+    }
+  ]
+}

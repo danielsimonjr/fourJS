@@ -331,6 +331,13 @@ const examplePreviews = [
   ["pinwheel", 4192],
   ["ripple-grid", 4193],
   ["crystal-shell", 4194],
+  ["terrain-atlas", 4195],
+  ["convex-lantern", 4196],
+  ["spline-ribbon", 4197],
+  ["color-loom", 4198],
+  ["prism-lights", 4199],
+  ["scatter-garden", 4200],
+  ["periapsis", 4201],
 ] as const;
 
 export default defineConfig({
