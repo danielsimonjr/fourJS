@@ -1,5 +1,0 @@
----
-"@fourjs/render": patch
----
-
-Compare the screen-space shader add-ons per uniform against r187 on WebGL2 and WebGPU (#1409d-a): `BleachBypassShader` (`opacity`), `BlendShader` (`mixRatio`, `opacity`), `CopyShader` (`opacity`), `KaleidoShader` (`sides`, `angle`), `LuminosityHighPassShader` (`luminosityThreshold`, `smoothWidth`, `defaultColor`, `defaultOpacity`), `MirrorShader` (`side`), `RGBShiftShader` (`amount`, `angle`), `SepiaShader` (`amount`), `UnpackDepthRGBAShader` (`opacity`) and `VignetteShader` (`offset`, `darkness`). Each uniform is drawn at two values over one known input against a renderer-free CPU oracle; every row compares bit-for-bit between the engines, and the kaleidoscope fold carries the measured GPU angular deviation as an explicit term. `BasicShader`, `GammaCorrectionShader`, `LuminosityShader` and `TechnicolorShader` declare no uniforms and now carry explicit no-uniform notes. No package behaviour changed — the ten modules already matched r187 — so this release only adds the comparisons that prove it.
