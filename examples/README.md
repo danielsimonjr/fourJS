@@ -1,5 +1,10 @@
 # Examples
 
+## Starfall Pier
+
+Run `bunx vite examples/starfall-pier` to ride the roller coaster and Ferris wheel at [Starfall Pier](starfall-pier/).
+Run `bun run starfall-pier:build` to build the park.
+
 ## Periapsis
 
 Launch [the orbital station](periapsis/) with `bunx vite examples/periapsis`.
@@ -32,6 +37,17 @@ The links show the reference topics. Each local study uses fourJS for its scene 
 - [Color loom](color-loom/) — `bunx vite examples/color-loom`
 - [Prism lights](prism-lights/) — `bunx vite examples/prism-lights`
 - [Scatter garden](scatter-garden/) — `bunx vite examples/scatter-garden`
+
+The next six studies use fourJS to explore the linked Three.js topics.
+
+| Study                           | Reference                                                                        | Run                                |
+| ------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------- |
+| [Enamel vase](enamel-vase/)     | [Geometries](https://threejs.org/examples/#webgl_geometries)                     | `bunx vite examples/enamel-vase`   |
+| [Tide surface](tide-surface/)   | [Color mapping](https://threejs.org/examples/#webgl_geometry_colors_lookuptable) | `bunx vite examples/tide-surface`  |
+| [Phase tracer](phase-tracer/)   | [Dashed lines](https://threejs.org/examples/#webgl_lines_dashed)                 | `bunx vite examples/phase-tracer`  |
+| [Neon type](neon-type/)         | [3D text](https://threejs.org/examples/#webgl_geometry_text)                     | `bunx vite examples/neon-type`     |
+| [Spiral galaxy](spiral-galaxy/) | [Dynamic points](https://threejs.org/examples/#webgl_points_dynamic)             | `bunx vite examples/spiral-galaxy` |
+| [Golden spiral](golden-spiral/) | [Repeated meshes](https://threejs.org/examples/#webgl_instancing_dynamic)        | `bunx vite examples/golden-spiral` |
 
 ## Running one
 
@@ -82,7 +98,7 @@ For a glTF file with an external buffer, `createGltfLoader()` uses the global
 
 ## Build and preview
 
-`bun run examples:build` builds the 29 sites above. Each writes to its own
+`bun run examples:build` builds the 36 sites above. Each writes to its own
 `dist/` directory. After a build, run `bunx vite preview examples/first-2d-scene`
 to serve that site or `bun run size` to check the [bundle limits](../.size-limit.json)
 after building the full set.

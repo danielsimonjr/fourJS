@@ -8,6 +8,14 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-16 — Starfall Pier and six interactive studies
+
+- Added [Starfall Pier](examples/starfall-pier/) to show how a shared clock keeps ride cameras and vehicles together.
+  Ride a banked coaster or a Ferris wheel. Change the lighting and scrub through the fireworks.
+- Added standalone fourJS studies for lathe geometry, height colors, dashed curves, 3D text, point clouds and repeated meshes.
+  The [landing page](website/index.html) links to all seven examples so visitors can try each scene without a local build.
+- Added checks for ride motion, camera alignment and browser controls to catch regressions in the published demos.
+
 ### 2026-12-16 — Periapsis and six 3D studies
 
 - Add a flyable orbital station to compare native rendering backends, physics solvers and a shared flight path.

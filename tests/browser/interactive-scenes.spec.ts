@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-const titles = [
+// Keep the two ranges separate because Periapsis uses port 4201.
+const existing = [
   "Nested orbits",
   "Trefoil knot",
   "Porcelain wave",
@@ -17,7 +18,18 @@ const titles = [
   "Prism lights",
   "Scatter garden",
 ];
-for (const [index, title] of titles.entries()) {
+const additions = [
+  "Enamel vase",
+  "Tide surface",
+  "Phase tracer",
+  "Neon type",
+  "Spiral galaxy",
+  "Golden spiral",
+];
+for (const [port, title] of [
+  ...existing.map((title, i) => [4186 + i, title] as const),
+  ...additions.map((title, i) => [4202 + i, title] as const),
+]) {
   test(title + " responds to input while paused", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
@@ -26,7 +38,7 @@ for (const [index, title] of titles.entries()) {
     });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width: 640, height: 520 });
-    await page.goto("http://localhost:" + String(4186 + index));
+    await page.goto("http://localhost:" + String(port));
     await expect(page.locator("h1")).toHaveText(title);
     await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
     const canvas = page.locator("canvas");
