@@ -291,6 +291,10 @@ export type RenderItemKind =
  * `out` array — see {@link buildRenderList}.
  */
 interface RenderItemBase {
+  /** Prepacked streams on a single immutable draw. */
+  staticBatch?: import("./batch.js").RenderBatch | null;
+  /** Prepacked transforms on a single immutable draw. */
+  staticInstances?: import("./batch.js").InstancedRun | null;
   /** First index or vertex of a partial draw. */
   drawStart?: number;
   /** Element count for a partial draw. Undefined submits the complete geometry. */

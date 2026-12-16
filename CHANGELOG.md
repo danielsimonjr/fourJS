@@ -8,6 +8,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-15 — Frame preparation
+
+- Add `compileStaticBatch` to avoid repeated scene traversal and packing for compatible static draws on WebGL2 and WebGPU.
+- Avoid invalidating unchanged widget transforms. Reuse source samples across rough environment levels to reduce filtering time.
+- Add hardware profiling, static draw comparisons, solver selection and uncapped throughput measurements to the browser benchmarks.
+
 ### 2026-12-15 — Windows verification and browser benchmarks
 
 - Resolve audit paths on Windows. Test directory escapes without special symlink privileges.

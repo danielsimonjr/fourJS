@@ -307,6 +307,18 @@ describe("measuring (§74)", () => {
 });
 
 describe("arranging (§74, §42, §7a)", () => {
+  it("preserves the transform version on repeated layout and repairs external moves", () => {
+    const widget = new TestWidget({ width: 4, height: 6 });
+    widget.measure();
+    widget.applyLayout(10, 20);
+    const version = widget.transform.version;
+    widget.applyLayout(10, 20);
+    expect(widget.transform.version).toBe(version);
+    widget.position.setX(2);
+    widget.applyLayout(10, 20);
+    expect(widget.position.x).toBe(10);
+  });
+
   it("writes (left, −top, z) and preserves z", () => {
     const widget = new TestWidget({ width: 4, height: 6 });
     widget.transform.position.set(0, 0, 0.25);

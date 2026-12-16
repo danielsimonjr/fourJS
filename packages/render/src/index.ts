@@ -9,6 +9,7 @@ export {
   computeMorphedAttributes,
   type MorphedAttributes,
 } from "./morphed-attributes.js";
+export { compileStaticBatch, type StaticBatchScene } from "./static-batch.js";
 export const PACKAGE_NAME = "@fourjs/render";
 
 export type {

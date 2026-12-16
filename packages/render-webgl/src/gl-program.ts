@@ -2003,8 +2003,7 @@ export function requireUniform(
   if (location === null) {
     throw new FourError(
       "SHADER_COMPILATION_FAILED",
-      `The ${label} program has no active uniform "${name}"; the linked ` +
-        "program is not the one this backend wrote (§61).",
+      `The ${label} program has no active uniform "${name}".`,
       { context: { uniform: name } },
     );
   }

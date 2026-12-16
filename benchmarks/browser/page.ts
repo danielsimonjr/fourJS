@@ -1,6 +1,7 @@
 import * as gl from "@fourjs/render-webgl";
 import * as gpu from "@fourjs/render-webgpu";
 import {
+  compileStaticBatch,
   RenderTarget,
   createRenderStatistics,
   resetRenderStatistics,
@@ -120,10 +121,20 @@ async function run(options: Options) {
   };
   const stats = createRenderStatistics();
   renderer.statistics = stats;
-  const { scene, check, update, dispose, expectedId } = await workload(
-    options,
-    renderer,
-  );
+  const {
+    scene: source,
+    check,
+    update,
+    dispose,
+    expectedId,
+  } = await workload(options, renderer);
+  const prepareStart = now();
+  const scene =
+    options.prepared &&
+    ["sprites", "meshes", "shapes", "idle"].includes(scenario)
+      ? compileStaticBatch(source)
+      : source;
+  const prepareMs = now() - prepareStart;
   const picker = scenario === "pick" ? renderer.createPickingService() : null;
   const target =
     options.smoke && backend === "webgpu"
@@ -220,19 +231,26 @@ async function run(options: Options) {
   }
   if (!check()) throw new Error("Workload validation failed");
   // Pixel check outside all frame samples, before the browser discards the framebuffer.
-  renderer.render(scene, [view], undefined, target);
-  let data: Uint8Array | Uint8ClampedArray;
-  if (target) {
-    data = new Uint8Array(await renderer.readPixels(target));
-    target.dispose();
-  } else {
+  async function capture(root: typeof scene) {
+    renderer.render(root, [view], undefined, target);
+    if (target) return new Uint8Array(await renderer.readPixels(target));
     const context = document.createElement("canvas");
     context.width = width;
     context.height = height;
     const ctx = context.getContext("2d")!;
     ctx.drawImage(canvas, 0, 0);
-    data = ctx.getImageData(0, 0, width, height).data;
+    return ctx.getImageData(0, 0, width, height).data;
   }
+  const data = await capture(scene);
+  if (scene !== source) {
+    const reference = await capture(source);
+    if (
+      data.length !== reference.length ||
+      data.some((v, i) => v !== reference[i])
+    )
+      throw new Error("Static batch changed the reference pixels");
+  }
+  target?.dispose();
   let litPixels = 0;
   for (let i = 0; i < data.length; i += 4)
     if (data[i] + data[i + 1] + data[i + 2] > 0) litPixels++;
@@ -251,6 +269,7 @@ async function run(options: Options) {
     timerSupport,
     surface: target ? "offscreen" : "canvas",
     litPixels,
+    prepareMs,
     samples,
     gpuTiming: samples.some((s) => s.gpuMs !== null)
       ? "completed changes"

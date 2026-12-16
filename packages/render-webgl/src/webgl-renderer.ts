@@ -85,6 +85,7 @@ import {
   validateReadbackRegion,
   COLOR_GRADE_DEFAULTS,
   type EffectRenderPass,
+  type StaticBatchScene,
   type InstancedRun,
   type GraphEffect,
   type PickingService,
@@ -1825,7 +1826,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     if (!gl.makeXRCompatible) {
       throw new FourError(
         "UNSUPPORTED_GPU_FEATURE",
-        "WebXR requires a WebGL context with makeXRCompatible().",
+        "WebXR requires makeXRCompatible().",
       );
     }
     await gl.makeXRCompatible();
@@ -2134,7 +2135,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     let framebufferBound = surface !== null;
 
     try {
+      const prepared = (
+        root as typeof root &
+          Partial<Pick<StaticBatchScene, "resolveStaticDraw">>
+      ).resolveStaticDraw?.(views, interpolation, this.batching);
       const originalItems =
+        prepared?.items ??
         collected ??
         (interpolation === undefined
           ? buildRenderList(root, renderList)
@@ -3065,6 +3071,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             }
           }
 
+          prepared?.checkInstances(instRun);
           if (item.kind === "sprite") {
             const material = item.material;
             const texture = frameTexture(material.texture);
@@ -3563,8 +3570,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     if (factory === null) {
       throw new FourError(
         LIFECYCLE_ERROR_CODE,
-        "§71: call registerPickingPipeline() from the render-webgl package " +
-          "before createPickingService() (§85).",
+        "Call registerPickingPipeline() before createPickingService().",
         { context: { registered: false } },
       );
     }
@@ -3685,7 +3691,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     if (readPixels === undefined) {
       throw new FourError(
         "UNSUPPORTED_GPU_FEATURE",
-        "WebGL readPixels is unavailable on this context.",
+        "WebGL readPixels unavailable.",
         { context: { entryPoint: "readPixels" } },
       );
     }
@@ -3828,7 +3834,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     if (this.#gl !== null) {
       throw new FourError(
         LIFECYCLE_ERROR_CODE,
-        "WebglRenderer.initialize() was called twice (§61).",
+        "WebglRenderer.initialize() called twice.",
         { context: { method: "initialize" } },
       );
     }
@@ -3855,7 +3861,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     if (gl === null) {
       throw new FourError(
         "RENDERER_INITIALIZATION_FAILED",
-        "The canvas did not provide a WebGL 2 context (§62).",
+        "Canvas lacks a WebGL 2 context.",
         { context: { received: raw === null ? "null" : typeof raw } },
       );
     }
@@ -4741,7 +4747,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     if (this.#disposed) {
       throw new FourError(
         LIFECYCLE_ERROR_CODE,
-        `WebglRenderer.${method}() was called on a disposed renderer (§83).`,
+        `WebglRenderer.${method}() called after disposal.`,
         { context: { method, disposed: true } },
       );
     }

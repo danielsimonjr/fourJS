@@ -1124,11 +1124,14 @@ export abstract class UIWidget extends Node implements Disposable {
     this.#layoutLeft = left;
     this.#layoutTop = top;
     if (this.transformAuthority === UI_LAYOUT_AUTHORITY) {
-      beginOwnedTransformWrite();
-      try {
-        this.transform.position.set(left, -top, this.transform.position.z);
-      } finally {
-        endOwnedTransformWrite();
+      const position = this.transform.position;
+      if (!Object.is(position.x, left) || !Object.is(position.y, -top)) {
+        beginOwnedTransformWrite();
+        try {
+          position.set(left, -top, position.z);
+        } finally {
+          endOwnedTransformWrite();
+        }
       }
     } else {
       warnAuthorityConflict(this, UI_LAYOUT_AUTHORITY);

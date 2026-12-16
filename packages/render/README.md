@@ -5,6 +5,23 @@ and pick visible objects. Choose a [backend](../../docs/COMPATIBILITY.md#2-rende
 at application setup. Each implements the `Renderer` interface defined here.
 See [specification §61–66](../../docs/SPECIFICATION.md).
 
+## Reuse a static draw
+
+Call `compileStaticBatch(scene)` for a flat set of compatible rectangles, sprites or rigid meshes.
+Use one shared material, layer, drawing order and winding.
+Lit meshes also need the same geometry.
+Use an orthographic viewport with the default ordering and ambient lighting only.
+
+Enable `createGlBatching()` or `createWgpuBatching()` on the renderer.
+Pass the returned scene to `renderer.render` instead of the source.
+The renderer submits the packed draw each frame.
+The GPU clips the full batch.
+The packer rejects incompatible draws and combined vertex streams larger than 1,048,576 vertices.
+
+Keep the source resources alive for picking and rendering.
+Recompile after changes to geometry, materials, visibility or transforms.
+Keep dynamic objects, shadows, interpolation, custom sorting and indirect draws on the ordinary scene path.
+
 ## Viewport coordinates
 
 Drawing, picking and captures share [`resolveViewRect(view, width, height, out)`](src/viewport-pixels.ts).
