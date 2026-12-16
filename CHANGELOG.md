@@ -10,6 +10,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ### 2026-12-15 — Frame preparation
 
+- Update the architecture count because render items now refer to batch types.
 - Add `compileStaticBatch` to avoid repeated scene traversal and packing for compatible static draws on WebGL2 and WebGPU.
 - Avoid invalidating unchanged widget transforms. Reuse source samples across rough environment levels to reduce filtering time.
 - Add hardware profiling, static draw comparisons, solver selection and uncapped throughput measurements to the browser benchmarks.
