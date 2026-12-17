@@ -1,5 +1,11 @@
 # @fourjs/render-webgl
 
+## 0.3.2
+
+### Patch Changes
+
+- 0e7d4b1: Keep WebGL draws on the active framebuffer when a material first samples a new or resized render target.
+
 ## 0.3.1
 
 ### Patch Changes
