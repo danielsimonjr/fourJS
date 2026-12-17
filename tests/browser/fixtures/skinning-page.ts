@@ -2,12 +2,9 @@
  * The page `tests/browser/skinning.spec.ts` drives — §54's GPU skinning
  * against a **real** WebGL 2 context (RFC 0003, 2026-08-28).
  *
- * Not an example and not served: the spec bundles this file with Vite's
- * JavaScript API and injects it — `clipping-page.ts`'s argument, unchanged,
- * plus this packet's own: no example calls `registerSkinningPipeline()`, and
- * that is deliberate (the pipeline-cost law — a build that never skins
- * carries none of the skinned programs), so the registered path can only be
- * proven on a page built for it.
+ * The spec bundles this file with Vite and injects the fixture into the test page.
+ * The Rockefeller Center example also registers the skinning pipeline for its skaters.
+ * This fixture isolates the shader output from the rest of that scene.
  *
  * It publishes exactly one function on `window`:
  *

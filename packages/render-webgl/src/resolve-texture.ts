@@ -43,5 +43,5 @@ export function resolveTexture(
   if (source === activeTarget) {
     return null;
   }
-  return renderTargets.acquire(source)?.texture ?? null;
+  return renderTargets.acquire(source, true)?.texture ?? null;
 }

@@ -1,14 +1,8 @@
 import { FourError } from "@fourjs/core";
 import type { Rectangle2 } from "@fourjs/math";
 import { validateReadbackRegion, type RenderTarget } from "@fourjs/render";
-import {
-  GL,
-  type GlBuffer,
-  type GlFramebuffer,
-  type GlRenderbuffer,
-  type GlSync,
-  type GlTexture,
-} from "./gl-program.js";
+import { GL, type GlBuffer, type GlSync } from "./gl-program.js";
+import { saveTargetBindings } from "./target-bindings.js";
 import { PICKING_GL, nextPoll } from "./gl-picking.js";
 import { webglTargetResources } from "./target-resources.js";
 import type { WebglRenderer } from "./webgl-renderer.js";
@@ -74,14 +68,10 @@ export async function readWebglPixelsAsync(
   const result = floating
     ? new Float32Array(width * height * 4)
     : new Uint8Array(width * height * 4);
-  const readFramebuffer = 0x8ca8,
-    drawFramebuffer = 0x8ca9;
+  const readFramebuffer = 0x8ca8;
   const pack = PICKING_GL.PIXEL_PACK_BUFFER,
     packBinding = 0x88ed;
-  const previousRead = gl.getParameter(0x8caa) as GlFramebuffer | null;
-  const previousDraw = gl.getParameter(0x8ca6) as GlFramebuffer | null;
-  const previousTexture = gl.getParameter(0x8069) as GlTexture | null;
-  const previousRenderbuffer = gl.getParameter(0x8ca7) as GlRenderbuffer | null;
+  const restore = saveTargetBindings(gl);
   const previousPack = gl.getParameter(packBinding) as GlBuffer | null;
   // PACK_ALIGNMENT, PACK_ROW_LENGTH, PACK_SKIP_PIXELS, PACK_SKIP_ROWS.
   const packParameters = [0x0d05, 0x0d02, 0x0d04, 0x0d03];
@@ -111,10 +101,7 @@ export async function readWebglPixelsAsync(
       );
       fence = gl.fenceSync(PICKING_GL.SYNC_GPU_COMMANDS_COMPLETE, 0);
     } finally {
-      gl.bindFramebuffer(readFramebuffer, previousRead);
-      gl.bindFramebuffer(drawFramebuffer, previousDraw);
-      gl.bindTexture(GL.TEXTURE_2D, previousTexture);
-      gl.bindRenderbuffer(GL.RENDERBUFFER, previousRenderbuffer);
+      restore();
       gl.bindBuffer(pack, previousPack);
       for (let i = 0; i < values.length; i++)
         gl.pixelStorei(packParameters[i], values[i]);

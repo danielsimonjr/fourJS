@@ -346,6 +346,7 @@ const examplePreviews = [
   ["golden-spiral", 4207],
   ["starfall-pier", 4208],
   ["skyreef", 4209],
+  ["rockefeller", 4210],
 ] as const;
 
 export default defineConfig({

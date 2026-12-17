@@ -121,7 +121,7 @@ circle in place and triggers a development warning. See [transform authority](do
 
 ## Examples
 
-Ride the sky whale in [Skyreef](examples/skyreef/README.md), visit [Starfall Pier](examples/starfall-pier/README.md), fly through [Periapsis](examples/periapsis/README.md) or explore [21 interactive 3D scenes](examples/README.md#interactive-3d-scenes) rendered by fourJS.
+Visit [Rockefeller Center at Christmas](examples/rockefeller/README.md), ride the sky whale in [Skyreef](examples/skyreef/README.md), visit [Starfall Pier](examples/starfall-pier/README.md), fly through [Periapsis](examples/periapsis/README.md) or explore [21 interactive 3D scenes](examples/README.md#interactive-3d-scenes) rendered by fourJS.
 
 Choose a scene in the [example catalog](examples/README.md) or follow a
 [guide](docs/guides/README.md). The [fixed-step guide](docs/guides/fixed-step-simulation.md)
