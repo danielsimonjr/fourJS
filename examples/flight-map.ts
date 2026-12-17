@@ -16,7 +16,10 @@ import {
 } from "fourJS/scene";
 
 /** Share a world-scale XZ chart between the transparent HUD and the SVG snapshot. */
-export async function instruments(canvas: HTMLCanvasElement) {
+export async function flightMap(
+  canvas: HTMLCanvasElement,
+  subject: "periapsis" | "skyreef",
+) {
   const scene = new Scene();
   const camera = new OrthographicCamera({
     left: -40,
@@ -107,14 +110,29 @@ export async function instruments(canvas: HTMLCanvasElement) {
     );
   }
 
-  // Project negative world Z upward. The gate lies edge-on in this view.
-  ring(12, 12, wash, -18, 18);
-  ring(12, 0.58, teal, -18, 18);
-  ring(1.3, 1.3, ice, 5.7, 11);
-  plot(planeGeometry({ width: 6.2, height: 0.91 }), ice);
-  const end = planeGeometry({ width: 0.72, height: 2.3 });
-  for (const x of [-2.74, 2.74]) plot(end, teal, x);
-
+  // Project negative world Z upward.
+  if (subject === "skyreef") {
+    const shape = new BufferGeometry({
+      positions: new Float32Array([
+        -15, 0, 0, -12, 3, 0, -5, 4, 0, 2, 3, 0, 9, 1.2, 0, 15, 0.57, 0, 19, 6,
+        0, 17, 0, 0, 19, -6, 0, 15, -0.57, 0, 9, -1.2, 0, 2, -3, 0, -5, -4, 0,
+        -12, -3, 0, 1, 12, 0, 1, -12, 0, 0, 0, 0,
+      ]),
+      indices: new Uint16Array([
+        0, 13, 1, 1, 13, 2, 13, 12, 2, 2, 12, 3, 12, 11, 3, 3, 11, 4, 11, 10, 4,
+        4, 10, 5, 10, 9, 5, 5, 9, 7, 5, 7, 6, 9, 8, 7, 2, 16, 14, 12, 15, 16,
+      ]),
+    });
+    plot(shape, wash);
+    ring(1.7, 0.43, teal, -3.2, 0);
+  } else {
+    ring(12, 12, wash, -18, 18);
+    ring(12, 0.58, teal, -18, 18);
+    ring(1.3, 1.3, ice, 5.7, 11);
+    plot(planeGeometry({ width: 6.2, height: 0.91 }), ice);
+    const end = planeGeometry({ width: 0.72, height: 2.3 });
+    for (const x of [-2.74, 2.74]) plot(end, teal, x);
+  }
   const pointer = plot(
     new BufferGeometry({
       positions: new Float32Array([
@@ -155,7 +173,8 @@ export async function instruments(canvas: HTMLCanvasElement) {
         contact.marker.position.set(position[12], -position[14], 0);
       }
       const world = resolveWorldTransform(observer).elements;
-      pointer.position.set(world[12], -world[14], 0);
+      const scale = Math.min(1, 35 / (Math.hypot(world[12], world[14]) || 1));
+      pointer.position.set(scale * world[12], -scale * world[14], 0);
       observer.getWorldDirection(direction);
       pointer.rotation.setFromAxisAngle(
         axis,
@@ -171,7 +190,7 @@ export async function instruments(canvas: HTMLCanvasElement) {
         new Blob([source], { type: "image/svg+xml" }),
       );
       const link = document.createElement("a");
-      link.download = "periapsis-radar.svg";
+      link.download = subject + "-radar.svg";
       link.href = url;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);

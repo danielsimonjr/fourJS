@@ -43,7 +43,7 @@ The example uses all 25 workspace packages across these modes. Each row lists th
 | [Transfer route](transfer.four.json) and [camera](main.ts) | assets, serialization, motion, math                | Ten scene nodes define the closed Catmull–Rom curve on the radar.                 |
 | [Station](station.ts) and [planet](space.ts)               | scene, geometry, materials, render, core           | Batched asteroids, seeded stars, a procedural atmosphere and rotating gate panels |
 | [Render loop](main.ts)                                     | render-webgl, render-webgpu                        | Two graphics backends with separate bloom targets                                 |
-| [Flight instruments](instruments.ts)                       | render-canvas, render-svg                          | The HUD and the exported chart share an orthographic scene.                       |
+| [Flight instruments](../flight-map.ts)                     | render-canvas, render-svg                          | The HUD and the exported chart share an orthographic scene.                       |
 | [Freighters](fleet.ts)                                     | physics, physics-physjs, physics-rapier, particles | Guidance applies forces at 120 Hz. Each engine emits a particle trail.            |
 | [Sensor arms](booms.ts)                                    | physics-box2d                                      | Hinges constrain the two moving probes to the station plane.                      |
 | [Sails and markings](systems.ts)                           | physics-soft, ui, text, scene/audio                | Pinned cloth, a label with a glyph atlas and a spatial drive effect               |

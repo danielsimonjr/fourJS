@@ -8,6 +8,16 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-16 — Skyreef and flexible meshes
+
+- Featured [Skyreef](examples/skyreef/) on the landing page to show the 25 packages working together.
+  Fly beside a whale, follow seven mantas and call the aurora. Export the live migration chart as SVG.
+- Added `WaveDeformer` to the geometry package. A fixed root keeps the city level while the tail moves.
+  The controller updates positions, normals and tangents from the original pose without replacing the vertex buffers.
+- Fixed the WebGPU particle pipeline to use the wide instance stride and sample sprite textures.
+  This keeps the manta trails round and preserves the compact layout for simple emitters.
+- Shared the flight chart, model builder and physics asset configuration with earlier demos to keep their behavior consistent.
+
 ### 2026-12-16 — Starfall Pier and six interactive studies
 
 - Added [Starfall Pier](examples/starfall-pier/) to show how a shared clock keeps ride cameras and vehicles together.

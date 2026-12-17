@@ -1192,7 +1192,7 @@ describe("the particle pipeline family (§36, WP-R1.8)", () => {
     blend: "normal",
   };
 
-  function particleCache(): {
+  function particleCache(mapped = false): {
     cache: WgpuPipelineCache;
     gpu: ReturnType<typeof createRecordingGpu>;
   } {
@@ -1200,7 +1200,7 @@ describe("the particle pipeline family (§36, WP-R1.8)", () => {
     const cache = new WgpuPipelineCache(
       gpuDevice,
       createDrawBindGroupLayout(gpuDevice),
-      undefined,
+      mapped ? () => createTextureBindGroupLayout(gpuDevice) : undefined,
       undefined,
       undefined,
       undefined,
@@ -1211,6 +1211,49 @@ describe("the particle pipeline family (§36, WP-R1.8)", () => {
     gpu.reset();
     return { cache, gpu };
   }
+
+  it("separates compact, wide and mapped draws with either position source", () => {
+    const { cache, gpu } = particleCache(true);
+    const wide = { ...PARTICLES, wideParticles: true };
+    const mapped = { ...wide, map: true };
+    expect(particleCache().cache.acquire(mapped)).toBeNull();
+    for (const variant of [
+      PARTICLES,
+      wide,
+      mapped,
+      { ...mapped, gpuInstances: true },
+    ]) {
+      expect(cache.acquire(variant)).not.toBeNull();
+    }
+    expect(cache.size).toBe(4);
+    expect(cache.moduleCount).toBe(3);
+    const layouts = gpu.callsOf("device.createRenderPipeline").map(
+      (c) =>
+        (
+          c.args[0] as {
+            vertex: {
+              buffers: {
+                arrayStride: number;
+                attributes: { shaderLocation: number }[];
+              }[];
+            };
+          }
+        ).vertex.buffers,
+    );
+    expect(layouts.map((l) => l[l.length - 1].arrayStride)).toEqual([
+      32, 40, 40, 40,
+    ]);
+    expect(layouts[3][2].attributes.map((a) => a.shaderLocation)).toEqual([
+      2, 3, 4, 5,
+    ]);
+    const sources = gpu
+      .callsOf("device.createShaderModule")
+      .map((c) => (c.args[0] as { code: string }).code);
+    expect(sources[1]).toContain("cos(instanceRotation)");
+    expect(sources[1]).not.toContain("textureSample");
+    expect(sources[2]).toContain("textureSample(mapTexture");
+    cache.dispose();
+  });
 
   it("compiles the particle module once, and it is the exported source", () => {
     const { cache, gpu } = particleCache();

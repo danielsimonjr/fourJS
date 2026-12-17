@@ -72,6 +72,7 @@ export interface WgpuPipelineRequest {
   readonly shadow: boolean;
   readonly metalRoughness: boolean;
   readonly gpuInstances: boolean;
+  readonly wideParticles?: boolean;
   /** R-22 instanced shaded variant. */
   readonly instanced: boolean;
   /** One-target GPU morph variant (RFC 0003), or `undefined` for none. */
@@ -120,6 +121,7 @@ export class WgpuPipelineMemo {
   #shadow = false;
   #metalRoughness = false;
   #gpuInstances = false;
+  #wideParticles = false;
   #instanced = false;
   #morph: WgpuMorph | undefined = undefined;
   #normalMap = false;
@@ -158,6 +160,8 @@ export class WgpuPipelineMemo {
     cache: WgpuPipelineCache,
     request: WgpuPipelineRequest,
   ): GpuRenderPipeline | null {
+    const wideParticles =
+      request.kind === "particles" && request.wideParticles === true;
     const stencil = request.stencil;
     // `stencilDescriptor`'s defaults, applied here so a record that spells
     // `func: "always"` and one that omits it compare — and key — the same.
@@ -195,6 +199,7 @@ export class WgpuPipelineMemo {
       this.#shadow === request.shadow &&
       this.#metalRoughness === request.metalRoughness &&
       this.#gpuInstances === request.gpuInstances &&
+      this.#wideParticles === wideParticles &&
       this.#instanced === request.instanced &&
       this.#morph === request.morph &&
       this.#normalMap === request.normalMap &&
@@ -244,6 +249,7 @@ export class WgpuPipelineMemo {
       ...(request.shadow ? { shadow: true } : {}),
       ...(request.metalRoughness ? { metalRoughness: true } : {}),
       ...(request.gpuInstances ? { gpuInstances: true } : {}),
+      ...(wideParticles ? { wideParticles: true } : {}),
       ...(request.instanced ? { instanced: true } : {}),
       ...(request.morph === undefined ? {} : { morph: request.morph }),
       ...(request.normalMap ? { normalMap: true } : {}),
@@ -282,6 +288,7 @@ export class WgpuPipelineMemo {
     this.#shadow = request.shadow;
     this.#metalRoughness = request.metalRoughness;
     this.#gpuInstances = request.gpuInstances;
+    this.#wideParticles = wideParticles;
     this.#instanced = request.instanced;
     this.#morph = request.morph;
     this.#normalMap = request.normalMap;
@@ -332,6 +339,7 @@ export interface MutableWgpuPipelineRequest {
   shadow: boolean;
   metalRoughness: boolean;
   gpuInstances: boolean;
+  wideParticles?: boolean;
   instanced: boolean;
   morph: WgpuMorph | undefined;
   normalMap: boolean;

@@ -66,6 +66,9 @@ import { litShaderSource, shadedVertexBufferLayouts } from "./wgpu-lit.js";
 import {
   PARTICLE_GPU_VERTEX_BUFFER_LAYOUTS,
   PARTICLE_SHADER_SOURCE,
+  wideParticleShader,
+  wideParticleLayouts,
+  wideGpuParticleLayouts,
   PARTICLE_VERTEX_BUFFER_LAYOUTS,
 } from "./wgpu-particles.js";
 import { cutoutVertexLayouts, cutoutShaderSource } from "./wgpu-cutout.js";
@@ -386,6 +389,8 @@ export interface WgpuPipelineDescriptor {
    * label stay byte-identical.
    */
   readonly gpuInstances?: boolean;
+  /** Rotation and softness follow the eight basic particle attributes. */
+  readonly wideParticles?: boolean;
 
   /**
    * R-22: a `lit` or `standard` variant whose model and normal matrices come
@@ -502,6 +507,7 @@ export function pipelineKey(descriptor: WgpuPipelineDescriptor): string {
   if (descriptor.metalRoughness === true) {
     key += "|mr:y";
   }
+  if (descriptor.wideParticles) key += "|wide";
   if (descriptor.gpuInstances === true) {
     key += "|gi:y";
   }
@@ -593,6 +599,7 @@ export class WgpuPipelineCache {
 
   /** The particle pipeline layout, built with the first particle pipeline. */
   #particlePipelineLayout: GpuPipelineLayout | null = null;
+  #particleMapLayout: GpuPipelineLayout | null = null;
 
   /**
    * The light block's group-1 layout (WP-R1.5), reached only when a shaded
@@ -781,6 +788,7 @@ export class WgpuPipelineCache {
     this.#texturedPipelineLayout = null;
     this.#spritePipelineLayout = null;
     this.#particlePipelineLayout = null;
+    this.#particleMapLayout = null;
     this.#litPipelineLayout = null;
     this.#litMapPipelineLayout = null;
     this.#standardPipelineLayout = null;
@@ -827,6 +835,14 @@ export class WgpuPipelineCache {
       const particle = this.#particleLayout;
       if (particle === undefined) {
         return null;
+      }
+      if (descriptor.map) {
+        if (!this.#textureLayout) return null;
+        this.#particleMapLayout ??= this.#device.createPipelineLayout({
+          label: "fourJS:pipeline-layout:particles:map",
+          bindGroupLayouts: [particle(), this.#textureLayout()],
+        });
+        return this.#particleMapLayout;
       }
       this.#particlePipelineLayout ??= this.#device.createPipelineLayout({
         label: "fourJS:pipeline-layout:particles",
@@ -1091,6 +1107,7 @@ export class WgpuPipelineCache {
     surface: SurfaceMaps,
     instanced: boolean,
     environment: boolean,
+    wideParticles: boolean,
   ): GpuShaderModule {
     const key =
       kind === "clear"
@@ -1100,7 +1117,11 @@ export class WgpuPipelineCache {
           : kind === "shadow"
             ? `shadow${map ? "|map" : ""}${vertexColors ? "|vc" : ""}`
             : kind === "particles"
-              ? "particles"
+              ? wideParticles
+                ? map
+                  ? "particles|wide|map"
+                  : "particles|wide"
+                : "particles"
               : kind === "effect"
                 ? `effect|${effect ?? "copy"}`
                 : kind === "lit" || kind === "standard"
@@ -1120,7 +1141,9 @@ export class WgpuPipelineCache {
               ? cutoutShaderSource(map, vertexColors)
               : SHADOW_SHADER_SOURCE
             : kind === "particles"
-              ? PARTICLE_SHADER_SOURCE
+              ? wideParticles
+                ? wideParticleShader(map)
+                : PARTICLE_SHADER_SOURCE
               : kind === "effect"
                 ? effectShaderSource(effect ?? "copy")
                 : kind === "lit"
@@ -1180,6 +1203,10 @@ export class WgpuPipelineCache {
       // §36 `simulation: "gpu"` re-sources @location(1) from the
       // simulation's storage buffer; the module is shared either way
       // (`wgpu-particles.ts` on the two layout tables).
+      if (descriptor.wideParticles)
+        return descriptor.gpuInstances
+          ? wideGpuParticleLayouts
+          : wideParticleLayouts;
       return descriptor.gpuInstances === true
         ? PARTICLE_GPU_VERTEX_BUFFER_LAYOUTS
         : PARTICLE_VERTEX_BUFFER_LAYOUTS;
@@ -1260,6 +1287,7 @@ export class WgpuPipelineCache {
       (descriptor.kind === "lit" || descriptor.kind === "standard") &&
         descriptor.instanced === true,
       descriptor.environment === true,
+      descriptor.wideParticles === true,
     );
     const blend = blendStateFor(descriptor.blend);
     return createTargetPipeline(this.#device, {

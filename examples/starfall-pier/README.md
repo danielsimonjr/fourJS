@@ -36,7 +36,7 @@ The park starts paused if the browser requests reduced motion.
   Track curvature controls the bank of the train and the camera.
 - [The midway](midway.ts) moves 20 gondolas around the hub. Each cabin stays upright with a small swing.
   A separate rotation drives the carousel. The horses rise and fall in sequence.
-- [The model builder](model.ts) combines parts that share a material within each assembly.
+- [The model builder](../model.ts) combines parts that share a material within each assembly.
   The [boardwalk](boardwalk.ts) uses the same builder for its stalls, lamps and marquee.
 - [The bay](bay.ts) uses seeded noise for the sky and a normal map for the water.
   A fourJS water surface captures the reflection. Each spark follows a timed arc so you can rewind the fireworks.

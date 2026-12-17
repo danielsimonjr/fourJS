@@ -30,7 +30,7 @@ import {
 } from "fourJS/serialization";
 import { buildBooms } from "./booms.js";
 import { buildFleet } from "./fleet.js";
-import { instruments } from "./instruments.js";
+import { flightMap } from "../flight-map.js";
 import { buildStation } from "./station.js";
 import { buildSpace } from "./space.js";
 import { driveAudio, rig } from "./systems.js";
@@ -64,7 +64,7 @@ async function start() {
   const app = new Application({ renderer: false, assets });
   const [renderer, chart, route] = await Promise.all([
     graphics(),
-    instruments(element<HTMLCanvasElement>("radar")),
+    flightMap(element<HTMLCanvasElement>("radar"), "periapsis"),
     assets.load(
       new URL("./transfer.four.json", import.meta.url).href,
       textLoader,

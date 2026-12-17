@@ -1,5 +1,10 @@
 # Examples
 
+## Skyreef
+
+Run `bunx vite examples/skyreef` to follow the [sky whale migration](skyreef/).
+Run `bun run skyreef:build` to build the example.
+
 ## Starfall Pier
 
 Run `bunx vite examples/starfall-pier` to ride the roller coaster and Ferris wheel at [Starfall Pier](starfall-pier/).
@@ -98,7 +103,7 @@ For a glTF file with an external buffer, `createGltfLoader()` uses the global
 
 ## Build and preview
 
-`bun run examples:build` builds the 36 sites above. Each writes to its own
+`bun run examples:build` builds the 37 sites above. Each writes to its own
 `dist/` directory. After a build, run `bunx vite preview examples/first-2d-scene`
 to serve that site or `bun run size` to check the [bundle limits](../.size-limit.json)
 after building the full set.

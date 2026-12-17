@@ -2,6 +2,13 @@
 
 Use this list for active work. Keep the supporting tests and scope limits with each change. The [roadmap](ROADMAP.md) records shipped features.
 
+## Skyreef
+
+- [x] Render wide particle streams and their textures on WebGPU. Verify the manta trails.
+- [x] Build a flying city on a living sky whale with interactive flight, weather and simulated companions.
+- [x] Add the geometry capability for continuous swimming motion and test its behavior in the library.
+- [x] Exercise all 25 packages across the available modes and verify the landing page and production build.
+
 ## Starfall Pier
 
 - [x] Build a fourJS theme park with a working roller coaster, Ferris wheel and onboard cameras.

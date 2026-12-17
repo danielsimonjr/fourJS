@@ -21,7 +21,11 @@
 
 import { Vector3 } from "@fourjs/math";
 import { ParticleEmitter, ParticleRenderable } from "@fourjs/particles";
-import { PARTICLE_INSTANCE_FLOATS } from "@fourjs/render";
+import {
+  Texture,
+  PARTICLE_INSTANCE_FLOATS,
+  PARTICLE_WIDE_INSTANCE_FLOATS,
+} from "@fourjs/render";
 import { WebglRenderer, registerParticlePipeline } from "@fourjs/render-webgl";
 import {
   PARTICLE_MODEL_OFFSET,
@@ -62,8 +66,9 @@ interface Fountain {
  * at a recognisable translation — the §33 arrangement: every value below is
  * deterministic, so both backends see the identical pool.
  */
-function fountain(): Fountain {
+function fountain(texture?: Texture | true): Fountain {
   const emitter = new ParticleEmitter({
+    ...(texture ? { texture } : {}),
     maxParticles: 16,
     seed: 42,
     emissionRate: 0,
@@ -125,6 +130,51 @@ function instanceUploads(gpu: RecordingGpu, floats: number): number[][] {
 }
 
 describe("WebGPU particles — the real @fourjs/particles node (§36, WP-R1.8)", () => {
+  it("switches between the compact, wide and mapped billboard pipelines in one frame", async () => {
+    const map = new Texture({
+      width: 1,
+      height: 1,
+      data: new Uint8Array([250, 211, 181, 255]),
+    });
+    const { renderer, gpu } = await webgpuRig();
+    const { scene, views } = fountain();
+    for (const option of [true, map] as const) {
+      const { renderable } = fountain(option);
+      scene.add(renderable);
+    }
+    resolveWorldTransforms(scene);
+    renderer.render(scene, views);
+    const streams = gpu
+      .callsOf("device.createRenderPipeline")
+      .map(
+        (c) =>
+          c.args[0] as {
+            label: string;
+            vertex: { buffers: { arrayStride: number }[] };
+          },
+      )
+      .filter((d) => d.label.includes("particles"));
+    expect(
+      streams.map((d) => d.vertex.buffers[1].arrayStride).sort((a, b) => a - b),
+    ).toEqual([32, 40, 40]);
+    expect(
+      instanceUploads(gpu, BURST_COUNT * PARTICLE_WIDE_INSTANCE_FLOATS),
+    ).toHaveLength(2);
+    expect(
+      gpu.callsOf("pass.setBindGroup").filter((c) => c.args[0] === 1),
+    ).toHaveLength(1);
+    const sources = gpu
+      .callsOf("device.createShaderModule")
+      .map((c) => (c.args[0] as { code: string }).code);
+    expect(
+      sources.filter((code) => code.includes("instanceRotation")),
+    ).toHaveLength(2);
+    expect(
+      sources.filter((code) => code.includes("textureSample(mapTexture")),
+    ).toHaveLength(1);
+    renderer.dispose();
+    map.dispose();
+  });
   it("draws the system as one instanced draw of the repacked pool", async () => {
     const { renderable, scene, views } = fountain();
     const { gpu, renderer } = await webgpuRig();

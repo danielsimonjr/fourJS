@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Skyreef · fourJS</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <canvas
+      id="sky"
+      tabindex="0"
+      aria-label="Skyreef. Drag to orbit. Scroll to zoom. Select a manta to follow. Space pauses flight. A calls the aurora."
+    ></canvas>
+    <header>
+      <div class="brand">
+        <svg
+          viewBox="0 0 80 74"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          aria-hidden="true"
+        >
+          <path
+            d="M40 53 C36 25 12 40 3 13 C17 17 33 11 40 37 C47 11 63 17 77 13 C68 40 44 25 40 53Z"
+            fill="currentColor"
+          />
+          <path d="M12 35Q40 71 68 35M12 43Q40 81 68 43" />
+          <path
+            d="M40 0L42 10L48 13L42 15L40 26L38 15L32 13L38 10Z"
+            fill="currentColor"
+          />
+        </svg>
+        <div>
+          <h1>Skyreef</h1>
+          <span>FOURJS &nbsp; / &nbsp; SKY WHALE MIGRATION</span>
+        </div>
+      </div>
+      <nav aria-label="Flight tools">
+        <button
+          id="sound"
+          aria-pressed="false"
+          title="Wind sound"
+          aria-label="Wind sound"
+        >
+          <svg viewBox="0 0 24 24">
+            <path d="M3 9h4l5-4v14l-5-4H3Z" />
+            <path id="speaker" d="m16 9 6 6m-6 0 6-6" />
+          </svg>
+        </button>
+        <button
+          id="tools"
+          aria-expanded="false"
+          aria-controls="chart"
+          title="Flight log"
+          aria-label="Flight log"
+        >
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10" />
+            <path d="m17 6-3 8-7 4 3-8Z" /></svg
+          ><span>Flight log</span>
+        </button>
+      </nav>
+    </header>
+    <div id="loading" role="status">Gathering the flock…</div>
+    <aside id="chart" hidden>
+      <h2>Migration chart</h2>
+      <canvas
+        id="map"
+        width="350"
+        height="350"
+        aria-label="Overhead map of the whale, seven mantas and the flight path"
+      ></canvas>
+      <div class="links">
+        <button id="download">Save SVG ↓</button
+        ><label><input id="bloom" type="checkbox" checked /> Bloom</label>
+      </div>
+      <p id="stats"></p>
+      <div class="links">
+        <a id="backend" href="?gpu=1">Try WebGPU</a
+        ><a id="solver" href="?solver=rapier">Try Rapier</a>
+      </div>
+      <p>
+        Drag to orbit. Scroll to zoom. Select a manta or press 1–7 to follow.
+        Press A for the aurora or Space to pause.
+      </p>
+    </aside>
+    <footer>
+      <section id="ride" hidden>
+        <label for="seek">Flyby</label
+        ><input
+          id="seek"
+          type="range"
+          min="0"
+          max="36"
+          step="0.1"
+          value="0"
+        /><output id="elapsed">0.0 s</output>
+      </section>
+      <div class="bar">
+        <div class="transport">
+          <button id="play" aria-label="Pause">
+            <svg viewBox="0 0 24 24">
+              <path
+                id="symbol"
+                fill="currentColor"
+                stroke="none"
+                d="M6 4h4v16H6zm8 0h4v16h-4z"
+              />
+            </svg>
+          </button>
+          <div role="group" aria-label="Camera">
+            <button id="orbit" aria-pressed="true">Orbit</button>
+            <button id="city" aria-pressed="false">Citadel</button>
+            <button id="glide" aria-pressed="false">Flyby</button>
+            <button id="ray" aria-pressed="false">Manta</button>
+          </div>
+        </div>
+        <button id="aurora" aria-pressed="false">
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M12 1Q13 11 22 12Q13 13 12 23Q11 13 2 12Q11 11 12 1Z"
+              fill="currentColor"
+            />
+            <path d="M4 1v6m-3-3h6m13 13v6m-3-3h6" /></svg
+          ><span>Call aurora</span>
+        </button>
+      </div>
+    </footer>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
