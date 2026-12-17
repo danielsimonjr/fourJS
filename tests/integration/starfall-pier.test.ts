@@ -3,7 +3,7 @@ import { Vector3 } from "fourJS/math";
 import { Scene } from "fourJS/scene";
 import { LitMaterial } from "fourJS/materials";
 import { Renderable } from "fourJS/render";
-import { Model } from "../../examples/starfall-pier/model.js";
+import { Model } from "../../examples/model.js";
 
 import {
   buildCoaster,

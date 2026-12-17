@@ -10,6 +10,26 @@ Use `planeGeometry({ widthSegments, heightSegments })` to subdivide a lit XY pla
 
 For an annular sector, pass `thetaStart` and `thetaLength` to `ringGeometry()` in radians. Negative sweeps reverse winding, and sweeps beyond a full turn overlap.
 
+## Animate a flexible mesh
+
+Bind one `WaveDeformer` to each independently moving mesh. The controller captures the initial positions, normals and tangents.
+The wave starts at `startX` and reaches full amplitude at `fullX`. Each update uses the captured pose.
+
+```ts
+import { WaveDeformer } from "@danielsimonjr/fourjs/geometry";
+
+const wave = new WaveDeformer(geometry, {
+  startX: 3,
+  fullX: 20,
+  wavelength: 39,
+});
+wave.update(seconds * 1.8, 2.6, 0.9);
+```
+
+The phase uses radians. The amplitudes use local Y and Z distances.
+Call `wave.update(0, 0)` to restore the original pose.
+See [Skyreef](../../examples/skyreef/whale.ts) for a body and two fins that share the same wave.
+
 ## Editing a stroke in place
 
 With the staged development packages, attach a mesh for each drawing command

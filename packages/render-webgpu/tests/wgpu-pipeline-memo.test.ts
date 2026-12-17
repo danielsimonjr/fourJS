@@ -139,6 +139,9 @@ describe("WgpuPipelineMemo", () => {
     const particles = acquire.mock.calls[3][0];
     expect(pipelineKey(particles)).toMatch(/^particles\|.*\|gi:y$/);
     expect("normals" in particles).toBe(false);
+    request.wideParticles = true;
+    memo.acquire(cache, request);
+    expect(acquire.mock.calls[4][0].wideParticles).toBe(true);
   });
 
   it("misses when any key scalar changes, and hits again on the way back", () => {

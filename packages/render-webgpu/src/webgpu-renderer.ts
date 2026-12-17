@@ -4,7 +4,11 @@ import {
   type CountedComputeKernel,
   type CountedComputeKernelOptions,
 } from "./counted-compute-kernel.js";
-import { getSceneBackgroundColor, countDraw } from "@fourjs/render";
+import {
+  getSceneBackgroundColor,
+  countDraw,
+  PARTICLE_WIDE_INSTANCE_FLOATS,
+} from "@fourjs/render";
 import type { ShadowMapCapture } from "@fourjs/render";
 import { materialBlend } from "./wgpu-pipeline-cache.js";
 import {
@@ -2353,7 +2357,19 @@ export class WebgpuRenderer implements Renderer {
           if (batch === null) {
             continue;
           }
+          const texture = item.particleTexture;
+          const mapped = texture !== undefined && texture !== true;
+          const particleMap = mapped
+            ? resolveFrameTexture(
+                textures,
+                renderTargets,
+                activeTarget,
+                texture as WgpuCacheableTexture,
+              )
+            : null;
+          if (mapped && particleMap === null) continue;
           stencilReference = this.#drawParticles(
+            particleMap,
             device,
             pass,
             pipelines,
@@ -4797,6 +4813,7 @@ export class WebgpuRenderer implements Renderer {
    * draw).
    */
   #drawParticles(
+    particleMap: GpuBindGroup | null,
     device: GpuDevice,
     pass: GpuRenderPassEncoder,
     pipelines: WgpuPipelineCache,
@@ -4830,7 +4847,9 @@ export class WebgpuRenderer implements Renderer {
     request.kind = "particles";
     request.polygonOffset = undefined;
     request.vertexColors = false;
-    request.map = false;
+    request.wideParticles =
+      item.instanceFloats === PARTICLE_WIDE_INSTANCE_FLOATS;
+    request.map = particleMap !== null;
     request.blend = "normal";
     // Normalized off on a depthless pass (WP-R1.6) — the shaded arm's note.
     request.depthTest = depthFormat !== null;
@@ -4882,6 +4901,7 @@ export class WebgpuRenderer implements Renderer {
       this.#acquireParticleBindGroup(device, uniformBuffer),
       dynamicOffset(block * UNIFORM_STRIDE_BYTES),
     );
+    if (particleMap) pass.setBindGroup(MAP_BIND_GROUP_INDEX, particleMap);
     let reference = stencilReference;
     if (stencilRecord !== undefined) {
       reference = applyStencilReference(

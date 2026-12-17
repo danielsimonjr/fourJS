@@ -2,7 +2,7 @@ import { LitMaterial, UnlitMaterial } from "fourJS/materials";
 import { Vector3 } from "fourJS/math";
 import { CatmullRomTrajectory } from "fourJS/motion";
 import { Group, type Scene } from "fourJS/scene";
-import { Model } from "./model.js";
+import { Model } from "../model.js";
 
 const route = new CatmullRomTrajectory({
   closed: true,

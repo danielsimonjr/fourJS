@@ -1,7 +1,7 @@
 import { LitMaterial, UnlitMaterial, type Material } from "fourJS/materials";
 import { Quaternion, Vector3 } from "fourJS/math";
 import { Group, type Scene } from "fourJS/scene";
-import { Model } from "./model.js";
+import { Model } from "../model.js";
 
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
 const X = v(1, 0, 0),

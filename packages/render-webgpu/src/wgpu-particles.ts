@@ -62,6 +62,7 @@ import { FOG_BINDING_BYTES } from "./wgpu-fog.js";
  * has exactly one module, so the numbers cannot collide with anything.
  */
 
+import { MAP_BINDING_WGSL } from "./wgpu-bindings.js";
 import {
   PARTICLE_COLOR_OFFSET,
   PARTICLE_INSTANCE_FLOATS,
@@ -296,27 +297,22 @@ export const PARTICLE_WIDE_INSTANCE_BUFFER_LAYOUT: GpuVertexBufferLayout =
     ]),
   });
 
-/**
- * R-32 appearance WGSL — textured / rotated / soft. Not the default pipeline
- * (`PARTICLE_SHADER_SOURCE` stays the 8-float flat quad). Soft fade samples
- * a bound scene-depth texture when `hasSceneDepth` is set; otherwise
- * `saturate(1 − |viewZ| · softness)`.
- */
-export const PARTICLE_APPEARANCE_SHADER_SOURCE = `${PARTICLE_UNIFORM_WGSL}
+export const wideParticleLayouts: readonly GpuVertexBufferLayout[] = [
+  POSITION_BUFFER_LAYOUT,
+  PARTICLE_WIDE_INSTANCE_BUFFER_LAYOUT,
+];
 
-struct AppearanceUniforms {
-  useMap : f32,
-  hasSceneDepth : f32,
-  pad0 : f32,
-  pad1 : f32,
-};
+// The simulation supplies location 1. Keep the 40-byte stride for the CPU attributes.
+export const wideGpuParticleLayouts: readonly GpuVertexBufferLayout[] = [
+  POSITION_BUFFER_LAYOUT,
+  PARTICLE_GPU_POSITION_BUFFER_LAYOUT,
+  {
+    ...PARTICLE_WIDE_INSTANCE_BUFFER_LAYOUT,
+    attributes: PARTICLE_WIDE_INSTANCE_BUFFER_LAYOUT.attributes.slice(1),
+  },
+];
 
-@group(0) @binding(1) var<uniform> appearance : AppearanceUniforms;
-@group(1) @binding(0) var mapTexture : texture_2d<f32>;
-@group(1) @binding(1) var mapSampler : sampler;
-@group(1) @binding(2) var sceneDepth : texture_2d<f32>;
-
-struct AppearanceVertexOutput {
+const appearanceVertex = `struct AppearanceVertexOutput {
   @builtin(position) position : vec4<f32>,
   @location(0) color : vec4<f32>,
   @location(1) uv : vec2<f32>,
@@ -350,6 +346,44 @@ fn ${VERTEX_ENTRY_POINT}(
   return output;
 }
 
+`;
+
+/** Specialize the wide stream for the frame's optional group-1 sprite map. */
+export function wideParticleShader(mapped: boolean): string {
+  return `${PARTICLE_UNIFORM_WGSL}
+${mapped ? MAP_BINDING_WGSL : ""}
+${appearanceVertex}
+@fragment
+fn ${FRAGMENT_ENTRY_POINT}(input : AppearanceVertexOutput) -> @location(0) vec4<f32> {
+  var color = input.color${mapped ? " * textureSample(mapTexture, mapSampler, input.uv)" : ""};
+  color.a *= clamp(1.0 - abs(input.viewZ) * input.softness, 0.0, 1.0);
+  if (color.a <= 0.0) { discard; }
+  return color;
+}
+`;
+}
+
+/**
+ * R-32 appearance WGSL — textured / rotated / soft. Not the default pipeline
+ * (`PARTICLE_SHADER_SOURCE` stays the 8-float flat quad). Soft fade samples
+ * a bound scene-depth texture when `hasSceneDepth` is set; otherwise
+ * `saturate(1 − |viewZ| · softness)`.
+ */
+export const PARTICLE_APPEARANCE_SHADER_SOURCE = `${PARTICLE_UNIFORM_WGSL}
+
+struct AppearanceUniforms {
+  useMap : f32,
+  hasSceneDepth : f32,
+  pad0 : f32,
+  pad1 : f32,
+};
+
+@group(0) @binding(1) var<uniform> appearance : AppearanceUniforms;
+@group(1) @binding(0) var mapTexture : texture_2d<f32>;
+@group(1) @binding(1) var mapSampler : sampler;
+@group(1) @binding(2) var sceneDepth : texture_2d<f32>;
+
+${appearanceVertex}
 @fragment
 fn ${FRAGMENT_ENTRY_POINT}(input : AppearanceVertexOutput) -> @location(0) vec4<f32> {
   var color = input.color;

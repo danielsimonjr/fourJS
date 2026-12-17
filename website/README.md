@@ -22,7 +22,7 @@ bodies. Pages publishes three alternate URLs to the 2D scene and
 physics playground. When adding a demo, check the [example catalog](../examples/README.md),
 the workflow and the landing page together.
 
-The [Starfall Pier](starfall-pier.jpg) and [Periapsis](periapsis.jpg) covers show the running examples in Chromium. The workflow copies both images with the landing page.
+The [Skyreef](skyreef.jpg), [Starfall Pier](starfall-pier.jpg) and [Periapsis](periapsis.jpg) covers show the running examples in Chromium. The workflow copies all three images with the landing page.
 
 ## Verify guide navigation
 
@@ -33,7 +33,7 @@ the landing page and guides. The workflow also builds the demos and API.
 bun install --frozen-lockfile
 bun run check-docs
 site=$(mktemp -d)
-cp website/index.html "$site/index.html"
+cp website/index.html website/skyreef.jpg website/starfall-pier.jpg website/periapsis.jpg "$site/"
 bun tools/render-guides.mjs --out="$site/guides"
 bunx vite "$site"
 ```

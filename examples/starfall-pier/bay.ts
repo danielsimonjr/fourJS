@@ -5,7 +5,7 @@ import { UnlitMaterial } from "fourJS/materials";
 import { improvedNoise, Vector3 } from "fourJS/math";
 import { Renderable, Texture } from "fourJS/render";
 import type { Scene } from "fourJS/scene";
-import { Model } from "./model.js";
+import { Model } from "../model.js";
 
 const tau = Math.PI * 2;
 const clamp = (x: number) => Math.max(0, Math.min(1, x));

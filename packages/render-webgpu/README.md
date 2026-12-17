@@ -2,6 +2,9 @@
 
 WebGPU backend — §62 backend 1. Part of [fourJS](../../README.md).
 
+Particle emitters can use a sprite texture, rotation and distance softness. The renderer selects the 40-byte stream for these options.
+Compact emitters keep the 32-byte stream. [Skyreef](../../examples/skyreef/flock.ts) uses a radial alpha map for the manta trails.
+
 Initialize the renderer with `{ canvas, reversedDepthBuffer: true }` to map camera near to 1 and far to 0. Camera passes use native zero-to-one clip coordinates and floating-point depth. Stencil passes use `depth32float-stencil8` on adapters that offer it and `depth24plus-stencil8` elsewhere. Material depth comparisons keep their authored near/far meaning. Shadow maps retain their own forward light-space depth. For particle collision inputs, supply a view-projection matrix in the attachment’s zero-to-one convention. Sampleable targets expose their last camera pass’s direction as `target.reversedDepthBuffer`.
 
 Implements `@fourjs/render`'s `Renderer` over WebGPU (WP-R1.1–R1.9, 2026-08-21…29; the R-1 plan is complete). Applications select a backend at the edge — nothing in `@fourjs/scene`, `@fourjs/motion`, or `@fourjs/physics` may name anything in this package. **Calling `registerWebgpuRenderer()` moves an application off WebGL 2**, because `AUTO_RENDERER_ORDER` prefers WebGPU.

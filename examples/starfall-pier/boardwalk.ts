@@ -2,7 +2,7 @@ import { SeededRandom } from "fourJS/core";
 import { LitMaterial, UnlitMaterial, type Material } from "fourJS/materials";
 import { Vector3, Quaternion } from "fourJS/math";
 import type { Scene } from "fourJS/scene";
-import { Model } from "./model.js";
+import { Model } from "../model.js";
 
 const p = (x: number, y: number, z: number) => new Vector3(x, y, z);
 const paint = (r: number, g: number, b: number) =>
