@@ -1,5 +1,12 @@
 # @fourjs/physics-soft
 
+## 0.2.1
+
+### Patch Changes
+
+- Updated dependencies [925e39c]
+  - @fourjs/geometry@0.3.0
+
 ## 0.2.0
 
 ### Patch Changes

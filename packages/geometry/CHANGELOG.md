@@ -1,5 +1,13 @@
 # @fourjs/geometry
 
+## 0.3.0
+
+### Minor Changes
+
+- 925e39c: Add WaveDeformer to animate flexible meshes with a fixed root and a traveling wave. Reuse vertex buffers and update normals and tangents in place.
+
+  Fix WebGPU particle rendering so textured and rotated particles use the correct instance stride and sample their maps.
+
 ## 0.2.0
 
 ### Minor Changes
