@@ -1,5 +1,12 @@
 # @fourjs/ui
 
+## 0.2.2
+
+### Patch Changes
+
+- @fourjs/input@0.2.1
+  - @fourjs/text@0.2.1
+
 ## 0.2.1
 
 ### Patch Changes

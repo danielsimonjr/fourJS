@@ -1,5 +1,27 @@
 # four
 
+## 0.3.0
+
+### Minor Changes
+
+- 925e39c: Add WaveDeformer to animate flexible meshes with a fixed root and a traveling wave. Reuse vertex buffers and update normals and tangents in place.
+
+  Fix WebGPU particle rendering so textured and rotated particles use the correct instance stride and sample their maps.
+
+### Patch Changes
+
+- Updated dependencies [925e39c]
+  - @fourjs/geometry@0.3.0
+  - @fourjs/render-webgpu@0.3.1
+  - @fourjs/input@0.2.1
+  - @fourjs/physics-soft@0.2.1
+  - @fourjs/render@0.3.1
+  - @fourjs/text@0.2.1
+  - @fourjs/ui@0.2.2
+  - @fourjs/render-canvas@0.3.1
+  - @fourjs/render-svg@0.3.1
+  - @fourjs/render-webgl@0.3.1
+
 ## 0.2.1
 
 ### Patch Changes
