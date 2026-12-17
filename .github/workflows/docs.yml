@@ -52,7 +52,7 @@ jobs:
       # Examples linked from the project site. Named once, looped over
       # twice. Nested flagships (`flagship/<demo>`) are taken as written —
       # the `vite build` path, `--base` and `mkdir -p` all accept a slash.
-      EXAMPLES: first-2d-scene first-3d-scene first-animated-scene first-physics-scene mixed-scene physics-playground mechanism blending particles-demo ui-demo character-controller flagship/one-scene-everything-moves flagship/motor-digital-twin nested-orbits trefoil-knot porcelain-wave orbital-planes spring-ripple elastic-tower pinwheel ripple-grid crystal-shell terrain-atlas convex-lantern spline-ribbon color-loom prism-lights scatter-garden periapsis enamel-vase tide-surface phase-tracer neon-type spiral-galaxy golden-spiral starfall-pier skyreef
+      EXAMPLES: first-2d-scene first-3d-scene first-animated-scene first-physics-scene mixed-scene physics-playground mechanism blending particles-demo ui-demo character-controller flagship/one-scene-everything-moves flagship/motor-digital-twin nested-orbits trefoil-knot porcelain-wave orbital-planes spring-ripple elastic-tower pinwheel ripple-grid crystal-shell terrain-atlas convex-lantern spline-ribbon color-loom prism-lights scatter-garden periapsis enamel-vase tide-surface phase-tracer neon-type spiral-galaxy golden-spiral starfall-pier skyreef rockefeller
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -89,7 +89,7 @@ jobs:
       - name: Assemble the site
         run: |
           mkdir -p _site/examples
-          cp website/index.html website/periapsis.jpg website/starfall-pier.jpg website/skyreef.jpg _site/
+          cp website/index.html website/periapsis.jpg website/starfall-pier.jpg website/skyreef.jpg website/rockefeller.jpg _site/
           cp -R docs/api _site/api
           bun tools/render-guides.mjs --out=_site/guides
           bun tools/render-spec-pdf.mjs

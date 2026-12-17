@@ -2,6 +2,15 @@
 
 Use this list for active work. Keep the supporting tests and scope limits with each change. The [roadmap](ROADMAP.md) records shipped features.
 
+## Christmas at Rockefeller Center
+
+- [x] Model a Norway spruce, its multicolor lights and its crystal star in fourJS.
+- [x] Recreate the sunken rink, plaza, skaters and surrounding Midtown architecture.
+- [x] Test the lighting, reflections and camera controls and implement any required rendering support.
+- [x] Keep all example bundles inside the existing size limits after the renderer fix.
+- [x] Keep the first frame intact when a paused view resizes its reflection target.
+- [x] Feature the example on the landing page and verify the production build and browser experience.
+
 ## Skyreef
 
 - [x] Render wide particle streams and their textures on WebGPU. Verify the manta trails.

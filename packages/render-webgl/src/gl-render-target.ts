@@ -92,6 +92,7 @@ import {
  *   method's own doc defends the choice against the picking fence path).
  */
 
+import { saveTargetBindings } from "./target-bindings.js";
 import type { RenderTarget } from "@fourjs/render";
 import {
   RenderTargetPool,
@@ -117,8 +118,8 @@ function releaseAttachments(
   depthTexture: GlTexture | null,
 ) {
   gl.deleteTexture(color);
-  if (depth !== null) gl.deleteRenderbuffer(depth);
-  if (depthTexture !== null) gl.deleteTexture(depthTexture);
+  if (depth) gl.deleteRenderbuffer(depth);
+  if (depthTexture) gl.deleteTexture(depthTexture);
 }
 
 function finishTargetTexture(gl: WebglContext, filter: number): void {
@@ -224,11 +225,11 @@ export class RenderTargetCache {
 
   #disposed = false;
 
-  constructor(
-    gl: WebglContext,
-    private readonly floatingDepth = false,
-  ) {
+  readonly #floatingDepth: boolean;
+
+  constructor(gl: WebglContext, floatingDepth = false) {
     this.#gl = gl;
+    this.#floatingDepth = floatingDepth;
   }
 
   /** Number of framebuffers currently allocated. Diagnostics and tests (§83, §84). */
@@ -252,6 +253,8 @@ export class RenderTargetCache {
    * Returns the framebuffer for `target`, allocating it on first use and
    * re-allocating it whenever `target.version` has advanced.
    *
+   * Pass `preserveBindings` when sampling inside a draw. Cache hits never query GL state.
+   *
    * Returns `null` — and creates no entry — when the target has been disposed,
    * when GL refuses to allocate an object, or when the assembled framebuffer is
    * not complete. **Never throws**: this runs inside `Renderer.render`, and §61
@@ -259,9 +262,12 @@ export class RenderTargetCache {
    * class of asynchronous, driver-scheduled event, so it skips the pass rather
    * than unwinding the frame.
    */
-  acquire(target: CacheableRenderTarget): RenderTargetRecord | null {
+  acquire(
+    target: CacheableRenderTarget,
+    preserveBindings?: boolean,
+  ): RenderTargetRecord | null {
     const existing = this.#records.get(target.id);
-    if (existing !== undefined) {
+    if (existing) {
       if (existing.version === target.version) {
         return existing;
       }
@@ -274,12 +280,14 @@ export class RenderTargetCache {
       return null;
     }
 
-    const record = this.#allocate(target);
-    if (record === null) {
-      return null;
+    const restore = preserveBindings ? saveTargetBindings(this.#gl) : null;
+    try {
+      const record = this.#allocate(target);
+      if (record) this.#records.set(target.id, record);
+      return record;
+    } finally {
+      restore?.();
     }
-    this.#records.set(target.id, record);
-    return record;
   }
 
   /**
@@ -338,10 +346,10 @@ export class RenderTargetCache {
       return null;
     }
     const depthFormat = target.stencil
-      ? this.floatingDepth
+      ? this.#floatingDepth
         ? GL.DEPTH32F_STENCIL8
         : GL.DEPTH24_STENCIL8
-      : this.floatingDepth
+      : this.#floatingDepth
         ? GL.DEPTH_COMPONENT32F
         : GL.DEPTH_COMPONENT16;
     const formats =
@@ -349,7 +357,7 @@ export class RenderTargetCache {
         ? validateGlSamples(gl, target, depthFormat)
         : undefined;
     const texture = gl.createTexture();
-    if (texture === null) {
+    if (!texture) {
       return null;
     }
     gl.bindTexture(GL.TEXTURE_2D, texture);
@@ -376,7 +384,7 @@ export class RenderTargetCache {
     let depthTexture: GlTexture | null = null;
     if (target.depth && target.depthTexture) {
       depthTexture = gl.createTexture();
-      if (depthTexture === null) {
+      if (!depthTexture) {
         gl.deleteTexture(texture);
         return null;
       }
@@ -384,19 +392,19 @@ export class RenderTargetCache {
       gl.texImage2D(
         GL.TEXTURE_2D,
         0,
-        this.floatingDepth ? GL.DEPTH_COMPONENT32F : GL.DEPTH_COMPONENT24,
+        this.#floatingDepth ? GL.DEPTH_COMPONENT32F : GL.DEPTH_COMPONENT24,
         width,
         height,
         0,
         GL.DEPTH_COMPONENT,
-        this.floatingDepth ? GL.FLOAT : GL.UNSIGNED_INT,
+        this.#floatingDepth ? GL.FLOAT : GL.UNSIGNED_INT,
         null,
       );
       // Nearest sampling keeps the GLES depth texture complete.
       finishTargetTexture(gl, GL.NEAREST);
     } else if (target.depth && !formats) {
       depthBuffer = gl.createRenderbuffer();
-      if (depthBuffer === null) {
+      if (!depthBuffer) {
         gl.deleteTexture(texture);
         return null;
       }
@@ -410,7 +418,7 @@ export class RenderTargetCache {
     }
 
     const framebuffer = gl.createFramebuffer();
-    if (framebuffer === null) {
+    if (!framebuffer) {
       releaseAttachments(gl, texture, depthBuffer, depthTexture);
       return null;
     }
@@ -423,7 +431,7 @@ export class RenderTargetCache {
       texture,
       0,
     );
-    if (depthBuffer !== null) {
+    if (depthBuffer) {
       gl.framebufferRenderbuffer(
         GL.FRAMEBUFFER,
         // The packed renderbuffer attaches to the combined point, which is what
@@ -433,7 +441,7 @@ export class RenderTargetCache {
         depthBuffer,
       );
     }
-    if (depthTexture !== null) {
+    if (depthTexture) {
       gl.framebufferTexture2D(
         GL.FRAMEBUFFER,
         GL.DEPTH_ATTACHMENT,
@@ -473,7 +481,7 @@ export class RenderTargetCache {
       // Read off the record rather than off the target at frame time: a target
       // whose `stencil` could not be honoured (no renderbuffer at all) must not
       // make the frame clear a buffer that is not there.
-      stencil: target.stencil && (depthBuffer !== null || Boolean(multisample)),
+      stencil: target.stencil && Boolean(depthBuffer || multisample),
       depthTexture,
       version: target.version,
       width,

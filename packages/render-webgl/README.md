@@ -13,6 +13,8 @@ Implements §62 backend 2 of [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.
 
 ## Notes
 
+- A material can sample a new or resized render target during a draw. The renderer restores the active framebuffer and texture bindings after allocation.
+
 - Unlit draws currently run with `GL_BLEND` off, so alpha animation on unlit materials is invisible (recorded §60a/blending backlog); particles are the first blended non-sprite pass.
 - The `core + math + scene + render-webgl` payload is gated by the §86 budget (≤150 kB gzip; currently ~32 kB).
 

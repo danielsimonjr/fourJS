@@ -1976,15 +1976,14 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     const textures = this.#textures;
     const renderTargets = this.#renderTargets;
     if (
-      program === null ||
-      spriteProgram === null ||
-      litProgram === null ||
-      geometries === null ||
-      textures === null ||
-      renderTargets === null
-    ) {
+      !program ||
+      !spriteProgram ||
+      !litProgram ||
+      !geometries ||
+      !textures ||
+      !renderTargets
+    )
       return;
-    }
 
     // The off-screen surface, if this is an off-screen pass (R-4). Resolved
     // *before* the frame's `try`, because `acquire` is a pure allocation with
@@ -2001,9 +2000,9 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       } else {
         activeTarget = target;
         const record = renderTargets.acquire(target);
-        surface = record?.multisample ?? record;
-        resolveSurface = record?.multisample?.resolve;
-        if (!surface) return;
+        if (!record) return;
+        surface = record.multisample ?? record;
+        resolveSurface = record.multisample?.resolve;
         activeTarget.reversedDepthBuffer = this.reversedDepthBuffer;
       }
     }
@@ -2132,7 +2131,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     // into a shadow map nobody is looking at. `false` for a frame that casts
     // nothing and draws on screen, which is what keeps that frame's GL
     // sequence free of framebuffer calls entirely.
-    let framebufferBound = surface !== null;
+    let framebufferBound = Boolean(surface);
 
     try {
       const prepared = (
@@ -2168,7 +2167,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       // bound for whatever touches the context next. On the on-screen path this
       // issues no call at all — which is what keeps that path's GL sequence
       // byte-identical to the one it issued before targets existed.
-      if (surface !== null) {
+      if (surface) {
         gl.bindFramebuffer(GL.FRAMEBUFFER, surface.framebuffer);
       }
 
@@ -2274,7 +2273,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       let shadowRecord: RenderTargetRecord | null = null;
       if (hasLitItems && sceneLights.hasShadow) {
         const shadowProgram = this.#acquireShadowProgram(gl);
-        if (shadowProgram !== null) {
+        if (shadowProgram) {
           // Set *before* the call, not after it: from here on the `finally`
           // owes an unbind whatever happens inside, including a throw between
           // the pass's own bind and its rebind below.
@@ -2303,7 +2302,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       // Whether the shaded pipelines may compare against a map this frame: the
       // light asked *and* the backend actually produced one. A shadow target
       // GL would not allocate skips the shadow, never the frame (§61).
-      const shadowActive = shadowRecord !== null;
+      const shadowActive = Boolean(shadowRecord);
       if (hasLitItems) glProbeGrid?.update(gl, sceneLights);
       if (
         (hasLitItems || hasNodeProfiles) &&
@@ -2320,7 +2319,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
           surface?.framebuffer ?? null,
         );
         shadowBound = true;
-      } else if (shadowRecord !== null && shadowRecord.depthTexture !== null) {
+      } else if (shadowRecord?.depthTexture) {
         // Bound once, before anything selects unit 0, and left bound for the
         // whole frame — a shadow map is per-frame state that every shaded draw
         // samples. Selecting unit 1 here is safe precisely because
@@ -3397,9 +3396,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     // field is nullable so context loss can drop it, and §61 forbids
     // throwing here, so the effect is skipped if it is ever broken.
     const renderTargets = this.#renderTargets;
-    if (renderTargets === null) {
-      return;
-    }
+    if (!renderTargets) return;
 
     // Read structurally, like every other argument this backend meets: the
     // marker guard rather than the type, so a caller that bypassed
@@ -3415,21 +3412,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       return;
     }
 
-    // Resolved before the envelope, as `render` resolves its target and for
-    // the same reason: `acquire` is a pure allocation with nothing to unwind
-    // and never throws, so a disposed or unallocatable surface skips the
-    // effect here rather than half-drawing it.
+    // Acquire both surfaces before binding the destination. A null destination
+    // selects the canvas. A failed allocation skips the effect.
     const sourceRecord = renderTargets.acquire(sourceTarget);
-    if (sourceRecord === null) {
-      return;
-    }
-    let destinationRecord: RenderTargetRecord | null = null;
-    if (destination !== null) {
-      destinationRecord = renderTargets.acquire(destination);
-      if (destinationRecord === null) {
-        return;
-      }
-    }
+    if (!sourceRecord) return;
+    const destinationRecord = destination && renderTargets.acquire(destination);
+    if (destination && !destinationRecord) return;
 
     // §60's graph effect (RFC 0001): drawn by the registered node pipeline
     // through its own envelope — a different program per graph, its own
@@ -3469,7 +3457,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     // unregistered or refused pipeline skips with one warning and touches no
     // GL state at all.
     const effectProgram = this.#acquireEffectProgram(gl);
-    if (effectProgram === null) {
+    if (!effectProgram) {
       return;
     }
 
@@ -3528,7 +3516,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       if (textureBound) {
         gl.bindTexture(GL.TEXTURE_2D, null);
       }
-      if (destinationRecord !== null) {
+      if (destinationRecord) {
         gl.bindFramebuffer(GL.FRAMEBUFFER, null);
       }
     }
@@ -3680,7 +3668,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
   #readPixelsSync(target: RenderTarget, region?: Rectangle2): ArrayBuffer {
     const gl = this.#requireContext("readPixels", true);
     const record = this.#renderTargets!.acquire(target);
-    if (record === null) {
+    if (!record) {
       throw new FourError(
         LIFECYCLE_ERROR_CODE,
         `Render target ${target.id} is disposed or could not be allocated.`,
@@ -3688,14 +3676,14 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       );
     }
     const readPixels = gl.readPixels;
-    if (readPixels === undefined) {
+    if (!readPixels) {
       throw new FourError(
         "UNSUPPORTED_GPU_FEATURE",
         "WebGL readPixels unavailable.",
         { context: { entryPoint: "readPixels" } },
       );
     }
-    if (region !== undefined) {
+    if (region) {
       validateReadbackRegion(region, record.width, record.height);
     }
     const {
@@ -4499,7 +4487,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       // The loop above ends with unit `unitBase` selected — 0 for every
       // screen program — so nothing further to restore; a samplerless graph
       // touched no unit at all.
-      if (destinationRecord !== null) {
+      if (destinationRecord) {
         gl.bindFramebuffer(GL.FRAMEBUFFER, null);
       }
     }
@@ -4567,7 +4555,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     const atlasWidth = sceneLights.shadowAtlasWidth;
     const atlasHeight = sceneLights.shadowAtlasHeight;
     let target = this.#shadowTarget;
-    if (target === null) {
+    if (!target) {
       // The one target this renderer owns, described the first time a frame
       // asks for a shadow. `depthTexture` is the whole point (R-4's residue):
       // the pass writes depth and the shaded pipelines sample it.
@@ -4585,7 +4573,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     }
 
     const record = renderTargets.acquire(target);
-    if (record === null || record.depthTexture === null) {
+    if (!record?.depthTexture) {
       return null;
     }
 

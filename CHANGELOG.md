@@ -8,6 +8,16 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-16 — Christmas at Rockefeller Center and WebGL render targets
+
+- Featured [Christmas at Rockefeller Center](examples/rockefeller/) on the landing page.
+  Explore the plaza from the rink, garden or star, or take a 44-second tour.
+  The tree uses one instanced draw per view for 50,400 lights. The ice reflects the tree and 18 animated skaters.
+- Fixed a WebGL bug that hid the lights and buildings when a paused view changed size.
+  The renderer restores the active bindings after a material first samples a new or resized render target.
+  Added regression tests for the first frame after resize and for failed allocations.
+  Simplified WebGL target checks to keep the examples within their existing size limits.
+
 ### 2026-12-16 — Skyreef and flexible meshes
 
 - Featured [Skyreef](examples/skyreef/) on the landing page to show the 25 packages working together.

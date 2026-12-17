@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Christmas at Rockefeller Center · fourJS</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <canvas
+      tabindex="0"
+      id="scene"
+      aria-label="Christmas at Rockefeller Center. Drag to look around. Scroll to zoom. Space pauses the scene."
+    ></canvas>
+    <header>
+      <div class="title">
+        <div class="kicker">New York City</div>
+        <h1>Rockefeller<span> Center</span></h1>
+      </div>
+      <div class="tools">
+        <button id="snow" aria-label="Snow" title="Snow" aria-pressed="true">
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M12 1v22M2.47 6.5l19.06 11m0-11-19.06 11M9 3l3 3 3-3M9 21l3-3 3 3M2.5 10l4-1.25L5.7 5M18.3 19l-.8-3.75 4-1.25M2.5 14l4 1.25-.8 3.75M18.3 5l-.8 3.75 4 1.25"
+            />
+          </svg>
+        </button>
+        <button
+          id="lights"
+          aria-label="Tree lights"
+          title="Tree lights"
+          aria-pressed="true"
+        >
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M9.5 18h5M10.5 21h3M10 15c0-2.5-3.5-3.4-3.5-7.2a5.5 5.5 0 0 1 11 0c0 3.8-3.5 4.7-3.5 7.2Z"
+            />
+            <path d="M2 7h1M21 7h1M2.5 13l1-.5m17 0 1 .5" />
+          </svg>
+        </button>
+        <button id="play" aria-label="Pause" title="Pause">
+          <svg viewBox="0 0 24 24">
+            <path id="symbol" d="M6 4H10V20H6ZM14 4H18V20H14Z" />
+          </svg>
+        </button>
+      </div>
+    </header>
+    <p id="status" role="status">Lighting the plaza…</p>
+    <footer>
+      <div class="rule"></div>
+      <nav aria-label="Camera">
+        <button id="plaza" aria-pressed="true">Plaza</button>
+        <button id="rink" aria-pressed="false">Rink</button>
+        <button id="garden" aria-pressed="false">Garden</button>
+        <button id="star" aria-pressed="false">Star</button>
+        <button id="tour" aria-pressed="false">Tour</button>
+      </nav>
+      <div class="rule"></div>
+    </footer>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
