@@ -1,5 +1,18 @@
 # @fourjs/render
 
+## 0.3.3
+
+### Patch Changes
+
+- fefa8df: Validate transient graph inputs against their actual producers. Select sprite sheet cells from normalized age. Add offline audio attenuation, guard suspended contexts and clean up failed audio and XR setup.
+- Updated dependencies [6014979]
+- Updated dependencies [86bf817]
+  - @fourjs/math@0.3.0
+  - @fourjs/geometry@0.4.0
+  - @fourjs/core@0.2.0
+  - @fourjs/materials@0.2.1
+  - @fourjs/scene@0.2.1
+
 ## 0.3.1
 
 ### Patch Changes

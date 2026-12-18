@@ -1,5 +1,14 @@
 # @fourjs/materials
 
+## 0.2.1
+
+### Patch Changes
+
+- Updated dependencies [6014979]
+- Updated dependencies [86bf817]
+  - @fourjs/math@0.3.0
+  - @fourjs/core@0.2.0
+
 ## 0.2.0
 
 ### Minor Changes

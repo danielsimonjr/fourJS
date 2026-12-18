@@ -1,5 +1,43 @@
 # four
 
+## 0.4.0
+
+### Minor Changes
+
+- fefa8df: Validate transient graph inputs against their actual producers. Select sprite sheet cells from normalized age. Add offline audio attenuation, guard suspended contexts and clean up failed audio and XR setup.
+- 1af4947: Load glTF material variants and select or reset them per scene instance. Forward gamepad connection and disconnection events through the scene input system.
+
+### Patch Changes
+
+- Updated dependencies [6014979]
+- Updated dependencies [fefa8df]
+- Updated dependencies [86bf817]
+- Updated dependencies [1af4947]
+  - @fourjs/math@0.3.0
+  - @fourjs/geometry@0.4.0
+  - @fourjs/animation@0.3.0
+  - @fourjs/render@0.3.3
+  - @fourjs/particles@0.3.0
+  - @fourjs/assets@0.3.0
+  - @fourjs/input@0.3.0
+  - @fourjs/core@0.2.0
+  - @fourjs/diagnostics@0.2.1
+  - @fourjs/materials@0.2.1
+  - @fourjs/motion@0.2.1
+  - @fourjs/physics@0.2.2
+  - @fourjs/physics-box2d@0.2.2
+  - @fourjs/physics-physjs@0.1.2
+  - @fourjs/physics-rapier@0.2.2
+  - @fourjs/physics-soft@0.2.2
+  - @fourjs/render-canvas@0.3.3
+  - @fourjs/render-svg@0.3.3
+  - @fourjs/render-webgl@0.3.3
+  - @fourjs/render-webgpu@0.3.3
+  - @fourjs/scene@0.2.1
+  - @fourjs/serialization@0.2.1
+  - @fourjs/text@0.2.2
+  - @fourjs/ui@0.2.3
+
 ## 0.3.1
 
 ### Patch Changes
