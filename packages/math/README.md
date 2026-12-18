@@ -83,3 +83,9 @@ below the maximum. To repaint an existing canvas, pass the data from
 `ctx.putImageData(image, 0, 0)`. As in r187, rounding in the descending step
 can leave the last row intact for some interval counts. A fresh strip starts
 zero-filled, and each written row is opaque.
+
+## Sampling and geodetic coordinates
+
+`new Halton2DSequence(count, 2, 3, width, height)` exposes the first centered offset through `x` and `y`. Call `next()` once per subsequent sample. `setDimensions(width, height)` takes effect on advancement.
+
+Use `latLonFromDegrees(lat, lon, out)` to populate radian coordinates. Supply `alt` in meters when calling `ecefFromLatLonAlt(site, Wgs84Ellipsoid, out)`. Both positions and `latLonToNormal(site, out)` use Earth-fixed +Z north axes. See [Babylon.js math parity](../../docs/BABYLON-MATH.md) for the scene mapping and tested limits.

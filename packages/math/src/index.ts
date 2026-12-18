@@ -98,3 +98,13 @@ export {
 export { computePathFrames, type PathFrames } from "./path-frames.js";
 
 export { rayTriangleParameter } from "./ray-triangle.js";
+export { Halton2DSequence } from "./halton-2d-sequence.js";
+export {
+  Wgs84Ellipsoid,
+  latLonFromDegrees,
+  latLonToNormal,
+  ecefFromLatLonAlt,
+  type LatLon,
+  type LatLonAlt,
+  type ReferenceEllipsoid,
+} from "./geospatial.js";
