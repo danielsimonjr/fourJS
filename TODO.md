@@ -5,10 +5,8 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 ## [Babylon.js parity](https://github.com/danielsimonjr/fourJS/issues/1756)
 
 - [x] Inventory the 9.40.0 core surface and add comparisons for geodesy, Halton offsets, tiled ground, target masks and orbit poses.
-- [ ] Extend the initial fixtures and verify scene identity, materials, GLB, physics and input in the [implementation plan](docs/plans/BABYLON-PARITY-PLAN.md).
+- [x] Extend the initial fixtures and verify scene identity, materials, GLB, physics and input in the [implementation plan](docs/plans/BABYLON-PARITY-PLAN.md).
 - [ ] Track paired GPU, audio, XR, toolkit and migration evidence separately in the [status guide](docs/BABYLON-PARITY-STATUS.md).
-
-- [x] Exercise picking, focus, gamepad disconnect, glTF variants and fixed-step physics on the shared scene (#1761, #1763, #1764).
 
 ## Christmas at Rockefeller Center
 
