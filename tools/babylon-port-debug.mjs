@@ -1,7 +1,7 @@
 import { ParameterInspector } from "fourJS/diagnostics";
 export { createRig } from "./babylon-port.mjs";
 
-// The application owns the overlay. Hide it before disposing the scene.
+/** Attach the speed inspector and return the teardown to call before disposing the scene. */
 export function showInspector({ app, controls }, host) {
   const panel = new ParameterInspector(host, "Rig controls");
   panel.addNumber(

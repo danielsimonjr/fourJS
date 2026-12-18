@@ -12,6 +12,7 @@ import { Mesh, NullRenderer } from "fourJS/render";
 import { Vector3 } from "fourJS/math";
 import { fixture } from "./babylon-scene.mjs";
 
+/** Start the two-target scene and expose its controls, world positions and disposal hook. */
 export async function createRig() {
   const renderer = new NullRenderer();
   const camera = new OrthographicCamera({
