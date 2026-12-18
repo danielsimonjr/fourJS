@@ -192,6 +192,7 @@ export {
 export { animationBinding, type AnimationBindingTarget } from "./binding.js";
 export { SceneAnimationTarget, findAnimationNode } from "./scene-target.js";
 
+export { AnimationGroupMask, AnimationGroupMaskMode } from "./group-mask.js";
 export { AnimationTargetGroup } from "./target-group.js";
 
 export {

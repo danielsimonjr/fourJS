@@ -128,6 +128,14 @@ property owners. Call `group.uncacheBindings()` to discard inactive channels
 when reusing the group for another clip library. Names and skeletons can differ between members when each
 member is a `SceneAnimationTarget` resolving the same authored track paths.
 
+Assign `group.mask = new AnimationGroupMask(["arm", "hand"])` to select
+members by exact target name. Pass `AnimationGroupMaskMode.Exclude` as the
+second constructor argument to invert the selection. After editing names,
+mode or `disabled`, call `group.syncWithMask()`. Excluded members keep their
+last pose and release their animation claims. Clear the mask with
+`group.mask = null` or permanently unbind excluded members with
+`group.removeUnmaskedAnimations()`. See the [Babylon.js animation comparison](../../docs/BABYLON-ANIMATION.md).
+
 ### Clip and source-frame utilities
 
 `findClipByName` looks up a clip in a list or a loaded collection's `clips`.
