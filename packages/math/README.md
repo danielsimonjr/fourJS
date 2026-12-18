@@ -89,3 +89,5 @@ zero-filled, and each written row is opaque.
 `new Halton2DSequence(count, 2, 3, width, height)` exposes the first centered offset through `x` and `y`. Call `next()` once per subsequent sample. `setDimensions(width, height)` takes effect on advancement.
 
 Use `latLonFromDegrees(lat, lon, out)` to populate radian coordinates. Supply `alt` in meters when calling `ecefFromLatLonAlt(site, Wgs84Ellipsoid, out)`. Both positions and `latLonToNormal(site, out)` use Earth-fixed +Z north axes. See [Babylon.js math parity](../../docs/BABYLON-MATH.md) for the scene mapping and tested limits.
+
+Use `latLonAltFromEcef(point, ellipsoid, out)` to recover radians and ellipsoidal height. A `LocalTangentFrame(site, ellipsoid, handedness, scale)` maps Earth-fixed positions to local scene coordinates with `toLocal(point, out)` and back with `toEcef(point, out)`. The default uses WGS 84, right-handed east/up/south axes and one scene unit per meter.

@@ -5,6 +5,7 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 ## [Babylon.js parity](https://github.com/danielsimonjr/fourJS/issues/1756)
 
 - [x] Inventory the 9.40.0 core surface and add comparisons for geodesy, Halton offsets, tiled ground, target masks and orbit poses.
+- [x] Compare inverse coordinates, local frames, ribbon and extrusion seams, and masked playback against Babylon.js (#1758–1760).
 - [x] Extend the initial fixtures and verify scene identity, materials, GLB, physics and input in the [implementation plan](docs/plans/BABYLON-PARITY-PLAN.md).
 - [ ] Track paired GPU, audio, XR, toolkit and migration evidence separately in the [status guide](docs/BABYLON-PARITY-STATUS.md).
 

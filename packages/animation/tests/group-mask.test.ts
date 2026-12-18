@@ -1,5 +1,9 @@
 import { expect, it, vi } from "vitest";
+import { Group } from "@fourjs/scene";
+import { Vector3 } from "@fourjs/math";
 import {
+  AnimationMixer,
+  vector3Adapter,
   AnimationActionMixer,
   AnimationClip,
   AnimationGroupMask,
@@ -120,4 +124,57 @@ it("changes only affected writer claims and restores each newly acquired pose", 
   expect([a.x, b.x]).toEqual([17.5, 17.5]);
   mixer.stopAll();
   expect([a.x, b.x]).toEqual([1, 12]);
+});
+
+it("releases shared scene transforms on removal, stop and completion without changing authority", () => {
+  const arm = new Group(),
+    hand = new Group();
+  arm.name = "arm";
+  hand.name = "hand";
+  arm.transformAuthority = hand.transformAuthority = "animation";
+  const group = new AnimationTargetGroup(arm, hand);
+  const alternate = new AnimationTargetGroup(hand);
+  const clip = new AnimationClip({
+    name: "move",
+    tracks: [
+      new AnimationTrack({
+        path: "transform.position",
+        times: [0, 1],
+        values: [new Vector3(), new Vector3(8, 0, 0)],
+        adapter: vector3Adapter,
+      }),
+    ],
+  });
+  const mask = new AnimationGroupMask(["arm", "hand"]);
+  group.mask = mask;
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    const mixer = new AnimationMixer(group).play(clip);
+    mixer.advance(0.25);
+    mask.removeTargetName("hand");
+    group.mask = mask;
+    expect(group.size).toBe(2);
+    group.syncWithMask();
+    group.removeUnmaskedAnimations();
+    expect(group.cachedSize).toBe(1);
+    const other = new AnimationMixer(alternate).play(clip);
+    other.advance(0.5);
+    mixer.advance(0.75);
+    expect(mixer.finished).toBe(true);
+    expect([arm.position.x, hand.position.x]).toEqual([8, 4]);
+    other.stop();
+    const replacement = new AnimationMixer(
+      new AnimationTargetGroup(arm, hand),
+    ).play(clip);
+    replacement.advance(0.125);
+    expect([arm.position.x, hand.position.x]).toEqual([1, 1]);
+    replacement.stop();
+    expect([arm.transformAuthority, hand.transformAuthority]).toEqual([
+      "animation",
+      "animation",
+    ]);
+    expect(warn).not.toHaveBeenCalled();
+  } finally {
+    warn.mockRestore();
+  }
 });

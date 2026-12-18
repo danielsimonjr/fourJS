@@ -22,8 +22,14 @@ export interface TiledGroundGeometryOptions {
 }
 
 // Sample a shared lattice so independently textured tiles agree exactly at seams.
-function axis(min: number, max: number, steps: number): Float32Array {
+function sample(min: number, max: number, steps: number, i: number): number {
+  return i === steps ? max : min + (max - min) * (i / steps);
+}
+
+function validateAxis(min: number, max: number, steps: number): void {
   if (
+    !Number.isFinite(min) ||
+    !Number.isFinite(max) ||
     !Number.isFinite(Math.fround(min)) ||
     !Number.isFinite(Math.fround(max)) ||
     min >= max
@@ -31,21 +37,21 @@ function axis(min: number, max: number, steps: number): Float32Array {
     throw new RangeError(
       "Ground bounds must be finite and strictly increasing.",
     );
-  const values = new Float32Array(steps + 1);
-  values[0] = min;
+  let previous = Math.fround(min);
   for (let i = 1; i <= steps; i++) {
-    values[i] = i === steps ? max : min + (max - min) * (i / steps);
-    if (values[i] <= values[i - 1])
+    const value = Math.fround(sample(min, max, steps, i));
+    if (value <= previous)
       throw new RangeError(
         "Ground cells must have positive size at Float32 precision.",
       );
+    previous = value;
   }
-  return values;
 }
 
 /**
  * Build a +Y-facing ground at y = 0. Each tile owns a complete unit UV square
  * and a contiguous index range, ordered by increasing X then increasing Z.
+ * Vertex and index data together must fit within 64 MiB.
  * Counts must be positive integers. Adjacent samples must remain distinct in Float32.
  */
 export function tiledGroundGeometry(
@@ -65,10 +71,12 @@ export function tiledGroundGeometry(
   const height = requireSegments("precision.h", precision.h, 1);
   const vertices = columns * rows * (width + 1) * (height + 1);
   const indexCount = 6 * columns * rows * width * height;
-  if (vertices * 3 > 0xffffffff || indexCount > 0xffffffff)
-    throw new RangeError("Ground streams exceed 32-bit element counts.");
-  const x = axis(xmin, xmax, columns * width);
-  const z = axis(zmin, zmax, rows * height);
+  // Budget eight floats per vertex and use the same index width as createIndices.
+  const bytes = 32 * vertices + (vertices <= 65536 ? 2 : 4) * indexCount;
+  if (bytes > 64 * 1024 * 1024)
+    throw new RangeError("Ground vertex and index streams exceed 64 MiB.");
+  validateAxis(xmin, xmax, columns * width);
+  validateAxis(zmin, zmax, rows * height);
   const positions = new Float32Array(3 * vertices);
   const normals = new Float32Array(3 * vertices);
   const uvs = new Float32Array(2 * vertices);
@@ -80,8 +88,18 @@ export function tiledGroundGeometry(
       index = gridIndices(height, width, indices, index, vertex);
       for (let j = 0; j <= height; j++) {
         for (let i = 0; i <= width; i++, vertex++) {
-          positions[3 * vertex] = x[col * width + i];
-          positions[3 * vertex + 2] = z[row * height + j];
+          positions[3 * vertex] = sample(
+            xmin,
+            xmax,
+            columns * width,
+            col * width + i,
+          );
+          positions[3 * vertex + 2] = sample(
+            zmin,
+            zmax,
+            rows * height,
+            row * height + j,
+          );
           normals[3 * vertex + 1] = 1;
           uvs[2 * vertex] = i / width;
           uvs[2 * vertex + 1] = j / height;

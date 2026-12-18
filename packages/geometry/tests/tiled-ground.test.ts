@@ -74,6 +74,9 @@ it("promotes indices when duplicate seams exceed the 16-bit range", () => {
 
 it.each([
   { xmin: 1 },
+  { zmax: Infinity },
+  { zmax: Number.MAX_VALUE },
+  { precision: { w: 1200, h: 1200 } },
   { zmax: -2 },
   { xmin: Number.NaN },
   { xmax: Number.MAX_VALUE },

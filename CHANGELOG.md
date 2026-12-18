@@ -8,6 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-18 — Local frames and Babylon.js playback
+
+- Added inverse Earth-fixed coordinates and handed local frames. Validated tiled ground before allocation with a 64 MiB output limit. Reassigning the current mask preserves animation state.
+- Added differential tests for coordinate conversions, topology, playback and event order.
+
 ### 2026-12-18 — Babylon.js comparison and native helpers
 
 - Added forward geodetic conversions and cyclic Halton offsets, tiled ground geometry with independent UVs and animation target masks.
