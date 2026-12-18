@@ -6773,3 +6773,7 @@ The [catalog](examples/README.md) covers every tracked demo entry point. The loc
 fourJS uses rhino3dm 9.2.0. Keep its JavaScript and WebAssembly files together when upgrading. Release native iterators and their entries even if a decode limit interrupts the load.
 
 The Three.js r187 reference loader calls 8.x methods such as `doc.objects()`. Only the browser comparison uses the `rhino3dm-r187` development alias pinned to 8.35.0. Check the upstream loader before changing that pin.
+
+## 2026-12-18 — Babylon.js evidence (#1756)
+
+Use @babylonjs/core 9.40.0 as a development reference. Run bun run check-babylon-parity after build. Keep native names and transform ownership, compare coordinate conventions explicitly and track optional packages separately. See docs/BABYLON-PARITY-STATUS.md and docs/plans/BABYLON-PARITY-PLAN.md.

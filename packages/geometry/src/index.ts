@@ -393,3 +393,7 @@ export {
   StorageInstancedBufferAttribute,
   type StorageTypeClass,
 } from "./storage-buffer-attribute.js";
+export {
+  tiledGroundGeometry,
+  type TiledGroundGeometryOptions,
+} from "./tiled-ground.js";

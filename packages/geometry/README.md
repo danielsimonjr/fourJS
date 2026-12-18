@@ -8,6 +8,8 @@ Use `circleSectorGeometry2D({ thetaStart, thetaLength })` to build an indexed di
 
 Use `planeGeometry({ widthSegments, heightSegments })` to subdivide a lit XY plane along either axis. Each grid vertex has a +Z normal and planar UV coordinates.
 
+Use `tiledGroundGeometry({ subdivisions: { w: 4, h: 3 }, precision: { w: 2, h: 2 } })` to build a +Y-facing XZ floor. Each of the twelve tiles has four quads and independent unit-square UVs. The first tile starts at (-1, 0, -1). Set `xmin`, `xmax`, `zmin` and `zmax` for custom bounds.
+
 For an annular sector, pass `thetaStart` and `thetaLength` to `ringGeometry()` in radians. Negative sweeps reverse winding, and sweeps beyond a full turn overlap.
 
 ## Animate a flexible mesh
