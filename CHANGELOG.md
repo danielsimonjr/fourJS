@@ -13,6 +13,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Added forward geodetic conversions and cyclic Halton offsets, tiled ground geometry with independent UVs and animation target masks.
 - Added a [Babylon.js 9.40.0 inventory and comparison suite](docs/BABYLON-PARITY-STATUS.md), including orbit camera poses and documented differences in scene lookup and glTF variants.
 
+### 2026-12-18 — Scene interchange and interaction
+
+- Added glTF material variant import, selection and reset, plus gamepad connection routing and teardown.
+- Compared GLB exchange, lifecycle callbacks, input, fixed-step queries and trigger transitions with Babylon.js.
+
 ### 2026-12-16 — Christmas at Rockefeller Center and WebGL render targets
 
 - Featured [Christmas at Rockefeller Center](examples/rockefeller/) on the landing page.

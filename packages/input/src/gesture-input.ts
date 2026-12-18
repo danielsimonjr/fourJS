@@ -9,6 +9,7 @@ import {
 export interface GestureSamples {
   wheel: { deltaX: number; deltaY: number; deltaMode: number };
   dblclick: { button: number };
+  gamepadconnection: { index: number; id: string; connected: boolean };
   gamepad: {
     index: number;
     axes: readonly number[];
@@ -37,6 +38,8 @@ declare module "@fourjs/scene" {
     "capture:wheel": SceneGestureEvent<"wheel">;
     dblclick: SceneGestureEvent<"dblclick">;
     "capture:dblclick": SceneGestureEvent<"dblclick">;
+    gamepadconnection: SceneGestureEvent<"gamepadconnection">;
+    "capture:gamepadconnection": SceneGestureEvent<"gamepadconnection">;
     gamepad: SceneGestureEvent<"gamepad">;
     "capture:gamepad": SceneGestureEvent<"gamepad">;
     pinch: SceneGestureEvent<"pinch">;
@@ -70,6 +73,55 @@ export function routeDoubleClick(
     "dblclick",
     "capture:dblclick",
   );
+}
+
+type ConnectionType = "gamepadconnected" | "gamepaddisconnected";
+type ConnectionListener = (event: {
+  readonly gamepad: { readonly index: number; readonly id: string };
+}) => void;
+
+/** The subset of Window required for gamepad lifecycle events. */
+export interface GamepadConnectionSource {
+  addEventListener(type: ConnectionType, listener: ConnectionListener): void;
+  removeEventListener(type: ConnectionType, listener: ConnectionListener): void;
+}
+
+/**
+ * Forward browser connection changes through §72 propagation. Resolve focus at
+ * delivery, or supply a stable root for application-wide state. Clear held
+ * controls by index on disconnect because the next device may reuse the slot.
+ * This does not poll already connected pads. Use routeGamepad for axis and
+ * button samples. Call the returned function when detaching the host.
+ */
+export function bindGamepadConnections(
+  source: GamepadConnectionSource,
+  resolveTarget: () => Node | null,
+): () => void {
+  const listener =
+    (connected: boolean): ConnectionListener =>
+    ({ gamepad }) => {
+      const target = resolveTarget();
+      if (!target) return;
+      const { index, id } = gamepad;
+      dispatchThreePhase(
+        new SceneGestureEvent(target, "gamepadconnection", {
+          index,
+          id,
+          connected,
+        }),
+        buildPropagationPath(target),
+        "gamepadconnection",
+        "capture:gamepadconnection",
+      );
+    };
+  const connect = listener(true);
+  const disconnect = listener(false);
+  source.addEventListener("gamepadconnected", connect);
+  source.addEventListener("gamepaddisconnected", disconnect);
+  return () => {
+    source.removeEventListener("gamepadconnected", connect);
+    source.removeEventListener("gamepaddisconnected", disconnect);
+  };
 }
 
 /** Pass one sample from navigator.getGamepads() or a recorded input to the focused node. */

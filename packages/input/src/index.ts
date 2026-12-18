@@ -125,6 +125,8 @@ export {
 } from "./worker-canvas-input.js";
 export {
   type GestureSamples,
+  type GamepadConnectionSource,
+  bindGamepadConnections,
   SceneGestureEvent,
   bindGestures,
   routeWheel,

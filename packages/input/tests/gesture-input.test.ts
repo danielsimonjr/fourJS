@@ -4,6 +4,8 @@ import {
   ScenePointerEvent,
   dispatchPointerEvent,
   bindGestures,
+  bindGamepadConnections,
+  type GamepadConnectionSource,
   routeDoubleClick,
   routeGamepad,
   routeWheel,
@@ -71,4 +73,52 @@ it("projects two pointers into viewport units and releases on cancel and detach"
   send("pointerdown", 2, 0.25, 0);
   send("pointermove", 2, 0, 1);
   expect(seen).toEqual([2, Math.PI / 2]);
+});
+
+it("routes connection changes to current focus and releases both host listeners", () => {
+  type Listener = Parameters<GamepadConnectionSource["addEventListener"]>[1];
+  const listeners = new Map<string, Listener>();
+  const root = new Group(),
+    child = new Group();
+  root.add(child);
+  let focus: Group | null = null;
+  const off = bindGamepadConnections(
+    {
+      addEventListener(type, listener) {
+        listeners.set(type, listener);
+      },
+      removeEventListener(type, listener) {
+        if (listeners.get(type) === listener) listeners.delete(type);
+      },
+    },
+    () => focus,
+  );
+  const log: unknown[] = [];
+  root.on("capture:gamepadconnection", () => log.push("capture"));
+  child.on("gamepadconnection", (e) => log.push(e.sample));
+  root.on("gamepadconnection", (e) =>
+    log.push(e.target === root ? "root" : "bubble"),
+  );
+  const gamepad = { index: 0, id: "one" };
+  listeners.get("gamepadconnected")!({ gamepad });
+  expect(log).toEqual([]);
+  focus = child;
+  listeners.get("gamepadconnected")!({ gamepad });
+  listeners.get("gamepaddisconnected")!({ gamepad });
+  gamepad.id = "two";
+  focus = root;
+  listeners.get("gamepadconnected")!({ gamepad });
+  expect(log).toEqual([
+    "capture",
+    { index: 0, id: "one", connected: true },
+    "bubble",
+    "capture",
+    { index: 0, id: "one", connected: false },
+    "bubble",
+    "capture",
+    "root",
+  ]);
+  off();
+  off();
+  expect(listeners.size).toBe(0);
 });

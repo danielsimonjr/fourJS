@@ -1568,3 +1568,53 @@ it.each([null, 0])(
     asset.dispose();
   },
 );
+
+it.each([true, false])(
+  "selects and resets material variants per instance, required=%s",
+  async (required) => {
+    const key = "KHR_materials_variants";
+    const primitive = { attributes: { POSITION: 0 }, material: 0 };
+    const asset = await parse({
+      ...triangleDocument(),
+      extensionsUsed: [key],
+      extensionsRequired: required ? [key] : [],
+      extensions: {
+        [key]: { variants: [{ name: "summer" }, { name: "winter" }] },
+      },
+      materials: [
+        {},
+        { pbrMetallicRoughness: { baseColorFactor: [0, 1, 0, 1] } },
+      ],
+      meshes: [
+        {
+          primitives: [
+            {
+              ...primitive,
+              extensions: {
+                [key]: { mappings: [{ material: 1, variants: [0] }] },
+              },
+            },
+            primitive,
+          ],
+        },
+      ],
+    });
+    const one = instantiateGltf(asset),
+      two = instantiateGltf(asset);
+    expect(one.materialVariants).toEqual(["summer", "winter"]);
+    const [first, second] = one.nodes[0].children as readonly Mesh[];
+    const original = first.material;
+    one.selectMaterialVariant("summer");
+    expect(first.material).toBe(one.materials[1]);
+    expect(second.material).toBe(original);
+    expect((two.nodes[0].children[0] as Mesh).material).toBe(two.materials[0]);
+    expect(() => one.selectMaterialVariant("bogus")).toThrow(RangeError);
+    expect(first.material).toBe(one.materials[1]);
+    one.selectMaterialVariant("winter");
+    expect(first.material).toBe(original);
+    one.selectMaterialVariant("summer");
+    one.selectMaterialVariant(null);
+    expect(first.material).toBe(original);
+    asset.dispose();
+  },
+);

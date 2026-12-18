@@ -19,7 +19,7 @@ Implements §71 and the MVP subset of §72 in [`docs/SPECIFICATION.md`](../../do
 
 ## Host events and gestures
 
-Call `routeWheel(target, event)` for wheel or trackpad input and `routeDoubleClick(target, event)` for a native double click. The host picks the target. Pass a polled gamepad sample to `routeGamepad(focusedNode, pad)`. These events follow capture, target and bubble.
+Call `routeWheel(target, event)` for wheel or trackpad input and `routeDoubleClick(target, event)` for a native double click. The host picks the target. Pass a polled gamepad sample to `routeGamepad(focusedNode, pad)`. Call `const detach = bindGamepadConnections(window, () => root)` for browser hotplug events. Listen for `gamepadconnection` on the root and clear held state by `event.sample.index` when `event.sample.connected` is false. Call `detach()` during teardown. These events follow capture, target and bubble.
 
 Attach `bindGestures(node, width / height)` to a common ancestor to receive two-pointer `pinch` and `rotate` events. Call the returned cleanup function before changing the aspect ratio or removing the node. Focus and blur belong to the UI widgets. XR sources use the umbrella package's WebXR input adapter.
 
