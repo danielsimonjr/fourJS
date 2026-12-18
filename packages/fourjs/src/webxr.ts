@@ -153,8 +153,18 @@ export async function startWebXRPresentation<Layer extends WebXRLayer>(
     if (!active) return;
     active = false;
     presenting.delete(session);
-    session.removeEventListener("end", detach);
-    if (scheduled !== null) session.cancelAnimationFrame(scheduled);
+    try {
+      try {
+        session.removeEventListener("end", detach);
+      } finally {
+        if (scheduled !== null) session.cancelAnimationFrame(scheduled);
+      }
+    } finally {
+      releaseResources();
+    }
+  }
+
+  function releaseResources(): void {
     scheduled = null;
     views.length = 0;
     frameDepth?.clear();
@@ -199,9 +209,10 @@ export async function startWebXRPresentation<Layer extends WebXRLayer>(
     }
   }
 
-  session.addEventListener("end", detach);
   try {
+    session.addEventListener("end", detach);
     const gl = await renderer.getXRCompatibleContext();
+    if (!active) throw new Error("XR session ended during presentation setup.");
     const referenceSpace =
       options.referenceSpace ??
       (await session.requestReferenceSpace(

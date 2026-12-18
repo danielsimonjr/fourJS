@@ -227,6 +227,7 @@ it("exposes unsupported WebGL contexts and avoids scheduling on a session ended 
     /ended during/,
   );
   expect(session.callbacks.size).toBe(0);
+  expect(session.requestReferenceSpace).not.toHaveBeenCalled();
 });
 
 it("preserves the original failure when session shutdown also fails", async () => {
@@ -1639,4 +1640,42 @@ it("honors explicit depth refusal even when the host requests depth and the sess
     await presentation.end();
     h.renderer.dispose();
   }
+});
+
+it("disconnects controllers even if the runtime rejects frame cancellation", async () => {
+  const h = await harness();
+  const source = {
+    handedness: "right",
+    targetRayMode: "tracked-pointer",
+    profiles: [],
+    targetRaySpace: {},
+  };
+  const events = new EventTarget();
+  const session = Object.assign(h.session, {
+    inputSources: [source],
+    addEventListener: events.addEventListener.bind(events),
+    removeEventListener: events.removeEventListener.bind(events),
+    cancelAnimationFrame() {
+      throw new Error("frame gone");
+    },
+  });
+  const p = await startWebXRPresentation({
+    ...h,
+    session,
+    createLayer: () => h.layer,
+  });
+  expect(p.controllers.size).toBe(1);
+  await expect(p.end()).rejects.toThrow("frame gone");
+  expect(p.controllers.size).toBe(0);
+  expect(session.end).toHaveBeenCalledOnce();
+  expect(p.active).toBe(false);
+});
+
+it("ends sessions on failed event registration", async () => {
+  const h = await harness();
+  h.session.addEventListener = () => {
+    throw new Error("session gone");
+  };
+  await expect(startWebXRPresentation(h)).rejects.toThrow("session gone");
+  expect(h.session.end).toHaveBeenCalledOnce();
 });

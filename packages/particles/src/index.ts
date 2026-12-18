@@ -96,3 +96,4 @@ export {
   evaluateLifetimeRampColorInto,
   evaluateLifetimeRampNumber,
 } from "./types.js";
+export { particleSpriteCell, type ParticleSpriteSheet } from "./sprite-cell.js";

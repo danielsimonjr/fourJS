@@ -42,3 +42,10 @@ Inspect a row with `node -p 'require("/tmp/babylon-inventory.json").find(r => r.
 [Issue #1373](https://github.com/danielsimonjr/fourJS/issues/1373) used a checklist as its plan of record. Its [ledger refresh](https://github.com/danielsimonjr/fourJS/issues/1400), [CI guard](https://github.com/danielsimonjr/fourJS/issues/1401), [public surface review](https://github.com/danielsimonjr/fourJS/issues/1415) and [physical evidence](https://github.com/danielsimonjr/fourJS/issues/1414) address different questions. All five issues were closed at review time. The [r187 status](R187-PARITY-STATUS.md) and [ledger](parity-score.json) supersede the opening estimates. The existing guard reports 815 of 819 TSL bindings credited and 482 reviewed comparisons among 513 non-TSL names, across 1,332 distinct names. Neither those counts nor a closed issue establishes device coverage.
 
 This review keeps the same separation between inventories, behavioral evidence and device checks. It adds a checked-in plan and records differing behavior alongside positive comparisons. Babylon's root includes many engine internals, while the original TSL score tracked a selected shader entry point. Do not combine the scores.
+
+## Lifecycle and migration evidence
+
+- [Graph and effects](BABYLON-GRAPH.md) covers dependency checks, resize and pool accounting, render target resolve, compute capability and simulated device loss. The Babylon reference uses one sample. Its four-sample copy produced transparent black on the test host.
+- [Particle simulation](BABYLON-PARTICLES.md) compares CPU lifetimes, GPU slot recycling, gradients and sprite sheet selection. Reusing a slot changes which particles count as alive.
+- [Audio and XR](BABYLON-HOSTS.md) covers simulated failures, orientation, gain, suspension and teardown. [#1767](https://github.com/danielsimonjr/fourJS/issues/1767) remains open for owner-run hardware results.
+- [Application port](BABYLON-MIGRATION.md) exercises the built public entry points, inspects the production bundle and verifies debug panel teardown.
