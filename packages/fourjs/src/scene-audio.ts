@@ -74,8 +74,56 @@ export class SpatialAudioPlugin implements FourPlugin {
   constructor(
     public listenerNode: Node,
     readonly listener: SpatialListener,
-    private readonly clock?: { readonly currentTime: number },
+    private readonly clock?: {
+      readonly currentTime: number;
+      readonly state?: string;
+    },
   ) {}
+
+  /**
+   * Predicts distance-only gain for a non-spatial mix or offline preview.
+   * Do not apply this gain again when a native panner already attenuates.
+   * Distances share the scene units. Angular cone gain is independent.
+   */
+  static distanceGain(
+    distance: number,
+    {
+      distanceModel,
+      refDistance,
+      maxDistance,
+      rolloffFactor,
+    }: {
+      distanceModel: "linear" | "inverse" | "exponential";
+      refDistance: number;
+      maxDistance: number;
+      rolloffFactor: number;
+    },
+  ): number {
+    if (
+      ![distance, refDistance, maxDistance, rolloffFactor].every(
+        (value) => Number.isFinite(value) && value >= 0,
+      )
+    )
+      throw new RangeError(
+        "Distance parameters must be finite and nonnegative.",
+      );
+    if (distanceModel === "linear") {
+      if (distance <= refDistance) return 1;
+      if (maxDistance <= refDistance) return 0;
+      const fraction = Math.min(
+        1,
+        (distance - refDistance) / (maxDistance - refDistance),
+      );
+      return Math.max(0, 1 - rolloffFactor * fraction);
+    }
+    if (refDistance === 0) return 0;
+    const d = Math.max(distance, refDistance);
+    if (distanceModel === "inverse")
+      return refDistance / (refDistance + rolloffFactor * (d - refDistance));
+    if (distanceModel === "exponential")
+      return (d / refDistance) ** -rolloffFactor;
+    throw new RangeError("Unsupported distance model.");
+  }
 
   /** Binds a panner to a scene node and synchronizes its initial pose immediately. */
   attach(
@@ -83,8 +131,8 @@ export class SpatialAudioPlugin implements FourPlugin {
     panner: SpatialEmitter,
     axis: EmitterForwardAxis = "negative-z",
   ): void {
-    this.#emitters.set(panner, { node, axis });
     this.#updateEmitter(node, panner, axis);
+    this.#emitters.set(panner, { node, axis });
   }
 
   /** Creates and connects a scene-bound panner with native distance, cone and panning options. */
@@ -103,7 +151,12 @@ export class SpatialAudioPlugin implements FourPlugin {
     const panner = destination.context.createPanner();
     configure?.(panner);
     panner.connect(destination);
-    this.attach(node, panner, axis);
+    try {
+      this.attach(node, panner, axis);
+    } catch (error) {
+      panner.disconnect(destination);
+      throw error;
+    }
     let disposed = false;
     return {
       panner,
@@ -158,15 +211,27 @@ export class SpatialAudioPlugin implements FourPlugin {
       this.#updateEmitter(binding.node, panner, binding.axis, endTime);
   }
 
+  #schedule(delta: number): void {
+    const clock = this.clock;
+    // A suspended context has a stationary clock. Avoid stacking ramps at
+    // the same deadline. The host controls resume and context lifetime.
+    if (
+      clock?.state !== undefined &&
+      clock.state !== "running" &&
+      !(clock.state === "suspended" && "startRendering" in clock)
+    )
+      return;
+    this.update(clock && clock.currentTime + delta);
+  }
+
   /** Registers pose updates in the presentation phase of each fixed step. */
   install(context: PluginContext): void {
     if (this.#unregister)
       throw new Error("Spatial audio is already installed.");
     this.#unregister = context.require(SIMULATION_SYSTEMS).register({
       priority: PRIORITY_RENDER_INTERPOLATION,
-      initialize: () => this.update(this.clock?.currentTime),
-      fixedUpdate: ({ time }) =>
-        this.update(this.clock && this.clock.currentTime + time.fixedDeltaTime),
+      initialize: () => this.#schedule(0),
+      fixedUpdate: ({ time }) => this.#schedule(time.fixedDeltaTime),
       dispose: () => {
         this.#unregister = undefined;
       },

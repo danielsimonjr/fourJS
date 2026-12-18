@@ -432,7 +432,7 @@ export interface RenderGraphIssue {
    */
   readonly producer: string | null;
 
-  /** The surface concerned, or `null` for `"opaque"`. */
+  /** The surface concerned, or `null` for opaque passes or unresolved transient inputs. */
   readonly target: RenderTarget | null;
 
   /** Human-readable explanation. Wording is not part of the contract. */
@@ -1399,7 +1399,20 @@ export class RenderGraph {
         // for nothing (R-6).
         sampled.clear();
         if (isEffectPass(pass)) {
-          sampled.add(pass.source.renderTarget);
+          // A transient source replaces the user-supplied placeholder. Its
+          // dependency is always earlier (checked at addPass), but it can be disabled.
+          if (entry.sourceTransient === undefined) {
+            sampled.add(pass.source.renderTarget);
+          } else if (!this.#byName.get(entry.sourceTransient)?.enabled) {
+            issues.push({
+              code: "unwritten",
+              severity: "warning",
+              pass: entry.name,
+              producer: null,
+              target: null,
+              message: `Pass ${JSON.stringify(entry.name)} samples disabled transient ${JSON.stringify(entry.sourceTransient)}.`,
+            });
+          }
           // §60's graph effect (RFC 0001): the graph's additional inputs are
           // declared on the pass — that declaration is the whole reason a
           // graph effect stays checkable, so the feedback and ordering scans

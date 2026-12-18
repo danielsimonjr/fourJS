@@ -154,3 +154,118 @@ it("schedules all listener and source coordinates on the audio clock", async () 
   expect(deadlines).toHaveLength(0);
   host.uninstall(spatial.name);
 });
+
+it("waits for host resume and skips frozen or closed audio clocks", async () => {
+  const clock = { state: "suspended", currentTime: 2 };
+  const node = new Group();
+  const listener = pose();
+  const deadlines: number[] = [];
+  Object.assign(listener.positionX, {
+    linearRampToValueAtTime(value: number, end: number) {
+      deadlines.push(value, end);
+    },
+  });
+  const spatial = new SpatialAudioPlugin(node, listener, clock);
+  const registry = new SystemRegistry();
+  const host = new PluginHost([bindCapability(SIMULATION_SYSTEMS, registry)]);
+  host.add(spatial);
+  await host.install();
+  const tick = () =>
+    registry.runFixedStep(createTimeState({ fixedDeltaTime: 0.125 }));
+  tick();
+  expect(deadlines).toEqual([]);
+  clock.state = "running";
+  node.position.x = 3;
+  tick();
+  clock.state = "interrupted";
+  tick();
+  clock.state = "closed";
+  tick();
+  expect(deadlines).toEqual([3, 2.125]);
+  host.uninstall(spatial.name);
+});
+
+it("disconnects a failed initial panner write without retaining the binding", () => {
+  const node = new Group(),
+    spatial = new SpatialAudioPlugin(node, pose());
+  let connected = false;
+  const panner = {
+    ...pose(),
+    connect() {
+      connected = true;
+    },
+    disconnect() {
+      connected = false;
+    },
+  };
+  Object.defineProperty(panner.positionX, "value", {
+    set() {
+      throw new Error("detached context");
+    },
+  });
+  expect(() =>
+    spatial.createPanner(node, { context: { createPanner: () => panner } }),
+  ).toThrow("detached context");
+  expect(connected).toBe(false);
+  expect(spatial.detach(panner)).toBe(false);
+  spatial.update();
+});
+
+it("predicts distance-only gain with clamped ranges and rejects invalid input", () => {
+  const options = {
+    distanceModel: "linear" as const,
+    refDistance: 1,
+    maxDistance: 5,
+    rolloffFactor: 1,
+  };
+  expect(
+    [0, 1, 3, 5, 6].map((d) => SpatialAudioPlugin.distanceGain(d, options)),
+  ).toEqual([1, 1, 0.5, 0, 0]);
+  expect(
+    SpatialAudioPlugin.distanceGain(2, { ...options, maxDistance: 1 }),
+  ).toBe(0);
+  expect(
+    SpatialAudioPlugin.distanceGain(4, {
+      ...options,
+      distanceModel: "inverse",
+    }),
+  ).toBe(0.25);
+  expect(
+    SpatialAudioPlugin.distanceGain(4, {
+      ...options,
+      distanceModel: "exponential",
+      rolloffFactor: 2,
+    }),
+  ).toBe(1 / 16);
+  expect(
+    SpatialAudioPlugin.distanceGain(0, {
+      ...options,
+      distanceModel: "inverse",
+      refDistance: 0,
+    }),
+  ).toBe(0);
+  for (const d of [NaN, Infinity, -1])
+    expect(() => SpatialAudioPlugin.distanceGain(d, options)).toThrow(
+      RangeError,
+    );
+  expect(() =>
+    SpatialAudioPlugin.distanceGain(2, {
+      ...options,
+      distanceModel: "invalid" as "linear",
+    }),
+  ).toThrow(RangeError);
+});
+
+it("retains offline scheduling before rendering starts", async () => {
+  const clock = { currentTime: 0, state: "suspended", startRendering() {} };
+  const node = new Group(),
+    listener = pose();
+  node.position.x = 4;
+  const spatial = new SpatialAudioPlugin(node, listener, clock);
+  const registry = new SystemRegistry();
+  const host = new PluginHost([bindCapability(SIMULATION_SYSTEMS, registry)]);
+  host.add(spatial);
+  await host.install();
+  expect(listener.positionX.value).toBe(4);
+  host.uninstall(spatial.name);
+});

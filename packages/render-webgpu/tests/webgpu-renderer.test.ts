@@ -37,6 +37,7 @@ import {
   setCubeBackground,
   PARTICLE_INSTANCE_FLOATS,
   Renderable,
+  RenderGraph,
   RenderTarget,
   createRenderStatistics,
   type RenderItem,
@@ -6747,4 +6748,35 @@ it("rebinds photometric storage on growth and reuses it across spotlight draws",
   renderer.dispose();
   profile.dispose();
   larger.dispose();
+});
+
+it("recreates a multisample graph attachment on a replacement device", async () => {
+  const first = createRecordingGpu();
+  const renderer = new WebgpuRenderer();
+  const graph = new RenderGraph();
+  await withHostGpu(first.gpu, () =>
+    renderer.initialize({ canvas: first.canvas }),
+  );
+  try {
+    graph.addPass(
+      "scene",
+      { root: createRoot(), views: [createView()] },
+      { transient: { width: 16, height: 8, samples: 4, persistent: true } },
+    );
+    expect(graph.execute(renderer)).toBe(1);
+    const target = graph.transientTarget("scene");
+    expect(target?.samples).toBe(4);
+    first.loseDevice();
+    await Promise.resolve();
+    const next = createRecordingGpu();
+    await withHostGpu(next.gpu, () => renderer.restoreDevice());
+    const before = next.countOf("device.createTexture");
+    expect(graph.execute(renderer)).toBe(1);
+    expect(graph.transientTarget("scene")).toBe(target);
+    expect(next.countOf("device.createTexture")).toBeGreaterThan(before);
+    expect(next.countOf("pass.setViewport")).toBeGreaterThan(0);
+  } finally {
+    graph.dispose();
+    renderer.dispose();
+  }
 });

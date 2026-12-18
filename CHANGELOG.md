@@ -16,6 +16,8 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2026-12-18 — Babylon.js comparison and native helpers
 
 - Added forward geodetic conversions and cyclic Halton offsets, tiled ground geometry with independent UVs and animation target masks.
+- Added normalized sprite sheet playback and offline audio gain. Fixed graph input diagnostics and cleanup during audio and WebXR failures.
+- Compared frame capture, particles and a small application with Babylon.js. Physical device testing remains open.
 - Added a [Babylon.js 9.40.0 inventory and comparison suite](docs/BABYLON-PARITY-STATUS.md), including orbit camera poses and documented differences in scene lookup and glTF variants.
 
 ### 2026-12-16 — Christmas at Rockefeller Center and WebGL render targets

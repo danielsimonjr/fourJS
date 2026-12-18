@@ -433,3 +433,26 @@ it("distinguishes resolved and multisample transient surfaces and accounts for a
     () => new RenderTarget({ ...spec, samples: 4, format: "rgba32float" }),
   ).toThrow(/rgba8/);
 });
+
+it("validates the substituting transient instead of an ignored feedback placeholder", () => {
+  const graph = new RenderGraph();
+  const target = new RenderTarget(spec);
+  graph.addPass("world", { root: new Scene(), views: [] }, { transient: spec });
+  graph.addPass(
+    "output",
+    {
+      kind: "effect",
+      source: target.colorTexture,
+      target,
+      effect: COPY_EFFECT,
+    },
+    { inputs: ["world"], sourceTransient: "world" },
+  );
+  expect(graph.validate()).toEqual([]);
+  graph.setPassEnabled("world", false);
+  expect(graph.validate()).toMatchObject([
+    { pass: "output", code: "unwritten", target: null },
+  ]);
+  target.dispose();
+  graph.dispose();
+});
