@@ -11,6 +11,7 @@ includes local build commands.
 | Learn a feature             | [Guides by task](guides/README.md) · [API map](Architecture/API.md)                                                                                   |
 | Check an import             | [Workspace and npm names](Architecture/API.md#import-spellings) · [TypeScript settings](COMPATIBILITY.md#0-what-a-consumers-typescript-needs)         |
 | Move from Three.js          | [Compare scenes](guides/from-three.md) · [Route r187 imports](guides/three-compatibility.md) · [Known gaps](R187-PARITY-STATUS.md)                    |
+| Compare Babylon.js          | [Evidence and gaps](BABYLON-PARITY-STATUS.md) · [Implementation plan](plans/BABYLON-PARITY-PLAN.md)                                                   |
 | Choose a renderer or solver | [Platforms and capabilities](COMPATIBILITY.md)                                                                                                        |
 | Debug a scene               | [Warnings](guides/development-warnings.md) · [Transform ownership](guides/transform-authority.md) · [Performance](guides/performance-optimization.md) |
 
