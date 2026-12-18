@@ -6774,6 +6774,10 @@ fourJS uses rhino3dm 9.2.0. Keep its JavaScript and WebAssembly files together w
 
 The Three.js r187 reference loader calls 8.x methods such as `doc.objects()`. Only the browser comparison uses the `rhino3dm-r187` development alias pinned to 8.35.0. Check the upstream loader before changing that pin.
 
+## 2026-12-18 — Babylon.js scene comparisons
+
+The paired GLB, picking and solver checks use tools/babylon-scene.mjs. Import supports material variants. Export snapshots the selected material. Configure Havok multi-hit collection explicitly.
+
 ## 2026-12-18 — Babylon.js evidence (#1756)
 
 SwiftShader, NullEngine and simulated host results are separate from physical hardware checks. Leave #1767 open until the owner supplies the captures in docs/BABYLON-HOSTS.md.

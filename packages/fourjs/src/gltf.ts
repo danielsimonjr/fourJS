@@ -192,6 +192,10 @@ function materialTextureTransforms(
  * textures, and clips. See the module header for exactly what is shared.
  */
 export interface GltfInstance {
+  /** Material variants available across this document. */
+  readonly materialVariants: readonly string[];
+  /** Switch mapped primitives together. Pass null to restore the authored defaults. */
+  selectMaterialVariant(name: string | null): void;
   /**
    * The file's default scene as a `Group`, or `null` when the file declares
    * none — glTF says a viewer may then display nothing, and inventing a
@@ -494,8 +498,12 @@ export function instantiateGltf(
     smooth = new Set<number | null>();
   for (const mesh of asset.meshes) {
     for (const primitive of mesh.primitives) {
-      if (primitive.mode === "triangles" && !primitive.gaussianSplats)
-        (primitive.normals ? smooth : flat).add(primitive.material);
+      if (primitive.mode === "triangles" && !primitive.gaussianSplats) {
+        const set = primitive.normals ? smooth : flat;
+        set.add(primitive.material);
+        for (const index of primitive.materialVariants?.values() ?? [])
+          set.add(index);
+      }
     }
   }
   const materialOptions = asset.materials.map((record, index) => ({
@@ -683,6 +691,7 @@ export function instantiateGltf(
     }
     return material;
   }
+  const switches: ((name: string | null) => void)[] = [];
   const buildNode = (i: number) => {
     const record = asset.nodes[i];
     const skinned = record.skin !== null;
@@ -713,18 +722,32 @@ export function instantiateGltf(
                 base!,
                 skinned ? { frustumCulled: false } : {},
               );
-          if (colors) {
-            const stride = colors.length / count;
-            const offset = instance * stride;
-            const red = colors[offset],
-              green = colors[offset + 1],
-              blue = colors[offset + 2],
-              alpha = stride === 4 ? colors[offset + 3] : 1;
-            if (mesh instanceof GaussianSplatMesh) {
-              mesh.material.setColor(red, green, blue, alpha);
-            } else {
+          if (mesh instanceof GaussianSplatMesh) {
+            if (colors) {
+              const stride = colors.length / count;
+              const offset = instance * stride;
+              mesh.material.setColor(
+                colors[offset],
+                colors[offset + 1],
+                colors[offset + 2],
+                stride === 4 ? colors[offset + 3] : 1,
+              );
+            }
+          } else if (colors || meshRecord.primitives[p].materialVariants) {
+            const variants = meshRecord.primitives[p].materialVariants;
+            const resolve = (index: number | null) => {
+              const source = basic
+                ? basicMaterial(index)
+                : materialFor(index, flatShading);
+              if (!colors) return source;
+              const stride = colors.length / count;
+              const offset = instance * stride;
+              const red = colors[offset],
+                green = colors[offset + 1],
+                blue = colors[offset + 2],
+                alpha = stride === 4 ? colors[offset + 3] : 1;
               const key = [
-                materialIndex,
+                index,
                 basic,
                 flatShading,
                 red,
@@ -734,20 +757,27 @@ export function instantiateGltf(
               ].join(",");
               let material = tintedMaterials.get(key);
               if (!material) {
-                const [r, g, b, a] = base!.baseColor;
+                const [r, g, b, a] = source.baseColor;
                 material = new StandardMaterial({
                   ...(basic
-                    ? basicOptions(materialIndex)
-                    : materialIndex === null
+                    ? basicOptions(index)
+                    : index === null
                       ? { vertexColors: true, metalness: 1, roughness: 1 }
-                      : materialOptions[materialIndex]),
+                      : materialOptions[index]),
                   flatShading,
                   baseColor: [r * red, g * green, b * blue, a * alpha],
                 });
                 tintedMaterials.set(key, material);
               }
-              mesh.material = material;
-            }
+              return material;
+            };
+            const original = resolve(materialIndex);
+            mesh.material = original;
+            if (variants)
+              switches.push((name) => {
+                const index = name === null ? undefined : variants.get(name);
+                mesh.material = index === undefined ? original : resolve(index);
+              });
           }
           if (instances) {
             mesh.metadata.gltfInstanceIndex = instance;
@@ -1025,6 +1055,12 @@ export function instantiateGltf(
   }
 
   return {
+    materialVariants: asset.materialVariants,
+    selectMaterialVariant(name) {
+      if (name !== null && !asset.materialVariants.includes(name))
+        throw new RangeError("Unknown glTF material variant.");
+      for (const apply of switches) apply(name);
+    },
     scene: asset.defaultScene === null ? null : scenes[asset.defaultScene],
     scenes,
     getSceneAnimationTarget(sceneIndex) {

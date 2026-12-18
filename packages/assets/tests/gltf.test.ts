@@ -4573,3 +4573,50 @@ it("uses a bump texture as the base normal input and gives an authored normal te
   ).toBeNull();
   await expect(parse({ bumpFactor: "bad" })).rejects.toThrow(/finite number/);
 });
+
+describe("KHR_materials_variants", () => {
+  const key = "KHR_materials_variants";
+  function documentFor(variants: unknown, mappings: unknown) {
+    return {
+      ...triangleDocument(),
+      extensionsUsed: [key],
+      extensions: { [key]: { variants } },
+      materials: [{}],
+      meshes: [
+        {
+          primitives: [
+            {
+              attributes: { POSITION: 0 },
+              extensions: { [key]: { mappings } },
+            },
+          ],
+        },
+      ],
+    };
+  }
+  const names = [{ name: "summer" }];
+  const valid = { material: 0, variants: [0] };
+  it.each([
+    [[], [valid]],
+    [[{}], [valid]],
+    [[...names, ...names], [valid]],
+    [names, []],
+    [names, [valid, valid]],
+    [names, [{ material: 0, variants: [] }]],
+    [names, [{ material: 1, variants: [0] }]],
+    [names, [{ material: 0, variants: [-1] }]],
+    [names, [{ material: 0, variants: [0.5] }]],
+    [names, [{ material: 0, variants: [1] }]],
+  ])("rejects invalid variants or mappings %#", async (variants, mappings) => {
+    await expectRefusal(
+      load(documentFor(variants, mappings)),
+      /KHR_materials_variants/,
+    );
+  });
+  it("requires root metadata even when no primitive selects a variant", async () => {
+    await expectRefusal(
+      load({ ...triangleDocument(), extensionsRequired: [key] }),
+      /KHR_materials_variants/,
+    );
+  });
+});

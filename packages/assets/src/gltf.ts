@@ -170,6 +170,7 @@ import {
 const INSTANCING_EXTENSION = "EXT_mesh_gpu_instancing";
 const QUANTIZATION_EXTENSION = "KHR_mesh_quantization";
 const UV_TRANSFORM_EXTENSION = "KHR_texture_transform";
+const VARIANTS = "KHR_materials_variants";
 const LIGHTS_EXTENSION = "KHR_lights_punctual";
 const BUMP_EXTENSION = "EXT_materials_bump";
 const DIFFUSE_TRANSMISSION_EXTENSION = "KHR_materials_diffuse_transmission";
@@ -322,6 +323,8 @@ export interface GltfPrimitiveRecord {
   readonly mode: GltfPrimitiveMode;
   /** Index into {@link GltfAsset.materials}, or `null` for the default. */
   readonly material: number | null;
+  /** Variant name to replacement material index, scoped to this primitive. */
+  readonly materialVariants?: ReadonlyMap<string, number>;
 }
 
 /** One glTF mesh: a name and its primitives. */
@@ -739,6 +742,8 @@ export class GltfAsset implements Disposable {
 
   /** The materials, in file order. */
   readonly materials: readonly GltfMaterialRecord[];
+  /** KHR_materials_variants names in document order. */
+  readonly materialVariants: readonly string[];
 
   /**
    * Decoded base-colour textures, index-aligned with the file's `textures`
@@ -783,6 +788,7 @@ export class GltfAsset implements Disposable {
     lights?: readonly GltfLightRecord[];
     meshes: readonly GltfMeshRecord[];
     materials: readonly GltfMaterialRecord[];
+    materialVariants?: readonly string[];
     textures: readonly (GltfTexture | null)[];
     cameras?: readonly GltfCameraRecord[];
     nodes: readonly GltfNodeRecord[];
@@ -797,6 +803,7 @@ export class GltfAsset implements Disposable {
     this.lights = fields.lights ?? [];
     this.meshes = fields.meshes;
     this.materials = fields.materials;
+    this.materialVariants = fields.materialVariants ?? [];
     this.textures = fields.textures;
     this.cameras = fields.cameras ?? [];
     this.nodes = fields.nodes;
@@ -2364,6 +2371,7 @@ async function parseGltf(
     (isMeshoptExtension(entry) && Boolean(options.meshoptDecoder?.supported)) ||
     entry === QUANTIZATION_EXTENSION ||
     entry === UV_TRANSFORM_EXTENSION ||
+    entry === VARIANTS ||
     entry === LIGHTS_EXTENSION ||
     entry === DIFFUSE_ROUGHNESS_EXTENSION ||
     entry === BUMP_EXTENSION ||
@@ -2406,6 +2414,34 @@ async function parseGltf(
   }
 
   const used = document["extensionsUsed"];
+  const variantPath = "extensions." + VARIANTS;
+  const variantRoot =
+    document["extensions"] === undefined
+      ? undefined
+      : asObject(document["extensions"], url, "extensions")[VARIANTS];
+  const materialVariants: string[] = [];
+  if (
+    variantRoot !== undefined ||
+    (Array.isArray(used) && used.includes(VARIANTS)) ||
+    (Array.isArray(required) && required.includes(VARIANTS))
+  ) {
+    const variants = asArray(
+      asObject(variantRoot, url, variantPath)["variants"],
+      url,
+      variantPath + ".variants",
+    );
+    if (!variants.length)
+      refuse(url, variantPath, "Expected at least one material variant.");
+    const seen = new Set<string>();
+    for (const [i, value] of variants.entries()) {
+      const path = variantPath + ".variants[" + String(i) + "]";
+      const name = asObject(value, url, path)["name"];
+      if (typeof name !== "string" || seen.has(name))
+        refuse(url, path + ".name", "Expected a unique variant name.");
+      seen.add(name);
+      materialVariants.push(name);
+    }
+  }
   const context: ParseContext = {
     quantized:
       (Array.isArray(used) && used.includes(QUANTIZATION_EXTENSION)) ||
@@ -3877,7 +3913,13 @@ async function parseGltf(
       const primitiveWhere = `${where}.primitives[${String(p)}]`;
       const primitiveRecord = asObject(primitiveValues[p], url, primitiveWhere);
       primitives.push(
-        parsePrimitive(context, primitiveRecord, selectedUVs, primitiveWhere),
+        parsePrimitive(
+          context,
+          primitiveRecord,
+          selectedUVs,
+          materialVariants,
+          primitiveWhere,
+        ),
       );
       // parsePrimitive has validated `targets` as an array of 1..4 entries.
       const count = Array.isArray(primitiveRecord["targets"])
@@ -4390,6 +4432,7 @@ async function parseGltf(
     lights,
     meshes,
     materials,
+    materialVariants,
     textures,
     nodes,
     scenes,
@@ -4605,6 +4648,7 @@ function parsePrimitive(
   context: ParseContext,
   record: Record<string, unknown>,
   selectedUVs: readonly number[][],
+  variantNames: readonly string[],
   where: string,
 ): GltfPrimitiveRecord {
   const { url } = context;
@@ -5067,7 +5111,53 @@ function parsePrimitive(
         compressed?.customAttributes?.get(semantic),
       );
     });
+  const extension =
+    record["extensions"] === undefined
+      ? undefined
+      : asObject(record["extensions"], url, where + ".extensions")[VARIANTS];
+  let materialVariants: Map<string, number> | undefined;
+  if (extension !== undefined) {
+    const path = where + ".extensions." + VARIANTS;
+    if (gaussianSplats)
+      refuse(url, path, "Splat primitives cannot switch standard materials.");
+    const mappings = asArray(
+      asObject(extension, url, path)["mappings"],
+      url,
+      path + ".mappings",
+    );
+    if (!mappings.length)
+      refuse(url, path, "Expected at least one material mapping.");
+    materialVariants = new Map();
+    for (const [i, item] of mappings.entries()) {
+      const at = path + ".mappings[" + String(i) + "]";
+      const mapping = asObject(item, url, at);
+      const index = requiredIndex(
+        mapping["material"],
+        selectedUVs.length,
+        url,
+        at + ".material",
+      );
+      const [first, second] = selectedUVs[index];
+      if (first !== uvSet || (second !== undefined && second !== extra))
+        refuse(
+          url,
+          at,
+          "Variant requires different texture coordinate streams.",
+        );
+      const ids = asArray(mapping["variants"], url, at + ".variants");
+      if (!ids.length) refuse(url, at, "Expected at least one variant index.");
+      for (const [j, id] of ids.entries()) {
+        const key = at + ".variants[" + String(j) + "]";
+        const name =
+          variantNames[requiredIndex(id, variantNames.length, url, key)];
+        if (materialVariants.has(name))
+          refuse(url, key, "Duplicate variant assignment.");
+        materialVariants.set(name, index);
+      }
+    }
+  }
   const result: GltfPrimitiveRecord = {
+    ...(materialVariants && { materialVariants }),
     ...(customAttributes.length && { customAttributes }),
     ...(gaussianSplats && { gaussianSplats }),
     positions,
