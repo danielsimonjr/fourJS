@@ -32,18 +32,32 @@ group.syncWithMask();
 channel.set(0.8); // arm = 0.4, leg = 0.8
 ```
 
-| Operation                               | Observable result                                                                                                                                                                                    |
-| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Construct or edit the name list         | Names are case sensitive and deduplicated. All targets with a listed name match. Missing or non-string names match no entry.                                                                         |
-| Query a disabled mask                   | `hasTarget` still reports membership and `retainsTarget` applies the mode. The group bypasses the disabled mask on synchronization.                                                                  |
-| Assign a mask or clear with `null`      | The active set changes immediately in insertion order. `size` reports recipients. `cachedSize` includes suppressed and manually removed members.                                                     |
-| Edit, rename or share                   | Call `syncWithMask()` on each affected group between steps. A new member uses the current filter at insertion.                                                                                       |
-| Suppress and resume                     | Writes stop and ownership is released. Rejoining an active action captures the current property for restoration when playback stops. Unchanged members keep their prior claim and restoration value. |
-| Prune with `removeUnmaskedAnimations()` | Suppressed members and bindings are discarded. Manually removed members stay cached. Clearing a mask cannot resurrect a pruned member.                                                               |
+| Operation                                    | Observable result                                                                                                                                                                                    |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Construct or edit the name list              | Names are case sensitive and deduplicated. All targets with a listed name match. Missing or non-string names match no entry.                                                                         |
+| Query a disabled mask                        | `hasTarget` still reports membership and `retainsTarget` applies the mode. The group bypasses the disabled mask on synchronization.                                                                  |
+| Assign a different mask or clear with `null` | The active set changes immediately in insertion order. `size` reports recipients. `cachedSize` includes suppressed and manually removed members.                                                     |
+| Edit, rename or share                        | Call `syncWithMask()` on each affected group between steps. A new member uses the current filter at insertion.                                                                                       |
+| Suppress and resume                          | Writes stop and ownership is released. Rejoining an active action captures the current property for restoration when playback stops. Unchanged members keep their prior claim and restoration value. |
+| Prune with `removeUnmaskedAnimations()`      | Suppressed members and bindings are discarded. Manually removed members stay cached. Clearing a mask cannot resurrect a pruned member.                                                               |
 
 The fourJS group shares one clock and samples each track once. Resumed members receive the current pose at the next write. Babylon can pause and restart separate animatables. The filter acts on each group member's own name, never on a nested bone path. Even suppressed members must expose compatible channels. The independent `AnimationClipGroup.sample` utility does not apply this filter.
 
 [Group mask tests](../packages/animation/tests/group-mask.test.ts) cover list operations, sharing, pruning, writer conflicts, one sample per track and separate restoration poses. Run `bun run --filter @fourjs/animation test` after building workspace dependencies.
+
+## Playback evidence for [#1760](https://github.com/danielsimonjr/fourJS/issues/1760)
+
+After building workspace dependencies, run `node --test tools/babylon-playback.test.mjs`.
+The [six comparisons](../tools/babylon-playback.test.mjs) drive Babylon 9.40.0
+with a NullEngine and explicit scene deltas in milliseconds. Frame 12 at 24 fps
+is 0.5 seconds in fourJS. A zero-duration tick establishes Babylon's clock
+at startup and at pause and restart boundaries.
+
+- Both engines select the same targets for inclusion, exclusion and disabled masks, including two distinct objects named hand. Reassigning the same mask reference has no effect. Call `syncWithMask()` after edits.
+- Pause freezes the pose and event list. Babylon `restart()` corresponds to fourJS `resume()`. The arm stays active and carries the event sequence at frames 3, 12, 12 and 18. The two frame-12 events fire in authored order. This comparison does not cover independent events on masked members.
+- Ordinary stop freezes both poses. Pruning the two hands mid-playback leaves one authored target. In this fixture Babylon 9.40.0 advances the surviving arm from frame 18 to 24 after a subsequent group stop. fourJS stops at 18 and releases the writer. The test records that difference explicitly.
+- Re-enabling the hands after a quarter-second gap produces frame 12 on Babylon's hand clocks while the arm reaches frame 18. All three fourJS members receive the frame-18 pose.
+- The [native scene test](../packages/animation/tests/group-mask.test.ts) transfers a pruned hand to another mixer, completes the arm clip, stops the hand clip and acquires both positions again without an ownership warning. The nodes retain their declared animation authority throughout.
 
 ## Other workflows and outstanding checks
 

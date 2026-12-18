@@ -6777,3 +6777,7 @@ The Three.js r187 reference loader calls 8.x methods such as `doc.objects()`. On
 ## 2026-12-18 — Babylon.js evidence (#1756)
 
 Use @babylonjs/core 9.40.0 as a development reference. Run bun run check-babylon-parity after build. Keep native names and transform ownership, compare coordinate conventions explicitly and track optional packages separately. See docs/BABYLON-PARITY-STATUS.md and docs/plans/BABYLON-PARITY-PLAN.md.
+
+## 2026-12-18 — Local frames, topology and playback (#1758–1760)
+
+Use LocalTangentFrame for scaled, origin-relative coordinates. Tile large grounds in batches under 64 MiB. Explicitly synchronize edited masks. The parity command discovers tools/babylon-*.test.mjs automatically.

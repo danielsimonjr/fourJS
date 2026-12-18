@@ -13,15 +13,47 @@ This review compares `@babylonjs/core@9.40.0` against `@fourjs/math`, available 
 
 The sequence stores only the current point and parameters. Each step costs logarithmic time in the sample index. FourJS mutators return the sequence for chaining. Invalid counts, bases and dimensions throw `RangeError` before changing state. Parity covers positive safe integer counts, safe integer bases ≥ 2 and positive finite dimensions at the tested sizes. The light mapper already uses a private centered Halton helper with inverted vertical offset in [light-mapper.ts](../packages/render/src/light-mapper.ts). Its accumulation, sign and scheduling remain unchanged.
 
-ECEF has +Z north and +X on the equator at zero longitude. Keep Earth-scale coordinates in double precision, subtract a local origin and choose an explicit axis mapping before uploading floats. At zero latitude and longitude, for example, a right-handed scene with +X east, +Y up and −Z north maps the ECEF difference to `(dy, dx, -dz)`. Other locations require their own tangent frame. The helpers do no scene mutation, inverse conversion, geoid correction or input validation of ellipsoid parameters.
+## Local coordinates and inverse conversion
+
+[#1758](https://github.com/danielsimonjr/fourJS/issues/1758) extends Babylon's forward results with [native inverse and tangent frame operations](../packages/math/src/geospatial.ts). The pinned Babylon geospatial module supplies the forward oracle. These extensions have their own fourJS API.
+
+ECEF has +Z north and +X on the equator at zero longitude. Keep Earth-scale coordinates in double precision until after subtracting the local origin. Each `LocalTangentFrame` captures an origin, handedness and scale. The default axes are east, up and south, matching right-handed Y-up. Select `"left"` for east, up and north. At zero latitude and longitude, the ECEF difference maps to `(dy, dx, -dz)` or `(dy, dx, dz)` respectively before scaling. At the poles the supplied longitude fixes the east direction. This conversion operates on positions only. Mesh winding, camera projection and scene transforms remain the caller's responsibility.
+
+```ts
+import {
+  LocalTangentFrame,
+  Vector3,
+  Wgs84Ellipsoid,
+  ecefFromLatLonAlt,
+  latLonAltFromEcef,
+  latLonFromDegrees,
+} from "fourJS/math";
+
+const site = latLonFromDegrees(45, 30, { lat: 0, lon: 0, alt: 150 });
+const frame = new LocalTangentFrame(site, Wgs84Ellipsoid, "right", 100);
+const point = ecefFromLatLonAlt(
+  { ...site, alt: 151 },
+  Wgs84Ellipsoid,
+  new Vector3(),
+);
+frame.toLocal(point, point); // approximately (0, 100, 0) in centimeters
+frame.toEcef(point, point);
+latLonAltFromEcef(point, Wgs84Ellipsoid, site); // altitude returns to 151 meters
+```
+
+The inverse returns longitude in [−π, π], choosing zero exactly on the polar axis. Near either pole, tiny horizontal errors can cause large longitude changes. Compare reconstructed ECEF positions there. Height is the projection onto geodetic up minus the ellipsoid support distance. No geoid correction applies.
+
+Use finite coordinates and a positive finite scene scale. Inverse conversion rejects points at or inside radius `a * e² / sqrt(1 - e²)` because geodetic normals may intersect in the deep interior. This conservative exclusion also covers some unambiguous points, especially on very flat ellipsoids. Here `a` is the semi-major axis and `e²` the first eccentricity squared. Invalid ellipsoids or failure to converge within 64 iterations raise `RangeError` without modifying the inverse output. Forward functions retain their original unchecked parameter contract.
 
 ## Reproduce the evidence
 
 Run `cd packages/math && bun run test` for the [regressions](../packages/math/tests/babylon-math.test.ts), including the southern hemisphere fixture, pole saturation, signed height, a sphere, result reuse, invalid sequences and wraparound.
 
-The same-runtime comparison yielded exact same-runtime equality for 7,203 positions and normals and 1,536 pairs of offsets. Trigonometric results may vary across engines.
+The comparison yielded exact same-runtime equality for 7,203 positions and normals and 1,536 pairs of offsets. Trigonometric results may vary across engines.
 
 Run `node --test tools/babylon-native.test.mjs` after the workspace build. The [differential tests](../tools/babylon-native.test.mjs) use the pinned development dependency.
+
+Run `node --test tools/babylon-geospatial.test.mjs` for [126 Babylon-derived points](../tools/babylon-geospatial.test.mjs) spanning both poles, the antimeridian, the equator, negative elevations and orbital heights. The test compares both handedness choices to bases constructed using Babylon normals and cross products, with Euclidean error below 10⁻⁷ meters. [Native tests](../packages/math/tests/local-tangent-frame.test.ts) also cover millimeter rebasing, scale, aliasing, singularities, invalid inputs and allocation counts.
 
 ## Next comparisons
 
@@ -30,4 +62,3 @@ Run `node --test tools/babylon-native.test.mjs` after the workspace build. The [
 | Matrix and viewport                        | [Matrix4](../packages/math/src/matrix4.ts), [Frustum](../packages/math/src/frustum.ts)                                         | Compare Babylon right-handed projection and view functions for both depth ranges. Check clip corners, reverse depth, near-plane rejection and matrix multiplication order. |
 | Path3D and Curve3                          | [computePathFrames](../packages/math/src/path-frames.ts), [curve interpolations](../packages/math/src/curve-interpolations.ts) | Compare tangent conventions for repeated points, antiparallel edges, seam twist and distance-based interpolation.                                                          |
 | SphericalHarmonics and SphericalPolynomial | [SphericalHarmonics3](../packages/math/src/spherical-harmonics3.ts)                                                            | Map coefficient order, signs and basis normalization before comparing directional radiance, irradiance and polynomial reconstruction.                                      |
-| Geospatial rendering                       | [Forward ECEF](../packages/math/src/geospatial.ts)                                                                             | Verify local east, north and up at equator, poles and antimeridian, scene-unit scaling and precision after camera-relative rebasing.                                       |

@@ -104,6 +104,8 @@ export {
   latLonFromDegrees,
   latLonToNormal,
   ecefFromLatLonAlt,
+  latLonAltFromEcef,
+  LocalTangentFrame,
   type LatLon,
   type LatLonAlt,
   type ReferenceEllipsoid,

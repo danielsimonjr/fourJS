@@ -49,6 +49,7 @@ export class AnimationTargetGroup {
     return this.#mask;
   }
   set mask(value: AnimationGroupMask | null) {
+    if (this.#mask === value) return;
     this.#mask = value;
     this.syncWithMask();
   }
