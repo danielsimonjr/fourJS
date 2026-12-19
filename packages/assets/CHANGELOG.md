@@ -1,5 +1,15 @@
 # @fourjs/assets
 
+## 0.3.0
+
+### Minor Changes
+
+- 1af4947: Load glTF material variants and select or reset them per scene instance. Forward gamepad connection and disconnection events through the scene input system.
+
+### Patch Changes
+
+- @fourjs/core@0.2.0
+
 ## 0.2.0
 
 ### Minor Changes

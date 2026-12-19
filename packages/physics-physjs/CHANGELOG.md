@@ -1,5 +1,15 @@
 # @fourjs/physics-physjs
 
+## 0.1.2
+
+### Patch Changes
+
+- Updated dependencies [6014979]
+- Updated dependencies [86bf817]
+  - @fourjs/math@0.3.0
+  - @fourjs/core@0.2.0
+  - @fourjs/physics@0.2.2
+
 ## 0.1.1
 
 ### Patch Changes

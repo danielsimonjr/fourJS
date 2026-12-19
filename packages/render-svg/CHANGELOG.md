@@ -6,6 +6,17 @@
 
 - Ship the SVG backend (T-364): `SvgRenderer` (retained-mode `<polygon>` per unlit triangle plus a background `<rect>`), the structural `SvgSurface` seam, `registerSvgRenderer`, and `isSvgSupported`. Replaces the reserved stub.
 
+## 0.3.3
+
+### Patch Changes
+
+- Updated dependencies [6014979]
+- Updated dependencies [fefa8df]
+- Updated dependencies [86bf817]
+  - @fourjs/math@0.3.0
+  - @fourjs/render@0.3.3
+  - @fourjs/core@0.2.0
+
 ## 0.3.1
 
 ### Patch Changes

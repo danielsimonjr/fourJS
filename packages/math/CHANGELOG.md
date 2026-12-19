@@ -1,5 +1,12 @@
 # @fourjs/math
 
+## 0.3.0
+
+### Minor Changes
+
+- 6014979: Convert Earth-fixed positions to geodetic coordinates and local tangent frames. Reject tiled ground buffers above 64 MiB before allocation. Reassigning the same animation mask now leaves playback unchanged. Use syncWithMask after editing a mask in place.
+- 86bf817: Add forward geodetic conversions, cyclic Halton sampling, independently textured ground tiles and reusable animation target masks.
+
 ## 0.2.0
 
 ### Minor Changes
