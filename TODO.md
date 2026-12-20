@@ -7,14 +7,15 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 - [x] Inventory the 9.40.0 core surface and add comparisons for geodesy, Halton offsets, tiled ground, target masks and orbit poses.
 - [x] Compare inverse coordinates, local frames, ribbon and extrusion seams, and masked playback against Babylon.js (#1758–1760).
 - [x] Extend the initial fixtures and verify scene identity, materials, GLB, physics and input in the [implementation plan](docs/plans/BABYLON-PARITY-PLAN.md).
-- [ ] Track paired GPU, audio, XR, toolkit and migration evidence separately in the [status guide](docs/BABYLON-PARITY-STATUS.md).
+- [x] Track paired GPU, audio, XR, toolkit and migration evidence separately in the [status guide](docs/BABYLON-PARITY-STATUS.md).
 
 ## Babylon.js device evidence
 
 - [x] Build a browser page for local device trace collection and test JSON export with muted Chromium (#1767).
 
 - [x] Compare render graph lifetime, particle behavior, mock host failure and an application port (#1765–1768).
-- [ ] Record headset, multitouch and live audio results using the [owner checklist](docs/BABYLON-HOSTS.md) in #1767.
+- [x] Document the maintainer's decision on headset, multitouch and live audio verification in the [owner checklist](docs/BABYLON-HOSTS.md) for #1767.
+      All three physical checks are deferred and unverified.
 
 ## Christmas at Rockefeller Center
 

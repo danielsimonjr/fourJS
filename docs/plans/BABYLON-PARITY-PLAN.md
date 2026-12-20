@@ -79,6 +79,8 @@ Work in `fourjs, input`. Trace listener orientation, attenuation and suspended c
 
 Automate mock failures and teardown. Attach owner-run headset, multitouch and audio evidence with device and browser versions before hardware credit.
 
+The maintainer [deferred all three physical checks](../BABYLON-HOSTS.md) for this sprint. Each remains unverified until the corresponding device evidence is available.
+
 ### [#1768](https://github.com/danielsimonjr/fourJS/issues/1768) P2 · Audit inspector, extension packages and application migration
 
 Work in `diagnostics, fourjs, docs`. Inventory separate GUI, inspector, material library and tooling routes. Port a minimal application with explicit native imports and list unresolved symbols.

@@ -51,5 +51,5 @@ This review keeps the same separation between inventories, behavioral evidence a
 
 - [Graph and effects](BABYLON-GRAPH.md) covers dependency checks, resize and pool accounting, render target resolve, compute capability and simulated device loss. The Babylon reference uses one sample. Its four-sample copy produced transparent black on the test host.
 - [Particle simulation](BABYLON-PARTICLES.md) compares CPU lifetimes, GPU slot recycling, gradients and sprite sheet selection. Reusing a slot changes which particles count as alive.
-- [Audio and XR](BABYLON-HOSTS.md) covers simulated failures, orientation, gain, suspension and teardown. [#1767](https://github.com/danielsimonjr/fourJS/issues/1767) remains open for owner-run hardware results.
+- [Audio, XR and touch](BABYLON-HOSTS.md) covers simulated failures, orientation, gain, suspension and teardown. The maintainer deferred the physical checks in [#1767](https://github.com/danielsimonjr/fourJS/issues/1767). Headset, multitouch and live audio behavior remain unverified.
 - [Application port](BABYLON-MIGRATION.md) exercises the built public entry points, inspects the production bundle and verifies debug panel teardown.
