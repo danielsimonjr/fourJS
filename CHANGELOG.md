@@ -8,6 +8,8 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+- Add a [device capture page](docs/BABYLON-HOSTS.md#capture-page) for WebXR, touch and live audio checks.
+
 ### 2026-12-18 — Local frames and Babylon.js playback
 
 - Added inverse Earth-fixed coordinates and handed local frames. Validated tiled ground before allocation with a 64 MiB output limit. Reassigning the current mask preserves animation state.
