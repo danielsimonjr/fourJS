@@ -1,6 +1,14 @@
 # Host integration evidence for [#1767](https://github.com/danielsimonjr/fourJS/issues/1767)
 
-**Hardware evidence is pending.** These tests run in Node with simulated inputs. They cannot establish browser permission behavior, acoustic output, headset tracking accuracy or physical touch delivery.
+**All three physical checks are unverified.** On 2026-12-19, the maintainer explicitly deferred these checks under [#1756](https://github.com/danielsimonjr/fourJS/issues/1756). The sprint records no hardware passes.
+
+- **WebXR headset.** No headset was available. Session entry, controller events and both exit routes remain unverified.
+- **Multitouch.** The test browser reported zero touch points. Physical scale, rotation, release and cancellation remain unverified.
+- **Live audio.** No listening trial took place. Direction, distance gain, suspension and teardown on headphones remain unverified.
+
+Two local runs of the [capture page](#capture-page) on [82d4dbb](https://github.com/danielsimonjr/fourJS/commit/82d4dbba44bd3db1330de73b28aad46a2f4e8977) used Edge 159.0.4402.70 on Windows 11 build 26300.
+Both runs reported no immersive VR support. Both requests for an immersive session with local-floor tracking returned `NotSupportedError` at `requestSession`.
+These results document the unavailable runtime. The Node tests below use simulated inputs.
 
 ## Reproduce the automated checks
 

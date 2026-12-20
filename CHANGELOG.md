@@ -8,6 +8,8 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+- Record the [maintainer-approved device deferrals](docs/BABYLON-HOSTS.md) so sprint closure cannot imply verified headset, multitouch or live audio behavior.
+
 - Add a [device capture page](docs/BABYLON-HOSTS.md#capture-page) for WebXR, touch and live audio checks.
 
 ### 2026-12-18 — Local frames and Babylon.js playback
