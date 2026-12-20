@@ -23,6 +23,32 @@ The [comparison fixture](../tools/babylon-hosts.test.mjs) uses Babylon.js 9.40.0
 | Input and exit  | A tracked pointer connects, disconnects and reconnects via input-source events. Both engines clear controllers on exit. The [native XR tests](../packages/fourjs/tests/webxr.test.ts) also cover lost tracking, hand joints, failed event registration, a session ending during context setup, cancellation failure and partial layer allocation. No hardware profile downloads occur.                                                                   |
 | Touch           | The [gesture fixture](../packages/input/tests/gesture-input.test.ts) dispatches synthetic contacts and validates scale, angle, cancellation and teardown. Physical browser event routing remains unverified.                                                                                                                                                                                                                                             |
 
+## Capture page
+
+Run these commands from a clean checkout with locked dependencies.
+
+```sh
+bun run build
+bun tools/host-capture/build.mjs
+node tools/host-capture/smoke.mjs
+```
+
+The smoke test requires Playwright Chromium. The test uses synthetic contacts and muted browser audio.
+The test checks JSON export, gesture values, channel levels and route disposal. The test earns no hardware credit.
+
+Serve only `dist/host-capture/index.html` on a trusted HTTPS origin. The [page source](../tools/host-capture/page.js) uses native browser APIs.
+The page stores events in memory. Select **Save JSON** before each reload. Review the notes and trace before sharing.
+Record the pass number, hardware and software versions, route and observations in the notes field.
+Use one page load per trial. Set the screen orientation before loading the page.
+
+- Select **Enter VR**. Look for a green plane. Exercise the controllers. Use the system exit or **End VR**.
+  Wait for the exit record before saving. A second operator can select **End VR** on the host display.
+- Use the blue canvas for the touch sequence below. Check the cumulative scale, rotation and update count.
+  Select **Detach gestures** and repeat. Pointer records must continue with an unchanged update count.
+- Set headphones to low volume. Select **Play audio test**. Wait for the closed state.
+  The meters sample the graph before hardware output. Record the audible result separately.
+  After disposal, expect position X to remain at −1 and both RMS values to reach zero.
+
 ## Owner-run capture protocol
 
 Use the same trusted HTTPS origin and test scene across runs. Build the checked-out revision. Record the full git commit, lockfile revision, Babylon.js version, fourJS version, UTC timestamp, OS build, device model, firmware or runtime version, browser name and complete build number. Include the host page source and launch instructions with the trace. Use a fresh session per pass and repeat twice. Record unsupported APIs or permission refusals as separate outcomes.

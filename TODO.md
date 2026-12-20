@@ -11,6 +11,8 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Babylon.js device evidence
 
+- [x] Build a browser page for local device trace collection and test JSON export with muted Chromium (#1767).
+
 - [x] Compare render graph lifetime, particle behavior, mock host failure and an application port (#1765–1768).
 - [ ] Record headset, multitouch and live audio results using the [owner checklist](docs/BABYLON-HOSTS.md) in #1767.
 
