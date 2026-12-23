@@ -14,6 +14,8 @@ import {
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  MAXIMUM_SURFACE_DIMENSION,
+  resolveSurfaceSize,
   NullRenderer,
   RenderTarget,
   type RenderInterpolation,
@@ -236,6 +238,35 @@ describe("NullRenderer — call recording", () => {
       resolution: 2,
     });
     expect(renderer.resizeCount).toBe(2);
+  });
+
+  it("refuses a non-finite resize without recording it", () => {
+    const { renderer } = fixture();
+    for (const bad of [Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() => renderer.resize(bad, 600)).toThrow(RangeError);
+      expect(() => renderer.resize(800, bad)).toThrow(RangeError);
+      expect(() => renderer.resize(800, 600, bad)).toThrow(RangeError);
+    }
+    expect(renderer.resizeCount).toBe(0);
+  });
+
+  it("resolves a surface size within the shared bounds", () => {
+    expect(resolveSurfaceSize(800, 600, 2, "t")).toEqual({
+      width: 800,
+      height: 600,
+      resolution: 2,
+      bufferWidth: 1600,
+      bufferHeight: 1200,
+    });
+    // A large logical size at a fractional ratio is valid and kept.
+    expect(resolveSurfaceSize(20000, 10, 0.5, "t").bufferWidth).toBe(10000);
+    const clamped = resolveSurfaceSize(1e300, -3, 3, "t");
+    expect(clamped.bufferWidth).toBe(MAXIMUM_SURFACE_DIMENSION);
+    expect(Math.round(clamped.width * clamped.resolution)).toBe(
+      MAXIMUM_SURFACE_DIMENSION,
+    );
+    expect(clamped.height).toBe(0);
+    expect(resolveSurfaceSize(10, 10, -1, "t").bufferWidth).toBe(0);
   });
 
   it("records the §43 interpolation record a frame passed (not copied)", () => {

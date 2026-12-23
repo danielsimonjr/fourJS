@@ -94,6 +94,7 @@ import type { EffectRenderPass } from "./effect-pass.js";
 import type { PickingService } from "./picking.js";
 import type { RenderTarget } from "./render-target.js";
 import type { RenderStatistics } from "./statistics.js";
+import { resolveSurfaceSize } from "./surface-size.js";
 import {
   RenderTargetPool,
   type TransientTargetPool,
@@ -1190,6 +1191,8 @@ export class NullRenderer implements Renderer {
   /** Records the requested size. `resolution` defaults to `1`. */
   resize(width: number, height: number, resolution = 1): void {
     this.#assertUsable("resize");
+    // Validation only: the record keeps the caller's own (finite) numbers.
+    resolveSurfaceSize(width, height, resolution, "NullRenderer.resize");
     this.resizeCount += 1;
     this.lastResize = { width, height, resolution };
   }

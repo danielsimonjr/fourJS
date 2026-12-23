@@ -170,6 +170,21 @@ describe("SvgRenderer", () => {
     expect(group(s).children).toHaveLength(1);
   });
 
+  it("refuses non-finite sizes and bounds negative or enormous ones", async () => {
+    const { s, r } = await make();
+    r.resize(200, 100, 2);
+    for (const bad of [Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() => r.resize(bad, 100)).toThrow(RangeError);
+      expect(() => r.resize(100, bad)).toThrow(RangeError);
+      expect(() => r.resize(100, 100, bad)).toThrow(RangeError);
+    }
+    expect(s.attrs.get("viewBox")).toBe("0 0 400 200");
+    r.resize(-5, 1e12, 2);
+    expect(s.attrs.get("width")).toBe("0");
+    expect(s.attrs.get("height")).toBe("8192");
+    expect(s.attrs.get("viewBox")).toBe("0 0 0 16384");
+  });
+
   it("handles interpolation, normalized and empty views, and resize", async () => {
     const { s, r } = await make();
     const scene = sceneOf(triangle());

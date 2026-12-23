@@ -58,6 +58,7 @@ import {
   buildInterpolatedRenderList,
   buildRenderList,
   buildUnculledViewRenderList,
+  resolveSurfaceSize,
   type RenderInterpolation,
   type RenderItem,
   type RenderStatistics,
@@ -352,13 +353,16 @@ export class SvgRenderer implements Renderer {
 
   resize(width: number, height: number, resolution = 1): void {
     this.#assertUsable("resize");
-    this.#setSize(
-      Math.round(width * resolution),
-      Math.round(height * resolution),
+    const size = resolveSurfaceSize(
+      width,
+      height,
+      resolution,
+      "SvgRenderer.resize",
     );
+    this.#setSize(size.bufferWidth, size.bufferHeight);
     const surface = this.#surface;
-    const cssW = num(width);
-    const cssH = num(height);
+    const cssW = num(size.width);
+    const cssH = num(size.height);
     this.#pending = { w: this.#width, h: this.#height, cssW, cssH };
     if (surface !== null) {
       surface.setAttribute("width", cssW);

@@ -742,6 +742,18 @@ describe("WebgpuRenderer.initialize", () => {
     expect(Number.isFinite(renderer.lastGpuFrameTimeSeconds)).toBe(true);
   });
 
+  it("refuses non-finite sizes and bounds negative or enormous ones", async () => {
+    const { gpu, renderer } = await initialized();
+    for (const bad of [Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() => renderer.resize(bad, 100)).toThrow(RangeError);
+      expect(() => renderer.resize(200, bad)).toThrow(RangeError);
+      expect(() => renderer.resize(200, 100, bad)).toThrow(RangeError);
+    }
+    expect([gpu.canvas.width, gpu.canvas.height]).toEqual([256, 256]);
+    renderer.resize(-5, 1e12, 2);
+    expect([gpu.canvas.width, gpu.canvas.height]).toEqual([1, 16384]);
+  });
+
   it("leaves lastGpuFrameTimeSeconds NaN when timestamp-query is absent (A-1)", async () => {
     const gpu = createRecordingGpu({ features: [] });
     const renderer = new WebgpuRenderer();

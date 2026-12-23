@@ -8,6 +8,7 @@ import {
   getSceneBackgroundColor,
   countDraw,
   PARTICLE_WIDE_INSTANCE_FLOATS,
+  resolveSurfaceSize,
 } from "@fourjs/render";
 import type { ShadowMapCapture } from "@fourjs/render";
 import { materialBlend } from "./wgpu-pipeline-cache.js";
@@ -1442,16 +1443,22 @@ export class WebgpuRenderer implements Renderer {
    */
   resize(width: number, height: number, resolution = 1): void {
     this.#assertUsable("resize");
+    const size = resolveSurfaceSize(
+      width,
+      height,
+      resolution,
+      "WebgpuRenderer.resize",
+    );
     this.#sizeRequested = true;
-    this.#width = width;
-    this.#height = height;
-    this.#resolution = resolution;
+    this.#width = size.width;
+    this.#height = size.height;
+    this.#resolution = size.resolution;
     const canvas = this.#canvas;
     if (canvas === null || this.#deviceLost) {
       return;
     }
-    canvas.width = Math.max(1, Math.round(width * resolution));
-    canvas.height = Math.max(1, Math.round(height * resolution));
+    canvas.width = Math.max(1, size.bufferWidth);
+    canvas.height = Math.max(1, size.bufferHeight);
   }
 
   /**

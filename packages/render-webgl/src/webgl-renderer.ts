@@ -1,6 +1,10 @@
 import { implementsMethods } from "./gl-context-methods.js";
 import { woodShaders } from "@fourjs/render";
-import { getSceneBackgroundColor, countDraw } from "@fourjs/render";
+import {
+  getSceneBackgroundColor,
+  countDraw,
+  resolveSurfaceSize,
+} from "@fourjs/render";
 import type { ShadowMapCapture } from "@fourjs/render";
 import {
   isViewMirrored,
@@ -3715,10 +3719,16 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
 
   resize(width: number, height: number, resolution = 1): void {
     this.#assertUsable("resize");
+    const size = resolveSurfaceSize(
+      width,
+      height,
+      resolution,
+      "WebglRenderer.resize",
+    );
     this.#sizeRequested = true;
-    this.#resolution = resolution;
-    this.#bufferWidth = Math.max(0, Math.round(width * resolution));
-    this.#bufferHeight = Math.max(0, Math.round(height * resolution));
+    this.#resolution = size.resolution;
+    this.#bufferWidth = size.bufferWidth;
+    this.#bufferHeight = size.bufferHeight;
     if (!this.#contextLost) {
       this.#applySurfaceSize();
     }

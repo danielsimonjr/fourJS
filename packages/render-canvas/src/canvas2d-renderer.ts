@@ -40,6 +40,7 @@ import {
   buildRenderList,
   createRenderStatistics,
   buildUnculledViewRenderList,
+  resolveSurfaceSize,
   type RenderInterpolation,
   type RenderItem,
   type RenderStatistics,
@@ -297,9 +298,15 @@ export class Canvas2dRenderer implements Renderer {
   }
 
   resize(width: number, height: number, resolution = 1): void {
+    const size = resolveSurfaceSize(
+      width,
+      height,
+      resolution,
+      "Canvas2dRenderer.resize",
+    );
     const surface = this.#surface;
-    this.#bufferWidth = Math.round(width * resolution);
-    this.#bufferHeight = Math.round(height * resolution);
+    this.#bufferWidth = size.bufferWidth;
+    this.#bufferHeight = size.bufferHeight;
     if (surface !== null) {
       surface.width = this.#bufferWidth;
       surface.height = this.#bufferHeight;
