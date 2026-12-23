@@ -1,6 +1,8 @@
 /** SVG markup is untrusted input (§96): damage must be refused or read quickly. */
 import { describe, expect, it } from "vitest";
 import { Path } from "../src/path.js";
+import { triangulatePolygon } from "../src/tessellation.js";
+import { GeometryWorkLimitError } from "../src/work-limit.js";
 import { parseSvgDocument } from "../src/svg-document.js";
 import { parseSvgPathData } from "../src/svg-path.js";
 
@@ -109,4 +111,52 @@ describe("SVG documents that ask for much work", () => {
     const svg = `<svg>${"<g>".repeat(depth)}<rect width="1" height="1"/>${"</g>".repeat(depth)}</svg>`;
     expectFast(() => expect(parseSvgDocument(svg).paths).toHaveLength(1));
   });
+});
+
+describe("fills that ask for much work", () => {
+  const ring = (count: number) =>
+    Array.from({ length: count }, (_, index) => {
+      const angle = (index * Math.PI * 2) / count;
+      return { x: Math.cos(angle), y: Math.sin(angle) };
+    });
+  const polygon = (points: readonly { x: number; y: number }[]) => {
+    const path = new Path().moveTo(points[0].x, points[0].y);
+    for (const { x, y } of points.slice(1)) path.lineTo(x, y);
+    return path.close();
+  };
+  /** Teeth of height 10 with a closing edge through all of them. */
+  const zigzag = (count: number) =>
+    polygon([
+      { x: 0, y: 0 },
+      ...Array.from({ length: count }, (_, index) => ({
+        x: index,
+        y: index % 2 ? 10 : -10,
+      })),
+    ]);
+
+  it("fills a contour that crosses itself a thousand times without cubic work", () => {
+    const start = performance.now();
+    expect(zigzag(1000).fillRings()).toHaveLength(999);
+    expect(performance.now() - start).toBeLessThan(15_000);
+  }, 60_000);
+
+  it("refuses a contour with too many crossings", () => {
+    const start = performance.now();
+    expect(() => zigzag(20_000).fillRings()).toThrow(GeometryWorkLimitError);
+    expect(performance.now() - start).toBeLessThan(15_000);
+  }, 60_000);
+
+  it("refuses to fill or triangulate a ring of 100,000 points", () => {
+    const points = ring(100_000);
+    const start = performance.now();
+    expect(() => polygon(points).fillRings()).toThrow(GeometryWorkLimitError);
+    expect(() => triangulatePolygon(points)).toThrow(GeometryWorkLimitError);
+    expect(() => triangulatePolygon(points)).toThrow(RangeError);
+    expect(performance.now() - start).toBeLessThan(15_000);
+  }, 60_000);
+
+  it("still fills and triangulates a ring of 10,000 points", () => {
+    const [region] = polygon(ring(10_000)).fillRings();
+    expect(triangulatePolygon(region.outline)).toHaveLength(3 * 9998);
+  }, 60_000);
 });

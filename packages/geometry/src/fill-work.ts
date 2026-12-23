@@ -59,6 +59,8 @@
  * reads it, and it is not part of any determinism checksum (§33).
  */
 
+import { GeometryWorkLimitError } from "./work-limit.js";
+
 /** How much work one {@link measureFillRingsWork} call observed. */
 export interface FillRingsWork {
   /** Flattened commands plus ring points measured. Linear in the input size. */
@@ -104,6 +106,31 @@ export interface FillRingsWork {
 /** The counters ticks write into, or `undefined` when nobody is measuring. */
 let active: FillRingsWork | undefined;
 
+/**
+ * The most work one fill may do before it is refused (§85). A simple ring of
+ * about 32,000 points stays below it. Steps of the scanline pass for crossing
+ * contours cost more time each, so they count {@link SCANLINE_STEP_WORK} times.
+ */
+export const MAXIMUM_FILL_WORK = 2 ** 29;
+
+const SCANLINE_STEP_WORK = 64;
+
+let spent = 0;
+
+/** Starts the count of one fill. */
+export function resetFillWork(): void {
+  spent = 0;
+}
+
+function spend(amount: number): void {
+  spent += amount;
+  if (spent > MAXIMUM_FILL_WORK) {
+    throw new GeometryWorkLimitError(
+      "The path has too many points or crossings to fill within the work limit (§85).",
+    );
+  }
+}
+
 /** One command was flattened, or one ring point was measured. */
 export function countFillPoint(): void {
   if (active !== undefined) active.points += 1;
@@ -111,41 +138,49 @@ export function countFillPoint(): void {
 
 /** One vertex pair was compared by the repeated-vertex pre-pass. */
 export function countFillVertexPair(): void {
+  spend(1);
   if (active !== undefined) active.vertexPairs += 1;
 }
 
 /** One lap-size trial or point compare in `decomposeRetracedLaps`. */
 export function countFillRetraceCheck(): void {
+  spend(1);
   if (active !== undefined) active.retraceChecks += 1;
 }
 
 /** One ring–ring bounds overlap candidate in `overlappingRingPairs`. */
 export function countFillRingPairCheck(): void {
+  spend(1);
   if (active !== undefined) active.ringPairChecks += 1;
 }
 
 /** One corner was examined by the convexity test. */
 export function countFillCorner(): void {
+  spend(1);
   if (active !== undefined) active.corners += 1;
 }
 
 /** One candidate edge pair was visited by a crossing scan or sweep. */
 export function countFillPairCheck(): void {
+  spend(1);
   if (active !== undefined) active.pairChecks += 1;
 }
 
 /** One geometric predicate was evaluated. */
 export function countFillPredicate(): void {
+  spend(1);
   if (active !== undefined) active.predicates += 1;
 }
 
 /** One active edge was visited while a y-band's winding was recomputed. */
 export function countFillBandEdge(): void {
+  spend(SCANLINE_STEP_WORK);
   if (active !== undefined) active.bandEdges += 1;
 }
 
 /** One hot-loop step in the arrangement dissolve / tile-rebuild tail. */
 export function countFillTileOp(): void {
+  spend(SCANLINE_STEP_WORK);
   if (active !== undefined) active.tileOps += 1;
 }
 

@@ -184,9 +184,11 @@ import {
   countFillRingPairCheck,
   countFillTileOp,
   countFillVertexPair,
+  resetFillWork,
 } from "./fill-work.js";
 import { booleanPolygons, type BooleanOp } from "./path-boolean.js";
 import { requirePositive } from "./primitive-support.js";
+import { GeometryWorkLimitError } from "./work-limit.js";
 import {
   DEFAULT_MITER_LIMIT,
   expandStroke,
@@ -2863,6 +2865,7 @@ export function groupPathRings(
   subpaths: readonly { points: Point2D[] }[],
   fillRule: FillRule,
 ): PathFillRings[] {
+  resetFillWork();
   const prepared = prepareFillRings(subpaths);
   if (prepared.rings.length === 0) {
     return [];
@@ -3584,7 +3587,8 @@ function regionsAreClean(regions: readonly PathFillRings[]): boolean {
       }
     }
     return true;
-  } catch {
+  } catch (error) {
+    if (error instanceof GeometryWorkLimitError) throw error;
     return false;
   }
 }
@@ -4010,18 +4014,28 @@ function emitSpanBoundary(
       other: [number, number][],
       leftToRight: boolean,
     ) => {
+      if (mine.length === 0) return;
+      const cuts = indexRanges(other);
       for (const [start, end] of mine) {
-        let pieces: [number, number][] = [[start, end]];
-        for (const [cutLo, cutHi] of other) {
-          const next: [number, number][] = [];
-          for (const [lo, hi] of pieces) {
-            if (cutHi <= lo + snap || cutLo >= hi - snap) next.push([lo, hi]);
-            else {
-              if (cutLo > lo + snap) next.push([lo, cutLo]);
-              if (cutHi < hi - snap) next.push([cutHi, hi]);
-            }
+        // The pieces stay in ascending order and apart, so one cut changes a
+        // run of neighbours that a binary search finds.
+        const pieces: [number, number][] = [[start, end]];
+        for (const [cutLo, cutHi] of cuts.meeting(start, end, snap)) {
+          let first = 0;
+          for (let high = pieces.length; first < high;) {
+            const middle = (first + high) >> 1;
+            if (cutLo >= pieces[middle][1] - snap) first = middle + 1;
+            else high = middle;
           }
-          pieces = next;
+          let last = first;
+          const next: [number, number][] = [];
+          for (; last < pieces.length; last += 1) {
+            const [lo, hi] = pieces[last];
+            if (cutHi <= lo + snap) break;
+            if (cutLo > lo + snap) next.push([lo, cutLo]);
+            if (cutHi < hi - snap) next.push([cutHi, hi]);
+          }
+          if (last > first) pieces.splice(first, last - first, ...next);
         }
         for (const [lo, hi] of pieces) {
           out.push(
@@ -4036,6 +4050,47 @@ function emitSpanBoundary(
     emit(below, above, false);
     emit(above, below, true);
   }
+}
+
+/**
+ * Finds the ranges that reach into a span, so that a band with many spans does
+ * not compare every span with every range.
+ */
+function indexRanges(ranges: readonly [number, number][]): {
+  /** The ranges that overlap `start`…`end` by more than `snap`, in their given order. */
+  meeting(start: number, end: number, snap: number): [number, number][];
+} {
+  const order = ranges.map((_, index) => index);
+  order.sort((a, b) => ranges[a][0] - ranges[b][0] || a - b);
+  // The highest end among the ranges up to each position.
+  const reach: number[] = [];
+  let highest = -Infinity;
+  for (const index of order) {
+    highest = Math.max(highest, ranges[index][1]);
+    reach.push(highest);
+  }
+  return {
+    meeting(start, end, snap) {
+      let stop = 0;
+      for (let high = order.length; stop < high;) {
+        const middle = (stop + high) >> 1;
+        if (ranges[order[middle]][0] < end - snap) stop = middle + 1;
+        else high = middle;
+      }
+      let from = 0;
+      for (let high = stop; from < high;) {
+        const middle = (from + high) >> 1;
+        if (reach[middle] > start + snap) high = middle;
+        else from = middle + 1;
+      }
+      const found: number[] = [];
+      for (let at = from; at < stop; at += 1) {
+        if (ranges[order[at]][1] > start + snap) found.push(order[at]);
+      }
+      found.sort((a, b) => a - b);
+      return found.map((index) => ranges[index]);
+    },
+  };
 }
 
 /** CCW boundary of a triangle or quad. Degenerate corners are skipped. */

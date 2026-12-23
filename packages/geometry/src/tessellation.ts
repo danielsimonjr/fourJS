@@ -181,6 +181,26 @@
 
 import type { GeometryIndexArray } from "./buffer-geometry.js";
 import { createIndices, requirePositive } from "./primitive-support.js";
+import { GeometryWorkLimitError } from "./work-limit.js";
+
+/**
+ * The most edge pairs and ear probes one {@link triangulatePolygon} call may
+ * test before it is refused (§85). A ring of about 32,000 points stays below
+ * it. The ear clipper is quadratic at best, so a longer ring would run for
+ * minutes.
+ */
+export const MAXIMUM_TRIANGULATION_WORK = 2 ** 29;
+
+let triangulationWork = 0;
+
+function spendTriangulationWork(amount: number): void {
+  triangulationWork += amount;
+  if (triangulationWork > MAXIMUM_TRIANGULATION_WORK) {
+    throw new GeometryWorkLimitError(
+      "The polygon has too many points to triangulate within the work limit (§85).",
+    );
+  }
+}
 
 /**
  * A point in the XY plane — the input currency of every 2D builder and of the
@@ -288,6 +308,7 @@ export function triangulatePolygon(
   outline: readonly Point2D[],
   holes: readonly (readonly Point2D[])[] = [],
 ): GeometryIndexArray {
+  triangulationWork = 0;
   const rings = prepareRings(outline, holes);
   requireSimpleRings(rings);
   requireHolePlacement(rings);
@@ -631,6 +652,7 @@ function requireSimpleRings(rings: PreparedRings): void {
     }
   }
 
+  spendTriangulationWork((edgeFrom.length * (edgeFrom.length - 1)) / 2);
   for (let i = 0; i < edgeFrom.length; i += 1) {
     for (let j = i + 1; j < edgeFrom.length; j += 1) {
       if (edgeRing[i] === edgeRing[j]) {
@@ -714,6 +736,7 @@ function requireHolePlacement(rings: PreparedRings): void {
   const { xs, ys, loops } = rings;
   for (let hole = 1; hole < loops.length; hole += 1) {
     const probe = loops[hole][0];
+    spendTriangulationWork(loops[0].length);
     if (!pointInLoop(xs, ys, loops[0], xs[probe], ys[probe])) {
       throw new RangeError(
         `${ringLabel(hole)} is not inside the outline; a hole has to cut ` +
@@ -939,6 +962,7 @@ function bridgeIsClear(
   bridgeTo: readonly number[],
 ): boolean {
   const { xs, ys, loops } = rings;
+  spendTriangulationWork(xs.length);
   for (const loop of loops) {
     for (let i = 0; i < loop.length; i += 1) {
       const a = loop[i];
@@ -1102,7 +1126,9 @@ function isEar(node: RingNode): boolean {
     return false;
   }
   let probe = c.next;
+  let probes = 0;
   while (probe !== a) {
+    probes += 1;
     // A probe sitting exactly *on* one of this ear's three corners is a bridge
     // seam — the only way two nodes can share a position, since the §85 checks
     // proved every input vertex distinct. It must not block: the inclusive
@@ -1128,10 +1154,12 @@ function isEar(node: RingNode): boolean {
       ) <= 0 &&
       pointInTriangle(a.x, a.y, node.x, node.y, c.x, c.y, probe.x, probe.y)
     ) {
+      spendTriangulationWork(probes);
       return false;
     }
     probe = probe.next;
   }
+  spendTriangulationWork(probes);
   return true;
 }
 
