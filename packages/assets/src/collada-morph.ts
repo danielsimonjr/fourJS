@@ -88,10 +88,15 @@ export function readColladaMorphs(
     const weights = Float32Array.from(values, Number);
     if (!weights.every(Number.isFinite))
       reject("Invalid COLLADA morph weights.");
+    // A geometry is charged where it is read. Sampling visits every listed
+    // target, so each further mention of one is charged as its own positions.
+    const listed = new Set<string>();
     const arrays = targets.map((id) => {
       const xyz = positions.get(id);
       if (!xyz || xyz.length !== base.length)
         reject("Incompatible COLLADA morph target.");
+      if (listed.has(id)) budget.take(xyz.byteLength);
+      else listed.add(id);
       return xyz;
     });
     result.set(controller.attrs.id, {
