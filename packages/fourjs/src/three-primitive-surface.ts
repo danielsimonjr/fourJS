@@ -24,6 +24,24 @@ export function reserve(count: number) {
   if (count > 1_000_000)
     throw new RangeError("Primitive exceeds vertex limit.");
 }
+/** The most vertices one document's generated primitives may total. */
+export const MAXIMUM_DOCUMENT_PRIMITIVE_VERTICES = 4_000_000;
+/**
+ * Totals the vertices generated from one document's primitive records. A
+ * record of a few bytes expands to as many as a million vertices, so the sum
+ * is bounded as well as each primitive.
+ */
+export class PrimitiveBudget {
+  #remaining = MAXIMUM_DOCUMENT_PRIMITIVE_VERTICES;
+  /** Charges one generated primitive, refusing the document once the total is exceeded. */
+  take(vertices: number) {
+    this.#remaining -= vertices;
+    if (this.#remaining < 0)
+      throw new RangeError(
+        "Generated primitives exceed the document vertex limit.",
+      );
+  }
+}
 /** Accumulates parametric surface streams and material ranges in constructor order. */
 export class Surface {
   positions: number[] = [];

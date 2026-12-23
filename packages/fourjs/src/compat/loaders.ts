@@ -2,6 +2,7 @@ import { AssetManager, jsonLoader } from "@fourjs/assets";
 import { parseThreeBufferGeometry } from "@fourjs/geometry";
 import { MAXIMUM_HIERARCHY_DEPTH } from "../hierarchy-limit.js";
 import { parseThreeEuler } from "../three-euler.js";
+import { PrimitiveBudget } from "../three-primitive-surface.js";
 import {
   byId,
   doc,
@@ -551,6 +552,7 @@ export class ObjectLoader extends JsonLoader<Object3D> {
   }
   parseGeometries(input?: unknown, shapes: Record<string, Shape> = {}) {
     const geometries = new Map<string, G.BufferGeometry>();
+    const budget = new PrimitiveBudget();
     try {
       for (const record of records(input)) {
         const d = doc(record),
@@ -559,6 +561,9 @@ export class ObjectLoader extends JsonLoader<Object3D> {
         const geometry = geometryFrom(d, shapes);
         geometry.uuid = key;
         geometries.set(key, geometry);
+        // Explicit vertex data is as large as its file. Generated data is not.
+        if (d.type !== "BufferGeometry")
+          budget.take(geometry.attributes.position?.count ?? 0);
       }
       return Object.fromEntries(geometries);
     } catch (error) {

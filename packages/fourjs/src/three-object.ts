@@ -55,6 +55,7 @@ import {
   type ThreeMaterialImportOptions,
 } from "./three-material.js";
 
+import { PrimitiveBudget } from "./three-primitive-surface.js";
 import { ThreeSpriteMaterial } from "./three-sprite-material.js";
 import { importThreeBatch, rememberThreeBatch } from "./three-batch.js";
 import { threeLineDashes } from "./three-line-dashes.js";
@@ -303,6 +304,7 @@ export function parseThreeObject(
       unique(shapeDefinitions, key);
       shapeDefinitions.set(key, shape);
     }
+    const primitiveBudget = new PrimitiveBudget();
     for (const value of records(source.geometries)) {
       const geometryRecord = doc(value),
         key = id(geometryRecord.uuid);
@@ -326,6 +328,9 @@ export function parseThreeObject(
         options.geometryReaders,
       );
       geometries.set(key, asset);
+      // Explicit vertex data is as large as its file. Generated data is not.
+      if (geometryRecord.type !== "BufferGeometry")
+        primitiveBudget.take(asset.geometry.vertexCount);
       readThreeGeometryMorphNames(asset.geometry, geometryRecord.data);
     }
     const shaderUniforms = new Map<string, Float32Array>();
