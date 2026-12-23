@@ -784,10 +784,11 @@ export function getEmbeddingLevels(string, baseDirection) {
         }
       }
 
-      // 5.2: Resolve any LRE, RLE, LRO, RLO, PDF, or BN to the level of the preceding character if there is one,
-      // and otherwise to the base level.
+      // 5.2: Resolve any LRE, RLE, LRO, RLO, PDF, or BN to the level of the preceding character of its
+      // paragraph if there is one, and otherwise to the base level.
       if (type & BN_LIKE_TYPES) {
-        embedLevels[i] = i === 0 ? paragraph.level : embedLevels[i - 1];
+        embedLevels[i] =
+          i === paragraph.start ? paragraph.level : embedLevels[i - 1];
       }
 
       // 3.4 L1.1-4: Reset the embedding level of segment/paragraph separators, and any sequence of whitespace or
