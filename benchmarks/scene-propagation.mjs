@@ -36,7 +36,7 @@
  * ## Scene shapes
  *
  * Five (see {@link SCENARIOS}): a depth-12 binary tree, a flat root, an 11 111- and a
- * 111 111-node ten-way tree, and a 2 000-deep chain. Depth and width are varied
+ * 111 111-node ten-way tree, and a 511-deep chain. Depth and width are varied
  * separately because they stress different things — width is throughput,
  * depth is the dependency chain that forces a recompute to the leaves.
  *
@@ -48,10 +48,10 @@
  * v22.22.2, the host in this file's record, default stack): a **8 000-deep**
  * chain resolves; a **12 000-deep** chain throws `RangeError: Maximum call
  * stack size exceeded`. That is not measured on every run — it is a one-off
- * observation stated because it belongs next to these numbers — and the deep
- * scenario here is 2 000, comfortably inside it. Deep scenes are unusual and
- * nothing in the engine is documented as supporting unbounded depth, so this is
- * recorded as a finding, not treated as a defect by this packet.
+ * observation stated because it belongs next to these numbers. `@fourjs/scene`
+ * now refuses a tree of more than `MAXIMUM_SCENE_DEPTH` (512) levels when a
+ * node is attached, so the deep scenario here is the deepest chain that can
+ * exist: 511 levels below the root.
  *
  * ## Wall clocks and §86
  *
@@ -130,10 +130,10 @@ const SCENARIOS = [
     depth: 5,
   },
   {
-    name: "chain-2k",
-    what: "2 000-deep chain — the dependency-chain shape, not a realistic scene",
+    name: "chain-511",
+    what: "511-deep chain, the deepest a scene may be — the dependency-chain shape, not a realistic scene",
     branching: 1,
-    depth: 2000,
+    depth: 511,
   },
 ];
 
@@ -356,7 +356,7 @@ const record = {
   mutationNote:
     "markDirty() runs outside the timed region: this benchmark measures resolution, not dirtying.",
   depthNote:
-    "resolveWorldTransforms recurses once per level, so scene depth is bounded by the JS stack. Probed once while authoring this script (2026-08-02, node v22.22.2, this host, default stack), NOT measured per run: 8 000 deep resolves, 12 000 throws RangeError. The chain scenario here is 2 000.",
+    "resolveWorldTransforms recurses once per level, so scene depth is bounded by the JS stack. Probed once while authoring this script (2026-08-02, node v22.22.2, this host, default stack), NOT measured per run: 8 000 deep resolves, 12 000 throws RangeError. Node.add refuses trees deeper than MAXIMUM_SCENE_DEPTH (512 levels), so the chain scenario here is 511 below the root.",
   scenarios: rows,
   keepAliveTotal: keepAliveTotal(),
   ...host,
