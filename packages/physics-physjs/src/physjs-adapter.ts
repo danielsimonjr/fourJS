@@ -277,6 +277,152 @@ interface SnapshotBody {
   target: number[] | null;
 }
 
+/** Step length, in seconds, of the trial step a restore runs on a discarded copy. */
+const TRIAL_STEP_SECONDS = 1 / 60;
+
+/** The typed-array constructor of `value`, or `undefined` for anything else. */
+function typedArrayKind(value: unknown): unknown {
+  return ArrayBuffer.isView(value) && !(value instanceof DataView)
+    ? value.constructor
+    : undefined;
+}
+
+/**
+ * Compares a world PhysJS has just restored with a newly created one (§34,
+ * §96). PhysJS's snapshot codec stores any value under any key, so the bytes
+ * alone decide what the restored world holds; this is what establishes that it
+ * still has the layout `step` and the queries index into. Records must have the
+ * template's keys in the template's order, every value its kind, and every
+ * body column the length its capacity implies. Returns the first difference.
+ */
+function worldShapeProblem(
+  template: unknown,
+  value: unknown,
+  path: string,
+): string | undefined {
+  const kind = typedArrayKind(template);
+  if (kind !== undefined) {
+    return typedArrayKind(value) === kind
+      ? undefined
+      : `${path} is not the typed array PhysJS stores there`;
+  }
+  if (template instanceof Map || Array.isArray(template)) {
+    const same =
+      template instanceof Map ? value instanceof Map : Array.isArray(value);
+    return same
+      ? undefined
+      : `${path} is not a ${template instanceof Map ? "map" : "list"}`;
+  }
+  if (typeof template !== "object" || template === null) {
+    const same =
+      typeof value === typeof template &&
+      (typeof value !== "number" || Number.isFinite(value));
+    return same ? undefined : `${path} is not a ${typeof template}`;
+  }
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    Object.getPrototypeOf(value) !== Object.prototype
+  ) {
+    return `${path} is not a record`;
+  }
+  const expected = template as Record<string, unknown>;
+  const found = value as Record<string, unknown>;
+  const keys = Object.keys(expected);
+  const foundKeys = Object.keys(found);
+  if (
+    keys.length !== foundKeys.length ||
+    keys.some((key, index) => foundKeys[index] !== key)
+  ) {
+    return `${path} does not have the fields PhysJS stores there`;
+  }
+  for (const key of keys) {
+    const problem = worldShapeProblem(
+      expected[key],
+      found[key],
+      `${path}.${key}`,
+    );
+    if (problem !== undefined) {
+      return problem;
+    }
+  }
+  if (path === "world.bodies") {
+    return bodyStoreProblem(expected, found);
+  }
+  return undefined;
+}
+
+/** Checks a restored body store's counters and column lengths against its capacity. */
+function bodyStoreProblem(
+  template: Record<string, unknown>,
+  store: Record<string, unknown>,
+): string | undefined {
+  const capacity = store["capacity"] as number;
+  const size = store["size"] as number;
+  const live = store["live"] as number;
+  if (
+    !Number.isInteger(capacity) ||
+    capacity < 1 ||
+    capacity > pj.MAX_BODIES ||
+    !Number.isInteger(size) ||
+    size < 0 ||
+    size > capacity ||
+    !Number.isInteger(live) ||
+    live < 0 ||
+    live > size
+  ) {
+    return "world.bodies has counters outside its capacity";
+  }
+  const per = (column: unknown): number =>
+    (column as ArrayLike<number>).length / (template["capacity"] as number);
+  const fits = (
+    name: string,
+    source: Record<string, unknown>,
+    from: Record<string, unknown>,
+  ): boolean =>
+    (source[name] as ArrayLike<number>).length === capacity * per(from[name]);
+  const fields = store["fields"] as Record<string, unknown>;
+  const templateFields = template["fields"] as Record<string, unknown>;
+  if (
+    !["generation", "alive", "typeIndex"].every((name) =>
+      fits(name, store, template),
+    ) ||
+    !Object.keys(templateFields).every((name) =>
+      fits(name, fields, templateFields),
+    )
+  ) {
+    return "world.bodies has a column that does not match its capacity";
+  }
+  const free = store["freeSlots"] as unknown[];
+  if (free.length > size || free.some((slot) => !isId(slot) || slot >= size)) {
+    return "world.bodies lists a free slot it does not have";
+  }
+  return undefined;
+}
+
+/** Names the first body, collider or joint the metadata lists and the restored world lacks. */
+function missingHandle(
+  world: pj.World,
+  meta: SnapshotMeta,
+): string | undefined {
+  for (const body of meta.bodies) {
+    if (!pj.hasBody(world, body.handle as pj.BodyHandle)) {
+      return "Snapshot metadata names a body the PhysJS bytes do not contain";
+    }
+  }
+  for (const [, handle] of meta.colliders) {
+    if (!world.colliders.byHandle.has(handle as pj.ColliderHandle)) {
+      return "Snapshot metadata names a collider the PhysJS bytes do not contain";
+    }
+  }
+  for (const [, handle] of meta.joints) {
+    if (!world.joints.byHandle.has(handle as pj.JointHandle)) {
+      return "Snapshot metadata names a joint the PhysJS bytes do not contain";
+    }
+  }
+  return undefined;
+}
+
 const isId = (v: unknown): v is number =>
   typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
 const isNum = (v: unknown): v is number => typeof v === "number";
@@ -973,7 +1119,7 @@ abstract class PhysJSAdapterBase
   }
 
   restoreSnapshot(snapshot: ArrayBuffer): void {
-    const world = this.#requireWorld();
+    this.#requireWorld();
     const reject = (
       message: string,
       code: FourErrorCode = "UNTRUSTED_INPUT_REJECTED",
@@ -1034,17 +1180,39 @@ abstract class PhysJSAdapterBase
     if (problem !== undefined) {
       reject(`Snapshot metadata is malformed: ${problem}`);
     }
+    // PhysJS decodes whatever the bytes describe and assigns it over the world
+    // it is given, so the bytes go into a new world that replaces the live one
+    // only once its layout and the handles the metadata names have checked out.
+    // A refused snapshot therefore leaves this adapter exactly as it was.
+    const restored = pj.createWorld({ dims: this.#dims });
+    const physBytes = bytes.slice(
+      SNAPSHOT_HEADER_BYTES + metaLength,
+      SNAPSHOT_HEADER_BYTES + metaLength + physLength,
+    );
+    let restoreProblem: string | undefined;
     try {
-      pj.restore(
-        world,
-        bytes.slice(
-          SNAPSHOT_HEADER_BYTES + metaLength,
-          SNAPSHOT_HEADER_BYTES + metaLength + physLength,
-        ),
-      );
+      pj.restore(restored, physBytes);
+      restoreProblem =
+        worldShapeProblem(
+          pj.createWorld({ dims: this.#dims }),
+          restored,
+          "world",
+        ) ?? missingHandle(restored, meta);
+      if (restoreProblem === undefined) {
+        // The layout check cannot see inside the collider, joint and contact
+        // tables. One step of a second, discarded copy can: state PhysJS
+        // cannot step is refused here instead of throwing out of `step`.
+        const trial = pj.createWorld({ dims: this.#dims });
+        pj.restore(trial, physBytes);
+        pj.step(trial, TRIAL_STEP_SECONDS);
+      }
     } catch {
-      reject("PhysJS refused the snapshot bytes");
+      restoreProblem = "PhysJS refused the snapshot bytes";
     }
+    if (restoreProblem !== undefined) {
+      reject(restoreProblem);
+    }
+    this.#world = restored;
     this.#rebuildRegistry(meta);
   }
 
