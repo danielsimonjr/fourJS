@@ -8,6 +8,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-23 — One version of each development package
+
+- `bun.lock` holds one version of `source-map-js` instead of two.
+- The standalone build of the dependency graph tool uses the same TypeScript and `@types/node` versions as the workspace.
+- The dependency graph tool leaves out files that git ignores. Built API docs no longer appear in the file inventory.
+
 ### 2026-12-23 — Native font reader
 
 - Read TrueType and OpenType fonts in TypeScript and remove `opentype.js` (#1789). `fourJS/text/opentype` is about 41 kB gzipped instead of 101 kB.

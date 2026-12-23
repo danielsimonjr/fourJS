@@ -42,7 +42,7 @@
     "graph:check": "bun tools/query-dependency-graph/query-dependency-graph.mjs --check-browser-safety",
     "graph:duplicates": "bun tools/create-dependency-graph/check-duplicates.mjs --no-regen",
     "graph:query": "bun tools/query-dependency-graph/query-dependency-graph.mjs --emit",
-    "graph:test": "node --test tools/query-dependency-graph/query-dependency-graph.test.mjs tools/create-dependency-graph/generated-banner.test.mjs tools/create-dependency-graph/yaml.test.mjs",
+    "graph:test": "node --test tools/query-dependency-graph/query-dependency-graph.test.mjs tools/create-dependency-graph/generated-banner.test.mjs tools/create-dependency-graph/yaml.test.mjs tools/create-dependency-graph/git-ignored.test.mjs",
     "lint": "bun tools/lint.mjs",
     "lint:test": "node --test tools/lint.test.mjs tools/workspace-packages.test.mjs",
     "mechanism:build": "bunx vite build examples/mechanism",
