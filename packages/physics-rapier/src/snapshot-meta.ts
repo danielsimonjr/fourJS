@@ -221,7 +221,7 @@ export function restoreSolverWorld<World extends RestoredSolverWorld>(
       releaseSolverWorld(restored);
       throw new FourError(
         "UNTRUSTED_INPUT_REJECTED",
-        `Snapshot sets ${name} to ${String(count)}, over the ${String(ceiling)} a restore may install (§34, §96).`,
+        `Snapshot sets ${name} to ${typeof count === "number" ? String(count) : typeof count}, over the ${String(ceiling)} a restore may install (§34, §96).`,
         { context: { adapter, limitName: name, limit: ceiling } },
       );
     }

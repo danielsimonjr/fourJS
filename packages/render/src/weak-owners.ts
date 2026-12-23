@@ -74,7 +74,11 @@ export class CacheSweepSchedule {
 
   #sweepAbove: number;
 
-  /** @param slack ownerless entries tolerated before a sweep; at least `1` */
+  /**
+   * Starts a schedule whose first sweep is due once the cache holds more than `slack` entries.
+   *
+   * @param slack ownerless entries tolerated before a sweep; at least `1`
+   */
   constructor(slack: number) {
     this.#slack = Math.max(1, Math.floor(slack));
     this.#sweepAbove = this.#slack;

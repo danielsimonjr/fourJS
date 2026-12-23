@@ -36,7 +36,9 @@ function discreteTrack(path: string) {
 }
 
 describe("clip files cannot reach the prototype chain", () => {
+  // oxlint-disable-next-line typescript/unbound-method -- compared by identity, never called
   const originalToString = Object.prototype.toString;
+  // oxlint-disable-next-line typescript/unbound-method -- compared by identity, never called
   const originalHasOwn = Object.prototype.hasOwnProperty;
   afterEach(() => {
     Object.prototype.toString = originalToString;
@@ -63,7 +65,9 @@ describe("clip files cannot reach the prototype chain", () => {
       expect((caught as { code: string }).code).toBe(
         "INVALID_APPLICATION_STATE",
       );
+      // oxlint-disable-next-line typescript/unbound-method -- compared by identity, never called
       expect(Object.prototype.toString).toBe(originalToString);
+      // oxlint-disable-next-line typescript/unbound-method -- compared by identity, never called
       expect(Object.prototype.hasOwnProperty).toBe(originalHasOwn);
     });
   }

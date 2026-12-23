@@ -12,9 +12,9 @@
 - **Dormant files** (runtime code on disk, unreachable from any entry/build root): 3
   - **Orphaned (reachable from nothing — delete/wire candidates)**: 0
   - **Test-only (exercised by a test, ships nothing)**: 3
-- **Potentially unused exports**: 70
+- **Potentially unused exports**: 73
   - **Unreferenced anywhere (deletion candidates)**: 6
-  - **Referenced in-module (type contracts / helpers backing live exports)**: 64
+  - **Referenced in-module (type contracts / helpers backing live exports)**: 67
 
 ## Dormant Files — Orphaned (delete/wire candidates)
 
@@ -44,6 +44,7 @@ directly. Not dead; not shipped. No action needed.
 
 These files are not imported by any other file in the codebase:
 
+
 ## Unreferenced Anywhere (deletion candidates)
 
 Not imported by any other file AND not referenced within their own module — the true dead-code candidates. Verify each isn't consumed by a mechanism the
@@ -60,6 +61,7 @@ parser can't see (dynamic access, docs examples, published-API contract) before 
 
 - `JOINTS1_ATTRIBUTE_LOCATION` (constant)
 - `WEIGHTS1_ATTRIBUTE_LOCATION` (constant)
+
 
 ## Referenced In-Module (type contracts / helpers backing live exports)
 
@@ -142,6 +144,12 @@ interfaces typing live guards and per-package API completeness, not rot.
 ### `packages/physics-soft/src/pbd.ts`
 
 - `PbdTuning` (interface) — 2 in-file refs
+
+### `packages/physics-rapier/src/snapshot-meta.ts`
+
+- `SnapshotTableRules` (interface) — 1 in-file ref
+- `RestoredSolverWorld` (interface) — 2 in-file refs
+- `SnapshotTables` (interface) — 2 in-file refs
 
 ### `packages/render-webgl/src/gl-probe-grid-registry.ts`
 
@@ -253,3 +261,4 @@ interfaces typing live guards and per-package API completeness, not rot.
 ### `packages/serialization/src/four-binary-writer.ts`
 
 - `assertWellFormedKey` (function) — 1 in-file ref
+

@@ -51,6 +51,7 @@ describe("WeakOwners", () => {
     const survivor = {};
     owners.add(survivor);
     let derefs = 0;
+    // oxlint-disable-next-line typescript/unbound-method -- called with its receiver below
     const original = ControlledWeakRef.prototype.deref;
     const spy = vi
       .spyOn(ControlledWeakRef.prototype, "deref")

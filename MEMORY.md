@@ -6849,3 +6849,15 @@ Workflow actions are pinned to full commit ids with the version in a comment, an
 A job that holds a write token or OIDC must not run package code: the Dependabot lockfile job uses `bun install --lockfile-only --ignore-scripts`, and the release job installs with `--ignore-scripts`. The same test lists the exact write scopes each workflow may hold.
 
 `SECURITY.md` sends reports to GitHub private vulnerability reporting, which the owner has to enable in the repository settings. Still open for the owner: split the release job's build from its publish step and move to npm trusted publishing, and refresh the reviewed workflow hashes in `verify-release.yml`, which have been stale since before this change (the fast path is off and full verification runs).
+
+## 2026-12-23 — Security review: loaders, renderers, animation and physics
+
+A resource reference from a file is classified as a URL parser reads it (`asParsed` in [asset-uri.ts](packages/assets/src/asset-uri.ts)): tab and line breaks deleted, leading controls and spaces dropped, `\` taken as `/`. Checking the raw text let `\\host/x` through.
+
+A size budget covers a whole file, not each block. The TIFF tile budget was per tile, so many tiles pointing at one small deflate stream cost hours. New loaders must share one budget across blocks, entries and repeated references.
+
+A number pattern of the form `\d+\.?\d*` followed by something required backtracks quadratically. Write `\d+(?:\.\d*)?`.
+
+Rapier's deserializer does not check its own invariants, and PhysJS 0.5.0 `restore` assigns decoded bytes over the world. The adapters refuse what they can and stay recoverable, but a snapshot from an untrusted party must be authenticated first. The PhysJS adapter restores twice and runs one trial step per restore; the cost was not measured.
+
+Shader program and pipeline caches release entries by weak reference to the shader graph, checked only inside `acquire` after a compile. Materials have no dispose hook the caches can see.

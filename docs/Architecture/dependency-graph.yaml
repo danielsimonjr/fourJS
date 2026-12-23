@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   version: 0.0.0
   lastUpdated: "2026-12-23"
-  totalFiles: 1356
+  totalFiles: 1360
   totalModules: 31
-  totalExports: 8414
+  totalExports: 8437
 entryPoints:
   - file: packages/particles/src/index.ts
     type: main
@@ -952,7 +952,11 @@ modules:
       description: r187 `js(src, includes)` — the host-only member of the `nodes/code` family
       externalDependencies: []
       nodeDependencies: []
-      internalDependencies: []
+      internalDependencies:
+        - file: ./shader-snippet-limits.js
+          imports:
+            - MAX_SNIPPET_NESTING
+            - MAX_SNIPPET_OPERANDS
       workspaceDependencies: []
       exports:
         - SHADER_JS_LANGUAGE
@@ -3371,6 +3375,18 @@ modules:
         - StandardMaterial
       interfaces:
         - StandardMaterialOptions
+    packages/materials/src/shader-snippet-limits.ts:
+      description: Bounds shared by the authoring-time snippet parsers (`shader-code-nodes.ts`,
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      workspaceDependencies: []
+      exports:
+        - MAX_SNIPPET_NESTING
+        - MAX_SNIPPET_OPERANDS
+      constants:
+        - MAX_SNIPPET_NESTING
+        - MAX_SNIPPET_OPERANDS
     packages/materials/src/matcap-material.ts:
       description: "r187 `matcapUV`: projects a view-space normal onto the captured sphere."
       externalDependencies: []
@@ -4129,6 +4145,10 @@ modules:
           imports:
             - SHADER_VALUE_COMPONENTS
             - ShaderValueType
+        - file: ./shader-snippet-limits.js
+          imports:
+            - MAX_SNIPPET_NESTING
+            - MAX_SNIPPET_OPERANDS
       workspaceDependencies:
         - package: "@fourjs/core"
           directory: packages/core
@@ -5072,7 +5092,7 @@ modules:
       interfaces:
         - LabelOptions
     packages/ui/src/canvas-view.ts:
-      description: '`CanvasViewWidget` (§73''s "canvas view"; RFC 0004, accepted 2026-08-21) — a'
+      description: "`CanvasViewWidget` (§73's \"canvas view\"; RFC 0004, accepted 2026-08-21) — a"
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
@@ -5144,7 +5164,7 @@ modules:
       constants:
         - UI_CONTROLS
     packages/ui/src/radio.ts:
-      description: '`RadioButton` (§73''s "radio control") and its group mechanism (2026-08-07,'
+      description: "`RadioButton` (§73's \"radio control\") and its group mechanism (2026-08-07,"
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
@@ -5686,7 +5706,7 @@ modules:
         - UI_LAYOUT_AUTHORITY
         - UI_STAGED
     packages/ui/src/image.ts:
-      description: '`ImageWidget` (§73''s "image") — a box, a source key, and an intrinsic size'
+      description: "`ImageWidget` (§73's \"image\") — a box, a source key, and an intrinsic size"
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
@@ -8502,6 +8522,7 @@ modules:
             - buildInterpolatedRenderList
             - buildRenderList
             - buildUnculledViewRenderList
+            - resolveSurfaceSize
             - RenderInterpolation
             - RenderItem
             - RenderStatistics
@@ -10510,17 +10531,19 @@ modules:
       functions:
         - decodeExrDwa
     packages/assets/src/asset-uri.ts:
-      description: asset-uri module
+      description: "A reference as a browser's URL parser reads it: tab and line breaks deleted,"
       externalDependencies: []
       nodeDependencies: []
       internalDependencies: []
       workspaceDependencies: []
       exports:
         - isAbsoluteUri
+        - namesOrigin
         - resolveAssetUri
         - assetDirectory
       functions:
         - isAbsoluteUri
+        - namesOrigin
         - resolveAssetUri
         - assetDirectory
     packages/assets/src/gltf-gaussian-splats.ts:
@@ -10700,6 +10723,7 @@ modules:
         - file: ./texture.js
           imports:
             - createTextureDecoder
+            - DEFAULT_MAXIMUM_DECODED_BYTES
             - TexelDecodeLike
             - TexelProbeLike
             - TextureAsset
@@ -14641,6 +14665,9 @@ modules:
         - file: ./asset-manager.js
           imports:
             - AssetManager
+        - file: ./asset-uri.js
+          imports:
+            - namesOrigin
       workspaceDependencies:
         - package: "@fourjs/core"
           directory: packages/core
@@ -16266,7 +16293,11 @@ modules:
           imports:
             - ModelBudget
             - modelError
-      workspaceDependencies: []
+      workspaceDependencies:
+        - package: "@fourjs/core"
+          directory: packages/core
+          imports:
+            - isFourError
       exports:
         - isBinaryFbx
         - binaryFbxMeshes
@@ -16950,6 +16981,11 @@ modules:
             - customSleep
             - restTime
             - validateRestTimes
+        - file: ./snapshot-meta.js
+          imports:
+            - releaseSolverWorld
+            - restoreSolverWorld
+            - validateSnapshotTables
         - file: ./ccd.js
           imports:
             - resolveCcdMode
@@ -17095,6 +17131,11 @@ modules:
             - customSleep
             - restTime
             - validateRestTimes
+        - file: ./snapshot-meta.js
+          imports:
+            - releaseSolverWorld
+            - restoreSolverWorld
+            - validateSnapshotTables
         - file: ./ccd.js
           imports:
             - resolveCcdMode
@@ -17232,6 +17273,28 @@ modules:
         - isRapierSupported
         - createRapierAdapter
         - registerRapierSolver
+    packages/physics-rapier/src/snapshot-meta.ts:
+      description: Shape checks shared by the 2D and 3D snapshot envelopes (§34, §96).
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      workspaceDependencies:
+        - package: "@fourjs/core"
+          directory: packages/core
+          imports:
+            - FourError
+      exports:
+        - validateSnapshotTables
+        - restoreSolverWorld
+        - releaseSolverWorld
+      interfaces:
+        - SnapshotTableRules
+        - RestoredSolverWorld
+        - SnapshotTables
+      functions:
+        - validateSnapshotTables
+        - restoreSolverWorld
+        - releaseSolverWorld
     packages/physics-rapier/src/conversions3d.ts:
       description: The §21/P5-3 mapping between the engine's 3D-typed physics API and Rapier's
       externalDependencies: []
@@ -19985,6 +20048,8 @@ modules:
         - package: "@fourjs/render"
           directory: packages/render
           imports:
+            - CacheSweepSchedule
+            - WeakOwners
             - materialXNoiseSource
             - materialXNoiseCall
         - package: "@fourjs/render"
@@ -20050,6 +20115,7 @@ modules:
             - ShaderUniformReflection
             - ShaderValueType
       exports:
+        - GL_NODE_PROGRAM_SLACK
         - emitShaderGraphGlsl
         - registerNodeMaterialPipeline
         - GlNodeProgram
@@ -20062,6 +20128,8 @@ modules:
       functions:
         - emitShaderGraphGlsl
         - registerNodeMaterialPipeline
+      constants:
+        - GL_NODE_PROGRAM_SLACK
     packages/render-webgl/src/gl-variance-shadows.ts:
       description: gl-variance-shadows module
       externalDependencies: []
@@ -20391,6 +20459,7 @@ modules:
           imports:
             - getSceneBackgroundColor
             - countDraw
+            - resolveSurfaceSize
         - package: "@fourjs/render"
           directory: packages/render
           imports:
@@ -20926,7 +20995,7 @@ modules:
         - hasDisjointTimerQuery
   packages/physics:
     packages/physics/src/solver-registry.ts:
-      description: 'The §37 solver registry — how `solver: "auto"` becomes an adapter without'
+      description: "The §37 solver registry — how `solver: \"auto\"` becomes an adapter without"
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
@@ -27153,7 +27222,7 @@ modules:
         - reduceMeshIndices
         - simplifyGeometry
     packages/geometry/src/svg-path.ts:
-      description: '§50''s *"SVG import/export compatibility"*, at the **path-data tier**: the'
+      description: "§50's *\"SVG import/export compatibility\"*, at the **path-data tier**: the"
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
@@ -28504,6 +28573,16 @@ modules:
           imports:
             - NullRenderer
           reExport: true
+        - file: ./weak-owners.js
+          imports:
+            - CacheSweepSchedule
+            - WeakOwners
+          reExport: true
+        - file: ./surface-size.js
+          imports:
+            - MAXIMUM_SURFACE_DIMENSION
+            - resolveSurfaceSize
+          reExport: true
         - file: ./resource-memory.js
           imports:
             - liveRenderTargetCount
@@ -29313,6 +29392,11 @@ modules:
             - ResizeRecord
           reExport: true
           typeOnly: true
+        - file: ./surface-size.js
+          imports:
+            - SurfaceSize
+          reExport: true
+          typeOnly: true
         - file: ./resource-warnings.js
           imports:
             - DisposedResourceKind
@@ -29738,6 +29822,10 @@ modules:
         - resolveRenderer
         - validateCapabilityDeclaration
         - NullRenderer
+        - CacheSweepSchedule
+        - WeakOwners
+        - MAXIMUM_SURFACE_DIMENSION
+        - resolveSurfaceSize
         - liveRenderTargetCount
         - renderTargetMemoryBytes
         - liveTextureCount
@@ -30174,6 +30262,7 @@ modules:
         - RendererEventMap
         - RendererOptions
         - ResizeRecord
+        - SurfaceSize
         - DisposedResourceKind
         - RenderStatistics
         - RenderStatisticsReporter
@@ -30492,6 +30581,10 @@ modules:
         - resolveRenderer
         - validateCapabilityDeclaration
         - NullRenderer
+        - CacheSweepSchedule
+        - WeakOwners
+        - MAXIMUM_SURFACE_DIMENSION
+        - resolveSurfaceSize
         - liveRenderTargetCount
         - renderTargetMemoryBytes
         - liveTextureCount
@@ -30927,6 +31020,7 @@ modules:
         - RendererEventMap
         - RendererOptions
         - ResizeRecord
+        - SurfaceSize
         - DisposedResourceKind
         - RenderStatistics
         - RenderStatisticsReporter
@@ -31880,6 +31974,21 @@ modules:
         - transientKeyString
         - planTransientSlots
         - resolveTransientSpec
+    packages/render/src/surface-size.ts:
+      description: Shared validation for `Renderer.resize(width, height, resolution)` (§61).
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      workspaceDependencies: []
+      exports:
+        - MAXIMUM_SURFACE_DIMENSION
+        - resolveSurfaceSize
+      interfaces:
+        - SurfaceSize
+      functions:
+        - resolveSurfaceSize
+      constants:
+        - MAXIMUM_SURFACE_DIMENSION
     packages/render/src/voxel-irradiance.ts:
       description: voxel-irradiance module
       externalDependencies: []
@@ -33854,6 +33963,9 @@ modules:
           imports:
             - RenderStatistics
           typeOnly: true
+        - file: ./surface-size.js
+          imports:
+            - resolveSurfaceSize
         - file: ./transient-pool.js
           imports:
             - RenderTargetPool
@@ -34869,6 +34981,18 @@ modules:
         - createPrefilteredEnvironment
       functions:
         - createPrefilteredEnvironment
+    packages/render/src/weak-owners.ts:
+      description: Weak liveness tracking for cache entries that many short-lived objects share.
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      workspaceDependencies: []
+      exports:
+        - WeakOwners
+        - CacheSweepSchedule
+      classes:
+        - WeakOwners
+        - CacheSweepSchedule
     packages/render/src/static-batch.ts:
       description: Pack a flat, ordered group of compatible rigid draws once for repeated submission.
       externalDependencies: []
@@ -37323,7 +37447,7 @@ modules:
       interfaces:
         - DragManagerOptions
     packages/input/src/keyboard-state.ts:
-      description: '§72 — polled keyboard state: "is this key held right now?"'
+      description: "§72 — polled keyboard state: \"is this key held right now?\""
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
@@ -39282,6 +39406,7 @@ modules:
             - stencilStateFor
             - depthKey
             - depthCompareFor
+            - rememberPipeline
         - file: ./wgpu-shadow.js
           imports:
             - SHADOW_FACTOR_WGSL
@@ -39428,6 +39553,7 @@ modules:
             - materialDepthTest
             - WgpuDepthTest
             - stencilStateFor
+            - rememberPipeline
             - WgpuPipelineDescriptor
             - WgpuStencilDescriptor
         - file: ./wgpu-node-registry.js
@@ -39515,6 +39641,8 @@ modules:
         - package: "@fourjs/render"
           directory: packages/render
           imports:
+            - CacheSweepSchedule
+            - WeakOwners
             - SHADER_VALUE_COMPONENTS
             - shaderStorageStride
             - createShaderComponentArray
@@ -39547,6 +39675,8 @@ modules:
         - NODE_SURFACE_BLOCK_GROUP
         - NODE_SURFACE_TEXTURE_GROUP
         - NODE_SCREEN_TEXTURE_GROUP
+        - WGPU_NODE_PROGRAM_SLACK
+        - MAXIMUM_RETAINED_COMPILATION_ERRORS
         - emitShaderGraphWgsl
         - registerWebgpuNodeMaterialPipeline
         - WgpuNodePipelineStore
@@ -39563,6 +39693,8 @@ modules:
         - NODE_SURFACE_BLOCK_GROUP
         - NODE_SURFACE_TEXTURE_GROUP
         - NODE_SCREEN_TEXTURE_GROUP
+        - WGPU_NODE_PROGRAM_SLACK
+        - MAXIMUM_RETAINED_COMPILATION_ERRORS
     packages/render-webgpu/src/wgpu-shadow.ts:
       description: "§69's shadow tier on WebGPU (WP-R1.7): the depth-only caster module, the"
       externalDependencies: []
@@ -39782,6 +39914,7 @@ modules:
           imports:
             - depthCompareFor
             - materialDepthTest
+            - rememberPipeline
         - file: ./webgpu-device.js
           imports:
             - GPU_BUFFER_USAGE
@@ -40795,7 +40928,7 @@ modules:
       interfaces:
         - SurfaceSources
     packages/render-webgpu/src/wgpu-particle-simulation.ts:
-      description: '`WgpuParticleSimulation` — the device side of §36''s `simulation: "gpu"`'
+      description: "`WgpuParticleSimulation` — the device side of §36's `simulation: \"gpu\"`"
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
@@ -41611,6 +41744,7 @@ modules:
             - BlendMode
             - RenderItemStencil
       exports:
+        - MAXIMUM_CACHED_PIPELINES
         - blendStateFor
         - blendKey
         - materialBlend
@@ -41618,6 +41752,7 @@ modules:
         - depthKey
         - depthCompareFor
         - pipelineKey
+        - rememberPipeline
         - stencilStateFor
         - WgpuPipelineCache
       classes:
@@ -41634,7 +41769,10 @@ modules:
         - depthKey
         - depthCompareFor
         - pipelineKey
+        - rememberPipeline
         - stencilStateFor
+      constants:
+        - MAXIMUM_CACHED_PIPELINES
     packages/render-webgpu/src/wgpu-probe-grid.ts:
       description: wgpu-probe-grid module
       externalDependencies: []
@@ -42071,6 +42209,7 @@ modules:
             - getSceneBackgroundColor
             - countDraw
             - PARTICLE_WIDE_INSTANCE_FLOATS
+            - resolveSurfaceSize
         - package: "@fourjs/render"
           directory: packages/render
           imports:
@@ -42464,6 +42603,7 @@ modules:
             - buildRenderList
             - createRenderStatistics
             - buildUnculledViewRenderList
+            - resolveSurfaceSize
             - RenderInterpolation
             - RenderItem
             - RenderStatistics
@@ -44352,6 +44492,9 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
+        - file: ./clip.js
+          imports:
+            - MAXIMUM_ITERATIONS_PER_ADVANCE
         - file: ./tween.js
           imports:
             - claimProperty
@@ -45386,10 +45529,10 @@ modules:
             - PropertyBinding
         - file: ./clip.js
           imports:
+            - MAXIMUM_ITERATIONS_PER_ADVANCE
             - AnimationClip
             - AnimationEvent
             - TrackSampleSink
-          typeOnly: true
         - file: ./track.js
           imports:
             - AnimationTrackLike
@@ -45574,6 +45717,7 @@ modules:
         - file: ./clip.js
           imports:
             - AnimationClip
+            - MAXIMUM_ITERATIONS_PER_ADVANCE
         - file: ./mixer.js
           imports:
             - AnimationEventListener
@@ -45707,6 +45851,10 @@ modules:
             - ValueAdapter
             - ValueKind
       workspaceDependencies:
+        - package: "@fourjs/core"
+          directory: packages/core
+          imports:
+            - parseUntrustedJson
         - package: "@fourjs/math"
           directory: packages/math
           imports:
@@ -45776,6 +45924,7 @@ modules:
           imports:
             - FourError
       exports:
+        - MAXIMUM_ITERATIONS_PER_ADVANCE
         - subclip
         - AnimationClip
       classes:
@@ -45786,6 +45935,8 @@ modules:
         - AnimationClipOptions
       functions:
         - subclip
+      constants:
+        - MAXIMUM_ITERATIONS_PER_ADVANCE
     packages/animation/src/layer-stack.ts:
       description: Layered / additive animation (PH-9, §18, §100).
       externalDependencies: []
@@ -46027,6 +46178,10 @@ modules:
             - vector4Adapter
             - ValueAdapter
       workspaceDependencies:
+        - package: "@fourjs/core"
+          directory: packages/core
+          imports:
+            - parseUntrustedJson
         - package: "@fourjs/math"
           directory: packages/math
           imports:
@@ -46182,6 +46337,7 @@ modules:
         - file: ./replay-format.js
           imports:
             - LATEST_REPLAY_FORMAT_VERSION
+            - MAXIMUM_REPLAY_STEPS
             - MINIMUM_REPLAY_FORMAT_VERSION
             - REPLAY_FORMAT_VERSION
             - SUPPORTED_REPLAY_FORMAT_VERSIONS
@@ -46392,6 +46548,7 @@ modules:
         - ReplayRecorder
         - RollbackBuffer
         - LATEST_REPLAY_FORMAT_VERSION
+        - MAXIMUM_REPLAY_STEPS
         - MINIMUM_REPLAY_FORMAT_VERSION
         - REPLAY_FORMAT_VERSION
         - SUPPORTED_REPLAY_FORMAT_VERSIONS
@@ -46530,6 +46687,7 @@ modules:
         - ReplayRecorder
         - RollbackBuffer
         - LATEST_REPLAY_FORMAT_VERSION
+        - MAXIMUM_REPLAY_STEPS
         - MINIMUM_REPLAY_FORMAT_VERSION
         - REPLAY_FORMAT_VERSION
         - SUPPORTED_REPLAY_FORMAT_VERSIONS
@@ -46798,6 +46956,7 @@ modules:
         - MINIMUM_REPLAY_FORMAT_VERSION
         - REPLAY_FORMAT_VERSION
         - SUPPORTED_REPLAY_FORMAT_VERSIONS
+        - MAXIMUM_REPLAY_STEPS
         - encodeBase64
         - decodeBase64
         - validateReplayRecording
@@ -46830,6 +46989,7 @@ modules:
         - MINIMUM_REPLAY_FORMAT_VERSION
         - REPLAY_FORMAT_VERSION
         - SUPPORTED_REPLAY_FORMAT_VERSIONS
+        - MAXIMUM_REPLAY_STEPS
     packages/diagnostics/src/recorder.ts:
       description: Session recording (§33–34, plan P10-1) — the producing half of the replay
       externalDependencies: []
@@ -46896,7 +47056,7 @@ modules:
       constants:
         - monotonicNowSeconds
     packages/diagnostics/src/rollback.ts:
-      description: '`RollbackBuffer` (§33 *"rollback"*, §34; PH-20, 2026-08-21) — a bounded ring'
+      description: "`RollbackBuffer` (§33 *\"rollback\"*, §34; PH-20, 2026-08-21) — a bounded ring"
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
@@ -54543,7 +54703,7 @@ modules:
       constants:
         - toneChoices
     packages/fourjs/src/sdf-text-material.ts:
-      description: 'Which atlas channels carry the signed distance: `"alpha"` reads the'
+      description: "Which atlas channels carry the signed distance: `\"alpha\"` reads the"
       externalDependencies: []
       nodeDependencies: []
       internalDependencies: []
@@ -60652,6 +60812,7 @@ dependencyGraph:
         - packages/materials/src/depth-material.ts
         - packages/materials/src/shader-source-map.ts
         - packages/materials/src/standard-material.ts
+        - packages/materials/src/shader-snippet-limits.ts
         - packages/materials/src/matcap-material.ts
         - packages/materials/src/shader-pmrem.ts
         - packages/materials/src/shader-operators.ts
@@ -61057,6 +61218,7 @@ dependencyGraph:
         - packages/physics-rapier/src/sleep.ts
         - packages/physics-rapier/src/rapier3d-adapter.ts
         - packages/physics-rapier/src/register.ts
+        - packages/physics-rapier/src/snapshot-meta.ts
         - packages/physics-rapier/src/conversions3d.ts
         - packages/physics-rapier/src/init.ts
     - name: Packages/render-webgl
@@ -61330,6 +61492,7 @@ dependencyGraph:
         - packages/render/src/color-adjustments.ts
         - packages/render/src/stereo-display.ts
         - packages/render/src/transient-pool.ts
+        - packages/render/src/surface-size.ts
         - packages/render/src/voxel-irradiance.ts
         - packages/render/src/subtree-hull.ts
         - packages/render/src/shader-draw-hooks.ts
@@ -61424,6 +61587,7 @@ dependencyGraph:
         - packages/render/src/optical-bokeh.ts
         - packages/render/src/shader-material-properties.ts
         - packages/render/src/prefilter-environment.ts
+        - packages/render/src/weak-owners.ts
         - packages/render/src/static-batch.ts
         - packages/render/src/supersampling.ts
         - packages/render/src/clip.ts
@@ -62022,19 +62186,19 @@ dependencyGraph:
         - packages/serialization/src/four-binary-reader.ts
         - packages/serialization/src/serializer.ts
 statistics:
-  totalTypeScriptFiles: 1356
+  totalTypeScriptFiles: 1360
   totalModules: 31
-  totalLinesOfCode: 380130
-  totalExports: 8414
-  totalClasses: 650
-  totalInterfaces: 1406
-  totalFunctions: 2172
+  totalLinesOfCode: 381420
+  totalExports: 8437
+  totalClasses: 652
+  totalInterfaces: 1410
+  totalFunctions: 2178
   totalTypeGuards: 52
   totalEnums: 1
-  totalConstants: 1022
-  totalReExports: 4637
+  totalConstants: 1031
+  totalReExports: 4643
   totalTypeOnlyImports: 1185
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 16
   unusedFilesCount: 0
-  unusedExportsCount: 70
+  unusedExportsCount: 73
