@@ -1,6 +1,5 @@
 import { createJxlLoader } from "../src/jxl.js";
 import { expect, it, vi } from "vitest";
-import rhino3dm from "rhino3dm";
 import {
   AssetManager,
   createGltfLoader,
@@ -74,7 +73,7 @@ const loaders = [
   createPlyLoader(limit),
   createPvrLoader(limit),
   createRgbeLoader(limit),
-  createRhinoLoader(await rhino3dm(), limit),
+  createRhinoLoader(limit),
   createSplatLoader(limit),
   createSpzLoader(limit),
   createStlLoader(limit),

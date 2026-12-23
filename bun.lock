@@ -44,7 +44,6 @@
         "oxlint": "1.97.0",
         "oxlint-tsgolint": "7.0.2009",
         "prettier": "3.10.2",
-        "rhino3dm-r187": "npm:rhino3dm@8.35.0",
         "size-limit": "14.3.0",
         "three": "0.187.0",
         "typescript": "7.0.2",
@@ -69,7 +68,6 @@
       "dependencies": {
         "@fourjs/core": "workspace:*",
         "hdrify": "2.2.0",
-        "rhino3dm": "9.2.0",
       },
     },
     "packages/core": {
@@ -122,9 +120,6 @@
         "@fourjs/serialization": "workspace:*",
         "@fourjs/text": "workspace:*",
         "@fourjs/ui": "workspace:*",
-      },
-      "devDependencies": {
-        "rhino3dm": "9.2.0",
       },
     },
     "packages/geometry": {
@@ -813,10 +808,6 @@
     "prettier": ["prettier@3.10.2", "", { "bin": { "prettier": "bin/prettier.cjs" } }, "sha512-VQGIFOC0JNYLvfT57+Tre9wvgpc1Njx0JcnTDwRD6IFQGPTfPMghvi2A7gSwa/I0emKTK4KpBIN4mWYHyCDNDQ=="],
 
     "punycode.js": ["punycode.js@2.3.1", "", {}, "sha512-uxFIHU0YlHYhDQtV4R9J6a52SLx28BCjT+4ieh7IGbgwVJWO+km431c4yRlREUAsAmt/uMjQUyQHNEPf0M39CA=="],
-
-    "rhino3dm": ["rhino3dm@9.2.0", "", {}, "sha512-lriXsmFYnfYFKb5cTZVKCfW2S9xCKO5IFHTDrkuh0xP15eDB5Vz3Y6IEr+n3FrJfZQBar/VhiPz72w1qnLQ03A=="],
-
-    "rhino3dm-r187": ["rhino3dm@8.35.0", "", {}, "sha512-YcMDgOT7m132Zd/Nw1AAMFkrtpx2SD30V7Mq3P7jfab6ItURXCOdS8dHe+bMGiNQPRJuYEX+Nvos6c9T1xJ6tA=="],
 
     "rolldown": ["rolldown@1.4.0", "", { "dependencies": { "@oxc-project/types": "=0.161.0", "@rolldown/pluginutils": "^1.0.0" }, "optionalDependencies": { "@rolldown/binding-android-arm-eabi": "1.4.0", "@rolldown/binding-android-arm64": "1.4.0", "@rolldown/binding-darwin-arm64": "1.4.0", "@rolldown/binding-darwin-x64": "1.4.0", "@rolldown/binding-freebsd-x64": "1.4.0", "@rolldown/binding-linux-arm-gnueabihf": "1.4.0", "@rolldown/binding-linux-arm64-gnu": "1.4.0", "@rolldown/binding-linux-arm64-musl": "1.4.0", "@rolldown/binding-linux-ppc64-gnu": "1.4.0", "@rolldown/binding-linux-s390x-gnu": "1.4.0", "@rolldown/binding-linux-x64-gnu": "1.4.0", "@rolldown/binding-linux-x64-musl": "1.4.0", "@rolldown/binding-openharmony-arm64": "1.4.0", "@rolldown/binding-wasm32-wasi": "1.4.0", "@rolldown/binding-win32-arm64-msvc": "1.4.0", "@rolldown/binding-win32-x64-msvc": "1.4.0" }, "bin": { "rolldown": "./bin/cli.mjs" } }, "sha512-Ta8smLdthVphb6Zmlyv4YisqDiIYDEbBq1YredOKKeZ2BiA20iQNdXH2Ox6k8y0g+sqH3JOu46rvnaU2MmO8nQ=="],
 
