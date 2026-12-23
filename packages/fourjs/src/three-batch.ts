@@ -97,10 +97,28 @@ export function importThreeBatch<M extends Material>(
     sortMode: d.sortObjects === false ? "none" : "automatic",
   });
   try {
+    // The capacity is kept for re-export, which sizes its tables from it.
+    if (
+      d.maxInstanceCount !== undefined &&
+      16 * integer(d.maxInstanceCount) > matrices.length
+    )
+      throw new RangeError(
+        "Batch matrix texture is smaller than its instance capacity.",
+      );
     const ranges = list(d.geometryInfo).map(record);
+    // Registered geometries occupy separate spans of the packed buffers, so
+    // together they cannot hold more than the buffers do.
+    let vertices = source.vertexCount,
+      indices = source.indices?.length ?? 0;
     for (const [id, range] of ranges.entries())
       if (range.active === true) {
         const shape = extract(source, range);
+        vertices -= shape.vertexCount;
+        indices -= shape.indices?.length ?? 0;
+        if (vertices < 0 || indices < 0) {
+          shape.dispose();
+          throw new RangeError("Batch geometry ranges overlap.");
+        }
         try {
           batch.addGeometry(shape, id);
         } finally {
@@ -347,11 +365,16 @@ export function threeBatchExport(batch: BatchedMesh<Material>): BatchExport {
   }[] = [];
   let vertexStart = 0,
     indexStart = 0;
+  const ownersByGeometry = new Map<number, number[]>();
+  for (const instance of instances) {
+    const id = batch.getGeometryIdAt(instance),
+      owners = ownersByGeometry.get(id);
+    if (owners) owners.push(instance);
+    else ownersByGeometry.set(id, [instance]);
+  }
   for (const [n, id] of ids.entries()) {
     const shape = shapes[n],
-      owners = instances.filter(
-        (instance) => batch.getGeometryIdAt(instance) === id,
-      ),
+      owners = ownersByGeometry.get(id) ?? [],
       first = owners.length
         ? batch.getDrawRangeAt(owners[0])
         : { start: 0, count: shape.drawCount };

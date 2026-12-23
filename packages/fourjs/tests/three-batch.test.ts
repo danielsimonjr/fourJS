@@ -78,3 +78,17 @@ it("loads an uninitialized batch, retaining empty geometry and default sorting",
   expect(batch.instanceCount).toBe(0);
   asset.dispose();
 });
+it("refuses batch geometry records that share one span of the packed buffers", () => {
+  const { json } = reference("batch indexed true") as { json: Document };
+  const active = json.object.geometryInfo.find(
+    (info: Document) => info.active === true,
+  );
+  // Each extra record would copy the same vertices and indices again.
+  for (let i = 0; i < 64; i++) json.object.geometryInfo.push({ ...active });
+  expect(() => parseThreeObject(json)).toThrow(/ranges overlap/);
+});
+it("refuses an instance capacity the batch's matrix texture cannot hold", () => {
+  const { json } = reference("batch indexed true") as { json: Document };
+  json.object.maxInstanceCount = 50_000_000;
+  expect(() => parseThreeObject(json)).toThrow(/instance capacity/);
+});
