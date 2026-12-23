@@ -261,3 +261,84 @@ it("mirrors control styles to the browser and preserves application changes acro
   port.postMessage({ protocol: "fourjs/canvas-style", touchAction: 123 });
   noStyle.dispose();
 });
+
+describe("worker canvas input ignores packets forwardCanvasInput does not write", () => {
+  const good = { left: 1, top: 2, width: 3, height: 4 };
+  function receiver() {
+    const port = new Port();
+    const input = new WorkerCanvasInput(port);
+    port.postMessage({ protocol: "fourjs/canvas-input", bounds: good });
+    const seen: Event[] = [];
+    for (const type of ["pointerdown", "message", "error", "toString"])
+      input.addEventListener(type, (event: Event) => seen.push(event));
+    return { port, input, seen };
+  }
+
+  it.each([
+    ["no bounds", { type: "pointerdown" }],
+    ["null bounds", { bounds: null, type: "pointerdown" }],
+    ["bounds that are a string", { bounds: "0,0,1,1", type: "pointerdown" }],
+    [
+      "a bound that is not a finite number",
+      { bounds: { ...good, width: Number.NaN }, type: "pointerdown" },
+    ],
+    [
+      "a bound that is missing",
+      { bounds: { left: 0, top: 0, width: 1 }, type: "pointerdown" },
+    ],
+  ])("drops a packet with %s and keeps its last bounds", (_label, packet) => {
+    const { port, input, seen } = receiver();
+    expect(() =>
+      port.postMessage({ protocol: "fourjs/canvas-input", ...packet }),
+    ).not.toThrow();
+    expect(seen).toEqual([]);
+    expect(input.getBoundingClientRect()).toEqual(good);
+    expect(input.clientWidth).toBe(3);
+  });
+
+  it("dispatches only the listed event types", () => {
+    const { port, seen } = receiver();
+    for (const type of ["message", "error", "toString", 7, { a: 1 }])
+      port.postMessage({ protocol: "fourjs/canvas-input", bounds: good, type });
+    expect(seen).toEqual([]);
+  });
+
+  it("copies only listed fields that hold primitives", () => {
+    const { port, input, seen } = receiver();
+    port.postMessage({
+      protocol: "fourjs/canvas-input",
+      bounds: { ...good, extra: 9 },
+      type: "pointerdown",
+      fields: {
+        clientX: 5,
+        pointerId: { valueOf: 1 },
+        key: ["a"],
+        type: "error",
+        target: "spoofed",
+        cancelBubble: true,
+        polluted: 1,
+      },
+    });
+    expect(seen).toHaveLength(1);
+    const event = seen[0] as Event & Record<string, unknown>;
+    expect(event.type).toBe("pointerdown");
+    expect(event.clientX).toBe(5);
+    expect(event.pointerId).toBeUndefined();
+    expect(event.key).toBeUndefined();
+    expect(event.polluted).toBeUndefined();
+    expect(event.cancelBubble).toBe(false);
+    expect(input.getBoundingClientRect()).toEqual(good);
+  });
+
+  it("dispatches a listed event whose fields are missing or not a record", () => {
+    const { port, seen } = receiver();
+    for (const fields of [undefined, null, 3, "x"])
+      port.postMessage({
+        protocol: "fourjs/canvas-input",
+        bounds: good,
+        type: "pointerdown",
+        fields,
+      });
+    expect(seen).toHaveLength(4);
+  });
+});
