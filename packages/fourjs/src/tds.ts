@@ -137,6 +137,9 @@ function wireEdges(source: BufferGeometry) {
     indices,
   });
 }
+/** Face visits allowed while averaging smoothing-group normals for one mesh. */
+const MAXIMUM_SMOOTHING_WORK = 1 << 22;
+
 /** Computes per-corner normals for overlapping 3DS smoothing masks, including hard faces with mask zero. */
 function smoothingNormals(object: TdsMesh, masks: Uint32Array): Float32Array {
   const indices = object.indices,
@@ -161,6 +164,9 @@ function smoothingNormals(object: TdsMesh, masks: Uint32Array): Float32Array {
     }
   }
   const out = new Float32Array(indices.length * 3);
+  // One pass over a vertex's faces per distinct mask; a fan whose faces all
+  // carry different masks would otherwise cost the square of its size.
+  let work = MAXIMUM_SMOOTHING_WORK;
   for (let offset = 0; offset < indices.length; offset++) {
     const face = Math.floor(offset / 3),
       mask = masks[face],
@@ -177,7 +183,12 @@ function smoothingNormals(object: TdsMesh, masks: Uint32Array): Float32Array {
       if (previous) normal = previous;
       else {
         normal = new Vector3();
-        for (const other of adjacent.get(vertex)!)
+        const around = adjacent.get(vertex)!;
+        if ((work -= around.length) < 0)
+          throw new RangeError(
+            "3DS smoothing groups exceed the normal computation limit.",
+          );
+        for (const other of around)
           if ((masks[other] & mask) !== 0) normal.add(faces[other]);
         normal.normalize();
         cache.set(mask, normal);
