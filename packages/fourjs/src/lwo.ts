@@ -1,7 +1,6 @@
 import {
   DEFAULT_MAXIMUM_BYTES,
   createLwoLoader,
-  resolveAssetUri,
   type AssetLoader,
   type AssetLoadContext,
   type DecodedTexels,
@@ -9,6 +8,7 @@ import {
   type LwoLoaderOptions,
 } from "@fourjs/assets";
 import { lwoMaterialFactory, type LwoMaterialOptions } from "./lwo-material.js";
+import { resolveModelResource } from "./resource-uri.js";
 import { BufferGeometry } from "@fourjs/geometry";
 import { StandardMaterial } from "@fourjs/materials";
 import { Mesh, type Texture } from "@fourjs/render";
@@ -76,6 +76,8 @@ export function instantiateLwo(
 export interface NativeLwoLoaderOptions extends LwoLoaderOptions {
   /** Optional LightWave content directory URL with a trailing slash, e.g. "/models/lwo/". */
   readonly resourcePath?: string;
+  /** Follow image paths that carry a scheme, host, root or drive. Refused by default. */
+  readonly allowAbsoluteUris?: boolean;
   readImage?(url: string, context?: AssetLoadContext): Promise<DecodedTexels>;
 }
 /** Loads and instantiates a layered LightWave scene with its connected material images. */
@@ -93,7 +95,12 @@ export function createNativeLwoLoader(
         for (const surface of asset.surfaceNodes!.values())
           for (const map of surface.maps.values()) {
             if (images.has(map.path)) continue;
-            const path = resolveAssetUri(options.resourcePath ?? url, map.path);
+            const path = resolveModelResource(
+              options.resourcePath ?? url,
+              map.path,
+              options.allowAbsoluteUris,
+              "image",
+            );
             const pixels = await options.readImage(path, context);
             remaining -= pixels.data.byteLength;
             if (remaining < 0)
