@@ -363,7 +363,8 @@ export function visitModelXml(
         string
       >;
     const parent = stack.at(-1)?.tag;
-    let namespaces = parent?.namespaces ?? {},
+    let namespaces: Readonly<Record<string, string>> =
+        parent?.namespaces ?? (Object.create(null) as Record<string, string>),
       pos = 0;
     while (pos < fields.length) {
       attribute.lastIndex = pos;
@@ -374,10 +375,11 @@ export function visitModelXml(
       attrs[a[1]] = value;
       pos = attribute.lastIndex;
       if (a[1] === "xmlns" || a[1].startsWith("xmlns:"))
-        namespaces = {
-          ...namespaces,
-          [a[1] === "xmlns" ? "" : a[1].slice(6)]: value,
-        };
+        namespaces = Object.assign(
+          Object.create(null) as Record<string, string>,
+          namespaces,
+          { [a[1] === "xmlns" ? "" : a[1].slice(6)]: value },
+        );
     }
     const colon = raw.indexOf(":"),
       prefix = colon < 0 ? "" : raw.slice(0, colon),

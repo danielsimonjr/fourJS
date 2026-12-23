@@ -186,13 +186,13 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
       ? Number(t)
       : literal(t);
   }
-  const operators: Readonly<Record<string, keyof UsdListEdit>> = {
-    prepend: "prepended",
-    append: "appended",
-    delete: "deleted",
-    add: "added",
-    reorder: "ordered",
-  };
+  const operators: ReadonlyMap<string, keyof UsdListEdit> = new Map([
+    ["prepend", "prepended"],
+    ["append", "appended"],
+    ["delete", "deleted"],
+    ["add", "added"],
+    ["reorder", "ordered"],
+  ]);
   function opinion(
     previous: UsdListEdit | undefined,
     operator: keyof UsdListEdit,
@@ -214,7 +214,7 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
     while (String(token) !== end) {
       const declared = wideType(token);
       let key = "";
-      const operator = operators[token];
+      const operator = operators.get(token);
       while (token && token !== "=" && token !== end && !key.endsWith(":"))
         key = literal(next());
       if (!key || !token) fail("Incomplete USDA metadata.");
@@ -323,7 +323,7 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
           "add",
         ].includes(token)
       ) {
-        operator = operators[token] ?? operator;
+        operator = operators.get(token) ?? operator;
         next();
       }
       let type = next();
