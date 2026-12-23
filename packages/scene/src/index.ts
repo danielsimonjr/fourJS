@@ -122,7 +122,7 @@ export type {
   NodeOptions,
   NodeType,
 } from "./node.js";
-export { Node, restoreNodeId } from "./node.js";
+export { MAXIMUM_SCENE_DEPTH, Node, restoreNodeId } from "./node.js";
 export { PoseTarget } from "./pose-target.js";
 export { SkeletonRetarget, type RetargetOptions } from "./retarget.js";
 export {
