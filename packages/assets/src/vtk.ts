@@ -1,4 +1,5 @@
 import { readBoundedBytes } from "./bounded-body.js";
+import { latin1 } from "./latin1.js";
 import type { AssetLoader } from "./asset-manager.js";
 import {
   linearMeshChannel,
@@ -36,7 +37,7 @@ function readLegacy(bytes: Uint8Array, budget: VtkBudget): VtkAsset {
         invalidVtk("Oversized VTK header or section line.");
       cursor++;
     }
-    const result = String.fromCharCode(...bytes.subarray(start, cursor)).trim();
+    const result = latin1(bytes.subarray(start, cursor)).trim();
     if (cursor < bytes.length) cursor++;
     return result;
   }
@@ -58,7 +59,7 @@ function readLegacy(bytes: Uint8Array, budget: VtkBudget): VtkAsset {
       while (cursor < bytes.length && !space(bytes[cursor])) cursor++;
       if (cursor === start || cursor - start > 128)
         invalidVtk("Missing or oversized VTK scalar.");
-      const token = String.fromCharCode(...bytes.subarray(start, cursor));
+      const token = latin1(bytes.subarray(start, cursor));
       if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(token))
         invalidVtk("Invalid VTK numeric value.");
       return Number(token);

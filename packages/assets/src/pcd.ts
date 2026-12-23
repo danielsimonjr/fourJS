@@ -1,4 +1,5 @@
 import { readBoundedBytes } from "./bounded-body.js";
+import { latin1 } from "./latin1.js";
 import { FourError } from "@fourjs/core";
 import type { AssetLoader } from "./asset-manager.js";
 import {
@@ -60,9 +61,7 @@ function header(bytes: Uint8Array) {
     const end = prefix.indexOf(10, cursor);
     if (end < 0 || end - cursor > 8192)
       invalid("Missing or oversized PCD header.");
-    const line = String.fromCharCode(...prefix.subarray(cursor, end))
-      .split("#", 1)[0]
-      .trim();
+    const line = latin1(prefix.subarray(cursor, end)).split("#", 1)[0].trim();
     cursor = end + 1;
     if (!line) continue;
     const [raw, ...tokens] = line.split(/\s+/),
@@ -299,7 +298,7 @@ export function createPcdLoader(
       while (cursor < rowEnd && !space(body[cursor])) cursor++;
       if (cursor === start || cursor - start > 128)
         invalid("Missing or oversized PCD ASCII field.");
-      const text = String.fromCharCode(...body.subarray(start, cursor));
+      const text = latin1(body.subarray(start, cursor));
       if (!(field.type === "F" ? decimal : /^[+-]?\d+$/).test(text))
         invalid("Invalid PCD ASCII scalar.");
       const value = Number(text);

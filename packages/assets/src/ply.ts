@@ -1,4 +1,5 @@
 import { readBoundedBytes } from "./bounded-body.js";
+import { latin1 } from "./latin1.js";
 import { FourError } from "@fourjs/core";
 import type { AssetLoader } from "./asset-manager.js";
 import {
@@ -132,7 +133,7 @@ export function plyHeader(
   while (cursor < header.length) {
     const end = header.indexOf(terminator, cursor);
     if (end < 0) break;
-    const line = String.fromCharCode(...header.subarray(cursor, end)).trim();
+    const line = latin1(header.subarray(cursor, end)).trim();
     if (cursor === 0 && line !== "ply") invalidPly("Missing PLY identifier.");
     cursor = end + 1;
     const [key, ...args] = line.split(/\s+/);
@@ -205,7 +206,7 @@ export function plyReader(bytes: Uint8Array, format: string, start: number) {
         const length = cursor - begin;
         if (length < 1 || length > 128)
           invalidPly("Missing or oversized PLY numeric token.");
-        const token = String.fromCharCode(...bytes.subarray(begin, cursor));
+        const token = latin1(bytes.subarray(begin, cursor));
         const value = Number(token);
         const integer = !type.startsWith("float");
         if (

@@ -1,4 +1,5 @@
 import type { TextDecodeLike } from "./content-hash.js";
+import { latin1 } from "./latin1.js";
 import { linearMeshChannel } from "./mesh-loader-support.js";
 import { vtkGrid } from "./vtk-grid.js";
 import {
@@ -33,7 +34,7 @@ export function readVtkXmlInput(
     const close = bytes.indexOf(62, at + 13);
     if (close < 0 || close - at > 8192)
       invalidVtk("Invalid VTK appended data header.");
-    const tag = String.fromCharCode(...bytes.subarray(at, close + 1));
+    const tag = latin1(bytes.subarray(at, close + 1));
     if (!/\sencoding\s*=\s*(["'])raw\1/.test(tag)) {
       // Resume after this tag: text inside it was already read as its body.
       at = close;
