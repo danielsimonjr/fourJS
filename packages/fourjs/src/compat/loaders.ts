@@ -156,6 +156,17 @@ export class BufferGeometryLoader extends JsonLoader<G.BufferGeometry> {
     const geometry = rgb
       ? geometryWithRgb(asset.geometry)
       : new G.BufferGeometry(asset.geometry);
+    // Native vertex streams carry the usage hint, but neither of these fields.
+    for (const [key, value] of Object.entries(attrs)) {
+      const { name, gpuType } = doc(value);
+      if (name !== undefined) {
+        if (typeof name !== "string")
+          throw new TypeError("Expected a geometry attribute name.");
+        geometry.attributes[key].name = name;
+      }
+      if (gpuType !== undefined)
+        geometry.attributes[key].gpuType = finite(gpuType);
+    }
     geometry.name = asset.name;
     geometry.userData = { ...asset.userData };
     const b = asset.boundingSphere;

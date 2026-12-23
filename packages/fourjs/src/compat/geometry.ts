@@ -4,7 +4,9 @@ import {
   type AttributeArray,
   type AttributeSize,
   type GeometryIndexArray,
+  type WebglBufferUsage,
   edgesGeometry,
+  setWebglGeometryUsage,
   wireframeGeometry,
 } from "@fourjs/geometry";
 import { parseObjectGeometry } from "../three-primitive.js";
@@ -124,10 +126,17 @@ export class BufferGeometry extends EventDispatcher {
   }
   #read(g: NativeGeometry) {
     this.attributes = Object.create(null) as Record<string, BufferAttribute>;
-    this.attributes.position = new BufferAttribute(g.positions, 3);
-    if (g.normals) this.attributes.normal = new BufferAttribute(g.normals, 3);
-    if (g.uvs) this.attributes.uv = new BufferAttribute(g.uvs, 2);
-    if (g.colors) this.attributes.color = new BufferAttribute(g.colors, 4);
+    const usage = g.webglUsage;
+    const stream = (
+      array: Float32Array,
+      size: AttributeSize,
+      hint: WebglBufferUsage | undefined,
+    ) => new BufferAttribute(array, size, false, "vertex", hint);
+    this.attributes.position = stream(g.positions, 3, usage?.positions);
+    if (g.normals)
+      this.attributes.normal = stream(g.normals, 3, usage?.normals);
+    if (g.uvs) this.attributes.uv = stream(g.uvs, 2, usage?.uvs);
+    if (g.colors) this.attributes.color = stream(g.colors, 4, usage?.colors);
     for (const [key, attr] of g.attributes?.entries() ?? [])
       this.attributes[key] = new BufferAttribute(
         attr.array,
@@ -136,7 +145,9 @@ export class BufferGeometry extends EventDispatcher {
         attr.rate,
         attr.webglUsage,
       );
-    this.index = g.indices ? new BufferAttribute(g.indices, 1) : null;
+    this.index = g.indices
+      ? new BufferAttribute(g.indices, 1, false, "vertex", usage?.indices)
+      : null;
     this.#remember();
   }
   #remember() {
@@ -163,6 +174,15 @@ export class BufferGeometry extends EventDispatcher {
         indices: this.index?.array as GeometryIndexArray | undefined,
         mode: this.#native.mode,
       });
+      const usage = {
+        positions: position?.webglUsage,
+        normals: normal?.webglUsage,
+        uvs: uv?.webglUsage,
+        colors: color?.webglUsage,
+        indices: this.index?.webglUsage,
+      };
+      if (Object.values(usage).some((hint) => hint !== undefined))
+        setWebglGeometryUsage(next, usage);
       try {
         for (const [key, attribute] of Object.entries(this.attributes))
           if (!Object.hasOwn(streams, key)) next.setAttribute(key, attribute);
@@ -281,7 +301,9 @@ export class BufferGeometry extends EventDispatcher {
   computeVertexNormals() {
     const g = this.native;
     g.computeVertexNormals();
-    this.attributes.normal = new BufferAttribute(g.normals!, 3);
+    const { normal } = this.attributes;
+    if (normal) normal.needsUpdate = true;
+    else this.attributes.normal = new BufferAttribute(g.normals!, 3);
     this.#remember();
   }
   normalizeNormals() {

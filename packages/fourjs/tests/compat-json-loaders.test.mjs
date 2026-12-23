@@ -45,6 +45,84 @@ it("parses and re-exports standalone r187 geometry, bounds, groups and custom ch
   g.dispose();
 });
 
+/** Attribute metadata by key: name, usage and GPU type. */
+const metadata = (g) =>
+  Object.fromEntries(
+    Object.entries(g.attributes).map(([key, a]) => [
+      key,
+      [a.name, a.usage, a.gpuType],
+    ]),
+  );
+const attribute = (itemSize, array, extra) => ({
+  itemSize,
+  type: "Float32Array",
+  array,
+  normalized: false,
+  ...extra,
+});
+const labelled = () => ({
+  uuid: "labelled",
+  type: "BufferGeometry",
+  data: {
+    attributes: {
+      position: attribute(3, [0, 0, 0, 1, 0, 0, 0, 1, 0], {
+        name: "pos",
+        usage: 35048,
+        gpuType: 1016,
+      }),
+      normal: attribute(3, [0, 0, 1, 0, 0, 1, 0, 0, 1], {
+        name: "nrm",
+        usage: 35040,
+        gpuType: 1015,
+      }),
+      uv: attribute(2, [0, 0, 1, 0, 0, 1], { name: "" }),
+      color: attribute(3, [1, 0, 0, 0, 1, 0, 0, 0, 1], {
+        name: "tint",
+        usage: 35048,
+      }),
+      quality: attribute(1, [1, 2, 3], {
+        name: "q",
+        usage: 35048,
+        gpuType: 1016,
+      }),
+    },
+  },
+});
+it("keeps attribute names, usage and GPU types like r187 on load, clone and recomputed normals", () => {
+  // Read back from three 0.187.0 for the same JSON, before and after clone().
+  const r187 = {
+    position: ["pos", 35048, 1016],
+    normal: ["nrm", 35040, 1015],
+    uv: ["", 35044, 1015],
+    color: ["tint", 35048, 1015],
+    quality: ["q", 35048, 1016],
+  };
+  const hints = { positions: 35048, normals: 35040, colors: 35048 };
+  const g = new BufferGeometryLoader().parse(labelled());
+  const mesh = new ObjectLoader().parse({
+    geometries: [labelled()],
+    materials: [{ uuid: "m", type: "MeshBasicMaterial" }],
+    object: { uuid: "o", type: "Mesh", geometry: "labelled", material: "m" },
+  });
+  for (const geometry of [g, g.clone(), mesh.geometry]) {
+    expect(metadata(geometry)).toEqual(r187);
+    expect(geometry.native.webglUsage).toMatchObject(hints);
+  }
+  // r187 writes new normals into the existing attribute.
+  const { normal } = g.attributes,
+    { version } = normal;
+  g.computeVertexNormals();
+  expect(g.attributes.normal).toBe(normal);
+  expect(normal.version).toBeGreaterThan(version);
+  g.deleteAttribute("normal");
+  g.computeVertexNormals();
+  expect(metadata(g).normal).toEqual(["", 35044, 1015]);
+
+  const json = labelled();
+  json.data.attributes.uv.name = 4;
+  expect(() => new BufferGeometryLoader().parse(json)).toThrow(TypeError);
+});
+
 /** Serialized r187 scene with one box and material shared by two meshes. */
 const fixture = (type = "MeshBasicMaterial") => recording(`parts with ${type}`);
 it.each(["MeshBasicMaterial", "MeshStandardMaterial", "MeshPhysicalMaterial"])(
