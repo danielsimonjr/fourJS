@@ -1,49 +1,16 @@
-import * as T from "three";
-import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 import { BufferGeometry } from "@fourjs/geometry";
 import { Mesh, Texture } from "@fourjs/render";
 import { Group } from "@fourjs/scene";
 import { StandardMaterial } from "@fourjs/materials";
 import { exportMeshSceneGltfAsync } from "fourJS";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/gltf-extension-writers.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 const pixels = new Uint8Array([12, 23, 34, 255]);
 const meshName = "VENDOR_mesh";
 const textureName = "VENDOR_pixels";
-const geometry = new T.PlaneGeometry();
-const texture = new T.DataTexture(pixels, 1, 1);
-const material = new T.MeshStandardMaterial({
-  map: texture,
-  emissiveMap: texture,
-});
-const upstream = new T.Group();
-geometry.addGroup(0, 3, 0);
-geometry.addGroup(3, 3, 1);
-upstream.add(
-  new T.Mesh(geometry, [material, material]),
-  new T.Mesh(geometry, [material, material]),
-);
-const exporter = new GLTFExporter();
-const referenceCalls = [];
-exporter.register((writer) => ({
-  async writeTexture(source, def) {
-    await Promise.resolve();
-    referenceCalls.push("texture");
-    def.extensions = { [textureName]: { height: source.image.height } };
-    writer.extensionsUsed[textureName] = true;
-  },
-  async writeMaterialAsync(source, def) {
-    await Promise.resolve();
-    referenceCalls.push("material");
-    (def.extensions ??= {}).VENDOR_surface = { roughness: source.roughness };
-    writer.extensionsUsed.VENDOR_surface = true;
-  },
-  writeMesh(source, def) {
-    referenceCalls.push("mesh");
-    def.extensions = { [meshName]: { first: source === upstream.children[0] } };
-    writer.extensionsUsed[meshName] = true;
-  },
-}));
-const expected = await exporter.parseAsync(upstream);
 const nativeGeometry = new BufferGeometry({
   positions: new Float32Array(18),
   uvs: new Float32Array(12),
@@ -110,7 +77,7 @@ function records(doc, calls) {
   };
 }
 document.body.textContent = JSON.stringify({
-  expected: records(expected, referenceCalls),
+  expected: recorded("records"),
   actual: records(actual, calls),
 });
 document.body.dataset.resourceHooks = "ready";

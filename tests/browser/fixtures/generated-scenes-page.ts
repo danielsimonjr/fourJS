@@ -1,10 +1,5 @@
-import * as THREE from "three";
-import { CarGenerator } from "three/addons/generators/city/CarGenerator.js";
 import { carGeometry } from "fourJS/geometry";
 import { createCity } from "fourJS";
-import { CityGenerator } from "three/addons/generators/CityGenerator.js";
-import { ForestGenerator } from "three/addons/generators/ForestGenerator.js";
-import { TerrainGenerator } from "three/addons/generators/TerrainGenerator.js";
 import {
   generateCity,
   boxGeometry,
@@ -24,37 +19,20 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/generated-scenes-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 type Backend = "webgl" | "webgpu";
 async function compareGeneratedMesh(
   backend: Backend,
-  object: THREE.Object3D,
+  expected: Uint8Array,
   g: ReturnType<typeof boxGeometry> | Group,
   transforms: Float32Array,
   extent: number,
   targetY: number,
 ) {
-  const ref = new THREE.WebGLRenderer(),
-    rt = new THREE.WebGLRenderTarget(80, 80),
-    flat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  object.traverse((o) => {
-    if (o instanceof THREE.Mesh) o.material = flat;
-  });
-  const rc = new THREE.OrthographicCamera(
-      -extent,
-      extent,
-      extent,
-      -extent,
-      0.1,
-      500,
-    ),
-    rs = new THREE.Scene();
-  rc.position.set(0.37, targetY + 0.21, 200);
-  rs.add(object);
-  ref.setRenderTarget(rt);
-  ref.render(rs, rc);
-  const expected = new Uint8Array(80 * 80 * 4);
-  ref.readRenderTargetPixels(rt, 0, 0, 80, 80, expected);
   const renderer =
     backend === "webgl" ? new WebglRenderer() : new WebgpuRenderer();
   await renderer.initialize({ canvas: document.createElement("canvas") });
@@ -94,17 +72,14 @@ async function compareGeneratedMesh(
     const pixels = new Uint8Array(await renderer.readPixels(target));
     let visible = 0,
       different = 0;
-    for (let k = 0; k < expected.length; k += 4) {
+    for (let k = 0; k < expected.length; k++) {
       if (expected[k] > 0) visible++;
-      if (expected[k] > 0 !== pixels[k] > 0) different++;
+      if (expected[k] > 0 !== pixels[4 * k] > 0) different++;
     }
     return { visible, different };
   } finally {
     target.dispose();
     renderer.dispose();
-    rt.dispose();
-    flat.dispose();
-    ref.dispose();
   }
 }
 /** Compares full forest or terrain foreground masks against r187. */
@@ -112,9 +87,7 @@ export async function probeGeneratedForest(
   backend: Backend,
   terrainVisible = false,
 ) {
-  const source = new TerrainGenerator({ size: 40, segments: 12, seed: 81 }),
-    terrain = source.build(),
-    nativeTerrain = generateTerrain(source.parameters);
+  const nativeTerrain = generateTerrain(recorded("terrain parameters"));
   const options = {
     count: 31,
     seed: 87,
@@ -122,13 +95,12 @@ export async function probeGeneratedForest(
     altitudeMin: 0,
     altitudeMax: 1,
   };
-  const forest = new ForestGenerator(options),
-    g = forestCanopyGeometry();
+  const g = forestCanopyGeometry();
   try {
     if (terrainVisible)
       return await compareGeneratedMesh(
         backend,
-        terrain,
+        recorded("terrain mask"),
         nativeTerrain.geometry,
         Float32Array.from(new Matrix4().elements),
         23,
@@ -136,7 +108,7 @@ export async function probeGeneratedForest(
       );
     return await compareGeneratedMesh(
       backend,
-      forest.build(source),
+      recorded("forest mask"),
       g,
       placeForest(nativeTerrain, options).matrices,
       23,
@@ -145,8 +117,6 @@ export async function probeGeneratedForest(
   } finally {
     g.dispose();
     nativeTerrain.geometry.dispose();
-    forest.dispose();
-    source.dispose();
   }
 }
 /** Compares native seeded tower boxes to the r187 CityGenerator GI proxy. */
@@ -156,8 +126,7 @@ export async function probeCityProxy(
 ) {
   if (vehicle === "scene") {
     const opts = { seed: 15, lotsX: 1, lotsZ: 1, blocksX: 1, blocksZ: 1 };
-    const source = new CityGenerator(opts),
-      city = createCity(opts);
+    const city = createCity(opts);
     const flat = new UnlitMaterial(),
       restore: (() => void)[] = [];
     try {
@@ -172,7 +141,7 @@ export async function probeCityProxy(
       });
       return await compareGeneratedMesh(
         backend,
-        source.build(),
+        recorded("city scene mask"),
         city.root,
         new Float32Array(),
         56,
@@ -181,19 +150,16 @@ export async function probeCityProxy(
     } finally {
       restore.forEach((f) => f());
       city.dispose();
-      source.dispose();
       flat.dispose();
     }
   }
   if (vehicle) {
-    const source = new CarGenerator();
-    const transform = new THREE.Matrix4().makeRotationY(0.64);
-    const fleet = source.build([{ matrix: transform, color: 0xf5c518 }]);
+    const transform = new Matrix4().makeRotationY(0.64);
     const geometry = carGeometry("taxi");
     try {
       return await compareGeneratedMesh(
         backend,
-        fleet,
+        recorded("taxi mask"),
         geometry,
         Float32Array.from(transform.elements),
         3,
@@ -201,19 +167,15 @@ export async function probeCityProxy(
       );
     } finally {
       geometry.dispose();
-      source.dispose();
     }
   }
 
   const options = { seed: 8, lotsX: 2, lotsZ: 1, blocksX: 2, blocksZ: 1 };
-  const source = new CityGenerator(options);
-  source.build();
-  const proxy = source.buildProxy(),
-    g = boxGeometry();
+  const g = boxGeometry();
   try {
     return await compareGeneratedMesh(
       backend,
-      proxy,
+      recorded("city proxy mask"),
       g,
       generateCity(options).proxyMatrices,
       85,
@@ -221,7 +183,5 @@ export async function probeCityProxy(
     );
   } finally {
     g.dispose();
-    proxy.geometry.dispose();
-    source.dispose();
   }
 }

@@ -1,18 +1,3 @@
-import * as T from "three/webgpu";
-import {
-  batchColor,
-  batchIndirectIndex,
-  drawIndex,
-  instanceIndex,
-  float,
-  normalLocal,
-  positionLocal,
-  tangentLocal,
-  uniform,
-  varying,
-  vertexColor,
-  vec4,
-} from "three/tsl";
 import { planeGeometry } from "@fourjs/geometry";
 import { NodeMaterialBuilder } from "@fourjs/materials";
 import { Matrix4 } from "@fourjs/math";
@@ -31,52 +16,39 @@ import {
   registerWebgpuNodeMaterialPipeline,
   WebgpuRenderer,
 } from "@fourjs/render-webgpu";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/shader-batch-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 const width = 48,
   height = 16;
 window.shaderBatchProbe = async (gpu, omitMultiDraw) => {
+  const r187 = recorded.inOrder(
+    `${gpu ? "webgpu" : "webgl"}${omitMultiDraw ? " without multi-draw" : ""}`,
+  );
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const renderer = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await renderer.initialize({ canvas: document.createElement("canvas") });
-  const canvas = document.createElement("canvas");
-  if (omitMultiDraw) {
-    const gl = canvas.getContext("webgl2");
-    const extensions = gl.getSupportedExtensions.bind(gl),
-      get = gl.getExtension.bind(gl);
-    gl.getSupportedExtensions = () =>
-      extensions().filter((name) => name !== "WEBGL_multi_draw");
-    gl.getExtension = (name) =>
-      name === "WEBGL_multi_draw" ? null : get(name);
-  }
-  const ref = new T.WebGPURenderer({ canvas, forceWebGL: !gpu });
-  await ref.init();
-  if (omitMultiDraw && ref.backend.extensions.has("WEBGL_multi_draw"))
-    throw Error("Reference still exposes multi-draw");
-  const target = new RenderTarget({ width, height }),
-    other = new T.RenderTarget(width, height);
+  const target = new RenderTarget({ width, height });
   const camera = new OrthographicCamera({
-      left: -1,
-      right: 1,
-      bottom: -1,
-      top: 1,
-      near: 0.1,
-      far: 10,
-    }),
-    rc = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
+    left: -1,
+    right: 1,
+    bottom: -1,
+    top: 1,
+    near: 0.1,
+    far: 10,
+  });
   camera.position.set(0, 0, 2);
-  rc.position.copy(camera.position);
-  const scene = new Scene(),
-    refScene = new T.Scene();
+  const scene = new Scene();
   const view = {
     ...createFullscreenViewport(camera),
     clearColor: [0, 0, 0, 1],
   };
-  ref.setClearColor(0, 1);
   const b = new NodeMaterialBuilder(),
     values = shaderBatchInputs(b),
-    mode = b.uniform("which", "float"),
-    refMode = uniform(0);
+    mode = b.uniform("which", "float");
   const nativeValues = [
     values.color,
     b.vec4(
@@ -97,79 +69,39 @@ window.shaderBatchProbe = async (gpu, omitMultiDraw) => {
       1,
     ),
   ];
-  const referenceValues = [
-    batchColor,
-    vec4(float(batchIndirectIndex).add(1).div(8), batchColor.a, 0.4, 1),
-    vec4(varying(positionLocal).mul(0.4).add(0.5), 1),
-    vec4(varying(normalLocal).normalize().mul(0.4).add(0.5), 1),
-    vec4(varying(tangentLocal).normalize().mul(0.4).add(0.5), 1),
-    vertexColor(),
-    vertexColor().mul(batchColor),
-    vec4(
-      float(gpu ? instanceIndex : drawIndex)
-        .add(1)
-        .div(4),
-      0.25,
-      0.5,
-      1,
-    ),
-  ];
   b.output.color = nativeValues.reduce((e, x, i) =>
     i ? mode.compare("==", i).choose(x, e) : x,
   );
-  const material = b.build({ side: "double" }),
-    rm = new T.MeshBasicNodeMaterial({ side: T.DoubleSide });
-  rm.fragmentNode = referenceValues.reduce((e, x, i) =>
-    i ? refMode.equal(i).select(x, e) : x,
-  );
-  const batch = new BatchedMesh(material),
-    rb = new T.BatchedMesh(9, 96, 128, rm);
+  const material = b.build({ side: "double" });
+  const batch = new BatchedMesh(material);
   scene.add(batch);
-  refScene.add(rb);
-  const shapes = [],
-    rshapes = [];
+  const shapes = [];
   for (const [w, h] of [
     [0.5, 1.1],
     [0.4, 0.6],
   ]) {
-    const g = planeGeometry({ width: w, height: h }),
-      rg = new T.PlaneGeometry(w, h);
+    const g = planeGeometry({ width: w, height: h });
     const t = Float32Array.from({ length: 16 }, (_, i) => [1, 0, 0, 1][i % 4]);
     const colors = Float32Array.from(
       { length: 16 },
       (_, i) => [0.84 - 0.13 * shapes.length, 0.29, 0.77, 0.92][i % 4],
     );
     g.colors = colors;
-    rg.setAttribute("color", new T.BufferAttribute(colors, 4));
     g.tangents = t;
-    rg.setAttribute("tangent", new T.BufferAttribute(t, 4));
     shapes.push(g);
-    rshapes.push(rg);
     batch.addGeometry(g);
-    rb.addGeometry(rg);
   }
   const ids = [0, 1, 0].map((i) => batch.addInstance(i));
-  for (const i of [0, 1, 0]) rb.addInstance(i);
   const rows = [];
   try {
     for (const phase of [0, 1, 2, 3, 4]) {
       batch.sortMode = phase === 0 ? "none" : "front-to-back";
-      rb.sortObjects = phase !== 0;
-      batch.perObjectFrustumCulled = rb.perObjectFrustumCulled = phase >= 3;
+      batch.perObjectFrustumCulled = phase >= 3;
       for (const [i, id] of ids.entries()) {
-        const tx = [-0.62, 0.01, 0.64][i] + (phase === 4 && i === 0 ? 3 : 0);
-        const ry = phase === 1 ? (i + 1) * 0.14 : 0,
-          z = (phase % 2 === 0 ? i : 2 - i) * 0.12;
-        const matrix = new T.Matrix4().compose(
-          new T.Vector3(tx, (i - 1) * 0.05, z),
-          new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), ry),
-          new T.Vector3(1.02 + i * 0.05, 0.9 + i * 0.05, 1.1),
-        );
-        batch.setMatrixAt(id, new Matrix4().fromArray(matrix.elements));
-        rb.setMatrixAt(id, matrix);
+        const elements = r187("matrix");
+        batch.setMatrixAt(id, new Matrix4().fromArray(elements));
         const visible = !(phase === 2 && i === 1);
         batch.setVisibleAt(id, visible);
-        rb.setVisibleAt(id, visible);
         const c = [
           (i + 1) * 0.21,
           phase === 3 ? 0.81 : 0.22,
@@ -178,24 +110,14 @@ window.shaderBatchProbe = async (gpu, omitMultiDraw) => {
         ];
         if (i !== 2 || phase > 0) {
           batch.setColorAt(id, c);
-          rb.setColorAt(id, new T.Vector4(...c));
         }
       }
       for (let channel = 0; channel < nativeValues.length; channel++) {
         material.setUniform("which", channel);
-        refMode.value = channel;
         resolveWorldTransforms(scene);
         renderer.render(scene, [view], undefined, target);
-        ref.setRenderTarget(other);
-        ref.render(refScene, rc);
         const actual = new Uint8Array(await renderer.readPixels(target)),
-          expected = await ref.readRenderTargetPixelsAsync(
-            other,
-            0,
-            0,
-            width,
-            height,
-          );
+          expected = r187("frame");
         let maxError = 0,
           marked = 0,
           worst = null;
@@ -222,14 +144,10 @@ window.shaderBatchProbe = async (gpu, omitMultiDraw) => {
     }
   } finally {
     batch.dispose();
-    rb.dispose();
-    for (const g of [...shapes, ...rshapes]) g.dispose();
+    for (const g of shapes) g.dispose();
     material.dispose();
-    rm.dispose();
     target.dispose();
-    other.dispose();
     renderer.dispose();
-    ref.dispose();
   }
   return rows;
 };

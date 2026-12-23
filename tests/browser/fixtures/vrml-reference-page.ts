@@ -1,5 +1,3 @@
-import { VRMLLoader } from "three/addons/loaders/VRMLLoader.js";
-import * as THREE from "three";
 import { createVrmlLoader } from "@fourjs/assets";
 import { instantiateVrml } from "fourJS";
 import { RenderTarget } from "@fourjs/render";
@@ -10,25 +8,13 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/vrml-reference-page.json" with { type: "json" };
+
+// One page renders the worlds in a fixed order.
+const r187 = recordedPage(recording).inOrder("worlds");
+
 const size = 96;
-function reference(source: string, far: number) {
-  const scene = new VRMLLoader().parse(source, ""),
-    camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, far);
-  camera.position.z = 2;
-  const renderer = new THREE.WebGLRenderer({ antialias: false });
-  renderer.setSize(size, size);
-  const target = new THREE.WebGLRenderTarget(size, size, { depthBuffer: true });
-  try {
-    renderer.setRenderTarget(target);
-    renderer.render(scene, camera);
-    const rgba = new Uint8Array(size * size * 4);
-    renderer.readRenderTargetPixels(target, 0, 0, size, size, rgba);
-    return rgba;
-  } finally {
-    target.dispose();
-    renderer.dispose();
-  }
-}
 async function native(source: string, far: number) {
   const asset = await createVrmlLoader().load(
       new Response(source),
@@ -67,9 +53,9 @@ async function native(source: string, far: number) {
     inst.dispose();
   }
 }
-/** Compare independently loaded r187 and native scenes in the same browser. */
+/** Compares native scenes with the recorded r187 render of the same files. */
 async function compare(source: string, far = 10) {
-  const a = reference(source, far),
+  const a = r187<Uint8Array>("pixels"),
     b = await native(source, far);
   let red = 0,
     green = 0,

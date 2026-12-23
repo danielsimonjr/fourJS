@@ -6,18 +6,6 @@ import {
   materialXConditional as choose,
   materialXSeparate as separate,
 } from "@fourjs/materials";
-import {
-  mx_atan2,
-  mx_safepower,
-  mx_contrast,
-  mx_smoothstep,
-  mx_ifgreater,
-  mx_ifgreatereq,
-  mx_ifequal,
-  mx_separate,
-  vec3,
-  vec4,
-} from "three/tsl";
 
 const inputs = [
   [-0.5, 0.25, 2],
@@ -42,8 +30,6 @@ export const numericCases = [
         power(b, v, 0.5),
         power(b, v),
       ),
-    reference: (v) =>
-      vec3(mx_atan2(v.x, v.y), mx_safepower(v, 0.5), mx_safepower(v)),
     evaluate: ([x, y]) => [
       Math.atan2(x, y),
       Math.sign(x) * Math.sqrt(Math.abs(x)),
@@ -59,8 +45,6 @@ export const numericCases = [
         contrast(b, v),
         angle(b),
       ),
-    reference: (v) =>
-      vec3(mx_contrast(v, v.z, v.y), mx_contrast(v), mx_atan2()),
     evaluate: ([x, y, z]) => [(x - y) * z + y, x, 0],
   },
   {
@@ -72,12 +56,6 @@ export const numericCases = [
         smooth(b, v.swizzle("x"), v.swizzle("y"), v.swizzle("y")),
         smooth(b, v.swizzle("x"), 0.4, -0.2),
       ),
-    reference: (v) =>
-      vec3(
-        mx_smoothstep(v.x),
-        mx_smoothstep(v.x, v.y, v.y),
-        mx_smoothstep(v.x, 0.4, -0.2),
-      ),
     evaluate: ([x, y]) => [hermite(x, 0, 1), Number(x >= y), Number(x >= -0.2)],
   },
   {
@@ -88,8 +66,6 @@ export const numericCases = [
       [1e-6, 0, -1],
     ],
     graph: (b, v) => smooth(b, v, [0, 0.3, 0.5], [2e-7, 0.3, -0.4]),
-    reference: (v) =>
-      mx_smoothstep(v, vec3(0, 0.3, 0.5), vec3(2e-7, 0.3, -0.4)),
     evaluate: ([x, y, z]) => [
       hermite(x, 0, 2e-7),
       hermite(y, 0.3, 0.3),
@@ -107,23 +83,16 @@ export const numericCases = [
           ),
         ),
       ),
-    reference: (v) =>
-      vec3(
-        mx_ifgreater(v.x, v.y, v, vec3(4, 5, 6)).x,
-        mx_ifgreatereq(v.x, v.y, v, vec3(4, 5, 6)).y,
-        mx_ifequal(v.x, v.y, v, vec3(4, 5, 6)).z,
-      ),
     evaluate: ([x, y, z]) => [x > y ? x : 4, x >= y ? y : 5, x === y ? z : 6],
   },
   ...[
-    ["ifgreater", mx_ifgreater, (a, b) => a > b],
-    ["ifgreatereq", mx_ifgreatereq, (a, b) => a >= b],
-    ["ifequal", mx_ifequal, (a, b) => a === b],
-  ].map(([name, fn, cmp]) => ({
+    ["ifgreater", (a, b) => a > b],
+    ["ifgreatereq", (a, b) => a >= b],
+    ["ifequal", (a, b) => a === b],
+  ].map(([name, cmp]) => ({
     name: "per-lane " + name,
     inputs,
     graph: (b, v) => choose(b, name, v, [0.25, -0.25, 2], v, [-1, -2, -3]),
-    reference: (v) => fn(v, vec3(0.25, -0.25, 2), v, vec3(-1, -2, -3)),
     evaluate: (v) =>
       v.map((x, i) => (cmp(x, [0.25, -0.25, 2][i]) ? x : -1 - i)),
   })),
@@ -135,12 +104,6 @@ export const numericCases = [
         separate(b, b.vec4(v, 0.625), "outA"),
         separate(b, v, 2),
         separate(b, separate(b, v, "unknown"), "G"),
-      ),
-    reference: (v) =>
-      vec3(
-        mx_separate(vec4(v, 0.625), "outA"),
-        mx_separate(v, 2),
-        mx_separate(mx_separate(v, "unknown"), "G"),
       ),
     evaluate: ([, y, z]) => [0.625, z, y],
   },

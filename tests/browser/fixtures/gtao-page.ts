@@ -1,6 +1,3 @@
-import { SAOPass } from "three/addons/postprocessing/SAOPass.js";
-import * as THREE from "three";
-import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
 import { Box3, Vector3 } from "@fourjs/math";
 import { planeGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
@@ -28,6 +25,9 @@ import {
   resolveWorldTransforms,
 } from "@fourjs/scene";
 
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/gtao-page.json" with { type: "json" };
+const recorded = recordedPage(recording);
 const width = 48,
   height = 24;
 const sample = (pixels: Uint8Array) =>
@@ -40,73 +40,8 @@ function obscuranceProfile(pixels: Uint8Array) {
     return total / (height - 8);
   });
 }
-function reference(perspective: boolean) {
-  const renderer = new THREE.WebGLRenderer({ antialias: false });
-  renderer.setSize(width, height, false);
-  const scene = new THREE.Scene(),
-    camera = perspective
-      ? new THREE.PerspectiveCamera(
-          (2 * Math.atan(1 / 3) * 180) / Math.PI,
-          2,
-          0.1,
-          12,
-        )
-      : new THREE.OrthographicCamera(-2, 2, 1, -1, 0.1, 12);
-  const m = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  const geometries = [
-    new THREE.PlaneGeometry(3.8, 1.8),
-    new THREE.PlaneGeometry(1.8, 1.8),
-  ];
-  for (const [i, g] of geometries.entries()) {
-    const mesh = new THREE.Mesh(g, m);
-    mesh.position.set(i ? 0.9 : 0, 0, i ? -2.6 : -3);
-    scene.add(mesh);
-  }
-  const read = new THREE.WebGLRenderTarget(width, height),
-    dest = read.clone();
-  const pass = new GTAOPass(scene, camera, width, height);
-  pass.updateGtaoMaterial({ radius: 1, thickness: 1 });
-  const noise = new THREE.DataTexture(Uint8Array.of(72, 0, 0, 255), 1, 1);
-  noise.needsUpdate = true;
-  pass.pdMaterial.uniforms.tNoise.value = noise;
-  const results = [];
-  try {
-    for (const out of [GTAOPass.OUTPUT.AO, GTAOPass.OUTPUT.Denoise]) {
-      pass.output = out;
-      pass.render(renderer, dest, read, 0, false);
-      const bytes = new Uint8Array(width * height * 4);
-      renderer.readRenderTargetPixels(dest, 0, 0, width, height, bytes);
-      results.push(sample(bytes));
-    }
-    const sao = new SAOPass(scene, camera, new THREE.Vector2(width, height));
-    try {
-      sao.params.output = SAOPass.OUTPUT.SAO;
-      sao.params.saoKernelRadius = 8;
-      sao.params.saoIntensity = 0.17;
-      sao.params.saoBlurRadius = 3;
-      sao.params.saoBlurStdDev = 2;
-      for (const cutoff of [-1, 0.01, 0.5]) {
-        sao.params.saoBlur = cutoff >= 0;
-        sao.params.saoBlurDepthCutoff = cutoff;
-        sao.render(renderer, dest, read, 0, false);
-        const bytes = new Uint8Array(width * height * 4);
-        renderer.readRenderTargetPixels(read, 0, 0, width, height, bytes);
-        results.push(obscuranceProfile(bytes));
-      }
-    } finally {
-      sao.dispose();
-    }
-    return results;
-  } finally {
-    noise.dispose();
-    pass.dispose();
-    dest.dispose();
-    read.dispose();
-    for (const g of geometries) g.dispose();
-    m.dispose();
-    renderer.dispose();
-  }
-}
+const reference = (perspective: boolean): number[][] =>
+  recorded(perspective ? "perspective" : "orthographic");
 async function native(
   backend: "webgl" | "webgpu",
   reversed: boolean,

@@ -259,11 +259,11 @@ export function registerOffscreenTest() {
         expect(initial.worker).toEqual(initial.direct);
         let workerPose = initial.worker;
         // Sample before moving focus to the other canvas: blur clears pending trackball motion.
-        // Both physical gestures have identical coordinates relative to their displayed canvas.
+        // Both physical gestures have identical coordinates relative to their displayed canvas,
+        // as did the gesture that moved the recorded r187 controls.
         for (const [selector, left] of [
           ["#display", 35],
           ["#direct-control", 205],
-          ["#r187-control", 375],
         ] as const) {
           await page.locator(selector).focus();
           if (mode === "trackball") await page.keyboard.down("d");
@@ -293,21 +293,18 @@ export function registerOffscreenTest() {
             7,
           );
         }
-        for (const selector of ["#display", "#r187-control"]) {
-          const target = page.locator(selector);
-          const menu = await captureMouseEvent(target, "contextmenu", () =>
-            target.click({ button: "right", position: { x: 52, y: 39 } }),
-          );
-          expect(menu).toEqual([2, 52, 39, 1]);
-          const forwarded = await page.evaluate(() =>
-            (
-              window as unknown as {
-                motion: { menu(): Promise<number[]> };
-              }
-            ).motion.menu(),
-          );
-          expect(forwarded, mode + " secondary-button menu").toEqual(menu);
-        }
+        const menu = await captureMouseEvent(display, "contextmenu", () =>
+          display.click({ button: "right", position: { x: 52, y: 39 } }),
+        );
+        expect(menu).toEqual([2, 52, 39, 1]);
+        const forwarded = await page.evaluate(() =>
+          (
+            window as unknown as {
+              motion: { menu(): Promise<number[]> };
+            }
+          ).motion.menu(),
+        );
+        expect(forwarded, mode + " secondary-button menu").toEqual(menu);
         await page.evaluate(() =>
           (
             window as unknown as { motion: { close(): Promise<void> } }

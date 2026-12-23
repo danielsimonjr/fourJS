@@ -18,20 +18,21 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
-import * as THREE from "three";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/camera-sprite-page.json" with { type: "json" };
+const recorded = recordedPage(recording);
 
 /** Compares oriented textured quad coverage and ray/ID hits against the r187 Sprite. */
 async function probe(backend: "webgl" | "webgpu") {
   glPick();
   gpuPick();
+  const r187 = recorded.inOrder(backend);
   const native =
     backend === "webgl" ? new WebglRenderer() : new WebgpuRenderer();
   await native.initialize({ canvas: document.createElement("canvas") });
   native.resize(64, 64);
   const picking = native.createPickingService(),
     target = new RenderTarget({ width: 64, height: 64 });
-  const ref = new THREE.WebGLRenderer(),
-    rt = new THREE.WebGLRenderTarget(64, 64);
   const data = Uint8Array.of(
     255,
     0,
@@ -61,23 +62,12 @@ async function probe(backend: "webgl" | "webgpu") {
   const sprite = new CameraFacingSprite(material, {
     anchor: { x: 0.2, y: 0.67 },
   });
-  const rg = new THREE.DataTexture(data, 2, 2);
-  rg.needsUpdate = true;
-  const rm = new THREE.SpriteMaterial({ map: rg }),
-    rsprite = new THREE.Sprite(rm);
-  rsprite.center.set(0.2, 0.67);
   const group = new Group(),
-    refGroup = new THREE.Group(),
-    scene = new Scene(),
-    rs = new THREE.Scene();
+    scene = new Scene();
   group.add(sprite);
-  refGroup.add(rsprite);
   scene.add(group);
-  rs.add(refGroup);
   group.scale.set(1.25, 0.72, 1);
-  refGroup.scale.set(1.25, 0.72, 1);
   group.rotation.setFromAxisAngle(new Vector3(0, 1, 0), 0.7);
-  refGroup.rotation.y = 0.7;
   const result = [];
   try {
     for (const perspective of [true, false]) {
@@ -96,9 +86,6 @@ async function probe(backend: "webgl" | "webgpu") {
             near: 0.1,
             far: 20,
           });
-      const rc = perspective
-        ? new THREE.PerspectiveCamera(60, 1, 0.1, 20)
-        : new THREE.OrthographicCamera(-2, 2, 2, -2, 0.1, 20);
       const view = {
         ...createFullscreenViewport(camera),
         clearColor: [0, 0, 0, 1] as [number, number, number, number],
@@ -109,34 +96,17 @@ async function probe(backend: "webgl" | "webgpu") {
         [4, 0.85, false],
       ] as const) {
         camera.position.set(0.8, 0.35, depth);
-        rc.position.set(0.8, 0.35, depth);
         camera.lookAt(new Vector3());
-        rc.lookAt(0, 0, 0);
-        rc.updateMatrixWorld();
-        // Roll the view so a world-up quad cannot satisfy the comparison.
-        const roll = new THREE.Quaternion().setFromAxisAngle(
-          new THREE.Vector3(0, 0, 1),
-          0.35,
-        );
-        rc.quaternion.multiply(roll);
-        rc.updateMatrixWorld();
-        camera.rotation.set(
-          rc.quaternion.x,
-          rc.quaternion.y,
-          rc.quaternion.z,
-          rc.quaternion.w,
-        );
-        sprite.screenRotation = rm.rotation = angle;
-        sprite.sizeAttenuation = rm.sizeAttenuation = attenuate;
-        rm.needsUpdate = true;
+        // The r187 view pose, rolled so a world-up quad cannot satisfy the comparison.
+        const [qx, qy, qz, qw] = r187("quaternion");
+        camera.rotation.set(qx, qy, qz, qw);
+        sprite.screenRotation = angle;
+        sprite.sizeAttenuation = attenuate;
         scene.add(camera);
         resolveWorldTransforms(scene);
         native.render(scene, [view], undefined, target);
         const bytes = new Uint8Array(await native.readPixels(target));
-        ref.setRenderTarget(rt);
-        ref.render(rs, rc);
-        const rb = new Uint8Array(64 * 64 * 4);
-        ref.readRenderTargetPixels(rt, 0, 0, 64, 64, rb);
+        const rb = r187("pixels");
         let changed = 0,
           ink = 0,
           hitMismatch = 0,
@@ -162,13 +132,14 @@ async function probe(backend: "webgl" | "webgpu") {
             indices: sprite.geometry.indices,
           },
         };
-        const ray = new THREE.Raycaster();
+        // The world point hit in each cell, or null.
+        const hits = r187("hits");
+        let cell = 0;
         for (let y = 4; y < 64; y += 8)
           for (let x = 4; x < 64; x += 8) {
             const ndcX = (x + 0.5) / 32 - 1,
               ndcY = (y + 0.5) / 32 - 1;
-            ray.setFromCamera(new THREE.Vector2(ndcX, ndcY), rc);
-            const expected = ray.intersectObject(rsprite)[0];
+            const expected = hits[cell++];
             const cpu = pick(camera, ndcX, ndcY, [candidate])[0];
             const gpu = await picking.pick({ viewport: view, ndcX, ndcY });
             if (
@@ -181,9 +152,9 @@ async function probe(backend: "webgl" | "webgpu") {
               maxHitError = Math.max(
                 maxHitError,
                 Math.hypot(
-                  cpu.point.x - expected.point.x,
-                  cpu.point.y - expected.point.y,
-                  cpu.point.z - expected.point.z,
+                  cpu.point.x - expected[0],
+                  cpu.point.y - expected[1],
+                  cpu.point.z - expected[2],
                 ),
               );
             }
@@ -199,10 +170,6 @@ async function probe(backend: "webgl" | "webgpu") {
     texture.dispose();
     target.dispose();
     native.dispose();
-    rg.dispose();
-    rm.dispose();
-    rt.dispose();
-    ref.dispose();
   }
 }
 declare global {

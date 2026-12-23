@@ -19,9 +19,10 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
-import * as T from "three/webgpu";
-import { RectAreaLightTexturesLib } from "three/addons/lights/RectAreaLightTexturesLib.js";
-import { diffuseColor, normalView, positionView } from "three/tsl";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/surface-area-lighting-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 const color = [0.82, 0.54, 0.65],
   ink = [0.23, 0.62, 0.74],
@@ -42,49 +43,6 @@ const variants = [
   { name: "spot", enabled: false, spot: 1.9 },
   { name: "mixed", point: 1.6, spot: 1.9 },
 ];
-class ReferenceAreaModel extends T.LightingModel {
-  direct({ lightColor, lightDirection, reflectedLight }) {
-    reflectedLight.directDiffuse.addAssign(
-      lightColor
-        .mul(diffuseColor.rgb)
-        .mul(normalView.dot(lightDirection).saturate())
-        .mul(1 / Math.PI),
-    );
-  }
-  directRectArea({
-    lightPosition,
-    lightColor,
-    halfWidth,
-    halfHeight,
-    reflectedLight,
-  }) {
-    const delta = lightPosition.sub(positionView);
-    const d2 = delta.dot(delta).max(1e-6);
-    const incoming = delta.div(d2.sqrt());
-    const cross = halfWidth.cross(halfHeight),
-      quarter = cross.length();
-    const area = quarter.mul(4),
-      normal = cross.div(quarter.max(1e-6));
-    const front = normal
-      .dot(incoming)
-      .saturate()
-      .mul(normalView.dot(incoming).saturate());
-    const along = halfWidth.dot(incoming).div(halfWidth.length().max(1e-6));
-    const lobe = along.mul(along).mul(-0.5).add(1);
-    reflectedLight.directDiffuse.addAssign(
-      lightColor
-        .mul(diffuseColor.rgb)
-        .mul(front)
-        .mul(lobe)
-        .mul(area.div(d2.add(area))),
-    );
-  }
-  indirect({ context }) {
-    context.reflectedLight.indirectDiffuse.addAssign(
-      context.irradiance.mul(diffuseColor.rgb).mul(1 / Math.PI),
-    );
-  }
-}
 function nativeMaterial() {
   return createClassicLightingMaterial({ model: "lambert", color }, () => ({
     lightingModel: {
@@ -161,63 +119,40 @@ function predicted(px, { x, z, w, h, tilt, spin, enabled, point, spot }) {
 }
 
 window.surfaceAreaLightingProbe = async (gpu) => {
+  const r187 = recorded.inOrder(gpu ? "webgpu" : "webgl");
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
-  T.RectAreaLightNode.setLTC(RectAreaLightTexturesLib.init());
-  const renderer = gpu ? new WebgpuRenderer() : new WebglRenderer(),
-    reference = new T.WebGPURenderer({ forceWebGL: !gpu });
-  const scene = new Scene(),
-    other = new T.Scene();
+  const renderer = gpu ? new WebgpuRenderer() : new WebglRenderer();
+  const scene = new Scene();
   const camera = new OrthographicCamera({
-      left: -1,
-      right: 1,
-      top: 0.5,
-      bottom: -0.5,
-      near: 0.1,
-      far: 10,
-    }),
-    rc = new T.OrthographicCamera(-1, 1, 0.5, -0.5, 0.1, 10);
-  camera.position.z = rc.position.z = 3;
+    left: -1,
+    right: 1,
+    top: 0.5,
+    bottom: -0.5,
+    near: 0.1,
+    far: 10,
+  });
+  camera.position.z = 3;
   const material = nativeMaterial(),
     baseline = createClassicLightingMaterial({ model: "lambert", color: ink });
-  const ref = new T.MeshLambertNodeMaterial({ color: new T.Color(...color) }),
-    control = new T.MeshLambertNodeMaterial({ color: new T.Color(...ink) });
-  ref.setupLightingModel = () => new ReferenceAreaModel();
   const outer = planeGeometry({ width: 2, height: 1 }),
-    inset = planeGeometry({ width: 0.6, height: 1 }),
-    rg = new T.PlaneGeometry(2, 1),
-    ri = new T.PlaneGeometry(0.6, 1);
-  const a = new RectAreaLight({ color: emit }),
-    b = new T.RectAreaLight(new T.Color(...emit), 1);
-  const p = new PointLight({ color: pointColor }),
-    rp = new T.PointLight(new T.Color(...pointColor));
+    inset = planeGeometry({ width: 0.6, height: 1 });
+  const a = new RectAreaLight({ color: emit });
+  const p = new PointLight({ color: pointColor });
   const s = new SpotLight({
-      color: spotColor,
-      innerConeAngle: 0.65,
-      outerConeAngle: 0.75,
-    }),
-    rs = new T.SpotLight(
-      new T.Color(...spotColor),
-      1,
-      0,
-      0.75,
-      1 - 0.65 / 0.75,
-    );
-  for (const lamp of [s, p, rs, rp]) lamp.position.set(0, 0, 2);
-  const inner = new Mesh(inset, baseline),
-    otherInner = new T.Mesh(ri, control);
-  inner.position.z = otherInner.position.z = 0.04;
+    color: spotColor,
+    innerConeAngle: 0.65,
+    outerConeAngle: 0.75,
+  });
+  for (const lamp of [s, p]) lamp.position.set(0, 0, 2);
+  const inner = new Mesh(inset, baseline);
+  inner.position.z = 0.04;
   for (let i = 0; i < 3; i++) scene.ambientLight[i] = ambient[i];
-  const ra = new T.AmbientLight(new T.Color(...ambient), Math.PI);
   scene.add(new Mesh(outer, material), inner, a, p, s);
-  other.add(new T.Mesh(rg, ref), otherInner, b, rp, rs, rs.target, ra);
   const target = new RenderTarget({ width: 16, height: 5 }),
-    rt = new T.RenderTarget(16, 5),
     rows = [];
   try {
     await renderer.initialize({ canvas: document.createElement("canvas") });
-    await reference.init();
-    reference.setRenderTarget(rt);
     resolveWorldTransforms(camera);
     for (const variant of variants) {
       const v = {
@@ -232,21 +167,17 @@ window.surfaceAreaLightingProbe = async (gpu) => {
         spot: 0,
         ...variant,
       };
-      a.enabled = b.visible = v.enabled;
+      a.enabled = v.enabled;
       a.position.set(v.x, 0, v.z);
-      b.position.set(v.x, 0, v.z);
-      a.width = b.width = v.w;
-      a.height = b.height = v.h;
+      a.width = v.w;
+      a.height = v.h;
       a.rotation
         .setFromAxisAngle(new Vector3(0, 1, 0), v.tilt)
         .multiply(
           new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), v.spin),
         );
-      b.rotation.set(0, v.tilt, v.spin, "YXZ");
       p.intensity = v.point;
-      rp.intensity = Math.PI * v.point;
       s.intensity = v.spot;
-      rs.intensity = Math.PI * v.spot;
       resolveWorldTransforms(scene);
       renderer.render(
         scene,
@@ -255,15 +186,8 @@ window.surfaceAreaLightingProbe = async (gpu) => {
         target,
       );
       await new Promise((resolve) => requestAnimationFrame(resolve));
-      reference.render(other, rc);
       const pixels = new Uint8Array(await renderer.readPixels(target)),
-        refPixels = await reference.readRenderTargetPixelsAsync(
-          rt,
-          0,
-          2,
-          16,
-          1,
-        );
+        refPixels = r187("refPixels");
       const swatches = (array, offset) =>
         xPixels.flatMap((x) =>
           Array.from(array.slice(offset + 4 * x, offset + 4 * x + 4)),
@@ -277,25 +201,8 @@ window.surfaceAreaLightingProbe = async (gpu) => {
     }
     return rows;
   } finally {
-    for (const obj of [
-      material,
-      baseline,
-      ref,
-      control,
-      outer,
-      inset,
-      rg,
-      ri,
-      target,
-      rt,
-      b,
-      rp,
-      rs,
-      ra,
-      renderer,
-    ])
+    for (const obj of [material, baseline, outer, inset, target, renderer])
       obj.dispose();
-    await reference.dispose();
   }
 };
 document.body.dataset.surfaceAreaLighting = "ready";

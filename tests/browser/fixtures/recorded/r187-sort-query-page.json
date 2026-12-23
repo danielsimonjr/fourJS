@@ -1,0 +1,7 @@
+{"page":"r187-sort-query-page","source":"three 0.187.0","values":{
+"occlusion webgl":{"occluded":[[true,false,false]]},
+"occlusion webgpu":{"occluded":[[true,false,false]]},
+"sort classic":{"pixels":[{"$array":"Uint8Array","zlib":"eNr7z8Dw/z8eTAj+H9U/qn9U/5DVDwC/RP4Q"},{"$array":"Uint8Array","zlib":"eNpj+M+AF/5nwI8ZRvWP6h/VP2T1AwC/RP4Q"},{"$array":"Uint8Array","zlib":"eNpj+M8wCkfhKByhEAA/xP4Q"}]},
+"sort gl":{"pixels":[{"$array":"Uint8Array","zlib":"eNr7z8Dw/z8eTAj+H9U/qn9U/5DVDwC/RP4Q"},{"$array":"Uint8Array","zlib":"eNpj+M+AF/5nwI8ZRvWP6h/VP2T1AwC/RP4Q"},{"$array":"Uint8Array","zlib":"eNpj+M8wCkfhKByhEAA/xP4Q"}]},
+"sort gpu":{"pixels":[{"$array":"Uint8Array","zlib":"eNr7z8Dw/z8eTAj+H9U/qn9U/5DVDwC/RP4Q"},{"$array":"Uint8Array","zlib":"eNpj+M+AF/5nwI8ZRvWP6h/VP2T1AwC/RP4Q"},{"$array":"Uint8Array","zlib":"eNpj+M8wCkfhKByhEAA/xP4Q"}]}
+}}

@@ -3,8 +3,10 @@ import { Scene, OrthographicCamera } from "@fourjs/scene";
 import { Mesh } from "@fourjs/render";
 import { boxGeometry } from "@fourjs/geometry";
 import { NodeMaterial, UnlitMaterial } from "@fourjs/materials";
-import * as T from "three/webgpu";
-import TSLGraphEditor from "three/addons/inspector/extensions/tsl-graph/TSLGraphEditor.js";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/inspector-graph-pick.json" with { type: "json" };
+
+const r187 = recordedPage(recording).inOrder("clicks");
 
 const surface = document.createElement("canvas");
 surface.width = 400;
@@ -31,10 +33,6 @@ const scene = new Scene(),
   });
 camera.position.set(0, 0, 4);
 camera.updateProjectionMatrix();
-const upstream = new T.Scene(),
-  eye = new T.OrthographicCamera(-2, 2, 1, -1, 0.1, 10);
-eye.position.z = 4;
-eye.updateMatrixWorld();
 for (const [name, x, z] of [
   ["Left", -1, 0],
   ["Right", 1, 0],
@@ -51,33 +49,15 @@ for (const [name, x, z] of [
   mesh.position.set(x, 0, z);
   scene.add(mesh);
   if (registered) editor.add(name, graph, () => {});
-  const m = registered
-    ? new T.MeshBasicNodeMaterial()
-    : new T.MeshBasicMaterial();
-  m.name = name;
-  const referenceMesh = new T.Mesh(new T.BoxGeometry(0.82, 0.9, 0.25), m);
-  referenceMesh.position.set(x, 0, z);
-  upstream.add(referenceMesh);
 }
-upstream.updateMatrixWorld(true);
 const picker = editor.listenToScene(
   surface,
   () => ({ scene, camera }),
   (hit) => (hit.object.name === "Occluder" ? undefined : hit.object.name),
 );
-const reference = new T.EventDispatcher();
-let expected;
-reference.setMaterial = (m) => {
-  expected = m?.name;
-  reference.dispatchEvent({ type: "change", material: m });
-};
-TSLGraphEditor.prototype._initPicker.call(reference, {
-  getRenderer: () => ({ domElement: surface }),
-  getPrimaryPass: () => ({ scene: upstream, camera: eye }),
-});
 window.graphPickResult = () => ({
   selected: editor.selectedName ?? null,
-  expected: expected ?? null,
+  expected: r187("selected"),
   object: picker.object?.name ?? null,
   highlighted: scene.children.length === 5,
 });

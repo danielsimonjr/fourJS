@@ -1,4 +1,3 @@
-import * as T from "three";
 import { planeGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
 import { Mesh, RenderTarget } from "@fourjs/render";
@@ -18,6 +17,10 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/depth-cube-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 const axes = ["1,0,0", "-1,0,0", "0,1,0", "0,-1,0", "0,0,1", "0,0,-1"];
 const fs =
@@ -58,30 +61,11 @@ async function probe(gpu: boolean, reversedDepthBuffer = false) {
   const target = new RenderTarget({ width: 6, height: 1 }),
     glPass = new WebglColorAttachmentPass(shader),
     gpuPass = new WebgpuColorAttachmentPass(shader);
-  const three = new T.WebGLRenderer(),
-    refGeometry = new T.PlaneGeometry(2, 2),
-    refMaterial = new T.MeshBasicMaterial(),
-    refMesh = new T.Mesh(refGeometry, refMaterial),
-    refScene = new T.Scene().add(refMesh);
-  const refCube = new T.WebGLCubeRenderTarget(8);
-  const refDepth = new T.CubeDepthTexture(8);
-  Object.assign(refCube, { depthTexture: refDepth });
-  const refCamera = new T.OrthographicCamera(-1, 1, 1, -1, 1, 9);
-  const refOut = new T.WebGLRenderTarget(6, 1);
-  const sampler = new T.ShaderMaterial({
-    glslVersion: T.GLSL3,
-    uniforms: { depths: { value: refDepth } },
-    vertexShader: "void main(){gl_Position=vec4(position.xy,0.,1.);}",
-    fragmentShader: fs,
-  });
   try {
     for (let face = 0; face < 6; face++) {
-      refMesh.position.z = -2 - face;
-      mesh.position.set(0, 0, refMesh.position.z);
+      mesh.position.set(0, 0, -2 - face);
       resolveWorldTransforms(scene);
       cube.renderFace(face, scene, [createFullscreenViewport(camera)]);
-      three.setRenderTarget(refCube, face);
-      three.render(refScene, refCamera);
     }
     if (renderer instanceof WebgpuRenderer && cube instanceof WebgpuDepthCube) {
       const d = renderer.nativeDevice!;
@@ -125,17 +109,11 @@ async function probe(gpu: boolean, reversedDepthBuffer = false) {
       });
     }
     const actual = new Uint8Array(await renderer.readPixels(target));
-    three.setRenderTarget(refOut);
-    three.render(
-      new T.Scene().add(new T.Mesh(refGeometry, sampler)),
-      refCamera,
-    );
-    const expected = new Uint8Array(24);
-    three.readRenderTargetPixels(refOut, 0, 0, 6, 1, expected);
+    const expected: number[] = recorded("samples");
     return {
       reversed: renderer.reversedDepthBuffer,
       actual: [...actual.filter((_, i) => i % 4 === 0)],
-      expected: [...expected.filter((_, i) => i % 4 === 0)],
+      expected,
     };
   } finally {
     cube.dispose();
@@ -145,12 +123,6 @@ async function probe(gpu: boolean, reversedDepthBuffer = false) {
     geom.dispose();
     mat.dispose();
     renderer.dispose();
-    refOut.dispose();
-    refCube.dispose();
-    refGeometry.dispose();
-    refMaterial.dispose();
-    sampler.dispose();
-    three.dispose();
   }
 }
 declare global {

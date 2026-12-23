@@ -1,8 +1,18 @@
-import { createMulberry32 } from "@fourjs/math";
 import { createFlakeNormalMap } from "@fourjs/render";
-import { FlakesTexture } from "three/addons/textures/FlakesTexture.js";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/flake-normal-map-page.json" with { type: "json" };
 
-/** Compares every generated RGB and alpha byte after matching image origins. */
+const recorded = recordedPage(recording);
+
+/** FNV-1a over every RGBA byte of one row. The recorded pixels would need 400 KB. */
+function checksum(bytes: ArrayLike<number>): number {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < bytes.length; i++)
+    hash = Math.imul(hash ^ bytes[i], 0x01000193);
+  return hash >>> 0;
+}
+
+/** Counts the rows with a different RGB or alpha byte after matching image origins. */
 function compareFlakes(defaults: boolean) {
   const width = defaults ? 512 : 128,
     height = defaults ? 512 : 55;
@@ -15,30 +25,20 @@ function compareFlakes(defaults: boolean) {
   surface.width = width;
   surface.height = height;
   let texture: ReturnType<typeof createFlakeNormalMap> | undefined;
-  const saved = Math.random;
   try {
     texture = defaults
       ? createFlakeNormalMap(surface)
       : createFlakeNormalMap(surface, rng());
-    const referenceRandom = createMulberry32();
-    Math.random = defaults ? () => referenceRandom.nextFloat01() : rng();
-    const reference = defaults
-      ? new FlakesTexture()
-      : new FlakesTexture(width, height);
-    const data = reference
-      .getContext("2d")!
-      .getImageData(0, 0, width, height).data;
+    const reference = recorded<number[]>(`${width}x${height}`);
     const pixels = texture.data!;
     let differences = 0;
-    for (let y = 0; y < height; y++)
-      for (let x = 0; x < width * 4; x++)
-        if (
-          pixels[(height - 1 - y) * width * 4 + x] !== data[y * width * 4 + x]
-        )
-          differences++;
+    for (let y = 0; y < height; y++) {
+      const row = (height - 1 - y) * width * 4;
+      if (checksum(pixels.subarray(row, row + width * 4)) !== reference[y])
+        differences++;
+    }
     return [differences, new Set(pixels).size];
   } finally {
-    Math.random = saved;
     texture?.dispose();
   }
 }

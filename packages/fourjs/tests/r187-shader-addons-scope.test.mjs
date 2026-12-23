@@ -187,7 +187,7 @@ it("has a credited colour page that names each colour module it is cited for", (
     pages.set(name, read("tests/browser/fixtures/" + page));
   }
   for (const [name, source] of pages)
-    expect(source, `${name} is imported by the page`).toContain(name);
+    expect(source, `${name} is drawn by the page`).toContain(name);
 });
 
 it("gives every screen-space module exactly one row pointing at the rest-a page", () => {

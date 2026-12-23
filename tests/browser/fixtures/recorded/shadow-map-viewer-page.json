@@ -1,0 +1,4 @@
+{"page":"shadow-map-viewer-page","source":"three 0.187.0","values":{
+"webgl":{"reference":[{"$list":{"$array":"Uint8Array","zlib":"eNpjYBgYIAACNOQTCwCxQAHh"}},{"$list":{"$array":"Uint8Array","zlib":"eNpjYBgcQEBAgCQ+tQAAOvAAkQ=="}},{"$list":{"$array":"Uint8Array","zlib":"eNpjYBhYcA0KBooPAFKSNYE="}}]},
+"webgpu":{"reference":[{"$list":{"$array":"Uint8Array","zlib":"eNpjYBgYIAACNOQTCwCxQAHh"}},{"$list":{"$array":"Uint8Array","zlib":"eNpjYBgcQEBAgCQ+tQAAOvAAkQ=="}},{"$list":{"$array":"Uint8Array","zlib":"eNpjYBhYcA0KBooPAFKSNYE="}}]}
+}}

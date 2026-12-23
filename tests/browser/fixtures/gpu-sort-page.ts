@@ -3,17 +3,15 @@ import {
   WebgpuBitonicSort,
   WebgpuCountingSort,
 } from "@fourjs/render-webgpu";
-import { WebGPURenderer } from "three/webgpu";
-import { instancedArray, instanceIndex } from "three/tsl";
-import { BitonicSort } from "three/addons/gpgpu/BitonicSort.js";
-import { CountingSort } from "three/addons/gpgpu/CountingSort.js";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/gpu-sort-page.json" with { type: "json" };
 
-/** Reads back native and Three GPU sorting results on repeated keys and dispatch boundaries. */
+const recorded = recordedPage(recording);
+
+/** Compares native GPU sorting results with r187's on repeated keys and dispatch boundaries. */
 export async function probeGpuSorts(): Promise<boolean[]> {
   const renderer = new WebgpuRenderer();
   await renderer.initialize({ canvas: document.createElement("canvas") });
-  const reference = new WebGPURenderer();
-  await reference.init();
   const rows: boolean[] = [];
   try {
     for (const count of [0, 1, 2, 64, 128, 129, 257]) {
@@ -21,9 +19,9 @@ export async function probeGpuSorts(): Promise<boolean[]> {
         { length: count },
         (_, i) => ((count - i) * 17) % 29,
       );
-      const bins = new CountingSort(count, { binCount: 29 });
-      bins.computeCPU((i) => keys[i]);
-      const sorted = Array.from(bins.orderAttribute.array, (i) => keys[i]);
+      const sorted: number[] = recorded(
+        `counting sort of ${String(count)} keys`,
+      );
       const buffer = renderer.createComputeBuffer({
         data: Uint32Array.of(...keys, 777),
       });
@@ -47,19 +45,15 @@ export async function probeGpuSorts(): Promise<boolean[]> {
             sorted.every((v, i) => v === orderedKeys[i] && native[i] === v),
         );
         if (count === 128) {
-          const data = instancedArray(keys.slice(), "uint");
-          const sort = new BitonicSort(reference, data, { workgroupSize: 32 });
-          bins.setBinNode(() => data.element(instanceIndex));
-          bins.compute(reference);
-          const perm = new Uint32Array(
-            await reference.getArrayBufferAsync(bins.orderAttribute),
-          );
-          await sort.compute(reference);
-          const actual = new Uint32Array(
-            await reference.getArrayBufferAsync(data.value),
-          );
+          const r187 = recorded("GPU sorts of 128 keys");
           rows.push(
-            sorted.every((v, i) => actual[i] === v && keys[perm[i]] === v),
+            native
+              .slice(0, count)
+              .every(
+                (v, i) =>
+                  r187.network[i] === v &&
+                  keys[r187.order[i]] === orderedKeys[i],
+              ),
           );
         }
       } finally {
@@ -90,6 +84,5 @@ export async function probeGpuSorts(): Promise<boolean[]> {
     return rows;
   } finally {
     renderer.dispose();
-    await reference.dispose();
   }
 }

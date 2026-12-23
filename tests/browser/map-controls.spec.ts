@@ -34,7 +34,7 @@ test("map navigation matches r187 under native mouse and touchscreen gestures", 
   });
   const compare = async (orthographic?: boolean) => {
     const [native, reference] = await page.evaluate(
-      (o) => window.mapFrame(o),
+      (o) => [window.mapFrame(o), window.mapReference()],
       orthographic,
     );
     native.forEach((v, i) => expect(v).toBeCloseTo(reference[i], 5));
@@ -58,7 +58,7 @@ test("map navigation matches r187 under native mouse and touchscreen gestures", 
     const beforeWheel = await compare();
     await page.mouse.wheel(0, -100);
     await page.waitForFunction(([z, zoom]) => {
-      const p = window.mapFrame()[0];
+      const p = window.mapFrame();
       return p[5] !== z || p[6] !== zoom;
     }, beforeWheel.slice(5));
     await compare();

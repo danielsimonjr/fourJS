@@ -14,7 +14,10 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
-import * as THREE from "three";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/alpha-hash-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 const size = 96;
 function histogram(bytes: Uint8Array) {
@@ -26,6 +29,7 @@ function histogram(bytes: Uint8Array) {
 
 /** Compares stable fragment populations on two overlapping depth-writing layers. */
 async function probe(backend: "webgl" | "webgpu") {
+  const r187 = recorded.inOrder(`${backend}`);
   registerStandardPipeline();
   const renderer =
     backend === "webgl" ? new WebglRenderer() : new WebgpuRenderer();
@@ -42,11 +46,6 @@ async function probe(backend: "webgl" | "webgpu") {
   camera.position.z = 2;
   const scene = new Scene();
   scene.add(camera);
-  const ref = new THREE.WebGLRenderer({ antialias: false }),
-    rt = new THREE.WebGLRenderTarget(size, size),
-    rc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10),
-    rs = new THREE.Scene();
-  rc.position.z = 2;
   function layer(z: number, red: boolean) {
     const positions = new Float32Array([
       -1,
@@ -72,26 +71,13 @@ async function probe(backend: "webgl" | "webgpu") {
     });
     const mesh = new Mesh(geo, material);
     scene.add(mesh);
-    const rg = new THREE.BufferGeometry()
-      .setAttribute("position", new THREE.BufferAttribute(positions, 3))
-      .setIndex(new THREE.BufferAttribute(indices, 1));
-    const rm = new THREE.MeshBasicMaterial({
-      color: red ? 0xff0000 : 0x00ff00,
-      opacity: 0.5,
-      alphaHash: true,
-    });
-    const refMesh = new THREE.Mesh(rg, rm);
-    rs.add(refMesh);
     return {
       mesh,
       material,
-      rm,
       geo,
       dispose() {
         geo.dispose();
         material.dispose();
-        rg.dispose();
-        rm.dispose();
       },
     };
   }
@@ -106,22 +92,15 @@ async function probe(backend: "webgl" | "webgpu") {
     renderer.render(scene, [view], undefined, target);
     return new Uint8Array(await renderer.readPixels(target));
   };
-  const reference = () => {
-    ref.setRenderTarget(rt);
-    ref.render(rs, rc);
-    const bytes = new Uint8Array(size * size * 4);
-    ref.readRenderTargetPixels(rt, 0, 0, size, size, bytes);
-    return histogram(bytes);
-  };
   try {
     const evidence = [];
     for (const opacity of [0, 0.25, 0.5, 1]) {
-      front.material.opacity = front.rm.opacity = opacity;
+      front.material.opacity = opacity;
       const bytes = await render(),
         repeat = await render();
       evidence.push({
         native: histogram(bytes),
-        reference: reference(),
+        reference: r187("reference"),
         stable: bytes.every((v, i) => v === repeat[i]),
       });
     }
@@ -192,8 +171,6 @@ async function probe(backend: "webgl" | "webgpu") {
     front.dispose();
     target.dispose();
     renderer.dispose();
-    rt.dispose();
-    ref.dispose();
   }
 }
 

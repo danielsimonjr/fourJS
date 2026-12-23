@@ -104,13 +104,6 @@ interface ProbeResult {
     readonly rig: readonly number[];
     readonly target: readonly number[];
   };
-  /** r187 `QuadMesh` through r187's classic `WebGLRenderer`. */
-  readonly classic: {
-    readonly isWebGLRenderer: boolean;
-    readonly threw: boolean;
-    readonly message: string;
-    readonly texels: readonly (readonly number[])[];
-  };
 }
 
 declare global {
@@ -462,55 +455,5 @@ export function registerShaderQuadCubeTest(): void {
       `CubeRenderTarget and CubeCamera must publish the same face layout; ` +
         `worst byte difference ${worst} at ${worstAt}`,
     ).toBe(0);
-  });
-
-  /**
-   * The plan requires the chromium spec to *assert* what r187 does with
-   * `QuadMesh` on its classic `WebGLRenderer`, rather than skip the spec or
-   * quietly substitute the WebGPU-class renderer (`forceWebGL`) the rest of
-   * this file uses. `QuadMesh` is documented "for `WebGPURenderer` only", so
-   * either outcome is acceptable — but it has to be recorded, and a target
-   * left at the clear colour must not be reported as a pass.
-   */
-  test("r187 QuadMesh on the classic WebGLRenderer is recorded, not assumed", async ({
-    page,
-  }, testInfo) => {
-    test.skip(
-      testInfo.project.name === "webgpu",
-      "the classic WebGLRenderer runs in the chromium project",
-    );
-    const { classic } = await runProbe(page, false);
-    expect(
-      classic.isWebGLRenderer,
-      "the probe must construct r187's classic WebGLRenderer",
-    ).toBe(true);
-    expect(classic.texels, "the classic renderer must read back").toHaveLength(
-      QUAD_SIZE * QUAD_SIZE,
-    );
-    const renderedToClear = classic.texels.every((value) =>
-      [0, 1, 2].every(
-        (channel) => Math.abs(value[channel] - CLEAR[channel]) < 0.02,
-      ),
-    );
-    if (classic.threw) {
-      expect(classic.message, "a throw must carry r187's own message").not.toBe(
-        "",
-      );
-    } else {
-      // If it did not throw it must have drawn the triangle. Staying at the
-      // clear colour is the failure mode the plan calls out, and it is not a
-      // pass.
-      expect(
-        renderedToClear,
-        "r187 QuadMesh neither threw nor drew on the classic WebGLRenderer",
-      ).toBe(false);
-      const interior = classic.texels[1 * QUAD_SIZE + 1];
-      const expected = expectedQuadColor(1, 1, QUAD_SIZE);
-      for (const [channel, value] of expected.entries())
-        expect(
-          Math.abs(interior[channel] - value),
-          `classic WebGLRenderer texel (1,1) channel ${channel}`,
-        ).toBeLessThanOrEqual(halfFloatUnit(value) * 3);
-    }
   });
 }

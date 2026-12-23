@@ -43,6 +43,8 @@ export interface PointsSpriteRow {
   readonly offset?: boolean;
   /** The `scaleNode` multiplier, when the row sets the override. */
   readonly scale?: number;
+  /** Turns the sprite by `rotationNode` when true. */
+  readonly rotation?: boolean;
   /** Sets `colorNode` to the comparison colour when true. */
   readonly color?: boolean;
   /** Sets `opacityNode` to the comparison opacity when true. */

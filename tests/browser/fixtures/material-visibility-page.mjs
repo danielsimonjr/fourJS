@@ -1,4 +1,3 @@
-import * as T from "three";
 import { BufferGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
 import { Mesh, RenderTarget } from "@fourjs/render";
@@ -16,38 +15,31 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/material-visibility-page.json" with { type: "json" };
 
-/** Compare live visibility of shared, grouped surfaces with a Three render list. */
+const recorded = recordedPage(recording);
+
+/** Compare live visibility of shared, grouped surfaces with r187's recorded pixels. */
 window.materialVisibilityProbe = async (gpu) => {
+  const r187 = recorded.inOrder(gpu ? "webgpu" : "webgl");
   glPicking();
   gpuPicking();
   const renderer = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await renderer.initialize({ canvas: document.createElement("canvas") });
   renderer.resize(24, 24);
   const picking = renderer.createPickingService();
-  const ref = new T.WebGLRenderer(),
-    target = new RenderTarget({ width: 24, height: 24 }),
-    rt = new T.WebGLRenderTarget(24, 24);
+  const target = new RenderTarget({ width: 24, height: 24 });
   const positions = new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]),
     indices = new Uint16Array([0, 1, 2, 1, 3, 2]);
   const geometry = new BufferGeometry({ positions, indices });
-  const rg = new T.BufferGeometry()
-    .setAttribute("position", new T.BufferAttribute(positions, 3))
-    .setIndex(new T.BufferAttribute(indices, 1));
-  for (const g of [geometry, rg]) {
-    g.addGroup(0, 3, 0);
-    g.addGroup(3, 3, 1);
-  }
+  geometry.addGroup(0, 3, 0);
+  geometry.addGroup(3, 3, 1);
   const mats = [
-      new UnlitMaterial({ color: [1, 0, 0, 1] }),
-      new UnlitMaterial({ color: [0, 1, 0, 1] }),
-    ],
-    rms = [
-      new T.MeshBasicMaterial({ color: 0xff0000 }),
-      new T.MeshBasicMaterial({ color: 0x00ff00 }),
-    ];
+    new UnlitMaterial({ color: [1, 0, 0, 1] }),
+    new UnlitMaterial({ color: [0, 1, 0, 1] }),
+  ];
   const scene = new Scene(),
-    rs = new T.Scene(),
     camera = new OrthographicCamera({
       left: -1,
       right: 1,
@@ -55,14 +47,11 @@ window.materialVisibilityProbe = async (gpu) => {
       bottom: -1,
       near: 0.1,
       far: 10,
-    }),
-    rc = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
-  camera.position.z = rc.position.z = 5;
+    });
+  camera.position.z = 5;
   const mesh = new Mesh(geometry, mats);
   scene.add(camera, mesh);
-  rs.add(new T.Mesh(rg, rms));
-  const override = new UnlitMaterial({ color: [0, 0, 1, 1] }),
-    rOverride = new T.MeshBasicMaterial({ color: 0x0000ff });
+  const override = new UnlitMaterial({ color: [0, 0, 1, 1] });
   const rows = [];
   const view = {
     ...createFullscreenViewport(camera),
@@ -77,10 +66,9 @@ window.materialVisibilityProbe = async (gpu) => {
       [false, false, true],
       [true, true, false],
     ]) {
-      mats[0].visible = rms[0].visible = a;
-      mats[1].visible = rms[1].visible = b;
+      mats[0].visible = a;
+      mats[1].visible = b;
       scene.overrideMaterial = replaced ? override : null;
-      rs.overrideMaterial = replaced ? rOverride : null;
       resolveWorldTransforms(scene);
       renderer.render(scene, [view], undefined, target);
       picking.update(scene, view);
@@ -96,11 +84,8 @@ window.materialVisibilityProbe = async (gpu) => {
         if ((hit.nodeId === mesh.id) !== visible)
           throw Error("Unexpected GPU pick for visibility " + visible);
       }
-      ref.setRenderTarget(rt);
-      ref.render(rs, rc);
       const actual = new Uint8Array(await renderer.readPixels(target)),
-        expected = new Uint8Array(actual.length);
-      ref.readRenderTargetPixels(rt, 0, 0, 24, 24, expected);
+        expected = r187("pixels");
       const sample = (bytes) =>
         [4, 19].flatMap((i) =>
           Array.from(bytes.slice((24 * i + i) * 4, (24 * i + i) * 4 + 3)),
@@ -111,12 +96,9 @@ window.materialVisibilityProbe = async (gpu) => {
   } finally {
     picking.dispose();
     renderer.dispose();
-    ref.dispose();
     target.dispose();
-    rt.dispose();
     geometry.dispose();
-    rg.dispose();
-    for (const m of [...mats, ...rms, override, rOverride]) m.dispose();
+    for (const m of [...mats, override]) m.dispose();
   }
 };
 document.body.dataset.materialVisibility = "ready";

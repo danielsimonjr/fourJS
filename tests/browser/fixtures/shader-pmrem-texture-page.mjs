@@ -172,7 +172,6 @@ window.pmremTextureProbe = async (gpu) => {
       clampedSize: pmremCaptureSize(64),
       captureSize: CAPTURE_SIZE,
       rows,
-      classic: r187("classic"),
     };
   } finally {
     generator.dispose();

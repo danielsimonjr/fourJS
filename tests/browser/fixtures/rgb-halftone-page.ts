@@ -1,5 +1,3 @@
-import * as THREE from "three";
-import { HalftonePass } from "three/examples/jsm/postprocessing/HalftonePass.js";
 import {
   createRgbHalftonePasses,
   RenderTarget,
@@ -20,21 +18,21 @@ import {
   OrthographicCamera,
   createFullscreenViewport,
 } from "@fourjs/scene";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/rgb-halftone-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
+
 async function probe(gpu: boolean) {
+  const r187 = recorded.inOrder(gpu ? "webgpu" : "webgl");
   registerEffectPipeline();
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await native.initialize({ canvas: document.createElement("canvas") });
-  const reference = new THREE.WebGLRenderer({ premultipliedAlpha: false }),
-    w = 24,
+  const w = 24,
     h = 16;
-  reference.setSize(w, h, false);
   native.resize(w, h);
-  const rs = new THREE.WebGLRenderTarget(w, h),
-    rt = rs.clone(),
-    oracle = new HalftonePass({});
-  oracle.setSize(w, h);
   const target = (half = false) =>
     new RenderTarget({
       width: w,
@@ -75,14 +73,6 @@ async function probe(gpu: boolean) {
         undefined,
         source,
       );
-      reference.setRenderTarget(rs);
-      reference.setScissorTest(true);
-      for (const [i, c] of colors.entries()) {
-        reference.setScissor((i * w) / 2, 0, w / 2, h);
-        reference.setClearColor(new THREE.Color(c[0], c[1], c[2]), c[3]);
-        reference.clear();
-      }
-      reference.setScissorTest(false);
       const rotations = [0.23, 0.61, 0.94] as const,
         radius = 3.7,
         blending = 0.65;
@@ -100,22 +90,9 @@ async function probe(gpu: boolean) {
         greyscale,
       });
       for (const p of passes) native.renderEffect(p);
-      const u = oracle.uniforms;
-      u.shape.value =
-        ["dot", "ellipse", "line", "square", "diamond"].indexOf(shape) + 1;
-      u.blendingMode.value =
-        ["linear", "multiply", "add", "lighter", "darker"].indexOf(blendMode) +
-        1;
-      [u.rotateR.value, u.rotateG.value, u.rotateB.value] = rotations;
-      u.radius.value = radius;
-      u.blending.value = blending;
-      u.scatter.value = scatter;
-      u.disable.value = disabled;
-      u.greyscale.value = greyscale;
-      oracle.render(reference, rt, rs, 0, false);
       const actual = new Uint8Array(await native.readPixels(out)),
         expected = new Uint8Array(actual.length);
-      reference.readRenderTargetPixels(rt, 0, 0, w, h, expected);
+      expected.set(r187("expected"));
       let max = 0,
         sum = 0,
         alpha = 0,
@@ -161,11 +138,7 @@ async function probe(gpu: boolean) {
     return result;
   } finally {
     for (const t of [source, a, b, out]) t.dispose();
-    rs.dispose();
-    rt.dispose();
-    oracle.dispose();
     native.dispose();
-    reference.dispose();
   }
 }
 declare global {

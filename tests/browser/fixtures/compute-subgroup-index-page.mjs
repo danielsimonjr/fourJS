@@ -2,8 +2,10 @@ import {
   ShaderComputeBuiltinNode,
   WebgpuRenderer,
 } from "@fourjs/render-webgpu";
-import { StorageBufferAttribute, WebGPURenderer } from "three/webgpu";
-import * as t from "three/tsl";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/compute-subgroup-index-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 const groupSize = 256;
 const groups = 2;
@@ -11,37 +13,19 @@ const columns = 5;
 const length = groups * groupSize * columns;
 
 window.computeSubgroupIndexProbe = async () => {
+  const r187 = recorded.inOrder("page");
   const native = new WebgpuRenderer();
-  const reference = new WebGPURenderer({
-    canvas: document.createElement("canvas"),
-  });
   try {
     await native.initialize({ canvas: document.createElement("canvas") });
-    await reference.init();
     const has = native.supportsSubgroupIndex;
+    // r187 asks its device for the same features and language support.
+    const adapter = await navigator.gpu.requestAdapter();
     const refHas =
-      reference.hasFeature("subgroups") &&
+      adapter.features.has("subgroups") &&
       navigator.gpu.wgslLanguageFeatures?.has("subgroup_id") === true;
     if (!has || !refHas) return { has, refHas };
 
     const buffer = native.createComputeBuffer({ size: length * 4 });
-    const refBuffer = new StorageBufferAttribute(new Uint32Array(length), 1);
-    const storage = t.storage(refBuffer, "uint", length);
-    const kernel = t
-      .Fn(() => {
-        const base = t.instanceIndex.mul(t.uint(columns));
-        const values = [
-          t.subgroupIndex,
-          t.invocationSubgroupIndex,
-          t.subgroupSize,
-          t.subgroupBroadcastFirst(t.invocationLocalIndex),
-          t.select(t.subgroupElect(), t.uint(1), t.uint(0)),
-        ];
-        values.forEach((value, i) =>
-          storage.element(base.add(t.uint(i))).assign(value),
-        );
-      })()
-      .compute([groups, 1, 1], [groupSize]);
 
     try {
       const local = new ShaderComputeBuiltinNode(
@@ -70,10 +54,6 @@ window.computeSubgroupIndexProbe = async () => {
       const pass = { shader, workgroups: [groups, 1, 1], bindings: [buffer] };
       await native.prepareCompute([pass]);
       native.compute(pass);
-      reference.backend.device.pushErrorScope("validation");
-      reference.compute(kernel);
-      const error = await reference.backend.device.popErrorScope();
-      if (error) throw new Error(error.message);
       return {
         has,
         refHas,
@@ -83,17 +63,13 @@ window.computeSubgroupIndexProbe = async () => {
         native: Array.from(
           new Uint32Array(await native.readComputeBuffer(buffer)),
         ),
-        reference: Array.from(
-          new Uint32Array(await reference.getArrayBufferAsync(refBuffer)),
-        ),
+        reference: r187("words"),
       };
     } finally {
       buffer.dispose();
-      kernel.dispose();
     }
   } finally {
     native.dispose();
-    reference.dispose();
   }
 };
 document.body.dataset.computeSubgroupIndex = "ready";

@@ -1,8 +1,15 @@
 import { createKmzSceneLoader, createNativeColladaLoader } from "fourJS";
 import { resolveWorldTransforms } from "@fourjs/scene";
-import { type Mesh, type MeshPhongMaterial, Vector3 } from "three";
-import { KMZLoader } from "three/addons/loaders/KMZLoader.js";
-import { ColladaLoader } from "three/addons/loaders/ColladaLoader.js";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/collada-document-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
+
+interface Appearance {
+  vertices: number[];
+  color: number[];
+  specular: number[];
+}
 
 /** Compare the transformed vertices and Phong channels of a DAE parsed directly from text. */
 async function colladaDocument(xml: string, archive?: number[]) {
@@ -22,31 +29,14 @@ async function colladaDocument(xml: string, archive?: number[]) {
       for (let j = 0; j < 3; j++)
         vertices.push(e[j] * x + e[4 + j] * y + e[8 + j] * z + e[12 + j]);
     }
-    const parsed = bytes
-      ? new KMZLoader().parse(bytes)
-      : new ColladaLoader().parse(xml, "");
-    if (!parsed) throw new Error("Reference rejected the COLLADA document");
-    const scene = parsed.scene;
-    scene.updateMatrixWorld(true);
-    const reference = scene.getObjectByProperty("isMesh", true) as Mesh;
-    const position = reference.geometry.getAttribute("position");
-    const referenceVertices: number[] = [];
-    for (let i = 0; i < position.count; i++) {
-      referenceVertices.push(
-        ...new Vector3()
-          .fromBufferAttribute(position, i)
-          .applyMatrix4(reference.matrixWorld)
-          .toArray(),
-      );
-    }
-    const material = reference.material as MeshPhongMaterial;
+    const reference: Appearance = recorded(bytes ? "KMZ" : "DAE");
     return {
       vertices,
-      referenceVertices,
+      referenceVertices: reference.vertices,
       color: [...mesh.material.baseColor].slice(0, 3),
-      referenceColor: material.color.toArray(),
+      referenceColor: reference.color,
       specular: [...mesh.material.specularColor].slice(0, 3),
-      referenceSpecular: material.specular.toArray(),
+      referenceSpecular: reference.specular,
     };
   } finally {
     actual.dispose();

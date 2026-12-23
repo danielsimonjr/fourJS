@@ -17,10 +17,13 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
-import * as THREE from "three";
-import { OutlinePass } from "three/addons/postprocessing/OutlinePass.js";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/selective-outline-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 async function probe(gpu: boolean) {
+  const r187 = recorded.inOrder(gpu ? "webgpu" : "webgl");
   registerEffectPipeline();
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
@@ -55,24 +58,6 @@ async function probe(gpu: boolean) {
   p.visibleEdgeColor = [1, 0, 0];
   p.hiddenEdgeColor = [0, 1, 0];
   p.edgeStrength = 2;
-  const tr = new THREE.WebGLRenderer(),
-    ts = new THREE.Scene(),
-    tc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 8);
-  tc.position.z = 3;
-  const tm = new THREE.MeshBasicMaterial({ color: 0 }),
-    tg = new THREE.PlaneGeometry(1, 1),
-    to = new THREE.PlaneGeometry(0.6, 1.6),
-    tsel = new THREE.Mesh(tg, tm),
-    toc = new THREE.Mesh(to, tm);
-  toc.position.set(0.3, 0, 0.4);
-  ts.add(tsel, toc);
-  const rt = new THREE.WebGLRenderTarget(size, size),
-    ref = new OutlinePass(new THREE.Vector2(size, size), ts, tc, [tsel]);
-  ref.downSampleRatio = 1;
-  ref.setSize(size, size);
-  ref.visibleEdgeColor.setRGB(1, 0, 0);
-  ref.hiddenEdgeColor.setRGB(0, 1, 0);
-  ref.edgeStrength = 2;
   try {
     r.render(
       s,
@@ -86,16 +71,11 @@ async function probe(gpu: boolean) {
       [3, 1],
       [1, 2],
     ]) {
-      p.downSampleRatio = ref.downSampleRatio = ratio;
-      ref.setSize(size, size);
-      p.edgeThickness = ref.edgeThickness = thickness;
+      p.downSampleRatio = ratio;
+      p.edgeThickness = thickness;
       p.render(r, s, c, [group], source, out);
-      tr.setRenderTarget(rt);
-      tr.render(ts, tc);
-      ref.render(tr, rt, rt, 0, false);
       const native = new Uint8Array(await r.readPixels(out)),
-        reference = new Uint8Array(size * size * 4);
-      tr.readRenderTargetPixels(rt, 0, 0, size, size, reference);
+        reference = r187("reference");
       let max = 0,
         red = 0,
         green = 0,
@@ -132,12 +112,6 @@ async function probe(gpu: boolean) {
     cover.dispose();
     bg.dispose();
     r.dispose();
-    ref.dispose();
-    rt.dispose();
-    tm.dispose();
-    tg.dispose();
-    to.dispose();
-    tr.dispose();
   }
 }
 declare global {

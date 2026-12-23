@@ -1,0 +1,8 @@
+{"page":"materialx-sampled-swatch","source":"three 0.187.0","values":{
+"webgl packed":{"pixels":[[32,144,0,255,96,24,0,255]]},
+"webgl sampled":{"pixels":[[13,28,30,255,98,73,0,255]]},
+"webgl separate":{"pixels":[[24,144,0,255,76,24,0,255]]},
+"webgpu packed":{"pixels":[[32,144,0,255,96,24,0,255]]},
+"webgpu sampled":{"pixels":[[13,28,30,255,98,73,0,255]]},
+"webgpu separate":{"pixels":[[24,144,0,255,76,24,0,255]]}
+}}

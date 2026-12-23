@@ -20,18 +20,6 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
-import * as T from "three/webgpu";
-import {
-  Fn,
-  LTC_Evaluate,
-  LTC_Evaluate_Volume,
-  LTC_Uv,
-  float,
-  mat3,
-  uv,
-  vec3,
-  vec4,
-} from "three/tsl";
 import {
   CLEAR,
   CORNERS,
@@ -44,62 +32,39 @@ import {
   expectedRow,
 } from "./shader-ltc-expected.mjs";
 
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/shader-ltc-page.json" with { type: "json" };
+const recorded = recordedPage(recording);
 const size = SIZE;
 
-/**
- * The arithmetic both libraries must supply, named once. `fourJS` is the
- * builder expression protocol, `reference` is `three/tsl`'s: the two differ only
- * in method spelling (`multiply`/`mul`, `subtract`/`sub`, `compare`/`select`),
- * and `sqrt` has no fluent form on a fourJS expression.
- */
-function operations(builder, reference) {
-  const base = reference
-    ? {
-        u: uv().x,
-        v: uv().y,
-        vec3,
-        num: (value) => float(value),
-        sqrt: (value) => value.sqrt(),
-        sub: (a, b) => a.sub(b),
-        gte: (a, b) => a.greaterThanEqual(b),
-        choose: (condition, then, otherwise) =>
-          condition.select(then, otherwise),
-        mInv: mat3(
-          ...[0, 1, 2].map((c) => vec3(...M_INV.slice(3 * c, 3 * c + 3))),
-        ),
-      }
-    : {
-        u: builder.uv().swizzle("x"),
-        v: builder.uv().swizzle("y"),
-        vec3: (x, y, z) => builder.vec3(x, y, z),
-        num: (value) => builder.constant(value),
-        sqrt: (value) => builder.unary("sqrt", value),
-        sub: (a, b) => a.subtract(b),
-        gte: (a, b) => a.compare(">=", b),
-        choose: (condition, then, otherwise) =>
-          condition.choose(then, otherwise),
-        mInv: builder.constant(M_INV, { type: "mat3" }),
-      };
-  const mul = reference ? "mul" : "multiply";
+/** The arithmetic that the rows below use, on the fourJS builder's expressions. */
+function operations(builder) {
+  const num = (value) => builder.constant(value);
   return {
-    ...base,
-    constant: base.num,
-    mul: (value, k) => value[mul](k),
+    u: builder.uv().swizzle("x"),
+    v: builder.uv().swizzle("y"),
+    vec3: (x, y, z) => builder.vec3(x, y, z),
+    num,
+    constant: num,
+    sqrt: (value) => builder.unary("sqrt", value),
+    sub: (a, b) => a.subtract(b),
+    gte: (a, b) => a.compare(">=", b),
+    choose: (condition, then, otherwise) => condition.choose(then, otherwise),
+    mInv: builder.constant(M_INV, { type: "mat3" }),
+    mul: (value, k) => value.multiply(k),
     add: (value, k) => value.add(k),
     negate: (value) => value.negate(),
     cross: (a, b) => a.cross(b),
     dot: (a, b) => a.dot(b),
-    lane: (value, lane) => (reference ? value[lane] : value.swizzle(lane)),
-    color: reference
-      ? (r, g, b) => vec4(r, g, b, 1)
-      : (r, g, b) => builder.vec4(r, g, b, 1),
+    lane: (value, lane) => value.swizzle(lane),
+    color: (r, g, b) => builder.vec4(r, g, b, 1),
   };
 }
 
 /**
- * The per-fragment inputs every row shares, written once against {@link
- * operations}. `dot(N, V)` is swept by moving the view, so the square root in
- * `LTC_Uv` is exercised rather than assumed.
+ * The per-fragment inputs every row shares, written against {@link operations}.
+ * `dot(N, V)` is swept by moving the view, so the square root in `LTC_Uv` is
+ * exercised rather than assumed.
  */
 function buildInputs(o) {
   const point = o.vec3(
@@ -121,8 +86,8 @@ function buildInputs(o) {
    * The lanes added where the gate closes. r187's helper returns the zero
    * vector behind the light plane; plain black there would be
    * indistinguishable from an untouched framebuffer, so the rejected half is
-   * drawn as {@link ESCAPE} on both engines and a helper that skips the gate
-   * writes its form factor there instead.
+   * drawn as {@link ESCAPE} here and in the r187 recording, and a helper that
+   * skips the gate writes its form factor there instead.
    */
   const escape = (list) =>
     [0, 1, 2].map((lane) =>
@@ -204,7 +169,7 @@ const ROWS = [
 
 function nativeMaterial(row) {
   const builder = new NodeMaterialBuilder();
-  const o = operations(builder, false);
+  const o = operations(builder);
   const inputs = buildInputs(o);
   const args = row.args(inputs);
   builder.output.color = outputColor(
@@ -218,29 +183,6 @@ function nativeMaterial(row) {
     inputs,
   );
   return builder.build();
-}
-
-function referenceMaterial(row) {
-  const o = operations(null, true);
-  const inputs = buildInputs(o);
-  const args = row.args(inputs);
-  const material = new T.MeshBasicNodeMaterial({
-    depthTest: false,
-    depthWrite: false,
-  });
-  material.fragmentNode = Fn(() =>
-    outputColor(
-      row,
-      inputs,
-      row.helper === "evaluate"
-        ? LTC_Evaluate(args)
-        : row.helper === "volume"
-          ? LTC_Evaluate_Volume(args)
-          : LTC_Uv(args),
-      o,
-    ),
-  )();
-  return material;
 }
 
 /**
@@ -259,17 +201,7 @@ function outputColor(row, inputs, value, o) {
   );
 }
 
-/** A quad filling the view, in both the fourJS and r187 flavours. */
-function geometryFor(arrays) {
-  return {
-    native: new BufferGeometry(arrays),
-    reference: new T.BufferGeometry()
-      .setAttribute("position", new T.BufferAttribute(arrays.positions, 3))
-      .setAttribute("uv", new T.BufferAttribute(arrays.uvs, 2))
-      .setIndex(new T.BufferAttribute(arrays.indices, 1)),
-  };
-}
-
+/** A quad filling the view. */
 const QUAD = {
   positions: new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]),
   uvs: new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]),
@@ -281,18 +213,12 @@ window.ltcProbe = async (gpu) => {
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await native.initialize({ canvas: document.createElement("canvas") });
-  const ref = new T.WebGPURenderer({
-    forceWebGL: !gpu,
-    canvas: document.createElement("canvas"),
-  });
-  await ref.init();
 
   const target = new RenderTarget({
     width: size,
     height: size,
     format: "rgba16float",
   });
-  const rt = new T.RenderTarget(size, size, { type: T.HalfFloatType });
   const camera = new OrthographicCamera({
     left: -1,
     right: 1,
@@ -302,52 +228,34 @@ window.ltcProbe = async (gpu) => {
     far: 10,
   });
   camera.position.z = 2;
-  const tc = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
-  tc.position.z = 2;
   const view = { ...createFullscreenViewport(camera), clearColor: CLEAR };
 
-  const sets = geometryFor(QUAD);
-  const scene = new Scene(),
-    rs = new T.Scene();
-  const mesh = new Mesh(sets.native, nativeMaterial(ROWS[0]));
+  const geometry = new BufferGeometry(QUAD);
+  const scene = new Scene();
+  const mesh = new Mesh(geometry, nativeMaterial(ROWS[0]));
   scene.add(mesh);
   resolveWorldTransforms(scene);
-  const refMesh = new T.Mesh(sets.reference, referenceMaterial(ROWS[0]));
-  rs.add(refMesh);
-  ref.setSize(size, size);
-  ref.setRenderTarget(rt);
-  ref.setClearColor(new T.Color(CLEAR[0], CLEAR[1], CLEAR[2]), 1);
 
-  const rows = [];
+  const rows = [],
+    r187 = recorded.inOrder(gpu ? "webgpu" : "webgl");
   try {
     for (const row of ROWS) {
       const material = nativeMaterial(row);
-      const reference = referenceMaterial(row);
       mesh.material = material;
-      refMesh.material = reference;
       try {
         native.render(scene, [view], undefined, target);
-        ref.render(rs, tc);
         const actual = new Float32Array(await native.readPixels(target));
-        const bytes = await ref.readRenderTargetPixelsAsync(
-          rt,
-          0,
-          0,
-          size,
-          size,
-        );
+        // Linear floats, bottom row first.
+        const upstream = r187(row.op);
         const pixels = [],
           referencePixels = [],
           expectedPixels = [];
         for (let j = 0; j < size; j++)
           for (let i = 0; i < size; i++) {
             const offset = 4 * (j * size + i);
-            const refOffset = 4 * ((gpu ? size - 1 - j : j) * size + i);
             pixels.push(Array.from(actual.slice(offset, offset + 4)));
             referencePixels.push(
-              Array.from(bytes.slice(refOffset, refOffset + 4), (half) =>
-                T.DataUtils.fromHalfFloat(half),
-              ),
+              Array.from(upstream.slice(offset, offset + 4)),
             );
             const u = (i + 0.5) / size,
               v = (j + 0.5) / size;
@@ -361,18 +269,13 @@ window.ltcProbe = async (gpu) => {
         });
       } finally {
         material.dispose();
-        reference.dispose();
       }
     }
   } finally {
     mesh.material.dispose();
-    refMesh.material.dispose();
-    sets.native.dispose();
-    sets.reference.dispose();
+    geometry.dispose();
     target.dispose();
-    rt.dispose();
     native.dispose();
-    await ref.dispose();
   }
   return { ops: ROWS.map(({ op }) => op), rows };
 };

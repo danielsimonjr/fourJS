@@ -1,0 +1,4 @@
+{"page":"ldraw-lines-page","source":"three 0.187.0","values":{
+"webgl":{"expected":[{"$array":"Uint8Array","zlib":"eNrt0SEBAAAAAiD/n9YZFrhAAgAAAAAAAAD0zAAAAAAAAAAAMDKff4E="},{"$array":"Uint8Array","zlib":"eNrtwTEBAAAAwqD1T20MH6AAAAAAAAAAAAAAAAAAAACAtwFAAAAB"},{"$array":"Uint8Array","zlib":"eNrt0SEBAAAAAiD/n9YZFrhAAgAAAAAAAAD0zAAAAAAAAAAAMDKff4E="}]},
+"webgpu":{"expected":[{"$array":"Uint8Array","zlib":"eNrt0SEBAAAAAiD/n9YZFrhAAgAAAAAAAAD0zAAAAAAAAAAAMDKff4E="},{"$array":"Uint8Array","zlib":"eNrtwTEBAAAAwqD1T20MH6AAAAAAAAAAAAAAAAAAAACAtwFAAAAB"},{"$array":"Uint8Array","zlib":"eNrt0SEBAAAAAiD/n9YZFrhAAgAAAAAAAAD0zAAAAAAAAAAAMDKff4E="}]}
+}}

@@ -1,10 +1,3 @@
-import { color } from "three/tsl";
-import * as T from "three/webgpu";
-import {
-  SkyscraperGenerator,
-  createSkyscraperMaterial,
-  pickBuildingColor,
-} from "three/addons/generators/city/SkyscraperGenerator.js";
 import { createSkyscraper } from "fourJS";
 import { Vector3 } from "@fourjs/math";
 import {
@@ -27,6 +20,10 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/skyscraper-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 /** Renders each seeded facade and its r187 averaged-room material from the same elevated camera. */
 async function probe(
   gpu: boolean,
@@ -34,6 +31,9 @@ async function probe(
   environment = false,
   weather = false,
 ) {
+  const r187 = recorded.inOrder(
+    `${close ? "close" : "far"}${environment ? " environment" : ""}${weather ? " weather" : ""}`,
+  );
   registerStandardPipeline();
   if (close) {
     registerNodeMaterialPipeline();
@@ -41,15 +41,8 @@ async function probe(
   }
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await native.initialize({ canvas: document.createElement("canvas") });
-  const ref = new T.WebGPURenderer({
-    canvas: document.createElement("canvas"),
-    forceWebGL: true,
-  });
-  await ref.init();
   const size = 96,
-    out = new RenderTarget({ width: size, height: size }),
-    rt = new T.RenderTarget(size, size);
-  rt.texture.colorSpace = T.NoColorSpace;
+    out = new RenderTarget({ width: size, height: size });
   const result = [];
   try {
     for (const [seed, baseStyle] of [
@@ -67,17 +60,7 @@ async function probe(
         weathering: weather,
         relief: false,
       });
-      const material = createSkyscraperMaterial(
-        color(pickBuildingColor(seed)),
-        {
-          interiors: close ? true : "average",
-          weathering: weather,
-          relief: false,
-        },
-      );
-      const mesh = new SkyscraperGenerator(options, material).build();
-      const scene = new Scene().add(building),
-        rs = new T.Scene().add(mesh, new T.AmbientLight(0xffffff, Math.PI));
+      const scene = new Scene().add(building);
       const faceColors = [
         [240, 100, 50],
         [20, 190, 200],
@@ -107,29 +90,19 @@ async function probe(
             { faceSize: 16, samples: 128 },
           )
         : null;
-      const referenceSky = environment
-        ? new T.CubeTexture(faces.map((f) => new T.DataTexture(f, 16, 16)))
-        : null;
-      if (referenceSky) {
-        referenceSky.needsUpdate = true;
-        rs.environment = referenceSky;
-      }
       scene.ambientLight.fill(1);
       const cam = new OrthographicCamera({
-          left: -34,
-          right: 34,
-          top: 34,
-          bottom: -34,
-          near: 0.1,
-          far: 200,
-        }),
-        rc = new T.OrthographicCamera(-34, 34, 34, -34, 0.1, 200);
+        left: -34,
+        right: 34,
+        top: 34,
+        bottom: -34,
+        near: 0.1,
+        far: 200,
+      });
       cam.position.set(45, 52, 67);
       cam.lookAt(new Vector3(0, 25, 0));
       resolveWorldTransforms(cam);
       resolveWorldTransforms(scene);
-      rc.position.set(45, 52, 67);
-      rc.lookAt(0, 25, 0);
       let previous: Uint8Array | undefined,
         previousReference: Uint8Array | undefined;
       const frames = environment
@@ -148,7 +121,6 @@ async function probe(
           : (close ? [-0.48, 0.52] : [0]).map((a) => [a, 0, 0, 0, 0]);
       for (const [angle, strength, rotation, dx, dy] of frames) {
         building.position.set(dx, dy, 0);
-        mesh.position.set(dx, dy, 0);
         resolveWorldTransforms(scene);
         if (sky) {
           setEnvironmentLight(scene, sky, strength, {
@@ -156,8 +128,6 @@ async function probe(
             y: rotation,
             z: 0,
           });
-          rs.environmentIntensity = strength;
-          rs.environmentRotation.y = rotation;
         }
         if (close) {
           const geometry = building.geometry;
@@ -174,24 +144,19 @@ async function probe(
             y = ly + dy;
           const radius =
             Math.min(sizes[vertex * 2], sizes[vertex * 2 + 1]) * 0.38;
-          cam.left = rc.left = -radius;
-          cam.right = rc.right = radius;
-          cam.top = rc.top = radius;
-          cam.bottom = rc.bottom = -radius;
-          rc.updateProjectionMatrix();
+          cam.left = -radius;
+          cam.right = radius;
+          cam.top = radius;
+          cam.bottom = -radius;
           cam.updateProjectionMatrix();
           cam.position.set(x + angle * 6, y + 0.5, z + 6);
           cam.lookAt(new Vector3(x, y, z));
           resolveWorldTransforms(cam);
-          rc.position.set(x + angle * 6, y + 0.5, z + 6);
-          rc.lookAt(x, y, z);
         }
         if (!close) {
           cam.position.set(45 + dx, 52 + dy, 67);
           cam.lookAt(new Vector3(dx, 25 + dy, 0));
           resolveWorldTransforms(cam);
-          rc.position.set(45 + dx, 52 + dy, 67);
-          rc.lookAt(dx, 25 + dy, 0);
         }
         native.render(
           scene,
@@ -199,17 +164,8 @@ async function probe(
           undefined,
           out,
         );
-        ref.setClearColor(0, 0);
-        ref.setRenderTarget(rt);
-        ref.render(rs, rc);
         const actual = new Uint8Array(await native.readPixels(out)),
-          expected = await ref.readRenderTargetPixelsAsync(
-            rt,
-            0,
-            0,
-            size,
-            size,
-          );
+          expected: Uint8Array = r187("frame");
         let pixels = 0,
           silhouette = 0,
           error = 0,
@@ -257,17 +213,12 @@ async function probe(
         });
       }
       sky?.dispose();
-      referenceSky?.dispose();
       building.dispose();
-      mesh.geometry.dispose();
-      material.dispose();
     }
     return result;
   } finally {
     out.dispose();
-    rt.dispose();
     native.dispose();
-    await ref.dispose();
   }
 }
 declare global {

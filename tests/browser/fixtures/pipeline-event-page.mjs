@@ -15,25 +15,17 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
-import * as Three from "three/webgpu";
-import {
-  Fn,
-  OnBeforeRenderPipeline,
-  OnAfterRenderPipeline,
-  uniform,
-  vec4,
-} from "three/tsl";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/pipeline-event-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 window.pipelineEvents = async (gpu) => {
+  const r187 = recorded.inOrder(gpu ? "webgpu" : "webgl");
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
-  const ref = new Three.WebGPURenderer({
-    canvas: document.createElement("canvas"),
-    forceWebGL: !gpu,
-  });
-  const target = new RenderTarget({ width: 2, height: 2 }),
-    rt = new Three.RenderTarget(2, 2);
+  const target = new RenderTarget({ width: 2, height: 2 });
   const b = new NodeMaterialBuilder();
   b.output.color = b.vec4(
     b.uniform("r", "float"),
@@ -61,10 +53,8 @@ window.pipelineEvents = async (gpu) => {
     views: [createFullscreenViewport(camera)],
     target,
   });
-  const r = uniform(0),
-    g = uniform(0);
-  const trace = [],
-    referenceTrace = [];
+  const trace = [];
+  const referenceTrace = [];
   let red = 0,
     green = 0;
   graph.events.on("beforeRenderPipeline", () => {
@@ -83,34 +73,9 @@ window.pipelineEvents = async (gpu) => {
     trace.push("after green");
     material.setUniform("g", 0);
   });
-  const output = Fn(() => {
-    OnBeforeRenderPipeline(() => {
-      referenceTrace.push("before red");
-      r.value = red;
-    });
-    OnBeforeRenderPipeline(() => {
-      referenceTrace.push("before green");
-      g.value = green;
-    });
-    OnAfterRenderPipeline(() => {
-      referenceTrace.push("after red");
-      r.value = 0;
-    });
-    OnAfterRenderPipeline(() => {
-      referenceTrace.push("after green");
-      g.value = 0;
-    });
-    return vec4(r, g, 0, 1);
-  })();
-  const pipeline = new Three.RenderPipeline(ref, output);
-  pipeline.outputColorTransform = false;
   try {
     await native.initialize({ canvas: document.createElement("canvas") });
     native.resize(2, 2);
-    await ref.init();
-    ref.setRenderTarget(rt);
-    // r187 discovers TSL callbacks while compiling the output node on the first draw.
-    pipeline.render();
     graph.execute(native);
     const rows = [];
     for (const values of [
@@ -121,17 +86,14 @@ window.pipelineEvents = async (gpu) => {
       [red, green] = values;
       trace.length = 0;
       referenceTrace.length = 0;
-      pipeline.render();
       graph.execute(native);
       rows.push({
         actual: Array.from(
           new Uint8Array(await native.readPixels(target)).subarray(0, 4),
         ),
-        reference: Array.from(
-          await ref.readRenderTargetPixelsAsync(rt, 0, 0, 1, 1),
-        ).slice(0, 4),
+        reference: r187("pixel"),
         trace: [...trace],
-        referenceTrace: [...referenceTrace],
+        referenceTrace: r187("trace"),
       });
     }
     return rows;
@@ -141,9 +103,6 @@ window.pipelineEvents = async (gpu) => {
     material.dispose();
     geo.dispose();
     target.dispose();
-    pipeline.dispose();
-    rt.dispose();
-    await ref.dispose();
   }
 };
 document.body.dataset.pipelineEvents = "ready";

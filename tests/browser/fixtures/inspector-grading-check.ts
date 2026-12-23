@@ -16,9 +16,6 @@ async function compareWheelInput(page: Page) {
       name: name + " color wheel",
       exact: true,
     });
-    const upstream = page.locator(
-      '[data-reference-wheel="' + name.toLowerCase() + '"]',
-    );
     const verify = async () => {
       const {
         channels: [actual, expected],
@@ -30,35 +27,30 @@ async function compareWheelInput(page: Page) {
         expect(Math.abs(coordinate - reference[i])).toBeLessThan(0.8);
       return actual;
     };
-    for (const target of [native, upstream.locator("canvas")]) {
-      await target.scrollIntoViewIfNeeded();
-      const bounds = (await target.boundingBox())!;
-      const center = {
-        x: bounds.x + bounds.width / 2,
-        y: bounds.y + bounds.height / 2,
-      };
-      await page.mouse.move(center.x, center.y);
-      await page.mouse.down();
-      // Capture holds the drag when it leaves the disc.
-      await page.mouse.move(
-        center.x + (index % 2 ? -75 : 75),
-        center.y + (index < 2 ? 45 : -45),
-        { steps: 3 },
-      );
-      await page.mouse.up();
-    }
+    await native.scrollIntoViewIfNeeded();
+    const bounds = (await native.boundingBox())!;
+    const center = {
+      x: bounds.x + bounds.width / 2,
+      y: bounds.y + bounds.height / 2,
+    };
+    await page.mouse.move(center.x, center.y);
+    await page.mouse.down();
+    // Capture holds the drag when it leaves the disc.
+    await page.mouse.move(
+      center.x + (index % 2 ? -75 : 75),
+      center.y + (index < 2 ? 45 : -45),
+      { steps: 3 },
+    );
+    await page.mouse.up();
     expect((await verify()).master).toBe(0.14);
     if (index === 0) {
       const card = native.locator("xpath=ancestor::details[1]");
       await card.getByLabel("Green", { exact: true }).fill("0.31");
       await card.getByLabel("Green", { exact: true }).press("Tab");
-      await upstream.locator(".lut-rgb-input-g").fill("0.31");
-      await upstream.locator(".lut-rgb-input-g").press("Tab");
       expect((await verify()).green).toBe(0.31);
       await card
         .getByRole("button", { name: "Reset color balance", exact: true })
         .click();
-      await upstream.getByTitle("Reset Wheel").click();
       expect(await verify()).toEqual({
         red: 0,
         green: 0,

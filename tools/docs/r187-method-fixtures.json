@@ -256,7 +256,8 @@
   "moved": {
     "packages/fourjs/tests/support/restore-r187-node.mjs": "packages/fourjs/tests/r187-node-serialization.test.mjs",
     "tests/browser/fixtures/shadertoy-reference.mjs": "tests/browser/webgpu/webgpu-node-materials.spec.ts",
-    "tests/browser/fixtures/offline-tsl-reference.mjs": "tests/browser/fixtures/offline-tsl-check.ts"
+    "tests/browser/fixtures/offline-tsl-reference.mjs": "tests/browser/fixtures/offline-tsl-check.ts",
+    "tests/browser/fixtures/offline-glsl-outparam-reference.mjs": "tests/browser/fixtures/offline-glsl-outparam-check.ts"
   },
   "remaining": {
     "three:WebGLRenderer@setRenderTargetTextures": "Classic GL external attachment adoption requires a borrowed-target lifetime contract. Native targets own their handles.",

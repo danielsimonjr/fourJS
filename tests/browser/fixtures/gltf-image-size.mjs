@@ -1,10 +1,12 @@
 import { solidBc1Blocks as blocks, decodeSolidBc1 } from "./solid-bc1.mjs";
-import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
-import * as T from "three";
 import { Mesh, Texture, registerExtendedTextureFormats } from "@fourjs/render";
 import { StandardMaterial } from "@fourjs/materials";
 import { BufferGeometry } from "@fourjs/geometry";
 import { exportMeshSceneGltf, exportMeshSceneGltfAsync } from "fourJS";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/gltf-image-size.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 const canvas = document.createElement("canvas");
 canvas.width = 8;
@@ -14,13 +16,6 @@ ctx.fillStyle = "#2864b4";
 ctx.fillRect(0, 0, 4, 2);
 ctx.fillStyle = "#aac828";
 ctx.fillRect(4, 0, 4, 2);
-const upstream = new T.Mesh(
-  new T.PlaneGeometry(),
-  new T.MeshStandardMaterial({ map: new T.CanvasTexture(canvas) }),
-);
-const reference = await new GLTFExporter().parseAsync(upstream, {
-  maxTextureSize: 4,
-});
 const texture = new Texture({
   width: 8,
   height: 2,
@@ -83,8 +78,7 @@ const compressed = new Texture({
 });
 const material = new StandardMaterial({ map: compressed });
 material.setTextureTransform("map", { offset: [0.25, 0], repeat: [2, 1] });
-const compressedCalls = [],
-  threeCalls = [];
+const compressedCalls = [];
 const converted = JSON.parse(
   await exportMeshSceneGltfAsync(new Mesh(mesh.geometry, material), {
     materials: true,
@@ -94,50 +88,6 @@ const converted = JSON.parse(
       return decodeSolidBc1(source.levels[0], 8, 4);
     },
   }),
-);
-const packed = new T.CompressedTexture(
-  [{ data: blocks, width: 8, height: 4 }],
-  8,
-  4,
-  T.RGB_S3TC_DXT1_Format,
-);
-packed.wrapS = T.RepeatWrapping;
-packed.wrapT = T.MirroredRepeatWrapping;
-packed.magFilter = T.NearestFilter;
-packed.minFilter = T.NearestFilter;
-packed.offset.set(0.25, 0);
-packed.repeat.set(2, 1);
-const exporter = new GLTFExporter();
-exporter.setTextureUtils({
-  async decompress(source, limit) {
-    threeCalls.push([source === packed, limit]);
-    const { width, height, data } = decodeSolidBc1(
-      source.mipmaps[0].data,
-      8,
-      4,
-    );
-    const c = document.createElement("canvas");
-    c.width = width;
-    c.height = height;
-    c.getContext("2d").putImageData(
-      new ImageData(new Uint8ClampedArray(data), width, height),
-      0,
-      0,
-    );
-    const output = new T.CanvasTexture(c);
-    output.wrapS = source.wrapS;
-    output.wrapT = source.wrapT;
-    output.magFilter = source.magFilter;
-    output.minFilter = source.minFilter;
-    return output;
-  },
-});
-const convertedReference = await exporter.parseAsync(
-  new T.Mesh(
-    new T.PlaneGeometry(),
-    new T.MeshStandardMaterial({ map: packed }),
-  ),
-  { maxTextureSize: 4 },
 );
 async function exportedTexture(doc, calls) {
   const binding = doc.materials[0].pbrMetallicRoughness.baseColorTexture;
@@ -158,9 +108,9 @@ async function exportedTexture(doc, calls) {
   };
 }
 document.body.textContent = JSON.stringify({
-  expected: await readImage(reference),
+  expected: recorded("image"),
   actual: await readImage(native),
   converted: await exportedTexture(converted, compressedCalls),
-  convertedReference: await exportedTexture(convertedReference, threeCalls),
+  convertedReference: recorded("converted image"),
 });
 document.body.dataset.gltfImageSize = "ready";

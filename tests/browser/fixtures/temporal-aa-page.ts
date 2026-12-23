@@ -1,6 +1,3 @@
-import { SSAARenderPass as ThreeSSAA } from "three/addons/postprocessing/SSAARenderPass.js";
-import * as THREE from "three";
-import { TAARenderPass } from "three/examples/jsm/postprocessing/TAARenderPass.js";
 import { BufferGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
 import {
@@ -19,8 +16,13 @@ import {
   WebgpuRenderer,
 } from "@fourjs/render-webgpu";
 import { OrthographicCamera, Scene } from "@fourjs/scene";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/temporal-aa-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 export async function probeTemporalAA(backend: "webgl" | "webgpu") {
+  const r187 = recorded.inOrder(backend);
   registerEffectPipeline();
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
@@ -65,39 +67,6 @@ export async function probeTemporalAA(backend: "webgl" | "webgpu") {
     });
   c.position.z = 2;
   s.add(c, new Mesh(g, m));
-  const ref = new THREE.WebGLRenderer({
-    canvas: document.createElement("canvas"),
-    antialias: false,
-  });
-  ref.setSize(8, 8);
-  const refScene = new THREE.Scene(),
-    refCamera = new THREE.OrthographicCamera(0, 8, 8, 0, 0.1, 10);
-  refCamera.position.z = 2;
-  const rg = new THREE.BufferGeometry();
-  rg.setAttribute("position", new THREE.BufferAttribute(g.positions, 3));
-  const rm = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  refScene.add(new THREE.Mesh(rg, rm));
-  const rp = new TAARenderPass(refScene, refCamera),
-    write = new THREE.WebGLRenderTarget(8, 8),
-    read = new THREE.WebGLRenderTarget(8, 8);
-  rp.accumulate = true;
-  const historyTarget = new THREE.WebGLRenderTarget(8, 8, {
-    type: THREE.HalfFloatType,
-  });
-  const reference = (level: number, hdr = false) => {
-    rp.sampleLevel = level;
-    rp.render(ref, hdr ? historyTarget : write, read, 0, false);
-    if (hdr) {
-      const raw = new Uint16Array(8 * 8 * 4);
-      ref.readRenderTargetPixels(historyTarget, 0, 0, 8, 8, raw);
-      return [3, 4, 5].map((x) =>
-        Math.round(255 * THREE.DataUtils.fromHalfFloat(raw[4 * (8 * 4 + x)])),
-      );
-    }
-    const pixels = new Uint8Array(8 * 8 * 4);
-    ref.readRenderTargetPixels(write, 0, 0, 8, 8, pixels);
-    return [3, 4, 5].map((x) => pixels[4 * (8 * 4 + x)]);
-  };
   const frame = async (level: number) => {
     pass.render(r, s, c, t, level);
     const bytes = new Uint8Array(await r.readPixels(t));
@@ -109,8 +78,8 @@ export async function probeTemporalAA(backend: "webgl" | "webgpu") {
       held = await frame(0);
     pass.reset();
     const reset = await frame(0);
-    const refFirst = reference(0),
-      refEnd = reference(5);
+    const refFirst = r187("first"),
+      refEnd = r187("end");
     const history = [];
     for (const [accumulate, level] of [
       [false, 2],
@@ -121,18 +90,14 @@ export async function probeTemporalAA(backend: "webgl" | "webgpu") {
       [true, 4],
       [true, 5],
     ] as const) {
-      rp.accumulate = pass.accumulate = accumulate;
+      pass.accumulate = accumulate;
       history.push({
         actual: await frame(level),
-        expected: reference(level, true),
+        expected: r187("history"),
         count: pass.sampleCount,
       });
     }
-    const spatial = new SSAARenderPass(),
-      ssaaRef = new ThreeSSAA(refScene, refCamera, 0, 0);
-    const hdr = new THREE.WebGLRenderTarget(8, 8, {
-      type: THREE.HalfFloatType,
-    });
+    const spatial = new SSAARenderPass();
     const spatialFrames = [];
     try {
       for (const [level, unbiased, tiled] of [
@@ -144,26 +109,18 @@ export async function probeTemporalAA(backend: "webgl" | "webgpu") {
         [4, true, false],
         [5, true, true],
       ] as const) {
-        spatial.sampleLevel = ssaaRef.sampleLevel = level;
-        spatial.unbiased = ssaaRef.unbiased = unbiased;
+        spatial.sampleLevel = level;
+        spatial.unbiased = unbiased;
         if (tiled) {
           c.setViewOffset(16, 8, 3.75, 0, 8, 8);
-          refCamera.setViewOffset(16, 8, 3.75, 0, 8, 8);
         }
         spatial.render(r, s, c, t);
-        ssaaRef.render(ref, hdr, read, 0, false);
         const actual = new Uint8Array(await r.readPixels(t)),
-          oracle = new Uint16Array(actual.length);
-        ref.readRenderTargetPixels(hdr, 0, 0, 8, 8, oracle);
+          // Half floats rounded to 8-bit steps, not clamped to one byte.
+          oracle = r187("spatial");
         let max = 0;
         for (let i = 0; i < actual.length; i++)
-          max = Math.max(
-            max,
-            Math.abs(
-              actual[i] -
-                Math.round(255 * THREE.DataUtils.fromHalfFloat(oracle[i])),
-            ),
-          );
+          max = Math.max(max, Math.abs(actual[i] - oracle[i]));
         spatialFrames.push({
           level,
           unbiased,
@@ -174,8 +131,6 @@ export async function probeTemporalAA(backend: "webgl" | "webgpu") {
       }
     } finally {
       spatial.dispose();
-      ssaaRef.dispose();
-      hdr.dispose();
     }
     return {
       spatialFrames,
@@ -188,13 +143,6 @@ export async function probeTemporalAA(backend: "webgl" | "webgpu") {
       refEnd,
     };
   } finally {
-    rg.dispose();
-    rm.dispose();
-    historyTarget.dispose();
-    rp.dispose();
-    write.dispose();
-    read.dispose();
-    ref.dispose();
     pass.dispose();
     g.dispose();
     m.dispose();

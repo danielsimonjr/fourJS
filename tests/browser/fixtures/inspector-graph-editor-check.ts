@@ -12,7 +12,6 @@ interface GraphProbe {
     reference: number[];
     nodeCount: number;
     selected: number;
-    upstreamSaved: number[];
   }>;
   beginGraphUniforms(): void;
   captureGraphUniforms(
@@ -22,7 +21,6 @@ interface GraphProbe {
     pixel: number[];
     reference: number[];
     rebuilds: number;
-    versionChanged: boolean;
   }>;
   reopenGraph(): void;
   endGraph(): void;
@@ -52,9 +50,6 @@ export function registerGraphEditorTest() {
         { color, multiplier },
       );
       expect(data.pixel).toEqual(data.reference);
-      expect(data.upstreamSaved).toEqual(
-        multiplier ? color.map((v, i) => v * multiplier[i]) : color,
-      );
       expect([data.nodeCount, data.selected]).toEqual([nodes, id]);
     };
     const first = [0.1, 0.2, 0.4, 1],
@@ -182,7 +177,6 @@ export function registerGraphEditorTest() {
         );
         expect(data.pixel).toEqual(data.reference);
         expect(data.rebuilds).toBe(0);
-        expect(data.versionChanged).toBe(false);
         for (const [i, value] of color.entries())
           expect(
             Math.abs(data.pixel[i] - Math.round(value * gain * 255)),

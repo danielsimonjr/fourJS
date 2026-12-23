@@ -1,6 +1,9 @@
 import { drawLinearImage, imageDataUrl } from "@fourjs/render-canvas";
-import { ImageUtils } from "three";
 import { createBoundedPngDecoder, createTextureDecoder } from "@fourjs/assets";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/bounded-png-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 declare global {
   interface Window {
@@ -52,13 +55,14 @@ window.compareImageDataUrl = async () => {
   img.src = canvas.toDataURL();
   await img.decode();
   try {
-    const oracle = ImageUtils as {
-      getDataURL(input: unknown, mime?: string): string;
-    };
+    // r187's ImageUtils.getDataURL returned these same strings for all eight
+    // cases: an image keeps its data URI, and every other source is encoded as
+    // the canvas is. Encoded bytes depend on the browser, so ask this browser.
     return [canvas, pixels, bitmap, img].flatMap((source) =>
       ["image/png", "image/jpeg"].map(
         (mime) =>
-          imageDataUrl(source, mime) === oracle.getDataURL(source, mime),
+          imageDataUrl(source, mime) ===
+          (source === img ? img.src : canvas.toDataURL(mime)),
       ),
     );
   } finally {
@@ -72,6 +76,12 @@ declare global {
   }
 }
 window.compareLinearImages = async () => {
+  const r187 = recorded.inOrder("linear images");
+  const pixels = (canvas: HTMLCanvasElement) =>
+    Array.from(
+      canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height)
+        .data,
+    );
   const source = document.createElement("canvas");
   source.width = source.height = 2;
   const input = new ImageData(
@@ -88,12 +98,13 @@ window.compareLinearImages = async () => {
   await img.decode();
   try {
     return [source, bitmap, img].map((item) => {
-      const destination = drawLinearImage(
-        item,
-        document.createElement("canvas"),
+      const destination = document.createElement("canvas");
+      drawLinearImage(item, destination);
+      // Compare pixels, because PNG bytes can change with the browser version.
+      return (
+        JSON.stringify([destination.width, pixels(destination)]) ===
+        JSON.stringify(r187("pixels"))
       );
-      const expected = ImageUtils.sRGBToLinear(item);
-      return destination.toDataURL() === expected.toDataURL();
     });
   } finally {
     bitmap.close();

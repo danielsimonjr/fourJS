@@ -1,9 +1,10 @@
 import { forwardCanvasInput, WorkerCanvasInput } from "@fourjs/input";
 import { PerspectiveCamera } from "@fourjs/scene";
-import { PerspectiveCamera as ReferenceCamera } from "three";
-import { MapControls as ReferenceMap } from "three/addons/controls/MapControls.js";
-import { TrackballControls as ReferenceTrackball } from "three/addons/controls/TrackballControls.js";
 import { MapControls, TrackballControls, type MapControlSurface } from "fourJS";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/offscreen-camera-controls.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 type Control = "map" | "trackball";
 function createControl(mode: Control, surface: MapControlSurface) {
@@ -82,21 +83,7 @@ export function compareWorkerControls(
   document.body.append(referenceCanvas);
   canvas.style.touchAction = "pan-y";
   const reference = createControl(mode, referenceCanvas);
-  const upstreamCanvas = referenceCanvas.cloneNode() as HTMLCanvasElement;
-  upstreamCanvas.id = "r187-control";
-  upstreamCanvas.style.left = "375px";
-  document.body.append(upstreamCanvas);
-  const upstreamCamera = new ReferenceCamera(60, 4 / 3, 0.1, 1000);
-  upstreamCamera.position.set(0, 4, 6);
-  const upstream =
-    mode === "map"
-      ? new ReferenceMap(upstreamCamera, upstreamCanvas)
-      : new ReferenceTrackball(upstreamCamera, upstreamCanvas);
-  if (upstream instanceof ReferenceTrackball) upstream.staticMoving = true;
-  // The renderer normally refreshes camera world matrices before ray-based ground panning.
-  upstream.addEventListener("change", () => upstreamCamera.updateMatrixWorld());
-  upstream.update();
-  upstreamCamera.updateMatrixWorld();
+  const r187 = recorded.inOrder(mode);
 
   const { port1, port2 } = new MessageChannel();
   const host = forwardCanvasInput(canvas, port1, {
@@ -120,25 +107,18 @@ export function compareWorkerControls(
   return {
     menu: () => command("menu"),
     async sample() {
-      upstream.update();
       return {
         direct: reference.sample(),
         worker: await command("sample"),
-        upstream: [
-          ...upstreamCamera.position.toArray(),
-          ...upstreamCamera.quaternion.toArray(),
-          ...upstream.target.toArray(),
-        ],
+        upstream: r187("pose"),
       };
     },
     async close() {
       await command("close");
       host.dispose();
       port1.close();
-      upstream.dispose();
       reference.close();
       referenceCanvas.remove();
-      upstreamCanvas.remove();
     },
   };
 }

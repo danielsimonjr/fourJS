@@ -2,6 +2,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
+import {
+  ROWS,
+  type PointsSpriteRow,
+} from "../../../tests/browser/fixtures/node-points-sprite-expected.mjs";
 
 /**
  * Documentation-honesty checks for #1403a.
@@ -35,13 +39,32 @@ const FIELDS = [
   "sizeNode",
 ] as const;
 
-/** The field names the packet's own fixture actually sets. */
+/**
+ * What draws each override: the row property that turns it on, and the page
+ * code that passes it to the fourJS material. The r187 side of the same rows is
+ * in the page's recording.
+ */
+const OVERRIDES: Record<
+  (typeof FIELDS)[number],
+  [keyof PointsSpriteRow, RegExp]
+> = {
+  positionNode: ["offset", /\bpositionNode\b[^;]*\brow\.offset\b/],
+  scaleNode: ["scale", /\bscaleNode: row\.scale\b/],
+  rotationNode: ["rotation", /\brotationNode: row\.rotation\b/],
+  colorNode: ["color", /\brow\.color\b/],
+  opacityNode: ["opacity", /\brow\.opacity\b/],
+  sizeNode: ["family", /\bPOINT_PIXEL_SIZE,/],
+};
+
+/** The override names that some fixture row turns on and the page draws. */
 function fixtureFields(): Set<string> {
   const page = read("tests/browser/fixtures/node-points-sprite-page.mjs");
-  const set = new Set<string>();
-  for (const field of FIELDS)
-    if (new RegExp(`\\b${field}\\s*=`).test(page)) set.add(field);
-  return set;
+  return new Set(
+    FIELDS.filter((field) => {
+      const [property, use] = OVERRIDES[field];
+      return ROWS.some((row) => row[property]) && use.test(page);
+    }),
+  );
 }
 
 /** The ledger prose a reader of the materials table is sent to. */
@@ -58,25 +81,28 @@ it("the fixture sets the fields the materials doc claims compared", () => {
   const page = read("tests/browser/fixtures/node-points-sprite-page.mjs");
   // The row table the PR body publishes; a row that stops setting its field
   // would leave the claim in `docs/R187-MATERIALS.md` unearned.
-  for (const [field, pattern] of [
-    ["positionNode", "positionNode"],
-    ["scaleNode", "scaleNode"],
-    ["colorNode", "colorNode"],
-    ["opacityNode", "opacityNode"],
+  const covered = fixtureFields();
+  for (const field of [
+    "positionNode",
+    "scaleNode",
+    "colorNode",
+    "opacityNode",
   ] as const)
-    expect(new RegExp(`\\b${pattern}\\b`).test(page), field).toBe(true);
-  // `material.color` is the control row that must fail the colour row.
-  expect(page).toContain("material.color");
+    expect(covered.has(field), field).toBe(true);
+  // The plain material colour is the control row that must fail the colour row.
+  expect(ROWS.some((row) => row.materialColor)).toBe(true);
+  expect(page).toContain("row.materialColor");
+  // The r187 frames that the rows are compared with.
+  expect(page).toContain("recorded/node-points-sprite-page.json");
 });
 
 /**
  * The five fields the plan's #1403 paragraph names are all exercised, so the
- * packet's own claims are earned. `sizeNode` is set on the r187 reference in
- * every points row; the other four are the rows the table lists.
+ * packet's own claims are earned. Every points row sets a size, as `sizeNode`
+ * did in the recorded r187 frames; the other four are the rows the table lists.
  */
 it("every field the #1403 paragraph names is exercised", () => {
   const covered = fixtureFields();
-  covered.add("sizeNode");
   expect(
     [
       "positionNode",

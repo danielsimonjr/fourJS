@@ -14,9 +14,13 @@ import {
   OrthographicCamera,
   createFullscreenViewport,
 } from "@fourjs/scene";
-import * as THREE from "three";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/material-groups-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 async function checkGroups(backend: "webgl" | "webgpu") {
+  const r187 = recorded.inOrder("groups");
   registerGlPicking();
   registerGpuPicking();
   const native =
@@ -34,12 +38,6 @@ async function checkGroups(backend: "webgl" | "webgpu") {
   });
   camera.position.set(0, 0, 2);
   const target = new RenderTarget({ width: 32, height: 8 });
-  const ref = new THREE.WebGLRenderer({
-    canvas: document.createElement("canvas"),
-  });
-  const referenceTarget = new THREE.WebGLRenderTarget(32, 8);
-  const referenceCamera = new THREE.OrthographicCamera(-2, 2, 1, -1, 0.1, 10);
-  referenceCamera.position.z = 2;
   const colors = [
     [1, 0, 0, 1],
     [0, 1, 0, 1],
@@ -49,15 +47,6 @@ async function checkGroups(backend: "webgl" | "webgpu") {
     (color) =>
       new UnlitMaterial({ color, depthTest: false, depthWrite: false }),
   );
-  const referenceMaterials = colors.map(
-    ([r, g, b]) =>
-      new THREE.MeshBasicMaterial({
-        color: new THREE.Color(r, g, b),
-        depthTest: false,
-        depthWrite: false,
-      }),
-  );
-  const refBytes = new Uint8Array(32 * 8 * 4);
   const positions = Float32Array.from(
     Array.from({ length: 4 }, (_, i) => {
       const x = i - 2;
@@ -90,16 +79,10 @@ async function checkGroups(backend: "webgl" | "webgpu") {
       Uint16Array.from({ length: 24 }, (_, i) => (i + 12) % 24),
       Uint32Array.from({ length: 24 }, (_, i) => (i + 6) % 24),
     ]) {
-      const g = new BufferGeometry({ positions, indices: index }),
-        rg = new THREE.BufferGeometry();
-      rg.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-      if (index) rg.setIndex(new THREE.BufferAttribute(index, 1));
-      const scene = new Scene(),
-        refScene = new THREE.Scene();
-      const mesh = new Mesh(g, materials),
-        rm = new THREE.Mesh(rg, referenceMaterials);
+      const g = new BufferGeometry({ positions, indices: index });
+      const scene = new Scene();
+      const mesh = new Mesh(g, materials);
       scene.add(camera, mesh);
-      refScene.add(rm);
       for (const [start, count, slot] of [
         [0, 12, 0],
         [6, 6, 1],
@@ -107,19 +90,15 @@ async function checkGroups(backend: "webgl" | "webgpu") {
         [12, 6, 8],
       ]) {
         g.addGroup(start, count, slot);
-        rg.addGroup(start, count, slot);
       }
       g.setDrawRange(3, 18);
-      rg.setDrawRange(3, 18);
       const view = {
         ...createFullscreenViewport(camera),
         clearColor: [0, 0, 0, 1] as [number, number, number, number],
       };
       native.render(scene, [view], undefined, target);
       const bytes = new Uint8Array(await native.readPixels(target));
-      ref.setRenderTarget(referenceTarget);
-      ref.render(refScene, referenceCamera);
-      ref.readRenderTargetPixels(referenceTarget, 0, 0, 32, 8, refBytes);
+      const refBytes = r187("pixels");
       // Skip diagonal edges, where either backend may choose a different coverage rule.
       let mismatches = 0,
         colored = 0;
@@ -149,17 +128,13 @@ async function checkGroups(backend: "webgl" | "webgpu") {
       }
       results.push({ mismatches, colored, pickMismatches });
       g.dispose();
-      rg.dispose();
     }
     return results;
   } finally {
     picking.dispose();
     target.dispose();
-    referenceTarget.dispose();
     materials.forEach((m) => m.dispose());
-    referenceMaterials.forEach((m) => m.dispose());
     native.dispose();
-    ref.dispose();
   }
 }
 declare global {

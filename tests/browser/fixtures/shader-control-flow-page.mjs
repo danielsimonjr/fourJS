@@ -21,18 +21,9 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
-import * as T from "three/webgpu";
-import {
-  Fn,
-  If,
-  Stack,
-  Switch,
-  float,
-  uniform,
-  uv,
-  vec3,
-  vec4,
-} from "three/tsl";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/shader-control-flow-page.json" with { type: "json" };
+const recorded = recordedPage(recording);
 
 function expectedIfElse(x) {
   const rgb = x > 0.5 ? [1, 0, 0] : [0, 0, 1];
@@ -82,62 +73,12 @@ function nativeStack(builder, gate) {
   });
 }
 
-function referenceIfElse(gate) {
-  return Fn(() => {
-    const channel = vec3(0).toVar();
-    If(uv().x.greaterThan(gate), () => {
-      channel.assign(vec3(1, 0, 0));
-    }).Else(() => {
-      channel.assign(vec3(0, 0, 1));
-    });
-    return vec4(channel, 1);
-  })();
-}
-
-function referenceSwitch(gate) {
-  const live = uniform(0.5);
-  return Fn(() => {
-    const channel = vec3(0, 0, 1).toVar();
-    Switch(uv().x.mul(4).floor().add(gate))
-      .Case(live, () => {
-        channel.assign(vec3(1, 0, 0));
-      })
-      .Case(float(0.5), float(1.5), () => {
-        channel.assign(vec3(1, 0, 0));
-      })
-      .Case(float(2.5), () => {
-        channel.assign(vec3(0, 1, 0));
-      })
-      .Default(() => {
-        channel.assign(vec3(0, 0, 1));
-      });
-    return vec4(channel, 1);
-  })();
-}
-
-function referenceStack(gate) {
-  return Fn(() => {
-    const x = uv().x;
-    const value = float(0).toVar();
-    const previous = float(0).toVar();
-    Stack(value.assign(x.mul(0.5).add(gate.mul(0.25))));
-    Stack(previous.assign(value));
-    value.assign(value.mul(0.5).add(0.125));
-    return vec4(value, previous, x.sub(0.25).abs(), 1);
-  })();
-}
-
 window.shaderControlFlowProbe = async (gpu) => {
+  const r187 = recorded.inOrder(gpu ? "webgpu" : "webgl");
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
-  const reference = new T.WebGPURenderer({
-    canvas: document.createElement("canvas"),
-    forceWebGL: !gpu,
-  });
   const target = new RenderTarget({ width: 4, height: 1 });
-  const rt = new T.RenderTarget(4, 1);
-  rt.texture.colorSpace = T.NoColorSpace;
   const geometry = planeGeometry({ width: 2, height: 2 });
   const scene = new Scene();
   const camera = new OrthographicCamera({
@@ -150,29 +91,22 @@ window.shaderControlFlowProbe = async (gpu) => {
   });
   camera.position.z = 2;
   scene.add(camera);
-  const rs = new T.Scene();
-  const rc = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
-  rc.position.z = 2;
-  const rg = new T.PlaneGeometry(2, 2);
   const gate = 0.5;
   const rows = [];
   const cases = [
     {
       binding: "If",
       native: (b) => nativeIfElse(b, b.uniform("gate", "float")),
-      reference: () => referenceIfElse(float(gate)),
       expected: (i) => expectedIfElse((i + 0.5) / 4),
     },
     {
       binding: "Switch",
       native: (b) => nativeSwitch(b, b.uniform("gate", "float")),
-      reference: () => referenceSwitch(float(gate)),
       expected: (i) => expectedSwitch(i + gate),
     },
     {
       binding: "Stack",
       native: (b) => nativeStack(b, b.uniform("gate", "float")),
-      reference: () => referenceStack(uniform(gate)),
       expected: (i) => {
         const x = (i + 0.5) / 4;
         const first = x * 0.5 + gate * 0.25;
@@ -183,7 +117,6 @@ window.shaderControlFlowProbe = async (gpu) => {
   ];
   try {
     await native.initialize({ canvas: document.createElement("canvas") });
-    await reference.init();
     for (const row of cases) {
       const b = new NodeMaterialBuilder();
       b.output.color = row.native(b);
@@ -193,19 +126,6 @@ window.shaderControlFlowProbe = async (gpu) => {
       for (const uniform of material.reflection.uniforms)
         material.setUniform(uniform.name, gate);
       resolveWorldTransforms(scene);
-      const refMat = new T.MeshBasicNodeMaterial();
-      refMat.fragmentNode = row.reference();
-      const refMesh = new T.Mesh(rg, refMat);
-      rs.add(refMesh);
-      reference.setRenderTarget(rt);
-      reference.render(rs, rc);
-      const oracle = await reference.readRenderTargetPixelsAsync(
-        rt,
-        0,
-        gpu ? rt.height - 1 : 0,
-        4,
-        1,
-      );
       native.render(
         scene,
         [createFullscreenViewport(camera)],
@@ -215,7 +135,7 @@ window.shaderControlFlowProbe = async (gpu) => {
       const actual = Array.from(
         new Uint8Array(await native.readPixels(target)),
       );
-      const referenceBytes = Array.from(oracle);
+      const referenceBytes = r187(row.binding);
       for (let i = 0; i < 4; i++) {
         const expect = row.expected(i);
         let max = 0;
@@ -238,17 +158,12 @@ window.shaderControlFlowProbe = async (gpu) => {
       }
       material.dispose();
       scene.remove(mesh);
-      rs.remove(refMesh);
-      refMat.dispose();
     }
     return rows;
   } finally {
     geometry.dispose();
     target.dispose();
-    rt.dispose();
-    rg.dispose();
     native.dispose();
-    await reference.dispose();
   }
 };
 

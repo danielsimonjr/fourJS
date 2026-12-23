@@ -2,7 +2,6 @@ import {
   workerCameraControls,
   compareWorkerControls,
 } from "./offscreen-camera-controls.js";
-import * as THREE from "three";
 import { planeGeometry } from "@fourjs/geometry";
 import {
   forwardCanvasInput,
@@ -23,6 +22,10 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/offscreen-worker.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 interface WorkerFrame {
   canvas?: OffscreenCanvas;
@@ -164,34 +167,12 @@ else
           event.deltaMode,
         ]),
       );
-      const referenceCamera = new THREE.OrthographicCamera(
-        -1,
-        1,
-        1,
-        -1,
-        0.1,
-        4,
-      );
-      referenceCamera.position.z = 3;
-      referenceCamera.updateMatrixWorld();
-      const referenceMesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.5, 1.5),
-        new THREE.MeshBasicMaterial(),
-      );
-      const ray = new THREE.Raycaster();
       canvas.addEventListener("click", (event) => {
         const rect = canvas.getBoundingClientRect();
-        const pointer = new THREE.Vector2(
-          (2 * (event.clientX - rect.left)) / rect.width - 1,
-          1 - (2 * (event.clientY - rect.top)) / rect.height,
-        );
-        ray.setFromCamera(pointer, referenceCamera);
-        messages.push([
-          "r187",
-          pointer.x,
-          pointer.y,
-          ray.intersectObject(referenceMesh).length > 0,
-        ]);
+        const x = (2 * (event.clientX - rect.left)) / rect.width - 1,
+          y = 1 - (2 * (event.clientY - rect.top)) / rect.height;
+        const hit = recorded(`ray through ${String(x)}, ${String(y)}`);
+        messages.push(["r187", x, y, hit]);
       });
       channel.port1.onmessage = (e) => messages.push(e.data);
       forwardCanvasInput(canvas, channel.port1, {

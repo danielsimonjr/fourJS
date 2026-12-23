@@ -1,0 +1,19 @@
+{"page":"storage-attribute-matrix-page","source":"three 0.187.0","values":{
+"float x1 count 100":{"stride":1,"words":{"$list":{"$array":"Float32Array","zlib":"eNpjYGCwY2BosMeNP+DBBg64cQYePAEPXoMHn8CDn+DBDI64MR8eLIMHa+HBFniwGx4c4ggApAZBvg=="}}},
+"float x1 typed":{"stride":1,"words":[0.125,1,1,1,1]},
+"float x2 count":{"stride":2,"words":[0.125,0.875,0.875,0.75,0.75,0.625]},
+"float x2 instanced":{"stride":2,"words":[0.125,0.875,0.875,0.75]},
+"float x3 count":{"stride":4,"words":[0.125,0.875,0.75,0.75,0.625,0.5,0.5,0.375,1.125]},
+"float x3 instanced":{"stride":4,"words":[0.125,0.875,0.75,0.75,0.625,0.5]},
+"float x3 typed":{"stride":4,"words":[0.125,0.875,0.75,0.75,0.625,0.5]},
+"float x4 typed":{"stride":4,"words":[0.125,0.875,0.75,0.625,0.625,0.5,0.375,0.25]},
+"int x1 instanced":{"stride":1,"words":[1721142896,1720142006,1723075324]},
+"int x1 typed":{"stride":1,"words":[1721142896,1720142006,1723075324,1722074434]},
+"int x2 count":{"stride":2,"words":[1721142896,1720142005,1723075323,1722074432,1725269886,1724006819]},
+"int x3 typed":{"stride":4,"words":[1721142896,1720142005,1723075322,1722074432,1725269885,1724006818]},
+"narrow Int16Array":{"referenceArrayType":"Int32Array","reference":[1721355314,1721355314,1721355314,1721355322]},
+"narrow Int8Array":{"referenceArrayType":"Int32Array","reference":[1721355314,1721355314,1721355314,1721355322]},
+"narrow Uint16Array":{"referenceArrayType":"Uint32Array","reference":[1721355314,1721355314,1721355314,1721355322]},
+"narrow Uint8Array":{"referenceArrayType":"Uint32Array","reference":[1721355314,1721355314,1721355314,1721355322]},
+"uint x1 count":{"stride":1,"words":[1721142896,1720142006,1723075324,1722074434]}
+}}

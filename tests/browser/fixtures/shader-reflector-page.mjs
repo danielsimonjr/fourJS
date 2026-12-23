@@ -1,12 +1,12 @@
 /**
- * r187 `ReflectorNode` comparison on WebGL2 and WebGPU. Both engines render
- * the same mirror-on-ground scene: the mirror quad samples a planar reflection
- * (fourJS through `ShaderReflector`'s capture, r187 through the `ReflectorNode`
- * on a `MeshBasicNodeMaterial`), a red sphere floats above the plane, and a
- * green ground quad lies directly visible behind the mirror. Two named texels
- * — one on the mirror showing the sphere's reflection, one on the ground — are
- * read back from both engines' half-float targets and compared with the CPU
- * oracle in `shader-reflector-expected.mjs`.
+ * r187 `ReflectorNode` comparison on WebGL2 and WebGPU. fourJS renders the
+ * mirror-on-ground scene that was recorded from r187: the mirror quad samples a
+ * planar reflection (fourJS through `ShaderReflector`'s capture, r187 through
+ * the `ReflectorNode` on a `MeshBasicNodeMaterial`), a red sphere floats above
+ * the plane, and a green ground quad lies directly visible behind the mirror.
+ * Two named texels — one on the mirror showing the sphere's reflection, one on
+ * the ground — are read back from the half-float target and compared with the
+ * recorded texels and the CPU oracle in `shader-reflector-expected.mjs`.
  */
 import { planeGeometry, sphereGeometry } from "@fourjs/geometry";
 import { NodeMaterialBuilder } from "@fourjs/materials";
@@ -33,8 +33,6 @@ import {
   registerWebgpuNodeMaterialPipeline,
   WebgpuRenderer,
 } from "@fourjs/render-webgpu";
-import * as T from "three/webgpu";
-import { ReflectorNode, vec4 } from "three/tsl";
 import {
   CAMERA,
   CLEAR_COLOR,
@@ -46,16 +44,14 @@ import {
   SPHERE_COLOR,
   reflectorExpectedRows,
 } from "./shader-reflector-expected.mjs";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/shader-reflector-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 /** Lays a fourJS quad onto the XZ ground with its local +Z facing world +Y. */
 function tiltXZQuadNative(mesh) {
   mesh.rotation.setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2);
-  return mesh;
-}
-
-/** The same orientation on an r187 object, whose rotation is an Euler triple. */
-function tiltXZQuadReference(mesh) {
-  mesh.rotation.x = -Math.PI / 2;
   return mesh;
 }
 
@@ -65,13 +61,8 @@ function flatNodeMaterial(color) {
   return builder.build();
 }
 
-function refMaterialFor(node) {
-  const material = new T.MeshBasicNodeMaterial();
-  material.colorNode = node;
-  return material;
-}
-
 window.shaderReflectorProbe = async (gpu) => {
+  const r187 = recorded.inOrder(gpu ? "webgpu" : "webgl");
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
@@ -79,16 +70,6 @@ window.shaderReflectorProbe = async (gpu) => {
     canvas: document.createElement("canvas"),
     reversedDepthBuffer: false,
   });
-  const ref = new T.WebGPURenderer({
-    canvas: document.createElement("canvas"),
-    forceWebGL: !gpu,
-  });
-  await ref.init();
-  ref.outputColorSpace = T.LinearSRGBColorSpace;
-  ref.setClearColor(
-    new T.Color(CLEAR_COLOR[0], CLEAR_COLOR[1], CLEAR_COLOR[2]),
-    CLEAR_COLOR[3],
-  );
 
   // fourJS scene. The reflector exists first so the mirror material can
   // reference its capture texture; the mirror mesh becomes the plane target
@@ -136,51 +117,10 @@ window.shaderReflectorProbe = async (gpu) => {
   camera.lookAt(new Vector3(...CAMERA.lookAt));
   resolveWorldTransforms(camera);
 
-  // r187 scene: same geometry, same colors, the reflector target Object3D
-  // added as a child of the mirror mesh so it shares the mirror's rotation.
-  const refScene = new T.Scene();
-  const reflectorTarget = new T.Object3D();
-  const refMirrorMaterial = refMaterialFor(
-    new ReflectorNode({ target: reflectorTarget, bounces: false }),
-  );
-  const refMirror = new T.Mesh(
-    new T.PlaneGeometry(MIRROR.width, MIRROR.depth),
-    refMirrorMaterial,
-  );
-  refMirror.position.set(...MIRROR.center);
-  tiltXZQuadReference(refMirror);
-  refMirror.add(reflectorTarget);
-  refScene.add(refMirror);
-  const refSphere = new T.Mesh(
-    new T.SphereGeometry(SPHERE.radius, 48, 24),
-    refMaterialFor(vec4(...SPHERE_COLOR)),
-  );
-  refSphere.position.set(...SPHERE.center);
-  refScene.add(refSphere);
-  const refGround = new T.Mesh(
-    new T.PlaneGeometry(GROUND.width, GROUND.depth),
-    refMaterialFor(vec4(...GROUND_COLOR)),
-  );
-  refGround.position.set(...GROUND.center);
-  tiltXZQuadReference(refGround);
-  refScene.add(refGround);
-
-  const refCamera = new T.PerspectiveCamera(
-    (CAMERA.fieldOfViewRadians * 180) / Math.PI,
-    CAMERA.aspect,
-    CAMERA.near,
-    CAMERA.far,
-  );
-  refCamera.position.set(...CAMERA.eye);
-  refCamera.lookAt(new T.Vector3(...CAMERA.lookAt));
-
   const outputTarget = new RenderTarget({
     width: OUTPUT.width,
     height: OUTPUT.height,
     format: "rgba16float",
-  });
-  const rt = new T.RenderTarget(OUTPUT.width, OUTPUT.height, {
-    type: T.HalfFloatType,
   });
 
   const rows = [];
@@ -207,36 +147,17 @@ window.shaderReflectorProbe = async (gpu) => {
       undefined,
       outputTarget,
     );
-    ref.setRenderTarget(rt);
-    ref.render(refScene, refCamera);
 
     const rgba = new Float32Array(await native.readPixels(outputTarget));
-    const bytes = await ref.readRenderTargetPixelsAsync(
-      rt,
-      0,
-      0,
-      OUTPUT.width,
-      OUTPUT.height,
-    );
-    // Row order differs by engine: fourJS `readPixels` is bottom-up on every
-    // backend (§61), while r187's `readRenderTargetPixelsAsync` returns rows
-    // top-down on its WebGPU backend and bottom-up (GL order) on its WebGL
-    // backend. Decode each engine's rows with its own order so both index the
-    // same image row.
-    const referenceRow = (imageRow) =>
-      gpu ? imageRow : OUTPUT.height - 1 - imageRow;
     for (const [kind, row] of Object.entries(expected)) {
       const [column, imageRow] = row.texel;
       const nativeIndex =
         ((OUTPUT.height - 1 - imageRow) * OUTPUT.width + column) * 4;
-      const refIndex = (referenceRow(imageRow) * OUTPUT.width + column) * 4;
       rows.push({
         kind,
         texel: row.texel,
         actual: Array.from(rgba.slice(nativeIndex, nativeIndex + 4)),
-        reference: [0, 1, 2, 3].map((c) =>
-          T.DataUtils.fromHalfFloat(bytes[refIndex + c]),
-        ),
+        reference: r187("reference"),
         expected: row.expected,
       });
     }
@@ -246,15 +167,7 @@ window.shaderReflectorProbe = async (gpu) => {
     ground.material.dispose();
     sphere.material.dispose();
     outputTarget.dispose();
-    rt.dispose();
-    refMirrorMaterial.dispose();
-    refSphere.material.dispose();
-    refGround.material.dispose();
-    refMirror.geometry.dispose();
-    refSphere.geometry.dispose();
-    refGround.geometry.dispose();
     native.dispose();
-    await ref.dispose();
   }
   return rows;
 };

@@ -1,0 +1,4 @@
+{"page":"sun-shadow-reference","source":"three 0.187.0","values":{
+"webgl":[{"start":2.125,"end":2.25,"values":[0,40,128,215,255]},{"start":3.825,"end":4,"values":[0,40,127,215,255]}],
+"webgpu":[{"start":2.125,"end":2.25,"values":[0,40,128,215,255]},{"start":3.825,"end":4,"values":[0,40,127,215,255]}]
+}}

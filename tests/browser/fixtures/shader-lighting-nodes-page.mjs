@@ -24,19 +24,6 @@ import {
   resolveWorldTransforms,
   Scene,
 } from "@fourjs/scene";
-import * as T from "three/webgpu";
-import {
-  AONode,
-  IrradianceNode,
-  LightingNode,
-  lightingContext,
-  lights,
-  mix,
-  normalView,
-  uv,
-  vec3,
-  vec4,
-} from "three/tsl";
 import {
   BACKDROP_HIGH,
   BACKDROP_LOW,
@@ -51,38 +38,10 @@ import {
   TARGET_SIZE,
   expectedLightingPixel,
 } from "./shader-lighting-nodes-expected.mjs";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/shader-lighting-nodes-page.json" with { type: "json" };
 
-// The r187 probe model and its fourJS mirror implement the same two terms: the
-// direct term is Lambert against the quad's normal (a camera-facing quad has
-// view normal (0, 0, 1), so r187's normalView dot and the fourJS world-normal
-// dot agree), and the indirect term adds the context irradiance scaled by the
-// context ambient occlusion.
-class ProbeLightingModel extends T.LightingModel {
-  direct({ lightColor, lightDirection, reflectedLight }) {
-    reflectedLight.directDiffuse.addAssign(
-      lightColor.mul(lightDirection.dot(normalView).max(0)),
-    );
-  }
-  indirect(builder) {
-    const { irradiance, ambientOcclusion, reflectedLight } = builder.context;
-    reflectedLight.indirectDiffuse.addAssign(irradiance);
-    reflectedLight.indirectDiffuse.mulAssign(ambientOcclusion);
-  }
-}
-
-const PROBE_MODEL = new ProbeLightingModel();
-
-/** Builds the r187-side point light for one mirror light. */
-function referenceLight(light) {
-  const ref = new T.PointLight(
-    new T.Color(...light.color),
-    light.threeIntensity,
-    light.range,
-    light.decay,
-  );
-  ref.position.set(...light.position);
-  return ref;
-}
+const recorded = recordedPage(recording);
 
 /** Builds the fourJS-side point light; engine intensity is three intensity over pi. */
 function nativeLight(light) {
@@ -120,8 +79,8 @@ function nativeProbeModel(builder) {
 /**
  * Builds the native lighting context for one row's authored shape. `lights`
  * lists the bound fourJS light objects; the AO, irradiance and backdrop
- * operands are the same viewport-sweeping expressions the r187 side authors
- * with `uv().x` and constants.
+ * operands are the same viewport-sweeping expressions the recorded r187 rows
+ * were authored with: `uv().x` and constants.
  */
 function nativeRow(lightsList, plan) {
   const b = new NodeMaterialBuilder();
@@ -169,45 +128,6 @@ function nativeRow(lightsList, plan) {
   return { material: b.build(), bindings: context.bindings };
 }
 
-/** Builds the r187 lighting context for the same row shape. */
-function referenceRow(refLightsList, plan) {
-  const ao = plan.ao === undefined ? uv().x : plan.ao;
-  const irradiance = vec3(...IRRADIANCE);
-  const backdrop = plan.flatBackdrop
-    ? vec3(...FLAT_BACKDROP)
-    : vec3(
-        mix(BACKDROP_LOW[0], BACKDROP_HIGH[0], ao),
-        mix(BACKDROP_LOW[1], BACKDROP_HIGH[1], ao),
-        mix(BACKDROP_LOW[2], BACKDROP_HIGH[2], ao),
-      );
-  const usesBackdrop = plan.backdrop || plan.flatBackdrop;
-  const alphaOperand = plan.flatBackdrop
-    ? plan.backdropAlpha === null || plan.backdropAlpha === undefined
-      ? null
-      : plan.backdropAlpha
-    : ao;
-  const material = new T.MeshBasicNodeMaterial({ depthWrite: false });
-  material.fragmentNode = vec4(
-    lightingContext(
-      lights(refLightsList),
-      PROBE_MODEL,
-      plan.materialLightings
-        ? [
-            ...(plan.baseLighting ? [new LightingNode()] : []),
-            ...(plan.hasAO === false ? [] : [new AONode(ao)]),
-            ...(plan.hasIrradiance === false
-              ? []
-              : [new IrradianceNode(irradiance)]),
-          ]
-        : [],
-      usesBackdrop ? backdrop : null,
-      usesBackdrop ? alphaOperand : null,
-    ),
-    1,
-  );
-  return material;
-}
-
 /** Draws one native row and returns the four sampled RGBA texels. */
 async function runNativeRow(native, scene, mesh, camera, target, built) {
   mesh.material = built.material;
@@ -232,34 +152,12 @@ async function runNativeRow(native, scene, mesh, camera, target, built) {
   }
 }
 
-/** Draws one r187 row and returns the four sampled RGBA texels. */
-async function runReferenceRow(ref, quadScene, quad, quadCamera, rt, material) {
-  quad.material = material;
-  ref.setRenderTarget(rt);
-  // Render twice: r187's WebGPU backend can apply a moved light's per-frame
-  // uniforms one render late, so the first render flushes the update and the
-  // second is the measured one.
-  ref.render(quadScene, quadCamera);
-  ref.render(quadScene, quadCamera);
-  const bytes = await ref.readRenderTargetPixelsAsync(rt, 0, 0, TARGET_SIZE, 1);
-  return SAMPLE_PIXEL_XS.map((px) =>
-    [0, 1, 2, 3].map((channel) =>
-      T.DataUtils.fromHalfFloat(bytes[px * 4 + channel]),
-    ),
-  );
-}
-
 window.lightingNodesProbe = async (gpu) => {
+  const r187 = recorded.inOrder(gpu ? "webgpu" : "webgl");
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await native.initialize({ canvas: document.createElement("canvas") });
-  const ref = new T.WebGPURenderer({
-    canvas: document.createElement("canvas"),
-    forceWebGL: !gpu,
-  });
-  await ref.init();
-  ref.outputColorSpace = T.LinearSRGBColorSpace;
 
   const scene = new Scene();
   const geometry = planeGeometry({ width: 2, height: 2 });
@@ -286,22 +184,6 @@ window.lightingNodesProbe = async (gpu) => {
     height: 1,
     format: "rgba16float",
   });
-
-  const refScene = new T.Scene();
-  const quadGeometry = new T.PlaneGeometry(2, 2);
-  const quad = new T.Mesh(quadGeometry);
-  refScene.add(quad);
-  const refLights = {
-    A: referenceLight(LIGHT_A),
-    B: referenceLight(LIGHT_B),
-    C: referenceLight(LIGHT_C_DECAY0),
-    D: referenceLight(LIGHT_D_PAST_CUTOFF),
-  };
-  refScene.add(...Object.values(refLights));
-  const quadCamera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
-  quadCamera.position.z = 2;
-  const rt = new T.RenderTarget(TARGET_SIZE, 1, { type: T.HalfFloatType });
-  rt.texture.colorSpace = T.NoColorSpace;
 
   // Each row names its lights by key; the page resolves the key to the bound
   // pair of lights and the CPU oracle to the light's authored parameters, so
@@ -402,11 +284,7 @@ window.lightingNodesProbe = async (gpu) => {
         plan.keys.map((name) => nativeLights[name]),
         plan,
       );
-      const material = referenceRow(
-        plan.keys.map((name) => refLights[name]),
-        plan,
-      );
-      trash.push(built.material, material);
+      trash.push(built.material);
       const actual = await runNativeRow(
         native,
         scene,
@@ -415,14 +293,7 @@ window.lightingNodesProbe = async (gpu) => {
         target,
         built,
       );
-      const reference = await runReferenceRow(
-        ref,
-        refScene,
-        quad,
-        quadCamera,
-        rt,
-        material,
-      );
+      const reference = r187("reference");
       rows.push({
         name: plan.name,
         lights: key(plan.keys),
@@ -441,17 +312,12 @@ window.lightingNodesProbe = async (gpu) => {
     // the light per frame and the mirror bindings read the same properties per
     // draw; the host checks pin both update contracts on one compiled graph.
     //
-    // The retuned light is a fresh object rather than an in-place edit of
-    // `refLights.A`. r187's WebGPU backend applies a moved light's per-frame
-    // uniforms one render late often enough that editing the shared light made
-    // this row fail about one run in six, with the r187 readback still showing
-    // the previous frame. A distinct light keeps the row measuring the values it
-    // claims to sweep.
+    // The retuned light is a fresh object, as it was when the r187 row was
+    // recorded: r187's WebGPU backend can apply an edited light's uniforms one
+    // render late.
     const sweepA = { ...LIGHT_A, threeIntensity: 4 * Math.PI, range: 2.5 };
     nativeLights.E = nativeLight(sweepA);
-    refLights.E = referenceLight(sweepA);
     scene.add(nativeLights.E);
-    refScene.add(refLights.E);
     const sweepPlan = {
       name: "context-sweep",
       keys: ["E", "B"],
@@ -461,11 +327,7 @@ window.lightingNodesProbe = async (gpu) => {
       sweepPlan.keys.map((name) => nativeLights[name]),
       sweepPlan,
     );
-    const material = referenceRow(
-      sweepPlan.keys.map((name) => refLights[name]),
-      sweepPlan,
-    );
-    trash.push(built.material, material);
+    trash.push(built.material);
     const actual = await runNativeRow(
       native,
       scene,
@@ -474,14 +336,7 @@ window.lightingNodesProbe = async (gpu) => {
       target,
       built,
     );
-    const reference = await runReferenceRow(
-      ref,
-      refScene,
-      quad,
-      quadCamera,
-      rt,
-      material,
-    );
+    const reference = r187("reference");
     rows.push({
       name: "context-sweep",
       lights: [sweepA, LIGHT_B],
@@ -500,13 +355,7 @@ window.lightingNodesProbe = async (gpu) => {
     for (const item of trash) item.dispose();
     geometry.dispose();
     target.dispose();
-    quadGeometry.dispose();
-    rt.dispose();
-    refLights.A.dispose();
-    refLights.B.dispose();
-    refLights.E.dispose();
     native.dispose();
-    await ref.dispose();
   }
   return rows;
 };

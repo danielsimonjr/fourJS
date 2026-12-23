@@ -1,11 +1,3 @@
-import {
-  Audio as ReferenceAudio,
-  PositionalAudio,
-  Group as ReferenceGroup,
-  AudioListener,
-  AudioContext as ReferenceContext,
-  AudioAnalyser,
-} from "three";
 import { AssetManager } from "@fourjs/assets";
 import { Group } from "@fourjs/scene";
 import {
@@ -15,6 +7,10 @@ import {
   AudioFrequencyAnalyser,
   SpatialAudioPlugin,
 } from "fourJS/scene/audio";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/spatial-audio-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 /** Renders the same mono buffer at two world positions into a stereo OfflineAudioContext. */
 async function renderSide(x: number): Promise<number[]> {
@@ -207,29 +203,16 @@ window.decodeAudioProbe = decodeAudioProbe;
 
 async function rateGlideReference() {
   const hz = 8192;
-  async function render(reference: boolean) {
+  async function render() {
     const ctx = new OfflineAudioContext(1, 1024, hz);
     const buffer = ctx.createBuffer(1, 2048, hz);
     const values = buffer.getChannelData(0);
     for (let i = 0; i < values.length; i++) values[i] = Math.sin(i / 37) * 0.5;
-    let glide: (rate: number) => void;
-    if (reference) {
-      const player = new ReferenceAudio({
-        context: ctx,
-        getInput: () => ctx.destination,
-      } as unknown as AudioListener);
-      player.setBuffer(buffer);
-      player.play();
-      glide = (rate) => {
-        player.setPlaybackRate(rate);
-      };
-    } else {
-      const player = new AudioBufferPlayer(ctx, buffer, ctx.destination);
-      player.play();
-      glide = (rate) => {
-        player.rampPlaybackRate(rate);
-      };
-    }
+    const player = new AudioBufferPlayer(ctx, buffer, ctx.destination);
+    player.play();
+    const glide = (rate: number) => {
+      player.rampPlaybackRate(rate);
+    };
     const change = ctx.suspend(256 / hz).then(() => {
       glide(2);
       return ctx.resume();
@@ -237,7 +220,8 @@ async function rateGlideReference() {
     const [out] = await Promise.all([ctx.startRendering(), change]);
     return out.getChannelData(0);
   }
-  const [a, b] = await Promise.all([render(false), render(true)]);
+  const a = await render();
+  const b = recorded<Float32Array>("rate glide");
   let error = 0;
   for (let i = 0; i < a.length; i++)
     error = Math.max(error, Math.abs(a[i] - b[i]));
@@ -252,7 +236,7 @@ window.rateGlideReference = rateGlideReference;
 
 async function boundedAudioReference() {
   const hz = 8192;
-  async function render(reference: boolean, loop: boolean) {
+  async function render(loop: boolean) {
     const ctx = new OfflineAudioContext(1, 1536, hz);
     const buffer = ctx.createBuffer(1, 1024, hz);
     const data = buffer.getChannelData(0);
@@ -260,31 +244,15 @@ async function boundedAudioReference() {
     const offset = 192 / hz,
       delay = 128 / hz,
       duration = 384 / hz;
-    if (reference) {
-      const player = new ReferenceAudio({
-        context: ctx,
-        getInput: () => ctx.destination,
-      } as unknown as AudioListener);
-      player.setBuffer(buffer);
-      player.offset = offset;
-      player.duration = duration;
-      player.setLoop(loop);
-      player.setLoopStart(128 / hz);
-      player.setLoopEnd(384 / hz);
-      player.play(delay);
-    } else {
-      const player = new AudioBufferPlayer(ctx, buffer, ctx.destination);
-      player.setLoop(loop, 128 / hz, 384 / hz);
-      player.play(offset, delay, duration);
-    }
+    const player = new AudioBufferPlayer(ctx, buffer, ctx.destination);
+    player.setLoop(loop, 128 / hz, 384 / hz);
+    player.play(offset, delay, duration);
     return (await ctx.startRendering()).getChannelData(0);
   }
   return Promise.all(
     [false, true].map(async (loop) => {
-      const [a, b] = await Promise.all([
-        render(false, loop),
-        render(true, loop),
-      ]);
+      const a = await render(loop);
+      const b = recorded<Float32Array>(`bounded, loop ${loop}`);
       let error = 0;
       for (let i = 0; i < a.length; i++)
         error = Math.max(error, Math.abs(a[i] - b[i]));
@@ -301,7 +269,7 @@ window.boundedAudioReference = boundedAudioReference;
 
 /** Compare a +Z cone on a rotating parent at the same Web Audio sample positions. */
 async function directionalConeReference() {
-  async function render(reference: boolean, angle: number) {
+  async function render(angle: number) {
     const ctx = new OfflineAudioContext(1, 512, 8192);
     const buffer = ctx.createBuffer(1, 512, 8192);
     buffer.getChannelData(0).fill(0.5);
@@ -312,41 +280,26 @@ async function directionalConeReference() {
       panner.coneOuterGain = 0;
       panner.rolloffFactor = 0;
     };
-    if (reference) {
-      const source = new PositionalAudio({
-        context: ctx,
-        getInput: () => ctx.destination,
-        timeDelta: 0,
-      } as unknown as AudioListener);
-      const parent = new ReferenceGroup();
-      parent.add(source);
-      parent.position.z = -2;
-      parent.rotation.y = angle;
-      configure(source.panner);
-      source.setBuffer(buffer).play();
-      parent.updateMatrixWorld(true);
-    } else {
-      const plugin = new SpatialAudioPlugin(new Group(), ctx.listener),
-        parent = new Group(),
-        source = new Group();
-      parent.add(source);
-      parent.position.z = -2;
-      parent.rotation.set(0, Math.sin(angle / 2), 0, Math.cos(angle / 2));
-      const handle = plugin.createPanner(
-        source,
-        ctx.destination,
-        configure,
-        "positive-z",
-      );
-      plugin.update();
-      new AudioBufferPlayer(ctx, buffer, handle.panner).play();
-    }
+    const plugin = new SpatialAudioPlugin(new Group(), ctx.listener),
+      parent = new Group(),
+      source = new Group();
+    parent.add(source);
+    parent.position.z = -2;
+    parent.rotation.set(0, Math.sin(angle / 2), 0, Math.cos(angle / 2));
+    const handle = plugin.createPanner(
+      source,
+      ctx.destination,
+      configure,
+      "positive-z",
+    );
+    plugin.update();
+    new AudioBufferPlayer(ctx, buffer, handle.panner).play();
     return (await ctx.startRendering()).getChannelData(0)[256];
   }
   return Promise.all(
     [0, Math.PI / 8, Math.PI].map(async (a) => [
-      await render(false, a),
-      await render(true, a),
+      await render(a),
+      recorded<number>(`cone ${a}`),
     ]),
   );
 }
@@ -359,45 +312,28 @@ window.directionalConeReference = directionalConeReference;
 
 /** Sweeps a playing source across the listener using the same two audio-clock endpoints. */
 async function movingPoseReference() {
-  async function render(reference: boolean) {
+  async function render() {
     const ctx = new OfflineAudioContext(2, 2048, 8192);
     const buffer = ctx.createBuffer(1, 2048, 8192);
     buffer.getChannelData(0).fill(0.5);
     const duration = 0.125;
-    if (reference) {
-      const listener = {
-        context: ctx,
-        getInput: () => ctx.destination,
-        timeDelta: 0,
-      };
-      const source = new PositionalAudio(listener as unknown as AudioListener);
-      source.panner.panningModel = "equalpower";
-      source.panner.rolloffFactor = 0;
-      source.setBuffer(buffer).play();
-      source.position.set(-2, 0, -1);
-      source.updateMatrixWorld(true);
-      listener.timeDelta = duration;
-      source.position.x = 2;
-      source.updateMatrixWorld(true);
-    } else {
-      const plugin = new SpatialAudioPlugin(new Group(), ctx.listener);
-      const node = new Group();
-      node.position.set(-2, 0, -1);
-      const handle = plugin.createPanner(node, ctx.destination, (p) => {
-        p.panningModel = "equalpower";
-        p.rolloffFactor = 0;
-      });
-      new AudioBufferPlayer(ctx, buffer, handle.panner).play();
-      plugin.update(ctx.currentTime);
-      node.position.set(2, 0, -1);
-      plugin.update(ctx.currentTime + duration);
-    }
+    const plugin = new SpatialAudioPlugin(new Group(), ctx.listener);
+    const node = new Group();
+    node.position.set(-2, 0, -1);
+    const handle = plugin.createPanner(node, ctx.destination, (p) => {
+      p.panningModel = "equalpower";
+      p.rolloffFactor = 0;
+    });
+    new AudioBufferPlayer(ctx, buffer, handle.panner).play();
+    plugin.update(ctx.currentTime);
+    node.position.set(2, 0, -1);
+    plugin.update(ctx.currentTime + duration);
     const result = await ctx.startRendering();
     return [64, 256, 512, 768, 1024, 1536].map(
       (i) => result.getChannelData(1)[i],
     );
   }
-  return Promise.all([render(false), render(true)]);
+  return [await render(), recorded<number[]>("moving pose")];
 }
 declare global {
   interface Window {
@@ -408,7 +344,7 @@ window.movingPoseReference = movingPoseReference;
 
 async function clonedAudioReference() {
   const hz = 8192;
-  async function render(reference: boolean) {
+  async function render() {
     const ctx = new OfflineAudioContext(1, 1024, hz);
     const buffer = ctx.createBuffer(1, 512, hz);
     for (let i = 0; i < buffer.length; i++)
@@ -416,33 +352,18 @@ async function clonedAudioReference() {
     const offset = 64 / hz,
       duration = 256 / hz,
       delay = 128 / hz;
-    if (reference) {
-      const source = new ReferenceAudio({
-        context: ctx,
-        getInput: () => ctx.destination,
-      } as unknown as AudioListener);
-      source.setBuffer(buffer);
-      source.offset = offset;
-      source.duration = duration;
-      source.setLoop(true);
-      source.setLoopStart(32 / hz);
-      source.setLoopEnd(192 / hz);
-      source.play();
-      const copy = source.clone();
-      copy.play(delay);
-    } else {
-      const source = new AudioBufferPlayer(ctx, buffer, ctx.destination, {
-        offset,
-        duration,
-      });
-      source.setLoop(true, 32 / hz, 192 / hz);
-      source.play();
-      const copy = source.clone();
-      copy.play(undefined, delay);
-    }
+    const source = new AudioBufferPlayer(ctx, buffer, ctx.destination, {
+      offset,
+      duration,
+    });
+    source.setLoop(true, 32 / hz, 192 / hz);
+    source.play();
+    const copy = source.clone();
+    copy.play(undefined, delay);
     return (await ctx.startRendering()).getChannelData(0);
   }
-  const [native, ref] = await Promise.all([render(false), render(true)]);
+  const native = await render();
+  const ref = recorded<Float32Array>("cloned voice");
   let error = 0;
   for (let i = 0; i < native.length; i++)
     error = Math.max(error, Math.abs(native[i] - ref[i]));
@@ -463,30 +384,17 @@ window.clonedAudioReference = clonedAudioReference;
 
 async function replacedAudioReference() {
   const hz = 8192;
-  async function render(reference: boolean) {
+  async function render() {
     const ctx = new OfflineAudioContext(1, 640, hz),
       first = ctx.createBuffer(1, 256, hz),
       next = ctx.createBuffer(1, 256, hz);
     first.getChannelData(0).fill(0.25);
     next.getChannelData(0).fill(0.75);
-    let replace: () => void;
-    if (reference) {
-      const source = new ReferenceAudio({
-        context: ctx,
-        getInput: () => ctx.destination,
-      } as unknown as AudioListener);
-      source.autoplay = true;
-      source.setBuffer(first);
-      replace = () => {
-        source.setBuffer(next);
-      };
-    } else {
-      const source = new AudioBufferPlayer(ctx, first, ctx.destination);
-      source.play();
-      replace = () => {
-        source.setBuffer(next, true);
-      };
-    }
+    const source = new AudioBufferPlayer(ctx, first, ctx.destination);
+    source.play();
+    const replace = () => {
+      source.setBuffer(next, true);
+    };
     const change = ctx.suspend(384 / hz).then(() => {
       replace();
       return ctx.resume();
@@ -494,7 +402,8 @@ async function replacedAudioReference() {
     const [audio] = await Promise.all([ctx.startRendering(), change]);
     return audio.getChannelData(0);
   }
-  const [a, b] = await Promise.all([render(false), render(true)]);
+  const a = await render();
+  const b = recorded<Float32Array>("replaced buffer");
   let error = 0;
   for (let i = 0; i < a.length; i++)
     error = Math.max(error, Math.abs(a[i] - b[i]));
@@ -508,7 +417,7 @@ declare global {
 window.replacedAudioReference = replacedAudioReference;
 
 /** One continuous signal exposes stale edges when replacing and removing live filters. */
-async function routingReference(reference: boolean) {
+async function renderRouting() {
   const ctx = new OfflineAudioContext(1, 3072, 8192);
   const signal = ctx.createConstantSource();
   signal.offset.value = 0.5;
@@ -516,52 +425,30 @@ async function routingReference(reference: boolean) {
     second = ctx.createGain();
   first.gain.value = 0.5;
   second.gain.value = 0.25;
-  let change: (filter: GainNode | null) => void;
-  let spectrum: AudioAnalyser | AudioFrequencyAnalyser;
-  if (reference) {
-    ReferenceContext.setContext(ctx);
-    const listener = new AudioListener();
-    const parent = new ReferenceGroup();
-    parent.position.set(1, 2, 3);
-    parent.rotation.y = Math.PI / 2;
-    parent.add(listener);
-    listener.position.set(0, 0, 1);
-    listener.rotation.x = Math.PI / 6;
-    parent.updateMatrixWorld(true);
-    listener.setMasterVolume(0.5);
-    const voice = new ReferenceAudio(listener);
-    voice.setNodeSource(signal);
-    voice.setVolume(0.75);
-    const meter = new AudioAnalyser(voice, 256);
-    meter.analyser.smoothingTimeConstant = 0;
-    spectrum = meter;
-    change = (filter) =>
-      filter ? listener.setFilter(filter) : listener.removeFilter();
-  } else {
-    const parent = new Group(),
-      head = new Group();
-    parent.position.set(1, 2, 3);
-    parent.transform.rotation.set(0, Math.SQRT1_2, 0, Math.SQRT1_2);
-    parent.add(head);
-    head.position.set(0, 0, 1);
-    head.transform.rotation.set(
-      Math.sin(Math.PI / 12),
-      0,
-      0,
-      Math.cos(Math.PI / 12),
-    );
-    new SpatialAudioPlugin(head, ctx.listener).update();
-    const listener = new AudioBus(ctx.destination);
-    const voice = new AudioBus(listener.input);
-    signal.connect(voice.input);
-    listener.output.gain.setTargetAtTime(0.5, 0, 0.01);
-    voice.output.gain.setTargetAtTime(0.75, 0, 0.01);
-    const tap = ctx.createAnalyser();
-    tap.smoothingTimeConstant = 0;
-    voice.output.connect(tap);
-    spectrum = new AudioFrequencyAnalyser(tap, 256);
-    change = (filter) => listener.setFilters(filter ? [filter] : []);
-  }
+  const parent = new Group(),
+    head = new Group();
+  parent.position.set(1, 2, 3);
+  parent.transform.rotation.set(0, Math.SQRT1_2, 0, Math.SQRT1_2);
+  parent.add(head);
+  head.position.set(0, 0, 1);
+  head.transform.rotation.set(
+    Math.sin(Math.PI / 12),
+    0,
+    0,
+    Math.cos(Math.PI / 12),
+  );
+  new SpatialAudioPlugin(head, ctx.listener).update();
+  const listener = new AudioBus(ctx.destination);
+  const voice = new AudioBus(listener.input);
+  signal.connect(voice.input);
+  listener.output.gain.setTargetAtTime(0.5, 0, 0.01);
+  voice.output.gain.setTargetAtTime(0.75, 0, 0.01);
+  const tap = ctx.createAnalyser();
+  tap.smoothingTimeConstant = 0;
+  voice.output.connect(tap);
+  const spectrum = new AudioFrequencyAnalyser(tap, 256);
+  const change = (filter: GainNode | null) =>
+    listener.setFilters(filter ? [filter] : []);
   change(first);
   signal.start();
   const replace = ctx.suspend(1024 / 8192).then(() => {
@@ -590,6 +477,13 @@ async function routingReference(reference: boolean) {
     l.upZ,
   ].map((p) => p.value);
   return { samples: Array.from(output.getChannelData(0)), pose, bins, average };
+}
+
+/** Returns the fourJS routing, or the same signal as r187 played it. */
+async function routingReference(reference: boolean) {
+  return reference
+    ? recorded<Awaited<ReturnType<typeof renderRouting>>>("routing")
+    : renderRouting();
 }
 declare global {
   interface Window {

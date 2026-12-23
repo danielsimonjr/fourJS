@@ -18,7 +18,11 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { build } from "vite";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 import { serveFixture } from "./fixture-server.js";
+
+/** WGSL that r187's GLSL transpiler produced from the .glsl fixtures. */
+const r187 = recorded(import.meta.url);
 
 /** Loads a native GPU fixture into a fresh browser page. */
 export async function loadProbe(
@@ -2084,7 +2088,7 @@ export function registerCubeBackgroundTest(): void {
       compile("../../../tools/transpile-glsl.mjs"),
     ) as ShaderGraph;
     const code = gpu
-      ? compile("./reference-glsl-wgsl.mjs")
+      ? r187<string>("capped bound WGSL")
       : readFileSync(input, "utf8");
     const first = code.indexOf(gpu ? "const MAX_TAPS" : "const int MAX_TAPS"),
       entryStart = code.indexOf(gpu ? "fn march(" : "vec4 march("),
@@ -2172,7 +2176,9 @@ export function registerCubeBackgroundTest(): void {
       const graph = JSON.parse(
         compile("../../../tools/transpile-glsl.mjs"),
       ) as ShaderGraph;
-      const reference = gpu ? compile("./reference-glsl-wgsl.mjs") : code;
+      const reference = gpu
+        ? r187<string>(`code portion WGSL, gain ${gain}`)
+        : code;
       const offset = reference.indexOf(gpu ? "fn shade(" : "vec4 shade(");
       expect(offset).toBeGreaterThan(0);
       return {

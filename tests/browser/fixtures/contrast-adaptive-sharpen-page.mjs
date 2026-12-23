@@ -12,9 +12,10 @@ import {
   WebgpuRenderer,
   registerWebgpuNodeMaterialPipeline,
 } from "@fourjs/render-webgpu";
-import * as T from "three/webgpu";
-import { texture, uniform } from "three/tsl";
-import { sharpen } from "three/addons/tsl/display/SharpenNode.js";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/contrast-adaptive-sharpen-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 function pattern(w, h) {
   const bytes = new Uint8Array(w * h * 4);
@@ -82,21 +83,17 @@ function borderPixel(bytes, w, h, x, y, stops, reduce) {
 }
 
 window.sharpenFrames = async (gpu) => {
+  const r187 = recorded.inOrder(gpu ? "webgpu" : "webgl");
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
-  const reference = new T.WebGPURenderer({ forceWebGL: !gpu });
   await native.initialize({ canvas: document.createElement("canvas") });
-  await reference.init();
   const b = new ShaderGraphBuilder("screen");
   b.output.color = b.sampler("pattern");
   const copy = b.graph(),
     rows = [];
   const source = new RenderTarget({ width: 64, height: 5, depth: false }),
     destination = new RenderTarget({ width: 64, height: 5, depth: false });
-  const presentation = new T.RenderTarget(64, 5, { depthBuffer: false }),
-    material = new T.MeshBasicNodeMaterial();
-  const quad = new T.QuadMesh(material);
   try {
     for (const [w, h, scale] of [
       [64, 5, 1],
@@ -106,8 +103,6 @@ window.sharpenFrames = async (gpu) => {
       const width = w * scale,
         height = h * scale;
       destination.resize(width, height);
-      presentation.setSize(width, height);
-      reference.setSize(width, height);
       const bytes = pattern(w, h),
         map = new Texture({
           width: w,
@@ -115,14 +110,7 @@ window.sharpenFrames = async (gpu) => {
           data: bytes,
           filter: "nearest",
         });
-      const image = new T.DataTexture(bytes, w, h);
-      image.needsUpdate = true;
-      const attenuation = uniform(0.2),
-        denoise = uniform(false, "bool");
-      const operation = sharpen(texture(image), attenuation, denoise);
       try {
-        material.fragmentNode = operation;
-        material.needsUpdate = true;
         native.renderEffect({
           kind: "effect",
           source: destination.colorTexture,
@@ -135,11 +123,7 @@ window.sharpenFrames = async (gpu) => {
           [0.2, false],
           [2, false],
         ]) {
-          attenuation.value = stops;
-          denoise.value = reduce;
           await new Promise(requestAnimationFrame);
-          reference.setRenderTarget(presentation);
-          quad.render(reference);
           native.renderEffect({
             kind: "effect",
             source: source.colorTexture,
@@ -147,13 +131,7 @@ window.sharpenFrames = async (gpu) => {
             effect: createContrastAdaptiveSharpenEffect(stops, reduce),
           });
           const actual = new Uint8Array(await native.readPixels(destination));
-          const expected = await reference.readRenderTargetPixelsAsync(
-            presentation,
-            0,
-            0,
-            width,
-            height,
-          );
+          const expected = r187("expected");
           let maxError = 0,
             borderError = 0,
             changed = 0,
@@ -201,21 +179,11 @@ window.sharpenFrames = async (gpu) => {
         }
       } finally {
         map.dispose();
-        image.dispose();
-        operation.dispose();
       }
     }
     return rows;
   } finally {
-    for (const resource of [
-      material,
-      presentation,
-      source,
-      destination,
-      native,
-    ])
-      resource.dispose();
-    await reference.dispose();
+    for (const resource of [source, destination, native]) resource.dispose();
   }
 };
 document.body.dataset.adaptiveSharpen = "ready";

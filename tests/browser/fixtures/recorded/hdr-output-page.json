@@ -1,0 +1,8 @@
+{"page":"hdr-output-page","source":"three 0.187.0","values":{
+"tone curves for 0,0,0":{"linear":[0,0,0,128],"aces-filmic":[0,0,0,128],"agx":[0,0,0,128]},
+"tone curves for 0.01,0.02,0.06":{"linear":[21,33,60,128],"aces-filmic":[4,15,42,128],"agx":[8,33,67,128]},
+"tone curves for 0.03125,5,12":{"linear":[42,255,255,128],"aces-filmic":[234,249,254,128],"agx":[212,241,252,128]},
+"tone curves for 0.18,0.18,0.18":{"linear":[103,103,103,128],"aces-filmic":[107,107,107,128],"agx":[114,114,114,128]},
+"tone curves for 4,4,4":{"linear":[255,255,255,128],"aces-filmic":[247,247,247,128],"agx":[233,233,233,128]},
+"tone curves for 8,0.015625,0.0625":{"linear":[255,28,61,128],"aces-filmic":[255,186,133,128],"agx":[255,184,166,128]}
+}}

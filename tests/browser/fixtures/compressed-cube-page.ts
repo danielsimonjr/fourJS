@@ -1,4 +1,3 @@
-import * as T from "three";
 import { registerExtendedTextureFormats } from "@fourjs/core";
 import { planeGeometry } from "@fourjs/geometry";
 import { NodeMaterialBuilder } from "@fourjs/materials";
@@ -16,6 +15,10 @@ import {
   OrthographicCamera,
   createFullscreenViewport,
 } from "@fourjs/scene";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/compressed-cube-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 const directions = [
   [1, 0, 0],
@@ -27,20 +30,19 @@ const directions = [
 ] as const;
 const palette = [0xf800, 0x07e0, 0x001f, 0xffe0, 0xf81f, 0x07ff];
 
-/** Samples twelve authored BC1 images using the native backend and the pinned Three.js cube sampler. */
+/** Samples twelve authored BC1 images and pairs them with r187's recorded cube samples. */
 async function probe(gpu: boolean) {
+  const r187 = recorded.inOrder("samples");
   registerExtendedTextureFormats();
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const renderer = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await renderer.initialize({ canvas: document.createElement("canvas") });
-  const three = new T.WebGLRenderer();
   try {
     if (
       !renderer.capabilities.compressedTextureFormats?.includes(
         "bc1-rgba-unorm",
-      ) ||
-      !three.extensions.has("WEBGL_compressed_texture_s3tc")
+      )
     )
       return null;
     const faces = directions.map((_, face) => ({
@@ -72,26 +74,6 @@ async function probe(gpu: boolean) {
       filter: "nearest",
       minFilter: "nearest-mipmap-nearest",
     });
-    const cube = new T.CompressedCubeTexture(faces, T.RGBA_S3TC_DXT1_Format);
-    cube.magFilter = T.NearestFilter;
-    cube.minFilter = T.NearestMipmapNearestFilter;
-    cube.needsUpdate = true;
-    const uniforms = {
-      map: { value: cube },
-      direction: { value: new T.Vector3() },
-      mip: { value: 0 },
-    };
-    const referenceMaterial = new T.ShaderMaterial({
-      glslVersion: T.GLSL3,
-      uniforms,
-      vertexShader: "void main(){gl_Position=vec4(position.xy,0.0,1.0);}",
-      fragmentShader:
-        "uniform samplerCube map;uniform vec3 direction;uniform float mip;out vec4 color;void main(){color=textureLod(map,direction,mip);}",
-    });
-    const shape = new T.PlaneGeometry(2, 2),
-      referenceScene = new T.Scene().add(new T.Mesh(shape, referenceMaterial)),
-      referenceCamera = new T.Camera(),
-      referenceTarget = new T.WebGLRenderTarget(2, 2);
     const target = new RenderTarget({ width: 2, height: 2 }),
       geometry = planeGeometry({ width: 2, height: 2 }),
       camera = new OrthographicCamera({
@@ -104,16 +86,11 @@ async function probe(gpu: boolean) {
       });
     camera.position.z = 2;
     const viewport = createFullscreenViewport(camera);
-    three.setRenderTarget(referenceTarget);
     const values = [];
     try {
       for (const mip of [0, 1])
         for (const direction of directions) {
-          uniforms.mip.value = mip;
-          uniforms.direction.value.fromArray(direction);
-          three.render(referenceScene, referenceCamera);
-          const expected = new Uint8Array(16);
-          three.readRenderTargetPixels(referenceTarget, 0, 0, 2, 2, expected);
+          const expected: number[] = r187("pixel");
           const graph = new NodeMaterialBuilder();
           graph.output.color = graph
             .texture(native, graph.vec3(...direction))
@@ -125,7 +102,7 @@ async function probe(gpu: boolean) {
             renderer.render(scene, [viewport], undefined, target);
             const actual = new Uint8Array(await renderer.readPixels(target));
             values.push({
-              reference: [...expected.subarray(0, 4)],
+              reference: expected,
               native: [...actual.subarray(0, 4)],
             });
           } finally {
@@ -138,14 +115,9 @@ async function probe(gpu: boolean) {
       target.dispose();
       geometry.dispose();
       native.dispose();
-      cube.dispose();
-      referenceMaterial.dispose();
-      shape.dispose();
-      referenceTarget.dispose();
     }
   } finally {
     renderer.dispose();
-    three.dispose();
   }
 }
 declare global {

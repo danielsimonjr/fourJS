@@ -550,17 +550,18 @@ test("reads GPU-written byte ranges into reusable destinations like r187", async
     const suffix = row.slice(8);
     const target = [...row.slice(1, 4), 0xdecafbad, 0xdecafbad, 0xdecafbad];
     const mapped = frame === 1 ? row.slice(2, 8) : row.slice(10);
-    return {
-      full: [row, row],
-      suffix: [suffix, suffix],
-      targets: [target, target],
-      targetIdentity: [true, true],
-      mapped: [mapped, mapped],
-      mappedIdentity: [true, true],
-      busy: ["rejected", "rejected"],
-      released: [true, true],
-      detached: [0, 0],
+    const values = {
+      full: row,
+      suffix,
+      target,
+      targetIdentity: true,
+      mapped,
+      mappedIdentity: true,
+      busy: "rejected",
+      released: true,
+      detached: 0,
     };
+    return { actual: values, expected: values };
   });
   expect(frames).toEqual(expected);
 });

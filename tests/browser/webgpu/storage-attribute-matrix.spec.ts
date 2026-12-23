@@ -20,7 +20,6 @@ interface MatrixRow {
   nativeArrayType?: string;
   widensTo?: string;
   error?: string;
-  referenceError?: string;
 }
 
 /**
@@ -49,12 +48,9 @@ test("round-trips every storage-attribute itemSize and typeClass on WebGPU like 
   const label = (row: MatrixRow) =>
     `${row.name} (${row.phase}${row.typeClass ? `, ${row.typeClass}` : ""})`;
 
-  // Every row must have run on both engines: an exception on either side is
-  // the failure, not a skip.
-  for (const row of rows) {
+  // Every row must have run in fourJS: an exception is the failure, not a skip.
+  for (const row of rows)
     expect(row.error, label(row) + " fourJS threw").toBeUndefined();
-    expect(row.referenceError, label(row) + " r187 threw").toBeUndefined();
-  }
 
   const engineRows = rows.filter((row) => row.phase === "kernel write");
   const editRows = rows.filter((row) => row.phase === "CPU re-upload");

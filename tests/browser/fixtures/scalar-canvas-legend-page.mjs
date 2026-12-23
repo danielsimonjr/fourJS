@@ -1,8 +1,12 @@
 import { ScalarColorMap } from "@fourjs/math";
-import { Lut } from "three/addons/math/Lut.js";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/scalar-canvas-legend-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 /** Compares creation and painting over existing opaque pixels, including nonbinary interval sizes. */
 window.scalarCanvasLegend = () => {
+  const r187 = recorded.inOrder("legends");
   const stops = [
     [0, 0x101828],
     [0.125, 0xed7120],
@@ -10,7 +14,6 @@ window.scalarCanvasLegend = () => {
     [1, 0xfffc69],
   ];
   ScalarColorMap.registerPalette("thermal-test", stops);
-  const reference = new Lut().addColorMap("thermal-test", stops);
   const map = new ScalarColorMap();
   const rows = [];
   for (const n of [1, 2, 7, 9, 10, 17, 32, 61]) {
@@ -23,20 +26,19 @@ window.scalarCanvasLegend = () => {
       "absent-test",
     ]) {
       map.setPalette(name, n);
-      reference.setColorMap(name, n);
-      const canvas = reference.createCanvas(),
-        ctx = canvas.getContext("2d");
-      const created = ctx.getImageData(0, 0, 1, n).data;
+      const { size, created, updated } = r187(`${name} ${n}`);
       const bytes = map.writeCanvasLegend();
-      const equal = (a, b) => a.every((v, i) => v === b[i]);
-      const creation =
-        canvas.width === 1 && canvas.height === n && equal(bytes, created);
+      const equal = (a, b) =>
+        a.length === b.length && a.every((v, i) => v === b[i]);
+      const creation = size[0] === 1 && size[1] === n && equal(bytes, created);
+      const canvas = document.createElement("canvas"),
+        ctx = canvas.getContext("2d");
+      canvas.width = 1;
+      canvas.height = n;
       ctx.fillStyle = "rgb(75, 11, 98)";
       ctx.fillRect(0, 0, 1, n);
       const image = ctx.getImageData(0, 0, 1, n);
       const reused = map.writeCanvasLegend(image.data) === image.data;
-      reference.updateCanvas(canvas);
-      const updated = ctx.getImageData(0, 0, 1, n).data;
       rows.push({
         name,
         n,
