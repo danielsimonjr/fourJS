@@ -965,9 +965,7 @@ modules:
       constants:
         - SHADER_JS_LANGUAGE
     packages/materials/src/shader-front-facing.ts:
-      description: >-
-        r187 {@link https://github.com/mrdoob/three.js/blob/r187/src/nodes/display/FrontFacingNode.js |
-        negateOnBackSide}:
+      description: "r187 {@link https://github.com/mrdoob/three.js/blob/r187/src/nodes/display/FrontFacingNode.js | negateOnBackSide}:"
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
@@ -36820,9 +36818,7 @@ modules:
       interfaces:
         - FirstPersonSurface
     packages/input/src/pick-data.ts:
-      description: >-
-        World-space distance from the ray origin (the near plane) along the ray. Zero when the ray starts inside the
-        box.
+      description: World-space distance from the ray origin (the near plane) along the ray. Zero when the ray starts inside the box.
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
@@ -58829,7 +58825,9 @@ modules:
             - AttributeArray
             - AttributeSize
             - GeometryIndexArray
+            - WebglBufferUsage
             - edgesGeometry
+            - setWebglGeometryUsage
             - wireframeGeometry
       exports:
         - BufferAttribute
@@ -61765,7 +61763,7 @@ dependencyGraph:
 statistics:
   totalTypeScriptFiles: 1344
   totalModules: 30
-  totalLinesOfCode: 377428
+  totalLinesOfCode: 377466
   totalExports: 8396
   totalClasses: 645
   totalInterfaces: 1402

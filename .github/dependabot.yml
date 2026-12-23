@@ -30,13 +30,6 @@ updates:
       # >=4 ignores (5 is installed, gates pass), and a @dimforge/rapier{2,3}d-compat 0.20 ignore
       # (0.20.0 adopted 2026-09-06; the goldens track it).
       #
-      # BLOCKED by a vendored tool. js-yaml 5 removed its default export and
-      # tools/create-dependency-graph does `import yaml from 'js-yaml'`, so `bun run graph` dies
-      # with "Missing 'default' export" before reading a file. That tool is kept BYTE-IDENTICAL
-      # with the copy in llm-wiki (see .oxlintrc.json ignorePatterns); changing the import here
-      # would guarantee the two copies drift. Lift only when both copies move together.
-      - dependency-name: "js-yaml"
-        versions: [">=5"]
       # harfbuzzjs is pinned at EXACTLY 0.4.13, the supported ABI for the optional shaping
       # adapter: 1.x removed the explicit Wasm init/disposal APIs (hb.js / hbjs.js) that
       # packages/text/src/harfbuzz uses (#96 merged 2026-09-12, reverted in d9347f2; #103

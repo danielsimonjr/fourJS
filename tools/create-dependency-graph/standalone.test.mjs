@@ -14,7 +14,32 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import yaml from "js-yaml";
+import { fileURLToPath } from "node:url";
+import { parseYaml } from "../yaml.mjs";
+
+test("the standalone Node bin finds packages through pnpm-workspace.yaml", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "standalone-pnpm-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, "libs", "sample", "src"), { recursive: true });
+  for (const [file, text] of [
+    ["package.json", '{"name":"pnpm-example","private":true}'],
+    ["pnpm-workspace.yaml", "packages:\n  - 'libs/*' # libraries\n"],
+    [
+      "libs/sample/package.json",
+      '{"name":"@sample/pnpm","exports":{".":"./src/index.ts"}}',
+    ],
+    ["libs/sample/src/index.ts", "export const one = 1;\n"],
+  ])
+    writeFileSync(join(root, file), text);
+  const bin = fileURLToPath(
+    new URL("dist/create-dependency-graph.js", import.meta.url),
+  );
+  execFileSync(process.execPath, [bin, "--root=" + root], { cwd: root });
+  const graph = JSON.parse(
+    readFileSync(join(root, "docs/Architecture/dependency-graph.json"), "utf8"),
+  );
+  assert.ok(graph.modules["libs/sample"]["libs/sample/src/index.ts"]);
+});
 
 test("the standalone Node bin includes its scanner and writes a graph outside the workspace", (t) => {
   const root = mkdtempSync(join(tmpdir(), "standalone-graph-"));
@@ -99,7 +124,7 @@ test("the standalone Node bin includes its scanner and writes a graph outside th
     .split("## Unreferenced Anywhere")[1]
     .split("\n## ")[0];
   assert.match(candidates, /`uncalled` \(function\)/);
-  const asYaml = yaml.load(
+  const asYaml = parseYaml(
     readFileSync(join(docs, "dependency-graph.yaml"), "utf8"),
   );
   assert.deepEqual(asYaml.modules, graph.modules);

@@ -42,7 +42,7 @@
     "graph:check": "bun tools/query-dependency-graph/query-dependency-graph.mjs --check-browser-safety",
     "graph:duplicates": "bun tools/create-dependency-graph/check-duplicates.mjs --no-regen",
     "graph:query": "bun tools/query-dependency-graph/query-dependency-graph.mjs --emit",
-    "graph:test": "node --test tools/query-dependency-graph/query-dependency-graph.test.mjs tools/create-dependency-graph/generated-banner.test.mjs",
+    "graph:test": "node --test tools/query-dependency-graph/query-dependency-graph.test.mjs tools/create-dependency-graph/generated-banner.test.mjs tools/create-dependency-graph/yaml.test.mjs",
     "lint": "bun tools/lint.mjs",
     "lint:test": "node --test tools/lint.test.mjs tools/workspace-packages.test.mjs",
     "mechanism:build": "bunx vite build examples/mechanism",
@@ -52,7 +52,7 @@
     "publish-names:test": "node --test tools/apply-publish-names.test.mjs",
     "release:publish": ": \"${FOUR_PUBLISH_STAGING:?set it to a staging directory outside the checkout}\" && bun tools/apply-publish-names.mjs --out=\"$FOUR_PUBLISH_STAGING\" && for dir in \"$FOUR_PUBLISH_STAGING\"/*/; do npm publish \"$dir\" --access public || exit 1; done",
     "release:version": "bunx changeset version",
-    "size": "bunx size-limit",
+    "size": "node tools/check-bundle-size.mjs",
     "strip-comments:test": "node --test tools/strip-comments.test.mjs",
     "test": "bun tools/run-in-packages.mjs --concurrency=4 --script test",
     "test:browser": "bunx playwright test",
@@ -70,7 +70,6 @@
     "minimatch": "11.0.10"
   },
   "devDependencies": {
-    "@actions/expressions": "0.3.62",
     "@changesets/cli": "3.2.0",
     "@fourjs/animation": "workspace:*",
     "@fourjs/assets": "workspace:*",
@@ -97,22 +96,17 @@
     "@fourjs/text": "workspace:*",
     "@fourjs/ui": "workspace:*",
     "@playwright/test": "1.66.1",
-    "@size-limit/preset-small-lib": "14.3.0",
-    "@types/js-yaml": "^4.0.9",
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "5.1.2",
     "fourJS": "workspace:*",
     "gltf-validator": "2.0.0-dev.3.10",
-    "js-yaml": "^4.3.3",
     "meshoptimizer": "1.3.0",
     "oxlint": "1.98.0",
     "oxlint-tsgolint": "7.1.2000",
     "prettier": "3.10.3",
-    "size-limit": "14.3.0",
     "typescript": "7.1.2",
     "vite": "8.4.4",
-    "vitest": "5.1.2",
-    "yaml": "2.9.1"
+    "vitest": "5.1.2"
   },
   "patchedDependencies": {
     "typedoc@0.28.20": "tools/docs/patches/typedoc@0.28.20.patch"

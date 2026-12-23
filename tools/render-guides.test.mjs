@@ -6,12 +6,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { parse } from "yaml";
 
 import { headingId } from "./markdown-headings.mjs";
+import { parseYaml } from "./yaml.mjs";
 
 test("the landing page links to exactly the demos built for Pages", () => {
-  const workflow = parse(
+  const workflow = parseYaml(
     readFileSync(
       new URL("../.github/workflows/docs.yml", import.meta.url),
       "utf8",

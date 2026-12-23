@@ -65186,7 +65186,9 @@
               "AttributeArray",
               "AttributeSize",
               "GeometryIndexArray",
+              "WebglBufferUsage",
               "edgesGeometry",
+              "setWebglGeometryUsage",
               "wireframeGeometry"
             ]
           }
@@ -68394,7 +68396,7 @@
   "statistics": {
     "totalTypeScriptFiles": 1344,
     "totalModules": 30,
-    "totalLinesOfCode": 377428,
+    "totalLinesOfCode": 377466,
     "totalExports": 8396,
     "totalClasses": 645,
     "totalInterfaces": 1402,
