@@ -34,7 +34,11 @@ export function readVtkXmlInput(
     if (close < 0 || close - at > 8192)
       invalidVtk("Invalid VTK appended data header.");
     const tag = String.fromCharCode(...bytes.subarray(at, close + 1));
-    if (!/\sencoding\s*=\s*(["'])raw\1/.test(tag)) continue;
+    if (!/\sencoding\s*=\s*(["'])raw\1/.test(tag)) {
+      // Resume after this tag: text inside it was already read as its body.
+      at = close;
+      continue;
+    }
     let begin = close + 1;
     while ([9, 10, 13, 32].includes(bytes[begin])) begin++;
     if (bytes[begin++] !== 95) invalidVtk("Missing raw VTK data sentinel.");

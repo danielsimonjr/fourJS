@@ -265,6 +265,18 @@ function readLegacy(bytes: Uint8Array, budget: VtkBudget): VtkAsset {
     } else invalidVtk("Unsupported legacy VTK section: " + key);
   }
   if (!hasPoints) invalidVtk("Missing VTK POINTS section.");
+  // Attribute sections are sized by the counts known when they are read, and
+  // points or cells may be declared after them.
+  const pointCount = piece.positions.length / 3;
+  for (const [stream, width, count] of [
+    [piece.normals, 3, pointCount],
+    [piece.uvs, 2, pointCount],
+    [piece.colors, 4, pointCount],
+    [piece.cellNormals, 3, cellCount],
+    [piece.cellColors, 4, cellCount],
+  ] as const)
+    if (stream && stream.length !== width * count)
+      invalidVtk("VTK attribute count mismatch.");
   if (grid) {
     if (!gridCells || !gridTypes)
       invalidVtk("Incomplete VTK unstructured grid.");
