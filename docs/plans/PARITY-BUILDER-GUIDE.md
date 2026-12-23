@@ -1,6 +1,13 @@
 # Parity builder's guide
 
 > **Archived 2026-12-14.** The first sprint ended with [#1547](https://github.com/danielsimonjr/fourJS/pull/1547). For the current score and Phase 2 evidence, see [R187-PARITY-STATUS.md](../R187-PARITY-STATUS.md). The packet order and counts below describe the earlier sprint.
+>
+> `three` is no longer a dependency. The steps below that import it or read
+> `node_modules/three` describe the tests as of [53d5c7b](https://github.com/danielsimonjr/fourJS/commit/53d5c7b42cff978994f8d763bad9331b85f93bf0),
+> the last revision with live comparisons. To check a new name today, read the
+> [r187 sources](https://github.com/mrdoob/three.js/tree/r187), [record the
+> reference result](../../tools/reference/README.md#record-a-value) and assert
+> fourJS against the recording. [Update the score](#update-the-score) still applies.
 
 This guide is for implementing one open packet in
 [THREEJS-PARITY-PLAN.md](THREEJS-PARITY-PLAN.md). Follow it in order. Copy the
@@ -297,7 +304,8 @@ node tools/check-parity-score.mjs
 `--write` rebuilds `docs/parity-score.json` from the inventory plus the prose
 tables. Inventory names use `source: "inventory"`. New behavioral names use
 `source: "outside"`. The evidence cell must be a markdown link to a file that
-contains the export name as text.
+contains the export name as text. The rebuild keeps a recorded evidence file while
+its row still links to it.
 
 Count: `creditedLowerBound = inventoryCredit + outsideBehavioralCredit`.
 Inventory credit stays 526 unless the inventory files change. New TSL names add

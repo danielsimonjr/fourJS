@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Verify the machine-readable three/tsl parity score and guard against regressions.
+// The evidence was recorded while the tests compared fourJS with three 0.187.0. This
+// check needs neither that package nor Git history, apart from an optional baseline.
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -11,9 +13,15 @@ import {
   compareParityScoreBaseline,
   validateParityScoreDocument,
 } from "./docs/parity-score-ledger.mjs";
-
-import { methodIdentityErrors } from "./docs/three-method-review.mjs";
 import { methodCoverageErrors } from "./docs/public-surface.mjs";
+import {
+  methodEvidenceErrors,
+  methodIdentityErrors,
+  methodReasonErrors,
+  reviewMethods,
+} from "./docs/three-method-review.mjs";
+import { recordedInventory } from "./docs/three-method-sites.mjs";
+import { comparisonRevision } from "./docs/three-test-sources.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ledgerPath = "docs/parity-score.json";
@@ -132,6 +140,50 @@ export function collectParityScoreErrors(committed, options = {}) {
   return { errors, validation };
 }
 
+/** Parse a JSON file next to the documentation tools. */
+function readRecord(name) {
+  return JSON.parse(readFileSync(join(root, "tools/docs", name), "utf8"));
+}
+
+/**
+ * Check the recorded method calls against the r187 classes and the test tree.
+ * @param {object} [record] parsed r187-method-calls.json
+ * @returns {{ errors: string[], called: number, catalogued: number }}
+ */
+export function checkMethodEvidence(
+  record = readRecord("r187-method-calls.json"),
+) {
+  const fixtures = readRecord("r187-method-fixtures.json");
+  const errors = methodEvidenceErrors(record, fixtures, (path) =>
+    existsSync(join(root, path)),
+  );
+  if (record.revision !== comparisonRevision)
+    errors.push("Method calls were not recorded at " + comparisonRevision);
+  const inventory = recordedInventory(record);
+  const review = reviewMethods(
+    inventory,
+    [
+      ...Object.keys(record.calls ?? {}),
+      ...Object.keys({ ...fixtures.dynamic, ...fixtures.indirect }),
+    ],
+    fixtures,
+  );
+  errors.push(
+    ...methodReasonErrors(review, fixtures.remaining),
+    ...methodCoverageErrors(
+      inventory.families,
+      readRecord("r187-method-floors.json"),
+    ),
+    ...methodIdentityErrors(inventory.ownMethods),
+  );
+  const rows = Object.values(inventory.families);
+  return {
+    errors,
+    called: rows.reduce((sum, row) => sum + row.methodsWithSite, 0),
+    catalogued: rows.reduce((sum, row) => sum + row.ownMethods, 0),
+  };
+}
+
 function report(errors) {
   for (const message of errors) console.error(`check-parity-score: ${message}`);
   if (errors.length) process.exit(1);
@@ -181,29 +233,16 @@ function main() {
     verify: values.verify,
   });
   errors.push(...result.errors);
-  if (values.verify) {
-    const { families, ownMethods } = JSON.parse(
-      execFileSync(
-        process.execPath,
-        ["tools/docs/three-method-sites.mjs", "--json", "--verify-review"],
-        { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
-      ),
-    );
-    const floors = JSON.parse(
-      readFileSync(join(root, "tools/docs/r187-method-floors.json"), "utf8"),
-    );
-    errors.push(...methodCoverageErrors(families, floors));
-    errors.push(...methodIdentityErrors(ownMethods));
-    const rows = Object.values(families);
-    console.log(
-      "Recognized method calls on",
-      rows.reduce((sum, row) => sum + row.methodsWithSite, 0),
-      "of",
-      rows.reduce((sum, row) => sum + row.ownMethods, 0),
-      "methods",
-    );
-  }
+  const methods = checkMethodEvidence();
+  errors.push(...methods.errors);
   report(errors);
+  console.log(
+    "Recorded direct method calls:",
+    methods.called,
+    "of",
+    methods.catalogued,
+    "methods",
+  );
   const surface = committed.publicSurface;
   console.log(
     "Public names:",

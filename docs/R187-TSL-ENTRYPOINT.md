@@ -14,7 +14,7 @@ The first three inventories supply the 491-name count used in the [parity status
 
 ## Declaring source
 
-The paths below are relative to r187's `src` directory. The published bundle has 132 names beyond the 687 exports of the authored TSL barrel. The audit starts with runtime names, resolves original source declarations, and checks binding identities across the three public bundles. [Authored barrel](https://github.com/mrdoob/three.js/blob/r187/src/Three.TSL.js) · [Audit tool](../tools/docs/three-tsl-inventory.mjs)
+The paths below are relative to r187's `src` directory. The published bundle has 132 names beyond the 687 exports of the authored TSL barrel. The recorded audit starts with runtime names, resolves original source declarations, and checks binding identities across the three public bundles. [Authored barrel](https://github.com/mrdoob/three.js/blob/r187/src/Three.TSL.js) · [Audit tool](../tools/docs/three-tsl-inventory.mjs)
 
 | Source family      | Public names | In four inventories | Outside |
 | ------------------ | -----------: | ------------------: | ------: |
@@ -629,7 +629,7 @@ the constructor's argument storage is host-asserted instead of pixel-claimed.
 
 ## Reproduce
 
-After `bun install --frozen-lockfile`, run the audit from the repository. The default table uses the committed test tree at `HEAD`. The JSON lists every exported name, its declaring file, ledger membership, overlapping routes and identifiable test files. Supply any locally available commit, tag or branch to `--ref` to inspect that revision’s fixtures.
+After `bun install --frozen-lockfile`, run the audit from a clone with full Git history. Names and source files come from a recorded copy of `three@0.187.0`, which is no longer installed. The default table scans the test tree at `53d5c7b`, the last revision whose tests imported it. The JSON lists every exported name, its declaring file, ledger membership, overlapping routes and identifiable test files. Supply any locally available commit, tag or branch to `--ref` to inspect that revision’s fixtures.
 
 ```sh
 node tools/docs/three-tsl-inventory.mjs

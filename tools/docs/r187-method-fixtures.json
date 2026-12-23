@@ -253,6 +253,10 @@
       "three/webgpu:WebGPUBackend#": "beginCompute compute createComputePipeline finishCompute updateBindings"
     }
   },
+  "moved": {
+    "packages/fourjs/tests/support/restore-r187-node.mjs": "packages/fourjs/tests/r187-node-serialization.test.mjs",
+    "tests/browser/fixtures/shadertoy-reference.mjs": "tests/browser/webgpu/webgpu-node-materials.spec.ts"
+  },
   "remaining": {
     "three:WebGLRenderer@setRenderTargetTextures": "Classic GL external attachment adoption requires a borrowed-target lifetime contract. Native targets own their handles.",
     "three:WebGLRenderer@setRenderTargetFramebuffer": "Classic GL external attachment adoption requires a borrowed-target lifetime contract. Native targets own their handles.",

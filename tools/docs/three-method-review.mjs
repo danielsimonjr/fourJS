@@ -96,6 +96,33 @@ export function reviewMethods(inventory, candidates = [], evidence = {}) {
   };
 }
 
+/**
+ * Check the recorded calls without Git or three. Every cited test must still
+ * exist, or its recorded results must have moved to another test, because the
+ * record is the only evidence of the calls it once made.
+ * @param {object} record parsed r187-method-calls.json
+ * @param {object} fixtures parsed r187-method-fixtures.json
+ * @param {(path: string) => boolean} fileExists
+ */
+export function methodEvidenceErrors(record, fixtures, fileExists) {
+  const errors = [];
+  const called = Object.keys(record.calls ?? {});
+  const observed = Object.keys({ ...fixtures.dynamic, ...fixtures.indirect });
+  if (!called.length) errors.push("No recorded r187 method calls");
+  if (!observed.length) errors.push("No recorded r187 method fixtures");
+  // A helper that only built the r187 side goes away with the live comparison.
+  // `moved` names the test that holds its recorded result.
+  const moved = fixtures.moved ?? {};
+  const cited = new Set([...called, ...observed]);
+  for (const file of cited)
+    if (!fileExists(moved[file] ?? file))
+      errors.push("Missing r187 comparison fixture: " + (moved[file] ?? file));
+  for (const file of Object.keys(moved))
+    if (!cited.has(file) || fileExists(file))
+      errors.push("Obsolete r187 fixture move: " + file);
+  return errors;
+}
+
 /** Require an explanation for each outstanding method and retire stale explanations. */
 export function methodReasonErrors(review, reasons = {}) {
   const missing = new Set(

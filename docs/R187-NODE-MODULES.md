@@ -1,6 +1,6 @@
 # Node, TSL add-on and pipeline evidence for r187
 
-The [published TSL inventory](R187-TSL-ENTRYPOINT.md) counts public names. This index covers source files, including internal imports. A graph or image comparison here supports only the behavior described in its row. For example, a native postprocessing pass with similar inputs does not certify the add-on’s node lifecycle. The [inventory test](../packages/materials/tests/r187-node-modules.test.mjs) checks all four file lists against the installed package, independently of shader behavior.
+The [published TSL inventory](R187-TSL-ENTRYPOINT.md) counts public names. This index covers source files, including internal imports. A graph or image comparison here supports only the behavior described in its row. For example, a native postprocessing pass with similar inputs does not certify the add-on’s node lifecycle. The [inventory test](../packages/materials/tests/r187-node-modules.test.mjs) checks all four file lists against the r187 file names, independently of shader behavior.
 
 ## src/nodes (220)
 
@@ -118,6 +118,6 @@ The [published TSL inventory](R187-TSL-ENTRYPOINT.md) counts public names. This 
 
 `AST.js`, `GLSLDecoder.js`, `Linker.js`, `ShaderToyDecoder.js`, `Transpiler.js`, `TranspilerUtils.js`.
 
-**Output targets.** [Module tests](../packages/materials/tests/glsl-tsl-module.test.mjs) check both output paths, matching refusals and the r187 call-site divergence for helper outputs. Native output is graph JSON or an importable TSL factory. WGSL is a comparison target. [Rendered module comparisons](../tests/browser/fixtures/offline-tsl-check.ts) use native, handwritten and r187 references. The [helper fixture](../tests/browser/glsl-outparam.spec.ts) checks caller writeback where r187 TSL passes arguments by value.
+**Output targets.** [Module tests](../packages/materials/tests/glsl-tsl-module.test.mjs) check both output paths and matching refusals. Native output is graph JSON or an importable TSL factory. WGSL is a comparison target. [Rendered module comparisons](../tests/browser/fixtures/offline-tsl-check.ts) use native, handwritten and r187 references. The [helper fixture](../tests/browser/glsl-outparam.spec.ts) checks caller writeback where r187 TSL passes arguments by value.
 
 `TSLEncoder.js`, `WGSLEncoder.js`.

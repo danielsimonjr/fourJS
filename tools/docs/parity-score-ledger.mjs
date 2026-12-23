@@ -1,13 +1,17 @@
 // Build and validate the machine-readable three/tsl parity score ledger.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { publicSurface, publicSurfaceErrors } from "./public-surface.mjs";
+import { comparisonRevision } from "./three-test-sources.mjs";
+import { tslInventory } from "./three-tsl-inventory.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
+
+/** Credits recorded while the tests ran three. A smaller ledger lost evidence. */
+const RECORDED_CREDIT = { tsl: 815, outsideTsl: 482 };
 
 const INVENTORY_EVIDENCE = {
   core: "docs/R187-TSL-CORE.md",
@@ -77,9 +81,13 @@ function parseBacktickNames(cell) {
 
 /**
  * Outside-inventory behavioral credits recorded in parity prose ledgers.
+ * A row may link several files. The recorded choice stands while the row links to
+ * it, because the fixture need not name the r187 export any more. A new name uses
+ * the first linked file that mentions it.
+ * @param {Record<string, { evidence: string }>} [recorded] credited names to retain
  * @returns {Map<string, string>} r187 export name → evidence path
  */
-export function parseOutsideCreditsFromDocs() {
+export function parseOutsideCreditsFromDocs(recorded = {}) {
   /** @type {Map<string, string>} */
   const credits = new Map();
 
@@ -90,7 +98,10 @@ export function parseOutsideCreditsFromDocs() {
       `No local evidence path in ${sourceFile} for ${names.join(", ")}`,
     );
     for (const name of names) {
-      const evidence = paths.find((rel) => fileMentions(rel, name)) ?? paths[0];
+      const previous = recorded[name]?.evidence;
+      const evidence = paths.includes(previous)
+        ? previous
+        : (paths.find((rel) => fileMentions(rel, name)) ?? paths[0]);
       const prior = credits.get(name);
       if (prior && prior !== evidence) {
         assert.equal(
@@ -184,23 +195,18 @@ export function parseOutsideCreditsFromDocs() {
   return credits;
 }
 
-/** Loads the three/tsl inventory audit JSON at the current revision. */
-export function loadTslInventoryAudit() {
-  const raw = execFileSync(
-    "node",
-    ["tools/docs/three-tsl-inventory.mjs", "--json"],
-    { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
-  );
-  return JSON.parse(raw);
-}
-
 /**
- * Builds the parity score document from the inventory audit and prose ledgers.
+ * Builds the parity score document from the recorded surface and prose ledgers.
+ * @param {object} [recorded] ledger whose evidence choices are retained
  * @returns {object}
  */
-export function buildParityScoreDocument() {
-  const audit = loadTslInventoryAudit();
-  const outsideFromDocs = parseOutsideCreditsFromDocs();
+export function buildParityScoreDocument(
+  recorded = JSON.parse(
+    readFileSync(join(root, "docs/parity-score.json"), "utf8"),
+  ),
+) {
+  const audit = tslInventory();
+  const outsideFromDocs = parseOutsideCreditsFromDocs(recorded.credited);
   /** @type {Record<string, { evidence: string, source: string }>} */
   const credited = {};
 
@@ -244,6 +250,7 @@ export function buildParityScoreDocument() {
     schemaVersion: 1,
     route: "three/tsl",
     threeRevision: audit.three,
+    comparisonRevision,
     totalPublicBindings: audit.entryNames,
     inventoryCredit,
     outsideBehavioralCredit: outsideCredit,
@@ -311,6 +318,8 @@ export function validateParityScoreDocument(doc, options = {}) {
   if (doc.route !== "three/tsl") errors.push('route must be "three/tsl"');
   if (doc.totalPublicBindings !== 819)
     errors.push("totalPublicBindings must be 819");
+  if (doc.comparisonRevision !== comparisonRevision)
+    errors.push("comparisonRevision must be " + comparisonRevision);
 
   const credited = doc.credited ?? {};
   const names = Object.keys(credited);
@@ -328,6 +337,16 @@ export function validateParityScoreDocument(doc, options = {}) {
   if (inventoryCredit + outsideCredit !== doc.creditedLowerBound)
     errors.push("creditedLowerBound must equal inventory + outside credits");
 
+  if (names.length < RECORDED_CREDIT.tsl)
+    errors.push(
+      `The ledger lists ${names.length} of ${RECORDED_CREDIT.tsl} recorded credits`,
+    );
+  const compared = Object.keys(doc.publicSurface?.comparedOutsideTsl ?? {});
+  if (compared.length < RECORDED_CREDIT.outsideTsl)
+    errors.push(
+      `The ledger lists ${compared.length} of ${RECORDED_CREDIT.outsideTsl} recorded non-TSL comparisons`,
+    );
+
   for (const name of names) {
     const row = credited[name];
     if (!row?.evidence || typeof row.evidence !== "string")
@@ -340,10 +359,11 @@ export function validateParityScoreDocument(doc, options = {}) {
     ...publicSurfaceErrors(
       doc.publicSurface,
       credited,
-      (path, name) =>
+      // A reviewed comparison may now state the r187 result without its name.
+      (path, name, reviewed) =>
         /^packages\/[\w-]+\/tests\/[\w.-]+\.test\.[cm]?[jt]s$/.test(path) &&
         existsSync(join(rootDir, path)) &&
-        readFileSync(join(rootDir, path), "utf8").includes(name),
+        (reviewed || readFileSync(join(rootDir, path), "utf8").includes(name)),
     ),
   );
   errors.push(...checkCurrentProseBound(doc.creditedLowerBound, rootDir));

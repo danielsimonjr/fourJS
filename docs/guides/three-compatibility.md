@@ -1,6 +1,6 @@
 # Moving a Three.js r187 application to fourJS
 
-The opt-in adapters run supported scene code on fourJS. Start with one scene and its dependencies. The [JavaScript fixture](../../packages/fourjs/tests/fixtures/migrating-scene.mjs) and [TypeScript fixture](../../tests/fixtures/compat-client.mts) show the same application source running or compiling under either resolver.
+The opt-in adapters run supported scene code on fourJS. Start with one scene and its dependencies. The [JavaScript fixture](../../packages/fourjs/tests/fixtures/migrating-scene.mjs) and [TypeScript fixture](../../tests/fixtures/compat-client.mts) show unchanged application source running and compiling on fourJS through the aliases.
 
 ## Route imports
 
@@ -20,7 +20,7 @@ export default defineConfig({
 });
 ```
 
-Inside the monorepo use `fourJS/compat/aliases` and call `threeViteAliases("fourJS")` after a workspace build. The helper uses exact matches. Unsupported imports keep their normal resolution. Remove unneeded dependencies on Three.js to catch accidental fallbacks. Avoid passing instances between the two engines.
+Inside the monorepo use `fourJS/compat/aliases` and call `threeViteAliases("fourJS")` after a workspace build. The helper uses exact matches. Unsupported imports keep their normal resolution. fourJS does not install Three.js, so they fail unless your application depends on it. Remove that dependency to catch accidental fallbacks. Avoid passing instances between the two engines.
 
 Other resolvers can use `threeAliases()`. It returns package specifiers, which must be resolved to URLs before use in a browser import map. For TypeScript, point each exact `paths` key at the corresponding declaration in the package export map. The [consumer test](../../packages/fourjs/tests/compat-types.test.mjs) builds that mapping and checks for unintended Three.js declarations.
 
