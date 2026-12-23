@@ -26,6 +26,10 @@ async function unpackLevel(
       output.set(value, offset);
       offset += value.length;
     }
+  } catch (error) {
+    if (error instanceof RangeError) throw error;
+    await reader.cancel(error).catch(() => {});
+    throw new RangeError("Invalid KTX2 compressed level.", { cause: error });
   } finally {
     reader.releaseLock();
   }

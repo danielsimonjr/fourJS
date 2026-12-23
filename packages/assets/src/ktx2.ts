@@ -255,6 +255,9 @@ export function parseKtx2(
   let orientation: string | undefined;
   if (orientationBytes !== undefined) {
     const end = orientationBytes.indexOf(0);
+    // One letter per axis: at most three, plus the terminator.
+    if ((end === -1 ? orientationBytes.length : end) > 3)
+      throw refuse("KTX2 orientation is longer than three axes.");
     orientation = String.fromCharCode(
       ...orientationBytes.subarray(
         0,

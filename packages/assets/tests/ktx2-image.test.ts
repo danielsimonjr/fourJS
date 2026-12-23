@@ -194,3 +194,27 @@ it("preserves opaque black in BC1 RGB, cutout alpha in BC1 RGBA and explicit BC2
     expect(a.colorSpace).toBe(code % 2 === 0 ? "srgb" : "linear");
   }
 });
+
+it("refuses an oversized orientation value instead of expanding it into call arguments", async () => {
+  const s = exportKtx2({
+    width: 1,
+    height: 1,
+    channels: 1,
+    data: Uint8Array.of(2),
+  });
+  const view = new DataView(s.buffer),
+    entry = view.getUint32(56, true),
+    value = entry + 4 + "KTXorientation".length + 1,
+    extra = 400_000;
+  const grown = new Uint8Array(s.length + extra);
+  grown.set(s.subarray(0, value));
+  grown.fill(65, value, value + extra);
+  grown.set(s.subarray(value), value + extra);
+  const out = new DataView(grown.buffer);
+  out.setUint32(entry, view.getUint32(entry, true) + extra, true);
+  out.setUint32(60, view.getUint32(60, true) + extra, true);
+  out.setBigUint64(80, view.getBigUint64(80, true) + BigInt(extra), true);
+  await expect(load(grown)).rejects.toMatchObject({
+    code: "UNTRUSTED_INPUT_REJECTED",
+  });
+});
