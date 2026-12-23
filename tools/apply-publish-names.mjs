@@ -19,11 +19,12 @@
 //      the rename. Everything is written under `--out`; the workspace is only
 //      ever read. The release workflow publishes *from* the staging tree.
 //
-//   2. **Rename and nothing else.** In the manifest the only fields touched are
-//      `name`, the four dependency maps' workspace-owned keys, and the
-//      `workspace:` ranges those keys carry (which npm cannot resolve — a workspace manager
-//      rewrites them during its own publish, and publishing from a staging tree
-//      means doing it here). In particular `exports` is copied through
+//   2. **Preserve the package contract.** In the manifest, rename `name` and
+//      the four dependency maps' workspace-owned keys, add repository metadata
+//      for npm provenance, and resolve the `workspace:` ranges those keys carry
+//      (which npm cannot resolve — a workspace manager rewrites them during its
+//      own publish, and publishing from a staging tree means doing it here).
+//      In particular `exports` is copied through
 //      untouched: the umbrella's 25 subpath entries are the §91 tree-shaking
 //      contract, and a rewrite that quietly dropped or reordered one would be
 //      invisible until a consumer's `import "@danielsimonjr/fourjs/scene"`
@@ -69,6 +70,8 @@ export const WORKSPACE_SCOPE = "@fourjs/";
 export const PUBLISH_UMBRELLA = "@danielsimonjr/fourjs";
 /** Published-name prefix for every other package. */
 export const PUBLISH_PREFIX = "@danielsimonjr/fourjs-";
+/** Repository verified by npm against the GitHub Actions provenance. */
+export const PUBLISH_REPOSITORY = "https://github.com/danielsimonjr/fourJS";
 
 /** The dependency maps npm resolves at install time, plus devDependencies. */
 const DEPENDENCY_FIELDS = [
@@ -433,6 +436,11 @@ export function applyPublishNames({ root = DEFAULT_ROOT, outDir = null } = {}) {
     // in version discovery so a public dependency on one is still validated.
     if (pkg.manifest.private === true) continue;
     const rewritten = rewriteManifest(pkg.manifest, versions);
+    rewritten.repository = {
+      type: "git",
+      url: PUBLISH_REPOSITORY,
+      directory: pkg.relDir,
+    };
     for (const problem of checkRewrite(pkg.manifest, rewritten)) {
       problems.push(`${pkg.relDir}: ${problem}`);
     }

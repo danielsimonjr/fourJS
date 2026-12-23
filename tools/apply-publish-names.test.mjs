@@ -273,6 +273,13 @@ test("a check-only run of the whole workspace reports no problems and writes not
   const { problems, staged } = applyPublishNames({ root });
   assert.deepEqual(problems, []);
   assert.equal(staged.length, packages.length);
+  for (const pkg of staged) {
+    assert.deepEqual(pkg.rewritten.repository, {
+      type: "git",
+      url: "https://github.com/danielsimonjr/fourJS",
+      directory: pkg.relDir,
+    });
+  }
   for (const pkg of packages) {
     const onDisk = JSON.parse(
       readFileSync(join(pkg.dir, "package.json"), "utf8"),
@@ -282,6 +289,46 @@ test("a check-only run of the whole workspace reports no problems and writes not
       pkg.manifest.name,
       "the checkout must not be rewritten in place",
     );
+  }
+});
+
+test("staged manifests include repository metadata required by npm provenance", () => {
+  const dir = mkdtempSync(join(tmpdir(), "fourjs-provenance-"));
+  try {
+    const source = join(dir, "source");
+    const pkg = join(source, "packages", "animation");
+    const out = join(dir, "stage");
+    mkdirSync(join(pkg, "dist"), { recursive: true });
+    writeFileSync(
+      join(source, "package.json"),
+      JSON.stringify({ workspaces: ["packages/*"] }),
+    );
+    const manifest = {
+      name: "@fourjs/animation",
+      version: "1.0.0",
+      files: ["dist"],
+    };
+    writeFileSync(join(pkg, "package.json"), JSON.stringify(manifest));
+    writeFileSync(join(pkg, "dist", "index.js"), "export {};\n");
+    const { problems } = applyPublishNames({ root: source, outDir: out });
+    assert.deepEqual(problems, []);
+    const staged = JSON.parse(
+      readFileSync(
+        join(out, "danielsimonjr__fourjs-animation", "package.json"),
+        "utf8",
+      ),
+    );
+    assert.deepEqual(staged.repository, {
+      type: "git",
+      url: "https://github.com/danielsimonjr/fourJS",
+      directory: "packages/animation",
+    });
+    assert.deepEqual(
+      JSON.parse(readFileSync(join(pkg, "package.json"), "utf8")),
+      manifest,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });
 

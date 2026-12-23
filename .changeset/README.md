@@ -23,6 +23,8 @@ works entirely in **workspace** names: a changeset file names `@fourjs/scene`, n
 `@danielsimonjr/fourjs-scene`. The rename is applied last, mechanically, by
 `tools/apply-publish-names.mjs`, which stages a renamed copy of the workspace and never edits the
 checkout. Do not rename anything by hand in a changeset.
+The staging tool also adds the GitHub repository URL and package directory to each
+published manifest so npm can verify its GitHub Actions provenance.
 
 ## `linked`, and why the two families are grouped
 
