@@ -774,19 +774,7 @@ export abstract class Node
    */
   add(...nodes: Node[]): this {
     for (const node of nodes) {
-      // One walk to the root answers both questions: whether `node` is this
-      // node or an ancestor of it, and which level this node is on.
-      let level = 0;
-      for (let n: Node | null = this; n !== null; n = n.#parent) {
-        if (n === node) {
-          throw new FourError(
-            "INVALID_SCENE_GRAPH",
-            "A node cannot be parented to itself or its descendants (§85).",
-            { context: { node: node.id, parent: this.id } },
-          );
-        }
-        level += 1;
-      }
+      const level = Node.#levelBelow(this, node);
       if (node.#parent === this) {
         continue;
       }
@@ -817,17 +805,7 @@ export abstract class Node
       }
       this.#children.push(node);
       node.#parent = this;
-      // Raise the bound on each ancestor the new subtree made taller; the walk
-      // stops at the first one that was already tall enough.
-      let height = node.#heightBound + 1;
-      for (
-        let n: Node | null = this;
-        n !== null && n.#heightBound < height;
-        n = n.#parent
-      ) {
-        n.#heightBound = height;
-        height += 1;
-      }
+      Node.#raiseHeightBounds(this, node.#heightBound + 1);
       const event = { node, parent: this };
       node.emit("added", event);
       this.emit("childadded", event);
@@ -920,6 +898,43 @@ export abstract class Node
   }
 
   // --- internals ------------------------------------------------------------
+
+  /**
+   * The level `parent` is on, its root being level one. One walk to the root
+   * also answers the cycle question: it throws when `child` is `parent` or
+   * one of its ancestors.
+   */
+  static #levelBelow(parent: Node, child: Node): number {
+    let level = 0;
+    for (let n: Node | null = parent; n !== null; n = n.#parent) {
+      if (n === child) {
+        throw new FourError(
+          "INVALID_SCENE_GRAPH",
+          "A node cannot be parented to itself or its descendants (§85).",
+          { context: { node: child.id, parent: parent.id } },
+        );
+      }
+      level += 1;
+    }
+    return level;
+  }
+
+  /**
+   * Raises the height bound of `start` and of each ancestor a new subtree of
+   * `height` levels (counted from `start`) made taller; the walk stops at the
+   * first one that was already tall enough.
+   */
+  static #raiseHeightBounds(start: Node, height: number): void {
+    let h = height;
+    for (
+      let n: Node | null = start;
+      n !== null && n.#heightBound < h;
+      n = n.#parent
+    ) {
+      n.#heightBound = h;
+      h += 1;
+    }
+  }
 
   /**
    * Counts this subtree's levels exactly, level by level, and records the
