@@ -1,5 +1,11 @@
 # @fourjs/render-webgpu
 
+## 0.3.4
+
+### Patch Changes
+
+- @fourjs/render@0.3.4
+
 ## 0.3.3
 
 ### Patch Changes
