@@ -92,3 +92,25 @@ describe("scene document shape limits", () => {
     expect(dashed.geometry.vertexCount).toBe(400);
   });
 });
+
+describe("scene document shape refusals", () => {
+  it("reports a combination the shape class refuses as the reader's own error", () => {
+    // An opaque material cannot carry an antialiasing fringe; the class
+    // refuses the pair with a RangeError.
+    let error: unknown;
+    try {
+      build("render:circle", { radius: 1, fringeWidth: 1 });
+    } catch (caught) {
+      error = caught;
+    }
+    expect(isFourError(error)).toBe(true);
+    expect((error as { code: string }).code).toBe("INVALID_APPLICATION_STATE");
+    expect((error as Error).message).toContain("render:circle");
+    expect((error as Error).message).toContain("fringe");
+    expect((error as Error).cause).toBeInstanceOf(RangeError);
+    // The same record without the fringe still builds.
+    expect(
+      build("render:circle", { radius: 1 }).geometry.vertexCount,
+    ).toBeGreaterThan(2);
+  });
+});
