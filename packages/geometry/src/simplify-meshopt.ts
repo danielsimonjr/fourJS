@@ -1,7 +1,8 @@
 import { BufferGeometry, copyGeometryStreams } from "./buffer-geometry.js";
 import { weldGeometryStreams } from "./merge-vertices.js";
+import { compactIndices, simplifyIndices } from "./meshopt-simplifier.js";
 
-/** Simplify by r187's vertex-removal budget using meshoptimizer's normal/UV-weighted collapse and compact index order. */
+/** Simplify by r187's vertex-removal budget with meshoptimizer's normal/UV-weighted edge collapse and compact index order. */
 export async function simplifyGeometryByVertexCount(
   source: BufferGeometry,
   removeCount: number,
@@ -10,8 +11,8 @@ export async function simplifyGeometryByVertexCount(
     throw RangeError("Vertex removal count must be finite.");
   if (source.mode !== "triangles" || source.disposed)
     throw Error("Simplification requires a live triangle mesh.");
-  const { MeshoptSimplifier } = await import("meshoptimizer/simplifier");
-  await MeshoptSimplifier.ready;
+  // The caller may still dispose the source in the current task.
+  await Promise.resolve();
   if (source.disposed)
     throw Error("The source was disposed before simplification.");
   const welded = source.indices
@@ -25,44 +26,26 @@ export async function simplifyGeometryByVertexCount(
       return copyGeometryStreams(mesh, new Uint32Array(), indices.slice());
     const ratio = Math.min(1, Math.max(0, 1 - removeCount / count));
     const limit = Math.max(3, Math.floor((indices.length * ratio) / 3) * 3);
-    const original = Uint32Array.from(indices),
+    const { normals, uvs } = mesh,
       weights: number[] = [];
-    if (mesh.normals) weights.push(0.25, 0.25, 0.25);
-    if (mesh.uvs) weights.push(0.5, 0.5);
-    let reduced: Uint32Array;
-    if (weights.length) {
-      const { normals, uvs } = mesh;
-      const attributes = new Float32Array(count * weights.length);
-      for (let i = 0; i < count; i++) {
-        let offset = i * weights.length;
-        if (normals)
-          for (let c = 0; c < 3; c++) attributes[offset++] = normals[i * 3 + c];
-        if (uvs)
-          for (let c = 0; c < 2; c++) attributes[offset++] = uvs[i * 2 + c];
-      }
-      [reduced] = MeshoptSimplifier.simplifyWithAttributes(
-        original,
+    if (normals) weights.push(0.25, 0.25, 0.25);
+    if (uvs) weights.push(0.5, 0.5);
+    const attributes = new Float32Array(count * weights.length);
+    for (let i = 0, offset = 0; i < count; i++) {
+      if (normals)
+        for (let c = 0; c < 3; c++) attributes[offset++] = normals[i * 3 + c];
+      if (uvs)
+        for (let c = 0; c < 2; c++) attributes[offset++] = uvs[i * 2 + c];
+    }
+    const reduced = simplifyIndices(
+        indices,
         mesh.positions,
-        3,
         attributes,
-        weights.length,
         weights,
-        null,
         limit,
         1,
-      );
-    } else
-      [reduced] = MeshoptSimplifier.simplify(
-        original,
-        mesh.positions,
-        3,
-        limit,
-        1,
-      );
-    const [remap, unique] = MeshoptSimplifier.compactMesh(reduced),
-      order = new Uint32Array(unique);
-    for (let i = 0; i < remap.length; i++)
-      if (remap[i] !== 0xffffffff) order[remap[i]] = i;
+      ),
+      order = compactIndices(reduced, count);
     return copyGeometryStreams(
       mesh,
       order,

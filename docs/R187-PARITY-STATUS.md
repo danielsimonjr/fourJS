@@ -363,12 +363,12 @@ The 73 loader-family paths include 53 top-level loader modules and 20 nested sup
 
 ### Modifier comparisons
 
-| r187 addon                      | Native evidence                                                                                                                                                               |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| CurveModifier, CurveModifierGPU | [CPU curve flow](../packages/fourjs/tests/curve-flow.test.ts) and [instanced shader rendering](../tests/browser/fixtures/instanced-flow-page.ts)                              |
-| EdgeSplitModifier               | Sharp-face partitions, normal reconstruction and weld tolerance on nonindexed geometry with UV seams. [Reference comparisons](../packages/geometry/tests/split-edges.test.ts) |
-| TessellateModifier              | One and three subdivision passes on indexed input, including normals and two UV channels. [Reference comparisons](../packages/geometry/tests/tessellate-reference.test.mjs)   |
-| SimplifyModifier                | [Native simplification](../packages/geometry/tests/simplify.test.ts) and [meshoptimizer comparisons](../packages/geometry/tests/simplify-meshopt.test.ts)                     |
+| r187 addon                      | Native evidence                                                                                                                                                                                                                   |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CurveModifier, CurveModifierGPU | [CPU curve flow](../packages/fourjs/tests/curve-flow.test.ts) and [instanced shader rendering](../tests/browser/fixtures/instanced-flow-page.ts)                                                                                  |
+| EdgeSplitModifier               | Sharp-face partitions, normal reconstruction and weld tolerance on nonindexed geometry with UV seams. [Reference comparisons](../packages/geometry/tests/split-edges.test.ts)                                                     |
+| TessellateModifier              | One and three subdivision passes on indexed input, including normals and two UV channels. [Reference comparisons](../packages/geometry/tests/tessellate-reference.test.mjs)                                                       |
+| SimplifyModifier                | [Native simplification](../packages/geometry/tests/simplify.test.ts) and recorded [r187](../packages/geometry/tests/simplify-meshopt.test.ts) and [meshoptimizer](../packages/geometry/tests/meshopt-simplifier.test.mjs) results |
 
 ## Additional core extras
 

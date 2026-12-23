@@ -1,6 +1,8 @@
 import { readFile } from "node:fs/promises";
-import { MeshoptDecoder } from "meshoptimizer/decoder";
-import { MeshoptEncoder } from "meshoptimizer/encoder";
+import {
+  MeshoptDecoder,
+  MeshoptEncoder,
+} from "../../../tests/fixtures/gltf/meshopt/recorded-codec.js";
 import { expect, it, vi } from "vitest";
 import { createGltfLoader, type GltfLoaderOptions } from "../src/gltf.js";
 const K = "KHR_meshopt_compression",

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Fail when tracked code, a manifest or bun.lock uses Three.js, Babylon.js or
-// rhino3dm. The repository keeps their recorded results, not the packages.
+// Fail when tracked code, a manifest or bun.lock uses Three.js, Babylon.js,
+// rhino3dm or meshoptimizer. The repository keeps their recorded results, not
+// the packages.
 //
 //   node tools/check-removed-packages.mjs             list every use and fail
 //   node tools/check-removed-packages.mjs --summary   count the uses by folder
@@ -53,6 +54,12 @@ export const allowlist = [
     specifier: "three",
     reason: "Writes a stand-in three/tsl module to run generated TSL.",
   },
+  {
+    file: "tools/reference/record-meshoptimizer.mjs",
+    specifier: "meshoptimizer",
+    reason:
+      "Regenerates the recorded meshoptimizer results after a one-off local install.",
+  },
 ];
 
 const packages = [
@@ -61,12 +68,13 @@ const packages = [
   "@babylonjs/[^/]+",
   "babylonjs(?:-[^/]+)?",
   "rhino3dm(?:-[^/]+)?",
+  "meshoptimizer",
 ].join("|");
 const bare = new RegExp(`^(?:npm:)?(?:${packages})(?:@[^/]*)?(?:/|$)`);
 const nested = new RegExp(
   `(?:^|/)(?:node_modules/(?:${packages})|(?:${packages})@[^/]+)(?:/|$)`,
 );
-const mention = /three|babylonjs|rhino3dm/;
+const mention = /three|babylonjs|rhino3dm|meshoptimizer/;
 
 /** Whether a module specifier, dependency name or installed path is a removed package. */
 export function isRemovedPackage(specifier) {

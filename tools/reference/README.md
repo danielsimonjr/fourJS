@@ -1,7 +1,7 @@
 # Recorded reference values
 
-Some fourJS tests compare results with Three.js r187, Babylon.js 9.40.0 or
-rhino3dm. The repository does not install those packages. Their results are
+Some fourJS tests compare results with Three.js r187, Babylon.js 9.40.0,
+rhino3dm or meshoptimizer 1.3.0. The repository does not install those packages. Their results are
 recorded, and the tests check fourJS against the recording. The test of
 `tools/workflow-expressions.mjs` does the same with `@actions/expressions`.
 
@@ -42,6 +42,9 @@ live Babylon.js scenes behind those recordings, in `tools/babylon-*.test.mjs` an
 
 Record plain data such as numbers, arrays and typed arrays. Never record a
 value produced by fourJS, because the comparison would always pass.
+
+[record-meshoptimizer.mjs](record-meshoptimizer.mjs) records every meshoptimizer
+result at once.
 
 ## Browser pages
 

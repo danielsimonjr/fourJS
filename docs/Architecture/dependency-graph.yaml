@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   version: 0.0.0
   lastUpdated: "2026-12-23"
-  totalFiles: 1344
+  totalFiles: 1345
   totalModules: 30
-  totalExports: 8396
+  totalExports: 8398
 entryPoints:
   - file: packages/particles/src/index.ts
     type: main
@@ -25721,6 +25721,18 @@ modules:
       classes:
         - StorageBufferAttribute
         - StorageInstancedBufferAttribute
+    packages/geometry/src/meshopt-simplifier.ts:
+      description: Edge-collapse simplification ported from meshoptimizer 1.3
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      workspaceDependencies: []
+      exports:
+        - simplifyIndices
+        - compactIndices
+      functions:
+        - simplifyIndices
+        - compactIndices
     packages/geometry/src/draco-export.ts:
       description: draco-export module
       externalDependencies: []
@@ -26563,6 +26575,10 @@ modules:
         - file: ./merge-vertices.js
           imports:
             - weldGeometryStreams
+        - file: ./meshopt-simplifier.js
+          imports:
+            - compactIndices
+            - simplifyIndices
       workspaceDependencies: []
       exports:
         - simplifyGeometryByVertexCount
@@ -60960,6 +60976,7 @@ dependencyGraph:
         - packages/geometry/src/fractal-lines.ts
         - packages/geometry/src/morph-colors.ts
         - packages/geometry/src/storage-buffer-attribute.ts
+        - packages/geometry/src/meshopt-simplifier.ts
         - packages/geometry/src/draco-export.ts
         - packages/geometry/src/hull-predicate.ts
         - packages/geometry/src/geometry.ts
@@ -61761,13 +61778,13 @@ dependencyGraph:
         - packages/serialization/src/four-binary-reader.ts
         - packages/serialization/src/serializer.ts
 statistics:
-  totalTypeScriptFiles: 1344
+  totalTypeScriptFiles: 1345
   totalModules: 30
-  totalLinesOfCode: 377466
-  totalExports: 8396
+  totalLinesOfCode: 378432
+  totalExports: 8398
   totalClasses: 645
   totalInterfaces: 1402
-  totalFunctions: 2161
+  totalFunctions: 2163
   totalTypeGuards: 52
   totalEnums: 1
   totalConstants: 1021

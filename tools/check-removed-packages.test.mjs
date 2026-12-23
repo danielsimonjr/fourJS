@@ -26,6 +26,7 @@ test("recognizes the removed packages, their subpaths and installed copies", () 
     "rhino3dm",
     "rhino3dm-r187",
     "npm:rhino3dm@8.35.0",
+    "meshoptimizer/simplifier",
     `../../${installed}/three/build/three.module.js`,
     `${installed}/@babylonjs/havok/lib/esm/HavokPhysics.wasm`,
     "https://cdn.example.com/npm/three@0.187.0/build/three.module.js",

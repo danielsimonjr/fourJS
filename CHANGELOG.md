@@ -8,6 +8,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-23 — Native mesh simplification
+
+- `simplifyGeometryByVertexCount` no longer needs WebAssembly or the `meshoptimizer` package (#1790). It is a TypeScript port of the meshoptimizer 1.3 edge collapse and returns the same meshes.
+- The simplifier shrinks from 19.5 kB to 4.6 kB gzip. It takes 2.3 to 4.4 times as long, for example about 90 ms instead of 25 ms for 50,000 triangles with normals and UVs.
+- Applications that load meshopt-compressed glTF still install `meshoptimizer` and pass `MeshoptDecoder` themselves.
+
 ### 2026-12-23 — Fewer development packages
 
 - Removed `js-yaml`, `yaml`, `size-limit`, `@size-limit/preset-small-lib`, `@actions/expressions`, `@types/js-yaml` and `@types/opentype.js` (#1788). Small scripts in `tools/` replace them.
