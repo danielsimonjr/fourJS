@@ -559,9 +559,20 @@ function validateInputs(value: unknown, path: string): ReplayInputRecord[] {
   return inputs;
 }
 
+/**
+ * Most simulation steps one recording may declare, summed over its frames.
+ *
+ * A frame is two numbers, yet its `stepCount` is how many times a player calls
+ * the step function for it, so the count is bounded here rather than believed:
+ * a few bytes must not buy a replay that never finishes. At 60 steps a second
+ * the ceiling is about nineteen days of simulation.
+ */
+export const MAXIMUM_REPLAY_STEPS = 100_000_000;
+
 function validateFrames(value: unknown, path: string): ReplayFrameRecord[] {
   const source = asArray(value, path);
   const frames: ReplayFrameRecord[] = [];
+  let totalSteps = 0;
   for (let i = 0; i < source.length; i += 1) {
     const entryPath = `${path}[${String(i)}]`;
     const entry = asRecord(source[i], entryPath);
@@ -573,6 +584,21 @@ function validateFrames(value: unknown, path: string): ReplayFrameRecord[] {
     if (droppedTime < 0) {
       throw new TypeError(
         `${entryPath}.droppedTime must be >= 0 seconds (got ${String(droppedTime)}).`,
+      );
+    }
+    totalSteps += stepCount;
+    if (totalSteps > MAXIMUM_REPLAY_STEPS) {
+      throw new FourError(
+        "UNTRUSTED_INPUT_REJECTED",
+        `${path} declares more than ${String(MAXIMUM_REPLAY_STEPS)} simulation steps by frame ${String(i)} (§96: external content is untrusted).`,
+        {
+          context: {
+            document: "replay recording",
+            limitName: "maximumReplaySteps",
+            limit: MAXIMUM_REPLAY_STEPS,
+            observed: totalSteps,
+          },
+        },
       );
     }
     frames.push(Object.freeze({ stepCount, droppedTime: droppedTime || 0 }));

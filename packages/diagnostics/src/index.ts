@@ -25,6 +25,7 @@ export type {
 } from "./replay-format.js";
 export {
   LATEST_REPLAY_FORMAT_VERSION,
+  MAXIMUM_REPLAY_STEPS,
   MINIMUM_REPLAY_FORMAT_VERSION,
   // Deprecated 2026-08-07 (F7) alias of LATEST_REPLAY_FORMAT_VERSION; still
   // exported so no consumer breaks.
