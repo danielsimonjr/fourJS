@@ -36,7 +36,8 @@ export function writeUsdRig(
     sourceNames: string[] = [],
     paths: Node[][] = [],
     indices: number[] = [];
-  const siblings = new Set<string>();
+  const siblings = new Set<string>(),
+    suffixes = new Map<string, number>();
   function joint(i: number): string {
     const bone = skeleton.bones[i],
       existing = names.get(bone);
@@ -59,9 +60,13 @@ export function writeUsdRig(
     const token =
       bone.name.replace(/[^A-Za-z0-9_]/g, "_").replace(/^(?=\d)/, "_") ||
       "Joint";
-    let path = prefix + token,
-      counter = 0;
-    while (siblings.has(path)) path = prefix + token + "_" + ++counter;
+    // Resume from the last suffix given to this name, so many joints of one
+    // name are numbered in linear time.
+    const base = prefix + token;
+    let path = base,
+      counter = suffixes.get(base) ?? 0;
+    while (siblings.has(path)) path = base + "_" + ++counter;
+    suffixes.set(base, counter);
     siblings.add(path);
     names.set(bone, path);
     paths.push(chain);
@@ -113,7 +118,9 @@ export function writeUsdRig(
           if (prev > start) times.add(prev);
         } else {
           const steps = Math.ceil((at - start) * sampleRate);
-          if (steps * indices.length > 1_000_000)
+          // Counted with the samples already gathered, so many long
+          // segments cannot each add up to the limit.
+          if ((times.size + steps) * indices.length > 1_000_000)
             throw new RangeError(
               "USD skeletal animation exceeds its joint sample limit.",
             );
