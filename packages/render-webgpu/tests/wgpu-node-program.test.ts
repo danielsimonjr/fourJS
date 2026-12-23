@@ -36,6 +36,7 @@ import {
   type UnlitRenderItem,
 } from "@fourjs/render";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { WGPU_NODE_PROGRAM_SLACK } from "../src/wgpu-node-program.js";
 
 import {
   createRecordingGpu,
@@ -795,6 +796,48 @@ describe("WgpuNodePipelineStore — programs and the frame buffer", () => {
     expect(store.beginFrame(items, 1)).toBe(true);
     expect(gpu.countOf("device.createShaderModule")).toBe(0);
     expect(gpu.countOf("device.createBuffer")).toBe(0);
+  });
+
+  it("releases program records whose graphs were collected, and only those", () => {
+    const collected = new WeakSet<object>();
+    class ControlledWeakRef {
+      readonly #target: object;
+      constructor(target: object) {
+        this.#target = target;
+      }
+      deref(): object | undefined {
+        return collected.has(this.#target) ? undefined : this.#target;
+      }
+    }
+    vi.stubGlobal("WeakRef", ControlledWeakRef);
+    try {
+      const { gpu, store } = createStore();
+      const kept = colorGraph([0.5, 0, 0, 1]);
+      const keptItems = [nodeItem(triangle(), new TestNodeMaterial(kept))];
+      expect(store.beginFrame(keptItems, 1)).toBe(true);
+      const total = WGPU_NODE_PROGRAM_SLACK * 4;
+      for (let index = 0; index < total; index += 1) {
+        const graph = colorGraph([index + 1, 0, 0, 1]);
+        const items = [nodeItem(triangle(), new TestNodeMaterial(graph))];
+        expect(store.beginFrame(items, 1)).toBe(true);
+        collected.add(graph);
+      }
+      expect(store.programCount).toBeLessThanOrEqual(
+        WGPU_NODE_PROGRAM_SLACK + 2,
+      );
+      // The live graph still draws with the module it compiled.
+      gpu.reset();
+      expect(store.beginFrame(keptItems, 1)).toBe(true);
+      expect(gpu.countOf("device.createShaderModule")).toBe(0);
+      // A released source compiles again on demand.
+      const again = [
+        nodeItem(triangle(), new TestNodeMaterial(colorGraph([1, 0, 0, 1]))),
+      ];
+      expect(store.beginFrame(again, 1)).toBe(true);
+      expect(gpu.countOf("device.createShaderModule")).toBe(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("latches a malformed graph null with one §85 warning", () => {

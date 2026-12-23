@@ -1,4 +1,9 @@
-import { materialXNoiseSource, materialXNoiseCall } from "@fourjs/render";
+import {
+  CacheSweepSchedule,
+  WeakOwners,
+  materialXNoiseSource,
+  materialXNoiseCall,
+} from "@fourjs/render";
 import {
   isShaderComparison,
   isShaderIntegerType,
@@ -1648,6 +1653,13 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
 }
 
 /**
+ * How many programs with no surviving graph the cache keeps before it looks
+ * for them. Content that keeps arriving with distinct graphs would otherwise
+ * grow the context's program count for the life of the renderer.
+ */
+export const GL_NODE_PROGRAM_SLACK = 64;
+
+/**
  * One context's node-program cache — the structural split the module header
  * describes. Created per renderer by the registered factory; forgotten on
  * context loss (the renderer drops its reference), disposed with the
@@ -1688,6 +1700,11 @@ export class GlNodeProgramCache implements NodeMaterialPrograms {
 
   /** The structural cache: emitted source → the one compiled program. */
   readonly #bySource = new Map<string, GlNodeProgram>();
+
+  /** Which graphs still point at each program, held weakly. */
+  readonly #owners = new Map<GlNodeProgram, WeakOwners>();
+
+  readonly #sweep = new CacheSweepSchedule(GL_NODE_PROGRAM_SLACK);
 
   /** Distinguishes the one-time warnings of distinct failed graphs. */
   #failureSerial = 0;
@@ -1734,6 +1751,7 @@ export class GlNodeProgramCache implements NodeMaterialPrograms {
     const existing = this.#bySource.get(key);
     if (existing !== undefined) {
       this.#byGraph.set(graph, existing);
+      this.#owners.get(existing)?.add(graph);
       return existing;
     }
     let program: GlNodeProgram;
@@ -1747,7 +1765,29 @@ export class GlNodeProgramCache implements NodeMaterialPrograms {
     }
     this.#bySource.set(key, program);
     this.#byGraph.set(graph, program);
+    const owners = new WeakOwners();
+    owners.add(graph);
+    this.#owners.set(program, owners);
+    if (this.#sweep.due(this.#bySource.size)) {
+      this.#releaseUnowned();
+    }
     return program;
+  }
+
+  /**
+   * Deletes the programs no surviving graph points at. Only a collected graph
+   * loses its program, so nothing a live material draws with is touched; a
+   * later graph emitting the same source compiles it again.
+   */
+  #releaseUnowned(): void {
+    for (const [key, program] of this.#bySource) {
+      if (this.#owners.get(program)?.live === false) {
+        this.#bySource.delete(key);
+        this.#owners.delete(program);
+        program.dispose();
+      }
+    }
+    this.#sweep.swept(this.#bySource.size);
   }
 
   #latchFailure(graph: ShaderGraph, error: unknown): void {
@@ -1772,6 +1812,7 @@ export class GlNodeProgramCache implements NodeMaterialPrograms {
       program.dispose();
     }
     this.#bySource.clear();
+    this.#owners.clear();
   }
 }
 

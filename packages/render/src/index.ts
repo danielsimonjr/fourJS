@@ -513,6 +513,7 @@ export type {
   ResizeRecord,
 } from "./renderer.js";
 export { NullRenderer } from "./renderer.js";
+export { CacheSweepSchedule, WeakOwners } from "./weak-owners.js";
 export type { SurfaceSize } from "./surface-size.js";
 export {
   MAXIMUM_SURFACE_DIMENSION,
