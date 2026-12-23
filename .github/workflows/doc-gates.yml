@@ -51,7 +51,7 @@ jobs:
           TOOL_PREFIX: ${{ runner.temp }}/architecture-docs
         shell: bash
         run: |
-          npm install --global --prefix "$TOOL_PREFIX" @danielsimonjr/repo-tools@2.2.3
+          npm install --global --ignore-scripts --prefix "$TOOL_PREFIX" @danielsimonjr/repo-tools@2.2.3
           "$TOOL_PREFIX/bin/repo-tools" check . --docs=docs/Architecture
 
       - name: Check the code doc comments
@@ -62,7 +62,7 @@ jobs:
           TOOL_PREFIX: ${{ runner.temp }}/code-docs
         shell: bash
         run: |
-          npm install --global --prefix "$TOOL_PREFIX" @danielsimonjr/repo-tools@2.8.0
+          npm install --global --ignore-scripts --prefix "$TOOL_PREFIX" @danielsimonjr/repo-tools@2.8.0
           "$TOOL_PREFIX/bin/repo-tools" docs check .
 
       - name: Confirm both documentation checks
