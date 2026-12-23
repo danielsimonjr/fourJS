@@ -1,7 +1,9 @@
 import { expect, it } from "vitest";
-import { CatmullRomCurve3, Vector3 as ThreeVector } from "three";
 import { Vector3 } from "@fourjs/math";
 import { cardinalSplineTrajectory } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 const points = [
   new Vector3(-2, 1, 4),
@@ -13,6 +15,10 @@ const points = [
 for (const mode of ["uniform", "centripetal", "chordal"] as const) {
   for (const closed of [false, true]) {
     it(`matches r187 ${mode} positions and derivatives with closed=${closed}`, () => {
+      const r187 = recording.inOrder(
+        `matches r187 ${mode} positions and derivatives with closed=${closed}`,
+      );
+
       const duration = 3,
         tension = 0.83;
       const trajectory = cardinalSplineTrajectory({
@@ -22,23 +28,17 @@ for (const mode of ["uniform", "centripetal", "chordal"] as const) {
         duration,
         tension,
       });
-      const ref = new CatmullRomCurve3(
-        points.map((p) => new ThreeVector(p.x, p.y, p.z)),
-        closed,
-        mode === "uniform" ? "catmullrom" : mode,
-        tension,
-      );
       for (let i = 0; i <= 40; i++) {
         const t = i / 40,
-          r = ref.getPoint(t),
+          r = r187("getPoint"),
           p = trajectory.samplePosition(duration * t);
         expect(Math.hypot(p.x - r.x, p.y - r.y, p.z - r.z)).toBeLessThan(1e-10);
       }
       const t = 0.341,
         h = 0.00005;
-      const a = ref.getPoint(t - h),
-        b = ref.getPoint(t),
-        c = ref.getPoint(t + h);
+      const a = r187("ref.getPoint"),
+        b = r187("ref.getPoint 2"),
+        c = r187("ref.getPoint 3");
       const v = trajectory.sampleVelocity(duration * t),
         accel = trajectory.sampleAcceleration(duration * t);
       for (const k of ["x", "y", "z"] as const) {

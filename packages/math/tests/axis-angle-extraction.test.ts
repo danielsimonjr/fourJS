@@ -1,8 +1,12 @@
 import { expect, it } from "vitest";
-import * as three from "three";
 import { Matrix4, Quaternion, Vector3, Vector4 } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 it("recovers matrix rotations for the identity, tiny angles, half turns and reversed axes", () => {
+  const r187 = recording.inOrder("recovers matrix rotations for the identity");
+
   for (const angle of [0, 1e-10, 0.72, Math.PI - 1e-6, Math.PI, 4.4]) {
     for (const axis of [
       new Vector3(0, 1, 0),
@@ -17,19 +21,17 @@ it("recovers matrix rotations for the identity, tiny angles, half turns and reve
       expect(output.setAxisAngleFromRotationMatrix(rotation)).toBe(output);
       expect(changed).toBe(1);
       expect(output.w).toBeLessThanOrEqual(Math.PI);
-      const actual = new three.Quaternion().setFromAxisAngle(
-        new three.Vector3(output.x, output.y, output.z),
-        output.w,
+      const sine = Math.sin(output.w / 2);
+      const actual = new Quaternion(
+        output.x * sine,
+        output.y * sine,
+        output.z * sine,
+        Math.cos(output.w / 2),
       );
-      const reference = new three.Quaternion().setFromAxisAngle(
-        new three.Vector3(axis.x, axis.y, axis.z),
-        angle,
-      );
+      const expected = new Quaternion(...r187("reference"));
+      const sign = actual.dot(expected) < 0 ? -1 : 1;
       for (const k of ["x", "y", "z", "w"] as const)
-        expect(actual[k]).toBeCloseTo(
-          actual.dot(reference) < 0 ? -reference[k] : reference[k],
-          13,
-        );
+        expect(actual[k]).toBeCloseTo(sign * expected[k], 13);
     }
   }
 });

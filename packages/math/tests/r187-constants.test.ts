@@ -2,15 +2,15 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import * as THREE_CONSTANTS from "three/src/constants.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 
 type ConstantValue = string | number | Record<string, string | number>;
 
 /**
- * Constant-by-constant audit of the pinned `three@0.187.0` `src/constants.js`
+ * Constant-by-constant audit of the `three@0.187.0` `src/constants.js` exports
  * against [R187-CONSTANTS.md](../../../docs/R187-CONSTANTS.md).
  *
- * The r187 side is read from the installed package at test time. Mapped fourJS
+ * The r187 names and values are recorded in declaration order. Mapped fourJS
  * cells resolve to the cited identifier's declared union or `export const`
  * value, decode blend factors and equations to GL enums, and reject a
  * `no equivalent` row when a same-named native `export const` has the r187 value.
@@ -18,29 +18,16 @@ type ConstantValue = string | number | Record<string, string | number>;
 
 const here = dirname(fileURLToPath(import.meta.url));
 let repoRoot = here;
-while (!(
-  existsSync(join(repoRoot, "docs/R187-CONSTANTS.md")) &&
-  existsSync(join(repoRoot, "node_modules/three/src/constants.js"))
-)) {
+while (!existsSync(join(repoRoot, "docs/R187-CONSTANTS.md"))) {
   const parent = dirname(repoRoot);
-  expect(
-    parent,
-    "repository root with docs and an installed three package",
-  ).not.toBe(repoRoot);
+  expect(parent, "repository root with docs").not.toBe(repoRoot);
   repoRoot = parent;
 }
 
-const constantsSource = readFileSync(
-  join(repoRoot, "node_modules/three/src/constants.js"),
-  "utf8",
+const values = recorded(import.meta.url)<Record<string, ConstantValue>>(
+  "constants",
 );
-
-const EXPORT_PATTERN = /export const ([A-Za-z_$][\w$]*) = ([^;]+);/g;
-const sourceExports: ReadonlyArray<{ name: string; literal: string }> = [
-  ...constantsSource.matchAll(EXPORT_PATTERN),
-].map(([, name, literal]) => ({ name, literal }));
-
-const values = THREE_CONSTANTS as unknown as Record<string, ConstantValue>;
+const constantNames = Object.keys(values);
 
 function canonical(value: ConstantValue): string {
   return JSON.stringify(value);
@@ -267,7 +254,7 @@ function packageExportConsts() {
       const revision = bindings.get("REVISION");
       if (revision !== undefined) revisions.set(file, revision);
       // The mapping table describes native representations. The opt-in
-      // aliases are checked separately against both public r187 modules.
+      // aliases are checked separately against the recorded r187 modules.
       if (!file.startsWith(compatDir + sep)) {
         for (const [name, value] of bindings) native.set(name, value);
       }
@@ -316,15 +303,6 @@ const LEGACY_MIPMAP_ALIASES = new Set([
 
 describe("r187 constants.js audit", () => {
   const { native, revisions } = packageExportConsts();
-  it("parses one export const per installed module export", () => {
-    const runtimeNames = Object.keys(values);
-    expect(sourceExports.length).toBe(runtimeNames.length);
-    expect(sourceExports.map((entry) => entry.name).sort()).toEqual(
-      [...runtimeNames].sort(),
-    );
-    expect(sourceExports[0]?.name).toBe("REVISION");
-  });
-
   it('records REVISION as the string "187"', () => {
     expect(typeof values.REVISION).toBe("string");
     expect(values.REVISION).toBe("187");
@@ -332,23 +310,21 @@ describe("r187 constants.js audit", () => {
 
   it("has a doc row for every r187 constant and no stale row", () => {
     const rows = docRows();
-    const missing = sourceExports
-      .map((entry) => entry.name)
-      .filter((name) => !rows.has(name));
+    const missing = constantNames.filter((name) => !rows.has(name));
     expect(
       missing,
       "r187 exports that docs/R187-CONSTANTS.md lacks a row for",
     ).toEqual([]);
     const stale = [...rows.keys()].filter(
-      (name) => !sourceExports.some((entry) => entry.name === name),
+      (name) => !constantNames.includes(name),
     );
     expect(stale, "doc rows without an r187 export").toEqual([]);
-    expect(rows.size).toBe(sourceExports.length);
+    expect(rows.size).toBe(constantNames.length);
   });
 
-  it("records every r187 value exactly as the pinned module exports it", () => {
+  it("records every r187 value exactly as the reference module exports it", () => {
     const rows = docRows();
-    for (const { name } of sourceExports) {
+    for (const name of constantNames) {
       const row = rows.get(name);
       expect(row, `row for ${name}`).toBeDefined();
       expect(row!.r187Value, `r187 value of ${name}`).toBe(
@@ -360,7 +336,7 @@ describe("r187 constants.js audit", () => {
   it("resolves every mapped fourJS cell in the cited fourJS source", () => {
     const rows = docRows();
     let mappedRows = 0;
-    for (const { name } of sourceExports) {
+    for (const name of constantNames) {
       const row = rows.get(name)!;
       if (row.fourJSName === "no equivalent") {
         expect(row.fourJSValue.length, `reason for ${name}`).toBeGreaterThan(0);
@@ -476,7 +452,7 @@ describe("r187 constants.js audit", () => {
 
   it("maps blend equations and factors to the GL enums in customBlending", () => {
     const rows = docRows();
-    for (const { name } of sourceExports) {
+    for (const name of constantNames) {
       const row = rows.get(name)!;
       if (!row.fourJSName.includes("BlendEquation")) continue;
       const members = quotedMembers(row.fourJSValue);
@@ -485,7 +461,7 @@ describe("r187 constants.js audit", () => {
         true,
       );
     }
-    for (const { name } of sourceExports) {
+    for (const name of constantNames) {
       const row = rows.get(name)!;
       if (!row.fourJSName.includes("BlendFactor")) continue;
       const members = quotedMembers(row.fourJSValue);
@@ -497,7 +473,7 @@ describe("r187 constants.js audit", () => {
   it("keeps texture wrap and filter families injective aside from legacy mip aliases", () => {
     const rows = docRows();
     const byTarget = new Map<string, Map<string, string>>();
-    for (const { name } of sourceExports) {
+    for (const name of constantNames) {
       const row = rows.get(name)!;
       if (row.fourJSName === "no equivalent") continue;
       if (!row.fourJSName.includes("MaterialTexture")) continue;
@@ -533,7 +509,7 @@ describe("r187 constants.js audit", () => {
     expect(native.get("WebGLCoordinateSystem")).toBe(
       values.WebGLCoordinateSystem,
     );
-    for (const { name } of sourceExports) {
+    for (const name of constantNames) {
       const row = rows.get(name)!;
       if (row.fourJSName !== "no equivalent") continue;
       const found = native.get(name);

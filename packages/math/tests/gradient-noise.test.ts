@@ -1,7 +1,9 @@
 import { expect, it } from "vitest";
-import { ImprovedNoise } from "three/addons/math/ImprovedNoise.js";
-import { SimplexNoise as Reference } from "three/addons/math/SimplexNoise.js";
 import { SimplexNoise, improvedNoise } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
+
 function generator(seed: number) {
   return () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -9,19 +11,19 @@ function generator(seed: number) {
   };
 }
 it("agrees with r187 improved Perlin and simplex evaluations across positive and negative coordinates", () => {
-  const p = new ImprovedNoise(),
-    s = new SimplexNoise(generator(734)),
-    ref = new Reference({ random: generator(734) }),
+  const r187 = recording.inOrder("improved Perlin and simplex evaluations");
+
+  const s = new SimplexNoise(generator(734)),
     coord = generator(123);
   for (let i = 0; i < 500; i++) {
     const x = coord() * 20 - 10,
       y = coord() * 20 - 10,
       z = coord() * 20 - 10,
       w = coord() * 20 - 10;
-    expect(improvedNoise(x, y, z)).toBeCloseTo(p.noise(x, y, z), 12);
-    expect(s.sample2(x, y)).toBeCloseTo(ref.noise(x, y), 12);
-    expect(s.sample3(x, y, z)).toBeCloseTo(ref.noise3d(x, y, z), 12);
-    expect(s.sample4(x, y, z, w)).toBeCloseTo(ref.noise4d(x, y, z, w), 12);
+    expect(improvedNoise(x, y, z)).toBeCloseTo(r187("noise"), 12);
+    expect(s.sample2(x, y)).toBeCloseTo(r187("ref.noise"), 12);
+    expect(s.sample3(x, y, z)).toBeCloseTo(r187("noise3d"), 12);
+    expect(s.sample4(x, y, z, w)).toBeCloseTo(r187("noise4d"), 12);
   }
 });
 it("is deterministic by default, periodic on the Perlin lattice and continuous across simplex boundaries", () => {

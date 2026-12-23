@@ -1,4 +1,3 @@
-import * as three from "three";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
@@ -10,6 +9,9 @@ import {
   resetConstructionCount,
   Vector3,
 } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 const HALF_SQRT2 = Math.SQRT1_2; // sin(π/4) = cos(π/4)
 
@@ -929,15 +931,13 @@ describe("intrinsic Euler orientation", () => {
     "XZY",
   ];
   it("matches r187 in every axis order including both gimbal locks", () => {
+    const r187 = recording.inOrder("in every axis order including both gimbal");
+
     for (const order of orders)
       for (const middle of [-Math.PI / 2, -1.2, 0.4, Math.PI / 2]) {
         const source = new Euler(0.21, -0.97, 0.65, order);
         source[order[1].toLowerCase() as "x" | "y" | "z"] = middle;
-        const ref = new three.Euler(source.x, source.y, source.z, order);
-        const expected = new three.Euler().setFromRotationMatrix(
-          new three.Matrix4().makeRotationFromEuler(ref),
-          order,
-        );
+        const expected = r187("expected");
         const result = new Euler().setFromRotationMatrix(
           new Matrix4().makeRotationFromEuler(source),
           order,
@@ -972,26 +972,20 @@ describe("intrinsic Euler orientation", () => {
 
 it("clones Euler subclasses with their angles and intrinsic order like r187", () => {
   class Angles extends Euler {}
-  class ReferenceAngles extends three.Euler {}
   const source = new Angles(1, -2, 3, "YZX");
-  const reference = new ReferenceAngles(1, -2, 3, "YZX").clone();
   const clone = source.clone();
-  expect(reference).toBeInstanceOf(ReferenceAngles);
   expect(clone).toBeInstanceOf(Angles);
   source.set(0, 0, 0, "XYZ");
-  expect(clone.toArray()).toEqual(reference.toArray());
+  expect(clone.toArray()).toEqual([1, -2, 3, "YZX"]);
 });
 
 it("clones quaternion subclasses like r187 without inheriting the change hook", () => {
   class Rotation extends Quaternion {}
-  class ReferenceRotation extends three.Quaternion {}
   const source = new Rotation(-1, 2, -3, 4);
-  const reference = new ReferenceRotation(-1, 2, -3, 4).clone();
   source.onChanged = () => {};
   const clone = source.clone();
-  expect(reference).toBeInstanceOf(ReferenceRotation);
   expect(clone).toBeInstanceOf(Rotation);
   source.identity();
-  expect(clone.toArray()).toEqual(reference.toArray());
+  expect(clone.toArray()).toEqual([-1, 2, -3, 4]);
   expect(clone.onChanged).toBeUndefined();
 });

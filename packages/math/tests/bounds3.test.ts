@@ -1,39 +1,35 @@
-import * as three from "three";
 import { expect, it } from "vitest";
 import { Box3, Capsule, Matrix4, Sphere, Vector3 } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 it("matches r187 box and sphere queries on packed 3D points", () => {
+  const r187 = recording.inOrder("box and sphere queries on packed 3D points");
+
   const packed = [-8, 1, 2, 4, -3, 7, 9, 5, -6];
   const points = [0, 3, 6].map(
     (i) => new Vector3(packed[i], packed[i + 1], packed[i + 2]),
   );
-  const refs = points.map((p) => new three.Vector3(p.x, p.y, p.z));
-  const box = new Box3().setFromArray(packed),
-    reference = new three.Box3().setFromPoints(refs);
-  const sphere = new Sphere().setFromPoints(points),
-    referenceSphere = new three.Sphere().setFromPoints(refs);
-  expect(sphere.radius).toBeCloseTo(referenceSphere.radius, 12);
+  const box = new Box3().setFromArray(packed);
+  const sphere = new Sphere().setFromPoints(points);
+  expect(sphere.radius).toBeCloseTo(r187("radius"), 12);
   for (const p of [...points, new Vector3(0, 0, 20)]) {
-    const q = new three.Vector3(p.x, p.y, p.z);
-    expect(box.containsPoint(p)).toBe(reference.containsPoint(q));
+    expect(box.containsPoint(p)).toBe(r187("containsPoint"));
     expect(box.getParameter(p, new Vector3()).toArray()).toEqual(
-      reference.getParameter(q, new three.Vector3()).toArray(),
+      r187("getParameter"),
     );
-    expect(box.distanceToPoint(p)).toBeCloseTo(reference.distanceToPoint(q));
-    expect(sphere.containsPoint(p)).toBe(referenceSphere.containsPoint(q));
+    expect(box.distanceToPoint(p)).toBeCloseTo(r187("distanceToPoint"));
+    expect(sphere.containsPoint(p)).toBe(r187("referenceSphere.containsPoint"));
     expect(sphere.distanceToPoint(p)).toBeCloseTo(
-      referenceSphere.distanceToPoint(q),
+      r187("referenceSphere.distanceToPoint"),
     );
     expect(sphere.clampPoint(p, new Vector3()).distanceTo(p)).toBeCloseTo(
-      referenceSphere.clampPoint(q, new three.Vector3()).distanceTo(q),
+      r187("distanceTo"),
     );
   }
-  expect(box.getCenter(new Vector3()).toArray()).toEqual(
-    reference.getCenter(new three.Vector3()).toArray(),
-  );
-  expect(box.getSize(new Vector3()).toArray()).toEqual(
-    reference.getSize(new three.Vector3()).toArray(),
-  );
+  expect(box.getCenter(new Vector3()).toArray()).toEqual([0.5, 1, 0.5]);
+  expect(box.getSize(new Vector3()).toArray()).toEqual([17, 8, 13]);
   expect(box.clone().setFromPoints(points).equals(box)).toBe(true);
   const small = new Box3().setFromCenterAndSize(
     new Vector3(),
@@ -139,23 +135,11 @@ it("uses independent bounds and closed capsule contacts including collapsed segm
 });
 
 it("bounds eight perspective-divided corners for asymmetric GL, GPU and reversed frusta", () => {
-  for (const [system, reversed] of [
-    [three.WebGLCoordinateSystem, false],
-    [three.WebGPUCoordinateSystem, false],
-    [three.WebGPUCoordinateSystem, true],
-  ] as const) {
-    const reference = new three.Matrix4().makePerspective(
-      -1,
-      2,
-      1.5,
-      -0.5,
-      1,
-      20,
-      system,
-      reversed,
-    );
-    reference.multiply(new three.Matrix4().makeRotationY(0.23));
-    const matrix = new Matrix4().fromArray(reference.elements);
+  const r187 = recording.inOrder("bounds eight perspective-divided corners");
+
+  // WebGL, WebGPU and reversed WebGPU depth
+  for (let pass = 0; pass < 3; pass++) {
+    const matrix = new Matrix4().fromArray(r187("reference"));
     for (const [z0, z1] of [
       [-6, -2],
       [2, 6],
@@ -165,10 +149,7 @@ it("bounds eight perspective-divided corners for asymmetric GL, GPU and reversed
         new Vector3(-1, -0.5, z0),
         new Vector3(1.5, 2, z1),
       );
-      const expected = new three.Box3(
-        new three.Vector3(...native.min.toArray()),
-        new three.Vector3(...native.max.toArray()),
-      ).applyMatrix4(reference);
+      const expected = r187("expected");
       native.applyMatrix4(matrix);
       for (const corner of ["min", "max"] as const)
         for (const axis of ["x", "y", "z"] as const)

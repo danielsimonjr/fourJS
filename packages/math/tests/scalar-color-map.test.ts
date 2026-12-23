@@ -1,6 +1,9 @@
-import { Lut } from "three/addons/math/Lut.js";
 import { expect, it } from "vitest";
 import { ScalarColorMap } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
+
 it("maps, quantizes and clamps a scalar range and exports a matching legend", () => {
   const map = new ScalarColorMap(
     [
@@ -44,22 +47,24 @@ it("handles finite domains whose span overflows and rejects malformed maps", () 
 it.each(["rainbow", "cooltowarm", "blackbody", "grayscale"] as const)(
   "matches r187 scalar lookups across the %s palette",
   (palette) => {
+    const r187 = recording.inOrder(`scalar lookups across ${palette}`);
+
     for (const intervals of [1, 7, 32]) {
       const native = new ScalarColorMap(palette, intervals).setRange(-3, 5);
-      const ref = new Lut(palette, intervals).setMin(-3).setMax(5);
       for (let step = -2; step <= intervals * 2 + 2; step++) {
         const value = -3 + (4 * step) / intervals;
         const color = native.sample(value, [0, 0, 0]);
-        ref
-          .getColor(value)
-          .toArray()
-          .forEach((channel, i) => expect(color[i]).toBeCloseTo(channel, 12));
+        r187<number[]>("getColor").forEach((channel, i) =>
+          expect(color[i]).toBeCloseTo(channel, 12),
+        );
       }
     }
   },
 );
 
 it("reconfigures named stops, copies the sampled range and retains independent snapshots", () => {
+  const r187 = recording.inOrder("reconfigures named stops, copies");
+
   const stops: [number, number][] = [
     [0, 0x110033],
     [0.25, 0x336699],
@@ -70,13 +75,9 @@ it("reconfigures named stops, copies the sampled range and retains independent s
     .setMin(-2)
     .setMax(5)
     .setPalette("unit-custom", 8);
-  const ref = new Lut();
-  ref.addColorMap("unit-custom", stops);
-  ref.setColorMap("unit-custom", 8).setMin(-2).setMax(5);
-  const copy = new ScalarColorMap().copy(map),
-    refCopy = new Lut().copy(ref);
+  const copy = new ScalarColorMap().copy(map);
   for (const x of [-8, -2, -1.5, 0, 1, 3, 5, 9]) {
-    const expected = refCopy.getColor(x).toArray();
+    const expected = r187("expected");
     copy
       .sample(x, [0, 0, 0])
       .forEach((v, i) => expect(v).toBeCloseTo(expected[i], 12));

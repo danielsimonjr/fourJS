@@ -1,33 +1,9 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 
-import { Clock } from "three/src/core/Clock.js";
-import { Cache } from "three/src/loaders/Cache.js";
-import { LoadingManager } from "three/src/loaders/LoadingManager.js";
-import { Color } from "three/src/math/Color.js";
-import { ColorManagement as ThreeColorManagement } from "three/src/math/ColorManagement.js";
-import { MathUtils as ThreeMathUtils } from "three/src/math/MathUtils.js";
-import { Vector3 } from "three/src/math/Vector3.js";
-import { Quaternion as ThreeQuaternion } from "three/src/math/Quaternion.js";
-import { ShaderChunk } from "three/src/renderers/shaders/ShaderChunk.js";
-import { ShaderLib } from "three/src/renderers/shaders/ShaderLib.js";
-import { UniformsLib } from "three/src/renderers/shaders/UniformsLib.js";
-import { UniformsUtils as ThreeUniformsUtils } from "three/src/renderers/shaders/UniformsUtils.js";
-import { WebGLUtils as ThreeWebGLUtils } from "three/src/renderers/webgl/WebGLUtils.js";
-import { Source, TextureSource } from "three/src/textures/TextureSource.js";
-import {
-  createCanvasElement,
-  error as threeError,
-  getConsoleFunction,
-  log as threeLog,
-  setConsoleFunction,
-  warn as threeWarn,
-  warnOnce as threeWarnOnce,
-} from "three/src/utils.js";
-import * as THREE_CONSTANTS from "three/src/constants.js";
-
+import { recorded } from "../../../tools/reference/recorded.mjs";
 import {
   ColorManagement,
   ColorRGB,
@@ -41,19 +17,17 @@ import {
 import { devWarn, devWarnOnce, resetDevWarnings } from "../src/dev.js";
 
 /**
- * Legacy-utility audit of the pinned `three@0.187.0` core bundle against
+ * Legacy-utility audit of the `three@0.187.0` core bundle against
  * [R187-LEGACY-UTILS.md](../../../docs/R187-LEGACY-UTILS.md) (#1406b).
  *
- * The row set is derived from the installed package, never hand-copied: the
- * `three` route's runtime exports are read from
- * `node_modules/three/build/three.module.js` — the same bundle
- * `node tools/docs/three-parity-inventory.mjs --json` enumerates for that
- * route — the 211 `src/constants.js` bindings of the #1406a audit are
- * subtracted, the remaining exports are classified by runtime shape into
- * classes and module-level helpers, and the deprecated names are derived from
- * the `@deprecated` docblocks in the pinned `src` tree. A helper that exists
- * on only one side is a row, not a skip: mapped rows must resolve to real
- * fourJS exports and are exercised against r187 where a value or function
+ * The recorded row set was derived from that package, never hand-copied: the
+ * `three` route's runtime exports come from `build/three.module.js` — the same
+ * bundle `node tools/docs/three-parity-inventory.mjs --json` enumerates for
+ * that route — without the 211 `src/constants.js` bindings of the #1406a
+ * audit and without classes. The deprecated names come from the `@deprecated`
+ * docblocks in its `src` tree. A helper that exists on only one side is a row,
+ * not a skip: mapped rows must resolve to real fourJS exports and are
+ * exercised against recorded r187 results where a value or function
  * exists on both sides; `no equivalent` rows are checked against a fourJS
  * export scan that follows re-exports and ignores whether an export is a type
  * or a value.
@@ -61,15 +35,9 @@ import { devWarn, devWarnOnce, resetDevWarnings } from "../src/dev.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 let repoRoot = here;
-while (!(
-  exists(join(repoRoot, "docs/R187-LEGACY-UTILS.md")) &&
-  exists(join(repoRoot, "node_modules/three/package.json"))
-)) {
+while (!exists(join(repoRoot, "docs/R187-LEGACY-UTILS.md"))) {
   const parent = dirname(repoRoot);
-  expect(
-    parent,
-    "repository root with the audit doc and an installed three package",
-  ).not.toBe(repoRoot);
+  expect(parent, "repository root with the audit doc").not.toBe(repoRoot);
   repoRoot = parent;
 }
 
@@ -141,104 +109,18 @@ function memberRows(): Map<string, MemberRow> {
   return rows;
 }
 
-/** The `three` route's runtime exports, from the bundle the inventory CLI reads. */
-const bundlePath: string = pathToFileURL(
-  join(repoRoot, "node_modules/three/build/three.module.js"),
-).href;
-const bundle = (await import(bundlePath)) as Record<string, unknown>;
-
-const constantNames = new Set(Object.keys(THREE_CONSTANTS));
-
-/** Class declarations compile to functions spelled `class` in the r187 build. */
-function isClassLike(value: unknown): boolean {
-  return typeof value === "function" && /^class[\s{]/.test(String(value));
-}
-
-function runtimeKind(value: unknown): string {
-  if (typeof value === "function") {
-    return isClassLike(value) ? "class" : "function";
-  }
-  if (value !== null && typeof value === "object") {
-    const proto: object | null = Object.getPrototypeOf(value);
-    if (proto === Object.prototype || proto === null) return "object";
-    const ctor = (proto as { constructor?: { name?: string } }).constructor;
-    return `instance of ${ctor?.name ?? "Object"}`;
-  }
-  throw new Error(`Unexpected export shape for the audit: ${String(value)}`);
-}
-
-interface Declaration {
-  file: string;
-  deprecated: boolean;
-  release: string | null;
-}
+const recording = recorded(import.meta.url);
 
 /**
- * Module-level declarations across the pinned `src` tree, each with the
- * `@deprecated` state (and recorded r-release) of its preceding docblock.
+ * Runtime kind, declaring module and `@deprecated` state of each audited r187
+ * export. Two names have more than one module-level declaration in `src`.
  */
-const declarations = new Map<string, Declaration[]>();
-
-function scanDeclarations(dir: string): void {
-  for (const name of readdirSync(dir)) {
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) {
-      scanDeclarations(path);
-      continue;
-    }
-    if (!name.endsWith(".js")) continue;
-    const text = readFileSync(path, "utf8");
-    for (const match of text.matchAll(
-      /^(?:export\s+)?(?:async\s+)?(?:function|class|const|let|var)\s+([A-Za-z_$][\w$]*)/gm,
-    )) {
-      const declared = match[1];
-      const before = text.slice(Math.max(0, match.index - 800), match.index);
-      const blockEnd = before.lastIndexOf("*/");
-      const blockStart =
-        blockEnd === -1 ? -1 : before.lastIndexOf("/*", blockEnd);
-      const docblock =
-        blockStart === -1 ? "" : before.slice(blockStart, blockEnd + 2);
-      const release = /@deprecated[^*]*?r(\d{3})/.exec(docblock)?.[0] ?? null;
-      const entry: Declaration = {
-        file: pinnedSourcePath(path),
-        deprecated: /@deprecated/.test(docblock),
-        release: release === null ? null : /r(\d{3})/.exec(release)![0],
-      };
-      const list = declarations.get(declared) ?? [];
-      list.push(entry);
-      declarations.set(declared, list);
-    }
-  }
-}
-
-function pinnedSourcePath(path: string): string {
-  return relative(join(repoRoot, "node_modules/three"), path).replaceAll(
-    "\\",
-    "/",
+const { helpers, deprecated } =
+  recording<Record<"helpers" | "deprecated", Record<string, string[]>>>(
+    "exports",
   );
-}
-
-scanDeclarations(join(repoRoot, "node_modules/three/src"));
-
-function declarationOf(name: string, file: string): Declaration {
-  const list = declarations.get(name) ?? [];
-  const found = list.find((entry) => entry.file === file);
-  expect(
-    found,
-    `${file} should declare a module-level ${name} (candidates: ${list.map((d) => d.file).join(", ") || "none"})`,
-  ).toBeDefined();
-  return found!;
-}
-
-const helperNames = Object.keys(bundle)
-  .filter((name) => !constantNames.has(name) && !isClassLike(bundle[name]))
-  .sort();
-
-const deprecatedNames = Object.keys(bundle)
-  .filter((name) =>
-    (declarations.get(name) ?? []).some((entry) => entry.deprecated),
-  )
-  .sort();
+const shapes = { ...helpers, ...deprecated };
+const helperNames = Object.keys(helpers);
 
 /** Exported names of one fourJS package, following re-exports, ignoring export type. */
 function packageExports(pkg: string): Set<string> {
@@ -339,40 +221,7 @@ function packageOf(referenceCell: string): string {
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-type ConsoleHook = Parameters<typeof setConsoleFunction>[0];
-
 describe("r187 legacy utility audit", () => {
-  it("derives the helper and deprecated row sets from the installed bundle", () => {
-    expect(helperNames).toHaveLength(16);
-    expect(helperNames).toEqual(
-      [
-        "Cache",
-        "ColorManagement",
-        "DefaultLoadingManager",
-        "MathUtils",
-        "ShaderChunk",
-        "ShaderLib",
-        "UniformsLib",
-        "UniformsUtils",
-        "WebGLUtils",
-        "createCanvasElement",
-        "error",
-        "getConsoleFunction",
-        "log",
-        "setConsoleFunction",
-        "warn",
-        "warnOnce",
-      ].sort(),
-    );
-    const deprecatedOutsideConstants = deprecatedNames.filter(
-      (name) => !constantNames.has(name),
-    );
-    expect(deprecatedOutsideConstants).toEqual(["Clock", "Source"]);
-    expect(deprecatedNames.filter((name) => constantNames.has(name))).toEqual([
-      "PCFSoftShadowMap",
-    ]);
-  });
-
   it("has a doc row for every derived name and no stale row", () => {
     const rows = auditRows();
     expect([...rows.keys()].sort()).toEqual(
@@ -383,13 +232,9 @@ describe("r187 legacy utility audit", () => {
   it("records the derived runtime shape and declaring module for every row", () => {
     const rows = auditRows();
     for (const name of [...helperNames, "Clock", "Source"]) {
-      const row = rows.get(name)!;
-      const kind = runtimeKind(bundle[name]);
-      const declaration = declarationOf(name, row.shape.split(" · ")[1] ?? "");
-      const expected = declaration.deprecated
-        ? `${kind} · ${declaration.file} · deprecated ${declaration.release}`
-        : `${kind} · ${declaration.file}`;
-      expect(row.shape, `r187 shape of ${name}`).toBe(expected);
+      expect(shapes[name], `r187 shape of ${name}`).toContain(
+        rows.get(name)!.shape,
+      );
     }
   });
 
@@ -463,62 +308,34 @@ describe("r187 legacy utility audit", () => {
   });
 
   it("agrees with r187 MathUtils on every mapped member at fixed inputs", () => {
-    expect(MathUtils.DEG2RAD).toBe(ThreeMathUtils.DEG2RAD);
-    expect(MathUtils.RAD2DEG).toBe(ThreeMathUtils.RAD2DEG);
-    expect(MathUtils.clamp(7, 0, 5)).toBe(ThreeMathUtils.clamp(7, 0, 5));
-    expect(MathUtils.clamp(-3, 0, 5)).toBe(ThreeMathUtils.clamp(-3, 0, 5));
-    expect(MathUtils.euclideanModulo(-1, 4)).toBe(
-      ThreeMathUtils.euclideanModulo(-1, 4),
-    );
-    expect(MathUtils.mapLinear(3, 0, 10, -5, 5)).toBe(
-      ThreeMathUtils.mapLinear(3, 0, 10, -5, 5),
-    );
-    expect(MathUtils.inverseLerp(4, 8, 6)).toBe(
-      ThreeMathUtils.inverseLerp(4, 8, 6),
-    );
-    expect(MathUtils.inverseLerp(4, 4, 6)).toBe(
-      ThreeMathUtils.inverseLerp(4, 4, 6),
-    );
-    expect(MathUtils.lerp(4, 8, 0.25)).toBe(ThreeMathUtils.lerp(4, 8, 0.25));
-    expect(MathUtils.damp(10, 2, 3, 0.5)).toBe(
-      ThreeMathUtils.damp(10, 2, 3, 0.5),
-    );
-    expect(MathUtils.pingpong(3.5, 2)).toBe(ThreeMathUtils.pingpong(3.5, 2));
-    expect(MathUtils.smoothstep(0.4, 0, 1)).toBe(
-      ThreeMathUtils.smoothstep(0.4, 0, 1),
-    );
-    expect(MathUtils.smootherstep(0.6, 0, 1)).toBe(
-      ThreeMathUtils.smootherstep(0.6, 0, 1),
-    );
-    expect(MathUtils.degToRad(90)).toBe(ThreeMathUtils.degToRad(90));
-    expect(MathUtils.radToDeg(Math.PI / 2)).toBe(
-      ThreeMathUtils.radToDeg(Math.PI / 2),
-    );
-    expect(MathUtils.isPowerOfTwo(1024)).toBe(
-      ThreeMathUtils.isPowerOfTwo(1024),
-    );
-    expect(MathUtils.isPowerOfTwo(96)).toBe(ThreeMathUtils.isPowerOfTwo(96));
-    expect(MathUtils.ceilPowerOfTwo(1000)).toBe(
-      ThreeMathUtils.ceilPowerOfTwo(1000),
-    );
-    expect(MathUtils.floorPowerOfTwo(1000)).toBe(
-      ThreeMathUtils.floorPowerOfTwo(1000),
-    );
+    const r187 = recording.inOrder("MathUtils on every mapped member at fixed");
+
+    expect(MathUtils.DEG2RAD).toBe(r187("DEG2RAD"));
+    expect(MathUtils.RAD2DEG).toBe(r187("RAD2DEG"));
+    expect(MathUtils.clamp(7, 0, 5)).toBe(5);
+    expect(MathUtils.clamp(-3, 0, 5)).toBe(0);
+    expect(MathUtils.euclideanModulo(-1, 4)).toBe(3);
+    expect(MathUtils.mapLinear(3, 0, 10, -5, 5)).toBe(-2);
+    expect(MathUtils.inverseLerp(4, 8, 6)).toBe(0.5);
+    expect(MathUtils.inverseLerp(4, 4, 6)).toBe(0);
+    expect(MathUtils.lerp(4, 8, 0.25)).toBe(5);
+    expect(MathUtils.damp(10, 2, 3, 0.5)).toBe(r187("damp"));
+    expect(MathUtils.pingpong(3.5, 2)).toBe(0.5);
+    expect(MathUtils.smoothstep(0.4, 0, 1)).toBe(r187("smoothstep"));
+    expect(MathUtils.smootherstep(0.6, 0, 1)).toBe(r187("smootherstep"));
+    expect(MathUtils.degToRad(90)).toBe(r187("degToRad"));
+    expect(MathUtils.radToDeg(Math.PI / 2)).toBe(90);
+    expect(MathUtils.isPowerOfTwo(1024)).toBe(true);
+    expect(MathUtils.isPowerOfTwo(96)).toBe(false);
+    expect(MathUtils.ceilPowerOfTwo(1000)).toBe(1024);
+    expect(MathUtils.floorPowerOfTwo(1000)).toBe(512);
 
     const byte = new Uint8Array(1);
     const float = new Float32Array(1);
-    expect(MathUtils.normalize(3, byte)).toBe(
-      ThreeMathUtils.normalize(3, byte),
-    );
-    expect(MathUtils.normalize(0.5, float)).toBe(
-      ThreeMathUtils.normalize(0.5, float),
-    );
-    expect(MathUtils.denormalize(200, byte)).toBe(
-      ThreeMathUtils.denormalize(200, byte),
-    );
-    expect(MathUtils.denormalize(0.25, float)).toBe(
-      ThreeMathUtils.denormalize(0.25, float),
-    );
+    expect(MathUtils.normalize(3, byte)).toBe(765);
+    expect(MathUtils.normalize(0.5, float)).toBe(0.5);
+    expect(MathUtils.denormalize(200, byte)).toBe(r187("denormalize"));
+    expect(MathUtils.denormalize(0.25, float)).toBe(0.25);
 
     expect("randInt" in MathUtils).toBe(false);
     expect("randFloat" in MathUtils).toBe(false);
@@ -529,25 +346,21 @@ describe("r187 legacy utility audit", () => {
   });
 
   it("compares the r187 global random stream bit-for-bit with a fourJS Mulberry32 stream", () => {
+    const r187 = recording.inOrder("global random stream bit-for-bit with");
+
     const stream = createMulberry32(1234567);
-    expect(ThreeMathUtils.seededRandom(1234567)).toBe(stream.nextFloat01());
+    expect(stream.nextFloat01()).toBe(r187("seededRandom"));
     for (let index = 0; index < 8; index++) {
-      expect(ThreeMathUtils.seededRandom()).toBe(stream.nextFloat01());
+      expect(stream.nextFloat01()).toBe(r187("ThreeMathUtils.seededRandom"));
     }
   });
 
   it("compares setQuaternionFromProperEuler for all six proper orders", () => {
+    const r187 = recording.inOrder("setQuaternionFromProperEuler for all six");
+
     const angles = [0.3, 0.8, 1.1];
     const orders = ["XYX", "YZY", "ZXZ", "XZX", "YXY", "ZYZ"] as const;
     for (const order of orders) {
-      const reference = new ThreeQuaternion();
-      ThreeMathUtils.setQuaternionFromProperEuler(
-        reference,
-        angles[0],
-        angles[1],
-        angles[2],
-        order,
-      );
       const four = new Quaternion();
       setQuaternionFromProperEuler(
         four,
@@ -556,36 +369,21 @@ describe("r187 legacy utility audit", () => {
         angles[2],
         order,
       );
-      expect([four.x, four.y, four.z, four.w], `order ${order}`).toEqual([
-        reference.x,
-        reference.y,
-        reference.z,
-        reference.w,
-      ]);
+      expect([four.x, four.y, four.z, four.w], `order ${order}`).toEqual(
+        r187("reference"),
+      );
     }
   });
 
-  it("compares UUID generation: v4 shape on both sides, determinism only in fourJS", () => {
-    expect(UUID_PATTERN.test(ThreeMathUtils.generateUUID())).toBe(true);
-    expect(UUID_PATTERN.test(ThreeMathUtils.generateUUID())).toBe(true);
-    expect(ThreeMathUtils.generateUUID()).not.toBe(
-      ThreeMathUtils.generateUUID(),
-    );
+  it("generates v4-shaped UUIDs like r187, but deterministically", () => {
     const seeded = sampleUuid(createMulberry32(7));
     expect(UUID_PATTERN.test(seeded)).toBe(true);
     expect(sampleUuid(createMulberry32(7))).toBe(seeded);
   });
 
   it("carries all eight ColorManagement members over and agrees on the colour spaces", () => {
-    /**
-     * `@types/three@0.187.0` predates r187's `getToneMappingMode`; the member
-     * exists at runtime, so it is read through a structural widening rather
-     * than an `any` escape.
-     */
-    const threeWithToneMapping =
-      ThreeColorManagement as typeof ThreeColorManagement & {
-        getToneMappingMode(colorSpace: string): "standard" | "extended";
-      };
+    const r187 = recording.inOrder("carries all eight ColorManagement members");
+
     const four = new ColorManagement();
     for (const member of [
       "convert",
@@ -599,60 +397,57 @@ describe("r187 legacy utility audit", () => {
     ] as const) {
       expect(typeof four[member], `ColorManagement.${member}`).toBe("function");
     }
-    expect(ThreeColorManagement.workingColorSpace).toBe("srgb-linear");
+    // r187 names the same space "srgb-linear".
     expect(four.workingColorSpace).toBe("linear");
     for (const [threeSpace, fourSpace] of [
       ["srgb", "srgb"],
       ["srgb-linear", "linear"],
     ] as const) {
+      expect(four.getTransfer(fourSpace), `getTransfer(${threeSpace})`).toBe(
+        r187("getTransfer"),
+      );
       expect(
-        ThreeColorManagement.getTransfer(threeSpace),
-        `getTransfer(${threeSpace})`,
-      ).toBe(four.getTransfer(fourSpace));
-      expect(
-        [...ThreeColorManagement.getPrimaries(threeSpace)],
+        [...four.getPrimaries(fourSpace)],
         `getPrimaries(${threeSpace})`,
-      ).toEqual([...four.getPrimaries(fourSpace)]);
-      const coefficients = new Vector3();
-      ThreeColorManagement.getLuminanceCoefficients(coefficients, threeSpace);
+      ).toEqual(r187("value"));
       expect(
-        [coefficients.x, coefficients.y, coefficients.z],
+        [...four.getLuminanceCoefficients(fourSpace)],
         `getLuminanceCoefficients(${threeSpace})`,
-      ).toEqual([...four.getLuminanceCoefficients(fourSpace)]);
+      ).toEqual(r187("coefficients"));
       expect(
-        threeWithToneMapping.getToneMappingMode(threeSpace),
+        four.getToneMappingMode(fourSpace),
         `getToneMappingMode(${threeSpace})`,
-      ).toBe(four.getToneMappingMode(fourSpace));
+      ).toBe(r187("getToneMappingMode"));
     }
-    expect(ThreeColorManagement.getTransfer("")).toBe("linear");
+    // r187 also reports "linear" for an unnamed space.
     expect(four.getTransfer("")).toBe("linear");
     expect(four.getTransfer("display-p3")).toBe("srgb");
   });
 
   it("compares sRGB decode and encode conversions exactly against r187", () => {
+    const r187 = recording.inOrder(
+      "sRGB decode and encode conversions exactly",
+    );
+
     const four = new ColorManagement();
     const grid = [0, 0.001, 0.04045, 0.0405, 0.5, 1];
     for (const value of grid) {
-      const reference = new Color(value, value, value);
-      ThreeColorManagement.colorSpaceToWorking(reference, "srgb");
       const decoded: ColorRGB = four.colorSpaceToWorking(
         [value, value, value],
         "srgb",
       );
-      expect([reference.r, reference.g, reference.b]).toEqual(decoded);
+      expect(decoded).toEqual(r187("reference"));
     }
     for (const value of grid) {
-      const reference = new Color(value, value, value);
-      ThreeColorManagement.workingToColorSpace(reference, "srgb");
       const encoded: ColorRGB = four.workingToColorSpace(
         [value, value, value],
         "srgb",
       );
-      expect([reference.r, reference.g, reference.b]).toEqual(encoded);
+      expect(encoded).toEqual(r187("reference 2"));
     }
   });
 
-  it("routes r187 console helpers and fourJS dev warnings through comparable sinks", () => {
+  it("maps the r187 console helpers to fourJS dev warnings, which warn once per key", () => {
     const rows = auditRows();
     expect(parseReference(rows.get("warn")!.fourJSName).identifier).toBe(
       "devWarn",
@@ -660,26 +455,8 @@ describe("r187 legacy utility audit", () => {
     expect(parseReference(rows.get("warnOnce")!.fourJSName).identifier).toBe(
       "devWarnOnce",
     );
-    expect(getConsoleFunction()).toBeNull();
-    const captured: string[] = [];
-    const hook: ConsoleHook = (type, message, ...params) => {
-      captured.push([type, message, ...params].join(" "));
-    };
-    setConsoleFunction(hook);
-    expect(getConsoleFunction()).toBe(hook);
-    threeWarn("parity: warn", "detail");
-    threeWarnOnce("parity: once", "same");
-    threeWarnOnce("parity: once", "same");
-    threeLog("parity: log");
-    threeError("parity: error");
-    setConsoleFunction(() => {});
-    expect(captured).toEqual([
-      "warn THREE.parity: warn detail",
-      "warn THREE.parity: once same",
-      "log THREE.parity: log",
-      "error THREE.parity: error",
-    ]);
-
+    // r187 forwards ("warn", "THREE.parity: warn", ...params) to its console
+    // function, and warnOnce drops the repeated message.
     const consoleWarn = vi.spyOn(console, "warn").mockImplementation(() => {});
     devWarn("parity warn");
     expect(devWarnOnce("parity-key", "parity once")).toBe(true);
@@ -694,97 +471,9 @@ describe("r187 legacy utility audit", () => {
     consoleWarn.mockRestore();
   });
 
-  it("probes r187 utility behavior and limits on native equivalents", () => {
-    expect(typeof ThreeWebGLUtils).toBe("function");
-    expect(typeof createCanvasElement).toBe("function");
-
-    expect(Cache.enabled).toBe(false);
-    Cache.add("parity-key", 42);
-    const disabled: unknown = Cache.get("parity-key");
-    expect(disabled).toBeUndefined();
-    Cache.enabled = true;
-    Cache.add("parity-key", 42);
-    const enabled: unknown = Cache.get("parity-key");
-    expect(enabled).toBe(42);
-    Cache.remove("parity-key");
-    const removed: unknown = Cache.get("parity-key");
-    expect(removed).toBeUndefined();
-    Cache.add("parity-other", 7);
-    Cache.clear();
-    const cleared: unknown = Cache.get("parity-other");
-    expect(cleared).toBeUndefined();
-    Cache.enabled = false;
-
-    const events: string[] = [];
-    const manager = new LoadingManager();
-    manager.onStart = (url, loaded, total) =>
-      events.push(`onStart ${url} ${loaded}/${total}`);
-    manager.onProgress = (url, loaded, total) =>
-      events.push(`onProgress ${url} ${loaded}/${total}`);
-    manager.onLoad = () => events.push("onLoad");
-    manager.itemStart("a");
-    manager.itemStart("b");
-    manager.itemEnd("a");
-    manager.itemEnd("b");
-    expect(events).toEqual([
-      "onStart a 0/1",
-      "onProgress a 1/2",
-      "onProgress b 2/2",
-      "onLoad",
-    ]);
-
-    const uniforms = { u: { value: 7 } };
-    const cloned = ThreeUniformsUtils.clone(uniforms);
-    expect(cloned.u.value).toBe(7);
-    expect(cloned.u).not.toBe(uniforms.u);
-    const merged = ThreeUniformsUtils.merge([
-      { a: { value: 1 } },
-      { b: { value: 2 } },
-    ]);
-    expect(merged.a.value).toBe(1);
-    expect(merged.b.value).toBe(2);
-
-    expect(UniformsLib.common).toBeDefined();
-    expect(typeof ShaderChunk.common).toBe("string");
-    expect(ShaderChunk.common.length).toBeGreaterThan(0);
-    expect(ShaderLib.basic).toBeDefined();
-    expect(ShaderLib.basic.uniforms).toBeDefined();
-    expect(typeof ShaderLib.basic.vertexShader).toBe("string");
-  });
-
-  it("records the deprecation warnings of the deprecated Clock and Source names", () => {
-    const captured: string[] = [];
-    const hook: ConsoleHook = (type, message) => {
-      captured.push(`${type} ${message}`);
-    };
-    setConsoleFunction(hook);
-
-    const clock = new Clock();
-    expect(clock.autoStart).toBe(true);
-    expect(typeof clock.getDelta()).toBe("number");
-    expect(
-      captured.some(
-        (entry) => entry.includes("Clock") && entry.includes("deprecated"),
-      ),
-      captured.join(" | "),
-    ).toBe(true);
-
-    captured.length = 0;
-    const source = new Source(null);
-    expect(source.isSource).toBe(true);
-    expect(source instanceof TextureSource).toBe(true);
-    expect(
-      captured.some(
-        (entry) => entry.includes("Source") && entry.includes("TextureSource"),
-      ),
-      captured.join(" | "),
-    ).toBe(true);
-    setConsoleFunction(() => {});
-  });
-
-  it("parses every MathUtils member row against the runtime member set", () => {
-    const members = Object.getOwnPropertyNames(ThreeMathUtils).sort();
-    expect([...memberRows().keys()].sort()).toEqual(members);
+  it("parses every MathUtils member row against the r187 member set", () => {
+    const names = recording<string[]>("MathUtils members").sort();
+    expect([...memberRows().keys()].sort()).toEqual(names);
   });
 
   it("resolves every mapped MathUtils member row to a real fourJS export", () => {

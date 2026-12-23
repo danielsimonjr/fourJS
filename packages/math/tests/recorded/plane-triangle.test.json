@@ -1,0 +1,4 @@
+{"source":"three 0.187.0","values":{
+"native 3D triangle projection and closest":{"getMidpoint":[[1,0.6666666666666666,2]],"want":[{"x":0.5,"y":0.5,"z":2},{"x":1,"y":0,"z":2},{"x":0,"y":2,"z":2},{"x":3,"y":0,"z":2},{"x":0,"y":0,"z":2}],"containsPoint":[true,false,false,false,true]},
+"the oriented plane of a triangle and keeps":{"distanceToPoint":[1.7320508075688772]}
+}}

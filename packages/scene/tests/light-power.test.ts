@@ -1,5 +1,4 @@
 import { expect, it } from "vitest";
-import * as Three from "three";
 import {
   PointLight,
   SpotLight,
@@ -7,27 +6,25 @@ import {
   getLightPower,
   setLightPower,
 } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 it("matches the flux and intensity queries of r187 emitters", () => {
+  const r187 = recording.inOrder("the flux and intensity queries emitters");
+
   const area = new RectAreaLight({ width: 5, height: 3, intensity: 2 });
-  for (const [native, reference] of [
-    [
-      new PointLight({ intensity: 2 / Math.PI }),
-      new Three.PointLight(0xffffff, 2),
-    ],
-    [
-      new SpotLight({ intensity: 2 / Math.PI }),
-      new Three.SpotLight(0xffffff, 2),
-    ],
-    [area, new Three.RectAreaLight(0xffffff, 2, 5, 3)],
+  for (const native of [
+    new PointLight({ intensity: 2 / Math.PI }),
+    new SpotLight({ intensity: 2 / Math.PI }),
+    area,
   ] as const) {
-    expect(getLightPower(native)).toBeCloseTo(reference.power, 12);
+    expect(getLightPower(native)).toBeCloseTo(r187("power"), 12);
     for (const value of [19, 0]) {
       setLightPower(native, value);
-      reference.power = value;
-      expect(getLightPower(native)).toBeCloseTo(reference.power, 12);
+      expect(getLightPower(native)).toBeCloseTo(r187("reference.power"), 12);
       expect(native.intensity).toBeCloseTo(
-        reference.intensity / (native === area ? 1 : Math.PI),
+        r187("intensity") / (native === area ? 1 : Math.PI),
         12,
       );
     }

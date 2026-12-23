@@ -1,11 +1,9 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import { MathUtils as ThreeMathUtils } from "three/src/math/MathUtils.js";
-import { Quaternion as ThreeQuaternion } from "three/src/math/Quaternion.js";
-import * as THREE_CONSTANTS from "three/src/constants.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 
 import {
   ColorManagement,
@@ -33,15 +31,9 @@ import {
 
 const here = dirname(fileURLToPath(import.meta.url));
 let repoRoot = here;
-while (!(
-  exists(join(repoRoot, "docs/R187-LEGACY-UTILS.md")) &&
-  exists(join(repoRoot, "node_modules/three/package.json"))
-)) {
+while (!exists(join(repoRoot, "docs/R187-LEGACY-UTILS.md"))) {
   const parent = dirname(repoRoot);
-  expect(
-    parent,
-    "repository root with the audit doc and an installed three package",
-  ).not.toBe(repoRoot);
+  expect(parent, "repository root with the audit doc").not.toBe(repoRoot);
   repoRoot = parent;
 }
 
@@ -146,15 +138,12 @@ function declarationKind(
   return "missing";
 }
 
-const bundle = (await import(
-  pathToFileURL(join(repoRoot, "node_modules/three/build/three.module.js")).href
-)) as Record<string, unknown>;
-
-const constantNames = new Set(Object.keys(THREE_CONSTANTS));
-
-function isClassLike(value: unknown): boolean {
-  return typeof value === "function" && /^class[\s{]/.test(String(value));
-}
+const recording = recorded(import.meta.url);
+const r187Exports = recording<Record<string, string[]>>("helpers");
+/** `typeof` each own property of the two r187 namespace objects. */
+const r187MathUtils = recording<Record<string, string>>("MathUtils");
+const r187ColorManagement =
+  recording<Record<string, string>>("ColorManagement");
 
 describe("r187 legacy utility audit — challenger", () => {
   /**
@@ -166,6 +155,8 @@ describe("r187 legacy utility audit — challenger", () => {
    * default is never read.
    */
   it("agrees with r187 on the MathUtils inputs the audit leaves symmetric or unsampled", () => {
+    const r187 = recording.inOrder("the MathUtils inputs the audit leaves");
+
     const divergences: string[] = [];
     const check = (label: string, three: unknown, four: unknown) => {
       if (!Object.is(three, four)) {
@@ -185,7 +176,7 @@ describe("r187 legacy utility audit — challenger", () => {
     ] as const) {
       check(
         `inverseLerp(${start},${end},${value})`,
-        ThreeMathUtils.inverseLerp(start, end, value),
+        r187("inverseLerp"),
         MathUtils.inverseLerp(start, end, value),
       );
     }
@@ -204,17 +195,13 @@ describe("r187 legacy utility audit — challenger", () => {
     ]) {
       check(
         `isPowerOfTwo(${value})`,
-        ThreeMathUtils.isPowerOfTwo(value),
+        r187("isPowerOfTwo"),
         MathUtils.isPowerOfTwo(value),
       );
     }
 
     for (const value of [3.5, 0, -1, 1, 2]) {
-      check(
-        `pingpong(${value})`,
-        ThreeMathUtils.pingpong(value),
-        MathUtils.pingpong(value),
-      );
+      check(`pingpong(${value})`, r187("pingpong"), MathUtils.pingpong(value));
     }
 
     for (const [value, min, max] of [
@@ -226,7 +213,7 @@ describe("r187 legacy utility audit — challenger", () => {
       for (const fn of ["smoothstep", "smootherstep"] as const) {
         check(
           `${fn}(${value},${min},${max})`,
-          ThreeMathUtils[fn](value, min, max),
+          r187("fn"),
           MathUtils[fn](value, min, max),
         );
       }
@@ -239,7 +226,7 @@ describe("r187 legacy utility audit — challenger", () => {
     ] as const) {
       check(
         `mapLinear(${value},${low},${high},${high},${low})`,
-        ThreeMathUtils.mapLinear(value, low, high, high, low),
+        r187("mapLinear"),
         MathUtils.mapLinear(value, low, high, high, low),
       );
     }
@@ -254,6 +241,8 @@ describe("r187 legacy utility audit — challenger", () => {
    * or the signed arrays at all, so the scale table is untested per type.
    */
   it("agrees with r187 normalize/denormalize on every supported array type", () => {
+    const r187 = recording.inOrder("normalize/denormalize on every supported");
+
     type ComponentArray =
       | Float32Array
       | Uint32Array
@@ -278,15 +267,15 @@ describe("r187 legacy utility audit — challenger", () => {
       const threeArray = make();
       const fourArray = make();
       for (const value of [-4, -1, -0.5, 0, 0.25, 0.5, 0.9, 1, 3]) {
-        const threeNormalized = ThreeMathUtils.normalize(value, threeArray);
         const fourNormalized = MathUtils.normalize(value, fourArray);
+        const threeNormalized = r187("threeNormalized");
         if (!Object.is(threeNormalized, fourNormalized)) {
           divergences.push(
             `normalize(${value}, ${threeArray.constructor.name}): r187 ${threeNormalized} vs fourJS ${fourNormalized}`,
           );
         }
-        const threeDenormalized = ThreeMathUtils.denormalize(value, threeArray);
         const fourDenormalized = MathUtils.denormalize(value, fourArray);
+        const threeDenormalized = r187("threeDenormalized");
         if (!Object.is(threeDenormalized, fourDenormalized)) {
           divergences.push(
             `denormalize(${value}, ${threeArray.constructor.name}): r187 ${threeDenormalized} vs fourJS ${fourDenormalized}`,
@@ -354,9 +343,9 @@ describe("r187 legacy utility audit — challenger", () => {
     if (mathRow && mathRow.fourJSName !== "no equivalent") {
       const reference = parseReference(mathRow.fourJSName);
       expect(reference.identifier, "MathUtils identifier").toBe("MathUtils");
-      const r187Members = Object.getOwnPropertyNames(
-        bundle.MathUtils as object,
-      ).filter((member) => !member.startsWith("_"));
+      const r187Members = Object.keys(r187MathUtils).filter(
+        (member) => !member.startsWith("_"),
+      );
       const carried = r187Members.filter((member) => member in MathUtils);
       const missing = r187Members.filter((member) => !(member in MathUtils));
       const table = memberRows();
@@ -405,11 +394,10 @@ describe("r187 legacy utility audit — challenger", () => {
         "getToneMappingMode",
         "getLuminanceCoefficients",
       ];
-      const r187 = bundle.ColorManagement as Record<string, unknown>;
       const lost = documented.filter(
         (member) =>
           typeof instance[member] !== "function" ||
-          typeof r187[member] !== "function",
+          r187ColorManagement[member] !== "function",
       );
       expect(lost, "documented ColorManagement members").toEqual([]);
     }
@@ -429,8 +417,7 @@ describe("r187 legacy utility audit — challenger", () => {
       string,
       unknown
     >;
-    const r187 = bundle.ColorManagement as Record<string, unknown>;
-    const unmentioned = Object.getOwnPropertyNames(r187)
+    const unmentioned = Object.keys(r187ColorManagement)
       .filter((member) => !member.startsWith("_"))
       .filter(
         (member) =>
@@ -454,7 +441,6 @@ describe("r187 legacy utility audit — challenger", () => {
     const inconsistent: string[] = [];
     for (const [name, row] of rows()) {
       if (row.fourJSName === "no equivalent") continue;
-      if (typeof bundle[name] === "undefined") continue;
       const reference = parseReference(row.fourJSName);
       const kind = declarationKind(reference.file, reference.identifier);
       const claimsTypeOnly = /type alias|no runtime surface|interface/i.test(
@@ -499,15 +485,13 @@ describe("r187 legacy utility audit — challenger", () => {
    */
   it("states counts in the prose that match the derived row sets", () => {
     const prose = readFileSync(join(repoRoot, DOC), "utf8");
-    const helperCount = Object.keys(bundle).filter(
-      (name) => !constantNames.has(name) && !isClassLike(bundle[name]),
-    ).length;
+    const helperCount = Object.keys(r187Exports).length;
 
     const found = rows();
     const mapped = [...found.values()].filter(
       (row) => row.fourJSName !== "no equivalent",
     );
-    const members = Object.getOwnPropertyNames(ThreeMathUtils);
+    const memberCount = Object.keys(r187MathUtils).length;
     const memberTable = memberRows();
     const mappedMembers = [...memberTable.values()].filter(
       (row) => row.fourJSName !== "no equivalent",
@@ -526,7 +510,7 @@ describe("r187 legacy utility audit — challenger", () => {
       new RegExp(`\\*\\*${found.size - mapped.length}\\*\\* record a`),
     );
     expect(prose, "member total").toMatch(
-      new RegExp(`so its ${members.length} members get their`),
+      new RegExp(`so its ${memberCount} members get their`),
     );
     expect(prose, "mapped member count").toMatch(
       new RegExp(`\\*\\*${mappedMembers.length}\\*\\*`),
@@ -545,6 +529,10 @@ describe("r187 legacy utility audit — challenger", () => {
    * sign convention.
    */
   it("compares setQuaternionFromProperEuler on degenerate and negative angles", () => {
+    const r187 = recording.inOrder(
+      "setQuaternionFromProperEuler on degenerate",
+    );
+
     const orders = ["XYX", "YZY", "ZXZ", "XZX", "YXY", "ZYZ"] as const;
     const triples: Array<[number, number, number]> = [
       [0.3, 0.8, 1.1],
@@ -556,16 +544,9 @@ describe("r187 legacy utility audit — challenger", () => {
     const mismatches: string[] = [];
     for (const order of orders) {
       for (const [a, b, c] of triples) {
-        const reference = new ThreeQuaternion();
-        ThreeMathUtils.setQuaternionFromProperEuler(reference, a, b, c, order);
         const four = new Quaternion();
         setQuaternionFromProperEuler(four, a, b, c, order);
-        const referenceComponents = [
-          reference.x,
-          reference.y,
-          reference.z,
-          reference.w,
-        ];
+        const referenceComponents = r187<number[]>("referenceComponents");
         const fourComponents = [four.x, four.y, four.z, four.w];
         if (
           !referenceComponents.every(

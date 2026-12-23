@@ -1,25 +1,24 @@
 import { expect, it } from "vitest";
-import { CatmullRomCurve3, Vector3 } from "three";
-import { computePathFrames } from "../src/index.js";
+import { computePathFrames, Vector3 } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 it("matches r187 parallel transport and seam correction on spatial paths", () => {
+  const r187 = recording.inOrder("parallel transport and seam correction");
+
   for (const closed of [false, true]) {
-    const curve = new CatmullRomCurve3(
-      [
-        new Vector3(1, 3, 2),
-        new Vector3(4, -2, 2),
-        new Vector3(3, -2, 4),
-        new Vector3(-1, 2, -1),
-        new Vector3(0, 1, 2),
-      ],
-      closed,
-    );
-    const a = computePathFrames(curve, 22, closed),
-      b = curve.computeFrenetFrames(22, closed);
+    const path = {
+      getTangentAt() {
+        const { x, y, z } = r187("getTangentAt");
+        return new Vector3(x, y, z);
+      },
+    };
+    const a = computePathFrames(path, 22, closed);
     for (const key of ["normals", "binormals", "tangents"] as const)
       for (let i = 0; i <= 22; i++) {
         expect(a[key][i].toArray()).toEqual(
-          b[key][i].toArray().map((n) => expect.closeTo(n, 8)),
+          r187<number[]>("key").map((n) => expect.closeTo(n, 8)),
         );
       }
   }

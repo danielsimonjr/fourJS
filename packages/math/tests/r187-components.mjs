@@ -12,3 +12,17 @@ export function components(actual, reference, digits = 10) {
     else expect(left[i]).toBe(right[i]);
   }
 }
+
+/** Packed vertex values read through the attribute interface. */
+export function attribute(array, itemSize) {
+  return {
+    array,
+    itemSize,
+    normalized: false,
+    count: array.length / itemSize,
+    getX: (i) => array[i * itemSize],
+    getY: (i) => array[i * itemSize + 1],
+    getZ: (i) => array[i * itemSize + 2],
+    getW: (i) => array[i * itemSize + 3],
+  };
+}

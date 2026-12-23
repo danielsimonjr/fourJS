@@ -1,43 +1,30 @@
 import { Group } from "@fourjs/scene";
 import { solveCCDPose } from "../src/index.js";
 import { Quaternion, Vector3 } from "@fourjs/math";
-import { Bone, SkinnedMesh, Skeleton, Vector3 as ThreeVector3 } from "three";
-import { CCDIKSolver } from "three/addons/animation/CCDIKSolver.js";
 import { expect, it } from "vitest";
 import { constrainCCDRotation } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 
-function solve(angle: number, min?: ThreeVector3, max?: ThreeVector3) {
-  const mesh = new SkinnedMesh(),
-    [joint, tip, target] = [new Bone(), new Bone(), new Bone()];
-  mesh.add(joint, target);
-  joint.add(tip);
-  tip.position.x = 1;
-  target.position.set(Math.cos(angle), Math.sin(angle), 0);
-  mesh.bind(new Skeleton([joint, tip, target]));
-  mesh.updateMatrixWorld(true);
-  new CCDIKSolver(mesh, [
-    {
-      target: 2,
-      effector: 1,
-      links: [{ index: 0, rotationMin: min, rotationMax: max }],
-    },
-  ]).update();
-  return new Quaternion(...joint.quaternion.toArray());
-}
+const recording = recorded(import.meta.url);
+
 it("matches r187 local quaternion stops, including the rotation seam", () => {
-  for (const [angle, low, high] of [
-    [0.9, -0.1, 0.3],
-    [-0.9, -0.4, 0.1],
-    [-3.05, 2.9, 3.5],
-    [0.9, undefined, 0.15],
-    [-0.9, -0.15, undefined],
-    [0.5, undefined, undefined],
+  const r187 = recording.inOrder("local quaternion stops, including");
+
+  // Unlimited and limited CCDIKSolver poses for a unit bone whose target lies at
+  // 0.9, -0.9, -3.05, 0.9, -0.9 and 0.5 radians.
+  for (const [low, high] of [
+    [-0.1, 0.3],
+    [-0.4, 0.1],
+    [2.9, 3.5],
+    [undefined, 0.15],
+    [-0.15, undefined],
+    [undefined, undefined],
   ] as const) {
-    const min = low === undefined ? undefined : new ThreeVector3(-1, -1, low);
-    const max = high === undefined ? undefined : new ThreeVector3(1, 1, high);
-    const value = solve(angle),
+    const min = low === undefined ? undefined : new Vector3(-1, -1, low);
+    const max = high === undefined ? undefined : new Vector3(1, 1, high);
+    const value = new Quaternion(...r187("solve")),
       out = new Quaternion();
-    const expected = solve(angle, min, max);
+    const expected = new Quaternion(...r187("solve 2"));
     expect(constrainCCDRotation(value, { min, max }, out)).toBe(out);
     expect(Math.abs(out.dot(expected))).toBeCloseTo(1, 12);
   }
@@ -50,41 +37,17 @@ it("matches r187 local quaternion stops, including the rotation seam", () => {
 });
 
 it("updates and blends a constrained two-link hierarchy like r187", () => {
+  const r187 = recording.inOrder("updates and blends a constrained two-link");
+
   for (const blend of [0, 0.35, 1]) {
     for (const [parentAngle, scaleX] of [
       [0, 1.5],
       [0.6, 1.5],
       [0.6, -1.5],
     ]) {
-      const mesh = new SkinnedMesh(),
-        bones = [new Bone(), new Bone(), new Bone(), new Bone()];
-      mesh.add(bones[0], bones[3]);
-      bones[0].add(bones[1]);
-      bones[1].add(bones[2]);
-      bones[1].position.x = bones[2].position.x = 1;
-      const target = new Vector3(1.1, -1, 0.3);
-      bones[3].position.set(target.x, target.y, target.z);
-      mesh.rotation.y = parentAngle;
-      mesh.position.set(1, -2, 3);
-      mesh.scale.set(scaleX, 1.5, 1.5);
-      mesh.bind(new Skeleton(bones));
-      mesh.updateMatrixWorld(true);
-      const targetWorld = bones[3].getWorldPosition(new ThreeVector3());
-      target.set(targetWorld.x, targetWorld.y, targetWorld.z);
-      const bound = new ThreeVector3(1, 1, 0.3);
-      new CCDIKSolver(mesh, [
-        {
-          target: 3,
-          effector: 2,
-          links: [
-            { index: 1, limitation: new ThreeVector3(0, 0, 1) },
-            { index: 0, rotationMax: bound },
-          ],
-          iteration: 3,
-          maxAngle: 0.8,
-          blendFactor: blend,
-        },
-      ]).update();
+      const targetWorld = r187("targetWorld");
+      const target = new Vector3(targetWorld.x, targetWorld.y, targetWorld.z);
+      const bound = new Vector3(1, 1, 0.3);
       const [root, middle, tip] = [new Group(), new Group(), new Group()];
       const parent = new Group();
       parent.position.set(1, -2, 3);
@@ -103,10 +66,10 @@ it("updates and blends a constrained two-link hierarchy like r187", () => {
         { joint: root, max: bound },
       ];
       solveCCDPose(tip, target, links, { iterations: 3, maxAngle: 0.8, blend });
-      for (const [i, node] of [root, middle, tip].entries()) {
+      for (const node of [root, middle, tip]) {
         const q = node.transform.rotation;
         expect(
-          Math.abs(q.dot(new Quaternion(...bones[i].quaternion.toArray()))),
+          Math.abs(q.dot(new Quaternion(...r187("quaternion")))),
         ).toBeCloseTo(1, 10);
       }
       const old = middle.transform.rotation.clone();

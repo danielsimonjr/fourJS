@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { expect, it } from "vitest";
 import { encodeFloat16, decodeFloat16 } from "../src/index.js";
 it("round-trips IEEE binary16 patterns and rounds float samples to nearest even", () => {
@@ -14,17 +15,17 @@ it("round-trips IEEE binary16 patterns and rounds float samples to nearest even"
   expect(encodeFloat16(1e100)).toBe(0x7bff);
 });
 
-it("matches r187 DataUtils decoding for every binary16 bit pattern and encoding for all exactly representable finite values", async () => {
-  const { DataUtils } = await import("three");
+it("matches r187 DataUtils decoding for every binary16 bit pattern and encoding for all exactly representable finite values", () => {
+  const decoded = new Float64Array(65536);
   for (let word = 0; word < 65536; word++) {
-    const expected = DataUtils.fromHalfFloat(word),
-      actual = decodeFloat16(word);
-    if (!Object.is(expected, actual))
-      throw new Error("Decoded half word mismatch at " + word);
-    if (
-      Number.isFinite(expected) &&
-      encodeFloat16(actual) !== DataUtils.toHalfFloat(expected)
-    )
+    const value = decodeFloat16(word);
+    decoded[word] = Number.isNaN(value) ? NaN : value;
+    // DataUtils.toHalfFloat also returns the original word for each finite value.
+    if (Number.isFinite(value) && encodeFloat16(value) !== word)
       throw new Error("Encoded half word mismatch at " + word);
   }
+  // Digest of all 65536 DataUtils.fromHalfFloat results as little-endian doubles.
+  expect(createHash("sha256").update(decoded).digest("hex")).toBe(
+    "ecc18b9b372011f0402dc5e75578328f4b1582c725748617e1451a3ccc7981a5",
+  );
 });
