@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { parseYaml } from "./yaml.mjs";
+import { mappingEntry, parseYaml } from "./yaml.mjs";
 
 test("workflow syntax reads as YAML 1.2 data", () => {
   assert.deepEqual(
@@ -71,4 +71,53 @@ test("every workflow in the repository parses", () => {
   const folder = new URL("../.github/workflows/", import.meta.url);
   for (const name of readdirSync(folder))
     assert.ok(parseYaml(readFileSync(new URL(name, folder), "utf8")).jobs);
+});
+
+test("mapping keys split as before and long lines take linear time", () => {
+  // The expression this scanner replaced. It took quadratic time on a long line.
+  const reference =
+    /^(?:"((?:[^"\\]|\\.)*)"|'((?:[^']|'')*)'|([^\s"'#&*!|>%@`[\]{},].*?))\s*:(?:\s+(.*))?$/;
+  const directory = new URL("../.github/", import.meta.url);
+  const lines = readdirSync(directory, { recursive: true })
+    .filter((file) => /\.ya?ml$/.test(file))
+    .flatMap((file) =>
+      readFileSync(new URL(file, directory), "utf8").split(/\r?\n/),
+    )
+    .map((line) => line.trimStart().replace(/^(?:-\s+)+/, ""));
+  assert.ok(lines.length > 1000);
+  lines.push(
+    "a:",
+    "a: ",
+    "a:   b",
+    "a  :b: c  ",
+    "a:b",
+    "a:b: c",
+    ":: x",
+    "a b : c: d",
+    '"a: b"  : c',
+    "'it''s': 1",
+    '"open: 1',
+    "# a: b",
+    "- a: b",
+    "{a: b}",
+    "a",
+    "",
+    "url: http://example.com:80/x",
+    "a:\tb",
+  );
+  for (const line of lines) {
+    const match = reference.exec(line);
+    const expected = match
+      ? { key: match[1] ?? match[2] ?? match[3], value: match[4] }
+      : null;
+    assert.deepEqual(mappingEntry(line), expected, JSON.stringify(line));
+  }
+  const started = performance.now();
+  for (const line of [
+    "a" + ": ".repeat(200_000) + "\u2028",
+    "a" + " ".repeat(400_000) + "x",
+    "a" + ":x".repeat(200_000),
+  ])
+    assert.equal(mappingEntry(line), null);
+  assert.ok(performance.now() - started < 2000);
 });

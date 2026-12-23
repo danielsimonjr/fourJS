@@ -3,8 +3,33 @@
 import { execFileSync } from "node:child_process";
 
 const blockScalar = /^(?:[&!]\S*\s+)*[|>][-+\d]*\s*(?:#.*)?$/;
-const mappingKey =
-  /^(?:"((?:[^"\\]|\\.)*)"|'((?:[^']|'')*)'|([^\s"'#&*!|>%@`[\]{},].*?))\s*:(?:\s+(.*))?$/;
+const quotedKey = /^(?:"((?:[^"\\]|\\.)*)"|'((?:[^']|'')*)')\s*:(?:\s+(.*))?$/;
+const plainKeyStart = /^[^\s"'#&*!|>%@`[\]{},]/;
+
+/**
+ * Split `key: value` at the first colon that ends the line or precedes white space.
+ * Scans once, so a long line costs time in proportion to its length.
+ * @param {string} rest One line without its indentation and list dashes.
+ * @returns {{ key: string, value: string | undefined } | null}
+ */
+export function mappingEntry(rest) {
+  const quoted = quotedKey.exec(rest);
+  if (quoted) return { key: quoted[1] ?? quoted[2], value: quoted[3] };
+  if (!plainKeyStart.test(rest) || /[\r\u2028\u2029]/.test(rest)) return null;
+  for (
+    let colon = rest.indexOf(":", 1);
+    colon >= 0;
+    colon = rest.indexOf(":", colon + 1)
+  ) {
+    const last = colon === rest.length - 1;
+    if (!last && !/\s/.test(rest[colon + 1])) continue;
+    return {
+      key: rest.slice(0, colon).trimEnd(),
+      value: last ? undefined : rest.slice(colon + 1).trimStart(),
+    };
+  }
+  return null;
+}
 
 /** Bun keeps the last of two equal keys, but GitHub rejects the file. */
 function rejectDuplicateKeys(text) {
@@ -23,14 +48,14 @@ function rejectDuplicateKeys(text) {
       column += dash.length;
       rest = rest.slice(dash.length);
     }
-    const match = mappingKey.exec(rest);
-    if (blockScalar.test(match ? (match[4] ?? "") : rest))
+    const match = mappingEntry(rest);
+    if (blockScalar.test(match ? (match.value ?? "") : rest))
       scalar = match ? column : owner;
     if (!match) continue;
     while (open.at(-1)?.column > column) open.pop();
     if (open.at(-1)?.column !== column) open.push({ column, keys: new Set() });
     const { keys } = open.at(-1);
-    const key = match[1] ?? match[2] ?? match[3];
+    const { key } = match;
     if (keys.has(key))
       throw new SyntaxError(
         `Duplicate YAML key ${key} on line ${String(index + 1)}`,
