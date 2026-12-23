@@ -185,6 +185,12 @@ export class HarfBuzzShapingEngine implements ShapingEngine {
   #shapeSingleFont(query: ShapeQuery, stampFontId?: string): ShapedGlyph[] {
     let buffer: ReturnType<API["createBuffer"]> | undefined;
     try {
+      // hbjs copies a tag into wasm memory before it finds a character that
+      // is not ASCII, and then never frees the copy.
+      for (const tag of [query.script, query.language]) {
+        if (tag !== undefined && /[^\p{ASCII}]/u.test(tag))
+          throw new RangeError("Script and language tags must be ASCII");
+      }
       buffer = this.hb.createBuffer();
       buffer.addText(query.text);
       const direction = query.direction ?? "ltr";
