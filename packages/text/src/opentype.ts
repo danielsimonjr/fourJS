@@ -1,29 +1,16 @@
-import { FourError } from "@fourjs/core";
-import { parse, type OpenTypeFont } from "opentype.js/dist/opentype.mjs";
+import { FourError, isFourError } from "@fourjs/core";
 import {
   createMsdfGlyphAtlas,
   medianOfThree,
   type MsdfGlyphAtlas,
 } from "./msdf-atlas.js";
 import type { GlyphAtlas, GlyphAtlasEntry } from "./glyph-atlas.js";
+import { readSfntFont, type SfntFont } from "./sfnt/font.js";
+import type { OpenTypePathCommand } from "./sfnt/outline.js";
 import { validateFontBytes } from "./shaping-types.js";
 import { TypefaceFont } from "./typeface.js";
 
-/** An outline segment in font units. Q and C carry one and two control points respectively. */
-export type OpenTypePathCommand =
-  | { type: "M"; x: number; y: number }
-  | { type: "L"; x: number; y: number }
-  | {
-      type: "C";
-      x: number;
-      y: number;
-      x1: number;
-      y1: number;
-      x2: number;
-      y2: number;
-    }
-  | { type: "Q"; x: number; y: number; x1: number; y1: number }
-  | { type: "Z" };
+export type { OpenTypePathCommand } from "./sfnt/outline.js";
 
 /** Controls contour winding and the encoded byte limit for OpenType typefaces. */
 export interface OpenTypeTypefaceOptions {
@@ -88,7 +75,7 @@ interface TexelPoint {
 type TexelContour = readonly TexelPoint[];
 
 /** One straight piece of a flattened contour, the closing edge included. */
-interface TexelSegment {
+export interface TexelSegment {
   readonly ax: number;
   readonly ay: number;
   readonly bx: number;
@@ -117,6 +104,20 @@ const MAXIMUM_ATLAS_SIDE = 4096;
 
 /** The largest atlas area, in texels — the bound the field allocation honors. */
 const MAXIMUM_ATLAS_TEXELS = 1 << 22;
+
+/**
+ * The most straight pieces the outlines of one atlas may flatten into. It
+ * bounds memory for a hostile font. 512 copies of the most detailed glyph
+ * found in installed fonts, with 878 path commands, stay below it at the
+ * default density.
+ */
+const MAXIMUM_ATLAS_SEGMENTS = 1 << 23;
+
+/**
+ * The most pairs of a texel and an outline piece one atlas may measure. Every
+ * texel of a cell visits every piece of its glyph, so this bounds the time.
+ */
+const MAXIMUM_ATLAS_FIELD_WORK = 2 ** 34;
 
 /** Default atlas texels per em. */
 const DEFAULT_ATLAS_PIXELS_PER_EM = 16;
@@ -154,183 +155,58 @@ export function curveSubdivisionsForPixelsPerEm(pixelsPerEm: number): number {
   );
 }
 
-/** SFNT version tags this decoder accepts: 1.0 TrueType, `OTTO` and `true`. */
-const SFNT_VERSION_1 = 0x00010000;
-const SFNT_VERSION_OTTO = 0x4f54544f;
-const SFNT_VERSION_TRUE = 0x74727565;
-
-/** The most table-directory entries one font may declare. */
-const MAXIMUM_SFNT_TABLES = 4096;
-
-/**
- * Rejects structurally impossible SFNT input before the vendor parser walks
- * it (§96): a truncated header, a table count past the bound, a directory
- * that does not fit in the file, and any table record whose bytes lie outside
- * the file. Everything past the directory is the vendor parser's contract,
- * and its failures are rethrown as `FourError` by {@link decodeOpenTypeFont}.
- *
- * @throws FourError `UNTRUSTED_INPUT_REJECTED` for each shape above.
- */
-function validateSfntDirectory(view: Uint8Array): void {
-  if (view.byteLength < 12) {
-    throw new FourError(
-      "UNTRUSTED_INPUT_REJECTED",
-      "Font is shorter than an SFNT header",
-      { context: { byteLength: view.byteLength } },
-    );
-  }
-  const header = new DataView(view.buffer, view.byteOffset, view.byteLength);
-  const tag = header.getUint32(0);
-  if (
-    tag !== SFNT_VERSION_1 &&
-    tag !== SFNT_VERSION_OTTO &&
-    tag !== SFNT_VERSION_TRUE
-  ) {
-    throw new FourError(
-      "UNTRUSTED_INPUT_REJECTED",
-      "Font is not a TrueType or OpenType/CFF SFNT",
-      { context: { tag } },
-    );
-  }
-  const count = header.getUint16(4);
-  if (count > MAXIMUM_SFNT_TABLES || 12 + count * 16 > view.byteLength) {
-    throw new FourError(
-      "UNTRUSTED_INPUT_REJECTED",
-      "Font table directory is truncated or oversized",
-      {
-        context: {
-          tables: count,
-          byteLength: view.byteLength,
-          maximumTables: MAXIMUM_SFNT_TABLES,
-        },
-      },
-    );
-  }
-  const tableTags: string[] = [];
-  for (let index = 0; index < count; index += 1) {
-    const record = 12 + index * 16;
-    const offset = header.getUint32(record + 8);
-    const length = header.getUint32(record + 12);
-    if (offset > view.byteLength || length > view.byteLength - offset) {
-      throw new FourError(
-        "UNTRUSTED_INPUT_REJECTED",
-        "Font table lies outside the file",
-        {
-          context: {
-            table: index,
-            offset,
-            length,
-            byteLength: view.byteLength,
-          },
-        },
-      );
-    }
-    tableTags.push(
-      String.fromCharCode(
-        view[record],
-        view[record + 1],
-        view[record + 2],
-        view[record + 3],
-      ),
-    );
-  }
-  const required = ["head", "hhea", "maxp", "cmap"];
-  if (tag === SFNT_VERSION_1) {
-    required.push("hmtx");
-  }
-  const present = new Set(tableTags);
-  for (const name of required) {
-    if (!present.has(name)) {
-      throw new FourError(
-        "UNTRUSTED_INPUT_REJECTED",
-        "Font is missing a required table",
-        { context: { table: name } },
-      );
-    }
-  }
-}
-
-function refuseUntrustedInput(message: string, cause: unknown): never {
-  throw new FourError("UNTRUSTED_INPUT_REJECTED", message, {
-    cause,
-    context: cause instanceof Error ? { detail: cause.message } : undefined,
-  });
-}
-
-function validateFontVerticalMetrics(font: OpenTypeFont): void {
-  if (
-    !Number.isFinite(font.ascender) ||
-    !Number.isFinite(font.descender) ||
-    font.ascender === undefined ||
-    font.descender === undefined
-  ) {
-    throw new FourError(
-      "UNTRUSTED_INPUT_REJECTED",
-      "Font vertical metrics are missing or invalid",
-      {
-        context: {
-          ascender: font.ascender,
-          descender: font.descender,
-        },
-      },
-    );
-  }
-}
-
-function glyphAt(
-  font: OpenTypeFont,
-  index: number,
-): ReturnType<OpenTypeFont["glyphs"]["get"]> {
+/** Decodes one glyph's outline, or refuses the font bytes. */
+function glyphOutline(
+  font: SfntFont,
+  glyph: number,
+): readonly OpenTypePathCommand[] {
   try {
-    return font.glyphs.get(index);
+    return font.outline(glyph);
   } catch (cause) {
-    return refuseUntrustedInput("Font glyph record could not be read", cause);
+    throw new FourError(
+      "UNTRUSTED_INPUT_REJECTED",
+      "Font glyph outline could not be read",
+      { cause, context: { glyph, detail: String(cause) } },
+    );
   }
 }
 
-function glyphOutlineCommands(glyph: {
-  readonly path: { readonly commands: readonly OpenTypePathCommand[] };
-}): readonly OpenTypePathCommand[] {
-  try {
-    return glyph.path.commands;
-  } catch (cause) {
-    return refuseUntrustedInput("Font glyph outline could not be read", cause);
-  }
+/** The glyph the font maps a character to, or 0 when it maps none. */
+function glyphIndexOf(font: SfntFont, char: string): number {
+  return font.characters.get(char.codePointAt(0) ?? -1) ?? 0;
 }
 
 /**
- * Validates, bounds-checks and parses one font (§96). Font bytes are
- * untrusted input: the shared byte limit fires first, then the SFNT
- * directory check, and anything the vendor parser itself refuses surfaces as
- * `FourError` `UNTRUSTED_INPUT_REJECTED` rather than a parser-specific error.
+ * Opens one font (§96). Font bytes are untrusted input: the shared byte limit
+ * fires first, then the SFNT directory check, and any other damage surfaces as
+ * `FourError` `UNTRUSTED_INPUT_REJECTED` with the reason in its context.
  */
 function decodeOpenTypeFont(
   view: Uint8Array,
   maximumFontBytes: number | undefined,
-): OpenTypeFont {
+): SfntFont {
   validateFontBytes(view, maximumFontBytes);
-  validateSfntDirectory(view);
-  let font: OpenTypeFont;
+  let font: SfntFont;
   try {
-    font = parse(new Uint8Array(view).buffer);
+    font = readSfntFont(view);
   } catch (cause) {
+    if (isFourError(cause)) throw cause;
     throw new FourError(
       "UNTRUSTED_INPUT_REJECTED",
       "Font could not be parsed",
       {
         cause,
-        context: { byteLength: view.byteLength },
+        context: { byteLength: view.byteLength, detail: String(cause) },
       },
     );
   }
-  if (!(font.unitsPerEm > 0)) {
+  if (font.unitsPerEm === 0) {
     throw new FourError(
       "UNTRUSTED_INPUT_REJECTED",
       "Font units-per-em must be positive",
       { context: { unitsPerEm: font.unitsPerEm } },
     );
   }
-  validateFontVerticalMetrics(font);
   return font;
 }
 
@@ -379,24 +255,26 @@ export function parseOpenTypeTypeface(
   const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   const font = decodeOpenTypeFont(view, options.maximumFontBytes);
   const scale = 100000 / (font.unitsPerEm * 72);
+  const byGlyph = new Map<number, { ha: number; o: string }>();
   const glyphs: Record<string, { ha: number; o: string }> = Object.create(
     null,
   ) as Record<string, { ha: number; o: string }>;
-  for (let index = 0; index < font.glyphs.length; index++) {
-    const glyph = glyphAt(font, index);
-    if (!glyph.unicodes.length) continue;
-    const entry = {
-      ha: Math.round((glyph.advanceWidth ?? 0) * scale),
-      o: outline(glyphOutlineCommands(glyph), scale, options.reversed ?? false),
-    };
-    for (const unicode of glyph.unicodes)
-      glyphs[String.fromCodePoint(unicode)] = entry;
+  for (const [character, index] of font.characters) {
+    let entry = byGlyph.get(index);
+    if (!entry) {
+      entry = {
+        ha: Math.round(font.advanceWidth(index) * scale),
+        o: outline(glyphOutline(font, index), scale, options.reversed ?? false),
+      };
+      byGlyph.set(index, entry);
+    }
+    glyphs[String.fromCodePoint(character)] = entry;
   }
   return new TypefaceFont({
     resolution: 1000,
     ascender: Math.round(font.ascender * scale),
-    boundingBox: font.tables.head,
-    underlineThickness: font.tables.post.underlineThickness,
+    boundingBox: font.boundingBox,
+    underlineThickness: font.underlineThickness,
     glyphs,
   });
 }
@@ -513,28 +391,6 @@ function contourSegments(contours: readonly TexelContour[]): TexelSegment[] {
   return segments;
 }
 
-/** Unsigned distance from a point to one segment. */
-function segmentDistance(
-  px: number,
-  py: number,
-  segment: TexelSegment,
-): number {
-  const dx = segment.bx - segment.ax;
-  const dy = segment.by - segment.ay;
-  const span = dx * dx + dy * dy;
-  const along =
-    span === 0
-      ? 0
-      : Math.max(
-          0,
-          Math.min(1, ((px - segment.ax) * dx + (py - segment.ay) * dy) / span),
-        );
-  return Math.hypot(
-    px - (segment.ax + along * dx),
-    py - (segment.ay + along * dy),
-  );
-}
-
 /** Whether a point sits inside the closed contours, by nonzero winding. */
 function pointIsInside(
   px: number,
@@ -566,11 +422,28 @@ function subsetDistance(
   py: number,
   subset: readonly TexelSegment[],
 ): number {
-  let boundary = Infinity;
-  for (const segment of subset) {
-    boundary = Math.min(boundary, segmentDistance(px, py, segment));
+  let nearest = Infinity;
+  let nearestX = Infinity;
+  let nearestY = Infinity;
+  for (const { ax, ay, bx, by } of subset) {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const span = dx * dx + dy * dy;
+    const along =
+      span === 0
+        ? 0
+        : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / span));
+    const offsetX = px - (ax + along * dx);
+    const offsetY = py - (ay + along * dy);
+    // Compare squares, because `Math.hypot` is slow.
+    const squared = offsetX * offsetX + offsetY * offsetY;
+    if (squared < nearest) {
+      nearest = squared;
+      nearestX = offsetX;
+      nearestY = offsetY;
+    }
   }
-  return boundary;
+  return Math.hypot(nearestX, nearestY);
 }
 
 /**
@@ -676,14 +549,12 @@ export function openTypeGlyphOutline(
 ): OpenTypeGlyphOutline | undefined {
   const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   const font = decodeOpenTypeFont(view, options.maximumFontBytes);
-  const index = font.charToGlyphIndex(char);
-  const glyph =
-    index >= 0 && index < font.glyphs.length ? glyphAt(font, index) : undefined;
-  if (!glyph || glyph.unicodes.length === 0) {
+  const glyph = glyphIndexOf(font, char);
+  if (glyph === 0) {
     return undefined;
   }
   return {
-    commands: glyphOutlineCommands(glyph),
+    commands: glyphOutline(font, glyph),
     unitsPerEm: font.unitsPerEm,
   };
 }
@@ -712,8 +583,8 @@ export function openTypeGlyphOutline(
  * Font bytes are untrusted input (§96): the shared `maximumFontBytes` limit
  * fires first with the existing `FourError`, then a bounded SFNT directory
  * walk refuses truncated headers, oversized table counts and tables lying
- * outside the file, and anything the vendor parser itself refuses surfaces as
- * `FourError` `UNTRUSTED_INPUT_REJECTED`.
+ * outside the file. Damage inside a table surfaces as the same `FourError`
+ * `UNTRUSTED_INPUT_REJECTED`.
  *
  * @param bytes - SFNT TTF or OTF font bytes (TTC, WOFF and WOFF2 need
  * application-side conversion).
@@ -758,7 +629,7 @@ export function createOpenTypeMsdfAtlas(
   }
   const primaryFontId = options.primaryFontId ?? "primary";
   type ChainLink = {
-    readonly font: OpenTypeFont;
+    readonly font: SfntFont;
     readonly fontId: string;
     readonly primaryFont: boolean;
   };
@@ -776,52 +647,41 @@ export function createOpenTypeMsdfAtlas(
       primaryFont: false,
     });
   }
-  const scale = pixelsPerEm / font.unitsPerEm;
+  const lineScale = pixelsPerEm / font.unitsPerEm;
   const curveSubdivisions = curveSubdivisionsForPixelsPerEm(pixelsPerEm);
-  const ascent = Math.max(1, Math.round(font.ascender * scale));
-  const descent = Math.max(1, Math.round(-font.descender * scale));
+  const ascent = Math.max(1, Math.round(font.ascender * lineScale));
+  const descent = Math.max(1, Math.round(-font.descender * lineScale));
   const inset = Math.ceil(distanceRange);
 
   const packed: PackedGlyph[] = [];
   let inkRight = 0;
   let inkLeft = 0;
   let advanceRight = 0;
+  let segmentLimit = MAXIMUM_ATLAS_SEGMENTS;
   for (const char of characters) {
-    let chosen:
-      | {
-          glyph: ReturnType<typeof glyphAt>;
-          index: number;
-          link: ChainLink;
-        }
-      | undefined;
-    for (const link of fontLinks) {
-      const index = link.font.charToGlyphIndex(char);
-      const glyph =
-        index >= 0 && index < link.font.glyphs.length
-          ? glyphAt(link.font, index)
-          : undefined;
-      if (glyph && glyph.unicodes.length > 0) {
-        chosen = { glyph, index, link };
-        break;
-      }
-    }
-    if (!chosen) {
+    const link = fontLinks.find(({ font }) => glyphIndexOf(font, char) !== 0);
+    if (!link) {
       continue;
     }
-    const { glyph, index, link } = chosen;
-    const advance = (glyph.advanceWidth ?? 0) * scale;
+    const index = glyphIndexOf(link.font, char);
+    const scale = pixelsPerEm / link.font.unitsPerEm;
+    const advance = link.font.advanceWidth(index) * scale;
     advanceRight = Math.max(advanceRight, advance);
-    let contours: TexelContour[];
-    try {
-      contours = flattenOutline(
-        glyphOutlineCommands(glyph),
-        scale,
-        descent,
-        curveSubdivisions,
-      );
-    } catch (cause) {
-      refuseUntrustedInput("Font glyph outline could not be flattened", cause);
+    const commands = glyphOutline(link.font, index);
+    for (const { type } of commands) {
+      segmentLimit -= type === "Q" || type === "C" ? curveSubdivisions : 1;
     }
+    if (segmentLimit < 0) {
+      throw new RangeError(
+        `OpenType atlas outlines exceed the ${MAXIMUM_ATLAS_SEGMENTS} segment limit (§85).`,
+      );
+    }
+    const contours = flattenOutline(
+      commands,
+      scale,
+      descent,
+      curveSubdivisions,
+    );
     for (const contour of contours) {
       for (const point of contour) {
         inkLeft = Math.min(inkLeft, point.x);
@@ -869,6 +729,17 @@ export function createOpenTypeMsdfAtlas(
   ) {
     throw new RangeError(
       `OpenType atlas ${width} × ${height} texels exceeds the ${MAXIMUM_ATLAS_TEXELS}-texel area limit (§85).`,
+    );
+  }
+
+  const segmentCount = packed.reduce(
+    (sum, { contours }) =>
+      contours.reduce((count, contour) => count + contour.length, sum),
+    0,
+  );
+  if (segmentCount * cellWidth * cellHeight > MAXIMUM_ATLAS_FIELD_WORK) {
+    throw new RangeError(
+      `OpenType atlas needs ${segmentCount} segments × ${cellWidth * cellHeight} texels per cell, which exceeds the ${MAXIMUM_ATLAS_FIELD_WORK} step limit (§85).`,
     );
   }
 

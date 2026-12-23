@@ -4324,6 +4324,7 @@
       "medianOfThree",
       "MsdfGlyphAtlas",
       "openTypeGlyphOutline",
+      "OpenTypePathCommand",
       "PACKAGE_NAME",
       "parseOpenTypeTypeface",
       "PathTextGlyph",

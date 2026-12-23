@@ -6827,3 +6827,9 @@ Read YAML in tools with `parseYaml` from [tools/yaml.mjs](tools/yaml.mjs). `Bun.
 [meshopt-simplifier.ts](packages/geometry/src/meshopt-simplifier.ts) gives the same indices as meshoptimizer 1.3 because it rounds every float operation to 32 bits. Do not merge, reorder or drop a `Math.fround`. Only the default options are ported.
 
 To record again, run `bun add --no-save meshoptimizer@1.3.0`, then `node tools/reference/record-meshoptimizer.mjs`.
+
+## 2026-12-23 — Native font reader (#1789)
+
+[packages/text/src/sfnt](packages/text/src/sfnt/font.ts) reads TrueType, CFF and CFF2 fonts. Where opentype.js and the OpenType specification differ, it follows the specification. Reference values come from opentype.js 2.0.2. [sfnt-snapshot.mjs](packages/text/tests/sfnt-snapshot.mjs) says how to record them again, and `sfnt-builder.mjs` builds small test fonts.
+
+Font bytes are untrusted, so three limits bound the work. `WorkBudget` allows 2^20 units plus 8 per font byte, up to 2^25. The most a real font used was 19.1 million, for NotoSansCJKsc. One MSDF atlas may flatten into 2^23 segments and measure 2^34 pairs of texel and segment. The 512 most detailed characters of the installed fonts need at most 1.2e10 pairs at 64 texels per em.

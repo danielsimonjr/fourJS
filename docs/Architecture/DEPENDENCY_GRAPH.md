@@ -19,35 +19,36 @@ This document provides a comprehensive dependency graph of all files, components
 5. [Packages/ui Dependencies](#packages-ui-dependencies)
 6. [Packages/text Dependencies](#packages-text-dependencies)
 7. [Packages/text/harfbuzz Dependencies](#packages-text-harfbuzz-dependencies)
-8. [Packages/text/bidi Dependencies](#packages-text-bidi-dependencies)
-9. [Packages/math Dependencies](#packages-math-dependencies)
-10. [Packages/render svg Dependencies](#packages-render-svg-dependencies)
-11. [Packages/physics box2d Dependencies](#packages-physics-box2d-dependencies)
-12. [Packages/scene Dependencies](#packages-scene-dependencies)
-13. [Packages/assets Dependencies](#packages-assets-dependencies)
-14. [Packages/physics soft Dependencies](#packages-physics-soft-dependencies)
-15. [Packages/physics rapier Dependencies](#packages-physics-rapier-dependencies)
-16. [Packages/render webgl Dependencies](#packages-render-webgl-dependencies)
-17. [Packages/physics Dependencies](#packages-physics-dependencies)
-18. [Packages/geometry Dependencies](#packages-geometry-dependencies)
-19. [Packages/render Dependencies](#packages-render-dependencies)
-20. [Packages/input Dependencies](#packages-input-dependencies)
-21. [Packages/render webgpu Dependencies](#packages-render-webgpu-dependencies)
-22. [Packages/physics physjs Dependencies](#packages-physics-physjs-dependencies)
-23. [Packages/render canvas Dependencies](#packages-render-canvas-dependencies)
-24. [Packages/motion Dependencies](#packages-motion-dependencies)
-25. [Packages/animation Dependencies](#packages-animation-dependencies)
-26. [Packages/diagnostics Dependencies](#packages-diagnostics-dependencies)
-27. [Packages/core Dependencies](#packages-core-dependencies)
-28. [Packages/fourjs Dependencies](#packages-fourjs-dependencies)
-29. [Packages/fourjs/text Dependencies](#packages-fourjs-text-dependencies)
-30. [Packages/fourjs/exports Dependencies](#packages-fourjs-exports-dependencies)
-31. [Packages/fourjs/compat Dependencies](#packages-fourjs-compat-dependencies)
-32. [Packages/serialization Dependencies](#packages-serialization-dependencies)
-33. [Dependency Matrix](#dependency-matrix)
-34. [Circular Dependency Analysis](#circular-dependency-analysis)
-35. [Visual Dependency Graph](#visual-dependency-graph)
-36. [Summary Statistics](#summary-statistics)
+8. [Packages/text/sfnt Dependencies](#packages-text-sfnt-dependencies)
+9. [Packages/text/bidi Dependencies](#packages-text-bidi-dependencies)
+10. [Packages/math Dependencies](#packages-math-dependencies)
+11. [Packages/render svg Dependencies](#packages-render-svg-dependencies)
+12. [Packages/physics box2d Dependencies](#packages-physics-box2d-dependencies)
+13. [Packages/scene Dependencies](#packages-scene-dependencies)
+14. [Packages/assets Dependencies](#packages-assets-dependencies)
+15. [Packages/physics soft Dependencies](#packages-physics-soft-dependencies)
+16. [Packages/physics rapier Dependencies](#packages-physics-rapier-dependencies)
+17. [Packages/render webgl Dependencies](#packages-render-webgl-dependencies)
+18. [Packages/physics Dependencies](#packages-physics-dependencies)
+19. [Packages/geometry Dependencies](#packages-geometry-dependencies)
+20. [Packages/render Dependencies](#packages-render-dependencies)
+21. [Packages/input Dependencies](#packages-input-dependencies)
+22. [Packages/render webgpu Dependencies](#packages-render-webgpu-dependencies)
+23. [Packages/physics physjs Dependencies](#packages-physics-physjs-dependencies)
+24. [Packages/render canvas Dependencies](#packages-render-canvas-dependencies)
+25. [Packages/motion Dependencies](#packages-motion-dependencies)
+26. [Packages/animation Dependencies](#packages-animation-dependencies)
+27. [Packages/diagnostics Dependencies](#packages-diagnostics-dependencies)
+28. [Packages/core Dependencies](#packages-core-dependencies)
+29. [Packages/fourjs Dependencies](#packages-fourjs-dependencies)
+30. [Packages/fourjs/text Dependencies](#packages-fourjs-text-dependencies)
+31. [Packages/fourjs/exports Dependencies](#packages-fourjs-exports-dependencies)
+32. [Packages/fourjs/compat Dependencies](#packages-fourjs-compat-dependencies)
+33. [Packages/serialization Dependencies](#packages-serialization-dependencies)
+34. [Dependency Matrix](#dependency-matrix)
+35. [Circular Dependency Analysis](#circular-dependency-analysis)
+36. [Visual Dependency Graph](#visual-dependency-graph)
+37. [Summary Statistics](#summary-statistics)
 
 ---
 
@@ -62,6 +63,7 @@ The codebase is organized into the following modules:
 - **packages/ui**: 20 files
 - **packages/text**: 20 files
 - **packages/text/harfbuzz**: 2 files
+- **packages/text/sfnt**: 11 files
 - **packages/text/bidi**: 1 file
 - **packages/math**: 47 files
 - **packages/render-svg**: 8 files
@@ -99,7 +101,7 @@ The codebase is organized into the following modules:
 | `@fourjs/particles` (`packages/particles/`)           | `@fourjs/math`, `@fourjs/scene`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | 10             | 0               |
 | `@fourjs/materials` (`packages/materials/`)           | `@fourjs/math`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 91             | 0               |
 | `@fourjs/ui` (`packages/ui/`)                         | `@fourjs/text`, `@fourjs/math`, `@fourjs/input`, `@fourjs/scene`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                | 20             | 0               |
-| `@fourjs/text` (`packages/text/`)                     | `@fourjs/geometry`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | 23             | 5               |
+| `@fourjs/text` (`packages/text/`)                     | `@fourjs/geometry`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | 34             | 4               |
 | `@fourjs/math` (`packages/math/`)                     | (none)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 47             | 0               |
 | `@fourjs/render-svg` (`packages/render-svg/`)         | `@fourjs/core`, `@fourjs/math`, `@fourjs/render`                                                                                                                                                                                                                                                                                                                                                                                                                                                                | 8              | 0               |
 | `@fourjs/physics-box2d` (`packages/physics-box2d/`)   | `@fourjs/core`, `@fourjs/math`, `@fourjs/physics`                                                                                                                                                                                                                                                                                                                                                                                                                                                               | 4              | 0               |
@@ -2744,32 +2746,29 @@ graph LR
 
 ### `packages/text/src/opentype.ts` - Arguments of {@link createOpenTypeMsdfAtlas}.
 
-**External Dependencies:**
-
-| Package                         | Import                |
-| ------------------------------- | --------------------- |
-| `opentype.js/dist/opentype.mjs` | `parse, OpenTypeFont` |
-
 **Workspace Dependencies:**
 
-| Package        | Import      |
-| -------------- | ----------- |
-| `@fourjs/core` | `FourError` |
+| Package        | Import                   |
+| -------------- | ------------------------ |
+| `@fourjs/core` | `FourError, isFourError` |
 
 **Internal Dependencies:**
 
-| File                 | Imports                                               | Type               |
-| -------------------- | ----------------------------------------------------- | ------------------ |
-| `./msdf-atlas.js`    | `createMsdfGlyphAtlas, medianOfThree, MsdfGlyphAtlas` | Import             |
-| `./glyph-atlas.js`   | `GlyphAtlas, GlyphAtlasEntry`                         | Import (type-only) |
-| `./shaping-types.js` | `validateFontBytes`                                   | Import             |
-| `./typeface.js`      | `TypefaceFont`                                        | Import             |
+| File                 | Imports                                               | Type                  |
+| -------------------- | ----------------------------------------------------- | --------------------- |
+| `./msdf-atlas.js`    | `createMsdfGlyphAtlas, medianOfThree, MsdfGlyphAtlas` | Import                |
+| `./glyph-atlas.js`   | `GlyphAtlas, GlyphAtlasEntry`                         | Import (type-only)    |
+| `./sfnt/font.js`     | `readSfntFont, SfntFont`                              | Import                |
+| `./sfnt/outline.js`  | `OpenTypePathCommand`                                 | Import (type-only)    |
+| `./shaping-types.js` | `validateFontBytes`                                   | Import                |
+| `./typeface.js`      | `TypefaceFont`                                        | Import                |
+| `./sfnt/outline.js`  | `OpenTypePathCommand`                                 | Re-export (type-only) |
 
 **Exports:**
 
-- Interfaces: `OpenTypeTypefaceOptions`, `OpenTypeMsdfAtlasOptions`, `OpenTypeGlyphOutline`
-- Types: `OpenTypePathCommand`
+- Interfaces: `OpenTypeTypefaceOptions`, `OpenTypeMsdfAtlasOptions`, `TexelSegment`, `OpenTypeGlyphOutline`
 - Functions: `curveSubdivisionsForPixelsPerEm`, `parseOpenTypeTypeface`, `edgeSubsets`, `openTypeGlyphOutline`, `createOpenTypeMsdfAtlas`
+- Re-exports: `OpenTypePathCommand`
 
 ---
 
@@ -2925,6 +2924,163 @@ graph LR
 **Exports:**
 
 - Re-exports: `HarfBuzzShapingEngineOptions`
+
+---
+
+<a id="packages-text-sfnt-dependencies"></a>
+
+## Packages/text/sfnt Dependencies
+
+### `packages/text/src/sfnt/cmap.ts` - Finds the subtable to read: the last Unicode or symbol one, which has the
+
+**Internal Dependencies:**
+
+| File             | Imports             | Type   |
+| ---------------- | ------------------- | ------ |
+| `./cursor.js`    | `Cursor`            | Import |
+| `./mac-roman.js` | `macRomanToUnicode` | Import |
+
+**Exports:**
+
+- Functions: `readCharacterMap`
+
+---
+
+### `packages/text/src/sfnt/mac-roman.ts` - The characters of codes 128 to 255 in the Macintosh Roman script, and in the
+
+**Exports:**
+
+- Functions: `macRomanToUnicode`
+
+---
+
+### `packages/text/src/sfnt/font.ts` - Opens an SFNT font. Outlines are decoded on request, so damage in one glyph
+
+**Internal Dependencies:**
+
+| File               | Imports                              | Type               |
+| ------------------ | ------------------------------------ | ------------------ |
+| `./cff.js`         | `CffOutlines`                        | Import             |
+| `./cmap.js`        | `readCharacterMap`                   | Import             |
+| `./directory.js`   | `readTableDirectory`                 | Import             |
+| `./glyf.js`        | `GlyfOutlines`                       | Import             |
+| `./outline.js`     | `GlyphOutlines, OpenTypePathCommand` | Import (type-only) |
+| `./work-budget.js` | `WorkBudget`                         | Import             |
+
+**Exports:**
+
+- Interfaces: `SfntFont`
+- Functions: `readSfntFont`
+
+---
+
+### `packages/text/src/sfnt/outline.ts` - Type definitions (1 interfaces, 1 type aliases)
+
+**Exports:**
+
+- Interfaces: `GlyphOutlines`
+- Types: `OpenTypePathCommand`
+
+---
+
+### `packages/text/src/sfnt/cff-data.ts` - Reads the INDEX header at `start`.
+
+**Internal Dependencies:**
+
+| File               | Imports         | Type               |
+| ------------------ | --------------- | ------------------ |
+| `./cursor.js`      | `Cursor, slice` | Import             |
+| `./work-budget.js` | `WorkBudget`    | Import (type-only) |
+
+**Exports:**
+
+- Classes: `CffIndex`
+- Types: `CffDict`
+- Functions: `readDict`, `dictInteger`
+- Constants: `DictOperator`
+
+---
+
+### `packages/text/src/sfnt/cursor.ts` - Reads big-endian values in sequence. A read past the end of the view throws
+
+**Exports:**
+
+- Classes: `Cursor`
+- Functions: `slice`
+
+---
+
+### `packages/text/src/sfnt/directory.ts` - Reads the SFNT table directory (§96). Each returned view covers one table,
+
+**Workspace Dependencies:**
+
+| Package        | Import      |
+| -------------- | ----------- |
+| `@fourjs/core` | `FourError` |
+
+**Exports:**
+
+- Functions: `readTableDirectory`
+
+---
+
+### `packages/text/src/sfnt/cff.ts` - First code, last code and first string id of each run in the Standard
+
+**Internal Dependencies:**
+
+| File               | Imports                                                  | Type               |
+| ------------------ | -------------------------------------------------------- | ------------------ |
+| `./cff-data.js`    | `CffIndex, dictInteger, DictOperator, readDict, CffDict` | Import             |
+| `./charstring.js`  | `mapCommand, runCharstring`                              | Import             |
+| `./cursor.js`      | `Cursor, slice`                                          | Import             |
+| `./outline.js`     | `GlyphOutlines, OpenTypePathCommand`                     | Import (type-only) |
+| `./work-budget.js` | `WorkBudget`                                             | Import (type-only) |
+
+**Exports:**
+
+- Classes: `CffOutlines`
+
+---
+
+### `packages/text/src/sfnt/work-budget.ts` - Work allowed per byte of font data. Shared subroutines and composite glyphs
+
+**Exports:**
+
+- Classes: `WorkBudget`
+
+---
+
+### `packages/text/src/sfnt/charstring.ts` - Runs a charstring or subroutine.
+
+**Internal Dependencies:**
+
+| File               | Imports               | Type               |
+| ------------------ | --------------------- | ------------------ |
+| `./cff-data.js`    | `CffIndex`            | Import (type-only) |
+| `./cursor.js`      | `Cursor`              | Import             |
+| `./outline.js`     | `OpenTypePathCommand` | Import (type-only) |
+| `./work-budget.js` | `WorkBudget`          | Import (type-only) |
+
+**Exports:**
+
+- Interfaces: `CharstringContext`
+- Functions: `mapCommand`, `runCharstring`
+
+---
+
+### `packages/text/src/sfnt/glyf.ts` - Turns contours of on-curve and quadratic control points into path commands.
+
+**Internal Dependencies:**
+
+| File               | Imports                              | Type               |
+| ------------------ | ------------------------------------ | ------------------ |
+| `./cursor.js`      | `Cursor, slice`                      | Import             |
+| `./outline.js`     | `GlyphOutlines, OpenTypePathCommand` | Import (type-only) |
+| `./work-budget.js` | `WorkBudget`                         | Import (type-only) |
+
+**Exports:**
+
+- Classes: `GlyfOutlines`
 
 ---
 
@@ -27467,300 +27623,314 @@ graph TD
         N44[index]
     end
 
+    subgraph Packages/text/sfnt
+        N45[cmap]
+        N46[mac-roman]
+        N47[font]
+        N48[outline]
+        N49[cff-data]
+        N50[cursor]
+        N51[directory]
+        N52[cff]
+        N53[work-budget]
+        N54[charstring]
+        N55[...1 more]
+    end
+
     subgraph Packages/text/bidi
-        N45[char-types]
+        N56[char-types]
     end
 
     subgraph Packages/math
-        N46[color-interchange]
-        N47[proper-euler]
-        N48[random-scalar]
-        N49[quaternion]
-        N50[box3]
-        N51[index]
-        N52[curve-interpolations]
-        N53[project-point]
-        N54[matrix3]
-        N55[temperature-color]
-        N56[...37 more]
+        N57[color-interchange]
+        N58[proper-euler]
+        N59[random-scalar]
+        N60[quaternion]
+        N61[box3]
+        N62[index]
+        N63[curve-interpolations]
+        N64[project-point]
+        N65[matrix3]
+        N66[temperature-color]
+        N67[...37 more]
     end
 
     subgraph Packages/render-svg
-        N57[index]
-        N58[svg-renderer]
-        N59[scene-elements]
-        N60[clip-polygon]
-        N61[register]
-        N62[scene-projector]
-        N63[svg-surface]
-        N64[face-lighting]
+        N68[index]
+        N69[svg-renderer]
+        N70[scene-elements]
+        N71[clip-polygon]
+        N72[register]
+        N73[scene-projector]
+        N74[svg-surface]
+        N75[face-lighting]
     end
 
     subgraph Packages/physics-box2d
-        N65[box2d-adapter]
-        N66[index]
-        N67[snapshot-codec]
-        N68[register]
+        N76[box2d-adapter]
+        N77[index]
+        N78[snapshot-codec]
+        N79[register]
     end
 
     subgraph Packages/scene
-        N69[transform]
-        N70[layers]
-        N71[node-space]
-        N72[index]
-        N73[skeleton]
-        N74[lod]
-        N75[group]
-        N76[node-space-view]
-        N77[window-camera]
-        N78[screen-camera]
-        N79[...27 more]
+        N80[transform]
+        N81[layers]
+        N82[node-space]
+        N83[index]
+        N84[skeleton]
+        N85[lod]
+        N86[group]
+        N87[node-space-view]
+        N88[window-camera]
+        N89[screen-camera]
+        N90[...27 more]
     end
 
     subgraph Packages/assets
-        N80[exr-dwa]
-        N81[asset-uri]
-        N82[gltf-gaussian-splats]
-        N83[bvh]
-        N84[rhino-light]
-        N85[collada-skin-pose]
-        N86[image-probe]
-        N87[gltf]
-        N88[collada-kinematics]
-        N89[usd]
-        N90[...154 more]
+        N91[exr-dwa]
+        N92[asset-uri]
+        N93[gltf-gaussian-splats]
+        N94[bvh]
+        N95[rhino-light]
+        N96[collada-skin-pose]
+        N97[image-probe]
+        N98[gltf]
+        N99[collada-kinematics]
+        N100[usd]
+        N101[...154 more]
     end
 
     subgraph Packages/physics-soft
-        N91[index]
-        N92[soft-body]
-        N93[pbd]
-        N94[serializers]
+        N102[index]
+        N103[soft-body]
+        N104[pbd]
+        N105[serializers]
     end
 
     subgraph Packages/physics-rapier
-        N95[ccd]
-        N96[index]
-        N97[conversions2d]
-        N98[rapier2d-adapter]
-        N99[sleep]
-        N100[rapier3d-adapter]
-        N101[register]
-        N102[conversions3d]
-        N103[init]
+        N106[ccd]
+        N107[index]
+        N108[conversions2d]
+        N109[rapier2d-adapter]
+        N110[sleep]
+        N111[rapier3d-adapter]
+        N112[register]
+        N113[conversions3d]
+        N114[init]
     end
 
     subgraph Packages/render-webgl
-        N104[gl-render-target]
-        N105[gl-cluster-registry]
-        N106[gl-probe-grid-registry]
-        N107[gl-picking]
-        N108[external-texture]
-        N109[gl-effect]
-        N110[gl-variance-registry]
-        N111[gl-shadow-registry]
-        N112[bounds-visibility]
-        N113[index]
-        N114[...59 more]
+        N115[gl-render-target]
+        N116[gl-cluster-registry]
+        N117[gl-probe-grid-registry]
+        N118[gl-picking]
+        N119[external-texture]
+        N120[gl-effect]
+        N121[gl-variance-registry]
+        N122[gl-shadow-registry]
+        N123[bounds-visibility]
+        N124[index]
+        N125[...59 more]
     end
 
     subgraph Packages/physics
-        N115[solver-registry]
-        N116[capabilities]
-        N117[index]
-        N118[world]
-        N119[rigid-body]
-        N120[validation]
-        N121[joints]
-        N122[descriptors]
-        N123[applied-force-frame]
-        N124[swept-character-controller]
-        N125[...18 more]
+        N126[solver-registry]
+        N127[capabilities]
+        N128[index]
+        N129[world]
+        N130[rigid-body]
+        N131[validation]
+        N132[joints]
+        N133[descriptors]
+        N134[applied-force-frame]
+        N135[swept-character-controller]
+        N136[...18 more]
     end
 
     subgraph Packages/geometry
-        N126[path-spline]
-        N127[svg-gradient]
-        N128[sculpt-smooth]
-        N129[oct-normal]
-        N130[tree-geometry]
-        N131[mikk-tangents]
-        N132[stl-export]
-        N133[guides]
-        N134[creased-normals]
-        N135[unsigned-normal]
-        N136[...102 more]
+        N137[path-spline]
+        N138[svg-gradient]
+        N139[sculpt-smooth]
+        N140[oct-normal]
+        N141[tree-geometry]
+        N142[mikk-tangents]
+        N143[stl-export]
+        N144[guides]
+        N145[creased-normals]
+        N146[unsigned-normal]
+        N147[...102 more]
     end
 
     subgraph Packages/render
-        N137[scene-transition]
-        N138[texture-component-ranges]
-        N139[motion-vector-pass]
-        N140[smaa-lookups]
-        N141[external-texture]
-        N142[luminosity-high-pass]
-        N143[read-pixels]
-        N144[shape-paint]
-        N145[gaussian-raster]
-        N146[shader-packing]
-        N147[...184 more]
+        N148[scene-transition]
+        N149[texture-component-ranges]
+        N150[motion-vector-pass]
+        N151[smaa-lookups]
+        N152[external-texture]
+        N153[luminosity-high-pass]
+        N154[read-pixels]
+        N155[shape-paint]
+        N156[gaussian-raster]
+        N157[shader-packing]
+        N158[...184 more]
     end
 
     subgraph Packages/input
-        N148[mesh-pick]
-        N149[primitive-pick]
-        N150[pick]
-        N151[index]
-        N152[keyboard-input]
-        N153[static-box-query]
-        N154[worker-canvas-input]
-        N155[transform-controls]
-        N156[key-events]
-        N157[first-person-controls]
-        N158[...14 more]
+        N159[mesh-pick]
+        N160[primitive-pick]
+        N161[pick]
+        N162[index]
+        N163[keyboard-input]
+        N164[static-box-query]
+        N165[worker-canvas-input]
+        N166[transform-controls]
+        N167[key-events]
+        N168[first-person-controls]
+        N169[...14 more]
     end
 
     subgraph Packages/render-webgpu
-        N159[wgpu-particle-trails]
-        N160[wgpu-cube-background]
-        N161[wgpu-geometry]
-        N162[webgpu-device]
-        N163[external-texture]
-        N164[wgpu-effect]
-        N165[bounds-visibility]
-        N166[index]
-        N167[wgpu-bindings]
-        N168[wgpu-skinning]
-        N169[...60 more]
+        N170[wgpu-particle-trails]
+        N171[wgpu-cube-background]
+        N172[wgpu-geometry]
+        N173[webgpu-device]
+        N174[external-texture]
+        N175[wgpu-effect]
+        N176[bounds-visibility]
+        N177[index]
+        N178[wgpu-bindings]
+        N179[wgpu-skinning]
+        N180[...60 more]
     end
 
     subgraph Packages/physics-physjs
-        N170[index]
-        N171[physjs-adapter]
-        N172[register]
+        N181[index]
+        N182[physjs-adapter]
+        N183[register]
     end
 
     subgraph Packages/render-canvas
-        N173[index]
-        N174[project]
-        N175[canvas2d-renderer]
-        N176[register]
-        N177[linear-image]
-        N178[image-data-url]
+        N184[index]
+        N185[project]
+        N186[canvas2d-renderer]
+        N187[register]
+        N188[linear-image]
+        N189[image-data-url]
     end
 
     subgraph Packages/motion
-        N179[systems]
-        N180[ik]
-        N181[capabilities]
-        N182[character-controller]
-        N183[clock]
-        N184[index]
-        N185[waypoint-graph-planner]
-        N186[arc-length-path]
-        N187[ccd-joint-rotation]
-        N188[kinematic-controller]
-        N189[...20 more]
+        N190[systems]
+        N191[ik]
+        N192[capabilities]
+        N193[character-controller]
+        N194[clock]
+        N195[index]
+        N196[waypoint-graph-planner]
+        N197[arc-length-path]
+        N198[ccd-joint-rotation]
+        N199[kinematic-controller]
+        N200[...20 more]
     end
 
     subgraph Packages/animation
-        N190[property-sample-mixer]
-        N191[smooth-track]
-        N192[tween]
-        N193[optimize-clip]
-        N194[timeline]
-        N195[animation-system]
-        N196[target-group]
-        N197[index]
-        N198[when]
-        N199[three-clip-writer]
-        N200[...24 more]
+        N201[property-sample-mixer]
+        N202[smooth-track]
+        N203[tween]
+        N204[optimize-clip]
+        N205[timeline]
+        N206[animation-system]
+        N207[target-group]
+        N208[index]
+        N209[when]
+        N210[three-clip-writer]
+        N211[...24 more]
     end
 
     subgraph Packages/diagnostics
-        N201[checksum]
-        N202[leak-registry]
-        N203[index]
-        N204[inspector-backend-memory]
-        N205[validation]
-        N206[debug-overlay]
-        N207[replay-format]
-        N208[recorder]
-        N209[stats]
-        N210[rollback]
-        N211[...4 more]
+        N212[checksum]
+        N213[leak-registry]
+        N214[index]
+        N215[inspector-backend-memory]
+        N216[validation]
+        N217[debug-overlay]
+        N218[replay-format]
+        N219[recorder]
+        N220[stats]
+        N221[rollback]
+        N222[...4 more]
     end
 
     subgraph Packages/core
-        N212[split-simulation]
-        N213[units]
-        N214[checksum]
-        N215[leak-registry]
-        N216[index]
-        N217[radix-sort]
-        N218[disposable]
-        N219[conventions]
-        N220[worker-pool]
-        N221[dev]
-        N222[...12 more]
+        N223[split-simulation]
+        N224[units]
+        N225[checksum]
+        N226[leak-registry]
+        N227[index]
+        N228[radix-sort]
+        N229[disposable]
+        N230[conventions]
+        N231[worker-pool]
+        N232[dev]
+        N233[...12 more]
     end
 
     subgraph Packages/fourjs
-        N223[meshlet-draw]
-        N224[physics-physjs]
-        N225[canvas-element]
-        N226[arrow-guide]
-        N227[usd-surface]
-        N228[bvh]
-        N229[export-draw-groups]
-        N230[skyscraper-weather]
-        N231[physics-box2d]
-        N232[voxel-scene]
-        N233[...256 more]
+        N234[meshlet-draw]
+        N235[physics-physjs]
+        N236[canvas-element]
+        N237[arrow-guide]
+        N238[usd-surface]
+        N239[bvh]
+        N240[export-draw-groups]
+        N241[skyscraper-weather]
+        N242[physics-box2d]
+        N243[voxel-scene]
+        N244[...256 more]
     end
 
     subgraph Packages/fourjs/text
-        N234[opentype]
+        N245[opentype]
     end
 
     subgraph Packages/fourjs/exports
-        N235[application]
-        N236[guides]
-        N237[exporters]
-        N238[three-io]
-        N239[city]
-        N240[serialization]
-        N241[interaction]
-        N242[city-geometry]
-        N243[webxr]
-        N244[rendering]
-        N245[...3 more]
+        N246[application]
+        N247[guides]
+        N248[exporters]
+        N249[three-io]
+        N250[city]
+        N251[serialization]
+        N252[interaction]
+        N253[city-geometry]
+        N254[webxr]
+        N255[rendering]
+        N256[...3 more]
     end
 
     subgraph Packages/fourjs/compat
-        N246[three]
-        N247[texture]
-        N248[shadows]
-        N249[webgpu]
-        N250[webgpu-lights]
-        N251[basic]
-        N252[material-id]
-        N253[tsl]
-        N254[SimplexNoise]
-        N255[ImprovedNoise]
-        N256[...23 more]
+        N257[three]
+        N258[texture]
+        N259[shadows]
+        N260[webgpu]
+        N261[webgpu-lights]
+        N262[basic]
+        N263[material-id]
+        N264[tsl]
+        N265[SimplexNoise]
+        N266[ImprovedNoise]
+        N267[...23 more]
     end
 
     subgraph Packages/serialization
-        N257[four-binary-writer]
-        N258[capabilities]
-        N259[migration]
-        N260[index]
-        N261[binary]
-        N262[four-binary-manifest-payload]
-        N263[format]
-        N264[four-binary-reader]
-        N265[serializer]
+        N268[four-binary-writer]
+        N269[capabilities]
+        N270[migration]
+        N271[index]
+        N272[binary]
+        N273[four-binary-manifest-payload]
+        N274[format]
+        N275[four-binary-reader]
+        N276[serializer]
     end
 
     N0 --> N1
@@ -27811,33 +27981,33 @@ graph TD
     N34 --> N40
     N34 --> N36
     N34 --> N32
+    N45 --> N50
+    N45 --> N46
+    N47 --> N52
+    N47 --> N45
+    N47 --> N51
+    N47 --> N48
+    N47 --> N53
+    N49 --> N50
+    N49 --> N53
+    N52 --> N49
+    N52 --> N54
+    N52 --> N50
+    N52 --> N48
+    N52 --> N53
+    N54 --> N49
+    N54 --> N50
+    N54 --> N48
+    N54 --> N53
     N36 --> N39
     N41 --> N39
     N41 --> N33
-    N47 --> N49
-    N50 --> N53
-    N51 --> N55
-    N51 --> N50
-    N51 --> N52
-    N51 --> N54
-    N51 --> N49
-    N51 --> N47
-    N51 --> N48
-    N51 --> N46
-    N57 --> N61
-    N57 --> N58
-    N57 --> N62
-    N57 --> N59
-    N57 --> N63
-    N58 --> N59
-    N58 --> N63
-    N58 --> N64
     N58 --> N60
-    N59 --> N63
-    N61 --> N58
-    N62 --> N60
-    N65 --> N67
-    N66 --> N65
+    N61 --> N64
+    N62 --> N66
+    N62 --> N61
+    N62 --> N63
+    N62 --> N65
 ```
 
 ---
@@ -27848,17 +28018,17 @@ graph TD
 
 | Category                | Count  |
 | ----------------------- | ------ |
-| Total TypeScript Files  | 1345   |
-| Total Modules           | 30     |
-| Total Lines of Code     | 378432 |
-| Total Exports           | 8398   |
-| Total Re-exports        | 4636   |
-| Total Classes           | 645    |
-| Total Interfaces        | 1402   |
-| Total Functions         | 2163   |
+| Total TypeScript Files  | 1356   |
+| Total Modules           | 31     |
+| Total Lines of Code     | 380130 |
+| Total Exports           | 8414   |
+| Total Re-exports        | 4637   |
+| Total Classes           | 650    |
+| Total Interfaces        | 1406   |
+| Total Functions         | 2172   |
 | Total Type Guards       | 52     |
 | Total Enums             | 1      |
-| Type-only Imports       | 1174   |
+| Type-only Imports       | 1185   |
 | Runtime Circular Deps   | 0      |
 | Type-only Circular Deps | 16     |
 

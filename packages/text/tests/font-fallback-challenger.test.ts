@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { parse } from "opentype.js/dist/opentype.mjs";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 import { HarfBuzzShapingEngine } from "../src/harfbuzz/index.js";
 import {
   buildGlyphAtlas,
@@ -46,30 +46,17 @@ const LATIN = "NotoSans-Regular.ttf";
 const ARABIC = "NotoSansArabic-Regular.ttf";
 const CUBIC = "cubic-test.otf";
 
-function fontArrayBuffer(name: string): ArrayBuffer {
-  const bytes = fontBytes(name);
-  return bytes.buffer.slice(
-    bytes.byteOffset,
-    bytes.byteOffset + bytes.byteLength,
+// Character maps read by opentype.js 2.0.2.
+const reference = recorded(import.meta.url);
+
+function cmapGlyphId(fontName: string, codePoint: number): number {
+  return reference<number>(
+    `glyph of U+${codePoint.toString(16)} in ${fontName}`,
   );
 }
 
-function cmapGlyphId(fontName: string, codePoint: number): number {
-  const font = parse(fontArrayBuffer(fontName));
-  return font.charToGlyphIndex(String.fromCodePoint(codePoint));
-}
-
 function cmapCodePoints(fontName: string): Set<number> {
-  const font = parse(fontArrayBuffer(fontName));
-  const covered = new Set<number>();
-  for (let i = 0; i < font.glyphs.length; i += 1) {
-    const glyph = font.glyphs.get(i);
-    const unicodes = glyph.unicodes ?? [];
-    for (const code of unicodes) {
-      if (code) covered.add(code);
-    }
-  }
-  return covered;
+  return new Set(reference<number[]>(`characters of ${fontName}`));
 }
 
 async function engineWithFonts(names: readonly string[]) {

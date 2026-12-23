@@ -60,7 +60,7 @@ export function flattenCommands(
   baseline: number,
 ): TexelContour[];
 
-/** One OpenType path command, as the vendor parser emits it. */
+/** One OpenType path command, as `openTypeGlyphOutline` returns it. */
 export interface OutlineCommand {
   readonly type: "M" | "L" | "Q" | "C" | "Z";
   readonly x?: number;

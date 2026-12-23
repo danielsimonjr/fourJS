@@ -8,6 +8,14 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-23 — Native font reader
+
+- Read TrueType and OpenType fonts in TypeScript and remove `opentype.js` (#1789). `fourJS/text/opentype` is about 41 kB gzipped instead of 101 kB.
+- Characters that a font maps to glyph 0 count as missing, so `fontChain` can supply them.
+- Damaged glyphs, composites that contain themselves and endless subroutines are refused with `UNTRUSTED_INPUT_REJECTED`.
+- `createOpenTypeMsdfAtlas` scales each fallback font by its own units per em. It builds atlases about four times as fast, and refuses outlines that would take minutes of work or too much memory.
+- The text package ships the opentype.js and bidi-js licences.
+
 ### 2026-12-23 — Native mesh simplification
 
 - `simplifyGeometryByVertexCount` no longer needs WebAssembly or the `meshoptimizer` package (#1790). It is a TypeScript port of the meshoptimizer 1.3 edge collapse and returns the same meshes.
