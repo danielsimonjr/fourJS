@@ -1,12 +1,15 @@
 import { expect, it } from "vitest";
-import * as THREE from "three";
 import { Vector3 } from "@fourjs/math";
 import { resolveWorldTransform } from "@fourjs/scene";
 import { ArrowGuide } from "../src/arrow-guide.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 it("matches r187 default direction, tip, base, shaft and cone width after direction and length edits", () => {
-  const guide = new ArrowGuide(),
-    ref = new THREE.ArrowHelper();
+  const r187 = recording.inOrder("default direction, tip, base, shaft");
+
+  const guide = new ArrowGuide();
   for (const options of [
     undefined,
     [[1, -2, 4], 6, undefined, undefined],
@@ -17,24 +20,21 @@ it("matches r187 default direction, tip, base, shaft and cone width after direct
       guide
         .setDirection(new Vector3(...direction))
         .setLength(length, headLength, width);
-      ref.setDirection(new THREE.Vector3(...direction).normalize());
-      ref.setLength(length, headLength, width);
     }
-    ref.updateMatrixWorld(true);
-    for (const [nativePart, localY, refPart, refY] of [
-      [guide.shaft, 0, ref.line, 0],
-      [guide.shaft, 1, ref.line, 1],
-      [guide.head, 0.5, ref.cone, 0],
-      [guide.head, -0.5, ref.cone, -1],
+    for (const [nativePart, localY, refY] of [
+      [guide.shaft, 0, 0],
+      [guide.shaft, 1, 1],
+      [guide.head, 0.5, 0],
+      [guide.head, -0.5, -1],
     ]) {
       const p = new Vector3(0, localY, 0).applyMatrix4(
         resolveWorldTransform(nativePart),
       );
-      const q = new THREE.Vector3(0, refY, 0).applyMatrix4(refPart.matrixWorld);
+      const q = r187("applyMatrix4");
       for (const axis of ["x", "y", "z"])
         expect(p[axis]).toBeCloseTo(q[axis], 7);
     }
-    expect(guide.head.scale.x).toBeCloseTo(ref.cone.scale.x);
+    expect(guide.head.scale.x).toBeCloseTo(r187("scale.x"));
     const positions = guide.head.geometry.positions,
       baseCorners = new Set();
     for (let i = 0; i < positions.length; i += 3)
@@ -47,8 +47,7 @@ it("matches r187 default direction, tip, base, shaft and cone width after direct
             "," +
             Math.round(positions[i + 2] * 1e5),
         );
-    expect(baseCorners.size).toBe(ref.cone.geometry.parameters.radialSegments);
+    expect(baseCorners.size).toBe(r187("radialSegments"));
   }
   guide.dispose();
-  ref.dispose();
 });

@@ -6,9 +6,9 @@ import { loadProbe } from "./fixtures/cube-background-check.js";
 
 declare global {
   interface Window {
-    mountCurveEditors(): void;
+    mountCurveEditor(): void;
     curveEditorState(): { x: number; y: number }[][];
-    resizeCurveEditors(width: number): void;
+    resizeCurveEditor(width: number): void;
   }
 }
 
@@ -20,14 +20,14 @@ test("curve canvas pointer and keyboard edits match r187 before and after resizi
     "inspector-grading-page.mjs",
     "[data-grade-inspector='ready']",
   );
-  await page.evaluate(() => window.mountCurveEditors());
-  const canvases = ["#native-curve canvas", "#r187-curve canvas"];
-  async function position(selector: string, x: number, y: number) {
-    const el = page.locator(selector);
-    await el.scrollIntoViewIfNeeded();
-    return el.evaluate(
-      (canvas, [x, y]) => {
-        const c = canvas as HTMLCanvasElement,
+  await page.evaluate(() => window.mountCurveEditor());
+  const canvas = page.locator("#native-curve canvas");
+  const width = () => canvas.evaluate((el) => (el as HTMLCanvasElement).width);
+  async function position(x: number, y: number) {
+    await canvas.scrollIntoViewIfNeeded();
+    return canvas.evaluate(
+      (el, [x, y]) => {
+        const c = el as HTMLCanvasElement,
           r = c.getBoundingClientRect();
         return {
           x: r.left + ((28 + x * (c.width - 38)) * r.width) / c.width,
@@ -48,11 +48,9 @@ test("curve canvas pointer and keyboard edits match r187 before and after resizi
     return native;
   }
   async function click(x: number, y: number, double = false) {
-    for (const selector of canvases) {
-      const p = await position(selector, x, y);
-      if (double) await page.mouse.dblclick(p.x, p.y);
-      else await page.mouse.click(p.x, p.y);
-    }
+    const p = await position(x, y);
+    if (double) await page.mouse.dblclick(p.x, p.y);
+    else await page.mouse.click(p.x, p.y);
   }
   async function drag(
     x: number,
@@ -61,23 +59,15 @@ test("curve canvas pointer and keyboard edits match r187 before and after resizi
     ty: number,
     key?: string,
   ) {
-    for (const selector of canvases) {
-      const from = await position(selector, x, y),
-        to = await position(selector, tx, ty);
-      await page.mouse.move(from.x, from.y);
-      await page.mouse.down();
-      await page.mouse.move(to.x, to.y, { steps: 4 });
-      await page.mouse.up();
-      if (key) await page.keyboard.press(key);
-    }
+    const from = await position(x, y),
+      to = await position(tx, ty);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 4 });
+    await page.mouse.up();
+    if (key) await page.keyboard.press(key);
   }
-  await expect
-    .poll(() =>
-      page
-        .locator(canvases[1])
-        .evaluate((el) => (el as HTMLCanvasElement).width),
-    )
-    .toBe(256);
+  await expect.poll(width).toBe(256);
   await click(0.28, 0.7);
   await compare(3);
   await click(0.65, 0.25);
@@ -99,15 +89,8 @@ test("curve canvas pointer and keyboard edits match r187 before and after resizi
   await compare(3);
   await drag(0.82, 0.6, 0.74, 0.55, "Backspace");
   await compare(2);
-  await page.evaluate(() => window.resizeCurveEditors(190));
-  for (const selector of canvases)
-    await expect
-      .poll(() =>
-        page
-          .locator(selector)
-          .evaluate((el) => (el as HTMLCanvasElement).width),
-      )
-      .toBe(190);
+  await page.evaluate(() => window.resizeCurveEditor(190));
+  await expect.poll(width).toBe(190);
   await click(0.45, 0.65);
   const resized = await compare(3);
   expect(resized[1].x).toBeCloseTo(0.45, 2);

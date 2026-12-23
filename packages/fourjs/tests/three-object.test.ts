@@ -6,68 +6,26 @@ import {
   PointCloud,
 } from "@fourjs/render";
 import { Group, PerspectiveCamera, resolveWorldTransform } from "@fourjs/scene";
-import * as THREE from "three";
 import { expect, it } from "vitest";
 import { createThreeObjectLoader, parseThreeObject } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 
+const reference = recorded(import.meta.url);
+/**
+ * An r187 scene: a transformed parent holds two meshes that share a grouped,
+ * morphable geometry and a red material. The left mesh also uses a blue one.
+ */
 function producer() {
-  const scene = new THREE.Scene(),
-    parent = new THREE.Group(),
-    g = new THREE.BufferGeometry();
-  g.setAttribute(
-    "position",
-    new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], 3),
-  );
-  g.setIndex([0, 1, 2, 0, 2, 3]);
-  g.addGroup(0, 3, 0);
-  g.addGroup(3, 3, 1);
-  g.morphAttributes.position = [g.getAttribute("position").clone()];
-  g.morphAttributes.position[0].name = "Smile";
-  const red = new THREE.MeshBasicMaterial({ color: 0xff0000 }),
-    blue = new THREE.MeshStandardMaterial({ color: 0x0000ff });
-  const left = new THREE.Mesh(g, [red, blue]),
-    right = new THREE.Mesh(g, red);
-  parent.position.set(3, -2, 1);
-  parent.rotation.z = 0.6;
-  parent.scale.set(-2, 3, 1);
-  left.position.set(-1, 0, 0);
-  left.pivot = new THREE.Vector3(0.4, 0.5, 0);
-  left.rotation.z = 0.3;
-  left.layers.set(2);
-  left.userData = { kind: "hero" };
-  left.castShadow = true;
-  left.morphTargetInfluences![0] = 0.4;
-  right.position.set(2, 0, 0);
-  right.visible = false;
-  right.updateMatrix();
-  right.matrixAutoUpdate = false;
-  right.matrix.elements[4] = 0.2;
-  parent.add(left, right);
-  scene.add(parent);
-  const clip = new THREE.AnimationClip("shape", 1, [
-    new THREE.NumberKeyframeTrack(
-      ".morphTargetInfluences[Smile]",
-      [0, 1],
-      [0, 1],
-    ),
-  ]);
-  left.animations = [clip];
-  scene.updateMatrixWorld(true);
-  return {
-    scene,
-    left,
-    right,
-    parent,
-    red,
-    blue,
-    g,
-    clip,
-    json: JSON.parse(JSON.stringify(scene.toJSON())),
-  };
+  const json = reference("stage");
+  const [parent] = json.object.children;
+  const [left, right] = parent.children;
+  const [red, blue] = json.materials;
+  const [g] = json.geometries;
+  const [clip] = json.animations;
+  return { json, parent, left, right, red, blue, g, clip };
 }
 it("imports an actual Three scene, shares UUID resources, and submits each geometry group with its authored material", async () => {
-  const p = producer(),
-    oracle = new THREE.ObjectLoader().parse(p.json);
+  const p = producer();
   const asset = await createThreeObjectLoader().load(
     new Response(JSON.stringify(p.json)),
     "stage.json",
@@ -93,13 +51,11 @@ it("imports an actual Three scene, shares UUID resources, and submits each geome
   expect(l.castShadow).toBe(true);
   expect(r.receiveShadow).toBe(false);
   expect(l.metadata.kind).toBe("hero");
-  oracle.updateMatrixWorld(true);
-  for (const n of [p.left, p.right, p.parent]) {
-    const reference = oracle.getObjectByProperty("uuid", n.uuid)!;
-    reference.updateWorldMatrix(true, false);
+  const worlds = reference("stage world matrices");
+  for (const [index, n] of [p.left, p.right, p.parent].entries()) {
     const native = resolveWorldTransform(asset.nodes.get(n.uuid)!).elements;
     for (let i = 0; i < 16; i++)
-      expect(native[i]).toBeCloseTo(reference.matrixWorld.elements[i], 5);
+      expect(native[i]).toBeCloseTo(worlds[index][i], 5);
   }
   const items = buildRenderList(asset.root, []);
   expect(items.map((item) => item.material)).toEqual(l.material);
@@ -166,31 +122,9 @@ it("loads root groups and explicit translation, quaternion and scale", () => {
 });
 
 it("reads a Three producer's shared points, connected, closed and independent indexed lines", () => {
-  const scene = new THREE.Scene(),
-    geometry = new THREE.BufferGeometry();
-  geometry.setAttribute(
-    "position",
-    new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], 3),
-  );
-  geometry.setIndex([2, 0, 3, 1]);
-  geometry.addGroup(0, 2, 0);
-  geometry.addGroup(2, 2, 1);
-  const lineMaterial = new THREE.LineBasicMaterial({ color: 0xff0000 }),
-    pointMaterial = new THREE.PointsMaterial({
-      size: 5,
-      sizeAttenuation: false,
-    });
-  const line = new THREE.Line(geometry, lineMaterial),
-    copy = line.clone(),
-    loop = new THREE.LineLoop(geometry, lineMaterial),
-    segments = new THREE.LineSegments(geometry, lineMaterial),
-    points = new THREE.Points(geometry, pointMaterial);
-  const grouped = new THREE.Line(geometry, [lineMaterial, lineMaterial]);
-  scene.add(line, copy, loop, segments, points, grouped);
-  const json = JSON.parse(JSON.stringify(scene.toJSON()));
-  expect(
-    new THREE.ObjectLoader().parse(json).children.map((c) => c.type),
-  ).toEqual(scene.children.map((c) => c.type));
+  const json = reference("points and lines"),
+    [line, copy, loop, segments, points, grouped] = json.object.children,
+    [geometry] = json.geometries;
   const asset = parseThreeObject(json),
     get = (i: string) => asset.nodes.get(i) as Mesh;
   expect([...get(line.uuid).geometry.indices!]).toEqual([2, 0, 0, 3, 3, 1]);
@@ -215,24 +149,7 @@ it("reads a Three producer's shared points, connected, closed and independent in
 });
 
 it("splits Three dashed lines using authored vertex distances and interpolates colors", () => {
-  const g = new THREE.BufferGeometry();
-  g.setAttribute(
-    "position",
-    new THREE.Float32BufferAttribute([0, 0, 0, 4, 0, 0], 3),
-  );
-  g.setAttribute(
-    "color",
-    new THREE.Float32BufferAttribute([0, 0, 0, 1, 1, 1], 3),
-  );
-  const l = new THREE.Line(
-    g,
-    new THREE.LineDashedMaterial({
-      dashSize: 1,
-      gapSize: 1,
-      vertexColors: true,
-    }),
-  ).computeLineDistances();
-  const asset = parseThreeObject(l.toJSON());
+  const asset = parseThreeObject(reference("dashed line"));
   const geometry = (asset.root as Mesh).geometry;
   expect([...geometry.positions]).toEqual([0, 0, 0, 1, 0, 0, 2, 0, 0, 3, 0, 0]);
   expect([...geometry.colors!].filter((_, i) => i % 4 === 0)).toEqual([
@@ -242,16 +159,9 @@ it("splits Three dashed lines using authored vertex distances and interpolates c
 });
 
 it("keeps shared mesh triangles and point/line views independent, including odd unindexed segments", () => {
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute(
-    "position",
-    new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 2, 0, 0], 3),
-  );
-  const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial()),
-    points = new THREE.Points(geometry, new THREE.PointsMaterial()),
-    segments = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial());
-  const scene = new THREE.Group().add(mesh, points, segments),
-    asset = parseThreeObject(scene.toJSON());
+  const doc = reference("mesh, points and segments"),
+    [mesh, points, segments] = doc.object.children,
+    asset = parseThreeObject(doc);
   const base = (asset.nodes.get(mesh.uuid) as Mesh).geometry,
     cloud = asset.nodes.get(points.uuid) as PointCloud,
     lines = (asset.nodes.get(segments.uuid) as Mesh).geometry;
@@ -263,17 +173,9 @@ it("keeps shared mesh triangles and point/line views independent, including odd 
 });
 
 it("handles descending and constant lineDistance, missing distances and bounded subdivision", () => {
-  const g = new THREE.BufferGeometry();
-  g.setAttribute(
-    "position",
-    new THREE.Float32BufferAttribute([0, 0, 0, 4, 0, 0], 3),
-  );
-  g.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 1, 0], 2));
-  g.setAttribute("uv1", new THREE.Float32BufferAttribute([0, 1, 1, 1], 2));
-  const mat = new THREE.LineDashedMaterial({ dashSize: 1, gapSize: 1 });
-  const l = new THREE.Line(g, mat);
+  const doc = reference("dashed line without distances");
   function read() {
-    const asset = parseThreeObject(l.toJSON());
+    const asset = parseThreeObject(doc);
     const geometry = (asset.root as Mesh).geometry;
     const snapshot = {
       positions: geometry.positions,
@@ -285,8 +187,14 @@ it("handles descending and constant lineDistance, missing distances and bounded 
     return snapshot;
   }
   expect(read().indices).toEqual(Uint16Array.of(0, 1));
-  const dist = (a: number, b: number) =>
-    g.setAttribute("lineDistance", new THREE.Float32BufferAttribute([a, b], 1));
+  const dist = (a: number, b: number) => {
+    const { attributes } = doc.geometries[0].data;
+    attributes.lineDistance = {
+      ...attributes.uv1,
+      itemSize: 1,
+      array: [a, b],
+    };
+  };
   dist(4, 0);
   expect([...read().uvs!]).toEqual([0.25, 0, 0.5, 0, 0.75, 0, 1, 0]);
   dist(0.5, 0.5);
@@ -295,35 +203,35 @@ it("handles descending and constant lineDistance, missing distances and bounded 
   expect(read().positions.length).toBe(0);
   dist(0, 4e6);
   expect(read).toThrow(/subdivision limit/);
-  mat.gapSize = -1;
+
+  doc.materials[0].gapSize = -1;
   expect(read).toThrow(/dashSize/);
 });
 
 it("preserves authored Euler turns and axis order through component animation", () => {
-  const initial = new THREE.Euler(2 * Math.PI + 0.5, -0.2, 0.4, "YZX");
-  const clip = new THREE.AnimationClip("turn", 1, [
-    new THREE.NumberKeyframeTrack(".rotation[y]", [0, 1], [-0.2, 0.8]),
-  ]);
+  // An r187 clip that turns .rotation[y] from -0.2 to 0.8 in one second
+  const clip = reference("turn clip");
   const asset = parseThreeObject({
     object: {
       type: "Group",
       uuid: "root",
-      rotation: initial.toArray(),
+      rotation: [2 * Math.PI + 0.5, -0.2, 0.4, "YZX"],
       animations: [clip.uuid],
     },
-    animations: [clip.toJSON()],
+    animations: [clip],
   });
   asset.root.transformAuthority = "animation";
   const result = new AnimationMixer(asset.animationTarget()).play(
     asset.animations.get(clip.uuid),
   );
   result.seek(0.5);
-  initial.y = 0.3;
-  const q = new THREE.Quaternion().setFromEuler(initial);
-  expect(asset.root.rotation.x).toBeCloseTo(q.x, 6);
-  expect(asset.root.rotation.y).toBeCloseTo(q.y, 6);
-  expect(asset.root.rotation.z).toBeCloseTo(q.z, 6);
-  expect(asset.root.rotation.w).toBeCloseTo(q.w, 6);
+
+  // The quaternion of Euler(2 * Math.PI + 0.5, 0.3, 0.4, "YZX")
+  const [x, y, z, w] = reference("turned quaternion");
+  expect(asset.root.rotation.x).toBeCloseTo(x, 6);
+  expect(asset.root.rotation.y).toBeCloseTo(y, 6);
+  expect(asset.root.rotation.z).toBeCloseTo(z, 6);
+  expect(asset.root.rotation.w).toBeCloseTo(w, 6);
   for (const rotation of [
     [0, 0],
     [0, 0, 0, "BAD"],
@@ -334,31 +242,11 @@ it("preserves authored Euler turns and axis order through component animation", 
 });
 
 it("imports Three billboard materials, rotated UVs and centers and matches both perspective sizing modes", () => {
-  const tex = new THREE.DataTexture(
-    new Uint8Array([100, 110, 120, 255, 130, 140, 150, 255]),
-    2,
-    1,
-  );
-  tex.offset.set(0.2, 0.3);
-  tex.rotation = 0.4;
-  tex.center.set(0.3, 0.1);
-  tex.updateMatrix();
-  const mat = new THREE.SpriteMaterial({
-    map: tex,
-    rotation: 0.6,
-    color: 0x4080c0,
-    opacity: 0.7,
-    sizeAttenuation: false,
-  });
-  const sprite = new THREE.Sprite(mat),
-    copy = new THREE.Sprite(mat),
-    plain = new THREE.Sprite();
-  sprite.center.set(0.25, 0.8);
-  sprite.position.set(1, 2, -5);
-  sprite.scale.set(3, 2, 1);
-  const group = new THREE.Group().add(sprite, copy, plain);
-  group.updateMatrixWorld(true);
-  const asset = parseThreeObject(JSON.parse(JSON.stringify(group.toJSON())));
+  // Two sprites with one material and a plain one, with the material's green
+  // channel, the transformed (0, 0) uv and both world matrices of the first
+  const expected = reference("sprites"),
+    [sprite, copy, plain] = expected.doc.object.children;
+  const asset = parseThreeObject(expected.doc);
   const actual = asset.nodes.get(sprite.uuid) as CameraFacingSprite,
     fallback = (asset.nodes.get(plain.uuid) as CameraFacingSprite).material
       .texture;
@@ -367,30 +255,21 @@ it("imports Three billboard materials, rotated UVs and centers and matches both 
     (asset.nodes.get(copy.uuid) as CameraFacingSprite).material,
   );
   expect(actual.material.texture).toBe(
-    asset.textureResources.textures.get(tex.uuid),
+    asset.textureResources.textures.get(expected.doc.textures[0].uuid),
   );
   expect(actual.material.opacity).toBe(0.7);
-  expect(actual.material.tint[1]).toBeCloseTo(mat.color.g, 6);
-  expect([actual.anchor.x, actual.anchor.y]).toEqual(sprite.center.toArray());
-  const expectedUv = new THREE.Vector2(0, 0).applyMatrix3(tex.matrix);
-  expect(actual.geometry.uvs![0]).toBeCloseTo(expectedUv.x, 6);
-  expect(actual.geometry.uvs![1]).toBeCloseTo(expectedUv.y, 6);
+  expect(actual.material.tint[1]).toBeCloseTo(expected.green, 6);
+  expect([actual.anchor.x, actual.anchor.y]).toEqual([0.25, 0.8]);
+  expect(actual.geometry.uvs![0]).toBeCloseTo(expected.uv[0], 6);
+  expect(actual.geometry.uvs![1]).toBeCloseTo(expected.uv[1], 6);
   const camera = new PerspectiveCamera();
   const world = resolveWorldTransform(actual);
-  const oracle = (attenuate: boolean) =>
-    new THREE.Matrix4()
-      .makeRotationZ(mat.rotation)
-      .scale(
-        new THREE.Vector3(3, 2, 1).multiply(
-          new THREE.Vector3(attenuate ? 1 : 5, attenuate ? 1 : 5, 1),
-        ),
-      )
-      .setPosition(1, 2, -5);
   for (const attenuate of [false, true]) {
     actual.sizeAttenuation = attenuate;
     const m = actual.worldMatrixForView(camera, world);
+    const matrix = attenuate ? expected.attenuated : expected.fixedSize;
     for (let i = 0; i < 16; i++)
-      expect(m.elements[i]).toBeCloseTo(oracle(attenuate).elements[i], 6);
+      expect(m.elements[i]).toBeCloseTo(matrix[i], 6);
   }
   expect(fallback.disposed).toBe(false);
   asset.dispose();
@@ -398,66 +277,47 @@ it("imports Three billboard materials, rotated UVs and centers and matches both 
 });
 
 it("requires matching sprite and mesh materials and rejects unsupported sprite state", () => {
-  const sprite = new THREE.Sprite(),
-    json = sprite.toJSON();
-  const meshMat = new THREE.MeshBasicMaterial().toJSON();
+  // A Sprite, a Mesh, and a material saved from each
+  const { json, meshJson, meshMat, spriteMat } = reference("sprite and mesh");
   expect(() =>
     parseThreeObject({
       ...json,
-      materials: [{ ...meshMat, uuid: sprite.material.uuid }],
+      materials: [{ ...meshMat, uuid: json.materials[0].uuid }],
     }),
   ).toThrow(/SpriteMaterial/);
-  const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(),
-      new THREE.MeshBasicMaterial(),
-    ),
-    meshJson = mesh.toJSON();
   expect(() =>
     parseThreeObject({
       ...meshJson,
-      materials: [{ ...sprite.material.toJSON(), uuid: mesh.material.uuid }],
+      materials: [{ ...spriteMat, uuid: meshJson.materials[0].uuid }],
     }),
   ).toThrow(/mesh or line material/);
-  sprite.material.alphaTest = 0.4;
-  sprite.material.alphaHash = true;
-  const asset = parseThreeObject(sprite.toJSON()),
+  const [material] = json.materials;
+  material.alphaTest = 0.4;
+  material.alphaHash = true;
+  const asset = parseThreeObject(json),
     m = (asset.root as CameraFacingSprite).material;
   expect(m.alphaCutoff).toBe(0.4);
   expect(m.alphaHash).toBe(true);
   asset.dispose();
-  sprite.material.vertexColors = true;
-  expect(() => parseThreeObject(sprite.toJSON())).toThrow(/vertexColors/);
+  material.vertexColors = true;
+  expect(() => parseThreeObject(json)).toThrow(/vertexColors/);
 });
 
 it("restores a custom transform-only Object3D hierarchy with a legacy PointCloud child", () => {
-  const scene = new THREE.Group(),
-    host = new THREE.Object3D(),
-    g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(1, 2, 3)]),
-    point = new THREE.Points(g, new THREE.PointsMaterial({ size: 3 }));
-  host.position.set(2, -3, 1);
-  host.name = "tracker";
-  host.layers.set(3);
-  host.userData = { tag: "view" };
-  host.add(point);
-  scene.add(host);
-  scene.updateMatrixWorld(true);
-  const json = JSON.parse(JSON.stringify(scene.toJSON()));
-  json.object.children[0].type = "TrackingAnchor";
-  json.object.children[0].children[0].type = "PointCloud";
-  const expected = new THREE.ObjectLoader().parse(json),
-    asset = parseThreeObject(json),
-    node = asset.nodes.get(host.uuid)!,
-    cloud = asset.nodes.get(point.uuid) as PointCloud;
+  // A points object under an Object3D whose type is renamed "TrackingAnchor",
+  // and the world matrix r187 gives the points
+  const { doc, world } = reference("custom parent"),
+    [anchor] = doc.object.children;
+  const asset = parseThreeObject(doc),
+    node = asset.nodes.get(anchor.uuid)!,
+    cloud = asset.nodes.get(anchor.children[0].uuid) as PointCloud;
   expect(node).toBeInstanceOf(Group);
   expect(node.name).toBe("tracker");
   expect(node.metadata.tag).toBe("view");
   expect(node.layers).toBe(8);
   expect(cloud.parent).toBe(node);
   expect(cloud).toBeInstanceOf(PointCloud);
-  expected.updateMatrixWorld(true);
-  expect(Array.from(resolveWorldTransform(cloud).elements)).toEqual(
-    expected.getObjectByProperty("uuid", point.uuid)!.matrixWorld.elements,
-  );
+  expect(Array.from(resolveWorldTransform(cloud).elements)).toEqual(world);
   expect(cloud.source.vertexCount).toBe(1);
   expect(cloud.material.size).toBe(3);
   asset.dispose();

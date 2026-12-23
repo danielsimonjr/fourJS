@@ -43,3 +43,7 @@ The remaining `rhino/*.3dm` files are original archives, written with rhino3dm 9
 - `subd_cases.3dm`, `subd_mixed.3dm`, `subd_v6.3dm`, `subd_mixed_v6.3dm` and `subd_v7.3dm` contain generated SubD cages with creases, corners, darts, sharpness and boundaries.
 
 `tests/recorded/rhino-*.json` holds the results of rhino3dm 9.2.0 for these files.
+
+## Google Draco decoder
+
+`draco/draco_wasm_wrapper.js.txt` and `draco/draco_decoder.wasm` are unmodified copies of the default Google Draco decoder build shipped with Three.js r187 in `examples/jsm/libs/draco`. The wrapper has a `.txt` suffix so formatters and linters leave it alone. SHA-256: `e8049906ef3f8f75d3456c22a3f31bfdfe5b5b5bd09ccdec613b9e9a49d554d8` and `c55a594e8ffd18426d36b27fea9618af3df5e173640a3e56d46f09d76f0574f2`. [Source files](https://github.com/mrdoob/three.js/tree/r187/examples/jsm/libs/draco) · [Draco](https://github.com/google/draco) · [Apache-2.0 license](draco/LICENSE)

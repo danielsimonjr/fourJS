@@ -1,5 +1,3 @@
-import * as T from "three/webgpu";
-import { Fn, clamp, float, vec3 } from "three/tsl";
 import { Matrix4, Vector3 } from "@fourjs/math";
 import { RenderTarget, Texture } from "@fourjs/render";
 import { WebglScalarVolumePass, WebglRenderer } from "@fourjs/render-webgl";
@@ -7,15 +5,16 @@ import { WebgpuScalarVolumePass, WebgpuRenderer } from "@fourjs/render-webgpu";
 import { PerspectiveCamera } from "@fourjs/scene";
 import {
   CENTER_TEXEL,
-  DENSITY,
   FIELD_OF_VIEW,
   OFF_AXIS_TEXELS,
-  RAMP_A,
-  RAMP_B,
   SIZE,
   TARGET,
   VOLUME_ROWS,
 } from "./volume-sampling-graph-expected.mjs";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/volume-sampling-graph-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 /**
  * Compares a fourJS native emission-absorption volume march with an r187
@@ -39,17 +38,8 @@ async function probe(gpu) {
     height: TARGET,
     format: "rgba16float",
   });
-  const ref = new T.WebGPURenderer({
-    canvas: document.createElement("canvas"),
-    forceWebGL: !gpu,
-  });
-  await ref.init();
-  ref.outputColorSpace = T.LinearSRGBColorSpace;
-  ref.setClearColor(0x000000, 0);
-  ref.setSize(TARGET, TARGET);
-  const rt = new T.RenderTarget(TARGET, TARGET, { type: T.HalfFloatType });
 
-  const half = T.DataUtils.toHalfFloat(DENSITY);
+  const half = recorded("density half float");
   const filledData = new Uint8Array(SIZE ** 3 * 8);
   for (let i = 0; i < SIZE ** 3; i++) {
     filledData[i * 8] = half & 0xff;
@@ -75,8 +65,8 @@ async function probe(gpu) {
   });
   // A ramp along z: texel k holds RAMP_A + RAMP_B*k, constant in x and y.
   const rampData = new Uint8Array(SIZE ** 3 * 8);
-  for (let k = 0; k < SIZE; k++) {
-    const value = T.DataUtils.toHalfFloat(RAMP_A + RAMP_B * k);
+  const rampHalves = recorded("ramp half floats");
+  for (const [k, value] of rampHalves.entries()) {
     for (let y = 0; y < SIZE; y++)
       for (let x = 0; x < SIZE; x++) {
         const i = x + SIZE * (y + SIZE * k);
@@ -121,33 +111,9 @@ async function probe(gpu) {
     matrixWorld,
   };
 
-  const probeMaterial = new T.VolumeNodeMaterial();
-  const model = probeMaterial.setupLightingModel();
-  const defaults = {
-    steps: probeMaterial.steps,
-    offsetNode: probeMaterial.offsetNode,
-    scatteringNode: probeMaterial.scatteringNode,
-    lights: probeMaterial.lights,
-    transparent: probeMaterial.transparent,
-    sideBackSide: probeMaterial.side === T.BackSide,
-    depthTest: probeMaterial.depthTest,
-    depthWrite: probeMaterial.depthWrite,
-    // The class name does not survive the fixture bundle; `scatteringLight`
-    // exists only on the volumetric lighting model.
-    lightingModel:
-      model && typeof model.scatteringLight === "function"
-        ? "volumetric"
-        : null,
-  };
-  probeMaterial.dispose();
-
   const readTexel = (pixels, x, y) =>
     Array.from(pixels.slice((y * TARGET + x) * 4, (y * TARGET + x) * 4 + 3));
   const rows = [];
-  const scene = new T.Scene();
-  const refCamera = new T.PerspectiveCamera(FIELD_OF_VIEW, 1, 0.1, 100);
-  refCamera.position.set(0, 0, 0.5);
-  refCamera.lookAt(0, 0, -10);
   try {
     for (const row of VOLUME_ROWS) {
       volume.steps = row.steps;
@@ -168,44 +134,9 @@ async function probe(gpu) {
       pass.render(native, target, volume, camera);
       const pixels = new Float32Array(await native.readPixels(target));
 
-      const material = new T.VolumeNodeMaterial();
-      material.steps = row.steps;
-      if (row.ramp)
-        // The identical clamped field the native sampler reads: texel index
-        // clamp(16*worldZ + 7, 0, 15) at the r187 mesh's world z. See the ramp
-        // note in `volume-sampling-graph-expected.mjs`.
-        material.scatteringNode = Fn(({ positionRay }) => {
-          const k = clamp(positionRay.z.mul(SIZE).add(7), 0, SIZE - 1);
-          return vec3(float(RAMP_A).add(k.mul(RAMP_B)));
-        });
-      else if (row.scatteringNode)
-        material.scatteringNode = Fn(() =>
-          vec3(...row.scatteringNode).mul(DENSITY),
-        );
-      const light = new T.PointLight(0xffffff, row.lightIntensity);
-      light.decay = 0;
-      const geometry = new T.BoxGeometry(1, 1, 1);
-      const mesh = new T.Mesh(geometry, material);
-      mesh.matrixAutoUpdate = false;
-      mesh.matrix.makeTranslation(-0.5 * shear, 0, (1 - depth) / 2);
-      mesh.matrix.elements[8] = shear;
-      mesh.matrix.elements[10] = depth;
-      scene.add(light, mesh);
-      ref.setRenderTarget(rt);
-      ref.render(scene, refCamera);
-      const bytes = await ref.readRenderTargetPixelsAsync(
-        rt,
-        0,
-        0,
-        TARGET,
-        TARGET,
-      );
-      const reference = (x, y) =>
-        [0, 1, 2].map((channel) =>
-          T.DataUtils.fromHalfFloat(bytes[(y * TARGET + x) * 4 + channel]),
-        );
       const [cx, cy] = CENTER_TEXEL;
       const [[ax, ay], [bx, by]] = OFF_AXIS_TEXELS;
+      const reference = recorded(`${gpu ? "webgpu" : "webgl"} ${row.id}`);
       rows.push({
         id: row.id,
         steps: row.steps,
@@ -216,32 +147,27 @@ async function probe(gpu) {
         ramp: Boolean(row.ramp),
         center: {
           actual: readTexel(pixels, cx, cy),
-          reference: reference(cx, cy),
+          reference: reference.center,
         },
         offA: {
           actual: readTexel(pixels, ax, ay),
-          reference: reference(ax, ay),
+          reference: reference.offA,
         },
         offB: {
           actual: readTexel(pixels, bx, by),
-          reference: reference(bx, by),
+          reference: reference.offB,
         },
       });
-      scene.remove(light, mesh);
-      geometry.dispose();
-      material.dispose();
     }
-    return { defaults, rows };
+    return { rows };
   } finally {
     colorMap.dispose();
     empty.dispose();
     ramped.dispose();
     filled.dispose();
     target.dispose();
-    rt.dispose();
     pass.dispose();
     native.dispose();
-    ref.dispose();
   }
 }
 

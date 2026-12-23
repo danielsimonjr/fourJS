@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
-import { RingGeometry } from "three";
 import { ringGeometry } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 it.each([-1.5, 0, 7.5])("matches the signed r187 ring sweep %s", (sweep) => {
   const mesh = ringGeometry({
@@ -11,10 +13,10 @@ it.each([-1.5, 0, 7.5])("matches the signed r187 ring sweep %s", (sweep) => {
     thetaStart: 0.5,
     thetaLength: sweep,
   });
-  const ref = new RingGeometry(0.25, 1.25, 8, 3, 0.5, sweep);
-  expect(mesh.positions).toEqual(ref.attributes.position.array);
-  expect(mesh.normals).toEqual(ref.attributes.normal.array);
-  expect(mesh.uvs).toEqual(ref.attributes.uv.array);
+  const ref = reference(`ring sweep ${sweep}`);
+  expect(mesh.positions).toEqual(ref.position);
+  expect(mesh.normals).toEqual(ref.normal);
+  expect(mesh.uvs).toEqual(ref.uv);
   // Compare oriented triangle area as the native grid can cyclically permute its corners.
   const areas = (positions, indices) =>
     Array.from({ length: indices.length / 3 }, (_, face) => {
@@ -28,9 +30,8 @@ it.each([-1.5, 0, 7.5])("matches the signed r187 ring sweep %s", (sweep) => {
       );
     });
   const actual = areas(mesh.positions, mesh.indices),
-    expected = areas(ref.attributes.position.array, ref.index.array);
+    expected = areas(ref.position, ref.index);
   for (let i = 0; i < actual.length; i++)
     expect(actual[i]).toBeCloseTo(expected[i], 6);
   mesh.dispose();
-  ref.dispose();
 });

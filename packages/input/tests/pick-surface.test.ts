@@ -1,4 +1,3 @@
-import * as THREE from "three";
 import { BufferGeometry } from "@fourjs/geometry";
 import { Mesh } from "@fourjs/render";
 import { UnlitMaterial } from "@fourjs/materials";
@@ -15,6 +14,9 @@ import {
   samplePickAttribute,
   type PickHit,
 } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 const xyz = (x: number, y: number, z: number) => new Vector3(x, y, z);
 it.each([false, true])(
   "interpolates both UV streams at transformed picking and controller-ray hits (BVH %s)",
@@ -167,17 +169,21 @@ it.each([false, true])(
       new UnlitMaterial({ side: "back" }),
       new UnlitMaterial({ side: "front" }),
     ]);
-    const reference = new THREE.BufferGeometry();
-    reference.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-    if (indices) reference.setIndex(new THREE.BufferAttribute(indices, 1));
-    const model = new THREE.Mesh(reference, [
-      new THREE.MeshBasicMaterial({ side: THREE.BackSide }),
-      new THREE.MeshBasicMaterial({ side: THREE.FrontSide }),
-    ]);
-    const ray = new THREE.Raycaster(
-      new THREE.Vector3(),
-      new THREE.Vector3(0, 0, -1),
-    );
+    const steps = [
+      [1, 3, 1],
+      [1, 3, 0],
+      [3, 3, 1],
+      [1, 0, 1],
+      [1, 3, 1],
+    ];
+    // The nearest r187 hit for each step, or null.
+    const reference: ({
+      faceIndex: number;
+      a: number;
+      b: number;
+      c: number;
+      z: number;
+    } | null)[] = recording(`submitted corners, indexed=${indexed}`);
     const camera = new PerspectiveCamera({
       fieldOfView: 1,
       aspect: 1,
@@ -188,20 +194,11 @@ it.each([false, true])(
       createMeshPickable(node),
       createMeshPickable(node, new StaticTriangleIndex(geometry)),
     ];
-    for (const [start, count, slot] of [
-      [1, 3, 1],
-      [1, 3, 0],
-      [3, 3, 1],
-      [1, 0, 1],
-      [1, 3, 1],
-    ]) {
+    for (const [i, [start, count, slot]] of steps.entries()) {
       geometry.clearGroups();
-      reference.clearGroups();
       geometry.addGroup(0, 6, slot);
-      reference.addGroup(0, 6, slot);
       geometry.setDrawRange(start, count);
-      reference.setDrawRange(start, count);
-      const expected = ray.intersectObject(model)[0];
+      const expected = reference[i];
       for (const candidate of candidates) {
         const hit = pick(
           camera,
@@ -217,11 +214,11 @@ it.each([false, true])(
           expect(hit.surface).toMatchObject({
             faceIndex: expected.faceIndex,
             materialIndex: slot,
-            a: expected.face!.a,
-            b: expected.face!.b,
-            c: expected.face!.c,
+            a: expected.a,
+            b: expected.b,
+            c: expected.c,
           });
-          expect(hit.point.z).toBeCloseTo(expected.point.z);
+          expect(hit.point.z).toBeCloseTo(expected.z);
         }
       }
     }

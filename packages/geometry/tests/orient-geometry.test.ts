@@ -1,11 +1,9 @@
-import {
-  BufferAttribute,
-  BufferGeometry as ThreeGeometry,
-  Vector3 as ThreeVector,
-} from "three";
 import { Vector3 } from "@fourjs/math";
 import { expect, it } from "vitest";
 import { BufferGeometry, orientGeometry } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 it.each([
   [3, -4, 5],
@@ -23,17 +21,13 @@ it.each([
   source.addGroup(0, 3, 2);
   source.setDrawRange(0, 3);
   const result = orientGeometry(source, new Vector3(x, y, z));
-  function aim(stream: Float32Array) {
-    const ref = new ThreeGeometry().setAttribute(
-      "position",
-      new BufferAttribute(stream.slice(), 3),
-    );
-    return ref.lookAt(new ThreeVector(x, y, z)).getAttribute("position").array;
-  }
+  const aimed = reference<{ rest: Float32Array; pose: Float32Array }>(
+    `at ${x},${y},${z}`,
+  );
   for (const [actual, expected] of [
-    [result.positions, aim(positions)],
-    [result.normals!, aim(positions)],
-    [result.positions1!, aim(pose)],
+    [result.positions, aimed.rest],
+    [result.normals!, aimed.rest],
+    [result.positions1!, aimed.pose],
   ] as const) {
     expected.forEach((value, i) => expect(actual[i]).toBeCloseTo(value, 6));
   }

@@ -1,0 +1,4 @@
+{"page":"composer-mask-page","source":"three 0.187.0","values":{
+"webgl":{"expected":[{"$array":"Uint8Array","zlib":"eNrTFOWS00TCi4M0q/BhzUGmHgB8PDlh"},{"$array":"Uint8Array","zlib":"eNrTFOWS00TCi4M0q5CxJpq85iBTDwB0kiZB"},{"$array":"Uint8Array","zlib":"eNrTFOWS0xzCGAA62RMh"},{"$array":"Uint8Array","zlib":"eNpbHKRZtRgP1hTlkkPGiweZegDgWjlh"}]},
+"webgpu":{"expected":[{"$array":"Uint8Array","zlib":"eNrTFOWS00TCi4M0q/BhzUGmHgB8PDlh"},{"$array":"Uint8Array","zlib":"eNrTFOWS00TCi4M0q5CxJpq85iBTDwB0kiZB"},{"$array":"Uint8Array","zlib":"eNrTFOWS0xzCGAA62RMh"},{"$array":"Uint8Array","zlib":"eNpbHKRZtRgP1hTlkkPGiweZegDgWjlh"}]}
+}}

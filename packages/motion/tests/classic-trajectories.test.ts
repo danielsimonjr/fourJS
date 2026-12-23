@@ -1,32 +1,37 @@
-import * as Reference from "three/addons/curves/CurveExtras.js";
 import { Vector3 } from "@fourjs/math";
 import { expect, it } from "vitest";
 import { classicTrajectory, type ClassicTrajectoryName } from "../src/index.js";
-const catalogue = {
-  granny: Reference.GrannyKnot,
-  heart: Reference.HeartCurve,
-  viviani: Reference.VivianiCurve,
-  knot: Reference.KnotCurve,
-  helix: Reference.HelixCurve,
-  trefoil: Reference.TrefoilKnot,
-  torus: Reference.TorusKnot,
-  cinquefoil: Reference.CinquefoilKnot,
-  polynomialTrefoil: Reference.TrefoilPolynomialKnot,
-  polynomialFigureEight: Reference.FigureEightPolynomialKnot,
-  decorated4a: Reference.DecoratedTorusKnot4a,
-  decorated4b: Reference.DecoratedTorusKnot4b,
-  decorated5a: Reference.DecoratedTorusKnot5a,
-  decorated5c: Reference.DecoratedTorusKnot5c,
-} satisfies Record<ClassicTrajectoryName, unknown>;
-const names = Object.keys(catalogue) as ClassicTrajectoryName[];
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
+
+const names = Object.keys({
+  granny: true,
+  heart: true,
+  viviani: true,
+  knot: true,
+  helix: true,
+  trefoil: true,
+  torus: true,
+  cinquefoil: true,
+  polynomialTrefoil: true,
+  polynomialFigureEight: true,
+  decorated4a: true,
+  decorated4b: true,
+  decorated5a: true,
+  decorated5c: true,
+} satisfies Record<ClassicTrajectoryName, true>) as ClassicTrajectoryName[];
 it.each(names)(
   "matches the r187 %s curve across its parameter interval",
   (name) => {
-    const native = classicTrajectory(name),
-      reference = new catalogue[name]();
+    const r187 = recording.inOrder(
+      `curve across its parameter interval ${name}`,
+    );
+
+    const native = classicTrajectory(name);
     for (let i = 0; i <= 64; i++) {
       const actual = native.samplePosition(i / 64),
-        expected = reference.getPoint(i / 64);
+        expected = r187("expected");
       expect(
         Math.hypot(
           actual.x - expected.x,

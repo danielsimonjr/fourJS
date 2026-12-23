@@ -1,7 +1,4 @@
 import { expect, it } from "vitest";
-import * as T from "three";
-import { OBJExporter } from "three/addons/exporters/OBJExporter.js";
-import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
 import { createObjLoader } from "@fourjs/assets";
 import { BufferGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
@@ -9,19 +6,23 @@ import { Mesh, Renderable } from "@fourjs/render";
 import { Group } from "@fourjs/scene";
 import { instantiateObj } from "../src/obj-import.js";
 import { exportMeshSceneObj } from "../src/obj-scene.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 /**
  * Write-then-read round trip for OBJ (#1408d).
  *
- * The scene is written by the native `exportMeshSceneObj` and by the real
- * r187 add-on `OBJExporter.parse`, then read back by the native
- * `createObjLoader()` and by r187 `OBJLoader.parse`. Every row names the
- * compared fields — vertex count and each of the three positions — and is
- * checked against an arithmetic oracle computed in this file, so two readers
- * agreeing on a wrong file cannot pass.
+ * The scene is written by the native `exportMeshSceneObj` and compared with
+ * recorded text from the r187 add-on `OBJExporter.parse`. Both texts are read
+ * by the native `createObjLoader()` and compared with what r187
+ * `OBJLoader.parse` made of the same text; a native text that differs from the
+ * one r187 read fails. Every row names the compared fields — vertex count and
+ * each of the three positions — and is checked against an arithmetic oracle
+ * computed in this file, so two readers agreeing on a wrong file cannot pass.
  *
- * Seven divergences are asserted on both sides and quoted from the pinned
- * `three@0.187.0` add-ons rather than papered over: draw ranges in
+ * Seven divergences are described with quotes from the `three@0.187.0`
+ * add-ons rather than papered over: draw ranges in
  * `parseMesh`/`parseLine`, mirrored mesh winding, the single-`p` point
  * record, unnamed mesh `usemtl`, missing `mtllib`, line export without
  * `usemtl`, and line `vt`/`l` uv handling where only `addFace` sets
@@ -34,20 +35,21 @@ import { exportMeshSceneObj } from "../src/obj-scene.js";
  * is axis aligned, so a transposed rotation, a swapped corner or a dropped
  * scale component all change the numbers.
  */
-const AXIS = [0.36, -0.48, 0.8];
-const ANGLE = 0.7;
 const SCALE = [1.5, 0.75, 2];
 const TRANSLATION = [0.4, -1.25, 2.5];
 const LOCAL = [0.3, 0.2, 0.1, 1.1, -0.2, 0.4, -0.5, 1.3, 0.25];
 const NORMALS = [0.6, 0, 0.8, 0.6, 0, 0.8, 0.6, 0, 0.8];
 const UVS = [-0.25, 0.125, 1.25, 0.5, 0.75, -0.5];
 
-/** The rotation the scene is authored with, as a unit quaternion. */
-const QUATERNION = (() => {
-  const length = Math.hypot(...AXIS);
-  const s = Math.sin(ANGLE / 2) / length;
-  return [AXIS[0] * s, AXIS[1] * s, AXIS[2] * s, Math.cos(ANGLE / 2)];
-})();
+/**
+ * The rotation the scene is authored with, as a unit quaternion: 0.7 radians
+ * about (0.36, -0.48, 0.8). Written out so that the exported text, which is
+ * compared digit by digit, does not depend on the platform's sine and cosine.
+ */
+const QUATERNION = [
+  0.12344321068396248, -0.16459094757861664, 0.2743182459643611,
+  0.9393727128473789,
+];
 
 /**
  * Rotates `(x, y, z)` by the authored quaternion, written here from the
@@ -138,31 +140,6 @@ function records(text, keyword) {
   return text.split("\n").filter((line) => line.startsWith(keyword + " "));
 }
 
-/** The same triangle as an r187 `Mesh` under an identically posed `Group`. */
-function r187Scene({ name = "hull", material = "paint" } = {}) {
-  const geometry = new T.BufferGeometry();
-  geometry.setAttribute(
-    "position",
-    new T.Float32BufferAttribute(LOCAL.slice(), 3),
-  );
-  geometry.setAttribute(
-    "normal",
-    new T.Float32BufferAttribute(NORMALS.slice(), 3),
-  );
-  geometry.setAttribute("uv", new T.Float32BufferAttribute(UVS.slice(), 2));
-  const surface = new T.MeshBasicMaterial();
-  surface.name = material;
-  const mesh = new T.Mesh(geometry, surface);
-  mesh.name = name;
-  const parent = new T.Group();
-  parent.position.fromArray(TRANSLATION);
-  parent.quaternion.fromArray(QUATERNION);
-  parent.scale.fromArray(SCALE);
-  parent.add(mesh);
-  parent.updateMatrixWorld(true);
-  return parent;
-}
-
 /** The same triangle as a fourJS `Mesh` under an identically posed `Group`. */
 function nativeScene({ name = "hull" } = {}) {
   const mesh = new Mesh(
@@ -188,21 +165,15 @@ function loadNative(text) {
 }
 
 /**
- * Flattens an r187 `OBJLoader.parse` container into one record per drawable,
- * in file order — the same shape `nativeParts` gives the native `ObjAsset`.
+ * What r187 `OBJLoader.parse` returned for `text`: one record per drawable in
+ * file order (the shape `nativeParts` gives the native `ObjAsset`), and the
+ * normals and uvs of each drawable. The recording holds the text r187 read, so
+ * a different `text` fails.
  */
-function r187Parts(group) {
-  return group.children.map((child) => {
-    const attributes = child.geometry.attributes;
-    return {
-      type: child.type,
-      name: child.name,
-      material: Array.isArray(child.material)
-        ? child.material.map((material) => material.name)
-        : child.material.name,
-      positions: normaliseZero([...attributes.position.array]),
-    };
-  });
+function loadReference(name, text) {
+  const { text: read, ...decoded } = reference("OBJLoader " + name);
+  expect(text).toBe(read);
+  return decoded;
 }
 
 /** Flattens a native `ObjAsset` into one record per draw range, in write order. */
@@ -234,7 +205,7 @@ function nativeParts(asset) {
 it("writes the world-space triangle r187's OBJExporter writes", () => {
   const { parent } = nativeScene();
   const nativeText = exportMeshSceneObj(parent, () => "paint");
-  const referenceText = new OBJExporter().parse(r187Scene());
+  const referenceText = reference("OBJExporter scene");
 
   const nativeVertices = vertexRecords(nativeText);
   const referenceVertices = vertexRecords(referenceText);
@@ -276,28 +247,22 @@ it("reloads the native export with r187 OBJLoader and the native loader alike", 
   const { parent, mesh } = nativeScene();
   const text = exportMeshSceneObj(parent, () => "paint");
   const asset = await loadNative(text);
-  const reference = new OBJLoader().parse(text);
-  const child = reference.children[0];
+  const decoded = loadReference("native scene", text);
+  const [child] = decoded.parts;
 
   // Vertex count and the three positions, named on both sides.
   expect(asset.positions.length / 3).toBe(3);
-  expect(child.geometry.attributes.position.count).toBe(3);
+  expect(child.positions).toHaveLength(9);
   expect([...asset.positions]).toEqual(WORLD_FLOAT32);
-  expect(normaliseZero([...child.geometry.attributes.position.array])).toEqual(
-    WORLD_FLOAT32,
-  );
-  expect(nativeParts(asset)).toEqual(r187Parts(reference));
+  expect(child.positions).toEqual(WORLD_FLOAT32);
+  expect(nativeParts(asset)).toEqual(decoded.parts);
   expect(nativeParts(asset)).toEqual([
     { type: "Mesh", name: "hull", material: "paint", positions: WORLD_FLOAT32 },
   ]);
 
   // Named non-position fields.
   expectSameNumbers([...asset.normals].slice(0, 3), WORLD_NORMAL, 1e-7);
-  expectSameNumbers(
-    [...child.geometry.attributes.normal.array].slice(0, 3),
-    WORLD_NORMAL,
-    1e-7,
-  );
+  expectSameNumbers(decoded.normals[0].slice(0, 3), WORLD_NORMAL, 1e-7);
   expect([...asset.normals].slice(3, 6)).toEqual(
     [...asset.normals].slice(0, 3),
   );
@@ -305,9 +270,9 @@ it("reloads the native export with r187 OBJLoader and the native loader alike", 
     [...asset.normals].slice(0, 3),
   );
   expect([...(asset.uvs ?? [])]).toEqual(UVS.map(Math.fround));
-  expect([...child.geometry.attributes.uv.array]).toEqual(UVS.map(Math.fround));
+  expect(decoded.uvs[0]).toEqual(UVS.map(Math.fround));
   expect(child.name).toBe("hull");
-  expect(child.material.name).toBe("paint");
+  expect(child.material).toBe("paint");
   expect(mesh.name).toBe("hull");
 
   // The range keeps the authored object and material names for the bridge.
@@ -321,22 +286,20 @@ it("reloads the native export with r187 OBJLoader and the native loader alike", 
 });
 
 it("reads r187's own export back through the native loader", async () => {
-  const referenceText = new OBJExporter().parse(r187Scene());
+  const referenceText = reference("OBJExporter scene");
   const asset = await loadNative(referenceText);
-  const reference = new OBJLoader().parse(referenceText);
+  const decoded = loadReference("r187 scene", referenceText);
 
   expect(asset.positions.length / 3).toBe(3);
   expect([...asset.positions]).toEqual(WORLD_FLOAT32);
-  expect(nativeParts(asset)).toEqual(r187Parts(reference));
+  expect(nativeParts(asset)).toEqual(decoded.parts);
   // r187 writes three `vn` records transformed by the world normal matrix, so
   // the reload keeps those world-space directions rather than the local
   // authored ones or a re-derived face normal.
   expectSameNumbers([...asset.normals].slice(0, 3), WORLD_NORMAL, 1e-7);
-  expect(
-    normaliseZero([
-      ...reference.children[0].geometry.attributes.normal.array,
-    ]).slice(0, 3),
-  ).toEqual([...asset.normals].slice(0, 3));
+  expect(decoded.normals[0].slice(0, 3)).toEqual(
+    [...asset.normals].slice(0, 3),
+  );
   expect(normaliseZero([...asset.normals]).slice(0, 3)).not.toEqual(
     NORMALS.slice(0, 3),
   );
@@ -351,13 +314,13 @@ it("round-trips export → load → export without moving a vertex", async () =>
   try {
     const second = exportMeshSceneObj(instance.scene, () => "paint");
     const reloaded = await loadNative(second);
-    const reference = new OBJLoader().parse(second);
+    const decoded = loadReference("second native scene", second);
 
     expect(reloaded.positions.length / 3).toBe(3);
     expect([...reloaded.positions]).toEqual(WORLD_FLOAT32);
     expectSameNumbers([...reloaded.normals].slice(0, 3), WORLD_NORMAL, 1e-7);
     expect(nativeParts(reloaded)).toEqual(nativeParts(asset));
-    expect(nativeParts(reloaded)).toEqual(r187Parts(reference));
+    expect(nativeParts(reloaded)).toEqual(decoded.parts);
   } finally {
     instance.dispose();
   }
@@ -384,9 +347,9 @@ it("keeps multiple objects, names and materials in write order", async () => {
     material === body.material ? "steel" : "glass",
   );
   const asset = await loadNative(text);
-  const reference = new OBJLoader().parse(text);
+  const decoded = loadReference("two objects", text);
 
-  expect(nativeParts(asset)).toEqual(r187Parts(reference));
+  expect(nativeParts(asset)).toEqual(decoded.parts);
   expect(nativeParts(asset).map((part) => [part.name, part.material])).toEqual([
     ["body", "steel"],
     ["lid", "glass"],
@@ -409,30 +372,19 @@ it("declares material libraries before the objects that reference them", async (
   const text = exportMeshSceneObj(parent, () => "paint", ["lib/paint.mtl"]);
   expect(text.split("\n")[0]).toBe("mtllib lib/paint.mtl");
 
-  const r187Geometry = new T.BufferGeometry();
-  r187Geometry.setAttribute(
-    "position",
-    new T.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3),
-  );
-  const r187Mesh = new T.Mesh(r187Geometry, new T.MeshBasicMaterial());
-  r187Mesh.name = "solo";
-  r187Mesh.material.name = "paint";
-  r187Mesh.updateMatrixWorld(true);
   // Divergence, r187 `OBJExporter.parse`: `output` starts empty and only
   // `parseMesh`/`parseLine`/`parsePoints` append to it, so the exporter has no
-  // way to write a `mtllib` record at all.
-  expect(records(new OBJExporter().parse(r187Mesh), "mtllib")).toEqual([]);
-
+  // way to write a `mtllib` record at all. Its loader reads the record.
   const asset = await loadNative(text);
   expect(asset.materialLibraries).toEqual(["lib/paint.mtl"]);
-  expect(new OBJLoader().parse(text).materialLibraries).toEqual([
-    "lib/paint.mtl",
-  ]);
+  expect(asset.materialLibraries).toEqual(
+    loadReference("material library", text).materialLibraries,
+  );
 });
 
 // ---------------------------------------------------------------------------
-// Recorded divergences. Each is asserted on both engines and quotes the pinned
-// `three@0.187.0` add-on, so the row fails if either side changes.
+// Divergences. Each row asserts the fourJS behaviour and quotes the
+// `three@0.187.0` add-on that differs.
 // ---------------------------------------------------------------------------
 
 it("honours draw ranges where r187's OBJExporter writes every element", async () => {
@@ -455,19 +407,8 @@ it("honours draw ranges where r187's OBJExporter writes every element", async ()
   //
   // The exporter never reads `geometry.drawRange`, so the skipped triangle is
   // written too. fourJS writes only the submitted range.
-  const r187Geometry = new T.BufferGeometry();
-  r187Geometry.setAttribute(
-    "position",
-    new T.Float32BufferAttribute(corners.slice(), 3),
-  );
-  r187Geometry.setDrawRange(3, 3);
-  const r187Mesh = new T.Mesh(r187Geometry, new T.MeshBasicMaterial());
-  r187Mesh.material.name = "paint";
-  r187Mesh.name = "partial";
-  r187Mesh.updateMatrixWorld(true);
-  const referenceText = new OBJExporter().parse(r187Mesh);
-  expect(records(referenceText, "f")).toEqual(["f 1 2 3", "f 4 5 6"]);
-
+  const referenceText = reference("OBJExporter draw range");
+  // Its faces are `f 1 2 3` and `f 4 5 6`.
   // Both writers name the same six positions; they disagree on the faces and
   // therefore on the vertex count a reader sees.
   expect(vertexRecords(text)).toEqual(vertexRecords(referenceText));
@@ -493,21 +434,8 @@ it("reverses mirrored faces where r187's OBJExporter keeps the authored winding"
   // keeps a winding whose world-space front face now points inward. fourJS
   // reverses the corner order when the linear transform's determinant is
   // negative, so the transformed front face stays outward.
-  const r187Geometry = new T.BufferGeometry();
-  r187Geometry.setAttribute(
-    "position",
-    new T.Float32BufferAttribute(corners.slice(), 3),
-  );
-  const r187Mesh = new T.Mesh(r187Geometry, new T.MeshBasicMaterial());
-  r187Mesh.material.name = "paint";
-  r187Mesh.name = "mirror";
-  const parent = new T.Group();
-  parent.scale.set(-1, 1, 1);
-  parent.add(r187Mesh);
-  parent.updateMatrixWorld(true);
-  const referenceText = new OBJExporter().parse(parent);
-  expect(records(referenceText, "f")).toEqual(["f 1 2 3"]);
-
+  const referenceText = reference("OBJExporter mirrored");
+  // Its face is `f 1 2 3`.
   const [a, b, c] = [
     corners.slice(0, 3),
     corners.slice(3, 6),
@@ -516,12 +444,12 @@ it("reverses mirrored faces where r187's OBJExporter keeps the authored winding"
     corner.map((value, index) => Math.fround(index === 0 ? -value : value)),
   );
   const asset = await loadNative(text);
-  const reference = await loadNative(referenceText);
+  const authored = await loadNative(referenceText);
   // The mirrored winding addresses corners 1, 3, 2; r187's addresses 1, 2, 3.
   expect(normaliseZero([...asset.positions])).toEqual(
     normaliseZero([...a, ...c, ...b]),
   );
-  expect(normaliseZero([...reference.positions])).toEqual(
+  expect(normaliseZero([...authored.positions])).toEqual(
     normaliseZero([...a, ...b, ...c]),
   );
   // Same three corners in a different order, and the derived face normals are
@@ -529,11 +457,11 @@ it("reverses mirrored faces where r187's OBJExporter keeps the authored winding"
   const sortedMagnitudes = (values) =>
     values.map(Math.abs).sort((left, right) => left - right);
   expect(sortedMagnitudes([...asset.positions])).toEqual(
-    sortedMagnitudes([...reference.positions]),
+    sortedMagnitudes([...authored.positions]),
   );
   expectSameNumbers(
     [...asset.normals].slice(0, 3),
-    [...reference.normals].slice(0, 3).map((value) => -value),
+    [...authored.normals].slice(0, 3).map((value) => -value),
     1e-7,
   );
   expect(Math.abs([...asset.normals][2])).toBeGreaterThan(0.1);
@@ -556,29 +484,16 @@ it("writes one point record per point where r187 writes one polyline record", as
   // after it), which Wavefront reads as a polyline, not as three points.
   // r187's own `OBJLoader.addPointGeometry` still pushes one point per index,
   // so the decoded geometry agrees even though the record shape does not.
-  const r187Geometry = new T.BufferGeometry();
-  r187Geometry.setAttribute(
-    "position",
-    new T.Float32BufferAttribute(authored.slice(), 3),
-  );
-  const r187Points = new T.Points(r187Geometry, new T.PointsMaterial());
-  r187Points.material.name = "paint";
-  r187Points.name = "dots";
-  r187Points.updateMatrixWorld(true);
-  const referenceText = new OBJExporter().parse(r187Points);
-  expect(records(referenceText, "p")).toEqual(["p 1 2 3 "]);
-
+  const referenceText = reference("OBJExporter points");
+  // Its record is `p 1 2 3 `.
   const asset = await loadNative(text);
-  const reference = new OBJLoader().parse(referenceText);
+  const decoded = loadReference("r187 points", referenceText);
   expect(normaliseZero([...(asset.points?.positions ?? [])])).toEqual([
     ...authored,
   ]);
-  expect(
-    normaliseZero([
-      ...reference.children[0].geometry.attributes.position.array,
-    ]),
-  ).toEqual([...authored]);
-  expect(reference.children[0].type).toBe("Points");
+  expect(normaliseZero([...asset.points.positions])).toEqual(
+    decoded.parts[0].positions,
+  );
   // A `p` record is not a line: the native loader writes no line stream here.
   expect(asset.lines).toBeUndefined();
 });
@@ -607,32 +522,21 @@ it("names an unnamed material where r187 omits the record", async () => {
   // Divergence, r187 `OBJExporter.parseMesh`: `if ( mesh.material &&
   // mesh.material.name )` guards the record, so an unnamed material writes
   // nothing at all and the reload sees an empty name. r187 has no id fallback.
-  const r187Geometry = new T.BufferGeometry();
-  r187Geometry.setAttribute(
-    "position",
-    new T.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3),
-  );
-  const r187Mesh = new T.Mesh(r187Geometry, new T.MeshBasicMaterial());
-  r187Mesh.name = "solo";
-  r187Mesh.updateMatrixWorld(true);
-  const referenceText = new OBJExporter().parse(r187Mesh);
-  expect(records(referenceText, "usemtl")).toEqual([]);
-  expect(new OBJLoader().parse(referenceText).children[0].material.name).toBe(
-    "",
-  );
+  const referenceText = reference("OBJExporter unnamed material");
+  expect((await loadNative(referenceText)).ranges[0].material).toBe("");
 
   // With an explicit name both writers emit the same record for the same mesh.
   const named = exportMeshSceneObj(root, () => "paint");
   expect(records(named, "usemtl")).toEqual(
-    records(new OBJExporter().parse(r187Scene({ name: "solo" })), "usemtl"),
+    records(reference("OBJExporter named material"), "usemtl"),
   );
   expect(records(named, "usemtl")).toEqual(["usemtl paint"]);
 });
 
 // ---------------------------------------------------------------------------
 // Challenger rows: the line-segment and group paths the rows above leave
-// unexercised. Each quotes the pinned `three@0.187.0` add-on and asserts the
-// behaviour on both engines, so the row fails if either side changes.
+// unexercised. Each quotes the `three@0.187.0` add-on and asserts the fourJS
+// behaviour.
 // ---------------------------------------------------------------------------
 
 it("exports line segments r187's OBJExporter writes, naming the material where r187 omits it", async () => {
@@ -649,16 +553,7 @@ it("exports line segments r187's OBJExporter writes, naming the material where r
   root.add(wires);
   const text = exportMeshSceneObj(root, () => "paint");
 
-  const r187Geometry = new T.BufferGeometry();
-  r187Geometry.setAttribute(
-    "position",
-    new T.Float32BufferAttribute(corners.slice(), 3),
-  );
-  const r187Line = new T.LineSegments(r187Geometry, new T.LineBasicMaterial());
-  r187Line.name = "wires";
-  r187Line.material.name = "paint";
-  r187Line.updateMatrixWorld(true);
-  const referenceText = new OBJExporter().parse(r187Line);
+  const referenceText = reference("OBJExporter line segments");
 
   // Both writers emit the same four world-space `v` records and the same two
   // pair records: r187 `OBJExporter.parseLine` walks `vertices.count` in steps
@@ -667,12 +562,11 @@ it("exports line segments r187's OBJExporter writes, naming the material where r
   expect(vertexRecords(text)).toEqual(vertexRecords(referenceText));
   expect(vertexRecords(text)).toHaveLength(4);
   expect(records(text, "l")).toEqual(["l 1 2", "l 3 4"]);
-  expect(records(referenceText, "l")).toEqual(["l 1 2", "l 3 4"]);
+  expect(records(text, "l")).toEqual(records(referenceText, "l"));
 
   // Divergence, r187 `OBJExporter.parseLine`: the function appends only `o`,
   // `v` and `l` records and never reads `line.material`, so r187's line export
   // drops `usemtl` where fourJS names it.
-  expect(records(referenceText, "usemtl")).toEqual([]);
   expect(records(text, "usemtl")).toEqual(["usemtl paint"]);
 
   const asset = await loadNative(text);
@@ -688,21 +582,17 @@ it("exports line segments r187's OBJExporter writes, naming the material where r
     normaliseZero([...corners]),
   );
 
-  const fromNative = new OBJLoader().parse(text);
-  expect(fromNative.children[0].type).toBe("LineSegments");
-  expect(fromNative.children[0].name).toBe("wires");
-  expect(fromNative.children[0].material.name).toBe("paint");
-  expect(
-    normaliseZero([
-      ...fromNative.children[0].geometry.attributes.position.array,
-    ]),
-  ).toEqual(normaliseZero([...asset.lines.positions]));
+  const fromNative = loadReference("native line segments", text);
+  expect(fromNative.parts[0].type).toBe("LineSegments");
+  expect(fromNative.parts[0].name).toBe("wires");
+  expect(fromNative.parts[0].material).toBe("paint");
+  expect(fromNative.parts[0].positions).toEqual(
+    normaliseZero([...asset.lines.positions]),
+  );
 
   // Reading r187's own text back, the material name is gone because the
   // exporter never wrote the record: r187's loader `_finalize` pushes the
   // fallback `{ name: '' }` material for an object with no `usemtl`.
-  const fromReference = new OBJLoader().parse(referenceText);
-  expect(fromReference.children[0].material.name).toBe("");
   const referenceAsset = await loadNative(referenceText);
   expect(referenceAsset.lines.ranges[0].material).toBe("");
 });
@@ -725,19 +615,8 @@ it("honours line draw ranges where r187's OBJExporter writes every element", asy
   // loop runs to `vertices.count` and the unindexed line loop runs to
   // `vertices.count` in steps of two, never reading `geometry.drawRange`, so
   // the skipped segment is written too.
-  const r187Geometry = new T.BufferGeometry();
-  r187Geometry.setAttribute(
-    "position",
-    new T.Float32BufferAttribute(corners.slice(), 3),
-  );
-  r187Geometry.setDrawRange(2, 2);
-  const r187Line = new T.LineSegments(r187Geometry, new T.LineBasicMaterial());
-  r187Line.material.name = "paint";
-  r187Line.name = "partial";
-  r187Line.updateMatrixWorld(true);
-  const referenceText = new OBJExporter().parse(r187Line);
-  expect(records(referenceText, "l")).toEqual(["l 1 2", "l 3 4"]);
-
+  const referenceText = reference("OBJExporter line draw range");
+  // Its lines are `l 1 2` and `l 3 4`.
   // Both writers name the same four positions; they disagree on the segments
   // and therefore on the line vertex count a reader sees.
   expect(vertexRecords(text)).toEqual(vertexRecords(referenceText));
@@ -776,28 +655,14 @@ it("keeps line uv references where r187 drops them on both sides", async () => {
   // records — `output += ( indexVertex + j ) + ' '` with no uv term and no
   // `vt` loop — so r187's own export drops the line's texture coordinates
   // even though the geometry carries a uv attribute.
-  const r187Geometry = new T.BufferGeometry();
-  r187Geometry.setAttribute(
-    "position",
-    new T.Float32BufferAttribute(corners.slice(), 3),
-  );
-  r187Geometry.setAttribute("uv", new T.Float32BufferAttribute(uvs.slice(), 2));
-  const r187Line = new T.LineSegments(r187Geometry, new T.LineBasicMaterial());
-  r187Line.material.name = "paint";
-  r187Line.name = "textured";
-  r187Line.updateMatrixWorld(true);
-  const referenceText = new OBJExporter().parse(r187Line);
-  expect(records(referenceText, "vt")).toEqual([]);
-  expect(records(referenceText, "l")).toEqual(["l 1 2", "l 3 4"]);
-
+  const referenceText = reference("OBJExporter line uvs");
   // Divergence, r187 `OBJLoader`: `addUVLine` appends to
   // `object.geometry.uvs` but only `addFace` sets `hasUVIndices = true`, and
   // `buildGeometry` attaches the `uv` attribute only when that flag is set,
   // so r187 decodes no line uvs even from fourJS's text.
-  const fromNative = new OBJLoader().parse(text);
-  expect(fromNative.children[0].geometry.attributes.uv).toBeUndefined();
-  const fromReference = new OBJLoader().parse(referenceText);
-  expect(fromReference.children[0].geometry.attributes.uv).toBeUndefined();
+  expect(vertexRecords(text)).toEqual(vertexRecords(referenceText));
+  expect((await loadNative(referenceText)).lines.uvs).toBeUndefined();
+  expect(loadReference("native textured lines", text).uvs).toEqual([null]);
 });
 
 it("keeps the uv stream through instantiateObj and the second export", async () => {
@@ -838,9 +703,7 @@ it("keeps group records as group metadata where r187's OBJLoader renames the obj
   // `startObject` is called for each, but the `g` object holds no vertices
   // when `o hull` restarts and `buildGeometry` skips "o/g line declarations
   // that did not follow with any faces" — so the child keeps the `o` name.
-  const reference = new OBJLoader().parse(grouped);
-  expect(reference.children[0].name).toBe("hull");
-
+  expect(asset.ranges[0].objectName).toBe("hull"); // three r187
   // In the other order r187 lets the `g` rename the object: `startObject`
   // finalises the empty "hull" and the faces land in a new object named
   // "frame", while fourJS keeps the authored object name and records the
@@ -859,11 +722,4 @@ it("keeps group records as group metadata where r187's OBJLoader renames the obj
   expect(
     renamedAsset.ranges.map((range) => [range.objectName, [...range.groups]]),
   ).toEqual([["hull", ["frame"]]]);
-  const renamedReference = new OBJLoader().parse(renamed);
-  expect(renamedReference.children.map((child) => child.name)).toEqual([
-    "frame",
-  ]);
-  expect(renamedReference.children[0].geometry.attributes.position.count).toBe(
-    3,
-  );
 });

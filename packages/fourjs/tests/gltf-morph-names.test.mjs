@@ -1,8 +1,11 @@
 import { expect, it } from "vitest";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { createGltfLoader } from "@fourjs/assets";
 import { exportMeshSceneGlb } from "../src/export-mesh-scene.ts";
 import { instantiateGltf } from "../src/gltf.ts";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+import { readGltfByThree } from "./gltf-export.mjs";
+
+const recording = recorded(import.meta.url);
 
 it.each([
   ["authored", ["mouthSmile", "eyeBlink"]],
@@ -11,7 +14,7 @@ it.each([
   ["incorrect length", ["expression"]],
 ])(
   "matches r187 live morph dictionaries for %s names",
-  async (_, targetNames) => {
+  async (kind, targetNames) => {
     const accessor = {
       componentType: 5126,
       count: 3,
@@ -46,20 +49,19 @@ it.each([
     bytes.writeUInt32LE(36, 20 + padded);
     bytes.write("BIN\0", 24 + padded);
     const buffer = Uint8Array.from(bytes).buffer;
-    const ref = await new GLTFLoader().parseAsync(buffer, "");
+    // The first mesh of each morphed node as r187 reads it.
+    const meshes = recording(`${kind} names`);
     const asset = await createGltfLoader().load(
       new Response(buffer),
       "/fixture.glb",
     );
     const native = instantiateGltf(asset);
     expect(native.morphTargetIndices[2]).toBeNull();
-    for (const [i, node] of ref.scene.children.slice(0, 2).entries()) {
+    for (const [i, node] of meshes.entries()) {
       const dict = native.morphTargetIndices[i];
-      expect(Object.fromEntries(dict)).toEqual(
-        node.children[0].morphTargetDictionary,
-      );
+      expect(Object.fromEntries(dict)).toEqual(node.morphTargetDictionary);
       expect(Array.from(native.morphWeights[i])).toEqual(
-        node.children[0].morphTargetInfluences,
+        node.morphTargetInfluences,
       );
       const name = Array.from(dict.keys()).at(-1);
       native.morphWeights[i][dict.get(name)] = 0.75;
@@ -79,15 +81,24 @@ it.each([
     const expectedNames = targetNames?.length === 2 ? targetNames : undefined;
     for (const mesh of emitted.meshes)
       expect(mesh.extras?.targetNames).toEqual(expectedNames);
-    const roundTrip = await new GLTFLoader().parseAsync(bytesOut, "");
-    const leaves = [];
-    roundTrip.scene.traverse((n) => {
-      if (n.isMesh) leaves.push(n);
-    });
-    for (const mesh of leaves)
-      expect(mesh.morphTargetDictionary).toEqual(
-        ref.scene.children[0].children[0].morphTargetDictionary,
-      );
+    const read = readGltfByThree(
+      recording,
+      `morph export with ${kind} names`,
+      bytesOut,
+    );
+    expect(read.dictionaries).toHaveLength(4);
+    for (const dictionary of read.dictionaries)
+      expect(dictionary).toEqual(meshes[0].morphTargetDictionary);
+    const roundTrip = await createGltfLoader().load(
+      new Response(bytesOut),
+      "/round-trip.glb",
+    );
+    const dictionaries =
+      instantiateGltf(roundTrip).morphTargetIndices.filter(Boolean);
+    expect(dictionaries).toHaveLength(4);
+    for (const dict of dictionaries)
+      expect(Object.fromEntries(dict)).toEqual(meshes[0].morphTargetDictionary);
+    roundTrip.dispose();
     asset.dispose();
   },
 );

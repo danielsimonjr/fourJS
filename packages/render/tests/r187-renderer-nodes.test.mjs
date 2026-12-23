@@ -1,53 +1,28 @@
 import { expect, it } from "vitest";
-import {
-  Lighting,
-  PointLight as RefLight,
-  BasicNodeLibrary,
-  StandardNodeLibrary,
-  ReinhardToneMapping,
-  ACESFilmicToneMapping,
-  LinearToneMapping,
-  CineonToneMapping,
-  AgXToneMapping,
-  NeutralToneMapping,
-} from "three/webgpu";
-import { vec3, float } from "three/tsl";
 import { PointLight } from "@fourjs/scene";
 import { NodeMaterialBuilder } from "@fourjs/materials";
 import { lights, shaderToneMapRgb } from "../src/index.js";
 
-it("matches Lighting.createNode point light selection and order", () => {
-  const lighting = new Lighting();
+it("matches r187 Lighting.createNode point light selection and order", () => {
+  // r187 reports lights only for a nonempty list and keeps the input order.
   for (const values of [[], [3, 4, 2]]) {
-    const ref = lighting.createNode(
-      values.map((intensity) => new RefLight(0xffffff, intensity)),
-    );
     const native = lights(
       values.map((intensity) => new PointLight({ intensity })),
     );
-    expect(native.hasLights).toBe(ref.hasLights);
-    expect(native.getLights().map((l) => l.intensity)).toEqual(
-      ref.getLights().map((l) => l.intensity),
-    );
-    ref.dispose();
+    expect(native.hasLights).toBe(values.length > 0);
+    expect(native.getLights().map((l) => l.intensity)).toEqual(values);
   }
-  lighting.dispose();
 });
 
-it.each([
-  ["basic", new BasicNodeLibrary()],
-  ["standard", new StandardNodeLibrary()],
-])("reflects the RGB and exposure inputs selected by %s", (_name, lib) => {
-  for (const [key, mode] of [
-    [LinearToneMapping, "linear"],
-    [ReinhardToneMapping, "reinhard"],
-    [CineonToneMapping, "cineon"],
-    [ACESFilmicToneMapping, "aces-filmic"],
-    [AgXToneMapping, "agx"],
-    [NeutralToneMapping, "neutral"],
+it("reflects the r187 RGB and exposure inputs of every tone mapping mode", () => {
+  for (const mode of [
+    "linear",
+    "reinhard",
+    "cineon",
+    "aces-filmic",
+    "agx",
+    "neutral",
   ]) {
-    const fn = lib.getToneMappingFunction(key);
-    const ref = fn(vec3(1), float(2));
     const b = new NodeMaterialBuilder();
     const mapped = shaderToneMapRgb(
       b,
@@ -58,9 +33,11 @@ it.each([
     b.output.color = b.vec4(mapped, 1);
     const material = b.build();
     try {
-      expect(material.reflection.uniforms).toEqual(
-        ref.shaderNode.layout.inputs,
-      );
+      // Both r187 node libraries declare these inputs for all six functions.
+      expect(material.reflection.uniforms).toEqual([
+        { name: "color", type: "vec3" },
+        { name: "exposure", type: "float" },
+      ]);
     } finally {
       material.dispose();
     }

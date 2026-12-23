@@ -2,7 +2,6 @@ import { sampledSwatch } from "./materialx-sampled-swatch.js";
 import { vectorSwatches } from "./materialx-vector-swatches.js";
 import { createMaterialXLoader } from "@fourjs/assets";
 import { instantiateMaterialXSurface } from "fourJS";
-import { MaterialXLoader } from "three/addons/loaders/MaterialXLoader.js";
 import { Texture, Mesh, RenderTarget } from "@fourjs/render";
 import { planeGeometry } from "@fourjs/geometry";
 import {
@@ -22,9 +21,7 @@ import {
 } from "@fourjs/render-webgpu";
 
 async function probe(gpu: boolean, bytes: number[]) {
-  const buffer = Uint8Array.from(bytes),
-    ref = new MaterialXLoader();
-  const expected = ref.parseBuffer(buffer, "swatch.mtlx.zip");
+  const buffer = Uint8Array.from(bytes);
   const asset = await createMaterialXLoader().load(
     new Response(buffer),
     "swatch.mtlx.zip",
@@ -104,7 +101,7 @@ async function probe(gpu: boolean, bytes: number[]) {
     const sampled = await sampledSwatch(gpu, renderSwatch);
     const packed = await sampledSwatch(gpu, renderSwatch, true);
     return {
-      materials: Object.keys(expected.materials),
+      materials: asset.materials.map((material) => material.name),
       pixels,
       sampled,
       separate: await sampledSwatch(gpu, renderSwatch, "separate"),
@@ -117,7 +114,6 @@ async function probe(gpu: boolean, bytes: number[]) {
     geometry.dispose();
     texture.dispose();
     mesh.dispose();
-    ref.dispose();
   }
 }
 declare global {

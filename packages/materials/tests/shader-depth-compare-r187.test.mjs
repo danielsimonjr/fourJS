@@ -1,45 +1,26 @@
 import { expect, it } from "vitest";
-import * as T from "three";
-import WebGPUTextureUtils from "three/src/renderers/webgpu/utils/WebGPUTextureUtils.js";
 import {
   ShaderGraphBuilder,
   shaderBasicShadowFilter,
   shaderBasicPointShadowFilter,
 } from "../src/index.js";
 
-function comparisonSampler(predicate) {
-  const texture = new T.DepthTexture(8, 8);
-  texture.compareFunction = predicate;
-  const data = {};
-  const utils = new WebGPUTextureUtils({
-    device: { createSampler: (descriptor) => ({ ...descriptor }) },
-    get: () => data,
-    hasCompatibility: () => true,
-  });
-  utils.updateSampler({
-    texture,
-    textureNode: { isSampleCompare: () => true },
-  });
-  texture.dispose();
-  return data.sampler;
-}
-
-// The descriptor specifies reference OP stored. Check the actual graph operands
-// as well as the operation, since the forward filter uses the equivalent stored >= reference.
+// The second name is the WebGPU sampler comparison that three r187 sets for the
+// matching DepthTexture.compareFunction, always with nearest filtering. It
+// specifies reference OP stored. Check the actual graph operands as well as the
+// operation, since the forward filter uses the equivalent stored >= reference.
 it.each([
-  ["never", T.NeverCompare],
-  ["less", T.LessCompare],
-  ["lequal", T.LessEqualCompare],
-  ["equal", T.EqualCompare],
-  ["notequal", T.NotEqualCompare],
-  ["greater", T.GreaterCompare],
-  ["gequal", T.GreaterEqualCompare],
-  ["always", T.AlwaysCompare],
+  ["never", "never"],
+  ["less", "less"],
+  ["lequal", "less-equal"],
+  ["equal", "equal"],
+  ["notequal", "not-equal"],
+  ["greater", "greater"],
+  ["gequal", "greater-equal"],
+  ["always", "always"],
 ])(
   "matches the r187 nearest depth predicate %s on planar and cube samples",
   (compare, predicate) => {
-    const sampler = comparisonSampler(predicate);
-    expect(sampler.minFilter).toBe("nearest");
     for (const point of [false, true]) {
       const b = new ShaderGraphBuilder("surface");
       const coord = b.uniform("coord", "vec3");
@@ -56,16 +37,16 @@ it.each([
       b.output.color = b.vec4(result, 0, 0, 1);
       const { nodes, color } = b.graph();
       const output = nodes[nodes[color].parts[0]];
-      if (sampler.compare === "never" || sampler.compare === "always") {
+      if (predicate === "never" || predicate === "always") {
         expect(output).toMatchObject({
           kind: "constant",
-          value: [Number(sampler.compare === "always")],
+          value: [Number(predicate === "always")],
         });
         continue;
       }
       expect(output.kind).toBe("binary");
       const [ref, texel] =
-        sampler.compare === "less-equal"
+        predicate === "less-equal"
           ? [output.right, output.left]
           : [output.left, output.right];
       expect(output.op).toBe(
@@ -76,7 +57,7 @@ it.each([
           "not-equal": "!=",
           greater: ">",
           "greater-equal": ">=",
-        }[sampler.compare],
+        }[predicate],
       );
       if (point)
         expect(nodes[ref]).toMatchObject({

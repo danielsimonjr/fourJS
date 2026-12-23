@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
+import { ROWS } from "../../../tests/browser/fixtures/addon-scene-ssao-expected.mjs";
+import { onBothBackends, recordedRows } from "./recorded-rows.mjs";
 
 /**
  * Per-packet scope audit for #1409e-4, in the shape the plan prescribes for
@@ -27,10 +29,12 @@ it("draws both modules on the shared scene-input harness", () => {
   for (const name of MODULES) expect(page, `${name} is driven`).toContain(name);
   // The page reuses the #1409e-0 harness rather than forking the scene.
   expect(page).toContain("createAddonSceneInputs");
-  // The r187 side imports the modules from the addons directory only; the
-  // #1486 guard rejects three/src beside three/tsl or three/webgpu.
-  expect(page).toContain('from "three/addons/shaders/SSAOShader.js"');
-  expect(page).toContain('from "three/addons/shaders/PoissonDenoiseShader.js"');
+  // The page replays the r187 values recorded for every scheduled row.
+  expect(new Set(ROWS.map((row) => row.module))).toEqual(new Set(MODULES));
+  recordedRows(
+    "addon-scene-ssao-page",
+    onBothBackends(ROWS.map((row) => row.id)),
+  );
   expect(page).not.toMatch(/from "three\/src\//);
   // Deterministic: no wall clock, no random noise source.
   expect(page).not.toMatch(/\bMath\.random\b|\bDate\.now\b/);

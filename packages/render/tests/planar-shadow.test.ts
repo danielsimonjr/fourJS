@@ -1,6 +1,4 @@
 import { expect, it } from "vitest";
-import * as THREE from "three";
-import { ShadowMesh as ReferenceShadow } from "three/addons/objects/ShadowMesh.js";
 import { BufferGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
 import { Plane, Vector3, Vector4 } from "@fourjs/math";
@@ -12,8 +10,11 @@ import {
   resolveWorldTransform,
 } from "@fourjs/scene";
 import { buildRenderList, Mesh, PlanarShadow } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 
-it("matches r187 world-space projections through independently transformed parents", () => {
+const reference = recorded(import.meta.url);
+
+it("matches recorded r187 world-space projections through independently transformed parents", () => {
   const geometry = new BufferGeometry({
       positions: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0),
     }),
@@ -30,31 +31,23 @@ it("matches r187 world-space projections through independently transformed paren
   b.scale.set(2, 3, 1);
   b.add(shadow);
   const plane = new Plane(new Vector3(1, 2, -1), -2);
-  const refMaterial = new THREE.MeshBasicMaterial(),
-    refMesh = new THREE.Mesh(new THREE.BufferGeometry(), refMaterial),
-    ref = new ReferenceShadow(refMesh);
-  refMesh.matrixWorld.fromArray(
-    Array.from(resolveWorldTransform(caster).elements),
-  );
   for (const light of [new Vector4(2, 4, 1, 0), new Vector4(4, 7, 3, 1)]) {
     expect(shadow.update(plane, light)).toBe(true);
-    // r187's shadow projection reads its plane offset as n·p = constant.
-    ref.update(
-      new THREE.Plane(new THREE.Vector3(1, 2, -1), 2),
-      new THREE.Vector4(light.x, light.y, light.z, light.w),
-    );
-    for (const [x, y, z] of [
+    const corners = [
       [0, 0, 0],
       [1, 0, 0],
       [0, 1, 0],
-    ]) {
+    ];
+    const expected = reference<number[][]>(
+      `light ${light.toArray().join(",")}`,
+    );
+    for (const [i, [x, y, z]] of corners.entries()) {
       const world = new Vector4(x, y, z, 1).applyMatrix4(
         resolveWorldTransform(shadow),
       );
-      const expected = new THREE.Vector3(x, y, z).applyMatrix4(ref.matrix);
-      expect(world.x / world.w).toBeCloseTo(expected.x, 5);
-      expect(world.y / world.w).toBeCloseTo(expected.y, 5);
-      expect(world.z / world.w).toBeCloseTo(expected.z, 5);
+      expect(world.x / world.w).toBeCloseTo(expected[i][0], 5);
+      expect(world.y / world.w).toBeCloseTo(expected[i][1], 5);
+      expect(world.z / world.w).toBeCloseTo(expected[i][2], 5);
     }
   }
   expect(shadow.update(plane, new Vector4(2, -1, 0, 0))).toBe(false);
@@ -68,9 +61,6 @@ it("matches r187 world-space projections through independently transformed paren
   shadow.dispose();
   expect(geometry.disposed).toBe(false);
   expect(material.disposed).toBe(false);
-  ref.geometry.dispose();
-  ref.material.dispose();
-  refMaterial.dispose();
   material.dispose();
   geometry.dispose();
 });

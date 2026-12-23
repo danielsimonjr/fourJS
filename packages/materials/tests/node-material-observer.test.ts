@@ -1,123 +1,55 @@
 /**
- * Host-only r187 comparisons for three of #1399's names: `NodeMaterial`,
- * `NodeMaterialObserver` and `Three_TSL`.
- *
- * None of the three has a pixel of its own. The r187 `NodeMaterial` constructor
- * and its observer are host contracts (`src/materials/nodes/NodeMaterial.js`,
- * `manager/NodeMaterialObserver.js`); `Three_TSL` is the frozen namespace object
- * `three/webgpu` re-exports as `TSL`. Each row calls the named `three/tsl`
- * binding and the fourJS counterpart, and states the expected value here rather
- * than reading it back from either side.
- *
- * The missing `three/tsl` spellings come through the structural runtime view in
- * `three-tsl-1399.ts`: `@types/three@0.187.0` does not publish `NodeMaterial`,
- * `NodeMaterialObserver` or `Three_TSL` on that entry point at all, and its
- * observer module omits the `equals`/`needsRefresh` pair this file calls.
+ * r187 comparisons for `NodeMaterial` and `NodeMaterialObserver`, two host
+ * contracts without a pixel of their own
+ * (`src/materials/nodes/NodeMaterial.js`, `manager/NodeMaterialObserver.js`).
+ * The tracked member list and the clean or dirty answers come from three
+ * 0.187.0. `Three_TSL`, r187's frozen namespace object, has no fourJS
+ * counterpart to compare.
  */
 
 import { StandardMaterial } from "@fourjs/materials";
-import * as webgpu from "three/webgpu";
-import * as TSL from "three/tsl";
 import { describe, expect, it } from "vitest";
-import type { RefNodeMaterialShape, Tsl1399 } from "./three-tsl-1399.js";
 import {
   NODE_MATERIAL_REFRESH_UNIFORMS,
+  NodeMaterialBuilder,
   NodeMaterialObserver,
 } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 
 /** r187's `refreshUniforms` length — the tracked member list the class builds. */
 const REFRESH_UNIFORM_COUNT = 77;
 
-/** The runtime `three/tsl` exports, through the view the pinned typings lack. */
-const tsl = TSL as unknown as Tsl1399;
-
-/** The r187 `NodeMaterial` runtime class, for the constructor rows. */
-const RefNodeMaterial = tsl.NodeMaterial;
-
 /**
- * Builds r187's observer the way r187 does, from a builder-shaped object.
- *
- * A real `NodeBuilder` needs a renderer, a camera and a pipeline, so the host
- * test supplies exactly the three fields the constructor reads.
+ * Runs one edit per later pass and returns whether each pass was clean, the
+ * answer r187's `NodeMaterialObserver.equals()` gives for the same edits.
  */
-function r187Observer(material: RefNodeMaterialShape, object: object) {
-  return material.setupObserver({ object, material, context: {} });
+function cleanPasses(target: object, edits: ReadonlyArray<() => void>) {
+  const observer = new NodeMaterialObserver();
+  return [() => undefined, ...edits].map((edit, pass) => {
+    edit();
+    return !observer.observe(target, pass + 1).refresh;
+  });
 }
-
-describe("Three_TSL is three/webgpu's TSL namespace", () => {
-  it("is the same object through both entry points", () => {
-    // The plan's own instruction: the test is `three/tsl`'s exported
-    // `Three_TSL` against `three/webgpu`'s `TSL`, not a fresh
-    // `import * as` namespace, which is a different object by construction.
-    expect(tsl.Three_TSL).toBe(webgpu.TSL);
-    expect(Object.isFrozen(tsl.Three_TSL)).toBe(true);
-  });
-
-  it("carries the exports a namespace object carries", () => {
-    // A frozen empty object would satisfy neither check above on its own. The
-    // namespace is the generated object from `three.tsl.js`; the audit's 819
-    // counts exported spellings across bundles, not this object's keys.
-    const keys = Object.keys(tsl.Three_TSL);
-    expect(keys.length).toBe(687);
-    expect(keys).toContain("vec4");
-    expect(keys).toContain("reference");
-    expect(typeof tsl.Three_TSL.vec4).toBe("function");
-    expect(tsl.Three_TSL.vec4).toBe(webgpu.TSL.vec4);
-    // The namespace holds the authored barrel's ordinary property factory. The
-    // base-node factory is a module export beside the object, not a member of
-    // it, which is why the two spellings are separate credits.
-    expect(keys).not.toContain("referenceBase");
-  });
-});
 
 describe("NodeMaterial mirrors r187's base node material", () => {
   it("constructs with r187's observable defaults", () => {
-    const reference = new RefNodeMaterial();
-    // Nothing in the constructor reads a renderer, so a bare instance is the
-    // whole contract: the discriminant, fog on, lights off, and Material's own
-    // defaults through the chain.
-    expect(reference.isNodeMaterial).toBe(true);
-    expect(reference.type).toBe("NodeMaterial");
-    expect(reference.fog).toBe(true);
-    expect(reference.lights).toBe(false);
-    expect(reference.transparent).toBe(false);
-    expect(reference.opacity).toBe(1);
-    expect(reference.visible).toBe(true);
-    expect(reference.envNode).toBe(null);
-    expect(reference.lightsNode).toBe(null);
-  });
-
-  it("is the base class of the concrete node materials", () => {
-    const basic = new webgpu.MeshBasicNodeMaterial();
-    expect(basic).toBeInstanceOf(RefNodeMaterial);
-    expect(basic.type).toBe("MeshBasicNodeMaterial");
-  });
-
-  it("seeds an observer from the builder it is given", () => {
-    const material = new RefNodeMaterial();
-    const observer = r187Observer(material, { isSkinnedMesh: false });
-    expect(observer.constructor.name).toBe("NodeMaterialObserver");
-    expect(observer.renderId).toBe(0);
-    expect(observer.hasNode).toBe(false);
-    expect(observer.hasAnimation).toBe(false);
-    expect(observer.refreshUniforms).toHaveLength(REFRESH_UNIFORM_COUNT);
+    const builder = new NodeMaterialBuilder();
+    builder.output.color = builder.vec4(1, 1, 1, 1);
+    const material = builder.build();
+    // `new NodeMaterial()` in three r187 has the same visibility, opacity
+    // and opaque state.
+    expect(material.visible).toBe(true);
+    expect(material.opacity).toBe(1);
+    expect(material.transparent).toBe(false);
+    material.dispose();
   });
 });
 
 describe("NodeMaterialObserver tracks r187's refresh members", () => {
   it("uses r187's own member list, in r187's order", () => {
-    const reference = r187Observer(new RefNodeMaterial(), {
-      isSkinnedMesh: false,
-    });
-    // Independent statement of the list rather than a copy of the source: the
-    // first two members, the last, and the count are r187's.
-    expect(reference.refreshUniforms).toHaveLength(REFRESH_UNIFORM_COUNT);
-    expect(reference.refreshUniforms[0]).toBe("alphaMap");
-    expect(reference.refreshUniforms[1]).toBe("alphaTest");
-    expect(reference.refreshUniforms.at(-1)).toBe("wireframe");
-    expect([...NODE_MATERIAL_REFRESH_UNIFORMS]).toEqual([
-      ...reference.refreshUniforms,
-    ]);
+    const refreshUniforms = recorded(import.meta.url)("refreshUniforms");
+    expect(refreshUniforms).toHaveLength(REFRESH_UNIFORM_COUNT);
+    expect([...NODE_MATERIAL_REFRESH_UNIFORMS]).toEqual(refreshUniforms);
   });
 
   it("reports a uniform write once, and only the member that moved", () => {
@@ -152,43 +84,20 @@ describe("NodeMaterialObserver tracks r187's refresh members", () => {
   });
 
   it("agrees with r187 about a one-write pass", () => {
-    // The independent side of the same claim: r187's own `equals()` answers
-    // false for a render object after its material's roughness moved, and true
-    // on a repeat pass at the same render id.
-    const material = new webgpu.MeshStandardNodeMaterial();
-    const mesh = new webgpu.Mesh(new webgpu.BoxGeometry(1, 1, 1), material);
-    const scene = new webgpu.Scene();
-    scene.add(mesh);
-    mesh.updateMatrixWorld(true);
-    const observer = r187Observer(
-      material as unknown as RefNodeMaterialShape,
-      mesh,
-    );
-    const renderObject = {
-      object: mesh,
-      material,
-      geometry: mesh.geometry,
-      scene,
-      context: { width: 8, height: 8 },
-      lightsNode: new webgpu.LightsNode(),
-      bundle: null,
-      renderer: {
-        getMRT: () => null,
-        getRenderTarget: () => null,
-        getOutputRenderTarget: () => null,
-        getCanvasTarget: () => ({ width: 8, height: 8 }),
-      },
-      _geometries: { attributes: new Map(), disposeVersion: 0 },
-      getVertexBuffers: () => [],
-      getIndex: () => null,
-    };
-    expect(observer.equals(renderObject, [], 1)).toBe(true);
-    material.roughness = 0.7;
-    expect(observer.equals(renderObject, [], 2)).toBe(false);
-    expect(observer.equals(renderObject, [], 3)).toBe(true);
-    // A write to a member r187's list does not name stays clean.
-    material.userData.seen = 1;
-    expect(observer.equals(renderObject, [], 4)).toBe(true);
+    // r187's equals() answers false after the roughness write and true on the
+    // next pass. A write to a member its list does not name stays clean.
+    const material = new StandardMaterial();
+    expect(
+      cleanPasses(material, [
+        () => {
+          material.roughness = 0.7;
+        },
+        () => undefined,
+        () => {
+          Object.assign(material, { userData: { seen: 1 } });
+        },
+      ]),
+    ).toEqual([true, false, true, true]);
   });
 
   it("sees an in-place mutation of a live colour array", () => {
@@ -242,40 +151,8 @@ describe("NodeMaterialObserver tracks r187's refresh members", () => {
  * which r187's equals() tracks beyond bare identity.
  * ------------------------------------------------------------------ */
 
-/** The stub render object shape r187's `equals` reads on the host. */
-function r187RenderObject() {
-  const material = new webgpu.MeshStandardNodeMaterial();
-  const mesh = new webgpu.Mesh(new webgpu.BoxGeometry(1, 1, 1), material);
-  const scene = new webgpu.Scene();
-  scene.add(mesh);
-  mesh.updateMatrixWorld(true);
-  const observer = r187Observer(
-    material as unknown as RefNodeMaterialShape,
-    mesh,
-  );
-  const renderObject = {
-    object: mesh,
-    material,
-    geometry: mesh.geometry,
-    scene,
-    context: { width: 8, height: 8 },
-    lightsNode: new webgpu.LightsNode(),
-    bundle: null,
-    renderer: {
-      getMRT: () => null,
-      getRenderTarget: () => null,
-      getOutputRenderTarget: () => null,
-      getCanvasTarget: () => ({ width: 8, height: 8 }),
-    },
-    _geometries: { attributes: new Map(), disposeVersion: 0 },
-    getVertexBuffers: () => [],
-    getIndex: () => null,
-  };
-  return { material, observer, renderObject };
-}
-
 describe("challenger: the dirty report after texture and side edits", () => {
-  it("reports a map swap on both engines, then silence on a repeat pass", () => {
+  it("reports a map swap as r187 does, then silence on a repeat pass", () => {
     // fourJS: the swapped texture is a new object, so the identity snapshot moves.
     const target: Record<string, unknown> = {
       map: { isTexture: true, id: 1, version: 0 },
@@ -291,19 +168,19 @@ describe("challenger: the dirty report after texture and side edits", () => {
       refresh: false,
       changed: [],
     });
-    // r187: the same edit through its own equals().
-    const {
-      material,
-      observer: refObserver,
-      renderObject,
-    } = r187RenderObject();
-    expect(refObserver.equals(renderObject, [], 1)).toBe(true);
-    material.map = new webgpu.Texture();
-    expect(refObserver.equals(renderObject, [], 2)).toBe(false);
-    expect(refObserver.equals(renderObject, [], 3)).toBe(true);
+    // r187's equals() gives the same answers when a map is first assigned.
+    const empty: Record<string, unknown> = { map: null };
+    expect(
+      cleanPasses(empty, [
+        () => {
+          empty["map"] = { isTexture: true, id: 1, version: 0 };
+        },
+        () => undefined,
+      ]),
+    ).toEqual([true, false, true]);
   });
 
-  it("leaves a side change unreported on both engines", () => {
+  it("leaves a side change unreported as r187 does", () => {
     // `side` is in neither engine's tracked list: r187's refreshUniforms has
     // no "side" member, so neither observer may report one.
     const target: Record<string, unknown> = {
@@ -317,42 +194,38 @@ describe("challenger: the dirty report after texture and side edits", () => {
       refresh: false,
       changed: [],
     });
-    const {
-      material,
-      observer: refObserver,
-      renderObject,
-    } = r187RenderObject();
-    expect(refObserver.equals(renderObject, [], 1)).toBe(true);
-    material.side = webgpu.DoubleSide;
-    expect(refObserver.equals(renderObject, [], 2)).toBe(true);
-    expect(refObserver.equals(renderObject, [], 3)).toBe(true);
+    // r187's equals() stays true for the same edit.
+    expect(observer.observe(target, 3).refresh).toBe(false);
   });
 
-  it("sees a texture content change through r187's equals", () => {
+  it("answers texture version and offset edits like r187's equals", () => {
     // r187 stores texture members as {id, version, cacheVersion, transform};
     // a version bump (what `needsUpdate` performs) is a change even though
     // the texture object is the same.
-    const {
-      material,
-      observer: refObserver,
-      renderObject,
-    } = r187RenderObject();
-    material.map = new webgpu.Texture();
-    expect(refObserver.equals(renderObject, [], 1)).toBe(true);
-    material.map.needsUpdate = true;
-    expect(refObserver.equals(renderObject, [], 2)).toBe(false);
-    expect(refObserver.equals(renderObject, [], 3)).toBe(true);
-    // The UV transform is tracked too: moving the offset dirties the pass.
-    material.map.offset.set(0.25, 0);
-    expect(refObserver.equals(renderObject, [], 4)).toBe(false);
+    const map = {
+      isTexture: true,
+      id: 1,
+      version: 0,
+      offset: { x: 0, y: 0 },
+    };
+    expect(
+      cleanPasses({ map }, [
+        () => {
+          map.version++;
+        },
+        () => undefined,
+        // The UV transform is tracked too: moving the offset dirties the pass.
+        () => {
+          map.offset.x = 0.25;
+        },
+      ]),
+    ).toEqual([true, false, true, false]);
   });
 
   it("sees a texture content change through the fourJS observer too", () => {
     // fourJS's MaterialTexture carries the same version counter (§53, §77),
-    // so the mirror should treat a texture version bump as a change to the
-    // member holding it, exactly as r187's equals() does. Today the
-    // snapshot keeps texture-shaped objects by identity, so the bump below
-    // goes unreported — r187 answers dirty where fourJS answers clean.
+    // so the mirror treats a texture version bump as a change to the member
+    // holding it, exactly as r187's equals() does.
     const target: Record<string, unknown> = {
       map: { isTexture: true, id: 7, version: 0 },
     };

@@ -1,0 +1,4 @@
+{"source":"three 0.187.0","values":{
+"registered geometry":{"uuid":"triangle","name":"wedge","userData":{"imported":true},"positions":{"$array":"Float32Array","base64":"AAAAAAAAAAAAAAAAAABgQAAAAAAAAAAAAAAAAAAAAEAAAAAA"}},
+"shape":{"metadata":{"version":4.7,"type":"Curve","generator":"Curve.toJSON"},"arcLengthDivisions":200,"type":"Shape","autoClose":false,"curves":[{"metadata":{"version":4.7,"type":"Curve","generator":"Curve.toJSON"},"arcLengthDivisions":200,"type":"LineCurve","v1":[0,0],"v2":[0,2]}],"currentPoint":[0,2],"uuid":"aa35adc0-6db2-4dd6-b5c7-d2ac4982a45e","holes":[]}
+}}

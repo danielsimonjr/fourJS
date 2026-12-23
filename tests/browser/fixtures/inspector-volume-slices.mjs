@@ -1,15 +1,10 @@
 import { Texture } from "@fourjs/render";
-import * as T from "three/webgpu";
-import { texture3D, uniform, uv, vec3 } from "three/tsl";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/inspector-volume-slices.json" with { type: "json" };
 
-/** Samples three depth centers and a subsequent edit through the live r187 Viewer. */
-export async function volumeSliceFrames(
-  view,
-  readPreview,
-  three,
-  viewer,
-  target,
-) {
+/** Samples three depth centers and a subsequent edit and compares them with the r187 Viewer. */
+export async function volumeSliceFrames(view, readPreview, useGpu) {
+  const r187 = recordedPage(recording).inOrder(useGpu ? "webgpu" : "webgl");
   const frames = [];
   for (const [i, format] of ["rgba8unorm", "r8unorm"].entries()) {
     const rgba = i === 0;
@@ -30,18 +25,7 @@ export async function volumeSliceFrames(
       depth: 3,
       filter: "linear",
       format,
-      data: bytes.slice(),
-    });
-    const data = new T.Data3DTexture(bytes, 2, 2, 3);
-    data.format = rgba ? T.RGBAFormat : T.RedFormat;
-    data.magFilter = data.minFilter = T.LinearFilter;
-    data.needsUpdate = true;
-    const depth = uniform(0.5 / 3);
-    const { quad } = viewer.getCanvasDataByNode(three, {
-      id: 200 + i,
-      getName: () => format,
-      callback: null,
-      node: texture3D(data, vec3(uv(), depth)),
+      data: bytes,
     });
     try {
       view.add("Volume", volume);
@@ -55,7 +39,6 @@ export async function volumeSliceFrames(
         ["middle", 1],
         ["edited", 1],
       ]) {
-        depth.value = (z + 0.5) / 3;
         if (step === "back") {
           input.value = String(z);
           input.dispatchEvent(new Event("change"));
@@ -65,27 +48,21 @@ export async function volumeSliceFrames(
           for (let j = 0; j < 4; j++) {
             const offset = (4 * z + j) * change.length;
             volume.data.set(change, offset);
-            bytes.set(change, offset);
           }
           volume.markDirty();
-          data.needsUpdate = true;
           await view.refresh();
         } else await view.setLayer(z);
-        three.setRenderTarget(target);
-        quad.render(three);
+        const expected = r187(`${format} ${step}`);
         frames.push({
           format,
           step,
           actual: readPreview(),
-          expected: Array.from(
-            await three.readRenderTargetPixelsAsync(target, 0, 0, 16, 16),
-          ),
+          expected,
         });
       }
     } finally {
       view.remove("Volume");
       volume.dispose();
-      data.dispose();
     }
   }
   await view.refresh();

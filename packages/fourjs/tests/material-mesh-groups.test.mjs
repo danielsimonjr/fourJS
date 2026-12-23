@@ -1,15 +1,13 @@
 import { expect, it } from "vitest";
-import * as T from "three";
-import {
-  createMeshesFromMultiMaterialMesh as split,
-  createMultiMaterialObject as layer,
-} from "three/addons/utils/SceneUtils.js";
 import { BufferGeometry, BufferAttribute } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
 import {
   createMeshesFromMaterialGroups,
   createMultiMaterialObject,
 } from "../src/material-mesh-groups.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 it.each([true, false])(
   "matches r187 per-material meshes for indexed=%s source geometry",
@@ -19,46 +17,34 @@ it.each([true, false])(
       indices = indexed
         ? new Uint16Array([3, 2, 1, 2, 4, 6, 7, 8, 2])
         : undefined;
-    const src = new BufferGeometry({ positions, uvs, indices }),
-      geometry = new T.BufferGeometry()
-        .setAttribute("position", new T.BufferAttribute(positions, 3))
-        .setAttribute("uv", new T.BufferAttribute(uvs, 2));
-    if (indices) geometry.setIndex(new T.BufferAttribute(indices, 1));
+    const src = new BufferGeometry({ positions, uvs, indices });
     const weights = Uint8Array.from({ length: 9 }, (_, i) => i * 13);
     src.setAttribute("heat", new BufferAttribute(weights, 1, true));
-    geometry.setAttribute("heat", new T.BufferAttribute(weights, 1, true));
     for (const [start, slot] of [
       [0, 1],
       [3, 0],
       [6, 1],
     ]) {
       src.addGroup(start, 3, slot);
-      geometry.addGroup(start, 3, slot);
     }
-    const materials = [new UnlitMaterial(), new UnlitMaterial()],
-      refs = [new T.MeshBasicMaterial(), new T.MeshBasicMaterial()];
-    const reference = split(new T.Mesh(geometry, refs)),
-      result = createMeshesFromMaterialGroups(src, materials);
-    expect(result.children).toHaveLength(reference.children.length);
+    const materials = [new UnlitMaterial(), new UnlitMaterial()];
+    const { meshes, layers } = reference(`indexed=${indexed}`);
+    const result = createMeshesFromMaterialGroups(src, materials);
+    expect(result.children).toHaveLength(meshes.length);
     result.children.forEach((mesh, i) => {
-      const r = reference.children[i];
-      expect(mesh.material).toBe(materials[refs.indexOf(r.material)]);
-      expect(mesh.geometry.positions).toEqual(
-        r.geometry.attributes.position.array,
-      );
-      expect(mesh.geometry.uvs).toEqual(r.geometry.attributes.uv.array);
-      expect(mesh.geometry.getAttribute("heat").array).toEqual(
-        r.geometry.attributes.heat.array,
-      );
+      const r = meshes[i];
+      expect(mesh.material).toBe(materials[r.material]);
+      expect(mesh.geometry.positions).toEqual(r.position);
+      expect(mesh.geometry.uvs).toEqual(r.uv);
+      expect(mesh.geometry.getAttribute("heat").array).toEqual(r.heat);
       expect(mesh.geometry.indices).toBeUndefined();
     });
     const shadow = result.children[0].geometry.positions.slice();
     src.positions.fill(42);
     expect(result.children[0].geometry.positions).toEqual(shadow);
     expect(src.groups.map((g) => g.materialIndex)).toEqual([1, 0, 1]);
-    const layered = createMultiMaterialObject(src, materials),
-      refLayer = layer(geometry, refs);
-    expect(layered.children).toHaveLength(refLayer.children.length);
+    const layered = createMultiMaterialObject(src, materials);
+    expect(layered.children).toHaveLength(layers);
     layered.children.forEach((mesh, i) => {
       expect(mesh.geometry).toBe(src);
       expect(mesh.material).toBe(materials[i]);

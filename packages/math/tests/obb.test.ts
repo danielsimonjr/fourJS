@@ -1,15 +1,10 @@
-import * as T from "three";
-import { OBB as Reference } from "three/addons/math/OBB.js";
 import { describe, expect, it } from "vitest";
 import { Box3, Matrix3, Matrix4, OBB, Ray, Vector3 } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
+
 const v = (x = 0, y = 0, z = 0) => new Vector3(x, y, z);
-const tv = (p: Vector3) => new T.Vector3(p.x, p.y, p.z);
-const reference = (b: OBB) =>
-  new Reference(
-    tv(b.center),
-    tv(b.halfSize),
-    new T.Matrix3().fromArray(Array.from(b.rotation.elements)),
-  );
 function corners(b: OBB): Vector3[] {
   const points: Vector3[] = [];
   for (const x of [-1, 1])
@@ -25,6 +20,8 @@ function corners(b: OBB): Vector3[] {
 
 describe("oriented bounds", () => {
   it("agrees with r187 on overlap, closest points and non-unit ray intersections", () => {
+    const r187 = recording.inOrder("overlap, closest points and non-unit ray");
+
     let seed = 192;
     const n = () => {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -43,32 +40,30 @@ describe("oriented bounds", () => {
       hits = 0;
     for (let i = 0; i < 300; i++) {
       const a = make(),
-        b = make(),
-        ra = reference(a),
-        rb = reference(b);
-      const p = random(),
-        np = tv(p);
-      expect(a.intersectsOBB(b)).toBe(ra.intersectsOBB(rb));
+        b = make();
+      const p = random();
+      expect(a.intersectsOBB(b)).toBe(r187("intersectsOBB"));
       if (a.intersectsOBB(b)) overlap++;
-      expect(a.containsPoint(p)).toBe(ra.containsPoint(np));
-      const q = ra.clampPoint(np, new T.Vector3());
-      expect(tv(a.clampPoint(p, v())).distanceTo(q)).toBeLessThan(1e-12);
-      expect(a.intersectsSphere({ center: p, radius: 0.7 })).toBe(
-        ra.intersectsSphere(new T.Sphere(np, 0.7)),
+      expect(a.containsPoint(p)).toBe(r187("containsPoint"));
+      const q = r187("clampPoint");
+      expect(a.clampPoint(p, v()).distanceTo(v(q.x, q.y, q.z))).toBeLessThan(
+        1e-12,
       );
-      const ray = new Ray(p, random().scale(3)),
-        tr = new T.Ray(np, tv(ray.direction).normalize());
+      expect(a.intersectsSphere({ center: p, radius: 0.7 })).toBe(
+        r187("intersectsSphere"),
+      );
+      const ray = new Ray(p, random().scale(3));
       const hit = a.intersectRay(ray, v()),
-        expected = ra.intersectRay(tr, new T.Vector3());
+        expected = r187("expected");
       expect(a.intersectsRay(ray)).toBe(expected !== null);
       if (hit && expected) {
         hits++;
-        expect(tv(hit).distanceTo(expected)).toBeLessThan(1e-11);
+        expect(
+          hit.distanceTo(v(expected.x, expected.y, expected.z)),
+        ).toBeLessThan(1e-11);
       } else expect(hit).toBe(null);
       const bounds = b.getBoundingBox(new Box3());
-      expect(a.intersectsBox3(bounds)).toBe(
-        ra.intersectsBox3(new T.Box3(tv(bounds.min), tv(bounds.max))),
-      );
+      expect(a.intersectsBox3(bounds)).toBe(r187("intersectsBox3"));
     }
     expect(hits).toBeGreaterThan(5);
     expect(overlap).toBeGreaterThan(20);

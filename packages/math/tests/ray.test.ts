@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
-import * as THREE from "three";
 import { Matrix4, Ray, Vector3, rayBoxParameter } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 const v = (x = 0, y = 0, z = 0) => new Vector3(x, y, z);
-const oracleVector = (p: Vector3) => new THREE.Vector3(p.x, p.y, p.z);
-function check(actual: Vector3 | null, expected: THREE.Vector3 | null) {
+function check(
+  actual: Vector3 | null,
+  expected: { x: number; y: number; z: number } | null,
+) {
   if (!expected) {
     expect(actual).toBeNull();
     return;
@@ -78,20 +82,15 @@ describe("forward Ray spatial queries", () => {
   });
 
   it("agrees with normalized Three.js rays under direction rescaling", () => {
+    const r187 = recording.inOrder("normalized Three.js rays under direction");
+
     const box = { min: v(-2, -1, -3), max: v(1, 2, 1) },
       sphere = { center: v(-1, 0, -1), radius: 2 },
       plane = { normal: v(0, 1, 0), constant: 0.5 };
-    const tb = new THREE.Box3(oracleVector(box.min), oracleVector(box.max));
-    const ts = new THREE.Sphere(oracleVector(sphere.center), sphere.radius);
-    const tp = new THREE.Plane(oracleVector(plane.normal), plane.constant);
     const a = v(-2, -1, 0),
       b = v(2, -1, 0),
       c = v(0, 2, 0);
-    const ta = oracleVector(a),
-      tbVertex = oracleVector(b),
-      tc = oracleVector(c);
-    const out = v(),
-      expected = new THREE.Vector3();
+    const out = v();
     let seed = 123;
     const sample = () => {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -102,46 +101,29 @@ describe("forward Ray spatial queries", () => {
       const origin = randomPoint(),
         direction = randomPoint().multiplyScalar(i % 2 ? 0.02 : 8);
       const ray = new Ray(origin, direction);
-      const tr = new THREE.Ray(
-        oracleVector(origin),
-        oracleVector(direction).normalize(),
-      );
-      check(ray.intersectBox(box, out), tr.intersectBox(tb, expected));
-      expect(ray.intersectsBox(box)).toBe(tr.intersectsBox(tb));
-      check(ray.intersectSphere(sphere, out), tr.intersectSphere(ts, expected));
-      expect(ray.intersectsSphere(sphere)).toBe(tr.intersectsSphere(ts));
-      check(ray.intersectPlane(plane, out), tr.intersectPlane(tp, expected));
+      check(ray.intersectBox(box, out), r187("intersectBox"));
+      expect(ray.intersectsBox(box)).toBe(r187("intersectsBox"));
+      check(ray.intersectSphere(sphere, out), r187("intersectSphere"));
+      expect(ray.intersectsSphere(sphere)).toBe(r187("intersectsSphere"));
+      check(ray.intersectPlane(plane, out), r187("intersectPlane"));
       check(
         ray.intersectTriangle(a, b, c, i % 2 === 0, out),
-        tr.intersectTriangle(ta, tbVertex, tc, i % 2 === 0, expected),
+        r187("intersectTriangle"),
       );
       const point = randomPoint(),
         end = randomPoint();
-      check(
-        ray.closestPointToPoint(point, out),
-        tr.closestPointToPoint(oracleVector(point), expected),
-      );
+      check(ray.closestPointToPoint(point, out), r187("closestPointToPoint"));
       expect(ray.distanceToPoint(point)).toBeCloseTo(
-        tr.distanceToPoint(oracleVector(point)),
+        r187("distanceToPoint"),
         10,
       );
       const nativeRay = v(),
-        nativeSegment = v(),
-        threeRay = new THREE.Vector3(),
-        threeSegment = new THREE.Vector3();
+        nativeSegment = v();
       expect(
         ray.distanceSqToSegment(point, end, nativeRay, nativeSegment),
-      ).toBeCloseTo(
-        tr.distanceSqToSegment(
-          oracleVector(point),
-          oracleVector(end),
-          threeRay,
-          threeSegment,
-        ),
-        9,
-      );
-      check(nativeRay, threeRay);
-      check(nativeSegment, threeSegment);
+      ).toBeCloseTo(r187("distanceSqToSegment"), 9);
+      check(nativeRay, r187("threeRay"));
+      check(nativeSegment, r187("threeSegment"));
     }
     expect(new Ray().intersectTriangle(a, a, c, false, out)).toBeNull();
   });

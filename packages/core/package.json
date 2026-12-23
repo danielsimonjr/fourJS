@@ -14,9 +14,7 @@
     "dist"
   ],
   "devDependencies": {
-    "@fourjs/math": "workspace:*",
-    "@types/three": "0.187.0",
-    "three": "0.187.0"
+    "@fourjs/math": "workspace:*"
   },
   "scripts": {
     "build": "node ../../node_modules/typescript/bin/tsc -b tsconfig.build.json",

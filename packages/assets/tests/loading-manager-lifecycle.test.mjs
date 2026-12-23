@@ -1,10 +1,10 @@
 import { expect, it, vi } from "vitest";
-import { LoadingManager } from "three";
 import {
   AssetLoadingLifecycle,
   AssetManager,
   textLoader,
 } from "../src/index.js";
+
 function record() {
   const events = [];
   return {
@@ -19,10 +19,7 @@ function record() {
 }
 it("matches item counts and callback ordering across overlap, error and consecutive batches", () => {
   const a = record(),
-    b = record(),
-    native = new AssetLoadingLifecycle(a.callbacks),
-    ref = new LoadingManager();
-  Object.assign(ref, b.callbacks);
+    native = new AssetLoadingLifecycle(a.callbacks);
   const run = (start) => {
     const done = start("a"),
       fail = start("b");
@@ -31,14 +28,17 @@ it("matches item counts and callback ordering across overlap, error and consecut
     start("c")();
   };
   run((url) => native.start(url));
-  run((url) => {
-    ref.itemStart(url);
-    return (error) => {
-      if (error) ref.itemError(url);
-      ref.itemEnd(url);
-    };
-  });
-  expect(a.events).toEqual(b.events);
+  // Event order of the r187 LoadingManager.
+  expect(a.events).toEqual([
+    ["Start", "a", 0, 1],
+    ["Error", "b"],
+    ["Progress", "b", 1, 2],
+    ["Progress", "a", 2, 2],
+    ["Load"],
+    ["Start", "c", 2, 3],
+    ["Progress", "c", 3, 3],
+    ["Load"],
+  ]);
 });
 it("counts one logical transport per cache miss, reports cancellation and retries, and observes raw streams", async () => {
   const { events, callbacks } = record();

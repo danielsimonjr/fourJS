@@ -13,8 +13,8 @@
  *   `itemSize === 3` to four components ("WGSL does not support packed vec3
  *   data in storage buffers, pad to vec4") and reports `itemSize === 4` with a
  *   padded array afterwards, so its readback for a vec3 row is
- *   `count × 4` words with the fourth lane zero. `storageUnpad` below removes
- *   that padding so the comparison is against the same `count × itemSize`
+ *   `count × 4` words with the fourth lane zero. The recorded readback leaves out
+ *   that padding, so the comparison is against the same `count × itemSize`
  *   oracle fourJS is held to.
  * - The same function *widens* `Int8Array`/`Int16Array` to `Int32Array` and
  *   `Uint8Array`/`Uint16Array` to `Uint32Array` on upload ("WGSL has no 8 or
@@ -110,11 +110,6 @@ const WGSL_TYPE = {
   int: { 1: "i32", 2: "vec2<i32>", 3: "vec3<i32>", 4: "vec4<i32>" },
   uint: { 1: "u32", 2: "vec2<u32>", 3: "vec3<u32>", 4: "vec4<u32>" },
 };
-const TSL_TYPE = {
-  float: { 1: "float", 2: "vec2", 3: "vec3", 4: "vec4" },
-  int: { 1: "int", 2: "ivec2", 3: "ivec3", 4: "ivec4" },
-  uint: { 1: "uint", 2: "uvec2", 3: "uvec3", 4: "uvec4" },
-};
 
 /** The xor constant the float rows' sibling fixture already uses. */
 export const XOR_CONSTANT = 0x6699cc33;
@@ -122,11 +117,6 @@ export const XOR_CONSTANT = 0x6699cc33;
 /** A row's typed array constructor. */
 export function matrixArrayType(row) {
   return ARRAY_TYPE[row.kind];
-}
-
-/** A row's TSL element type string. */
-export function matrixTslType(row) {
-  return TSL_TYPE[row.kind][row.itemSize];
 }
 
 /** Fresh initial words; every word distinct and in range for the row's kind. */
@@ -163,20 +153,6 @@ export function matrixExpectedWords(row, words) {
         words[i * row.itemSize + c],
         i,
       );
-  return out;
-}
-
-/**
- * Removes r187's vec3 upload padding from a readback: a row with
- * `itemSize === 3` comes back `count × 4` words because the GPU buffer's
- * element stride is four components, so keep the first three lanes of each
- * four-word element. Every other itemSize is returned unchanged.
- */
-export function storageUnpad(row, readback, stride) {
-  if (stride === row.itemSize) return [...readback];
-  const out = [];
-  for (let i = 0; i < row.count; i++)
-    for (let c = 0; c < row.itemSize; c++) out.push(readback[i * stride + c]);
   return out;
 }
 

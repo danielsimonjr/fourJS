@@ -1,11 +1,10 @@
 import { BufferGeometry } from "@fourjs/geometry";
 import { Group, OrthographicCamera, PerspectiveCamera } from "@fourjs/scene";
-import * as THREE from "three";
-import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
-import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
-import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { expect, it } from "vitest";
 import { createWideLinePickable, pick, pickFromNode } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 it.each(["pixels", "world"] as const)(
   "matches transformed r187 LineSegments2 segment IDs and world contact pairs in %s",
@@ -44,54 +43,44 @@ it.each(["pixels", "world"] as const)(
       viewport,
       kind: "line-segments",
     });
-    const opts = new LineMaterial({
-      linewidth: width,
-      worldUnits: units === "world",
-    });
-    opts.resolution.set(viewport.width, viewport.height);
-    const reference = new LineSegments2(
-      new LineSegmentsGeometry().setPositions(positions),
-      opts,
-    );
-    reference.position.set(0.1, -0.025, -0.1);
-    reference.scale.set(1.5, 0.75, 1);
-    reference.updateMatrixWorld(true);
     const cam = new PerspectiveCamera({
-        fieldOfView: Math.PI / 3,
-        aspect: 1.5,
-        near: 0.25,
-        far: 20,
-      }),
-      rc = new THREE.PerspectiveCamera(60, 1.5, 0.25, 20),
-      ray = new THREE.Raycaster();
-    ray.params.Line2 = { threshold };
+      fieldOfView: Math.PI / 3,
+      aspect: 1.5,
+      near: 0.25,
+      far: 20,
+    });
     let hits = 0,
       misses = 0;
     for (const height of [160, 320]) {
       viewport.height = height;
       viewport.width = height * 1.5;
-      opts.resolution.set(viewport.width, viewport.height);
+      // Segment, ray point and line point of each r187 hit, by row and column.
+      const rows: {
+        segment: number;
+        point: number[];
+        pointOnLine: number[];
+      }[][][] = recording(`${units} at height ${height}`);
       for (let j = -5; j <= 5; j++)
         for (let i = -7; i <= 7; i++) {
           const x = i * 0.065,
             y = j * 0.065;
-          ray.setFromCamera(new THREE.Vector2(x, y), rc);
           const actual = pick(cam, x, y, [candidate]),
-            expected = ray.intersectObject(reference);
+            expected = rows[j + 5][i + 7];
           if (actual.length) hits++;
           else misses++;
           expect(actual.map((h) => h.primitive!.index / 2)).toEqual(
-            expected.map((h) => h.faceIndex),
+            expected.map((h) => h.segment),
           );
           for (let k = 0; k < actual.length; k++) {
             // Native ray distances start at the camera near plane; the common world contact pair agrees beyond it.
             const p = actual[k].primitive!,
               e = expected[k];
-            if (e.point.distanceTo(rc.position) > 0.4)
-              for (const axis of ["x", "y", "z"] as const) {
-                expect(p.pointOnRay[axis]).toBeCloseTo(e.point[axis], 5);
+            // The camera is at the origin.
+            if (Math.hypot(...e.point) > 0.4)
+              for (const [c, axis] of (["x", "y", "z"] as const).entries()) {
+                expect(p.pointOnRay[axis]).toBeCloseTo(e.point[c], 5);
                 expect(p.pointOnPrimitive[axis]).toBeCloseTo(
-                  e.pointOnLine![axis],
+                  e.pointOnLine[c],
                   5,
                 );
               }
@@ -100,8 +89,6 @@ it.each(["pixels", "world"] as const)(
     }
     expect(hits).toBeGreaterThan(5);
     expect(misses).toBeGreaterThan(5);
-    reference.geometry.dispose();
-    opts.dispose();
     geometry.dispose();
   },
 );

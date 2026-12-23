@@ -1,37 +1,31 @@
 import * as Legacy from "fourJS/compat/three";
 import * as Modern from "fourJS/compat/webgpu";
 import { vec3 } from "fourJS/compat/tsl";
-import * as Three from "three";
-import { WebGPURenderer } from "three/webgpu";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/compat-scene-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
+
+/** Counts the frames that each callback receives while it is the active one. */
+async function loopFrames(renderer) {
+  const frames = [[], []];
+  const draw = (i) => (time) => {
+    if (Number.isFinite(time)) frames[i].push(time);
+  };
+  for (const callback of [draw(0), draw(1), null]) {
+    await renderer.setAnimationLoop(callback);
+    if (renderer.getAnimationLoop() !== callback)
+      throw new Error("animation loop identity");
+    await new Promise(requestAnimationFrame);
+  }
+  return frames.map((ticks) => ticks.length);
+}
 
 async function checkLoops(adapter) {
-  const reference = new WebGPURenderer();
-  try {
-    const frames = [[], []];
-    const draw = (i) => (time) => {
-      if (Number.isFinite(time)) frames[i].push(time);
-    };
-    const original = draw(0),
-      replacement = draw(1);
-    for (const callback of [original, replacement, null]) {
-      await reference.setAnimationLoop(callback);
-      if (reference.getAnimationLoop() !== callback)
-        throw new Error("reference animation loop identity");
-      await new Promise(requestAnimationFrame);
-    }
-    for (const callback of [original, replacement, null]) {
-      await adapter.setAnimationLoop(callback);
-      if (adapter.getAnimationLoop() !== callback)
-        throw new Error("adapter animation loop identity");
-      await new Promise(requestAnimationFrame);
-    }
-    if (frames.some((ticks) => ticks.length !== 2 || ticks[1] <= ticks[0]))
-      throw new Error(
-        "expected one frame per renderer for each active callback",
-      );
-  } finally {
-    reference.dispose();
-  }
+  const expected = recorded("animation loop frames");
+  const actual = await loopFrames(adapter);
+  if (String(expected) !== "1,1" || String(actual) !== String(expected))
+    throw new Error("expected one frame for each active callback: " + actual);
 }
 
 async function sample(T, gpu) {
@@ -131,7 +125,7 @@ async function sample(T, gpu) {
   }
 }
 window.compatScene = async () => [
-  await sample(Three, false),
+  recorded("colors"),
   await sample(Legacy, false),
   await sample(Modern, true),
 ];

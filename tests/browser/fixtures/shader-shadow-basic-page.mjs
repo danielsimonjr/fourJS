@@ -20,23 +20,16 @@ import {
   Scene,
   createFullscreenViewport,
 } from "@fourjs/scene";
-import * as T from "three/webgpu";
-import {
-  BasicPointShadowFilter,
-  BasicShadowFilter,
-  VSMShadowFilter,
-  vec3,
-  vec4,
-} from "three/tsl";
 import { expectedShadowBasic } from "./shader-shadow-basic-expected.mjs";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/shader-shadow-basic-page.json" with { type: "json" };
+const recorded = recordedPage(recording);
 
 // The planar map stores 0.75 and uses r187's LessEqual compare, so 0.25 is lit
 // (1) and 0.9 is shadowed (0); the 0.75 row sits on the inclusive bound. The
 // VSM maps below are colour textures holding a mean and a second moment, and
-// both renderers run with `reversedDepthBuffer` false.
+// r187 was recorded with `reversedDepthBuffer` false, as fourJS runs here.
 const STORED_DEPTH = 0.75;
-const ORTHO_NEAR = 0.5;
-const ORTHO_FAR = 10;
 // The mean/stored-depth row is inclusive in r187 (LessEqual), so it checks the
 // bound the fixture's other rows straddle.
 const PLANAR_ROWS = [0.25, 0.75, 0.9];
@@ -80,14 +73,14 @@ const depthData = () => {
   return data;
 };
 
-const cubeData = (depths) => {
-  const data = new Float32Array(6 * 2 * 2 * 4);
-  for (let texel = 0; texel < data.length; texel += 4) {
-    const face = Math.floor(texel / 16);
-    data[texel] = depths[face] ?? STORED_DEPTH;
-    data[texel + 3] = 1;
+/** The binary16 byte view an rgba16float cube source takes. */
+const cubeBytes = (depths) => {
+  const halves = new Uint16Array(6 * 2 * 2 * 4);
+  for (let texel = 0; texel < halves.length; texel += 4) {
+    halves[texel] = depths[Math.floor(texel / 16)];
+    halves[texel + 3] = 0x3c00;
   }
-  return data;
+  return new Uint8Array(halves.buffer);
 };
 
 // One depth per cube face in r187's +X, −X, +Y, −Y, +Z, −Z order, so a filter
@@ -99,7 +92,8 @@ const cubeData = (depths) => {
 // expectation portable between r187's backends. No reference row equals a face
 // depth, because the rasterised cube depth does not land bit-exactly on the
 // requested value.
-const CUBE_FACE_DEPTHS = [0.9, 0.9, 0.4, 0.7, 0.6, 0.3];
+// These are 0.9, 0.9, 0.4, 0.7, 0.6 and 0.3 as r187 packs them into binary16.
+const CUBE_FACE_HALVES = [15155, 15155, 13926, 14745, 14540, 13516];
 const CUBE_ROWS = [
   // +X stores 0.9: lit at 0.5 and 0.55, shadowed above the face depth.
   { direction: [1, 0, 0], dp: 0.5 },
@@ -116,14 +110,6 @@ const CUBE_ROWS = [
   { direction: [0.1, -0.8, 0.2], dp: 0.55 },
   { direction: [0.1, 0.2, -0.8], dp: 0.55 },
 ];
-
-/** Packs the float texels as the binary16 byte view an rgba16float source takes. */
-const halfBytes = (floats) => {
-  const halves = new Uint16Array(floats.length);
-  for (let i = 0; i < floats.length; i++)
-    halves[i] = T.DataUtils.toHalfFloat(floats[i]);
-  return new Uint8Array(halves.buffer);
-};
 
 const nativeDataTexture = (data, extra = {}) =>
   new Texture({
@@ -196,6 +182,7 @@ async function runNative(native, row) {
 }
 
 window.shadowBasicProbe = async (gpu) => {
+  const r187 = recorded.inOrder(gpu ? "webgpu" : "webgl");
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
@@ -203,160 +190,19 @@ window.shadowBasicProbe = async (gpu) => {
     canvas: document.createElement("canvas"),
     reversedDepthBuffer: false,
   });
-  const ref = new T.WebGPURenderer({
-    canvas: document.createElement("canvas"),
-    forceWebGL: !gpu,
-  });
-  ref.reversedDepthBuffer = false;
-  await ref.init();
-  ref.outputColorSpace = T.LinearSRGBColorSpace;
   const nativeMap = nativeDataTexture(depthData());
   const nativeMoments = nativeDataTexture(momentsData());
   const nativeSpreadMoments = nativeDataTexture(
     momentsData(SPREAD_MEAN, SPREAD_SECOND_MOMENT),
   );
-  const nativeCube = nativeDataTexture(halfBytes(cubeData(CUBE_FACE_DEPTHS)), {
+  const nativeCube = nativeDataTexture(cubeBytes(CUBE_FACE_HALVES), {
     width: 2,
     height: 2,
     dimension: "cube",
     format: "rgba16float",
   });
-  let mapRT, cubeRT, rt;
   const rows = [];
-  const trash = [];
   try {
-    // Rasterize the constant stored depth into r187's planar shadow map.
-    const depthTexture = new T.DepthTexture(4, 4);
-    depthTexture.compareFunction = T.LessEqualCompare;
-    depthTexture.magFilter = T.NearestFilter;
-    depthTexture.minFilter = T.NearestFilter;
-    mapRT = new T.RenderTarget(4, 4, { depthTexture });
-    const storedViewZ = STORED_DEPTH * (ORTHO_NEAR - ORTHO_FAR) - ORTHO_NEAR;
-    const depthCam = new T.OrthographicCamera(
-      -1,
-      1,
-      1,
-      -1,
-      ORTHO_NEAR,
-      ORTHO_FAR,
-    );
-    depthCam.position.z = 2;
-    const depthScene = new T.Scene();
-    const depthCaster = new T.Mesh(
-      new T.PlaneGeometry(8, 8),
-      new T.MeshBasicNodeMaterial({
-        colorWrite: false,
-        depthWrite: true,
-        side: T.DoubleSide,
-      }),
-    );
-    depthCaster.position.z = 2 + storedViewZ;
-    depthScene.add(depthCaster);
-    trash.push(depthCaster.geometry, depthCaster.material);
-    ref.setRenderTarget(mapRT);
-    ref.render(depthScene, depthCam);
-
-    // Rasterize one stored depth per face into r187's shadow cube, so a filter
-    // that reads the wrong face reads a different texel.
-    const cubeSize = 2;
-    const cubeDepth = new T.CubeDepthTexture(cubeSize);
-    cubeDepth.compareFunction = T.LessEqualCompare;
-    cubeDepth.magFilter = T.NearestFilter;
-    cubeDepth.minFilter = T.NearestFilter;
-    cubeRT = new T.CubeRenderTarget(cubeSize);
-    cubeRT.depthTexture = cubeDepth;
-    const faceDirections = [
-      [1, 0, 0],
-      [-1, 0, 0],
-      [0, 1, 0],
-      [0, -1, 0],
-      [0, 0, 1],
-      [0, 0, -1],
-    ];
-    const faceScene = new T.Scene();
-    const faceCaster = new T.Mesh(
-      new T.PlaneGeometry(8, 8),
-      new T.MeshBasicNodeMaterial({
-        colorWrite: false,
-        depthWrite: true,
-        side: T.DoubleSide,
-      }),
-    );
-    faceScene.add(faceCaster);
-    trash.push(faceCaster.geometry, faceCaster.material);
-    for (let face = 0; face < 6; face++) {
-      const [x, y, z] = faceDirections[face];
-      const stored = CUBE_FACE_DEPTHS[face];
-      const faceDistance =
-        (ORTHO_NEAR * ORTHO_FAR) /
-        (ORTHO_FAR - stored * (ORTHO_FAR - ORTHO_NEAR));
-      faceCaster.position.set(
-        x * faceDistance,
-        y * faceDistance,
-        z * faceDistance,
-      );
-      faceCaster.lookAt(0, 0, 0);
-      const faceCam = new T.PerspectiveCamera(90, 1, ORTHO_NEAR, ORTHO_FAR);
-      faceCam.position.set(0, 0, 0);
-      faceCam.up.set(0, y === 0 ? 1 : 0, y === 0 ? 0 : 1);
-      faceCam.lookAt(x, y, z);
-      faceCam.updateMatrixWorld();
-      ref.setRenderTarget(cubeRT, face);
-      ref.render(faceScene, faceCam);
-    }
-
-    // The VSM moments map is a color texture on both engines.
-    const refMoments = new T.DataTexture(
-      momentsData(),
-      4,
-      4,
-      T.RGBAFormat,
-      T.FloatType,
-    );
-    refMoments.magFilter = T.NearestFilter;
-    refMoments.minFilter = T.NearestFilter;
-    refMoments.needsUpdate = true;
-    trash.push(refMoments);
-
-    const refSpreadMoments = new T.DataTexture(
-      momentsData(SPREAD_MEAN, SPREAD_SECOND_MOMENT),
-      4,
-      4,
-      T.RGBAFormat,
-      T.FloatType,
-    );
-    refSpreadMoments.magFilter = T.NearestFilter;
-    refSpreadMoments.minFilter = T.NearestFilter;
-    refSpreadMoments.needsUpdate = true;
-    trash.push(refSpreadMoments);
-
-    rt = new T.RenderTarget(1, 1, { type: T.HalfFloatType });
-    const quadScene = new T.Scene();
-    const quadGeometry = new T.PlaneGeometry(2, 2);
-    const quad = new T.Mesh(quadGeometry);
-    quadScene.add(quad);
-    trash.push(quadGeometry);
-    const quadCamera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 5);
-    quadCamera.position.z = 2;
-    const runReference = async (build) => {
-      const mat = new T.MeshBasicNodeMaterial({
-        depthTest: false,
-        depthWrite: false,
-      });
-      mat.fragmentNode = vec4(build(), 0.5, 0.25, 1);
-      quad.material = mat;
-      ref.setRenderTarget(rt);
-      ref.render(quadScene, quadCamera);
-      const bytes = await ref.readRenderTargetPixelsAsync(rt, 0, 0, 1, 1);
-      mat.dispose();
-      return [
-        T.DataUtils.fromHalfFloat(bytes[0]),
-        T.DataUtils.fromHalfFloat(bytes[1]),
-        T.DataUtils.fromHalfFloat(bytes[2]),
-        T.DataUtils.fromHalfFloat(bytes[3]),
-      ];
-    };
-
     const plan = [];
     for (const z of PLANAR_ROWS)
       plan.push({
@@ -364,11 +210,6 @@ window.shadowBasicProbe = async (gpu) => {
         op: "BasicShadowFilter",
         input: z,
         textures: { shadowMap: nativeMap },
-        reference: () =>
-          BasicShadowFilter({
-            depthTexture: mapRT.depthTexture,
-            shadowCoord: vec3(0.5, 0.5, z),
-          }),
       });
     for (const { direction, dp } of CUBE_ROWS)
       plan.push({
@@ -377,12 +218,6 @@ window.shadowBasicProbe = async (gpu) => {
         input: dp,
         direction,
         textures: { shadowCube: nativeCube },
-        reference: () =>
-          BasicPointShadowFilter({
-            depthTexture: cubeRT.depthTexture,
-            bd3D: vec3(...direction),
-            dp,
-          }),
       });
     for (const z of VSM_ROWS)
       plan.push({
@@ -391,11 +226,6 @@ window.shadowBasicProbe = async (gpu) => {
         input: z,
         moments: [VSM_MEAN, VSM_SECOND_MOMENT],
         textures: { vsmMoments: nativeMoments },
-        reference: () =>
-          VSMShadowFilter({
-            depthTexture: refMoments,
-            shadowCoord: vec3(0.5, 0.5, z),
-          }),
       });
     for (const z of SPREAD_ROWS)
       plan.push({
@@ -404,15 +234,10 @@ window.shadowBasicProbe = async (gpu) => {
         input: z,
         moments: [SPREAD_MEAN, SPREAD_SECOND_MOMENT],
         textures: { vsmMoments: nativeSpreadMoments },
-        reference: () =>
-          VSMShadowFilter({
-            depthTexture: refSpreadMoments,
-            shadowCoord: vec3(0.5, 0.5, z),
-          }),
       });
     for (const row of plan) {
       const actual = await runNative(native, row);
-      const reference = await runReference(row.reference);
+      const reference = r187(row.op);
       rows.push({
         kind: row.kind,
         op: row.op,
@@ -427,16 +252,11 @@ window.shadowBasicProbe = async (gpu) => {
       });
     }
   } finally {
-    for (const item of trash) item.dispose();
     nativeMap.dispose();
     nativeMoments.dispose();
     nativeSpreadMoments.dispose();
     nativeCube.dispose();
-    mapRT?.dispose();
-    cubeRT?.dispose();
-    rt?.dispose();
     native.dispose();
-    ref.dispose();
   }
   return rows;
 };

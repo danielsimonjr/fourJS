@@ -1,7 +1,10 @@
 import { expect, it } from "vitest";
-import * as T from "three";
 import { Group, LOD, PerspectiveCamera } from "@fourjs/scene";
 import { writeThreeObject, parseThreeObject } from "../src/index.ts";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+import { readByThree } from "./three-export.mjs";
+
+const reference = recorded(import.meta.url);
 
 it("preserves actual r187 distance/zoom transitions, hysteresis and ordinary children", () => {
   const lod = new LOD(),
@@ -14,25 +17,22 @@ it("preserves actual r187 distance/zoom transitions, hysteresis and ordinary chi
   lod.addLevel(hi, 0);
   lod.position.x = 3;
   lod.update(camera);
-  const doc = writeThreeObject(lod),
-    ref = new T.ObjectLoader().parse(JSON.parse(JSON.stringify(doc))),
-    eye = new T.PerspectiveCamera();
-  eye.zoom = camera.zoom;
-  ref.updateMatrixWorld(true);
-  expect(
-    ref.levels.map((l) => [l.object.uuid, l.distance, l.hysteresis]),
-  ).toEqual([
-    [hi.id, 0, 0],
-    [lo.id, 10, 0.2],
+  const distances = [15, 20, 18, 16, 15.9, 22];
+  // Levels are recorded as positions in the document's child list.
+  const ref = readByThree(
+    reference,
+    "distance and zoom transitions",
+    writeThreeObject(lod),
+  );
+  expect(ref.levels).toEqual([
+    [lod.children.indexOf(hi), 0, 0],
+    [lod.children.indexOf(lo), 10, 0.2],
   ]);
-  for (const distance of [15, 20, 18, 16, 15.9, 22]) {
+  for (const [i, distance] of distances.entries()) {
     camera.position.set(3, 0, distance);
-    eye.position.set(3, 0, distance);
-    eye.updateMatrixWorld();
     const expected = lod.update(camera);
-    ref.update(eye);
-    expect(ref.levels[ref.getCurrentLevel()].object.uuid).toBe(expected.id);
-    expect(ref.getObjectByProperty("uuid", helper.id).visible).toBe(true);
+    expect(ref.views[i].selected).toBe(lod.children.indexOf(expected));
+    expect(ref.views[i].helperVisible).toBe(true);
   }
   expect(hi.visible).toBe(true);
   expect(lo.visible).toBe(true);
@@ -48,22 +48,18 @@ it("exports frozen levels per camera, falls back to authored initial state and r
   root.addLevel(b, 8, 0.1);
   root.autoUpdate = false;
   root.initialLevel = b;
-  const load = (options) =>
-    new T.ObjectLoader().parse(writeThreeObject(root, options));
-  expect(load().levels.map((level) => level.object.visible)).toEqual([
-    false,
-    true,
-  ]);
+  const visibility = (view, options) =>
+    readByThree(
+      reference,
+      `level visibility, ${view}`,
+      writeThreeObject(root, options),
+    );
+  expect(visibility("initial")).toEqual([false, true]);
   far.position.z = 20;
   root.update(far);
   root.update(near);
-  expect(load().levels.map((level) => level.object.visible)).toEqual([
-    true,
-    false,
-  ]);
-  expect(
-    load({ lodView: far }).levels.map((level) => level.object.visible),
-  ).toEqual([false, true]);
+  expect(visibility("near camera")).toEqual([true, false]);
+  expect(visibility("far camera", { lodView: far })).toEqual([false, true]);
   const asset = parseThreeObject(
     JSON.parse(JSON.stringify(writeThreeObject(root, { lodView: far }))),
   );

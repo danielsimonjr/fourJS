@@ -70,42 +70,34 @@ it("resolves two simultaneous wall contacts and reports insufficient correction 
   ).toBeNull();
 });
 
-it("matches r187 sphere separation against a floor and wall without moving the query", async () => {
-  const { Octree } = await import("three/addons/math/Octree.js");
-  const three = await import("three");
+it("matches r187 sphere separation against a floor and wall without moving the query", () => {
   const tris = [
     [-5, 0, -5, 0, 0, 5, 5, 0, -5],
     [0, -5, -5, 0, 5, -5, 0, 0, 5],
   ];
-  const tree = new Octree(),
-    root = new Group();
-  for (const xyz of tris) {
-    root.add(face(xyz));
-    tree.addTriangle(
-      new three.Triangle(
-        new three.Vector3().fromArray(xyz, 0),
-        new three.Vector3().fromArray(xyz, 3),
-        new three.Vector3().fromArray(xyz, 6),
-      ),
-    );
-  }
-  tree.build();
+  const root = new Group();
+  for (const xyz of tris) root.add(face(xyz));
   const index = new SceneCollisionIndex(root);
-  for (const [x, y] of [
-    [0.25, 0.2],
-    [0.35, 1.2],
-    [1, 1],
-  ]) {
+  // Depth and normal from r187 Octree.sphereIntersect, or null for a miss
+  for (const [x, y, ref] of [
+    [
+      0.25,
+      0.2,
+      {
+        depth: 0.3905124837953327,
+        normal: [0.6401843996644799, 0.7682212795973759, 0],
+      },
+    ],
+    [0.35, 1.2, { depth: 0.15000000000000002, normal: [1, 0, 0] }],
+    [1, 1, null],
+  ] as const) {
     const sphere = new Sphere(new Vector3(x, y, 0), 0.5),
       correction = new Vector3(9, 9, 9);
-    const ref = tree.sphereIntersect(
-      new three.Sphere(new three.Vector3(x, y, 0), 0.5),
-    );
     expect(index.resolveSphere(sphere, correction)).toBe(true);
     if (ref) {
       expect(correction.length()).toBeCloseTo(ref.depth, 8);
       expect(correction.clone().normalize().toArray()).toEqual(
-        ref.normal.toArray().map((v) => expect.closeTo(v, 8)),
+        ref.normal.map((v) => expect.closeTo(v, 8)),
       );
     } else expect(correction.lengthSq()).toBe(0);
     expect(sphere.center.toArray()).toEqual([x, y, 0]);

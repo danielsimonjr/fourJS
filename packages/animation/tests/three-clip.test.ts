@@ -1,50 +1,23 @@
 import { expect, it } from "vitest";
-import * as THREE from "three";
 import { Bone, Group } from "@fourjs/scene";
 import {
   parseThreeAnimationClip,
   AnimationMixer,
   SceneAnimationTarget,
 } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 it("plays actual r187 tracks through native scene bindings at the same sampled poses", () => {
-  const times = [0, 1, 3],
-    name = "Lid.Left";
-  const node = new THREE.Object3D();
-  node.name = name;
-  const keys = [
-    new THREE.VectorKeyframeTrack(
-      name + ".position",
-      times,
-      [0, 0, 0, 2, 4, 0, 1, 1, 0],
-      THREE.InterpolateSmooth,
-    ),
-    new THREE.QuaternionKeyframeTrack(
-      name + ".quaternion",
-      [0, 3],
-      [0, 0, 0, 1, 0, 0, 1, 0],
-    ),
-    new THREE.NumberKeyframeTrack(".bones[Hip].scale[0]", [0, 3], [1, 3]),
-    new THREE.BooleanKeyframeTrack(".visible", [0, 2], [true, false]),
-    new THREE.StringKeyframeTrack(".label", [0, 2], ["start", "finish"]),
-    new THREE.NumberKeyframeTrack(
-      ".morphTargetInfluences[Blink.L]",
-      [0, 3],
-      [0, 1],
-    ),
-  ];
-  const ref = new THREE.AnimationClip(
-    "acted",
-    3,
-    keys,
-    THREE.AdditiveAnimationBlendMode,
-  );
-  ref.userData = { artist: "rig" };
-  const wire = THREE.AnimationClip.toJSON(ref),
+  const r187 = recording.inOrder("plays actual tracks through native scene");
+
+  const name = "Lid.Left";
+  const wire = r187("clip"),
     clip = parseThreeAnimationClip(wire);
   expect([clip.name, clip.uuid, clip.userData, clip.blendMode]).toEqual([
     "acted",
-    ref.uuid,
+    wire.uuid,
     { artist: "rig" },
     "additive",
   ]);
@@ -64,13 +37,10 @@ it("plays actual r187 tracks through native scene bindings at the same sampled p
   const mix = new AnimationMixer(
     new SceneAnimationTarget(root, (_, k) => (k === "Blink.L" ? 0 : undefined)),
   ).play(clip);
-  const upstream = new THREE.AnimationLoader().parse([wire])[0];
-  const position = upstream.tracks[0].InterpolantFactoryMethodSmooth(),
-    rotation = upstream.tracks[1].InterpolantFactoryMethodLinear();
   for (const t of [0.25, 1.125, 2.5]) {
     mix.seek(t);
-    const xyz = position.evaluate(t) as Float32Array,
-      q = rotation.evaluate(t) as Float32Array;
+    const xyz = r187("position"),
+      q = r187("rotation");
     [child.position.x, child.position.y, child.position.z].forEach((v, i) =>
       expect(v).toBeCloseTo(xyz[i], 5),
     );
@@ -83,38 +53,15 @@ it("plays actual r187 tracks through native scene bindings at the same sampled p
   }
 });
 it("imports r187 Bézier handles, colors, packed morphs, custom paths and frame rates", () => {
-  const key = new THREE.NumberKeyframeTrack(
-    ".external",
-    [0, 30],
-    [1, 7],
-    THREE.InterpolateBezier,
-  );
-  key.settings = {
-    inTangents: new Float32Array([0, 1, 24, 2]),
-    outTangents: new Float32Array([9, 6, 30, 7]),
-  };
-  const source = new THREE.AnimationClip("shapes", -1, [
-    key,
-    new THREE.ColorKeyframeTrack(".tint", [0, 30], [1, 0, 0.25, 0, 0.5, 1]),
-    new THREE.NumberKeyframeTrack(
-      ".morphTargetInfluences",
-      [0, 30],
-      [0, 1, 1, 0],
-    ),
-  ]);
-  const data = { ...source.toJSON(), duration: -1, fps: 30 };
-  const reference = new THREE.AnimationLoader()
-    .parse([data])[0]
-    .tracks[0].InterpolantFactoryMethodBezier();
+  const r187 = recording.inOrder("imports Bézier handles, colors, packed");
+
+  const data = { ...r187("clip"), duration: -1, fps: 30 };
   const native = parseThreeAnimationClip(data, {
     mapPath: (p) => (p === ".external" ? "amount" : p),
   });
   expect(native.duration).toBe(1);
   for (const t of [0.25, 0.5, 0.75]) {
-    expect(native.tracks[0].sample(t, 0)).toBeCloseTo(
-      (reference.evaluate(t) as Float32Array)[0],
-      4,
-    );
+    expect(native.tracks[0].sample(t, 0)).toBeCloseTo(r187("bezier sample"), 4);
     expect(native.tracks[1].sample(t, [0, 0, 0, 0])).toEqual([
       1 - t,
       0.5 * t,

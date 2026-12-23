@@ -1,18 +1,12 @@
 import { SIZE } from "./addon-scene-inputs-expected.mjs";
 
-// Decode the pinned data URLs independently from fourJS's packed tables.
-export async function lookup(source, method, width, height) {
-  const match = new RegExp(
-    "_get" +
-      method +
-      "Texture\\(\\)\\s*\\{\\s*return '(data:image/png;base64,[^']+)'",
-  ).exec(source);
-  if (!match) throw Error("missing " + method + " image");
+// Decode a recorded r187 data URL independently from fourJS's packed tables.
+export async function lookup(url, width, height) {
   const image = new Image();
-  image.src = match[1];
+  image.src = url;
   await image.decode();
   if (image.width !== width || image.height !== height)
-    throw Error("wrong " + method + " dimensions");
+    throw Error("wrong lookup image dimensions");
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;

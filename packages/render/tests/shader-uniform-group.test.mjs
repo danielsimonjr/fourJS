@@ -1,8 +1,9 @@
 import { expect, it } from "vitest";
 import { MaterialUniformGroup, NodeMaterialBuilder } from "@fourjs/materials";
-import UniformGroupNode from "three/src/nodes/core/UniformGroupNode.js";
-import NodeManager from "three/src/renderers/common/nodes/NodeManager.js";
 import { ShaderUniformGroup, withShaderFrame } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 function material() {
   const b = new NodeMaterialBuilder();
@@ -10,52 +11,39 @@ function material() {
   return b.build();
 }
 
-it("samples the same values as r187 group versions and per-binding refreshes", () => {
+it("samples the same values as recorded r187 group versions and per-binding refreshes", () => {
   for (const frequency of ["manual", "object", "render", "frame"]) {
     for (const shared of [false, true]) {
       const values = new MaterialUniformGroup().add("gain", "float", 0);
       const group = new ShaderUniformGroup(values, frequency, shared);
-      const reference = new UniformGroupNode(
-        "test",
-        shared,
-        1,
-        frequency === "manual" ? null : frequency,
-      );
-      const manager = new NodeManager(null, null),
-        nodeFrame = manager.nodeFrame;
+      // The value each draw reads through r187 NodeManager.updateGroup.
+      const sampled = reference(`${frequency}, shared ${shared}`);
       const materials = [material(), material()];
       const objects = [{}, {}, {}],
         renderer = {};
       // Two objects use the first material. A third uses a second material.
-      const bindings = objects.map(() => ({ groupNode: reference }));
-      let value = 0;
+      let value = 0,
+        renderId = 0;
       try {
         for (let frame = 1; frame <= 2; frame++) {
-          nodeFrame.frameId++;
           withShaderFrame(renderer, () => {
             for (let pass = 0; pass < 2; pass++) {
-              nodeFrame.renderId++;
+              renderId++;
               for (const index of [0, 1, 2, 0]) {
                 value++;
-                if (value === 7) {
-                  group.invalidate();
-                  reference.needsUpdate = true;
-                }
+                if (value === 7) group.invalidate();
                 values.set("gain", value);
                 const m = materials[index === 2 ? 1 : 0];
                 group.update({
                   renderer,
-                  frameId: nodeFrame.renderId,
+                  frameId: renderId,
                   object: objects[index],
                   item: { material: m },
                 });
-                nodeFrame.updateNode(reference);
-                const binding = bindings[shared ? 0 : index];
-                if (manager.updateGroup(binding)) binding.value = value;
                 expect(
                   m.getUniform("gain")[0],
                   [frequency, shared, value].join(" "),
-                ).toBe(binding.value);
+                ).toBe(sampled[value - 1]);
               }
             }
           });

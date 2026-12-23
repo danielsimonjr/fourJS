@@ -1,5 +1,4 @@
 import { expect, it } from "vitest";
-import * as THREE from "three";
 import {
   parseThreeBufferGeometry,
   setGeometryInstanceCount,
@@ -7,105 +6,53 @@ import {
   BufferAttribute,
   planeGeometry,
 } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 
-function triangle() {
-  const g = new THREE.BufferGeometry();
-  g.setAttribute(
-    "position",
-    new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3),
-  );
-  return g;
-}
+const reference = recorded(import.meta.url);
+
+// Three r187 buffer usage constants.
+const StaticDrawUsage = 35044;
+const DynamicDrawUsage = 35048;
+const StreamDrawUsage = 35040;
+
 it("imports a serialized indexed r187 geometry with interleaved buffers, custom data, material ranges and sphere", () => {
-  const original = triangle(),
-    buffer = new THREE.InterleavedBuffer(
-      new Float32Array([0, 1, 0, 0.25, 0.5, 1, 0, 0, 0.5, 0.75, 0, 0, 1, 1, 0]),
-      5,
-    );
-  original.setAttribute(
-    "normal",
-    new THREE.InterleavedBufferAttribute(buffer, 3, 0),
-  );
-  original.setAttribute(
-    "uv",
-    new THREE.InterleavedBufferAttribute(buffer, 2, 3),
-  );
-  original.setAttribute(
-    "color",
-    new THREE.Uint8BufferAttribute(
-      [255, 0, 128, 0, 255, 0, 64, 0, 255],
-      3,
-      true,
-    ),
-  );
-  original.setAttribute(
-    "pressure",
-    new THREE.Int16BufferAttribute([-32768, 10, 32767], 1, true),
-  );
-  original.setIndex([0, 2, 1]);
-  original.addGroup(0, 3, 2);
-  original.name = "sample";
-  original.userData = { source: "oracle" };
-  original.computeBoundingSphere();
-  const data = JSON.parse(JSON.stringify(original.toJSON()));
-  const oracle = new THREE.BufferGeometryLoader().parse(data);
+  const { data, oracle } = reference("indexed geometry");
   const result = parseThreeBufferGeometry(data),
     g = result.geometry;
   expect(result.name).toBe(oracle.name);
   expect(result.userData).toEqual(oracle.userData);
-  expect(result.boundingSphere).toEqual(oracle.boundingSphere!.toJSON());
+  expect(result.boundingSphere).toEqual(oracle.boundingSphere);
   expect(g.groups).toEqual(oracle.groups);
-  expect(g.indices).toEqual(oracle.index!.array);
+  expect(g.indices).toEqual(oracle.index);
   expect(g.normals).toEqual(new Float32Array([0, 1, 0, 1, 0, 0, 0, 0, 1]));
   expect(g.uvs).toEqual(new Float32Array([0.25, 0.5, 0.5, 0.75, 1, 0]));
-  expect(g.colors?.[2]).toBeCloseTo(oracle.getAttribute("color").getZ(0));
+  expect(g.colors?.[2]).toBeCloseTo(oracle.blue);
   expect(g.colors?.[3]).toBe(1);
   expect(g.getAttribute("pressure")?.getX(0)).toBe(-1);
-  expect(g.getAttribute("pressure")?.array).toEqual(
-    oracle.getAttribute("pressure").array,
-  );
+  expect(g.getAttribute("pressure")?.array).toEqual(oracle.pressure);
 });
 it.each([true, false])(
   "converts morph poses to native absolute streams (relative=%s)",
   (relative) => {
-    const original = triangle(),
-      base = original.getAttribute("position");
-    original.morphTargetsRelative = relative;
-    original.morphAttributes.position = [base.clone(), base.clone()];
-    original.morphAttributes.position[1].setX(1, 4);
-    const data = original.toJSON(),
-      result = parseThreeBufferGeometry(data);
-    const reference = new THREE.BufferGeometryLoader().parse(data);
+    const { data, x } = reference(`morph poses, relative ${relative}`);
+    const result = parseThreeBufferGeometry(data);
     expect(result.geometry.indices).toBeUndefined();
     expect(result.geometry.positions1?.[3]).toBe(relative ? 2 : 1);
     expect(result.geometry.extraMorphTargets![0].positions[3]).toBe(
-      reference.morphAttributes.position![1].getX(1) + (relative ? 1 : 0),
+      x + (relative ? 1 : 0),
     );
   },
 );
 it("expands serialized instance divisors and preserves finite and unlimited instance counts", () => {
-  const original = new THREE.InstancedBufferGeometry();
-  original.setAttribute("position", triangle().getAttribute("position"));
-  original.setAttribute(
-    "offset",
-    new THREE.InstancedBufferAttribute(new Uint16Array([2, 4]), 1, false, 2),
-  );
-  original.instanceCount = 3;
-  const source = JSON.parse(JSON.stringify(original.toJSON()));
+  const source = reference("instance divisors");
   const result = parseThreeBufferGeometry(source);
   expect(result.instanceCount).toBe(3);
-  expect(result.geometry.drawRange.instanceCount).toBe(original.instanceCount);
-  expect(result.geometry.clone().drawRange.instanceCount).toBe(
-    original.clone().instanceCount,
-  );
+  expect(result.geometry.drawRange.instanceCount).toBe(3);
+  expect(result.geometry.clone().drawRange.instanceCount).toBe(3);
   expect(result.geometry.getAttribute("offset")?.rate).toBe("instance");
-  const attr = original.getAttribute(
-    "offset",
-  ) as THREE.InstancedBufferAttribute;
+  // Two source values with an r187 meshPerAttribute of two.
   expect(result.geometry.getAttribute("offset")?.array).toEqual(
-    Uint16Array.from({ length: attr.count * attr.meshPerAttribute }, (_, i) =>
-      attr.getX(Math.floor(i / attr.meshPerAttribute)),
-    ),
+    Uint16Array.of(2, 2, 4, 4),
   );
   for (const invalid of [-1, 1.5, NaN]) {
     expect(() => {
@@ -117,38 +64,7 @@ it("expands serialized instance divisors and preserves finite and unlimited inst
   expect(parseThreeBufferGeometry(source).instanceCount).toBe(Infinity);
 });
 it("reads fixed skin, tangent, secondary UV and RGBA streams", () => {
-  const original = triangle();
-  const normals = new THREE.Float32BufferAttribute(
-    [0, 0, 1, 0, 0, 1, 0, 0, 1],
-    3,
-  );
-  original.setAttribute("normal", normals);
-  original.setAttribute(
-    "tangent",
-    new THREE.Float32BufferAttribute(
-      [1, 0, 0, -1, 1, 0, 0, -1, 1, 0, 0, -1],
-      4,
-    ),
-  );
-  original.setAttribute(
-    "skinWeight",
-    new THREE.Float32BufferAttribute([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], 4),
-  );
-  original.setAttribute(
-    "skinIndex",
-    new THREE.Uint16BufferAttribute(new Uint16Array(12).fill(7), 4),
-  );
-  original.setAttribute(
-    "uv1",
-    new THREE.Float32BufferAttribute([0, 0, 0, 1, 1, 1], 2),
-  );
-  original.setAttribute(
-    "color",
-    new THREE.Float32BufferAttribute(new Float32Array(12).fill(0.5), 4),
-  );
-  original.morphAttributes.normal = [normals.clone()];
-  original.morphTargetsRelative = true;
-  const g = parseThreeBufferGeometry(original.toJSON()).geometry;
+  const g = parseThreeBufferGeometry(reference("skinned triangle")).geometry;
   expect(g.colors?.[3]).toBe(0.5);
   expect(g.uvs1?.[5]).toBe(1);
   expect(g.joints?.[0]).toBe(7);
@@ -157,12 +73,11 @@ it("reads fixed skin, tangent, secondary UV and RGBA streams", () => {
   expect(g.tangents?.[3]).toBe(-1);
 });
 it("rejects missing data, unsafe expansion and malformed layouts", () => {
-  const json = triangle().toJSON();
+  const source = reference("triangle");
+  // r187 serializes a box as its constructor parameters.
+  expect(() => parseThreeBufferGeometry(reference("box parameters"))).toThrow();
   expect(() =>
-    parseThreeBufferGeometry(new THREE.BoxGeometry().toJSON()),
-  ).toThrow();
-  expect(() =>
-    parseThreeBufferGeometry(json, { maximumDecodedBytes: 4 }),
+    parseThreeBufferGeometry(source, { maximumDecodedBytes: 4 }),
   ).toThrow(/maximumDecodedBytes/);
   for (const extra of [
     { type: "Float64Array", itemSize: 1, array: [1, 2, 3] },
@@ -185,69 +100,35 @@ it("rejects missing data, unsafe expansion and malformed layouts", () => {
   ])
     expect(() =>
       parseThreeBufferGeometry({
-        data: { attributes: { ...json.data!.attributes, extra } },
+        data: { attributes: { ...source.data!.attributes, extra } },
       }),
     ).toThrow();
   expect(() =>
     parseThreeBufferGeometry({
-      data: { ...json.data, groups: [{ start: -1, count: 3 }] },
+      data: { ...source.data, groups: [{ start: -1, count: 3 }] },
     }),
   ).toThrow();
   expect(() =>
     parseThreeBufferGeometry({
-      data: { ...json.data, boundingSphere: { center: [0], radius: 0 } },
+      data: { ...source.data, boundingSphere: { center: [0], radius: 0 } },
     }),
   ).toThrow();
 });
 it("retains custom source names that require a shader alias", () => {
-  const original = triangle();
-  original.setAttribute(
-    "_TEMPERATURE",
-    new THREE.Int8BufferAttribute([20, 30, 40], 1),
-  );
-  original.setAttribute(
-    "custom0",
-    new THREE.Float32BufferAttribute([1, 2, 3], 1),
-  );
-  const g = parseThreeBufferGeometry(original.toJSON()).geometry;
+  const g = parseThreeBufferGeometry(reference("custom names")).geometry;
   expect(g.getAttribute("custom1")?.semantic).toBe("_TEMPERATURE");
   expect(g.getAttribute("custom1")?.getX(2)).toBe(40);
 });
 it("retains the rate and divisor of an interleaved instance buffer", () => {
-  const original = new THREE.InstancedBufferGeometry();
-  original.setAttribute("position", triangle().getAttribute("position"));
-  const offsets = new THREE.InstancedInterleavedBuffer(
-    new Float32Array([1, 10, 2, 20]),
-    2,
-    3,
-  );
-  original.setAttribute(
-    "phase",
-    new THREE.InterleavedBufferAttribute(offsets, 1, 1),
-  );
-  const a = parseThreeBufferGeometry(original.toJSON()).geometry.getAttribute(
-    "phase",
-  );
+  const a = parseThreeBufferGeometry(
+    reference("interleaved instances"),
+  ).geometry.getAttribute("phase");
   expect(a?.rate).toBe("instance");
   expect(a?.array).toEqual(new Float32Array([10, 10, 10, 20, 20, 20]));
 });
 
 it("preserves aligned normalized RGB morphs, their convention, and an existing attribute with the same candidate name", () => {
-  const source = triangle();
-  source.setIndex([2, 0, 1]);
-  source.setAttribute(
-    "fourMorphColor0",
-    new THREE.Float32BufferAttribute([1, 2, 3], 1),
-  );
-  source.morphAttributes.color = [
-    new THREE.Uint8BufferAttribute(
-      [5, 10, 20, 15, 25, 35, 45, 55, 65],
-      3,
-      true,
-    ),
-  ];
-  source.morphTargetsRelative = true;
-  const geometry = parseThreeBufferGeometry(source.toJSON()).geometry;
+  const geometry = parseThreeBufferGeometry(reference("RGB morphs")).geometry;
   const clone = geometry.toNonIndexed(),
     name = geometry.morphColors!.names[0];
   try {
@@ -259,7 +140,6 @@ it("preserves aligned normalized RGB morphs, their convention, and an existing a
   } finally {
     clone.dispose();
     geometry.dispose();
-    source.dispose();
   }
 });
 
@@ -283,45 +163,19 @@ it("replaces color poses atomically and validates relative or absolute color lay
   expect(geo.morphColors).toBeUndefined();
   geo.dispose();
   expect(() => setMorphColorTargets(geo, [])).toThrow();
-  const source = triangle();
-  source.morphAttributes.color = Array.from(
-    { length: 5 },
-    () => new THREE.Float32BufferAttribute(new Float32Array(9), 3),
-  );
-  expect(() => parseThreeBufferGeometry(source.toJSON())).toThrow(/morph/);
-  source.dispose();
+  const data = reference("five color morphs");
+  expect(() => parseThreeBufferGeometry(data)).toThrow(/morph/);
 });
 
 it("imports r187 clamped bytes from packed and interleaved attributes", () => {
-  const original = triangle();
-  original.setAttribute(
-    "color",
-    new THREE.Uint8ClampedBufferAttribute(
-      [-1, 128, 320, 255, 0, 64, 0, 255, 0],
-      3,
-      true,
-    ),
-  );
-  const buffer = new THREE.InterleavedBuffer(
-    new Uint8ClampedArray([0, 0, 0, 255, 0, 0, 0, 128, 0, 0, 0, 1]),
-    4,
-  );
-  original.setAttribute(
-    "weight",
-    new THREE.InterleavedBufferAttribute(buffer, 1, 3),
-  );
-  const data = JSON.parse(JSON.stringify(original.toJSON()));
-  const oracle = new THREE.BufferGeometryLoader().parse(data);
+  const { data, oracle } = reference("clamped bytes");
   const { geometry } = parseThreeBufferGeometry(data);
   const weight = geometry.getAttribute("weight")!;
   expect(weight.array).toBeInstanceOf(Uint8Array);
   for (let i = 0; i < 3; i++) {
-    expect(weight.getX(i)).toBe(oracle.getAttribute("weight").getX(i));
+    expect(weight.getX(i)).toBe(oracle[i].weight);
     for (let c = 0; c < 3; c++) {
-      expect(geometry.colors![4 * i + c]).toBeCloseTo(
-        oracle.getAttribute("color").getComponent(i, c),
-        6,
-      );
+      expect(geometry.colors![4 * i + c]).toBeCloseTo(oracle[i].color[c], 6);
     }
   }
   data.data.attributes.color.array[0] = 256;
@@ -331,48 +185,26 @@ it("imports r187 clamped bytes from packed and interleaved attributes", () => {
 });
 
 it("keeps per-stream WebGL usage when deinterleaving and cloning", () => {
-  const ref = triangle();
-  const data = new THREE.InterleavedBuffer(new Float32Array(12), 4).setUsage(
-    THREE.StreamDrawUsage,
-  );
-  ref.setAttribute("normal", new THREE.InterleavedBufferAttribute(data, 3, 0));
-  ref.setAttribute("weight", new THREE.InterleavedBufferAttribute(data, 1, 3));
-  const { geometry } = parseThreeBufferGeometry(
-    JSON.parse(JSON.stringify(ref.toJSON())),
-  );
+  const { geometry } = parseThreeBufferGeometry(reference("usage hints"));
   const clone = geometry.clone();
-  expect(clone.webglUsage?.normals).toBe(THREE.StreamDrawUsage);
-  expect(clone.webglUsage?.positions).toBe(THREE.StaticDrawUsage);
-  expect(clone.getAttribute("weight")?.webglUsage).toBe(THREE.StreamDrawUsage);
+  expect(clone.webglUsage?.normals).toBe(StreamDrawUsage);
+  expect(clone.webglUsage?.positions).toBe(StaticDrawUsage);
+  expect(clone.getAttribute("weight")?.webglUsage).toBe(StreamDrawUsage);
   geometry.dispose();
   clone.dispose();
-  ref.dispose();
 });
 it("rejects unsupported usage hints before upload", () => {
-  const data = JSON.parse(JSON.stringify(triangle().toJSON()));
+  const data = reference("triangle");
   data.data.attributes.position.usage = 0x88e3;
   expect(() => parseThreeBufferGeometry(data)).toThrow(/buffer usage/);
 });
 it("selects the primary UV hint for a shared allocation regardless of JSON order", () => {
-  const ref = triangle();
-  const secondary = new THREE.Float32BufferAttribute(
-    new Float32Array(6),
-    2,
-  ).setUsage(THREE.DynamicDrawUsage);
-  ref.setAttribute("uv1", secondary);
-  ref.setAttribute(
-    "uv",
-    new THREE.Float32BufferAttribute(new Float32Array(6), 2).setUsage(
-      THREE.StreamDrawUsage,
-    ),
-  );
-  const data = JSON.parse(JSON.stringify(ref.toJSON()));
+  const data = reference("shared UV hints");
   const first = parseThreeBufferGeometry(data).geometry;
-  expect(first.webglUsage?.uvs).toBe(THREE.StreamDrawUsage);
+  expect(first.webglUsage?.uvs).toBe(StreamDrawUsage);
   delete data.data.attributes.uv.usage;
   const second = parseThreeBufferGeometry(data).geometry;
-  expect(second.webglUsage?.uvs).toBe(THREE.DynamicDrawUsage);
+  expect(second.webglUsage?.uvs).toBe(DynamicDrawUsage);
   first.dispose();
   second.dispose();
-  ref.dispose();
 });

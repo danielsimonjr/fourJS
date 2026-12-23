@@ -1,5 +1,3 @@
-import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { createGltfLoader } from "@fourjs/assets";
 import { RenderTarget } from "@fourjs/render";
 import { registerStandardPipeline, WebglRenderer } from "@fourjs/render-webgl";
@@ -12,6 +10,10 @@ import {
   resolveWorldTransforms,
 } from "@fourjs/scene";
 import { instantiateGltf } from "fourJS";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/gltf-basic-primitives.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 export async function probeGltfBasicPrimitives(backend) {
   const positions = new Float32Array([
@@ -125,18 +127,14 @@ export async function probeGltfMissingNormals(backend) {
 }
 
 async function renderImported(backend, json, illuminate, measure) {
-  const ref = await new GLTFLoader().parseAsync(JSON.stringify(json), "");
+  const r187 = recorded.inOrder(
+    illuminate ? "missing normals" : "points and lines",
+  );
   const asset = await createGltfLoader().load(
     Response.json(json),
     "modes.gltf",
   );
   const native = instantiateGltf(asset);
-  const rc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
-  rc.position.z = 2;
-  const rr = new THREE.WebGLRenderer();
-  rr.setSize(16, 16);
-  const rt = new THREE.WebGLRenderTarget(16, 16);
-  rr.setRenderTarget(rt);
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 16;
   registerStandardPipeline();
@@ -161,19 +159,14 @@ async function renderImported(backend, json, illuminate, measure) {
     scene.ambientLight.fill(0);
     if (illuminate) {
       scene.add(new DirectionalLight({ intensity: 0.65 }));
-      const lamp = new THREE.DirectionalLight(0xffffff, 0.65 * Math.PI);
-      lamp.position.set(0, 0, 1);
-      ref.scene.add(lamp);
     }
     scene.add(native.scene);
     resolveWorldTransforms(scene);
     const result = [];
     for (let i = 0; i < json.nodes.length; i++) {
       for (let j = 0; j < json.nodes.length; j++)
-        native.nodes[j].visible = ref.scene.children[j].visible = i === j;
-      rr.render(ref.scene, rc);
-      const oracle = new Uint8Array(16 * 16 * 4);
-      rr.readRenderTargetPixels(rt, 0, 0, 16, 16, oracle);
+        native.nodes[j].visible = i === j;
+      const oracle = r187("node");
       renderer.render(
         scene,
         [{ ...createFullscreenViewport(camera), clearColor: [0, 0, 0, 1] }],
@@ -185,8 +178,6 @@ async function renderImported(backend, json, illuminate, measure) {
     }
     return result;
   } finally {
-    rt.dispose();
-    rr.dispose();
     renderer.dispose();
     target.dispose();
     asset.dispose();

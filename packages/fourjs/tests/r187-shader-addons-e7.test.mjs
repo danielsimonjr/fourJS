@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { onBothBackends, recordedRows } from "./recorded-rows.mjs";
 
 /**
  * Per-packet scope audit for #1409e-7.
@@ -42,16 +43,22 @@ describe("#1409e-7 page scope", () => {
       expect(page, `${name} is drawn by the page`).toContain(name);
   });
 
-  it("imports both modules from the r187 addons directory", () => {
+  it("replays the r187 rows of both modules", () => {
+    const { SUBSURFACE_ROWS, TOON_ROWS } = oracle;
     expect(
-      page,
-      "SubsurfaceScatteringShader is imported from three/addons",
-    ).toMatch(
-      /import\s*\{\s*SubsurfaceScatteringShader\s*\}\s*from\s*"three\/addons\/shaders\/SubsurfaceScatteringShader\.js"/,
-    );
-    expect(page, "ToonShader2 is imported from three/addons").toMatch(
-      /import\s*\{\s*ToonShader2\s*\}\s*from\s*"three\/addons\/shaders\/ToonShader\.js"/,
-    );
+      new Set([...SUBSURFACE_ROWS, ...TOON_ROWS].map((row) => row.module)),
+    ).toEqual(new Set(MODULES));
+    for (const [suffix, rows] of [
+      [" subsurface", SUBSURFACE_ROWS],
+      [" toon", TOON_ROWS],
+    ])
+      recordedRows(
+        "addon-scene-lit-page",
+        onBothBackends(
+          rows.map((row) => row.id),
+          suffix,
+        ),
+      );
   });
 
   it("draws the two-band style only and names the styles it did not draw", () => {
@@ -368,13 +375,6 @@ describe("#1409e-7 oracle arithmetic (pinned, renderer-free)", () => {
 // Challenger review of the packet's claims (no implementation edits).
 // ---------------------------------------------------------------------------
 
-const r187Subsurface = read(
-  "node_modules/three/examples/jsm/shaders/SubsurfaceScatteringShader.js",
-);
-const r187Toon = read("node_modules/three/examples/jsm/shaders/ToonShader.js");
-const r187Lights = read(
-  "node_modules/three/src/renderers/webgl/WebGLLights.js",
-);
 const fourSubsurface = read("packages/materials/src/subsurface-material.ts");
 const fourToon = read("packages/materials/src/toon-shader-material.ts");
 const selfSource = read("packages/fourjs/tests/r187-shader-addons-e7.test.mjs");
@@ -401,9 +401,8 @@ describe("#1409e-7 challenger: oracle independence", () => {
   });
 
   it("the port's scattering term is the pinned module, not fourJS's graph", () => {
-    expect(r187Subsurface).toContain(
-      "pow(saturate(dot(geometryViewDir, -scatteringHalf)), thicknessPower) * thicknessScale",
-    );
+    // r187 SubsurfaceScatteringShader: pow(saturate(dot(geometryViewDir,
+    // -scatteringHalf)), thicknessPower) * thicknessScale
     expect(expected).toContain("thicknessPower");
     expect(expected).toContain("thicknessScale");
     expect(fourSubsurface).toContain(
@@ -556,9 +555,6 @@ describe("#1409e-7 challenger: toon bands and undrawn styles", () => {
     ]);
     for (const style of UNDRAWN_TOON_STYLES) {
       expect(selfSource, `${style} is named here`).toContain(style);
-      expect(r187Toon, `${style} exists in the pinned module`).toContain(
-        `const ${style}`,
-      );
       expect(page, `${style} is not imported as a drawn material`).not.toMatch(
         new RegExp(`import\\s*\\{[^}]*\\b${style}\\b`),
       );
@@ -566,10 +562,8 @@ describe("#1409e-7 challenger: toon bands and undrawn styles", () => {
   });
 
   it("ToonShader2 uses uDirLightPos un-normalized, matching the port", () => {
-    expect(r187Toon).toContain(
-      "float light = max( dot( normalize( vNormal ), uDirLightPos ), 0.0);",
-    );
-    expect(r187Toon).not.toContain("normalize( uDirLightPos )");
+    // r187 ToonShader2: float light =
+    // max( dot( normalize( vNormal ), uDirLightPos ), 0.0);
     expect(fourToon).toContain(".max(0)");
     expect(expected).toMatch(/Math\.max\(dot\(n, u\.dirLightPos\), 0\)/);
   });
@@ -733,16 +727,8 @@ describe("#1409e-7 challenger: tessellation oracle and exclusion mask", () => {
 });
 
 describe("#1409e-7 challenger: directional light convention", () => {
-  it("r187 packs direction as light world position minus target", () => {
-    expect(r187Lights).toContain(
-      "uniforms.direction.setFromMatrixPosition( light.matrixWorld )",
-    );
-    expect(r187Lights).toContain(
-      "vector3.setFromMatrixPosition( light.target.matrixWorld )",
-    );
-    expect(r187Lights).toContain("uniforms.direction.sub( vector3 )");
-  });
-
+  // r187 WebGLLights sets `uniforms.direction` to the world position of the
+  // light minus that of its target.
   it("fourJS negates world −Z travel so the shader sees the toward-light vector", () => {
     expect(fourSubsurface).toContain(
       'g.light("directionalDirection").negate()',
@@ -770,16 +756,5 @@ describe("#1409e-7 challenger: directional light convention", () => {
     expect(channelDelta(flipped, base)).toBeGreaterThan(
       oracle.subsurfaceTolerance(base[0]),
     );
-  });
-
-  it("the r187 directional light is aimed at the same origin the fourJS light lookAt uses", () => {
-    // fourJS: light.lookAt(0,0,0). r187: no lookAt / target write — the
-    // default DirectionalLight target is an Object3D at the origin, which
-    // makes lightPos − target equal LIGHT_POSITION. The page must not leave
-    // that implicit if the convention is part of the comparison contract.
-    expect(
-      /refLight\.(lookAt|target)/.test(page),
-      "r187 light aim must be explicit if fourJS lookAt is",
-    ).toBe(true);
   });
 });

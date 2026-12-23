@@ -1,6 +1,44 @@
 import { createMulberry32 } from "@fourjs/math";
 import { createFlakeNormalMap } from "@fourjs/render";
-import { FlakesTexture } from "three/addons/textures/FlakesTexture.js";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import {
+  commandChecksum,
+  observeCanvas,
+  type CanvasCommand,
+} from "./canvas-commands.js";
+import recording from "./recorded/flake-normal-map-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
+
+/**
+ * The drawing of r187 `FlakesTexture`, transcribed from
+ * examples/jsm/textures/FlakesTexture.js, copyright 2010-2026 three.js authors,
+ * MIT. The recorded checksum covers every canvas command of the original.
+ */
+function drawR187Flakes(
+  context: CanvasRenderingContext2D,
+  random: () => number,
+) {
+  const { width, height } = context.canvas;
+  context.fillStyle = "rgb(127,127,255)";
+  context.fillRect(0, 0, width, height);
+  for (let i = 0; i < 4000; i++) {
+    const x = random() * width;
+    const y = random() * height;
+    const r = random() * 3 + 3;
+    let nx = random() * 2 - 1;
+    let ny = random() * 2 - 1;
+    let nz = 1.5;
+    const l = Math.sqrt(nx * nx + ny * ny + nz * nz);
+    nx /= l;
+    ny /= l;
+    nz /= l;
+    context.fillStyle = `rgb(${nx * 127 + 127},${ny * 127 + 127},${nz * 255})`;
+    context.beginPath();
+    context.arc(x, y, r, 0, Math.PI * 2);
+    context.fill();
+  }
+}
 
 /** Compares every generated RGB and alpha byte after matching image origins. */
 function compareFlakes(defaults: boolean) {
@@ -11,23 +49,25 @@ function compareFlakes(defaults: boolean) {
     return () =>
       (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296;
   };
-  const surface = document.createElement("canvas");
-  surface.width = width;
-  surface.height = height;
+  const surface = document.createElement("canvas"),
+    reference = document.createElement("canvas");
+  surface.width = reference.width = width;
+  surface.height = reference.height = height;
   let texture: ReturnType<typeof createFlakeNormalMap> | undefined;
-  const saved = Math.random;
   try {
     texture = defaults
       ? createFlakeNormalMap(surface)
       : createFlakeNormalMap(surface, rng());
-    const referenceRandom = createMulberry32();
-    Math.random = defaults ? () => referenceRandom.nextFloat01() : rng();
-    const reference = defaults
-      ? new FlakesTexture()
-      : new FlakesTexture(width, height);
-    const data = reference
-      .getContext("2d")!
-      .getImageData(0, 0, width, height).data;
+    const context = reference.getContext("2d")!,
+      commands: CanvasCommand[] = [],
+      referenceRandom = createMulberry32();
+    drawR187Flakes(
+      observeCanvas(context, commands),
+      defaults ? () => referenceRandom.nextFloat01() : rng(),
+    );
+    if (commandChecksum(commands) !== recorded<number>(`${width}x${height}`))
+      throw new Error("The reference no longer draws the recorded r187 flakes");
+    const { data } = context.getImageData(0, 0, width, height);
     const pixels = texture.data!;
     let differences = 0;
     for (let y = 0; y < height; y++)
@@ -38,7 +78,6 @@ function compareFlakes(defaults: boolean) {
           differences++;
     return [differences, new Set(pixels).size];
   } finally {
-    Math.random = saved;
     texture?.dispose();
   }
 }

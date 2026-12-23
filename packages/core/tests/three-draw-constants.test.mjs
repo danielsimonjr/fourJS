@@ -1,7 +1,8 @@
 import { expect, it } from "vitest";
-import * as T from "three";
-import { toTrianglesDrawMode } from "three/addons/utils/BufferGeometryUtils.js";
 import { expandDrawIndices } from "../src/draw-indices.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 // A cyclic rotation changes the first index but preserves winding. Native
 // triangle strips retain the most recent vertex in the final position.
@@ -12,25 +13,17 @@ function oriented(indices) {
     return [...face.slice(start), ...face.slice(0, start)];
   });
 }
-it.each([
-  ["triangle-strip", T.TriangleStripDrawMode],
-  ["triangle-fan", T.TriangleFanDrawMode],
-])(
+it.each([["triangle-strip"], ["triangle-fan"]])(
   "matches %s faces and winding for implicit and explicit streams",
-  (mode, constant) => {
+  (mode) => {
+    const r187 = recording.inOrder(
+      `faces and winding for implicit and explicit ${mode}`,
+    );
+
     for (const ids of [undefined, [5, 1, 4, 3, 0, 2]]) {
-      const geometry = new T.BufferGeometry();
-      geometry.setAttribute(
-        "position",
-        new T.BufferAttribute(new Float32Array(18), 3),
-      );
-      if (ids) geometry.setIndex(ids);
-      const converted = toTrianglesDrawMode(geometry, constant);
       expect(oriented(expandDrawIndices(mode, 6, ids))).toEqual(
-        oriented(converted.index.array),
+        r187("oriented"),
       );
-      converted.dispose();
-      geometry.dispose();
     }
   },
 );

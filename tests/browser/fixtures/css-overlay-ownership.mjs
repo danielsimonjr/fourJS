@@ -1,22 +1,21 @@
 import * as Native from "fourJS";
 import { Group, PerspectiveCamera } from "@fourjs/scene";
-import * as Three from "three";
-import * as Flat from "three/addons/renderers/CSS2DRenderer.js";
-import * as Spatial from "three/addons/renderers/CSS3DRenderer.js";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/css-overlay-ownership.json" with { type: "json" };
 
-// Render the same sequence twice so browser hit tests inspect one stage at a time.
-function overlayOwnership(reference) {
-  const flat = reference ? Flat : Native,
-    spatial = reference ? Spatial : Native;
-  const scene = reference ? new Three.Scene() : new Group();
-  const camera = reference
-    ? new Three.PerspectiveCamera(60, 1, 0.1, 20)
-    : new PerspectiveCamera({
-        fieldOfView: Math.PI / 3,
-        aspect: 1,
-        near: 0.1,
-        far: 20,
-      });
+const recorded = recordedPage(recording);
+
+// Repeat the recorded r187 sequence and inspect browser hit tests at each stage.
+function overlayOwnership() {
+  const flat = Native,
+    spatial = Native;
+  const scene = new Group();
+  const camera = new PerspectiveCamera({
+    fieldOfView: Math.PI / 3,
+    aspect: 1,
+    near: 0.1,
+    far: 20,
+  });
   const stage = document.createElement("div");
   document.body.append(stage);
   stage.style.cssText =
@@ -82,7 +81,7 @@ function overlayOwnership(reference) {
     snapshot();
     // r187 leaves attached labels alone on an empty scene. Native eagerly prunes
     // its own prior frame, but the labels were most recently drawn by flatB.
-    flatA.render(reference ? new Three.Scene() : new Group(), camera);
+    flatA.render(new Group(), camera);
     snapshot();
     flatA.dispose?.();
     snapshot();
@@ -93,8 +92,8 @@ function overlayOwnership(reference) {
   return rows;
 }
 
-const actualOwnership = overlayOwnership(false);
-const referenceOwnership = overlayOwnership(true);
+const actualOwnership = overlayOwnership();
+const referenceOwnership = recorded("ownership");
 if (JSON.stringify(actualOwnership) !== JSON.stringify(referenceOwnership))
   throw Error(
     "Shared overlay ownership differs " +

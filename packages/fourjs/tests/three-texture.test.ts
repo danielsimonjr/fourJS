@@ -1,5 +1,4 @@
 import { expect, it, vi } from "vitest";
-import * as T from "three";
 import { AssetManager } from "@fourjs/assets";
 import { Texture, float16Words } from "@fourjs/render";
 import {
@@ -7,30 +6,52 @@ import {
   parseThreeTextureResources,
   writeThreeTexture,
 } from "../src/three-texture.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 
-function tables(texture: T.Texture) {
-  return { textures: [texture.toJSON()], images: [texture.source.toJSON()] };
+const reference = recorded(import.meta.url);
+
+/** The document r187 writes for new DataTexture(data, width, height) with these fields. */
+function dataTexture(
+  data: Uint8Array | Uint16Array | Float32Array,
+  width: number,
+  height: number,
+  fields: Record<string, unknown> = {},
+) {
+  const texture = { ...reference("DataTexture record"), ...fields };
+  return {
+    textures: [texture],
+    images: [
+      {
+        uuid: texture.image,
+        url: {
+          data: Array.from(data),
+          width,
+          height,
+          type: data.constructor.name,
+        },
+      },
+    ],
+  };
 }
 it("rebuilds r187 DataTexture sampling and centered transforms, sharing source data and UUIDs", async () => {
-  const t = new T.DataTexture(Uint8Array.of(1, 2, 3, 4, 5, 6, 7, 8), 1, 2);
-  t.offset.set(0.2, -0.4);
-  t.repeat.set(3, -2);
-  t.center.set(0.1, 0.8);
-  t.rotation = 0.9;
-  t.channel = 1;
-  t.wrapS = T.MirroredRepeatWrapping;
-  t.wrapT = T.RepeatWrapping;
-  t.colorSpace = T.SRGBColorSpace;
-  t.minFilter = T.LinearMipmapNearestFilter;
-  t.magFilter = T.LinearFilter;
-  t.generateMipmaps = true;
-  t.anisotropy = 2;
-  t.updateMatrix();
-  const other = t.clone();
-  const source = {
-    images: [t.source.toJSON()],
-    textures: [t.toJSON(), other.toJSON()],
-  };
+  const pixels = Uint8Array.of(1, 2, 3, 4, 5, 6, 7, 8);
+  const doc = dataTexture(pixels, 1, 2, {
+      channel: 1,
+      repeat: [3, -2],
+      offset: [0.2, -0.4],
+      center: [0.1, 0.8],
+      rotation: 0.9,
+      wrap: [1002, 1000], // MirroredRepeatWrapping, RepeatWrapping
+      colorSpace: "srgb",
+      minFilter: 1007, // LinearMipmapNearestFilter
+      magFilter: 1006, // LinearFilter
+      anisotropy: 2,
+      generateMipmaps: true,
+    }),
+    [t] = doc.textures;
+  // A clone shares the image and gets its own identifier.
+  const other = { ...t, uuid: "clone" };
+  const source = { ...doc, textures: [t, other] };
   const manager = new AssetManager({
     fetch: () => Promise.resolve(new Response(JSON.stringify(source))),
   });
@@ -40,7 +61,7 @@ it("rebuilds r187 DataTexture sampling and centered transforms, sharing source d
   expect(a).toBe(r.resolveTexture(t.uuid));
   expect(a).not.toBe(b);
   expect(a.data!.buffer).toBe(b.data!.buffer);
-  expect(a.data).toEqual(t.image.data);
+  expect(a.data).toEqual(pixels);
   expect([
     a.wrapS,
     a.wrapT,
@@ -60,18 +81,16 @@ it("rebuilds r187 DataTexture sampling and centered transforms, sharing source d
   ]);
   const bind = r.bindings.get(t.uuid)!;
   expect(bind.channel).toBe(1);
-  bind.matrix
-    .toArray()
-    .forEach((n, i) => expect(n).toBeCloseTo(t.matrix.elements[i], 14));
+  const matrix = reference("centered matrix");
+  bind.matrix.toArray().forEach((n, i) => expect(n).toBeCloseTo(matrix[i], 14));
   r.dispose();
   expect(a.disposed && b.disposed).toBe(true);
   expect(r.resolveTexture(t.uuid)).toBeUndefined();
   manager.dispose();
 });
 it("resolves URL images once, flips row order per binding, and leaves borrowed textures and pixels with the host", () => {
-  const t = new T.Texture();
-  const img = { uuid: t.source.uuid, url: "texture.png" };
-  const def = t.toJSON();
+  const def = reference("image Texture record");
+  const img = { uuid: def.image, url: "texture.png" };
   const data = Uint8ClampedArray.of(12, 2, 3, 4, 21, 6, 7, 8);
   const resolveImage = vi.fn(() => ({ width: 1, height: 2, data }));
   const borrowed = new Texture({ width: 1, height: 1 });
@@ -90,7 +109,7 @@ it("resolves URL images once, flips row order per binding, and leaves borrowed t
     { resolveImage, resolveTexture },
   );
   expect(resolveImage).toHaveBeenCalledTimes(1);
-  expect(r.resolveTexture(t.uuid)?.data).toEqual(
+  expect(r.resolveTexture(def.uuid)?.data).toEqual(
     Uint8Array.of(21, 6, 7, 8, 12, 2, 3, 4),
   );
   expect(r.resolveTexture("straight")?.data).toEqual(new Uint8Array(data));
@@ -103,18 +122,14 @@ it("resolves URL images once, flips row order per binding, and leaves borrowed t
 });
 it("expands RGB, preserves normalized narrow textures and imports linear floating point radiance", () => {
   for (const [format, components, native] of [
-    [T.RedFormat, 1, "r8unorm"],
-    [T.RGFormat, 2, "rg8unorm"],
-    [T.RGBFormat, 3, "rgba8unorm"],
+    [1028, 1, "r8unorm"], // RedFormat
+    [1030, 2, "rg8unorm"], // RGFormat
+    [1022, 3, "rgba8unorm"], // RGBFormat
   ] as const) {
-    const tex = new T.DataTexture(
-      Uint8Array.from([10, 20, 30].slice(0, components)),
-      1,
-      1,
-      format,
-    );
-    const r = parseThreeTextureResources(tables(tex)),
-      map = r.resolveTexture(tex.uuid)!;
+    const data = Uint8Array.from([10, 20, 30].slice(0, components));
+    const doc = dataTexture(data, 1, 1, { format });
+    const r = parseThreeTextureResources(doc),
+      map = r.resolveTexture(doc.textures[0].uuid)!;
     expect(map.format).toBe(native);
     expect(Array.from(map.data!)).toEqual(
       components === 3 ? [10, 20, 30, 255] : [10, 20].slice(0, components),
@@ -122,13 +137,12 @@ it("expands RGB, preserves normalized narrow textures and imports linear floatin
     r.dispose();
   }
   for (const [type, data] of [
-    [T.HalfFloatType, Uint16Array.of(0x3c00, 0x4200, 0, 0x3c00)],
-    [T.FloatType, Float32Array.of(1, 3, 0, 1)],
+    [1016, Uint16Array.of(0x3c00, 0x4200, 0, 0x3c00)], // HalfFloatType
+    [1015, Float32Array.of(1, 3, 0, 1)], // FloatType
   ] as const) {
-    const tex = new T.DataTexture(data, 1, 1, T.RGBAFormat, type);
-    tex.flipY = true;
-    const r = parseThreeTextureResources(tables(tex));
-    const map = r.resolveTexture(tex.uuid)!;
+    const doc = dataTexture(data, 1, 1, { type, flipY: true });
+    const r = parseThreeTextureResources(doc);
+    const map = r.resolveTexture(doc.textures[0].uuid)!;
     expect(map.format).toBe("rgba16float");
     expect(Array.from(float16Words(map.data!))).toEqual([
       0x3c00, 0x4200, 0, 0x3c00,
@@ -137,9 +151,10 @@ it("expands RGB, preserves normalized narrow textures and imports linear floatin
   }
 });
 it("rejects malformed tables, unresolved references, unsupported layouts and invalid state", () => {
-  const t = new T.DataTexture(new Uint8Array(4), 1, 1),
-    d = t.toJSON(),
-    img = t.source.toJSON();
+  const {
+    textures: [d],
+    images: [img],
+  } = dataTexture(new Uint8Array(4), 1, 1);
   const invalid = [
     null,
     { images: {} },
@@ -220,13 +235,14 @@ it("uses r187 DataTexture and image Texture defaults when optional fields are om
   }
 });
 it("round-trips explicit NoColorSpace and sampler flags through parse and write", () => {
-  const t = new T.DataTexture(Uint8Array.of(1, 2, 3, 255), 1, 1);
-  t.colorSpace = T.NoColorSpace;
-  t.premultiplyAlpha = true;
-  t.mipmapsAutoUpdate = false;
-  t.normalized = true;
-  const r = parseThreeTextureResources(tables(t));
-  const map = r.resolveTexture(t.uuid) as Texture;
+  const doc = dataTexture(Uint8Array.of(1, 2, 3, 255), 1, 1, {
+    normalized: true,
+    colorSpace: "", // NoColorSpace
+    mipmapsAutoUpdate: false,
+    premultiplyAlpha: true,
+  });
+  const r = parseThreeTextureResources(doc);
+  const map = r.resolveTexture(doc.textures[0].uuid) as Texture;
   expect(map.premultiplyAlpha).toBe(true);
   expect(map.mipmapsAutoUpdate).toBe(false);
   expect(map.normalized).toBe(true);

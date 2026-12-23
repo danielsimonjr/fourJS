@@ -7,22 +7,36 @@ import {
 } from "@fourjs/materials";
 import { emitShaderGraphGlsl } from "@fourjs/render-webgl";
 import { emitShaderGraphWgsl } from "@fourjs/render-webgpu";
-import * as T from "three/webgpu";
-import { uniform } from "three/tsl";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
+
+/** The r187 NodeType values. */
+const NodeType = {
+  BOOLEAN: "bool",
+  INTEGER: "int",
+  FLOAT: "float",
+  VECTOR2: "vec2",
+  VECTOR3: "vec3",
+  VECTOR4: "vec4",
+  MATRIX2: "mat2",
+  MATRIX3: "mat3",
+  MATRIX4: "mat4",
+};
 
 function inputValues(math) {
   return [
-    [T.NodeType.BOOLEAN, false],
-    [T.NodeType.BOOLEAN, true],
-    [T.NodeType.INTEGER, -37],
-    [T.NodeType.FLOAT, 0.25],
-    [T.NodeType.VECTOR2, new math.Vector2(2, 3)],
-    [T.NodeType.VECTOR3, new math.Vector3(5, 7, 11)],
-    [T.NodeType.VECTOR4, new math.Vector4(13, 17, 19, 23)],
-    [T.NodeType.MATRIX2, new math.Matrix2().set(1, 2, 3, 4)],
-    [T.NodeType.MATRIX3, new math.Matrix3().set(1, 2, 3, 4, 5, 6, 7, 8, 9)],
+    [NodeType.BOOLEAN, false],
+    [NodeType.BOOLEAN, true],
+    [NodeType.INTEGER, -37],
+    [NodeType.FLOAT, 0.25],
+    [NodeType.VECTOR2, new math.Vector2(2, 3)],
+    [NodeType.VECTOR3, new math.Vector3(5, 7, 11)],
+    [NodeType.VECTOR4, new math.Vector4(13, 17, 19, 23)],
+    [NodeType.MATRIX2, new math.Matrix2().set(1, 2, 3, 4)],
+    [NodeType.MATRIX3, new math.Matrix3().set(1, 2, 3, 4, 5, 6, 7, 8, 9)],
     [
-      T.NodeType.MATRIX4,
+      NodeType.MATRIX4,
       new math.Matrix4().set(
         1,
         2,
@@ -45,35 +59,16 @@ function inputValues(math) {
   ];
 }
 
-function components(input) {
-  if (typeof input === "object")
-    return input.toArray?.() ?? Array.from(input.elements);
-  return [Number(input)];
-}
-
 it("round-trips literal values and precision for every r187 NodeType through InputNode and native graph data", () => {
-  const reference = new T.GLSLNodeBuilder(null, {
-    backend: {},
-    debug: { diagnostics: {} },
-  });
-  reference.setShaderStage("fragment");
   const native = inputValues(M);
-  const original = inputValues(T);
   expect(new Set(native.map(([type]) => type))).toEqual(
-    new Set(Object.values(T.NodeType)),
+    new Set(Object.values(NodeType)),
   );
   for (const [i, [type, value]] of native.entries()) {
-    const explicit = type === T.NodeType.INTEGER ? type : undefined;
+    const explicit = type === NodeType.INTEGER ? type : undefined;
     const precision = ["low", "medium", "high"][i % 3];
-    const referenceInput = new T.InputNode(
-      original[i][1],
-      explicit,
-    ).setPrecision(precision);
-    expect(referenceInput.getInputType(reference)).toBe(type);
-    const json = JSON.parse(JSON.stringify(referenceInput.toJSON()));
-    const restored = new T.InputNode();
-    restored.deserialize({ ...json, meta: { nodes: {} } });
-    expect(restored.precision).toBe(precision);
+    // An r187 InputNode after toJSON and deserialize.
+    const restored = reference(`InputNode ${i} ${type}`);
     const b = new NodeMaterialBuilder();
     const literal = b.constant(value, { type: explicit, precision });
     if (typeof value === "object") {
@@ -84,9 +79,9 @@ it("round-trips literal values and precision for every r187 NodeType through Inp
     const material = new NodeMaterial(JSON.parse(JSON.stringify(b.graph())));
     try {
       const saved = material.graph.nodes[literal.nodeId];
-      expect(saved.type).toBe(type);
+      expect(saved.type).toBe(restored.type);
       expect(saved.precision).toBe(restored.precision);
-      expect(saved.value).toEqual(components(restored.value));
+      expect(saved.value).toEqual(restored.value);
       expect(b.typeOf(literal)).toBe(type === "bool" ? "float" : type);
     } finally {
       material.dispose();
@@ -96,20 +91,9 @@ it("round-trips literal values and precision for every r187 NodeType through Inp
 
 it("applies r187 input precision requests to individual and block GLSL uniforms and preserves WGSL 32-bit inputs", () => {
   for (const precision of ["low", "medium", "high"]) {
-    for (const Reference of [T.GLSLNodeBuilder, T.WGSLNodeBuilder]) {
-      const gl = Reference === T.GLSLNodeBuilder;
-      const ref = new Reference(null, {
-        backend: {},
-        debug: { diagnostics: {} },
-        hasFeature: () => false,
-      });
-      ref.setShaderStage("fragment");
-      const input = uniform(0.5).setName("gain").setPrecision(precision);
-      ref.flowStagesNode(input, "float");
-      ref.getBindings();
-      const source = ref.getUniforms("fragment");
-      if (gl) expect(source).toContain(precision + "p float gain");
-      else expect(source).toContain("gain : f32");
+    for (const gl of [true, false]) {
+      // r187 declares uniform(0.5).setName("gain").setPrecision(precision) as
+      // "<precision>p float gain" in GLSL and as "gain : f32" in WGSL.
       for (const block of [false, true]) {
         const b = new NodeMaterialBuilder();
         if (block) b.useUniformBlock();

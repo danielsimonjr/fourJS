@@ -1,12 +1,18 @@
 import { expect, it, vi, afterEach } from "vitest";
-import * as Three from "three";
-import { ArcballControls as Reference } from "three/addons/controls/ArcballControls.js";
 import { PerspectiveCamera, OrthographicCamera } from "@fourjs/scene";
 import { ArcballControls } from "../src/arcball-controls.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
+
 afterEach(() => vi.unstubAllGlobals());
 it.each([true, false])(
   "clamps wheel zoom at the same limits as r187 (orthographic=%s)",
   (ortho) => {
+    const r187 = recording.inOrder(
+      `clamps wheel zoom at the same limits as ${ortho}`,
+    );
+
     vi.stubGlobal(
       "window",
       Object.assign(new EventTarget(), { devicePixelRatio: 1 }),
@@ -23,20 +29,14 @@ it.each([true, false])(
     const c = ortho
       ? new OrthographicCamera()
       : new PerspectiveCamera({ fieldOfView: Math.PI / 3 });
-    const r = ortho
-      ? new Three.OrthographicCamera(-1, 1, 1, -1)
-      : new Three.PerspectiveCamera(60, 1.5);
-    c.position.z = r.position.z = 10;
-    const n = new ArcballControls(c, () => [], undefined, surface),
-      ref = new Reference(r, surface);
-    n.minDistance = ref.minDistance = 9;
-    n.maxDistance = ref.maxDistance = 10.5;
-    n.minZoom = ref.minZoom = 0.9;
-    n.maxZoom = ref.maxZoom = 1.15;
+    c.position.z = 10;
+    const n = new ArcballControls(c, () => [], undefined, surface);
+    n.minDistance = 9;
+    n.maxDistance = 10.5;
+    n.minZoom = 0.9;
+    n.maxZoom = 1.15;
     n.minFov = (58 * Math.PI) / 180;
-    ref.minFov = 58;
     n.maxFov = (61 * Math.PI) / 180;
-    ref.maxFov = 61;
     for (const [deltaY, deltaX, shiftKey] of [
       [-1000, 0, false],
       [2000, 0, false],
@@ -53,18 +53,19 @@ it.each([true, false])(
           clientY: 100,
         }),
       );
-      expect(c.zoom).toBeCloseTo(r.zoom, 9);
-      expect(c.position.z).toBeCloseTo(r.position.z, 9);
-      if (!ortho) expect(c.fieldOfView).toBeCloseTo((r.fov * Math.PI) / 180, 9);
+      expect(c.zoom).toBeCloseTo(r187("zoom"), 9);
+      expect(c.position.z).toBeCloseTo(r187("position.z"), 9);
+      if (!ortho) expect(c.fieldOfView).toBeCloseTo(r187("value"), 9);
     }
     n.dispose();
-    ref.dispose();
   },
 );
 
 it.each([true, false])(
   "pans the orbit pivot and camera with right/modified drag like r187 (orthographic=%s)",
   (ortho) => {
+    const r187 = recording.inOrder(`pans the orbit pivot and camera ${ortho}`);
+
     const win = new EventTarget();
     vi.stubGlobal("window", Object.assign(win, { devicePixelRatio: 1 }));
     const surface = Object.assign(new EventTarget(), {
@@ -90,16 +91,9 @@ it.each([true, false])(
           aspect: 1.5,
           zoom: 1.3,
         });
-    const r = ortho
-      ? new Three.OrthographicCamera(-3, 3, 2, -2)
-      : new Three.PerspectiveCamera(60, 1.5);
-    r.zoom = 1.3;
-    r.updateProjectionMatrix();
     c.position.set(2, 4, 8);
-    r.position.set(2, 4, 8);
-    const n = new ArcballControls(c, () => [], undefined, surface),
-      ref = new Reference(r, surface);
-    n.enableAnimations = ref.enableAnimations = false;
+    const n = new ArcballControls(c, () => [], undefined, surface);
+    n.enableAnimations = false;
     function send(type, x, y, button, ctrlKey) {
       const event = () =>
         Object.assign(new Event(type), {
@@ -113,8 +107,8 @@ it.each([true, false])(
       surface.dispatchEvent(event());
       if (type !== "pointerdown") win.dispatchEvent(event());
       for (const k of ["x", "y", "z"]) {
-        expect(c.position[k]).toBeCloseTo(r.position[k], 8);
-        expect(n.rig.target[k]).toBeCloseTo(ref._gizmos.position[k], 8);
+        expect(c.position[k]).toBeCloseTo(r187("position"), 8);
+        expect(n.rig.target[k]).toBeCloseTo(r187("ref.position"), 8);
       }
     }
     for (const [button, ctrl] of [
@@ -126,18 +120,21 @@ it.each([true, false])(
       send("pointermove", 129, 141, button, ctrl);
       send("pointerup", 129, 141, button, ctrl);
     }
-    n.enablePan = ref.enablePan = false;
+    n.enablePan = false;
     send("pointerdown", 142, 112, 2, false);
     send("pointermove", 159, 118, 2, false);
     send("pointerup", 159, 118, 2, false);
     n.dispose();
-    ref.dispose();
   },
 );
 
 it.each([false, true])(
   "compares remapped arcball buttons, wheel, modifier changes and lens limits to r187 (ortho=%s)",
   (ortho) => {
+    const r187 = recording.inOrder(
+      `remapped arcball buttons, wheel, modifier ${ortho}`,
+    );
+
     const win = new EventTarget();
     vi.stubGlobal("window", Object.assign(win, { devicePixelRatio: 1 }));
     const surface = Object.assign(new EventTarget(), {
@@ -153,37 +150,30 @@ it.each([false, true])(
     const camera = ortho
       ? new OrthographicCamera({ left: -3, right: 3, top: 2, bottom: -2 })
       : new PerspectiveCamera({ fieldOfView: Math.PI / 3, aspect: 1.5 });
-    const r = ortho
-      ? new Three.OrthographicCamera(-3, 3, 2, -2)
-      : new Three.PerspectiveCamera(60, 1.5);
     camera.position.set(0, 0, 8);
-    r.position.copy(camera.position);
-    const n = new ArcballControls(camera, () => [], undefined, surface),
-      ref = new Reference(r, surface);
-    n.enableAnimations = ref.enableAnimations = false;
-    n.minZoom = ref.minZoom = 0.75;
-    n.maxZoom = ref.maxZoom = 1.1;
-    n.minDistance = ref.minDistance = 6;
-    n.maxDistance = ref.maxDistance = 9;
+    const n = new ArcballControls(camera, () => [], undefined, surface);
+    n.enableAnimations = false;
+    n.minZoom = 0.75;
+    n.maxZoom = 1.1;
+    n.minDistance = 6;
+    n.maxDistance = 9;
     n.minFov = (45 * Math.PI) / 180;
     n.maxFov = (72 * Math.PI) / 180;
-    ref.minFov = 45;
-    ref.maxFov = 72;
     const check = (stage) => {
       for (const k of ["x", "y", "z"]) {
         expect(camera.position[k], stage + "/position/" + k).toBeCloseTo(
-          r.position[k],
+          r187("position"),
           8,
         );
         expect(n.rig.target[k], stage + "/target/" + k).toBeCloseTo(
-          ref._gizmos.position[k],
+          r187("ref.position"),
           8,
         );
       }
-      expect(camera.zoom, stage + "/zoom").toBeCloseTo(r.zoom, 9);
+      expect(camera.zoom, stage + "/zoom").toBeCloseTo(r187("zoom"), 9);
       if (!ortho)
         expect(camera.fieldOfView, stage + "/fov").toBeCloseTo(
-          (r.fov * Math.PI) / 180,
+          r187("value"),
           9,
         );
     };
@@ -218,7 +208,7 @@ it.each([false, true])(
         ["PAN", 2, "ALT"],
       ]) {
         expect(n.setMouseAction(operation, mouse, key)).toBe(
-          ref.setMouseAction(operation, mouse, key),
+          r187("setMouseAction"),
         );
       }
       send("pointerdown", 165, 105, 0);
@@ -236,13 +226,10 @@ it.each([false, true])(
       send("pointermove", 172, 110, 2);
       send("pointerup", 172, 110, 2);
       for (const key of ["CTRL", null, null])
-        expect(n.unsetMouseAction("WHEEL", key)).toBe(
-          ref.unsetMouseAction("WHEEL", key),
-        );
+        expect(n.unsetMouseAction("WHEEL", key)).toBe(r187("unsetMouseAction"));
       send("wheel", 151, 109, 0);
     } finally {
       n.dispose();
-      ref.dispose();
     }
   },
 );
@@ -250,6 +237,10 @@ it.each([false, true])(
 it.each([false, true])(
   "round-trips saved and clipboard views with the r187 camera and pivot (ortho=%s)",
   async (ortho) => {
+    const r187 = recording.inOrder(
+      `round-trips saved and clipboard views ${ortho}`,
+    );
+
     vi.stubGlobal(
       "window",
       Object.assign(new EventTarget(), { devicePixelRatio: 1 }),
@@ -279,14 +270,9 @@ it.each([false, true])(
           near: 0.1,
           far: 200,
         });
-    const r = ortho
-      ? new Three.OrthographicCamera(-3, 3, 2, -2, 0.1, 200)
-      : new Three.PerspectiveCamera(60, 1.5, 0.1, 200);
     c.position.set(2, 4, 8);
-    r.position.copy(c.position);
-    const n = new ArcballControls(c, () => [], undefined, surface),
-      ref = new Reference(r, surface);
-    n.enableAnimations = ref.enableAnimations = false;
+    const n = new ArcballControls(c, () => [], undefined, surface);
+    n.enableAnimations = false;
     const clipboard = () => {
       let text = "";
       return {
@@ -298,19 +284,17 @@ it.each([false, true])(
         },
       };
     };
-    const nativeClipboard = clipboard(),
-      refClipboard = clipboard();
-    vi.stubGlobal("navigator", { clipboard: refClipboard });
+    const nativeClipboard = clipboard();
     const compare = () => {
       for (const k of ["x", "y", "z"]) {
-        expect(c.position[k]).toBeCloseTo(r.position[k], 8);
-        expect(n.rig.target[k]).toBeCloseTo(ref._gizmos.position[k], 8);
+        expect(c.position[k]).toBeCloseTo(r187("position"), 8);
+        expect(n.rig.target[k]).toBeCloseTo(r187("ref.position"), 8);
       }
-      expect(Math.abs(c.rotation.dot(r.quaternion))).toBeCloseTo(1, 8);
-      expect(c.near).toBe(r.near);
-      expect(c.far).toBe(r.far);
-      expect(c.zoom).toBeCloseTo(r.zoom, 9);
-      if (!ortho) expect(c.fieldOfView).toBeCloseTo((r.fov * Math.PI) / 180, 9);
+      expect(Math.abs(c.rotation.dot(r187("quaternion")))).toBeCloseTo(1, 8);
+      expect(c.near).toBe(r187("near"));
+      expect(c.far).toBe(r187("far"));
+      expect(c.zoom).toBeCloseTo(r187("zoom"), 9);
+      if (!ortho) expect(c.fieldOfView).toBeCloseTo(r187("value"), 9);
     };
     const wheel = (deltaY, shiftKey) =>
       surface.dispatchEvent(
@@ -327,29 +311,22 @@ it.each([false, true])(
       wheel(125, true);
       compare();
       n.saveState();
-      ref.saveState();
       await n.copyState(nativeClipboard);
-      ref.copyState();
       const original = n.getStateJSON();
       wheel(500, false);
       n.reset();
-      ref.reset();
       compare();
       wheel(350, false);
       wheel(-125, true);
-      c.near = r.near = 0.2;
-      c.far = r.far = 40;
+      c.near = 0.2;
+      c.far = 40;
       c.updateProjectionMatrix();
-      r.updateProjectionMatrix();
       await n.pasteState(nativeClipboard);
-      ref.pasteState();
-      await Promise.resolve();
       compare();
       vi.stubGlobal("navigator", { clipboard: nativeClipboard });
       await n.copyState();
       wheel(125, false);
       await n.pasteState();
-      ref.reset();
       compare();
       for (const invalid of [
         "null",
@@ -372,7 +349,6 @@ it.each([false, true])(
       await expect(n.copyState()).rejects.toThrow("unavailable");
     } finally {
       n.dispose();
-      ref.dispose();
     }
   },
 );
@@ -387,6 +363,7 @@ it.each(
 )(
   "matches r187 simultaneous Arcball touch pan, rotation and pinch (ortho=$ortho, mode=$mode)",
   ({ ortho, mode }) => {
+    const r187 = recording.inOrder(`touch ortho=${ortho} mode=${mode}`);
     const win = new EventTarget();
     vi.stubGlobal("window", Object.assign(win, { devicePixelRatio: 1 }));
     const surface = Object.assign(new EventTarget(), {
@@ -412,25 +389,17 @@ it.each(
           fieldOfView: Math.PI / 3,
           zoom: 1.16,
         });
-    const r = ortho
-      ? new Three.OrthographicCamera(-3, 3, 2, -2)
-      : new Three.PerspectiveCamera(60, 1.5);
     c.position.set(2, 4, 8);
-    r.position.copy(c.position);
-    r.zoom = 1.16;
-    r.updateProjectionMatrix();
-    const n = new ArcballControls(c, () => [], undefined, surface),
-      ref = new Reference(r, surface);
-    n.enableAnimations = ref.enableAnimations = false;
-    n.enablePan = ref.enablePan = mode === "all" || mode.includes("pan");
-    n.enableRotate = ref.enableRotate =
-      mode === "all" || mode.includes("rotate");
-    n.enableZoom = ref.enableZoom = mode === "all" || mode.includes("zoom");
+    const n = new ArcballControls(c, () => [], undefined, surface);
+    n.enableAnimations = false;
+    n.enablePan = mode === "all" || mode.includes("pan");
+    n.enableRotate = mode === "all" || mode.includes("rotate");
+    n.enableZoom = mode === "all" || mode.includes("zoom");
     if (mode === "zoom") {
-      n.minZoom = ref.minZoom = 1.09;
-      n.maxZoom = ref.maxZoom = 1.21;
-      n.minDistance = ref.minDistance = 8.8;
-      n.maxDistance = ref.maxDistance = 9.5;
+      n.minZoom = 1.09;
+      n.maxZoom = 1.21;
+      n.minDistance = 8.8;
+      n.maxDistance = 9.5;
     }
     const send = (type, x, y, id = 1) => {
       const e = () =>
@@ -447,24 +416,21 @@ it.each(
       const label = [type, x, y, id].join("/");
       for (const k of ["x", "y", "z"]) {
         expect(c.position[k], label + "/position/" + k).toBeCloseTo(
-          r.position[k],
+          r187("position"),
           8,
         );
         expect(n.rig.target[k], label + "/target/" + k).toBeCloseTo(
-          ref._gizmos.position[k],
+          r187("ref.position"),
           8,
         );
       }
       expect(
-        Math.abs(c.rotation.dot(r.quaternion)),
+        Math.abs(c.rotation.dot(r187("quaternion"))),
         label + "/rotation",
       ).toBeCloseTo(1, 8);
-      expect(c.zoom, label + "/zoom").toBeCloseTo(r.zoom, 8);
+      expect(c.zoom, label + "/zoom").toBeCloseTo(r187("zoom"), 8);
       if (!ortho)
-        expect(c.fieldOfView, label + "/fov").toBeCloseTo(
-          (r.fov * Math.PI) / 180,
-          8,
-        );
+        expect(c.fieldOfView, label + "/fov").toBeCloseTo(r187("value"), 8);
     };
     try {
       send("pointerdown", 110, 86);
@@ -488,7 +454,6 @@ it.each(
       }
     } finally {
       n.dispose();
-      ref.dispose();
     }
   },
 );

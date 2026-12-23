@@ -1,4 +1,3 @@
-import * as three from "three";
 import { expect, it } from "vitest";
 import { Matrix4 } from "@fourjs/math";
 import {
@@ -32,39 +31,29 @@ import { UnlitMaterial } from "@fourjs/materials";
 import { cloneSceneNode, copySceneNode } from "../src/index.js";
 it("preserves r187 clone and copy identities, hierarchy and mesh asset aliases while detaching mutable state", () => {
   const src = new Group(),
-    rg = new three.Group(),
     geometry = new BufferGeometry({ positions: new Float32Array(9) }),
     material = new UnlitMaterial(),
-    rm = new three.MeshBasicMaterial(),
-    rgeom = new three.BufferGeometry(),
-    rmesh = new three.Mesh(rgeom, [rm, rm]),
     mesh = new Mesh(geometry, [material, material]);
   src.add(mesh);
-  rg.add(rmesh);
-  for (const n of [rg, src]) {
-    n.name = "root";
-    n.position.set(2, 3, 4);
-  }
+  src.name = "root";
+  src.position.set(2, 3, 4);
   src.metadata = { nested: { values: [1, 2] } };
-  rg.userData = structuredClone(src.metadata);
   mesh.addComponent(new MorphWeights(2));
   mesh.morphTargetWeights![0] = 0.4;
-  rmesh.morphTargetInfluences = [0.4, 0];
   const copy = cloneSceneNode(src),
-    reference = rg.clone(),
-    n = copy.children[0] as Mesh<UnlitMaterial[]>,
-    r = reference.children[0] as typeof rmesh;
+    n = copy.children[0] as Mesh<UnlitMaterial[]>;
   expect(copy.id).not.toBe(src.id);
   expect(copy.parent).toBeNull();
-  expect(copy.position.toArray()).toEqual(reference.position.toArray());
-  expect(n.bindGeometry === geometry).toBe(r.geometry === rgeom);
-  expect(n.material === mesh.material).toBe(r.material === rmesh.material);
+  expect(copy.position.toArray()).toEqual([2, 3, 4]);
+  // An r187 mesh clone shares the geometry and copies the material array.
+  expect(n.bindGeometry).toBe(geometry);
+  expect(n.material).not.toBe(mesh.material);
   expect(n.material[0]).toBe(material);
   expect(n.material[1]).toBe(material);
   n.morphTargetWeights![0] = 1;
   expect(mesh.morphTargetWeights![0]).toBeCloseTo(0.4);
   (copy.metadata.nested as { values: number[] }).values.push(8);
-  expect(src.metadata).toEqual(rg.userData);
+  expect(src.metadata).toEqual({ nested: { values: [1, 2] } });
   const target = new Group(),
     existing = new Group(),
     parent = new Group();

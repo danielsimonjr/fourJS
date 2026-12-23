@@ -33,53 +33,15 @@ import {
   resolveWorldTransforms,
 } from "@fourjs/scene";
 
-import * as THREE from "three";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/multisample-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 const rampColors = new Float32Array([1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 0]);
-function referenceCoverage() {
-  const renderer = new THREE.WebGLRenderer();
-  const target = new THREE.WebGLRenderTarget(16, 16, { samples: 4 });
-  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
-  camera.position.z = 2;
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute(
-    "position",
-    new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, -1, 1, 0], 3),
-  );
-  const material = new THREE.MeshBasicMaterial({
-    color: 0xffffff,
-    alphaToCoverage: true,
-  });
-  const scene = new THREE.Scene();
-  scene.add(new THREE.Mesh(geometry, material));
-  const maxima = [];
-  for (const alpha of [0, 0.25, 0.5, 0.75, 1]) {
-    material.opacity = alpha;
-    renderer.setRenderTarget(target);
-    renderer.render(scene, camera);
-    renderer.setRenderTarget(null);
-    const pixels = new Uint8Array(16 * 16 * 4);
-    renderer.readRenderTargetPixels(target, 0, 0, 16, 16, pixels);
-    maxima.push(Math.max(...pixels.filter((_, i) => i % 4 === 0)));
-  }
-  geometry.setAttribute("color", new THREE.BufferAttribute(rampColors, 4));
-  material.vertexColors = true;
-  material.alphaTest = 0.52;
-  material.needsUpdate = true;
-  renderer.setRenderTarget(target);
-  renderer.render(scene, camera);
-  renderer.setRenderTarget(null);
-  const pixels = new Uint8Array(16 * 16 * 4);
-  renderer.readRenderTargetPixels(target, 0, 0, 16, 16, pixels);
-  const ramp = Array.from(pixels.filter((_, i) => i % 4 === 0));
-  material.dispose();
-  geometry.dispose();
-  target.dispose();
-  renderer.dispose();
-  return { maxima, ramp };
-}
 
 async function probe(backend: "webgl" | "webgpu") {
+  const r187 = recorded.inOrder(`${backend}`);
   const renderer =
     backend === "webgl" ? new WebglRenderer() : new WebgpuRenderer();
   registerEffectPipeline();
@@ -234,7 +196,7 @@ async function probe(backend: "webgl" | "webgpu") {
     const resized = await read(four);
     return {
       coverage,
-      referenceCoverage: referenceCoverage(),
+      referenceCoverage: r187("referenceCoverage"),
       ramp,
       singleSample,
       disabled,

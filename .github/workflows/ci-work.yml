@@ -234,6 +234,8 @@ jobs:
           bun run check-docs
           node tools/check-parity-score.mjs
           bun run check-reference
+          bun run check-removed-packages
+          node --test tools/check-removed-packages.test.mjs
           node --test tools/docs/three-method-sites.test.mjs
           node --test tools/check-parity-score.test.mjs
 

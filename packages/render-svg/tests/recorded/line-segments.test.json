@@ -1,0 +1,20 @@
+{"source":"three 0.187.0","values":{
+"dashed -0.2,-2,0":[{"d":"M-2.380246811895406,-1.5868311685208942L10.711110476187132,7.1407401401158905","style":"fill:none;stroke:rgb(255,0,0);stroke-opacity:0.25;stroke-width:3;stroke-linecap:square;stroke-dasharray:5,2"}],
+"dashed -0.5,-0.4,0":[],
+"dashed -2,-0.5,0":[{"d":"M-10.711110476187132,-7.1407401401158905L7.140740317458086,4.760493426743927","style":"fill:none;stroke:rgb(255,0,0);stroke-opacity:0.25;stroke-width:3;stroke-linecap:square;stroke-dasharray:5,2"}],
+"dashed -2,-2,0":[{"d":"M-10.711110476187132,-7.1407401401158905L10.711110476187132,7.1407401401158905","style":"fill:none;stroke:rgb(255,0,0);stroke-opacity:0.25;stroke-width:3;stroke-linecap:square;stroke-dasharray:5,2"}],
+"dashed -2,-2,12":[],
+"dashed -2,-6,0":[{"d":"M-10.711110476187132,-7.1407401401158905L2.1422220952374267,1.4281480280231782","style":"fill:none;stroke:rgb(255,0,0);stroke-opacity:0.25;stroke-width:3;stroke-linecap:square;stroke-dasharray:5,2"}],
+"dashed -6,-2,0":[{"d":"M-2.1422220952374267,-1.4281480280231782L10.711110476187132,7.1407401401158905","style":"fill:none;stroke:rgb(255,0,0);stroke-opacity:0.25;stroke-width:3;stroke-linecap:square;stroke-dasharray:5,2"}],
+"dashed -6,-8,0":[],
+"dashed 0.2,-2,0":[{"d":"M1.9474746584155076,1.2983164066996349L10.711110476187132,7.1407401401158905","style":"fill:none;stroke:rgb(255,0,0);stroke-opacity:0.25;stroke-width:3;stroke-linecap:square;stroke-dasharray:5,2"}],
+"solid -0.2,-2,0":[{"d":"M-2.380246811895406,-1.5868311685208942L10.711110476187132,7.1407401401158905","style":"fill:none;stroke:rgb(255,0,0);stroke-opacity:0.25;stroke-width:1;stroke-linecap:round"}],
+"solid -0.5,-0.4,0":[],
+"solid -2,-0.5,0":[{"d":"M-10.711110476187132,-7.1407401401158905L7.140740317458086,4.760493426743927","style":"fill:none;stroke:rgb(255,0,0);stroke-opacity:0.25;stroke-width:1;stroke-linecap:round"}],
+"solid -2,-2,0":[{"d":"M-10.711110476187132,-7.1407401401158905L10.711110476187132,7.1407401401158905","style":"fill:none;stroke:rgb(255,0,0);stroke-opacity:0.25;stroke-width:1;stroke-linecap:round"}],
+"solid -2,-2,12":[],
+"solid -2,-6,0":[{"d":"M-10.711110476187132,-7.1407401401158905L2.1422220952374267,1.4281480280231782","style":"fill:none;stroke:rgb(255,0,0);stroke-opacity:0.25;stroke-width:1;stroke-linecap:round"}],
+"solid -6,-2,0":[{"d":"M-2.1422220952374267,-1.4281480280231782L10.711110476187132,7.1407401401158905","style":"fill:none;stroke:rgb(255,0,0);stroke-opacity:0.25;stroke-width:1;stroke-linecap:round"}],
+"solid -6,-8,0":[],
+"solid 0.2,-2,0":[{"d":"M1.9474746584155076,1.2983164066996349L10.711110476187132,7.1407401401158905","style":"fill:none;stroke:rgb(255,0,0);stroke-opacity:0.25;stroke-width:1;stroke-linecap:round"}]
+}}

@@ -14,7 +14,18 @@ import { join } from "node:path";
 import test from "node:test";
 
 import { methodCoverageErrors } from "./docs/public-surface.mjs";
-import { loadBaselineCommit } from "./check-parity-score.mjs";
+import {
+  checkMethodEvidence,
+  loadBaselineCommit,
+} from "./check-parity-score.mjs";
+import {
+  readSurface,
+  routes,
+  sameBinding,
+  surface as recordedSurface,
+} from "./docs/r187-surface.mjs";
+import { methodEvidenceErrors } from "./docs/three-method-review.mjs";
+import { recordedCalls } from "./docs/three-method-sites.mjs";
 import {
   buildParityScoreDocument,
   checkCurrentProseBound,
@@ -270,16 +281,106 @@ test("new method sites may raise coverage but cannot mask a lost family", () => 
   assert.equal(methodCoverageErrors(floors, {}).length, 2);
 });
 
-test("outside-TSL inventory lists each public binding once under its routes", async () => {
-  const [core, gpu, tsl] = await Promise.all([
-    import("three"),
-    import("three/webgpu"),
-    import("three/tsl"),
+test("empty or shortened evidence cannot pass", () => {
+  const doc = buildParityScoreDocument();
+  const shorter = structuredClone(doc);
+  const [dropped] = Object.keys(shorter.credited);
+  delete shorter.credited[dropped];
+  delete shorter.publicSurface.comparedOutsideTsl.Vector3;
+  const { errors } = validateParityScoreDocument(shorter);
+  assert.ok(errors.includes("The ledger lists 814 of 815 recorded credits"));
+  assert.ok(
+    errors.includes("The ledger lists 481 of 482 recorded non-TSL comparisons"),
+  );
+  assert.ok(validateParityScoreDocument({}).errors.length > 5);
+  const comparisonRevision = "0".repeat(40);
+  assert.ok(
+    validateParityScoreDocument({ ...doc, comparisonRevision }).errors.some(
+      (e) => e.startsWith("comparisonRevision must be"),
+    ),
+  );
+
+  assert.deepEqual(checkMethodEvidence().errors, []);
+  assert.deepEqual(methodEvidenceErrors({}, {}, existsSync), [
+    "No recorded r187 method calls",
+    "No recorded r187 method fixtures",
   ]);
+  const record = recordedCalls();
+  const none = checkMethodEvidence({ ...record, calls: {} });
+  assert.equal(none.called, 0);
+  assert.ok(none.errors.includes("No recorded r187 method calls"));
+  assert.ok(none.errors.some((e) => e.startsWith("Missing original method")));
+
+  // Losing the only call to one method lowers its family below the record.
+  const calls = Object.values(record.calls).flatMap((keys) => keys.split(" "));
+  const rare = calls.find(
+    (key, i) => calls.indexOf(key) === calls.lastIndexOf(key),
+  );
+  const file = Object.keys(record.calls).find((path) =>
+    record.calls[path].split(" ").includes(rare),
+  );
+  const reduced = structuredClone(record);
+  reduced.calls[file] = reduced.calls[file]
+    .split(" ")
+    .filter((key) => key !== rare)
+    .join(" ");
+  assert.ok(
+    checkMethodEvidence(reduced).errors.some((e) =>
+      e.includes("call coverage regressed"),
+    ),
+  );
+  reduced.calls["missing/fixture.test.mjs"] = rare;
+  assert.deepEqual(checkMethodEvidence(reduced).errors, [
+    "Missing r187 comparison fixture: missing/fixture.test.mjs",
+  ]);
+  const evidence = { indirect: { "old.mjs": {} } };
+  const single = { calls: { "test.mjs": "" } };
+  const move = (moved, present) =>
+    methodEvidenceErrors(single, { ...evidence, moved }, (path) =>
+      ["test.mjs", ...present].includes(path),
+    );
+  assert.deepEqual(move({ "old.mjs": "test.mjs" }, []), []);
+  assert.deepEqual(move({ "old.mjs": "gone.mjs" }, []), [
+    "Missing r187 comparison fixture: gone.mjs",
+  ]);
+  assert.deepEqual(move({ "old.mjs": "test.mjs" }, ["old.mjs"]), [
+    "Obsolete r187 fixture move: old.mjs",
+  ]);
+});
+
+test("the recorded r187 surface cannot change unnoticed", () => {
+  const text = readFileSync(join(root, "tools/docs/r187-surface.json"), "utf8");
+  assert.deepEqual(readSurface(text), recordedSurface);
+  const edited = JSON.parse(text);
+  edited.exports.three.function += " Vector5";
+  assert.throws(() => readSurface(JSON.stringify(edited)), /differs/);
+  assert.throws(() => readSurface("{}"), /differs/);
+  assert.ok(sameBinding("Vector3", "three", "three/webgpu"));
+  assert.ok(!sameBinding("PMREMGenerator", "three", "three/webgpu"));
+  assert.ok(!sameBinding("log", "three/webgpu", "three/tsl"));
+  assert.ok(!sameBinding("abs", "three/tsl", "three"));
+});
+
+test("a recorded evidence path stands while its ledger row links to it", () => {
+  const doc = buildParityScoreDocument();
+  const recorded = structuredClone(doc);
+  const linked = "packages/materials/tests/shader-shadow-pcf.test.ts";
+  assert.notEqual(doc.credited.PCFShadowFilter.evidence, linked);
+  recorded.credited.PCFShadowFilter.evidence = linked;
+  assert.equal(
+    buildParityScoreDocument(recorded).credited.PCFShadowFilter.evidence,
+    linked,
+  );
+  recorded.credited.PCFShadowFilter.evidence = "docs/R187-TSL-ENTRYPOINT.md";
+  assert.deepEqual(buildParityScoreDocument(recorded), doc);
+});
+
+test("outside-TSL inventory lists each public binding once under its routes", () => {
+  const { three: core, "three/webgpu": gpu, "three/tsl": tsl } = routes;
   const doc = readFileSync(join(root, "docs/R187-PUBLIC-EXPORTS.md"), "utf8");
   const byName = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
-  const expected = Object.keys({ ...core, ...gpu })
-    .filter((name) => !Object.hasOwn(tsl, name))
+  const expected = [...new Set([...core.keys(), ...gpu.keys()])]
+    .filter((name) => !tsl.has(name))
     .sort(byName);
   const names = [];
   for (const [, route, count, list] of doc.matchAll(
@@ -288,9 +389,10 @@ test("outside-TSL inventory lists each public binding once under its routes", as
     const entries = [...list.matchAll(/`(\w+)`/g)].map((match) => match[1]);
     assert.equal(entries.length, Number(count));
     for (const name of entries) {
-      assert.equal(Object.hasOwn(core, name), route !== "three/webgpu", name);
-      assert.equal(Object.hasOwn(gpu, name), route !== "three", name);
-      if (route === "both") assert.equal(core[name], gpu[name], name);
+      assert.equal(core.has(name), route !== "three/webgpu", name);
+      assert.equal(gpu.has(name), route !== "three", name);
+      if (route === "both")
+        assert.ok(sameBinding(name, "three", "three/webgpu"), name);
     }
     names.push(...entries);
   }
@@ -323,7 +425,7 @@ test("outside-TSL inventory lists each public binding once under its routes", as
     counts[category]++;
     assert.match(path, /^(docs|packages|tests)\/[\w./-]+$/, name);
     assert.ok(!path.split("/").includes(".."), name);
-    const source = readFileSync(join(root, path), "utf8");
+    assert.ok(existsSync(join(root, path)), `${name}: missing ${path}`);
     if (category === "Browser") assert.match(path, /^tests\/browser\//, name);
     if (category === "Divergence")
       assert.match(
@@ -331,8 +433,6 @@ test("outside-TSL inventory lists each public binding once under its routes", as
         /^packages\/[\w-]+\/tests\/.+\.test\.[cm]?[jt]s$/,
         name,
       );
-    if (category === "Browser" || category === "Divergence")
-      assert.ok(source.includes(name), `${path} must mention ${name}`);
   }
   assert.deepEqual(reviewed.sort(byName), expected);
   const totals = [...doc.matchAll(/^\|\s*(\w+)\s*\|\s*(\d+)\s*\|$/gm)];

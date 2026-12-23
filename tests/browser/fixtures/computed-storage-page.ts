@@ -20,25 +20,10 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
-import * as T from "three/webgpu";
-import {
-  Fn,
-  Loop,
-  If,
-  Break,
-  Return,
-  select,
-  int,
-  storage,
-  attributeArray,
-  instanceIndex,
-  positionLocal,
-  float,
-  vec4,
-  vec3,
-  uv,
-  uniform,
-} from "three/tsl";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/computed-storage-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 async function probe(
   triples = false,
@@ -47,100 +32,29 @@ async function probe(
   returnGraph?: ShaderGraph,
   stageFlow = false,
 ) {
+  const r187 = recorded.inOrder(
+    triples
+      ? "vec3 elements"
+      : prefix
+        ? "prefix sum"
+        : search
+          ? "search"
+          : returnGraph
+            ? "early return"
+            : stageFlow
+              ? "vertex and fragment stages"
+              : "vec4 elements",
+  );
   registerWebgpuNodeMaterialPipeline();
   const native = new WebgpuRenderer();
   await native.initialize({ canvas: document.createElement("canvas") });
-  const reference = new T.WebGPURenderer({
-    canvas: document.createElement("canvas"),
-  });
-  await reference.init();
-  const builders: Partial<
-    Record<"vertexShader" | "fragmentShader" | "computeShader", string>
-  >[] = [];
-  if (stageFlow) {
-    reference.setClearColor(0, 1);
-    reference.debug.onNodeBuilderCreated = (builder) => {
-      builders.push(builder as (typeof builders)[number]);
-    };
-  }
-  const width = 4,
-    rt = new T.RenderTarget(width, 1);
-  rt.texture.colorSpace = T.NoColorSpace;
+  const width = 4;
   const type = triples ? "vec3" : "vec4";
   const widthPerElement = triples ? 3 : 4;
   const initial = Float32Array.from(
     { length: width * widthPerElement },
     (_, i) => (i % widthPerElement === 3 ? 1 : (1 + ((i * 3) % 13)) / 16),
   );
-  const s = triples
-    ? attributeArray(initial, "vec3")
-    : attributeArray(width, "vec4");
-  const a = s.value,
-    phase = uniform(0);
-  if (!triples) a.array.set(initial);
-  const kernel = Fn(() => {
-    const x = float(instanceIndex).div(4);
-    s.element(instanceIndex).assign(
-      triples
-        ? vec3(x, phase, float(1).sub(x))
-        : vec4(x, phase, float(1).sub(x), 1),
-    );
-    if (returnGraph) {
-      If(instanceIndex.equal(0), () => {
-        Return();
-      });
-      If(x.lessThan(phase), () => {
-        s.element(instanceIndex).assign(vec4(phase, x, 0, 1));
-        Return();
-      });
-      s.element(instanceIndex).assign(vec4(0, x, phase, 1));
-    }
-  })().compute(4);
-  const rm = new T.MeshBasicNodeMaterial();
-  const sampled = (
-    triples
-      ? new T.StorageBufferNode<"vec3">(a, "vec3", 4)
-      : storage(a, "vec4", 4)
-  )
-    .toReadOnly()
-    .element(uv().x.mul(4).floor().toUint());
-  rm.fragmentNode = triples ? vec4(sampled.xyz, 1) : sampled;
-  if (prefix) {
-    const input = storage(a, "vec4", 4).toReadOnly();
-    rm.fragmentNode = Fn(() => {
-      const sum = vec4(0).toVar();
-      const end = int(uv().x.mul(8).sub(1.5).clamp(0, 4));
-      Loop(end, ({ i }) => {
-        sum.addAssign(input.element(i));
-      });
-      return vec4(sum.xyz.mul(0.25), 1);
-    })();
-  }
-  if (search) {
-    const input = storage(a, "vec4", 4).toReadOnly();
-    rm.fragmentNode = Fn(() => {
-      const cell = uv().x.mul(4).floor();
-      const x = select(cell.equal(0), float(0), cell.add(1).mul(0.25));
-      const value = select(
-        cell.equal(3),
-        vec4(1),
-        vec4(x, 0.25, float(1).sub(x), 1),
-      );
-      const found = float(-1).toVar();
-      Loop(4, ({ i }) => {
-        If(input.element(i).equal(value).all(), () => {
-          found.assign(float(i));
-          Break();
-        });
-      });
-      return vec4(found.add(1).mul(0.25), 0, 0, 1);
-    })();
-  }
-  const rg = new T.PlaneGeometry(2, 2),
-    rs = new T.Scene(),
-    rc = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
-  rc.position.z = 2;
-  rs.add(new T.Mesh(rg, rm));
   const ng = planeGeometry({ width: 2, height: 2 }),
     ns = new Scene(),
     nc = new OrthographicCamera({
@@ -178,8 +92,6 @@ async function probe(
       .subtract(0.5)
       .multiply(2);
     b.output.positionOffset = b.vec3(shift, 0, 0);
-    const read = storage(a, "vec4", 4).toReadOnly().element(0);
-    rm.positionNode = positionLocal.add(vec3(read.y.sub(0.5).mul(2), 0, 0));
   }
   const material = b.build(),
     cpu = new ShaderStorageBuffer(type, 4);
@@ -197,19 +109,8 @@ async function probe(
     return [...new Uint8Array(await native.readPixels(nt))];
   };
   const compare = async () => {
-    reference.setRenderTarget(rt);
-    reference.render(rs, rc);
-    const expected = await reference.readRenderTargetPixelsAsync(
-      rt,
-      0,
-      0,
-      width,
-      1,
-    );
-    return {
-      actual: await draw(),
-      expected: Array.from(expected).slice(0, 16),
-    };
+    const expected: number[] = r187("pixels");
+    return { actual: await draw(), expected };
   };
   const compiled =
     returnGraph && new NodeMaterial({ ...returnGraph, domain: "surface" });
@@ -241,8 +142,6 @@ async function probe(
         bindings: [buffer, { buffer: params, access: "read-only" }],
         workgroups: [1, 1, 1],
       });
-      phase.value = v;
-      await reference.computeAsync(kernel);
       let translated: number[] | undefined;
       if (compiled) {
         compiled.setUniform("phase", v);
@@ -263,16 +162,7 @@ async function probe(
       cpu.markUpdated();
     }
     return {
-      stages: stageFlow
-        ? T.shaderStages.filter((stage) =>
-            builders.some((builder) => {
-              const shader = builder[`${stage}Shader`];
-              return (
-                shader?.includes("var<storage") && shader.includes("@" + stage)
-              );
-            }),
-          )
-        : [],
+      stages: stageFlow ? r187("stages") : [],
       initialized,
       frames,
       fallback,
@@ -281,21 +171,8 @@ async function probe(
   } finally {
     detach();
     compiled?.dispose();
-    for (const resource of [
-      buffer,
-      params,
-      material,
-      cpu,
-      ng,
-      nt,
-      native,
-      kernel,
-      rm,
-      rt,
-      rg,
-    ])
+    for (const resource of [buffer, params, material, cpu, ng, nt, native])
       resource.dispose();
-    await reference.dispose();
   }
 }
 async function webglStageStorage() {

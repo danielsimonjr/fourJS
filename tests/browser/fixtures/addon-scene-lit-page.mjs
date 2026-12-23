@@ -1,6 +1,3 @@
-import * as THREE from "three";
-import { SubsurfaceScatteringShader } from "three/addons/shaders/SubsurfaceScatteringShader.js";
-import { ToonShader2 } from "three/addons/shaders/ToonShader.js";
 import { Vector3 } from "@fourjs/math";
 import {
   createSubsurfaceMaterial,
@@ -22,8 +19,11 @@ import {
   TOON_ROWS,
   TOON_UNIFORMS,
 } from "./addon-scene-lit-expected.mjs";
-import { cameraPose } from "./addon-scene-inputs-expected.mjs";
 import { createAddonSceneInputs } from "./addon-scene-inputs-page.mjs";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/addon-scene-lit-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 /**
  * The #1409e-7 comparison page: r187 `SubsurfaceScatteringShader` and
@@ -31,6 +31,11 @@ import { createAddonSceneInputs } from "./addon-scene-inputs-page.mjs";
  * sphere, against fourJS's native `createSubsurfaceMaterial` and
  * `createToonShaderMaterial` and against the renderer-free CPU ports in
  * `addon-scene-lit-expected.mjs`.
+ *
+ * ## Recorded r187 values
+ *
+ * No r187 code runs here. `recorded/addon-scene-lit-page.json` holds what three 0.187.0
+ * drew with the setup described below.
  *
  * ## What is drawn
  *
@@ -74,18 +79,6 @@ import { createAddonSceneInputs } from "./addon-scene-inputs-page.mjs";
  * bottom-up everywhere and no row-order flip applies.
  */
 
-/** A half-float RGBA destination for the r187 GLSL materials. */
-function halfFloatTarget() {
-  const target = new THREE.WebGLRenderTarget(SIZE, SIZE, {
-    type: THREE.HalfFloatType,
-    minFilter: THREE.NearestFilter,
-    magFilter: THREE.NearestFilter,
-    depthBuffer: true,
-  });
-  target.texture.colorSpace = THREE.NoColorSpace;
-  return target;
-}
-
 /** A half-float RGBA destination for the fourJS lit rows. */
 function nativeTarget() {
   return new RenderTarget({
@@ -95,135 +88,68 @@ function nativeTarget() {
   });
 }
 
-/** A half-float readback as decoded floats. */
-function decodeHalf(words) {
-  const out = new Array(words.length);
-  for (let index = 0; index < words.length; index++)
-    out[index] = THREE.DataUtils.fromHalfFloat(words[index]);
-  return out;
-}
-
-/**
- * The harness camera's projection for the dedicated `WebGLRenderer`, posed
- * from the oracle's published pose — the same fresh-camera choice the motion
- * page makes for its GLSL materials.
- */
-function referenceCamera(session) {
-  const source = session.reference.camera;
-  const camera = new THREE.PerspectiveCamera(
-    source.fov,
-    source.aspect,
-    source.near,
-    source.far,
-  );
-  const pose = cameraPose();
-  camera.position.set(pose.position[0], pose.position[1], pose.position[2]);
-  camera.quaternion.set(
-    pose.quaternion[0],
-    pose.quaternion[1],
-    pose.quaternion[2],
-    pose.quaternion[3],
-  );
-  camera.updateMatrixWorld();
-  return camera;
-}
-
 /**
  * The 1×1 thickness map of 1 the packet's contract fixes: red channel 1 on a
  * transparent-rest RGBA texel, nearest-filtered on both engines, so the
  * module's `texture2D(thicknessMap, uv).r` and fourJS's red-channel sample are
  * the constant 1 whatever `vUv` the sphere interpolates.
  */
-function thicknessMapTextures() {
-  const native = new Texture({
+function thicknessMapTexture() {
+  return new Texture({
     width: 1,
     height: 1,
     data: new Uint8Array([255, 0, 0, 255]),
     role: "data",
     filter: "nearest",
   });
-  const reference = new THREE.DataTexture(
-    new Uint8Array([255, 0, 0, 255]),
-    1,
-    1,
-  );
-  reference.needsUpdate = true;
-  return { native, reference };
 }
 
 /** The row's texel slices from one engine's RGBA image. */
-function texelSlices(image, texels) {
-  return texels.map(({ name, bx, by }) => {
+function texelSlices(actual, expected, texels) {
+  return texels.map(({ name, bx, by }, index) => {
     const offset = 4 * (by * SIZE + bx);
     return {
       name,
       bx,
       by,
-      actual: image.actual.slice(offset, offset + 4),
-      reference: image.reference.slice(offset, offset + 4),
+      actual: actual.slice(offset, offset + 4),
+      reference: expected[index],
     };
   });
 }
 
 /**
- * The lit stage both probes share: the harness session with the box hidden on
- * both engines, the harness sphere carrying the probe's materials, and the
- * dedicated `WebGLRenderer` posed for the r187 rows. `restore()` puts every
+ * The lit stage both probes share: the harness session with the box hidden and
+ * the harness sphere carrying the probe's materials. `restore()` puts every
  * mutated harness state back and the caller disposes the created resources.
  */
-async function litStage(session, reference) {
+async function litStage(session) {
   const nativeScene = session.native.scene;
-  const referenceScene = session.reference.scene;
   const nativeSphere = session.native.sphere;
-  const referenceSphere = session.reference.sphere;
   const saved = {
     nativeBoxVisible: session.native.box.visible,
-    referenceBoxVisible: session.reference.box.visible,
     nativeMaterial: nativeSphere.material,
-    referenceMaterial: referenceSphere.material,
   };
   session.native.box.visible = false;
-  session.reference.box.visible = false;
   const target = nativeTarget();
-  const refTarget = halfFloatTarget();
   const view = createFullscreenViewport(session.native.camera);
-  const refCamera = referenceCamera(session);
-  reference.setPixelRatio(1);
-  reference.setSize(SIZE, SIZE, false);
   return {
     session,
-    reference,
     nativeScene,
-    referenceScene,
     nativeSphere,
-    referenceSphere,
     target,
-    refTarget,
     view,
-    refCamera,
     async restore() {
       session.native.box.visible = saved.nativeBoxVisible;
-      session.reference.box.visible = saved.referenceBoxVisible;
       nativeSphere.material = saved.nativeMaterial;
-      referenceSphere.material = saved.referenceMaterial;
       target.dispose();
-      refTarget.dispose();
     },
   };
 }
 
-/** Draws one row on both engines and reads the two half-float images back. */
+/** Draws one row and reads its half-float image back. */
 async function drawLitRow(stage) {
-  const {
-    session,
-    reference,
-    nativeScene,
-    referenceScene,
-    target,
-    refTarget,
-    view,
-    refCamera,
-  } = stage;
+  const { session, nativeScene, target, view } = stage;
   resolveWorldTransforms(nativeScene);
   session.native.renderer.render(
     nativeScene,
@@ -231,31 +157,18 @@ async function drawLitRow(stage) {
     undefined,
     target,
   );
-  reference.setRenderTarget(refTarget);
-  reference.setClearColor(
-    new THREE.Color(ROW_CLEAR[0], ROW_CLEAR[1], ROW_CLEAR[2]),
-    1,
-  );
-  reference.render(referenceScene, refCamera);
-  const actual = Array.from(
+  return Array.from(
     new Float32Array(await session.native.renderer.readPixels(target)),
   );
-  const words = new Uint16Array(SIZE * SIZE * 4);
-  await reference.readRenderTargetPixelsAsync(
-    refTarget,
-    0,
-    0,
-    SIZE,
-    SIZE,
-    words,
-  );
-  return { actual, reference: decodeHalf(words) };
 }
 
-async function probeSubsurface(session, reference) {
-  const stage = await litStage(session, reference);
-  const { nativeSphere, referenceSphere, nativeScene, referenceScene } = stage;
-  const maps = thicknessMapTextures();
+async function probeSubsurface(session) {
+  const r187 = recorded.inOrder(
+    `${session.gpu ? "webgpu" : "webgl"} subsurface`,
+  );
+  const stage = await litStage(session);
+  const { nativeSphere, nativeScene } = stage;
+  const thicknessMap = thicknessMapTexture();
   const light = new DirectionalLight({
     intensity: SUBSURFACE_UNIFORMS.lightIntensity,
     color: [...SUBSURFACE_UNIFORMS.lightColor],
@@ -263,23 +176,11 @@ async function probeSubsurface(session, reference) {
   nativeScene.add(light);
   light.position.set(LIGHT_POSITION[0], LIGHT_POSITION[1], LIGHT_POSITION[2]);
   light.lookAt(new Vector3(0, 0, 0));
-  const refLight = new THREE.DirectionalLight(
-    0xffffff,
-    SUBSURFACE_UNIFORMS.lightIntensity,
-  );
-  refLight.position.set(
-    LIGHT_POSITION[0],
-    LIGHT_POSITION[1],
-    LIGHT_POSITION[2],
-  );
-  refLight.target.position.set(0, 0, 0);
-  refLight.target.updateMatrixWorld();
-  referenceScene.add(refLight);
   const material = createSubsurfaceMaterial({
     color: [...SUBSURFACE_UNIFORMS.diffuse],
     specular: [...SUBSURFACE_UNIFORMS.specular],
     shininess: SUBSURFACE_UNIFORMS.shininess,
-    thicknessMap: maps.native,
+    thicknessMap,
     thicknessColor: [...SUBSURFACE_UNIFORMS.thicknessColor],
     thicknessDistortion: SUBSURFACE_UNIFORMS.thicknessDistortion,
     thicknessAmbient: SUBSURFACE_UNIFORMS.thicknessAmbient,
@@ -287,73 +188,36 @@ async function probeSubsurface(session, reference) {
     thicknessScale: SUBSURFACE_UNIFORMS.thicknessScale,
     thicknessPower: SUBSURFACE_ROWS[0].settings.thicknessPower,
   });
-  const refMaterial = new THREE.ShaderMaterial({
-    vertexShader: SubsurfaceScatteringShader.vertexShader,
-    fragmentShader: SubsurfaceScatteringShader.fragmentShader,
-    uniforms: THREE.UniformsUtils.clone(SubsurfaceScatteringShader.uniforms),
-    lights: true,
-  });
-  refMaterial.uniforms.diffuse.value.setRGB(
-    SUBSURFACE_UNIFORMS.diffuse[0],
-    SUBSURFACE_UNIFORMS.diffuse[1],
-    SUBSURFACE_UNIFORMS.diffuse[2],
-  );
-  refMaterial.uniforms.specular.value.setRGB(
-    SUBSURFACE_UNIFORMS.specular[0],
-    SUBSURFACE_UNIFORMS.specular[1],
-    SUBSURFACE_UNIFORMS.specular[2],
-  );
-  refMaterial.uniforms.shininess.value = SUBSURFACE_UNIFORMS.shininess;
-  refMaterial.uniforms.opacity.value = 1;
-  refMaterial.uniforms.thicknessMap.value = maps.reference;
-  refMaterial.uniforms.thicknessColor.value.setRGB(
-    SUBSURFACE_UNIFORMS.thicknessColor[0],
-    SUBSURFACE_UNIFORMS.thicknessColor[1],
-    SUBSURFACE_UNIFORMS.thicknessColor[2],
-  );
-  refMaterial.uniforms.thicknessDistortion.value =
-    SUBSURFACE_UNIFORMS.thicknessDistortion;
-  refMaterial.uniforms.thicknessAmbient.value =
-    SUBSURFACE_UNIFORMS.thicknessAmbient;
-  refMaterial.uniforms.thicknessAttenuation.value =
-    SUBSURFACE_UNIFORMS.thicknessAttenuation;
-  refMaterial.uniforms.thicknessScale.value =
-    SUBSURFACE_UNIFORMS.thicknessScale;
-  refMaterial.uniforms.thicknessPower.value =
-    SUBSURFACE_ROWS[0].settings.thicknessPower;
 
   const rows = [];
   try {
     for (const row of SUBSURFACE_ROWS) {
       nativeSphere.material = material;
-      referenceSphere.material = refMaterial;
       material.setUniform("thicknessPower", row.settings.thicknessPower);
-      refMaterial.uniforms.thicknessPower.value = row.settings.thicknessPower;
-      const image = await drawLitRow(stage);
+      const actual = await drawLitRow(stage);
+      const expected = r187(row.id);
       rows.push({
         id: row.id,
         module: row.module,
         uniform: row.uniform,
         values: row.values,
         settings: { thicknessPower: row.settings.thicknessPower },
-        texels: texelSlices(image, row.texels),
+        texels: texelSlices(actual, expected, row.texels),
       });
     }
   } finally {
-    referenceScene.remove(refLight);
     nativeScene.remove(light);
-    refMaterial.dispose();
     material.dispose();
-    maps.native.dispose();
-    maps.reference.dispose();
+    thicknessMap.dispose();
     await stage.restore();
   }
   return { rows };
 }
 
-async function probeToon(session, reference) {
-  const stage = await litStage(session, reference);
-  const { nativeSphere, referenceSphere } = stage;
+async function probeToon(session) {
+  const r187 = recorded.inOrder(`${session.gpu ? "webgpu" : "webgl"} toon`);
+  const stage = await litStage(session);
+  const { nativeSphere } = stage;
   const material = createToonShaderMaterial({
     style: "bands",
     baseColor: [...TOON_UNIFORMS.baseColor],
@@ -370,56 +234,25 @@ async function probeToon(session, reference) {
     ],
     lineColors: [[...TOON_UNIFORMS.lineColor1], [...TOON_UNIFORMS.lineColor2]],
   });
-  const refMaterial = new THREE.ShaderMaterial({
-    ...ToonShader2,
-    uniforms: THREE.UniformsUtils.clone(ToonShader2.uniforms),
-  });
-  refMaterial.uniforms.uBaseColor.value.setRGB(
-    TOON_UNIFORMS.baseColor[0],
-    TOON_UNIFORMS.baseColor[1],
-    TOON_UNIFORMS.baseColor[2],
-  );
-  refMaterial.uniforms.uDirLightColor.value.setRGB(
-    TOON_UNIFORMS.lightColor,
-    TOON_UNIFORMS.lightColor,
-    TOON_UNIFORMS.lightColor,
-  );
-  refMaterial.uniforms.uAmbientLightColor.value.setRGB(
-    TOON_UNIFORMS.ambientColor,
-    TOON_UNIFORMS.ambientColor,
-    TOON_UNIFORMS.ambientColor,
-  );
-  refMaterial.uniforms.uLineColor1.value.setRGB(
-    TOON_UNIFORMS.lineColor1[0],
-    TOON_UNIFORMS.lineColor1[1],
-    TOON_UNIFORMS.lineColor1[2],
-  );
-  refMaterial.uniforms.uLineColor2.value.setRGB(
-    TOON_UNIFORMS.lineColor2[0],
-    TOON_UNIFORMS.lineColor2[1],
-    TOON_UNIFORMS.lineColor2[2],
-  );
 
   const rows = [];
   try {
     for (const row of TOON_ROWS) {
       const [x, y, z] = row.settings.dirLightPos;
       nativeSphere.material = material;
-      referenceSphere.material = refMaterial;
       material.setUniform("lightDirection", [x, y, z]);
-      refMaterial.uniforms.uDirLightPos.value.set(x, y, z);
-      const image = await drawLitRow(stage);
+      const actual = await drawLitRow(stage);
+      const expected = r187(row.id);
       rows.push({
         id: row.id,
         module: row.module,
         uniform: row.uniform,
         values: row.values,
         settings: { dirLightPos: [...row.settings.dirLightPos] },
-        texels: texelSlices(image, row.texels),
+        texels: texelSlices(actual, expected, row.texels),
       });
     }
   } finally {
-    refMaterial.dispose();
     material.dispose();
     await stage.restore();
   }
@@ -428,17 +261,11 @@ async function probeToon(session, reference) {
 
 async function probe(gpu) {
   const session = await createAddonSceneInputs(gpu);
-  const reference = new THREE.WebGLRenderer({
-    canvas: document.createElement("canvas"),
-    antialias: false,
-    premultipliedAlpha: false,
-  });
   try {
-    const subsurface = await probeSubsurface(session, reference);
-    const toon = await probeToon(session, reference);
+    const subsurface = await probeSubsurface(session);
+    const toon = await probeToon(session);
     return { gpu, subsurface, toon };
   } finally {
-    reference.dispose();
     await session.dispose();
   }
 }

@@ -1,11 +1,24 @@
 import { execFileSync } from "node:child_process";
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, type Page } from "@playwright/test";
 import type { ShaderGraph } from "@fourjs/materials";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 
-/** Compares CLI-generated modules with native graphs, handwritten TSL and the r187 transpiler. */
+const r187 = recorded(import.meta.url);
+
+interface R187Pixels {
+  readonly frames: { emitted: number[]; upstream: number[] }[];
+  readonly wave: number[];
+  readonly originalWave: number[];
+}
+
+/**
+ * Compares CLI-generated modules with native graphs, handwritten TSL and the r187 transpiler.
+ *
+ * The r187 pixels are recorded. `emitted` and `wave` are r187 renders of the modules that the
+ * fourJS CLI generated, so they hold only for that exact source: the check compares the source
+ * that the CLI generates now with the recorded one.
+ */
 export async function checkOfflineTslModule(
   page: Page,
   gpu: boolean,
@@ -26,45 +39,6 @@ export async function checkOfflineTslModule(
   };
   const scene = compile("./transpiler-tsl-module.glsl");
   const wave = compile("./transpiler-shadertoy.glsl");
-  const originalWave = execFileSync(
-    process.execPath,
-    [
-      fileURLToPath(new URL("./reference-shadertoy-tsl.mjs", import.meta.url)),
-      fileURLToPath(new URL("./transpiler-shadertoy.glsl", import.meta.url)),
-    ],
-    { encoding: "utf8" },
-  );
-  const upstream = dirname(createRequire(import.meta.url).resolve("three"));
-  const prefix = "/__offline_tsl__/";
-  await page.route("**/__offline_tsl__/*", async (route) => {
-    const name = new URL(route.request().url()).pathname.slice(prefix.length);
-    const contentType = "application/javascript";
-    if (name === "generated.mjs")
-      return route.fulfill({ body: scene.module, contentType });
-    if (name === "wave-emitted.mjs")
-      return route.fulfill({ body: wave.module, contentType });
-    if (name === "wave-r187.mjs")
-      return route.fulfill({ body: originalWave, contentType });
-    if (name === "reference.mjs")
-      return route.fulfill({
-        path: fileURLToPath(
-          new URL("./offline-tsl-reference.mjs", import.meta.url),
-        ),
-        contentType,
-      });
-    if (["three.tsl.js", "three.webgpu.js", "three.core.js"].includes(name))
-      return route.fulfill({ path: join(upstream, name), contentType });
-    await route.abort();
-  });
-  await page.addScriptTag({
-    type: "importmap",
-    content: JSON.stringify({
-      imports: {
-        "three/tsl": prefix + "three.tsl.js",
-        "three/webgpu": prefix + "three.webgpu.js",
-      },
-    }),
-  });
   const frames: [number, number][] = [
     [0, 0],
     [1.5, 1],
@@ -77,18 +51,7 @@ export async function checkOfflineTslModule(
     255,
   ]).flat();
   const actual = await page.evaluate(
-    async ({ gpu, graph, waveGraph, pixels, frames, url }) => {
-      const { referenceOfflineTsl } = (await import(url)) as {
-        referenceOfflineTsl: (
-          gpu: boolean,
-          pixels: number[],
-          frames: number[][],
-        ) => Promise<{
-          frames: { emitted: number[]; upstream: number[] }[];
-          wave: number[];
-          originalWave: number[];
-        }>;
-      };
+    async ({ gpu, graph, waveGraph, pixels, frames }) => {
       const { nativeOfflineTsl } = window as unknown as {
         nativeOfflineTsl: (
           gpu: boolean,
@@ -102,7 +65,6 @@ export async function checkOfflineTslModule(
         nativeWave: (
           await nativeOfflineTsl(gpu, waveGraph, pixels, [[0, 0]])
         )[0],
-        reference: await referenceOfflineTsl(gpu, pixels, frames),
       };
     },
     {
@@ -111,10 +73,14 @@ export async function checkOfflineTslModule(
       waveGraph: wave.graph,
       pixels,
       frames,
-      url: prefix + "reference.mjs",
     },
   );
-  const { wave: emittedWave, originalWave: upstreamWave } = actual.reference;
+  const modules = r187<{ scene: string; wave: string }>("modules");
+  const reference = r187<R187Pixels>(gpu ? "webgpu" : "webgl");
+  const drawn = "r187 drew this module source, record its pixels again";
+  expect(scene.module, drawn).toBe(modules.scene);
+  expect(wave.module, drawn).toBe(modules.wave);
+  const { wave: emittedWave, originalWave: upstreamWave } = reference;
   for (const input of [emittedWave, upstreamWave, actual.nativeWave])
     expect(input).toHaveLength(64);
   for (const [index, emitted] of emittedWave.entries()) {
@@ -135,12 +101,12 @@ export async function checkOfflineTslModule(
       label,
     ).toBeLessThanOrEqual(1);
   }
-  expect(actual.reference.frames).toHaveLength(frames.length);
+  expect(reference.frames).toHaveLength(frames.length);
   expect(actual.native).toHaveLength(frames.length);
   for (const [
     frame,
     { emitted, upstream: control },
-  ] of actual.reference.frames.entries()) {
+  ] of reference.frames.entries()) {
     const native = actual.native[frame];
     expect(emitted).toHaveLength(64);
     expect(control).toHaveLength(64);

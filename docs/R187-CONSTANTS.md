@@ -3,12 +3,10 @@
 This table enumerates every `export const` binding in `three@0.187.0`
 [`src/constants.js`](https://github.com/mrdoob/three.js/blob/r187/src/constants.js) —
 **211 bindings**, beginning with `REVISION` — and maps each to a fourJS
-name or explains how a constant without a direct native counterpart is handled. The table is generated from the pinned
-package's source and checked row by row by
-[r187-constants.test.ts](../packages/math/tests/r187-constants.test.ts), which reads
-`node_modules/three/src/constants.js` at test time (no hand-copied numbers), fails when a
-row is missing, when a recorded value differs, and when a new r187 export appears that the
-table lacks. A constant that exists on only one side is a row, not a skip.
+name or explains how a constant without a direct native counterpart is handled. The table was generated from
+the package source and is checked row by row by
+[r187-constants.test.ts](../packages/math/tests/r187-constants.test.ts), which compares it
+with the r187 names and values and fails when a row is missing or a value differs. A constant that exists on only one side is a row, not a skip.
 
 Representational divergence is deliberate and documented: three renumbers WebGL enums into
 its own stable ids (`1000` for repeat, `200`+ for blend factors, `35044`+ for usage),

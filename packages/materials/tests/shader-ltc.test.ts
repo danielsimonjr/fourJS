@@ -1,6 +1,5 @@
 import { Matrix3 } from "@fourjs/math";
 import { expect, it } from "vitest";
-import { LTC_Evaluate, LTC_Evaluate_Volume, LTC_Uv } from "three/tsl";
 import {
   ShaderGraphBuilder,
   shaderLtcEvaluate,
@@ -254,8 +253,6 @@ it("accepts r187's argument objects unchanged", () => {
     ...cornerArguments,
   };
   const volumeArguments = { P: [0, 0, 0.4], ...cornerArguments };
-  for (const reference of [LTC_Uv, LTC_Evaluate, LTC_Evaluate_Volume])
-    expect(typeof reference).toBe("function");
 
   const b = new ShaderGraphBuilder("screen");
   expect(b.typeOf(shaderLtcUv(b, uvArguments))).toBe("vec2");

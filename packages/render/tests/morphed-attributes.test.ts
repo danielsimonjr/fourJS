@@ -1,12 +1,18 @@
 import { BufferGeometry } from "@fourjs/geometry";
 import { StandardMaterial, UnlitMaterial } from "@fourjs/materials";
 import { Bone, MorphWeights, Skeleton } from "@fourjs/scene";
-import * as three from "three";
-import { computeMorphedAttributes as reference } from "three/addons/utils/BufferGeometryUtils.js";
 import { expect, it } from "vitest";
 import { Mesh, computeMorphedAttributes } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 
-it("matches r187 active absolute morph and rotated joint poses while rendering on the GPU", () => {
+const reference = recorded(import.meta.url);
+
+interface MorphedStreams {
+  positions: Float32Array;
+  normals: Float32Array;
+}
+
+it("matches recorded r187 active absolute morph and rotated joint poses while rendering on the GPU", () => {
   const positions = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
   const normals = new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0]);
   const normals1 = new Float32Array([1, 0, 0, 1, 0, 0, 1, 0, 0]);
@@ -32,39 +38,17 @@ it("matches r187 active absolute morph and rotated joint poses while rendering o
   const rotation = Math.PI / 3;
   bone.transform.rotation.z = Math.sin(rotation / 2);
   bone.transform.rotation.w = Math.cos(rotation / 2);
-  const geometry = new three.BufferGeometry();
-  for (const [name, data, size] of [
-    ["position", positions, 3],
-    ["normal", normals, 3],
-    ["skinIndex", joints, 4],
-    ["skinWeight", weights, 4],
-  ] as const)
-    geometry.setAttribute(name, new three.BufferAttribute(data, size));
-  geometry.morphAttributes.position = [
-    new three.BufferAttribute(positions1, 3),
-  ];
-  geometry.morphAttributes.normal = [new three.BufferAttribute(normals1, 3)];
-  const oracle = new three.SkinnedMesh(geometry, new three.MeshBasicMaterial()),
-    joint = new three.Bone();
-  oracle.add(joint);
-  oracle.bind(new three.Skeleton([joint]));
-  oracle.morphTargetInfluences![0] = 1;
-  joint.rotation.z = rotation;
-  oracle.updateMatrixWorld(true);
-  const expected = reference(oracle) as {
-      morphedPositionAttribute: three.BufferAttribute;
-      morphedNormalAttribute: three.BufferAttribute;
-    },
+  const expected = reference<MorphedStreams>("morphed and rotated joint"),
     snapshot = computeMorphedAttributes(mesh);
   expect(snapshot.positionAttribute).toBe(positions);
   expect(snapshot.normalAttribute).toBe(normals);
   for (let i = 0; i < 9; i++) {
     expect(snapshot.morphedPositionAttribute[i]).toBeCloseTo(
-      expected.morphedPositionAttribute.array[i],
+      expected.positions[i],
       5,
     );
     expect(snapshot.morphedNormalAttribute![i]).toBeCloseTo(
-      expected.morphedNormalAttribute.array[i],
+      expected.normals[i],
       5,
     );
   }
@@ -95,7 +79,7 @@ it("retains standalone morphs when a skeleton lacks geometry joint streams", () 
 });
 
 it.each([false, true])(
-  "matches r187 scoped pose streams with indexed=%s",
+  "matches recorded r187 scoped pose streams with indexed=%s",
   (indexed) => {
     const positions = Float32Array.from({ length: 36 }, (_, i) => i + 1);
     const normals = Float32Array.from(positions, (_, i) => Number(i % 3 === 2));
@@ -109,39 +93,21 @@ it.each([false, true])(
       positions1: target,
       indices,
     });
-    const upstream = new three.BufferGeometry();
-    upstream.setAttribute("position", new three.BufferAttribute(positions, 3));
-    upstream.setAttribute("normal", new three.BufferAttribute(normals, 3));
-    upstream.morphAttributes.position = [new three.BufferAttribute(target, 3)];
-    if (indices) upstream.setIndex(new three.BufferAttribute(indices, 1));
-    for (const g of [upstream, native]) {
-      g.setDrawRange(3, 9);
-      g.addGroup(0, 6, 0);
-      g.addGroup(3, 3, 0);
-      g.addGroup(9, 3, 0);
-    }
+    native.setDrawRange(3, 9);
+    native.addGroup(0, 6, 0);
+    native.addGroup(3, 3, 0);
+    native.addGroup(9, 3, 0);
     for (const grouped of [true, false]) {
       const material = new StandardMaterial();
       const mesh = new Mesh(native, grouped ? [material] : material);
       mesh.addComponent(new MorphWeights(1));
       mesh.morphTargetWeights![0] = 0.5;
-      const refMaterial = new three.MeshBasicMaterial();
-      const oracle = new three.Mesh(
-        upstream,
-        grouped ? [refMaterial] : refMaterial,
+      const expected = reference<MorphedStreams>(
+        `drawn pose, indexed ${indexed}, grouped ${grouped}`,
       );
-      oracle.morphTargetInfluences![0] = 0.5;
-      const expected = reference(oracle) as {
-        morphedPositionAttribute: three.BufferAttribute;
-        morphedNormalAttribute: three.BufferAttribute;
-      };
       const actual = computeMorphedAttributes(mesh, "drawn");
-      expect(actual.morphedPositionAttribute).toEqual(
-        expected.morphedPositionAttribute.array,
-      );
-      expect(actual.morphedNormalAttribute).toEqual(
-        expected.morphedNormalAttribute.array,
-      );
+      expect(actual.morphedPositionAttribute).toEqual(expected.positions);
+      expect(actual.morphedNormalAttribute).toEqual(expected.normals);
       mesh.dispose();
     }
   },

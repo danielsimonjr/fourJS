@@ -17,25 +17,18 @@ import {
   OrthographicCamera,
   createFullscreenViewport,
 } from "@fourjs/scene";
-import * as THREE from "three";
-import { RenderTransitionPass } from "three/addons/postprocessing/RenderTransitionPass.js";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/scene-transition-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 async function compare(gpu: boolean) {
+  const r187 = recorded.inOrder(gpu ? "webgpu" : "webgl");
   registerEffectPipeline();
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await native.initialize({ canvas: document.createElement("canvas") });
-  const reference = new THREE.WebGLRenderer({ premultipliedAlpha: false });
-  const rt = new THREE.WebGLRenderTarget(4, 1);
-  const a = new THREE.Scene(),
-    b = new THREE.Scene(),
-    rc = new THREE.OrthographicCamera();
-  a.onBeforeRender = () => reference.setClearColor(new THREE.Color(1, 0, 0), 1);
-  b.onBeforeRender = () =>
-    reference.setClearColor(new THREE.Color(0, 0, 1), 0.25);
-  const pass = new RenderTransitionPass(a, rc, b, rc);
-  pass.setSize(4, 1);
   const texels = new Uint8Array([
     0, 0, 0, 255, 90, 0, 0, 255, 160, 0, 0, 255, 255, 0, 0, 255,
   ]);
@@ -46,9 +39,6 @@ async function compare(gpu: boolean) {
     role: "data",
     filter: "nearest",
   });
-  const rm = new THREE.DataTexture(texels, 4, 1);
-  rm.needsUpdate = true;
-  pass.setTexture(rm);
   const from = new RenderTarget({ width: 4, height: 1 }),
     to = new RenderTarget({ width: 4, height: 1 }),
     target = new RenderTarget({ width: 4, height: 1 });
@@ -80,13 +70,9 @@ async function compare(gpu: boolean) {
             threshold: 0.4,
           }),
         );
-        pass.useTexture(masked);
-        pass.setTextureThreshold(0.4);
-        pass.setTransition(progress);
-        pass.render(reference, rt);
         const actual = new Uint8Array(await native.readPixels(target)),
           oracle = new Uint8Array(16);
-        reference.readRenderTargetPixels(rt, 0, 0, 4, 1, oracle);
+        oracle.set(r187("oracle"));
         differences.push(
           Math.max(
             ...actual.map((value, index) => Math.abs(value - oracle[index])),
@@ -107,18 +93,7 @@ async function compare(gpu: boolean) {
     const hard = Array.from(new Uint8Array(await native.readPixels(target)));
     return { differences, hard };
   } finally {
-    for (const resource of [
-      rm,
-      pass,
-      rt,
-      reference,
-      mask,
-      from,
-      to,
-      target,
-      native,
-    ])
-      resource.dispose();
+    for (const resource of [mask, from, to, target, native]) resource.dispose();
   }
 }
 declare global {

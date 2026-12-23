@@ -15,24 +15,10 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
-import * as T from "three/webgpu";
-import {
-  sample,
-  replaceDefaultUV,
-  textureLoad,
-  textureSize,
-  maxMipLevel,
-  texture,
-  vec2,
-  vec4,
-  texture3DLoad,
-  uniform,
-  uv,
-  ivec2,
-  type uvec2,
-  ivec3,
-  int,
-} from "three/tsl";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/texel-load-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 async function probe(
   gpu: boolean,
@@ -41,17 +27,15 @@ async function probe(
   gather?: 0 | 2,
   scoped: boolean | "blur" | "offset" = false,
 ) {
+  // r187 WebGPU generates no populated volume mip chain for Data3DTexture. The "3d"
+  // values were recorded from its WebGL 2 volume chain for both native backends.
+  const r187 = recorded.inOrder(
+    `${gpu ? "webgpu" : "webgl"} ${dimension} ${query} ${gather} ${scoped}`,
+  );
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await native.initialize({ canvas: document.createElement("canvas") });
-  const reference = new T.WebGPURenderer({
-    canvas: document.createElement("canvas"),
-    // r187 WebGPU generates no populated volume mip chain for Data3DTexture.
-    // Use its WebGL2 volume chain as the independent oracle for both native backends.
-    forceWebGL: !gpu || dimension === "3d",
-  });
-  await reference.init();
   const geometry = planeGeometry({ width: 2, height: 2 });
   const data = Uint8Array.from(
     { length: 4 * 4 * 4 * (dimension === "2d" ? 1 : 4) },
@@ -154,90 +138,14 @@ async function probe(
   c.position.z = 2;
   const target = new RenderTarget({ width: 4, height: 1 });
   const view = createFullscreenViewport(c);
-  const rg = new T.PlaneGeometry(2, 2),
-    ra = new T.MeshBasicNodeMaterial();
-  const mip = uniform(0);
-  const rm =
-    dimension === "3d"
-      ? new T.Data3DTexture(data, 4, 4, 4)
-      : dimension === "array"
-        ? new T.DataArrayTexture(data, 4, 4, 4)
-        : new T.DataTexture(data, width, height);
-  rm.format = T.RGBAFormat;
-  rm.generateMipmaps = true;
-  rm.magFilter = T.LinearFilter;
-  rm.minFilter = T.LinearMipmapLinearFilter;
-  if (gather !== undefined) rm.wrapS = T.RepeatWrapping;
-  rm.needsUpdate = true;
-  const coord = ivec2(
-    int(uv().x.mul(4).floor().div(mip.exp2())),
-    int(mip.equal(0).select(2, 0)),
-  );
-  ra.fragmentNode =
-    rm instanceof T.Data3DTexture
-      ? texture3DLoad(
-          rm,
-          ivec3(coord, int(mip.exp2().reciprocal().mul(3))),
-          int(mip),
-        )
-      : dimension === "array"
-        ? textureLoad(rm, coord, int(mip)).depth(int(3))
-        : textureLoad(rm, coord, int(mip));
-  if (query) {
-    const sampled = texture(rm);
-    const dimensions =
-      query === true
-        ? textureSize(sampled, int(mip))
-        : new T.TextureSizeNode(sampled, int(mip));
-    const base = new T.TextureSizeNode(sampled);
-    ra.fragmentNode = vec4(
-      vec2(dimensions as unknown as ReturnType<typeof uvec2>).div(4),
-      maxMipLevel(sampled as unknown as Parameters<typeof maxMipLevel>[0]).div(
-        4,
-      ),
-      vec2(base as unknown as ReturnType<typeof uvec2>).y.div(5),
-    );
-  }
-  if (gather !== undefined)
-    ra.fragmentNode = texture(
-      rm,
-      vec2(uv().x.sub(0.125), mip.mul(0.375)),
-    ).gather(gather);
-  if (scoped === "offset") {
-    const sample =
-      gather === undefined
-        ? texture(rm, uv()).level(mip)
-        : texture(rm, vec2(uv().x.sub(0.125), mip.mul(0.375))).gather(gather);
-    ra.fragmentNode = sample.offset(ivec2(1, -1));
-  } else if (scoped === "blur") {
-    ra.fragmentNode = texture(rm, vec2(uv().x, 0.125)).blur(mip.mul(0.5));
-  } else if (scoped) {
-    const coordinates = sample((coord) =>
-      vec2(coord.x, mip.mul(0.25).add(0.125)),
-    );
-    const color = replaceDefaultUV(() => coordinates, texture(rm));
-    const custom = texture(rm, coordinates.sample(uv().mul(0.5)));
-    ra.fragmentNode = vec4(color.rg, custom.rb);
-  }
-  const rs = new T.Scene(),
-    rc = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
-  rc.position.z = 2;
-  rs.add(new T.Mesh(rg, ra));
-  const rt = new T.RenderTarget(4, 1);
-  rt.texture.colorSpace = T.NoColorSpace;
   const frames = [];
   try {
     for (const value of [0, 1, 2]) {
-      mip.value = value;
       a.setUniform("mip", value);
       native.render(scene, [view], undefined, target);
-      reference.setRenderTarget(rt);
-      reference.render(rs, rc);
       frames.push({
         actual: [...new Uint8Array(await native.readPixels(target))],
-        expected: Array.from(
-          await reference.readRenderTargetPixelsAsync(rt, 0, 0, 4, 1),
-        ),
+        expected: r187("expected"),
       });
     }
     return frames;
@@ -247,11 +155,6 @@ async function probe(
     geometry.dispose();
     target.dispose();
     native.dispose();
-    ra.dispose();
-    rm.dispose();
-    rg.dispose();
-    rt.dispose();
-    await reference.dispose();
   }
 }
 declare global {

@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from "vitest";
-import * as THREE from "three";
 import { Euler, Vector3, type EulerOrder } from "@fourjs/math";
 import { Group } from "@fourjs/scene";
 import {
@@ -11,44 +10,27 @@ import {
   parseThreeAnimationClip,
   setAnimationEulerRotation,
 } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 const orders: EulerOrder[] = ["XYZ", "YXZ", "ZXY", "ZYX", "YZX", "XZY"];
-function sameRotation(node: Group, ref: THREE.Object3D) {
-  const q = node.rotation,
-    r = ref.quaternion;
-  expect(
-    [q.x, q.y, q.z, q.w].map((v, i) => Math.abs(v - r.toArray()[i])),
-  ).toEqual(Array(4).fill(expect.closeTo(0, 5)));
+/** Compares with an r187 quaternion, given as x, y, z, w. */
+function sameRotation(node: Group, expected: number[]) {
+  const q = node.rotation;
+  expect([q.x, q.y, q.z, q.w].map((v, i) => Math.abs(v - expected[i]))).toEqual(
+    Array(4).fill(expect.closeTo(0, 5)),
+  );
 }
 
 describe.each(orders)("Three Euler animation in %s order", (order) => {
   it("matches mixed scalar tracks, preserves whole turns and leaves unanimated axes intact", () => {
-    const threeRoot = new THREE.Group(),
-      child = new THREE.Group();
-    child.name = "Elbow.L";
-    threeRoot.add(child);
-    child.rotation.set(0.3, 2 * Math.PI + 0.4, -0.5, order);
-    const authored = new THREE.AnimationClip("euler", 2, [
-      new THREE.NumberKeyframeTrack(
-        "Elbow.L.rotation[x]",
-        [0, 0.5, 2],
-        [0.3, 1.2, -0.3],
-      ),
-      new THREE.NumberKeyframeTrack(
-        "Elbow.L.rotation[z]",
-        [0, 1, 2],
-        [-0.5, -1.4, 2],
-        THREE.InterpolateSmooth,
-      ),
-    ]);
-    const reference = new THREE.AnimationMixer(threeRoot);
-    const action = reference.clipAction(authored);
-    action.zeroSlopeAtStart = false;
-    action.zeroSlopeAtEnd = false;
-    action.setLoop(THREE.LoopOnce, 1).play();
+    const steps = [0.125, 0.125, 0.25, 0.25, 0.25, 0.125];
+    // The clip as r187 writes it, and the child's quaternion after each step.
+    const reference = recording(`${order} mixed tracks`);
     const root = new Group(),
       node = new Group();
-    node.name = child.name;
+    node.name = "Elbow.L";
     node.transformAuthority = "animation";
     root.add(node);
     const target = new SceneAnimationTarget(root);
@@ -56,87 +38,53 @@ describe.each(orders)("Three Euler animation in %s order", (order) => {
       node,
       new Euler(0.3, 2 * Math.PI + 0.4, -0.5, order),
     );
-    const curve = parseThreeAnimationClip(authored.toJSON(), {
+    const curve = parseThreeAnimationClip(reference.clip, {
         mapPath: (path) => path,
       }),
       native = new AnimationActionMixer(target);
     native.action(curve).play();
-    for (const dt of [0.125, 0.125, 0.25, 0.25, 0.25, 0.125]) {
-      reference.update(dt);
+    for (const [i, dt] of steps.entries()) {
       native.advance(dt);
-      sameRotation(node, child);
+      sameRotation(node, reference.rotations[i]);
       expect(
         createBinding(target, '["Elbow.L"].eulerRotation[y]').get(),
       ).toBeCloseTo(2 * Math.PI + 0.4);
     }
   });
   it("reads an externally written quaternion before applying another Euler channel", () => {
-    const ref = new THREE.Object3D(),
-      node = new Group();
-    ref.rotation.order = order;
+    // An r187 object's quaternion, the Euler x it reads back in this order, and
+    // its quaternion after x is set to 0.5.
+    const reference = recording(`${order} external quaternion`);
+    const node = new Group();
     setAnimationEulerRotation(node, new Euler(0, 0, 0, order));
     node.transformAuthority = "animation";
     const target = new SceneAnimationTarget(node),
       x = createBinding(target, ".eulerRotation[x]");
-    const source = new THREE.Quaternion().setFromEuler(
-      new THREE.Euler(-0.8, 0.24, 0.9, "XZY"),
-    );
-    ref.quaternion.copy(source);
-    node.rotation.set(source.x, source.y, source.z, source.w);
-    expect(x.get()).toBeCloseTo(ref.rotation.x, 6);
-    ref.rotation.x = 0.5;
+    const [qx, qy, qz, qw] = reference.source;
+    node.rotation.set(qx, qy, qz, qw);
+    expect(x.get()).toBeCloseTo(reference.x, 6);
     x.set(0.5);
-    sameRotation(node, ref);
+    sameRotation(node, reference.edited);
   });
 });
 
 it("plays a full rotation vector, an order change, and imported quaternion tracks on the same target", () => {
+  // Three clips as r187 writes them, the r187 quaternion each one leads to, and
+  // the final Euler angles.
+  const reference = recording("rotation, order and quaternion clips");
   const node = new Group();
   node.transformAuthority = "animation";
-  const target = new SceneAnimationTarget(node),
-    ref = new THREE.Object3D();
-  const original = new THREE.AnimationClip("full", 1, [
-    new THREE.VectorKeyframeTrack(
-      ".rotation",
-      [0, 1],
-      [0.1, 0.2, 0.3, 0.9, -0.6, 0.7],
-    ),
-  ]);
-  const mixer = new AnimationMixer(target).play(
-    parseThreeAnimationClip(original.toJSON()),
-  );
-  mixer.seek(0.5);
-  ref.rotation.set(0.5, -0.2, 0.5);
-  sameRotation(node, ref);
-  const keys = new THREE.AnimationClip("order", 1, [
-    new THREE.StringKeyframeTrack(".rotation[order]", [0, 0.5], ["XYZ", "ZXY"]),
-  ]);
-  new AnimationMixer(target)
-    .play(parseThreeAnimationClip(keys.toJSON()))
-    .seek(0.75);
-  ref.rotation.order = "ZXY";
-  sameRotation(node, ref);
-  const quat = new THREE.Quaternion().setFromEuler(
-    new THREE.Euler(1, 0.6, -0.4),
-  );
-  const rotation = new THREE.QuaternionKeyframeTrack(
-    ".quaternion",
-    [0, 1],
-    [0, 0, 0, 1, ...quat.toArray()],
-  );
-  new AnimationMixer(target)
-    .play(
-      parseThreeAnimationClip(
-        new THREE.AnimationClip("orientation", 1, [rotation]).toJSON(),
-      ),
-    )
-    .seek(0.5);
-  ref.quaternion.slerpQuaternions(new THREE.Quaternion(), quat, 0.5);
-  sameRotation(node, ref);
+  const target = new SceneAnimationTarget(node);
+  for (const [i, time] of [0.5, 0.75, 0.5].entries()) {
+    new AnimationMixer(target)
+      .play(parseThreeAnimationClip(reference.clips[i]))
+      .seek(time);
+    sameRotation(node, reference.rotations[i]);
+  }
   const angles = createBinding(target, ".eulerRotation").get() as Vector3;
-  expect(angles.x).toBeCloseTo(ref.rotation.x);
-  expect(angles.y).toBeCloseTo(ref.rotation.y);
-  expect(angles.z).toBeCloseTo(ref.rotation.z);
+  expect(angles.x).toBeCloseTo(reference.angles.x);
+  expect(angles.y).toBeCloseTo(reference.angles.y);
+  expect(angles.z).toBeCloseTo(reference.angles.z);
   const authority = vi.spyOn(console, "warn").mockImplementation(() => {});
   node.transformAuthority = "physics";
   const before = node.rotation.clone();

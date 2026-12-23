@@ -1,16 +1,5 @@
 import { expect, it } from "vitest";
 import {
-  ArrayElementNode,
-  ConvertNode,
-  FlipNode,
-  float,
-  JoinNode,
-  SetNode,
-  SplitNode,
-  vec2,
-  vec4,
-} from "three/tsl";
-import {
   NodeMaterialBuilder,
   ShaderGraphBuilder,
   ShaderStorageBuffer,
@@ -31,24 +20,6 @@ import {
 function screenBuilder() {
   return new ShaderGraphBuilder("screen");
 }
-
-it("mirrors the r187 structural class constructor contracts", () => {
-  const node = float(0.5);
-  expect(new ConvertNode(node, "vec3|color").convertTo).toBe("vec3|color");
-  expect(new SplitNode(node).components).toBe("x");
-  expect(new SplitNode(node, "yzw").components).toBe("yzw");
-  expect(new SplitNode(vec4(), "yzw").getVectorLength()).toBe(4);
-  expect(new FlipNode(node, "xz").components).toBe("xz");
-  const joined = new JoinNode([float(0.25), vec2(0.4, 0.75)]);
-  expect(joined.nodes).toHaveLength(2);
-  const set = new SetNode(vec4(), "xy", vec2());
-  expect(set.components).toBe("xy");
-  const index = float(1);
-  const element = new ArrayElementNode(node, index);
-  expect(element.node).toBe(node);
-  expect(element.indexNode).toBe(index);
-  expect(element.isArrayElementNode).toBe(true);
-});
 
 it("types and validates the structural graph helpers", () => {
   const b = screenBuilder();

@@ -1,5 +1,4 @@
 import { it, expect } from "vitest";
-import { PropertyMixer as Reference } from "three";
 import { Quaternion, Vector3 } from "@fourjs/math";
 import {
   PropertySampleMixer,
@@ -11,9 +10,12 @@ import {
   quaternionAdapter,
   colorAdapter,
 } from "../src/index.ts";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 it("matches r187 manual accumulation, additive composition, baselines and redundant-write suppression", () => {
   const q = (axis, t) => new Quaternion().setFromAxisAngle(axis, t);
-  for (const [type, initial, samples, adapter] of [
+  for (const [name, initial, samples, adapter] of [
     ["number", 3, [10, 20, 4], numberAdapter],
     ["bool", true, [false, true, false], booleanAdapter],
     ["string", "a", ["b", "c", "d"], discreteAdapter],
@@ -24,7 +26,7 @@ it("matches r187 manual accumulation, additive composition, baselines and redund
       vector3Adapter,
     ],
     [
-      "vector",
+      "color",
       [0.5, 1, 3, 0.4],
       [
         [2, 0, 1, 2],
@@ -56,42 +58,25 @@ it("matches r187 manual accumulation, additive composition, baselines and redund
     });
     const array = (v) =>
       Array.isArray(v) ? [...v] : typeof v === "object" ? v.toArray([]) : [v];
-    let pose = array(initial),
-      writes = 0,
-      frame = 0;
-    const reference = new Reference(
-      {
-        getValue: (buf, offset) =>
-          pose.forEach((v, i) => (buf[offset + i] = v)),
-        setValue: (buf, offset) => {
-          writes++;
-          pose = Array.from(buf.slice(offset, offset + pose.length));
-        },
-      },
-      type,
-      pose.length,
-    );
-    reference.saveOriginalState();
+    // The r187 PropertyMixer pose after each apply and after the restore, and
+    // its binding writes before the repeated pose and at the end.
+    const reference = recording(name);
+    const poses = reference.poses.values();
     native.saveOriginalState();
     const add = (value, weight, additive) => {
-      array(value).forEach((n, i) => (reference.buffer[i] = n));
-      if (additive) {
-        native.accumulateAdditive(value, weight);
-        reference.accumulateAdditive(weight);
-      } else {
-        native.accumulate(value, weight);
-        reference.accumulate(frame % 2, weight);
-      }
+      if (additive) native.accumulateAdditive(value, weight);
+      else native.accumulate(value, weight);
     };
-    const check = () =>
+    const check = () => {
+      const pose = poses.next().value;
       array(target.v).forEach((v, i) =>
         typeof v === "number"
           ? expect(v).toBeCloseTo(pose[i], 11)
           : expect(v).toBe(pose[i]),
       );
+    };
     const apply = () => {
       native.apply();
-      reference.apply(frame++ % 2);
       check();
     };
     native.accumulate(samples[0], 0);
@@ -104,13 +89,12 @@ it("matches r187 manual accumulation, additive composition, baselines and redund
       add(samples[0], 0.3, true);
       apply();
     }
-    expect(nativeWrites).toBe(writes);
+    expect(nativeWrites).toBe(reference.repeatedWrites);
     add(samples[1], 1.2, false);
     apply();
-    reference.restoreOriginalState();
     native.restoreOriginalState();
     check();
-    expect(nativeWrites).toBe(writes);
+    expect(nativeWrites).toBe(reference.writes);
   }
 });
 it("restores members through a composite restorer", () => {

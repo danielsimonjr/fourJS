@@ -2,6 +2,9 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { it, expect } from "vitest";
 import { threeAliases, threeViteAliases } from "../src/compat/aliases.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 it("maps exact import paths only and escapes add-on suffixes", () => {
   const aliases = threeAliases();
@@ -18,7 +21,7 @@ it("maps exact import paths only and escapes add-on suffixes", () => {
   expect(threeAliases("fourJS")["three/tsl"]).toBe("fourJS/compat/tsl");
 });
 
-it("executes one unchanged module through stock r187 and the built compatibility exports", () => {
+it("executes one unchanged r187 module through the built compatibility exports", () => {
   const cwd = fileURLToPath(new URL("./fixtures", import.meta.url));
   function run(...args) {
     return JSON.parse(
@@ -28,7 +31,8 @@ it("executes one unchanged module through stock r187 and the built compatibility
       }),
     );
   }
-  const reference = run();
-  expect(reference.frames.map((f) => f[1])).toEqual(["parcel", null, "parcel"]);
-  expect(run("--import", "./use-compat.mjs")).toEqual(reference);
+  const actual = run("--import", "./use-compat.mjs");
+  expect(actual.frames.map((f) => f[1])).toEqual(["parcel", null, "parcel"]);
+  // The module's own output when its imports resolve to stock r187.
+  expect(actual).toEqual(recording("migrating scene"));
 }, 30000);

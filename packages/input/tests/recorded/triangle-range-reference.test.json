@@ -1,0 +1,14 @@
+{"source":"three 0.187.0","values":{
+"indexed=false start=0 count=3":{"distance":2,"faceIndex":0},
+"indexed=false start=0 count=Infinity":{"distance":2,"faceIndex":0},
+"indexed=false start=1 count=3":{"distance":2.5,"faceIndex":0},
+"indexed=false start=3 count=0":null,
+"indexed=false start=3 count=3":{"distance":4,"faceIndex":1},
+"indexed=false start=9 count=3":null,
+"indexed=true start=0 count=3":{"distance":4,"faceIndex":0},
+"indexed=true start=0 count=Infinity":{"distance":2,"faceIndex":1},
+"indexed=true start=1 count=3":{"distance":3.5,"faceIndex":0},
+"indexed=true start=3 count=0":null,
+"indexed=true start=3 count=3":{"distance":2,"faceIndex":1},
+"indexed=true start=9 count=3":null
+}}

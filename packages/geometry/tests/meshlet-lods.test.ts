@@ -1,34 +1,19 @@
 import { expect, it } from "vitest";
-import { PlaneGeometry } from "three";
 import {
   buildMeshletLODs,
   BufferGeometry,
   buildMeshlets,
 } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 
-it("retains source faces, coherent bounds and decreasing triangle counts across terrain LODs", async () => {
-  const plane = new PlaneGeometry(8, 8, 10, 10);
-  const positions = new Float32Array(plane.attributes.position.array);
-  const geometry = new BufferGeometry({
-    positions,
-    indices: new Uint16Array(plane.index!.array),
-  });
+const reference = recorded(import.meta.url);
+
+it("retains source faces, coherent bounds and decreasing triangle counts across terrain LODs", () => {
+  // three r187 PlaneGeometry(8, 8, 10, 10)
+  const geometry = new BufferGeometry(reference("plane"));
   const { levels } = buildMeshletLODs(geometry, { maxTriangles: 16 });
-  const addon: string = "three/addons/utils/MeshletGeometryUtils.js";
-  const reference = await import(addon);
-  await reference.ready;
-  const oracle = reference.createMeshlets(plane);
-  const first = oracle.indexArray.subarray(0, oracle.lodTriangleEnds[0] * 3);
-  let triangles = 0;
-  for (let i = 0; i < first.length; i += 3)
-    if (
-      first[i] !== first[i + 1] &&
-      first[i + 1] !== first[i + 2] &&
-      first[i] !== first[i + 2]
-    )
-      triangles++;
-  expect(levels[0].indices.length).toBe(triangles * 3);
-  expect(oracle.lodCount).toBeGreaterThan(1);
+  // r187 createMeshlets keeps 200 nondegenerate triangles in its first level.
+  expect(levels[0].indices.length).toBe(200 * 3);
   expect(levels.length).toBeGreaterThan(1);
   for (const [i, level] of levels.entries()) {
     expect(new Set(level.sourceTriangles).size).toBe(level.indices.length / 3);

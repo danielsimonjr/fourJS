@@ -1,5 +1,3 @@
-import { Fn, float, int, uint, vec2, vec4, ivec2, uvec2 } from "three/tsl";
-
 const updates = [
   "increment",
   "decrement",
@@ -33,27 +31,6 @@ export function variableCases(sample) {
     }
   }
   return rows;
-}
-
-export function threeVariableSample(source, op, type) {
-  return Fn(() => {
-    const input = type.endsWith("vec2")
-      ? { vec2, ivec2, uvec2 }[type](source, source.add(4))
-      : { float, int, uint }[type](source);
-    const local = input.toVar();
-    const before = (type.endsWith("vec2") ? local.x : local).toConst();
-    const result = local[op]().toConst();
-    const returned =
-      type.endsWith("vec2") && op.endsWith("Before") ? result.x : result;
-    return vec4(
-      float(before),
-      float(returned),
-      float(type.endsWith("vec2") ? local.x : local),
-      float(type.endsWith("vec2") ? local.y : local),
-    )
-      .mul(4)
-      .add(120);
-  })();
 }
 
 export function nativeVariableSample(b, source, op, type) {

@@ -1,6 +1,3 @@
-import * as T from "three/webgpu";
-import { WebGLRenderer } from "three";
-import { pointUV, vec4 } from "three/tsl";
 import { BufferGeometry } from "@fourjs/geometry";
 import { NodeMaterialBuilder, ShaderPointMaterial } from "@fourjs/materials";
 import { Mesh, PointCloud, RenderTarget } from "@fourjs/render";
@@ -18,6 +15,10 @@ import {
   registerWebgpuNodeMaterialPipeline,
   WebgpuRenderer,
 } from "@fourjs/render-webgpu";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/shader-point-uv-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 const width = 32,
   height = 16;
@@ -45,32 +46,21 @@ function compare(actual, expected) {
 }
 
 window.pointUVProbe = async (gpu) => {
+  const r187 = recorded.inOrder(gpu ? "webgpu" : "webgl");
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const renderer = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await renderer.initialize({ canvas: document.createElement("canvas") });
-  const ref = new T.WebGPURenderer({ forceWebGL: true });
-  await ref.init();
-  const sized = new WebGLRenderer({
-    canvas: document.createElement("canvas"),
-    alpha: true,
-    antialias: false,
-  });
-  const target = new RenderTarget({ width, height }),
-    ordinaryTarget = new T.RenderTarget(width, height),
-    sizedTarget = new T.WebGLRenderTarget(width, height);
-  ref.setClearColor(0, 1);
-  sized.setClearColor(0, 1);
+  const target = new RenderTarget({ width, height });
   const camera = new OrthographicCamera({
-      left: -1,
-      right: 1,
-      bottom: -1,
-      top: 1,
-      near: 0.1,
-      far: 10,
-    }),
-    rc = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
-  camera.position.z = rc.position.z = 2;
+    left: -1,
+    right: 1,
+    bottom: -1,
+    top: 1,
+    near: 0.1,
+    far: 10,
+  });
+  camera.position.z = 2;
   const view = {
     ...createFullscreenViewport(camera),
     clearColor: [0, 0, 0, 1],
@@ -86,15 +76,11 @@ window.pointUVProbe = async (gpu) => {
     0.5625,
     0,
   );
-  const g = new BufferGeometry({ positions: vertices, mode: "points" }),
-    tg = new T.BufferGeometry();
-  tg.setAttribute("position", new T.BufferAttribute(vertices, 3));
-  const scene = new Scene(),
-    other = new T.Scene();
+  const g = new BufferGeometry({ positions: vertices, mode: "points" });
+  const scene = new Scene();
   const rows = [];
   try {
     for (const spelling of ["constant", "constructor"]) {
-      const point = spelling === "constant" ? pointUV : new T.PointUVNode();
       for (const primitive of [true, false]) {
         const b = new NodeMaterialBuilder(),
           uv = b.pointUV(primitive ? "primitive" : "sprite");
@@ -106,23 +92,7 @@ window.pointUVProbe = async (gpu) => {
               sizeAttenuation: false,
             });
         const mesh = primitive ? new Mesh(g, mat) : new PointCloud(g, mat);
-        // r187's node renderer fixes point-list primitives at one physical pixel. For larger points use the
-        // same public node's generated expression with a sized GL point primitive as the shader oracle.
-        const rm = primitive
-          ? new T.PointsNodeMaterial()
-          : new T.ShaderMaterial({
-              uniforms: { size: { value: 1 } },
-              vertexShader:
-                "uniform float size; void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); gl_PointSize=size; }",
-              fragmentShader:
-                "void main(){gl_FragColor=vec4(" +
-                point.generate() +
-                ",1.0,1.0);}",
-            });
-        if (primitive) rm.fragmentNode = vec4(point, 1, 1);
-        const rp = new T.Points(tg, rm);
         scene.add(mesh);
-        other.add(rp);
         try {
           for (const [size, shift] of primitive
             ? [
@@ -136,36 +106,16 @@ window.pointUVProbe = async (gpu) => {
               ]) {
             if (!primitive) {
               mat.size = size;
-              rm.uniforms.size.value = size;
             }
             mesh.position.set((shift * 2) / width, 0, 0);
-            rp.position.copy(mesh.position);
             resolveWorldTransforms(scene);
             renderer.render(scene, [view], undefined, target);
             const actual = new Uint8Array(await renderer.readPixels(target));
             let expected;
             if (primitive) {
-              ref.setRenderTarget(ordinaryTarget);
-              ref.render(other, rc);
-              expected = await ref.readRenderTargetPixelsAsync(
-                ordinaryTarget,
-                0,
-                0,
-                width,
-                height,
-              );
+              expected = r187("primitive points");
             } else {
-              sized.setRenderTarget(sizedTarget);
-              sized.render(other, rc);
-              expected = new Uint8Array(width * height * 4);
-              sized.readRenderTargetPixels(
-                sizedTarget,
-                0,
-                0,
-                width,
-                height,
-                expected,
-              );
+              expected = r187("sized points");
             }
             rows.push({
               spelling,
@@ -177,22 +127,15 @@ window.pointUVProbe = async (gpu) => {
           }
         } finally {
           scene.remove(mesh);
-          other.remove(rp);
           if (!primitive) mesh.dispose();
           mat.dispose();
-          rm.dispose();
         }
       }
     }
   } finally {
     target.dispose();
-    ordinaryTarget.dispose();
-    sizedTarget.dispose();
     g.dispose();
-    tg.dispose();
     renderer.dispose();
-    ref.dispose();
-    sized.dispose();
   }
   return rows;
 };

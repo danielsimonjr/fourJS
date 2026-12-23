@@ -8,11 +8,11 @@ At [fourJS revision 2650d08a9](https://github.com/danielsimonjr/fourJS/commit/26
 
 ## Reproduce the index
 
-After `bun install --frozen-lockfile`, run the following commands. The first prints all 16 upstream source families at the revision above. The second writes searchable JSON for your current commit. Any locally available commit, tag or branch may be used with `--ref`. Both commands use the installed `three@0.187.0`.
+The tests last imported `three` at [53d5c7b](https://github.com/danielsimonjr/fourJS/commit/53d5c7b42cff978994f8d763bad9331b85f93bf0). After `bun install --frozen-lockfile`, run the following commands in a clone with full Git history. The first prints all 16 upstream source families at the revision above. The second writes searchable JSON for the last comparison revision, which is the default for `--ref`. Later commits hold recorded results, so a scan of them finds few or no calls. The class catalog comes from a [recorded copy](../tools/docs/r187-surface.json) of the `three@0.187.0` surface. No upstream package is installed.
 
 ```sh
 node tools/docs/three-method-sites.mjs --ref 2650d08a9a4ca24f72a21cecf8107413b678b04d
-node tools/docs/three-method-sites.mjs --ref HEAD --json > method-sites.json
+node tools/docs/three-method-sites.mjs --json > method-sites.json
 ```
 
 In the JSON, `classes` gives each class’s source file, export routes and construction sites. `ownMethods` gives each recognized call’s file, one-based line and column, and the originally imported receiver class. For example, look up `three/webgpu:Renderer#copyFramebufferToTexture` to find calls through `WebGPURenderer`. The keys use `#` for prototype methods, `.` for statics and `@` for function-valued instance fields. Public subclasses share their declaring class’s row. Calls inherited from an unexported base appear separately under `externalBaseSites`. [Method index tool](../tools/docs/three-method-sites.mjs)
@@ -21,27 +21,27 @@ In the JSON, `classes` gives each class’s source file, export routes and const
 
 Of 407 distinct exported ES classes, 253 have an identifiable construction site. The catalog includes 4,952 string-named function properties on class objects and prototypes, plus 57 function-valued instance fields recognized in upstream source. Of those 5,009 methods, 415 have a call site and 4,594 remain unclassified by this scan. Objects exported on both routes count once. The two distinct `PMREMGenerator` implementations retain separate rows.
 
-| Source family | Classes constructed / exported | Recognizable methods at 2650d08a9 / catalogued | Current floor |
-| ------------- | -----------------------------: | ---------------------------------------------: | ------------: |
-| animation     |                         9 / 14 |                                        22 / 88 |            22 |
-| audio         |                          2 / 5 |                                         8 / 51 |             8 |
-| cameras       |                          6 / 6 |                                        12 / 25 |            12 |
-| core          |                        20 / 27 |                                       72 / 199 |            72 |
-| extras        |                         9 / 21 |                                       37 / 114 |            37 |
-| geometries    |                        21 / 21 |                                         0 / 38 |             2 |
-| helpers       |                        13 / 13 |                                        25 / 31 |            25 |
-| lights        |                         8 / 11 |                                         7 / 30 |             7 |
-| loaders       |                         7 / 18 |                                        12 / 78 |            12 |
-| materials     |                        30 / 37 |                                        5 / 108 |             5 |
-| math          |                        20 / 27 |                                      120 / 515 |           120 |
-| nodes         |                       62 / 137 |                                     24 / 3,113 |            26 |
-| objects       |                        14 / 14 |                                        20 / 88 |            20 |
-| renderers     |                        16 / 35 |                                       43 / 496 |            43 |
-| scenes        |                          3 / 3 |                                          1 / 6 |             6 |
-| textures      |                        13 / 18 |                                         7 / 29 |             7 |
-| **Total**     |                  **253 / 407** |                                **415 / 5,009** |       **424** |
+| Source family | Classes constructed / exported | Recognizable methods at 2650d08a9 / catalogued | Recorded at 53d5c7b |
+| ------------- | -----------------------------: | ---------------------------------------------: | ------------------: |
+| animation     |                         9 / 14 |                                        22 / 88 |                  88 |
+| audio         |                          2 / 5 |                                         8 / 51 |                  51 |
+| cameras       |                          6 / 6 |                                        12 / 25 |                  25 |
+| core          |                        20 / 27 |                                       72 / 199 |                 199 |
+| extras        |                         9 / 21 |                                       37 / 114 |                 114 |
+| geometries    |                        21 / 21 |                                         0 / 38 |                  38 |
+| helpers       |                        13 / 13 |                                        25 / 31 |                  31 |
+| lights        |                         8 / 11 |                                         7 / 30 |                  30 |
+| loaders       |                         7 / 18 |                                        12 / 78 |                  78 |
+| materials     |                        30 / 37 |                                        5 / 108 |                 108 |
+| math          |                        20 / 27 |                                      120 / 515 |                 515 |
+| nodes         |                       62 / 137 |                                     24 / 3,113 |                 169 |
+| objects       |                        14 / 14 |                                        20 / 88 |                  88 |
+| renderers     |                        16 / 35 |                                       43 / 496 |                 330 |
+| scenes        |                          3 / 3 |                                          1 / 6 |                   6 |
+| textures      |                        13 / 18 |                                         7 / 29 |                  29 |
+| **Total**     |                  **253 / 407** |                                **415 / 5,009** |           **1,899** |
 
-The [regression floors](../tools/docs/r187-method-floors.json) include nine additional method names from the sector, event and scene comparisons below. Use the verification mode of [the parity checker](../tools/check-parity-score.mjs) on the current commit to verify every family separately. Additional calls do not change the public TSL binding score.
+The [recorded calls](../tools/docs/r187-method-calls.json) list which test files called each method at the last comparison revision. The [regression floors](../tools/docs/r187-method-floors.json) equal those totals, so losing a recorded call fails [the parity checker](../tools/check-parity-score.mjs). The checker also requires every cited test file to exist. It needs neither Git history nor the original package. Method calls do not change the public TSL binding score.
 
 The nodes count includes generated fluent method spellings such as `setXXXY` and `flipXXXY`. The renderer count includes 48 functions assigned directly by the r187 `WebGLRenderer` constructor. An inherited `BufferGeometry.dispose` call belongs to the core family. A geometry constructor may supply the entire vertex and UV output a test compares.
 

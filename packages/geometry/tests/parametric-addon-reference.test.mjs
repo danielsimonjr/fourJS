@@ -1,7 +1,4 @@
 import { expect, it } from "vitest";
-import { ParametricGeometry } from "three/addons/geometries/ParametricGeometry.js";
-import { BoxLineGeometry } from "three/addons/geometries/BoxLineGeometry.js";
-import * as surfaces from "three/addons/geometries/ParametricFunctions.js";
 import {
   parametricGeometry,
   boxLineGeometry,
@@ -10,26 +7,27 @@ import {
   mobiusSurface,
   mobiusTubeSurface,
 } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 it.each([
-  [undefined, undefined],
-  [planeSurface, surfaces.plane],
-  [kleinSurface, surfaces.klein],
-  [mobiusSurface, surfaces.mobius],
-  [mobiusTubeSurface, surfaces.mobius3d],
+  [undefined, "default"],
+  [planeSurface, "plane"],
+  [kleinSurface, "klein"],
+  [mobiusSurface, "mobius"],
+  [mobiusTubeSurface, "mobius3d"],
 ])(
   "matches r187 parametric sampling, UVs, winding and boundary derivatives",
   (native, upstream) => {
     const a = native ? parametricGeometry(native, 7, 11) : parametricGeometry(),
-      b = upstream
-        ? new ParametricGeometry(upstream, 7, 11)
-        : new ParametricGeometry();
+      b = reference(upstream);
     try {
-      expect([...a.indices]).toEqual([...b.index.array]);
-      expect(a.uvs).toEqual(b.attributes.uv.array);
+      expect([...a.indices]).toEqual(b.indices);
+      expect(a.uvs).toEqual(b.uvs);
       for (const [ours, theirs] of [
-        [a.positions, b.attributes.position.array],
-        [a.normals, b.attributes.normal.array],
+        [a.positions, b.positions],
+        [a.normals, b.normals],
       ]) {
         const error = ours.reduce(
           (m, x, i) => Math.max(m, Math.abs(x - theirs[i])),
@@ -39,20 +37,18 @@ it.each([
       }
     } finally {
       a.dispose();
-      b.dispose();
     }
   },
 );
 it("draws the same box line grid as r187 while submitting each shared edge once", () => {
   const a = boxLineGeometry({
-      width: 3,
-      height: 5,
-      depth: 7,
-      widthSegments: 4,
-      heightSegments: 3,
-      depthSegments: 2,
-    }),
-    b = new BoxLineGeometry(3, 5, 7, 4, 3, 2);
+    width: 3,
+    height: 5,
+    depth: 7,
+    widthSegments: 4,
+    heightSegments: 3,
+    depthSegments: 2,
+  });
   function segments(p) {
     const lines = new Set();
     for (let i = 0; i < p.length; i += 6)
@@ -65,10 +61,9 @@ it("draws the same box line grid as r187 while submitting each shared edge once"
   }
   try {
     const lines = segments(a.positions);
-    expect(lines).toEqual(segments(b.attributes.position.array));
+    expect(lines).toEqual(segments(reference("box lines")));
     expect(a.drawCount).toBe(lines.size * 2);
   } finally {
     a.dispose();
-    b.dispose();
   }
 });

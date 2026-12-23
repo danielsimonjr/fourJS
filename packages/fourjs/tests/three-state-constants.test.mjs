@@ -1,6 +1,4 @@
 import { expect, it } from "vitest";
-import * as T from "three";
-import WebGPUPipelineUtils from "three/src/renderers/webgpu/utils/WebGPUPipelineUtils.js";
 import { parseThreeMaterial } from "../src/three-material.js";
 import {
   blendStateFor,
@@ -10,18 +8,78 @@ import {
   stencilStateFor,
 } from "../../render-webgpu/src/wgpu-pipeline-cache.js";
 
-// Compare the descriptors produced by both engines before any driver call.
-const pipeline = new WebGPUPipelineUtils({ parameters: {} });
-function compare(options, check) {
-  const source = new T.MeshBasicMaterial(options);
-  const json = source.toJSON();
-  const ref = new T.MaterialLoader().parse(json);
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
+
+/** three r187 material constants */
+const T = {
+  NeverDepth: 0,
+  AlwaysDepth: 1,
+  LessDepth: 2,
+  LessEqualDepth: 3,
+  EqualDepth: 4,
+  GreaterEqualDepth: 5,
+  GreaterDepth: 6,
+  NotEqualDepth: 7,
+  FrontSide: 0,
+  BackSide: 1,
+  DoubleSide: 2,
+  NoBlending: 0,
+  NormalBlending: 1,
+  AdditiveBlending: 2,
+  CustomBlending: 5,
+  AddEquation: 100,
+  SubtractEquation: 101,
+  ReverseSubtractEquation: 102,
+  MinEquation: 103,
+  MaxEquation: 104,
+  ZeroFactor: 200,
+  OneFactor: 201,
+  SrcColorFactor: 202,
+  OneMinusSrcColorFactor: 203,
+  SrcAlphaFactor: 204,
+  OneMinusSrcAlphaFactor: 205,
+  DstAlphaFactor: 206,
+  OneMinusDstAlphaFactor: 207,
+  DstColorFactor: 208,
+  OneMinusDstColorFactor: 209,
+  SrcAlphaSaturateFactor: 210,
+  ConstantColorFactor: 211,
+  OneMinusConstantColorFactor: 212,
+  ConstantAlphaFactor: 213,
+  OneMinusConstantAlphaFactor: 214,
+  NeverStencilFunc: 512,
+  LessStencilFunc: 513,
+  EqualStencilFunc: 514,
+  LessEqualStencilFunc: 515,
+  GreaterStencilFunc: 516,
+  NotEqualStencilFunc: 517,
+  GreaterEqualStencilFunc: 518,
+  AlwaysStencilFunc: 519,
+  ZeroStencilOp: 0,
+  KeepStencilOp: 7680,
+  ReplaceStencilOp: 7681,
+  IncrementStencilOp: 7682,
+  DecrementStencilOp: 7683,
+  IncrementWrapStencilOp: 34055,
+  DecrementWrapStencilOp: 34056,
+  InvertStencilOp: 5386,
+};
+
+/**
+ * Parse the record r187 writes for new MeshBasicMaterial(options), and check it
+ * against the state or WebGPU descriptor r187 derives from the same record.
+ */
+function compare(kind, options, check) {
+  const json = {
+    ...reference("MeshBasicMaterial record"),
+    ...options,
+  };
   const { material } = parseThreeMaterial(json);
   try {
-    check(material, ref);
+    check(material, kind && reference(`${kind} ${JSON.stringify(options)}`));
   } finally {
-    source.dispose();
-    ref.dispose();
     material.dispose();
   }
 }
@@ -53,23 +111,21 @@ it("converts r187 custom RGB and independent alpha equations and factors", () =>
   ];
   const checkBlend = (material, ref) => {
     expect(material.transparent).toBe(ref.transparent);
-    expect(blendStateFor(materialBlend(material))).toEqual(
-      pipeline._getBlending(ref),
-    );
-    const rgba = [...ref.blendColor.toArray(), ref.blendAlpha];
-    rgba.forEach((n, i) =>
+    expect(blendStateFor(materialBlend(material))).toEqual(ref.descriptor);
+    ref.constant.forEach((n, i) =>
       expect(material.blendMode.constant[i]).toBeCloseTo(n, 8),
     );
   };
   for (const src of factors) {
     compare(
+      "blend",
       {
         blending: T.CustomBlending,
         blendSrc: src,
         blendDst: T.OneFactor,
         blendSrcAlpha: T.OneFactor,
         blendDstAlpha: T.ZeroFactor,
-        blendColor: new T.Color(0x3f8090),
+        blendColor: 0x3f8090,
         blendAlpha: 0.34,
       },
       checkBlend,
@@ -78,6 +134,7 @@ it("converts r187 custom RGB and independent alpha equations and factors", () =>
   for (const equation of equations) {
     // Min and max ignore factors. WebGPU requires both factors to be one.
     compare(
+      "blend",
       {
         transparent: true,
         blending: T.CustomBlending,
@@ -88,6 +145,7 @@ it("converts r187 custom RGB and independent alpha equations and factors", () =>
       checkBlend,
     );
     compare(
+      "blend",
       {
         transparent: true,
         blending: T.CustomBlending,
@@ -98,26 +156,23 @@ it("converts r187 custom RGB and independent alpha equations and factors", () =>
       checkBlend,
     );
   }
-  compare({ blending: T.CustomBlending }, checkBlend);
+  compare("blend", { blending: T.CustomBlending }, checkBlend);
 });
 it("preserves straight-alpha blend behavior across r187 presets", () => {
   for (const blending of [T.NormalBlending, T.AdditiveBlending]) {
-    compare({ transparent: true, blending }, (material, ref) => {
-      expect(blendStateFor(materialBlend(material))).toEqual(
-        pipeline._getBlending(ref),
-      );
+    compare("blend", { transparent: true, blending }, (material, ref) => {
+      expect(blendStateFor(materialBlend(material))).toEqual(ref.descriptor);
     });
   }
-  compare({ blending: T.NoBlending }, (material, ref) => {
-    expect(ref.blending).toBe(T.NoBlending);
+  compare(null, { blending: T.NoBlending }, (material) => {
     expect(blendStateFor(materialBlend(material))).toBeUndefined();
   });
   compare(
+    null,
     { blending: T.NoBlending, transparent: true, opacity: 0.35 },
-    (material, ref) => {
-      expect(ref.blending).toBe(T.NoBlending);
-      expect(material.transparent).toBe(ref.transparent);
-      expect(material.opacity).toBeCloseTo(ref.opacity);
+    (material) => {
+      expect(material.transparent).toBe(true);
+      expect(material.opacity).toBeCloseTo(0.35);
       const replace = { operation: "add", srcFactor: "one", dstFactor: "zero" };
       expect(blendStateFor(materialBlend(material))).toEqual({
         color: replace,
@@ -155,10 +210,8 @@ it("restores depth predicates, stencil operations and sidedness from r187 record
     T.GreaterDepth,
     T.NotEqualDepth,
   ]) {
-    compare({ depthFunc }, (material, ref) => {
-      expect(depthCompareFor(materialDepthTest(material))).toBe(
-        pipeline._getDepthCompare(ref),
-      );
+    compare("depth", { depthFunc }, (material, ref) => {
+      expect(depthCompareFor(materialDepthTest(material))).toBe(ref.compare);
     });
   }
   const funcs = [
@@ -183,6 +236,7 @@ it("restores depth predicates, stencil operations and sidedness from r187 record
   ];
   funcs.forEach((stencilFunc, i) => {
     compare(
+      "stencil",
       {
         stencilWrite: true,
         stencilFunc,
@@ -190,25 +244,20 @@ it("restores depth predicates, stencil operations and sidedness from r187 record
         stencilZPass: ops[(i + 1) % 8],
         stencilZFail: ops[(i + 2) % 8],
       },
-      (material, ref) => {
+      (material, face) => {
         const descriptor = stencilStateFor(material.stencil);
-        const face = {
-          compare: pipeline._getStencilCompare(ref),
-          failOp: pipeline._getStencilOperation(ref.stencilFail),
-          depthFailOp: pipeline._getStencilOperation(ref.stencilZFail),
-          passOp: pipeline._getStencilOperation(ref.stencilZPass),
-        };
         expect(descriptor.stencilFront).toEqual(face);
         expect(descriptor.stencilBack).toEqual(face);
       },
     );
   });
-  const sides = [T.FrontSide, T.BackSide, T.DoubleSide];
-  for (const side of sides)
-    compare({ side, shadowSide: side }, (material, ref) => {
-      expect(material.side).toBe(["front", "back", "double"][ref.side]);
-      expect(material.shadowSide).toBe(
-        ["front", "back", "double"][ref.shadowSide],
-      );
+  for (const [side, name] of [
+    [T.FrontSide, "front"],
+    [T.BackSide, "back"],
+    [T.DoubleSide, "double"],
+  ])
+    compare(null, { side, shadowSide: side }, (material) => {
+      expect(material.side).toBe(name);
+      expect(material.shadowSide).toBe(name);
     });
 });

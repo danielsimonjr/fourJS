@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs";
-import * as THREE from "three";
-import { MeshBasicNodeMaterial } from "three/webgpu";
-import { mix, uniform, vec3 } from "three/tsl";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { build } from "vite";
 import { loadProbe } from "./cube-background-check.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const r187 = recorded(import.meta.url);
 
 export function registerTextureUploadTest(): void {
   test("MaterialX frame, time, height and transfer match r187 and analytic values", async ({
@@ -1775,16 +1775,11 @@ export function registerTextureUploadTest(): void {
   test("renders native materials from authored r187 material JSON", async ({
     page,
   }, info) => {
-    const texture = new THREE.DataTexture(Uint8Array.of(255, 0, 0, 255), 1, 1);
-    const docs = [
-      new THREE.MeshBasicMaterial({ color: 0x808080, map: texture }),
-      new THREE.MeshPhysicalMaterial({
-        color: 0,
-        emissive: 0x008000,
-        emissiveIntensity: 2,
-        clearcoat: 0.7,
-      }),
-    ].map((m) => m.toJSON());
+    const { docs, uuid, green } = r187<{
+      docs: object[];
+      uuid: string;
+      green: number;
+    }>("authored materials");
     await loadProbe(
       page,
       "three-material-page.ts",
@@ -1795,18 +1790,13 @@ export function registerTextureUploadTest(): void {
       [
         info.project.name === "webgpu" ? "webgpu" : "webgl",
         docs,
-        texture.uuid,
+        uuid,
       ] as const,
     );
     expect(reads).toEqual([
       [55, 0, 0, 255],
       // The clearcoat transmits 1 - 0.7 * 0.04 at normal incidence.
-      [
-        0,
-        Math.round(255 * new THREE.Color(0x008000).g * 2 * (1 - 0.7 * 0.04)),
-        0,
-        255,
-      ],
+      [0, Math.round(255 * green * 2 * (1 - 0.7 * 0.04)), 0, 255],
     ]);
   });
   test("compares cube texture accessors, mapping and independent bindings with r187", async ({
@@ -1968,13 +1958,7 @@ export function registerTextureUploadTest(): void {
   test("renders a shared r187 TSL uniform and color expression from node material JSON", async ({
     page,
   }, info) => {
-    const factor = uniform(0.25),
-      source = new MeshBasicNodeMaterial();
-    source.colorNode = mix(
-      vec3(0.2, 0.4, 0.6),
-      vec3(0.6, 0.8, 0.2),
-      factor,
-    ).mul(factor.add(1));
+    const source = r187<object>("node material");
     await loadProbe(
       page,
       "three-material-page.ts",
@@ -1983,17 +1967,13 @@ export function registerTextureUploadTest(): void {
     const [pixel] = await page.evaluate(
       ([backend, material]) =>
         window.threeMaterialProbe(backend, [material], ""),
-      [
-        info.project.name === "webgpu" ? "webgpu" : "webgl",
-        source.toJSON(),
-      ] as const,
+      [info.project.name === "webgpu" ? "webgpu" : "webgl", source] as const,
     );
     [0.375, 0.625, 0.625, 1].forEach((value, index) =>
       expect(
         Math.abs(pixel[index] - Math.round(255 * value)),
       ).toBeLessThanOrEqual(1),
     );
-    source.dispose();
   });
   test("samples serialized Three DataTexture images with r187 wrapping, flip and sRGB transfer", async ({
     page,

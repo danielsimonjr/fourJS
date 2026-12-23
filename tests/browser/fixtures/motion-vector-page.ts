@@ -1,4 +1,3 @@
-import * as THREE from "three";
 import { Matrix4 } from "@fourjs/math";
 import { BufferGeometry, planeGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
@@ -27,6 +26,10 @@ import {
   PerspectiveCamera,
   Scene,
 } from "@fourjs/scene";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/motion-vector-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 export async function probeMotionVectors(backend: "webgl" | "webgpu") {
   registerNodeMaterialPipeline();
@@ -217,32 +220,7 @@ export async function probeMotionVectors(backend: "webgl" | "webgpu") {
       const rotated = (await instanceFrame(main))[1];
       // r187 Instance.transformInstance applies the old instance matrix to
       // the same local surface point. VelocityNode projects both with their own camera pose.
-      const ref = new THREE.InstancedMesh(
-        new THREE.PlaneGeometry(0.5, 0.5),
-        new THREE.MeshBasicMaterial(),
-        1,
-      );
-      const refCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
-      refCamera.position.z = 3;
-      refCamera.updateMatrixWorld();
-      const matrix = new THREE.Matrix4();
-      const project = () => {
-        ref.getMatrixAt(0, matrix);
-        return new THREE.Vector3(0.0625, 0.1875, 0)
-          .applyMatrix4(matrix)
-          .project(refCamera);
-      };
-      ref.setMatrixAt(0, new THREE.Matrix4().makeTranslation(0.5, 0, 0));
-      const old = project();
-      ref.setMatrixAt(
-        0,
-        matrix.multiply(new THREE.Matrix4().makeRotationZ(Math.PI / 2)),
-      );
-      const diff = project().sub(old).multiplyScalar(0.5);
-      const reference = [Math.fround(diff.x), Math.fround(diff.y), 0, 1];
-      ref.dispose();
-      ref.geometry.dispose();
-      ref.material.dispose();
+      const reference = recorded("instance velocity");
       batches = {
         instanceDraws,
         rotated,

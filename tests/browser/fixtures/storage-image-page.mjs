@@ -1,4 +1,3 @@
-import { observe } from "./observe-renderer.mjs";
 import { ComputePass } from "fourJS";
 import {
   WebgpuRenderer,
@@ -13,31 +12,16 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
-import * as T from "three/webgpu";
-import { NodeAccess } from "three/src/nodes/core/constants.js";
-import {
-  Fn,
-  globalId,
-  uint,
-  vec4,
-  uvec4,
-  ivec2,
-  ivec3,
-  storage,
-  storageTexture,
-  storageTexture3D,
-  textureStore,
-  textureBarrier,
-} from "three/tsl";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/storage-image-page.json" with { type: "json" };
 
-const runProbe = async function () {
+const recorded = recordedPage(recording);
+
+window.storageImageProbe = async () => {
+  const r187 = recorded.inOrder("images");
   registerWebgpuNodeMaterialPipeline();
   const native = new WebgpuRenderer();
   await native.initialize({ canvas: document.createElement("canvas") });
-  const reference = new T.WebGPURenderer({
-    canvas: document.createElement("canvas"),
-  });
-  await reference.init();
   const rows = [];
   try {
     for (const [dimension, mipLevel] of [
@@ -61,17 +45,6 @@ const runProbe = async function () {
         // Mips reduce volume depth but leave the layer count unchanged.
         ...(array && { layers: depth }),
       });
-      const referenceImage = array
-        ? new T.StorageArrayTexture(image.width, image.height, depth)
-        : volume
-          ? new T.Storage3DTexture(image.width, image.height, image.depth)
-          : new T.StorageTexture(image.width, image.height);
-      referenceImage.generateMipmaps = mipLevel > 0;
-      const refBuffer = new T.StorageBufferAttribute(
-        new Uint32Array(count * 4),
-        4,
-      );
-      const expected = storage(refBuffer, "uvec4", count);
       const coords = array ? "id.xy,id.z" : volume ? "id" : "id.xy";
       const textureType = array
         ? "texture_storage_2d_array"
@@ -103,38 +76,6 @@ const runProbe = async function () {
           result[id.x+5u*id.y+15u*id.z] = vec4u(round(textureLoad(image,${coords})*255.0));
         }`,
       });
-      const texel = volume ? ivec3(globalId) : ivec2(globalId.xy);
-      const index = globalId.x
-        .add(globalId.y.mul(uint(width)))
-        .add(globalId.z.mul(uint(width * height)));
-      const referenceWriter = Fn(() => {
-        const color = vec4(
-          index.add(uint(1)),
-          globalId.y.mul(uint(31)),
-          globalId.z.mul(uint(103)),
-          255,
-        ).div(255);
-        const target = volume
-          ? storageTexture3D(referenceImage)
-          : storageTexture(referenceImage);
-        target.setMipLevel(mipLevel);
-        if (mipLevel) target.setAccess(NodeAccess.WRITE_ONLY);
-        textureStore(array ? target.depth(globalId.z) : target, texel, color);
-      })().compute([width, height, depth], [1, 1, 1]);
-      const referenceReader = Fn(() => {
-        const source = volume
-          ? new T.StorageTexture3DNode(referenceImage)
-          : new T.StorageTextureNode(referenceImage);
-        source.setMipLevel(mipLevel);
-        if (mipLevel) source.setAccess(NodeAccess.READ_ONLY);
-        else source.toReadOnly();
-        const layer = array ? source.depth(globalId.z) : source;
-        // Keep the oracle unshifted. r187 StorageTextureNode.generateSnippet
-        // drops the offset operand even when generateOffset returned it.
-        expected
-          .element(index)
-          .assign(uvec4(layer.load(texel).mul(255).round()));
-      })().compute([width, height, depth], [1, 1, 1]);
       const graph = new NodeMaterialBuilder();
       graph.output.color = mipLevel
         ? graph
@@ -167,15 +108,9 @@ const runProbe = async function () {
       });
       camera.position.z = 2;
       try {
-        await Promise.all([
-          native.prepareCompute([writer, reader]),
-          reference.compileComputeAsync([referenceWriter, referenceReader]),
-        ]);
+        await native.prepareCompute([writer, reader]);
         native.computeBatch([writer, reader]);
-        await reference.computeAsync([referenceWriter, referenceReader]);
-        const expectedWords = Array.from(
-          new Uint32Array(await reference.getArrayBufferAsync(refBuffer)),
-        );
+        const expectedWords = r187("words");
         const direct = [];
         for (let slice = 0; slice < depth; slice++)
           direct.push(
@@ -205,63 +140,25 @@ const runProbe = async function () {
         material.dispose();
         image.dispose();
         output.dispose();
-        referenceImage.dispose();
-        referenceWriter.dispose();
-        referenceReader.dispose();
       }
     }
   } finally {
     native.dispose();
-    reference.dispose();
   }
   return rows;
 };
-window.storageImageProbe = () =>
-  observe(
-    {
-      WGSLNodeBuilder:
-        "generateStorageTextureLoad generateTextureStore getNodeAccess getStorageAccess isFlipY",
-      WebGPUBackend:
-        "beginCompute compute createComputePipeline finishCompute updateBindings",
-    },
-    () => runProbe(),
-  );
 document.body.dataset.storageImage = "ready";
 
 window.storageIntegerProbe = async function () {
+  const r187 = recorded.inOrder("integers");
   const native = new WebgpuRenderer();
   await native.initialize({ canvas: document.createElement("canvas") });
-  const reference = new T.WebGPURenderer({
-    canvas: document.createElement("canvas"),
-  });
-  await reference.init();
   const image = native.createStorageTexture({
     width: 3,
     height: 2,
     format: "r32uint",
   });
-  const refImage = new T.StorageTexture(3, 2);
-  refImage.format = T.RedIntegerFormat;
-  refImage.type = T.UnsignedIntType;
-  const expectedBuffer = new T.StorageBufferAttribute(new Uint32Array(6), 1);
   const observed = native.createComputeBuffer({ size: 24 });
-  const expected = storage(expectedBuffer, "uint", 6);
-  const index = globalId.x.add(globalId.y.mul(uint(3)));
-  const coords = ivec2(globalId.xy);
-  const advance = (explicit) =>
-    Fn(() => {
-      const state = storageTexture(refImage);
-      if (explicit) state.setAccess(NodeAccess.READ_WRITE);
-      else state.toReadWrite();
-      const previous = state.load(coords).x.toVar();
-      const next = previous.mul(uint(3)).add(uint(0x81000001)).add(index);
-      textureStore(state, coords, uvec4(next, 0, 0, 0));
-      textureBarrier();
-      const neighbor = ivec2(globalId.x.add(uint(1)).mod(uint(3)), globalId.y);
-      expected.element(index).assign(state.load(neighbor).x);
-    })().compute([1, 2, 1], [3, 1, 1]);
-  const convenience = advance(false);
-  const named = advance(true);
   const pass = new ComputePass({
     bindings: [{ texture: image, access: "read-write" }, observed],
     workgroups: [1, 2, 1],
@@ -303,7 +200,6 @@ window.storageIntegerProbe = async function () {
     }
     for (let i = 0; i < 3; i++) {
       native.compute(pass);
-      await reference.computeAsync(i === 1 ? named : convenience);
       results.push({
         actual: Array.from(
           new Uint32Array(await native.readStorageTexture(image)),
@@ -311,19 +207,13 @@ window.storageIntegerProbe = async function () {
         neighbors: Array.from(
           new Uint32Array(await native.readComputeBuffer(observed)),
         ),
-        expected: Array.from(
-          new Uint32Array(await reference.getArrayBufferAsync(expectedBuffer)),
-        ),
+        expected: r187("words"),
       });
     }
     return { results, byteFormats };
   } finally {
     image.dispose();
     observed.dispose();
-    refImage.dispose();
-    convenience.dispose();
-    named.dispose();
     native.dispose();
-    reference.dispose();
   }
 };

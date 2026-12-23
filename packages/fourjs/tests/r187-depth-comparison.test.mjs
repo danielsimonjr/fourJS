@@ -6,47 +6,11 @@ import {
   SHADOW_FACTOR_WGSL,
   WgpuTextureCache,
 } from "@fourjs/render-webgpu";
-import { texture, uniform } from "three/tsl";
-import * as T from "three/webgpu";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import { createRecordingGpu } from "../../../tests/integration/helpers/recording-gpu.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 
-function r187Comparison(userAgent) {
-  // r187 switches comparison samplers off on Android.
-  vi.stubGlobal("navigator", { userAgent });
-  try {
-    const backend = new T.WebGPUBackend();
-    backend.device = { createSampler: (descriptor) => ({ ...descriptor }) };
-    const renderer = {
-      backend,
-      currentSamples: 1,
-      hasFeature: () => false,
-      hasCompatibility: (name) => backend.hasCompatibility(name),
-      debug: { diagnostics: {} },
-    };
-    backend.renderer = renderer;
-    const depth = new T.DepthTexture(8, 8);
-    depth.compareFunction = T.LessEqualCompare;
-    const coord = uniform(new T.Vector3()).setName("coord");
-    const textureNode = texture(depth, coord.xy).compare(coord.z);
-    const binding = { texture: depth, textureNode };
-    backend.updateSampler(binding);
-    const builder = new T.WGSLNodeBuilder(null, renderer);
-    builder.setShaderStage("fragment");
-    const { code } = builder.flowStagesNode(textureNode, "float");
-    const hardware = backend.hasCompatibility(T.Compatibility.TEXTURE_COMPARE);
-    const operation = hardware
-      ? builder.generateTextureCompare(depth, "shadowMap", "tap", "receiver")
-      : null;
-    const sampler = backend.get(binding).sampler;
-    backend.destroySampler(binding);
-    expect(backend.get(binding).sampler).toBeUndefined();
-    depth.dispose();
-    return { hardware, sampler, code, operation };
-  } finally {
-    vi.unstubAllGlobals();
-  }
-}
+const reference = recorded(import.meta.url);
 
 function sampling({
   addressModeU,
@@ -67,13 +31,13 @@ function sampling({
 }
 
 it("matches the r187 hardware depth comparison sampler and shader operation", () => {
-  const ref = r187Comparison("Linux");
+  // The sampler descriptor and WGSL that r187 creates for a LessEqual depth
+  // texture on a device with comparison samplers.
+  const ref = reference("hardware");
   const gpu = createRecordingGpu();
   createShadowSampler(gpu.device);
   const descriptor = gpu.callsOf("device.createSampler")[0].args[0];
-  expect(ref.hardware).toBe(true);
-  expect(sampling(descriptor)).toEqual(sampling(ref.sampler));
-  expect(ref.code).toContain("textureSampleCompare(");
+  expect(sampling(descriptor)).toEqual(ref.sampler);
   // The native shadow PCF loop uses explicit level zero because its control
   // flow is nonuniform. The sampler, UV and comparison arguments agree.
   expect(SHADOW_FACTOR_WGSL.replaceAll(/\s+/g, "")).toContain(
@@ -85,7 +49,9 @@ it("matches the r187 hardware depth comparison sampler and shader operation", ()
 });
 
 it("matches the r187 no-comparison fallback with an explicitly authored nearest depth test", () => {
-  const ref = r187Comparison("Android");
+  // r187 switches comparison samplers off on Android and compares with
+  // `step( object.coord.z, textureLoad( ... ) )` instead.
+  const ref = reference("fallback");
   const gpu = createRecordingGpu();
   const textures = new WgpuTextureCache(gpu.device);
   const map = new Texture({
@@ -97,9 +63,7 @@ it("matches the r187 no-comparison fallback with an explicitly authored nearest 
   try {
     textures.acquireResource(map);
     const descriptor = gpu.callsOf("device.createSampler")[0].args[0];
-    expect(ref.hardware).toBe(false);
-    expect(sampling(descriptor)).toEqual(sampling(ref.sampler));
-    expect(ref.code).toContain("step( object.coord.z, textureLoad(");
+    expect(sampling(descriptor)).toEqual(ref.sampler);
     const g = new ShaderGraphBuilder("screen");
     const value = shaderBasicShadowFilter(
       g,

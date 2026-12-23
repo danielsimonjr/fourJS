@@ -1,12 +1,13 @@
 /**
- * r187 `PCFShadowFilter` and `PointShadowFilter` against native fourJS helpers.
+ * Native fourJS helpers against texels recorded from r187's `PCFShadowFilter`
+ * and `PointShadowFilter`.
  *
  * Both filters are five-tap Vogel disks rotated per fragment by interleaved
  * gradient noise, and both are `Fn`s whose inputs r187 reads from the shadow:
  * `radius`, `mapSize`, and — for the point filter — the shadow camera's `near`
- * and `far` plus `bias`. The r187 side binds a real `LightShadow` so those
- * references resolve to the values this fixture expects, and the fourJS side
- * passes the same numbers as shader operands.
+ * and `far` plus `bias`. The recording bound a real `LightShadow` with the
+ * values this fixture expects, and the fourJS side passes the same numbers as
+ * shader operands.
  *
  * The main rows are one-pixel-tall readbacks. On r187's WebGL build,
  * `screenCoordinate` counts y downward from the top while fourJS's surface
@@ -22,7 +23,7 @@ import {
   shaderPcfShadowFilter,
   shaderPointShadowFilter,
 } from "@fourjs/materials";
-import { Mesh, RenderTarget, Texture } from "@fourjs/render";
+import { Mesh, RenderTarget, Texture, encodeFloat16 } from "@fourjs/render";
 import {
   registerNodeMaterialPipeline,
   WebglRenderer,
@@ -36,8 +37,6 @@ import {
   Scene,
   createFullscreenViewport,
 } from "@fourjs/scene";
-import * as T from "three/webgpu";
-import { PCFShadowFilter, PointShadowFilter, vec3, vec4 } from "three/tsl";
 import {
   CUBE_FACE_DEPTH,
   PCF_MAP_SIZE,
@@ -47,6 +46,10 @@ import {
   expectedPcfRows,
   expectedPointShadow,
 } from "./shader-shadow-pcf-expected.mjs";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/shader-shadow-pcf-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 const CLEAR = [0.05, 0.1, 0.15, 1];
 const WIDTH = 4;
@@ -84,8 +87,7 @@ const cubeData = () => {
 /** Packs float texels as the binary16 bytes an rgba16float source takes. */
 const halfBytes = (floats) => {
   const halves = new Uint16Array(floats.length);
-  for (let i = 0; i < floats.length; i++)
-    halves[i] = T.DataUtils.toHalfFloat(floats[i]);
+  for (let i = 0; i < floats.length; i++) halves[i] = encodeFloat16(floats[i]);
   return new Uint8Array(halves.buffer);
 };
 
@@ -189,74 +191,8 @@ async function drawNative(native, material, width = WIDTH, height = HEIGHT) {
   }
 }
 
-/** Draws one r187 node chain into a half-float target and reads it row-major. */
-async function drawReference(ref, buildNode, width = WIDTH, height = HEIGHT) {
-  const rt = new T.RenderTarget(width, height, { type: T.HalfFloatType });
-  rt.texture.colorSpace = T.NoColorSpace;
-  const scene = new T.Scene();
-  const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 5);
-  camera.position.z = 2;
-  const geometry = new T.PlaneGeometry(2, 2);
-  const material = new T.MeshBasicNodeMaterial({
-    depthTest: false,
-    depthWrite: false,
-  });
-  material.fragmentNode = vec4(buildNode(), 0.5, 0.25, 1);
-  const mesh = new T.Mesh(geometry, material);
-  scene.add(mesh);
-  try {
-    ref.setRenderTarget(rt);
-    ref.render(scene, camera);
-    const bytes = await ref.readRenderTargetPixelsAsync(
-      rt,
-      0,
-      0,
-      width,
-      height,
-    );
-    const rows = [];
-    for (let cell = 0; cell < width * height; cell += 1) {
-      const at = cell * 4;
-      rows.push([
-        T.DataUtils.fromHalfFloat(bytes[at]),
-        T.DataUtils.fromHalfFloat(bytes[at + 1]),
-        T.DataUtils.fromHalfFloat(bytes[at + 2]),
-        T.DataUtils.fromHalfFloat(bytes[at + 3]),
-      ]);
-    }
-    return rows;
-  } finally {
-    geometry.dispose();
-    material.dispose();
-    rt.dispose();
-  }
-}
-
-/**
- * The r187 planar row: a `LightShadow` whose `mapSize` and `radius` are the
- * values the fourJS call passes, so `getShadowUniforms` resolves them.
- */
-function referenceShadow(radius, mapSize = [PCF_MAP_SIZE, PCF_MAP_SIZE]) {
-  const shadow = new T.LightShadow(
-    new T.OrthographicCamera(-1, 1, 1, -1, POINT_NEAR, POINT_FAR),
-  );
-  shadow.mapSize.set(mapSize[0], mapSize[1]);
-  shadow.radius = radius;
-  return shadow;
-}
-
-/** The r187 point row's shadow: a perspective camera supplying near and far. */
-function referencePointShadow(radius) {
-  const shadow = new T.LightShadow(
-    new T.PerspectiveCamera(90, 1, POINT_NEAR, POINT_FAR),
-  );
-  shadow.mapSize.set(PCF_MAP_SIZE, PCF_MAP_SIZE);
-  shadow.radius = radius;
-  shadow.bias = 0;
-  return shadow;
-}
-
 window.shadowPcfProbe = async (gpu) => {
+  const r187 = recorded.inOrder(gpu ? "webgpu" : "webgl");
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
@@ -264,13 +200,6 @@ window.shadowPcfProbe = async (gpu) => {
     canvas: document.createElement("canvas"),
     reversedDepthBuffer: false,
   });
-  const ref = new T.WebGPURenderer({
-    canvas: document.createElement("canvas"),
-    forceWebGL: !gpu,
-  });
-  ref.reversedDepthBuffer = false;
-  await ref.init();
-  ref.outputColorSpace = T.LinearSRGBColorSpace;
 
   const planarSource = nativeDepthTexture(planarData(), {
     format: "rgba16float",
@@ -281,99 +210,8 @@ window.shadowPcfProbe = async (gpu) => {
     dimension: "cube",
   });
 
-  // r187's maps are real depth attachments with the same compare function the
-  // fourJS helper models, rasterised face by face for the cube.
-  const planarRT = new T.RenderTarget(PCF_MAP_SIZE, PCF_MAP_SIZE);
-  const planarDepth = new T.DepthTexture(PCF_MAP_SIZE, PCF_MAP_SIZE);
-  planarDepth.compareFunction = T.LessEqualCompare;
-  planarDepth.magFilter = planarDepth.minFilter = T.NearestFilter;
-  planarRT.depthTexture = planarDepth;
-
-  const cubeSize = PCF_MAP_SIZE;
-  const cubeRT = new T.CubeRenderTarget(cubeSize);
-  const cubeDepth = new T.CubeDepthTexture(cubeSize);
-  cubeDepth.compareFunction = T.LessEqualCompare;
-  cubeDepth.magFilter = cubeDepth.minFilter = T.NearestFilter;
-  cubeRT.depthTexture = cubeDepth;
-
   const rows = [];
-  const trash = [];
   try {
-    // Rasterise the planar map: each of the four columns stores its own depth,
-    // so two caster planes per column are not needed — one plane per column,
-    // each covering a 1/4-wide strip in clip space, writes the whole map.
-    const planarScene = new T.Scene();
-    for (let column = 0; column < PCF_MAP_SIZE; column += 1) {
-      const stored = column % 2 === 0 ? 0.25 : 0.75;
-      const viewZ = stored * (POINT_NEAR - POINT_FAR) - POINT_NEAR;
-      const caster = new T.Mesh(
-        new T.PlaneGeometry(0.5, 8),
-        new T.MeshBasicNodeMaterial({
-          colorWrite: false,
-          depthWrite: true,
-          side: T.DoubleSide,
-        }),
-      );
-      caster.position.set(-1 + (column + 0.5) * 0.5, 0, 2 + viewZ);
-      planarScene.add(caster);
-      trash.push(caster.geometry, caster.material);
-    }
-    const planarCamera = new T.OrthographicCamera(
-      -1,
-      1,
-      1,
-      -1,
-      POINT_NEAR,
-      POINT_FAR,
-    );
-    planarCamera.position.z = 2;
-    ref.setRenderTarget(planarRT);
-    ref.render(planarScene, planarCamera);
-
-    // Rasterise the cube map, one stored depth per face.
-    const faceDirections = [
-      [1, 0, 0],
-      [-1, 0, 0],
-      [0, 1, 0],
-      [0, -1, 0],
-      [0, 0, 1],
-      [0, 0, -1],
-    ];
-    const faceScene = new T.Scene();
-    const faceCaster = new T.Mesh(
-      new T.PlaneGeometry(8, 8),
-      new T.MeshBasicNodeMaterial({
-        colorWrite: false,
-        depthWrite: true,
-        side: T.DoubleSide,
-      }),
-    );
-    faceScene.add(faceCaster);
-    trash.push(faceCaster.geometry, faceCaster.material);
-    for (let face = 0; face < 6; face += 1) {
-      const [x, y, z] = faceDirections[face];
-      const stored = CUBE_FACE_DEPTH;
-      const faceDistance =
-        (POINT_NEAR * POINT_FAR) /
-        (POINT_FAR - stored * (POINT_FAR - POINT_NEAR));
-      faceCaster.position.set(
-        x * faceDistance,
-        y * faceDistance,
-        z * faceDistance,
-      );
-      faceCaster.lookAt(0, 0, 0);
-      const faceCamera = new T.PerspectiveCamera(90, 1, POINT_NEAR, POINT_FAR);
-      faceCamera.position.set(0, 0, 0);
-      faceCamera.up.set(0, y === 0 ? 1 : 0, y === 0 ? 0 : 1);
-      faceCamera.lookAt(x, y, z);
-      faceCamera.updateMatrixWorld();
-      ref.setRenderTarget(cubeRT, face);
-      ref.render(faceScene, faceCamera);
-    }
-
-    const planarShadow = referenceShadow(PLANAR_RADIUS);
-    const pointShadow = referencePointShadow(POINT_RADIUS);
-
     for (const reference of [0.2, 0.5, 0.75, 0.8]) {
       const nativeRows = await drawNative(
         native,
@@ -382,13 +220,7 @@ window.shadowPcfProbe = async (gpu) => {
           texture: planarSource,
         }),
       );
-      const referenceRows = await drawReference(ref, () =>
-        PCFShadowFilter({
-          depthTexture: planarRT.depthTexture,
-          shadowCoord: vec3(PCF_SHADOW_UV[0], PCF_SHADOW_UV[1], reference),
-          shadow: planarShadow,
-        }),
-      );
+      const referenceRows = r187("referenceRows");
       for (let column = 0; column < WIDTH; column += 1) {
         rows.push({
           kind: "planar",
@@ -410,13 +242,7 @@ window.shadowPcfProbe = async (gpu) => {
         native,
         nativePlanar(reference, { radius: 0, texture: planarSource }),
       );
-      const referenceRows = await drawReference(ref, () =>
-        PCFShadowFilter({
-          depthTexture: planarRT.depthTexture,
-          shadowCoord: vec3(PCF_SHADOW_UV[0], PCF_SHADOW_UV[1], reference),
-          shadow: referenceShadow(0),
-        }),
-      );
+      const referenceRows = r187("referenceRows");
       for (let column = 0; column < WIDTH; column += 1) {
         rows.push({
           kind: "planar-center",
@@ -438,14 +264,7 @@ window.shadowPcfProbe = async (gpu) => {
         texture: cubeSource,
       });
       const nativeRows = await drawNative(native, material);
-      const referenceRows = await drawReference(ref, () =>
-        PointShadowFilter({
-          depthTexture: cubeRT.depthTexture,
-          bd3D: vec3(...POINT_DIRECTION),
-          distance,
-          shadow: referencePointShadow(0),
-        }),
-      );
+      const referenceRows = r187("referenceRows");
       for (let column = 0; column < WIDTH; column += 1) {
         rows.push({
           kind: "point-center",
@@ -471,14 +290,7 @@ window.shadowPcfProbe = async (gpu) => {
         texture: cubeSource,
       });
       const nativeRows = await drawNative(native, material);
-      const referenceRows = await drawReference(ref, () =>
-        PointShadowFilter({
-          depthTexture: cubeRT.depthTexture,
-          bd3D: vec3(...POINT_DIRECTION),
-          distance: POINT_DISTANCE,
-          shadow: pointShadow,
-        }),
-      );
+      const referenceRows = r187("referenceRows");
       for (let column = 0; column < WIDTH; column += 1) {
         rows.push({
           kind: "point",
@@ -510,14 +322,7 @@ window.shadowPcfProbe = async (gpu) => {
         texture: cubeSource,
       });
       const nativeRows = await drawNative(native, material);
-      const referenceRows = await drawReference(ref, () =>
-        PointShadowFilter({
-          depthTexture: cubeRT.depthTexture,
-          bd3D: vec3(...X_DIRECTION),
-          distance: POINT_DISTANCE,
-          shadow: pointShadow,
-        }),
-      );
+      const referenceRows = r187("referenceRows");
       for (let column = 0; column < WIDTH; column += 1) {
         rows.push({
           kind: "point-x",
@@ -575,17 +380,7 @@ window.shadowPcfProbe = async (gpu) => {
       const material = b.build({ textures: { shadowMap: planarSource } });
       material.setUniform("z", 0.5);
       const nativeRows = await drawNative(native, material, WIDTH, TALL_HEIGHT);
-      const referenceRows = await drawReference(
-        ref,
-        () =>
-          PCFShadowFilter({
-            depthTexture: planarRT.depthTexture,
-            shadowCoord: vec3(PCF_SHADOW_UV[0], PCF_SHADOW_UV[1], 0.5),
-            shadow: referenceShadow(PLANAR_RADIUS),
-          }),
-        WIDTH,
-        TALL_HEIGHT,
-      );
+      const referenceRows = r187("referenceRows");
       for (let row = 0; row < TALL_HEIGHT; row += 1) {
         for (let column = 0; column < WIDTH; column += 1) {
           // Readbacks are bottom-row first; r187's rotation y counts down
@@ -625,52 +420,7 @@ window.shadowPcfProbe = async (gpu) => {
       const tallSource = nativeDepthTexture(tallData, {
         height: TALL_MAP_SIZE[1],
       });
-      const tallRT = new T.RenderTarget(TALL_MAP_SIZE[0], TALL_MAP_SIZE[1]);
-      const tallDepth = new T.DepthTexture(TALL_MAP_SIZE[0], TALL_MAP_SIZE[1]);
-      tallDepth.compareFunction = T.LessEqualCompare;
-      tallDepth.magFilter = tallDepth.minFilter = T.NearestFilter;
-      tallRT.depthTexture = tallDepth;
       try {
-        const tallScene = new T.Scene();
-        for (let ty = 0; ty < TALL_MAP_SIZE[1]; ty += 1) {
-          const stored = ty % 2 === 0 ? 0.25 : 0.75;
-          const viewZ = stored * (POINT_NEAR - POINT_FAR) - POINT_NEAR;
-          const caster = new T.Mesh(
-            new T.PlaneGeometry(8, 2 / TALL_MAP_SIZE[1]),
-            new T.MeshBasicNodeMaterial({
-              colorWrite: false,
-              depthWrite: true,
-              side: T.DoubleSide,
-            }),
-          );
-          // r187 rasterizes its depth attachments top-down: texture v = 0 is
-          // the clip-space top, while the CPU-authored data texture the fourJS
-          // side samples stores row 0 at v = 0. Placing each logical row's
-          // caster in inverted clip order makes the two maps hold the same
-          // logical depths, which the square map's column-only depths never
-          // had to distinguish.
-          const renderRow = TALL_MAP_SIZE[1] - 1 - ty;
-          caster.position.set(
-            0,
-            -1 + (renderRow + 0.5) * (2 / TALL_MAP_SIZE[1]),
-            2 + viewZ,
-          );
-          tallScene.add(caster);
-          trash.push(caster.geometry, caster.material);
-        }
-        const tallCamera = new T.OrthographicCamera(
-          -1,
-          1,
-          1,
-          -1,
-          POINT_NEAR,
-          POINT_FAR,
-        );
-        tallCamera.position.z = 2;
-        ref.setRenderTarget(tallRT);
-        ref.render(tallScene, tallCamera);
-
-        const tallShadow = referenceShadow(PLANAR_RADIUS, TALL_MAP_SIZE);
         for (const reference of [0.3, 0.6]) {
           const material = nativePlanar(reference, {
             radius: PLANAR_RADIUS,
@@ -678,13 +428,7 @@ window.shadowPcfProbe = async (gpu) => {
             texture: tallSource,
           });
           const nativeRows = await drawNative(native, material);
-          const referenceRows = await drawReference(ref, () =>
-            PCFShadowFilter({
-              depthTexture: tallRT.depthTexture,
-              shadowCoord: vec3(PCF_SHADOW_UV[0], PCF_SHADOW_UV[1], reference),
-              shadow: tallShadow,
-            }),
-          );
+          const referenceRows = r187("referenceRows");
           for (let column = 0; column < WIDTH; column += 1) {
             const expected = expectedPcfRows(column, reference, {
               radius: PLANAR_RADIUS,
@@ -713,17 +457,12 @@ window.shadowPcfProbe = async (gpu) => {
         }
       } finally {
         tallSource.dispose();
-        tallRT.dispose();
       }
     }
   } finally {
-    for (const item of trash) item.dispose();
     planarSource.dispose();
     cubeSource.dispose();
-    planarRT.dispose();
-    cubeRT.dispose();
     native.dispose();
-    ref.dispose();
   }
   return rows;
 };

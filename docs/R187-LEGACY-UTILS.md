@@ -5,17 +5,15 @@ core bundle — every `three`-route value export that is neither a
 [`src/constants.js`](R187-CONSTANTS.md) binding nor a class — plus the core
 bundle's deprecated names. It is the `#1406b` half of the constant-by-constant
 and legacy utility audit; the constants half lives in
-[R187-CONSTANTS.md](R187-CONSTANTS.md). The row set is read from the installed
-package at test time:
+[R187-CONSTANTS.md](R187-CONSTANTS.md). The row set comes from the
+r187 runtime bundle, whose names `node tools/docs/three-parity-inventory.mjs --json`
+lists for the `three` route. It leaves out the 211 `constants.js` bindings, gives
+each remaining export its runtime shape, and takes the deprecated names from the
+`@deprecated` docblocks in the r187 `src` tree.
 [r187-legacy-utils.test.ts](../packages/core/tests/r187-legacy-utils.test.ts)
-imports `node_modules/three/build/three.module.js` (the same runtime bundle
-`node tools/docs/three-parity-inventory.mjs --json` enumerates for the `three`
-route), subtracts the 211 `constants.js` bindings, classifies every remaining
-export by its runtime shape, derives the deprecated names from the
-`@deprecated` docblocks in the pinned `src` tree, and fails when a helper or
-deprecated name is missing from this table, when a row names an export r187 no
-longer has, when a recorded shape or deprecation release changes, or when a
-`no equivalent` row's name turns up in the fourJS export scan. A helper that
+fails when a helper or deprecated name is missing from this table, when a row
+names an export r187 does not have, when a shape or deprecation release differs,
+or when a `no equivalent` row's name turns up in the fourJS export scan. A helper that
 exists on only one side is a row, not a skip.
 
 That partition yields **16 module-level helpers** — 8 plain functions, 7

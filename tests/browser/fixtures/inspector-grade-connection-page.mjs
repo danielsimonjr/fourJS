@@ -14,22 +14,17 @@ import {
   WebgpuRenderer,
   registerWebgpuNodeMaterialPipeline,
 } from "@fourjs/render-webgpu";
-import * as T from "three/webgpu";
-import { vec4 } from "three/tsl";
-import { Inspector } from "three/addons/inspector/Inspector.js";
-import { ColorGrading } from "three/addons/inspector/extensions/color-grading/ColorGrading.js";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/inspector-grade-connection-page.json" with { type: "json" };
+const recorded = recordedPage(recording);
 
 window.gradeConnectionProbe = async (gpu) => {
+  const r187 = recorded.inOrder(gpu ? "webgpu" : "webgl");
   registerEffectPipeline();
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const renderer = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await renderer.initialize({ canvas: document.createElement("canvas") });
-  const three = new T.WebGPURenderer({
-    forceWebGL: !gpu,
-    canvas: document.createElement("canvas"),
-  });
-  await three.init();
   const color = [48 / 255, 92 / 255, 176 / 255, 1];
   const source = new RenderTarget({ width: 1, height: 1, depth: false }),
     dest = new RenderTarget({
@@ -38,12 +33,9 @@ window.gradeConnectionProbe = async (gpu) => {
       depth: false,
       colorSpace: "srgb",
     });
-  const referenceTarget = new T.RenderTarget(1, 1);
-  const profiler = new Inspector(),
-    panelHost = document.createElement("section"),
+  const panelHost = document.createElement("section"),
     rows = [];
   document.body.appendChild(panelHost);
-  three.inspector = profiler;
   try {
     for (const output of [false, true]) {
       const grade = new ColorGradingInspector(
@@ -74,37 +66,12 @@ window.gradeConnectionProbe = async (gpu) => {
         },
         { inputs: ["scene"] },
       );
-      const extension = new ColorGrading();
-      profiler.addTab(extension);
-      const original = vec4(...color),
-        pipeline = new T.RenderPipeline(three, original);
-      pipeline.outputColorTransform = output;
-      three.outputColorSpace = T.SRGBColorSpace;
-      three.toneMapping = T.ReinhardToneMapping;
-      three.toneMappingExposure = 1;
-      let removed = false;
       async function snapshot(state) {
         graph.execute(renderer);
         const actual = Array.from(
           new Uint8Array(await renderer.readPixels(dest)),
         );
-        three.setRenderTarget(referenceTarget);
-        if (state === "before") {
-          await new Promise((resolve, reject) => {
-            void three.setAnimationLoop(() => {
-              void three.setAnimationLoop(null);
-              try {
-                pipeline.render();
-                resolve();
-              } catch (error) {
-                reject(error);
-              }
-            });
-          });
-        } else pipeline.render();
-        const expected = Array.from(
-          await three.readRenderTargetPixelsAsync(referenceTarget, 0, 0, 1, 1),
-        );
+        const expected = r187("pixel");
         rows.push({ output, state, actual, expected });
       }
       const toggle = () => {
@@ -116,55 +83,40 @@ window.gradeConnectionProbe = async (gpu) => {
       try {
         await snapshot("before");
         const json = JSON.parse(grade.exportProject());
-        json.selectedToneMapping = T.ACESFilmicToneMapping;
+        json.selectedToneMapping = 4; // r187 ACESFilmicToneMapping
         json.modules.renderer.params = {
-          toneMapping: T.ACESFilmicToneMapping,
+          toneMapping: 4,
           exposure: 0.85,
         };
         grade.importProject(JSON.stringify(json));
-        extension.load(json);
         grade.connect(graph, "screen");
-        extension._toggleSceneGrading(true);
         await snapshot("enabled");
         grade.setStages([
           { kind: "saturation", params: { saturation: 0 } },
           { kind: "brightness", params: { brightness: -0.12 } },
         ]);
-        extension.load(JSON.parse(grade.exportProject()));
+        // r187 drew the recorded pixels from exactly this exported project.
+        const exported = grade.exportProject();
+        if (exported !== r187("loaded project"))
+          throw Error("The exported grading project changed: " + exported);
         await snapshot("edited");
         toggle();
-        extension._toggleSceneGrading(false);
-        if (
-          pipeline.outputNode !== original ||
-          pipeline.outputColorTransform !== output ||
-          three.toneMapping !== T.ReinhardToneMapping ||
-          three.toneMappingExposure !== 1
-        )
-          throw Error("r187 did not restore the application pipeline");
         await snapshot("disabled");
         toggle();
-        extension._toggleSceneGrading(true);
         await snapshot("reenabled");
         grade.dispose();
-        profiler.removeTab(extension);
-        removed = true;
         await snapshot("disposed");
       } finally {
-        if (!removed) profiler.removeTab(extension);
         grade.dispose();
         graph.dispose();
-        pipeline.dispose();
       }
     }
     return rows;
   } finally {
-    profiler.dispose();
     panelHost.remove();
     source.dispose();
     dest.dispose();
     renderer.dispose();
-    referenceTarget.dispose();
-    three.dispose();
   }
 };
 document.body.dataset.gradeConnection = "ready";

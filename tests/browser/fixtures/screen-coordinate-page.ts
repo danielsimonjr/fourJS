@@ -13,37 +13,19 @@ import {
   OrthographicCamera,
   createFullscreenViewport,
 } from "@fourjs/scene";
-import * as T from "three/webgpu";
-import {
-  Fn,
-  float,
-  Switch,
-  uniform,
-  uv,
-  vec3,
-  screenCoordinate,
-  screenSize,
-  screenDPR,
-  screenUV,
-  viewport,
-  viewportCoordinate,
-  viewportSize,
-  viewportUV,
-  vec4,
-  RenderOutputNode,
-  ScreenNode,
-} from "three/tsl";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/screen-coordinate-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 async function probe(gpu: boolean, readViewport = false, switchCases = false) {
+  const r187 = recorded.inOrder(
+    `${gpu ? "webgpu" : "webgl"} ${readViewport ? "viewport" : switchCases ? "switch" : "coordinate"}`,
+  );
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await native.initialize({ canvas: document.createElement("canvas") });
-  const ref = new T.WebGPURenderer({
-    canvas: document.createElement("canvas"),
-    forceWebGL: !gpu,
-  });
-  await ref.init();
   const source = new RenderTarget({ width: 2, height: 2 });
   const blank = new Scene(),
     view = createFullscreenViewport(new OrthographicCamera());
@@ -68,53 +50,16 @@ async function probe(gpu: boolean, readViewport = false, switchCases = false) {
     b.output.color = b.vec4(value, 1);
   }
   const graph = b.graph();
-  const scene = new T.Scene(),
-    cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
-  cam.position.z = 2;
-  const quad = new T.PlaneGeometry(2, 2),
-    mat = new T.MeshBasicNodeMaterial();
-  mat.fragmentNode = vec4(
-    screenCoordinate.div(screenSize),
-    screenSize.x.div(8),
-    1,
-  );
-  if (readViewport) mat.fragmentNode = viewport.div(8);
-  const changing = uniform(0.5);
-  if (switchCases)
-    mat.fragmentNode = Fn(() => {
-      const value = vec3(0).toVar();
-      Switch(uv().x.mul(4).floor().add(0.5))
-        .Case(changing, () => {
-          value.assign(vec3(1, 0, 0));
-        })
-        .Case(float(0.5), float(2.5), () => {
-          value.assign(vec3(0, 1, 0));
-        })
-        .Default(() => {
-          value.assign(vec3(0, 0, 1));
-        });
-      return vec4(value, 1);
-    })();
-  scene.add(new T.Mesh(quad, mat));
   const frames = [];
   try {
     for (const [w, h] of [
       [4, 3],
       [6, 4],
     ]) {
-      const target = new RenderTarget({ width: w, height: h }),
-        rt = new T.RenderTarget(w, h);
-      rt.texture.colorSpace = T.NoColorSpace;
+      const key = w === 4 ? 0.5 : 1.5;
+      const target = new RenderTarget({ width: w, height: h });
       try {
-        changing.value = w === 4 ? 0.5 : 1.5;
-        ref.setRenderTarget(rt);
-        ref.render(scene, cam);
-        const raw = await ref.readRenderTargetPixelsAsync(rt, 0, 0, w, h);
-        const expected: number[] = [];
-        for (let y = 0; y < h; y++) {
-          const row = gpu ? h - 1 - y : y;
-          expected.push(...raw.slice(row * w * 4, (row + 1) * w * 4));
-        }
+        const expected = r187<number[]>("frame");
         native.renderEffect({
           kind: "effect",
           source: source.colorTexture,
@@ -122,7 +67,7 @@ async function probe(gpu: boolean, readViewport = false, switchCases = false) {
           effect: {
             kind: "graph",
             graph,
-            ...(switchCases && { uniforms: { key: changing.value } }),
+            ...(switchCases && { uniforms: { key } }),
           },
         });
         const actual = [...new Uint8Array(await native.readPixels(target))];
@@ -141,60 +86,33 @@ async function probe(gpu: boolean, readViewport = false, switchCases = false) {
           effect: {
             kind: "graph",
             graph,
-            ...(switchCases && { uniforms: { key: changing.value } }),
+            ...(switchCases && { uniforms: { key } }),
           },
         });
         const crop = [...new Uint8Array(await native.readPixels(target))];
-        let referenceCrop: number[] = [];
-        if (readViewport) {
-          rt.viewport.set(
-            rect.x,
-            h - rect.y - rect.height,
-            rect.width,
-            rect.height,
-          );
-          ref.setRenderTarget(null);
-          ref.setRenderTarget(rt);
-          ref.render(scene, cam);
-          const partial = await ref.readRenderTargetPixelsAsync(rt, 0, 0, w, h);
-          // Select a covered fragment; the viewport value is constant across the rectangle.
-          for (let i = 0; i < partial.length; i += 4)
-            if (partial[i] !== 0) {
-              referenceCrop = Array.from(partial.slice(i, i + 4));
-              break;
-            }
-        }
+        const referenceCrop = readViewport ? r187<number[]>("crop") : [];
         frames.push({ w, h, actual, expected, crop, referenceCrop });
       } finally {
         target.dispose();
-        rt.dispose();
       }
     }
     return frames;
   } finally {
     source.dispose();
     native.dispose();
-    quad.dispose();
-    mat.dispose();
-    await ref.dispose();
   }
 }
 
 async function remainderProbe(gpu: boolean) {
+  const r187 = recorded.inOrder(`${gpu ? "webgpu" : "webgl"} remainder`);
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await native.initialize({ canvas: document.createElement("canvas") });
-  const ref = new T.WebGPURenderer({
-    canvas: document.createElement("canvas"),
-    forceWebGL: !gpu,
-  });
-  await ref.init();
   const source = new RenderTarget({ width: 2, height: 2 });
   const blank = new Scene(),
     view = createFullscreenViewport(new OrthographicCamera());
   native.render(blank, [view], undefined, source);
-  ref.outputColorSpace = T.LinearSRGBColorSpace;
   const rows = [];
   const cases = [
     {
@@ -204,7 +122,6 @@ async function remainderProbe(gpu: boolean) {
         const uv = b.viewportUV();
         return b.vec4(scale, uv.swizzle("x"), uv.swizzle("y"), 1);
       },
-      ref: () => vec4(screenDPR.div(3), viewportUV.x, viewportUV.y, 1),
     },
     {
       name: "viewportSize",
@@ -217,20 +134,12 @@ async function remainderProbe(gpu: boolean) {
           1,
         );
       },
-      ref: () => {
-        const m = viewportSize.div(8);
-        return vec4(m.x, m.y, viewportUV.x, 1);
-      },
     },
     {
       name: "viewportCoordinate",
       native: (b: ShaderGraphBuilder) => {
         const metric = b.viewportCoordinate().divide(8);
         return b.vec4(metric.swizzle("x"), metric.swizzle("y"), 0, 1);
-      },
-      ref: () => {
-        const m = viewportCoordinate.div(8);
-        return vec4(m.x, m.y, 0, 1);
       },
     },
     {
@@ -239,7 +148,6 @@ async function remainderProbe(gpu: boolean) {
         const metric = b.viewportUV();
         return b.vec4(metric.swizzle("x"), metric.swizzle("y"), 0, 1);
       },
-      ref: () => vec4(viewportUV.x, viewportUV.y, 0, 1),
     },
     {
       name: "screenUV",
@@ -247,7 +155,6 @@ async function remainderProbe(gpu: boolean) {
         const metric = b.screenUV();
         return b.vec4(metric.swizzle("x"), metric.swizzle("y"), 0, 1);
       },
-      ref: () => vec4(screenUV.x, screenUV.y, 0, 1),
     },
     {
       name: "ScreenNode",
@@ -259,10 +166,6 @@ async function remainderProbe(gpu: boolean) {
           b.viewportUV().swizzle("y"),
           1,
         );
-      },
-      ref: () => {
-        const m = new ScreenNode(ScreenNode.SIZE).div(8);
-        return vec4(m.x, m.y, viewportUV.y, 1);
       },
     },
     {
@@ -281,20 +184,6 @@ async function remainderProbe(gpu: boolean) {
           mapped.swizzle("w"),
         );
       },
-      ref: () => {
-        const output = new RenderOutputNode(
-          vec4(0.75, 0.2, 0.1, 1),
-          T.ReinhardToneMapping,
-          T.SRGBColorSpace,
-        );
-        output.premultipliedAlpha = false;
-        return vec4(
-          output.x.mul(viewportUV.x),
-          output.y.mul(viewportUV.y),
-          output.z,
-          output.w,
-        );
-      },
     },
   ] as const;
   const passes = [
@@ -311,42 +200,17 @@ async function remainderProbe(gpu: boolean) {
       rect: { x: 1, y: 1, width: 3, height: 2 },
     },
   ] as const;
-  const scene = new T.Scene();
-  const cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
-  cam.position.z = 2;
-  const quad = new T.PlaneGeometry(2, 2);
   try {
     for (const pass of passes) {
       native.resize(8, 8, pass.dpr);
-      ref.setPixelRatio(pass.dpr);
       const { w, h, rect } = pass;
       for (const row of cases) {
         const b = new ShaderGraphBuilder("screen");
         b.output.color = row.native(b);
         const graph = b.graph();
-        const mat = new T.MeshBasicNodeMaterial();
-        mat.fragmentNode = row.ref();
-        const mesh = new T.Mesh(quad, mat);
-        scene.remove(...scene.children);
-        scene.add(mesh);
         const target = new RenderTarget({ width: w, height: h });
-        const rt = new T.RenderTarget(w, h);
-        rt.texture.colorSpace = T.NoColorSpace;
         try {
-          rt.viewport.set(
-            rect.x,
-            h - rect.y - rect.height,
-            rect.width,
-            rect.height,
-          );
-          ref.setRenderTarget(rt);
-          ref.render(scene, cam);
-          const refRaw = await ref.readRenderTargetPixelsAsync(rt, 0, 0, w, h);
-          const expected: number[] = [];
-          for (let y = 0; y < h; y++) {
-            const rowY = gpu ? h - 1 - y : y;
-            expected.push(...refRaw.slice(rowY * w * 4, (rowY + 1) * w * 4));
-          }
+          const expected = r187<number[]>(row.name);
           native.render(
             blank,
             [{ ...view, clearColor: [0, 0, 0, 1] }],
@@ -360,7 +224,6 @@ async function remainderProbe(gpu: boolean) {
             rect,
             effect: { kind: "graph", graph },
           });
-          ref.setRenderTarget(null);
           const full = [...new Uint8Array(await native.readPixels(target))];
           const pick = (buffer: number[]) => {
             const crop: number[] = [];
@@ -381,8 +244,6 @@ async function remainderProbe(gpu: boolean) {
           });
         } finally {
           target.dispose();
-          rt.dispose();
-          mat.dispose();
         }
       }
     }
@@ -390,8 +251,6 @@ async function remainderProbe(gpu: boolean) {
   } finally {
     source.dispose();
     native.dispose();
-    quad.dispose();
-    await ref.dispose();
   }
 }
 

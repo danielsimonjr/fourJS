@@ -1,7 +1,9 @@
 import { expect, it } from "vitest";
-import { InstancedMesh, Matrix4 } from "three";
-import { SidewalkGenerator } from "three/addons/generators/city/SidewalkGenerator.js";
 import { sidewalkGeometry } from "../src/city-sidewalk.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
+
 function surface(positions: ArrayLike<number>, indices?: ArrayLike<number>) {
   const points = new Set<string>();
   let volume = 0;
@@ -26,13 +28,12 @@ function surface(positions: ArrayLike<number>, indices?: ArrayLike<number>) {
 it.each([{}, { width: 20, depth: 15, height: 0.3, curbWidth: 0.7, radius: 2 }])(
   "matches rounded slab and curb positions and enclosed volumes",
   (opts) => {
-    const ref = new SidewalkGenerator(opts),
-      group = ref.build([new Matrix4()]);
+    const r187 = recording.inOrder(`sidewalk ${JSON.stringify(opts)}`);
     const { slab, curb } = sidewalkGeometry(opts);
     try {
-      for (const [i, g] of [slab, curb].entries()) {
-        const geom = (group.children[i] as InstancedMesh).geometry,
-          expected = surface(geom.attributes.position.array, geom.index?.array),
+      for (const g of [slab, curb]) {
+        const geometry = r187("part"),
+          expected = surface(geometry.positions, geometry.indices),
           actual = surface(g.positions, g.indices);
         expect(actual.points).toEqual(expected.points);
         expect(actual.volume).toBeCloseTo(expected.volume, 3);
@@ -40,7 +41,6 @@ it.each([{}, { width: 20, depth: 15, height: 0.3, curbWidth: 0.7, radius: 2 }])(
     } finally {
       slab.dispose();
       curb.dispose();
-      ref.dispose();
     }
   },
 );

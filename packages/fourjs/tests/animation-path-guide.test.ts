@@ -7,6 +7,10 @@ import {
 import { Vector3 } from "@fourjs/math";
 import { Group, resolveWorldTransform } from "@fourjs/scene";
 import { createAnimationPathGuide } from "../src/animation-path-guide.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
+
 it("samples a Hermite path in clip time and places markers at authored times", () => {
   const zero = new Vector3(),
     track = new AnimationTrack({
@@ -47,10 +51,9 @@ it("samples a Hermite path in clip time and places markers at authored times", (
   ).toThrow();
 });
 
-it("matches r187 sampled line and fixed-pixel keyframe markers on a nonuniform track", async () => {
-  const T = await import("three");
-  const { AnimationPathHelper } =
-    await import("three/addons/helpers/AnimationPathHelper.js");
+it("matches r187 sampled line and fixed-pixel keyframe markers on a nonuniform track", () => {
+  const r187 = recording.inOrder("sampled line and fixed-pixel keyframe");
+
   const times = [0, 0.25, 2],
     values = [1, 3, -2, 4, 1, 0, -2, 5, 1];
   const track = new AnimationTrack({
@@ -64,27 +67,16 @@ it("matches r187 sampled line and fixed-pixel keyframe markers on a nonuniform t
     tracks: [track],
     duration: 3,
   });
-  const target = new T.Object3D();
-  target.name = "target";
-  const refClip = new T.AnimationClip("walk", 3, [
-    new T.VectorKeyframeTrack(target.uuid + ".position", times, values),
-  ]);
   for (const markerSize of [undefined, 2, 12]) {
     const options = {
       divisions: 12,
       ...(markerSize === undefined ? {} : { markerSize }),
     };
     const guide = createAnimationPathGuide(clip, track.path, options);
-    const ref = new AnimationPathHelper(target, refClip, target, options);
-    expect(guide.line.geometry.positions).toEqual(
-      ref.line.geometry.attributes.position.array,
-    );
-    expect(guide.markers!.source.positions).toEqual(
-      ref.points!.geometry.attributes.position.array,
-    );
-    expect(guide.markers!.material.size).toBe(ref.points!.material.size);
+    expect(guide.line.geometry.positions).toEqual(r187("array"));
+    expect(guide.markers!.source.positions).toEqual(r187("ref.array"));
+    expect(guide.markers!.material.size).toBe(r187("size"));
     expect(guide.markers!.material.sizeAttenuation).toBe(false);
     guide.dispose();
-    ref.dispose();
   }
 });

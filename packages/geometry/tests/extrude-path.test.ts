@@ -1,6 +1,9 @@
 import { expect, it } from "vitest";
-import * as T from "three";
+import { Triangle, Vector3 } from "@fourjs/math";
 import { extrudeGeometry, projectedExtrusionGeometry } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 const outline = [
     [-2, -1],
@@ -16,28 +19,32 @@ const outline = [
     [-0.25, -0.35],
   ];
 const points = (ring: number[][]) => ring.map(([x, y]) => ({ x, y }));
-const path = new T.CubicBezierCurve3(
-  new T.Vector3(2, 1, -4),
-  new T.Vector3(4, -2, 0),
-  new T.Vector3(6, 5, 3),
-  new T.Vector3(10, 5, 9),
-);
-const loop = new T.CatmullRomCurve3(
-  [
-    new T.Vector3(0, 0, 0),
-    new T.Vector3(5, 1, 2),
-    new T.Vector3(3, 8, -3),
-    new T.Vector3(-2, 6, 7),
-    new T.Vector3(-5, -2, 1),
-  ],
-  true,
-);
+interface Sweep {
+  curve: { points: number[][]; tangents: number[][] };
+  /** Center of the hole on the first and last section. */
+  holeCenters: number[][];
+  groups: { start: number; count: number; materialIndex: number }[];
+  positions: Float32Array;
+  normals: Float32Array;
+  uvs: Float32Array;
+}
+/** An r187 curve recorded at the ten arc-length fractions of a nine-step sweep. */
+function sampledCurve(type: string, closed: boolean) {
+  const { points, tangents } = reference<Sweep>(type).curve;
+  const at = (rows: number[][]) => (fraction: number) => {
+    const row = Math.round(fraction * 9);
+    if (Math.abs(row - fraction * 9) > 1e-9)
+      throw new RangeError(`No recorded curve sample at ${fraction}.`);
+    return new Vector3().fromArray(rows[row]);
+  };
+  return { type, closed, getPointAt: at(points), getTangentAt: at(tangents) };
+}
+const path = sampledCurve("CubicBezierCurve3", false);
+const loop = sampledCurve("CatmullRomCurve3", true);
 const key = (n: number) => Math.round(n * 1e4);
 it.each([path, loop])(
   "sweeps asymmetric outer and hole contours at r187 arc-length frames with oriented caps and faceted walls ($type)",
   (path) => {
-    const refShape = new T.Shape(outline.map(([x, y]) => new T.Vector2(x, y)));
-    refShape.holes.push(new T.Path(hole.map(([x, y]) => new T.Vector2(x, y))));
     const config = {
       steps: 9,
       extrudePath: path,
@@ -50,11 +57,11 @@ it.each([path, loop])(
       shape: points(outline),
       holes: [points(hole)],
     });
-    const expected = new T.ExtrudeGeometry(refShape, config);
+    const expected = reference<Sweep>(path.type);
     try {
       expect(actual.groups).toEqual(expected.groups);
       const a = actual.positions,
-        b = expected.attributes.position.array;
+        b = expected.positions;
       const group = actual.groups[1];
       function entries(
         p: ArrayLike<number>,
@@ -84,43 +91,31 @@ it.each([path, loop])(
         return triangles.sort();
       }
       expect(entries(a, actual.normals!, actual.uvs!)).toEqual(
-        entries(
-          b,
-          expected.attributes.normal.array,
-          expected.attributes.uv.array,
-        ),
+        entries(b, expected.normals, expected.uvs),
       );
       const cap = actual.groups[0];
       for (const stream of [a, b]) {
         let area = 0;
         for (let i = 0; i < cap.count; i += 3) {
           const v = [i, i + 1, i + 2].map((k) =>
-              new T.Vector3().fromArray(stream, 3 * k),
+              new Vector3().fromArray(stream, 3 * k),
             ),
-            tri = new T.Triangle(v[0], v[1], v[2]);
+            tri = new Triangle(v[0], v[1], v[2]);
           const end = i < cap.count / 2 ? 0 : 1,
             tangent = path.getTangentAt(end);
-          expect(tri.getNormal(new T.Vector3()).dot(tangent)).toBeCloseTo(
+          expect(tri.getNormal(new Vector3()).dot(tangent)).toBeCloseTo(
             end ? 1 : -1,
             5,
           );
           area += tri.getArea();
-          const frames = path.computeFrenetFrames(config.steps, path === loop),
-            holeCenter = path
-              .getPointAt(end)
-              .addScaledVector(frames.normals[end * config.steps], -0.625)
-              .addScaledVector(frames.binormals[end * config.steps], 0.05);
+          const holeCenter = new Vector3().fromArray(expected.holeCenters[end]);
           expect(tri.containsPoint(holeCenter)).toBe(false);
         }
-        const shapeArea = (ring: number[][]) =>
-          Math.abs(
-            T.ShapeUtils.area(ring.map(([x, y]) => new T.Vector2(x, y))),
-          );
-        expect(area).toBeCloseTo(2 * (shapeArea(outline) - shapeArea(hole)), 4);
+        // three r187 ShapeUtils.area of the outline and of the hole
+        expect(area).toBeCloseTo(2 * (7.855 - 0.6), 4);
       }
     } finally {
       actual.dispose();
-      expected.dispose();
     }
   },
 );

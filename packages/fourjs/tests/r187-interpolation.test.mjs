@@ -1,11 +1,4 @@
 import { expect, it } from "vitest";
-import {
-  GLSLNodeBuilder,
-  WGSLNodeBuilder,
-  NodeVarying,
-  InterpolationSamplingType,
-  InterpolationSamplingMode,
-} from "three/webgpu";
 import { NodeMaterialBuilder, analyzeShaderGraph } from "@fourjs/materials";
 import { emitShaderGraphGlsl } from "@fourjs/render-webgl";
 import { emitShaderGraphWgsl } from "@fourjs/render-webgpu";
@@ -24,53 +17,32 @@ it("matches r187 flat and centroid declarations while sharing vertex work across
   expect(analysis.varyingFields).toHaveLength(3);
   const { vertex, fragment } = emitShaderGraphGlsl(graph);
   const { code } = emitShaderGraphWgsl(graph);
-  const renderer = {
-    backend: {},
-    debug: { diagnostics: {} },
-    hasFeature: () => false,
-  };
-  const gl = new GLSLNodeBuilder(null, renderer),
-    gpu = new WGSLNodeBuilder(null, renderer);
   for (const { source, mode } of analysis.varyingFields) {
     const name = "v_value" + source + (mode ? "_" + mode : "");
-    const [type, sampling] =
-      mode === "centroid"
-        ? [
-            InterpolationSamplingType.PERSPECTIVE,
-            InterpolationSamplingMode.CENTROID,
-          ]
-        : mode === "flat"
-          ? [InterpolationSamplingType.FLAT, InterpolationSamplingMode.EITHER]
-          : [null, null];
-    for (const builder of [gl, gpu]) {
-      const field = new NodeVarying(name, "float", type, sampling);
-      field.needsInterpolation = true;
-      builder.varyings.push(field);
-    }
     expect(code).toContain("output." + name + " = n" + source + ";");
     expect(fragment).toContain(" = " + name + ";");
   }
   const normalize = (s) => s.replaceAll(/\s+/g, "");
-  for (const [stage, src] of [
-    ["vertex", vertex],
-    ["fragment", fragment],
-  ]) {
-    const wgsl = gpu
-      .getVaryings(stage)
-      .split("\n")
-      .filter((s) => s.includes("@location"));
-    expect(wgsl).toHaveLength(3);
-    for (const line of wgsl)
-      expect(normalize(code)).toContain(normalize(line).replace(/,$/, ""));
-    const declarations = gl
-      .getVaryings(stage)
-      .split("\n")
-      .filter((s) => s.includes("v_value"));
-    expect(declarations).toHaveLength(3);
-    // GLSL ES defaults to smooth interpolation for floating-point varyings.
-    for (const line of declarations)
-      expect(normalize(src)).toContain(normalize(line.replace("smooth ", "")));
-  }
+  // Varying declarations from the r187 WGSLNodeBuilder and GLSLNodeBuilder.
+  // GLSL ES defaults to smooth interpolation for floating-point varyings, so
+  // the native source omits the `smooth` keyword.
+  const name = "v_value" + x.nodeId;
+  for (const line of [
+    `@location( 0 ) @interpolate( perspective, centroid ) ${name}_centroid : f32`,
+    `@location( 1 ) @interpolate( flat, either ) ${name}_flat : f32`,
+    `@location( 2 ) ${name} : f32`,
+  ])
+    expect(normalize(code)).toContain(normalize(line));
+  for (const [direction, src] of [
+    ["out", vertex],
+    ["in", fragment],
+  ])
+    for (const line of [
+      `${direction} float ${name};`,
+      `flat ${direction} float ${name}_flat;`,
+      `centroid ${direction} float ${name}_centroid;`,
+    ])
+      expect(normalize(src)).toContain(normalize(line));
   expect(code).toContain("@location(3) clip0");
   expect(code.match(/@interpolate\(perspective, centroid\)/g)).toHaveLength(1);
   expect(code.match(/@interpolate\(flat, either\)/g)).toHaveLength(1);

@@ -2,20 +2,11 @@ import { createMaterialXLoader } from "@fourjs/assets";
 import { materialXHeightToNormal, shaderSrgbToLinear } from "@fourjs/materials";
 import { Texture, withShaderFrame } from "@fourjs/render";
 import { createMaterialXUnlitGraph, instantiateMaterialXSurface } from "fourJS";
-import * as T from "three/webgpu";
-import { MaterialXLoader } from "three/addons/loaders/MaterialXLoader.js";
-import {
-  mx_timer,
-  mx_frame,
-  mx_heighttonormal,
-  mx_srgb_texture_to_lin_rec709,
-  uniform,
-  uv,
-  vec2,
-  vec3,
-  vec4,
-} from "three/tsl";
 import { compareMaterialXSwatches } from "./materialx-ramps-page.mjs";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/materialx-time-conversion-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 function documentWith(nodes, result, colorspace = "") {
   return `<materialx version="1.39" ${colorspace}>${nodes}
@@ -42,31 +33,10 @@ function clockCase(file, start) {
   return {
     name: file ? "clock file" : "direct time and frame",
     steps: times.map((time, i) => ({ time, frame: start + i + 1 })),
-    async materials() {
-      const native = createMaterialXUnlitGraph(await nativeFile(clockFile));
-      if (file) {
-        const loader = new MaterialXLoader();
-        const ref = loader.parse(clockFile).materials.material;
-        loader.dispose();
-        return [native, ref];
-      }
-      const ref = new T.MeshBasicNodeMaterial();
-      ref.fragmentNode = vec4(mx_timer(), mx_frame(), 0.25, 1);
-      return [native, ref];
-    },
-    draw(native, ref, draw, { frame, time }) {
-      // Own the reference scheduler so asynchronous GPU readback cannot advance its clock between draws.
-      const state = ref._nodes.nodeFrame;
-      if (frame === 1) {
-        ref._animation.stop();
-        ref._animation.setContext({
-          requestAnimationFrame: () => 1,
-          cancelAnimationFrame() {},
-        });
-        state.frameId = 0;
-        ref._animation.start();
-      } else state.update();
-      state.time = native.renderTime = time;
+    material: async () =>
+      createMaterialXUnlitGraph(await nativeFile(clockFile)),
+    draw(native, draw, { time }) {
+      native.renderTime = time;
       withShaderFrame(native, () => {
         draw();
         draw();
@@ -80,7 +50,6 @@ function encodedNormal(x, y) {
   return [x, y, 1].map((n) => 0.5 + (0.5 * n) / len);
 }
 function normalCase(mode) {
-  const scale = uniform(1);
   return {
     name: "height " + mode,
     steps: [1, -4, 0, 8],
@@ -100,18 +69,7 @@ function normalCase(mode) {
         sampled,
       );
     },
-    reference() {
-      const coord = uv();
-      const sampled =
-        mode === "flat UV"
-          ? vec2(0)
-          : mode === "mirror"
-            ? coord.mul(vec2(-1, 1))
-            : coord;
-      return mx_heighttonormal(coord.dot(vec2(2, -1.5)), scale, sampled);
-    },
-    draw(_native, _ref, draw, value, mat) {
-      scale.value = value;
+    draw(_native, draw, value, mat) {
       mat.setUniform("s", value);
       draw();
     },
@@ -132,7 +90,6 @@ const normalFile = documentWith(
 );
 const transfer = (x) =>
   x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
-const rgb = uniform(new T.Vector3());
 const colorCase = {
   name: "transfer",
   steps: [
@@ -142,9 +99,7 @@ const colorCase = {
     [1.15, 0.5, 0.01],
   ],
   graph: (b) => shaderSrgbToLinear(b.uniform("rgb", "vec3")),
-  reference: () => mx_srgb_texture_to_lin_rec709(rgb),
-  draw(_native, _ref, draw, value, mat) {
-    rgb.value.fromArray(value);
+  draw(_native, draw, value, mat) {
     mat.setUniform("rgb", value);
     draw();
   },
@@ -152,11 +107,6 @@ const colorCase = {
 };
 async function imageCase(decode, hardware) {
   const bytes = new Uint8Array([10, 11, 127, 255]);
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 1;
-  canvas
-    .getContext("2d")
-    .putImageData(new ImageData(new Uint8ClampedArray(bytes), 1, 1), 0, 0);
   const xml = documentWith(
     '<image name="paint" type="color3"><input name="file" type="filename" colorspace="srgb_texture" value="paint.png"/></image>',
     "paint",
@@ -168,27 +118,17 @@ async function imageCase(decode, hardware) {
     data: bytes,
     colorSpace: hardware ? "srgb" : "linear",
   });
-  const manager = new T.LoadingManager();
-  manager.setURLModifier(() => canvas.toDataURL());
-  const loader = new MaterialXLoader(manager);
   return {
     name: hardware
       ? "hardware sRGB file"
       : decode
         ? "encoded image file"
         : "identity image file",
-    async materials() {
-      const completed = new Promise((resolve, reject) => {
-        manager.onLoad = resolve;
-        manager.onError = reject;
-      });
-      const rm = loader.parse(xml).materials.material;
-      await completed;
+    async material() {
       const surface = await nativeFile(xml);
-      const m = decode
+      return decode
         ? instantiateMaterialXSurface(surface, () => nativeTexture)
         : createMaterialXUnlitGraph(surface, () => nativeTexture);
-      return [m, rm];
     },
     expected: () =>
       Array.from(bytes.slice(0, 3), (n) =>
@@ -196,7 +136,6 @@ async function imageCase(decode, hardware) {
       ),
     dispose() {
       nativeTexture.dispose();
-      loader.dispose();
     },
   };
 }
@@ -207,20 +146,24 @@ window.materialXTimeConversionProbe = async (gpu) => {
     imageCase(false, false),
   ]);
   try {
-    return await compareMaterialXSwatches(gpu, [
-      clockCase(false, 0),
-      clockCase(true, 4),
-      normalCase("ordinary"),
-      normalCase("mirror"),
-      normalCase("flat UV"),
-      {
-        name: "normal file",
-        xml: () => normalFile,
-        expected: () => encodedNormal(-1 / 16, 0),
-      },
-      colorCase,
-      ...files,
-    ]);
+    return await compareMaterialXSwatches(
+      gpu,
+      [
+        clockCase(false, 0),
+        clockCase(true, 4),
+        normalCase("ordinary"),
+        normalCase("mirror"),
+        normalCase("flat UV"),
+        {
+          name: "normal file",
+          xml: () => normalFile,
+          expected: () => encodedNormal(-1 / 16, 0),
+        },
+        colorCase,
+        ...files,
+      ],
+      recorded,
+    );
   } finally {
     files.forEach((f) => f.dispose());
   }

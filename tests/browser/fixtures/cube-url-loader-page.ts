@@ -1,8 +1,12 @@
 import { AssetManager } from "@fourjs/assets";
 import { createCubeTextureLoader } from "fourJS";
-import { CubeTextureLoader } from "three";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/cube-url-loader-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 async function probe() {
+  const r187 = recorded.inOrder("page");
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 2;
   const context = canvas.getContext("2d")!;
@@ -34,21 +38,14 @@ async function probe() {
     },
   });
   try {
-    const reference = await new CubeTextureLoader().loadAsync(urls);
+    const native = await load(manager, urls);
     try {
-      const native = await load(manager, urls);
-      try {
-        return {
-          native: Array.from(native.data!),
-          reference: reference.images.map((image) =>
-            Array.from(pixels(image as HTMLImageElement)),
-          ),
-        };
-      } finally {
-        native.dispose();
-      }
+      return {
+        native: Array.from(native.data!),
+        reference: r187("reference"),
+      };
     } finally {
-      reference.dispose();
+      native.dispose();
     }
   } finally {
     manager.dispose();

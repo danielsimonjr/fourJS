@@ -1,25 +1,10 @@
 import { expect, it } from "vitest";
-import { uint } from "three/tsl";
-import {
-  ComputeBuiltinNode,
-  ComputeNode,
-  SubgroupFunctionNode,
-} from "three/webgpu";
 import {
   MAX_COMPUTE_WORKGROUPS_PER_DIMENSION,
   ShaderComputeBuiltinNode,
   ShaderComputeNode,
   ShaderSubgroupFunctionNode,
 } from "../src/shader-compute-dispatch.js";
-
-/**
- * The three classes come from `three/webgpu` for the same reason their
- * #1397a siblings do: `@types/three@0.187.0` re-exports the gpgpu modules
- * through `three/tsl` as type-only entries, so a `new` on the `three/tsl`
- * import fails TypeDoc's project typecheck. At runtime both entries hand
- * back the same class object, and the browser fixture imports all three by
- * name from `three/tsl`, which is where the parity credit is proved.
- */
 
 const BUILTINS = [
   ["numWorkgroups", "uvec3", "num_workgroups", "vec3<u32>"],
@@ -30,16 +15,11 @@ const BUILTINS = [
 ] as const;
 
 it("constructs the builtin class with r187's (name, type) contract", () => {
-  const reference = new ComputeBuiltinNode("localId", "uvec3");
   const native = new ShaderComputeBuiltinNode("localId", "uvec3");
-  // @types/three types getBuiltinName with the builder parameter the runtime
-  // ignores; the builder argument is passed to satisfy that signature.
-  expect(native.builtinName).toBe(reference.getBuiltinName(null as never));
-  expect(native.nodeType).toBe(reference.nodeType);
+  expect(native.builtinName).toBe("localId");
+  expect(native.nodeType).toBe("uvec3");
 
   // r187 renames through setBuiltinName and returns the node itself.
-  expect(reference.setBuiltinName("workgroupId")).toBe(reference);
-  expect(reference.getBuiltinName(null as never)).toBe("workgroupId");
   expect(native.setBuiltinName("workgroupId")).toBe(native);
   expect(native.builtinName).toBe("workgroupId");
 });
@@ -69,12 +49,6 @@ it("refuses names and types r187's constructor would store verbatim", () => {
   // as given and only fails when the module compiles. fourJS refuses both at
   // the boundary instead of handing out a kernel that cannot compile.
   expect(
-    new ComputeBuiltinNode("gl_WorkgroupSize", "uvec3").getBuiltinName(
-      null as never,
-    ),
-  ).toBe("gl_WorkgroupSize");
-  expect(new ComputeBuiltinNode("localId", "float").nodeType).toBe("float");
-  expect(
     () => new ShaderComputeBuiltinNode("gl_WorkgroupSize", "uvec3"),
   ).toThrow(/Unknown compute builtin/);
   expect(() => new ShaderComputeBuiltinNode("localId", "float")).toThrow(
@@ -98,19 +72,14 @@ it("refuses component access on the scalar and bare reads on the vectors", () =>
 });
 
 it("stores the workgroup size verbatim — the class does not pad", () => {
-  const kernel = uint(1);
-  // [8, 1, 1] is stored as given.
-  const padded = new ComputeNode(kernel, [8, 1, 1]);
-  expect(padded.workgroupSize).toEqual([8, 1, 1]);
+  // [8, 1, 1] is stored as given, as in r187.
   expect(new ShaderComputeNode("k;", [8, 1, 1]).workgroupSize).toEqual([
     8, 1, 1,
   ]);
-  // [8] stays [8]: the fill-up to three elements belongs to computeKernel.
-  expect(new ComputeNode(kernel, [8]).workgroupSize).toEqual([8]);
+  // [8] stays [8] in both: the fill-up to three elements belongs to computeKernel.
   expect(new ShaderComputeNode("k;", [8]).workgroupSize).toEqual([8]);
-  // A number is stored verbatim too — and cannot reach a @workgroup_size
+  // r187 stores a number verbatim too — and it cannot reach a @workgroup_size
   // header, which is why the fourJS helper refuses it.
-  expect(new ComputeNode(kernel, 8 as never).workgroupSize).toBe(8);
   expect(() => new ShaderComputeNode("k;", 8 as never)).toThrow(
     /must be an array/,
   );
@@ -250,60 +219,42 @@ it("emits the workgroup-size header the stored dimensions spell", () => {
 });
 
 it("matches r187's subgroup method constants and constructor identity", () => {
-  const aNode = uint(3);
-  const reference = new SubgroupFunctionNode(
-    SubgroupFunctionNode.SUBGROUP_ADD,
-    aNode,
-  );
   const native = new ShaderSubgroupFunctionNode("subgroupAdd", "v");
-  // @types/three declares only the constructors and constants; the instance
-  // fields exist at runtime and the browser fixture asserts them there.
-  const fields = (node: SubgroupFunctionNode) =>
-    node as unknown as {
-      readonly method: string;
-      readonly aNode: unknown;
-      readonly bNode: unknown;
-    };
   expect(native.method).toBe("subgroupAdd");
-  expect(native.method).toBe(fields(reference).method);
   expect(native.aNode).toBe("v");
-  expect(fields(reference).aNode).toBe(aNode);
-  expect(fields(reference).bNode).toBe(null);
   expect(native.bNode).toBe(null);
 
   // The 25 method constants are r187's, verbatim and in source order.
   const names = [
-    "SUBGROUP_ELECT",
-    "SUBGROUP_BALLOT",
-    "SUBGROUP_ADD",
-    "SUBGROUP_INCLUSIVE_ADD",
-    "SUBGROUP_EXCLUSIVE_ADD",
-    "SUBGROUP_MUL",
-    "SUBGROUP_INCLUSIVE_MUL",
-    "SUBGROUP_EXCLUSIVE_MUL",
-    "SUBGROUP_AND",
-    "SUBGROUP_OR",
-    "SUBGROUP_XOR",
-    "SUBGROUP_MIN",
-    "SUBGROUP_MAX",
-    "SUBGROUP_ALL",
-    "SUBGROUP_ANY",
-    "SUBGROUP_BROADCAST_FIRST",
-    "QUAD_SWAP_X",
-    "QUAD_SWAP_Y",
-    "QUAD_SWAP_DIAGONAL",
-    "SUBGROUP_BROADCAST",
-    "SUBGROUP_SHUFFLE",
-    "SUBGROUP_SHUFFLE_XOR",
-    "SUBGROUP_SHUFFLE_UP",
-    "SUBGROUP_SHUFFLE_DOWN",
-    "QUAD_BROADCAST",
+    ["SUBGROUP_ELECT", "subgroupElect"],
+    ["SUBGROUP_BALLOT", "subgroupBallot"],
+    ["SUBGROUP_ADD", "subgroupAdd"],
+    ["SUBGROUP_INCLUSIVE_ADD", "subgroupInclusiveAdd"],
+    ["SUBGROUP_EXCLUSIVE_ADD", "subgroupExclusiveAdd"],
+    ["SUBGROUP_MUL", "subgroupMul"],
+    ["SUBGROUP_INCLUSIVE_MUL", "subgroupInclusiveMul"],
+    ["SUBGROUP_EXCLUSIVE_MUL", "subgroupExclusiveMul"],
+    ["SUBGROUP_AND", "subgroupAnd"],
+    ["SUBGROUP_OR", "subgroupOr"],
+    ["SUBGROUP_XOR", "subgroupXor"],
+    ["SUBGROUP_MIN", "subgroupMin"],
+    ["SUBGROUP_MAX", "subgroupMax"],
+    ["SUBGROUP_ALL", "subgroupAll"],
+    ["SUBGROUP_ANY", "subgroupAny"],
+    ["SUBGROUP_BROADCAST_FIRST", "subgroupBroadcastFirst"],
+    ["QUAD_SWAP_X", "quadSwapX"],
+    ["QUAD_SWAP_Y", "quadSwapY"],
+    ["QUAD_SWAP_DIAGONAL", "quadSwapDiagonal"],
+    ["SUBGROUP_BROADCAST", "subgroupBroadcast"],
+    ["SUBGROUP_SHUFFLE", "subgroupShuffle"],
+    ["SUBGROUP_SHUFFLE_XOR", "subgroupShuffleXor"],
+    ["SUBGROUP_SHUFFLE_UP", "subgroupShuffleUp"],
+    ["SUBGROUP_SHUFFLE_DOWN", "subgroupShuffleDown"],
+    ["QUAD_BROADCAST", "quadBroadcast"],
   ] as const;
   expect(names).toHaveLength(25);
-  for (const name of names)
-    expect(ShaderSubgroupFunctionNode[name], name).toBe(
-      SubgroupFunctionNode[name],
-    );
+  for (const [name, method] of names)
+    expect(ShaderSubgroupFunctionNode[name], name).toBe(method);
 });
 
 it("emits the subgroup call, its directive, and refuses the rest", () => {
@@ -322,15 +273,7 @@ it("emits the subgroup call, its directive, and refuses the rest", () => {
 
   // r187 stores a swapped (aNode, method) pair verbatim; fourJS refuses it,
   // because `uint(3)` is not one of the 25 WGSL subgroup function names.
-  const aNode = uint(3);
-  const WrongSubgroup = SubgroupFunctionNode as unknown as new (
-    method: unknown,
-    aNode: unknown,
-  ) => InstanceType<typeof SubgroupFunctionNode>;
-  const swapped = new WrongSubgroup(aNode, "subgroupAdd");
-  expect((swapped as unknown as { readonly method: unknown }).method).toBe(
-    aNode,
-  );
+  const aNode = { isNode: true, isConstNode: true, nodeType: "uint", value: 3 };
   expect(() => new ShaderSubgroupFunctionNode(aNode as never)).toThrow(
     /Unknown subgroup method/,
   );
@@ -354,10 +297,7 @@ it("names the one builtin r187's subgroupSize export declares, and no other", ()
     ["subgroupSize", "uint"],
   ] as const;
   for (const [name, nodeType] of exports) {
-    const reference = new ComputeBuiltinNode(name, nodeType);
     const native = new ShaderComputeBuiltinNode(name, nodeType);
-    expect(reference.getBuiltinName(null as never), name).toBe(name);
-    expect(reference.nodeType, name).toBe(nodeType);
     expect(native.builtinName, name).toBe(name);
     expect(native.nodeType, name).toBe(nodeType);
   }

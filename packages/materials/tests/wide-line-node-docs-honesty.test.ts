@@ -34,10 +34,7 @@ import {
 
 const here = dirname(fileURLToPath(import.meta.url));
 let repoRoot = here;
-while (!(
-  existsSync(join(repoRoot, "docs/R187-MATERIALS.md")) &&
-  existsSync(join(repoRoot, "node_modules/three/package.json"))
-)) {
+while (!existsSync(join(repoRoot, "docs/R187-MATERIALS.md"))) {
   const parent = dirname(repoRoot);
   if (parent === repoRoot) throw new Error("repo root not found");
   repoRoot = parent;
@@ -304,14 +301,15 @@ it("keeps node line, point and sprite materials outside TSL credit", () => {
 
 /**
  * The docs list multisampled `alphaToCoverage` edges as the open remainder.
- * The probe sets `alphaToCoverage: false` and renders to a single-sample
- * target, so the comparison genuinely never exercises coverage-to-alpha — the
+ * r187 was recorded with `alphaToCoverage: false`, and the probe renders to a
+ * single-sample target, so the comparison genuinely never exercises coverage-to-alpha — the
  * statement is honest. This pins the fixture's setting so a later edit that
  * turned it on could not keep the deferral.
  */
 it("the fixture leaves alphaToCoverage off, matching the deferral", () => {
   const page = read("tests/browser/fixtures/node-wide-line-page.mjs");
-  expect(page).toMatch(/alphaToCoverage:\s*false/);
+  expect(page).not.toMatch(/alphaToCoverage:\s*true/);
+  expect(page).toContain("./recorded/node-wide-line-page.json");
   // ... and the target is single-sample, so a multisample-only path cannot run.
   expect(page).not.toMatch(/\bsamples\s*:/);
   for (const doc of ["docs/R187-MATERIALS.md", "docs/R187-PARITY-STATUS.md"])
@@ -321,37 +319,19 @@ it("the fixture leaves alphaToCoverage off, matching the deferral", () => {
 });
 
 /**
- * The packet says the #1403a points/sprite fixture, `wide-line-page.ts` and
- * `dashed-screen-lines-page.mjs` are untouched. Those files have their own
- * jobs; a later edit that repurposed one for line materials would leave the
- * claims in both packets' docs pointing at the wrong fixture.
+ * The packet says the #1403a points/sprite fixture and `wide-line-page.ts` are
+ * untouched. Those files have their own jobs; a later edit that repurposed one
+ * for line materials would leave the claims in both packets' docs pointing at
+ * the wrong fixture.
  */
 it("the untouched fixtures keep their own subjects", () => {
   const pointsPage = read("tests/browser/fixtures/node-points-sprite-page.mjs");
-  expect(pointsPage).toContain("PointsNodeMaterial");
-  expect(pointsPage).toContain("SpriteNodeMaterial");
   expect(pointsPage).not.toContain("Line2NodeMaterial");
   // The pre-existing wide-line page paints with an UnlitMaterial and measures
   // raster thickness; it is not the node-override comparison.
   const wideLine = read("tests/browser/fixtures/wide-line-page.ts");
   expect(wideLine).toContain("UnlitMaterial");
   expect(wideLine).not.toContain("Line2NodeMaterial");
-  // The dashed page still constructs r187's line material, as the plan says.
-  const dashed = read("tests/browser/fixtures/dashed-screen-lines-page.mjs");
-  expect(dashed).toContain("Line2NodeMaterial");
-});
-
-/**
- * The page must load one three.js module graph (#1486). The shared guard
- * scans every fixture; this row names the new page so a regression here is
- * reported against this packet.
- */
-it("the wide-line node page imports r187 from the bundled graph only", () => {
-  const page = read("tests/browser/fixtures/node-wide-line-page.mjs");
-  expect(page).toContain('from "three/webgpu"');
-  expect(page).toContain('from "three/tsl"');
-  expect(page).toContain('from "three/addons/lines/webgpu/Line2.js"');
-  expect(page).not.toContain("three/src");
 });
 
 /**

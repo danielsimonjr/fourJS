@@ -1,7 +1,9 @@
 import { expect, it } from "vitest";
-import * as T from "three";
 import { BufferGeometry } from "@fourjs/geometry";
 import { createThreeObjectLoader, parseThreeObject } from "../src/index.ts";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 const type = "FourTestsCustomTriangle";
 function triangle(width, height) {
@@ -25,23 +27,8 @@ function documentFor(geometries) {
 }
 
 it("loads registered Three geometry types with their shape table and shared UUID", async () => {
-  class ReferenceTriangle extends T.BufferGeometry {
-    static fromJSON(record, shapes) {
-      const geometry = new ReferenceTriangle();
-      geometry.setAttribute(
-        "position",
-        new T.BufferAttribute(
-          triangle(record.width, shapes[record.shape].currentPoint.y),
-          3,
-        ),
-      );
-      return geometry;
-    }
-  }
-  T.ObjectLoader.registerGeometry(type, ReferenceTriangle);
-  const shape = new T.Shape();
-  shape.moveTo(0, 0);
-  shape.lineTo(0, 2);
+  // The shape is r187 Shape JSON with a line from (0, 0) to (0, 2).
+  const shape = reference("shape");
   const input = documentFor([
     {
       type,
@@ -52,8 +39,10 @@ it("loads registered Three geometry types with their shape table and shared UUID
       userData: { imported: true },
     },
   ]);
-  input.shapes = [shape.toJSON()];
-  const reference = new T.ObjectLoader().parse(input);
+  input.shapes = [shape];
+  // The geometry that ObjectLoader shares between both meshes when the same
+  // reader is registered with ObjectLoader.registerGeometry.
+  const source = reference("registered geometry");
   let calls = 0;
   const readers = new Map([
     [
@@ -75,14 +64,12 @@ it("loads registered Three geometry types with their shape table and shared UUID
     new Response(JSON.stringify(input)),
     new URL("https://example.test/custom-geometry.json"),
   );
-  const source = reference.children[0].geometry;
   const asset = native.geometries.get("triangle");
   try {
     expect(calls).toBe(1);
-    expect(reference.children[1].geometry).toBe(source);
     expect(native.root.children[0].geometry).toBe(asset.geometry);
     expect(native.root.children[1].geometry).toBe(asset.geometry);
-    expect(asset.geometry.positions).toEqual(source.attributes.position.array);
+    expect(asset.geometry.positions).toEqual(source.positions);
     expect([asset.uuid, asset.name, asset.userData]).toEqual([
       source.uuid,
       source.name,
@@ -91,8 +78,6 @@ it("loads registered Three geometry types with their shape table and shared UUID
     expect(() => parseThreeObject(input)).toThrow();
   } finally {
     native.dispose();
-    source.dispose();
-    reference.children[0].material.dispose();
   }
   expect(asset.geometry.disposed).toBe(true);
 });

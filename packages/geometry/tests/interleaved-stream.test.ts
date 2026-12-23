@@ -1,18 +1,14 @@
 import { expect, it } from "vitest";
-import * as T from "three";
 import { InterleavedStream } from "../src/index.js";
 it("shares normalized and overlapping views, partial updates and independent clones like r187", () => {
   const a = new Int16Array([1, 2, 3, 4, 5, 6, 7, 8]),
-    stream = new InterleavedStream(a, 4),
-    ref = new T.InterleavedBuffer(a.slice(), 4);
+    stream = new InterleavedStream(a, 4);
   const field = stream.field(1, 2, true),
-    alias = stream.field(2, 1, true),
-    r = new T.InterleavedBufferAttribute(ref, 2, 1, true),
-    ra = new T.InterleavedBufferAttribute(ref, 1, 2, true);
+    alias = stream.field(2, 1, true);
   field.setComponent(1, 1, 0.6);
-  r.setY(1, 0.6);
-  expect(alias.getX(1)).toBe(ra.getX(1));
-  expect(a).toEqual(ref.array);
+  // three r187 InterleavedBufferAttribute
+  expect(alias.getX(1)).toBe(0.5999938962981048);
+  expect(a).toEqual(Int16Array.of(1, 2, 3, 4, 5, 6, 19660, 8));
   a[2] = -12000;
   stream.markDirty(0, 1);
   expect(field.getY(0)).toBeCloseTo(-12000 / 32767);
@@ -28,15 +24,11 @@ it("shares normalized and overlapping views, partial updates and independent clo
 it("expands instanced interleaved groups and publishes writes through a repeated instance", () => {
   const a = new Uint8Array([32, 8, 240, 150]),
     s = new InterleavedStream(a, 2, "instance", 3),
-    f = s.field(0, 1, true),
-    r = new T.InstancedInterleavedBuffer(a.slice(), 2, 3),
-    view = new T.InterleavedBufferAttribute(r, 1, 0, true);
-  expect(Array.from(f.toFloat32())).toEqual(
-    Array.from(
-      Float32Array.from({ length: 6 }, (_, i) =>
-        view.getX(Math.floor(i / r.meshPerAttribute)),
-      ),
-    ),
+    f = s.field(0, 1, true);
+  // three r187 InstancedInterleavedBuffer values, each drawn for three instances
+  const [first, second] = [0.12549019607843137, 0.9411764705882353];
+  expect(f.toFloat32()).toEqual(
+    Float32Array.of(first, first, first, second, second, second),
   );
   f.setComponent(1, 0, 1);
   expect(a[0]).toBe(255);

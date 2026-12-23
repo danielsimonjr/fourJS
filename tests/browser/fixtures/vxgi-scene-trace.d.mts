@@ -1,9 +1,7 @@
 import type { VoxelIrradianceVolume } from "@fourjs/render";
-import type { WebGPURenderer } from "three/webgpu";
-import type { VXGIVolume } from "three/addons/lighting/vxgi/VXGIVolume.js";
 
+/** Compares cones over the generated volume with the recorded r187 pixels of the `key` group. */
 export function compareSceneCones(
-  renderer: WebGPURenderer,
+  key: string,
   generated: VoxelIrradianceVolume,
-  upstream: VXGIVolume,
 ): Promise<{ error: number; highest: number }>;

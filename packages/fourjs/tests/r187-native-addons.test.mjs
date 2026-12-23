@@ -1,18 +1,68 @@
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 
 const ledger = new URL("../../../docs/R187-NATIVE-ADDONS.md", import.meta.url);
 const text = readFileSync(ledger, "utf8");
-it.each(["Objects", "Physics", "Utils", "WebXR"])(
+/** Files under `examples/jsm` in the three 0.187.0 package. */
+const MODULES = {
+  Objects: [
+    "GaussianSplat.js",
+    "GroundedSkybox.js",
+    "Lensflare.js",
+    "LensflareMesh.js",
+    "MarchingCubes.js",
+    "Reflector.js",
+    "ReflectorForSSRPass.js",
+    "Refractor.js",
+    "ShadowMesh.js",
+    "Sky.js",
+    "SkyMesh.js",
+    "Water.js",
+    "Water2.js",
+    "Water2Mesh.js",
+    "WaterMesh.js",
+  ],
+  Physics: ["AmmoPhysics.js", "JoltPhysics.js", "RapierPhysics.js"],
+  Utils: [
+    "BufferGeometryUtils.js",
+    "CameraUtils.js",
+    "ColorUtils.js",
+    "GaussianSplatUtils.js",
+    "GeometryCompressionUtils.js",
+    "GeometryUtils.js",
+    "LDrawUtils.js",
+    "MeshletGeometryUtils.js",
+    "SceneOptimizer.js",
+    "SceneUtils.js",
+    "ShadowMapViewer.js",
+    "ShadowMapViewerGPU.js",
+    "SkeletonUtils.js",
+    "SortUtils.js",
+    "UVsDebug.js",
+    "WebGLTextureUtils.js",
+    "WebGPUTextureUtils.js",
+    "WorkerPool.js",
+    "unwrapUVs.js",
+  ],
+  WebXR: [
+    "ARButton.js",
+    "OculusHandModel.js",
+    "OculusHandPointerModel.js",
+    "Text2D.js",
+    "VRButton.js",
+    "WebGLXRFallback.js",
+    "XRButton.js",
+    "XRControllerModelFactory.js",
+    "XREstimatedLight.js",
+    "XRHandMeshModel.js",
+    "XRHandModelFactory.js",
+    "XRHandPrimitiveModel.js",
+    "XRPlanes.js",
+  ],
+};
+it.each(Object.entries(MODULES))(
   "accounts for every r187 %s module exactly once",
-  (family) => {
-    const dir = new URL(
-      "../node_modules/three/examples/jsm/" + family.toLowerCase() + "/",
-      ledger,
-    );
-    const modules = readdirSync(dir)
-      .filter((name) => name.endsWith(".js"))
-      .sort();
+  (family, modules) => {
     const section = text.split("## " + family + "\n")[1].split("\n## ")[0];
     const listed = [...section.matchAll(/^\| ([^|]+?\.js)\s*\|/gm)]
       .flatMap((match) => match[1].split(", "))

@@ -1,30 +1,11 @@
 import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { pathToFileURL } from "node:url";
 import { expect, it } from "vitest";
-import { Font } from "three/addons/loaders/FontLoader.js";
-import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
 import { parseOpenTypeTypeface } from "../src/opentype.js";
 import { TypefaceFont, textGeometry } from "../src/index.js";
 
-const require = createRequire(import.meta.url);
-const local = (name) => pathToFileURL(require.resolve(name)).href;
-// The pinned loader imports its parser from a CDN. Run its actual source against the identical local version.
-const loaderSource = readFileSync(
-  require.resolve("three/addons/loaders/TTFLoader.js"),
-  "utf8",
-)
-  .replace(
-    "'three'",
-    JSON.stringify(new URL("three.module.js", local("three")).href),
-  )
-  .replace(
-    "'https://cdn.jsdelivr.net/npm/opentype.js@1.3.4/+esm'",
-    JSON.stringify(local("three-r187-opentype")),
-  );
-const { TTFLoader } = await import(
-  "data:text/javascript;base64," + Buffer.from(loaderSource).toString("base64")
-);
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 const fontBytes = (name) =>
   readFileSync(
     new URL("../../../tests/fixtures/fonts/" + name, import.meta.url),
@@ -36,20 +17,18 @@ it.each([
   ["cubic-test.otf", "C", false],
   ["cubic-test.otf", "C", true],
 ])(
-  "converts %s for %s with r187 reversed winding %s",
+  "matches the recorded r187 TTFLoader conversion of %s for %s with reversed winding %s",
   (file, text, reversed) => {
-    const bytes = fontBytes(file),
-      loader = new TTFLoader();
-    loader.reversed = reversed;
-    const reference = loader.parse(new Uint8Array(bytes).buffer);
+    const bytes = fontBytes(file);
+    // The typeface data TTFLoader makes from this font.
+    const typeface = reference(`typeface of ${file}, reversed ${reversed}`);
     const native = parseOpenTypeTypeface(bytes, { reversed });
     const paths = native.paths(text, { size: 8 });
     expect(paths.length).toBeGreaterThan(0);
-    const oracle = new TypefaceFont(reference).paths(text, { size: 8 });
+    const oracle = new TypefaceFont(typeface).paths(text, { size: 8 });
     expect(paths.map((p) => p.commands)).toEqual(oracle.map((p) => p.commands));
     const options = { size: 8, depth: 2, curveSegments: 4 };
-    const a = textGeometry(text, { ...options, font: native }),
-      b = new TextGeometry(text, { ...options, font: new Font(reference) });
+    const a = textGeometry(text, { ...options, font: native });
     try {
       const points = (positions) => {
         const result = new Set();
@@ -59,12 +38,15 @@ it.each([
               .map((v) => Math.round(v * 1000))
               .join(","),
           );
-        return result;
+        return [...result].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
       };
-      expect(points(a.positions)).toEqual(points(b.attributes.position.array));
+      expect(points(a.positions)).toEqual(
+        reference(
+          `TextGeometry points of ${JSON.stringify(text)} in ${file}, reversed ${reversed}`,
+        ),
+      );
     } finally {
       a.dispose();
-      b.dispose();
     }
   },
 );

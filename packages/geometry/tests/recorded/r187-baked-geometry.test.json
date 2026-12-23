@@ -1,0 +1,11 @@
+{"source":"three 0.187.0","values":{
+"centered":{"position":{"$array":"Float32Array","base64":"3JtKv9DstT54s0FALxECQGQGlD5ATQS9WpvCP+Dp9b5zgUzALxECwODp9T5zgUxA"},"normal":{"$array":"Float32Array","base64":"EbCFvjxSdr+cvp49UrRIPp+qdb/hi04+r0KqPWOue7/c1SY+9kOwvYy7fb8WH889"}},
+"computed normals":{"position":{"$array":"Float32Array","base64":"AAAAAAAAAAAAAAAAAABAQAAAgL8AAABAAACAPwAAQEAAAABAAACAvwAAgD8AAIC/"},"normal":{"$array":"Float32Array","base64":"FIUov3Khgb6fezU/H6YYvx+mmL6mzz4/FIUov3Khgb6fezU/H4JFv7MBHr6zAR4/"}},
+"normalized normals":{"position":{"$array":"Float32Array","base64":"AAAAAAAAAAAAAAAAAABAQAAAgL8AAABAAACAPwAAQEAAAABAAACAvwAAgD8AAIC/"},"normal":{"$array":"Float32Array","base64":"7TVvvyFY9b2wvas+H6YYvx+mmL6mzz4/FIUov3Khgb6fezU/H4JFv7MBHr6zAR4/"}},
+"oriented":{"position":{"$array":"Float32Array","base64":"sYeNQBrmmb813RnAxOPnQLVfor/x0K7AA4LXQONtAsCIBArBKqVLQNbmib86Dw/A"},"normal":{"$array":"Float32Array","base64":"EbCFvjxSdr+cvp49UrRIPp+qdb/hi04+r0KqPWOue7/c1SY+9kOwvYy7fb8WH889"}},
+"rotated about Y":{"position":{"$array":"Float32Array","base64":"wd3UP52Q6T8rFXdA1oCHQKifdUB2+rVAU1Kxu61roEA5VpxAu1G7Pgn5vz9soTBA"},"normal":{"$array":"Float32Array","base64":"Mc4Yv474J7+gaOw+N3ePvmDY2L6GiFw/NdSzvn1m5b7idlI/Ivv6vpYg+r4oyjg/"}},
+"rotated about Z":{"position":{"$array":"Float32Array","base64":"GezZv8/a5D8rFXdAj9ZhwOjZj0B2+rVA8AegwLHMsj45VpxA5i28vyMr8T5soTBA"},"normal":{"$array":"Float32Array","base64":"ur0cP/FNJL+gaOw+VifOPgFynr6GiFw/6BrYPgmbw77idlI/Pb/nPtUFBr8oyjg/"}},
+"rotated by a quaternion":{"position":{"$array":"Float32Array","base64":"X5RwQJ2Q6T+L0/A/Tt/cQKifdUCEkM8/PSpJQK1roEB9Xm9AfrIDQAn5vz85BfA/"},"normal":{"$array":"Float32Array","base64":"EOQivo74J7//2Dw/D2quPmDY2L5+4lY/B6GFPn1m5b6D5Vo/yoO4PZYg+r6aLV4/"}},
+"scaled":{"position":{"$array":"Float32Array","base64":"GexZQBZQCT8rFXdAj9bhQBafrD92+rVA8AcgQTuP1j05VpxA5i08QHuzED5soTBA"},"normal":{"$array":"Float32Array","base64":"u9kNvlfTd78X81U+lLMXvgFTQr9wSCI//TQNvjoFVb9whQk/HrDzvXPhar+kT8I+"}},
+"translated":{"position":{"$array":"Float32Array","base64":"AAAAQAAAgL8AAIBAAACgQAAAAMAAAMBAAABAQAAAAEAAAMBAAACAPwAAAAAAAEBA"},"normal":{"$array":"Float32Array","base64":"7TVvvyFY9b2wvas+H6YYvx+mmL6mzz4/FIUov3Khgb6fezU/H4JFv7MBHr6zAR4/"}}
+}}

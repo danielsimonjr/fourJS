@@ -1,0 +1,4 @@
+{"source":"three 0.187.0","values":{
+"welded, indexed false":{"position":{"$array":"Float32Array","base64":"AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAAAACAvwAAAAAAAAAA"},"pose":{"$array":"Float32Array","base64":"AAAAAAAAAAAAAAA/AACAPwAAAAAAAAA/AAAAAAAAgD8AAAA/AACAvwAAAAAAAAA/"},"index":[0,1,2,0,2,3],"groups":[{"start":3,"count":3,"materialIndex":7},{"start":0,"count":6,"materialIndex":2}],"drawRange":{"start":3,"count":3}},
+"welded, indexed true":{"position":{"$array":"Float32Array","base64":"AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAAAACAvwAAAAAAAAAA"},"pose":{"$array":"Float32Array","base64":"AAAAAAAAAAAAAAA/AACAPwAAAAAAAAA/AAAAAAAAgD8AAAA/AACAvwAAAAAAAAA/"},"index":[0,1,2,0,2,3],"groups":[{"start":3,"count":3,"materialIndex":7},{"start":0,"count":6,"materialIndex":2}],"drawRange":{"start":3,"count":3}}
+}}

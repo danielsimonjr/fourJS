@@ -1,0 +1,4 @@
+{"source":"three 0.187.0","values":{
+"submitted corners, indexed=false":[{"faceIndex":0,"a":1,"b":2,"c":3,"z":-3},null,{"faceIndex":1,"a":3,"b":4,"c":5,"z":-3},null,{"faceIndex":0,"a":1,"b":2,"c":3,"z":-3}],
+"submitted corners, indexed=true":[{"faceIndex":0,"a":4,"b":5,"c":3,"z":-3},null,{"faceIndex":1,"a":3,"b":1,"c":2,"z":-3},null,{"faceIndex":0,"a":4,"b":5,"c":3,"z":-3}]
+}}

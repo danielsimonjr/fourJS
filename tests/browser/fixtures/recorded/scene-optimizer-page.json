@@ -1,0 +1,4 @@
+{"page":"scene-optimizer-page","source":"three 0.187.0","values":{
+"webgl":{"ref":[{"$array":"Uint8Array","zlib":"eNrtz8ENACAMA7GO1tHYvMyAQAJUP+6dOCIqJEltyxpL3frBz8//nr9yLHXav7vPz8/Pz8/Pz8/P38m/m3379vvuS5L+agLI5cX1"}],"refOptimized":[{"$array":"Uint8Array","zlib":"eNrtz8ENACAMA7GO1tHYvMyAQAJUP+6dOCIqJEltyxpL3frBz8//nr9yLHXav7vPz8/Pz8/Pz8/P38m/m3379vvuS5L+agLI5cX1"}]},
+"webgpu":{"ref":[{"$array":"Uint8Array","zlib":"eNrtz8ENACAMA7GO1tHYvMyAQAJUP+6dOCIqJEltyxpL3frBz8//nr9yLHXav7vPz8/Pz8/Pz8/P38m/m3379vvuS5L+agLI5cX1"}],"refOptimized":[{"$array":"Uint8Array","zlib":"eNrtz8ENACAMA7GO1tHYvMyAQAJUP+6dOCIqJEltyxpL3frBz8//nr9yLHXav7vPz8/Pz8/Pz8/P38m/m3379vvuS5L+agLI5cX1"}]}
+}}

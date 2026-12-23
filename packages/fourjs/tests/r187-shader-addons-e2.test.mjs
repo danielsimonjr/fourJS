@@ -1,5 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import {
+  BOKEH2_ROWS,
+  DOF_ROWS,
+} from "../../../tests/browser/fixtures/addon-scene-dof2-expected.mjs";
+import { onBothBackends, recordedRows } from "./recorded-rows.mjs";
 
 /**
  * Scope audit of the #1409e-2 depth-of-field packet.
@@ -54,12 +59,12 @@ describe("#1409e-2 page scope", () => {
       expect(pageSource, `${name} is drawn by the page`).toContain(name);
   });
 
-  it("imports both modules from the r187 addons directory", () => {
-    expect(pageSource, "BokehShader2 is imported from three/addons").toMatch(
-      /import\s*\{\s*BokehShader as BokehShader2\s*\}\s*from\s*"three\/addons\/shaders\/BokehShader2\.js"/,
-    );
-    expect(pageSource, "DOFMipMapShader is imported from three/addons").toMatch(
-      /import\s*\{\s*DOFMipMapShader\s*\}\s*from\s*"three\/addons\/shaders\/DOFMipMapShader\.js"/,
+  it("replays the r187 rows of both modules", () => {
+    const rows = [...BOKEH2_ROWS, ...DOF_ROWS];
+    expect(new Set(rows.map((row) => row.module))).toEqual(new Set(MODULES));
+    recordedRows(
+      "addon-scene-dof2-page",
+      onBothBackends(rows.map((row) => row.id)),
     );
   });
 

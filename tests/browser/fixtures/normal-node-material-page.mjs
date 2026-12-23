@@ -1,5 +1,3 @@
-import * as T from "three/webgpu";
-import { attribute, vec3, uniform } from "three/tsl";
 import { parseThreeObject, writeThreeObject } from "fourJS";
 import { RenderTarget, Texture } from "@fourjs/render";
 import {
@@ -16,56 +14,42 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
+import { numberIds } from "./three-ids.mjs";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/normal-node-material-page.json" with { type: "json" };
 
-import { readableNodeTypes } from "./three-readable-node-types.mjs";
-/** Compares imported normal and capture materials with r187 node renderers under camera roll. */
+const recorded = recordedPage(recording);
+
+/** Compares imported normal and capture materials with recorded r187 node renderer pixels under camera roll. */
 window.normalNodeProbe = async (gpu, matcap = false) => {
+  const r187 = recorded.inOrder(
+    `${gpu ? "webgpu" : "webgl"} ${matcap ? "matcap" : "normal"}`,
+  );
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const renderer = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await renderer.initialize({ canvas: document.createElement("canvas") });
-  const ref = new T.WebGPURenderer({ forceWebGL: !gpu });
-  await ref.init();
-  const target = new RenderTarget({ width: 16, height: 16 }),
-    rt = new T.RenderTarget(16, 16);
-  ref.setRenderTarget(rt);
-  ref.setClearColor(0, 1);
+  const target = new RenderTarget({ width: 16, height: 16 });
   const ortho = new OrthographicCamera({
-      left: -1,
-      right: 1,
-      top: 1,
-      bottom: -1,
-      near: 0.1,
-      far: 10,
-    }),
-    refOrtho = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
+    left: -1,
+    right: 1,
+    top: 1,
+    bottom: -1,
+    near: 0.1,
+    far: 10,
+  });
   const perspective = new PerspectiveCamera({
     fieldOfView: Math.PI / 3,
     aspect: 1,
     near: 0.1,
     far: 10,
   });
-  const refPerspective = new T.PerspectiveCamera(60, 1, 0.1, 10);
-  ortho.position.z =
-    refOrtho.position.z =
-    perspective.position.z =
-    refPerspective.position.z =
-      2;
-  const g = new T.BufferGeometry().copy(new T.PlaneGeometry(2, 2));
-  const source = new T.Scene(),
-    m = matcap
-      ? new T.MeshMatcapNodeMaterial({ side: T.DoubleSide })
-      : new T.MeshNormalNodeMaterial({ side: T.DoubleSide }),
-    mesh = new T.Mesh(g, m);
-  source.add(mesh);
+  ortho.position.z = perspective.position.z = 2;
   const samples = [];
-  const gain = uniform(0.25);
   const pixels = Uint8Array.of(170, 125, 80, 255);
-  const capture = matcap ? new T.DataTexture(pixels, 1, 1) : null;
   const nativeCapture = matcap
     ? new Texture({ width: 1, height: 1, data: pixels })
     : null;
-  if (capture) capture.needsUpdate = true;
   try {
     for (const [x, y, z, flat, roll, opacity, custom] of [
       [0, 0, 1, false, 0, 1],
@@ -87,55 +71,22 @@ window.normalNodeProbe = async (gpu, matcap = false) => {
           ]
         : []),
     ]) {
-      for (let i = 0; i < g.attributes.normal.count; i++)
-        g.attributes.normal.setXYZ(i, x, y, z);
-      g.attributes.normal.needsUpdate = true;
-      m[matcap ? "colorNode" : "normalNode"] =
-        custom === "both" || custom === "normal"
-          ? (matcap ? vec3(0.8, 0.45, 0.2) : vec3(0.3, -0.6, 0.12)).mul(gain)
-          : null;
-      if (matcap) {
-        m.normalNode =
-          custom === "positiveNormal" ||
-          custom === "negativeNormal" ||
-          custom === "perspectiveNormal"
-            ? vec3(0.3, custom === "positiveNormal" ? 0.5 : -0.5, 1).mul(gain)
-            : null;
-        m.positionNode =
-          custom === "moved" || custom === "visible"
-            ? attribute("position", "vec3")
-                .mul(0.5)
-                .add(vec3(gain, 0, 0))
-            : null;
-        m.displacementMap = m.positionNode ? capture : null;
-        m.displacementScale = 30;
-        m.matcap = custom === "normal" || custom === "opacity" ? capture : null;
-        m.map = m.alphaMap = custom === "both" ? capture : null;
-      }
-      m.opacityNode =
-        custom === "both" || custom === "opacity" ? gain.mul(0.8) : null;
-      gain.value = 0.25;
-      m.flatShading = flat;
-      m.transparent = opacity < 1 && custom !== "opaque";
-      m.opacity = opacity;
-      m.needsUpdate = true;
       const isPerspective = custom === "perspectiveNormal";
-      const c = isPerspective ? perspective : ortho,
-        rc = isPerspective ? refPerspective : refOrtho;
+      const c = isPerspective ? perspective : ortho;
       c.rotation.set(0, 0, Math.sin(roll / 2), Math.cos(roll / 2));
-      rc.rotation.z = roll;
       resolveWorldTransforms(c);
-      const asset = parseThreeObject(source.toJSON(), {
+      const imported = r187("source");
+      const asset = parseThreeObject(imported.scene, {
         resolveTexture: (uuid) =>
-          uuid === capture?.uuid ? nativeCapture : undefined,
+          uuid === imported.capture ? nativeCapture : undefined,
       });
       try {
         if (custom && custom !== "opaque") {
-          const loaded = asset.materials.get(m.uuid);
-          gain.value = custom === "visible" ? 0.1 : 0.75;
+          const loaded = asset.materials.get(imported.material);
+          const value = custom === "visible" ? 0.1 : 0.75;
           loaded.material.setUniform(
-            loaded.nodeUniforms.get(gain.uuid),
-            gain.value,
+            loaded.nodeUniforms.get(imported.gain),
+            value,
           );
         }
         resolveWorldTransforms(asset.root);
@@ -145,48 +96,26 @@ window.normalNodeProbe = async (gpu, matcap = false) => {
           undefined,
           target,
         );
-        ref.render(source, rc);
         const px = isPerspective ? 12 : 8;
-        const wanted = await ref.readRenderTargetPixelsAsync(
-          rt,
-          px,
-          gpu ? 7 : 8,
-          1,
-          1,
-        );
+        const wanted = r187("pixel");
         let roundtrip;
         if (matcap) {
           const exported = writeThreeObject(asset.root);
-          const restored = new T.NodeObjectLoader()
-            .setNodes(readableNodeTypes(T, exported.nodes))
-            .setNodeMaterials(T)
-            .parse(exported);
-          const mesh = restored.children[0];
-          try {
-            if (!mesh.material.isMeshMatcapNodeMaterial)
-              throw new Error("Missing exported matcap material");
-            ref.render(restored, rc);
-            roundtrip = await ref.readRenderTargetPixelsAsync(
-              rt,
-              px,
-              gpu ? 7 : 8,
-              1,
-              1,
+          // r187 loaded and drew one exact document. Its pixel stands for the
+          // current export only while the two documents are the same.
+          const document = JSON.stringify(numberIds(exported));
+          const drawn = r187("exported");
+          if (document !== drawn.document)
+            throw new Error(
+              `The export differs from the one r187 drew: ${document}`,
             );
-          } finally {
-            mesh.geometry.dispose();
-            const textures = new Set(
-              Object.values(mesh.material).filter((value) => value?.isTexture),
-            );
-            for (const texture of textures) texture.dispose();
-            mesh.material.dispose();
-          }
+          roundtrip = drawn.pixel;
         }
         const native = new Uint8Array(await renderer.readPixels(target));
         samples.push([
           Array.from(native.slice(4 * (8 * 16 + px), 4 * (8 * 16 + px + 1))),
-          Array.from(wanted.slice(0, 4)),
-          ...(roundtrip ? [Array.from(roundtrip.slice(0, 4))] : []),
+          wanted,
+          ...(roundtrip ? [roundtrip] : []),
         ]);
       } finally {
         asset.dispose();
@@ -194,14 +123,9 @@ window.normalNodeProbe = async (gpu, matcap = false) => {
     }
     return samples;
   } finally {
-    capture?.dispose();
     nativeCapture?.dispose();
-    g.dispose();
-    m.dispose();
     target.dispose();
-    rt.dispose();
     renderer.dispose();
-    ref.dispose();
   }
 };
 document.body.dataset.normalNode = "ready";

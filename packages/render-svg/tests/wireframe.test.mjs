@@ -1,6 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
-import * as T from "three";
-import { SVGRenderer } from "three/addons/renderers/SVGRenderer.js";
+import { expect, it } from "vitest";
 import { SvgRenderer } from "../src/index.js";
 import {
   FakeSurface,
@@ -9,17 +7,13 @@ import {
   triangle,
   TestGeometry,
 } from "./helpers.js";
-import { referenceDocument } from "./reference-document.mjs";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 
-afterEach(() => vi.unstubAllGlobals());
+const reference = recorded(import.meta.url);
+
 it.each(["basic", "standard"])(
-  "matches r187 closed wireframe paths and %s stroke colors",
+  "matches recorded r187 closed wireframe paths and %s stroke colors",
   async (kind) => {
-    vi.stubGlobal("document", referenceDocument());
-    const oracle = new SVGRenderer();
-    oracle.setSize(100, 100);
-    oracle.overdraw = 0;
-    const camera = new T.OrthographicCamera(-1, 1, 1, -1, 1, 10);
     const material =
       kind === "standard"
         ? {
@@ -31,23 +25,7 @@ it.each(["basic", "standard"])(
             vertexColors: true,
           }
         : { color: [1, 1, 1, 1], opacity: 0.4, vertexColors: true };
-    const options = {
-      color: 0xffffff,
-      opacity: 0.4,
-      wireframe: true,
-      wireframeLinewidth: 2.5,
-      wireframeLinecap: "square",
-      wireframeLinejoin: "bevel",
-      vertexColors: true,
-      side: T.DoubleSide,
-    };
-    const refMat =
-      kind === "standard"
-        ? new T.MeshStandardMaterial({
-            ...options,
-            emissive: new T.Color(...material.emissive),
-          })
-        : new T.MeshBasicMaterial(options);
+
     const positions = new Float32Array([
         -0.5, -0.6, -2, 0.5, -0.6, -2, 0, 0.7, -2,
       ]),
@@ -56,29 +34,12 @@ it.each(["basic", "standard"])(
     g.colors = colors;
     const root = sceneOf(triangle(material, g));
     root.ambientLight = [0.4, 0.25, 0.1];
-    const scene = new T.Scene(),
-      refGeo = new T.BufferGeometry()
-        .setAttribute("position", new T.BufferAttribute(positions, 3))
-        .setAttribute(
-          "color",
-          new T.BufferAttribute(
-            new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]),
-            3,
-          ),
-        );
-    refGeo.setIndex([1, 2, 0]);
-    scene.add(
-      new T.Mesh(refGeo, refMat),
-      new T.AmbientLight(new T.Color(...root.ambientLight)),
-    );
-    oracle.render(scene, camera);
+
     const surface = new FakeSurface(),
       native = new SvgRenderer(surface);
     await native.initialize();
     const view = views();
-    view[0].camera.projectionMatrix.elements.set(
-      camera.projectionMatrix.elements,
-    );
+    view[0].camera.projectionMatrix.makeOrthographic(-1, 1, 1, -1, 1, 10);
     native.setWireframeStyle(material, {
       width: 2.5,
       cap: "square",
@@ -86,19 +47,17 @@ it.each(["basic", "standard"])(
     });
     native.render(root, view);
     const path = surface.children[1].children[0],
-      ref = oracle.domElement.children[0];
-    const relative = ref.attrs
-      .get("d")
-      .replace(
-        /([ML])([^,]+),([^MLz]+)/g,
-        (_, cmd, x, y) =>
-          cmd +
-          Math.round((Number(x) + 50) * 1000) / 1000 +
-          "," +
-          Math.round((Number(y) + 50) * 1000) / 1000,
-      );
+      ref = reference(kind);
+    const relative = ref.d.replace(
+      /([ML])([^,]+),([^MLz]+)/g,
+      (_, cmd, x, y) =>
+        cmd +
+        Math.round((Number(x) + 50) * 1000) / 1000 +
+        "," +
+        Math.round((Number(y) + 50) * 1000) / 1000,
+    );
     expect(path.attrs.get("d")).toBe(relative);
-    expect(path.attrs.get("style")).toBe(ref.attrs.get("style"));
+    expect(path.attrs.get("style")).toBe(ref.style);
     const writes = path.writes;
     native.render(root, view);
     expect(path.writes).toBe(writes);

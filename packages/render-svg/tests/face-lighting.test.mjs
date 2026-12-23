@@ -1,7 +1,6 @@
-import { afterEach, expect, it, vi } from "vitest";
-import * as T from "three";
-import { SVGRenderer } from "three/addons/renderers/SVGRenderer.js";
+import { expect, it } from "vitest";
 import { SvgRenderer, projectScene } from "../src/index.js";
+import { Matrix4, Vector3 } from "@fourjs/math";
 import {
   FakeSurface,
   sceneOf,
@@ -9,15 +8,12 @@ import {
   triangle,
   TestGeometry,
 } from "./helpers.js";
-import { referenceDocument } from "./reference-document.mjs";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 
-afterEach(() => vi.unstubAllGlobals());
-function direction(native, reference, xyz, rgb, intensity) {
-  const d = new T.Vector3(...xyz).normalize(),
-    c = new T.Color(...rgb);
-  const l = new T.DirectionalLight(c, intensity);
-  l.position.copy(d);
-  reference.add(l);
+const reference = recorded(import.meta.url);
+
+function direction(native, xyz, rgb, intensity) {
+  const d = new Vector3(...xyz).normalize();
   const node = sceneOf();
   Object.assign(node, {
     isDirectionalLight: true,
@@ -27,10 +23,7 @@ function direction(native, reference, xyz, rgb, intensity) {
   });
   native.add(node);
 }
-function point(native, reference, xyz, rgb, intensity, range) {
-  const l = new T.PointLight(new T.Color(...rgb), intensity, range);
-  l.position.set(...xyz);
-  reference.add(l);
+function point(native, xyz, rgb, intensity, range) {
   const node = sceneOf();
   Object.assign(node, {
     isPunctualLight: true,
@@ -43,20 +36,13 @@ function point(native, reference, xyz, rgb, intensity, range) {
   native.add(node);
 }
 it.each(["lambert", "standard"])(
-  "matches r187 flat %s face color under transformed geometry and mixed lighting",
+  "matches recorded r187 flat %s face color under transformed geometry and mixed lighting",
   async (kind) => {
-    vi.stubGlobal("document", referenceDocument());
-    const oracle = new SVGRenderer();
-    oracle.setSize(100, 100);
-    oracle.overdraw = 0;
     const native = new SvgRenderer(),
       surface = new FakeSurface();
     await native.initialize({ canvas: surface });
-    const camera = new T.OrthographicCamera(-2, 2, 2, -2, 1, 10),
-      view = views();
-    view[0].camera.projectionMatrix.elements.set(
-      camera.projectionMatrix.elements,
-    );
+    const view = views();
+    view[0].camera.projectionMatrix.makeOrthographic(-2, 2, 2, -2, 1, 10);
     const base = [0.5, 0.4, 0.3, 1],
       emissive = [0.015, 0.025, 0.04];
     const positions = new Float32Array([
@@ -67,32 +53,7 @@ it.each(["lambert", "standard"])(
       0.1, 0.2, 0.3, 1, 0.65, 0.45, 0.35, 1, 0.2, 0.8, 0.1, 1,
     ]);
     geometry.colors = colors;
-    const refGeo = new T.BufferGeometry()
-      .setAttribute("position", new T.BufferAttribute(positions, 3))
-      .setAttribute(
-        "color",
-        new T.BufferAttribute(
-          new Float32Array([0.1, 0.2, 0.3, 0.65, 0.45, 0.35, 0.2, 0.8, 0.1]),
-          3,
-        ),
-      );
-    refGeo.setIndex([1, 2, 0]);
-    const refMat =
-      kind === "standard"
-        ? new T.MeshStandardMaterial({
-            color: new T.Color(...base.slice(0, 3)),
-            emissive: new T.Color(...emissive),
-            vertexColors: true,
-          })
-        : new T.MeshLambertMaterial({
-            color: new T.Color(...base.slice(0, 3)),
-          });
-    refMat.side = T.DoubleSide;
-    const refMesh = new T.Mesh(refGeo, refMat);
-    refMesh.position.set(0.2, 0.1, -3);
-    refMesh.rotation.x = 0.45;
-    refMesh.scale.set(1.1, 0.75, 1.5);
-    refMesh.updateMatrixWorld(true);
+
     const material =
       kind === "standard"
         ? {
@@ -104,32 +65,31 @@ it.each(["lambert", "standard"])(
           }
         : { kind: "lit", color: base };
     const mesh = triangle(material, geometry);
-    mesh.transform.worldMatrix.elements.set(refMesh.matrixWorld.elements);
-    const refScene = new T.Scene(),
-      root = sceneOf(mesh);
-    refScene.add(refMesh);
-    function compare() {
-      oracle.render(refScene, camera);
+    mesh.transform.worldMatrix.copy(
+      new Matrix4().fromArray(reference(`${kind} mesh matrix`)),
+    );
+    const root = sceneOf(mesh);
+
+    function compare(step) {
       native.render(root, view);
       const face = surface.children[1].children[0];
-      expect(oracle.domElement.children[0].attrs.get("style")).toBe(
+      expect(reference(`${kind} ${step}`)).toBe(
         `fill:${face.attrs.get("fill")};fill-opacity:1`,
       );
     }
-    compare();
+    compare("unlit");
     root.ambientLight = [0.08, 0.04, 0.03];
-    refScene.add(new T.AmbientLight(new T.Color(...root.ambientLight)));
-    compare();
-    direction(root, refScene, [1, 1, 2], [1, 0.2, 0.07], 0.65);
-    compare();
-    direction(root, refScene, [0, -1, 1], [0.1, 0.5, 1], 0.3);
-    compare();
-    point(root, refScene, [0, 0, -0.3], [0.1, 0.8, 0.25], 0.75, 0);
-    compare();
-    point(root, refScene, [0.5, 1, -1], [0.3, 0.2, 0.95], 0.5, 0);
-    compare();
-    point(root, refScene, [0, 0, 10], [1, 1, 1], 1, 1);
-    compare();
+    compare("ambient");
+    direction(root, [1, 1, 2], [1, 0.2, 0.07], 0.65);
+    compare("first directional light");
+    direction(root, [0, -1, 1], [0.1, 0.5, 1], 0.3);
+    compare("second directional light");
+    point(root, [0, 0, -0.3], [0.1, 0.8, 0.25], 0.75, 0);
+    compare("near point light");
+    point(root, [0.5, 1, -1], [0.3, 0.2, 0.95], 0.5, 0);
+    compare("second point light");
+    point(root, [0, 0, 10], [1, 1, 1], 1, 1);
+    compare("out of range point light");
   },
 );
 it("tints a basic unlit triangle with its first indexed vertex color", async () => {
@@ -156,7 +116,7 @@ it("attenuates a point light by its world distance from the face center", async 
   await r.initialize();
   const g = new TestGeometry(new Float32Array([-1, -1, 0, 1, -1, 0, 0, 2, 0]));
   const root = sceneOf(triangle({ kind: "lit", color: [1, 1, 1, 1] }, g));
-  point(root, new T.Scene(), [0, 0, 3], [1, 1, 1], 1, 4);
+  point(root, [0, 0, 3], [1, 1, 1], 1, 4);
   r.render(root, views());
   expect(surface.children[1].children[0].attrs.get("fill")).toBe(
     "rgb(137,137,137)",
@@ -173,7 +133,7 @@ it("shades each face orientation independently and selects lights per viewport l
     triangle({ kind: "lit", color: [1, 0, 0, 1] }, g),
     triangle({ kind: "lit", color: [0, 1, 0, 1] }, g),
   );
-  direction(root, new T.Scene(), [0, 0, 1], [1, 1, 1], 1);
+  direction(root, [0, 0, 1], [1, 1, 1], 1);
   root.children[2].layers = 2;
   r.render(root, [
     ...views(undefined, { layerMask: 3 }),
@@ -191,34 +151,14 @@ it("shades each face orientation independently and selects lights per viewport l
 });
 
 it("retains a mapped face's flat color and skips programmable draws without reusing its fill", async () => {
-  vi.stubGlobal("document", referenceDocument());
-  const oracle = new SVGRenderer();
-  oracle.setSize(100, 100);
-  oracle.overdraw = 0;
   const surface = new FakeSurface();
   const renderer = new SvgRenderer(surface);
   await renderer.initialize();
-  const camera = new T.OrthographicCamera(-2, 2, 2, -2, 1, 10);
   const view = views();
-  view[0].camera.projectionMatrix.elements.set(
-    camera.projectionMatrix.elements,
-  );
+  view[0].camera.projectionMatrix.makeOrthographic(-2, 2, 2, -2, 1, 10);
   const positions = new Float32Array([-1, -1, -2, 1, -1, -2, 0, 1, -2]);
   const uv = new Float32Array([0, 0, 1, 0, 0.5, 1]);
-  const geometry = new T.BufferGeometry()
-    .setAttribute("position", new T.BufferAttribute(positions, 3))
-    .setAttribute("uv", new T.BufferAttribute(uv, 2));
   const pixels = new Uint8Array([0, 255, 0, 255]);
-  const material = new T.MeshBasicMaterial({
-    map: new T.DataTexture(pixels, 1, 1),
-    color: 0xff0000,
-  });
-  const reference = new T.Scene();
-  reference.add(new T.Mesh(geometry, material));
-  oracle.render(reference, camera);
-  expect(oracle.domElement.children[0].attrs.get("style")).toBe(
-    "fill:rgb(255,0,0);fill-opacity:1",
-  );
   const g = new TestGeometry(positions);
   g.uvs = uv;
   const flat = triangle(

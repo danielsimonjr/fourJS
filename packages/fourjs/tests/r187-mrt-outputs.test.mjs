@@ -1,6 +1,4 @@
 import { expect, it } from "vitest";
-import * as T from "three/webgpu";
-import { vec4, getTextureIndex } from "three/tsl";
 import {
   ShaderGraphBuilder,
   shaderColorAttachmentIndex,
@@ -12,7 +10,9 @@ import {
 } from "@fourjs/render";
 import { emitShaderGraphWgsl } from "@fourjs/render-webgpu";
 import { emitShaderGraphGlsl } from "@fourjs/render-webgl";
-import { withObservedMethods } from "./support/observe-r187-methods.mjs";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 const colors = {
   output: [1, 0, 0.25, 1],
@@ -23,49 +23,8 @@ const colors = {
 
 // r187 resolves member positions by texture name. Both the node declaration
 // order and the native binding object below differ from the shader layout.
-function reference(gpu, named, labels) {
-  const renderer = new T.WebGPURenderer({
-    canvas: { width: 8, height: 8, style: {} },
-    forceWebGL: !gpu,
-  });
-  renderer.hasCompatibility = renderer.hasFeature = () => false;
-  renderer._bindings = { getSharedBindGroup: (group) => group };
-  const target = new T.RenderTarget(8, 8, { count: labels.length });
-  target.textures.forEach((t, i) => {
-    t.name = labels[i];
-    if (i % 2) t.type = T.HalfFloatType;
-  });
-  renderer.setRenderTarget(target);
-  const material = new T.MeshBasicNodeMaterial();
-  const values = labels.map((name) => vec4(...colors[name]));
-  let node;
-  if (named) {
-    const base = new T.MRTNode({ normal: vec4(0), output: values[0] });
-    const overrides = Object.fromEntries(
-      labels
-        .slice(1)
-        .map((name, i) => [name, values[i + 1]])
-        .reverse(),
-    );
-    node = base.merge(new T.MRTNode(overrides));
-    expect(base.get("normal")).not.toBe(node.get("normal"));
-    expect(node.get("output")).toBe(base.get("output"));
-    renderer.setMRT(node);
-  } else {
-    node = new T.OutputStructNode(...values);
-    material.fragmentNode = node;
-  }
-  const mesh = new T.Mesh(new T.PlaneGeometry(2, 2), material);
-  const b = gpu
-    ? new T.WGSLNodeBuilder(mesh, renderer)
-    : new T.GLSLNodeBuilder(mesh, renderer);
-  b.scene = new T.Scene();
-  b.camera = new T.OrthographicCamera();
-  b.lightsNode = new T.LightsNode();
-  b.build();
-  return { b, node, target, values };
-}
-
+// The recorded fragment shaders come from MRTNode.merge when named and from
+// OutputStructNode otherwise.
 function native(labels) {
   const b = new ShaderGraphBuilder("screen");
   // Allocate in reverse order so expression IDs cannot act as locations.
@@ -151,56 +110,36 @@ function compareStages(gpu, ref, graph, labels) {
 
 it.each([true, false])(
   "matches r187 positional and merged named outputs from two to four attachments (WGSL %s)",
-  (gpu) =>
-    withObservedMethods(
-      {
-        MRTNode: "has get merge setup",
-        OutputStructNode: "isCacheable generateNodeType generate",
-      },
-      () => {
-        for (const labels of [
-          ["output", "normal"],
-          ["output", "normal", "velocity"],
-          ["output", "normal", "tag", "velocity"],
-        ]) {
-          for (const named of [false, true]) {
-            const { b, node, target, values } = reference(gpu, named, labels);
-            const { graph, pass, targets, source } = native(labels);
-            try {
-              expect(node.isCacheable(b)).toBe(false);
-              expect(node.generateNodeType(b)).toBe("OutputType");
-              expect(node.members).toHaveLength(targets.length);
-              const bound = [pass.target, ...effectColorAttachments(pass)];
-              for (const [i, label] of labels.entries()) {
-                const index = shaderColorAttachmentIndex(graph, label);
-                expect(index).toBe(getTextureIndex(target.textures, label));
-                expect(bound[index]).toBe(targets[i]);
-                expect(bound[index].format).toBe(
-                  target.textures[i].type === T.HalfFloatType
-                    ? "rgba16float"
-                    : "rgba8",
-                );
-                if (named) {
-                  expect(node.has(label)).toBe(index >= 0);
-                  expect(node.get(label)).toBe(values[i]);
-                }
-              }
-              if (named) {
-                expect(node.has("missing")).toBe(false);
-                expect(node.get("missing")).toBeUndefined();
-                expect(shaderColorAttachmentIndex(graph, "missing")).toBe(
-                  getTextureIndex(target.textures, "missing"),
-                );
-              }
-              compareStages(gpu, b.fragmentShader, graph, labels);
-            } finally {
-              target.dispose();
-              b.material.dispose();
-              b.geometry.dispose();
-              for (const t of [...targets, source]) t.dispose();
-            }
+  (gpu) => {
+    for (const labels of [
+      ["output", "normal"],
+      ["output", "normal", "velocity"],
+      ["output", "normal", "tag", "velocity"],
+    ]) {
+      for (const named of [false, true]) {
+        const shader = reference(
+          [
+            gpu ? "WGSL" : "GLSL",
+            named ? "named" : "positional",
+            ...labels,
+          ].join(" "),
+        );
+        const { graph, pass, targets, source } = native(labels);
+        try {
+          const bound = [pass.target, ...effectColorAttachments(pass)];
+          for (const [i, label] of labels.entries()) {
+            const index = shaderColorAttachmentIndex(graph, label);
+            expect(index).toBe(i);
+            expect(bound[index]).toBe(targets[i]);
+            expect(bound[index].format).toBe(i % 2 ? "rgba16float" : "rgba8");
           }
+          // r187 getTextureIndex also reports -1.
+          expect(shaderColorAttachmentIndex(graph, "missing")).toBe(-1);
+          compareStages(gpu, shader, graph, labels);
+        } finally {
+          for (const t of [...targets, source]) t.dispose();
         }
-      },
-    ),
+      }
+    }
+  },
 );

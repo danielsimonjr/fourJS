@@ -1,7 +1,4 @@
 import { expect, it } from "vitest";
-import * as T from "three";
-import { Octree } from "three/addons/math/Octree.js";
-import { Capsule as ReferenceCapsule } from "three/addons/math/Capsule.js";
 import {
   Box3,
   Capsule,
@@ -13,13 +10,14 @@ import {
   Vector3,
 } from "@fourjs/math";
 import { StaticTriangleIndex } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 it.each([false, true])(
   "prunes spatial queries and preserves all r187 triangle hits (indexed=%s)",
   (indexed) => {
-    const positions: number[] = [],
-      oracle = new Octree(),
-      source: T.Triangle[] = [];
+    const positions: number[] = [];
     for (let i = 0; i < 48; i++) {
       const x = i * 2;
       positions.push(x, 0, 0, x + 1, 0, 0, x, 1, 0);
@@ -34,20 +32,7 @@ it.each([false, true])(
       positions: Float32Array.from(positions),
       indices,
     });
-    for (let face = 0; face < 48; face++) {
-      const vertices = [0, 1, 2].map((c) =>
-        new T.Vector3().fromArray(
-          positions,
-          3 * (indices?.[face * 3 + c] ?? face * 3 + c),
-        ),
-      );
-      const triangle = new T.Triangle(vertices[0], vertices[1], vertices[2]);
-      oracle.addTriangle(triangle);
-      source.push(triangle);
-    }
-    oracle.build();
-    const origin = new Vector3(38.1, 0.1, 0),
-      refPoint = new T.Vector3(...origin.toArray());
+    const origin = new Vector3(38.1, 0.1, 0);
     const sphere = new Sphere(origin.clone(), 0.25),
       box = new Box3(
         origin.clone().addScalar(-0.25),
@@ -62,58 +47,24 @@ it.each([false, true])(
         origin.clone().add(new Vector3(0, 0, 2)),
         new Vector3(0, 0, -2),
       );
-    const refSphere = new T.Sphere(refPoint, 0.25),
-      refBox = new T.Box3(
-        new T.Vector3(...box.min.toArray()),
-        new T.Vector3(...box.max.toArray()),
-      ),
-      refCapsule = new ReferenceCapsule(
-        refPoint,
-        refPoint.clone().addScalar(0.1),
-        0.25,
-      ),
-      refRay = new T.Ray(
-        new T.Vector3(...ray.origin.toArray()),
-        new T.Vector3(0, 0, -1),
-      );
-    const expected = source.findIndex((t) => t.containsPoint(refPoint));
+    // The face r187 Triangle.containsPoint finds at the origin, and the faces
+    // containing it among the triangles r187 Octree gathers for each shape.
+    const reference = recording(`indexed=${indexed}`);
+    const expected = reference.face;
     expect(expected).toBeGreaterThanOrEqual(0);
-    const queries = [
-      {
-        shape: ray,
-        gather: (out: T.Triangle[]) => oracle.getRayTriangles(refRay, out),
-      },
-      {
-        shape: box,
-        gather: (out: T.Triangle[]) => oracle.getBoxTriangles(refBox, out),
-      },
-      {
-        shape: capsule,
-        gather: (out: T.Triangle[]) =>
-          oracle.getCapsuleTriangles(refCapsule, out),
-      },
-      {
-        shape: sphere,
-        gather: (out: T.Triangle[]) =>
-          oracle.getSphereTriangles(refSphere, out),
-      },
-    ];
-    for (const { shape, gather } of queries) {
-      const refs: T.Triangle[] = [];
-      gather(refs);
+    for (const [name, shape] of Object.entries({ ray, box, capsule, sphere })) {
       const candidates: number[] = [],
         hits: number[] = [];
       native.forEachCandidate(shape, (t, i) => {
         candidates.push(i);
-        expect(t.a.toArray()).toEqual(source[i].a.toArray());
+        const corner = 3 * (indices?.[i * 3] ?? i * 3);
+        expect(t.a.toArray()).toEqual(positions.slice(corner, corner + 3));
         if (t.containsPoint(origin)) hits.push(i);
       });
       expect(candidates.length).toBeLessThan(48);
       expect(new Set(candidates).size).toBe(candidates.length);
       expect(hits).toEqual([expected]);
-      expect(refs.filter((t) => t.containsPoint(refPoint))).toEqual([
-        source[expected],
-      ]);
+      expect(hits).toEqual(reference.hits[name]);
     }
     const oriented = new OBB(
       origin.clone(),

@@ -1,6 +1,3 @@
-import * as THREE from "three";
-import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
-import { DOFMipMapShader } from "three/addons/shaders/DOFMipMapShader.js";
 import {
   Texture,
   RenderTarget,
@@ -19,14 +16,17 @@ import {
   OrthographicCamera,
   createFullscreenViewport,
 } from "@fourjs/scene";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/mip-depth-of-field-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 async function probe(gpu: boolean) {
+  const r187 = recorded.inOrder(gpu ? "webgpu" : "webgl");
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await native.initialize({ canvas: document.createElement("canvas") });
-  const reference = new THREE.WebGLRenderer(),
-    pass = new ShaderPass(DOFMipMapShader, "tDepth");
   const data = new Uint8Array(64 * 64 * 4);
   for (let y = 0; y < 64; y++)
     for (let x = 0; x < 64; x++)
@@ -42,20 +42,12 @@ async function probe(gpu: boolean) {
     colorSpace: "linear",
     minFilter: "linear-mipmap-linear",
   });
-  const refColor = new THREE.DataTexture(data, 64, 64);
-  refColor.minFilter = THREE.LinearMipmapLinearFilter;
-  refColor.magFilter = THREE.LinearFilter;
-  refColor.generateMipmaps = true;
-  refColor.needsUpdate = true;
-  pass.uniforms.tColor.value = refColor;
   const source = new RenderTarget({
       width: 64,
       height: 64,
       depthTexture: true,
     }),
     target = new RenderTarget({ width: 64, height: 64 });
-  const src = new THREE.WebGLRenderTarget(64, 64),
-    dst = new THREE.WebGLRenderTarget(64, 64);
   const scene = new Scene(),
     view = createFullscreenViewport(new OrthographicCamera()),
     results = [];
@@ -68,8 +60,6 @@ async function probe(gpu: boolean) {
     ] as const) {
       source.resize(size, size);
       target.resize(size, size);
-      src.setSize(size, size);
-      dst.setSize(size, size);
       for (let i = 0; i < 4; i++) {
         const depth = (i * 64) / 255;
         native.render(
@@ -78,12 +68,6 @@ async function probe(gpu: boolean) {
           undefined,
           source,
         );
-        reference.setRenderTarget(src);
-        reference.setScissorTest(true);
-        reference.setScissor((i * size) / 4, 0, size / 4, size);
-        reference.setClearColor(new THREE.Color(attached ? 1 : depth, 0, 0), 1);
-        reference.clear();
-        reference.setScissorTest(false);
       }
       native.renderEffect({
         kind: "effect",
@@ -91,12 +75,8 @@ async function probe(gpu: boolean) {
         target,
         effect: createMipDepthOfFieldEffect(color, focus, blur, attached),
       });
-      pass.uniforms.focus.value = focus;
-      pass.uniforms.maxblur.value = blur;
-      pass.render(reference, dst, src, 0, false);
       const actual = new Uint8Array(await native.readPixels(target)),
-        oracle = new Uint8Array(actual.length);
-      reference.readRenderTargetPixels(dst, 0, 0, size, size, oracle);
+        oracle = r187<Uint8Array>("oracle");
       let error = 0,
         minAlpha = 255;
       for (let i = 0; i < actual.length; i++) {
@@ -115,11 +95,6 @@ async function probe(gpu: boolean) {
     }
     return results;
   } finally {
-    src.dispose();
-    dst.dispose();
-    refColor.dispose();
-    pass.dispose();
-    reference.dispose();
     source.dispose();
     target.dispose();
     color.dispose();

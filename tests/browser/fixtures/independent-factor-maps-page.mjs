@@ -24,8 +24,10 @@ import {
   resolveWorldTransforms,
   Scene,
 } from "@fourjs/scene";
-import * as T from "three/webgpu";
-import { materialRoughness, materialMetalness, vec4 } from "three/tsl";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/independent-factor-maps-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 function dataTexture(data) {
   return new Texture({
@@ -36,29 +38,16 @@ function dataTexture(data) {
     wrap: "repeat",
   });
 }
-function referenceTexture(data, channel) {
-  const image = new T.DataTexture(data, 2, 1);
-  image.channel = channel;
-  image.offset.x = 0.5;
-  image.wrapS = image.wrapT = T.RepeatWrapping;
-  image.needsUpdate = true;
-  return image;
-}
 
 window.independentFactorMaps = async (gpu) => {
+  const r187 = recorded.inOrder(gpu ? "webgpu" : "webgl");
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   registerStandardPipeline();
   const renderer = gpu ? new WebgpuRenderer() : new WebglRenderer();
-  const reference = new T.WebGPURenderer({ forceWebGL: !gpu });
-  const target = new RenderTarget({ width: 2, height: 1 }),
-    rt = new T.RenderTarget(2, 1);
-  const geometry = planeGeometry({ width: 2, height: 2 }),
-    rg = new T.PlaneGeometry(2, 2);
+  const target = new RenderTarget({ width: 2, height: 1 });
+  const geometry = planeGeometry({ width: 2, height: 2 });
   geometry.uvs1 = geometry.uvs.map((value, i) => (i % 2 ? value : 1 - value));
-  const uv1 = rg.getAttribute("uv").clone();
-  for (let i = 0; i < uv1.count; i++) uv1.setX(i, 1 - uv1.getX(i));
-  rg.setAttribute("uv1", uv1);
   const camera = new OrthographicCamera({
     left: -1,
     right: 1,
@@ -67,11 +56,9 @@ window.independentFactorMaps = async (gpu) => {
     near: 0.1,
     far: 10,
   });
-  const rc = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
-  camera.position.z = rc.position.z = 2;
+  camera.position.z = 2;
   const light = new DirectionalLight({ intensity: 0.015 });
-  const scene = new Scene(),
-    rs = new T.Scene();
+  const scene = new Scene();
   scene.ambientLight.fill(0.2);
   scene.add(light);
   const view = createFullscreenViewport(camera);
@@ -90,42 +77,16 @@ window.independentFactorMaps = async (gpu) => {
   const frames = [];
   try {
     await renderer.initialize({ canvas: document.createElement("canvas") });
-    await reference.init();
-    reference.setRenderTarget(rt);
     for (const mode of ["both", "roughness", "metalness"]) {
       const rdata = Uint8Array.of(1, 48, 241, 255, 2, 176, 211, 255),
         mdata = Uint8Array.of(3, 238, 32, 255, 4, 116, 224, 255);
       const r = dataTexture(rdata),
         m = dataTexture(mdata);
-      const rr = referenceTexture(rdata, 0),
-        rm = referenceTexture(mdata, 1);
-      const props = {
-        color: new T.Color(0.12, 0.19, 0.25),
-        roughness: 0.5,
-        metalness: 0.75,
-        roughnessMap: mode === "metalness" ? null : rr,
-        metalnessMap: mode === "roughness" ? null : rm,
-      };
-      const descriptor =
-        mode === "both"
-          ? new T.MeshPhysicalMaterial(props)
-          : new T.MeshStandardMaterial(props);
-      const material = parseThreeMaterial(descriptor.toJSON(), {
+      const source = r187("source");
+      const material = parseThreeMaterial(source.material, {
         resolveTexture: (id) =>
-          id === rr.uuid ? r : id === rm.uuid ? m : null,
+          id === source.roughness ? r : id === source.metalness ? m : null,
       }).material;
-      const refMaterial =
-        mode === "both"
-          ? new T.MeshPhysicalNodeMaterial(props)
-          : new T.MeshStandardNodeMaterial(props);
-      refMaterial.fragmentNode = vec4(
-        materialRoughness,
-        materialMetalness,
-        0,
-        1,
-      );
-      const refMesh = new T.Mesh(rg, refMaterial);
-      rs.add(refMesh);
       const b = new NodeMaterialBuilder(),
         inputs = new ShaderMaterialProperties(b, material);
       b.output.color = b.vec4(
@@ -145,7 +106,6 @@ window.independentFactorMaps = async (gpu) => {
             mdata[6] = 80;
             r.markDirty();
             m.markDirty();
-            rr.needsUpdate = rm.needsUpdate = true;
           }
           const packed = new Uint8Array(8).fill(255);
           for (let i = 0; i < 2; i++) {
@@ -164,10 +124,7 @@ window.independentFactorMaps = async (gpu) => {
             const native = await draw(observed),
               lit = await draw(material),
               controlLit = await draw(control);
-            reference.render(rs, rc);
-            const original = [
-              ...(await reference.readRenderTargetPixelsAsync(rt, 0, 0, 2, 1)),
-            ];
+            const original = r187("original");
             const expected = [0, 1].flatMap((i) => [
               Math.round(packed[i * 4 + 1] * 0.5),
               Math.round(packed[i * 4 + 2] * 0.75),
@@ -189,23 +146,16 @@ window.independentFactorMaps = async (gpu) => {
           }
         }
       } finally {
-        rs.remove(refMesh);
         inputs.dispose();
         observed.dispose();
         material.dispose();
-        descriptor.dispose();
-        refMaterial.dispose();
         r.dispose();
         m.dispose();
-        rr.dispose();
-        rm.dispose();
       }
     }
     return frames;
   } finally {
-    for (const resource of [geometry, rg, target, rt, renderer])
-      resource.dispose();
-    await reference.dispose();
+    for (const resource of [geometry, target, renderer]) resource.dispose();
   }
 };
 document.body.dataset.independentFactors = "ready";

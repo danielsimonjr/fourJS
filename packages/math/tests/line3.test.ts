@@ -1,6 +1,8 @@
-import * as three from "three";
 import { describe, expect, it } from "vitest";
 import { Line3, Matrix4, Vector3 } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 describe("Line3", () => {
   it("retains constructor arguments, copies endpoint values and extrapolates", () => {
@@ -61,34 +63,35 @@ describe("Line3", () => {
 });
 
 it("matches r187 closest witnesses and projections across 1000 seeded pairs", () => {
+  const r187 = recording.inOrder("closest witnesses and projections across");
+
   let seed = 3041;
   const next = () => {
     seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
     return seed / 2 ** 30 - 2;
   };
   const vector = () => new Vector3(next(), next(), next());
-  const refVector = (v: Vector3) => new three.Vector3(v.x, v.y, v.z);
   const here = new Vector3(),
-    there = new Vector3(),
-    refHere = new three.Vector3(),
-    refThere = new three.Vector3();
+    there = new Vector3();
   for (let i = 0; i < 1000; i++) {
     const first = new Line3(vector(), vector()),
       second = new Line3(vector(), vector());
-    const a = new three.Line3(refVector(first.start), refVector(first.end));
-    const b = new three.Line3(refVector(second.start), refVector(second.end));
     expect(first.distanceSqToLine3(second, here, there)).toBeCloseTo(
-      a.distanceSqToLine3(b, refHere, refThere),
+      r187("distanceSqToLine3"),
       12,
     );
     expect(
-      here.distanceTo(new Vector3(refHere.x, refHere.y, refHere.z)),
+      here.distanceTo(
+        new Vector3(r187("refHere.x"), r187("refHere.y"), r187("refHere.z")),
+      ),
     ).toBeLessThan(1e-12);
     expect(
-      there.distanceTo(new Vector3(refThere.x, refThere.y, refThere.z)),
+      there.distanceTo(
+        new Vector3(r187("refThere.x"), r187("refThere.y"), r187("refThere.z")),
+      ),
     ).toBeLessThan(1e-12);
     expect(first.closestPointToPointParameter(second.start, false)).toBeCloseTo(
-      a.closestPointToPointParameter(b.start, false),
+      r187("closestPointToPointParameter"),
       12,
     );
   }

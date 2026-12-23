@@ -11,17 +11,28 @@ import {
   copyWebglTextureRegion,
   readWebglTextureSlice,
 } from "@fourjs/render-webgl";
-import * as T from "three";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/framebuffer-copy-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
+
+function paint(context, seed) {
+  context.enable(context.SCISSOR_TEST);
+  for (let y = 0; y < 8; y++)
+    for (let x = 0; x < 8; x++) {
+      context.scissor(x, y, 1, 1);
+      context.clearColor(x / 8, y / 8, seed, 1);
+      context.clear(context.COLOR_BUFFER_BIT);
+    }
+  context.disable(context.SCISSOR_TEST);
+}
 
 window.probeFramebufferCopy = () => {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 8;
-  const renderer = new WebglRenderer(),
-    reference = new T.WebGLRenderer();
-  reference.setSize(8, 8, false);
+  const renderer = new WebglRenderer();
   return renderer.initialize({ canvas }).then(() => {
-    const gl = canvas.getContext("webgl2"),
-      refGl = reference.getContext();
+    const gl = canvas.getContext("webgl2");
     const scene = new Scene(),
       camera = new OrthographicCamera();
     const data = new Uint8Array(4 * 4 * 4).fill(17);
@@ -33,11 +44,6 @@ window.probeFramebufferCopy = () => {
       mipmaps: true,
       minFilter: "nearest-mipmap-nearest",
     });
-    const refTexture = new T.DataTexture(data, 4, 4);
-    refTexture.generateMipmaps = true;
-    refTexture.minFilter = T.NearestMipmapNearestFilter;
-    refTexture.needsUpdate = true;
-    reference.initTexture(refTexture);
     const staging = new Texture({
       width: 2,
       height: 2,
@@ -46,8 +52,7 @@ window.probeFramebufferCopy = () => {
       role: "data",
     });
     const region = new Rectangle2(3, 1, 2, 2);
-    const refTarget = new T.WebGLRenderTarget(8, 8),
-      target = new RenderTarget({ width: 8, height: 8, samples: 4 });
+    const target = new RenderTarget({ width: 8, height: 8, samples: 4 });
     const raw = gl.createFramebuffer(),
       tex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -61,19 +66,9 @@ window.probeFramebufferCopy = () => {
       0,
     );
     const patterns = [];
-    function paint(context, seed) {
-      context.enable(context.SCISSOR_TEST);
-      for (let y = 0; y < 8; y++)
-        for (let x = 0; x < 8; x++) {
-          context.scissor(x, y, 1, 1);
-          context.clearColor(x / 8, y / 8, seed, 1);
-          context.clear(context.COLOR_BUFFER_BIT);
-        }
-      context.disable(context.SCISSOR_TEST);
-    }
+    const copies = recorded("copies");
     try {
       for (const mode of ["active", "canvas", "resolved"]) {
-        reference.setRenderTarget(mode === "canvas" ? null : refTarget);
         if (mode === "resolved") {
           renderer.render(
             scene,
@@ -81,12 +76,9 @@ window.probeFramebufferCopy = () => {
             undefined,
             target,
           );
-          refGl.clearColor(1, 0, 1, 1);
-          refGl.clear(refGl.COLOR_BUFFER_BIT);
         } else {
           gl.bindFramebuffer(gl.FRAMEBUFFER, mode === "canvas" ? null : raw);
           paint(gl, mode === "canvas" ? 1 : 0.5);
-          paint(refGl, mode === "canvas" ? 1 : 0.5);
         }
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, raw);
         gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
@@ -104,21 +96,7 @@ window.probeFramebufferCopy = () => {
           gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING) !== null
         )
           throw Error("Framebuffer bindings changed.");
-        reference.copyFramebufferToTexture(refTexture, new T.Vector2(3, 1), 1);
-        const refFb = refGl.createFramebuffer();
-        refGl.bindFramebuffer(refGl.READ_FRAMEBUFFER, refFb);
-        refGl.framebufferTexture2D(
-          refGl.READ_FRAMEBUFFER,
-          refGl.COLOR_ATTACHMENT0,
-          refGl.TEXTURE_2D,
-          reference.properties.get(refTexture).__webglTexture,
-          1,
-        );
-        const expected = new Uint8Array(16);
-        refGl.readPixels(0, 0, 2, 2, refGl.RGBA, refGl.UNSIGNED_BYTE, expected);
-        refGl.bindFramebuffer(refGl.READ_FRAMEBUFFER, null);
-        refGl.deleteFramebuffer(refFb);
-        reference.resetState();
+        const expected = copies[mode];
         copyWebglTextureRegion(renderer, native, staging, { sourceMip: 1 });
         const actual = new Uint8Array(
           readWebglTextureSlice(renderer, { texture: staging, layer: 0 }),
@@ -132,11 +110,8 @@ window.probeFramebufferCopy = () => {
       gl.deleteTexture(tex);
       gl.deleteFramebuffer(raw);
       target.dispose();
-      refTarget.dispose();
       staging.dispose();
       native.dispose();
-      refTexture.dispose();
-      reference.dispose();
       renderer.dispose();
     }
   });

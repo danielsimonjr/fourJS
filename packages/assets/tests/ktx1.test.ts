@@ -1,12 +1,15 @@
 import { expect, it } from "vitest";
 import { textureBlockLayouts } from "@fourjs/core";
 import { Texture } from "@fourjs/render";
-import { KTXLoader } from "three/addons/loaders/KTXLoader.js";
 import {
   createKtx1BlockLoader,
   createKtx1TextureLoader,
   type Ktx1TextureOptions,
 } from "../src/ktx1.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
+
 const signature = [171, 75, 84, 88, 32, 49, 49, 187, 13, 10, 26, 10];
 function file(
   internal: number,
@@ -134,6 +137,8 @@ it("skips unknown metadata keys and rejects malformed metadata or a missing mip 
 });
 
 it("retains native r187 KTX format identifiers, block payloads and mip dimensions", () => {
+  const r187 = recording.inOrder("retains native KTX format identifiers");
+
   const native = createKtx1BlockLoader();
   for (const [name, layout] of Object.entries(textureBlockLayouts)) {
     const [, blockBytes, bw, gl, glSrgb, , , bh = bw] = layout;
@@ -151,7 +156,7 @@ it("retains native r187 KTX format identifiers, block payloads and mip dimension
       starts.forEach((start, m) =>
         bytes.fill(m + 170, start, start + (m ? 1 : 4) * blockBytes),
       );
-      const ref = new KTXLoader().parse(bytes.buffer, true);
+      const ref = r187("ref");
       const result = native.parse(bytes.buffer);
       expect(ref.format).toBe(internal);
       expect([
@@ -165,7 +170,9 @@ it("retains native r187 KTX format identifiers, block payloads and mip dimension
         name,
         internal === glSrgb ? "srgb" : "linear",
       ]);
-      expect(result.levels).toEqual(ref.mipmaps.map((m) => m.data));
+      expect(result.levels).toEqual(
+        ref.mipmaps.map((m: { data: unknown }) => m.data),
+      );
       expect(result.uvTransform).toEqual({ repeat: [-1, 1], offset: [1, 0] });
       const texture = new Texture(result);
       expect(texture.format).toBe(name);

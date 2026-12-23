@@ -1,12 +1,8 @@
-import { readFileSync, readdirSync } from "node:fs";
-import { createRequire } from "node:module";
-import { dirname, join, sep } from "node:path";
+import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 
-const root = join(
-  dirname(createRequire(import.meta.url).resolve("three")),
-  "..",
-);
+const reference = recorded(import.meta.url);
 const ledger = readFileSync(
   new URL("../../../docs/R187-NODE-MODULES.md", import.meta.url),
   "utf8",
@@ -16,15 +12,13 @@ it.each([
   ["examples/jsm/tsl", 69],
   ["examples/jsm/pipelines", 2],
   ["examples/jsm/transpiler", 8],
-])("maps every pinned %s source file exactly once", (directory, count) => {
+])("maps every r187 %s source file exactly once", (directory, count) => {
   const section = ledger
     .split("## " + directory + " (" + count + ")")[1]
     ?.split("\n## ")[0];
   expect(section).toBeDefined();
-  const expected = readdirSync(join(root, directory), { recursive: true })
-    .filter((path) => path.endsWith(".js"))
-    .map((path) => path.split(sep).join("/"))
-    .sort((a, b) => a.localeCompare(b));
+  // Every .js path in that folder of the three 0.187.0 package
+  const expected = reference(directory);
   expect(expected).toHaveLength(count);
   const names = Array.from(
     section.matchAll(/`([\w/]+\.js)`/g),

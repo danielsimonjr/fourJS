@@ -1,9 +1,3 @@
-import {
-  LoadingManager,
-  type Mesh as ReferenceMesh,
-  type MeshPhongMaterial,
-} from "three";
-import { TDSLoader } from "three/addons/loaders/TDSLoader.js";
 import { createTdsLoader } from "@fourjs/assets";
 import { createTdsSceneLoader, instantiateTds } from "fourJS";
 import { RenderTarget, Texture } from "@fourjs/render";
@@ -19,6 +13,10 @@ import {
   resolveWorldTransforms,
   createFullscreenViewport,
 } from "@fourjs/scene";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/tds-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 /** Draw the imported 3DS surface using real alpha/bump/specular bindings and count visible fragments. */
 async function renderTds(encoded: string, alpha: number) {
@@ -85,18 +83,10 @@ declare global {
 window.renderTds = renderTds;
 
 async function compareExternalTds(encoded: string) {
+  const r187 = recorded.inOrder("external images");
   const bytes = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
-  function pixels(
-    image: CanvasImageSource,
-    width: number,
-    height: number,
-    flipY: boolean,
-  ) {
+  function pixels(image: CanvasImageSource, width: number, height: number) {
     const ctx = new OffscreenCanvas(width, height).getContext("2d")!;
-    if (flipY) {
-      ctx.translate(0, height);
-      ctx.scale(1, -1);
-    }
     ctx.drawImage(image, 0, 0);
     return new Uint8Array(ctx.getImageData(0, 0, width, height).data.buffer);
   }
@@ -109,7 +99,7 @@ async function compareExternalTds(encoded: string) {
           return {
             width: img.width,
             height: img.height,
-            data: pixels(img, img.width, img.height, false),
+            data: pixels(img, img.width, img.height),
           };
         } finally {
           img.close();
@@ -119,38 +109,19 @@ async function compareExternalTds(encoded: string) {
   });
   const native = await loader.load(new Response(bytes), "/models/panel.3ds");
   try {
-    const manager = new LoadingManager();
-    const ready = new Promise<void>((ok, fail) => {
-      manager.onLoad = ok;
-      manager.onError = fail;
+    const slots = ["map", "specularMap", "bumpMap", "alphaMap"] as const;
+    // The image that r187 loads into each slot, and its pixels in upload order.
+    const reference = r187("slots");
+    return slots.map((slot, i) => {
+      const ours = (native.meshes[0].material.getTexture(slot) as Texture)
+        .source;
+      return {
+        slot,
+        source: reference[i].source,
+        native: Array.from(ours.data as Uint8Array),
+        reference: reference[i].pixels,
+      };
     });
-    const ref = new TDSLoader(manager)
-      .setResourcePath("/models/images/")
-      .parse(bytes.buffer, "/models/");
-    await ready;
-    const mesh = ref.children[0] as ReferenceMesh;
-    const material = mesh.material as MeshPhongMaterial;
-    const result = (["map", "specularMap", "bumpMap", "alphaMap"] as const).map(
-      (slot) => {
-        const other = material[slot]!;
-        const img = other.image as HTMLImageElement;
-        const ours = (native.meshes[0].material.getTexture(slot) as Texture)
-          .source;
-        const record = {
-          slot,
-          source: img.src.split("/").at(-1),
-          native: Array.from(ours.data as Uint8Array),
-          reference: Array.from(
-            pixels(img, img.width, img.height, other.flipY),
-          ),
-        };
-        other.dispose();
-        return record;
-      },
-    );
-    mesh.geometry.dispose();
-    material.dispose();
-    return result;
   } finally {
     native.dispose();
   }

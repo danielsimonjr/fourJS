@@ -1,6 +1,16 @@
-import { CylinderGeometry, ConeGeometry } from "three";
 import { expect, it } from "vitest";
 import { coneGeometry, cylinderGeometry } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
+
+interface Cylinder {
+  position: Float32Array;
+  normal: Float32Array;
+  uv: Float32Array;
+  index: Uint16Array;
+  groups: { start: number; count: number; materialIndex: number }[];
+}
 
 it.each([
   { bottom: 0.8, top: 0, start: 0.23, sweep: -Math.PI / 3 },
@@ -29,36 +39,29 @@ it.each([
       top === 0
         ? coneGeometry({ ...data, radius: bottom })
         : cylinderGeometry({ ...data, radiusTop: top, radiusBottom: bottom });
-    const ref =
-      top === 0
-        ? new ConeGeometry(bottom, height, segments, rows, false, start, sweep)
-        : new CylinderGeometry(
-            top,
-            bottom,
-            height,
-            segments,
-            rows,
-            false,
-            start,
-            sweep,
-          );
-    const rp = ref.getAttribute("position"),
-      rn = ref.getAttribute("normal"),
-      uv = ref.getAttribute("uv");
+    const {
+      position: rp,
+      normal: rn,
+      uv,
+      index,
+      groups,
+    } = reference<Cylinder>(
+      `radii ${bottom} to ${top}, sweep ${sweep} from ${start}`,
+    );
     for (let y = 0; y <= rows; y++)
       for (let x = 0; x <= segments; x++) {
         const i = y * (segments + 1) + x,
           j = (rows - y) * (segments + 1) + x;
         // Native longitude starts on +X and r187 starts on +Z. Both use U along the sweep.
         const expected = [
-          rp.getZ(j),
-          rp.getY(j),
-          rp.getX(j),
-          rn.getZ(j),
-          rn.getY(j),
-          rn.getX(j),
-          uv.getX(j),
-          uv.getY(j),
+          rp[j * 3 + 2],
+          rp[j * 3 + 1],
+          rp[j * 3],
+          rn[j * 3 + 2],
+          rn[j * 3 + 1],
+          rn[j * 3],
+          uv[j * 2],
+          uv[j * 2 + 1],
         ];
         const actual = [
           ...native.positions.slice(i * 3, i * 3 + 3),
@@ -69,10 +72,10 @@ it.each([
           expect(actual[k]).toBeCloseTo(expected[k], 6);
       }
     expect(native.groups.map((group) => group.materialIndex)).toEqual(
-      ref.groups.map((group) => group.materialIndex),
+      groups.map((group) => group.materialIndex),
     );
     for (const group of native.groups.filter((g) => g.materialIndex !== 0)) {
-      const refGroup = ref.groups.find(
+      const refGroup = groups.find(
         (g) => g.materialIndex === group.materialIndex,
       )!;
       expect(group.count).toBe(refGroup.count);
@@ -85,7 +88,7 @@ it.each([
           expected = [];
         for (let k = 0; k < 3; k++) {
           const a = native.indices![group.start + i + k] * 3,
-            b = ref.index!.getX(refGroup.start + i + k);
+            b = index[refGroup.start + i + k] * 3;
           actual.push(
             encode(
               native.positions[a],
@@ -93,12 +96,11 @@ it.each([
               native.positions[a + 2],
             ),
           );
-          expected.push(encode(rp.getZ(b), rp.getY(b), rp.getX(b)));
+          expected.push(encode(rp[b + 2], rp[b + 1], rp[b]));
         }
         expect(actual.sort()).toEqual(expected.sort());
       }
     }
-    ref.dispose();
     native.dispose();
   },
 );
@@ -133,9 +135,10 @@ it.each([
       radialSegments: count,
       heightSegments: rows,
     });
-    const reference = new CylinderGeometry(top, bottom, 1, count, rows);
-    const actual = native.indices!,
-      ref = reference.index!;
+    const { index: ref, groups } = reference<
+      Pick<Cylinder, "index" | "groups">
+    >(`side triangles for radii ${top} and ${bottom}`);
+    const actual = native.indices!;
     function key(a: number, b: number, c: number) {
       return [
         Math.min(a, b, c),
@@ -143,7 +146,7 @@ it.each([
       ].join(",");
     }
     try {
-      expect(native.groups[0].count).toBe(reference.groups[0].count);
+      expect(native.groups[0].count).toBe(groups[0].count);
       const actualFaces = new Set<string>(),
         expectedFaces = new Set<string>();
       const map = (i: number) =>
@@ -151,14 +154,11 @@ it.each([
       for (let i = 0; i < native.groups[0].count; i += 3) {
         actualFaces.add(key(actual[i], actual[i + 1], actual[i + 2]));
         // The +X native meridian swaps X/Z, reflecting the r187 frame.
-        expectedFaces.add(
-          key(map(ref.getX(i)), map(ref.getX(i + 2)), map(ref.getX(i + 1))),
-        );
+        expectedFaces.add(key(map(ref[i]), map(ref[i + 2]), map(ref[i + 1])));
       }
       expect(actualFaces).toEqual(expectedFaces);
     } finally {
       native.dispose();
-      reference.dispose();
     }
   },
 );

@@ -29,8 +29,10 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
-import * as T from "three/webgpu";
-import { builtinShadowContext, uniform } from "three/tsl";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/selected-light-shadow-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 const colors = [
   [0.6, 0.12, 0.04],
@@ -58,64 +60,29 @@ function nativeSun(color, kind) {
   light.position.z = 2;
   return light;
 }
-function referenceSun(color, kind) {
-  if (kind !== "directional") {
-    const Light = kind === "spot" ? T.SpotLight : T.PointLight;
-    const light = new Light(new T.Color(...color), Math.PI * 4);
-    light.position.set(0, 0, 2);
-    light.castShadow = true;
-    light.shadow.mapSize.set(64, 64);
-    light.shadow.camera.near = 0.1;
-    light.shadow.camera.far = 6;
-    light.shadow.camera.updateProjectionMatrix();
-    return light;
-  }
-  const light = new T.DirectionalLight(new T.Color(...color), Math.PI);
-  light.position.set(0, 0, 2);
-  light.castShadow = true;
-  light.shadow.mapSize.set(64, 64);
-  Object.assign(light.shadow.camera, {
-    left: -1.25,
-    right: 1.25,
-    bottom: -1.25,
-    top: 1.25,
-    near: 0.1,
-    far: 5,
-  });
-  light.shadow.camera.updateProjectionMatrix();
-  return light;
-}
 window.selectedLightShadowProbe = async (gpu, kind = "directional") => {
+  const r187 = recorded.inOrder(`${gpu ? "webgpu" : "webgl"} ${kind}`);
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   registerShadowPipeline();
   registerGlShadowAtlas();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
-  const reference = new T.WebGPURenderer({ forceWebGL: !gpu });
   const scene = new Scene(),
-    rs = new T.Scene(),
-    suns = colors.map((c, i) => nativeSun(c, i === 0 ? kind : "directional")),
-    lights = colors.map((c, i) =>
-      referenceSun(c, i === 0 ? kind : "directional"),
-    );
-  const pad = new PointLight({ intensity: 0 }),
-    refPad = new T.PointLight(0xffffff, 0);
-  suns[0].layers = lights[0].layers.mask = 2;
-  suns[1].layers = lights[1].layers.mask = 1;
+    suns = colors.map((c, i) => nativeSun(c, i === 0 ? kind : "directional"));
+  const pad = new PointLight({ intensity: 0 });
+  suns[0].layers = 2;
+  suns[1].layers = 1;
   const camera = new OrthographicCamera({
-      left: -1,
-      right: 1,
-      bottom: -1,
-      top: 1,
-      near: 0.1,
-      far: 10,
-    }),
-    rc = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
-  rc.position.z = camera.position.z = 3;
+    left: -1,
+    right: 1,
+    bottom: -1,
+    top: 1,
+    near: 0.1,
+    far: 10,
+  });
+  camera.position.z = 3;
   const geo = planeGeometry({ width: 2, height: 2 }),
     half = planeGeometry({ width: 1, height: 2 });
-  const rg = new T.PlaneGeometry(2, 2),
-    rh = new T.PlaneGeometry(1, 2);
   let binding;
   const material = createClassicLightingMaterial({ model: "lambert" }, (g) => {
     binding = new ShaderLightBindings(g, suns[0]);
@@ -127,46 +94,23 @@ window.selectedLightShadowProbe = async (gpu, kind = "directional") => {
     };
   });
   setShaderDrawHooks(material, { object: binding.update });
-  const rm = new T.MeshLambertNodeMaterial(),
-    visibility = uniform(new T.Vector3());
-  rm.contextNode = builtinShadowContext(visibility, lights[0]);
-  const receiver = new Mesh(geo, material),
-    recv = new T.Mesh(rg, rm);
+  const receiver = new Mesh(geo, material);
   receiver.castShadow = false;
-  recv.receiveShadow = true;
-  receiver.layers = recv.layers.mask = 3;
+  receiver.layers = 3;
   const hidden = new UnlitMaterial({
     shadowSide: "double",
     colorWrite: false,
     depthWrite: false,
   });
-  const hm = new T.MeshBasicMaterial({
-    shadowSide: T.DoubleSide,
-    colorWrite: false,
-    depthWrite: false,
-  });
-  const blocker = new Mesh(half, hidden),
-    rb = new T.Mesh(rh, hm);
-  blocker.layers = rb.layers.mask = 3;
-  blocker.castShadow = rb.castShadow = true;
+  const blocker = new Mesh(half, hidden);
+  blocker.layers = 3;
+  blocker.castShadow = true;
   blocker.position.set(-0.5, 0, 0.4);
-  rb.position.set(-0.5, 0, 0.4);
   scene.add(receiver, blocker, ...suns);
-  rs.add(
-    recv,
-    rb,
-    ...lights,
-    ...lights.map((light) => light.target).filter(Boolean),
-  );
-  const target = new RenderTarget({ width: 16, height: 8 }),
-    rt = new T.RenderTarget(16, 8);
+  const target = new RenderTarget({ width: 16, height: 8 });
   const rows = [];
   try {
     await native.initialize({ canvas: document.createElement("canvas") });
-    await reference.init();
-    reference.shadowMap.enabled = true;
-    reference.shadowMap.type = T.BasicShadowMap;
-    reference.setRenderTarget(rt);
     resolveWorldTransforms(camera);
     for (const mode of [
       "primary",
@@ -182,47 +126,33 @@ window.selectedLightShadowProbe = async (gpu, kind = "directional") => {
       if (mode === "secondary") {
         scene.remove(suns[0]);
         scene.add(pad, suns[0]);
-        rs.remove(lights[0]);
-        rs.add(refPad, lights[0]);
       }
       const x = mode === "moved" ? 0.5 : 0,
         z = mode === "moved" ? 2.5 : 2;
-      suns[0].position.x = lights[0].position.x = x;
-      suns[0].position.z = lights[0].position.z = z;
+      suns[0].position.x = x;
+      suns[0].position.z = z;
       suns[0].rotation.setFromAxisAngle(new Vector3(0, 1, 0), Math.atan2(x, z));
-      suns[0].castShadow = lights[0].castShadow = mode !== "no-shadow";
-      recv.receiveShadow = receiver.receiveShadow = mode !== "receiver-off";
-      suns[0].visible = lights[0].visible = mode !== "absent";
+      suns[0].castShadow = mode !== "no-shadow";
+      receiver.receiveShadow = mode !== "receiver-off";
+      suns[0].visible = mode !== "absent";
       if (mode === "restored") {
         scene.remove(pad);
-        rs.remove(refPad);
         scene.remove(suns[1]);
         scene.add(suns[1]);
-        rs.remove(lights[1]);
-        rs.add(lights[1]);
       }
       const filter = mode === "moved" ? [0.75, 0.25, 0.125] : [0.25, 0.5, 0.75];
       material.setUniform("transmission", filter);
-      visibility.value.fromArray(filter);
       resolveWorldTransforms(scene);
       const layerMask =
         mode === "selected-view" ? 2 : mode === "other-view" ? 1 : 3;
-      rc.layers.mask = layerMask;
       native.render(
         scene,
         [{ ...createFullscreenViewport(camera), layerMask }],
         undefined,
         target,
       );
-      reference.render(rs, rc);
       const actual = new Uint8Array(await native.readPixels(target));
-      const expected = await reference.readRenderTargetPixelsAsync(
-        rt,
-        0,
-        4,
-        16,
-        1,
-      );
+      const expected = r187("expected");
       const sample = (data, row) =>
         [3, 12].flatMap((x) =>
           Array.from(data.slice(4 * (16 * row + x), 4 * (16 * row + x + 1))),
@@ -265,23 +195,8 @@ window.selectedLightShadowProbe = async (gpu, kind = "directional") => {
     return rows;
   } finally {
     setShaderDrawHooks(material, null);
-    for (const item of [
-      material,
-      rm,
-      hidden,
-      hm,
-      geo,
-      rg,
-      half,
-      rh,
-      target,
-      rt,
-      ...lights,
-      refPad,
-      native,
-    ])
+    for (const item of [material, hidden, geo, half, target, native])
       item.dispose();
-    await reference.dispose();
   }
 };
 document.body.dataset.selectedLightShadow = "ready";

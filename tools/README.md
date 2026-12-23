@@ -139,6 +139,28 @@ head_sha=$(node tools/ci/verified-pr.mjs "$pr_number" danielsimonjr/fourJS) &&
                                    # .changeset/README.md)
   ```
 
+- `check-parity-score.mjs` — checks the Three.js r187 evidence. It compares the
+  [score](../docs/parity-score.json) with a [recorded r187 surface](docs/r187-surface.json)
+  and [recorded method calls](docs/r187-method-calls.json), and fails when a credit is
+  lost or a cited test file is missing. The calls come from the last commit whose tests
+  imported `three`. No upstream package is installed. See
+  [how the counts are made](../docs/R187-PARITY-STATUS.md#reading-and-reproducing-the-counts).
+
+  ```sh
+  node tools/check-parity-score.mjs --verify
+  ```
+
+- `check-removed-packages.mjs` — lists each tracked file that imports, installs or locks
+  Three.js, Babylon.js or rhino3dm, and fails if there are any. Tests use
+  [recorded results](reference/README.md) from those packages. Aliases such as
+  `fourJS/compat/three` do not count. Add an exception with a reason to `allowlist` in
+  the script.
+
+  ```sh
+  node tools/check-removed-packages.mjs            # file, line and specifier
+  node tools/check-removed-packages.mjs --summary  # counts by folder
+  ```
+
 - `docs/find-api.mjs` — locate an exact, case-sensitive public export. Run after
   `bun install --frozen-lockfile`. The lookup follows the current source, including
   uncommitted re-exports. It works before a build and does not execute package code.

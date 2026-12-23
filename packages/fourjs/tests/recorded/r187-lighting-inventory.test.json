@@ -1,0 +1,7 @@
+{"source":"three 0.187.0","values":{
+"examples/jsm/csm":["CSM.js","CSMFrustum.js","CSMHelper.js","CSMShader.js","CSMShadowNode.js"],
+"examples/jsm/helpers":["AnimationPathHelper.js","LightProbeGridHelper.js","LightProbeGridHelperWebGL.js","LightProbeHelper.js","LightProbeHelperGPU.js","OctreeHelper.js","PositionalAudioHelper.js","RapierHelper.js","RectAreaLightHelper.js","TextureHelper.js","TextureHelperGPU.js","VertexNormalsHelper.js","VertexTangentsHelper.js","ViewHelper.js"],
+"examples/jsm/lighting":["ClusteredLighting.js","DynamicLighting.js","LightMapper.js","LightProbeGrid.js","LightProbeGridUtils.js","LightProbeGridWebGL.js","vxgi/VXGIConeTracer.js","vxgi/VXGIIrradiance.js","vxgi/VXGINode.js","vxgi/VXGISceneCollector.js","vxgi/VXGIVolume.js"],
+"examples/jsm/lights":["LightProbeGenerator.js","RectAreaLightTexturesLib.js","RectAreaLightUniformsLib.js","SunLight.js","SunLightNode.js","SunLightShadow.js","SunShadowNode.js"],
+"src/lights":["AmbientLight.js","DirectionalLight.js","DirectionalLightShadow.js","HemisphereLight.js","Light.js","LightProbe.js","LightShadow.js","PointLight.js","PointLightShadow.js","RectAreaLight.js","SpotLight.js","SpotLightShadow.js","webgpu/IESSpotLight.js","webgpu/ProjectorLight.js"]
+}}

@@ -6,7 +6,7 @@ may use the same native path as another one. A helper shared by add-ons
 receives no extra credit for being called by multiple loaders or renderers.
 
 The [inventory test](../packages/fourjs/tests/r187-native-addons.test.mjs)
-compares these tables against the installed r187 directories and checks the
+compares these tables against the r187 file list and checks the
 local evidence links. The assertions live in the linked suites. Two shared
 browser drivers, [scene checks](../tests/browser/fixtures/cube-background-check.ts)
 and [readback checks](../tests/browser/fixtures/gpu-readback-check.ts), register

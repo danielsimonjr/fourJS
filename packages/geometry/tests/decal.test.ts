@@ -1,8 +1,9 @@
-import { Matrix4, Quaternion, Vector3 } from "@fourjs/math";
-import * as T from "three";
-import { DecalGeometry } from "three/addons/geometries/DecalGeometry.js";
+import { Matrix4, Quaternion, Triangle, Vector3 } from "@fourjs/math";
 import { describe, expect, it } from "vitest";
 import { BufferGeometry, decalGeometry } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 interface Surface {
   p: ArrayLike<number>;
@@ -13,9 +14,9 @@ function triangles(surface: Surface) {
   const result = [];
   for (let i = 0; i < surface.p.length / 3; i += 3) {
     const read = (array: ArrayLike<number>, k: number) =>
-      new T.Vector3().fromArray(array, 3 * (i + k));
+      new Vector3().fromArray(array, 3 * (i + k));
     result.push({
-      triangle: new T.Triangle(
+      triangle: new Triangle(
         read(surface.p, 0),
         read(surface.p, 1),
         read(surface.p, 2),
@@ -51,17 +52,14 @@ function verifySurface(a: Surface, b: Surface) {
       for (const { triangle: other, i: j } of second) {
         if (other.getArea() < 1e-9) continue;
         if (
-          other
-            .closestPointToPoint(sample, new T.Vector3())
-            .distanceTo(sample) > 2e-6
+          other.closestPointToPoint(sample, new Vector3()).distanceTo(sample) >
+          2e-6
         )
           continue;
-        const uvw = other.getBarycoord(sample, new T.Vector3());
+        const uvw = other.getBarycoord(sample, new Vector3());
         if (!uvw || Math.min(uvw.x, uvw.y, uvw.z) < -2e-4) continue;
         expect(
-          other
-            .getNormal(new T.Vector3())
-            .dot(triangle.getNormal(new T.Vector3())),
+          other.getNormal(new Vector3()).dot(triangle.getNormal(new Vector3())),
         ).toBeGreaterThan(0.999);
         for (const [from, to, size] of [
           [a.uv, b.uv, 2],
@@ -104,58 +102,33 @@ describe("decal projection", () => {
       const indices = new Uint16Array([0, 1, 2, 0, 2, 3]);
       let source = new BufferGeometry({ positions, normals, indices });
       if (!indexed) source = source.toNonIndexed();
-      const geometry = new T.BufferGeometry();
-      geometry.setAttribute(
-        "position",
-        new T.BufferAttribute(source.positions, 3),
+      // Quaternions of the r187 Euler angles (0.3, -0.5, 0.2) for the group,
+      // (-0.4, 0.25, -0.1) for the mesh and (0.13, -0.34, 0.28) for the decal.
+      const placement = reference<{
+        group: [number, number, number, number];
+        mesh: [number, number, number, number];
+        orientation: [number, number, number, number];
+        center: [number, number, number];
+      }>("placement");
+      const group = new Matrix4().compose(
+        new Vector3(2, -1, 4),
+        new Quaternion(...placement.group),
+        new Vector3(1.4, 0.8, 1.1),
       );
-      geometry.setAttribute(
-        "normal",
-        new T.BufferAttribute(source.normals!, 3),
+      const mesh = new Matrix4().compose(
+        new Vector3(0.1, 0.4, -0.2),
+        new Quaternion(...placement.mesh),
+        new Vector3(-0.8, 1.2, 1.7),
       );
-      if (source.indices)
-        geometry.setIndex(new T.BufferAttribute(source.indices, 1));
-      const group = new T.Group(),
-        mesh = new T.Mesh(geometry);
-      group.position.set(2, -1, 4);
-      group.rotation.set(0.3, -0.5, 0.2);
-      group.scale.set(1.4, 0.8, 1.1);
-      mesh.position.set(0.1, 0.4, -0.2);
-      mesh.rotation.set(-0.4, 0.25, -0.1);
-      mesh.scale.set(-0.8, 1.2, 1.7);
-      group.add(mesh);
-      group.updateMatrixWorld(true);
-      function local(o: T.Object3D) {
-        return new Matrix4().compose(
-          new Vector3(o.position.x, o.position.y, o.position.z),
-          new Quaternion(
-            o.quaternion.x,
-            o.quaternion.y,
-            o.quaternion.z,
-            o.quaternion.w,
-          ),
-          new Vector3(o.scale.x, o.scale.y, o.scale.z),
-        );
-      }
-      const world = local(group).multiply(local(mesh));
-      const center = mesh.getWorldPosition(new T.Vector3()),
-        rot = new T.Euler(0.13, -0.34, 0.28),
-        size = new T.Vector3(-2.3, 1.65, 0.9);
-      const rq = new T.Quaternion().setFromEuler(rot);
       const out = decalGeometry(source, {
-        worldMatrix: world,
-        position: center,
-        size,
-        orientation: new Quaternion(rq.x, rq.y, rq.z, rq.w),
+        worldMatrix: group.multiply(mesh),
+        position: new Vector3(...placement.center),
+        size: new Vector3(-2.3, 1.65, 0.9),
+        orientation: new Quaternion(...placement.orientation),
       });
-      const ref = new DecalGeometry(mesh, center, rot, size);
       expect(out.vertexCount).toBeGreaterThan(3);
       const actual = { p: out.positions, uv: out.uvs!, n: out.normals! };
-      const expected = {
-        p: ref.getAttribute("position").array,
-        uv: ref.getAttribute("uv").array,
-        n: ref.getAttribute("normal").array,
-      };
+      const expected = reference<Surface>(`indexed ${indexed}`);
       verifySurface(actual, expected);
       verifySurface(expected, actual);
       expect(

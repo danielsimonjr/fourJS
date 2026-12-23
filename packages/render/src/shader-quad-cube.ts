@@ -31,7 +31,7 @@ function cubeTextureFormat(format: RenderTargetFormat): TextureFormat {
  * path.
  *
  * The r187 classes live in `src/renderers/common/` and are documented for
- * `WebGPURenderer`; the comparisons for both names render through the same
+ * `WebGPURenderer`; both names are compared with results recorded from the
  * `three/tsl` imports on both fourJS backends (see
  * `tests/browser/fixtures/shader-quad-cube-page.mjs`).
  */

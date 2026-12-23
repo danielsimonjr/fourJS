@@ -1,8 +1,9 @@
 import { expect, it } from "vitest";
 import { Box3, Vector3 } from "@fourjs/math";
 import { StaticTriangleIndex, StaticBoxContact } from "../src/index.js";
-import * as THREE from "three";
-import { Octree } from "three/addons/math/Octree.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 it("matches r187 box witnesses and ordered corrections on split octants for indexed and nonindexed meshes", () => {
   let seed = 720184;
@@ -15,19 +16,7 @@ it("matches r187 box witnesses and ordered corrections on split octants for inde
     const sign = i % 2 ? -1 : 1;
     return [x - 1, y, z, x + 2, y + sign, z - (i % 3), x + sign, y - 1, z + 2];
   }).flat();
-  const positions = new Float32Array(values),
-    ref = new Octree(),
-    triangles: THREE.Triangle[] = [];
-  for (let i = 0; i < positions.length; i += 9) {
-    const triangle = new THREE.Triangle(
-      ...([0, 3, 6].map((j) =>
-        new THREE.Vector3().fromArray(positions, i + j),
-      ) as [THREE.Vector3, THREE.Vector3, THREE.Vector3]),
-    );
-    triangles.push(triangle);
-    ref.addTriangle(triangle);
-  }
-  ref.build();
+  const positions = new Float32Array(values);
   let hits = 0,
     multiple = 0,
     orderSensitive = 0;
@@ -46,59 +35,41 @@ it("matches r187 box witnesses and ordered corrections on split octants for inde
         new Vector3(x + size, y + size, z + size),
       ),
       saved = b.clone();
-    const rb = new THREE.Box3(
-      new THREE.Vector3(x, y, z),
-      new THREE.Vector3(x + size, y + size, z + size),
-    );
-    const resolved = ref.boxIntersect(rb);
-    if (resolved) {
-      const candidates: THREE.Triangle[] = [];
-      ref.getBoxTriangles(rb, candidates);
-      const reversed = rb.clone();
-      for (const t of candidates.reverse()) {
-        const hit = ref.triangleBoxIntersect(reversed, t);
-        if (hit) reversed.translate(hit.normal.multiplyScalar(hit.depth));
-      }
-      const delta = reversed.min.sub(rb.min);
-      if (
-        delta.distanceTo(
-          resolved.normal.clone().multiplyScalar(resolved.depth),
-        ) > 1e-6
-      )
-        orderSensitive++;
-    }
-    const singles = triangles
-      .flatMap((triangle, i) => {
-        const result = ref.triangleBoxIntersect(rb, triangle);
-        return result ? [{ i, result }] : [];
-      })
-      .sort((a, b) => b.result.depth - a.result.depth);
-    if (singles.length > 1) multiple++;
-    if (resolved) hits++;
+    // r187 Octree: the ordered box correction, how far the reversed face order
+    // moves that correction, and each face contact from deepest to shallowest.
+    const {
+      correction,
+      reorderedBy,
+      contacts,
+    }: {
+      correction: number[] | null;
+      reorderedBy: number;
+      contacts: {
+        face: number;
+        depth: number;
+        point: number[];
+        normal: number[];
+      }[];
+    } = recording(`box ${n}`);
+    if (reorderedBy > 1e-6) orderSensitive++;
+    if (contacts.length > 1) multiple++;
+    if (correction) hits++;
     for (const mesh of [index, indexed]) {
       const delta = new Vector3(9, 9, 9),
         out = new StaticBoxContact(),
         contact = mesh.intersectBox(b, out);
-      expect(mesh.resolveBox(b, delta)).toBe(Boolean(resolved));
-      expect(Boolean(contact)).toBe(singles.length > 0);
-      const expected = resolved
-        ? resolved.normal.clone().multiplyScalar(resolved.depth)
-        : new THREE.Vector3();
-      for (const axis of ["x", "y", "z"] as const)
-        expect(delta[axis]).toBeCloseTo(expected[axis], 9);
-      const deepest = singles[0];
+      expect(mesh.resolveBox(b, delta)).toBe(Boolean(correction));
+      expect(Boolean(contact)).toBe(contacts.length > 0);
+      const expected = correction ?? [0, 0, 0];
+      for (const [i, axis] of (["x", "y", "z"] as const).entries())
+        expect(delta[axis]).toBeCloseTo(expected[i], 9);
+      const deepest = contacts[0];
       if (contact) {
-        expect(contact.triangleIndex).toBe(deepest.i);
-        expect(contact.depth).toBeCloseTo(deepest.result.depth, 9);
-        for (const axis of ["x", "y", "z"] as const) {
-          expect(contact.point[axis]).toBeCloseTo(
-            deepest.result.point[axis],
-            9,
-          );
-          expect(contact.normal[axis]).toBeCloseTo(
-            deepest.result.normal[axis],
-            9,
-          );
+        expect(contact.triangleIndex).toBe(deepest.face);
+        expect(contact.depth).toBeCloseTo(deepest.depth, 9);
+        for (const [i, axis] of (["x", "y", "z"] as const).entries()) {
+          expect(contact.point[axis]).toBeCloseTo(deepest.point[i], 9);
+          expect(contact.normal[axis]).toBeCloseTo(deepest.normal[i], 9);
         }
       }
       expect(b).toEqual(saved);

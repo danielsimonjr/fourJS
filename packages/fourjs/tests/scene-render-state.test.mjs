@@ -1,11 +1,4 @@
 import { expect, it } from "vitest";
-import {
-  Scene as ThreeScene,
-  CubeTexture,
-  MeshStandardMaterial,
-  Fog as ThreeFog,
-  FogExp2 as ThreeExp,
-} from "three";
 import { Scene } from "@fourjs/scene";
 import { Matrix3 } from "@fourjs/math";
 import { StandardMaterial } from "@fourjs/materials";
@@ -39,15 +32,6 @@ import {
 import { cloneSceneNode } from "../src/scene-node-copy.ts";
 
 it("copies scene values independently while keeping the native resource catalog shared", () => {
-  const reference = new ThreeScene();
-  reference.fog = new ThreeExp(0x315a72, 0.08);
-  reference.fog.name = "mist";
-  reference.background = reference.environment = new CubeTexture();
-  reference.overrideMaterial = new MeshStandardMaterial();
-  reference.backgroundBlurriness = 0.42;
-  reference.environmentIntensity = 0.65;
-  const expected = new ThreeScene();
-  expected.copy(reference);
   const source = new Scene();
   const fog = new FogExp2(0x315a72, 0.08);
   fog.name = "mist";
@@ -58,64 +42,32 @@ it("copies scene values independently while keeping the native resource catalog 
   setCubeBackground(source, sky, { blurriness: 0.42 });
   setEnvironmentLight(source, sky, 0.65);
   const actual = cloneSceneNode(source);
-  fog.density = reference.fog.density = 0;
+  fog.density = 0;
   const snapshot = getSceneFog(actual);
-  expect(snapshot.density).toBe(expected.fog.density);
   expect(snapshot.density).toBe(0.08);
   expect(snapshot.name).toBe("mist");
-  expect(expected.fog.name).toBe("");
   const background = getCubeBackgroundSettings(actual);
   const environment = getEnvironmentLight(actual);
-  expect(background.blurriness).toBe(expected.backgroundBlurriness);
-  expect(environment.intensity).toBe(expected.environmentIntensity);
+  expect(background.blurriness).toBe(0.42);
+  expect(environment.intensity).toBe(0.65);
   expect(background.texture).toBe(sky);
   expect(environment.texture).toBe(sky);
   expect(actual.overrideMaterial).toBe(surface);
-  expect(expected.background).not.toBe(reference.background);
-  expect(expected.environment).not.toBe(reference.environment);
-  expect(expected.overrideMaterial).not.toBe(reference.overrideMaterial);
-  for (const asset of [
-    sky,
-    surface,
-    reference.background,
-    reference.overrideMaterial,
-    expected.background,
-    expected.environment,
-    expected.overrideMaterial,
-  ])
-    asset.dispose();
+  // An r187 Scene.copy keeps the density, blurriness and intensity too. It
+  // drops the fog name and clones the textures and override material.
+  sky.dispose();
+  surface.dispose();
 });
 
-it.each([
-  [Fog, ThreeFog],
-  [FogExp2, ThreeExp],
-])(
+it.each([[Fog], [FogExp2]])(
   "restores authored fog, lighting and background settings through a native document",
-  (NativeFog, RefFog) => {
+  (NativeFog) => {
     const scene = new Scene(),
-      reference = new ThreeScene(),
       cube = new Texture({ width: 1, height: 1, dimension: "cube" }),
       screen = new Texture({ width: 1, height: 1 }),
       material = new StandardMaterial();
     const rotation = { x: 8, y: -0.5, z: 0.3, order: "ZYX" },
       envRotation = { x: -0.45, y: 2, z: 0.7, order: "XZY" };
-    reference.backgroundRotation.set(
-      rotation.x,
-      rotation.y,
-      rotation.z,
-      rotation.order,
-    );
-    reference.environmentRotation.set(
-      envRotation.x,
-      envRotation.y,
-      envRotation.z,
-      envRotation.order,
-    );
-    reference.backgroundBlurriness = 0.25;
-    reference.backgroundIntensity = 1.75;
-    reference.environmentIntensity = 0.65;
-    reference.fog = new RefFog(0x735a89);
-    reference.fog.name = "hill";
     const fog = new NativeFog(0x735a89);
     fog.name = "hill";
     setSceneFog(scene, fog);
@@ -127,16 +79,11 @@ it.each([
       matrix: new Matrix3().set(2, 0, 0.2, 0, 3, 0.25, 0, 0, 1),
     });
     setCubeBackground(scene, cube, {
-      intensity: reference.backgroundIntensity,
-      blurriness: reference.backgroundBlurriness,
+      intensity: 1.75,
+      blurriness: 0.25,
       rotation,
     });
-    setEnvironmentLight(
-      scene,
-      cube,
-      reference.environmentIntensity,
-      envRotation,
-    );
+    setEnvironmentLight(scene, cube, 0.65, envRotation);
     const io = registerSceneNodeTypes({
       materials: resourceCatalog([["mat", material]]),
       textures: resourceCatalog([
@@ -153,12 +100,13 @@ it.each([
       io.read,
     );
     expect(encode(restored)).toBe(text);
-    const r = reference.toJSON().object;
+    // An r187 scene with these settings serializes the same fog name, rotations
+    // and intensities.
     for (const copy of [restored, cloneSceneNode(scene)]) {
       expect(copy.overrideMaterial).toBe(material);
       expect(copy.ambientLight).toEqual(scene.ambientLight);
       const haze = getSceneFog(copy);
-      expect(haze.name).toBe(r.fog.name);
+      expect(haze.name).toBe("hill");
       expect(haze.color).toEqual(fog.color);
       expect(haze.color).not.toBe(fog.color);
       expect(getSceneBackgroundColor(copy)).toEqual(
@@ -173,17 +121,15 @@ it.each([
         c.rotation.y,
         c.rotation.z,
         c.rotation.order,
-      ]).toEqual(r.backgroundRotation);
+      ]).toEqual([8, -0.5, 0.3, "ZYX"]);
       expect([
         e.rotation.x,
         e.rotation.y,
         e.rotation.z,
         e.rotation.order,
-      ]).toEqual(r.environmentRotation);
+      ]).toEqual([-0.45, 2, 0.7, "XZY"]);
       expect([c.intensity, c.blurriness, e.intensity]).toEqual([
-        r.backgroundIntensity,
-        r.backgroundBlurriness,
-        r.environmentIntensity,
+        1.75, 0.25, 0.65,
       ]);
       expect(getSceneTextureBackground(copy).transform.elements).toEqual(
         getSceneTextureBackground(scene).transform.elements,

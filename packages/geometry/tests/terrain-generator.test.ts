@@ -1,6 +1,24 @@
+import { createHash } from "node:crypto";
 import { expect, it } from "vitest";
-import { TerrainGenerator } from "three/addons/generators/TerrainGenerator.js";
 import { generateTerrain } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
+
+/** Large arrays are recorded by type, length and hash. */
+function digest(array: Float32Array | Uint16Array | Uint32Array) {
+  if (array.length <= 5000) return array;
+  const bytes = new Uint8Array(
+    array.buffer,
+    array.byteOffset,
+    array.byteLength,
+  );
+  return {
+    type: array.constructor.name,
+    length: array.length,
+    sha256: createHash("sha256").update(bytes).digest("hex"),
+  };
+}
 
 it.each([
   { seed: 0, segments: 1, talusPasses: 0 },
@@ -9,32 +27,27 @@ it.each([
 ])(
   "matches r187 grid, normals and interpolated queries for seed $seed",
   (options) => {
-    const ref = new TerrainGenerator(options);
-    ref.build();
+    const queries = [
+      [-400, 0],
+      [0, 110],
+      [100, -100],
+      [-3.5, 7.8],
+    ];
+    const ref = reference(`terrain for seed ${options.seed}`);
     const generated = generateTerrain(options);
     try {
-      expect(generated.heights).toEqual(ref.heights);
+      expect(digest(generated.heights)).toEqual(ref.heights);
       expect(generated.minY).toBe(ref.minY);
       expect(generated.maxY).toBe(ref.maxY);
       expect(generated.gridSize).toBe(ref.gridSize);
-      expect(generated.geometry.positions).toEqual(
-        ref.geometry!.attributes.position.array,
-      );
-      expect(generated.geometry.normals).toEqual(
-        ref.geometry!.attributes.normal.array,
-      );
-      expect(generated.geometry.indices).toEqual(ref.geometry!.index!.array);
-      for (const [x, z] of [
-        [-400, 0],
-        [0, 110],
-        [100, -100],
-        [-3.5, 7.8],
-      ]) {
-        expect(generated.sampleHeight(x, z)).toBe(ref.sampleHeight(x, z));
-        expect(generated.sampleSlope(x, z)).toBe(ref.sampleSlope(x, z));
+      expect(digest(generated.geometry.positions)).toEqual(ref.position);
+      expect(digest(generated.geometry.normals!)).toEqual(ref.normal);
+      expect(digest(generated.geometry.indices!)).toEqual(ref.index);
+      for (const [i, [x, z]] of queries.entries()) {
+        expect(generated.sampleHeight(x, z)).toBe(ref.queries[i][0]);
+        expect(generated.sampleSlope(x, z)).toBe(ref.queries[i][1]);
       }
     } finally {
-      ref.dispose();
       generated.geometry.dispose();
     }
   },

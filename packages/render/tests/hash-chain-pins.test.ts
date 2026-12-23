@@ -22,7 +22,7 @@ import { evaluate, hashChains } from "./hash-chain-evaluator.js";
  * 1. each of the seven call sites hashes *its own* input, not a shared one —
  *    proven by requiring the five halftone corner chains to differ; and
  * 2. each call site's variant matches the `rand()` its r187 module really
- *    uses, read from the pinned `three@0.187.0` sources.
+ *    uses, copied from the `three@0.187.0` sources.
  *
  * No tolerance anywhere: `toBe` on float64, as the PR's own pins do.
  */
@@ -248,54 +248,39 @@ it("glitch noise hashes floor(uv * size * 2) * seed * (1, 50) in the plain varia
   pass.dispose();
 });
 
-it("every call site's variant matches the rand() its r187 module actually uses", async () => {
+it("every call site's variant matches the rand() its r187 module actually uses", () => {
   // The variant is a contract with the r187 source, not a tuning knob: the two
   // forms disagree wherever the folded argument crosses an odd multiple of π.
-  // `common.glsl.js` `rand()` folds `mod(dt, PI)`; `HalftoneShader.js` and
-  // `DigitalGlitch.js` each declare their own `float rand(vec2)` with no fold.
-  // Read the pinned package so a `three` bump or a swapped variant fails here.
-  const { readFileSync } = await import("node:fs");
-  const { createRequire } = await import("node:module");
-  const { dirname, join } = await import("node:path");
-  const require = createRequire(import.meta.url);
-  // `three/addons` resolves to `examples/jsm/Addons.js`: `dirname` is
-  // `examples/jsm`, so the shaders sit directly in `shaders` and the common
-  // chunk is three levels up, under `src/renderers/shaders/ShaderChunk`.
-  const addons = dirname(require.resolve("three/addons"));
-  const packageRoot = dirname(dirname(addons));
-  const shaders = join(addons, "shaders");
+  // These `rand()` bodies are copied from three@0.187.0. `common.glsl.js` folds
+  // `mod(dt, PI)`; `HalftoneShader.js` and `DigitalGlitch.js` each declare
+  // their own `float rand(vec2)` with no fold.
+  const common = `
+	const highp float a = 12.9898, b = 78.233, c = 43758.5453;
+	highp float dt = dot( uv.xy, vec2( a,b ) ), sn = mod( dt, PI );
+	return fract( sin( sn ) * c );
+`;
+  const halftone = `return fract( sin( dot( seed.xy, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );`;
+  const glitch = `return fract(sin(dot(co.xy ,vec2(12.9898,78.233))) * 43758.5453);`;
 
-  const source = readFileSync(join(shaders, "HalftoneShader.js"), "utf8");
-  const glitch = readFileSync(join(shaders, "DigitalGlitch.js"), "utf8");
-  const common = readFileSync(
-    join(packageRoot, "src/renderers/shaders/ShaderChunk/common.glsl.js"),
-    "utf8",
-  );
-
-  /** The body of a `float rand(vec2 …)` declaration in a shader source. */
-  const randBody = (text: string): string | undefined =>
-    /float\s+rand\s*\(\s*vec2[^)]*\)\s*\{([^}]*)\}/.exec(text)?.[1];
-
-  const commonRand =
-    /highp\s+float\s+rand\s*\(\s*const\s+in\s+vec2\s+uv\s*\)\s*\{([^}]*)\}/.exec(
-      common,
-    )?.[1];
-  expect(commonRand, "common.glsl.js declares rand()").toBeDefined();
-  expect(commonRand, "common.glsl.js rand() folds mod(·, PI)").toMatch(
-    /mod\s*\(/,
-  );
-
-  for (const [name, text] of [
-    ["HalftoneShader", source],
-    ["DigitalGlitch", glitch],
-  ] as const) {
-    const body = randBody(text);
-    expect(body, `${name} declares its own rand()`).toBeDefined();
-    expect(
-      body,
-      `${name}'s rand() hashes the raw dot product without a mod(π) fold`,
-    ).not.toMatch(/mod\s*\(/);
-  }
+  const pass = new GlitchPass(2, () => 0.5);
+  const glitchEffect = pass.effect(4, 4, {
+    amount: 0,
+    angle: 0,
+    seed: 0,
+    seedX: 0,
+    seedY: 0,
+    distortionX: 0,
+    distortionY: 0,
+    bandWidth: 0,
+  });
+  for (const [name, body, graph] of [
+    ["triangle blur", common, createTriangleBlurEffect([0.25, 0]).graph],
+    ["halftone", halftone, halftoneGraph()],
+    ["glitch", glitch, glitchEffect.graph],
+  ] as const)
+    for (const chain of hashChains(graph))
+      expect(chain.folded, name).toBe(/mod\s*\(/.test(body));
+  pass.dispose();
 
   // And the two forms really do disagree at a probe the pins use, so the
   // variant assignment is observable rather than cosmetic.

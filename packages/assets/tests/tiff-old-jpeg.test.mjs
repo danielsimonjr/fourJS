@@ -1,8 +1,10 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import UTIF from "three/addons/libs/utif.module.js";
-import { TIFFLoader } from "three/addons/loaders/TIFFLoader.js";
 import { createTiffTextureLoader } from "../src/tiff.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 const file = (name) =>
   Uint8Array.from(
@@ -10,16 +12,12 @@ const file = (name) =>
       new URL("./fixtures/tiff/old-jpeg-" + name + ".tif", import.meta.url),
     ),
   );
+// The JPEG images were decoded by UTIF, which ships with three r187. The name
+// covers every byte of the stream the TIFF loader assembles.
 function decodeJpeg(encoded) {
-  const decoder = new UTIF.JpegDecoder();
-  decoder.parse(new Uint8Array(encoded));
-  const { width, height } = decoder;
-  const rgb = decoder.getData({
-    width,
-    height,
-    forceRGB: true,
-    isSourcePDF: false,
-  });
+  const stream = new Uint8Array(encoded),
+    digest = createHash("sha256").update(stream).digest("hex").slice(0, 16);
+  const { width, height, rgb } = recording(`JPEG ${digest}`);
   const data = new Uint8Array(width * height * 4).fill(255);
   for (let p = 0; p < width * height; p++)
     data.set(rgb.subarray(p * 3, p * 3 + 3), p * 4);
@@ -39,7 +37,7 @@ function entry(bytes, tag) {
 }
 it("decodes complete, table-offset and shared-header TIFF 6.0 JPEG scans to the same pixels as r187", async () => {
   const full = file("full");
-  const ref = new TIFFLoader().parse(full.buffer);
+  const ref = recording("TIFFLoader image");
   for (const name of ["full", "tables", "header"]) {
     const asset = await parse(file(name));
     expect(asset.width).toBe(ref.width);

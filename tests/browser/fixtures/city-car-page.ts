@@ -1,5 +1,3 @@
-import * as T from "three/webgpu";
-import { CarGenerator } from "three/addons/generators/city/CarGenerator.js";
 import { createCityCarSurface } from "fourJS";
 import { Vector3 } from "@fourjs/math";
 import { Mesh, RenderTarget } from "@fourjs/render";
@@ -12,46 +10,28 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/city-car-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 /** Compares painted, glazed and emitting surfaces with the original instanced r187 node material. */
 async function probe(gpu: boolean) {
+  const r187 = recorded.inOrder(gpu ? "webgpu" : "webgl");
   registerStandardPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await native.initialize({ canvas: document.createElement("canvas") });
-  const ref = new T.WebGPURenderer({
-    canvas: document.createElement("canvas"),
-    forceWebGL: !gpu,
-  });
-  await ref.init();
   const size = 120,
-    out = new RenderTarget({ width: size, height: size }),
-    rt = new T.RenderTarget(size, size);
-  rt.texture.colorSpace = T.NoColorSpace;
+    out = new RenderTarget({ width: size, height: size });
   const rows = [];
   try {
     for (const kind of ["sedan", "suv", "taxi"] as const) {
       const paint = kind === "taxi" ? 0xf5c518 : 0xc12b36;
       const body = createCityCarSurface(kind),
         mesh = new Mesh(body.geometry, body.material(paint));
-      const scene = new Scene().add(mesh),
-        generator = new CarGenerator();
-      const cars =
-        kind === "sedan"
-          ? [
-              {
-                matrix: new T.Matrix4().makeTranslation(100, 0, 0),
-                color: 0xffffff,
-              },
-            ]
-          : [];
-      cars.push({ matrix: new T.Matrix4(), color: paint });
-      const ambient = new T.AmbientLight(0xffffff, Math.PI),
-        rs = new T.Scene().add(generator.build(cars), ambient);
-      const lamp = new DirectionalLight({ intensity: 0 }),
-        refLamp = new T.DirectionalLight(0xffffff, 0);
-      refLamp.position.set(0, 0, 5);
+      const scene = new Scene().add(mesh);
+      const lamp = new DirectionalLight({ intensity: 0 });
       scene.add(lamp);
-      rs.add(refLamp);
       try {
         for (const [x, z, lit, direct] of [
           [5, 7, true, false],
@@ -62,8 +42,6 @@ async function probe(gpu: boolean) {
           const ambientLevel = direct ? 0.15 : lit ? 1 : 0;
           scene.ambientLight.fill(ambientLevel);
           lamp.intensity = direct ? 0.7 : 0;
-          refLamp.intensity = lamp.intensity * Math.PI;
-          ambient.intensity = ambientLevel * Math.PI;
           const extent = lit ? 2.6 : 1.25;
           const cam = new OrthographicCamera({
             left: -extent,
@@ -73,18 +51,8 @@ async function probe(gpu: boolean) {
             near: 0.01,
             far: 50,
           });
-          const rc = new T.OrthographicCamera(
-            -extent,
-            extent,
-            extent,
-            -extent,
-            0.01,
-            50,
-          );
           cam.position.set(x, lit ? 3 : 0.83, z);
           cam.lookAt(new Vector3(0, 0.83, 0));
-          rc.position.set(x, lit ? 3 : 0.83, z);
-          rc.lookAt(0, 0.83, 0);
           resolveWorldTransforms(cam);
           resolveWorldTransforms(scene);
           native.render(
@@ -93,11 +61,8 @@ async function probe(gpu: boolean) {
             undefined,
             out,
           );
-          ref.setClearColor(0, 0);
-          ref.setRenderTarget(rt);
-          ref.render(rs, rc);
           const a = new Uint8Array(await native.readPixels(out)),
-            b = await ref.readRenderTargetPixelsAsync(rt, 0, 0, size, size);
+            b: Uint8Array = r187("pixels");
           let pixels = 0,
             shape = 0,
             error = 0,
@@ -138,14 +103,11 @@ async function probe(gpu: boolean) {
       } finally {
         mesh.dispose();
         body.dispose();
-        generator.dispose();
       }
     }
   } finally {
     out.dispose();
-    rt.dispose();
     native.dispose();
-    await ref.dispose();
   }
   return rows;
 }

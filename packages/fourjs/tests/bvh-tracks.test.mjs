@@ -1,8 +1,10 @@
 import { expect, it } from "vitest";
-import { BVHLoader } from "three/addons/loaders/BVHLoader.js";
 import { AnimationMixer } from "@fourjs/animation";
 import { parseBvh } from "@fourjs/assets";
 import { instantiateBvh } from "../src/bvh.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 const capture = `HIERARCHY
 ROOT Hips
@@ -26,35 +28,19 @@ Frame Time: 0.25
 40 5 60 70`;
 
 it("matches r187 bone track selections and final local transforms", () => {
+  const r187 = recording.inOrder("bone tracks");
   for (const animateBonePositions of [false, true])
     for (const animateBoneRotations of [false, true]) {
-      const ref = Object.assign(new BVHLoader(), {
-        animateBonePositions,
-        animateBoneRotations,
-      }).parse(capture);
       const { skeleton, clip } = instantiateBvh(parseBvh(capture), {
         animateBonePositions,
         animateBoneRotations,
       });
-      expect(clip.tracks.length).toBe(ref.clip.tracks.length);
+      expect(clip.tracks.length).toBe(r187("tracks"));
       const mixer = new AnimationMixer(skeleton);
       mixer.play(clip).seek(0.25);
       for (const [i, bone] of skeleton.bones.entries()) {
-        const upstream = ref.skeleton.bones[i];
-        const position = ref.clip.tracks.find(
-          (t) => t.name === bone.name + ".position",
-        );
-        const rotation = ref.clip.tracks.find(
-          (t) => t.name === bone.name + ".quaternion",
-        );
-        expect(bone.transform.position.toArray()).toEqual(
-          position
-            ? [...position.values.slice(-3)]
-            : upstream.position.toArray(),
-        );
-        const quat = rotation
-          ? [...rotation.values.slice(-4)]
-          : upstream.quaternion.toArray();
+        const { position, quat } = r187("bone");
+        expect(bone.transform.position.toArray()).toEqual(position);
         bone.transform.rotation
           .toArray()
           .forEach((v, index) => expect(v).toBeCloseTo(quat[index], 6));

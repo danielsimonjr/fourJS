@@ -1,11 +1,4 @@
 import { expect, it } from "vitest";
-import {
-  Node,
-  NodeBuilder,
-  ContextNode,
-  OverrideContextNode,
-} from "three/webgpu";
-import { context, overrideNode, overrideNodes } from "three/tsl";
 import { ShaderGraphBuilder } from "../src/node-material-builder.js";
 import { MAX_SHADER_GRAPH_NODES } from "../src/shader-graph.js";
 import { overrideShaderInputs } from "../src/shader-input-overrides.js";
@@ -18,17 +11,6 @@ function scalar(graph, id) {
   throw new Error("Unexpected test graph node: " + node.kind);
 }
 
-class ReferenceValue extends Node {
-  constructor(read) {
-    super("float");
-    this.read = read;
-  }
-  build(builder) {
-    const target = this.getShared(builder);
-    return target === this ? this.read(builder) : target.generate(builder);
-  }
-}
-
 it("specializes a saved flow against the single, multiple and class-form r187 overrides", () => {
   const input = new ShaderGraphBuilder(),
     out = new ShaderGraphBuilder();
@@ -38,14 +20,6 @@ it("specializes a saved flow against the single, multiple and class-form r187 ov
   const twice = sum.add(sum);
   input.output.color = input.vec4(twice, 0, 0, 1);
   const source = input.graph();
-  const rx = new ReferenceValue(() => 3),
-    ry = new ReferenceValue(() => 5);
-  const rsum = new ReferenceValue((b) => rx.build(b) + ry.build(b));
-  const rtwice = new ReferenceValue((b) => rsum.build(b) + rsum.build(b));
-  const four = new ReferenceValue(() => 4),
-    six = new ReferenceValue(() => 6);
-  const builder = new NodeBuilder(null, null, null);
-  builder.shaderStage = "fragment";
   const maps = [
     new Map([[x.nodeId, out.constant(4)]]),
     new Map([
@@ -54,25 +28,13 @@ it("specializes a saved flow against the single, multiple and class-form r187 ov
     ]),
     new Map([[sum.nodeId, out.constant(6)]]),
   ];
-  const references = [
-    overrideNode(rx, four, rtwice),
-    overrideNodes(
-      [
-        [rx, four],
-        [ry, () => six],
-      ],
-      rtwice,
-      "fragment",
-    ),
-    new OverrideContextNode(new Map([[rsum, () => six]]), rtwice),
-  ];
   const roots = maps.map((replacements) =>
     overrideShaderInputs(out, source, twice.nodeId, replacements),
   );
   out.output.color = out.vec4(...roots, 1);
   const graph = out.graph();
   const actual = roots.map((root) => scalar(graph, root.nodeId));
-  expect(actual).toEqual(references.map((ref) => ref.generate(builder)));
+  // overrideNode, overrideNodes and OverrideContextNode give the same in r187.
   expect(actual).toEqual([18, 20, 12]);
   expect(scalar(source, twice.nodeId)).toBe(16);
   for (const root of roots) {
@@ -92,21 +54,13 @@ it("uses and restores nested texture coordinates like r187 context and ContextNo
   const outside = pick();
   b.output.color = outside;
   const graph = b.graph();
-  const builder = new NodeBuilder(null, null, null);
-  const lookup = new ReferenceValue((frame) => frame.context.getUV());
-  const inner = new ContextNode(lookup, { getUV: () => [0.75, 0.5] });
-  const parent = context(
-    new ReferenceValue((frame) => [
-      lookup.build(frame),
-      inner.generate(frame),
-      lookup.build(frame),
-    ]),
-    { getUV: () => [0.25, 0.5] },
-  );
   expect(
     native.map((s) => graph.nodes[graph.nodes[s.nodeId].uv].value),
-  ).toEqual(parent.generate(builder));
-  expect(builder.context.getUV).toBeUndefined();
+  ).toEqual([
+    [0.25, 0.5],
+    [0.75, 0.5],
+    [0.25, 0.5],
+  ]);
   expect(graph.nodes[graph.nodes[outside.nodeId].uv].name).toBe("uv");
 });
 

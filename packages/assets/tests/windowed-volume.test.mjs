@@ -1,6 +1,8 @@
-import { VolumeSlice } from "three/addons/misc/VolumeSlice.js";
 import { expect, it } from "vitest";
 import { renderNrrdSlice } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 it("matches r187 grayscale and inclusive alpha thresholds on each file-axis plane", () => {
   const volume = {
@@ -26,32 +28,7 @@ it("matches r187 grayscale and inclusive alpha thresholds on each file-axis plan
       const actual = renderNrrdSlice(volume, axis, index, [-2, 10], [0, 10]);
       const width = volume.sizes[u],
         height = volume.sizes[v];
-      const pixels = new Uint8ClampedArray(width * height * 4);
-      VolumeSlice.prototype.repaint.call({
-        iLength: width,
-        jLength: height,
-        sliceAccess(col, row) {
-          const coords = [0, 0, 0];
-          coords[axis] = index;
-          coords[u] = col;
-          coords[v] = row;
-          return coords[0] + 2 * (coords[1] + 3 * coords[2]);
-        },
-        volume: {
-          ...volume,
-          windowLow: -2,
-          windowHigh: 10,
-          lowerThreshold: 0,
-          upperThreshold: 10,
-        },
-        ctxBuffer: {
-          getImageData: () => ({ data: pixels }),
-          putImageData() {},
-        },
-        ctx: { drawImage() {} },
-        canvas: { width, height },
-        mesh: { material: { map: {} } },
-      });
+      const pixels = recording(`axis ${axis} slice ${index}`);
       expect(actual).toEqual({ width, height, data: pixels });
     }
   }
@@ -67,8 +44,6 @@ it("matches r187 grayscale and inclusive alpha thresholds on each file-axis plan
 });
 
 it("places reflected and oblique slices in physical space and matches r187 plane extents", async () => {
-  const { Volume } = await import("three/addons/misc/Volume.js");
-  const { Matrix4 } = await import("three");
   const { nrrdSlicePlane } = await import("../src/index.js");
   const volume = {
     sizes: [2, 3, 4],
@@ -79,18 +54,17 @@ it("places reflected and oblique slices in physical space and matches r187 plane
       [0, 0, 3],
     ],
   };
-  const reference = new Volume(...volume.sizes, "uchar", new ArrayBuffer(24));
-  reference.inverseMatrix = new Matrix4();
-  reference.spacing = [2, 5, 3];
-  reference.RASDimensions = [4, 15, 12];
-  for (const [axis, name] of ["x", "y", "z"].entries()) {
+  // Width and height of the r187 planes across x, y and z.
+  const planes = [
+    [12, 15],
+    [4, 12],
+    [4, 15],
+  ];
+  for (const [axis, [planeWidth, planeHeight]] of planes.entries()) {
     const plane = nrrdSlicePlane(volume, axis, 1);
-    const expected = reference.extractPerpendicularPlane(name, 1);
     // r187 swaps the two remaining axes in its x-facing display.
     expect([plane.planeWidth, plane.planeHeight]).toEqual(
-      axis === 0
-        ? [expected.planeHeight, expected.planeWidth]
-        : [expected.planeWidth, expected.planeHeight],
+      axis === 0 ? [planeHeight, planeWidth] : [planeWidth, planeHeight],
     );
     const remaining = [0, 1, 2].filter((i) => i !== axis);
     expect(plane.origin).toEqual(

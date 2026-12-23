@@ -1,8 +1,4 @@
-import {
-  sphereGeometry,
-  planeGeometry,
-  type BufferGeometry,
-} from "@fourjs/geometry";
+import { sphereGeometry, planeGeometry } from "@fourjs/geometry";
 import { HullOutlineMaterial, UnlitMaterial } from "@fourjs/materials";
 import { Mesh, MeshOutline, RenderTarget } from "@fourjs/render";
 import {
@@ -20,32 +16,21 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
-import * as THREE from "three";
-import { OutlineEffect } from "three/addons/effects/OutlineEffect.js";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/hull-outline-page.json" with { type: "json" };
 
-function referenceGeometry(g: BufferGeometry) {
-  const copy = new THREE.BufferGeometry();
-  copy.setAttribute("position", new THREE.BufferAttribute(g.positions, 3));
-  if (g.normals)
-    copy.setAttribute("normal", new THREE.BufferAttribute(g.normals, 3));
-  if (g.indices) copy.setIndex(new THREE.BufferAttribute(g.indices, 1));
-  return copy;
-}
+const recorded = recordedPage(recording);
 
 /** Compares inverse-hull ink, base fill and nearer occluder against the r187 two-pass effect. */
 export async function hullOutlineProbe(backend: "webgl" | "webgpu") {
+  const r187 = recorded.inOrder(`${backend}`);
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native =
     backend === "webgl" ? new WebglRenderer() : new WebgpuRenderer();
   await native.initialize({ canvas: document.createElement("canvas") });
   native.resize(64, 64);
-  const ref = new THREE.WebGLRenderer({
-    canvas: document.createElement("canvas"),
-    antialias: false,
-  });
-  const target = new RenderTarget({ width: 64, height: 64 }),
-    rt = new THREE.WebGLRenderTarget(64, 64);
+  const target = new RenderTarget({ width: 64, height: 64 });
   const sphere = sphereGeometry({
       radius: 0.5,
       widthSegments: 40,
@@ -61,21 +46,7 @@ export async function hullOutlineProbe(backend: "webgl" | "webgpu") {
   new MeshOutline(mesh, ink);
   occluder.position.set(0.5, 0, 0.7);
   scene.add(mesh, occluder);
-  const rs = new THREE.Scene();
-  rs.background = new THREE.Color(0xffffff);
-  const rm = new THREE.Mesh(
-    referenceGeometry(sphere),
-    new THREE.MeshBasicMaterial({ color: 0xff0000 }),
-  );
-  const ro = new THREE.Mesh(
-    referenceGeometry(plate),
-    new THREE.MeshBasicMaterial({ color: 0x0000ff }),
-  );
-  ro.material.userData.outlineParameters = { visible: false };
-  ro.position.set(0.5, 0, 0.7);
-  rs.add(rm, ro);
-  const effect = new OutlineEffect(ref, { defaultThickness: 0.1 }),
-    rb = new Uint8Array(64 * 64 * 4);
+  const rb = new Uint8Array(64 * 64 * 4);
   try {
     const evidence = [];
     for (const perspective of [false, true]) {
@@ -94,9 +65,6 @@ export async function hullOutlineProbe(backend: "webgl" | "webgpu") {
             near: 0.1,
             far: 10,
           });
-      const rc = perspective
-        ? new THREE.PerspectiveCamera(60, 1, 0.1, 10)
-        : new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
       for (const [thickness, alpha] of [
         [0, 1],
         [0.1, 1],
@@ -108,11 +76,8 @@ export async function hullOutlineProbe(backend: "webgl" | "webgpu") {
         ink.opacity = alpha;
         ink.transparent = alpha < 1;
         ink.setColor(color);
-        rm.material.userData.outlineParameters = { thickness, alpha, color };
         cam.position.z = 2.5;
-        rc.position.z = 2.5;
         mesh.scale.x = -1;
-        rm.scale.x = -1;
         scene.add(cam);
         resolveWorldTransforms(scene);
         native.render(
@@ -122,9 +87,7 @@ export async function hullOutlineProbe(backend: "webgl" | "webgpu") {
           target,
         );
         const pixels = new Uint8Array(await native.readPixels(target));
-        ref.setRenderTarget(rt);
-        effect.render(rs, rc);
-        ref.readRenderTargetPixels(rt, 0, 0, 64, 64, rb);
+        rb.set(r187("rb"));
         let mismatch = 0,
           inkPixels = 0,
           fillPixels = 0,
@@ -160,11 +123,5 @@ export async function hullOutlineProbe(backend: "webgl" | "webgpu") {
     plate.dispose();
     target.dispose();
     native.dispose();
-    rm.geometry.dispose();
-    rm.material.dispose();
-    ro.geometry.dispose();
-    ro.material.dispose();
-    rt.dispose();
-    ref.dispose();
   }
 }

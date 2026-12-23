@@ -1,99 +1,67 @@
-import { afterEach, expect, it, vi } from "vitest";
-import * as T from "three";
+import { expect, it } from "vitest";
 import {
   parseThreeTextureResources,
   writeThreeTexture,
 } from "../src/three-texture.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+import { readByThree } from "./three-export.mjs";
 
-afterEach(() => vi.unstubAllGlobals());
+const reference = recorded(import.meta.url);
 
-function tables(source) {
-  const meta = { textures: {}, images: {} };
-  return {
-    textures: [source.toJSON(meta)],
-    images: Object.values(meta.images),
-  };
-}
-
-function reload(doc) {
-  const loader = new T.ObjectLoader();
-  return loader.parseTextures(doc.textures, loader.parseImages(doc.images))[
-    doc.textures[0].uuid
-  ];
-}
-
+// The parameters are channel counts with r187 RedIntegerFormat,
+// RGIntegerFormat and RGBIntegerFormat.
 it.each([
-  [1, T.RedIntegerFormat],
-  [2, T.RGIntegerFormat],
-  [3, T.RGBIntegerFormat],
+  [1, 1029],
+  [2, 1031],
+  [3, 1032],
 ])(
   "preserves %i-channel integer images while widening storage to RGBA",
   (channels, format) => {
-    vi.stubGlobal("HTMLImageElement", class {});
     for (const [type, ArrayType, storage] of [
-      [T.ByteType, Int8Array, "rgba8sint"],
-      [T.UnsignedByteType, Uint8Array, "rgba8uint"],
+      [1010, Int8Array, "rgba8sint"], // ByteType
+      [1009, Uint8Array, "rgba8uint"], // UnsignedByteType
     ]) {
       const values = [255, 0, 128, 127, 19, 215, 45, 33, 99, 1, 30, 211];
       const data = ArrayType.from(values.slice(0, 4 * channels));
-      const source = new T.DataTexture(data, 2, 2, format, type);
       for (const flip of [false, true]) {
-        source.flipY = flip;
-        const doc = tables(source);
-        const reference = reload(doc);
+        const name = `${channels} channels, type ${type}, flip ${flip}`;
+        const { doc, uuid, texture } = reference(name);
         const resources = parseThreeTextureResources(doc);
-        const native = resources.resolveTexture(source.uuid);
+        const native = resources.resolveTexture(uuid);
         const meta = { textures: {}, images: {} };
         const exported = writeThreeTexture(native, meta);
-        const expanded = reload({
+        const expanded = readByThree(reference, `${name}: export`, {
           textures: [exported],
           images: Object.values(meta.images),
         });
         try {
-          expect(reference.format).toBe(format);
           expect(native.format).toBe(storage);
-          expect(expanded.type).toBe(reference.type);
-          expect(expanded.format).toBe(T.RGBAIntegerFormat);
+          expect(expanded.type).toBe(texture.type);
+          expect(expanded.format).toBe(1033); // RGBAIntegerFormat
           expect(expanded.flipY).toBe(false);
           for (let i = 0; i < 4; i++) {
             // A two-pixel row changes places with its neighbor on a vertical flip.
-            const j = (reference.flipY ? (i + 2) % 4 : i) * channels;
+            const j = (texture.flipY ? (i + 2) % 4 : i) * channels;
             const expected = [0, 0, 0, 1];
             for (let c = 0; c < channels; c++)
-              expected[c] = reference.image.data[j + c];
-            expect([...expanded.image.data.subarray(4 * i, 4 * i + 4)]).toEqual(
-              expected,
-            );
+              expected[c] = texture.data[j + c];
+            expect(expanded.data.slice(4 * i, 4 * i + 4)).toEqual(expected);
           }
         } finally {
-          expanded.dispose();
           resources.dispose();
-          reference.dispose();
         }
       }
-      source.dispose();
     }
   },
 );
 
 it("rejects truncated integer texels, wider components and incompatible samplers", () => {
-  for (const data of [
-    new Uint8Array(3),
-    new Uint16Array(4),
-    new Uint8Array(4),
+  for (const name of [
+    "3 of 4 bytes",
+    "16-bit components",
+    "linear minification",
   ]) {
-    const source = new T.DataTexture(
-      data,
-      2,
-      1,
-      T.RGIntegerFormat,
-      data instanceof Uint16Array ? T.UnsignedShortType : T.UnsignedByteType,
-    );
-    if (data instanceof Uint8Array && data.length === 4)
-      source.minFilter = T.LinearFilter;
-    expect(() => parseThreeTextureResources(tables(source))).toThrow(
-      RangeError,
-    );
-    source.dispose();
+    const doc = reference(name);
+    expect(() => parseThreeTextureResources(doc)).toThrow(RangeError);
   }
 });

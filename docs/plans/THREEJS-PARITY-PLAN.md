@@ -1,7 +1,9 @@
 # ~~three.js r187 parity sprint plan~~
 
 > **Archived 2026-12-14.** The first sprint ended with [the roadmap update](https://github.com/danielsimonjr/fourJS/pull/1547). The [live tracker](../../TODO.md#threejs-functional-parity) links Phase 2 and separates owner device checks.
-> The original instructions below are historical.
+> The original instructions below are historical. `three` is no longer a dependency, and
+> [53d5c7b](https://github.com/danielsimonjr/fourJS/commit/53d5c7b42cff978994f8d763bad9331b85f93bf0) is the last revision whose tests imported it. The inventory commands below read a
+> [recorded r187 surface](../../tools/docs/r187-surface.json).
 
 > **For agentic workers:** implement one GitHub issue per PR. Use this file as the
 > queue of record for wave 4. [#1373](https://github.com/danielsimonjr/fourJS/issues/1373)

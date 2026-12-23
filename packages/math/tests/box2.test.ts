@@ -1,26 +1,27 @@
-import * as three from "three";
 import { expect, it } from "vitest";
 import { Box2, Vector2 } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 it("matches Three.js bounds for empty, singleton and multi-point sets", () => {
+  const r187 = recording.inOrder("Three.js bounds for empty, singleton");
+
   const points = [new Vector2(-2, 4), new Vector2(1, 1), new Vector2(5, -1)];
-  const referencePoint = (v: Vector2) => new three.Vector2(v.x, v.y);
   for (let count = 0; count <= points.length; count++) {
     const set = points.slice(0, count);
     const box = new Box2().setFromPoints(set);
-    const ref = new three.Box2().setFromPoints(set.map(referencePoint));
-    expect(box.isEmpty()).toBe(ref.isEmpty());
+    expect(box.isEmpty()).toBe(r187("isEmpty"));
     for (const method of ["getCenter", "getSize"] as const) {
       const { x, y } = box[method](new Vector2());
-      expect([x, y]).toEqual(ref[method](new three.Vector2()).toArray());
+      expect([x, y]).toEqual(r187("method"));
     }
     for (const point of points) {
-      const p = referencePoint(point);
-      expect(box.containsPoint(point)).toBe(ref.containsPoint(p));
-      expect(box.distanceToPoint(point)).toBe(ref.distanceToPoint(p));
+      expect(box.containsPoint(point)).toBe(r187("containsPoint"));
+      expect(box.distanceToPoint(point)).toBe(r187("distanceToPoint"));
       for (const method of ["getParameter", "clampPoint"] as const) {
         const { x, y } = box[method](point, new Vector2());
-        expect([x, y]).toEqual(ref[method](p, new three.Vector2()).toArray());
+        expect([x, y]).toEqual(r187("ref.method"));
       }
     }
   }

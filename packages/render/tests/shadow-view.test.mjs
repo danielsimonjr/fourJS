@@ -1,5 +1,4 @@
 import { expect, it } from "vitest";
-import * as T from "three";
 import { Vector3 } from "@fourjs/math";
 import { Scene, PointLight, SpotLight } from "@fourjs/scene";
 import {
@@ -7,8 +6,11 @@ import {
   collectSceneLights,
   createSceneLights,
 } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 
-it("classifies spot receivers like the r187 shadow-camera frustum", () => {
+const reference = recorded(import.meta.url);
+
+it("classifies spot receivers like the recorded r187 shadow-camera frustum", () => {
   const light = new SpotLight({
     castShadow: true,
     outerConeAngle: 0.6,
@@ -27,20 +29,11 @@ it("classifies spot receivers like the r187 shadow-camera frustum", () => {
   );
   const view = new ShadowView();
   expect(view.read(lights, owners, light)).toBe(true);
-  const ref = new T.SpotLight();
-  ref.position.set(2, 1, 3);
-  ref.target.position.set(2, 1, 2);
-  ref.angle = 0.6;
-  ref.shadow.camera.far = 20;
-  ref.updateMatrixWorld();
-  ref.target.updateMatrixWorld();
-  ref.shadow.updateMatrices(ref);
+  const depths = [-19, -8, 1, 2.8, 5];
   for (const x of [-10, 0, 2, 4, 12])
-    for (const z of [-19, -8, 1, 2.8, 5]) {
-      expect(view.frustum.containsPoint(new Vector3(x, 1, z))).toBe(
-        ref.shadow.getFrustum().containsPoint(new T.Vector3(x, 1, z)),
-      );
-    }
+    expect(
+      depths.map((z) => view.frustum.containsPoint(new Vector3(x, 1, z))),
+    ).toEqual(reference(`receivers at x ${x}`));
   const saved = Array.from(view.viewProjection.elements);
   light.transform.position.set(12, 1, 3);
   collectSceneLights(scene, lights, undefined, null, owners);

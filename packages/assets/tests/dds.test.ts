@@ -1,5 +1,8 @@
 import { expect, it } from "vitest";
 import { createDdsTextureLoader, type DdsTextureOptions } from "../src/dds.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 function image(format: string, width = 4, height = 4, payload = 16) {
   const data = new Uint8Array(128 + payload),
     v = new DataView(data.buffer);
@@ -101,8 +104,6 @@ it("handles padded 24-bit BGR rows with odd widths", async () => {
 });
 
 it("matches r187 ETC1 cubemap surfaces and expands each selected block", async () => {
-  const { DDSLoader } = await import("three/addons/loaders/DDSLoader.js");
-  const { RGB_ETC1_Format } = await import("three");
   const { data, word } = image("ETC1", 4, 4, 6 * 3 * 8);
   word(8, 0x20000);
   word(28, 3);
@@ -110,11 +111,9 @@ it("matches r187 ETC1 cubemap surfaces and expands each selected block", async (
   for (let i = 0; i < 18; i++) {
     data.set([0x12 + i, 0x38, 0x57, 0, 0, 0, 0, 0], 128 + i * 8);
   }
-  const parsed = new DDSLoader().parse(data.buffer, true);
-  expect(parsed.format).toBe(RGB_ETC1_Format);
-  expect(parsed.isCubemap).toBe(true);
-  expect(parsed.mipmapCount).toBe(3);
-  for (const [i, ref] of parsed.mipmaps.entries()) {
+  const mipmaps = recording("ETC1 cube mipmaps");
+  expect(mipmaps).toHaveLength(6 * 3);
+  for (const [i, ref] of mipmaps.entries()) {
     const level = i % 3,
       face = Math.floor(i / 3);
     const decoded = await load(data, { face, level });
@@ -122,7 +121,7 @@ it("matches r187 ETC1 cubemap surfaces and expands each selected block", async (
     const block = ref.data;
     for (let j = 0; j < decoded.width * decoded.height; j++) {
       const high = j % decoded.width < 2;
-      const expected = [...block.subarray(0, 3)].map((byte) =>
+      const expected = [...block.subarray(0, 3)].map((byte: number) =>
         Math.min(255, (high ? byte >>> 4 : byte & 15) * 17 + 2),
       );
       expect([...decoded.data.subarray(j * 4, j * 4 + 4)]).toEqual([

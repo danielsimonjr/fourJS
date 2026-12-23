@@ -1,7 +1,12 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import * as O from "../../tests/browser/fixtures/addon-scene-dof-expected.mjs";
-import * as E from "../../tests/browser/fixtures/addon-scene-inputs-expected.mjs";
+import * as O from "../../../tests/browser/fixtures/addon-scene-dof-expected.mjs";
+import * as E from "../../../tests/browser/fixtures/addon-scene-inputs-expected.mjs";
+
+import { recorded } from "../../../tools/reference/recorded.mjs";
+import { onBothBackends, recordedRows } from "./recorded-rows.mjs";
+
+const reference = recorded(import.meta.url);
 
 /**
  * The #1409e-1 packet scope: r187 `BokehShader` and `DepthLimitedBlurShader`
@@ -10,13 +15,12 @@ import * as E from "../../tests/browser/fixtures/addon-scene-inputs-expected.mjs
  * Three claims are checked here, none of which needs a renderer:
  *
  * 1. this packet's module list is exactly the two DOF modules — the page
- *    imports both by name from `three/addons/shaders/`, imports no other
- *    add-on shader module, and does not touch `SCENE_FAMILY` (the shared
+ *    names both and replays the recorded r187 values of every scheduled row,
+ *    and it does not touch `SCENE_FAMILY` (the shared
  *    scope test and the add-on table stay #1409e-9's to edit);
- * 2. the oracle's transcriptions are the arithmetic the pinned r187 sources
- *    run — the defocus equation, the `.x` depth read the `DEPTH_PACKING = 0`
- *    override selects, the 41-tap ring constants, the gaussian weights, the
- *    per-side break and the far-plane discard;
+ * 2. the oracle's transcriptions match values recorded from the r187
+ *    modules: the 41-tap ring constants, the gaussian weights, the sample
+ *    offsets and the depth-to-view-space conversion;
  * 3. the schedule's declared bounds hold: the engines' stored depth is the
  *    oracle's `halfRound` (every texel's analytic depth is far from a
  *    half-float midpoint), the depth-limited cutoffs sit far from every
@@ -35,19 +39,17 @@ const expected = read("tests/browser/fixtures/addon-scene-dof-expected.mjs");
 const check = read("tests/browser/fixtures/addon-scene-dof-check.ts");
 
 describe("the #1409e-1 packet scope", () => {
-  it("lists exactly the two DOF modules and imports them by name", () => {
+  it("lists exactly the two DOF modules and replays their r187 rows", () => {
     expect(E1_MODULES).toEqual(["BokehShader", "DepthLimitedBlurShader"]);
     for (const module of E1_MODULES)
       expect(page.includes(module), `the page names ${module}`).toBe(true);
-    const shaderImports = [
-      ...page.matchAll(
-        /import\s+\{[^}]*\}\s+from\s+"three\/addons\/shaders\/([^/]+)\.js"/g,
-      ),
-    ].map((match) => match[1]);
-    expect(shaderImports.sort()).toEqual([
-      "BokehShader",
-      "DepthLimitedBlurShader",
-    ]);
+    expect(new Set(O.DOF_ROWS.map((row) => row.module))).toEqual(
+      new Set(E1_MODULES),
+    );
+    recordedRows(
+      "addon-scene-dof-page",
+      onBothBackends(O.DOF_ROWS.map((row) => row.id)),
+    );
   });
 
   it("does not touch SCENE_FAMILY or the shared scope test", () => {
@@ -65,17 +67,6 @@ describe("the #1409e-1 packet scope", () => {
     expect(page.includes("three/src")).toBe(false);
   });
 
-  it("overrides DEPTH_PACKING to 0 on both passes and pins the harness camera", () => {
-    expect([...page.matchAll(/DEPTH_PACKING: 0/g)].length).toBe(2);
-    expect(page.includes("pass.uniforms.nearClip.value = NEAR")).toBe(true);
-    expect(page.includes("pass.uniforms.farClip.value = FAR")).toBe(true);
-    expect(page.includes("pass.uniforms.size.value.set(SIZE, SIZE)")).toBe(
-      true,
-    );
-    expect(page.includes("pass.uniforms.cameraNear.value = NEAR")).toBe(true);
-    expect(page.includes("pass.uniforms.cameraFar.value = FAR")).toBe(true);
-  });
-
   it("wires both Playwright projects to the same check", () => {
     const flat = read("tests/browser/addon-scene-dof.spec.ts");
     const webgpu = read("tests/browser/webgpu/addon-scene-dof.spec.ts");
@@ -85,78 +76,24 @@ describe("the #1409e-1 packet scope", () => {
 });
 
 describe("the oracle transcribes the r187 sources it replays", () => {
-  const bokehSource = read(
-    "node_modules/three/examples/jsm/shaders/BokehShader.js",
-  );
-  const blurSource = read(
-    "node_modules/three/examples/jsm/shaders/DepthLimitedBlurShader.js",
-  );
-  const packing = read(
-    "node_modules/three/src/renderers/shaders/ShaderChunk/packing.glsl.js",
-  );
-
-  it("BokehShader.js still defocuses and samples the way the oracle replays", () => {
-    // The module default is RGBA-packed depth; the page must override it.
-    expect(bokehSource).toMatch(/'DEPTH_PACKING':\s*1/);
-    expect(bokehSource).toMatch(
-      /#else\s*return texture2D\( tDepth, screenPosition \)\.x;/,
-    );
-    expect(bokehSource).toMatch(/float factor = \( focus \+ viewZ \);/);
-    expect(bokehSource).toMatch(
-      /clamp\( factor \* aperture, -maxblur, maxblur \)/,
-    );
-    expect(bokehSource).toMatch(/vec2 aspectcorrect = vec2\( 1\.0, aspect \)/);
-    expect(bokehSource).toMatch(/gl_FragColor = col \/ 41\.0;/);
-    expect(bokehSource).toMatch(/gl_FragColor\.a = 1\.0;/);
-    // The oracle's tap constants are the shader's own ring literals.
-    for (const tap of [
-      "vec2(  0.0,   0.4  )",
-      "vec2(  0.15,  0.37 )",
-      "vec2(  0.29,  0.29 )",
-      "vec2( -0.37,  0.15 )",
-      "vec2(  0.40,  0.0  )",
-      "vec2(  0.37, -0.15 )",
-      "vec2( -0.15, -0.37 )",
-      "vec2(  0.0,  -0.4  )",
-    ])
-      expect(bokehSource.includes(tap), `the shader still lists ${tap}`).toBe(
-        true,
-      );
+  it("samples the same 41 taps as BokehShader", () => {
+    expect(O.BOKEH_TAPS).toEqual(reference("BokehShader taps"));
   });
 
-  it("DepthLimitedBlurShader.js still breaks and discards the way the oracle replays", () => {
-    expect(blurSource).toMatch(/'KERNEL_RADIUS':\s*4/);
-    expect(blurSource).toMatch(/'DEPTH_PACKING':\s*1/);
-    expect(blurSource).toMatch(
-      /if\( depth >= \( 1\.0 - EPSILON \) \) \{\s*discard;/,
-    );
-    expect(blurSource).toMatch(
-      /abs\( viewZ - centerViewZ \) > depthCutoff \) rBreak = true;/,
-    );
-    expect(blurSource).toMatch(
-      /abs\( viewZ - centerViewZ \) > depthCutoff \) lBreak = true;/,
-    );
-    expect(blurSource).toMatch(
-      /uniform float sampleWeights\[ KERNEL_RADIUS \+ 1 \];/,
-    );
-    expect(blurSource).toMatch(
-      /uniform vec2 sampleUvOffsets\[ KERNEL_RADIUS \+ 1 \];/,
-    );
-    expect(blurSource).toMatch(
-      /Math\.exp\( - \( x \* x \) \/ \( 2\.0 \* \( stdDev \* stdDev \) \) \) \/\s*\( Math\.sqrt\( 2\.0 \* Math\.PI \) \* stdDev \)/,
-    );
-  });
-
-  it("perspectiveDepthToViewZ is still the transcribed closed form", () => {
-    // The chunk guards a reversed-depth branch; the forward branch (no
-    // USE_REVERSED_DEPTH_BUFFER, the harness's convention) is the closed
-    // form the oracle transcribes.
+  it("uses the BlurShaderUtils weights and offsets", () => {
+    expect(O.DLB_KERNEL_RADIUS).toBe(4); // r187 KERNEL_RADIUS
     expect(
-      /#else\s*return \( near \* far \) \/ \( \( far - near \) \* depth - far \);/.test(
-        packing,
+      O.DLB_STD_DEVS.map((stdDev) =>
+        O.sampleWeights(O.DLB_KERNEL_RADIUS, stdDev),
       ),
-      "the forward perspectiveDepthToViewZ branch is the transcribed closed form",
-    ).toBe(true);
+    ).toEqual(reference("blur weights"));
+    // The first r187 offset is the centre sample.
+    expect([[0, 0], ...O.DLB_OFFSETS]).toEqual(reference("blur offsets"));
+  });
+
+  it("converts perspective depth with the r187 closed form", () => {
+    for (const [depth, viewZ] of reference("perspectiveDepthToViewZ"))
+      expect(O.perspectiveDepthToViewZ(depth, E.NEAR, E.FAR)).toBe(viewZ);
   });
 });
 

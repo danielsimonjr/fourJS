@@ -1,13 +1,3 @@
-import * as T from "three/webgpu";
-import {
-  float,
-  vec4,
-  texture,
-  uv,
-  mat4,
-  isBackgroundDepth,
-  getNormalFromDepth,
-} from "three/tsl";
 import { planeGeometry } from "@fourjs/geometry";
 import { Matrix4 } from "@fourjs/math";
 import {
@@ -32,8 +22,13 @@ import {
   registerWebgpuNodeMaterialPipeline,
   WebgpuRenderer,
 } from "@fourjs/render-webgpu";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/depth-normal-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 window.depthNormalProbe = async function (gpu, reversed) {
+  const r187 = recorded.inOrder(`${gpu ? "webgpu" : "webgl"} ${reversed}`);
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const size = 24,
@@ -42,50 +37,30 @@ window.depthNormalProbe = async function (gpu, reversed) {
     canvas: document.createElement("canvas"),
     reversedDepthBuffer: reversed,
   });
-  const ref = new T.WebGPURenderer({
-    canvas: document.createElement("canvas"),
-    forceWebGL: !gpu,
-    reversedDepthBuffer: reversed,
-  });
-  await ref.init();
   const camera = new PerspectiveCamera({
-      fieldOfView: Math.PI / 3,
-      aspect: 1,
-      autoAspect: false,
-      near: 0.5,
-      far: 8,
-    }),
-    rc = new T.PerspectiveCamera(60, 1, 0.5, 8);
-  camera.position.z = rc.position.z = 3;
-  const scene = new Scene(),
-    rs = new T.Scene();
-  const mat = new UnlitMaterial(),
-    rm = new T.MeshBasicMaterial();
+    fieldOfView: Math.PI / 3,
+    aspect: 1,
+    autoAspect: false,
+    near: 0.5,
+    far: 8,
+  });
+  camera.position.z = 3;
+  const scene = new Scene();
+  const mat = new UnlitMaterial();
   const geometries = [];
-  const planeNormal = new T.Vector3(0, 0, 1)
-    .applyEuler(new T.Euler(0.14, -0.28, 0))
-    .toArray()
-    .map((k) => Math.round(255 * (0.5 + 0.5 * k)));
+  const planeNormal = r187("plane normal").map((k) =>
+    Math.round(255 * (0.5 + 0.5 * k)),
+  );
   for (const [w, h, x, y, z, tilt, yaw] of [
     [4.1, 3.3, -0.85, -0.6, -0.4, 0.14, -0.28],
     [1.25, 1.15, 0.35, -0.13, 0.4, -0.36, 0.42],
   ]) {
-    const g = planeGeometry({ width: w, height: h }),
-      rg = new T.PlaneGeometry(w, h);
-    geometries.push(g, rg);
-    const m = new Mesh(g, mat),
-      r = new T.Mesh(rg, rm);
+    const g = planeGeometry({ width: w, height: h });
+    geometries.push(g);
+    const m = new Mesh(g, mat);
     m.position.set(x, y, z);
-    r.position.set(x, y, z);
-    r.rotation.set(tilt, yaw, 0);
-    m.rotation.set(
-      r.quaternion.x,
-      r.quaternion.y,
-      r.quaternion.z,
-      r.quaternion.w,
-    );
+    m.rotation.set(...r187("rotation"));
     scene.add(m);
-    rs.add(r);
   }
   const depth = new RenderTarget({
       width: size,
@@ -93,17 +68,9 @@ window.depthNormalProbe = async function (gpu, reversed) {
       depthTexture: true,
     }),
     out = new RenderTarget({ width: size, height: size });
-  const rd = new T.RenderTarget(size, size, {
-      depthTexture: new T.DepthTexture(size, size),
-    }),
-    ro = new T.RenderTarget(size, size);
-  const qm = new T.NodeMaterial(),
-    quad = new T.QuadMesh(qm);
   try {
     resolveWorldTransforms(scene);
     native.render(scene, [createFullscreenViewport(camera)], undefined, depth);
-    ref.setRenderTarget(rd);
-    ref.render(rs, rc);
     const b = new ShaderGraphBuilder("screen");
     const range = native.reversedDepthBuffer
       ? "reversed-zero-to-one"
@@ -129,21 +96,8 @@ window.depthNormalProbe = async function (gpu, reversed) {
       target: out,
       effect: { kind: "graph", graph: b.graph(), sourceDepth: true },
     });
-    const sample = texture(rd.depthTexture);
-    qm.fragmentNode = vec4(
-      getNormalFromDepth(
-        uv(),
-        rd.depthTexture,
-        mat4(rc.projectionMatrixInverse),
-      )
-        .mul(0.5)
-        .add(0.5),
-      float(isBackgroundDepth(sample.r)),
-    );
-    ref.setRenderTarget(ro);
-    quad.render(ref);
     const a = new Uint8Array(await native.readPixels(out)),
-      e = await ref.readRenderTargetPixelsAsync(ro, 0, 0, size, size);
+      e = r187("normals");
     let max = 0,
       edgeMax = 0,
       classificationErrors = 0,
@@ -197,19 +151,14 @@ window.depthNormalProbe = async function (gpu, reversed) {
       borderPixels,
       colors: colors.size,
       reversed: native.reversedDepthBuffer,
-      referenceReversed: ref.reversedDepthBuffer,
+      referenceReversed: r187("reversed"),
     };
   } finally {
     depth.dispose();
     out.dispose();
-    rd.dispose();
-    ro.dispose();
-    qm.dispose();
     mat.dispose();
-    rm.dispose();
     geometries.forEach((g) => g.dispose());
     native.dispose();
-    ref.dispose();
   }
 };
 document.body.dataset.depthNormal = "ready";

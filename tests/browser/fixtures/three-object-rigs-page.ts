@@ -1,4 +1,3 @@
-import * as THREE from "three";
 import { parseThreeObject } from "fourJS";
 import { RenderTarget } from "@fourjs/render";
 import {
@@ -15,57 +14,27 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/three-object-rigs-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
+
+const BONE_HEIGHTS = [0, 0.375];
 
 export async function probeThreeObjectRigs(backend: "webgl" | "webgpu") {
-  const scene = new THREE.Scene(),
-    g = new THREE.BufferGeometry();
-  g.setAttribute(
-    "position",
-    new THREE.Float32BufferAttribute(
-      [-0.32, -0.24, 0, 0.34, -0.24, 0, 0.04, 0.29, 0],
-      3,
-    ),
-  );
-  const base = new THREE.MeshBasicMaterial({ color: 0xffffff }),
-    instances = new THREE.InstancedMesh(g, base, 2);
-  instances.setMatrixAt(0, new THREE.Matrix4().makeTranslation(-0.9, 0.1, 0));
-  instances.setMatrixAt(1, new THREE.Matrix4().makeTranslation(0.9, 0.1, 0));
-  instances.setColorAt(0, new THREE.Color(1, 0, 0));
-  instances.setColorAt(1, new THREE.Color(0, 0.5, 0));
-  const sg = g.clone();
-  sg.setAttribute(
-    "skinIndex",
-    new THREE.Uint16BufferAttribute(new Uint16Array(12), 4),
-  );
-  sg.setAttribute(
-    "skinWeight",
-    new THREE.Float32BufferAttribute([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], 4),
-  );
-  const bone = new THREE.Bone(),
-    blue = new THREE.MeshBasicMaterial({ color: 0x0000ff }),
-    skin = new THREE.SkinnedMesh(sg, blue);
-  skin.add(bone);
-  scene.add(skin, instances);
-  scene.updateMatrixWorld(true);
-  skin.bind(new THREE.Skeleton([bone]), skin.matrixWorld);
-  const wire = scene.toJSON(),
-    reference = new THREE.ObjectLoader().parse(wire) as THREE.Scene;
-  const asset = parseThreeObject(wire),
+  const r187 = recorded("rigged scene");
+  const asset = parseThreeObject(r187.wire),
     s = asset.root as Scene;
-  const refCam = new THREE.OrthographicCamera(-1.5, 1.5, 1, -1, 0.1, 10),
-    camera = new OrthographicCamera({
-      left: -1.5,
-      right: 1.5,
-      top: 1,
-      bottom: -1,
-      near: 0.1,
-      far: 10,
-    });
-  refCam.position.z = 3;
+  const camera = new OrthographicCamera({
+    left: -1.5,
+    right: 1.5,
+    top: 1,
+    bottom: -1,
+    near: 0.1,
+    far: 10,
+  });
   camera.position.set(0, 0, 3);
   s.add(camera);
-  const ref = new THREE.WebGLRenderer(),
-    refTarget = new THREE.WebGLRenderTarget(48, 32);
   registerGlSkinning();
   registerGpuSkinning();
   const native =
@@ -75,13 +44,9 @@ export async function probeThreeObjectRigs(backend: "webgl" | "webgpu") {
   const target = new RenderTarget({ width: 48, height: 32 });
   try {
     const results = [];
-    for (const y of [0, 0.375]) {
-      reference.getObjectByProperty("uuid", bone.uuid)!.position.y = y;
-      asset.nodes.get(bone.uuid)!.position.set(0, y, 0);
-      ref.setRenderTarget(refTarget);
-      ref.render(reference, refCam);
-      const expected = new Uint8Array(48 * 32 * 4);
-      ref.readRenderTargetPixels(refTarget, 0, 0, 48, 32, expected);
+    for (const [pose, y] of BONE_HEIGHTS.entries()) {
+      asset.nodes.get(r187.bone)!.position.set(0, y, 0);
+      const expected = r187.frames[pose];
       resolveWorldTransforms(s);
       native.render(
         s,
@@ -114,21 +79,5 @@ export async function probeThreeObjectRigs(backend: "webgl" | "webgpu") {
     native.dispose();
     target.dispose();
     asset.dispose();
-    refTarget.dispose();
-    ref.dispose();
-    g.dispose();
-    sg.dispose();
-    base.dispose();
-    blue.dispose();
-    instances.dispose();
-    skin.skeleton.dispose();
-    reference.traverse((o) => {
-      if (o instanceof THREE.Mesh) {
-        o.geometry.dispose();
-        (o.material as THREE.Material).dispose();
-      }
-      if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose();
-      if (o instanceof THREE.InstancedMesh) o.dispose();
-    });
   }
 }

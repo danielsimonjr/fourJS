@@ -8,6 +8,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-23 — Three.js dependency removal
+
+- Removed `three`, `@types/three` and the `three-r187-opentype` alias. Tests and browser pages compare fourJS with [values recorded from Three.js r187](tools/reference/README.md). `fourJS/compat/three` is unchanged.
+- CI now fails if code, a manifest or the lockfile uses Three.js, Babylon.js or rhino3dm. Run the check with `bun run check-removed-packages`.
+- The parity inventories read a recorded copy of the r187 public surface.
+
 ### 2026-12-23 — Native Rhino 3DM decoding
 
 - **Breaking:** `createRhinoLoader(options?)` decodes 3DM files in TypeScript and no longer takes a rhino3dm codec. Remove the first argument and the rhino3dm JavaScript and WebAssembly files. [Loader guide](packages/assets/README.md#rhino-3dm)

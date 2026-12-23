@@ -1,7 +1,3 @@
-import * as THREE from "three";
-import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
-import { HalftoneShader } from "three/addons/shaders/HalftoneShader.js";
-import { VelocityShader } from "three/addons/shaders/VelocityShader.js";
 import { Matrix4 } from "@fourjs/math";
 import { UnlitMaterial } from "@fourjs/materials";
 import {
@@ -20,12 +16,21 @@ import {
   velocityMatrices,
 } from "./addon-scene-motion-expected.mjs";
 import { createAddonSceneInputs } from "./addon-scene-inputs-page.mjs";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/addon-scene-motion-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 /**
  * The #1409e-6 comparison page: r187 `HalftoneShader` and `VelocityShader`
  * drawn per uniform on the shared #1409e scene-input harness, against fourJS's
  * native passes and against the renderer-free CPU ports in
  * `addon-scene-motion-expected.mjs`.
+ *
+ * ## Recorded r187 values
+ *
+ * No r187 code runs here. `recorded/addon-scene-motion-page.json` holds what three 0.187.0
+ * drew with the setup described below.
  *
  * ## `HalftoneShader` — a screen effect over the harness colour
  *
@@ -61,100 +66,14 @@ import { createAddonSceneInputs } from "./addon-scene-inputs-page.mjs";
  * under project `webgpu`.
  */
 
-/** Flips a top-down r187 WebGPU readback into the bottom-up order the oracle indexes. */
-function bottomUp(raw, gpu, elementsPerTexel = 4) {
-  if (!gpu) return raw;
-  const flipped = new raw.constructor(raw.length);
-  const row = SIZE * elementsPerTexel;
-  for (let by = 0; by < SIZE; by++)
-    flipped.set(
-      raw.subarray((SIZE - 1 - by) * row, (SIZE - by) * row),
-      by * row,
-    );
-  return flipped;
-}
-
-/** A half-float RGBA readback as decoded floats. */
-function decodeHalf(words) {
-  const out = new Array(words.length);
-  for (let index = 0; index < words.length; index++)
-    out[index] = THREE.DataUtils.fromHalfFloat(words[index]);
-  return out;
-}
-
-/** The r187 harness colour, uploaded in the oracle's bottom-up row order. */
-function referenceColourTexture(bytes) {
-  const texture = new THREE.DataTexture(
-    Uint8Array.from(bytes),
-    SIZE,
-    SIZE,
-    THREE.RGBAFormat,
-    THREE.UnsignedByteType,
-  );
-  texture.minFilter = THREE.LinearFilter;
-  texture.magFilter = THREE.LinearFilter;
-  texture.generateMipmaps = false;
-  texture.needsUpdate = true;
-  return texture;
-}
-
-/** Half-float RGBA destination for the r187 GLSL passes. */
-function halfFloatTarget(depthBuffer) {
-  const target = new THREE.WebGLRenderTarget(SIZE, SIZE, {
-    type: THREE.HalfFloatType,
-    minFilter: THREE.NearestFilter,
-    magFilter: THREE.NearestFilter,
-    depthBuffer,
-  });
-  target.texture.colorSpace = THREE.NoColorSpace;
-  return target;
-}
-
-/**
- * The harness camera's projection for the dedicated `WebGLRenderer`.
- *
- * The session's r187 camera belongs to a `WebGPURenderer`, which rewrites its
- * projection matrix in place to the [0, 1] depth convention while rendering, so
- * the matrices a GLSL add-on expects come from a fresh camera built with the
- * harness's fov/aspect/near/far — the same choice `addon-scene-ao-page.mjs`
- * makes, for the same reason.
- */
-function referenceCamera(session) {
-  const source = session.reference.camera;
-  return new THREE.PerspectiveCamera(
-    source.fov,
-    source.aspect,
-    source.near,
-    source.far,
-  );
-}
-
-/** The harness rotation, written onto an r187 camera at `eye`. */
-function poseReferenceCamera(camera, session, eye) {
-  camera.position.set(eye[0], eye[1], eye[2]);
-  camera.quaternion.set(...session.reference.camera.quaternion.toArray());
-  camera.updateMatrixWorld();
-}
-
-async function probeHalftone(session, reference) {
+async function probeHalftone(session) {
+  const r187 = recorded.inOrder(`${session.gpu ? "webgpu" : "webgl"} halftone`);
   const native = session.native.renderer;
-  const harnessReference = session.reference.renderer;
 
   const nativeBytes = new Uint8Array(
     await native.readPixels(session.native.color),
   );
-  const referenceBytes = new Uint8Array(
-    bottomUp(
-      await harnessReference.readRenderTargetPixelsAsync(
-        session.reference.color,
-        0,
-        0,
-        SIZE,
-        SIZE,
-      ),
-      session.gpu,
-    ),
-  );
+  const referenceBytes = r187("harness colour");
 
   const options = {
     width: SIZE,
@@ -165,34 +84,6 @@ async function probeHalftone(session, reference) {
   const scratchA = new RenderTarget(options);
   const scratchB = new RenderTarget(options);
   const target = new RenderTarget(options);
-  const refTarget = halfFloatTarget(false);
-
-  const refColour = referenceColourTexture(referenceBytes);
-  const pass = new ShaderPass(HalftoneShader, "tDiffuse");
-  pass.uniforms.tDiffuse.value = refColour;
-  pass.uniforms.width.value = SIZE;
-  pass.uniforms.height.value = SIZE;
-  pass.uniforms.shape.value = 1;
-  pass.uniforms.blendingMode.value = 1;
-  pass.uniforms.blending.value = 1;
-  pass.uniforms.greyscale.value = false;
-  pass.uniforms.disable.value = false;
-  // `ShaderPass` replaces the bound read texture with `readBuffer.texture` on
-  // every render, so the read buffer carries the harness colour itself.
-  const readTarget = new THREE.WebGLRenderTarget(SIZE, SIZE);
-  readTarget.texture.dispose();
-  readTarget.texture = refColour;
-
-  /** r187 `HalftoneShader`'s `shape` ints, by the page's shape names. */
-  const SHAPE_IDS = { dot: 1, ellipse: 2, line: 3, square: 4, diamond: 5 };
-  /** r187 `HalftoneShader`'s `blendingMode` ints, by the page's mode names. */
-  const BLEND_MODE_IDS = {
-    linear: 1,
-    multiply: 2,
-    add: 3,
-    lighter: 4,
-    darker: 5,
-  };
 
   const rows = [];
   try {
@@ -212,32 +103,10 @@ async function probeHalftone(session, reference) {
       }))
         native.renderEffect(renderPass);
 
-      pass.uniforms.radius.value = settings.radius;
-      pass.uniforms.rotateR.value = settings.rotations[0];
-      pass.uniforms.rotateG.value = settings.rotations[1];
-      pass.uniforms.rotateB.value = settings.rotations[2];
-      pass.uniforms.scatter.value = settings.scatter;
-      pass.uniforms.shape.value = SHAPE_IDS[settings.shape ?? "dot"];
-      pass.uniforms.blendingMode.value =
-        BLEND_MODE_IDS[settings.blendingMode ?? "linear"];
-      pass.uniforms.blending.value = settings.blending ?? 1;
-      pass.uniforms.greyscale.value = settings.greyscale ?? false;
-      pass.uniforms.disable.value = false;
-      pass.render(reference, refTarget, readTarget, 0, false);
-
       const actual = Array.from(
         new Float32Array(await native.readPixels(target)),
       );
-      const words = new Uint16Array(SIZE * SIZE * 4);
-      await reference.readRenderTargetPixelsAsync(
-        refTarget,
-        0,
-        0,
-        SIZE,
-        SIZE,
-        words,
-      );
-      const expected = decodeHalf(words);
+      const expected = r187(row.id);
 
       const footprintActual = [];
       const footprintReference = [];
@@ -274,28 +143,23 @@ async function probeHalftone(session, reference) {
           blending: settings.blending ?? 1,
           greyscale: settings.greyscale ?? false,
         },
-        texels: row.texels.map(({ name, bx, by }) => {
+        texels: row.texels.map(({ name, bx, by }, index) => {
           const offset = 4 * (by * SIZE + bx);
           return {
             name,
             bx,
             by,
             actual: actual.slice(offset, offset + 4),
-            reference: expected.slice(offset, offset + 4),
+            reference: expected[index],
           };
         }),
         footprint: { actual: footprintActual, reference: footprintReference },
-        image: { actual, reference: expected },
       });
     }
   } finally {
-    pass.dispose();
     scratchA.dispose();
     scratchB.dispose();
     target.dispose();
-    refTarget.dispose();
-    readTarget.dispose();
-    refColour.dispose();
   }
   return {
     rows,
@@ -306,18 +170,10 @@ async function probeHalftone(session, reference) {
   };
 }
 
-async function probeVelocity(session, reference) {
+async function probeVelocity(session) {
+  const r187 = recorded.inOrder(`${session.gpu ? "webgpu" : "webgl"} velocity`);
   const native = session.native.renderer;
   const camera = session.native.camera;
-  const referenceScene = session.reference.scene;
-  const referenceBox = session.reference.box;
-  const referenceSphere = session.reference.sphere;
-  referenceSphere.visible = false;
-  referenceBox.position.set(0, 0, 0);
-  referenceBox.rotation.set(0, 0, 0);
-  referenceBox.scale.set(1, 1, 1);
-  referenceBox.updateMatrixWorld(true);
-  const originalReferenceMaterial = referenceBox.material;
 
   const nativeScene = session.native.scene;
   const nativeBox = session.native.box;
@@ -337,19 +193,10 @@ async function probeVelocity(session, reference) {
     height: SIZE,
     format: "rgba16float",
   });
-  const refTarget = halfFloatTarget(true);
-  const refCamera = referenceCamera(session);
-  const material = new THREE.ShaderMaterial({
-    uniforms: THREE.UniformsUtils.clone(VelocityShader.uniforms),
-    vertexShader: VelocityShader.vertexShader,
-    fragmentShader: VelocityShader.fragmentShader,
-  });
-  material.uniforms.opacity.value = 1;
   const motion = new MotionVectorPass();
 
   /** Puts both scenes into the pose `row` publishes as the *previous* state. */
   const posePrevious = (row, matrices) => {
-    poseReferenceCamera(refCamera, session, matrices.previousEye);
     camera.transform.position.set(
       matrices.previousEye[0],
       matrices.previousEye[1],
@@ -368,7 +215,6 @@ async function probeVelocity(session, reference) {
   };
   /** The harness pose: current eye, box at rest. */
   const poseCurrent = () => {
-    poseReferenceCamera(refCamera, session, ROW_CURRENT_EYE);
     camera.transform.position.set(
       ROW_CURRENT_EYE[0],
       ROW_CURRENT_EYE[1],
@@ -381,23 +227,6 @@ async function probeVelocity(session, reference) {
   try {
     for (const row of VELOCITY_ROWS) {
       const matrices = velocityMatrices(row);
-      material.uniforms.modelMatrixPrev.value = new THREE.Matrix4().fromArray(
-        matrices.modelMatrixPrev,
-      );
-      material.uniforms.currentProjectionViewMatrix.value =
-        new THREE.Matrix4().fromArray(matrices.currentProjectionViewMatrix);
-      material.uniforms.previousProjectionViewMatrix.value =
-        new THREE.Matrix4().fromArray(matrices.previousProjectionViewMatrix);
-      referenceBox.material = material;
-      posePrevious(row, matrices);
-      // The module's fragment writes the velocity of each covered fragment, but
-      // its *vertex* stage positions the box with the scene's own matrices, so
-      // the current pose is what is rasterised.
-      poseReferenceCamera(refCamera, session, matrices.currentEye);
-      reference.setRenderTarget(refTarget);
-      reference.setClearColor(0x000000, 0);
-      reference.render(referenceScene, refCamera);
-
       posePrevious(row, matrices);
       motion.reset(camera);
       motion.render(native, nativeScene, camera, target);
@@ -407,30 +236,24 @@ async function probeVelocity(session, reference) {
       const actual = Array.from(
         new Float32Array(await native.readPixels(target)),
       );
-      const words = new Uint16Array(SIZE * SIZE * 4);
-      await reference.readRenderTargetPixelsAsync(
-        refTarget,
-        0,
-        0,
-        SIZE,
-        SIZE,
-        words,
-      );
-      const expected = decodeHalf(words);
+      // The module's fragment writes the velocity of each covered fragment, but
+      // its *vertex* stage positions the box with the scene's own matrices, so
+      // the current pose is what r187 rasterised.
+      const expected = r187(row.id);
 
       rows.push({
         id: row.id,
         module: row.module,
         uniform: row.uniform,
         values: row.values,
-        texels: TEXELS.map(({ name, bx, by }) => {
+        texels: TEXELS.map(({ name, bx, by }, index) => {
           const offset = 4 * (by * SIZE + bx);
           return {
             name,
             bx,
             by,
             actual: actual.slice(offset, offset + 4),
-            reference: expected.slice(offset, offset + 4),
+            reference: expected[index],
             delta: velocityDelta(bx, by, { ...row }),
           };
         }),
@@ -441,16 +264,12 @@ async function probeVelocity(session, reference) {
     }
   } finally {
     motion.dispose();
-    material.dispose();
-    referenceBox.material = originalReferenceMaterial;
-    if (referenceSphere) referenceSphere.visible = true;
-    if (nativeSphere) nativeSphere.visible = true;
+    nativeSphere.visible = true;
     nativeBox.position.copy(restPosition);
     nativeBox.transform.rotation.copy(restRotation);
     nativeBox.material = restMaterial;
     velocityMaterial.dispose();
     target.dispose();
-    refTarget.dispose();
   }
   return { rows };
 }
@@ -486,28 +305,12 @@ async function probe(gpu) {
         findByIdentity(session.native.scene, [0.8, 0.4, 0.2]) ===
         session.native.sphere,
     },
-    reference: {
-      box:
-        findByIdentity(session.reference.scene, [0, 0, 0]) ===
-        session.reference.box,
-      sphere:
-        findByIdentity(session.reference.scene, [0.8, 0.4, 0.2]) ===
-        session.reference.sphere,
-    },
   };
-  const reference = new THREE.WebGLRenderer({
-    canvas: document.createElement("canvas"),
-    antialias: false,
-    premultipliedAlpha: false,
-  });
-  reference.setPixelRatio(1);
-  reference.setSize(SIZE, SIZE, false);
   try {
-    const halftone = await probeHalftone(session, reference);
-    const velocity = await probeVelocity(session, reference);
+    const halftone = await probeHalftone(session);
+    const velocity = await probeVelocity(session);
     return { gpu, halftone, velocity, harnessIdentity };
   } finally {
-    reference.dispose();
     await session.dispose();
   }
 }

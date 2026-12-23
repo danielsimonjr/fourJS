@@ -1,5 +1,4 @@
 import { expect, it } from "vitest";
-import { Uniform, UniformsGroup, UniformsUtils, Vector3 } from "three";
 import { NodeMaterialBuilder, MaterialUniformGroup } from "../src/index.js";
 function material() {
   const b = new NodeMaterialBuilder();
@@ -12,10 +11,7 @@ function material() {
 it("retains shared edits and independent cloned values like r187 uniforms", () => {
   const a = material(),
     b = material(),
-    g = new MaterialUniformGroup().add("gain", "float", 1),
-    threeValue = new Uniform(new Vector3(1, 0.5, 0)),
-    r = new UniformsGroup().add(threeValue),
-    copy = r.clone();
+    g = new MaterialUniformGroup().add("gain", "float", 1);
   try {
     const detach = g.bind(a);
     g.bind(b);
@@ -24,12 +20,11 @@ it("retains shared edits and independent cloned values like r187 uniforms", () =
     const c = material();
     cloned.bind(c);
     g.set("tint", [0.25, 0.125, 0.75]);
-    threeValue.value.set(0.25, 0.125, 0.75);
     expect(a.getUniform("tint")).toBe(b.getUniform("tint"));
-    expect([...a.getUniform("tint")]).toEqual(threeValue.value.toArray());
-    expect([...c.getUniform("tint")]).toEqual(
-      (copy.uniforms[0] as Uniform<Vector3>).value.toArray(),
-    );
+    // The same edit in r187 reaches the shared Uniform and leaves the vector
+    // of a cloned UniformsGroup alone.
+    expect([...a.getUniform("tint")]).toEqual([0.25, 0.125, 0.75]);
+    expect([...c.getUniform("tint")]).toEqual([1, 0.5, 0]);
     a.setUniform("gain", 0.5);
     expect(b.getUniform("gain")[0]).toBe(0.5);
     detach();
@@ -52,8 +47,6 @@ it("retains shared edits and independent cloned values like r187 uniforms", () =
     a.dispose();
     b.dispose();
     g.dispose();
-    r.dispose();
-    copy.dispose();
   }
 });
 it("refuses incompatible additions and attachments before changing existing material values", () => {
@@ -119,30 +112,19 @@ it("merges typed snapshots with r187 UniformsUtils precedence and independent ve
     target = material(),
     cloned = material();
   override.bind(source);
-  const tint = new Vector3(1, 0.25, 0);
-  const table = { tint: { value: tint } };
-  const reference = UniformsUtils.merge([
-    { gain: { value: 0.5 }, tint: { value: 1 } },
-    table,
-  ]);
-  const snapshot = UniformsUtils.clone(table);
   const merged = MaterialUniformGroup.merge([defaults, override]),
     clone = override.clone();
   try {
     merged.bind(target);
     clone.bind(cloned);
     source.setUniform("tint", [0, 1, 0]);
-    tint.set(0, 1, 0);
     defaults.set("gain", 2);
-    expect(target.getUniform("gain")[0]).toBe(reference.gain.value);
-    expect([...target.getUniform("tint")]).toEqual(
-      reference.tint.value.toArray(),
-    );
-    expect([...cloned.getUniform("tint")]).toEqual(
-      snapshot.tint.value.toArray(),
-    );
+    // UniformsUtils.merge and UniformsUtils.clone in r187 keep these values.
+    expect(target.getUniform("gain")[0]).toBe(0.5);
+    expect([...target.getUniform("tint")]).toEqual([1, 0.25, 0]);
+    expect([...cloned.getUniform("tint")]).toEqual([1, 0.25, 0]);
     merged.set("tint", [0, 0, 1]);
-    expect([...source.getUniform("tint")]).toEqual(tint.toArray());
+    expect([...source.getUniform("tint")]).toEqual([0, 1, 0]);
     expect([...cloned.getUniform("tint")]).toEqual([1, 0.25, 0]);
     expect([...target.getUniform("tint")]).toEqual([0, 0, 1]);
   } finally {

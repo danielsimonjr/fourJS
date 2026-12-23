@@ -69,7 +69,7 @@ gain.value = 0.5;
 
 The factory uses the mesh’s first UV channel and Three’s frame time by default. Pass `coordinates` and `clock` to supply your own bottom-left UV and time nodes. Bind each uniform used by the output to a TSL node of its declared type and each sampled texture to a Three `Texture` in `textures`. For a ShaderToy entry that reads pixel coordinates, supply `uniforms.iResolution` as a vec2 node holding the current dimensions. A program sampling `iChannel0` reads `textures.iChannel0`. Uniforms and textures can be reused across material instances. [GLSL fixture](../../tests/browser/fixtures/transpiler-tsl-module.glsl)
 
-The renderer comparison imports both the fourJS module and the module produced by r187’s ShaderToy decoder and TSL encoder for the same wave shader. A second scene compares texture gradients, live uniforms, nested choices and geometric functions with a handwritten TSL material. [Wave shader](../../tests/browser/fixtures/transpiler-shadertoy.glsl) · [Renderer comparison](../../tests/browser/fixtures/offline-tsl-check.ts)
+The renderer comparison uses recorded r187 pixels of the fourJS module and of the module produced by r187’s ShaderToy decoder and TSL encoder for the same wave shader. A second scene compares texture gradients, live uniforms, nested choices and geometric functions with a handwritten TSL material. [Wave shader](../../tests/browser/fixtures/transpiler-shadertoy.glsl) · [Renderer comparison](../../tests/browser/fixtures/offline-tsl-check.ts)
 
 ## A first node material
 

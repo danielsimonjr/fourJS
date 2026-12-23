@@ -1,17 +1,6 @@
-import {
-  orderedLocalColor,
-  referenceLocalColor,
-} from "./ordered-shader-locals.mjs";
-import {
-  subBuildColor,
-  referenceSubBuildColor,
-  scopedColor,
-  referenceScopedColor,
-} from "./shader-fragment-colors.mjs";
-import {
-  signatureColor,
-  referenceSignatureColor,
-} from "./shader-signature-color.mjs";
+import { orderedLocalColor } from "./ordered-shader-locals.mjs";
+import { subBuildColor, scopedColor } from "./shader-fragment-colors.mjs";
+import { signatureColor } from "./shader-signature-color.mjs";
 import { planeGeometry } from "@fourjs/geometry";
 import { NodeMaterialBuilder } from "@fourjs/materials";
 import { Mesh, RenderTarget } from "@fourjs/render";
@@ -29,22 +18,20 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
-import * as T from "three/webgpu";
-import { Discard, Fn, uniform, uv, vec4 } from "three/tsl";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/surface-coverage-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 async function probe(
   gpu: boolean,
   flow?: "functions" | "constructors" | "scopes" | "sub-builds" | "signature",
 ) {
+  const r187 = recorded.inOrder(`${gpu ? "webgpu" : "webgl"} ${flow}`);
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await native.initialize({ canvas: document.createElement("canvas") });
-  const reference = new T.WebGPURenderer({
-    canvas: document.createElement("canvas"),
-    forceWebGL: !gpu,
-  });
-  await reference.init();
   const geometry = planeGeometry({ width: 2, height: 2 });
   const front = new NodeMaterialBuilder(),
     back = new NodeMaterialBuilder();
@@ -78,47 +65,14 @@ async function probe(
   c.position.z = 2;
   const target = new RenderTarget({ width: 4, height: 1 });
   const view = createFullscreenViewport(c);
-  const rg = new T.PlaneGeometry(2, 2),
-    ra = new T.MeshBasicNodeMaterial(),
-    rb = new T.MeshBasicNodeMaterial({ transparent: true });
-  const cutoff = uniform(0);
-  const signature =
-    flow === "signature" ? referenceSignatureColor(cutoff, gpu) : undefined;
-  ra.fragmentNode = signature
-    ? signature.color
-    : flow === "sub-builds"
-      ? referenceSubBuildColor(cutoff)
-      : flow === "scopes"
-        ? referenceScopedColor(cutoff)
-        : flow
-          ? referenceLocalColor(cutoff, flow === "constructors")
-          : Fn(() => {
-              Discard(uv().x.lessThan(cutoff));
-              return vec4(1, 0, 0, 1);
-            })();
-  rb.fragmentNode = vec4(0, 0, 1, 1);
-  const rs = new T.Scene(),
-    rc = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
-  rc.position.z = 2;
-  const rf = new T.Mesh(rg, rb);
-  rf.position.z = -1;
-  rs.add(new T.Mesh(rg, ra), rf);
-  const rt = new T.RenderTarget(4, 1);
-  rt.texture.colorSpace = T.NoColorSpace;
   const frames = [];
   try {
     for (const value of [0, 0.5, 1]) {
-      if (signature) signature.update(value);
-      else cutoff.value = value;
       a.setUniform("cutoff", value);
       native.render(scene, [view], undefined, target);
-      reference.setRenderTarget(rt);
-      reference.render(rs, rc);
       frames.push({
         actual: [...new Uint8Array(await native.readPixels(target))],
-        expected: Array.from(
-          await reference.readRenderTargetPixelsAsync(rt, 0, 0, 4, 1),
-        ),
+        expected: r187("expected"),
       });
     }
     return frames;
@@ -128,11 +82,6 @@ async function probe(
     geometry.dispose();
     target.dispose();
     native.dispose();
-    ra.dispose();
-    rb.dispose();
-    rg.dispose();
-    rt.dispose();
-    await reference.dispose();
   }
 }
 declare global {

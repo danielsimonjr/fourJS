@@ -1,4 +1,3 @@
-import * as three from "three";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -7,24 +6,26 @@ import {
   Vector3,
   Vector4,
 } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 describe("Three.js r187 vector arithmetic", () => {
-  for (const [Vector, Reference] of [
-    [Vector2, three.Vector2],
-    [Vector3, three.Vector3],
-    [Vector4, three.Vector4],
-  ] as const) {
+  for (const Vector of [Vector2, Vector3, Vector4] as const) {
     it(`matches scalar arithmetic for ${Vector.name}`, () => {
+      const r187 = recording.inOrder(
+        `matches scalar arithmetic for ${Vector.name}`,
+      );
+
       for (const divisor of [3, 0, -0, Infinity]) {
         const actual = new Vector(6, -3, 0, 9);
-        const reference = new Reference(6, -3, 0, 9);
         let notifications = 0;
         actual.onChanged = () => notifications++;
         expect(actual.multiplyScalar(-2).divideScalar(divisor)).toBe(actual);
-        reference.multiplyScalar(-2).divideScalar(divisor);
-        for (const component of reference.toArray().keys()) {
-          const key = (["x", "y", "z", "w"] as const)[component];
-          expect(Reflect.get(actual, key)).toBe(Reflect.get(reference, key));
+        const expected = r187("expected");
+        for (const [i, value] of expected.entries()) {
+          const key = (["x", "y", "z", "w"] as const)[i];
+          expect(Reflect.get(actual, key)).toBe(value);
         }
         expect(notifications).toBe(2);
       }
@@ -33,29 +34,22 @@ describe("Three.js r187 vector arithmetic", () => {
 
   it("supports aliased scaled addition and squared distances in 2D and 3D", () => {
     const a = new Vector2(2, -3);
-    const b = new three.Vector2(2, -3);
     a.addScaledVector(a, -4);
-    b.addScaledVector(b, -4);
-    expect([a.x, a.y]).toEqual(b.toArray());
-    expect(a.distanceToSquared(new Vector2(1, 2))).toBe(
-      b.distanceToSquared(new three.Vector2(1, 2)),
-    );
+    expect([a.x, a.y]).toEqual([-6, 9]);
+    expect(a.distanceToSquared(new Vector2(1, 2))).toBe(98);
 
     const c = new Vector3(2, -3, 5);
-    const d = new three.Vector3(2, -3, 5);
     c.addScaledVector(c, -4);
-    d.addScaledVector(d, -4);
-    expect([c.x, c.y, c.z]).toEqual(d.toArray());
-    expect(c.distanceToSquared(new Vector3(1, 2, 3))).toBe(
-      d.distanceToSquared(new three.Vector3(1, 2, 3)),
-    );
+    expect([c.x, c.y, c.z]).toEqual([-6, 9, -15]);
+    expect(c.distanceToSquared(new Vector3(1, 2, 3))).toBe(422);
   });
 });
 
 it("evaluates three-band RGB radiance and hemisphere irradiance against r187", () => {
+  const r187 = recording.inOrder("evaluates three-band RGB radiance");
+
   const values = Array.from({ length: 27 }, (_, i) => Math.sin(i * 1.8) * 2);
   const field = new SphericalHarmonics3().fromArray(values);
-  const ref = new three.SphericalHarmonics3().fromArray(values);
   const out = new Vector3();
   for (let i = 0; i < 128; i++) {
     const direction = new Vector3(
@@ -63,15 +57,13 @@ it("evaluates three-band RGB radiance and hemisphere irradiance against r187", (
       Math.cos(i * 5),
       Math.sin(0.5 + i * 7),
     ).normalize();
-    const d = new three.Vector3(direction.x, direction.y, direction.z);
-    const bases: number[] = [],
-      expected: number[] = [];
+    const bases: number[] = [];
     SphericalHarmonics3.getBasisAt(direction, bases);
-    three.SphericalHarmonics3.getBasisAt(d, expected);
-    for (let k = 0; k < 9; k++) expect(bases[k]).toBeCloseTo(expected[k], 12);
+    for (let k = 0; k < 9; k++)
+      expect(bases[k]).toBeCloseTo(r187("expected"), 12);
     for (const method of ["getAt", "getIrradianceAt"] as const) {
       const actual = field[method](direction, out);
-      const other = ref[method](d, new three.Vector3());
+      const other = r187("other");
       for (const k of ["x", "y", "z"] as const)
         expect(actual[k]).toBeCloseTo(other[k], 4);
     }

@@ -1,5 +1,4 @@
 import { GGX_DFG_LUT_HALVES } from "@fourjs/render";
-import { EnvironmentBRDF, float, vec3 } from "three/tsl";
 import { expect, it } from "vitest";
 import {
   dfgPair,
@@ -629,7 +628,7 @@ function dfgLaneMultipliedWith(
 /**
  * The physical MaterialX direct-light path only sums the DFG lanes for energy,
  * so a scale/bias swap can hide there. `EnvironmentBRDF` is where fourJS
- * consumes `fab.x` and `fab.y` separately; r187's export matches the oracle.
+ * consumes `fab.x` and `fab.y` separately, as r187's `EnvironmentBRDF` does.
  */
 it("orders DFGLUT.x as scale and fab.y as bias like r187 EnvironmentBRDF", () => {
   const roughness = (128 / 255) * 0.5;
@@ -649,15 +648,6 @@ it("orders DFGLUT.x as scale and fab.y as bias like r187 EnvironmentBRDF", () =>
   expect(oracle[0]).not.toBeCloseTo(laneSwap[0], 3);
   expect(Math.abs((oracle[0] ?? 0) - (laneSwap[0] ?? 0))).toBeGreaterThan(1e-3);
   expect(scale).not.toBeCloseTo(bias, 3);
-
-  expect(
-    EnvironmentBRDF({
-      roughness: float(roughness),
-      dotNV: float(dotNV),
-      specularColor: vec3(...specularColor),
-      specularF90: float(specularF90),
-    }),
-  ).toBeDefined();
 
   const inputs = {
     dotNV,

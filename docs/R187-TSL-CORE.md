@@ -145,7 +145,7 @@ The source defaults in `NodeFunction.js`, `NodeParser.js` and `StructType.js` ha
 
 ## Reproduce the inventory
 
-Run the program in the checkout with `node --input-type=module`. It resolves the pinned `three@0.187.0` installation, matches source values and module namespace objects to the source barrels, then follows published identities across the three package entry points. The second pass captures aliases emitted by the distribution bundle. For each name it prints the source file, routes and any nested properties counted above.
+First run `bun add --no-save three@0.187.0`, because the repository does not install the package. Then run the program in the checkout with `node --input-type=module`. It matches source values and module namespace objects to the source barrels, then follows published identities across the three package entry points. The second pass captures aliases emitted by the distribution bundle. For each name it prints the source file, routes and any nested properties counted above.
 
 ```js
 import { readdirSync } from "node:fs";

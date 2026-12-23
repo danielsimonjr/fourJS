@@ -51,7 +51,6 @@ export interface DispatchSubgroupRow {
   readonly b: number;
   readonly shader: string;
   readonly method: string;
-  readonly error: string | null;
   readonly actual: readonly number[];
   readonly reference: readonly number[];
   readonly expected: readonly number[];
@@ -63,17 +62,17 @@ export interface DispatchReport {
   readonly computeNodes: readonly DispatchComputeNodeRow[];
   readonly subgroups: {
     readonly native: boolean;
-    readonly reference: boolean;
     readonly rows: readonly DispatchSubgroupRow[];
   };
 }
 
 /**
- * Compares r187's three compute-dispatch classes with the fourJS emitters on
- * the `webgpu` project. Every row is checked three ways — the r187 words are
- * the CPU words, the fourJS words are the CPU words, and the two agree — and
- * the fourJS kernel text is asserted to carry the emitted statements, since a
- * dispatch without the builtin parameter could only compile by accident.
+ * Compares the words recorded from r187's three compute-dispatch classes with
+ * the fourJS emitters on the `webgpu` project. Every row is checked three ways
+ * — the r187 words are the CPU words, the fourJS words are the CPU words, and
+ * the two agree — and the fourJS kernel text is asserted to carry the emitted
+ * statements, since a dispatch without the builtin parameter could only
+ * compile by accident.
  *
  * The "off the clear colour" check here is "off the buffer's initial
  * contents": every buffer starts at zeros and no expected row is all zeros,
@@ -364,17 +363,14 @@ export function registerShaderComputeDispatchTest(): void {
         }
       ).shaderComputeDispatchProbe(),
     );
-    const { native, reference, rows } = report.subgroups;
+    const { native, rows } = report.subgroups;
     if (rows.length === 0) {
-      // Recorded rather than assumed: at least one device lacks the feature,
-      // so no subgroup word is invented for this run.
-      expect(native && reference, "neither device reports subgroups").toBe(
-        false,
-      );
+      // Read from the device rather than assumed: it lacks the feature, so no
+      // subgroup word is invented for this run.
+      expect(native, "fourJS device reports subgroups").toBe(false);
       return;
     }
     expect(native, "fourJS device reports subgroups").toBe(true);
-    expect(reference, "r187 device reports subgroups").toBe(true);
     expect(rows.map((row) => [row.a, row.b])).toEqual(
       SUBGROUP_VALUES.map((pair) => [...pair]),
     );
@@ -383,9 +379,6 @@ export function registerShaderComputeDispatchTest(): void {
       // The method string is the credit's host half: the class carries the
       // WGSL function name, not a wrapper export.
       expect(row.method, `${label} method`).toBe("subgroupAdd");
-      expect(row.error, `${label} dispatched without a validation error`).toBe(
-        null,
-      );
       expect(row.shader, `${label} directive`).toContain("enable subgroups;");
       expect(row.shader, `${label} emission`).toContain("subgroupAdd( v )");
       expect(row.reference, `${label} r187`).toEqual(row.expected);

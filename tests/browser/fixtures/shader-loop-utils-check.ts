@@ -25,10 +25,7 @@ declare global {
   interface Window {
     shaderLoopUtilsProbe(gpu: boolean): Promise<{
       rows: Row[];
-      reports: {
-        native: { nodeId: number; type: string; stage: string }[];
-        reference: string[];
-      };
+      reports: { nodeId: number; type: string; stage: string }[];
     }>;
   }
 }
@@ -85,10 +82,9 @@ export function registerShaderLoopUtilsTest(): void {
         expect(row.actual[lane], `${label}:pair`).toBe(row.reference[lane]);
       }
     }
-    // r187's DebugNode callback and the native report both describe the node.
-    expect(reports.reference).toHaveLength(1);
-    expect(reports.native.length).toBeGreaterThanOrEqual(1);
-    for (const report of reports.native)
+    // The native report describes the node that r187's DebugNode prints.
+    expect(reports.length).toBeGreaterThanOrEqual(1);
+    for (const report of reports)
       expect([report.type, report.stage]).toEqual(["vec4", "fragment"]);
   });
 }

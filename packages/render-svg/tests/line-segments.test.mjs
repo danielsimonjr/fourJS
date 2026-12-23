@@ -1,6 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
-import * as T from "three";
-import { SVGRenderer } from "three/addons/renderers/SVGRenderer.js";
+import { expect, it } from "vitest";
 import { SvgRenderer } from "../src/index.js";
 import {
   FakeSurface,
@@ -9,9 +7,9 @@ import {
   triangle,
   views,
 } from "./helpers.js";
-import { referenceDocument } from "./reference-document.mjs";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 
-afterEach(() => vi.unstubAllGlobals());
+const reference = recorded(import.meta.url);
 
 function coordinates(path, offset = 0) {
   return [...path.matchAll(/[ML]([^,]+),([^ML]+)/g)].flatMap(([, x, y]) => [
@@ -21,31 +19,20 @@ function coordinates(path, offset = 0) {
 }
 
 it.each(["solid", "dashed"])(
-  "matches r187 %s paths, strokes and single-plane clipping",
+  "matches recorded r187 %s paths, strokes and single-plane clipping",
   async (kind) => {
-    vi.stubGlobal("document", referenceDocument());
-    const camera = new T.PerspectiveCamera(70, 1, 1, 5);
-    const reference = new SVGRenderer();
-    reference.setSize(100, 100);
     const surface = new FakeSurface(),
       renderer = new SvgRenderer(surface),
       view = views();
     await renderer.initialize();
-    view[0].camera.projectionMatrix.elements.set(
-      camera.projectionMatrix.elements,
+    view[0].camera.projectionMatrix.setPerspective(
+      (70 * Math.PI) / 180,
+      1,
+      1,
+      5,
     );
     const material = { color: [1, 0, 0, 0.5], opacity: 0.5 };
-    const options = { color: 0xff0000, opacity: 0.25 };
-    const refMat =
-      kind === "solid"
-        ? new T.LineBasicMaterial(options)
-        : new T.LineDashedMaterial({
-            ...options,
-            linewidth: 3,
-            dashSize: 5,
-            gapSize: 2,
-            linecap: "square",
-          });
+
     if (kind === "dashed")
       renderer.setLineStyle(material, {
         width: 3,
@@ -68,20 +55,12 @@ it.each(["solid", "dashed"])(
       g.mode = "lines";
       const scene = sceneOf(triangle(material, g));
       renderer.render(scene, view);
-      const refScene = new T.Scene(),
-        geometry = new T.BufferGeometry().setAttribute(
-          "position",
-          new T.BufferAttribute(positions, 3),
-        );
-      geometry.setIndex([0, 1]);
-      refScene.add(new T.LineSegments(geometry, refMat));
-      reference.render(refScene, camera);
       const got = surface.children[1].children,
-        expected = reference.domElement.children;
+        expected = reference(`${kind} ${[a, b, x]}`);
       expect(got.length).toBe(expected.length);
       if (!expected.length) continue;
-      expect(got[0].attrs.get("style")).toBe(expected[0].attrs.get("style"));
-      const referenceCoords = coordinates(expected[0].attrs.get("d"), 50);
+      expect(got[0].attrs.get("style")).toBe(expected[0].style);
+      const referenceCoords = coordinates(expected[0].d, 50);
       coordinates(got[0].attrs.get("d")).forEach((v, i) =>
         expect(v).toBeCloseTo(referenceCoords[i], 3),
       );

@@ -1,12 +1,9 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { dirname, join, sep } from "node:path";
+import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 
-const root = join(
-  dirname(createRequire(import.meta.url).resolve("three")),
-  "..",
-);
+const reference = recorded(import.meta.url);
+
 const ledger = readFileSync(
   new URL("../../../docs/R187-LIGHTING-EVIDENCE.md", import.meta.url),
   "utf8",
@@ -19,9 +16,8 @@ it.each([
   ["examples/jsm/lighting", 11],
   ["examples/jsm/lights", 7],
 ])("accounts for each pinned %s module exactly once", (directory, count) => {
-  const actual = readdirSync(join(root, directory), { recursive: true })
-    .filter((name) => name.endsWith(".js"))
-    .map((name) => name.split(sep).join("/"));
+  // Module files in three 0.187.0.
+  const actual = reference(directory);
   const section = ledger.split("### " + directory + "\n")[1]?.split("\n## ")[0];
   expect(actual).toHaveLength(count);
   expect(section).toBeDefined();

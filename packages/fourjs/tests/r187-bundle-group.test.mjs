@@ -1,5 +1,4 @@
 import { expect, it } from "vitest";
-import * as T from "three/webgpu";
 import { BundleGroup, Group, Scene } from "@fourjs/scene";
 import { Mesh, buildRenderList } from "@fourjs/render";
 import { planeGeometry } from "@fourjs/geometry";
@@ -16,21 +15,26 @@ import {
   parseThreeObject,
   writeThreeObject,
 } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 it("matches r187 BundleGroup static policy, explicit revisions and serialized descendants", () => {
-  const ref = new T.BundleGroup();
-  ref.add(new T.Group());
-  ref.renderOrder = 7;
   const group = new BundleGroup();
-  expect(group.static).toBe(ref.static);
-  for (const value of [true, false, true, true]) {
-    group.needsUpdate = ref.needsUpdate = value;
-    expect(group.version).toBe(ref.version);
+  expect(group.static).toBe(true);
+  // r187 increments the version only when needsUpdate is set to true.
+  for (const [value, version] of [
+    [true, 1],
+    [false, 1],
+    [true, 2],
+    [true, 3],
+  ]) {
+    group.needsUpdate = value;
+    expect(group.version).toBe(version);
   }
   expect(group.version).toBe(3);
   for (const flag of [true, false]) {
-    ref.static = flag;
-    const input = ref.toJSON(),
+    const input = reference(`static=${flag}`),
       asset = parseThreeObject(input);
     try {
       expect(asset.root).toBeInstanceOf(BundleGroup);
@@ -48,7 +52,7 @@ it("matches r187 BundleGroup static policy, explicit revisions and serialized de
       asset.dispose();
     }
   }
-  const input = ref.toJSON();
+  const input = reference("static=false");
   input.object.static = "false";
   expect(() => parseThreeObject(input)).toThrow(/static/);
 });

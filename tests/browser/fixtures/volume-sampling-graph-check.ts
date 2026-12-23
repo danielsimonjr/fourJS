@@ -32,17 +32,6 @@ interface Row {
 }
 
 interface Probe {
-  readonly defaults: {
-    readonly steps: number;
-    readonly offsetNode: unknown;
-    readonly scatteringNode: unknown;
-    readonly lights: boolean;
-    readonly transparent: boolean;
-    readonly sideBackSide: boolean;
-    readonly depthTest: boolean;
-    readonly depthWrite: boolean;
-    readonly lightingModel: string | null;
-  };
   readonly rows: Row[];
 }
 
@@ -154,19 +143,6 @@ export function registerVolumeSamplingGraphTest(): void {
         ).volumeSamplingGraphProbe(gpu),
       testInfo.project.name === "webgpu",
     );
-
-    // --- r187 surface the comparison rides on ---------------------------
-    expect(probe.defaults).toEqual({
-      steps: 25,
-      offsetNode: null,
-      scatteringNode: null,
-      lights: true,
-      transparent: true,
-      sideBackSide: true,
-      depthTest: false,
-      depthWrite: false,
-      lightingModel: "volumetric",
-    });
 
     // --- every configured row is present, and 25 is not one of them -----
     expect(probe.rows.map((row) => row.id)).toEqual(

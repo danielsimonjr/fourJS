@@ -1,8 +1,8 @@
 import { SelectionHelper, selectRectangle } from "@fourjs/input";
 import { Vector3 } from "@fourjs/math";
 import { Group, OrthographicCamera } from "@fourjs/scene";
-import { WebGLRenderer } from "three";
-import { SelectionHelper as Reference } from "three/addons/interactive/SelectionHelper.js";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/selection-helper-page.json" with { type: "json" };
 const canvas = document.createElement("canvas");
 canvas.style.cssText =
   "position:fixed;left:100px;top:80px;width:200px;height:120px";
@@ -23,5 +23,11 @@ const helper = new SelectionHelper(canvas, "native", (rect) => {
     selectRectangle(camera, rect, [candidate]).length,
   );
 });
-new Reference(new WebGLRenderer({ canvas }), "reference");
+/** `[left, top, width, height, display, pointerEvents]` of one marquee. */
+type Marquee = string[];
+const r187 = recordedPage(recording).inOrder("marquee");
+// The styles of r187's marquee after each pointer move, in order.
+Object.assign(window, {
+  referenceMarquee: () => r187<Marquee>("style"),
+});
 document.addEventListener("keydown", () => helper.dispose());

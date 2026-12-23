@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  CodeNode,
-  FunctionCallNode,
-  FunctionNode,
-  expression as r187Expression,
-} from "three/tsl";
-import {
   NodeMaterialBuilder,
   ShaderCodeNode,
   ShaderFunctionNode,
@@ -29,11 +23,11 @@ function screen() {
 describe("CodeNode", () => {
   it("mirrors the r187 constructor's code, includes and language", () => {
     const source = "float identity(float x) { return x; }";
-    const reference = new CodeNode(source, [], "glsl");
     const native = shaderCodeNode(source, [], "glsl");
-    expect(native.isCodeNode).toBe(reference.isCodeNode);
-    expect(native.source).toBe(reference.code);
-    expect(native.language).toBe(reference.language);
+    // r187's CodeNode carries the same flag, code and language.
+    expect(native.isCodeNode).toBe(true);
+    expect(native.source).toBe(source);
+    expect(native.language).toBe("glsl");
     expect(native.getIncludes()).toEqual([]);
   });
 
@@ -86,9 +80,6 @@ describe("CodeNode", () => {
 
 describe("ExpressionNode", () => {
   it("mirrors the r187 expression node type and drops the snippet text", () => {
-    const reference = r187Expression("vec4(0.25, 0.5, 0.75, 1.0)", "vec4");
-    // r187 sets `snippet`; `@types/three` misspells it `snipped`.
-    expect(reference.snippet).toBe("vec4(0.25, 0.5, 0.75, 1.0)");
     const b = screen();
     const value = shaderExpressionNode(b, "vec4(0.25, 0.5, 0.75, 1.0)", "vec4");
     b.output.color = value;
@@ -132,10 +123,8 @@ describe("ExpressionNode", () => {
 
 describe("FunctionNode and call", () => {
   it("mirrors the r187 signature", () => {
-    const reference = new FunctionNode(ADD_QUARTER, [], "glsl");
     const native = shaderFunctionNode(ADD_QUARTER, [], "glsl");
     expect(native.name).toBe("addQuarter");
-    expect(reference.constructor.type).toBe("FunctionNode");
     expect(native.returnType).toBe("float");
     expect(native.inputs).toEqual([{ name: "x", type: "float" }]);
   });
@@ -196,16 +185,13 @@ describe("FunctionCallNode", () => {
   it("requires a function node", () => {
     const b = screen();
     expect(() =>
-      shaderFunctionCallNode(b, new FunctionCallNode(null, {}), { x: 0.5 }),
+      // The fields of r187's `new FunctionCallNode(null, {})`
+      shaderFunctionCallNode(
+        b,
+        { isNode: true, functionNode: null, parameters: {} },
+        { x: 0.5 },
+      ),
     ).toThrow(/func must be a function node/);
-  });
-
-  it("exposes the r187 class contract it mirrors", () => {
-    const fn = new FunctionNode(ADD_QUARTER, [], "glsl");
-    expect(fn.constructor.type).toBe("FunctionNode");
-    const call = new FunctionCallNode(fn, { x: fn });
-    expect(call.functionNode).toBe(fn);
-    expect(Object.keys(call.parameters)).toEqual(["x"]);
   });
 });
 

@@ -1,4 +1,3 @@
-import * as T from "three";
 import { it, expect } from "vitest";
 import { Vector2, Vector3 } from "@fourjs/math";
 import * as M from "../src/compat/texture.js";
@@ -7,35 +6,31 @@ import {
   MeshStandardMaterial,
   MeshPhysicalMaterial,
 } from "../src/compat/standard.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 
-function compare(actual, ref) {
-  const meta = { textures: {}, images: {} },
-    expected = { textures: {}, images: {} };
-  const doc = actual.toJSON(meta),
-    json = ref.toJSON(expected);
-  expect({ ...doc, uuid: ref.uuid, image: ref.source.uuid }).toEqual(json);
+const recording = recorded(import.meta.url);
+
+function compare(actual, { json, url, size }) {
+  const meta = { textures: {}, images: {} };
+  const doc = actual.toJSON(meta);
+  expect({ ...doc, uuid: json.uuid, image: json.image }).toEqual(json);
   expect(meta.textures[actual.uuid]).toBe(doc);
-  expect(meta.images[actual.source.uuid].url).toEqual(
-    expected.images[ref.source.uuid].url,
-  );
-  expect(actual.source.getSize(new Vector3()).toArray()).toEqual(
-    ref.source.getSize(new T.Vector3()).toArray(),
-  );
+  expect(meta.images[actual.source.uuid].url).toEqual(url);
+  expect(actual.source.getSize(new Vector3()).toArray()).toEqual(size);
 }
 it("binds shared RGBA bytes with separate native samplers and publishes regional edits", () => {
+  const r187 = recording.inOrder("shared bytes");
   const pixels = Uint8Array.from({ length: 16 }, (_, i) => i);
-  const ref = new T.DataTexture(pixels, 2, 2);
   const image = new M.DataTexture(pixels, 2, 2);
   const material = new MeshBasicMaterial({ map: image });
   const native = material.native.map;
   expect(native).toBe(image.native);
-  compare(image, ref);
+  compare(image, r187("texture"));
   const last = native.version;
-  ref.addUpdateRange(5, 2);
   image.addUpdateRange(5, 2);
   pixels[5] = 111;
-  ref.needsUpdate = image.needsUpdate = true;
-  expect(image.version).toBe(ref.version);
+  image.needsUpdate = true;
+  expect(image.version).toBe(1);
   expect(native.getDirtyRegion(last)).toMatchObject({
     x: 1,
     y: 0,
@@ -43,26 +38,23 @@ it("binds shared RGBA bytes with separate native samplers and publishes regional
     height: 1,
   });
   expect(native.data[5]).toBe(111);
-  ref.clearUpdateRanges();
   image.clearUpdateRanges();
-  const clone = image.clone(),
-    expected = ref.clone();
-  compare(clone, expected);
+  const clone = image.clone();
+  compare(clone, r187("texture"));
   expect(clone.source).toBe(image.source);
   expect(clone.native).not.toBe(image.native);
   const options = {
     flipY: true,
-    wrapS: T.RepeatWrapping,
-    wrapT: T.MirroredRepeatWrapping,
-    minFilter: T.LinearFilter,
-    magFilter: T.LinearFilter,
-    colorSpace: T.SRGBColorSpace,
+    wrapS: M.RepeatWrapping,
+    wrapT: M.MirroredRepeatWrapping,
+    minFilter: M.LinearFilter,
+    magFilter: M.LinearFilter,
+    colorSpace: M.SRGBColorSpace,
     anisotropy: 2,
   };
   clone.setValues(options);
-  expected.setValues(options);
-  clone.needsUpdate = expected.needsUpdate = true;
-  compare(clone, expected);
+  clone.needsUpdate = true;
+  compare(clone, r187("texture"));
   expect(clone.native).toMatchObject({
     wrapS: "repeat",
     wrapT: "mirrored-repeat",
@@ -83,28 +75,27 @@ it("binds shared RGBA bytes with separate native samplers and publishes regional
   }
   material.dispose();
   expect(native.disposed).toBe(false);
-  for (const value of [clone, expected, image, ref]) value.dispose();
+  for (const value of [clone, image]) value.dispose();
   expect(native.disposed).toBe(true);
 });
 
 it("matches direct texture transforms, including exact mirrored boundaries", () => {
+  const r187 = recording.inOrder("direct transforms");
   const pixels = {
     width: 2,
     height: 1,
     data: Uint8Array.of(1, 2, 3, 4, 5, 6, 7, 8),
   };
   const image = new M.Texture(pixels);
-  const ref = new T.Texture(pixels);
-  compare(image, ref);
-  image.wrapS = ref.wrapS = M.MirroredRepeatWrapping;
-  image.wrapT = ref.wrapT = M.RepeatWrapping;
+  compare(image, r187("texture"));
+  image.wrapS = M.MirroredRepeatWrapping;
+  image.wrapT = M.RepeatWrapping;
   for (const angle of [0, 0.31]) {
-    image.rotation = ref.rotation = angle;
+    image.rotation = angle;
     image.updateMatrix();
-    ref.updateMatrix();
     for (const x of [-3, -1, 0, 1, 1.5, 3]) {
       const a = image.transformUv(new Vector2(x, 1.75));
-      const b = ref.transformUv(new T.Vector2(x, 1.75));
+      const b = r187("transformUv");
       expect(a.x).toBeCloseTo(b.x, 12);
       expect(a.y).toBeCloseTo(b.y, 12);
     }
@@ -115,7 +106,6 @@ it("matches direct texture transforms, including exact mirrored boundaries", () 
     minFilter: "linear-mipmap-linear",
   });
   image.dispose();
-  ref.dispose();
 });
 
 it("validates byte channels on upload and keeps the bound texture alive across image replacement", () => {
@@ -138,29 +128,27 @@ it("validates byte channels on upload and keeps the bound texture alive across i
   expect(() => new M.DataTexture(new Uint8Array(3), 1, 1).native).toThrow();
   expect(
     () =>
-      new M.DataTexture(new Uint8Array(4), 1, 1, M.RGBAFormat, T.FloatType)
-        .native,
+      new M.DataTexture(
+        new Uint8Array(4),
+        1,
+        1,
+        M.RGBAFormat,
+        1015 /* FloatType */,
+      ).native,
   ).toThrow(/byte/);
 });
 
 it("defers native allocation for empty textures and serializes a shared source once", () => {
   const image = new M.Texture();
-  const ref = new T.Texture();
-  expect([image.width, image.height, image.depth]).toEqual([
-    ref.width,
-    ref.height,
-    ref.depth,
-  ]);
-  expect(image.source.getSize(new Vector3()).toArray()).toEqual(
-    ref.source.getSize(new T.Vector3()).toArray(),
-  );
+  expect([image.width, image.height, image.depth]).toEqual([0, 0, 0]);
+  expect(image.source.getSize(new Vector3()).toArray()).toEqual([0, 0, 0]);
   expect(image.source.toJSON()).toEqual({ uuid: image.source.uuid, url: "" });
   expect(image.toJSON().image).toBe(image.source.uuid);
   expect(image.native).toMatchObject({ width: 1, height: 1, data: null });
   image.needsUpdate = false;
   image.source.needsUpdate = false;
-  expect(image.version).toBe(ref.version);
-  expect(image.source.version).toBe(ref.source.version);
+  expect(image.version).toBe(0);
+  expect(image.source.version).toBe(0);
   image.userData = { custom: { name: "albedo" } };
   image.image = { width: 2, height: 3, data: new Uint8Array(24) };
   image.needsUpdate = true;
@@ -189,25 +177,26 @@ it("defers native allocation for empty textures and serializes a shared source o
     /Uint8Array/,
   );
   const handle = image.native;
-  for (const value of [image, ref, empty, clone]) value.dispose();
+  for (const value of [image, empty, clone]) value.dispose();
   expect(image.native).toBe(handle);
   expect(handle.disposed).toBe(true);
 });
 
 it("preserves out-of-range UVs without UV mapping and mirrors Y before the optional flip", () => {
+  const r187 = recording.inOrder("preserves out-of-range UVs without UV");
+
   const actual = new M.DataTexture();
-  const ref = new T.DataTexture();
-  ref.wrapT = actual.wrapT = T.MirroredRepeatWrapping;
-  for (const mapping of [T.UVMapping, T.EquirectangularReflectionMapping]) {
-    ref.mapping = actual.mapping = mapping;
+  actual.wrapT = M.MirroredRepeatWrapping;
+  for (const mapping of [
+    M.UVMapping,
+    303 /* EquirectangularReflectionMapping */,
+  ]) {
+    actual.mapping = mapping;
     for (const y of [-3, -1, 0, 1, 3, 3.5]) {
       const uv = new Vector2(1.1, y);
       expect(actual.transformUv(uv)).toBe(uv);
-      expect(uv.toArray()).toEqual(
-        ref.transformUv(new T.Vector2(1.1, y)).toArray(),
-      );
+      expect(uv.toArray()).toEqual(r187("transformUv"));
     }
   }
-  ref.dispose();
   actual.dispose();
 });

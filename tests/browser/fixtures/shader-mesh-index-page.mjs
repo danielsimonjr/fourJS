@@ -1,13 +1,3 @@
-import * as T from "three/webgpu";
-import {
-  float,
-  instanceIndex,
-  positionGeometry,
-  varying,
-  vec3,
-  vec4,
-  vertexIndex,
-} from "three/tsl";
 import { BufferGeometry, setGeometryInstanceCount } from "@fourjs/geometry";
 import { NodeMaterialBuilder } from "@fourjs/materials";
 import { Mesh, RenderTarget } from "@fourjs/render";
@@ -25,30 +15,29 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/shader-mesh-index-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
+
 window.meshIndexProbe = async (gpu) => {
+  const r187 = recorded.inOrder(gpu ? "webgpu" : "webgl");
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const renderer = gpu ? new WebgpuRenderer() : new WebglRenderer();
-  const ref = new T.WebGPURenderer({ forceWebGL: !gpu });
   await renderer.initialize({ canvas: document.createElement("canvas") });
-  await ref.init();
-  ref.setClearColor(0, 1);
   const width = 32,
-    target = new RenderTarget({ width, height: 1 }),
-    rt = new T.RenderTarget(width, 1);
-  ref.setRenderTarget(rt);
+    target = new RenderTarget({ width, height: 1 });
   const camera = new OrthographicCamera({
-      left: -1,
-      right: 1,
-      top: 1,
-      bottom: -1,
-      near: 0.1,
-      far: 10,
-    }),
-    rc = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
-  camera.position.z = rc.position.z = 2;
-  const scene = new Scene(),
-    rs = new T.Scene();
+    left: -1,
+    right: 1,
+    top: 1,
+    bottom: -1,
+    near: 0.1,
+    far: 10,
+  });
+  camera.position.z = 2;
+  const scene = new Scene();
   const view = {
     ...createFullscreenViewport(camera),
     clearColor: [0, 0, 0, 1],
@@ -65,17 +54,7 @@ window.meshIndexProbe = async (gpu) => {
     num(ii).add(1).divide(4),
     1,
   );
-  const m = b.build({ side: "double" }),
-    rm = new T.MeshBasicNodeMaterial({ side: T.DoubleSide });
-  rm.positionNode = positionGeometry.add(
-    vec3(float(instanceIndex).sub(0.5), 0, 0),
-  );
-  rm.fragmentNode = vec4(
-    float(new T.IndexNode("vertex")).add(1).div(8),
-    varying(float(vertexIndex)).add(1).div(8),
-    float(new T.IndexNode("instance")).add(1).div(4),
-    1,
-  );
+  const m = b.build({ side: "double" });
   const rows = [];
   try {
     const points = [
@@ -93,13 +72,8 @@ window.meshIndexProbe = async (gpu) => {
         positions: vertices,
         ...(indexed && { indices: new Uint16Array(order) }),
       });
-      const other = new T.InstancedBufferGeometry();
-      other.setAttribute("position", new T.BufferAttribute(vertices, 3));
-      if (indexed) other.setIndex(order);
-      const mesh = new Mesh(geometry, m),
-        rb = new T.Mesh(other, rm);
+      const mesh = new Mesh(geometry, m);
       scene.add(mesh);
-      rs.add(rb);
       try {
         for (const [count, start, size] of [
           [2, 0, 6],
@@ -109,36 +83,26 @@ window.meshIndexProbe = async (gpu) => {
         ]) {
           setGeometryInstanceCount(geometry, count);
           geometry.setDrawRange(start, size);
-          other.instanceCount = count;
-          other.setDrawRange(start, size);
           resolveWorldTransforms(scene);
           renderer.render(scene, [view], undefined, target);
-          ref.render(rs, rc);
           rows.push({
             indexed,
             count,
             start,
             actual: [...new Uint8Array(await renderer.readPixels(target))],
-            expected: [
-              ...(await ref.readRenderTargetPixelsAsync(rt, 0, 0, width, 1)),
-            ],
+            expected: r187("pixels"),
           });
         }
       } finally {
         scene.remove(mesh);
-        rs.remove(rb);
         geometry.dispose();
-        other.dispose();
       }
     }
     return rows;
   } finally {
     m.dispose();
-    rm.dispose();
     target.dispose();
-    rt.dispose();
     renderer.dispose();
-    await ref.dispose();
   }
 };
 document.body.dataset.meshIndex = "ready";

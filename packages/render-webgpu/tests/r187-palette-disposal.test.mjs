@@ -1,5 +1,4 @@
-import { it, expect, vi } from "vitest";
-import * as T from "three";
+import { it, expect } from "vitest";
 import { Bone, Skeleton } from "@fourjs/scene";
 import { createRecordingGpu } from "../../../tests/integration/helpers/recording-gpu.js";
 import {
@@ -9,12 +8,9 @@ import {
 } from "../src/index.js";
 
 it("releases a bone texture once and clears its binding even after repeated disposal", () => {
-  // r187 owns the texture on its skeleton. The native renderer owns a shared
-  // texture on the skinning program pair, so teardown happens there.
-  const ref = new T.Skeleton([new T.Bone()]);
-  ref.computeBoneTexture();
-  const released = vi.fn();
-  ref.boneTexture.addEventListener("dispose", released);
+  // A r187 Skeleton owns its texture. It dispatches one dispose event and leaves
+  // `boneTexture` null, also after a second dispose. The native renderer owns a
+  // shared texture on the skinning program pair, so teardown happens there.
   const native = new Skeleton([new Bone()]);
   const gpu = createRecordingGpu({ limits: { maxTextureDimension2D: 4096 } });
   clearRegisteredSkinningPipeline();
@@ -27,15 +23,12 @@ it("releases a bone texture once and clears its binding even after repeated disp
     expect(programs.packTexturePalette(native.jointMatrices)).toBe(0);
     expect(programs.paletteTextureBindGroup()).not.toBeNull();
     for (let i = 0; i < 2; i++) {
-      ref.dispose();
       programs.dispose();
-      expect(released).toHaveBeenCalledOnce();
-      expect(gpu.countOf("texture.destroy")).toBe(released.mock.calls.length);
-      expect(programs.paletteTextureBindGroup()).toBe(ref.boneTexture);
+      expect(gpu.countOf("texture.destroy")).toBe(1);
+      expect(programs.paletteTextureBindGroup()).toBeNull();
     }
   } finally {
     programs.dispose();
-    ref.dispose();
     clearRegisteredSkinningPipeline();
   }
 });

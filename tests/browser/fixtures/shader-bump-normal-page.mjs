@@ -29,24 +29,10 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
-import * as T from "three/webgpu";
-import {
-  BumpMapNode,
-  FrontFacingNode,
-  NormalMapNode,
-  bumpMap,
-  directionToFaceDirection,
-  faceDirection,
-  float,
-  negateOnBackSide,
-  normalMap,
-  texture,
-  uv,
-  vec2,
-  vec3,
-  vec4,
-} from "three/tsl";
 
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/shader-bump-normal-page.json" with { type: "json" };
+const recorded = recordedPage(recording);
 const width = 24;
 const height = 24;
 
@@ -170,29 +156,6 @@ function nativeMapMaterial(
   return material;
 }
 
-function referenceMapMaterial(op, tex, scale, side, unpackNormalMode) {
-  const material = new T.MeshBasicNodeMaterial({
-    side:
-      side === "back"
-        ? T.BackSide
-        : side === "double"
-          ? T.DoubleSide
-          : T.FrontSide,
-  });
-  const sample = texture(tex);
-  let normalNode;
-  if (op === "bumpMap") normalNode = bumpMap(sample, float(scale));
-  else if (op === "BumpMapNode")
-    normalNode = new BumpMapNode(sample, float(scale));
-  else if (op === "normalMap")
-    normalNode = normalMap(sample, vec2(float(scale), float(scale)));
-  else normalNode = new NormalMapNode(sample, vec2(float(scale), float(scale)));
-  if (unpackNormalMode !== undefined)
-    normalNode.unpackNormalMode = unpackNormalMode;
-  material.fragmentNode = vec4(normalNode.mul(0.5).add(0.5), 1);
-  return material;
-}
-
 function nativeFacingMaterial(op, side) {
   const b = new NodeMaterialBuilder();
   const texUv = b.uv();
@@ -222,39 +185,8 @@ function nativeFacingMaterial(op, side) {
   return b.build({ side: materialSide });
 }
 
-function referenceFacingMaterial(op, side) {
-  const material = new T.MeshBasicNodeMaterial({
-    side:
-      side === "back"
-        ? T.BackSide
-        : side === "double"
-          ? T.DoubleSide
-          : T.FrontSide,
-  });
-  const texUv = uv();
-  const ramp = texUv.x.mul(0.6).add(0.25);
-  const direction = vec3(texUv.x, texUv.y.mul(0.55).add(0.3), 0.2);
-  let scalar;
-  if (op === "faceDirection") scalar = faceDirection.mul(ramp);
-  else if (op === "FrontFacingNode")
-    scalar = float(new FrontFacingNode()).mul(2).sub(1).mul(ramp);
-  else if (op === "negateOnBackSide") scalar = negateOnBackSide(direction).y;
-  else scalar = directionToFaceDirection(direction).y;
-  material.fragmentNode = vec4(scalar, 0, 0, 1);
-  return material;
-}
-
-async function compareDraw(
-  native,
-  ref,
-  gpu,
-  nativeMat,
-  refMat,
-  geometry,
-  oracle,
-) {
+async function compareDraw(group, native, nativeMat, geometry) {
   const target = new RenderTarget({ width, height, format: "rgba16float" });
-  const rt = new T.RenderTarget(width, height, { type: T.HalfFloatType });
   const camera = new PerspectiveCamera({
     fieldOfView: Math.PI / 4,
     aspect: 1,
@@ -262,28 +194,15 @@ async function compareDraw(
     far: 40,
   });
   camera.position.set(0, 0, 6);
-  const tc = new T.PerspectiveCamera(45, 1, 0.1, 40);
-  tc.position.set(0, 0, 6);
   const view = createFullscreenViewport(camera);
   const scene = new Scene();
   scene.add(new Mesh(geometry, nativeMat));
   resolveWorldTransforms(scene);
-  const rs = new T.Scene();
-  rs.add(new T.Mesh(oracle, refMat));
-  const original = oracle.material;
   try {
-    ref.setSize(width, height);
     native.render(scene, [view], undefined, target);
-    ref.setRenderTarget(rt);
-    ref.render(rs, tc);
     const actual = new Float32Array(await native.readPixels(target));
-    const bytes = await ref.readRenderTargetPixelsAsync(
-      rt,
-      0,
-      0,
-      width,
-      height,
-    );
+    // Linear floats, bottom row first.
+    const expected = recorded(group);
     let max = 0,
       covered = 0,
       nearClear = 0,
@@ -296,16 +215,12 @@ async function compareDraw(
     for (let y = 0; y < height; y++)
       for (let x = 0; x < width; x++) {
         const offset = 4 * (y * width + x);
-        const refOffset = 4 * ((gpu ? height - 1 - y : y) * width + x);
-        if (
-          actual[offset + 3] > 0.5 &&
-          T.DataUtils.fromHalfFloat(bytes[refOffset + 3]) > 0.5
-        ) {
+        if (actual[offset + 3] > 0.5 && expected[offset + 3] > 0.5) {
           covered += 1;
           let peak = 0;
           for (const c of [0, 1, 2]) {
             const a = actual[offset + c];
-            const r = T.DataUtils.fromHalfFloat(bytes[refOffset + c]);
+            const r = expected[offset + c];
             max = Math.max(max, Math.abs(a - r));
             peak = Math.max(peak, Math.abs(a), Math.abs(r));
             if (c === 0) {
@@ -321,7 +236,7 @@ async function compareDraw(
         }
         if (x === width >> 1 && y === height >> 1) {
           centerActual = actual[offset];
-          centerRef = T.DataUtils.fromHalfFloat(bytes[refOffset]);
+          centerRef = expected[offset];
         }
       }
     return {
@@ -333,9 +248,7 @@ async function compareDraw(
       spread: Math.max(highX - lowX, highY - lowY),
     };
   } finally {
-    oracle.material = original;
     target.dispose();
-    rt.dispose();
   }
 }
 
@@ -344,57 +257,24 @@ window.shaderBumpNormalProbe = async (gpu) => {
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await native.initialize({ canvas: document.createElement("canvas") });
-  const ref = new T.WebGPURenderer({
-    forceWebGL: !gpu,
-    canvas: document.createElement("canvas"),
-  });
-  await ref.init();
   const mapBytes = makeMapBytes();
   const bumpBytes = makeBumpBytes();
-  const referenceTexture = (bytes) => {
-    const tex = new T.DataTexture(bytes.slice(), 16, 16);
-    tex.magFilter = tex.minFilter = T.LinearFilter;
-    tex.needsUpdate = true;
-    return tex;
-  };
   const geometries = {};
-  const oracles = {};
   for (const mode of ["front", "back", "split"]) {
-    const arrays = quadArrays(mode);
-    geometries[mode] = new BufferGeometry(arrays);
-    oracles[mode] = new T.BufferGeometry()
-      .setAttribute("position", new T.BufferAttribute(arrays.positions, 3))
-      .setAttribute("normal", new T.BufferAttribute(arrays.normals, 3))
-      .setAttribute("uv", new T.BufferAttribute(arrays.uvs, 2))
-      .setIndex(new T.BufferAttribute(arrays.indices, 1));
+    geometries[mode] = new BufferGeometry(quadArrays(mode));
   }
   const rows = [];
   const trash = [];
   try {
     for (const side of ["front", "double"]) {
-      for (const [op, bytes, mapName, scale, packing, referencePacking] of [
+      for (const [op, bytes, mapName, scale, packing] of [
         ["bumpMap", bumpBytes, "bumpMap", 8],
         ["BumpMapNode", bumpBytes, "bumpMap", 8],
         ["normalMap", mapBytes, "normalMap", 1],
-        ["NormalMapNode", mapBytes, "normalMap", 1, "", T.NoNormalPacking],
-        [
-          "NormalRGPacking",
-          mapBytes,
-          "normalMap",
-          0.65,
-          "rg",
-          T.NormalRGPacking,
-        ],
-        [
-          "NormalGAPacking",
-          mapBytes,
-          "normalMap",
-          0.65,
-          "ga",
-          T.NormalGAPacking,
-        ],
+        ["NormalMapNode", mapBytes, "normalMap", 1, ""],
+        ["NormalRGPacking", mapBytes, "normalMap", 0.65, "rg"],
+        ["NormalGAPacking", mapBytes, "normalMap", 0.65, "ga"],
       ]) {
-        const tex = referenceTexture(bytes);
         const uniforms = {};
         const ownMap = new Texture({
           width: 16,
@@ -412,26 +292,16 @@ window.shaderBumpNormalProbe = async (gpu) => {
           scale,
           packing,
         );
-        const refMat = referenceMapMaterial(
-          op,
-          tex,
-          scale,
-          side,
-          referencePacking,
-        );
         try {
           const stats = await compareDraw(
+            `${gpu ? "webgpu" : "webgl"} ${op} ${side}`,
             native,
-            ref,
-            gpu,
             nativeMat,
-            refMat,
             geometries[side === "back" ? "back" : "front"],
-            oracles[side === "back" ? "back" : "front"],
           );
           rows.push({ kind: "map", op, side, ...stats });
         } finally {
-          trash.push(nativeMat, refMat, tex);
+          trash.push(nativeMat);
         }
       }
     }
@@ -443,33 +313,25 @@ window.shaderBumpNormalProbe = async (gpu) => {
         "directionToFaceDirection",
       ]) {
         const nativeMat = nativeFacingMaterial(op, side);
-        const refMat = referenceFacingMaterial(op, side);
         try {
           const mode = side === "double" ? "split" : side;
           const stats = await compareDraw(
+            `${gpu ? "webgpu" : "webgl"} ${op} ${side}`,
             native,
-            ref,
-            gpu,
             nativeMat,
-            refMat,
             geometries[mode],
-            oracles[mode],
           );
           rows.push({ kind: "facing", op, side, ...stats });
         } finally {
-          trash.push(nativeMat, refMat);
+          trash.push(nativeMat);
         }
       }
     }
     return rows;
   } finally {
     for (const item of trash) item.dispose();
-    for (const mode of ["front", "back", "split"]) {
-      geometries[mode].dispose();
-      oracles[mode].dispose();
-    }
+    for (const geometry of Object.values(geometries)) geometry.dispose();
     native.dispose();
-    await ref.dispose();
   }
 };
 document.body.dataset.shaderBumpNormal = "ready";

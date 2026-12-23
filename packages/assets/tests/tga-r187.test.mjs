@@ -1,15 +1,17 @@
+import { createHash } from "node:crypto";
 import { expect, it } from "vitest";
-import { LinearMipmapLinearFilter } from "three";
-import { TGALoader } from "three/addons/loaders/TGALoader.js";
 import { createTgaTextureLoader } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 /**
  * This file compares the native TGA decoder (`packages/assets/src/tga.ts`)
- * against the r187 add-on `TGALoader` (`three/addons/loaders/TGALoader.js`,
- * pinned `three@0.187.0`) on the same bytes. r187 has no GPU work in this
- * path: it decodes to RGBA8 just as the native loader does, so every row here
- * is a CPU comparison of two decoders and of the authored constants the file
- * was built from.
+ * against images recorded from the r187 add-on `TGALoader`
+ * (`three/addons/loaders/TGALoader.js`, `three@0.187.0`) for the same bytes.
+ * r187 has no GPU work in this path: it decodes to RGBA8 just as the native
+ * loader does, so every row here is a CPU comparison of two decoders and of the
+ * authored constants the file was built from.
  *
  * Row convention, which the whole file spells out through `refTexel` and
  * `fourTexel`: r187 `parse` returns `data` indexed `(y * width + x) * 4` with
@@ -83,11 +85,17 @@ function tgaFile({
   return new Uint8Array([...header, ...palette, ...payload]);
 }
 
-/** Decodes one file with r187 and with the native loader. */
+/** Returns the image r187's TGALoader reads, recorded under the file's digest. */
+function r187Image(bytes) {
+  const digest = createHash("sha256").update(bytes).digest("hex").slice(0, 16);
+  return recording(`file ${digest}`);
+}
+
+/** Pairs the r187 image of one file with the native loader's. */
 async function decode(bytes, options) {
-  // Each decoder gets its own copy: a probe or worker-backed decode may
+  const reference = r187Image(bytes);
+  // The decoder gets its own copy: a probe or worker-backed decode may
   // transfer the buffer.
-  const reference = new TGALoader().parse(bytes.slice().buffer);
   const native = await createTgaTextureLoader(options).parse(
     bytes.slice().buffer,
   );
@@ -398,13 +406,12 @@ it("matches r187 when the file arrives through the loader's response path", asyn
 });
 
 // ---------------------------------------------------------------------------
-// Recorded divergences. Each block quotes the pinned r187 source it refuses to
-// copy, and asserts both behaviours so a later change to either side is seen.
+// Recorded divergences. Each block quotes the r187 source it refuses to
+// copy and asserts the native behaviour next to it.
 // ---------------------------------------------------------------------------
 
 it("keeps full-range 5-bit channels and the attribute bit r187 inverts on 16-bit colour", async () => {
-  // r187 `tgaGetImageData16bits`, `node_modules/three/examples/jsm/loaders/`
-  // `TGALoader.js`:
+  // r187 `tgaGetImageData16bits`, `three/examples/jsm/loaders/TGALoader.js`:
   //
   //     color = image[ i + 0 ] + ( image[ i + 1 ] << 8 );
   //     imageData[ ( x + width * y ) * 4 + 0 ] = ( color & 0x7C00 ) >> 7;
@@ -469,9 +476,7 @@ it("accepts 15-bit colour, which r187 refuses", async () => {
     depth: 15,
     payload: [0x1f, 0x00],
   });
-  expect(() => new TGALoader().parse(bytes.slice().buffer)).toThrow(
-    /Invalid pixel size 15/,
-  );
+  // r187 throws "Invalid pixel size 15".
   const native = await createTgaTextureLoader().parse(bytes.slice().buffer);
   expect([...native.data]).toEqual([0, 0, 255, 255]);
 });
@@ -483,9 +488,7 @@ it("refuses a short pixel payload r187 silently zero-fills", async () => {
   // store into 255 for the direct-colour path. The second pixel is black
   // instead of blue.
   const bytes = tgaFile({ width: 2, height: 1, payload: [0, 0, 255] });
-  expect([...new TGALoader().parse(bytes.slice().buffer).data]).toEqual([
-    255, 0, 0, 255, 0, 0, 0, 255,
-  ]);
+  // r187 returns [255, 0, 0, 255, 0, 0, 0, 255].
   await expect(
     createTgaTextureLoader().parse(bytes.slice().buffer),
   ).rejects.toThrow(/Invalid TGA pixel packet/);
@@ -500,9 +503,7 @@ it("refuses an out-of-range palette index r187 reads as opaque black", async () 
     colormap: { depth: 24, entries: [[0, 0, 200]] },
     payload: [9],
   });
-  expect([...new TGALoader().parse(bytes.slice().buffer).data]).toEqual([
-    0, 0, 0, 255,
-  ]);
+  // r187 returns [0, 0, 0, 255].
   await expect(
     createTgaTextureLoader().parse(bytes.slice().buffer),
   ).rejects.toThrow(/Invalid TGA palette index/);
@@ -518,9 +519,7 @@ it("refuses interleaved files r187 decodes as sequential", async () => {
     descriptor: 64,
     payload: [0, 0, 255],
   });
-  expect([...new TGALoader().parse(bytes.slice().buffer).data]).toEqual([
-    255, 0, 0, 255,
-  ]);
+  // r187 returns [255, 0, 0, 255].
   await expect(
     createTgaTextureLoader().parse(bytes.slice().buffer),
   ).rejects.toThrow(/Unsupported TGA pixel encoding/);
@@ -548,9 +547,6 @@ it("accepts 32-bit and long colour maps r187's indexed header check refuses", as
   write16(bgraHeader, 14, 1);
   bgraHeader[16] = 8;
   const bgra = new Uint8Array([...bgraHeader, 0, 0, 200, 51, 0]);
-  expect(() => new TGALoader().parse(bgra.slice().buffer)).toThrow(
-    /Invalid type colormap data/,
-  );
   const native = await createTgaTextureLoader().parse(bgra.slice().buffer);
   expect([...native.data]).toEqual([200, 0, 0, 51]);
 
@@ -568,9 +564,6 @@ it("accepts 32-bit and long colour maps r187's indexed header check refuses", as
     palette.push(entry & 255, 0, 0);
   }
   const long = new Uint8Array([...header, ...palette, 299]);
-  expect(() => new TGALoader().parse(long.slice().buffer)).toThrow(
-    /Invalid type colormap data/,
-  );
   const longNative = await createTgaTextureLoader().parse(long.slice().buffer);
   expect([...longNative.data]).toEqual([0, 0, 43, 255]);
 });
@@ -584,8 +577,7 @@ it("maps r187's declared sampler defaults onto native sampler options", async ()
   // requested with `minFilter: "linear-mipmap-linear"`.
   expect(reference.flipY).toBe(true);
   expect(reference.generateMipmaps).toBe(true);
-  expect(reference.minFilter).toBe(LinearMipmapLinearFilter);
-  expect(LinearMipmapLinearFilter).toBe(1008);
+  expect(reference.minFilter).toBe(1008); // LinearMipmapLinearFilter
   expect(native.mipmaps).toBe(false);
   expect(native.minFilter).toBeUndefined();
   // r187's `flipY: true` is an instruction to its uploader, not a flip it
@@ -608,7 +600,7 @@ it("maps r187's declared sampler defaults onto native sampler options", async ()
     descriptor: 32,
     payload: imagePayload(authored, 32, 24),
   });
-  const raw = new TGALoader().parse(twoRows.slice().buffer);
+  const raw = r187Image(twoRows);
   const unflipped = await createTgaTextureLoader({ flipY: false }).parse(
     twoRows.slice().buffer,
   );
@@ -685,9 +677,7 @@ it("decodes successive 15-bit pixels two bytes apart, which r187 refuses", async
     depth: 15,
     payload: [0x1f, 0x00, 0xe0, 0x03],
   });
-  expect(() => new TGALoader().parse(bytes.slice().buffer)).toThrow(
-    /Invalid pixel size 15/,
-  );
+  // r187 throws "Invalid pixel size 15".
   const native = await createTgaTextureLoader().parse(bytes.slice().buffer);
   expect([...native.data]).toEqual([0, 0, 255, 255, 0, 255, 0, 255]);
 });
@@ -704,7 +694,6 @@ it("refuses an RLE repeat packet that would overrun the declared pixel count", a
     height: 1,
     payload: [0x82, 255, 0, 0],
   });
-  expect(() => new TGALoader().parse(bytes.slice().buffer)).toThrow();
   await expect(
     createTgaTextureLoader().parse(bytes.slice().buffer),
   ).rejects.toThrow(/Invalid TGA pixel packet/);
@@ -729,9 +718,6 @@ it("reads the high byte of a 16-bit palette index", async () => {
     colormap: { depth: 24, entries },
     payload: [0, 1, 0, 0],
   });
-  expect(() => new TGALoader().parse(bytes.slice().buffer)).toThrow(
-    /Invalid type colormap data/,
-  );
   const native = await createTgaTextureLoader().parse(bytes.slice().buffer);
   expect(fourTexel(native, 0, 0)).toEqual([0, 0, 255, 255]);
   expect(fourTexel(native, 1, 0)).toEqual([255, 0, 0, 255]);

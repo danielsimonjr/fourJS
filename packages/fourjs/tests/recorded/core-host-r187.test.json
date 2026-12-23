@@ -1,0 +1,4 @@
+{"source":"three 0.187.0","values":{
+"creates a fresh XHTML block canvas in":{"createCanvasElement":[{"namespaceURI":"http://www.w3.org/1999/xhtml","localName":"canvas","style":{"display":"block"}}]},
+"samples the same scaled frame deltas as":{"getDelta":[0.02,0.02,0,0.015,0],"getElapsed":[0.02,0.04,0.04,0.055,0.055],"clock.getDelta":[0.02,0.01,0.025,0.03,0],"getElapsedTime":[0.02,0.03,0.055,0.08499999999999999,0.08499999999999999]}
+}}

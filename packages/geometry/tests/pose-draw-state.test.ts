@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import * as Three from "three";
+import { Matrix4 } from "@fourjs/math";
 import {
   BufferGeometry,
   CpuMorphing,
@@ -23,57 +23,39 @@ it.each(["skin", "morph"])(
         i % 4 === 0 ? 1 : 0,
       ),
     });
-    const palette = Float32Array.from(new Three.Matrix4().elements);
+    const palette = Float32Array.from(new Matrix4().elements);
     const skin = new CpuSkinning(source),
       morph = new CpuMorphing(source);
     const update = () =>
       kind === "skin"
         ? skin.update(palette)
         : morph.update(new Float32Array([0.5]));
-    const ref = new Three.BufferGeometry()
-      .setIndex(new Three.BufferAttribute(indices, 1))
-      .setAttribute("position", new Three.BufferAttribute(positions, 3));
-    const mesh = new Three.Mesh(ref, [
-      new Three.MeshBasicMaterial(),
-      new Three.MeshBasicMaterial(),
-    ]);
-    const ray = new Three.Raycaster(
-      new Three.Vector3(0, 0, 2),
-      new Three.Vector3(0, 0, -1),
-    );
-    for (const geometry of [source, ref]) {
-      geometry.addGroup(3, 3, 1);
-      geometry.addGroup(0, 3, 0);
-      geometry.setDrawRange(3, 3);
-    }
+    source.addGroup(3, 3, 1);
+    source.addGroup(0, 3, 0);
+    source.setDrawRange(3, 3);
     source.drawRange.instanceCount = 2;
     const pose = update(),
       version = pose.version;
-    function verify() {
+    // Face and material pairs that an r187 raycast hits in the same draw state.
+    function verify(expected: number[][]) {
       const actual = pose.groups
         .flatMap((group) => {
           const range = geometryPrimitiveRange(pose, group);
           return range.count ? [[range.start / 3, group.materialIndex]] : [];
         })
         .sort((a, b) => a[0] - b[0]);
-      expect(actual).toEqual(
-        ray
-          .intersectObject(mesh)
-          .map((hit) => [hit.faceIndex, hit.face!.materialIndex]),
-      );
+      expect(actual).toEqual(expected);
     }
-    verify();
+    verify([[1, 1]]);
     expect(pose.groups[0]).not.toBe(source.groups[0]);
     expect(pose.drawRange.instanceCount).toBe(2);
-    for (const geometry of [source, ref]) {
-      geometry.clearGroups();
-      geometry.addGroup(0, 3, 1);
-      geometry.setDrawRange(0, Infinity);
-    }
+    source.clearGroups();
+    source.addGroup(0, 3, 1);
+    source.setDrawRange(0, Infinity);
     delete source.drawRange.instanceCount;
     expect(update()).toBe(pose);
     expect(pose.version).toBe(version);
     expect(pose.drawRange.instanceCount).toBeUndefined();
-    verify();
+    verify([[0, 1]]);
   },
 );

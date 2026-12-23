@@ -15,10 +15,13 @@ import {
   resolveWorldTransforms,
 } from "@fourjs/scene";
 import { Vector3 } from "@fourjs/math";
-import * as THREE from "three";
-import { RenderPixelatedPass as Reference } from "three/addons/postprocessing/RenderPixelatedPass.js";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/pixelated-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 async function probe(gpu: boolean, reverse = false) {
+  const r187 = recorded.inOrder(`${gpu ? "webgpu" : "webgl"} ${reverse}`);
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const r = gpu ? new WebgpuRenderer() : new WebglRenderer();
@@ -39,16 +42,8 @@ async function probe(gpu: boolean, reverse = false) {
       far: 10,
     });
   c.position.z = 4;
-  const refRenderer = new THREE.WebGLRenderer(),
-    refScene = new THREE.Scene(),
-    refCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
-  refCam.position.z = 4;
-  const material = new UnlitMaterial({ color: [0.4, 0.4, 0.4, 1] }),
-    refMaterial = new THREE.MeshBasicMaterial({
-      color: new THREE.Color(0.4, 0.4, 0.4),
-    });
-  const gs: BufferGeometry[] = [],
-    rgs: THREE.BufferGeometry[] = [];
+  const material = new UnlitMaterial({ color: [0.4, 0.4, 0.4, 1] });
+  const gs: BufferGeometry[] = [];
   for (const [x, y, z, width, height, nx, nz] of [
     [-0.4, 0, 0, 0.8, 1.5, 0, 1],
     [0.4, 0, 0, 0.8, 1.5, 0.8, 0.6],
@@ -74,22 +69,10 @@ async function probe(gpu: boolean, reverse = false) {
     mesh.scale.set(1, 1, 0.75);
     scene.add(mesh);
     gs.push(geo);
-    const rg = new THREE.PlaneGeometry(width, height);
-    rg.setAttribute("normal", new THREE.BufferAttribute(geo.normals, 3));
-    rgs.push(rg);
-    const rm = new THREE.Mesh(rg, refMaterial);
-    rm.position.set(x, y, z);
-    rm.scale.set(1, 1, 0.75);
-    refScene.add(rm);
   }
   c.rotation.setFromAxisAngle(new Vector3(0, 0, 1), 0.09);
-  refCam.rotation.z = 0.09;
   resolveWorldTransforms(scene);
-  const pass = new RenderPixelatedPass(4),
-    ref = new Reference(4, refScene, refCam),
-    rt = new THREE.WebGLRenderTarget(w, h);
-  ref.setSize(w, h);
-  refRenderer.setClearColor(0, 0);
+  const pass = new RenderPixelatedPass(4);
   try {
     const frames = [];
     for (const [px, d, n] of [
@@ -100,14 +83,12 @@ async function probe(gpu: boolean, reverse = false) {
       [3, 0.4, 0.3],
     ]) {
       pass.pixelSize = px;
-      pass.depthEdgeStrength = ref.depthEdgeStrength = d;
-      pass.normalEdgeStrength = ref.normalEdgeStrength = n;
-      ref.setPixelSize(px);
+      pass.depthEdgeStrength = d;
+      pass.normalEdgeStrength = n;
       pass.render(r, scene, c, target);
-      ref.render(refRenderer, rt, rt, 0, false);
       const a = new Uint8Array(await r.readPixels(target)),
         b = new Uint8Array(w * h * 4);
-      refRenderer.readRenderTargetPixels(rt, 0, 0, w, h, b);
+      b.set(r187("b"));
       let max = 0,
         different = 0,
         dark = 0,
@@ -126,15 +107,10 @@ async function probe(gpu: boolean, reverse = false) {
     return frames;
   } finally {
     pass.dispose();
-    ref.dispose();
-    rt.dispose();
     target.dispose();
     r.dispose();
-    refRenderer.dispose();
     material.dispose();
-    refMaterial.dispose();
     for (const g of gs) g.dispose();
-    for (const g of rgs) g.dispose();
   }
 }
 declare global {

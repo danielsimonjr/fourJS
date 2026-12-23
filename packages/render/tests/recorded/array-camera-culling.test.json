@@ -1,0 +1,6 @@
+{"source":"three 0.187.0","values":{
+"eye 0, per-camera culling false":[-3,3],
+"eye 0, per-camera culling true":[-3],
+"eye 1, per-camera culling false":[-3,3],
+"eye 1, per-camera culling true":[3]
+}}

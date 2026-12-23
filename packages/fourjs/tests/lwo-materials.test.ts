@@ -1,14 +1,10 @@
 import { readFileSync } from "node:fs";
 import { expect, it, vi } from "vitest";
 import { createLwoLoader } from "@fourjs/assets";
-import {
-  MeshStandardMaterial,
-  MeshPhongMaterial,
-  Texture as ReferenceTexture,
-  TextureLoader,
-} from "three";
-import { LWOLoader } from "three/addons/loaders/LWOLoader.js";
 import { createNativeLwoLoader, instantiateLwo } from "../src/lwo.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 const bytes = Uint8Array.from(
   readFileSync(
     new URL(
@@ -35,20 +31,20 @@ const readImage = (path: string) => {
     ),
   });
 };
+type LwoMaterial = { name: string; textures: string[] } & (
+  | { type: "MeshPhongMaterial" }
+  | {
+      type: "MeshPhysicalMaterial" | "MeshStandardMaterial";
+      color: number[];
+      opacity: number;
+      roughness: number;
+      metalness: number;
+      emissive: number[];
+    }
+);
 it("matches r187 material factors and connected images on the independent LightWave Demo records", async () => {
-  const referenceImages = vi
-    .spyOn(TextureLoader.prototype, "load")
-    .mockImplementation((path: string) => {
-      const t = new ReferenceTexture();
-      t.name = path;
-      return t as ReturnType<TextureLoader["load"]>;
-    });
-  let refs;
-  try {
-    refs = new LWOLoader().parse(bytes.buffer, "", "Samples").materials;
-  } finally {
-    referenceImages.mockRestore();
-  }
+  // r187 LWOLoader materials. Texture names are the paths it requested.
+  const refs = reference<LwoMaterial[]>("materials");
   const image = vi.fn(readImage);
   const scene = await createNativeLwoLoader({
     resourcePath: "assets/content/",
@@ -58,14 +54,13 @@ it("matches r187 material factors and connected images on the independent LightW
   for (const mesh of scene.meshes) {
     const m = mesh.material,
       ref = refs.find((r) => r.name === mesh.name);
-    if (ref instanceof MeshPhongMaterial) {
-      for (const t of [ref.map, ref.bumpMap, ref.specularMap].filter(
-        (t) => t !== null,
-      ))
-        expect(image).toHaveBeenCalledWith(
-          "assets/content/" + t.name,
-          undefined,
-        );
+    if (!ref) throw new Error("Missing reference material");
+    for (const texture of ref.textures)
+      expect(image).toHaveBeenCalledWith(
+        "assets/content/" + texture,
+        undefined,
+      );
+    if (ref.type === "MeshPhongMaterial") {
       expect(m.map).toBeDefined();
       expect(image).toHaveBeenCalledWith(
         "assets/content/Images/material-Phong-metal/167_NORM.JPG",
@@ -74,31 +69,12 @@ it("matches r187 material factors and connected images on the independent LightW
       expect(m.normalMap).toBeDefined();
       continue;
     }
-    if (!(ref instanceof MeshStandardMaterial))
-      throw new Error("Missing reference material");
-    ref.color
-      .toArray()
-      .forEach((v, i) => expect(m.baseColor[i]).toBeCloseTo(v));
+    ref.color.forEach((v, i) => expect(m.baseColor[i]).toBeCloseTo(v));
     expect(m.baseColor[3]).toBeCloseTo(ref.opacity);
     expect(m.roughness).toBeCloseTo(ref.roughness);
     expect(m.metalness).toBeCloseTo(ref.metalness);
-    ref.emissive
-      .toArray()
-      .forEach((v, i) =>
-        expect(m.emissive[i]).toBeCloseTo(v * ref.emissiveIntensity),
-      );
-    if (ref.map) {
-      for (const texture of [
-        ref.map,
-        ref.roughnessMap,
-        ref.metalnessMap,
-        ref.normalMap,
-        ref.bumpMap,
-      ])
-        expect(image).toHaveBeenCalledWith(
-          "assets/content/" + texture!.name,
-          undefined,
-        );
+    ref.emissive.forEach((v, i) => expect(m.emissive[i]).toBeCloseTo(v));
+    if (ref.textures.length) {
       expect(m.map?.colorSpace).toBe("srgb");
       expect(m.normalMap?.colorSpace).toBe("linear");
       expect(m.map?.data).toEqual(Uint8Array.of(4, 5, 6, 255, 1, 2, 3, 255));

@@ -10,19 +10,12 @@ import {
   setShaderDrawHooks,
 } from "@fourjs/render";
 import { instantiateMaterialXSurface } from "fourJS";
-import * as T from "three/webgpu";
-import { vec4 } from "three/tsl";
-import { MaterialXLoader } from "three/addons/loaders/MaterialXLoader.js";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/materialx-sampled-swatch.json" with { type: "json" };
 
-function png(data: Uint8ClampedArray<ArrayBuffer>) {
-  const canvas = document.createElement("canvas");
-  canvas.width = 2;
-  canvas.height = 1;
-  canvas.getContext("2d")!.putImageData(new ImageData(data, 2, 1), 0, 0);
-  return canvas.toDataURL("image/png");
-}
+const recorded = recordedPage(recording);
 
-/** Compares two image inputs on opposing UV sets through the native and r187 unlit material paths. */
+/** Compares two image inputs on opposing UV sets with recorded pixels of r187's unlit material path. */
 export async function sampledSwatch(
   gpu: boolean,
   renderNative: (
@@ -30,6 +23,9 @@ export async function sampledSwatch(
   ) => Promise<number[]>,
   packed: boolean | "separate" = false,
 ) {
+  const r187 = recorded.inOrder(
+    `${gpu ? "webgpu" : "webgl"} ${packed === "separate" ? "separate" : packed ? "packed" : "sampled"}`,
+  );
   const a = new Uint8ClampedArray([204, 51, 102, 255, 51, 153, 230, 255]);
   const b = new Uint8ClampedArray([64, 192, 32, 255, 128, 64, 192, 255]);
   if (packed === "separate") {
@@ -89,55 +85,12 @@ export async function sampledSwatch(
         ? textures[1]
         : null,
   );
-  const url = URL.createObjectURL(new Blob([xml], { type: "application/xml" }));
-  const resources = new Map([
-    ["swatch.mtlx", url],
-    ["a.png", png(a)],
-    ["b.png", png(b)],
-  ]);
-  if (packed === true) resources.delete("a.png");
-  const requested = new Set<string>();
-  const failures: string[] = [];
-  const manager = new T.LoadingManager();
-  manager.setURLModifier((name) => {
-    const resource = resources.get(name);
-    if (!resource) throw new Error("Unexpected MaterialX resource " + name);
-    requested.add(name);
-    return resource;
-  });
-  manager.onError = (url) => {
-    const entry = Array.from(resources).find(([, address]) => address === url);
-    failures.push(entry?.[0] ?? url);
-  };
-  const ref = new MaterialXLoader(manager);
-  const renderer = new T.WebGPURenderer({ forceWebGL: !gpu }),
-    target = new T.RenderTarget(2, 1);
-  target.texture.colorSpace = T.NoColorSpace;
-  const geometry = new T.PlaneGeometry(2, 2),
-    uv1 = geometry.getAttribute("uv").clone();
-  for (let i = 0; i < uv1.count; i++) uv1.setX(i, 1 - uv1.getX(i));
-  geometry.setAttribute("uv1", uv1);
   try {
-    const loaded = await ref.loadAsync("swatch.mtlx");
-    if (failures.length || requested.size !== resources.size)
-      throw new Error(
-        `MaterialX requested [${[...requested].join(", ")}], failed [${failures.join(", ")}].`,
-      );
-    const reference = loaded.materials.swatch,
-      scene = new T.Scene(),
-      camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
     let probeMaterial: NodeMaterial | undefined;
-    camera.position.z = 2;
-    scene.add(new T.Mesh(geometry, reference));
     try {
       if (packed) {
-        if (
-          !(material instanceof StandardMaterial) ||
-          !(reference instanceof T.MeshPhysicalNodeMaterial) ||
-          !reference.roughnessNode ||
-          !reference.metalnessNode
-        )
-          throw new Error("Expected two physical MaterialX inputs");
+        if (!(material instanceof StandardMaterial))
+          throw new Error("Expected a physical MaterialX surface");
         const builder = new NodeMaterialBuilder();
         const input = new ShaderMaterialProperties(builder, material);
         builder.output.color = builder.vec4(
@@ -148,31 +101,14 @@ export async function sampledSwatch(
         );
         probeMaterial = builder.build();
         setShaderDrawHooks(probeMaterial, { object: input.update });
-        reference.fragmentNode = vec4(
-          reference.roughnessNode as T.Node<"float">,
-          reference.metalnessNode as T.Node<"float">,
-          0,
-          1,
-        );
       }
       const actual = await renderNative(probeMaterial ?? material);
-      await renderer.init();
-      renderer.setRenderTarget(target);
-      renderer.render(scene, camera);
-      const expected = Array.from(
-        await renderer.readRenderTargetPixelsAsync(target, 0, 0, 2, 1),
-      );
+      const expected: number[] = r187("pixels");
       return { actual, expected };
     } finally {
       probeMaterial?.dispose();
-      reference.dispose();
     }
   } finally {
-    URL.revokeObjectURL(url);
-    ref.dispose();
-    geometry.dispose();
-    target.dispose();
-    await renderer.dispose();
     material.dispose();
     for (const texture of textures) texture.dispose();
   }

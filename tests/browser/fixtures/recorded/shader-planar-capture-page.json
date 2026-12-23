@@ -1,0 +1,4 @@
+{"page":"shader-planar-capture-page","source":"three 0.187.0","values":{
+"webgl":{"mirror size":[[12,12],[16,16]],"mirror":[{"$list":{"$array":"Uint8Array","zlib":"eNpjYGD4z4AD/2f4D8YMeNRAlYyqH67qCaQHAOGK5xk="}},{"$list":{"$array":"Uint8Array","zlib":"eNpjYGD4z0AE/s/wH46JUQ9XPqp/VP+ofvrrJzL/AgAkPJZ4"}}]},
+"webgpu":{"mirror size":[[12,12],[16,16]],"mirror":[{"$list":{"$array":"Uint8Array","zlib":"eNpjYGD4z4AD/2f4D8YMeNRAlYyqH67qCaQHAOGK5xk="}},{"$list":{"$array":"Uint8Array","zlib":"eNpjYGD4z0AE/s/wH46JUQ9XPqp/VP+ofvrrJzL/AgAkPJZ4"}}]}
+}}

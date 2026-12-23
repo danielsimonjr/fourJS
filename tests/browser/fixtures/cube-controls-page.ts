@@ -1,4 +1,3 @@
-import * as THREE from "three";
 import {
   RenderTarget,
   Texture,
@@ -12,6 +11,10 @@ import {
   Scene,
   createFullscreenViewport,
 } from "@fourjs/scene";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/cube-controls-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 const colors = [0xff0000, 0x00ff00, 0xff00ff, 0xffff00, 0x00ffff, 0x0000ff];
 const angles = { x: 0, y: Math.PI / 2, z: 0 };
@@ -66,40 +69,6 @@ async function native(backend: "webgl" | "webgpu") {
   }
 }
 
-function reference() {
-  const r = new THREE.WebGLRenderer();
-  const cube = new THREE.WebGLCubeRenderTarget(edge);
-  const out = new THREE.WebGLRenderTarget(9, 9);
-  const scene = new THREE.Scene(),
-    camera = new THREE.PerspectiveCamera();
-  try {
-    colors.forEach((color, face) => {
-      r.setRenderTarget(cube, face);
-      r.setClearColor(color, 1);
-      r.clear();
-    });
-    scene.background = cube.texture;
-    r.setRenderTarget(out);
-    return settings.map(({ intensity = 1, rotation, blurriness = 0 }) => {
-      scene.backgroundIntensity = intensity;
-      scene.backgroundBlurriness = blurriness;
-      scene.backgroundRotation.set(
-        rotation?.x ?? 0,
-        rotation?.y ?? 0,
-        rotation?.z ?? 0,
-        rotation?.order ?? "XYZ",
-      );
-      r.render(scene, camera);
-      const pixel = new Uint8Array(4);
-      r.readRenderTargetPixels(out, 4, 4, 1, 1, pixel);
-      return Array.from(pixel);
-    });
-  } finally {
-    cube.dispose();
-    out.dispose();
-    r.dispose();
-  }
-}
 declare global {
   interface Window {
     fourCubeControls?: (
@@ -107,8 +76,11 @@ declare global {
     ) => Promise<{ native: number[][]; reference: number[][] }>;
   }
 }
-window.fourCubeControls = async (backend) => ({
-  native: await native(backend),
-  reference: reference(),
-});
+window.fourCubeControls = async (backend) => {
+  const r187 = recorded.inOrder(backend);
+  return {
+    native: await native(backend),
+    reference: r187<number[][]>("face samples"),
+  };
+};
 document.body.dataset["cubeControls"] = "ready";
