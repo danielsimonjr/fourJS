@@ -15,6 +15,7 @@ import {
   iterateBody,
   PendingAsset,
   progressingResponse,
+  readResponse,
   responseFromBytes,
   type AssetProgressEvent,
   type FetchResponse,
@@ -250,6 +251,10 @@ export type {
  *    caller's wrong expectation rejects that caller and hands back its
  *    reference (`context.reason === "hash-mismatch"`) — exactly as an abort
  *    does, and for the same reason: the other waiters asked for something else.
+ *    While every waiter of a load declared a hash, the bytes are compared
+ *    before the loader is given them: a file that matches none is refused
+ *    without being decoded, and without the requests a loader would make for
+ *    what the file names. Each waiter is still told of its own expectation.
  * 3. **A hash that could not be computed is a refusal, never a pass.** Asking
  *    for a hash on a manager with no {@link AssetManagerOptions.digest} throws
  *    `INVALID_APPLICATION_STATE` at the call, naming the injection point;
@@ -716,6 +721,37 @@ interface CacheEntry {
    * or hits a settled slot. `undefined` until the first report.
    */
   lastProgress: AssetProgressEvent | undefined;
+  /**
+   * The hashes this load's waiters declared. While every waiter declared one,
+   * bytes that match none of them are refused before the loader sees them.
+   */
+  readonly expectedHashes: Set<string>;
+  /** Set once a waiter joins that takes the asset whatever it hashes to. */
+  acceptsAnyHash: boolean;
+}
+
+/** Refusals raised before decoding, which each waiter restates for its own hash. */
+const refusedBeforeDecoding = new WeakSet<object>();
+
+function hashMismatch(
+  url: string,
+  loader: string,
+  expectedHash: string,
+  observedHash: string,
+): FourError {
+  return new FourError(
+    "ASSET_LOAD_FAILED",
+    `"${url}" hashes to ${observedHash}, not the declared ${expectedHash} (§79, §96).`,
+    {
+      context: {
+        url,
+        loader,
+        reason: "hash-mismatch",
+        expectedHash,
+        observedHash,
+      },
+    },
+  );
 }
 
 /**
@@ -1234,6 +1270,8 @@ export class AssetManager<TSignal = never> implements Disposable {
         );
       }
       existing.refCount += 1;
+      if (expectedHash === undefined) existing.acceptsAnyHash = true;
+      else existing.expectedHashes.add(expectedHash);
       acquired?.(existing);
       const joined = existing.promise as Promise<T>;
       const guarded =
@@ -1268,6 +1306,8 @@ export class AssetManager<TSignal = never> implements Disposable {
       hash: undefined,
       progress: new Set(),
       lastProgress: undefined,
+      expectedHashes: new Set(expectedHash === undefined ? [] : [expectedHash]),
+      acceptsAnyHash: expectedHash === undefined,
     };
     const pending = new PendingAsset(url, loader.name, () => {
       entry.evicted = true;
@@ -1895,44 +1935,50 @@ export class AssetManager<TSignal = never> implements Disposable {
     loader: AssetLoader<unknown>,
     expectedHash: string | undefined,
   ): Promise<T> {
-    return shared.then((value: T): T => {
-      const observedHash = entry.hash;
-      if (observedHash === undefined) {
-        this.#detach(entry, url, loader);
-        throw new FourError(
-          "ASSET_LOAD_FAILED",
-          `Cannot verify "${url}": no content hash was computed — the load this ` +
-            `call joined was not hashing, or loader "${loader.name}" never read ` +
-            `the body. Load a key with { hashContent: true } consistently, or ` +
-            `release it before verifying it.`,
-          {
-            context: {
-              url,
-              loader: loader.name,
-              reason: "hash-unavailable",
-              expectedHash,
+    return shared.then(
+      (value: T): T => {
+        const observedHash = entry.hash;
+        if (observedHash === undefined) {
+          this.#detach(entry, url, loader);
+          throw new FourError(
+            "ASSET_LOAD_FAILED",
+            `Cannot verify "${url}": no content hash was computed — the load this ` +
+              `call joined was not hashing, or loader "${loader.name}" never read ` +
+              `the body. Load a key with { hashContent: true } consistently, or ` +
+              `release it before verifying it.`,
+            {
+              context: {
+                url,
+                loader: loader.name,
+                reason: "hash-unavailable",
+                expectedHash,
+              },
             },
-          },
-        );
-      }
-      if (expectedHash !== undefined && observedHash !== expectedHash) {
-        this.#detach(entry, url, loader);
-        throw new FourError(
-          "ASSET_LOAD_FAILED",
-          `"${url}" hashes to ${observedHash}, not the declared ${expectedHash} (§79, §96).`,
-          {
-            context: {
-              url,
-              loader: loader.name,
-              reason: "hash-mismatch",
-              expectedHash,
-              observedHash,
-            },
-          },
-        );
-      }
-      return value;
-    });
+          );
+        }
+        if (expectedHash !== undefined && observedHash !== expectedHash) {
+          this.#detach(entry, url, loader);
+          throw hashMismatch(url, loader.name, expectedHash, observedHash);
+        }
+        return value;
+      },
+      (error: unknown): never => {
+        // The load was refused for every waiter at once; each is told of the
+        // hash it declared itself.
+        if (
+          expectedHash !== undefined &&
+          error instanceof FourError &&
+          refusedBeforeDecoding.has(error)
+        )
+          throw hashMismatch(
+            url,
+            loader.name,
+            expectedHash,
+            String(error.context?.["observedHash"]),
+          );
+        throw error;
+      },
+    );
   }
 
   /**
@@ -2020,6 +2066,33 @@ export class AssetManager<TSignal = never> implements Disposable {
             },
           ),
       );
+    }
+
+    // While every waiter declared a hash, the bytes are read and compared
+    // here: a file that matches none of them reaches neither the loader nor
+    // the requests a loader makes for what the file names.
+    if (digest !== undefined && !entry.acceptsAnyHash) {
+      try {
+        await response.arrayBuffer();
+      } catch (error) {
+        throw assetLoadFailure(
+          `Loader "${loader.name}" failed to decode "${url}".`,
+          { url, loader: loader.name, status: response.status },
+          error,
+        );
+      }
+      const observed = sink.hash;
+      if (
+        observed !== undefined &&
+        !entry.acceptsAnyHash &&
+        !entry.expectedHashes.has(observed)
+      ) {
+        const [declared] = entry.expectedHashes;
+        const refusal = hashMismatch(url, loader.name, declared, observed);
+        refusedBeforeDecoding.add(refusal);
+        throw refusal;
+      }
+      response = readResponse(response);
     }
 
     // Worker decoding consumes the (already hashed, already bounded) body

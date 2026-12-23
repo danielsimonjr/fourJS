@@ -327,6 +327,23 @@ function viewResponse(
 }
 
 /**
+ * The same response with no body stream: what a loader is given once the
+ * bytes have been read through `response`'s own accessors, which go on
+ * answering from that one read.
+ */
+export function readResponse(response: FetchResponse): FetchResponse {
+  return viewResponse(
+    response,
+    {
+      arrayBuffer: () => response.arrayBuffer(),
+      text: () => response.text(),
+      json: () => response.json(),
+    },
+    null,
+  );
+}
+
+/**
  * Pulls the body as chunks: `body.getReader` when present, otherwise one
  * `arrayBuffer()` yield. Shared by {@link AssetManager.stream} and a
  * loader's {@link AssetLoader.loadStream}.
