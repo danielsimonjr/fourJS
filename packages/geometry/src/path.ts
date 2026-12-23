@@ -226,6 +226,25 @@ export const DEFAULT_FLATTEN_TOLERANCE = 0.01;
 export const MAX_SUBDIVISION_DEPTH = 16;
 
 /**
+ * Hard ceiling on the chords of one flattened arc, the same 2^16 that
+ * {@link MAX_SUBDIVISION_DEPTH} allows one curve.
+ *
+ * The angular step reaches zero when `tolerance / radius` is below what a
+ * double can subtract from one. Without the cap the chord count would then be
+ * infinite and the arc would never end.
+ */
+const MAX_ARC_SEGMENTS = 1 << MAX_SUBDIVISION_DEPTH;
+
+/**
+ * The most points one flattening may emit, over all subpaths (§85).
+ *
+ * A curve or arc can ask for 2^16 points, so a short command list with huge
+ * coordinates could otherwise ask for billions. Past this count the flattening
+ * throws a `RangeError` and the caller should pass a larger tolerance.
+ */
+const MAXIMUM_FLATTENED_POINTS = 1 << 22;
+
+/**
  * Highest {@link Path.subdivide} count: each curve becomes 2^16 curves of the
  * same kind. Past it the caller wants {@link Path.flatten}, not a command list
  * with sixty-five thousand entries per curve, and saying so is more useful than
@@ -4485,10 +4504,18 @@ function flattenSubpaths(
   let startX = 0;
   let startY = 0;
 
+  let remaining = MAXIMUM_FLATTENED_POINTS;
   const emit = (x: number, y: number): void => {
     const last = points[points.length - 1];
     if (last !== undefined && last.x === x && last.y === y) {
       return;
+    }
+    remaining -= 1;
+    if (remaining < 0) {
+      throw new RangeError(
+        `Path flattening emits more than ${String(MAXIMUM_FLATTENED_POINTS)} points ` +
+          `at tolerance ${String(tolerance)}; pass a larger tolerance (§85).`,
+      );
     }
     points.push({ x, y });
   };
@@ -4745,7 +4772,10 @@ function flattenArc(
     ratio <= -1
       ? TAU / 3
       : Math.min(TAU / 3, 2 * Math.acos(Math.min(ratio, 1)));
-  const count = Math.max(1, Math.ceil(Math.abs(command.deltaAngle) / step));
+  const count = Math.min(
+    MAX_ARC_SEGMENTS,
+    Math.max(1, Math.ceil(Math.abs(command.deltaAngle) / step)),
+  );
   const first = arcPoint(command, command.startAngle);
   const fullTurn = Math.abs(command.deltaAngle) === TAU;
   emit(first.x, first.y);
