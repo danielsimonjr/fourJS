@@ -1,6 +1,10 @@
 import { computePathFrames, Vector3 } from "@fourjs/math";
 import { BufferGeometry } from "./buffer-geometry.js";
-import { createIndices, requireSegments } from "./primitive-support.js";
+import {
+  createIndices,
+  requireSegments,
+  requireVertexCount,
+} from "./primitive-support.js";
 import type { ExtrusionPath } from "./projected-extrusion.js";
 
 /** Sweeps a circular tube using authored arc-length positions and tangents. U runs along the path and V around each ring, matching r187 TubeGeometry. */
@@ -27,7 +31,7 @@ export function curveTubeGeometry(
     closed = options.closed ?? false;
   if (!Number.isFinite(radius))
     throw new RangeError("Tube radius must be finite.");
-  const count = (rows + 1) * (cols + 1),
+  const count = requireVertexCount((rows + 1) * (cols + 1)),
     stride = cols + 1;
   const frames = computePathFrames(path, rows, closed);
   const positions = new Float32Array(count * 3),

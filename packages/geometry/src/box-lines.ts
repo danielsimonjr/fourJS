@@ -1,6 +1,10 @@
 import { BufferGeometry } from "./buffer-geometry.js";
 import type { BoxGeometryOptions } from "./primitives.js";
-import { requirePositive, requireSegments } from "./primitive-support.js";
+import {
+  requirePositive,
+  requireSegments,
+  requireVertexCount,
+} from "./primitive-support.js";
 
 /** Independent surface subdivision counts along the three box axes. */
 export interface BoxLineOptions extends BoxGeometryOptions {
@@ -21,7 +25,9 @@ export function boxLineGeometry(options: BoxLineOptions = {}): BufferGeometry {
   });
   // For each line direction, walk the perimeter of the perpendicular grid.
   // Every perimeter point contributes one full-length segment.
-  const positions = new Float32Array(24 * divisions.reduce((a, b) => a + b, 0));
+  const positions = new Float32Array(
+    3 * requireVertexCount(8 * divisions.reduce((a, b) => a + b, 0)),
+  );
   const point = [0, 0, 0];
   let offset = 0;
   for (let axis = 0; axis < 3; axis++) {

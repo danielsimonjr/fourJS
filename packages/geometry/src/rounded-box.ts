@@ -4,6 +4,7 @@ import {
   requirePositive,
   requireSegments,
   requireNonNegative,
+  requireVertexCount,
 } from "./primitive-support.js";
 import { boxGeometry, type BoxGeometryOptions } from "./primitives.js";
 
@@ -56,7 +57,7 @@ export function roundedBoxGeometry(
   const faceSizes = counts.map(
     (_, axis) => counts[(axis + 1) % 3] * counts[(axis + 2) % 3],
   );
-  const vertices = 2 * faceSizes.reduce((a, b) => a + b, 0);
+  const vertices = requireVertexCount(2 * faceSizes.reduce((a, b) => a + b, 0));
   const quads = counts.reduce(
     (sum, _, axis) =>
       sum + 2 * (counts[(axis + 1) % 3] - 1) * (counts[(axis + 2) % 3] - 1),

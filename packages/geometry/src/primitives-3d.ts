@@ -67,6 +67,7 @@ import {
   requireNonNegative,
   requirePositive,
   requireSegments,
+  requireVertexCount,
   writeCap,
   type IndexArray,
 } from "./primitive-support.js";
@@ -278,7 +279,7 @@ export function sphereGeometry(
   );
 
   const stride = columns + 1;
-  const vertexCount = stride * (rings + 1);
+  const vertexCount = requireVertexCount(stride * (rings + 1));
   const positions = new Float32Array(vertexCount * 3);
   const normals = new Float32Array(vertexCount * 3);
   const uvs = new Float32Array(vertexCount * 2);
@@ -360,7 +361,7 @@ function taperedGeometry(
     : 0;
   const capVertices =
     radialSegments + 1 + Number(Math.abs(thetaLength) !== 2 * Math.PI);
-  const vertexCount = sideVertices + capCount * capVertices;
+  const vertexCount = requireVertexCount(sideVertices + capCount * capVertices);
   const positions = new Float32Array(vertexCount * 3);
   const normals = new Float32Array(vertexCount * 3);
   const uvs = new Float32Array(vertexCount * 2);
@@ -575,7 +576,7 @@ export function capsuleGeometry(
   );
   const rowCount = 2 * capSegments + heightSegments + 1;
   const stride = columns + 1;
-  const vertexCount = rowCount * stride;
+  const vertexCount = requireVertexCount(rowCount * stride);
   const positions = new Float32Array(vertexCount * 3);
   const normals = new Float32Array(vertexCount * 3);
   const uvs = new Float32Array(vertexCount * 2);
@@ -674,7 +675,7 @@ export function torusGeometry(
   if (![arc, start, sweep].every(Number.isFinite))
     throw new RangeError("Torus angles must be finite.");
   const stride = columns + 1;
-  const vertexCount = stride * (rings + 1);
+  const vertexCount = requireVertexCount(stride * (rings + 1));
   const positions = new Float32Array(vertexCount * 3);
   const normals = new Float32Array(vertexCount * 3);
   const uvs = new Float32Array(vertexCount * 2);
@@ -786,7 +787,7 @@ export function latheGeometry(
 
   const rings = points.length - 1;
   const stride = columns + 1;
-  const vertexCount = stride * points.length;
+  const vertexCount = requireVertexCount(stride * points.length);
   const positions = new Float32Array(vertexCount * 3);
   const normals = new Float32Array(vertexCount * 3);
   const uvs = new Float32Array(vertexCount * 2);
@@ -954,9 +955,8 @@ export function extrudeGeometry(
   const wallV = distancesZ.map((distance, i) =>
     totalZ ? distance / totalZ : i / walls.length,
   );
-  const vertexCount = walls.reduce(
-    (sum, l) => sum + n * (l.bevelToNext ? 6 : 4),
-    capVertices,
+  const vertexCount = requireVertexCount(
+    walls.reduce((sum, l) => sum + n * (l.bevelToNext ? 6 : 4), capVertices),
   );
   const positions = new Float32Array(vertexCount * 3);
   const normals = new Float32Array(vertexCount * 3);
@@ -1207,7 +1207,7 @@ export function tubeGeometry(options: TubeGeometryOptions): BufferGeometry {
 
   const rings = path.length - 1;
   const stride = columns + 1;
-  const vertexCount = stride * path.length;
+  const vertexCount = requireVertexCount(stride * path.length);
   const positions = new Float32Array(vertexCount * 3);
   const normals = new Float32Array(vertexCount * 3);
   const uvs = new Float32Array(vertexCount * 2);
@@ -1399,7 +1399,7 @@ export function heightFieldGeometry(
     }
   }
 
-  const vertexCount = rows * columns;
+  const vertexCount = requireVertexCount(rows * columns);
   const positions = new Float32Array(vertexCount * 3);
   const normals = new Float32Array(vertexCount * 3);
   const uvs = new Float32Array(vertexCount * 2);

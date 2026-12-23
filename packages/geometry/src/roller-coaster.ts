@@ -1,6 +1,10 @@
 import { Quaternion, Vector3, srgbToLinear } from "@fourjs/math";
 import { BufferGeometry } from "./buffer-geometry.js";
-import { requirePositive, requireSegments } from "./primitive-support.js";
+import {
+  requirePositive,
+  requireSegments,
+  requireVertexCount,
+} from "./primitive-support.js";
 import type { Point3D } from "./primitives-3d.js";
 
 /** Projects an arc-length sampled track onto the ground as a continuous shadow ribbon. */
@@ -11,7 +15,7 @@ export function rollerCoasterShadowGeometry(
 ): BufferGeometry {
   requireSegments("divisions", divisions, 1);
   requirePositive("width", width);
-  const positions = new Float32Array(divisions * 18);
+  const positions = new Float32Array(requireVertexCount(divisions * 6) * 3);
   const start = curve.getPointAt(0);
   let px = start.x,
     pz = start.z;
@@ -53,7 +57,7 @@ export function rollerCoasterSkyGeometry(
 ): BufferGeometry {
   if (!Number.isSafeInteger(count) || count < 0)
     throw new RangeError("Expected a nonnegative integer cloud count.");
-  const positions = new Float32Array(count * 18);
+  const positions = new Float32Array(requireVertexCount(count * 6) * 3);
   for (let i = 0; i < count; i++) {
     const x = 800 * draw(random) - 400,
       y = 50 + 50 * draw(random),
@@ -104,6 +108,7 @@ export function rollerCoasterTreesGeometry(
 ): BufferGeometry {
   if (!Number.isSafeInteger(attempts) || attempts < 0)
     throw new RangeError("Expected a nonnegative integer attempt count.");
+  requireVertexCount(attempts * 6);
   const positions: number[] = [],
     colors: number[] = [];
   for (let i = 0; i < attempts; i++) {
@@ -148,6 +153,8 @@ export function rollerCoasterSupportsGeometry(
   divisions: number,
 ): BufferGeometry {
   requireSegments("divisions", divisions, 1);
+  // Every division has at least one beam of eighteen vertices.
+  requireVertexCount(divisions * 18);
   const positions: number[] = [],
     normals: number[] = [];
   const crossbar = [
@@ -238,7 +245,9 @@ export function rollerCoasterTrackGeometry(
   divisions: number,
 ): BufferGeometry {
   requireSegments("divisions", divisions, 1);
-  const count = 102 * divisions + 12 * Math.floor(divisions / 2);
+  const count = requireVertexCount(
+    102 * divisions + 12 * Math.floor(divisions / 2),
+  );
   const positions = new Float32Array(count * 3),
     normals = new Float32Array(count * 3),
     colors = new Float32Array(count * 4);

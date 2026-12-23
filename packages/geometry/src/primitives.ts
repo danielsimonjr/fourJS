@@ -62,6 +62,7 @@ import {
   requireNonNegative,
   requirePositive,
   requireSegments,
+  requireVertexCount,
 } from "./primitive-support.js";
 import { triangulatePolygon, type Point2D } from "./tessellation.js";
 
@@ -149,7 +150,7 @@ export function ringGeometry(
   if (!Number.isFinite(sweep))
     throw new RangeError("thetaLength must be finite.");
 
-  const vertexCount = (columns + 1) * (rows + 1);
+  const vertexCount = requireVertexCount((columns + 1) * (rows + 1));
   const positions = new Float32Array(vertexCount * 3);
   const normals = new Float32Array(vertexCount * 3);
   const uvs = new Float32Array(vertexCount * 2);
@@ -346,7 +347,7 @@ export function planeGeometry(
     1,
   );
   if (columns > 1 || rows > 1) {
-    const count = (columns + 1) * (rows + 1);
+    const count = requireVertexCount((columns + 1) * (rows + 1));
     const positions = new Float32Array(count * 3);
     const normals = new Float32Array(count * 3);
     const uvs = new Float32Array(count * 2);
@@ -440,7 +441,7 @@ function buildCircleFan(
   const radius = requirePositive("radius", options.radius ?? 1);
   const segments = requireSegments("segments", options.segments ?? 32, 3);
   const rimCount = Math.abs(sweep) === 2 * Math.PI ? segments : segments + 1;
-  const vertexCount = rimCount + 1;
+  const vertexCount = requireVertexCount(rimCount + 1);
   const positions = new Float32Array(vertexCount * 3);
   const uvs = new Float32Array(vertexCount * 2);
   // positions[0..2] is the centre, already zero; its uv is the square's middle.

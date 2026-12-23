@@ -1,6 +1,10 @@
 import { srgbToLinear } from "@fourjs/math";
 import { BufferGeometry } from "./buffer-geometry.js";
-import { requirePositive, requireSegments } from "./primitive-support.js";
+import {
+  requirePositive,
+  requireSegments,
+  requireVertexCount,
+} from "./primitive-support.js";
 
 type Rgb = readonly [number, number, number];
 
@@ -16,6 +20,7 @@ class GuideLines {
   private count = 0;
 
   constructor(segments: number) {
+    requireVertexCount(2 * segments);
     this.positions = new Float32Array(segments * 6);
     this.colors = new Float32Array(segments * 8);
   }

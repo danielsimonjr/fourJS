@@ -4,6 +4,7 @@ import {
   createIndices,
   requirePositive,
   requireSegments,
+  requireVertexCount,
 } from "./primitive-support.js";
 
 /** Angular bounds in radians for an open spherical surface. */
@@ -50,7 +51,7 @@ export function spherePatchGeometry(
     throw new RangeError("Sphere angular bounds must be finite.");
   const thetaEnd = Math.min(thetaStart + thetaLength, Math.PI);
   const stride = width + 1,
-    count = stride * (height + 1);
+    count = requireVertexCount(stride * (height + 1));
   const positions = new Float32Array(count * 3),
     normals = new Float32Array(count * 3),
     uvs = new Float32Array(count * 2);

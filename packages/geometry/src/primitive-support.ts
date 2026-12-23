@@ -23,6 +23,29 @@
  */
 const UINT16_VERTEX_LIMIT = 65536;
 
+/**
+ * The most vertices one primitive builder will emit: 16,777,216. Segment
+ * counts multiply — a sphere of 100,000 × 100,000 segments would ask for
+ * hundreds of gigabytes — so a builder refuses the counts rather than start an
+ * allocation of that size. A mesh this dense is far past what one draw call
+ * should carry; build it in pieces instead.
+ */
+export const MAXIMUM_PRIMITIVE_VERTICES = 2 ** 24;
+
+/**
+ * Refuses segment counts whose product is more than
+ * {@link MAXIMUM_PRIMITIVE_VERTICES} vertices, before anything is allocated.
+ */
+export function requireVertexCount(vertexCount: number): number {
+  if (!(vertexCount <= MAXIMUM_PRIMITIVE_VERTICES)) {
+    throw new RangeError(
+      `The segment counts ask for ${String(vertexCount)} vertices; one primitive ` +
+        `may have at most ${String(MAXIMUM_PRIMITIVE_VERTICES)} (§85).`,
+    );
+  }
+  return vertexCount;
+}
+
 /** The two index element types WebGL 2 accepts. */
 export type IndexArray = Uint16Array | Uint32Array;
 
@@ -68,7 +91,9 @@ export function requireNonNegative(name: string, value: number): number {
 
 /**
  * Validates a segment count: a finite integer of at least `minimum` (3 for a
- * ring that has to enclose an area, 1 for a subdivision count along an axis).
+ * ring that has to enclose an area, 1 for a subdivision count along an axis)
+ * and of at most {@link MAXIMUM_PRIMITIVE_VERTICES}, which one count alone
+ * already reaches.
  */
 export function requireSegments(
   name: string,
@@ -78,6 +103,12 @@ export function requireSegments(
   if (!Number.isInteger(value) || value < minimum) {
     throw new RangeError(
       `${name} must be a finite integer of at least ${String(minimum)}; got ` +
+        `${String(value)} (§85).`,
+    );
+  }
+  if (value > MAXIMUM_PRIMITIVE_VERTICES) {
+    throw new RangeError(
+      `${name} must be at most ${String(MAXIMUM_PRIMITIVE_VERTICES)}; got ` +
         `${String(value)} (§85).`,
     );
   }
