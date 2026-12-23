@@ -1,4 +1,5 @@
 import { applyUsdListEdit, type UsdListEdit } from "./usd-list.js";
+import { UsdaLexer } from "./usda-lexer.js";
 import { ModelBudget, modelError } from "./model-package.js";
 
 import type { UsdValue } from "./usd-value.js";
@@ -42,26 +43,28 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
   }
   if (!/^\uFEFF?#usda 1\.0(?:\s|$)/.test(text))
     fail("Expected a USDA 1.0 header.");
-  const lexer =
-    /\s+|#[^\n]*|\/\/[^\n]*|\/\*[\s\S]*?\*\/|"""(?:\\[\s\S]|(?!""")[^\\])*"""|'''(?:\\[\s\S]|(?!''')[^\\])*'''|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|@@@(?:\\@@@|(?!@@@)[\s\S])*@@@|@[^@]*@|<[^>]*>|[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?:|[{}()[\]=,;]|[^\s{}()[\]=,;#"'@<>]+/giy;
+  const lexer = new UsdaLexer(text);
   let cursor = 0,
     token = "";
   function next(): string {
     const previous = token;
     token = "";
     while (cursor < text.length) {
-      lexer.lastIndex = cursor;
-      const match = lexer.exec(text);
-      if (!match) fail("Invalid USDA token at " + cursor);
-      cursor = lexer.lastIndex;
+      const end = lexer.end(cursor);
+      if (end < 0) fail("Invalid USDA token at " + cursor);
+      const code = text.charCodeAt(cursor);
+      const second = text.charCodeAt(cursor + 1);
+      const start = cursor;
+      cursor = end;
+      // White space, comments and semicolons separate tokens.
       if (
-        /^[\s#]/.test(match[0]) ||
-        match[0].startsWith("//") ||
-        match[0].startsWith("/*") ||
-        match[0] === ";"
+        code === 35 ||
+        code === 59 ||
+        (code === 47 && (second === 47 || second === 42)) ||
+        /\s/.test(text[start])
       )
         continue;
-      token = match[0];
+      token = text.slice(start, end);
       break;
     }
     return previous;
