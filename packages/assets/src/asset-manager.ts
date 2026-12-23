@@ -2102,6 +2102,23 @@ export class AssetManager<TSignal = never> implements Disposable {
       try {
         const bytes = await response.arrayBuffer();
         const decoded = await decodeWithWorker(factory, url, bytes, pending);
+        // The loader is handed the reply whole, so it is held to the bound
+        // the fetched body was held to.
+        if (decoded.byteLength > this.#maximumBytes)
+          throw new FourError(
+            "ASSET_LOAD_FAILED",
+            `The worker's reply for "${url}" is ${String(decoded.byteLength)} bytes, over the ${String(this.#maximumBytes)}-byte limit (§96).`,
+            {
+              context: {
+                url,
+                loader: loader.name,
+                status: response.status,
+                limitName: "maximumBytes",
+                limit: this.#maximumBytes,
+                observed: decoded.byteLength,
+              },
+            },
+          );
         response = responseFromBytes(decoded, response);
       } catch (error) {
         throw assetLoadFailure(
