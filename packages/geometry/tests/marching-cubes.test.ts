@@ -1,61 +1,60 @@
+import { expect, it } from "vitest";
 import {
   BufferAttribute,
-  MeshBasicMaterial,
-  MeshStandardMaterial,
-} from "three";
-import { MarchingCubes } from "three/addons/objects/MarchingCubes.js";
-import { expect, it } from "vitest";
-import { MarchingCubesField, BufferGeometry } from "../src/index.js";
+  BufferGeometry,
+  MarchingCubesField,
+} from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 
-function reference(n: number, limit: number) {
-  return new MarchingCubes(n, new MeshBasicMaterial(), false, false, limit);
+const reference = recorded(import.meta.url);
+
+/** Expand a field recorded as its nonzero entries. */
+function dense(
+  length: number,
+  { index, value }: { index: Uint16Array; value: Float32Array },
+) {
+  const result = new Float32Array(length);
+  index.forEach((target, i) => (result[target] = value[i]));
+  return result;
 }
 it("matches all 256 polygonisation cases, including ambiguous configurations, against r187", () => {
   const grid = new MarchingCubesField(4),
-    three = reference(4, 5);
+    { counts, positions } = reference("polygonisation cases");
+  let offset = 0;
   const corners = [0, 1, 5, 4, 16, 17, 21, 20];
-  three.isolation = 0;
   for (let mask = 0; mask < 256; mask++) {
     grid.values.fill(2);
     for (let i = 0; i < 8; i++)
       grid.values[21 + corners[i]] = mask & (1 << i) ? -1 : 2;
-    three.reset();
-    three.field.set(grid.values);
-    three.update();
     const result = grid.extract(0);
-    expect(result.vertexCount).toBe(three.count);
-    expect(result.positions).toEqual(
-      three.positionArray.slice(0, three.count * 3),
-    );
+    expect(result.vertexCount).toBe(counts[mask]);
+    const end = offset + 3 * counts[mask];
+    expect(result.positions).toEqual(positions.slice(offset, end));
+    offset = end;
     result.dispose();
   }
-  three.geometry.dispose();
 });
 it("matches the additive and subtractive reciprocal fields and interpolated normal directions", () => {
   const grid = new MarchingCubesField(24),
-    three = reference(24, 6000);
+    r187 = reference("additive surface");
   for (const [x, y, z, strength, subtract] of [
     [0.37, 0.5, 0.5, 1, 10],
     [0.62, 0.5, 0.5, 1.2, 12],
     [0.53, 0.6, 0.51, -0.12, 6],
-  ] as const) {
+  ] as const)
     grid.addBall(x, y, z, strength, subtract);
-    three.addBall(x, y, z, strength, subtract);
-  }
-  expect(grid.values).toEqual(three.field);
-  three.isolation = 35;
-  three.update();
+  expect(grid.values).toEqual(dense(24 ** 3, r187.field));
   const result = grid.extract(35);
-  expect(result.vertexCount).toBe(three.count);
+  expect(result.positions).toHaveLength(r187.positions.length);
   let maxPositionError = 0,
     maxNormalError = 0;
-  for (let i = 0; i < three.count * 3; i += 3) {
-    const n = three.normalArray,
+  for (let i = 0; i < r187.positions.length; i += 3) {
+    const n = r187.normals,
       len = Math.hypot(n[i], n[i + 1], n[i + 2]) || 1;
     for (let j = 0; j < 3; j++) {
       maxPositionError = Math.max(
         maxPositionError,
-        Math.abs(result.positions[i + j] - three.positionArray[i + j]),
+        Math.abs(result.positions[i + j] - r187.positions[i + j]),
       );
       maxNormalError = Math.max(
         maxNormalError,
@@ -135,27 +134,21 @@ it("bounds grid and output memory and preserves the previous samples on invalid 
 });
 
 it("matches all three field planes and successive diagonal blur passes against r187", () => {
-  const grid = new MarchingCubesField(9),
-    three = reference(9, 3000);
+  const grid = new MarchingCubesField(9);
   grid.sample((x, y, z) => x - y * z);
-  three.field.set(grid.values);
-  for (const [axis, method] of [
-    ["x", "addPlaneX"],
-    ["y", "addPlaneY"],
-    ["z", "addPlaneZ"],
-  ] as const) {
+  // The field after each step, in the order the test applies them.
+  const planes = reference<Float32Array[]>("planes").values(),
+    blurs = reference<Float32Array[]>("blurs").values();
+  for (const axis of ["x", "y", "z"] as const) {
     for (const strength of [0.25, 4, -1]) {
       grid.addPlane(axis, strength, 2);
-      three[method](strength, 2);
-      expect(grid.values).toEqual(three.field);
+      expect(grid.values).toEqual(planes.next().value);
     }
   }
   for (const intensity of [0, 0.35, 1, 1.5]) {
     grid.blur(intensity);
-    three.blur(intensity);
-    expect(grid.values).toEqual(three.field);
+    expect(grid.values).toEqual(blurs.next().value);
   }
-  three.geometry.dispose();
 });
 it("preserves field samples when plane or blur calculations overflow", () => {
   const grid = new MarchingCubesField(4);
@@ -174,84 +167,66 @@ it("preserves field samples when plane or blur calculations overflow", () => {
 
 it("projects the extracted surface UVs in r187 triangle order across field updates", () => {
   const grid = new MarchingCubesField(13);
-  const material = new MeshBasicMaterial();
-  const three = new MarchingCubes(13, material, true, false, 5000);
   for (const center of [0.3, 0.65]) {
     grid.reset();
     grid.addBall(center, 0.5, 0.6, 1, 6);
-    three.reset();
-    three.field.set(grid.values);
-    three.update();
-    const geometry = grid.extract(three.isolation, 5000, { uvs: true });
+    // r187's default isolation is 80.
+    const geometry = grid.extract(80, 5000, { uvs: true });
     expect(geometry.vertexCount).toBeGreaterThan(0);
-    expect(geometry.uvs).toEqual(three.uvArray.slice(0, three.count * 2));
+    expect(geometry.uvs).toEqual(reference(`uvs at ${center}`));
     geometry.dispose();
   }
-  material.dispose();
-  three.geometry.dispose();
 });
 
 it("matches normalized r187 flat-shaded gradients for each triangle", () => {
-  const material = new MeshStandardMaterial({ flatShading: true });
-  const three = new MarchingCubes(12, material, false, false, 4000);
+  const normals = reference<Float32Array>("flat normals");
   const grid = new MarchingCubesField(12);
   grid.addBall(0.45, 0.51, 0.37, 1.25, 4);
   grid.addBall(0.64, 0.48, 0.56, 0.75, 5);
-  three.field.set(grid.values);
-  three.update();
-  const mesh = grid.extract(three.isolation, 4000, { flatShading: true });
-  expect(mesh.vertexCount).toBe(three.count);
+  // r187's default isolation is 80.
+  const mesh = grid.extract(80, 4000, { flatShading: true });
+  expect(mesh.normals).toHaveLength(normals.length);
   expect(mesh.vertexCount).toBeGreaterThan(0);
-  for (let i = 0; i < three.count * 3; i += 3) {
-    const values = three.normalArray.subarray(i, i + 3);
+  for (let i = 0; i < normals.length; i += 3) {
+    const values = normals.subarray(i, i + 3);
     const length = Math.hypot(...values) || 1;
     for (let j = 0; j < 3; j++)
       expect(mesh.normals![i + j]).toBeCloseTo(values[j] / length, 5);
   }
   mesh.dispose();
-  material.dispose();
-  three.geometry.dispose();
 });
 
 it("matches r187 weighted palettes, carving colors and extracted RGB on every triangle", () => {
   const n = 15,
     field = new MarchingCubesField(n, { colors: true });
-  const material = new MeshBasicMaterial(),
-    three = new MarchingCubes(n, material, true, true, 12000);
-  three.isolation = 6;
+  const r187 = reference("weighted palette");
   for (const [x, y, z, strength, color] of [
     [0.36, 0.52, 0.48, 0.55, undefined],
     [0.64, 0.45, 0.5, 0.6, [-1.4, 0.33, -0.2]],
     [0.5, 0.55, 0.49, -0.035, 0xffa035],
     [0.51, 0.4, 0.46, 0.16, "rebeccapurple"],
-  ] as const) {
+  ] as const)
     field.addBall(x, y, z, strength, 5, color);
-    three.addBall(x, y, z, strength, 5, color as never);
-  }
   // Edit neighboring endpoints independently, including linear HDR values outside 0..1.
   const i = (8 + n * (7 + n * 7)) * 3;
   field.palette!.set([1.6, -0.1, 0.3], i);
-  three.palette.set([1.6, -0.1, 0.3], i);
-  expect(field.palette).toEqual(three.palette);
-  three.update();
+  expect(field.palette).toEqual(dense(3 * n ** 3, r187.palette));
   const g = field.extract(6, 12000, { uvs: true });
   expect(g.vertexCount).toBeGreaterThan(0);
-  expect(g.vertexCount).toBe(three.count);
+  expect(3 * g.vertexCount).toBe(r187.colors.length);
   const rgba = g.colors!;
   for (let v = 0; v < g.vertexCount; v++) {
     for (let c = 0; c < 3; c++)
-      expect(rgba[4 * v + c]).toBeCloseTo(three.colorArray[3 * v + c], 6);
+      expect(rgba[4 * v + c]).toBeCloseTo(r187.colors[3 * v + c], 6);
     expect(rgba[4 * v + 3]).toBe(1);
   }
-  expect(g.uvs).toEqual(three.uvArray.subarray(0, three.count * 2));
+  expect(g.uvs).toEqual(r187.uvs);
   const retained = rgba.slice();
   field.reset();
-  three.reset();
-  expect(field.palette).toEqual(three.palette);
+  // r187 also clears its palette on reset.
+  expect(field.palette).toEqual(new Float32Array(3 * n ** 3));
   expect(g.colors).toEqual(retained);
   expect(field.extract().colors).toHaveLength(0);
-  three.geometry.dispose();
-  material.dispose();
 });
 it("keeps scalar-only storage small and rejects invalid color changes atomically", () => {
   const scalar = new MarchingCubesField(8);
@@ -283,32 +258,27 @@ it("refreshes a fixed mesh across growth, removal and isolated cell edits like r
     limit = 600,
     capacity = 3 * limit;
   const field = new MarchingCubesField(n, { colors: true });
-  const material = new MeshBasicMaterial(),
-    ref = new MarchingCubes(n, material, true, true, limit);
+  const isolation = 0.45;
   const positions = new Float32Array(capacity * 3),
     normals = new Float32Array(capacity * 3);
   const uvs = new Float32Array(capacity * 2),
     colors = new Float32Array(capacity * 4);
   const target = new BufferGeometry({ positions, normals, uvs, colors });
-  ref.isolation = 0.45;
   try {
     const counts = [];
     for (const count of [1, 3, 2, 0]) {
+      const ref = reference(`${count} cells`);
       field.reset();
-      ref.reset();
       for (let i = 0; i < count; i++) {
         const x = 3 + i * 2,
           y = 4 + i,
           z = 5;
         field.setCell(x, y, z, 1 + i / 7);
-        ref.setCell(x, y, z, 1 + i / 7);
-        expect(field.getCell(x, y, z)).toBe(ref.getCell(x, y, z));
+        expect(field.getCell(x, y, z)).toBe(ref.cells[i]);
         field.palette!.set([0.3 * i, 0.8, 0.25], 3 * (x + n * (y + n * z)));
-        ref.palette.set([0.3 * i, 0.8, 0.25], 3 * (x + n * (y + n * z)));
       }
-      ref.update();
       const version = target.version;
-      expect(field.extractInto(target, ref.isolation)).toBe(target);
+      expect(field.extractInto(target, isolation)).toBe(target);
       expect(target.version).toBe(version + 1);
       expect(target.drawRange.count).toBe(ref.count);
       expect(target.positions).toBe(positions);
@@ -316,18 +286,13 @@ it("refreshes a fixed mesh across growth, removal and isolated cell edits like r
       expect(target.colors).toBe(colors);
       expect(target.uvs).toBe(uvs);
       counts.push(ref.count);
-      const rgb = ref.geometry.getAttribute("color"),
-        uv = ref.geometry.getAttribute("uv");
       for (let i = 0; i < ref.count; i++) {
         for (let j = 0; j < 3; j++) {
-          expect(positions[3 * i + j]).toBeCloseTo(
-            ref.positionArray[3 * i + j],
-            6,
-          );
-          expect(colors[4 * i + j]).toBeCloseTo(rgb.array[3 * i + j], 6);
+          expect(positions[3 * i + j]).toBeCloseTo(ref.positions[3 * i + j], 6);
+          expect(colors[4 * i + j]).toBeCloseTo(ref.colors[3 * i + j], 6);
         }
-        expect(uvs[2 * i]).toBeCloseTo(uv.getX(i), 6);
-        expect(uvs[2 * i + 1]).toBeCloseTo(uv.getY(i), 6);
+        expect(uvs[2 * i]).toBeCloseTo(ref.uvs[2 * i], 6);
+        expect(uvs[2 * i + 1]).toBeCloseTo(ref.uvs[2 * i + 1], 6);
       }
     }
     expect(counts[0]).toBeGreaterThan(0);
@@ -335,19 +300,17 @@ it("refreshes a fixed mesh across growth, removal and isolated cell edits like r
     expect(counts[2]).toBeGreaterThan(counts[0]);
     expect(counts[3]).toBe(0);
     field.setCell(4, 4, 4, 1);
-    field.extractInto(target, ref.isolation, { flatShading: true });
+    field.extractInto(target, isolation, { flatShading: true });
     const retained = positions.slice(),
       v = target.version,
       drawCount = target.drawRange.count;
     field.palette![0] = NaN;
-    expect(() => field.extractInto(target, ref.isolation)).toThrow(/palette/);
+    expect(() => field.extractInto(target, isolation)).toThrow(/palette/);
     expect(target.positions).toEqual(retained);
     expect(target.version).toBe(v);
     expect(target.drawRange.count).toBe(drawCount);
   } finally {
     target.dispose();
-    ref.geometry.dispose();
-    material.dispose();
   }
 });
 

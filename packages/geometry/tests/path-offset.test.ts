@@ -19,7 +19,6 @@
  * own shape pipeline uses to classify a contour.
  */
 
-import { ShapeUtils, Vector2 } from "three";
 import { describe, expect, it } from "vitest";
 
 import { Path, type Point2D } from "../src/index.js";
@@ -460,14 +459,14 @@ describe("Path.offset — the r187 winding anchor", () => {
    * `ShapeUtils.area(pts) < 0` — clockwise means negative signed area. r187
    * `Shape` has no offset, so this is the convention anchor, not a geometry
    * comparison: whatever else changes, an offset ring's winding is the input
-   * ring's, classified by r187's own predicate.
+   * ring's, classified by that predicate.
    */
+  const isClockWise = (points: readonly Point2D[]) =>
+    doubleSignedArea(points) < 0;
+
   it("keeps a ring's winding, as r187 ShapeUtils.isClockWise classifies it", () => {
     const grown = unitSquare().offset(0.5);
-    const grownPoints = ring(grown).map(
-      (point) => new Vector2(point.x, point.y),
-    );
-    expect(ShapeUtils.isClockWise(grownPoints)).toBe(false);
+    expect(isClockWise(ring(grown))).toBe(false);
 
     const shrunk = clockwiseSquare().offset(0.25);
     expect(ring(shrunk)).toEqual([
@@ -476,9 +475,6 @@ describe("Path.offset — the r187 winding anchor", () => {
       { x: 0.25, y: 0.25 },
       { x: 0.25, y: -0.25 },
     ]);
-    const shrunkPoints = ring(shrunk).map(
-      (point) => new Vector2(point.x, point.y),
-    );
-    expect(ShapeUtils.isClockWise(shrunkPoints)).toBe(true);
+    expect(isClockWise(ring(shrunk))).toBe(true);
   });
 });

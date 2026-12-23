@@ -1,6 +1,8 @@
 import { it, expect } from "vitest";
-import * as three from "three";
 import { BufferGeometry, computeTangents } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 it.each([false, true])(
   "matches r187 tangents for overlapping and omitted material groups with an authored stream (%s)",
@@ -24,39 +26,22 @@ it.each([false, true])(
       ? Float32Array.from({ length: 24 }, (_, i) => (i % 4 === 3 ? -1 : 0.5))
       : undefined;
     const geo = new BufferGeometry({
-        positions,
-        normals,
-        uvs,
-        indices,
-        tangents,
-      }),
-      ref = new three.BufferGeometry();
-    ref.setIndex(new three.BufferAttribute(indices, 1));
-    for (const [name, data, width] of [
-      ["position", positions, 3],
-      ["normal", normals, 3],
-      ["uv", uvs, 2],
-    ])
-      ref.setAttribute(name, new three.BufferAttribute(data, width));
-    if (tangents)
-      ref.setAttribute(
-        "tangent",
-        new three.BufferAttribute(tangents.slice(), 4),
-      );
+      positions,
+      normals,
+      uvs,
+      indices,
+      tangents,
+    });
     geo.setDrawRange(0, 0);
-    ref.setDrawRange(0, 0);
     // Two faces influence shared vertices; the omitted face is the only one referencing vertex five.
     for (const [start, count] of [
       [6, 3],
       [0, 3],
       [6, 3],
-    ]) {
+    ])
       geo.addGroup(start, count);
-      ref.addGroup(start, count);
-    }
-    ref.computeTangents();
     const result = computeTangents(geo);
-    expect(result).toEqual(ref.getAttribute("tangent").array);
+    expect(result).toEqual(reference(`authored=${authored}`));
     expect([...result.slice(20)]).toEqual(
       authored ? [0.5, 0.5, 0.5, -1] : [0, 0, 0, 0],
     );

@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
-import { TorusGeometry } from "three";
 import { torusGeometry } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 it.each([
   [2, -0.4, 1.3, 5, 7],
@@ -20,28 +22,19 @@ it.each([
       thetaStart,
       thetaLength,
     });
-    const ref = new TorusGeometry(
-      2,
-      0.3,
-      radialSegments,
-      tubularSegments,
-      arc,
-      thetaStart,
-      thetaLength,
-    );
-    for (const [values, attribute] of [
-      [native.positions, ref.attributes.position],
-      [native.normals, ref.attributes.normal],
+    const ref = reference(`arc ${arc}, theta ${thetaStart} by ${thetaLength}`);
+    for (const [values, expected] of [
+      [native.positions, ref.position],
+      [native.normals, ref.normal],
     ]) {
-      for (let i = 0; i < attribute.count; i++) {
-        expect(values[i * 3]).toBeCloseTo(attribute.getX(i), 6);
-        expect(values[i * 3 + 1]).toBeCloseTo(attribute.getZ(i), 6);
-        expect(values[i * 3 + 2]).toBeCloseTo(attribute.getY(i), 6);
+      for (let i = 0; i < expected.length; i += 3) {
+        expect(values[i]).toBeCloseTo(expected[i], 6);
+        expect(values[i + 1]).toBeCloseTo(expected[i + 2], 6);
+        expect(values[i + 2]).toBeCloseTo(expected[i + 1], 6);
       }
     }
-    expect(native.uvs).toEqual(ref.attributes.uv.array);
+    expect(native.uvs).toEqual(ref.uv);
     native.dispose();
-    ref.dispose();
   },
 );
 

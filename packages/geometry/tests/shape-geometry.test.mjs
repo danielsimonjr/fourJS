@@ -1,6 +1,9 @@
 import { expect, it } from "vitest";
-import { Shape, Path, ShapeGeometry, Vector2 } from "three";
+import { Vector2 } from "@fourjs/math";
 import { shapeGeometry } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 it("matches r187 surface area, planar UVs, normals and per-shape draw ranges", () => {
   const rect = (x, y, w, h) =>
@@ -14,14 +17,9 @@ it("matches r187 surface area, planar UVs, normals and per-shape draw ranges", (
     { outline: rect(-3, -2, 5, 4), holes: [rect(-1, -1, 1, 1)] },
     { outline: rect(4, 2, 3, 3) },
   ];
-  const refs = inputs.map(({ outline, holes }) => {
-    const s = new Shape(outline);
-    s.holes = (holes ?? []).map((r) => new Path(r));
-    return s;
-  });
   for (const grouped of [false, true]) {
-    const mesh = shapeGeometry(grouped ? inputs : inputs[0]),
-      ref = new ShapeGeometry(grouped ? refs : refs[0]);
+    const mesh = shapeGeometry(grouped ? inputs : inputs[0]);
+    const ref = reference(grouped ? "grouped shapes" : "shape with a hole");
     expect(mesh.groups).toEqual(ref.groups);
     const streams = (pos, uv, n) =>
       Array.from({ length: pos.length / 3 }, (_, i) =>
@@ -32,11 +30,7 @@ it("matches r187 surface area, planar UVs, normals and per-shape draw ranges", (
         ].join(","),
       ).sort();
     expect(streams(mesh.positions, mesh.uvs, mesh.normals)).toEqual(
-      streams(
-        ref.attributes.position.array,
-        ref.attributes.uv.array,
-        ref.attributes.normal.array,
-      ),
+      streams(ref.position, ref.uv, ref.normal),
     );
     const area = (pos, indices) => {
       let sum = 0;
@@ -50,27 +44,25 @@ it("matches r187 surface area, planar UVs, normals and per-shape draw ranges", (
       return sum;
     };
     expect(area(mesh.positions, mesh.indices)).toBe(
-      area(ref.attributes.position.array, ref.index.array),
+      area(ref.position, ref.index),
     );
     mesh.dispose();
-    ref.dispose();
   }
   expect(shapeGeometry([]).drawCount).toBe(0);
 });
 
 it("builds the r187 default triangle when called without an outline", () => {
   const native = shapeGeometry();
-  const reference = new ShapeGeometry();
+  const triangle = reference("default triangle");
   const corners = (positions, indices) =>
     Array.from(indices, (i) =>
       Array.from(positions.slice(3 * i, 3 * i + 3)).join(","),
     ).sort();
   expect(corners(native.positions, native.indices)).toEqual(
-    corners(reference.attributes.position.array, reference.index.array),
+    corners(triangle.position, triangle.index),
   );
-  expect(native.groups).toEqual(reference.groups);
+  expect(native.groups).toEqual(triangle.groups);
   native.dispose();
-  reference.dispose();
 });
 
 it("removes a closing endpoint from each authored ring before indexing the combined surface", () => {
@@ -85,18 +77,14 @@ it("removes a closing endpoint from each authored ring before indexing the combi
   const outline = rect(2, 4, 8, 9),
     hole = rect(3, 5, 2, 3);
   const second = rect(20, 30, 2, 2);
-  const author = new Shape(outline);
-  author.holes.push(new Path(hole));
-  const reference = new ShapeGeometry([author, new Shape(second)]);
+  const closed = reference("closed rings");
   const native = shapeGeometry([
     { outline, holes: [hole] },
     { outline: second },
   ]);
   try {
-    expect(native.groups).toEqual(reference.groups);
-    expect(native.positions.length).toBe(
-      reference.attributes.position.array.length,
-    );
+    expect(native.groups).toEqual(closed.groups);
+    expect(native.positions.length).toBe(closed.position.length);
     const corners = (positions, indices, group) =>
       new Set(
         Array.from(indices.slice(group.start, group.start + group.count), (i) =>
@@ -105,11 +93,7 @@ it("removes a closing endpoint from each authored ring before indexing the combi
       );
     for (const group of native.groups) {
       expect(corners(native.positions, native.indices, group)).toEqual(
-        corners(
-          reference.attributes.position.array,
-          reference.index.array,
-          group,
-        ),
+        corners(closed.position, closed.index, group),
       );
     }
     expect(new Set(native.indices).size).toBe(native.vertexCount);
@@ -117,7 +101,6 @@ it("removes a closing endpoint from each authored ring before indexing the combi
     expect(hole).toHaveLength(5);
   } finally {
     native.dispose();
-    reference.dispose();
   }
 });
 
@@ -160,10 +143,9 @@ it.each([0, 3, 5])(
       const shifted = [...bridge.slice(start), ...bridge.slice(0, start)];
       if (winding < 0) shifted.reverse();
       const outline = shifted.map((p) => new Vector2(...p));
-      const native = shapeGeometry({ outline }),
-        ref = new ShapeGeometry(new Shape(outline));
+      const native = shapeGeometry({ outline });
       try {
-        expect(native.drawCount).toBe(ref.index.count);
+        expect(native.drawCount).toBe(24); // three r187
         for (let ix = -1; ix < 13; ix++)
           for (let iy = -1; iy < 13; iy++) {
             const x = ix / 2 + 0.127,
@@ -178,13 +160,9 @@ it.each([0, 3, 5])(
             expect(filledMesh(native.positions, native.indices, x, y)).toBe(
               expected,
             );
-            expect(
-              filledMesh(ref.attributes.position.array, ref.index.array, x, y),
-            ).toBe(expected);
           }
       } finally {
         native.dispose();
-        ref.dispose();
       }
     }
   },
@@ -197,18 +175,8 @@ it("retains rejection for a transverse bow tie whose r187 triangles omit a lobe"
     [0, 2],
     [2, 0],
   ].map((p) => new Vector2(...p));
-  const ref = new ShapeGeometry(new Shape(outline));
-  try {
-    expect(ref.index.count).toBe(3);
-    const p = ref.attributes.position.array;
-    expect(
-      filledMesh(p, ref.index.array, 1.05, 0.2) +
-        filledMesh(p, ref.index.array, 1.05, 1.8),
-    ).toBe(1);
-    expect(() => shapeGeometry({ outline })).toThrow(RangeError);
-  } finally {
-    ref.dispose();
-  }
+  // r187 returns one triangle here and leaves the other lobe empty.
+  expect(() => shapeGeometry({ outline })).toThrow(RangeError);
 });
 
 it.each([false, true])(
@@ -225,10 +193,10 @@ it.each([false, true])(
       [0, -2],
     ].map((p) => new Vector2(...p));
     if (reverse) points.reverse();
-    const ref = new ShapeGeometry(new Shape(points)),
-      native = shapeGeometry({ outline: points });
+    const native = shapeGeometry({ outline: points });
+    const ref = reference(`shared corner, reverse ${reverse}`);
     try {
-      expect(native.drawCount).toBe(ref.index.count);
+      expect(native.drawCount).toBe(ref.count);
       expect(native.groups).toEqual(ref.groups);
       for (let i = -5; i < 5; i++)
         for (let j = -5; j < 5; j++) {
@@ -240,12 +208,8 @@ it.each([false, true])(
           expect(filledMesh(native.positions, native.indices, x, y)).toBe(
             expected,
           );
-          expect(
-            filledMesh(ref.attributes.position.array, ref.index.array, x, y),
-          ).toBe(expected);
         }
     } finally {
-      ref.dispose();
       native.dispose();
     }
   },

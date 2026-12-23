@@ -1,0 +1,6 @@
+{"source":"three 0.187.0","values":{
+"at 0,-1,0":{"rest":{"$array":"Float32Array","base64":"AACAPwAAAAAAAAAAAAAAABe30TgAAIA/AAAAAAAAgL8Xt9E4"},"pose":{"$array":"Float32Array","base64":"AAAAQAAAAAAAAAAAAAAAABe3UTkAAABAAAAAAAAAAMAXt1E5"}},
+"at 0,0,0":{"rest":{"$array":"Float32Array","base64":"AACAPwAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAIA/"},"pose":{"$array":"Float32Array","base64":"AAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABA"}},
+"at 0,1,0":{"rest":{"$array":"Float32Array","base64":"AACAPwAAAAAAAAAAAAAAABe30TgAAIC/AAAAAAAAgD8Xt9E4"},"pose":{"$array":"Float32Array","base64":"AAAAQAAAAAAAAAAAAAAAABe3UTkAAADAAAAAAAAAAEAXt1E5"}},
+"at 3,-4,5":{"rest":{"$array":"Float32Array","base64":"qIRbPwAAAAD+tQO/jgOVPl8aUz9CW/g+JDnZPsPQEL/zBDU/"},"pose":{"$array":"Float32Array","base64":"qITbPwAAAAD+tYO/jgMVP18a0z9CW3g/JDlZP8PQkL/zBLU/"}}
+}}

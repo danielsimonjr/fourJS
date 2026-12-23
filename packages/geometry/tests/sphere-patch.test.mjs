@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
-import { SphereGeometry } from "three";
 import { spherePatchGeometry } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 it("matches r187 positions, unit normals, pole UV offsets, oriented indices and open edges across angular ranges", () => {
   for (const [phiStart, phiLength, thetaStart, thetaLength] of [
@@ -24,28 +26,21 @@ it("matches r187 positions, unit normals, pole UV offsets, oriented indices and 
       thetaStart,
       thetaLength,
     });
-    const ref = new SphereGeometry(
-      radius,
-      w,
-      h,
-      phiStart,
-      phiLength,
-      thetaStart,
-      thetaLength,
+    const ref = reference(
+      `phi ${phiStart} by ${phiLength}, theta ${thetaStart} by ${thetaLength}`,
     );
     for (const [array, key] of [
       [native.positions, "position"],
       [native.normals, "normal"],
       [native.uvs, "uv"],
     ]) {
-      const expected = ref.getAttribute(key).array;
+      const expected = ref[key];
       expect(array.length).toBe(expected.length);
       for (let i = 0; i < array.length; i++)
         expect(Math.abs(array[i] - expected[i])).toBeLessThan(0.000001);
     }
-    expect(native.indices).toEqual(ref.index.array);
+    expect(native.indices).toEqual(ref.index);
     native.dispose();
-    ref.dispose();
   }
 });
 it("uses narrow indices until the patch requires 32-bit addressing and rejects invalid parameters", () => {

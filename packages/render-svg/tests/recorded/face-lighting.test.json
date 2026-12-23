@@ -1,0 +1,18 @@
+{"source":"three 0.187.0","values":{
+"lambert ambient":"fill:rgb(56,34,24);fill-opacity:1",
+"lambert first directional light":"fill:rgb(70,38,25);fill-opacity:1",
+"lambert mesh matrix":[1.1,0,0,0,0,0.6753353267645077,0.3262241505834227,0,0,-0.6524483011668454,1.3506706535290154,0,0.2,0.1,-3,1],
+"lambert near point light":"fill:rgb(87,124,100);fill-opacity:1",
+"lambert out of range point light":"fill:rgb(88,125,102);fill-opacity:1",
+"lambert second directional light":"fill:rgb(77,79,88);fill-opacity:1",
+"lambert second point light":"fill:rgb(88,125,102);fill-opacity:1",
+"lambert unlit":"fill:rgb(0,0,0);fill-opacity:1",
+"standard ambient":"fill:rgb(57,50,59);fill-opacity:1",
+"standard first directional light":"fill:rgb(66,51,59);fill-opacity:1",
+"standard mesh matrix":[1.1,0,0,0,0,0.6753353267645077,0.3262241505834227,0,0,-0.6524483011668454,1.3506706535290154,0,0.2,0.1,-3,1],
+"standard near point light":"fill:rgb(78,96,82);fill-opacity:1",
+"standard out of range point light":"fill:rgb(79,96,83);fill-opacity:1",
+"standard second directional light":"fill:rgb(71,69,77);fill-opacity:1",
+"standard second point light":"fill:rgb(79,96,83);fill-opacity:1",
+"standard unlit":"fill:rgb(33,44,56);fill-opacity:1"
+}}

@@ -1,16 +1,13 @@
-import {
-  BufferAttribute,
-  BufferGeometry as ThreeGeometry,
-  Triangle,
-  Vector3,
-} from "three";
-import { SimplifyModifier } from "three/addons/modifiers/SimplifyModifier.js";
+import { Triangle, Vector3 } from "@fourjs/math";
 import { describe, expect, it } from "vitest";
 import {
   BufferGeometry,
   heightFieldGeometry,
   simplifyGeometry,
 } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 function positions(g: BufferGeometry): Vector3[] {
   return Array.from({ length: g.vertexCount }, (_, i) =>
@@ -152,7 +149,7 @@ describe("mesh simplification", () => {
     expect(simplifyGeometry(source, target).indices).toEqual(out.indices);
   });
 
-  it("preserves closed ellipsoid topology and bounds sampled surface error", async () => {
+  it("preserves closed ellipsoid topology and bounds sampled surface error", () => {
     const source = ellipsoid(),
       out = simplifyGeometry(source, 152),
       mesh = triangles(out);
@@ -165,19 +162,12 @@ describe("mesh simplification", () => {
     ).toBe(true);
     const error = maximumDistance(positions(source), mesh);
     expect(error).toBeLessThan(0.11);
-    const reference = new ThreeGeometry();
-    reference.setAttribute(
-      "position",
-      new BufferAttribute(source.positions, 3),
-    );
-    reference.setIndex(new BufferAttribute(source.indices!, 1));
-    const result = await new SimplifyModifier().modify(
-      reference,
-      Math.floor(source.vertexCount * (1 - 152 / (source.drawCount / 3))),
+    const r187 = reference<{ position: Float32Array; index: Uint32Array }>(
+      "simplified ellipsoid",
     );
     const refGeometry = new BufferGeometry({
-      positions: Float32Array.from(result.getAttribute("position").array),
-      indices: Uint32Array.from(result.getIndex()!.array),
+      positions: r187.position,
+      indices: r187.index,
     });
     expect(
       Math.abs(refGeometry.drawCount / 3 - out.drawCount / 3),
@@ -187,8 +177,6 @@ describe("mesh simplification", () => {
       triangles(refGeometry),
     );
     expect(error).toBeLessThan(1.25 * referenceError);
-    result.dispose();
-    reference.dispose();
   });
 
   it("preserves all source vertex streams and duplicated chart seams", () => {

@@ -1,0 +1,7 @@
+{"source":"three 0.187.0","values":{
+"elements false, objects false":[17.5,25,30,37.5],
+"elements false, objects true":[37.5,17.5,25,30],
+"elements true, objects false":[25,37.5,17.5,30],
+"elements true, objects true":[25,37.5,17.5,30],
+"render order":[37.5,25,17.5,30]
+}}

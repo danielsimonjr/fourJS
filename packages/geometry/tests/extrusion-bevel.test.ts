@@ -1,6 +1,9 @@
-import * as T from "three";
+import { Ray, Triangle, Vector3 } from "@fourjs/math";
 import { describe, expect, it } from "vitest";
 import { extrudeGeometry } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 const rect = (cx: number, cy: number, rx: number, ry: number) => [
   { x: cx - rx, y: cy - ry },
@@ -8,11 +11,6 @@ const rect = (cx: number, cy: number, rx: number, ry: number) => [
   { x: cx + rx, y: cy + ry },
   { x: cx - rx, y: cy + ry },
 ];
-function path(shape: T.Path, points: readonly { x: number; y: number }[]) {
-  shape.moveTo(points[0].x, points[0].y);
-  for (const p of points.slice(1)) shape.lineTo(p.x, p.y);
-  shape.closePath();
-}
 function geometryMeasures(
   array: ArrayLike<number>,
   indices: ArrayLike<number> | undefined,
@@ -21,7 +19,7 @@ function geometryMeasures(
   const vertices = new Set<string>(),
     levels = new Map<string, number>();
   const read = (i: number) =>
-    new T.Vector3().fromArray(array, 3 * (indices?.[i] ?? i));
+    new Vector3().fromArray(array, 3 * (indices?.[i] ?? i));
   let volume = 0;
   for (let i = 0; i < (indices?.length ?? array.length / 3); i += 3) {
     const a = read(i),
@@ -39,7 +37,7 @@ function geometryMeasures(
     volume += a.dot(b.clone().cross(c)) / 6;
     if (a.z === b.z && b.z === c.z) {
       const k = a.z.toFixed(5);
-      levels.set(k, (levels.get(k) ?? 0) + new T.Triangle(a, b, c).getArea());
+      levels.set(k, (levels.get(k) ?? 0) + new Triangle(a, b, c).getArea());
     }
   }
   return { vertices, levels, volume };
@@ -64,17 +62,9 @@ describe("extrusion bevel profiles", () => {
         shape: [...shape].reverse(),
         holes,
       });
-      const referenceShape = new T.Shape();
-      path(referenceShape, shape);
-      referenceShape.holes = holes.map((r) => {
-        const h = new T.Path();
-        path(h, r);
-        return h;
-      });
-      const reference = new T.ExtrudeGeometry(referenceShape, config);
       const a = geometryMeasures(out.positions, out.indices, 0);
       const b = geometryMeasures(
-        reference.getAttribute("position").array,
+        reference(`${bevelSegments} segments`),
         undefined,
         -0.6,
       );
@@ -88,11 +78,11 @@ describe("extrusion bevel profiles", () => {
         [-1.5, 0.3],
         [1.6, -0.5],
       ]) {
-        const ray = new T.Ray(new T.Vector3(x, y, 3), new T.Vector3(0, 0, -1)),
-          hit = new T.Vector3();
+        const ray = new Ray(new Vector3(x, y, 3), new Vector3(0, 0, -1)),
+          hit = new Vector3();
         for (let i = 0; i < out.indices!.length; i += 3) {
           const v = (j: number) =>
-            new T.Vector3().fromArray(out.positions, 3 * out.indices![i + j]);
+            new Vector3().fromArray(out.positions, 3 * out.indices![i + j]);
           expect(
             ray.intersectTriangle(v(0), v(1), v(2), false, hit),
           ).toBeNull();
@@ -101,13 +91,10 @@ describe("extrusion bevel profiles", () => {
       for (let i = 0; i < out.indices!.length; i += 3) {
         const id = out.indices!,
           p = (j: number) =>
-            new T.Vector3().fromArray(out.positions, 3 * id[i + j]);
-        const n = new T.Triangle(p(0), p(1), p(2)).getNormal(new T.Vector3());
+            new Vector3().fromArray(out.positions, 3 * id[i + j]);
+        const n = new Triangle(p(0), p(1), p(2)).getNormal(new Vector3());
         for (let j = 0; j < 3; j++) {
-          const authored = new T.Vector3().fromArray(
-            out.normals!,
-            3 * id[i + j],
-          );
+          const authored = new Vector3().fromArray(out.normals!, 3 * id[i + j]);
           expect(n.dot(authored)).toBeGreaterThan(0.99999);
         }
       }

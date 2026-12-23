@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { Path as ReferencePath, ShapePath, SplineCurve, Vector2 } from "three";
+import { Vector2 } from "@fourjs/math";
 import {
   Path,
   appendPathSpline,
@@ -7,6 +7,9 @@ import {
   sampleSpacedPathPoints,
   type Point2D,
 } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 function matches(actual: readonly Point2D[], expected: readonly Point2D[]) {
   expect(actual).toHaveLength(expected.length);
@@ -24,17 +27,9 @@ it("samples joined and disconnected lines, quadratic and cubic curves and a rota
     .quadraticCurveTo(1, 3, 4, 6)
     .cubicCurveTo(2, -5, 3, 9, 2, 5)
     .ellipse(2, 5, 3, 1, 0.7, 0.25, 4);
-  const reference = new ReferencePath()
-    .moveTo(0, 0)
-    .lineTo(1, 1)
-    .lineTo(1, 1)
-    .quadraticCurveTo(1, 3, 4, 6)
-    .bezierCurveTo(2, -5, 3, 9, 2, 5)
-    .absellipse(2, 5, 3, 1, 0.25, 4, false, 0.7);
   path.close().lineTo(1, 2).moveTo(8, 8);
-  reference.closePath();
   const [curve, line, ...rest] = samplePathContours(path, 7);
-  matches(curve, reference.getPoints(7));
+  matches(curve, reference("joined curves"));
   matches(line, [
     { x: 0, y: 0 },
     { x: 1, y: 2 },
@@ -50,16 +45,10 @@ it("preserves the r187 spline, including repeated knots, inside editable Bézier
     new Vector2(5, 2),
   ];
   const path = appendPathSpline(new Path(), knots);
-  const spline = new SplineCurve([new Vector2(), ...knots]);
   const [points] = samplePathContours(path, 12);
-  matches(
-    points,
-    new ReferencePath().splineThru(knots).curves[0].getPoints(48),
-  );
-  matches(
-    points,
-    Array.from({ length: 49 }, (_, i) => spline.getPoint(i / 48)),
-  );
+  // r187 Path.splineThru from the origin, and the same knots in a SplineCurve.
+  matches(points, reference("spline through knots"));
+  matches(points, reference("spline points"));
   const continued = appendPathSpline(new Path().moveTo(6, 3).lineTo(-1, 2), [
     new Vector2(3, 4),
   ]);
@@ -68,31 +57,21 @@ it("preserves the r187 spline, including repeated knots, inside editable Bézier
 
 it("assigns nested rings to the same shapes as the r187 nonzero and evenodd rules", () => {
   for (const fillRule of ["nonzero", "even-odd"] as const) {
-    const path = new Path({ fillRule }),
-      shape = new ShapePath();
-    shape.userData.style = {
-      fillRule: fillRule === "even-odd" ? "evenodd" : "nonzero",
-    };
-    for (const radius of [3, 1, 5]) {
-      for (const target of [path, shape])
-        target
-          .moveTo(-radius, -radius)
-          .lineTo(radius, -radius)
-          .lineTo(radius, radius)
-          .lineTo(-radius, radius)
-          .lineTo(-radius, -radius);
-      path.close();
-    }
+    const path = new Path({ fillRule });
+    for (const radius of [3, 1, 5])
+      path
+        .moveTo(-radius, -radius)
+        .lineTo(radius, -radius)
+        .lineTo(radius, radius)
+        .lineTo(-radius, radius)
+        .lineTo(-radius, -radius)
+        .close();
     const native = path
       .fillRings()
       .map((r) => r.holes.length)
       .sort((a, b) => a - b);
-    expect(native).toEqual(
-      shape
-        .toShapes()
-        .map((r) => r.holes.length)
-        .sort((a, b) => a - b),
-    );
+    // Hole counts of three r187 ShapePath.toShapes
+    expect(native).toEqual(fillRule === "even-odd" ? [0, 1] : [0]);
   }
 });
 
@@ -109,8 +88,7 @@ it("rejects invalid subdivision counts and knots before modifying the path", () 
 });
 
 it("attaches a hole across two nested contours with no fill-state change", () => {
-  const path = new Path(),
-    ref = new ShapePath();
+  const path = new Path();
   for (const [radius, direction] of [
     [4, 1],
     [2, -1],
@@ -118,19 +96,22 @@ it("attaches a hole across two nested contours with no fill-state change", () =>
     [1, -1],
   ]) {
     const x = radius * direction;
-    for (const target of [path, ref])
-      target
-        .moveTo(-x, -radius)
-        .lineTo(x, -radius)
-        .lineTo(x, radius)
-        .lineTo(-x, radius)
-        .lineTo(-x, -radius);
+    path
+      .moveTo(-x, -radius)
+      .lineTo(x, -radius)
+      .lineTo(x, radius)
+      .lineTo(-x, radius)
+      .lineTo(-x, -radius);
   }
-  const [shape] = ref.toShapes(),
-    regions = path.fillRings();
+  const regions = path.fillRings();
   expect(regions).toHaveLength(1);
-  expect(shape.holes).toHaveLength(1);
-  matches(regions[0].holes[0], shape.holes[0].getPoints().slice(0, -1));
+  // The only hole of three r187 ShapePath.toShapes
+  matches(regions[0].holes[0], [
+    { x: 1, y: -1 },
+    { x: -1, y: -1 },
+    { x: -1, y: 1 },
+    { x: 1, y: 1 },
+  ]);
 });
 
 it("samples r187 cumulative arc length across unequal curves and the closing edge", () => {
@@ -139,22 +120,13 @@ it("samples r187 cumulative arc length across unequal curves and the closing edg
     .lineTo(2, 0)
     .quadraticCurveTo(5, 10, 10, 0)
     .cubicCurveTo(12, 1, 14, 3, 14, 5);
-  const ref = new ReferencePath()
-    .moveTo(0, 0)
-    .lineTo(2, 0)
-    .quadraticCurveTo(5, 10, 10, 0)
-    .bezierCurveTo(12, 1, 14, 3, 14, 5);
   for (const closed of [false, true]) {
-    if (closed) {
-      p.close();
-      ref.closePath();
-    }
-    ref.autoClose = closed;
+    if (closed) p.close();
     const actual = sampleSpacedPathPoints(p, 25, {
       tolerance: 1e-6,
       autoClose: closed,
     });
-    const expected = ref.getSpacedPoints(25);
+    const expected = reference<Point2D[]>(`spaced closed=${closed}`);
     expect(actual.length).toBe(expected.length);
     for (const [i, v] of actual.entries()) {
       expect(Math.hypot(v.x - expected[i].x, v.y - expected[i].y)).toBeLessThan(

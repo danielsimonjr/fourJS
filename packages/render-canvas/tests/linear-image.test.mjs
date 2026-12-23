@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
-import { ImageUtils } from "three";
 import { drawLinearImage, linearizeImageData } from "../src/linear-image.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 it.each([Uint8Array, Uint8ClampedArray, Float32Array, Float64Array])(
   "matches r187 all-channel image conversion with %s storage",
@@ -11,7 +13,7 @@ it.each([Uint8Array, Uint8ClampedArray, Float32Array, Float64Array])(
         : Storage.from([-1, 0, 0.025, 0.5, 1, 2, 3, 0.8]);
     const original = data.slice();
     const image = { width: data.length / 4, height: 1, data };
-    const expected = ImageUtils.sRGBToLinear(image),
+    const expected = reference("sRGBToLinear " + Storage.name),
       actual = linearizeImageData(image);
     expect(actual.data.constructor).toBe(Storage);
     expect(actual.width).toBe(expected.width);

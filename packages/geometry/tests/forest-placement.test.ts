@@ -1,13 +1,17 @@
 import { expect, it } from "vitest";
-import { ForestGenerator } from "three/addons/generators/ForestGenerator.js";
-import { TerrainGenerator } from "three/addons/generators/TerrainGenerator.js";
-import { placeForest, forestCanopyGeometry } from "../src/index.js";
+import {
+  forestCanopyGeometry,
+  generateTerrain,
+  placeForest,
+} from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 it.each([1, 87, 0])(
   "matches r187 baked placement, canopy vertices and instance fields for seed %i",
   (seed) => {
-    const terrain = new TerrainGenerator({ segments: 16, seed: 5, size: 60 });
-    terrain.build();
+    const terrain = generateTerrain({ segments: 16, seed: 5, size: 60 });
     const opts = {
       seed,
       count: 39,
@@ -15,46 +19,23 @@ it.each([1, 87, 0])(
       minSlope: 0.35,
       altitudeMax: 0.8,
     };
-    const ref = new ForestGenerator(opts);
-    ref.build(terrain);
-    const native = placeForest(
-        {
-          parameters: terrain.parameters,
-          minY: terrain.minY!,
-          maxY: terrain.maxY!,
-          sampleHeight: (x, z) => terrain.sampleHeight(x, z),
-          sampleSlope: (x, z) => terrain.sampleSlope(x, z),
-        },
-        opts,
-      ),
+    const ref = reference(`seed ${seed}`),
+      canopy = reference("canopy");
+    const native = placeForest(terrain, opts),
       geometry = forestCanopyGeometry(opts);
     try {
-      const mesh = ref.mesh!;
       expect(native.count).toBeGreaterThan(0);
-      expect(native.count).toBe(mesh.count);
-      expect(native.matrices).toEqual(
-        mesh.instanceMatrix.array.slice(0, native.count * 16),
-      );
+      expect(native.count).toBe(ref.count);
+      expect(native.matrices).toEqual(ref.matrices);
       for (const key of ["cull", "region"] as const)
-        expect(native[key]).toEqual(
-          mesh.geometry.getAttribute(key).array.slice(0, native[key].length),
-        );
-      expect(Array.from(geometry.indices!)).toEqual(
-        Array.from(mesh.geometry.index!.array),
-      );
-      expect(geometry.positions).toEqual(
-        mesh.geometry.getAttribute("position").array,
-      );
-      expect(geometry.normals).toEqual(
-        mesh.geometry.getAttribute("normal").array,
-      );
-      expect(geometry.getAttribute("ao")!.array).toEqual(
-        mesh.geometry.getAttribute("ao").array,
-      );
+        expect(native[key]).toEqual(ref[key]);
+      expect(Array.from(geometry.indices!)).toEqual(canopy.indices);
+      expect(geometry.positions).toEqual(canopy.positions);
+      expect(geometry.normals).toEqual(canopy.normals);
+      expect(geometry.getAttribute("ao")!.array).toEqual(canopy.ao);
     } finally {
       geometry.dispose();
-      ref.dispose();
-      terrain.dispose();
+      terrain.geometry.dispose();
     }
   },
 );

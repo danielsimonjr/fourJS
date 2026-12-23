@@ -1,8 +1,9 @@
 import { expect, it } from "vitest";
-import { Vector3 } from "three";
-import { TeapotGeometry } from "three/addons/geometries/TeapotGeometry.js";
-import { LoftGeometry } from "three/addons/geometries/LoftGeometry.js";
+import { Vector3 } from "@fourjs/math";
 import { teapotGeometry, loftGeometry } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 it.each([
   [3, true, true, true, true, true],
@@ -21,22 +22,14 @@ it.each([
       fitLid,
       blinn,
     });
-    const ref = new TeapotGeometry(
-      1,
-      segments,
-      bottom,
-      lid,
-      body,
-      fitLid,
-      blinn,
-    );
-    expect(Array.from(g.indices)).toEqual(Array.from(ref.index.array));
-    expect(g.uvs).toEqual(ref.getAttribute("uv").array);
+    const ref = reference(`teapot with ${segments} segments`);
+    expect(Array.from(g.indices)).toEqual(ref.index);
+    expect(g.uvs).toEqual(ref.uv);
     for (const [values, key] of [
       [g.positions, "position"],
       [g.normals, "normal"],
     ]) {
-      const expected = ref.getAttribute(key).array;
+      const expected = ref[key];
       expect(values.length).toBe(expected.length);
       expect(
         values.reduce(
@@ -62,10 +55,7 @@ it.each([
     ].map(([x, y]) => new Vector3(x * (1 + z * 0.1) + z / 4, y, z)),
   );
   const native = loftGeometry(sections, options);
-  const ref = new LoftGeometry(sections, options);
-  const positions = ref.getAttribute("position").array,
-    normals = ref.getAttribute("normal").array,
-    uvs = ref.getAttribute("uv").array;
+  const ref = reference(`loft ${JSON.stringify(options)}`);
   const wall =
     sections.length * (sections[0].length + Number(options.closed !== false));
   const tuples = (p, n, uv) =>
@@ -77,8 +67,8 @@ it.each([
       ].join(","),
     );
   const actual = tuples(native.positions, native.normals, native.uvs),
-    expected = tuples(positions, normals, uvs);
+    expected = tuples(ref.position, ref.normal, ref.uv);
   expect(actual.slice(0, wall)).toEqual(expected.slice(0, wall));
   expect(new Set(actual.slice(wall))).toEqual(new Set(expected.slice(wall)));
-  expect(native.indices.length).toBe(ref.index.count);
+  expect(native.indices.length).toBe(ref.index.length);
 });

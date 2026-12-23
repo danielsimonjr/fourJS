@@ -1,6 +1,9 @@
 import { expect, it } from "vitest";
-import { ConeGeometry, CylinderGeometry, LatheGeometry, Vector2 } from "three";
+import { Vector2 } from "@fourjs/math";
 import { coneGeometry, cylinderGeometry, latheGeometry } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 it.each([1, 2])(
   "matches single and double panel partial revolutions (%i segments)",
@@ -25,42 +28,38 @@ it.each([1, 2])(
       [
         false,
         coneGeometry({ ...opts, radius: 2 }),
-        new ConeGeometry(2, 3, segments, rows, true, start, sweep),
+        reference(`cone ${segments}`),
       ],
       [
         false,
         cylinderGeometry({ ...opts, radiusTop: 1, radiusBottom: 2 }),
-        new CylinderGeometry(1, 2, 3, segments, rows, true, start, sweep),
+        reference(`cylinder ${segments}`),
       ],
       [
         true,
         latheGeometry({ points, segments, phiStart: start, phiLength: sweep }),
-        new LatheGeometry(points, segments, start, sweep),
+        reference(`lathe ${segments}`),
       ],
     ]) {
       try {
-        expect(actual.drawCount).toBe(ref.index.count);
+        expect(actual.drawCount).toBe(ref.drawCount);
         for (let y = 0; y <= rows; y++)
           for (let x = 0; x <= segments; x++) {
             const i = y * (segments + 1) + x,
               j = lathe ? x * (rows + 1) + y : (rows - y) * (segments + 1) + x;
             for (const [a, b] of [
-              [actual.positions, ref.attributes.position],
-              [actual.normals, ref.attributes.normal],
+              [actual.positions, ref.positions],
+              [actual.normals, ref.normals],
             ]) {
-              expect(a[3 * i]).toBeCloseTo(b.getZ(j), 6);
-              expect(a[3 * i + 1]).toBeCloseTo(b.getY(j), 6);
-              expect(a[3 * i + 2]).toBeCloseTo(b.getX(j), 6);
+              expect(a[3 * i]).toBeCloseTo(b[3 * j + 2], 6);
+              expect(a[3 * i + 1]).toBeCloseTo(b[3 * j + 1], 6);
+              expect(a[3 * i + 2]).toBeCloseTo(b[3 * j], 6);
             }
-            expect(actual.uvs[i * 2]).toBeCloseTo(ref.attributes.uv.getX(j), 6);
-            expect(actual.uvs[i * 2 + 1]).toBeCloseTo(
-              ref.attributes.uv.getY(j),
-              6,
-            );
+            expect(actual.uvs[i * 2]).toBeCloseTo(ref.uvs[2 * j], 6);
+            expect(actual.uvs[i * 2 + 1]).toBeCloseTo(ref.uvs[2 * j + 1], 6);
           }
       } finally {
         actual.dispose();
-        ref.dispose();
       }
     }
   },

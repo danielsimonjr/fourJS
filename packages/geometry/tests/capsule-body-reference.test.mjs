@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
-import { CapsuleGeometry } from "three";
 import { capsuleGeometry } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 it.each([1, 3, 8])(
   "matches r187 capsule positions and normals with %i body segments",
@@ -12,20 +14,19 @@ it.each([1, 3, 8])(
       radialSegments: 7,
       heightSegments,
     });
-    const ref = new CapsuleGeometry(0.75, 2, 4, 7, heightSegments);
-    for (const [values, attribute] of [
-      [native.positions, ref.attributes.position],
-      [native.normals, ref.attributes.normal],
+    const ref = reference(`${heightSegments} body segments`);
+    for (const [values, expected] of [
+      [native.positions, ref.positions],
+      [native.normals, ref.normals],
     ]) {
-      expect(values.length).toBe(attribute.count * 3);
-      for (let i = 0; i < attribute.count; i++) {
-        expect(values[3 * i]).toBeCloseTo(-attribute.getX(i), 6);
-        expect(values[3 * i + 1]).toBeCloseTo(attribute.getY(i), 6);
-        expect(values[3 * i + 2]).toBeCloseTo(attribute.getZ(i), 6);
+      expect(values.length).toBe(expected.length);
+      for (let i = 0; i < expected.length; i += 3) {
+        expect(values[i]).toBeCloseTo(-expected[i], 6);
+        expect(values[i + 1]).toBeCloseTo(expected[i + 1], 6);
+        expect(values[i + 2]).toBeCloseTo(expected[i + 2], 6);
       }
     }
     native.dispose();
-    ref.dispose();
   },
 );
 
@@ -40,18 +41,17 @@ it.each([0, -2, 0.25, 14])(
       radialSegments: 9,
       uvLayout: "arc-length",
     });
-    const ref = new CapsuleGeometry(1.3, height, 5, 9, 4);
+    const ref = reference(`height ${height}`);
     try {
-      expect(actual.uvs).toEqual(ref.attributes.uv.array);
-      const pos = ref.attributes.position;
-      for (let i = 0; i < pos.count; i++) {
-        expect(actual.positions[3 * i]).toBeCloseTo(-pos.getX(i), 6);
-        expect(actual.positions[3 * i + 1]).toBeCloseTo(pos.getY(i), 6);
-        expect(actual.positions[3 * i + 2]).toBeCloseTo(pos.getZ(i), 6);
+      expect(actual.uvs).toEqual(ref.uvs);
+      const pos = ref.positions;
+      for (let i = 0; i < pos.length; i += 3) {
+        expect(actual.positions[i]).toBeCloseTo(-pos[i], 6);
+        expect(actual.positions[i + 1]).toBeCloseTo(pos[i + 1], 6);
+        expect(actual.positions[i + 2]).toBeCloseTo(pos[i + 2], 6);
       }
     } finally {
       actual.dispose();
-      ref.dispose();
     }
   },
 );
