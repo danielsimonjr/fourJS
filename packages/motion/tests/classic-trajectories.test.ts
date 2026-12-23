@@ -72,3 +72,11 @@ it("applies reference dimensions, supports a zero scale and rejects nonfinite sc
   ).toBe(0);
   expect(() => classicTrajectory("viviani", { scale: NaN })).toThrow(/scale/);
 });
+
+it("refuses a name that is not one of the classic curves", () => {
+  for (const name of ["constructor", "toString", "__proto__", "spiral"]) {
+    expect(() =>
+      classicTrajectory(name as ClassicTrajectoryName, { scale: 1 }),
+    ).toThrow(RangeError);
+  }
+});
