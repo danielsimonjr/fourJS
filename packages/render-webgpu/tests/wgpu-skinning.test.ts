@@ -8,6 +8,7 @@
 
 import { MAX_SKINNING_JOINTS } from "@fourjs/render";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { MAXIMUM_CACHED_PIPELINES } from "../src/wgpu-pipeline-cache.js";
 
 import { createRecordingGpu } from "../../../tests/integration/helpers/recording-gpu.js";
 import {
@@ -393,6 +394,25 @@ describe("WgpuSkinnedProgramPair", () => {
     expect(data).toHaveLength(JOINT_PALETTE_FLOATS);
     expect(data[0]).toBe(3);
     expect(data).not.toContain(9);
+  });
+
+  it("bounds the pipelines content can name through polygon offset", () => {
+    const { device: gpuDevice, gpu } = device();
+    const programs = pair(gpuDevice);
+    const offset = (factor: number) => ({
+      ...UNLIT,
+      polygonOffset: { factor, units: 1 },
+    });
+    const total = MAXIMUM_CACHED_PIPELINES + 20;
+    for (let index = 0; index < total; index += 1) {
+      programs.unlit.acquire(offset(index));
+    }
+    gpu.reset();
+    // The newest key is still cached; the oldest was dropped and recompiles.
+    programs.unlit.acquire(offset(total - 1));
+    expect(gpu.countOf("device.createRenderPipeline")).toBe(0);
+    expect(programs.unlit.acquire(offset(0))).not.toBeNull();
+    expect(gpu.countOf("device.createRenderPipeline")).toBe(1);
   });
 
   it("shares a module across blends and a layout across depth writes", () => {

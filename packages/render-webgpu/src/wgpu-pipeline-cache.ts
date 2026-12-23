@@ -555,10 +555,10 @@ export const MAXIMUM_CACHED_PIPELINES = 2048;
  * stays valid for whoever still holds it, so a dropped key only means its
  * next lookup compiles again.
  */
-export function rememberPipeline(
-  pipelines: Map<string, GpuRenderPipeline>,
+export function rememberPipeline<Pipeline>(
+  pipelines: Map<string, Pipeline>,
   key: string,
-  pipeline: GpuRenderPipeline,
+  pipeline: Pipeline,
   maximum = MAXIMUM_CACHED_PIPELINES,
 ): void {
   pipelines.set(key, pipeline);

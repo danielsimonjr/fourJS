@@ -87,6 +87,7 @@ import {
   stencilStateFor,
   depthKey,
   depthCompareFor,
+  rememberPipeline,
 } from "./wgpu-pipeline-cache.js";
 import {
   SHADOW_FACTOR_WGSL,
@@ -847,7 +848,7 @@ class WgpuSkinnedProgramPair implements SkinnedPrograms {
           depthCompare: "less",
         },
       });
-      this.#pipelines.set(key, pipeline);
+      rememberPipeline(this.#pipelines, key, pipeline);
       return pipeline;
     } catch (error: unknown) {
       this.#shadowFailed = true;
@@ -1005,7 +1006,7 @@ class WgpuSkinnedProgramPair implements SkinnedPrograms {
             },
           }),
     });
-    this.#pipelines.set(key, pipeline);
+    rememberPipeline(this.#pipelines, key, pipeline);
     return pipeline;
   }
 
