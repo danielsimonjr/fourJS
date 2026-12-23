@@ -13,6 +13,13 @@ const TRAIL_UP_Y = 1;
 /** Floats per trail vertex: centre `xyz` plus straight-alpha `rgba`. */
 export const TRAIL_VERTEX_FLOATS = 7;
 
+/**
+ * Longest ring buffer a trail may have. {@link ParticleTrailStore.count} holds
+ * the per-slot sample count in one byte, so a longer ring would wrap the count
+ * to zero and drop the history each time it filled.
+ */
+export const MAXIMUM_TRAIL_LENGTH = 255;
+
 /** Default ring-buffer length when {@link ParticleTrailOptions.length} is omitted. */
 export const DEFAULT_TRAIL_LENGTH = 8;
 
@@ -36,8 +43,8 @@ export interface ParticleTrailOptions {
   readonly enabled?: boolean;
 
   /**
-   * Number of position samples per particle (≥ 2). Default
-   * {@link DEFAULT_TRAIL_LENGTH}.
+   * Number of position samples per particle, from 2 to
+   * {@link MAXIMUM_TRAIL_LENGTH}. Default {@link DEFAULT_TRAIL_LENGTH}.
    */
   readonly length?: number;
 
@@ -89,6 +96,11 @@ export class ParticleTrailStore {
     if (!Number.isSafeInteger(length) || length < 2) {
       throw new RangeError(
         `ParticleTrailStore: length must be an integer >= 2; received ${String(length)}`,
+      );
+    }
+    if (length > MAXIMUM_TRAIL_LENGTH) {
+      throw new RangeError(
+        `ParticleTrailStore: length must be at most ${String(MAXIMUM_TRAIL_LENGTH)}; received ${String(length)}`,
       );
     }
     this.#capacity = capacity;
@@ -382,6 +394,11 @@ export function resolveTrailOptions(
   if (!Number.isSafeInteger(length) || length < 2) {
     throw new RangeError(
       `ParticleEmitter: trail.length must be an integer >= 2; received ${String(length)}`,
+    );
+  }
+  if (length > MAXIMUM_TRAIL_LENGTH) {
+    throw new RangeError(
+      `ParticleEmitter: trail.length must be at most ${String(MAXIMUM_TRAIL_LENGTH)}; received ${String(length)}`,
     );
   }
   const width = trail.width ?? DEFAULT_TRAIL_WIDTH;
