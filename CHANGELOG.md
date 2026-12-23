@@ -8,6 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-23 — Compatibility attribute metadata
+
+- The compatibility `BufferGeometryLoader` and `ObjectLoader` keep each attribute's `name`, `usage` and `gpuType`, as Three.js r187 does. Cloning a geometry keeps `usage`, and WebGL buffers now use it.
+- The compatibility `computeVertexNormals()` writes into the existing normal attribute instead of replacing it.
+
 ### 2026-12-23 — Three.js dependency removal
 
 - Removed `three`, `@types/three` and the `three-r187-opentype` alias. Tests and browser pages compare fourJS with [values recorded from Three.js r187](tools/reference/README.md). `fourJS/compat/three` is unchanged.

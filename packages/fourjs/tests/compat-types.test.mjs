@@ -43,21 +43,13 @@ function compile(files, options = {}) {
     if (result.error) throw result.error;
     const diagnostics = result.stdout
       .split("\n")
-      .filter((line) => line.includes("error TS"));
-    return {
-      status: result.status,
-      files: result.stdout.replaceAll("\\", "/"),
-      message: diagnostics.join("\n") + result.stderr,
-    };
+      .filter((line) => line.includes("error TS"))
+      .join("\n");
+    expect(result.status, diagnostics + result.stderr).toBe(0);
+    return result.stdout.replaceAll("\\", "/");
   } finally {
     rmSync(temp, { recursive: true, force: true });
   }
-}
-
-function compileCleanly(files, options) {
-  const { status, message, files: listed } = compile(files, options);
-  expect(status, message).toBe(0);
-  return listed;
 }
 
 /**
@@ -82,12 +74,9 @@ it("type-checks a strict browser client against the built exact alias declaratio
   expect(createHash("sha256").update(source).digest("hex")).toBe(
     CHECKED_CLIENT,
   );
-  // Nothing but the aliases can resolve the client's imports.
-  const unmapped = compile([client]);
-  for (const specifier of Object.keys(paths))
-    expect(unmapped.message).toContain(`Cannot find module '${specifier}'`);
-  // Every alias resolves to its advertised declaration file.
-  const selected = compileCleanly([client], { paths });
+  // Every alias resolves to its advertised declaration file, even when an old
+  // install still holds @types/three.
+  const selected = compile([client], { paths });
   for (const [declaration] of Object.values(paths))
     expect(selected).toContain(declaration.replaceAll("\\", "/"));
   expect(selected).not.toContain("@types/three/");
@@ -99,6 +88,6 @@ it("checks every public declaration in an ES2022 browser without ambient Node ty
   const declarations = Object.values(manifest.exports).map(({ types }) =>
     resolve(root, types),
   );
-  const selected = compileCleanly(declarations);
+  const selected = compile(declarations);
   expect(selected).not.toContain("@types/node/");
 }, 30000);

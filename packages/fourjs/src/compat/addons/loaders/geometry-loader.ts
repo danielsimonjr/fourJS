@@ -126,7 +126,10 @@ export function geometryWithRgb(native: NativeGeometry): BufferGeometry {
       rgb[3 * i + 1] = native.colors[4 * i + 1];
       rgb[3 * i + 2] = native.colors[4 * i + 2];
     }
-    geometry.setAttribute("color", new BufferAttribute(rgb, 3));
+    geometry.setAttribute(
+      "color",
+      new BufferAttribute(rgb, 3, false, "vertex", native.webglUsage?.colors),
+    );
   }
   return geometry;
 }
