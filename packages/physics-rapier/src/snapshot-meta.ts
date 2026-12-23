@@ -35,6 +35,18 @@ export interface SnapshotTables {
   readonly joints: readonly (readonly unknown[])[];
 }
 
+/**
+ * Per-step loop counts Rapier keeps in its own snapshot bytes. Each is spent on
+ * every step, so a restore may not raise one past this ceiling unless the live
+ * world was already configured higher.
+ */
+const STEP_COUNTS = [
+  "numSolverIterations",
+  "numInternalPgsIterations",
+  "maxCcdSubsteps",
+] as const;
+const MAXIMUM_SNAPSHOT_STEP_COUNT = 1024;
+
 function reject(adapter: string, detail: string): never {
   throw new FourError(
     "UNTRUSTED_INPUT_REJECTED",
@@ -158,14 +170,17 @@ export function validateSnapshotTables(
  * handle the world does not have can answer with a different live object, so a
  * row counts as present only when the object reports the same handle back.
  *
- * @throws FourError `UNTRUSTED_INPUT_REJECTED` — Rapier refused the bytes, or
- * the world they describe does not contain what the tables name. The world
+ * @param live the world being replaced, whose step counts bound the restore
+ * @throws FourError `UNTRUSTED_INPUT_REJECTED` — Rapier refused the bytes, the
+ * world they describe does not contain what the tables name, or it carries a
+ * per-step loop count over the ceiling. The world
  * built from the bytes is freed before the throw.
  */
 export function restoreSolverWorld<World extends RestoredSolverWorld>(
   restore: () => World | null | undefined,
   tables: SnapshotTables,
   adapter: string,
+  live: object,
 ): World {
   let world: World | null | undefined;
   try {
@@ -185,6 +200,25 @@ export function restoreSolverWorld<World extends RestoredSolverWorld>(
     );
   }
   const restored = world;
+  for (const name of STEP_COUNTS) {
+    const count = (restored as Record<string, unknown>)[name];
+    const configured = (live as Record<string, unknown>)[name];
+    const ceiling = Math.max(
+      typeof configured === "number" ? configured : 0,
+      MAXIMUM_SNAPSHOT_STEP_COUNT,
+    );
+    if (
+      count !== undefined &&
+      !(typeof count === "number" && count >= 0 && count <= ceiling)
+    ) {
+      restored.free();
+      throw new FourError(
+        "UNTRUSTED_INPUT_REJECTED",
+        `Snapshot sets ${name} to ${String(count)}, over the ${String(ceiling)} a restore may install (§34, §96).`,
+        { context: { adapter, limitName: name, limit: ceiling } },
+      );
+    }
+  }
   const lookups: [string, readonly (readonly unknown[])[], keyof World][] = [
     ["body", tables.bodies, "getRigidBody"],
     ["collider", tables.colliders, "getCollider"],

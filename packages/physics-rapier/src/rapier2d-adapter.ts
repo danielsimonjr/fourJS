@@ -1920,6 +1920,7 @@ export class Rapier2dAdapter
         ),
       meta,
       ADAPTER_NAME,
+      world,
     );
     world.free();
     this.#world = restored;

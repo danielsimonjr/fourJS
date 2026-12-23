@@ -246,3 +246,27 @@ for (const [label, make] of [
     });
   });
 }
+
+describe("a snapshot cannot raise the per-step solver loop counts", () => {
+  for (const [label, Adapter, dimension] of [
+    ["Rapier2dAdapter", Rapier2dAdapter, "2d"],
+    ["Rapier3dAdapter", Rapier3dAdapter, "3d"],
+  ] as const) {
+    it(`${label} refuses solver iterations it was not configured with`, async () => {
+      const heavy = new Adapter();
+      await heavy.initialize({ dimension, solverIterations: 1_000_000 });
+      const snapshot = heavy.createSnapshot();
+      // The world that asked for the count may have it back.
+      expect(() => heavy.restoreSnapshot(snapshot)).not.toThrow();
+
+      const light = new Adapter();
+      await light.initialize({ dimension });
+      const before = state(light);
+      expectRejected(() => light.restoreSnapshot(snapshot));
+      expect(state(light)).toBe(before);
+      light.step(1 / 60);
+      heavy.dispose();
+      light.dispose();
+    });
+  }
+});
