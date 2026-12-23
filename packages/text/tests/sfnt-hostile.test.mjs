@@ -175,6 +175,20 @@ describe("small files that ask for much work", () => {
     expectFast(() => expect(build).toThrow(new RegExp(`${limit} limit`)));
   });
 
+  it("refuses an atlas past a step limit the application lowered", () => {
+    const bytes = trueTypeFont({ glyphs: [[], dense] });
+    const build = (maximumFieldWork) =>
+      createOpenTypeMsdfAtlas(bytes, { characters: "A", maximumFieldWork });
+    expectFast(() =>
+      expect(() => build(2 ** 20)).toThrow(/1048576 step limit/),
+    );
+    for (const invalid of [0, -1, Number.NaN]) {
+      expect(() => build(invalid)).toThrow(/maximumFieldWork must be positive/);
+    }
+    // The default and an explicit default are the same atlas.
+    expect(build(2 ** 34).data).toEqual(build(undefined).data);
+  }, 30_000);
+
   it("maps many code points to one dense glyph", () => {
     const bytes = trueTypeFont({
       glyphs: [[], dense],

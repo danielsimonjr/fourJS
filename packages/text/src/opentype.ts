@@ -57,6 +57,17 @@ export interface OpenTypeMsdfAtlasOptions extends OpenTypeTypefaceOptions {
     readonly bytes: Uint8Array | ArrayBuffer;
     readonly fontId: string;
   }[];
+  /**
+   * The most pairs of a texel and an outline piece the atlas may measure;
+   * defaults to {@link DEFAULT_MAXIMUM_ATLAS_FIELD_WORK}, 2^34. Every texel of
+   * a cell visits every straight piece of the outlines, so this bounds the
+   * time: about ten nanoseconds a pair, which is minutes at the default. A
+   * small font can ask for that much, so an application that builds atlases
+   * from fonts it does not trust should pass a lower limit. 2^28 is a few
+   * seconds, and holds a few hundred glyphs of an ordinary text font at the
+   * default density.
+   */
+  readonly maximumFieldWork?: number;
 }
 
 type PointCommand = Exclude<OpenTypePathCommand, { type: "Z" }>;
@@ -114,10 +125,11 @@ const MAXIMUM_ATLAS_TEXELS = 1 << 22;
 const MAXIMUM_ATLAS_SEGMENTS = 1 << 23;
 
 /**
- * The most pairs of a texel and an outline piece one atlas may measure. Every
- * texel of a cell visits every piece of its glyph, so this bounds the time.
+ * The most pairs of a texel and an outline piece one atlas may measure unless
+ * `maximumFieldWork` says otherwise. Every texel of a cell visits every piece
+ * of the outlines, so this bounds the time.
  */
-const MAXIMUM_ATLAS_FIELD_WORK = 2 ** 34;
+export const DEFAULT_MAXIMUM_ATLAS_FIELD_WORK = 2 ** 34;
 
 /** Default atlas texels per em. */
 const DEFAULT_ATLAS_PIXELS_PER_EM = 16;
@@ -590,7 +602,8 @@ export function openTypeGlyphOutline(
  * application-side conversion).
  * @param options - Characters, texel density, distance range and limits.
  * @returns The glyph layout with the multi-channel field encoded in RGBA8.
- * @throws RangeError for an invalid option or an atlas past the size limits.
+ * @throws RangeError for an invalid option or an atlas past the size limits
+ * or the `maximumFieldWork` limit.
  * @throws FourError `UNTRUSTED_INPUT_REJECTED` for refused font bytes.
  */
 export function createOpenTypeMsdfAtlas(
@@ -609,6 +622,13 @@ export function createOpenTypeMsdfAtlas(
   if (!Number.isFinite(distanceRange) || distanceRange <= 0) {
     throw new RangeError(
       `OpenType atlas distanceRange must be finite and positive; got ${String(distanceRange)} (§85).`,
+    );
+  }
+  const maximumFieldWork =
+    options.maximumFieldWork ?? DEFAULT_MAXIMUM_ATLAS_FIELD_WORK;
+  if (!(maximumFieldWork > 0)) {
+    throw new RangeError(
+      `OpenType atlas maximumFieldWork must be positive; got ${String(maximumFieldWork)} (§85).`,
     );
   }
   const characters = [...new Set(Array.from(options.characters))];
@@ -737,9 +757,9 @@ export function createOpenTypeMsdfAtlas(
       contours.reduce((count, contour) => count + contour.length, sum),
     0,
   );
-  if (segmentCount * cellWidth * cellHeight > MAXIMUM_ATLAS_FIELD_WORK) {
+  if (segmentCount * cellWidth * cellHeight > maximumFieldWork) {
     throw new RangeError(
-      `OpenType atlas needs ${segmentCount} segments × ${cellWidth * cellHeight} texels per cell, which exceeds the ${MAXIMUM_ATLAS_FIELD_WORK} step limit (§85).`,
+      `OpenType atlas needs ${segmentCount} segments × ${cellWidth * cellHeight} texels per cell, which exceeds the ${maximumFieldWork} step limit (§85).`,
     );
   }
 
