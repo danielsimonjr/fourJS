@@ -1144,7 +1144,16 @@ export class AssetManager<TSignal = never> implements Disposable {
   abort(): this {
     const pending = [...this.#pending, ...this.#streams];
     this.#pending.clear();
-    for (const operation of pending) operation.abort();
+    // A host's abort handle that throws must not leave the other loads running.
+    const failures: unknown[] = [];
+    for (const operation of pending) {
+      try {
+        operation.abort();
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+    if (failures.length > 0) throw failures[0];
     return this;
   }
 
