@@ -34,8 +34,8 @@ import {
   statSync,
   writeFileSync,
 } from "fs";
-import yaml from "js-yaml";
 import { basename, dirname, join, relative } from "path";
+import { readPnpmPackages, stringifyYaml } from "./yaml.js";
 
 // The shared code scanner every `tools/` check uses, so this generator cannot
 // grow a fourth private copy of the quote-and-comment blind spot that shipped a
@@ -507,26 +507,19 @@ function readWorkspacePatterns(rootDir: string): string[] {
     /* no package.json, or it is not valid JSON — fall through to pnpm */
   }
 
-  try {
-    const cfg = yaml.load(
-      readFileSync(join(rootDir, "pnpm-workspace.yaml"), "utf-8"),
-    ) as { packages?: string[] } | undefined;
-    if (Array.isArray(cfg?.packages))
-      return cfg.packages.filter((p) => !p.startsWith("!"));
-  } catch {
-    /* no pnpm-workspace.yaml — single-package repo */
-  }
-
-  return [];
+  // Without a pnpm-workspace.yaml this is a single-package repo.
+  const manifest = join(rootDir, "pnpm-workspace.yaml");
+  if (!existsSync(manifest)) return [];
+  return readPnpmPackages(readFileSync(manifest, "utf-8")).filter(
+    (p) => !p.startsWith("!"),
+  );
 }
 
 function detectWorkspaces(rootDir: string): Map<string, WorkspacePackage> {
   const workspaces = new Map<string, WorkspacePackage>();
+  const wsPatterns: string[] = readWorkspacePatterns(rootDir);
 
   try {
-    const wsPatterns: string[] = readWorkspacePatterns(rootDir);
-    if (wsPatterns.length === 0) return workspaces;
-
     for (const pattern of wsPatterns) {
       if (pattern.endsWith("/*")) {
         // Glob pattern like "packages/*"
@@ -577,7 +570,7 @@ function detectWorkspaces(rootDir: string): Map<string, WorkspacePackage> {
       }
     }
   } catch {
-    /* no package.json or no workspaces field */
+    /* unreadable package folder */
   }
 
   return workspaces;
@@ -5221,15 +5214,7 @@ async function main(): Promise<void> {
   console.log("Written: docs/Architecture/dependency-graph.json");
 
   // Write YAML output (more compact, ~40% smaller than JSON)
-  const yamlOutput = yaml.dump(json, {
-    indent: 2,
-    lineWidth: 120,
-    noRefs: true,
-    sortKeys: false,
-    quotingType: '"',
-    forceQuotes: false,
-  });
-  writeFileSync(join(OUTPUT_DIR, "dependency-graph.yaml"), yamlOutput);
+  writeFileSync(join(OUTPUT_DIR, "dependency-graph.yaml"), stringifyYaml(json));
   console.log("Written: docs/Architecture/dependency-graph.yaml");
 
   writeFileSync(

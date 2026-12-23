@@ -26740,9 +26740,9 @@ graph LR
 
 **Workspace Dependencies:**
 
-| Package            | Import                                                                                                                 |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| `@fourjs/geometry` | `BufferGeometry, BufferAttribute, AttributeArray, AttributeSize, GeometryIndexArray, edgesGeometry, wireframeGeometry` |
+| Package            | Import                                                                                                                                                          |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@fourjs/geometry` | `BufferGeometry, BufferAttribute, AttributeArray, AttributeSize, GeometryIndexArray, WebglBufferUsage, edgesGeometry, setWebglGeometryUsage, wireframeGeometry` |
 
 **Internal Dependencies:**
 
@@ -27841,7 +27841,7 @@ graph TD
 | ----------------------- | ------ |
 | Total TypeScript Files  | 1344   |
 | Total Modules           | 30     |
-| Total Lines of Code     | 377428 |
+| Total Lines of Code     | 377466 |
 | Total Exports           | 8396   |
 | Total Re-exports        | 4636   |
 | Total Classes           | 645    |

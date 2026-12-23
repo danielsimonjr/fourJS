@@ -1,25 +1,25 @@
 {
   "generated": "2026-12-23",
-  "totalFiles": 3149,
+  "totalFiles": 3152,
   "byDisposition": {
     "reachable": 1276,
     "build-entry": 68,
     "test-only": 3,
     "orphan": 0,
-    "test": 1708,
-    "tool": 5,
+    "test": 1710,
+    "tool": 6,
     "config": 19,
     "example": 70
   },
   "byArea": {
-    "tools": 5,
+    "tools": 6,
     "examples": 70,
     "config": 19,
     "src": 1347,
-    "tests": 1708
+    "tests": 1710
   },
   "byPackage": {
-    "(root)": 763,
+    "(root)": 766,
     "@fourjs/animation": 66,
     "@fourjs/assets": 282,
     "@fourjs/core": 43,
@@ -3916,7 +3916,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 133
+      "loc": 136
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/PLYLoader.ts",
@@ -4014,7 +4014,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 655
+      "loc": 677
     },
     {
       "file": "packages/fourjs/src/compat/json-resources.ts",
@@ -4035,7 +4035,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 731
+      "loc": 742
     },
     {
       "file": "packages/fourjs/src/compat/material-id.ts",
@@ -12281,7 +12281,7 @@
       "package": "@fourjs/render-webgl",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1994
+      "loc": 1996
     },
     {
       "file": "packages/render-webgl/src/gl-texture-background.ts",
@@ -17517,7 +17517,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 118
+      "loc": 109
     },
     {
       "file": "tests/browser/ascii-scanline.spec.ts",
@@ -17664,7 +17664,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 116
+      "loc": 79
     },
     {
       "file": "tests/browser/fixtures/addon-blur-check.ts",
@@ -17860,7 +17860,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 295
+      "loc": 298
     },
     {
       "file": "tests/browser/fixtures/batched-mesh-page.ts",
@@ -17910,6 +17910,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 182
+    },
+    {
+      "file": "tests/browser/fixtures/canvas-commands.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 99
     },
     {
       "file": "tests/browser/fixtures/cascade-transition-page.ts",
@@ -18175,7 +18182,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 52
+      "loc": 91
     },
     {
       "file": "tests/browser/fixtures/float32-texture-page.ts",
@@ -19452,6 +19459,13 @@
       "loc": 136
     },
     {
+      "file": "tests/browser/fixtures/touch-input.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 66
+    },
+    {
       "file": "tests/browser/fixtures/transform-gizmo-page.ts",
       "package": "(root)",
       "area": "tests",
@@ -19799,7 +19813,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 88
+      "loc": 79
     },
     {
       "file": "tests/browser/materialx-physical-sampled.spec.ts",
@@ -20821,7 +20835,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 568
+      "loc": 575
     },
     {
       "file": "tests/browser/webgpu/webgpu-control-flow.spec.ts",
@@ -22074,7 +22088,14 @@
       "package": "(root)",
       "area": "tools",
       "disposition": "tool",
-      "loc": 5693
+      "loc": 5678
+    },
+    {
+      "file": "tools/create-dependency-graph/yaml.ts",
+      "package": "(root)",
+      "area": "tools",
+      "disposition": "tool",
+      "loc": 126
     },
     {
       "file": "vitest.coverage.config.ts",

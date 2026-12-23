@@ -13,11 +13,11 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { parse } from "yaml";
-import { Lexer, Parser, Evaluator, data } from "@actions/expressions";
+import { evaluateExpression } from "./workflow-expressions.mjs";
+import { parseYaml } from "./yaml.mjs";
 
 function workflow(name) {
-  return parse(
+  return parseYaml(
     readFileSync(
       new URL(`../.github/workflows/${name}.yml`, import.meta.url),
       "utf8",
@@ -172,21 +172,13 @@ test("both documentation tools run independently with the original pins and posi
   assert.deepEqual(Object.keys(jobs), ["documentation"]);
   const job = jobs.documentation;
   assert.equal(job.name, "Documentation checks");
-  const host = new Parser(
-    new Lexer(job["runs-on"].slice(3, -2)).lex().tokens,
-    ["github"],
-    [],
-  ).parse();
   for (const [event, runner] of [
     ["pull_request", "ubuntu-24.04-arm"],
     ["push", "ubuntu-slim"],
     ["workflow_dispatch", "ubuntu-slim"],
   ]) {
-    const context = JSON.parse(
-      JSON.stringify({ github: { event_name: event } }),
-      data.reviver,
-    );
-    assert.equal(new Evaluator(host, context).evaluate().value, runner);
+    const github = { event_name: event };
+    assert.equal(evaluateExpression(job["runs-on"], { github }), runner);
   }
   const [checkout, node, architecture, code, confirm] = job.steps;
   const dir = mkdtempSync(join(tmpdir(), "four-doc-binaries-"));
@@ -290,16 +282,10 @@ test("Changesets v2 receives a publish script only when npm credentials are conf
     "version-script",
   ]);
   assert.equal(changesets.with["version-script"], "bun run release:version");
-  const script = new Parser(
-    new Lexer(changesets.with["publish-script"].slice(3, -2)).lex().tokens,
-    ["steps"],
-    [],
-  ).parse();
-  const selected = (configured) => {
-    const steps = { npm: { outputs: { configured } } };
-    const context = JSON.parse(JSON.stringify({ steps }), data.reviver);
-    return new Evaluator(script, context).evaluate().value;
-  };
+  const selected = (configured) =>
+    evaluateExpression(changesets.with["publish-script"], {
+      steps: { npm: { outputs: { configured } } },
+    });
   assert.equal(selected(undefined), "");
   const detect = publish.steps.find((step) => step.id === "npm");
   assert.equal(detect.env.NPM_TOKEN, "${{ secrets.NPM_TOKEN }}");
@@ -701,11 +687,6 @@ test("format verification scans the full tree by content and only trusted main v
 });
 
 test("only branches that attempt prose classification can wait for its runner", () => {
-  const expression = new Parser(
-    new Lexer(work.jobs.scope.if).lex().tokens,
-    ["github", "inputs"],
-    [],
-  ).parse();
   const repository = "owner/fourJS";
   function classifies({
     ref,
@@ -716,29 +697,25 @@ test("only branches that attempt prose classification can wait for its runner", 
     release = false,
     files = 2,
   }) {
-    const context = JSON.parse(
-      JSON.stringify({
-        github: {
-          repository,
-          head_ref: ref,
-          event_name: event,
-          event: {
-            pull_request: {
-              body,
-              user: { login: author },
-              head: { repo: { full_name: headRepository } },
-              changed_files: files,
-            },
+    return evaluateExpression(work.jobs.scope.if, {
+      github: {
+        repository,
+        head_ref: ref,
+        event_name: event,
+        event: {
+          pull_request: {
+            body,
+            user: { login: author },
+            head: { repo: { full_name: headRepository } },
+            changed_files: files,
           },
         },
-        inputs: { release_verification: release },
-      }),
-      data.reviver,
-    );
-    return new Evaluator(expression, context).evaluate().value;
+      },
+      inputs: { release_verification: release },
+    });
   }
 
-  const dependabot = parse(
+  const dependabot = parseYaml(
     readFileSync(new URL("../.github/dependabot.yml", import.meta.url), "utf8"),
   );
   const bun = dependabot.updates.find(
@@ -1133,18 +1110,6 @@ test("only regular edits to existing prose ledgers can skip runtime checks", asy
 
 test("only affirmative verification can skip the protected rejection job", () => {
   const gate = ci.jobs.ci;
-  const always = {
-    name: "always",
-    minArgs: 0,
-    maxArgs: 0,
-    call: () => new data.BooleanData(true),
-  };
-  const expression = new Parser(
-    new Lexer(gate.if).lex().tokens,
-    ["needs", "inputs", "github"],
-    [always],
-  ).parse();
-  const functions = new Map([["always", always]]);
   const rejects = (
     work,
     scope,
@@ -1154,17 +1119,14 @@ test("only affirmative verification can skip the protected rejection job", () =>
     release = false,
     verified = "true",
   ) => {
-    const context = JSON.parse(
-      JSON.stringify({
-        needs: {
-          work: { result: work, outputs: { scope, prose, results, verified } },
-        },
-        github: { event_name: event },
-        inputs: { release_verification: release },
-      }),
-      data.reviver,
-    );
-    return new Evaluator(expression, context, functions).evaluate().value;
+    const contexts = {
+      needs: {
+        work: { result: work, outputs: { scope, prose, results, verified } },
+      },
+      github: { event_name: event },
+      inputs: { release_verification: release },
+    };
+    return evaluateExpression(gate.if, contexts, { always: () => true });
   };
   const full = "success,success";
   const skipped = "skipped,skipped";
@@ -1748,11 +1710,6 @@ test("uses the default-branch font fallback only after publishing the site and k
   );
   assert.equal(lookup.if, "steps.font_seed.outputs.image != ''");
   assert.equal(lookup.with["lookup-only"], true);
-  const gate = new Parser(
-    new Lexer(download.if).lex().tokens,
-    ["steps"],
-    [],
-  ).parse();
   for (const [outcome, primary, hit, expected] of [
     ["success", "font-key", "", true],
     ["success", "font-key", "true", false],
@@ -1761,11 +1718,8 @@ test("uses the default-branch font fallback only after publishing the site and k
     ["skipped", "", "", false],
   ]) {
     const outputs = { "cache-primary-key": primary, "cache-hit": hit };
-    const context = JSON.parse(
-      JSON.stringify({ steps: { font_cache: { outcome, outputs } } }),
-      data.reviver,
-    );
-    assert.equal(new Evaluator(gate, context).evaluate().value, expected);
+    const steps = { font_cache: { outcome, outputs } };
+    assert.equal(evaluateExpression(download.if, { steps }), expected);
   }
   assert.equal(
     save.if,

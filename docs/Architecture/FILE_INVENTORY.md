@@ -10,7 +10,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 
 **Excluded by design (not source):** `node_modules/`, `dist/`, `*.d.ts` ambient declarations, and dot-directories (`.git/`, `.remember/`, `.changeset/`, …). The walk set equals the git-tracked `.ts` files, so there is no silent allowlist — every tracked `.ts` appears below with an explicit disposition.
 
-**Total files**: 3149
+**Total files**: 3152
 
 ## Disposition counts
 
@@ -20,11 +20,11 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `build-entry` |       68 | A detected build/subpath/`bin`/worker/`tsup.config` root (index, internal, cli, render-file, run-worker, …). |
 | `test-only`   |        3 | A `src/` file not reachable from src roots but imported by a test.                                           |
 | `orphan`      |        0 | A `src/` file reachable from nothing — a delete/wire candidate (hard-fails the gate).                        |
-| `test`        |     1708 | A test source file (under a `tests/` dir, or a `*.test.ts`/`*.spec.ts`).                                     |
-| `tool`        |        5 | A file under `tools/` or `benchmarks/` — repository tooling and performance measurements.                    |
+| `test`        |     1710 | A test source file (under a `tests/` dir, or a `*.test.ts`/`*.spec.ts`).                                     |
+| `tool`        |        6 | A file under `tools/` or `benchmarks/` — repository tooling and performance measurements.                    |
 | `config`      |       19 | A build/test config source (`*.config.ts`: vitest/tsup, per-package or root).                                |
 | `example`     |       70 | An `examples/` or `docs/` reference/illustration source.                                                     |
-| **Total**     | **3149** |                                                                                                              |
+| **Total**     | **3152** |                                                                                                              |
 
 ## Per-area counts
 
@@ -33,14 +33,14 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `config`   |    19 |
 | `examples` |    70 |
 | `src`      |  1347 |
-| `tests`    |  1708 |
-| `tools`    |     5 |
+| `tests`    |  1710 |
+| `tools`    |     6 |
 
 ## Per-package counts
 
 | Package                  | Files |
 | ------------------------ | ----: |
-| `(root)`                 |   763 |
+| `(root)`                 |   766 |
 | `@fourjs/animation`      |    66 |
 | `@fourjs/assets`         |   282 |
 | `@fourjs/core`           |    43 |
@@ -2623,6 +2623,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `tests/browser/fixtures/bounded-png-page.ts`                           | (root)                 | tests    | test        |
 | `tests/browser/fixtures/bounds-visibility-page.ts`                     | (root)                 | tests    | test        |
 | `tests/browser/fixtures/camera-sprite-page.ts`                         | (root)                 | tests    | test        |
+| `tests/browser/fixtures/canvas-commands.ts`                            | (root)                 | tests    | test        |
 | `tests/browser/fixtures/cascade-transition-page.ts`                    | (root)                 | tests    | test        |
 | `tests/browser/fixtures/city-car-page.ts`                              | (root)                 | tests    | test        |
 | `tests/browser/fixtures/city-paving-page.ts`                           | (root)                 | tests    | test        |
@@ -2843,6 +2844,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `tests/browser/fixtures/tiff-jpeg-page.ts`                             | (root)                 | tests    | test        |
 | `tests/browser/fixtures/toon-page.ts`                                  | (root)                 | tests    | test        |
 | `tests/browser/fixtures/toon-styles-page.ts`                           | (root)                 | tests    | test        |
+| `tests/browser/fixtures/touch-input.ts`                                | (root)                 | tests    | test        |
 | `tests/browser/fixtures/transform-gizmo-page.ts`                       | (root)                 | tests    | test        |
 | `tests/browser/fixtures/transmission-page.ts`                          | (root)                 | tests    | test        |
 | `tests/browser/fixtures/tree-generator-page.ts`                        | (root)                 | tests    | test        |
@@ -3218,5 +3220,6 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `tests/visual/text.spec.ts`                                            | (root)                 | tests    | test        |
 | `tests/visual/ui-demo.spec.ts`                                         | (root)                 | tests    | test        |
 | `tools/create-dependency-graph/create-dependency-graph.ts`             | (root)                 | tools    | tool        |
+| `tools/create-dependency-graph/yaml.ts`                                | (root)                 | tools    | tool        |
 | `vitest.coverage.config.ts`                                            | (root)                 | config   | config      |
 | `vitest.suites.config.ts`                                              | (root)                 | config   | config      |

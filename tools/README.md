@@ -161,6 +161,25 @@ head_sha=$(node tools/ci/verified-pr.mjs "$pr_number" danielsimonjr/fourJS) &&
   node tools/check-removed-packages.mjs --summary  # counts by folder
   ```
 
+- `check-bundle-size.mjs` — compares the gzip size of the built examples with the
+  limits in [.size-limit.json](../.size-limit.json). It fails when a bundle is too large
+  or missing. Each entry names a path pattern and a limit in decimal B, kB or MB. Files
+  that match one pattern are compressed one by one and added up.
+
+  ```sh
+  bun run examples:build
+  bun run size
+  ```
+
+- `yaml.mjs` — `parseYaml(text)` reads a workflow file with Bun's YAML parser, also from
+  a Node test. It rejects a repeated key, as GitHub does.
+
+- `workflow-expressions.mjs` — evaluates the `if:` and `${{ }}` expressions of the
+  workflow files in tests. It covers part of
+  [GitHub's expression syntax](https://docs.github.com/actions/reference/workflows-and-actions/expressions)
+  and throws on anything else. Its test compares it with recorded results of the npm
+  package `@actions/expressions`.
+
 - `docs/find-api.mjs` — locate an exact, case-sensitive public export. Run after
   `bun install --frozen-lockfile`. The lookup follows the current source, including
   uncommitted re-exports. It works before a build and does not execute package code.
@@ -231,7 +250,9 @@ would break a browser build. See [dependency rules](../docs/Architecture/ARCHITE
 
 CDG and QDG were written for MathTS and are vendored here rather than published. Workspace
 discovery reads `package.json`'s `workspaces` field (array form or `{ packages: [...] }`),
-which is what Bun uses (RFC 0006). Negated globs are dropped rather than treated as literal
+which is what Bun uses (RFC 0006), and then the `packages` list of a `pnpm-workspace.yaml`.
+Its own `yaml.ts` reads that list and writes `dependency-graph.yaml`, because the standalone
+build runs in Node. Negated globs are dropped rather than treated as literal
 directory names. Keep this copy in sync with `llm-wiki/tools/` when that tree carries the
 same fix.
 

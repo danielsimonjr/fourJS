@@ -2,7 +2,8 @@
 
 Some fourJS tests compare results with Three.js r187, Babylon.js 9.40.0 or
 rhino3dm. The repository does not install those packages. Their results are
-recorded, and the tests check fourJS against the recording.
+recorded, and the tests check fourJS against the recording. The test of
+`tools/workflow-expressions.mjs` does the same with `@actions/expressions`.
 
 ```js
 import { recorded } from "../../../tools/reference/recorded.mjs";
