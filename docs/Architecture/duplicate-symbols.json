@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-05",
+  "generated": "2026-12-23",
   "note": "This report groups names by OWN definition, not by call graph, then classifies each flagged name (see DupEntryTag): TRUE_DUPLICATE (the actionable merge targets), DISPATCH_VARIANT (>=2 mathTyped(...) registrations of the same public name — distinct dispatch surfaces, Bucket C delegation candidates, not copy-paste bodies), ALIAS_DELEGATION (a const-alias forward to an imported symbol, not an independent body — excluded once fewer than 2 real bodies remain), and ALLOWLISTED (matches duplicate-allowlist.json: hot-path is* guards, AssemblyScript mirrors, per-package VERSION strings). NOT detected: same-file typed-dispatch overload polymorphism for different argument shapes within one registration — a human still triages TRUE_DUPLICATE entries using the defining files + public flags before merging anything.",
   "summary": {
     "runtimeDuplicates": 0,
@@ -8,13 +8,13 @@
       "TRUE_DUPLICATE": 0,
       "DISPATCH_VARIANT": 0,
       "ALIAS_DELEGATION": 0,
-      "ALLOWLISTED": 15
+      "ALLOWLISTED": 51
     },
     "typeByTag": {
       "TRUE_DUPLICATE": 0,
       "DISPATCH_VARIANT": 0,
       "ALIAS_DELEGATION": 0,
-      "ALLOWLISTED": 7
+      "ALLOWLISTED": 8
     }
   },
   "runtime": [
@@ -195,6 +195,160 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "AnimationAction",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/animation/src/action.ts",
+          "package": "@fourjs/animation",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 facade resolves named transform tracks and routes actions to the native mixer."
+        },
+        {
+          "file": "packages/fourjs/src/compat/animation.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 facade resolves named transform tracks and routes actions to the native mixer."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "AnimationClip",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/animation/src/clip.ts",
+          "package": "@fourjs/animation",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 facade resolves named transform tracks and routes actions to the native mixer."
+        },
+        {
+          "file": "packages/fourjs/src/compat/animation.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 facade resolves named transform tracks and routes actions to the native mixer."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "AnimationMixer",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/animation/src/mixer.ts",
+          "package": "@fourjs/animation",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 facade resolves named transform tracks and routes actions to the native mixer."
+        },
+        {
+          "file": "packages/fourjs/src/compat/animation.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 facade resolves named transform tracks and routes actions to the native mixer."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "Box3",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/math.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 entry extends or adapts native primitives with the original constructor names, overloads and mutating return values."
+        },
+        {
+          "file": "packages/math/src/box3.ts",
+          "package": "@fourjs/math",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 entry extends or adapts native primitives with the original constructor names, overloads and mutating return values."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "BufferAttribute",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/geometry.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 adapter exposes editable attributes and translates their updates into native geometry streams."
+        },
+        {
+          "file": "packages/geometry/src/buffer-attribute.ts",
+          "package": "@fourjs/geometry",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 adapter exposes editable attributes and translates their updates into native geometry streams."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "BufferGeometry",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/geometry.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 adapter exposes editable attributes and translates their updates into native geometry streams."
+        },
+        {
+          "file": "packages/geometry/src/buffer-geometry.ts",
+          "package": "@fourjs/geometry",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 adapter exposes editable attributes and translates their updates into native geometry streams."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "clamp",
+      "category": "constant+function",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/city-surface-color.ts",
+          "package": "fourJS",
+          "public": false,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 expression builds a deferred graph with optional interval bounds. The procedural color utility clamps CPU numbers."
+        },
+        {
+          "file": "packages/fourjs/src/compat/tsl.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 expression builds a deferred graph with optional interval bounds. The procedural color utility clamps CPU numbers."
+        }
+      ],
+      "canonicalHint": "packages/fourjs/src/compat/tsl.ts",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "clearRegisteredPickingPipeline",
       "category": "function",
       "definers": [
@@ -233,6 +387,292 @@
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "fourJS: parallel per-backend §54 skinning seams (RFC 0003). WebGL and WebGPU each own a lazily-filled module `let` so the renderer never statically reaches the skinned colour pair (pipeline-cost law). The public names match on purpose — `registerSkinningPipeline()` is the application opt-in, one import path per backend — and cannot share a body: the frozen dependency matrix forbids render-webgl↔render-webgpu. Distinct hosts (WebglContext vs GpuDevice) and palettes (GL uniform vs a 3072-byte bind group). 2026-09-09 colour-pair slice."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "DirectionalLight",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/lights.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Scene-facing light nodes expose r187 colors, targets and shadow settings over native emitters."
+        },
+        {
+          "file": "packages/scene/src/light.ts",
+          "package": "@fourjs/scene",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Scene-facing light nodes expose r187 colors, targets and shadow settings over native emitters."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "Euler",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/math.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 entry extends or adapts native primitives with the original constructor names, overloads and mutating return values."
+        },
+        {
+          "file": "packages/math/src/euler.ts",
+          "package": "@fourjs/math",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 entry extends or adapts native primitives with the original constructor names, overloads and mutating return values."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "Fog",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/fog.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility entry maps editable r187 colors and serialization to native fog values."
+        },
+        {
+          "file": "packages/render/src/fog-values.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility entry maps editable r187 colors and serialization to native fog values."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "FogExp2",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/fog.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility entry maps editable r187 colors and serialization to native fog values."
+        },
+        {
+          "file": "packages/render/src/fog-values.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility entry maps editable r187 colors and serialization to native fog values."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "Frustum",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/math.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 entry extends or adapts native primitives with the original constructor names, overloads and mutating return values."
+        },
+        {
+          "file": "packages/math/src/frustum.ts",
+          "package": "@fourjs/math",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 entry extends or adapts native primitives with the original constructor names, overloads and mutating return values."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "Group",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/object3d.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Group and Scene have r187 hierarchy and serialization methods over native nodes."
+        },
+        {
+          "file": "packages/scene/src/group.ts",
+          "package": "@fourjs/scene",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Group and Scene have r187 hierarchy and serialization methods over native nodes."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "HemisphereLight",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/lights.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Scene-facing light nodes expose r187 colors, targets and shadow settings over native emitters."
+        },
+        {
+          "file": "packages/scene/src/light.ts",
+          "package": "@fourjs/scene",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Scene-facing light nodes expose r187 colors, targets and shadow settings over native emitters."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "LightProbe",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/lights.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Scene-facing light nodes expose r187 colors, targets and shadow settings over native emitters."
+        },
+        {
+          "file": "packages/scene/src/light.ts",
+          "package": "@fourjs/scene",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Scene-facing light nodes expose r187 colors, targets and shadow settings over native emitters."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "MathUtils",
+      "category": "constant",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/math.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 entry extends or adapts native primitives with the original constructor names, overloads and mutating return values."
+        },
+        {
+          "file": "packages/math/src/math-utils.ts",
+          "package": "@fourjs/math",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 entry extends or adapts native primitives with the original constructor names, overloads and mutating return values."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "Mesh",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/mesh.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "A compatible Mesh owns editable geometry and material views and synchronizes them with its native render mesh."
+        },
+        {
+          "file": "packages/render/src/mesh.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "A compatible Mesh owns editable geometry and material views and synchronizes them with its native render mesh."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "mix",
+      "category": "function",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/tsl.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The TSL function builds a deferred shader expression. The palette function interpolates numeric CPU colors."
+        },
+        {
+          "file": "packages/fourjs/src/skyscraper-palette.ts",
+          "package": "fourJS",
+          "public": false,
+          "tag": "ALLOWLISTED",
+          "reason": "The TSL function builds a deferred shader expression. The palette function interpolates numeric CPU colors."
+        }
+      ],
+      "canonicalHint": "packages/fourjs/src/compat/tsl.ts",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "OrbitControls",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/controls/OrbitControls.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The add-on receives a compatible camera and DOM events and follows the r187 orbit control lifecycle."
+        },
+        {
+          "file": "packages/fourjs/src/map-controls.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The add-on receives a compatible camera and DOM events and follows the r187 orbit control lifecycle."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "OrthographicCamera",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/cameras.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility cameras expose mutable lens parameters and explicitly update their native projection."
+        },
+        {
+          "file": "packages/scene/src/camera.ts",
+          "package": "@fourjs/scene",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility cameras expose mutable lens parameters and explicitly update their native projection."
         }
       ],
       "canonicalHint": "AMBIGUOUS",
@@ -327,6 +767,138 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "Path",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/shapes.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "An r187 path records editable curve commands for the native tessellator."
+        },
+        {
+          "file": "packages/geometry/src/path.ts",
+          "package": "@fourjs/geometry",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "An r187 path records editable curve commands for the native tessellator."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "PerspectiveCamera",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/cameras.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility cameras expose mutable lens parameters and explicitly update their native projection."
+        },
+        {
+          "file": "packages/scene/src/camera.ts",
+          "package": "@fourjs/scene",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The compatibility cameras expose mutable lens parameters and explicitly update their native projection."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "Plane",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/math.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 entry extends or adapts native primitives with the original constructor names, overloads and mutating return values."
+        },
+        {
+          "file": "packages/math/src/plane.ts",
+          "package": "@fourjs/math",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 entry extends or adapts native primitives with the original constructor names, overloads and mutating return values."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "PointLight",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/lights.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Scene-facing light nodes expose r187 colors, targets and shadow settings over native emitters."
+        },
+        {
+          "file": "packages/scene/src/light.ts",
+          "package": "@fourjs/scene",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Scene-facing light nodes expose r187 colors, targets and shadow settings over native emitters."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "Quaternion",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/math.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 entry extends or adapts native primitives with the original constructor names, overloads and mutating return values."
+        },
+        {
+          "file": "packages/math/src/quaternion.ts",
+          "package": "@fourjs/math",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 entry extends or adapts native primitives with the original constructor names, overloads and mutating return values."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "RectAreaLight",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/lights.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Scene-facing light nodes expose r187 colors, targets and shadow settings over native emitters."
+        },
+        {
+          "file": "packages/scene/src/light.ts",
+          "package": "@fourjs/scene",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Scene-facing light nodes expose r187 colors, targets and shadow settings over native emitters."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "registerPickingPipeline",
       "category": "function",
       "definers": [
@@ -365,6 +937,28 @@
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "fourJS: parallel per-backend §54 skinning seams (RFC 0003). WebGL and WebGPU each own a lazily-filled module `let` so the renderer never statically reaches the skinned colour pair (pipeline-cost law). The public names match on purpose — `registerSkinningPipeline()` is the application opt-in, one import path per backend — and cannot share a body: the frozen dependency matrix forbids render-webgl↔render-webgpu. Distinct hosts (WebglContext vs GpuDevice) and palettes (GL uniform vs a 3072-byte bind group). 2026-09-09 colour-pair slice."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "RenderTarget",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/renderer.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 canvas adapters translate sizing, output and target ownership into the native renderer API."
+        },
+        {
+          "file": "packages/render/src/render-target.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 canvas adapters translate sizing, output and target ownership into the native renderer API."
         }
       ],
       "canonicalHint": "AMBIGUOUS",
@@ -437,6 +1031,28 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "Scene",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/object3d.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Group and Scene have r187 hierarchy and serialization methods over native nodes."
+        },
+        {
+          "file": "packages/scene/src/scene.ts",
+          "package": "@fourjs/scene",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Group and Scene have r187 hierarchy and serialization methods over native nodes."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "setPickingServiceFactory",
       "category": "function",
       "definers": [
@@ -481,6 +1097,94 @@
       "tag": "ALLOWLISTED"
     },
     {
+      "name": "SimplexNoise",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/addons/math/SimplexNoise.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 add-on accepts a random provider and exposes the original add-on methods."
+        },
+        {
+          "file": "packages/math/src/gradient-noise.ts",
+          "package": "@fourjs/math",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 add-on accepts a random provider and exposes the original add-on methods."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "Sphere",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/math.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 entry extends or adapts native primitives with the original constructor names, overloads and mutating return values."
+        },
+        {
+          "file": "packages/math/src/sphere.ts",
+          "package": "@fourjs/math",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 entry extends or adapts native primitives with the original constructor names, overloads and mutating return values."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "SpotLight",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/lights.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Scene-facing light nodes expose r187 colors, targets and shadow settings over native emitters."
+        },
+        {
+          "file": "packages/scene/src/light.ts",
+          "package": "@fourjs/scene",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "Scene-facing light nodes expose r187 colors, targets and shadow settings over native emitters."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "Texture",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/texture.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "A mutable r187 sampler and image source publish changes to a native texture."
+        },
+        {
+          "file": "packages/render/src/texture.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "A mutable r187 sampler and image source publish changes to a native texture."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
       "name": "TRAIL_VERTEX_FLOATS",
       "category": "constant",
       "definers": [
@@ -497,6 +1201,94 @@
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "fourJS: deliberate duck-typed cross-package contract for CPU particle trail ribbon vertices (position xyz + rgba), same matrix constraint as PARTICLE_INSTANCE_FLOATS — @fourjs/particles builds the mesh and @fourjs/render types the render-item stride without a forbidden particles↔render dependency edge; drift is caught by shared tests. 2026-09-06 trail tier gate wiring."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "Triangle",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/math.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 entry extends or adapts native primitives with the original constructor names, overloads and mutating return values."
+        },
+        {
+          "file": "packages/math/src/triangle.ts",
+          "package": "@fourjs/math",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 entry extends or adapts native primitives with the original constructor names, overloads and mutating return values."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "Vector2",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/math.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 entry extends or adapts native primitives with the original constructor names, overloads and mutating return values."
+        },
+        {
+          "file": "packages/math/src/vector2.ts",
+          "package": "@fourjs/math",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 entry extends or adapts native primitives with the original constructor names, overloads and mutating return values."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "Vector3",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/math.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 entry extends or adapts native primitives with the original constructor names, overloads and mutating return values."
+        },
+        {
+          "file": "packages/math/src/vector3.ts",
+          "package": "@fourjs/math",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 entry extends or adapts native primitives with the original constructor names, overloads and mutating return values."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "Vector4",
+      "category": "class",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/math.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 entry extends or adapts native primitives with the original constructor names, overloads and mutating return values."
+        },
+        {
+          "file": "packages/math/src/vector4.ts",
+          "package": "@fourjs/math",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 entry extends or adapts native primitives with the original constructor names, overloads and mutating return values."
         }
       ],
       "canonicalHint": "AMBIGUOUS",
@@ -565,6 +1357,28 @@
           "public": true,
           "tag": "ALLOWLISTED",
           "reason": "fourJS: parallel per-backend §71 picking seams (RFC 0005). WebGL and WebGPU each own a lazily-filled module `let` so the renderer never statically reaches the id pipeline (pipeline-cost law). The public names match on purpose — `registerPickingPipeline()` is the application opt-in, one import path per backend — and cannot share a body: the frozen dependency matrix forbids render-webgl↔render-webgpu. Distinct hosts (WebglContext vs GpuDevice) and read-backs (fence vs mapAsync). 2026-09-09 wave-4 gate wiring."
+        }
+      ],
+      "canonicalHint": "AMBIGUOUS",
+      "tag": "ALLOWLISTED"
+    },
+    {
+      "name": "RendererOptions",
+      "category": "interface",
+      "definers": [
+        {
+          "file": "packages/fourjs/src/compat/renderer.ts",
+          "package": "fourJS",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 canvas adapters translate sizing, output and target ownership into the native renderer API."
+        },
+        {
+          "file": "packages/render/src/renderer.ts",
+          "package": "@fourjs/render",
+          "public": true,
+          "tag": "ALLOWLISTED",
+          "reason": "The r187 canvas adapters translate sizing, output and target ownership into the native renderer API."
         }
       ],
       "canonicalHint": "AMBIGUOUS",
