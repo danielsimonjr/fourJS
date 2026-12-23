@@ -151,7 +151,7 @@ head_sha=$(node tools/ci/verified-pr.mjs "$pr_number" danielsimonjr/fourJS) &&
   ```
 
 - `check-removed-packages.mjs` — lists each tracked file that imports, installs or locks
-  Three.js, Babylon.js or rhino3dm, and fails if there are any. Tests use
+  Three.js, Babylon.js, rhino3dm, meshoptimizer or opentype.js, and fails if there are any. Tests use
   [recorded results](reference/README.md) from those packages. Aliases such as
   `fourJS/compat/three` do not count. Add an exception with a reason to `allowlist` in
   the script.

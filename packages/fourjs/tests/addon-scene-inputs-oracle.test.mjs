@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import * as O from "../../tests/browser/fixtures/addon-scene-inputs-expected.mjs";
+import * as O from "../../../tests/browser/fixtures/addon-scene-inputs-expected.mjs";
 
 /**
  * Challenger review of the #1409e-0 shared scene-input harness — the CPU oracle.

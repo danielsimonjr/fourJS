@@ -27,6 +27,7 @@ test("recognizes the removed packages, their subpaths and installed copies", () 
     "rhino3dm-r187",
     "npm:rhino3dm@8.35.0",
     "meshoptimizer/simplifier",
+    "opentype.js/dist/opentype.mjs",
     `../../${installed}/three/build/three.module.js`,
     `${installed}/@babylonjs/havok/lib/esm/HavokPhysics.wasm`,
     "https://cdn.example.com/npm/three@0.187.0/build/three.module.js",
@@ -134,7 +135,7 @@ test("checks manifests, the lockfile, compiler types and pages", () => {
       [
         '    "three": ["three@0.187.0", "", {}, "sha512-x"],',
         '    "example/rhino3dm": ["rhino3dm@8.0.0", "", {}, "sha512-y"],',
-        '    "three-r187-opentype": ["opentype.js@1.3.4", "", {}, "sha512-z"],',
+        '    "three-stdlib": ["harfbuzzjs@0.4.13", "", {}, "sha512-z"],',
       ].join("\n"),
     ).map(({ specifier, line }) => [specifier, line]),
     [

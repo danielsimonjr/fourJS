@@ -1,25 +1,26 @@
 {
   "generated": "2026-12-23",
-  "totalFiles": 3155,
+  "totalFiles": 3203,
   "byDisposition": {
-    "reachable": 1277,
+    "reachable": 1288,
     "build-entry": 68,
     "test-only": 3,
     "orphan": 0,
-    "test": 1711,
+    "test": 1718,
     "tool": 6,
     "config": 20,
-    "example": 70
+    "example": 100
   },
   "byArea": {
     "tools": 6,
+    "docs": 30,
+    "tests": 1718,
     "examples": 70,
     "config": 20,
-    "src": 1348,
-    "tests": 1711
+    "src": 1359
   },
   "byPackage": {
-    "(root)": 768,
+    "(root)": 805,
     "@fourjs/animation": 66,
     "@fourjs/assets": 282,
     "@fourjs/core": 43,
@@ -43,7 +44,7 @@
     "@fourjs/render": 368,
     "@fourjs/scene": 74,
     "@fourjs/serialization": 23,
-    "@fourjs/text": 47,
+    "@fourjs/text": 58,
     "@fourjs/ui": 37
   },
   "files": [
@@ -74,6 +75,265 @@
       "area": "tools",
       "disposition": "tool",
       "loc": 250
+    },
+    {
+      "file": "docs/api/media/animation.ts",
+      "package": "(root)",
+      "area": "docs",
+      "disposition": "example",
+      "loc": 20
+    },
+    {
+      "file": "docs/api/media/application.ts",
+      "package": "(root)",
+      "area": "docs",
+      "disposition": "example",
+      "loc": 30
+    },
+    {
+      "file": "docs/api/media/asset-dependencies.ts",
+      "package": "(root)",
+      "area": "docs",
+      "disposition": "example",
+      "loc": 138
+    },
+    {
+      "file": "docs/api/media/asset-manager.ts",
+      "package": "(root)",
+      "area": "docs",
+      "disposition": "example",
+      "loc": 2065
+    },
+    {
+      "file": "docs/api/media/asset-transport.ts",
+      "package": "(root)",
+      "area": "docs",
+      "disposition": "example",
+      "loc": 578
+    },
+    {
+      "file": "docs/api/media/barrels.test.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 61
+    },
+    {
+      "file": "docs/api/media/bounded-body.ts",
+      "package": "(root)",
+      "area": "docs",
+      "disposition": "example",
+      "loc": 128
+    },
+    {
+      "file": "docs/api/media/checksum.ts",
+      "package": "(root)",
+      "area": "docs",
+      "disposition": "example",
+      "loc": 46
+    },
+    {
+      "file": "docs/api/media/city-geometry.ts",
+      "package": "(root)",
+      "area": "docs",
+      "disposition": "example",
+      "loc": 13
+    },
+    {
+      "file": "docs/api/media/city.ts",
+      "package": "(root)",
+      "area": "docs",
+      "disposition": "example",
+      "loc": 16
+    },
+    {
+      "file": "docs/api/media/exporters.ts",
+      "package": "(root)",
+      "area": "docs",
+      "disposition": "example",
+      "loc": 33
+    },
+    {
+      "file": "docs/api/media/flock.ts",
+      "package": "(root)",
+      "area": "docs",
+      "disposition": "example",
+      "loc": 246
+    },
+    {
+      "file": "docs/api/media/four-binary-reader.test.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 1035
+    },
+    {
+      "file": "docs/api/media/four-binary-writer.test.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 1277
+    },
+    {
+      "file": "docs/api/media/guides.ts",
+      "package": "(root)",
+      "area": "docs",
+      "disposition": "example",
+      "loc": 26
+    },
+    {
+      "file": "docs/api/media/importers.ts",
+      "package": "(root)",
+      "area": "docs",
+      "disposition": "example",
+      "loc": 66
+    },
+    {
+      "file": "docs/api/media/interaction.ts",
+      "package": "(root)",
+      "area": "docs",
+      "disposition": "example",
+      "loc": 39
+    },
+    {
+      "file": "docs/api/media/main-1.ts",
+      "package": "(root)",
+      "area": "docs",
+      "disposition": "example",
+      "loc": 414
+    },
+    {
+      "file": "docs/api/media/main-2.ts",
+      "package": "(root)",
+      "area": "docs",
+      "disposition": "example",
+      "loc": 994
+    },
+    {
+      "file": "docs/api/media/main-3.ts",
+      "package": "(root)",
+      "area": "docs",
+      "disposition": "example",
+      "loc": 92
+    },
+    {
+      "file": "docs/api/media/main-4.ts",
+      "package": "(root)",
+      "area": "docs",
+      "disposition": "example",
+      "loc": 3355
+    },
+    {
+      "file": "docs/api/media/main-5.ts",
+      "package": "(root)",
+      "area": "docs",
+      "disposition": "example",
+      "loc": 606
+    },
+    {
+      "file": "docs/api/media/main.ts",
+      "package": "(root)",
+      "area": "docs",
+      "disposition": "example",
+      "loc": 794
+    },
+    {
+      "file": "docs/api/media/meshes.ts",
+      "package": "(root)",
+      "area": "docs",
+      "disposition": "example",
+      "loc": 22
+    },
+    {
+      "file": "docs/api/media/node-material.test.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 319
+    },
+    {
+      "file": "docs/api/media/readme.spec.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 313
+    },
+    {
+      "file": "docs/api/media/rendering.ts",
+      "package": "(root)",
+      "area": "docs",
+      "disposition": "example",
+      "loc": 40
+    },
+    {
+      "file": "docs/api/media/sculpt-topology.test.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 181
+    },
+    {
+      "file": "docs/api/media/serialization.ts",
+      "package": "(root)",
+      "area": "docs",
+      "disposition": "example",
+      "loc": 59
+    },
+    {
+      "file": "docs/api/media/sprite.ts",
+      "package": "(root)",
+      "area": "docs",
+      "disposition": "example",
+      "loc": 751
+    },
+    {
+      "file": "docs/api/media/three-io.ts",
+      "package": "(root)",
+      "area": "docs",
+      "disposition": "example",
+      "loc": 42
+    },
+    {
+      "file": "docs/api/media/units.ts",
+      "package": "(root)",
+      "area": "docs",
+      "disposition": "example",
+      "loc": 678
+    },
+    {
+      "file": "docs/api/media/viewport-pixels.test.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 107
+    },
+    {
+      "file": "docs/api/media/viewport-pixels.ts",
+      "package": "(root)",
+      "area": "docs",
+      "disposition": "example",
+      "loc": 43
+    },
+    {
+      "file": "docs/api/media/webxr.ts",
+      "package": "(root)",
+      "area": "docs",
+      "disposition": "example",
+      "loc": 55
+    },
+    {
+      "file": "docs/api/media/whale.ts",
+      "package": "(root)",
+      "area": "docs",
+      "disposition": "example",
+      "loc": 310
+    },
+    {
+      "file": "docs/api/media/world-checksum.ts",
+      "package": "(root)",
+      "area": "docs",
+      "disposition": "example",
+      "loc": 40
     },
     {
       "file": "examples/blending/main.ts",
@@ -16908,7 +17168,7 @@
       "package": "@fourjs/text",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 1023
+      "loc": 894
     },
     {
       "file": "packages/text/src/sdf-atlas.ts",
@@ -16916,6 +17176,83 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 58
+    },
+    {
+      "file": "packages/text/src/sfnt/cff-data.ts",
+      "package": "@fourjs/text",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 151
+    },
+    {
+      "file": "packages/text/src/sfnt/cff.ts",
+      "package": "@fourjs/text",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 349
+    },
+    {
+      "file": "packages/text/src/sfnt/charstring.ts",
+      "package": "@fourjs/text",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 461
+    },
+    {
+      "file": "packages/text/src/sfnt/cmap.ts",
+      "package": "@fourjs/text",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 143
+    },
+    {
+      "file": "packages/text/src/sfnt/cursor.ts",
+      "package": "@fourjs/text",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 69
+    },
+    {
+      "file": "packages/text/src/sfnt/directory.ts",
+      "package": "@fourjs/text",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 88
+    },
+    {
+      "file": "packages/text/src/sfnt/font.ts",
+      "package": "@fourjs/text",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 95
+    },
+    {
+      "file": "packages/text/src/sfnt/glyf.ts",
+      "package": "@fourjs/text",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 329
+    },
+    {
+      "file": "packages/text/src/sfnt/mac-roman.ts",
+      "package": "@fourjs/text",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 61
+    },
+    {
+      "file": "packages/text/src/sfnt/outline.ts",
+      "package": "@fourjs/text",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 21
+    },
+    {
+      "file": "packages/text/src/sfnt/work-budget.ts",
+      "package": "@fourjs/text",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 35
     },
     {
       "file": "packages/text/src/shaping-types.ts",
@@ -16971,7 +17308,7 @@
       "package": "@fourjs/text",
       "area": "src",
       "disposition": "reachable",
-      "loc": 276
+      "loc": 281
     },
     {
       "file": "packages/text/tests/bidi-challenger-classes.test.ts",
@@ -17013,7 +17350,7 @@
       "package": "@fourjs/text",
       "area": "tests",
       "disposition": "test",
-      "loc": 696
+      "loc": 683
     },
     {
       "file": "packages/text/tests/font-fallback.test.ts",

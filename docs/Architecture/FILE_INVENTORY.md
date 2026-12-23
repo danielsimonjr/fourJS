@@ -10,37 +10,38 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 
 **Excluded by design (not source):** `node_modules/`, `dist/`, `*.d.ts` ambient declarations, and dot-directories (`.git/`, `.remember/`, `.changeset/`, …). The walk set equals the git-tracked `.ts` files, so there is no silent allowlist — every tracked `.ts` appears below with an explicit disposition.
 
-**Total files**: 3155
+**Total files**: 3203
 
 ## Disposition counts
 
 | Disposition   |    Count | Meaning                                                                                                      |
 | ------------- | -------: | ------------------------------------------------------------------------------------------------------------ |
-| `reachable`   |     1277 | A `src/` file in the module graph, reachable from a root.                                                    |
+| `reachable`   |     1288 | A `src/` file in the module graph, reachable from a root.                                                    |
 | `build-entry` |       68 | A detected build/subpath/`bin`/worker/`tsup.config` root (index, internal, cli, render-file, run-worker, …). |
 | `test-only`   |        3 | A `src/` file not reachable from src roots but imported by a test.                                           |
 | `orphan`      |        0 | A `src/` file reachable from nothing — a delete/wire candidate (hard-fails the gate).                        |
-| `test`        |     1711 | A test source file (under a `tests/` dir, or a `*.test.ts`/`*.spec.ts`).                                     |
+| `test`        |     1718 | A test source file (under a `tests/` dir, or a `*.test.ts`/`*.spec.ts`).                                     |
 | `tool`        |        6 | A file under `tools/` or `benchmarks/` — repository tooling and performance measurements.                    |
 | `config`      |       20 | A build/test config source (`*.config.ts`: vitest/tsup, per-package or root).                                |
-| `example`     |       70 | An `examples/` or `docs/` reference/illustration source.                                                     |
-| **Total**     | **3155** |                                                                                                              |
+| `example`     |      100 | An `examples/` or `docs/` reference/illustration source.                                                     |
+| **Total**     | **3203** |                                                                                                              |
 
 ## Per-area counts
 
 | Area       | Files |
 | ---------- | ----: |
 | `config`   |    20 |
+| `docs`     |    30 |
 | `examples` |    70 |
-| `src`      |  1348 |
-| `tests`    |  1711 |
+| `src`      |  1359 |
+| `tests`    |  1718 |
 | `tools`    |     6 |
 
 ## Per-package counts
 
 | Package                  | Files |
 | ------------------------ | ----: |
-| `(root)`                 |   768 |
+| `(root)`                 |   805 |
 | `@fourjs/animation`      |    66 |
 | `@fourjs/assets`         |   282 |
 | `@fourjs/core`           |    43 |
@@ -63,7 +64,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `@fourjs/render-webgpu`  |   127 |
 | `@fourjs/scene`          |    74 |
 | `@fourjs/serialization`  |    23 |
-| `@fourjs/text`           |    47 |
+| `@fourjs/text`           |    58 |
 | `@fourjs/ui`             |    37 |
 | `fourJS`                 |   464 |
 
@@ -75,6 +76,43 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `benchmarks/browser/page.ts`                                           | (root)                 | tools    | tool        |
 | `benchmarks/browser/run.ts`                                            | (root)                 | tools    | tool        |
 | `benchmarks/browser/workloads.ts`                                      | (root)                 | tools    | tool        |
+| `docs/api/media/animation.ts`                                          | (root)                 | docs     | example     |
+| `docs/api/media/application.ts`                                        | (root)                 | docs     | example     |
+| `docs/api/media/asset-dependencies.ts`                                 | (root)                 | docs     | example     |
+| `docs/api/media/asset-manager.ts`                                      | (root)                 | docs     | example     |
+| `docs/api/media/asset-transport.ts`                                    | (root)                 | docs     | example     |
+| `docs/api/media/barrels.test.ts`                                       | (root)                 | tests    | test        |
+| `docs/api/media/bounded-body.ts`                                       | (root)                 | docs     | example     |
+| `docs/api/media/checksum.ts`                                           | (root)                 | docs     | example     |
+| `docs/api/media/city-geometry.ts`                                      | (root)                 | docs     | example     |
+| `docs/api/media/city.ts`                                               | (root)                 | docs     | example     |
+| `docs/api/media/exporters.ts`                                          | (root)                 | docs     | example     |
+| `docs/api/media/flock.ts`                                              | (root)                 | docs     | example     |
+| `docs/api/media/four-binary-reader.test.ts`                            | (root)                 | tests    | test        |
+| `docs/api/media/four-binary-writer.test.ts`                            | (root)                 | tests    | test        |
+| `docs/api/media/guides.ts`                                             | (root)                 | docs     | example     |
+| `docs/api/media/importers.ts`                                          | (root)                 | docs     | example     |
+| `docs/api/media/interaction.ts`                                        | (root)                 | docs     | example     |
+| `docs/api/media/main-1.ts`                                             | (root)                 | docs     | example     |
+| `docs/api/media/main-2.ts`                                             | (root)                 | docs     | example     |
+| `docs/api/media/main-3.ts`                                             | (root)                 | docs     | example     |
+| `docs/api/media/main-4.ts`                                             | (root)                 | docs     | example     |
+| `docs/api/media/main-5.ts`                                             | (root)                 | docs     | example     |
+| `docs/api/media/main.ts`                                               | (root)                 | docs     | example     |
+| `docs/api/media/meshes.ts`                                             | (root)                 | docs     | example     |
+| `docs/api/media/node-material.test.ts`                                 | (root)                 | tests    | test        |
+| `docs/api/media/readme.spec.ts`                                        | (root)                 | tests    | test        |
+| `docs/api/media/rendering.ts`                                          | (root)                 | docs     | example     |
+| `docs/api/media/sculpt-topology.test.ts`                               | (root)                 | tests    | test        |
+| `docs/api/media/serialization.ts`                                      | (root)                 | docs     | example     |
+| `docs/api/media/sprite.ts`                                             | (root)                 | docs     | example     |
+| `docs/api/media/three-io.ts`                                           | (root)                 | docs     | example     |
+| `docs/api/media/units.ts`                                              | (root)                 | docs     | example     |
+| `docs/api/media/viewport-pixels.test.ts`                               | (root)                 | tests    | test        |
+| `docs/api/media/viewport-pixels.ts`                                    | (root)                 | docs     | example     |
+| `docs/api/media/webxr.ts`                                              | (root)                 | docs     | example     |
+| `docs/api/media/whale.ts`                                              | (root)                 | docs     | example     |
+| `docs/api/media/world-checksum.ts`                                     | (root)                 | docs     | example     |
 | `examples/blending/main.ts`                                            | (root)                 | examples | example     |
 | `examples/blending/vite.config.ts`                                     | (root)                 | config   | config      |
 | `examples/canvas-backend/main.ts`                                      | (root)                 | examples | example     |
@@ -2481,6 +2519,17 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/text/src/nsm-code-point.ts`                                  | @fourjs/text           | src      | test-only   |
 | `packages/text/src/opentype.ts`                                        | @fourjs/text           | src      | build-entry |
 | `packages/text/src/sdf-atlas.ts`                                       | @fourjs/text           | src      | reachable   |
+| `packages/text/src/sfnt/cff-data.ts`                                   | @fourjs/text           | src      | reachable   |
+| `packages/text/src/sfnt/cff.ts`                                        | @fourjs/text           | src      | reachable   |
+| `packages/text/src/sfnt/charstring.ts`                                 | @fourjs/text           | src      | reachable   |
+| `packages/text/src/sfnt/cmap.ts`                                       | @fourjs/text           | src      | reachable   |
+| `packages/text/src/sfnt/cursor.ts`                                     | @fourjs/text           | src      | reachable   |
+| `packages/text/src/sfnt/directory.ts`                                  | @fourjs/text           | src      | reachable   |
+| `packages/text/src/sfnt/font.ts`                                       | @fourjs/text           | src      | reachable   |
+| `packages/text/src/sfnt/glyf.ts`                                       | @fourjs/text           | src      | reachable   |
+| `packages/text/src/sfnt/mac-roman.ts`                                  | @fourjs/text           | src      | reachable   |
+| `packages/text/src/sfnt/outline.ts`                                    | @fourjs/text           | src      | reachable   |
+| `packages/text/src/sfnt/work-budget.ts`                                | @fourjs/text           | src      | reachable   |
 | `packages/text/src/shaping-types.ts`                                   | @fourjs/text           | src      | reachable   |
 | `packages/text/src/shaping.ts`                                         | @fourjs/text           | src      | test-only   |
 | `packages/text/src/text-layout-shaped.ts`                              | @fourjs/text           | src      | reachable   |

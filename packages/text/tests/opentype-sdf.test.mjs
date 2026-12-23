@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { parse } from "opentype.js/dist/opentype.mjs";
 import { isFourError } from "@fourjs/core";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+import { simpleGlyph, trueTypeFont } from "./sfnt-builder.mjs";
 import {
   IdentityShapingEngine,
   buildGlyphAtlas,
@@ -20,6 +21,9 @@ const fontBytes = (name) =>
       new URL("../../../tests/fixtures/fonts/" + name, import.meta.url),
     ),
   );
+
+// Outlines and glyph indices read by opentype.js 2.0.2.
+const reference = recorded(import.meta.url);
 
 const MSDF_RANGE = 2;
 // One 8-bit encode step, in atlas texels: channels encode distance/(2·range)+0.5.
@@ -44,12 +48,11 @@ const meanDistance = (channels, range) =>
 /**
  * The test's own distance oracle: the same outline flattened at 512 segments
  * per Bézier — well past the generator's 16 — with its own segment distance
- * and nonzero-winding inside test. Shares only the parsed outline commands
- * with the code under test.
+ * and nonzero-winding inside test. Its outline is a recording, so it shares
+ * nothing with the code under test.
  */
-function oracleContours(font, char, pixelsPerEm, baseline) {
-  const glyph = font.charToGlyph(char);
-  const scale = pixelsPerEm / font.unitsPerEm;
+function oracleContours(outline, pixelsPerEm, baseline) {
+  const scale = pixelsPerEm / outline.unitsPerEm;
   const contours = [];
   let current = [];
   let x = 0;
@@ -63,7 +66,7 @@ function oracleContours(font, char, pixelsPerEm, baseline) {
     if (current.length > 1) contours.push(current);
     current = [];
   };
-  for (const command of glyph.path.commands) {
+  for (const command of outline.commands) {
     if (command.type === "M") {
       flush();
       push(command.x * scale, command.y * scale + baseline);
@@ -160,12 +163,10 @@ describe("the OpenType font-to-distance-field generator", () => {
         pixelsPerEm: file === "noto-geometry.ttf" ? 64 : 32,
         distanceRange: MSDF_RANGE,
       });
-      const font = parse(bytes.buffer);
       const cell = atlas.glyphs.get(char);
       expect(cell).toBeDefined();
       const contours = oracleContours(
-        font,
-        char,
+        reference(`outline of ${char} in ${file}`),
         file === "noto-geometry.ttf" ? 64 : 32,
         atlas.descent,
       );
@@ -300,8 +301,7 @@ describe("the OpenType font-to-distance-field generator", () => {
       pixelsPerEm: 32,
       distanceRange: MSDF_RANGE,
     });
-    const font = parse(bytes.buffer);
-    const index = font.charToGlyphIndex("B");
+    const index = reference("glyph index of B in noto-geometry.ttf");
     expect(atlas.glyphsById.get(index)).toBe(atlas.glyphs.get("B"));
   });
 
@@ -479,7 +479,7 @@ describe("the OpenType font-to-distance-field generator", () => {
       );
       if (tag === "head") {
         // head's unitsPerEm is its 18th byte (uint16); zeroing it survives
-        // the vendor parser and must meet the generator's own guard.
+        // the font reader and must meet the generator's own guard.
         view.setUint16(view.getUint32(record + 8) + 18, 0);
       }
     }
@@ -540,6 +540,35 @@ describe("the OpenType font-to-distance-field generator", () => {
         }),
       "hmtx",
     );
+  });
+
+  it("scales a fallback font by its own units per em", () => {
+    const box = (size) =>
+      simpleGlyph([
+        [0, 0, true],
+        [0, size, true],
+        [size, size, true],
+        [size, 0, true],
+      ]);
+    const primary = trueTypeFont({ glyphs: [[], box(500)] });
+    // The same square and advance in an em of 2000 units.
+    const fallback = trueTypeFont({
+      unitsPerEm: 2000,
+      glyphs: [[], [], box(1000)],
+      advances: [0, 0, 1200],
+    });
+    const alone = createOpenTypeMsdfAtlas(fallback, {
+      characters: "B",
+      pixelsPerEm: 32,
+    });
+    const chained = createOpenTypeMsdfAtlas(primary, {
+      characters: "AB",
+      pixelsPerEm: 32,
+      primaryFontId: "primary",
+      fontChain: [{ fontId: "fallback", bytes: fallback }],
+    });
+    expect(chained.glyphs.get("B").advance).toBeCloseTo(0.6 * 32, 12);
+    expect(chained.glyphs.get("B").advance).toBe(alone.glyphs.get("B").advance);
   });
 
   it("rejects adversarial TrueType input with the same code", () => {

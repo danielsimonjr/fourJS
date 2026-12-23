@@ -12,9 +12,9 @@
 - **Dormant files** (runtime code on disk, unreachable from any entry/build root): 3
   - **Orphaned (reachable from nothing — delete/wire candidates)**: 0
   - **Test-only (exercised by a test, ships nothing)**: 3
-- **Potentially unused exports**: 69
+- **Potentially unused exports**: 70
   - **Unreferenced anywhere (deletion candidates)**: 6
-  - **Referenced in-module (type contracts / helpers backing live exports)**: 63
+  - **Referenced in-module (type contracts / helpers backing live exports)**: 64
 
 ## Dormant Files — Orphaned (delete/wire candidates)
 
@@ -83,6 +83,10 @@ interfaces typing live guards and per-package API completeness, not rot.
 ### `packages/materials/src/shader-tangent-frame.ts`
 
 - `shaderTangentViewFrame` (function) — 2 in-file refs
+
+### `packages/text/src/sfnt/charstring.ts`
+
+- `CharstringContext` (interface) — 3 in-file refs
 
 ### `packages/text/src/bidi/char-types.ts`
 

@@ -81,13 +81,9 @@ const glyphOffset = (view, tables, index) =>
 
 describe("the §96 refusal contract covers the glyph data, not only the directory", () => {
   /**
-   * The PR states: "anything the vendor parser itself refuses is wrapped in
-   * the same code". `decodeOpenTypeFont` wraps `parse()` only. A font whose
-   * SFNT directory is well formed but whose `glyf` payload is not parses fine,
-   * and the failure happens later, inside `glyph.path` — where the vendor's
-   * own `RangeError`/`TypeError` reaches the caller unwrapped. An application
-   * that catches the documented `FourError` (the whole point of §96's code)
-   * sees an unexpected error class instead.
+   * Glyphs are decoded on request. A font whose SFNT directory is well formed
+   * but whose `glyf` payload is not opens fine, and the failure happens later.
+   * It must still reach the caller as the documented `FourError`.
    */
   const expectRefusedAsFourError = (thrower) => {
     let thrown;
@@ -136,12 +132,8 @@ describe("the §96 refusal contract covers the glyph data, not only the director
 
 describe("an accepted font yields real metrics", () => {
   /**
-   * `decodeOpenTypeFont` guards `unitsPerEm` and nothing else. A font with no
-   * `hhea` table still parses; the vendor parser leaves `ascender` and
-   * `descender` undefined, the generator turns them into `NaN`, and the result
-   * is a 1-texel-tall atlas whose `ascent`, `descent`, `cellHeight`,
-   * `lineHeight`, `v0` and `v1` are all `NaN`. Nothing throws, so the failure
-   * surfaces as invisible text in whatever lays the atlas out.
+   * Without an `hhea` table the ascent and descent are unknown. An atlas built
+   * from missing values would hold `NaN` metrics and draw invisible text.
    */
   it("refuses a font with no hhea table rather than emitting NaN metrics", () => {
     const { bytes, tables } = sfnt("noto-geometry.ttf");

@@ -21,3 +21,21 @@ pyftsubset NotoSans-Regular.ttf --text='B O?é' --output-file=noto-geometry.ttf 
 ```
 
 SHA-256 is `3bc41c85200cd11912937d6bdb042d68a4c4d38db17963e5f743a06f20bfceed`.
+
+`noto-sans-cff.otf` and `noto-sans-jp-cid.otf` are subsets with CFF outlines. The first is name-keyed and the second is CID-keyed with five font DICTs. Both are under OFL 1.1 (OFL.txt), with these copyright notices:
+
+- Noto Sans: Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic)
+- Noto Sans JP: © 2014-2021 Adobe (http://www.adobe.com/).
+
+| Fixture                | Source                                                                                                                 | Source SHA-256                                                     | Fixture SHA-256                                                    |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| `noto-sans-cff.otf`    | `test/fonts/noto/NotoSans-Regular.otf` in the npm package harfbuzzjs 0.4.13, font version 2.012                        | `75985b68f425b0f15562588fba7ee631bdf4bca616fc557f20d3aa27429be443` | `72f23d1cebc2b793b249ab1c4e759824e8ea091f7a824759ddd8619a5f865654` |
+| `noto-sans-jp-cid.otf` | https://raw.githubusercontent.com/notofonts/noto-cjk/main/Sans/SubsetOTF/JP/NotoSansJP-Regular.otf, font version 2.004 | `dff723ba59d57d136764a04b9b2d03205544f7cd785a711442d6d2d085ac5073` | `c56e19295c2a0fa13e4c7deb0e54d27af59adf539c405fa39c0e8e977a658dbc` |
+
+Reproduce them with fontTools 4.61.1.
+
+```sh
+options="--no-recalc-timestamp --layout-features= --notdef-outline --name-IDs=0,1,2,3,4,5,6,7,8,9,11,13,14"
+pyftsubset NotoSans-Regular.otf --text='AÅgß&%8é' $options --output-file=noto-sans-cff.otf
+pyftsubset NotoSansJP-Regular.otf --text='Ag8あ漢鬱—。' $options --output-file=noto-sans-jp-cid.otf
+```

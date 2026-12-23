@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "version": "0.0.0",
     "lastUpdated": "2026-12-23",
-    "totalFiles": 1345,
-    "totalModules": 30,
-    "totalExports": 8398
+    "totalFiles": 1356,
+    "totalModules": 31,
+    "totalExports": 8414
   },
   "entryPoints": [
     {
@@ -7176,12 +7176,7 @@
       },
       "packages/text/src/opentype.ts": {
         "description": "Arguments of {@link createOpenTypeMsdfAtlas}.",
-        "externalDependencies": [
-          {
-            "package": "opentype.js/dist/opentype.mjs",
-            "imports": ["parse", "OpenTypeFont"]
-          }
-        ],
+        "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
           {
@@ -7198,19 +7193,34 @@
             "typeOnly": true
           },
           {
+            "file": "./sfnt/font.js",
+            "imports": ["readSfntFont", "SfntFont"]
+          },
+          {
+            "file": "./sfnt/outline.js",
+            "imports": ["OpenTypePathCommand"],
+            "typeOnly": true
+          },
+          {
             "file": "./shaping-types.js",
             "imports": ["validateFontBytes"]
           },
           {
             "file": "./typeface.js",
             "imports": ["TypefaceFont"]
+          },
+          {
+            "file": "./sfnt/outline.js",
+            "imports": ["OpenTypePathCommand"],
+            "reExport": true,
+            "typeOnly": true
           }
         ],
         "workspaceDependencies": [
           {
             "package": "@fourjs/core",
             "directory": "packages/core",
-            "imports": ["FourError"]
+            "imports": ["FourError", "isFourError"]
           }
         ],
         "exports": [
@@ -7218,11 +7228,14 @@
           "parseOpenTypeTypeface",
           "edgeSubsets",
           "openTypeGlyphOutline",
-          "createOpenTypeMsdfAtlas"
+          "createOpenTypeMsdfAtlas",
+          "OpenTypePathCommand"
         ],
+        "reExported": ["OpenTypePathCommand"],
         "interfaces": [
           "OpenTypeTypefaceOptions",
           "OpenTypeMsdfAtlasOptions",
+          "TexelSegment",
           "OpenTypeGlyphOutline"
         ],
         "functions": [
@@ -7496,6 +7509,227 @@
         "workspaceDependencies": [],
         "exports": ["HarfBuzzShapingEngine", "HarfBuzzShapingEngineOptions"],
         "reExported": ["HarfBuzzShapingEngineOptions"]
+      }
+    },
+    "packages/text/sfnt": {
+      "packages/text/src/sfnt/cmap.ts": {
+        "description": "Finds the subtable to read: the last Unicode or symbol one, which has the",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./cursor.js",
+            "imports": ["Cursor"]
+          },
+          {
+            "file": "./mac-roman.js",
+            "imports": ["macRomanToUnicode"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["readCharacterMap"],
+        "functions": ["readCharacterMap"]
+      },
+      "packages/text/src/sfnt/mac-roman.ts": {
+        "description": "The characters of codes 128 to 255 in the Macintosh Roman script, and in the",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [],
+        "exports": ["macRomanToUnicode"],
+        "functions": ["macRomanToUnicode"]
+      },
+      "packages/text/src/sfnt/font.ts": {
+        "description": "Opens an SFNT font. Outlines are decoded on request, so damage in one glyph",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./cff.js",
+            "imports": ["CffOutlines"]
+          },
+          {
+            "file": "./cmap.js",
+            "imports": ["readCharacterMap"]
+          },
+          {
+            "file": "./directory.js",
+            "imports": ["readTableDirectory"]
+          },
+          {
+            "file": "./glyf.js",
+            "imports": ["GlyfOutlines"]
+          },
+          {
+            "file": "./outline.js",
+            "imports": ["GlyphOutlines", "OpenTypePathCommand"],
+            "typeOnly": true
+          },
+          {
+            "file": "./work-budget.js",
+            "imports": ["WorkBudget"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["readSfntFont"],
+        "interfaces": ["SfntFont"],
+        "functions": ["readSfntFont"]
+      },
+      "packages/text/src/sfnt/outline.ts": {
+        "description": "Type definitions (1 interfaces, 1 type aliases)",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [],
+        "exports": [],
+        "interfaces": ["GlyphOutlines"]
+      },
+      "packages/text/src/sfnt/cff-data.ts": {
+        "description": "cff-data module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./cursor.js",
+            "imports": ["Cursor", "slice"]
+          },
+          {
+            "file": "./work-budget.js",
+            "imports": ["WorkBudget"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["DictOperator", "readDict", "dictInteger", "CffIndex"],
+        "classes": ["CffIndex"],
+        "functions": ["readDict", "dictInteger"],
+        "constants": ["DictOperator"]
+      },
+      "packages/text/src/sfnt/cursor.ts": {
+        "description": "Reads big-endian values in sequence. A read past the end of the view throws",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [],
+        "exports": ["slice", "Cursor"],
+        "classes": ["Cursor"],
+        "functions": ["slice"]
+      },
+      "packages/text/src/sfnt/directory.ts": {
+        "description": "Reads the SFNT table directory (§96). Each returned view covers one table,",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/core",
+            "directory": "packages/core",
+            "imports": ["FourError"]
+          }
+        ],
+        "exports": ["readTableDirectory"],
+        "functions": ["readTableDirectory"]
+      },
+      "packages/text/src/sfnt/cff.ts": {
+        "description": "First code, last code and first string id of each run in the Standard",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./cff-data.js",
+            "imports": [
+              "CffIndex",
+              "dictInteger",
+              "DictOperator",
+              "readDict",
+              "CffDict"
+            ]
+          },
+          {
+            "file": "./charstring.js",
+            "imports": ["mapCommand", "runCharstring"]
+          },
+          {
+            "file": "./cursor.js",
+            "imports": ["Cursor", "slice"]
+          },
+          {
+            "file": "./outline.js",
+            "imports": ["GlyphOutlines", "OpenTypePathCommand"],
+            "typeOnly": true
+          },
+          {
+            "file": "./work-budget.js",
+            "imports": ["WorkBudget"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["CffOutlines"],
+        "classes": ["CffOutlines"]
+      },
+      "packages/text/src/sfnt/work-budget.ts": {
+        "description": "Work allowed per byte of font data. Shared subroutines and composite glyphs",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [],
+        "exports": ["WorkBudget"],
+        "classes": ["WorkBudget"]
+      },
+      "packages/text/src/sfnt/charstring.ts": {
+        "description": "Takes the operands of an operator that clears the stack. The first such",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./cff-data.js",
+            "imports": ["CffIndex"],
+            "typeOnly": true
+          },
+          {
+            "file": "./cursor.js",
+            "imports": ["Cursor"]
+          },
+          {
+            "file": "./outline.js",
+            "imports": ["OpenTypePathCommand"],
+            "typeOnly": true
+          },
+          {
+            "file": "./work-budget.js",
+            "imports": ["WorkBudget"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["mapCommand", "runCharstring"],
+        "interfaces": ["CharstringContext"],
+        "functions": ["mapCommand", "runCharstring"]
+      },
+      "packages/text/src/sfnt/glyf.ts": {
+        "description": "Turns contours of on-curve and quadratic control points into path commands.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./cursor.js",
+            "imports": ["Cursor", "slice"]
+          },
+          {
+            "file": "./outline.js",
+            "imports": ["GlyphOutlines", "OpenTypePathCommand"],
+            "typeOnly": true
+          },
+          {
+            "file": "./work-budget.js",
+            "imports": ["WorkBudget"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["GlyfOutlines"],
+        "classes": ["GlyfOutlines"]
       }
     },
     "packages/text/bidi": {
@@ -67083,6 +67317,22 @@
         ]
       },
       {
+        "name": "Packages/text/sfnt",
+        "files": [
+          "packages/text/src/sfnt/cmap.ts",
+          "packages/text/src/sfnt/mac-roman.ts",
+          "packages/text/src/sfnt/font.ts",
+          "packages/text/src/sfnt/outline.ts",
+          "packages/text/src/sfnt/cff-data.ts",
+          "packages/text/src/sfnt/cursor.ts",
+          "packages/text/src/sfnt/directory.ts",
+          "packages/text/src/sfnt/cff.ts",
+          "packages/text/src/sfnt/work-budget.ts",
+          "packages/text/src/sfnt/charstring.ts",
+          "packages/text/src/sfnt/glyf.ts"
+        ]
+      },
+      {
         "name": "Packages/text/bidi",
         "files": ["packages/text/src/bidi/char-types.ts"]
       },
@@ -68408,21 +68658,21 @@
     ]
   },
   "statistics": {
-    "totalTypeScriptFiles": 1345,
-    "totalModules": 30,
-    "totalLinesOfCode": 378432,
-    "totalExports": 8398,
-    "totalClasses": 645,
-    "totalInterfaces": 1402,
-    "totalFunctions": 2163,
+    "totalTypeScriptFiles": 1356,
+    "totalModules": 31,
+    "totalLinesOfCode": 380110,
+    "totalExports": 8414,
+    "totalClasses": 650,
+    "totalInterfaces": 1406,
+    "totalFunctions": 2172,
     "totalTypeGuards": 52,
     "totalEnums": 1,
-    "totalConstants": 1021,
-    "totalReExports": 4636,
-    "totalTypeOnlyImports": 1174,
+    "totalConstants": 1022,
+    "totalReExports": 4637,
+    "totalTypeOnlyImports": 1185,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 16,
     "unusedFilesCount": 0,
-    "unusedExportsCount": 69
+    "unusedExportsCount": 70
   }
 }

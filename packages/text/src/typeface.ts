@@ -94,12 +94,17 @@ export class TypefaceFont {
     this.#lineHeight =
       finite(box.yMax) - finite(box.yMin) + finite(font.underlineThickness);
     this.#ascender = finite(font.ascender);
+    // Many characters can share one outline, so parse each outline once.
+    const outlines = new Map<unknown, readonly Command[]>();
     for (const [char, raw] of Object.entries(record(font.glyphs))) {
       const glyph = record(raw);
-      this.#glyphs.set(char, {
-        advance: finite(glyph.ha),
-        commands: parseOutline(glyph.o),
-      });
+      const advance = finite(glyph.ha);
+      let commands = outlines.get(glyph.o);
+      if (!commands) {
+        commands = parseOutline(glyph.o);
+        outlines.set(glyph.o, commands);
+      }
+      this.#glyphs.set(char, { advance, commands });
     }
   }
   /** Places one native path per drawable glyph. Newlines advance the baseline and spaces advance the pen. */

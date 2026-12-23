@@ -5,7 +5,7 @@ import {
   medianDistance,
   meanDistance,
   MSDF_RANGE,
-} from "../../tests/browser/fixtures/msdf-text-expected.mjs";
+} from "../../../tests/browser/fixtures/msdf-text-expected.mjs";
 
 /**
  * Integrity gates on the three-channel field the MSDF browser fixture uploads

@@ -98,12 +98,27 @@ Font bytes are untrusted input (§96): the shared `maximumFontBytes` limit
 (default 16 MiB) fires with the existing `FourError`
 `UNTRUSTED_INPUT_REJECTED`, a bounded SFNT directory walk refuses truncated
 headers, oversized table counts and tables lying outside the file, and anything
-the vendor parser itself refuses surfaces as the same code. Application-side
+the font reader refuses inside a table surfaces as the same code. Application-side
 options (`pixelsPerEm`, `distanceRange`, `padding`, character count, atlas side
 and area) are validated and refused with `RangeError` before any allocation.
+Outlines that would flatten into more than 2^23 segments, or need more than 2^34
+distance measurements, are refused with `RangeError` too.
 TTC, WOFF and WOFF2 need application-side conversion, as in the shaping entry
 point. `openTypeGlyphOutline(bytes, char)` reads one character's raw outline
 commands back for oracles and diagnostics.
+
+The font reader is TypeScript and supports these tables:
+
+- `glyf` outlines, including composite glyphs placed by offset or by point.
+- `CFF ` outlines, name-keyed and CID-keyed.
+- `CFF2` outlines and variable `glyf` fonts, at the default instance.
+- `cmap` formats 0, 4, 12 and 13 for Unicode, symbol and Macintosh Roman
+  encodings. A Unicode or symbol subtable wins over a Macintosh one.
+
+It refuses fonts whose only character maps use another format, and glyphs that
+use Type 1 or arithmetic charstring operators, cubic `glyf` curves, or cyclic
+composites. A character that maps to glyph 0 counts as missing. Portions of the
+reader are from opentype.js ([license](OPENTYPE-LICENSE)).
 
 Unit tests are colocated in `tests/` per §92.
 
@@ -178,4 +193,4 @@ The r187-compatible `textGeometry()` entry point accepts signed depth. A negativ
 
 ### OpenType outlines for text geometry
 
-`parseOpenTypeTypeface(bytes, options)` from `fourJS/text/opentype` maps Unicode glyphs in a TTF or OpenType/CFF file to a `TypefaceFont`. Pass that font to `textGeometry(text, {font, size, depth})`. Set `reversed: true` to reverse every contour, including Bézier controls. The default encoded font limit is 16 MiB and can be changed with `maximumFontBytes`. The adapter reads fonts with opentype.js 2.0.0 and uses the r187 TTFLoader scale and unkerned advances. Its comparison tests run r187 with its original opentype.js 1.3.4 parser. The HarfBuzz entry point supports script shaping and ligatures.
+`parseOpenTypeTypeface(bytes, options)` from `fourJS/text/opentype` maps Unicode glyphs in a TTF or OpenType/CFF file to a `TypefaceFont`. Pass that font to `textGeometry(text, {font, size, depth})`. Set `reversed: true` to reverse every contour, including Bézier controls. The default encoded font limit is 16 MiB and can be changed with `maximumFontBytes`. The adapter uses the r187 TTFLoader scale and unkerned advances. Its tests compare with values recorded from r187. The HarfBuzz entry point supports script shaping and ligatures.
