@@ -176,12 +176,23 @@ function build(
   const mesh = one(geometry, "mesh");
   const vertices = children(mesh, "vertices");
   const sources = new Map<string, ReturnType<typeof source>>();
+  // First declaration wins, as a linear search for the ID would find it.
+  const sourceElements = new Map<string, Element>(),
+    vertexGroups = new Map<string, Element>();
+  for (const c of mesh.children)
+    if (
+      c.name === "source" &&
+      c.attrs.id !== undefined &&
+      !sourceElements.has(c.attrs.id)
+    )
+      sourceElements.set(c.attrs.id, c);
+  for (const v of vertices)
+    for (const id of [v.attrs.id, geometry.attrs.id + "/" + v.attrs.id])
+      if (id !== undefined && !vertexGroups.has(id)) vertexGroups.set(id, v);
   function resolve(id: string) {
     let entry = sources.get(id);
     if (!entry) {
-      const el = mesh.children.find(
-        (c) => c.name === "source" && c.attrs.id === id,
-      );
+      const el = sourceElements.get(id);
       if (!el) reject("Missing COLLADA source.");
       entry = source(el, budget);
       sources.set(id, entry);
@@ -219,10 +230,7 @@ function build(
         const id = local(binding.attrs.source),
           offset = integer(binding.attrs.offset);
         const vertex = binding.attrs.semantic === "VERTEX";
-        const group = vertices.find(
-          (v) =>
-            v.attrs.id === id || geometry.attrs.id + "/" + v.attrs.id === id,
-        );
+        const group = vertexGroups.get(id);
         if (vertex && !group) reject("Missing COLLADA vertices.");
         for (const input of vertex && group
           ? children(group, "input")
