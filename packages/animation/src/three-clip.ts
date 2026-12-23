@@ -128,8 +128,11 @@ export function flattenThreeKeyframes(
       value = key[property];
     if (value === undefined) continue;
     times.push(numeric(key.time));
-    if (Array.isArray(value)) values.push(...(value as unknown[]));
-    else if (
+    if (Array.isArray(value)) {
+      // Appended one at a time: spreading a list from a file into `push` puts
+      // every entry on the call stack.
+      for (const component of value as unknown[]) values.push(component);
+    } else if (
       value &&
       typeof value === "object" &&
       "toArray" in value &&

@@ -11,6 +11,7 @@ import {
   parseAnimationClip,
   parseThreeAnimationClip,
 } from "../src/index.js";
+import { flattenThreeKeyframes } from "../src/three-clip.js";
 
 function clipJson(tracks: unknown[], extra: Record<string, unknown> = {}) {
   return JSON.stringify({
@@ -174,5 +175,17 @@ describe("a tiny looping clip cannot stall an advance", () => {
     });
     mixer.advance(100);
     expect(fired).toBe(100);
+  });
+});
+
+describe("Three key records with very long component lists", () => {
+  it("flattens a list longer than the call stack can spread", () => {
+    const long = new Array<number>(400_000).fill(1);
+    const { times, values } = flattenThreeKeyframes(
+      [{ time: 0, pos: long }],
+      "pos",
+    );
+    expect(times).toEqual([0]);
+    expect(values).toHaveLength(400_000);
   });
 });
