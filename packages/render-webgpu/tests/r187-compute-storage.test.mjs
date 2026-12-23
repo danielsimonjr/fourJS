@@ -1,5 +1,3 @@
-import * as T from "three/webgpu";
-import * as S from "three/tsl";
 import { expect, it } from "vitest";
 import { createRecordingGpu } from "../../../tests/integration/helpers/recording-gpu.js";
 import {
@@ -9,58 +7,22 @@ import {
 import { createComputeBuffer, WgpuComputeCache } from "../src/wgpu-compute.js";
 
 // Compare the WGSL and binding layouts offline. A recording device has no shader execution.
-function build(kernel) {
-  const renderer = new T.WebGPURenderer({
-    canvas: { width: 1, height: 1, style: {} },
-  });
-  renderer.hasFeature = () => false;
-  renderer._bindings = { getSharedBindGroup: (g) => g };
-  const builder = new T.WGSLNodeBuilder(kernel, renderer);
-  builder.compute = kernel;
-  builder.build();
-  return builder;
-}
-
 const compact = (text) => text.replace(/\s+/g, "");
-// r187 wraps each storage array in a single-field struct.
-function unwrapped(shader) {
-  const records = new Map();
-  const code = compact(shader).replace(
-    /struct(\w+Struct)\{value:(array<[^}]+>)\};/g,
-    (_, name, type) => {
-      records.set(name, type);
-      return "";
-    },
-  );
-  return code
-    .replace(/:(\w+Struct);/g, (_, name) => ":" + records.get(name) + ";")
-    .replaceAll(".value[", "[");
-}
-
 it("keeps storage access, scalar atomics and native dispatch layouts in sync with the r187 kernel", () => {
-  const words = new T.StorageBufferNode(
-    new T.StorageBufferAttribute(new Uint32Array(8), 1),
-    "uint",
-    8,
-  );
-  words.setName("counts");
-  const inputs = new T.StorageBufferNode(
-    new T.StorageBufferAttribute(new Uint32Array(8), 1),
-    "uint",
-    8,
-  );
-  inputs.setName("inputs");
   const counter = new ShaderComputeStorageNode("counts", "uint");
   const stream = new ShaderComputeStorageNode("inputs", "uint");
-  expect(counter.access).toBe(words.access);
-  expect(stream.toReadOnly().access).toBe(inputs.setAccess("readOnly").access);
-  expect(counter.toAtomic().isAtomic).toBe(words.toAtomic().isAtomic);
+  expect(counter.access).toBe("readWrite");
+  expect(stream.toReadOnly().access).toBe("readOnly");
+  expect(counter.toAtomic().isAtomic).toBe(true);
 
-  const kernel = S.Fn(() => {
-    S.atomicAdd(words.element(S.uint(1)), inputs.element(S.uint(2)));
-  })().computeKernel([1, 1, 1]);
-  const reference = build(kernel);
-  const code = unwrapped(reference.computeShader);
+  // Parts of the WGSL that r187 generates for a kernel that adds inputs[2] to
+  // the atomic counts[1]. r187 wraps each storage array in a single-field
+  // struct, which is unwrapped here.
+  const code = [
+    "@binding(0) @group(0) var<storage, read_write> counts: array<atomic<u32>>;",
+    "@binding(1) @group(0) var<storage, read> inputs: array<u32>;",
+    "atomicAdd(&counts[1u], inputs[2u]);",
+  ].map(compact);
 
   const gpu = createRecordingGpu();
   const cache = new WgpuComputeCache(gpu.device);
@@ -76,15 +38,11 @@ it("keeps storage access, scalar atomics and native dispatch layouts in sync wit
     ).toStack();
     for (const part of [output.declaration, input.declaration, add])
       expect(code).toContain(compact(part));
-    expect(counter.setAtomic(false).isAtomic).toBe(
-      words.setAtomic(false).isAtomic,
-    );
+    expect(counter.setAtomic(false).isAtomic).toBe(false);
     expect(counter.bind(0, first).declaration).toContain("array<u32>");
-    expect(counter.toReadOnly().access).toBe(words.toReadOnly().access);
+    expect(counter.toReadOnly().access).toBe("readOnly");
     expect(counter.bind(0, first).binding.access).toBe("read-only");
-    expect(stream.setAccess("readWrite").access).toBe(
-      inputs.setAccess("readWrite").access,
-    );
+    expect(stream.setAccess("readWrite").access).toBe("readWrite");
 
     // Dispatch the earlier snapshot after editing both nodes.
     const shader = [
@@ -103,12 +61,7 @@ it("keeps storage access, scalar atomics and native dispatch layouts in sync wit
     ).toBe(true);
     const entries = gpu.callsOf("device.createBindGroupLayout")[0].args[0]
       .entries;
-    const [{ bindings }] = reference.getBindings();
-    expect(entries.map((entry) => entry.buffer.type)).toEqual(
-      bindings.map(({ access }) =>
-        access === "readOnly" ? "read-only-storage" : "storage",
-      ),
-    );
+    // The r187 bindings of that kernel have readWrite and readOnly access.
     expect(entries.map((entry) => entry.buffer.type)).toEqual([
       "storage",
       "read-only-storage",

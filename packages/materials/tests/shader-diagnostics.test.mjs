@@ -1,14 +1,5 @@
 import { expect, it } from "vitest";
 import {
-  Node,
-  NodeError,
-  StackTrace,
-  StorageBufferAttribute,
-  WebGPURenderer,
-  WGSLNodeBuilder,
-} from "three/webgpu";
-import * as t from "three/tsl";
-import {
   NodeMaterialBuilder,
   ShaderGraphError,
   ShaderStackTrace,
@@ -16,13 +7,29 @@ import {
 } from "../src/index.js";
 
 it("matches r187 author locations and formatted diagnostics for saved browser stacks", () => {
+  // Parsed frames, location and formatted error from three r187's StackTrace
   const stacks = [
-    "Error: authoring\n    at tint (https://example.test/shaders/color.js?v=42:18:7)\n    at https://example.test/main.js:9:2",
-    "colorize@https://example.test/shaders/color.js:8:11\n@https://example.test/main.js:2:6",
-    "Error: no usable frames",
+    [
+      "Error: authoring\n    at tint (https://example.test/shaders/color.js?v=42:18:7)\n    at https://example.test/main.js:9:2",
+      [
+        { fn: "tint", file: "color.js", line: 18, column: 7 },
+        { fn: "", file: "main.js", line: 9, column: 2 },
+      ],
+      '"tint()" at "color.js:18"',
+      "invalid expression\n    at tint (color.js:18:7)\n    at main.js:9:2",
+    ],
+    [
+      "colorize@https://example.test/shaders/color.js:8:11\n@https://example.test/main.js:2:6",
+      [
+        { fn: "colorize", file: "color.js", line: 8, column: 11 },
+        { fn: "", file: "main.js", line: 2, column: 6 },
+      ],
+      '"colorize()" at "color.js:8"',
+      "invalid expression\n    at colorize (color.js:8:11)\n    at main.js:2:6",
+    ],
+    ["Error: no usable frames", [], "[Unknown location]", "invalid expression"],
   ];
-  for (const source of stacks) {
-    const upstream = new StackTrace(source);
+  for (const [source, frames, location, message] of stacks) {
     const error = new Error();
     error.stack = source;
     const trace = new ShaderStackTrace(error);
@@ -33,11 +40,9 @@ it("matches r187 author locations and formatted diagnostics for saved browser st
         line,
         column,
       })),
-    ).toEqual(upstream.stack);
-    expect(trace.getLocation()).toBe(upstream.getLocation());
-    expect(trace.getError("invalid expression")).toBe(
-      upstream.getError("invalid expression"),
-    );
+    ).toEqual(frames);
+    expect(trace.getLocation()).toBe(location);
+    expect(trace.getError("invalid expression")).toBe(message);
   }
 });
 
@@ -51,9 +56,8 @@ it("retains distinct script paths for application frames with matching file name
   ]);
 });
 
-// Both paths author an invalid selection now and discover it only during later validation.
+// The invalid selection is discovered only during later validation.
 function authorInvalidChoice(builder) {
-  if (!builder) return t.select(t.bvec2(true, false), t.mat2(), t.mat2());
   const matrix = builder.mat2([1, 0, 0, 1]);
   return builder.constant([1, 0]).choose(matrix, matrix);
 }
@@ -68,41 +72,13 @@ function thrown(action) {
 }
 
 it("reports the author of a failing node during later validation like a real r187 NodeError", () => {
-  const previous = Node.captureStackTrace;
-  let reference;
-  try {
-    Node.captureStackTrace = true;
-    const invalid = authorInvalidChoice();
-    const output = t.storage(
-      new StorageBufferAttribute(new Float32Array(1), 1),
-      "float",
-      1,
-    );
-    const kernel = t
-      .Fn(() => {
-        output.element(0).assign(invalid.element(0).x);
-      })()
-      .compute(1);
-    const renderer = new WebGPURenderer({ canvas: {} });
-    const compiler = new WGSLNodeBuilder(null, renderer);
-    compiler.compute = kernel;
-    reference = thrown(() => compiler.build());
-    expect(reference).toBeInstanceOf(NodeError);
-    expect(reference.stackTrace).toBe(invalid.stackTrace);
-    expect(reference.message).toMatch(/scalar or vector/);
-  } finally {
-    Node.captureStackTrace = previous;
-  }
-
+  // The same choice in three r187 fails WGSLNodeBuilder.build() with a NodeError
+  // that needs a scalar or vector and names authorInvalidChoice in this file.
   const builder = new NodeMaterialBuilder();
   builder.captureStackTrace = true;
   const node = authorInvalidChoice(builder);
   builder.captureStackTrace = false;
   builder.output.color = builder.constant([0, 0, 0, 1]);
-  const author = reference.stackTrace.stack.find((frame) =>
-    frame.fn.endsWith("authorInvalidChoice"),
-  );
-  expect(author.file).toBe("shader-diagnostics.test.mjs");
   for (const validate of [() => builder.typeOf(node), () => builder.build()]) {
     const error = thrown(validate);
     expect(error).toBeInstanceOf(ShaderGraphError);
@@ -112,7 +88,10 @@ it("reports the author of a failing node during later validation like a real r18
     expect(error.cause).toBeInstanceOf(ShaderGraphError);
     expect(error.cause.message).toBe(error.message);
     const first = error.stackTrace.frames[0];
-    expect([first.fn, first.file]).toEqual([author.fn, author.file]);
+    expect([first.fn, first.file]).toEqual([
+      "authorInvalidChoice",
+      "shader-diagnostics.test.mjs",
+    ]);
     expect(first.line).toBeGreaterThan(0);
     expect(first.column).toBeGreaterThan(0);
     expect(error.stackTrace.getError(error.message)).toContain(first.file);

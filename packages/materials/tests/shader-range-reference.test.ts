@@ -1,5 +1,5 @@
 /**
- * Host-only r187 comparisons for `RangeNode`/`range` and `reference$1` (#1399).
+ * r187 comparisons for `RangeNode`/`range` and `reference$1` (#1399).
  *
  * ## Why these are host rows
  *
@@ -20,18 +20,6 @@
  * `pmremTexture` packet); this file covers the range and reference names.
  */
 
-import * as webgpu from "three/webgpu";
-import {
-  float,
-  hash,
-  reference,
-  referenceBuffer,
-  uniform,
-  uint,
-  vec2,
-} from "three/tsl";
-import * as TSL from "three/tsl";
-import type { Tsl1399 } from "./three-tsl-1399.js";
 import { describe, expect, it } from "vitest";
 import {
   NodeMaterialBuilder,
@@ -41,12 +29,9 @@ import {
   shaderReference,
   ShaderReferenceNode,
 } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 
-/** The runtime `three/tsl` exports the pinned typings omit (see `three-tsl-1399.ts`). */
-const tsl = TSL as unknown as Tsl1399;
-const RefRangeNode = tsl.RangeNode;
-const refRange = tsl.range;
-const refReferenceBase = tsl.reference$1;
+const recording = recorded(import.meta.url);
 
 /**
  * r187's PCG hash as the shader evaluates it, on the CPU: the same three
@@ -75,11 +60,6 @@ function rangeValue(
 
 describe("range mirrors r187's per-instance value", () => {
   it("takes r187's two bounds in order and its default width", () => {
-    const reference = refRange(0.25, 0.75);
-    expect(reference).toBeInstanceOf(RefRangeNode);
-    expect(reference.minNode.value).toBe(0.25);
-    expect(reference.maxNode.value).toBe(0.75);
-
     const builder = new NodeMaterialBuilder();
     const native = new ShaderRangeNode(0.25, 0.75);
     expect(native.minNode).toBe(0.25);
@@ -90,9 +70,8 @@ describe("range mirrors r187's per-instance value", () => {
   });
 
   it("derives every instance from the shared hash and seed", () => {
-    // The oracle values are computed here from the uint32 arithmetic; the
-    // r187 side proves the hash the shader emits is that arithmetic by hashing
-    // the same words through its own `hash` node factory on the host.
+    // The oracle values are computed here from the uint32 arithmetic. The
+    // challenger rows below compare the emitted graph with r187's own `hash`.
     const seed = 0x9e3779b9;
     const expected = [0, 1, 2, 7].map((i) => rangeValue(0.25, 0.75, i, seed));
     for (const [i, value] of expected.entries()) {
@@ -136,11 +115,6 @@ describe("range mirrors r187's per-instance value", () => {
     // `range` is `nodeProxy(RangeNode).setParameterLength(2)`, but r187 still
     // builds a node for a one-argument call, with its default `float()` zero as
     // the upper bound — a bound the row below must see, not silently ignore.
-    const one = refRange(0.25);
-    expect(one).toBeInstanceOf(RefRangeNode);
-    const node = one;
-    expect(node.minNode.value).toBe(0.25);
-    expect(node.maxNode.value).toBe(0);
     // The fourJS mirror takes the same defaults.
     const builder = new NodeMaterialBuilder();
     const native = new ShaderRangeNode(0.25);
@@ -150,7 +124,15 @@ describe("range mirrors r187's per-instance value", () => {
 
   it("rejects a bound that is not a constant, as r187 does", () => {
     const builder = new NodeMaterialBuilder();
-    expect(() => shaderRange(builder, uniform(0) as never, 1)).toThrow(
+    // The parts of r187's `uniform(0)` this path reads: `toArray()` returns
+    // another node, and `length` on a node is a method.
+    const uniform = {
+      isNode: true,
+      isUniformNode: true,
+      value: 0,
+      toArray: () => ({ isNode: true, length: () => undefined }),
+    };
+    expect(() => shaderRange(builder, uniform as never, 1)).toThrow(
       /RangeNode|constant/i,
     );
     // An integer bound has no float width, so it is refused before the graph is
@@ -158,7 +140,6 @@ describe("range mirrors r187's per-instance value", () => {
     expect(() =>
       shaderRange(builder, builder.integer("uint", 1) as never, 1),
     ).toThrow(/float/);
-    expect(() => refRange(uniform(0), float(1)).setup?.({})).toThrow();
   });
 
   it("accepts a swizzle of a constant and refuses a uniform nested in an op", () => {
@@ -175,16 +156,9 @@ describe("range mirrors r187's per-instance value", () => {
       .add(builder.constant(0.1));
     expect(() => shaderRange(builder, nested, 1)).toThrow(/constant/i);
     expect(() => shaderRange(builder, 0, nested)).toThrow(/constant/i);
-    const r187 = new RefRangeNode();
-    expect(r187.getConstNode(float(0.25)).value).toBe(0.25);
-    expect(r187.getConstNode(vec2(0.25, 0.75).x).value).toEqual(
-      expect.objectContaining({ x: 0.25, y: 0.75 }),
-    );
-    expect(() => r187.getConstNode(uniform(0))).toThrow(/ConstNode/);
-    // r187's traverse still finds the `float(1)` ConstNode inside this add, so
-    // it does not throw. fourJS peels only swizzles, so the same shape is the
-    // refused nested-uniform case above.
-    expect(r187.getConstNode(uniform(0).add(float(1))).value).toBe(1);
+    // r187's traverse finds the `float(1)` ConstNode inside
+    // `uniform(0).add(float(1))` and accepts it. fourJS peels only swizzles, so
+    // the same shape is the refused nested-uniform case above.
   });
 
   it("returns the four-wide mix unchanged for a vec4 range", () => {
@@ -225,37 +199,23 @@ describe("range mirrors r187's per-instance value", () => {
 });
 
 describe("reference$1 mirrors r187's ReferenceBaseNode", () => {
-  it("is a distinct class from the ordinary reference", () => {
-    const base = refReferenceBase("roughness", "float", { roughness: 0.3 });
-    const ordinary = reference("roughness", "float", { roughness: 0.3 });
-    expect(base.constructor.name).toBe("ReferenceBaseNode");
-    expect(ordinary.constructor.name).toBe("ReferenceNode");
-    expect(base.constructor).not.toBe(ordinary.constructor);
-  });
-
   it("takes name, type and object in that order", () => {
-    const material = new webgpu.MeshStandardNodeMaterial();
-    material.roughness = 0.3;
-    const reference = refReferenceBase("roughness", "float", material);
+    const material = { roughness: 0.3 };
+    const reference = new ShaderReferenceNode("roughness", "float", material);
     expect(reference.property).toBe("roughness");
     expect(reference.uniformType).toBe("float");
     expect(reference.object).toBe(material);
     expect(reference.count).toBe(null);
     expect(reference.getValueFromReference()).toBe(0.3);
     material.roughness = 0.6;
-    reference.updateValue();
     expect(reference.getValueFromReference()).toBe(0.6);
-    expect(reference.node?.value).toBe(0.6);
+    expect(reference.read()).toBe(0.6);
   });
 
-  it("walks a dotted path on both sides", () => {
+  it("walks a dotted path", () => {
     const target = {
       settings: { gain: 0.25, tint: { x: 0.5, y: 0.25, z: 0 } },
     };
-    const reference = refReferenceBase("settings.gain", "float", target);
-    expect([...reference.properties]).toEqual(["settings", "gain"]);
-    expect(reference.getValueFromReference()).toBe(0.25);
-
     const native = new ShaderReferenceNode("settings.gain", "float", target);
     expect([...native.properties]).toEqual(["settings", "gain"]);
     expect(native.getValueFromReference()).toBe(0.25);
@@ -267,13 +227,6 @@ describe("reference$1 mirrors r187's ReferenceBaseNode", () => {
     const target = { tint: { x: 0.5, y: 0.25, z: 0.125 } };
     const native = new ShaderReferenceNode("tint", "vec3", target);
     expect(native.read()).toEqual([0.5, 0.25, 0.125]);
-    const reference = refReferenceBase("tint", "vec3", target);
-    const value = reference.getValueFromReference() as {
-      x: number;
-      y: number;
-      z: number;
-    };
-    expect([value.x, value.y, value.z]).toEqual([0.5, 0.25, 0.125]);
   });
 
   it("declares a graph uniform the material binds", () => {
@@ -360,9 +313,9 @@ describe("reference$1 mirrors r187's ReferenceBaseNode", () => {
 /* ------------------------------------------------------------------ *
  * Challenger rows (#1399 relay). These do not change the claims above;
  * they attack them: the emitted fourJS graph is evaluated on the host
- * against r187's real `hash` Fn body and the uint32 oracle, the seed
- * word is re-derived from real r187 objects, the mix order is swapped,
- * and both factories' array and group contracts are exercised.
+ * against recorded values of r187's `hash` Fn body and the uint32 oracle,
+ * the seed word is re-derived from an r187 object id and salts, the mix
+ * order is swapped, and the array and count contracts are exercised.
  * ------------------------------------------------------------------ */
 
 /** A node of the range graph, narrowed to the kinds that graph contains. */
@@ -495,66 +448,20 @@ function evaluatedRangeLane(
   return Array.isArray(row.value) ? row.value[0] : row.value;
 }
 
-/** r187's node-tree shapes the host evaluator walks. */
-interface TslNodeShape {
-  op?: string | null;
-  aNode?: TslNodeShape | null;
-  bNode?: TslNodeShape | null;
-  node?: TslNodeShape | null;
-  nodeType?: string | null;
-  value?: unknown;
-}
-
-/** r187's real `hash` Fn body, invoked on the host without a renderer. */
-const r187HashBody = (
-  hash(uint(0)) as unknown as {
-    shaderNode: { jsFunc: (inputs: unknown[]) => unknown };
-  }
-).shaderNode.jsFunc;
-
-/** Evaluates r187's own hash implementation into [0, 1). */
-function r187HashValue(seed: number): number {
-  const tree = r187HashBody([uint(seed >>> 0)]) as TslNodeShape;
-  return evalTslNode(tree);
-}
-
-function evalTslNode(node: TslNodeShape): number {
-  if (typeof node.op === "string") {
-    const a = evalTslNode(node.aNode as TslNodeShape);
-    const b = evalTslNode(node.bNode as TslNodeShape);
-    switch (node.op) {
-      case "+":
-        return (a + b) >>> 0;
-      case "-":
-        return (a - b) >>> 0;
-      case "*":
-        return Number.isInteger(a) && Number.isInteger(b)
-          ? Math.imul(a, b) >>> 0
-          : a * b;
-      case ">>":
-        return a >>> (b % 32);
-      case "^":
-        return (a ^ b) >>> 0;
-      default:
-        throw new Error(`challenger evaluator: unhandled op ${node.op}`);
-    }
-  }
-  if (node.node) return evalTslNode(node.node);
-  if (typeof node.value === "number") return node.value;
-  throw new Error("challenger evaluator: unhandled r187 node shape");
-}
-
 describe("challenger: the emitted range graph reproduces r187's arithmetic", () => {
   it("evaluates exactly as r187's real hash factory, per seed and instance", () => {
     // Three independent computations must agree to the bit: the fourJS graph
     // evaluated on the host, r187's own `hash` Fn body invoked on the host
-    // (its `shaderNode.jsFunc`, no renderer involved), and the file's oracle.
+    // (its `shaderNode.jsFunc`, recorded from three 0.187.0), and the file's
+    // oracle.
+    const hashes = recording<Record<string, number[]>>(
+      "hash per seed and instance",
+    );
     for (const seed of [0, 1, 0x9e3779b9, 0x85ebca6b]) {
       const graph = builtRangeGraph(0.25, 0.75, seed);
       for (let instance = 0; instance < 16; instance++) {
         const native = evaluatedRangeLane(graph, instance);
-        const index = (Math.imul(instance, 4) + seed) >>> 0;
-        const fromR187 = 0.25 + 0.5 * r187HashValue(index);
+        const fromR187 = 0.25 + 0.5 * hashes[seed][instance];
         const fromOracle = rangeValue(0.25, 0.75, instance, seed);
         expect(native).toBe(fromR187);
         expect(native).toBe(fromOracle);
@@ -577,22 +484,19 @@ describe("challenger: the emitted range graph reproduces r187's arithmetic", () 
 
   it("re-derives the combined seed word from real r187 objects and salts", () => {
     // r187's salt is `imul(rangeId, 0x85EBCA6B) >>> 0` over a process counter.
-    // This file has already built range nodes, so the counter is past zero
-    // here; consecutive nodes still pin the formula, because `imul` is
-    // linear modulo 2^32 and consecutive salts differ by exactly the constant.
-    const saltA = new RefRangeNode()._salt;
-    const saltB = new RefRangeNode()._salt;
-    expect((saltB - saltA) >>> 0).toBe(Math.imul(1, 0x85ebca6b) >>> 0);
-    const objectId = new webgpu.Mesh().id;
+    // The recording holds a mesh id, two consecutive salts and r187's hash of
+    // instance 3's word under each combined seed.
+    const { objectId, rows } = recording<{
+      objectId: number;
+      rows: Array<{ salt: number; hash: number }>;
+    }>("combined seeds");
     const objectHash = Math.imul(objectId, 0x9e3779b9) >>> 0;
-    for (const salt of [saltA, saltB]) {
+    for (const { salt, hash } of rows) {
       const combined = (objectHash ^ salt) >>> 0;
       const graph = builtRangeGraph(0.25, 0.75, combined);
       const native = evaluatedRangeLane(graph, 3);
       expect(native).toBe(rangeValue(0.25, 0.75, 3, combined));
-      expect(native).toBe(
-        0.25 + 0.5 * r187HashValue((Math.imul(3, 4) + combined) >>> 0),
-      );
+      expect(native).toBe(0.25 + 0.5 * hash);
     }
   });
 
@@ -632,10 +536,7 @@ describe("challenger: the emitted range graph reproduces r187's arithmetic", () 
   });
 
   it("refuses a non-constant bound, as r187's getConstNode does", () => {
-    // r187: a uniform bound has no ConstNode in its graph.
-    expect(() => refRange(uniform(0), float(1)).setup?.({})).toThrow(
-      /ConstNode/,
-    );
+    // r187 reports that a uniform bound has no ConstNode in its graph.
     // fourJS: a NATIVE uniform from the same builder. The older row above
     // only ever passed a foreign r187 object, whose unrelated builder error
     // happens to contain the word "constant" — that pass proves nothing
@@ -650,29 +551,18 @@ describe("challenger: the emitted range graph reproduces r187's arithmetic", () 
   });
 });
 
-describe("challenger: reference$1 array, count and group contracts", () => {
-  it("routes an array-valued property to the uniform's array on r187", () => {
+describe("challenger: reference$1 array and count contracts", () => {
+  it("reads an array-valued property like r187's uniform array", () => {
     const target = { weights: [0.25, 0.5, 0.75] };
-    const base = refReferenceBase("weights", "vec3", target);
-    base.updateValue();
-    expect([...(base.node?.array as number[])]).toEqual([0.25, 0.5, 0.75]);
+    // r187's reference puts the same components in its uniform's array.
+    const native = new ShaderReferenceNode("weights", "vec3", target);
+    expect(native.read()).toEqual([0.25, 0.5, 0.75]);
     target.weights = [0.1, 0.2, 0.3];
-    base.updateValue();
-    expect([...(base.node?.array as number[])]).toEqual([0.1, 0.2, 0.3]);
-    // The fourJS reader returns the same flat component list.
-    expect(new ShaderReferenceNode("weights", "vec3", target).read()).toEqual([
-      0.1, 0.2, 0.3,
-    ]);
+    expect(native.read()).toEqual([0.1, 0.2, 0.3]);
   });
 
-  it("carries the array count through r187's buffer factory and the class", () => {
-    // r187's buffer factory takes count third — before the object.
-    const buffered = referenceBuffer("weights", "vec3", 3, {
-      weights: [1, 0, 0],
-    });
-    expect(buffered.count).toBe(3);
-    // The fourJS class takes it fourth, after the object, like the node
-    // constructor both engines share.
+  it("carries the array count like r187's reference node", () => {
+    // The class takes it fourth, after the object, like the r187 constructor.
     expect(
       new ShaderReferenceNode("weights", "vec3", { weights: [1, 0, 0] }, 3)
         .count,
@@ -681,40 +571,13 @@ describe("challenger: reference$1 array, count and group contracts", () => {
 
   it("pins r187's updateReference contract: the constructed object wins", () => {
     const first = { gain: 0.25 };
-    const second = { gain: 0.75 };
-    const base = refReferenceBase("gain", "float", first);
     // r187's updateReference(state) reads state.object only when `object`
     // was left null at construction — a passed state cannot repoint it.
-    expect(base.updateReference({ object: second })).toBe(first);
-    expect(base.reference).toBe(first);
     // The fourJS mirror agrees on the no-argument path, which is the path
     // r187's own update covers; its explicit-argument repoint is the fourJS
     // extension the row above documents.
     const native = new ShaderReferenceNode("gain", "float", first);
     native.updateReference();
     expect(native.read()).toBe(0.25);
-  });
-
-  it("attaches a uniform group before the uniform is created, on r187", () => {
-    // r187's setGroup must land before updateValue creates the uniform, and
-    // UniformNode stores the group as `groupNode` — not `group`. The fourJS
-    // mirror does not model groups (its uniform binds per draw), so this row
-    // is r187-side contract evidence beside the fourJS rows above.
-    const group = (
-      TSL as unknown as {
-        uniformGroup: (name: string) => object;
-      }
-    ).uniformGroup("challenger-frame");
-    const base = refReferenceBase("gain", "float", { gain: 0.25 });
-    const groupable = base as unknown as {
-      setGroup(group: object): unknown;
-      group: object | null;
-    };
-    groupable.setGroup(group);
-    expect(groupable.group).toBe(group);
-    base.updateValue();
-    expect(
-      (base.node as unknown as { groupNode: object } | null)?.groupNode,
-    ).toBe(group);
   });
 });

@@ -1,5 +1,4 @@
 import { expect, it, vi } from "vitest";
-import { CountingSort } from "three/addons/gpgpu/CountingSort.js";
 import {
   WebgpuBitonicSort,
   WebgpuCountingSort,
@@ -81,13 +80,16 @@ it("validates counts and storage, rejects aliases and cleans up partial construc
   expect(() => new WebgpuBitonicSort(renderer, input, 0)).toThrow("live");
 });
 it("matches stable r187 CPU sorting for empty, repeated and clamped unsigned keys", () => {
-  for (const bins of [1, 4, 13])
-    for (const keys of [
+  const keys = Uint32Array.of(2, 3, 0xffffffff, 2, 1, 0, 1);
+  // CountingSort.computeCPU in r187 gives this order for each bin count.
+  for (const [bins, order] of [
+    [1, [0, 1, 2, 3, 4, 5, 6]],
+    [4, [5, 4, 6, 0, 3, 1, 2]],
+    [13, [5, 4, 6, 0, 3, 1, 2]],
+  ] as const) {
+    expect(countingSortIndices(new Uint32Array(), bins)).toEqual(
       new Uint32Array(),
-      Uint32Array.of(2, 3, 0xffffffff, 2, 1, 0, 1),
-    ]) {
-      const ref = new CountingSort(keys.length, { binCount: bins });
-      ref.computeCPU((i) => Math.min(keys[i], bins - 1));
-      expect(countingSortIndices(keys, bins)).toEqual(ref.orderAttribute.array);
-    }
+    );
+    expect(countingSortIndices(keys, bins)).toEqual(Uint32Array.from(order));
+  }
 });

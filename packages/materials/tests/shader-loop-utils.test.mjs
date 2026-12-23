@@ -1,23 +1,5 @@
-/** Direct r187 comparisons for the `nodes/utils` loop, event, debug, sampling and rotation helpers. */
+/** r187 comparisons for the `nodes/utils` loop, event, debug, sampling and rotation helpers. */
 import { expect, it } from "vitest";
-import {
-  DebugNode,
-  EventNode,
-  Fn,
-  FunctionOverloadingNode,
-  LoopNode,
-  MaxMipLevelNode,
-  RotateNode,
-  SampleNode,
-  float,
-  int,
-  overloadingFn,
-  texture,
-  vec2,
-  vec3,
-} from "three/tsl";
-import { DataTexture } from "three";
-import { EventNode as WebgpuEventNode } from "three/webgpu";
 import { ShaderGraphBuilder } from "../src/index.js";
 import { ShaderFunction } from "../src/shader-function.js";
 import {
@@ -53,83 +35,61 @@ function declaration(name, parameter, type, build) {
   });
 }
 
-const scalarFn = () =>
-  Fn(([x]) => x.mul(0.5).add(0.1), { x: "float", return: "float" });
-const vectorFn = () => Fn(([v]) => v.yx, { v: "vec2", return: "vec2" });
-
 it("matches r187 EventNode update phases for every event type", () => {
+  // Update, before and after phases that three r187's EventNode sets
   const types = [
-    "object",
-    "material",
-    "frame",
-    "afterObject",
-    "beforeObject",
-    "beforeMaterial",
-    "beforeFrame",
-    "beforeRenderPipeline",
-    "afterRenderPipeline",
-    "unknownPhase",
+    ["object", "object", "none", "none"],
+    ["material", "render", "none", "none"],
+    ["frame", "frame", "none", "none"],
+    ["afterObject", "none", "none", "object"],
+    ["beforeObject", "none", "object", "none"],
+    ["beforeMaterial", "none", "render", "none"],
+    ["beforeFrame", "none", "frame", "none"],
+    ["beforeRenderPipeline", "none", "none", "none"],
+    ["afterRenderPipeline", "none", "none", "none"],
+    ["unknownPhase", "none", "none", "none"],
   ];
   const frames = [];
-  for (const type of types) {
-    const reference = new EventNode(type, (frame) => frames.push(frame));
+  for (const [type, update, before, after] of types) {
     const native = shaderEventNode(type, (frame) => frames.push(frame));
-    expect(native.updateType, type).toBe(reference.updateType);
-    expect(native.updateBeforeType, type).toBe(reference.updateBeforeType);
-    expect(native.updateAfterType, type).toBe(reference.updateAfterType);
-    expect(native.eventType).toBe(reference.eventType);
+    expect(native.updateType, type).toBe(update);
+    expect(native.updateBeforeType, type).toBe(before);
+    expect(native.updateAfterType, type).toBe(after);
+    expect(native.eventType).toBe(type);
     // Pipeline events register at setup without acquiring an update phase.
     if (type === "beforeRenderPipeline" || type === "afterRenderPipeline") {
-      expect([
-        native.updateType,
-        native.updateBeforeType,
-        native.updateAfterType,
-      ]).toEqual(["none", "none", "none"]);
       expect(typeof native.setup).toBe("function");
-      expect(typeof reference.setup).toBe("function");
     }
-    for (const hook of ["update", "updateBefore", "updateAfter"]) {
+    for (const hook of ["update", "updateBefore", "updateAfter"])
       native[hook](1);
-      reference[hook](1);
-    }
   }
-  expect(frames).toHaveLength(types.length * 6);
-  expect(frames.slice(0, 6)).toEqual([1, 1, 1, 1, 1, 1]);
+  expect(frames).toHaveLength(types.length * 3);
+  expect(frames.slice(0, 3)).toEqual([1, 1, 1]);
   expect(() => new ShaderEventNode("frame", null)).toThrow(TypeError);
 });
 
 it("registers the same ordered callbacks as r187 when a pipeline is rebuilt", () => {
-  expect(WebgpuEventNode).toBe(EventNode);
-  const context = () => ({
-    onBeforePipelineCallbacks: [],
-    onAfterPipelineCallbacks: [],
-  });
-  const native = context(),
-    reference = context(),
+  const native = {
+      onBeforePipelineCallbacks: [],
+      onAfterPipelineCallbacks: [],
+    },
     log = [];
-  for (const [index, type] of [
-    "afterRenderPipeline",
-    "frame",
-    "beforeRenderPipeline",
-    "beforeRenderPipeline",
-    "unknown",
+  // Before and after callbacks registered in r187 once each node is set up twice
+  for (const [index, [type, before, after]] of [
+    ["afterRenderPipeline", 0, 2],
+    ["frame", 0, 2],
+    ["beforeRenderPipeline", 2, 2],
+    ["beforeRenderPipeline", 4, 2],
+    ["unknown", 4, 2],
   ].entries()) {
-    const callback = (frame) => log.push([index, frame]);
-    const original = new WebgpuEventNode(type, callback);
-    const own = new ShaderEventNode(type, callback);
-    expect(own.isCacheable()).toBe(original.isCacheable());
-    for (const pair of [
-      [{}, {}],
-      [native, reference],
-      [native, reference],
-    ]) {
-      const result = original.setup({
-        context: pair[1],
-        getNodeProperties: () => ({}),
-      });
-      expect(own.setup({ context: pair[0] })).toBe(result);
-      expect(pair[0]).toEqual(pair[1]);
-    }
+    const own = new ShaderEventNode(type, (frame) => log.push([index, frame]));
+    expect(own.isCacheable()).toBe(false);
+    const empty = {};
+    for (const context of [empty, native, native])
+      expect(own.setup({ context })).toBeNull();
+    expect(empty).toEqual({});
+    expect(native.onBeforePipelineCallbacks).toHaveLength(before);
+    expect(native.onAfterPipelineCallbacks).toHaveLength(after);
   }
   expect(log).toEqual([]);
   for (const callback of native.onBeforePipelineCallbacks) callback("before");
@@ -161,8 +121,6 @@ it("matches DebugNode and SampleNode passthrough on the same inputs", () => {
     },
   ]);
   expect(() => shaderDebugNode(builder, value, "nope")).toThrow(TypeError);
-  const reference = new DebugNode(float(0.25));
-  expect(reference.node.constructor.name).toBe("ConstNode");
   const sampled = shaderSampleNode(builder, (at) =>
     builder.vec4(at.swizzle("x"), 0.25, at.swizzle("y"), 1),
   );
@@ -181,8 +139,6 @@ it("matches DebugNode and SampleNode passthrough on the same inputs", () => {
     ),
   ).toBe("vec4");
   expect(() => shaderSampleNode(builder, null)).toThrow(TypeError);
-  const refSample = new SampleNode((uv) => uv);
-  expect([refSample.isSampleNode, refSample.uvNode]).toEqual([true, null]);
 });
 
 it("bounds the r187 LoopNode count and matches its accumulator", () => {
@@ -216,18 +172,9 @@ it("bounds the r187 LoopNode count and matches its accumulator", () => {
   expect(() => shaderLoopNode(builder, { count: [1, 2], maximum: 2 })).toThrow(
     /scalar/,
   );
-  const reference = new LoopNode([int(3), () => {}]);
-  expect([reference.isCacheable(), reference.params.length]).toEqual([
-    false,
-    2,
-  ]);
-  expect([reference.getVarName(0), reference.getVarName(1)]).toEqual([
-    "i",
-    "j",
-  ]);
 });
 
-it("matches the r187 RotateNode Euler chain and its order accessor", () => {
+it("matches the r187 RotateNode Euler chain and its order option", () => {
   const builder = screen();
   const rotation = [0.3, 0.4, 0.5];
   const rotated = shaderRotateNode(
@@ -254,9 +201,6 @@ it("matches the r187 RotateNode Euler chain and its order accessor", () => {
     1,
   );
   expect(ordered.graph()).not.toEqual(builder.graph());
-  expect(
-    new RotateNode(vec3(0.6, -0.2, 0.3), vec3(...rotation)).getOrder(),
-  ).toBe("XYZ");
 });
 
 it("matches the r187 MaxMipLevelNode level and overloading selection", () => {
@@ -273,21 +217,10 @@ it("matches the r187 MaxMipLevelNode level and overloading selection", () => {
       graph.nodes.some((node) => node.kind === kind),
     ),
   ).toBe(true);
+  // MaxMipLevelNode.value for the same texture sizes in three r187
   expect([expectedMaxMipLevel(256, 64), expectedMaxMipLevel(32, 32)]).toEqual([
     8, 5,
   ]);
-  for (const [width, height] of [
-    [256, 64],
-    [32, 32],
-  ]) {
-    const image = new DataTexture(new Uint8Array(4), width, height);
-    image.needsUpdate = true;
-    const reference = new MaxMipLevelNode(texture(image));
-    reference.update();
-    expect(reference.value, `${String(width)}x${String(height)}`).toBe(
-      expectedMaxMipLevel(width, height),
-    );
-  }
   const overloads = [
     declaration("scalarOverload", "x", "float", (g, x) => x.multiply(0.5)),
     declaration("vectorOverload", "v", "vec2", (g, v) => v.swizzle("yx")),
@@ -302,7 +235,4 @@ it("matches the r187 MaxMipLevelNode level and overloading selection", () => {
   expect(() => shaderFunctionOverloadingNode(builder, [])).toThrow(
     /empty overload set/,
   );
-  const picked = overloadingFn([scalarFn(), vectorFn()])(float(0.8));
-  expect(picked.constructor.name).toBe("FunctionOverloadingNode");
-  expect([picked.functionNodes.length, picked.global]).toEqual([2, true]);
 });

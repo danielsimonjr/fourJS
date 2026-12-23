@@ -1,5 +1,4 @@
 import { expect, it } from "vitest";
-import { VideoTexture as Reference } from "three";
 import { VideoTexture } from "../src/host-texture.ts";
 it("matches r187 ready-frame polling when successive frames share a playback timestamp", () => {
   const source = {
@@ -19,18 +18,26 @@ it("matches r187 ready-frame polling when successive frames share a playback tim
       getImageData: () => ({ data: Uint8Array.of(++value, 0, 0, 255) }),
     }),
   };
-  const native = new VideoTexture(source, { surface }),
-    upstream = new Reference(source);
+  const native = new VideoTexture(source, { surface });
   try {
-    for (const state of [0, 1, 2, 2, 3, 0, 4]) {
+    // Ready state, and the r187 VideoTexture version after polling it.
+    let previous = 0;
+    for (const [state, version] of [
+      [0, 0],
+      [1, 0],
+      [2, 1],
+      [2, 2],
+      [3, 3],
+      [0, 3],
+      [4, 4],
+    ]) {
       source.readyState = state;
-      const before = upstream.version;
-      upstream.update();
-      expect(native.update()).toBe(upstream.version > before);
-      if (state >= 2) expect(native.data[0]).toBe(upstream.version);
+
+      expect(native.update()).toBe(version > previous);
+      if (state >= 2) expect(native.data[0]).toBe(version);
+      previous = version;
     }
   } finally {
     native.dispose();
-    upstream.dispose();
   }
 });

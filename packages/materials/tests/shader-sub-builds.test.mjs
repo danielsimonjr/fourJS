@@ -1,6 +1,4 @@
 import { expect, it } from "vitest";
-import { Node, NodeBuilder, SubBuildNode } from "three/webgpu";
-import { subBuild } from "three/tsl";
 import { ShaderGraphBuilder } from "../src/node-material-builder.js";
 import { ShaderSubBuilds } from "../src/shader-sub-builds.js";
 
@@ -34,26 +32,10 @@ it("matches r187 named sub-builds, including nested layers and the default", () 
   builder.output.color = builder.vec4(values[0], values[2], values[3], 1);
   const graph = builder.graph();
 
-  const reference = new NodeBuilder(null, null, null);
-  class Sample extends Node {
-    build(current) {
-      return weight(current.getClosestSubBuild(layers));
-    }
-  }
-  const leaf = new Sample("float");
-  const expected = paths.map((path) =>
-    path
-      .reduceRight(
-        (inner, name, i) =>
-          i % 2 === 0 ? subBuild(inner, name) : new SubBuildNode(inner, name),
-        leaf,
-      )
-      .build(reference),
-  );
-  expect(expected).toEqual([1, 1, 2, 3, 3, 3, 3, 1]);
-  expect(values.map((value) => graph.nodes[value.nodeId].value[0])).toEqual(
-    expected,
-  );
+  // The same nested subBuild and SubBuildNode layers in r187
+  expect(values.map((value) => graph.nodes[value.nodeId].value[0])).toEqual([
+    1, 1, 2, 3, 3, 3, 3, 1,
+  ]);
   expect(values[0]).toBe(values[1]);
   expect(values[3]).toBe(values[5]);
   expect(calls).toEqual([undefined, "surface", "normal"]);

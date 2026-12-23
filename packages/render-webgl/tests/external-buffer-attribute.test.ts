@@ -1,5 +1,4 @@
 import { expect, it } from "vitest";
-import { GLBufferAttribute as ThreeBufferAttribute } from "three";
 import { planeGeometry } from "@fourjs/geometry";
 import {
   bindWebglBufferAttribute,
@@ -25,21 +24,15 @@ it("validates ownership and r187 descriptors and preserves caller bindings on er
     },
     getBufferParameter: () => bytes,
   } as unknown as WebglBufferAttributeContext;
-  const three = new ThreeBufferAttribute(
-      buffer,
-      0x1401,
-      1,
-      1,
-      geometry.vertexCount,
-      true,
-    ),
-    opts = {
-      buffer: three.buffer!,
-      count: three.count,
-      type: three.type,
-      itemSize: 1,
-      normalized: true,
-    } as const;
+  // The fields of `new GLBufferAttribute(buffer, 0x1401, 1, 1, count, true)`
+  // in three r187
+  const opts = {
+    buffer,
+    count: geometry.vertexCount,
+    type: 0x1401,
+    itemSize: 1,
+    normalized: true,
+  } as const;
   try {
     const a = bindWebglBufferAttribute(ctx, geometry, "shade", opts),
       b = bindWebglBufferAttribute(ctx, geometry, "shade", opts);

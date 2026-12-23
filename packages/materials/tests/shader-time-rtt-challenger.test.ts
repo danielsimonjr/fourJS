@@ -1,6 +1,4 @@
 import { expect, it } from "vitest";
-import RTTNode from "three/src/nodes/utils/RTTNode.js";
-import { vec4 } from "three/tsl";
 import {
   SHADER_DELTA_TIME_UNIFORM,
   SHADER_FRAME_ID_UNIFORM,
@@ -82,22 +80,20 @@ it("constructs the internal target at the size the caller renders into", () => {
 
 it("matches r187's constructed target size for every size and scale pair", () => {
   // r187's constructor ignores `resolutionScale`; `ShaderRenderTexture` with
-  // an explicit `size` must do the same. Compare against r187's constructor
-  // so a divergence is a fourJS/r187 mismatch rather than a comment.
-  const cases: ReadonlyArray<readonly [number | null, number | null, number]> =
-    [
-      [1, 1, 1],
-      [2, 1, 1],
-      [1, 2, 1],
-      [2, 2, 1],
-      [4, 3, 1],
-      [null, null, 1],
-      [3, null, 1],
-    ];
-  for (const [width, height, scale] of cases) {
-    const reference = new RTTNode(vec4(0.1, 0.2, 0.3, 1), width, height, {
-      resolutionScale: scale,
-    });
+  // an explicit `size` must do the same. The last two numbers are the size of
+  // the RTTNode render target in three r187.
+  const cases: ReadonlyArray<
+    readonly [number | null, number | null, number, number, number]
+  > = [
+    [1, 1, 1, 1, 1],
+    [2, 1, 1, 2, 1],
+    [1, 2, 1, 1, 2],
+    [2, 2, 1, 2, 2],
+    [4, 3, 1, 4, 3],
+    [null, null, 1, 1, 1],
+    [3, null, 1, 3, 1],
+  ];
+  for (const [width, height, scale, targetWidth, targetHeight] of cases) {
     const b = new ShaderGraphBuilder("screen");
     const rtt = shaderRTT(b, b.vec4(0.1, 0.2, 0.3, 1), width, height, {
       resolutionScale: scale,
@@ -105,10 +101,8 @@ it("matches r187's constructed target size for every size and scale pair", () =>
     // r187's constructor argument order is (node, width, height, options) and
     // the null fallback is 1, so the effective size is the helper's width and
     // height after the same `?? 1`. The constructed target is never null here.
-    const target = reference.renderTarget;
-    if (target === null) throw new Error("r187 RTTNode built no target");
-    expect([rtt.width, rtt.height]).toEqual([target.width, target.height]);
-    expect(rtt.resolutionScale).toBe(reference.getResolutionScale());
+    expect([rtt.width, rtt.height]).toEqual([targetWidth, targetHeight]);
+    expect(rtt.resolutionScale).toBe(scale);
   }
 });
 

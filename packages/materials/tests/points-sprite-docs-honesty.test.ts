@@ -16,10 +16,7 @@ import { expect, it } from "vitest";
 
 const here = dirname(fileURLToPath(import.meta.url));
 let repoRoot = here;
-while (!(
-  existsSync(join(repoRoot, "docs/R187-MATERIALS.md")) &&
-  existsSync(join(repoRoot, "node_modules/three/package.json"))
-)) {
+while (!existsSync(join(repoRoot, "docs/R187-MATERIALS.md"))) {
   const parent = dirname(repoRoot);
   if (parent === repoRoot) throw new Error("repo root not found");
   repoRoot = parent;

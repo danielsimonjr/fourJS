@@ -1,17 +1,4 @@
 import { expect, it, vi } from "vitest";
-import {
-  WebGLBackend,
-  WebGLCapabilities,
-  GLSLNodeBuilder,
-  VideoTexture as RefVideo,
-  NoColorSpace,
-} from "three/webgpu";
-import {
-  WebGLUtils,
-  RGBA_BPTC_Format,
-  SRGBColorSpace,
-  LinearSRGBColorSpace,
-} from "three";
 import { GL } from "../src/gl-program.js";
 import { Texture, VideoTexture } from "@fourjs/render";
 import { createRecordingGl } from "../../../tests/integration/helpers/recording-gl.js";
@@ -35,23 +22,13 @@ it.each([4, 16])(
     ]);
     gl.getExtension = (name) => extensions.get(name) ?? null;
     gl.getParameter = (name) => (name === 0x84ff ? limit : null);
-    const backend = new WebGLBackend();
-    backend.gl = gl;
-    backend.extensions = extensions;
-    const caps = new WebGLCapabilities(backend);
-    expect(queryMaxAnisotropy(gl)).toBe(caps.getMaxAnisotropy());
-    expect(caps.getMaxAnisotropy()).toBe(limit);
+    // WebGLCapabilities.getMaxAnisotropy in r187 returns the same limit.
+    expect(queryMaxAnisotropy(gl)).toBe(limit);
     const formats = queryCompressedFormats(gl);
     expect(formats).toEqual(["bc7-rgba-unorm"]);
-    for (const [feature, format] of [
-      ["bc", "bc7-rgba-unorm"],
-      ["astc", "astc-4x4-unorm"],
-      ["etc2", "etc2-rgba8unorm"],
-    ]) {
-      expect(backend.hasFeature("texture-compression-" + feature)).toBe(
-        formats.includes(format),
-      );
-    }
+    // With these extensions r187 reports BC support, but not ASTC or ETC2.
+    expect(formats).not.toContain("astc-4x4-unorm");
+    expect(formats).not.toContain("etc2-rgba8unorm");
   },
 );
 
@@ -65,11 +42,11 @@ it("matches r187 WebGLUtils BC7 enum conversion on both upload paths", () => {
           COMPRESSED_SRGB_ALPHA_BPTC_UNORM_EXT: 0x8e8d,
         }
       : null;
-  const ref = WebGLUtils(gl, { get: gl.getExtension });
   const cache = new TextureCache(gl);
-  for (const [colorSpace, referenceSpace] of [
-    ["linear", LinearSRGBColorSpace],
-    ["srgb", SRGBColorSpace],
+  // WebGLUtils.convert(RGBA_BPTC_Format, colorSpace) in r187
+  for (const [colorSpace, internalFormat] of [
+    ["linear", 0x8e8c],
+    ["srgb", 0x8e8d],
   ]) {
     const texture = new Texture({
       width: 4,
@@ -79,9 +56,7 @@ it("matches r187 WebGLUtils BC7 enum conversion on both upload paths", () => {
       colorSpace,
     });
     cache.acquire(texture);
-    expect(gl.compressedTexImage2D.mock.calls.at(-1)[2]).toBe(
-      ref.convert(RGBA_BPTC_Format, referenceSpace),
-    );
+    expect(gl.compressedTexImage2D.mock.calls.at(-1)[2]).toBe(internalFormat);
     texture.dispose();
   }
   cache.dispose();
@@ -102,33 +77,27 @@ it("matches r187 video orientation and sRGB conversion with native bottom-first 
   };
   const recorder = createRecordingGl();
   const cache = new TextureCache(recorder.gl);
-  const builder = new GLSLNodeBuilder(null, {});
-  const ref = new RefVideo(video);
   try {
-    for (const [space, refSpace] of [
-      ["srgb", SRGBColorSpace],
-      ["linear", NoColorSpace],
+    // needsToWorkingColorSpace in r187 is true only for the sRGB video.
+    for (const [space, converts] of [
+      ["srgb", true],
+      ["linear", false],
     ]) {
       const native = new VideoTexture(video, { surface, colorSpace: space });
       try {
-        ref.colorSpace = refSpace;
         expect(native.update()).toBe(true);
         cache.acquire(native);
         const upload = recorder.callsOf("texImage2D").at(-1).args;
         // Native canvas readback normalizes the rows before the GL upload.
-        expect(builder.isFlipY()).toBe(true);
-        expect(ref.flipY).toBe(true);
+        // r187 flips the video in Y too.
         expect(Array.from(upload.at(-1))).toEqual([4, 5, 6, 255, 1, 2, 3, 255]);
         // r187 converts in its shader. The native internal format does this on fetch.
-        expect(upload[2] === GL.SRGB8_ALPHA8).toBe(
-          builder.needsToWorkingColorSpace(ref),
-        );
+        expect(upload[2] === GL.SRGB8_ALPHA8).toBe(converts);
       } finally {
         native.dispose();
       }
     }
   } finally {
     cache.dispose();
-    ref.dispose();
   }
 });

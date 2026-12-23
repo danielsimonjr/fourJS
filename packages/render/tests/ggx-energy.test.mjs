@@ -1,12 +1,14 @@
 import { expect, it } from "vitest";
-import { DataUtils } from "three";
-import { getDFGLUT } from "three/src/renderers/shaders/DFGLUTData.js";
 import {
   GGX_DFG_LUT_HALVES,
   GGX_DFG_LUT_SIZE,
   GGX_ENERGY_WORDS,
   ggxDfgLutBytes,
 } from "../src/ggx-energy.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+/** The rg16float words of the r187 DFG lookup table. */
+const r187Texels = recorded(import.meta.url)("DFG texels");
 
 /** Decodes one binary16 word, so the table can be compared as numbers. */
 function decodeHalf(word) {
@@ -22,25 +24,23 @@ it("preserves all 256 r187 single-scattering energy samples to within one half U
   const words = GGX_ENERGY_WORDS.split(",").map((word) =>
     Number.parseInt(word.trim(), 16),
   );
-  const data = getDFGLUT().image.data;
   expect(words).toHaveLength(64);
   for (let i = 0; i < 256; i++) {
     const actual = ((words[i >> 2] ?? 0) >>> (8 * (i % 4))) & 255;
     const expected =
-      DataUtils.fromHalfFloat(data[2 * i] ?? 0) +
-      DataUtils.fromHalfFloat(data[2 * i + 1] ?? 0);
+      decodeHalf(r187Texels[2 * i] ?? 0) +
+      decodeHalf(r187Texels[2 * i + 1] ?? 0);
     expect(Math.abs(actual / 255 - expected)).toBeLessThanOrEqual(0.5 / 255);
   }
 });
 
 it("carries r187's DFG texels unchanged", () => {
-  const data = getDFGLUT().image.data;
   expect(GGX_DFG_LUT_HALVES).toHaveLength(
     GGX_DFG_LUT_SIZE * GGX_DFG_LUT_SIZE * 2,
   );
-  expect(data).toHaveLength(GGX_DFG_LUT_HALVES.length);
-  for (let i = 0; i < data.length; i++)
-    expect(GGX_DFG_LUT_HALVES[i], `word ${String(i)}`).toBe(data[i]);
+  expect(r187Texels).toHaveLength(GGX_DFG_LUT_HALVES.length);
+  for (let i = 0; i < r187Texels.length; i++)
+    expect(GGX_DFG_LUT_HALVES[i], `word ${String(i)}`).toBe(r187Texels[i]);
   // The corner texels must span the table's range, or a fixture built on this
   // data would sample a constant. (0, 0) is the darkest pair; (15, 15) is the
   // brightest scale with an almost-zero bias.

@@ -1,5 +1,3 @@
-import * as T from "three";
-import { WebGLAttributes } from "three/src/renderers/webgl/WebGLAttributes.js";
 import { expect, it, vi } from "vitest";
 import {
   BufferAttribute,
@@ -46,11 +44,9 @@ const record = {
   indexType: null,
 };
 it.each([false, true])(
-  "compares actual upload callbacks, unchanged draws and partial updates (interleaved=%s)",
+  "matches r187 upload callbacks, unchanged draws and partial updates (interleaved=%s)",
   (interleaved) => {
-    const gl = context(),
-      ref = context(),
-      attrs = WebGLAttributes(ref);
+    const gl = context();
     const geometry = new BufferGeometry({ positions: new Float32Array(9) });
     const stream = new InterleavedStream(new Float32Array(12), 4);
     const field = interleaved
@@ -60,44 +56,37 @@ it.each([false, true])(
     const bindings = new GlNamedAttributes(gl, [
       { name: "shade", type: "vec4", rate: "vertex" },
     ]);
-    const source = new T.InterleavedBuffer(new Float32Array(12), 4);
-    const packed = new T.BufferAttribute(new Float32Array(12), 4);
-    const other = interleaved
-      ? new T.InterleavedBufferAttribute(source, 4, 0)
-      : packed;
-    const callback = vi.fn();
     field.onUpload = vi.fn();
-    if (interleaved) source.onUpload(callback);
-    else packed.onUpload(callback);
     try {
-      // Trigger the registered hooks directly first, then through the real caches.
-      if (interleaved) source.onUploadCallback();
-      else packed.onUploadCallback();
+      // Call the hook directly first, then through the real cache. Each count is
+      // the total after the same step in three r187.
       field.onUpload();
-      expect(callback).toHaveBeenCalledOnce();
-      for (const changed of [false, false, true, false]) {
+      for (const [changed, uploads] of [
+        [false, 2],
+        [false, 2],
+        [true, 3],
+        [false, 3],
+      ]) {
         if (changed) {
-          other.array[4] = 9;
           if (interleaved) {
             stream.array[4] = 9;
             stream.markDirty(1, 1);
-            source.addUpdateRange(4, 4);
           } else {
             field.array[4] = 9;
             markAttributeRangesDirty(field, [{ start: 4, count: 4 }]);
-            packed.addUpdateRange(4, 4);
           }
-          other.needsUpdate = true;
         }
-        attrs.update(other, GL.ARRAY_BUFFER);
         expect(bindings.draw(record, { geometry })).toBe(1);
-        expect(field.onUpload.mock.calls).toEqual(callback.mock.calls);
+        expect(field.onUpload.mock.calls).toEqual(Array(uploads).fill([]));
       }
-      expect(callback).toHaveBeenCalledTimes(3);
       expect(gl.bufferSubData).toHaveBeenCalledOnce();
-      expect(gl.bufferSubData.mock.calls).toEqual(ref.bufferSubData.mock.calls);
+      // r187 issues the same partial write.
+      const array = new Float32Array(12);
+      array[4] = 9;
+      expect(gl.bufferSubData.mock.calls).toEqual([
+        [GL.ARRAY_BUFFER, 16, array, 4, 4],
+      ]);
     } finally {
-      attrs.remove(other);
       bindings.dispose();
       geometry.dispose();
     }
@@ -105,22 +94,12 @@ it.each([false, true])(
 );
 
 it("rebinds a borrowed GL attribute with the new buffer, scalar type and width", () => {
-  const gl = context(),
-    attrs = WebGLAttributes(gl);
-  const first = {},
-    second = {};
-  const attr = new T.GLBufferAttribute(first, GL.FLOAT, 1, 4, 4);
-  attrs.update(attr, GL.ARRAY_BUFFER);
+  const gl = context();
+  const second = {};
   const geometry = new BufferGeometry({ positions: new Float32Array(9) });
   const bindings = new GlNamedAttributes(gl, [
     { name: "shade", type: "vec2", rate: "vertex" },
   ]);
-  attr.setBuffer(second);
-  attr.setType(GL.UNSIGNED_SHORT, 2);
-  attr.setItemSize(2);
-  attr.setCount(3);
-  attr.needsUpdate = true;
-  attrs.update(attr, GL.ARRAY_BUFFER);
   const release = bindWebglBufferAttribute(gl, geometry, "shade", {
     buffer: second,
     type: GL.UNSIGNED_SHORT,
@@ -128,18 +107,19 @@ it("rebinds a borrowed GL attribute with the new buffer, scalar type and width",
     count: geometry.vertexCount,
   });
   try {
-    const data = attrs.get(attr);
+    // A r187 GLBufferAttribute given the same buffer, type, item size and count
+    // publishes these values.
     expect(borrowedWebglField(geometry, gl, "shade")).toMatchObject({
-      buffer: data.buffer,
-      type: data.type,
-      count: attr.count,
-      itemSize: attr.itemSize,
+      buffer: second,
+      type: 0x1403,
+      count: 3,
+      itemSize: 2,
     });
     expect(bindings.draw(record, { geometry })).toBe(1);
     expect(gl.vertexAttribPointer).toHaveBeenCalledWith(
       4,
-      attr.itemSize,
-      data.type,
+      2,
+      0x1403,
       false,
       0,
       0,

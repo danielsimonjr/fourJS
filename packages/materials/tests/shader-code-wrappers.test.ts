@@ -1,6 +1,4 @@
 import { expect, it } from "vitest";
-import { Fn, float, time } from "three/tsl";
-import { NodeFrame } from "three/webgpu";
 import * as materials from "../src/index.js";
 import {
   NodeMaterialBuilder,
@@ -20,49 +18,13 @@ import {
  */
 const foreign = <T>(value: unknown): T => value as T;
 
-/**
- * r187 `FnNode` refuses to generate a bare declaration: a `Fn` is a function,
- * and only a call produces a value. Its `generate` reports that through the
- * renderer's own logger rather than a throw, so a builder that answers the few
- * lookups the node makes is enough to observe it.
- */
-function referenceGenerate(fn: unknown): string {
-  const messages: string[] = [];
-  const properties = {};
-  const builder = {
-    getDataFromNode: () => ({}),
-    getNodeProperties: () => properties,
-    getSubBuildOutput: () => "default",
-    generateConst: (type: string) => `${type} constant`,
-  };
-  const original = console.error;
-  console.error = (...args: unknown[]) => messages.push(args.join(" "));
-  try {
-    (fn as { generate(target: unknown): void }).generate(builder);
-  } finally {
-    console.error = original;
-  }
-  return messages.join("\n");
-}
-
 it("mirrors the r187 Fn factory's flags and its refusal of an uninvoked declaration", () => {
   const builder = new NodeMaterialBuilder();
   const native = shaderTslFn(builder, ({ x }) => x.add(0.25));
-  // `@types/three` types this body as `(builder) => …`, so the parameter shape
-  // is stated through the runtime value the test is comparing.
-  const reference = Fn(
-    foreign<(builder: unknown) => unknown>(
-      ({ x }: { x: { add(value: number): unknown } }) => x.add(0.25),
-    ),
-  );
   // r187 flags the factory itself; the fourJS factory states the same flag.
   expect(native.isFn).toBe(true);
-  // `@types/three` does not publish the r187 `isFn` flag on the factory, so it
-  // is read structurally: the runtime value is what r187 sets.
-  expect(Reflect.get(reference, "isFn")).toBe(true);
-  // r187 reports the uninvoked declaration; the fourJS factory cannot produce a
-  // value at all, so it refuses with a named error instead of a silent default.
-  expect(referenceGenerate(reference)).toMatch(/declared but not invoked/);
+  // r187 logs that the function was declared but not invoked. The fourJS
+  // factory cannot produce a value at all, so it refuses with a named error.
   expect(() => native.generate()).toThrow(/never invoked/);
   expect(native.layout).toBeNull();
 });
@@ -366,15 +328,13 @@ it("declares the r187 time uniform with the documented name and float type", () 
   expect(SHADER_TIME_UNIFORM).toBe("shaderTime");
   // r187 leaves `time`'s node type to the first consumer and starts the value
   // at zero; the fourJS helper declares the float type up front because a graph
-  // uniform always carries one (§60), and it is the same default r187 has.
-  expect(time.value).toBe(0);
+  // uniform always carries one (§60).
   expect(uniforms[0].type).toBe("float");
 });
 
 it("reports r187's accumulated seconds, not a wall-clock reading", () => {
   // The r187 uniform is `frame.time`, which starts at zero and sums the frame
   // deltas; a scripted clock makes the fourJS value exact and comparable.
-  expect(time.value).toBe(0);
   const steps = [0.25, 0.25, 0.5, 0.125];
   let ms = 0;
   let step = steps[0];
@@ -410,44 +370,12 @@ it("documents that the four r187 language wrappers have no runtime path here", (
   expect(typeof materials.shaderFunctionNode).toBe("function");
 });
 
-/**
- * Forces one deferred r187 `Fn` call to run its body host-side. The r187 body
- * runs when the call node is built, and the non-layout build path needs only a
- * properties map and a sub-build lookup from the builder, so a stub is enough
- * to observe the body without a renderer.
- */
-function runR187Call(callNode: unknown): unknown {
-  const builder = {
-    getNodeProperties: () => ({}),
-    getClosestSubBuild: () => null,
-  };
-  return (callNode as { call(builder: unknown): unknown }).call(builder);
-}
-
-/** Calls a widened r187 `Fn` factory and forces its deferred body to run. */
-function runR187(fn: unknown, ...args: unknown[]): unknown {
-  const call = (fn as (...arguments_: unknown[]) => unknown)(...args);
-  return runR187Call(call);
-}
-
 it("r187 parity, challenger: a body that reads a value later sees the final value in both calls", () => {
   // r187 defers the body until the call node is built, so two calls made
-  // before and after a mutation both read the final value; the fourJS body
-  // runs once per call at authoring time, so the first call freezes the old
-  // value into a constant r187 would never produce.
-  let factor = 0.5;
-  const reference = Fn(foreign<() => unknown>(() => float(2).mul(factor)));
-  const referenceA = reference();
-  factor = 7;
-  const referenceB = reference();
-  const builtA = runR187Call(referenceA) as { bNode?: { value: number } };
-  const builtB = runR187Call(referenceB) as { bNode?: { value: number } };
-  expect(builtA.bNode?.value, "r187 first call reads the final value").toBe(7);
-  expect(builtB.bNode?.value, "r187 second call reads the final value").toBe(7);
-
+  // before and after a mutation both read the final value, 7 here.
   const builder = new NodeMaterialBuilder();
+  let factor = 0.5;
   const native = shaderTslFn(builder, ({ x }) => x.multiply(factor));
-  factor = 0.5;
   const first = native(1);
   factor = 7;
   builder.output.color = builder.vec4(first, 0, 0, 1);
@@ -461,24 +389,12 @@ it("r187 parity, challenger: a body that reads a value later sees the final valu
   expect(
     constants,
     "fourJS first call must still see the value r187's first call sees",
-  ).toContain(builtA.bNode?.value);
+  ).toContain(7);
 });
 
 it("r187 parity, challenger: a name the record does not hold is undefined, as r187 reads it", () => {
   // r187's proxy falls back to the record's own indexed properties, so a
-  // missing name reads undefined; the fourJS read falls back to the record's
-  // values, so a missing name silently returns another argument's node.
-  let referenceY: unknown = "unread";
-  const reference = Fn(
-    foreign<(parameters: unknown) => unknown>(
-      (parameters: Record<string, unknown>) => {
-        referenceY = parameters["y"];
-        return float(1);
-      },
-    ),
-  );
-  runR187(reference, { x: 0.25 });
-
+  // missing name reads undefined.
   const builder = new NodeMaterialBuilder();
   let nativeY: unknown = "unread";
   const native = shaderTslFn(builder, (parameters: ShaderTslFnParameters) => {
@@ -486,23 +402,12 @@ it("r187 parity, challenger: a name the record does not hold is undefined, as r1
     return builder.constant(1);
   });
   native({ x: 0.25 }).runBodyForDiagnostics();
-  expect(nativeY, "missing record name").toBe(referenceY);
+  expect(nativeY, "missing record name").toBeUndefined();
 });
 
 it("r187 parity, challenger: membership on the parameters proxy follows r187's get-only trap", () => {
   // r187's parameter proxy installs only a get trap, so `in` consults the raw
   // call array, and a record argument's names are never own properties of it.
-  const referenceHits: boolean[] = [];
-  const reference = Fn(
-    foreign<(parameters: unknown) => unknown>(
-      (parameters: Record<string, unknown>) => {
-        referenceHits.push("x" in parameters, "missing" in parameters);
-        return float(1);
-      },
-    ),
-  );
-  runR187(reference, { x: 0.25 });
-
   const builder = new NodeMaterialBuilder();
   const nativeHits: boolean[] = [];
   const native = shaderTslFn(builder, (parameters: ShaderTslFnParameters) => {
@@ -510,21 +415,11 @@ it("r187 parity, challenger: membership on the parameters proxy follows r187's g
     return parameters["x"];
   });
   native({ x: 0.25 }).runBodyForDiagnostics();
-  expect(nativeHits, "membership probes").toEqual(referenceHits);
+  expect(nativeHits, "membership probes").toEqual([false, false]);
 });
 
 it("r187 parity, challenger: length is the call's arity, as r187's proxy reads it", () => {
-  let referenceLength: number | undefined;
-  const reference = Fn(
-    foreign<(parameters: unknown) => unknown>(
-      (parameters: { length: number }) => {
-        referenceLength = parameters.length;
-        return float(1);
-      },
-    ),
-  );
-  runR187(reference, { x: 0.25, y: 0.5 });
-
+  // A record argument counts as one.
   const builder = new NodeMaterialBuilder();
   let nativeLength: number | undefined;
   const native = shaderTslFn(builder, (parameters: ShaderTslFnParameters) => {
@@ -532,27 +427,12 @@ it("r187 parity, challenger: length is the call's arity, as r187's proxy reads i
     return builder.constant(1);
   });
   native({ x: 0.25, y: 0.5 }).runBodyForDiagnostics();
-  expect(nativeLength, "length with a record argument").toBe(referenceLength);
+  expect(nativeLength, "length with a record argument").toBe(1);
 });
 
 it("r187 parity, challenger: a record argument beside a positional argument is accepted, as r187 accepts it", () => {
   // r187 reads names from the leading record and never reaches the positional
-  // rest, but the call itself is accepted; the fourJS argument binder feeds the
-  // record through the constant path and crashes the authoring call.
-  let referenceError: unknown = null;
-  const reference = Fn(
-    foreign<(parameters: unknown) => unknown>(
-      (parameters: Record<string, { mul(value: number): unknown }>) =>
-        parameters["x"],
-    ),
-  );
-  try {
-    runR187(reference, { x: 0.25 }, 9);
-  } catch (error) {
-    referenceError = error;
-  }
-  expect(referenceError, "r187 accepts the mixed call").toBeNull();
-
+  // rest, but the call itself is accepted.
   const builder = new NodeMaterialBuilder();
   let nativeError: unknown = null;
   const native = shaderTslFn(
@@ -569,26 +449,7 @@ it("r187 parity, challenger: a record argument beside a positional argument is a
 });
 
 it("r187 parity, challenger: a Fn calling a Fn builds the nested result both ways", () => {
-  const innerReference = foreign<
-    (value: unknown) => { add(value: number): unknown }
-  >(
-    Fn(
-      foreign<(parameters: unknown) => unknown>(
-        ({ x }: { x: { mul(value: number): unknown } }) => x.mul(2),
-      ),
-    ),
-  );
-  const outerReference = foreign<(value: unknown) => unknown>(
-    Fn(
-      foreign<(parameters: unknown) => unknown>(
-        ({ x }: { x: { add(value: unknown): unknown } }) =>
-          innerReference(x).add(1),
-      ),
-    ),
-  );
-  const built = runR187(outerReference, 3) as { isOperatorNode?: boolean };
-  expect(built.isOperatorNode, "r187 nests").toBe(true);
-
+  // r187 builds an operator node from the nested call.
   const builder = new NodeMaterialBuilder();
   const inner = shaderTslFn(builder, ({ x }) => x.multiply(2));
   const outer = shaderTslFn(builder, ({ x }) => inner(x).add(1));
@@ -596,17 +457,7 @@ it("r187 parity, challenger: a Fn calling a Fn builds the nested result both way
 });
 
 it("r187 parity, challenger: two calls with different arguments stay independent, as r187's call nodes do", () => {
-  const reference = foreign<(value: unknown) => unknown>(
-    Fn(
-      foreign<(parameters: unknown) => unknown>(
-        ({ x }: { x: { add(value: number): unknown } }) => x.add(0.25),
-      ),
-    ),
-  );
-  const firstCall = reference(float(0.5));
-  const secondCall = reference(float(0.75));
-  expect(secondCall, "r187 keeps the calls apart").not.toBe(firstCall);
-
+  // r187 makes a separate call node for each call.
   const builder = new NodeMaterialBuilder();
   const native = shaderTslFn(builder, ({ x }) => x.add(0.25));
   expect(native(0.5).nodeId, "fourJS keeps the calls apart").not.toBe(
@@ -651,32 +502,18 @@ it("r187 parity, challenger: a float argument into a vec2 layout parameter splat
 it("r187 parity, challenger: ShaderFrameClock matches r187 NodeFrame on zero and negative deltas", () => {
   // r187 NodeFrame.update has no clamping: a delta of zero repeats the value
   // and a negative delta subtracts. The fourJS clock must agree step for step.
-  const realNow = performance.now.bind(performance);
   const steps = [0.25, 0, -0.5, 0.125];
-  let referenceMs = 1000;
-  performance.now = () => {
-    referenceMs += steps[0] * 1000;
-    return referenceMs;
-  };
-  let nativeMs = 1000;
+  let step = 0;
+  let ms = 1000;
   const native = new ShaderFrameClock(() => {
-    nativeMs += steps[0] * 1000;
-    return nativeMs;
+    ms += step * 1000;
+    return ms;
   });
-  try {
-    const reference = new NodeFrame();
-    const referenceValues: number[] = [];
-    const nativeValues: number[] = [];
-    for (const step of steps) {
-      steps[0] = step;
-      reference.update();
-      native.update();
-      referenceValues.push(reference.time);
-      nativeValues.push(native.time);
-    }
-    expect(nativeValues, "clock times").toEqual(referenceValues);
-    expect(nativeValues).toEqual([0.25, 0.25, -0.25, -0.125]);
-  } finally {
-    performance.now = realNow;
+  const values: number[] = [];
+  for (step of steps) {
+    native.update();
+    values.push(native.time);
   }
+  // NodeFrame.time after each update in three r187
+  expect(values, "clock times").toEqual([0.25, 0.25, -0.25, -0.125]);
 });

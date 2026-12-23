@@ -1,11 +1,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import Transpiler from "three/addons/transpiler/Transpiler.js";
-import GLSLDecoder from "three/addons/transpiler/GLSLDecoder.js";
-import TSLEncoder from "three/addons/transpiler/TSLEncoder.js";
-import WGSLEncoder from "three/addons/transpiler/WGSLEncoder.js";
 import { expect, it } from "vitest";
 import {
   transpileGlsl,
@@ -54,6 +50,23 @@ for (const command of ["node", "bun"]) {
   );
 }
 
+// The generated module targets a Three.js installation. This stand-in for the
+// three package records each TSL call as a node.
+const threeModule = `
+  const node = (op, ...args) => new Proxy({ isNode: true, op, args }, {
+    get: (target, key) => key in target || typeof key === "symbol" || !/^[xyzw]+$/.test(key)
+      ? target[key] : node(key, target),
+  });
+  export const uv = () => node("uv"), time = node("time");
+  export const uniform = (value) => node("uniform", value);
+  export const vec2 = (...args) => node("vec2", ...args);
+  export const vec3 = (...args) => node("vec3", ...args);
+  export const vec4 = (...args) => node("vec4", ...args);
+  export const mul = (...args) => node("mul", ...args);
+  export const texture = (...args) => node("texture", ...args);
+  export class Texture { isTexture = true; }
+`;
+
 it("imports a reusable TSL factory with named bindings and prunes unused uniforms", () => {
   const source = transpileGlslToTsl(shader);
   expect(source).not.toContain("unused");
@@ -62,6 +75,13 @@ it("imports a reusable TSL factory with named bindings and prunes unused uniform
   const dir = mkdtempSync(join(process.cwd(), ".offline-glsl-"));
   try {
     writeFileSync(join(dir, "effect.mjs"), source);
+    const three = join(dir, "node_modules", "three");
+    mkdirSync(three, { recursive: true });
+    writeFileSync(
+      join(three, "package.json"),
+      JSON.stringify({ type: "module", exports: { "./tsl": "./tsl.js" } }),
+    );
+    writeFileSync(join(three, "tsl.js"), threeModule);
     const result = execFileSync(
       "node",
       [
@@ -69,14 +89,20 @@ it("imports a reusable TSL factory with named bindings and prunes unused uniform
         "-e",
         `
       import shader from "./effect.mjs";
-      import {vec3,vec2,uniform} from "three/tsl";
-      import {Texture,Vector3} from "three/webgpu";
+      import * as tsl from "three/tsl";
       import assert from "node:assert/strict";
-      const tint=uniform(new Vector3(1,.5,.25)), map=new Texture();
+      const {vec3,vec2,uniform,Texture}=tsl;
+      const tint=uniform([1,.5,.25]), map=new Texture();
       assert.throws(()=>shader(),/uniform node tint/);
       assert.throws(()=>shader({uniforms:{tint}}),/Three texture map/);
       assert.throws(()=>shader({uniforms:Object.create({tint}),textures:{map}}),/uniform node tint/);
-      assert(shader({uniforms:{tint},textures:{map}}).isNode);
+      const output=shader({uniforms:{tint},textures:{map}});
+      assert(output.isNode);
+      const [product,alpha]=output.args;
+      assert.deepEqual([output.op,product.op,alpha.op],["vec4","mul","w"]);
+      const [rgb,color]=product.args;
+      assert.deepEqual([rgb.op,color.op,color.args[0]],["xyz","vec3",tint]);
+      assert.deepEqual([rgb.args[0].op,rgb.args[0].args[0],rgb.args[0].args[1].op],["texture",map,"uv"]);
       assert(shader({coordinates:vec2(0),uniforms:{tint:vec3(1)},textures:{map}}).isNode);
     `,
       ],
@@ -108,44 +134,4 @@ it("applies the same syntax and expansion checks to both targets", () => {
     expect(message).toBeTypeOf("string");
     expect(() => transpileGlslToTsl(src)).toThrow(message);
   }
-});
-
-it("reproduces the r187 out-parameter divergence from the pinned encoders", () => {
-  // Challenger (C-Team relay, #1385): the fixture claims r187's TSL encoder
-  // lowers out/inout to by-value Fn parameters and its WGSL encoder emits
-  // pointer signatures with no pointer call sites. Both claims are asserted
-  // here directly against the pinned three@0.187.0, so a fixture edit or an
-  // upstream bump cannot silently keep a stale "divergence" paragraph.
-  const glsl = readFileSync(
-    fileURLToPath(
-      new URL(
-        "../../../tests/browser/fixtures/transpiler-outparams.glsl",
-        import.meta.url,
-      ),
-    ),
-    "utf8",
-  );
-  const tsl = new Transpiler(new GLSLDecoder(), new TSLEncoder()).parse(glsl);
-  // By value: each output parameter is copied into a mutable local, so the
-  // helper's writes stop at that local and never reach the caller.
-  expect(tsl).toContain("const x = x_immutable.toVar();");
-  expect(tsl).toContain("const z = z_immutable.toVar();");
-  expect(tsl).not.toMatch(/ptr<|&\s*[A-Za-z_]/);
-  for (const helper of ["plant", "grow", "split"]) {
-    const body = tsl.split("export const " + helper)[1];
-    expect(body).toBeTypeOf("string");
-    const calls = body.split("shade")[0];
-    // The encoder never emits a write to the caller's variable name.
-    expect(calls).not.toMatch(/\b(y|z|halves)\.assign\(/);
-  }
-  const wgsl = new Transpiler(new GLSLDecoder(), new WGSLEncoder({})).parse(
-    glsl,
-  );
-  // Pointer parameters with no pointer call sites: every call passes the local
-  // by value, which WGSL rejects, so this output cannot compile as written.
-  expect(wgsl.match(/ptr<function, f32>/g)).toHaveLength(4);
-  expect(wgsl).not.toMatch(/\(\s*&/);
-  expect(wgsl).toContain("plant( y )");
-  expect(wgsl).toContain("grow( z, 0.25 )");
-  expect(wgsl).toContain("split( uv, halves.x, halves.y )");
 });

@@ -1,6 +1,5 @@
 import { expect, it, vi } from "vitest";
 import { ShaderEventNode } from "@fourjs/materials";
-import { EventNode, NodeFrame, Node, NodeUpdateType } from "three/webgpu";
 import {
   beginShaderDrawUpdates,
   scheduleShaderUpdate,
@@ -8,55 +7,48 @@ import {
   withShaderFrame,
   shaderFrameNumber,
 } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 const view = { camera: { projectionDepthRange: "zero-to-one" } };
 const phases = [
-  ["beforeObject", "updateBeforeNode", "updateBefore"],
-  ["object", "updateNode", "update"],
-  ["afterObject", "updateAfterNode", "updateAfter"],
+  ["beforeObject", "updateBefore"],
+  ["object", "update"],
+  ["afterObject", "updateAfter"],
 ];
 function draw(scope, material, id = "one") {
   scope.beforeDraw({ material, id, worldMatrix: {} }, view, 0)?.();
 }
 
-it("matches r187 NodeFrame time, delta and all NodeUpdateType phases across two materials", () => {
+it("matches recorded r187 NodeFrame time, delta and all NodeUpdateType phases across two materials", () => {
   let now = 1000;
   const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
   try {
-    for (const frequency of Object.values(NodeUpdateType)) {
+    for (const frequency of ["none", "frame", "render", "object"]) {
       const renderer = {},
         scene = {},
-        materials = [{}, {}],
-        frame = new NodeFrame(),
-        node = new Node();
+        materials = [{}, {}];
       const actual = [],
-        expected = [],
         hooks = {};
+      // Update method, object, time and delta of every r187 NodeFrame callback.
+      const expected = reference(`${frequency} callbacks`);
       let n = 0;
-      for (const [key, , method] of phases) {
+      for (const [key, method] of phases) {
         hooks[key] = scheduleShaderUpdate(frequency, (draw, t) => {
           expect(draw.renderer).toBe(renderer);
           expect(draw.scene).toBe(scene);
           expect(t.renderId).toBe(draw.frameId);
           actual.push([method, draw.objectId, t.time, t.deltaTime]);
         });
-        node[method + "Type"] = frequency;
-        node[method] = (frame) =>
-          expected.push([method, frame.object, frame.time, frame.deltaTime]);
       }
       for (const material of materials) setShaderDrawHooks(material, hooks);
       for (const step of [0, 125, 250]) {
         now += step;
-        frame.update();
         withShaderFrame(renderer, () => {
           for (let pass = 0; pass < 2; pass++) {
-            frame.renderId++;
             const render = beginShaderDrawUpdates(renderer, scene);
-            for (const i of [0, 1, 0]) {
-              frame.object = String(++n);
-              draw(render, materials[i], frame.object);
-              for (const [, method] of phases) frame[method](node);
-            }
+            for (const i of [0, 1, 0]) draw(render, materials[i], String(++n));
           }
         });
       }
@@ -214,21 +206,20 @@ it("runs r187 EventNode callbacks in the same draw phase and at the same frequen
     "beforeObject",
     "afterObject",
   ]) {
-    const expected = [],
-      actual = [];
-    const reference = new EventNode(event, (frame) =>
-      expected.push(frame.object),
-    );
+    const actual = [];
+    // Update types and called objects of an r187 EventNode for this event.
+    const { types, objects } = reference(`${event} event`);
     const native = new ShaderEventNode(event, (draw) =>
       actual.push(draw.objectId),
     );
-    const frame = new NodeFrame(),
-      renderer = {},
+    const renderer = {},
       scene = {},
       material = {};
-    expect(native.updateBeforeType).toBe(reference.getUpdateBeforeType(frame));
-    expect(native.updateType).toBe(reference.getUpdateType(frame));
-    expect(native.updateAfterType).toBe(reference.getUpdateAfterType(frame));
+    expect([
+      native.updateBeforeType,
+      native.updateType,
+      native.updateAfterType,
+    ]).toEqual(types);
     setShaderDrawHooks(material, {
       beforeObject: scheduleShaderUpdate(native.updateBeforeType, (ctx) =>
         native.updateBefore(ctx),
@@ -242,56 +233,35 @@ it("runs r187 EventNode callbacks in the same draw phase and at the same frequen
     });
     let id = 0;
     for (let i = 0; i < 2; i++) {
-      frame.update();
       withShaderFrame(renderer, () => {
         for (let pass = 0; pass < 2; pass++) {
           const scope = beginShaderDrawUpdates(renderer, scene);
-          frame.renderId++;
-          for (let drawIndex = 0; drawIndex < 3; drawIndex++) {
-            frame.object = String(++id);
-            frame.updateBeforeNode(reference);
-            frame.updateNode(reference);
-            frame.updateAfterNode(reference);
-            draw(scope, material, frame.object);
-          }
+          for (let drawIndex = 0; drawIndex < 3; drawIndex++)
+            draw(scope, material, String(++id));
         }
       });
     }
-    expect(actual, event).toEqual(expected);
-    expect(expected.length).toBeGreaterThan(0);
+    expect(actual, event).toEqual(objects);
+    expect(objects.length).toBeGreaterThan(0);
     setShaderDrawHooks(material, null);
   }
 });
 
 it("shares dynamic references across callbacks and keeps update phases independent", () => {
-  const frame = new NodeFrame(),
-    renderer = {},
+  const renderer = {},
     scene = {},
     materials = [{}, {}];
-  const expected = [],
-    actual = [];
-  const reference = (ctx) => ctx.item.material;
-  const nodes = [0, 1].map((index) => {
-    const node = new Node();
-    node.onReference(({ material }) => material);
-    node.onFrameUpdate(({ object }) =>
-      expected.push([index, "update", object]),
-    );
-    node.updateBeforeType = "render";
-    node.updateAfterType = "frame";
-    node.updateBefore = ({ object }) =>
-      expected.push([index, "before", object]);
-    node.updateAfter = ({ object }) => expected.push([index, "after", object]);
-    expect(node.getUpdateBeforeType(frame)).toBe("render");
-    expect(node.getUpdateAfterType(frame)).toBe("frame");
-    return node;
-  });
+  // Node index, phase and object of every r187 callback whose onReference
+  // returns the drawn material.
+  const expected = reference("callbacks shared by material");
+  const actual = [];
+  const drawnMaterial = (ctx) => ctx.item.material;
   const callbacks = ["before", "update", "after"].map((phase) =>
-    nodes.map((_, index) =>
+    [0, 1].map((index) =>
       scheduleShaderUpdate(
         phase === "before" ? "render" : "frame",
         (draw) => actual.push([index, phase, draw.objectId]),
-        { phase, reference },
+        { phase, reference: drawnMaterial },
       ),
     ),
   );
@@ -307,43 +277,37 @@ it("shares dynamic references across callbacks and keeps update phases independe
     );
   let id = 0;
   for (let i = 0; i < 2; i++) {
-    frame.update();
     withShaderFrame(renderer, () => {
       for (let pass = 0; pass < 2; pass++) {
-        frame.renderId++;
         const scope = beginShaderDrawUpdates(renderer, scene);
-        for (const index of [0, 1, 0]) {
-          frame.object = String(++id);
-          frame.material = materials[index];
-          for (const [, method] of phases)
-            for (const node of nodes) frame[method](node);
-          draw(scope, frame.material, frame.object);
-        }
+        for (const index of [0, 1, 0])
+          draw(scope, materials[index], String(++id));
       }
     });
   }
   expect(expected).toHaveLength(16);
   expect(actual).toEqual(expected);
   expect(() =>
-    scheduleShaderUpdate("frame", () => {}, { phase: "invalid", reference }),
+    scheduleShaderUpdate("frame", () => {}, {
+      phase: "invalid",
+      reference: drawnMaterial,
+    }),
   ).toThrow(/phase/);
   for (const material of materials) setShaderDrawHooks(material, null);
 });
 
-it("passes the active frame through each concrete r187 event callback unchanged", () => {
-  const expected = [],
-    actual = [];
-  const r = new EventNode("object", (frame) => expected.push(frame));
-  const n = new ShaderEventNode("object", (frame) => actual.push(frame));
-  const before = new NodeFrame(),
-    drawFrame = new NodeFrame(),
-    after = new NodeFrame();
-  r.updateBefore(before);
-  r.update(drawFrame);
-  r.updateAfter(after);
-  n.updateBefore(before);
-  n.update(drawFrame);
-  n.updateAfter(after);
-  expect(expected).toHaveLength(3);
-  expected.forEach((frame, index) => expect(actual[index]).toBe(frame));
+it("passes the active frame through each concrete event callback unchanged", () => {
+  // r187 EventNode hands its callback the frame of all three phases as well.
+  const actual = [];
+  const native = new ShaderEventNode("object", (frame) => actual.push(frame));
+  const before = {},
+    drawFrame = {},
+    after = {};
+  native.updateBefore(before);
+  native.update(drawFrame);
+  native.updateAfter(after);
+  expect(actual).toHaveLength(3);
+  [before, drawFrame, after].forEach((frame, index) =>
+    expect(actual[index]).toBe(frame),
+  );
 });

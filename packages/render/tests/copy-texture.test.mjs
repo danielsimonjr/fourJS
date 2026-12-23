@@ -1,5 +1,4 @@
 import { expect, it } from "vitest";
-import * as THREE from "three";
 import {
   ArrayTexture,
   Texture,
@@ -11,8 +10,6 @@ import {
 
 it("matches r187 shared image data and independent sampling and disposal for a volume clone", () => {
   const data = Uint8Array.of(4, 8, 16, 32, 2, 4, 8, 16);
-  const ref = new THREE.Data3DTexture(data, 2, 2, 2),
-    reference = ref.clone();
   const texture = new Texture({
     dimension: "3d",
     depth: 2,
@@ -25,13 +22,9 @@ it("matches r187 shared image data and independent sampling and disposal for a v
   const clone = cloneDataTexture(texture.source),
     isolated = cloneDataTexture(texture.source, true);
   try {
-    expect(reference.image.data).toBe(ref.image.data);
+    // r187 Data3DTexture.clone() shares its image data and extents.
     expect(clone.data).toBe(texture.data);
-    expect([clone.width, clone.height, clone.depth]).toEqual([
-      reference.width,
-      reference.height,
-      reference.depth,
-    ]);
+    expect([clone.width, clone.height, clone.depth]).toEqual([2, 2, 2]);
     expect(clone.source).not.toBe(texture.source);
     expect(clone.id).not.toBe(texture.id);
     clone.source = { ...clone.source, wrapR: "mirrored-repeat" };
@@ -47,8 +40,6 @@ it("matches r187 shared image data and independent sampling and disposal for a v
     clone.dispose();
     texture.dispose();
     isolated.dispose();
-    ref.dispose();
-    reference.dispose();
   }
 });
 
@@ -114,20 +105,21 @@ it("keeps authored mip inventories independent, retains array updates, and suppo
   }
 });
 
-it("clones attachments structurally with distinct owners as Three.RenderTarget does", () => {
-  for (const options of [
-    { depthTexture: true },
-    { stencil: true, samples: 4 },
-    { depth: false, format: "rgba16float" },
+it("clones attachments structurally with distinct owners as r187 RenderTarget does", () => {
+  // Each row holds the width, height, depth, stencil and samples of an r187 clone.
+  for (const { options, expected } of [
+    { options: { depthTexture: true }, expected: [8, 4, true, false, 1] },
+    {
+      options: { stencil: true, samples: 4 },
+      expected: [8, 4, true, true, 4],
+    },
+    {
+      options: { depth: false, format: "rgba16float" },
+      expected: [8, 4, false, false, 1],
+    },
   ]) {
     const rt = new RenderTarget({ width: 8, height: 4, ...options }),
       clone = cloneRenderTarget(rt);
-    const ref = new THREE.RenderTarget(8, 4, {
-        depthBuffer: rt.depth,
-        stencilBuffer: rt.stencil,
-        samples: rt.samples,
-      }),
-      other = ref.clone();
     try {
       expect([
         clone.width,
@@ -135,13 +127,7 @@ it("clones attachments structurally with distinct owners as Three.RenderTarget d
         clone.depth,
         clone.stencil,
         clone.samples,
-      ]).toEqual([
-        other.width,
-        other.height,
-        other.depthBuffer,
-        other.stencilBuffer,
-        other.samples,
-      ]);
+      ]).toEqual(expected);
       expect(clone.depthTexture).toBe(rt.depthTexture);
       expect(clone.format).toBe(rt.format);
       expect(clone.colorTexture).not.toBe(rt.colorTexture);
@@ -151,8 +137,6 @@ it("clones attachments structurally with distinct owners as Three.RenderTarget d
     } finally {
       rt.dispose();
       clone.dispose();
-      ref.dispose();
-      other.dispose();
     }
   }
 });

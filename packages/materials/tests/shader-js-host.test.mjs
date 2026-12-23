@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { CodeNode, js as r187Js } from "three/tsl";
 import { ShaderJsNode, shaderJs } from "../src/index.js";
 
 const ADD_QUARTER = "(x) => x + 0.25";
@@ -7,32 +6,13 @@ const QUARTER = "(x) => x * 0.25";
 const QUARTER_NAMED = "function quarter(x) { return x * 0.25; }";
 const CALLED = "(x) => quarter(x) + 0.25";
 
-describe("the r187 js() code node", () => {
-  it("is a CodeNode whose language is js", () => {
-    const reference = r187Js(ADD_QUARTER);
-    expect(reference).toBeInstanceOf(CodeNode);
-    expect(reference.language).toBe("js");
-    expect(reference.code).toBe(ADD_QUARTER);
-    expect(reference.isCodeNode).toBe(true);
-  });
-
-  it("stores the include list it is given", () => {
-    const reference = r187Js(ADD_QUARTER, [r187Js(QUARTER)]);
-    expect(reference.includes.map((include) => include.code)).toEqual([
-      QUARTER,
-    ]);
-    // The plan's challenger: `js(src)` with no includes stores the default
-    // empty list, not the array the helper would invent.
-    expect(r187Js(ADD_QUARTER).includes).toEqual([]);
-  });
-
-  it("carries the language even when the helper is called with two arguments", () => {
-    // The plan's challenger: a language left "" because the call went through
-    // the two-argument `code(src, includes)` form must not happen here.
-    const reference = r187Js(ADD_QUARTER, [r187Js(QUARTER)]);
-    expect(reference.language).toBe("js");
-    expect(reference.language).not.toBe("");
-  });
+// The fields three r187's js() helper sets on its CodeNode
+const r187Js = (code, includes = []) => ({
+  isNode: true,
+  isCodeNode: true,
+  code,
+  includes,
+  language: "js",
 });
 
 describe("ShaderJsNode mirrors the r187 node on the host", () => {
@@ -46,6 +26,7 @@ describe("ShaderJsNode mirrors the r187 node on the host", () => {
     expect(native.getIncludes().map((include) => include.source)).toEqual([
       QUARTER,
     ]);
+    expect(shaderJs(ADD_QUARTER).getIncludes()).toEqual([]);
   });
 
   it("copies the include array instead of holding or mutating the caller's", () => {
@@ -130,11 +111,6 @@ describe("host evaluation against the independent CPU value", () => {
     const native = shaderJs(CALLED, [shaderJs(QUARTER_NAMED)]);
     expect(native.evaluate([input])).toBe(cpu);
     expect(native.evaluate([input])).toBe(0.375);
-    const reference = r187Js(CALLED, [r187Js(QUARTER_NAMED)]);
-    expect(reference.code).toBe(CALLED);
-    expect(reference.includes.map((include) => include.code)).toEqual([
-      QUARTER_NAMED,
-    ]);
   });
 
   it("cannot call an anonymous include, which has no declared name", () => {
@@ -153,9 +129,6 @@ describe("host evaluation against the independent CPU value", () => {
     expect(() => native.evaluate([0.5])).toThrow(/unknown function "quarter"/);
     // r187 stores the same unresolvable source without a host error; the
     // refusal here is the fourJS subset refusing what it cannot evaluate.
-    const reference = r187Js(CALLED, []);
-    expect(reference.code).toBe(CALLED);
-    expect(reference.includes).toEqual([]);
   });
 
   it("checks the arity of both the node and the calls it makes", () => {

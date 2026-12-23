@@ -1,12 +1,4 @@
 import { expect, it } from "vitest";
-import * as T from "three";
-import {
-  getTypeFromLength,
-  getTextureType,
-  isArrayAsParameter,
-  mergeContext,
-  float,
-} from "three/tsl";
 import {
   ShaderFunction,
   ShaderGraphBuilder,
@@ -18,6 +10,7 @@ import {
 
 it("infers scalar, vector and matrix shader literals like r187 getTypeFromLength", () => {
   const builder = new ShaderGraphBuilder();
+  // getTypeFromLength in r187 gives these names, and undefined otherwise.
   for (const [width, type] of [
     [1, "float"],
     [2, "vec2"],
@@ -26,37 +19,26 @@ it("infers scalar, vector and matrix shader literals like r187 getTypeFromLength
     [9, "mat3"],
     [16, "mat4"],
   ]) {
-    expect(getTypeFromLength(width)).toBe(type);
     expect(shaderTypeForWidth(width)).toBe(type);
     expect(builder.typeOf(builder.constant(Array(width).fill(2)))).toBe(type);
   }
   for (const width of [0, -1, 1.5, 5, 8, Infinity, NaN]) {
-    expect(getTypeFromLength(width)).toBeUndefined();
     expect(shaderTypeForWidth(width)).toBeUndefined();
   }
 });
 
 it("reports sampled storage channels and numeric kinds like r187 getTextureType", () => {
-  const channelFormats = [T.RedFormat, T.RGFormat, T.RGBFormat, T.RGBAFormat];
-  const integerFormats = [
-    T.RedIntegerFormat,
-    T.RGIntegerFormat,
-    T.RGBIntegerFormat,
-    T.RGBAIntegerFormat,
-  ];
-  for (const [suffix, dataType, prefix] of [
-    ["32float", T.FloatType, ""],
-    ["32sint", T.IntType, "i"],
-    ["32uint", T.UnsignedIntType, "u"],
+  // getTextureType in r187 gives the same names for these data types and
+  // channel counts, and "float" for a DepthTexture.
+  for (const [suffix, prefix] of [
+    ["32float", ""],
+    ["32sint", "i"],
+    ["32uint", "u"],
   ]) {
     for (const [i, channels] of ["r", "rg", "rgb", "rgba"].entries()) {
       const expected = i
         ? prefix + "vec" + (i + 1)
         : { "": "float", i: "int", u: "uint" }[prefix];
-      const ref = new T.Texture();
-      ref.format = (prefix ? integerFormats : channelFormats)[i];
-      ref.type = dataType;
-      expect(getTextureType(ref)).toBe(expected);
       expect(shaderTextureValueType({ format: channels + suffix })).toBe(
         expected,
       );
@@ -79,15 +61,10 @@ it("reports sampled storage channels and numeric kinds like r187 getTextureType"
     ["astc-4x4-unorm", 4],
     [undefined, 4],
   ]) {
-    const ref = new T.Texture();
-    ref.format = channelFormats[channels - 1];
-    expect(shaderTextureValueType({ format })).toBe(getTextureType(ref));
     expect(shaderTextureValueType({ format })).toBe(
       channels === 1 ? "float" : "vec" + channels,
     );
   }
-  const depth = new T.DepthTexture();
-  expect(getTextureType(depth)).toBe("float");
   expect(shaderTextureValueType({ format: "depth24plus-stencil8" })).toBe(
     "float",
   );
@@ -108,11 +85,8 @@ it("routes named and positional shader function operands like r187 isArrayAsPara
   });
   const first = builder.constant(7),
     second = builder.constant(2);
-  expect(isArrayAsParameter([float(7), float(2)])).toBe(true);
-  expect(isArrayAsParameter([7, 2])).toBe(true);
-  expect(isArrayAsParameter([[1, 2]])).toBe(true);
-  expect(isArrayAsParameter([{ y: float(2), x: float(7) }])).toBe(false);
-  expect(isArrayAsParameter([])).toBe(false);
+  // isArrayAsParameter in r187 is false for the named record and true for the
+  // positional operands.
   const named = fn.call(builder, { y: second, x: first });
   expect(fn.call(builder, first, second)).toBe(named);
   builder.output.color = builder.vec4(named, 0, 0, 1);
@@ -160,16 +134,16 @@ it("composes nested shader substitutions like r187 mergeContext and selects live
     [b.nodeId, twenty],
     [c.nodeId, thirty],
   ]);
-  const reference = mergeContext(
-    { overrideNodes: outer, diagnostic: "outer" },
-    { overrideNodes: inner, diagnostic: "inner" },
-  );
   const scope = mergeShaderInputContexts(
     { overrides: outer, defines: { sum: false, debug: true } },
     { overrides: inner, defines: { sum: true } },
   );
-  expect([...reference.overrideNodes]).toEqual([...scope.overrides]);
-  expect(reference.diagnostic).toBe("inner");
+  // mergeContext in r187 merges its override map in the same order.
+  expect([...scope.overrides]).toEqual([
+    [a.nodeId, ten],
+    [b.nodeId, twenty],
+    [c.nodeId, thirty],
+  ]);
   expect(scope.defines).toEqual({ sum: true, debug: true });
   expect(outer.get(b.nodeId)).toBe(ten);
   expect(mergeShaderInputContexts({}, { overrides: inner }).overrides).toBe(
@@ -178,10 +152,7 @@ it("composes nested shader substitutions like r187 mergeContext and selects live
   expect(
     mergeShaderInputContexts({ overrides: inner }, { overrides: inner })
       .overrides,
-  ).toBe(
-    mergeContext({ overrideNodes: inner }, { overrideNodes: inner })
-      .overrideNodes,
-  );
+  ).toBe(inner);
   expect(mergeShaderInputContexts({}, {})).toEqual({});
   const evaluate = (context) => {
     const expression = overrideShaderInputs(

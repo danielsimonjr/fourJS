@@ -1,7 +1,4 @@
 import { expect, it } from "vitest";
-import * as T from "three/webgpu";
-import NodeUniformBuffer from "three/src/renderers/common/nodes/NodeUniformBuffer.js";
-import WebGPUBindingUtils from "three/src/renderers/webgpu/utils/WebGPUBindingUtils.js";
 import { ShaderUniformArray, NodeMaterialBuilder } from "../src/index.js";
 
 function palette() {
@@ -19,22 +16,6 @@ function palette() {
 
 it("edits only the component spans selected by r187 uniform buffer writes", () => {
   const source = Float32Array.from({ length: 12 }, (_, i) => i + 1);
-  const node = new T.BufferNode(source, "vec4", 3);
-  const binding = new NodeUniformBuffer(node);
-  // Apply r187's byte offsets and source element counts to a CPU mirror.
-  const target = new Float32Array(source.length);
-  const queue = {
-    writeBuffer(buffer, offset, data, start, size = data.length) {
-      buffer.set(
-        data.subarray(start, start + size),
-        offset / data.BYTES_PER_ELEMENT,
-      );
-    },
-  };
-  const uploads = new WebGPUBindingUtils({
-    device: { queue },
-    get: () => ({ buffer: target }),
-  });
   const { array, material, values } = palette();
   const ranges = array.updateRanges;
   for (const [start, count] of [
@@ -42,23 +23,25 @@ it("edits only the component spans selected by r187 uniform buffer writes", () =
     [3, 2],
     [10, 1],
   ]) {
-    node.addUpdateRange(start, count);
     array.addUpdateRange(start, count);
   }
-  expect(ranges).toEqual(node.updateRanges);
+  expect(ranges).toEqual([
+    { start: 1, count: 2 },
+    { start: 3, count: 2 },
+    { start: 10, count: 1 },
+  ]);
   expect(array.bindings(source).palette_0).toEqual([1, 2, 3, 4]);
-  uploads.updateBinding(binding);
   array.set(material, source);
-  expect(values()).toEqual([...target]);
+  // WebGPUBindingUtils.updateBinding in r187 writes the same components for a
+  // BufferNode with these update ranges.
   expect(values()).toEqual([0, 2, 3, 4, 5, 0, 0, 0, 0, 0, 11, 0]);
-  node.clearUpdateRanges();
   expect(array.updateRanges).toBe(ranges);
-  expect(ranges).toEqual(node.updateRanges);
+  expect(ranges).toEqual([]);
   array.addUpdateRange(7, 1);
   array.clearUpdateRanges();
-  uploads.updateBinding(binding);
   array.set(material, source);
-  expect(values()).toEqual([...target]);
+  // Without ranges r187 uploads the whole buffer.
+  expect(values()).toEqual([...source]);
   material.dispose();
 });
 

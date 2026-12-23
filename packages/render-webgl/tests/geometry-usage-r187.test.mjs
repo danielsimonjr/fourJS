@@ -3,8 +3,6 @@ import {
   BufferGeometry,
   parseThreeBufferGeometry,
 } from "@fourjs/geometry";
-import * as T from "three";
-import { WebGLAttributes } from "three/src/renderers/webgl/WebGLAttributes.js";
 import { expect, it, vi } from "vitest";
 import {
   GeometryCache,
@@ -13,6 +11,20 @@ import {
 } from "../src/gl-geometry.js";
 import { GlNamedAttributes } from "../src/gl-named-attributes.js";
 import { GL } from "../src/gl-program.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+// Each recording holds the JSON that three r187 writes for a geometry with one
+// usage, and the `bufferData` arguments of its loaded attributes.
+const reference = recorded(import.meta.url);
+const StaticDrawUsage = 35044,
+  DynamicDrawUsage = 35048,
+  StreamDrawUsage = 35040,
+  StaticReadUsage = 35045,
+  DynamicReadUsage = 35049,
+  StreamReadUsage = 35041,
+  StaticCopyUsage = 35046,
+  DynamicCopyUsage = 35050,
+  StreamCopyUsage = 35042;
 
 function context() {
   return {
@@ -33,41 +45,24 @@ function context() {
   };
 }
 const positions = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
-function upload(attribute) {
-  const gl = context();
-  WebGLAttributes(gl).update(attribute, GL.ARRAY_BUFFER);
-  return gl.bufferData.mock.calls[0];
-}
-
 it.each([
-  T.StaticDrawUsage,
-  T.DynamicDrawUsage,
-  T.StreamDrawUsage,
-  T.StaticReadUsage,
-  T.DynamicReadUsage,
-  T.StreamReadUsage,
-  T.StaticCopyUsage,
-  T.DynamicCopyUsage,
-  T.StreamCopyUsage,
+  StaticDrawUsage,
+  DynamicDrawUsage,
+  StreamDrawUsage,
+  StaticReadUsage,
+  DynamicReadUsage,
+  StreamReadUsage,
+  StaticCopyUsage,
+  DynamicCopyUsage,
+  StreamCopyUsage,
 ])(
   "honors r187 bufferData hint %i for authored and imported streams across ring promotion",
   (usage) => {
-    const ref = new T.BufferGeometry();
-    ref.setAttribute(
-      "position",
-      new T.BufferAttribute(positions, 3).setUsage(usage),
-    );
-    ref.setAttribute(
-      "weight",
-      new T.BufferAttribute(new Float32Array([1, 2, 3]), 1).setUsage(usage),
-    );
-    const json = JSON.parse(JSON.stringify(ref.toJSON()));
-    const loaded = new T.BufferGeometryLoader().parse(json);
+    const { json, position: expected, weight } = reference("usage " + usage);
     const imported = parseThreeBufferGeometry(json).geometry;
     const authored = setWebglGeometryUsage(new BufferGeometry({ positions }), {
       positions: usage,
     });
-    const expected = upload(loaded.getAttribute("position"));
     for (const geometry of [authored, imported]) {
       const gl = context();
       const cache = new GeometryCache(gl);
@@ -90,16 +85,12 @@ it.each([
           { name: "weight", type: "float", rate: "vertex" },
         ]);
         binding.draw(record, { geometry });
-        expect(gl.bufferData.mock.calls).toEqual([
-          upload(loaded.getAttribute("weight")),
-        ]);
+        expect(gl.bufferData.mock.calls).toEqual([weight]);
         binding.dispose();
       }
       cache.dispose();
       geometry.dispose();
     }
-    loaded.dispose();
-    ref.dispose();
   },
 );
 
@@ -108,16 +99,20 @@ it("keeps automatic static allocation and dynamic ring hints for unspecified str
     cache = new GeometryCache(gl);
   const geometry = new BufferGeometry({ positions });
   cache.acquire(geometry);
-  expect(gl.bufferData.mock.calls[0]).toEqual(
-    upload(new T.BufferAttribute(positions, 3)),
-  );
+  expect(gl.bufferData.mock.calls[0]).toEqual([
+    GL.ARRAY_BUFFER,
+    positions,
+    StaticDrawUsage,
+  ]);
   for (let i = 0; i < GEOMETRY_RING_PROMOTE_AFTER; i++) {
     geometry.markDirty();
     cache.acquire(geometry);
   }
-  expect(gl.bufferData.mock.calls.at(-1)).toEqual(
-    upload(new T.BufferAttribute(positions, 3).setUsage(T.DynamicDrawUsage)),
-  );
+  expect(gl.bufferData.mock.calls.at(-1)).toEqual([
+    GL.ARRAY_BUFFER,
+    positions,
+    DynamicDrawUsage,
+  ]);
   cache.dispose();
   geometry.dispose();
 });
@@ -126,19 +121,19 @@ it("keeps vertex and index allocations independent of later hints object changes
   const gl = context(),
     cache = new GeometryCache(gl);
   const webglUsage = {
-    positions: T.StreamDrawUsage,
-    indices: T.StaticCopyUsage,
+    positions: StreamDrawUsage,
+    indices: StaticCopyUsage,
   };
   const indices = new Uint16Array([0, 1, 2]);
   const geometry = setWebglGeometryUsage(
     new BufferGeometry({ positions, indices }),
     webglUsage,
   );
-  webglUsage.indices = T.DynamicDrawUsage;
+  webglUsage.indices = DynamicDrawUsage;
   cache.acquire(geometry);
   expect(gl.bufferData.mock.calls).toEqual([
-    [GL.ARRAY_BUFFER, positions, T.StreamDrawUsage],
-    [GL.ELEMENT_ARRAY_BUFFER, indices, T.StaticCopyUsage],
+    [GL.ARRAY_BUFFER, positions, StreamDrawUsage],
+    [GL.ELEMENT_ARRAY_BUFFER, indices, StaticCopyUsage],
   ]);
   cache.dispose();
   geometry.dispose();
@@ -150,14 +145,14 @@ it("validates opt-in geometry hints before installing an immutable snapshot", ()
     RangeError,
   );
   expect(() =>
-    setWebglGeometryUsage(geometry, { badStream: T.StreamDrawUsage }),
+    setWebglGeometryUsage(geometry, { badStream: StreamDrawUsage }),
   ).toThrow(RangeError);
   expect(geometry.webglUsage).toBeUndefined();
-  expect(
-    setWebglGeometryUsage(geometry, { positions: T.StaticDrawUsage }),
-  ).toBe(geometry);
+  expect(setWebglGeometryUsage(geometry, { positions: StaticDrawUsage })).toBe(
+    geometry,
+  );
   expect(() =>
-    setWebglGeometryUsage(geometry, { positions: T.DynamicDrawUsage }),
+    setWebglGeometryUsage(geometry, { positions: DynamicDrawUsage }),
   ).toThrow(TypeError);
   geometry.dispose();
 });

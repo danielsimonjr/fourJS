@@ -1,5 +1,3 @@
-import * as T from "three";
-import { WebGLUniformsGroups } from "three/src/renderers/webgl/WebGLUniformsGroups.js";
 import { it, expect, vi } from "vitest";
 import { GlNodeUniformBlock } from "../src/gl-node-uniform-block.js";
 
@@ -25,27 +23,16 @@ function context() {
   };
 }
 
-it("compares the r187 named dynamic uniform block after removal, independent copies and disposal", () => {
-  const source = new T.UniformsGroup();
-  source.setName("FourNodeUniforms");
-  source.setUsage(T.DynamicDrawUsage);
-  const tint = new T.Uniform(new T.Vector4(0.5, 0.25, 0.125, 1));
-  const temporary = new T.Uniform(2);
-  source.add(temporary);
-  source.add(tint.clone());
-  source.remove(temporary);
-  const copy = new T.UniformsGroup();
-  copy.copy(source);
-  const group = copy.clone();
-  tint.value.x = 9;
-  source.uniforms[0].value.y = 7;
-  copy.uniforms[0].value.z = 4;
-  const ref = context(),
-    gl = context();
-  const state = { updateUBOMapping: vi.fn() };
-  const manager = WebGLUniformsGroups(ref, { render: { frame: 1 } }, {}, state);
+it("matches the r187 named dynamic uniform block and disposes its buffer once", () => {
+  // In r187 the group was renamed, had one uniform removed, and was copied and
+  // cloned. Later edits to the originals did not reach the clone's block.
+  const expected = {
+    name: "FourNodeUniforms",
+    usage: 35048,
+    buffer: Float32Array.of(0.5, 0.25, 0.125, 1),
+  };
+  const gl = context();
   const program = {};
-  manager.update(group, { program });
   const block = new GlNodeUniformBlock(gl, program, [
     { name: "tint", type: "vec4" },
   ]);
@@ -54,16 +41,12 @@ it("compares the r187 named dynamic uniform block after removal, independent cop
     block.upload();
     expect(gl.getUniformBlockIndex).toHaveBeenCalledWith(
       program,
-      state.updateUBOMapping.mock.calls[0][0].name,
+      expected.name,
     );
-    expect(gl.usage).toBe(ref.usage);
-    expect(gl.buffer).toEqual(ref.buffer);
+    expect(gl.usage).toBe(expected.usage);
+    expect(gl.buffer).toEqual(expected.buffer);
   } finally {
-    source.dispose();
-    copy.dispose();
-    group.dispose();
     block.dispose();
   }
   expect(gl.deleteBuffer).toHaveBeenCalledOnce();
-  expect(ref.deleteBuffer).toHaveBeenCalledOnce();
 });

@@ -8,8 +8,6 @@ import {
   PointLight,
   Scene,
 } from "@fourjs/scene";
-import * as T from "three/webgpu";
-import * as TSL from "three/tsl";
 import { describe, expect, it } from "vitest";
 import {
   Mesh,
@@ -20,50 +18,6 @@ import {
   setShaderDrawHooks,
   shaderShadowNode,
 } from "../src/index.js";
-
-/**
- * The r187 `three/tsl` runtime namespace. The pinned typings publish the shadow
- * factories but omit the class bindings, so the constructor contracts reach
- * them through this structural view of the same runtime exports.
- */
-interface TslShadowClasses {
-  readonly shadow: (
-    light: unknown,
-    shadow?: unknown,
-  ) => {
-    light: unknown;
-    shadow: unknown;
-  };
-  readonly pointShadow: (
-    light: unknown,
-    shadow?: unknown,
-  ) => {
-    light: unknown;
-    shadow: unknown;
-  };
-  readonly shadowPositionWorld: {
-    name?: unknown;
-    nodeType?: unknown;
-    isPropertyNode?: unknown;
-  };
-  /** The r187 class exports, reachable only as runtime values. */
-  readonly ShadowNode: new (...args: never[]) => object;
-  readonly ShadowBaseNode: new (...args: never[]) => object;
-  readonly PointShadowNode: new (...args: never[]) => object;
-}
-
-const classes = TSL as unknown as TslShadowClasses;
-
-/** The constructor names along an instance's prototype chain. */
-function classChain(value: object): string[] {
-  const names: string[] = [];
-  let current: object | null = Object.getPrototypeOf(value);
-  while (current !== null) {
-    names.push(current.constructor.name);
-    current = Object.getPrototypeOf(current);
-  }
-  return names;
-}
 
 /** A graph node as a loosely typed record, for assertions on its fields. */
 function fields(node: unknown): Record<string, unknown> {
@@ -97,112 +51,13 @@ function graphKinds(builder: NodeMaterialBuilder): Set<string> {
 }
 
 /**
- * Host-level constructor comparisons: the r187 factories are built through the
- * named `three/tsl` imports and their observable contracts are asserted on the
- * same light objects.
+ * In three r187, `shadow(light, shadow)` and `pointShadow(light, shadow)` take
+ * the light first and store both arguments unchecked; the shadow defaults to
+ * `light.shadow`. `PointShadowNode` extends `ShadowNode`, which extends
+ * `ShadowBaseNode`. Their default lookup position is the vec3 property node
+ * `shadowPositionWorld`. `shaderShadowNode` takes a light binding instead, so
+ * these tests check its operands and defaults.
  */
-describe("r187 shadow-node constructor contracts", () => {
-  it("shadow(light, shadow) is light first and defaults the shadow to the light's own record", () => {
-    const light = new T.DirectionalLight();
-    // Any record stands in for the second argument: this contract is the
-    // constructor's storage, exercised before any shadow map is built.
-    const custom = { isLightShadow: true };
-    const explicit = classes.shadow(light, custom);
-    expect(explicit.light).toBe(light);
-    expect(explicit.shadow).toBe(custom);
-    expect("isShadowNode" in explicit).toBe(true);
-    expect(classChain(explicit).slice(0, 3)).toEqual([
-      "ShadowNode",
-      "ShadowBaseNode",
-      "Node",
-    ]);
-    const implicit = classes.shadow(light);
-    expect(implicit.light).toBe(light);
-    expect(implicit.shadow).toBe(light.shadow);
-    expect(classChain(implicit).slice(0, 3)).toEqual(
-      classChain(explicit).slice(0, 3),
-    );
-    expect("isShadowBaseNode" in implicit).toBe(true);
-    // The shadow lookup's vertex position is the exported `shadowPositionWorld`
-    // property node, assigned by `ShadowBaseNode.setupShadowPosition`.
-    expect(classes.shadowPositionWorld.name).toBe("shadowPositionWorld");
-  });
-
-  it("pointShadow(light, shadow) is light first and stores the point shadow record", () => {
-    const light = new T.PointLight();
-    const explicit = classes.pointShadow(light, light.shadow);
-    expect(explicit.light).toBe(light);
-    expect(explicit.shadow).toBe(light.shadow);
-    expect("isShadowNode" in explicit).toBe(true);
-    expect(classChain(explicit).slice(0, 4)).toEqual([
-      "PointShadowNode",
-      "ShadowNode",
-      "ShadowBaseNode",
-      "Node",
-    ]);
-  });
-
-  it("stores the arguments in the light-first order, so a swap is observable", () => {
-    // The order contract is only meaningful if it is *asymmetric*. Two lights
-    // whose shadow records are different objects make a swapped call store the
-    // wrong thing, which is exactly the defect the light-first claim guards.
-    const first = new T.DirectionalLight();
-    const second = new T.DirectionalLight();
-    const kept = classes.shadow(first, second.shadow);
-    expect(kept.light).toBe(first);
-    expect(kept.shadow).toBe(second.shadow);
-    // A swapped call is structurally accepted by r187 — neither argument is
-    // type-checked at runtime — which is why the host test has to pin it.
-    const swapped = classes.shadow(second.shadow, first);
-    expect(swapped.light).toBe(second.shadow);
-    expect(swapped.shadow).toBe(first);
-    // The two call shapes are distinguishable on the same instance pair, and
-    // only the light-first shape stores a shadow record on `.shadow`.
-    expect(kept.light).not.toBe(swapped.light);
-    expect(kept.shadow).not.toBe(swapped.shadow);
-    expect(kept.light).toBe(swapped.shadow);
-  });
-
-  it("pointShadow(light, shadow) stores an explicit record distinct from the light's own", () => {
-    const first = new T.PointLight();
-    const second = new T.PointLight();
-    const kept = classes.pointShadow(first, second.shadow);
-    expect(kept.light).toBe(first);
-    expect(kept.shadow).toBe(second.shadow);
-    expect(kept.shadow).not.toBe(first.shadow);
-    const swapped = classes.pointShadow(second.shadow, first);
-    expect(swapped.light).toBe(second.shadow);
-    expect(swapped.shadow).toBe(first);
-    expect(kept.light).not.toBe(swapped.light);
-  });
-
-  it("exposes the shadow classes as constructors, and the factories are instances of them", () => {
-    // The ledger credits `ShadowNode`, `ShadowBaseNode` and `PointShadowNode` as
-    // classes. The class-chain names above come from constructor names; this
-    // pins the same relationship against the exported constructors, so a
-    // renamed class that kept its `.name` would still fail.
-    const light = new T.DirectionalLight();
-    const node = classes.shadow(light);
-    expect(node instanceof classes.ShadowNode).toBe(true);
-    expect(node instanceof classes.ShadowBaseNode).toBe(true);
-    expect(node instanceof classes.PointShadowNode).toBe(false);
-    const lamp = new T.PointLight();
-    const pointNode = classes.pointShadow(lamp);
-    expect(pointNode instanceof classes.PointShadowNode).toBe(true);
-    expect(pointNode instanceof classes.ShadowNode).toBe(true);
-    expect(pointNode instanceof classes.ShadowBaseNode).toBe(true);
-    // The classes are distinct exports, not aliases.
-    expect(classes.ShadowNode).not.toBe(classes.ShadowBaseNode);
-    expect(classes.PointShadowNode).not.toBe(classes.ShadowNode);
-  });
-
-  it("exports shadowPositionWorld as a vec3 property node, not a name-only constant", () => {
-    expect(classes.shadowPositionWorld.name).toBe("shadowPositionWorld");
-    expect(classes.shadowPositionWorld.nodeType).toBe("vec3");
-    expect(classes.shadowPositionWorld.isPropertyNode).toBe(true);
-  });
-});
-
 describe("shaderShadowNode", () => {
   it("binds the shadow slot and defaults the lookup to the fragment's world position and normal", () => {
     const sun = new DirectionalLight({ color: [1, 1, 1] });

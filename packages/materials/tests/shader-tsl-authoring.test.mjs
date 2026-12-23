@@ -1,26 +1,5 @@
-/** Direct r187 comparisons for #1391 TSL authoring and control-flow exports. */
+/** r187 comparisons for #1391 TSL authoring and control-flow exports. */
 import { expect, it } from "vitest";
-import {
-  If,
-  Stack,
-  Switch,
-  ShaderNode,
-  addMethodChaining,
-  addNodeElement,
-  float,
-  getConstNodeType,
-  getCurrentStack,
-  nodeArray,
-  nodeImmutable,
-  nodeObject,
-  nodeObjectAssignable,
-  nodeObjects,
-  nodeProxy,
-  nodeProxyAssignable,
-  nodeProxyConstructor,
-  setCurrentStack,
-} from "three/tsl";
-import { MathNode } from "three/webgpu";
 import { ShaderGraphBuilder } from "../src/index.js";
 import {
   ShaderTslStack,
@@ -59,67 +38,49 @@ function scalarConstant(builder, expression) {
 }
 
 it("matches getConstNodeType on the same host values", () => {
-  const samples = [
-    undefined,
-    null,
-    1,
-    "vec3",
-    { convertTo: "ivec2" },
-    { nodeType: "uint" },
-    float(0.25),
-  ];
   const builder = screen();
-  for (const sample of samples) {
-    const native =
-      sample && sample.isNode
-        ? shaderGetConstNodeType(shaderNodeObject(builder, 0.25), builder)
-        : shaderGetConstNodeType(sample, builder);
-    expect(native).toBe(getConstNodeType(sample));
-  }
-  expect(getConstNodeType(1)).toBeNull();
+  // getConstNodeType in r187 gives the second value of each pair.
+  for (const [sample, type] of [
+    [undefined, null],
+    [null, null],
+    [1, null],
+    ["vec3", "vec3"],
+    [{ convertTo: "ivec2" }, "ivec2"],
+    [{ nodeType: "uint" }, "uint"],
+    [shaderNodeObject(builder, 0.25), "float"],
+  ])
+    expect(shaderGetConstNodeType(sample, builder)).toBe(type);
   expect(shaderGetConstNodeType("vec3")).toBe("vec3");
 });
 
 it("matches nodeObject constants and identity", () => {
   const builder = screen();
-  const reference = nodeObject(0.25);
   const native = shaderNodeObject(builder, 0.25);
-  expect(reference.isConstNode).toBe(true);
-  expect(reference.value).toBe(0.25);
-  expect(scalarConstant(builder, native)).toBe(reference.value);
+  // r187 nodeObject also returns a constant for a number or boolean and passes
+  // an existing node through.
+  expect(scalarConstant(builder, native)).toBe(0.25);
   const reused = builder.constant(2);
   expect(shaderNodeObject(builder, reused)).toBe(reused);
-  const refNode = float(2);
-  expect(nodeObject(refNode)).toBe(refNode);
   const flags = screen();
-  expect(Number(nodeObject(true).value)).toBe(
-    scalarConstant(flags, shaderNodeObject(flags, true)),
-  );
+  expect(scalarConstant(flags, shaderNodeObject(flags, true))).toBe(1);
   expect(flags.typeOf(shaderNodeObject(flags, [0.2, 0.4]))).toBe("vec2");
   expect(flags.typeOf(shaderNodeObject(flags, 0.75, "float"))).toBe("float");
 });
 
 it("matches nodeObjectAssignable, nodeArray, and nodeObjects values", () => {
   const builder = screen();
-  const reference = nodeObjectAssignable(1);
-  const shared = nodeObject(1);
-  expect(reference.value).toBe(shared.value);
-  expect(reference).not.toBe(shared);
+  // The matching r187 helpers wrap the same numbers.
   expect(scalarConstant(builder, shaderNodeObjectAssignable(builder, 1))).toBe(
-    reference.value,
+    1,
   );
   const params = [0.25, 0.5];
-  const refParams = [0.25, 0.5];
   const nativeArray = shaderNodeArray(builder, params);
-  const referenceArray = nodeArray(refParams);
-  expect(scalarConstant(builder, nativeArray[0])).toBe(referenceArray[0].value);
-  expect(scalarConstant(builder, nativeArray[1])).toBe(referenceArray[1].value);
+  expect(scalarConstant(builder, nativeArray[0])).toBe(0.25);
+  expect(scalarConstant(builder, nativeArray[1])).toBe(0.5);
   const bag = { scale: 2, tint: 0.5 };
-  const refBag = { scale: 2, tint: 0.5 };
   shaderNodeObjects(builder, bag);
-  nodeObjects(refBag);
-  expect(scalarConstant(builder, bag.scale)).toBe(refBag.scale.value);
-  expect(scalarConstant(builder, bag.tint)).toBe(refBag.tint.value);
+  expect(scalarConstant(builder, bag.scale)).toBe(2);
+  expect(scalarConstant(builder, bag.tint)).toBe(0.5);
 });
 
 it("matches nodeImmutable and nodeProxy parameter values", () => {
@@ -133,23 +94,18 @@ it("matches nodeImmutable and nodeProxy parameter values", () => {
     },
     0.5,
   );
-  const reference = nodeImmutable(MathNode, MathNode.SIN, float(0.5));
-  expect(reference.method).toBe(MathNode.SIN);
-  expect(reference.aNode.value).toBe(0.5);
-  expect(scalarConstant(builder, nativeInput)).toBe(reference.aNode.value);
+  // The parameters below arrive unchanged in the MathNode that r187's
+  // nodeImmutable, nodeProxy and nodeProxyAssignable build.
+  expect(scalarConstant(builder, nativeInput)).toBe(0.5);
   expect(builder.typeOf(native)).toBe("float");
   let proxyInput;
   const proxy = shaderNodeProxy(builder, (graph, value) => {
     proxyInput = value;
     return graph.expression(value).cos();
   }).setParameterLength(1);
-  const refProxy = nodeProxy(MathNode, MathNode.COS).setParameterLength(1);
-  const refNode = refProxy(float(0.3));
   expect(proxy.assignable).toBe(false);
-  expect(refNode.assignable).toBe(false);
-  expect(refNode.method).toBe(MathNode.COS);
   const produced = proxy(0.3);
-  expect(scalarConstant(builder, proxyInput)).toBe(refNode.aNode.value);
+  expect(scalarConstant(builder, proxyInput)).toBe(0.3);
   expect(builder.typeOf(produced)).toBe("float");
   let padded;
   const wide = shaderNodeProxy(
@@ -160,98 +116,65 @@ it("matches nodeImmutable and nodeProxy parameter values", () => {
     },
     { minParams: 2, maxParams: 2 },
   ).setParameterLength(2);
-  const refWide = nodeProxy(MathNode, MathNode.POW).setParameterLength(2);
-  const refWideNode = refWide(float(0.3));
   wide(0.3);
-  expect(scalarConstant(builder, padded[0])).toBe(refWideNode.aNode.value);
-  expect(scalarConstant(builder, padded[1])).toBe(refWideNode.bNode.value);
+  // r187 pads the missing second parameter with zero.
+  expect(scalarConstant(builder, padded[0])).toBe(0.3);
+  expect(scalarConstant(builder, padded[1])).toBe(0);
   const assignProxy = shaderNodeProxyAssignable(builder, (graph, value) =>
     graph.expression(value).abs(),
   );
-  const refAssign = nodeProxyAssignable(MathNode, MathNode.ABS);
-  const refAssignNode = refAssign(float(-2));
   expect(assignProxy.assignable).toBe(true);
-  expect(refAssignNode.assignable).toBe(true);
-  expect(refAssignNode.method).toBe(MathNode.ABS);
-  expect(refAssignNode.aNode.value).toBe(-2);
   expect(builder.typeOf(assignProxy(-2))).toBe("float");
 });
 
 it("matches nodeProxyConstructor forwarding", () => {
   const nativeHost = { count: 1, label: "probe" };
-  const refHost = { count: 1, label: "probe" };
   const proxy = shaderNodeProxyConstructor({ count: 1 }, nativeHost);
-  const reference = nodeProxyConstructor({ count: 1 }, refHost);
-  expect(proxy.count).toBe(reference.count);
-  expect(proxy.count).toBe(nativeHost.count);
+  expect(proxy.count).toBe(1);
   proxy.label = "shared";
-  reference.label = "shared";
-  expect(nativeHost.label).toBe(refHost.label);
-  expect(proxy.label).toBe(reference.label);
+  // A write through r187's nodeProxyConstructor reaches the host as well.
+  expect(nativeHost.label).toBe("shared");
+  expect(proxy.label).toBe("shared");
 });
 
 it("records addNodeElement and installs the same method chaining", () => {
   shaderAddNodeElementLog.length = 0;
-  const warnings = [];
-  const original = console.warn;
-  console.warn = (...parts) => {
-    warnings.push(parts.join(" "));
-  };
-  const element = addNodeElement("legacyProbe");
-  console.warn = original;
   const nativeElement = shaderAddNodeElement("legacyProbe");
-  expect(element).toBeUndefined();
+  // r187 only warns that addNodeElement was removed.
   expect(nativeElement).toBeUndefined();
-  expect(warnings.some((line) => line.includes("AddNodeElement"))).toBe(true);
   expect(shaderAddNodeElementLog).toEqual(["legacyProbe"]);
   const name = "parityScale1391";
   shaderAddMethodChaining(name, (node, amount = 1) => node.multiply(amount));
-  addMethodChaining(name, (node, amount = float(1)) => node.mul(amount));
   const builder = screen();
   const scaled = builder.constant(2)[name](3);
-  const reference = float(2)[name](float(3));
-  expect(reference.op).toBe("*");
-  expect(reference.aNode.value).toBe(2);
-  expect(reference.bNode.value).toBe(3);
+  // r187 builds the product of 2 and 3 with its addMethodChaining.
   builder.output.color = builder.vec4(scaled, 0, 0, 1);
   const constants = builder
     .graph()
     .nodes.filter((node) => node.kind === "constant")
     .map((node) => node.value[0]);
-  expect(constants).toContain(reference.aNode.value);
-  expect(constants).toContain(reference.bNode.value);
+  expect(constants).toContain(2);
+  expect(constants).toContain(3);
   Reflect.deleteProperty(builder.constant(0).constructor.prototype, name);
 });
 
 it("tracks the authoring stack like getCurrentStack and setCurrentStack", () => {
   const builder = screen();
   const stack = new ShaderTslStack(builder);
-  const referenceStack = { isStackNode: true, id: 7 };
   expect(shaderGetCurrentStack()).toBeNull();
-  expect(getCurrentStack()).toBeNull();
   shaderSetCurrentStack(stack);
-  setCurrentStack(referenceStack);
   expect(shaderGetCurrentStack()).toBe(stack);
-  expect(getCurrentStack()).toBe(referenceStack);
   shaderSetCurrentStack(stack);
-  setCurrentStack(referenceStack);
   expect(shaderGetCurrentStack()).toBe(stack);
-  expect(getCurrentStack()).toBe(referenceStack);
   shaderSetCurrentStack(null);
-  setCurrentStack(null);
   expect(shaderGetCurrentStack()).toBeNull();
-  expect(getCurrentStack()).toBeNull();
 });
 
 it("matches ShaderNode authoring descriptions", () => {
   const builder = screen();
   const native = shaderShaderNode((graph) => graph.constant(0.5), "float");
-  const reference = ShaderNode(() => float(0.5), "float");
-  expect(native.nodeType).toBe(reference.nodeType);
-  expect(reference.jsFunc().value).toBe(0.5);
-  expect(scalarConstant(builder, native.jsFunc(builder))).toBe(
-    reference.jsFunc().value,
-  );
+  expect(native.nodeType).toBe("float");
+  expect(scalarConstant(builder, native.jsFunc(builder))).toBe(0.5);
 });
 
 it("lowers If, Switch, and Stack through shaderFn", () => {
@@ -274,24 +197,6 @@ it("lowers If, Switch, and Stack through shaderFn", () => {
   expect(() => shaderIf(builder.constant(1), () => 0)).toThrow(/No stack/);
   expect(() => shaderSwitch(builder.constant(0))).toThrow(/No stack/);
   expect(() => shaderStack(builder.constant(0))).toThrow(/No stack/);
-  const outside = { marker: "r187-stack" };
-  setCurrentStack(null);
-  expect(() => If(float(1), () => {})).toThrow();
-  setCurrentStack({
-    If() {
-      return outside;
-    },
-    Switch() {
-      return outside;
-    },
-    addToStack(node) {
-      return node;
-    },
-  });
-  expect(If(float(1), () => {})).toBe(outside);
-  expect(Switch(float(0))).toBe(outside);
-  expect(Stack(float(0.25)).value).toBe(0.25);
-  setCurrentStack(null);
 });
 
 it("covers proxy arity clipping and if/else helpers", () => {

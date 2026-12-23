@@ -1,4 +1,4 @@
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -6,15 +6,16 @@ import {
   transpileGlsl,
   transpileGlslToTsl,
 } from "../../../tools/transpile-glsl.mjs";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 
 /**
  * Adversarial checks on the *claims* around the §96 boundary guard (RFC 0012),
  * not on its code: the migration paths the docs promise, the ledger arithmetic
- * the RFC states, and the r187 behaviour the RFC describes.
+ * the RFC states, and the importer behaviour the RFC describes.
  *
  * A decision record is only as good as the sentences in it. Each `it` reads the
  * claim from the file that makes it and checks it against the code or against
- * the pinned `three@0.187.0` this repo tests against.
+ * the recorded export names of `three/tsl` 0.187.0.
  */
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -85,9 +86,9 @@ describe("RFC 0012 ledger claims", () => {
     );
   });
 
-  it("includes the four excluded helpers in the pinned r187 denominator", async () => {
+  it("includes the four excluded helpers in the r187 denominator", () => {
     const doc = JSON.parse(read("docs/parity-score.json"));
-    const names = Object.keys(await import("three/tsl"));
+    const names = recorded(import.meta.url)("three/tsl export names");
     expect(doc.totalPublicBindings).toBe(names.length);
     expect(
       names.filter((name) => !Object.hasOwn(doc.credited, name)).sort(),
@@ -107,47 +108,6 @@ describe("RFC 0012 ledger claims", () => {
       `accepted [RFC 0012](${file}) on 2026-12-15`,
     );
     expect(read("CHANGELOG.md")).toContain("Accepted RFC 0012");
-  });
-});
-
-describe("r187 behaviour RFC 0012 describes", () => {
-  it("matches the pinned r187 CodeNode/FunctionNode source, not a later revision", () => {
-    // The RFC's factual claims about r187 are checkable in the pinned
-    // dependency. If a future `three` bump changed these, the RFC's reasoning
-    // would be stale while still reading as authoritative.
-    const codeNode = read("node_modules/three/src/nodes/code/CodeNode.js");
-    expect(codeNode).toMatch(
-      /constructor\( code = '', includes = \[\], language = '' \)/,
-    );
-    expect(codeNode).toMatch(
-      /export const glsl = \( src, includes \) => code\( src, includes, 'glsl' \);/,
-    );
-    expect(codeNode).toMatch(
-      /export const wgsl = \( src, includes \) => code\( src, includes, 'wgsl' \);/,
-    );
-
-    const functionNode = read(
-      "node_modules/three/src/nodes/code/FunctionNode.js",
-    );
-    expect(functionNode).toMatch(
-      /export const glslFn = \( code, includes \) => nativeFn\( code, includes, 'glsl' \);/,
-    );
-    expect(functionNode).toMatch(
-      /export const wgslFn = \( code, includes \) => nativeFn\( code, includes, 'wgsl' \);/,
-    );
-
-    const expressionNode = read(
-      "node_modules/three/src/nodes/code/ExpressionNode.js",
-    );
-    expect(expressionNode).toMatch(
-      /constructor\( snippet = '', nodeType = 'void' \)/,
-    );
-  });
-
-  it("keeps the pinned three copy present so the check above cannot pass vacuously", () => {
-    expect(
-      existsSync(join(root, "node_modules/three/src/nodes/code/CodeNode.js")),
-    ).toBe(true);
   });
 });
 

@@ -1,12 +1,16 @@
 import { expect, it } from "vitest";
 import { WoodMaterial } from "../src/index.js";
-import { GetWoodPreset } from "three/addons/materials/WoodNodeMaterial.js";
 it("binds a generated color map and matches the four reference clearcoat finishes", () => {
-  for (const finish of ["raw", "matte", "semigloss", "gloss"]) {
-    const m = new WoodMaterial({ finish, width: 4, height: 3 }),
-      ref = GetWoodPreset("teak", finish);
-    expect(m.clearcoat).toBe(ref.clearcoat);
-    expect(m.clearcoatRoughness).toBe(ref.clearcoatRoughness);
+  // Clearcoat and roughness of three r187 GetWoodPreset("teak", finish).
+  for (const [finish, clearcoat, clearcoatRoughness] of [
+    ["raw", 0, 0],
+    ["matte", 1, 1],
+    ["semigloss", 1, 0.4],
+    ["gloss", 1, 0.1],
+  ]) {
+    const m = new WoodMaterial({ finish, width: 4, height: 3 });
+    expect(m.clearcoat).toBe(clearcoat);
+    expect(m.clearcoatRoughness).toBe(clearcoatRoughness);
     expect(m.map).toBe(m.grainTexture);
     expect(m.map.colorSpace).toBe("srgb");
     expect(m.map.width).toBe(4);
