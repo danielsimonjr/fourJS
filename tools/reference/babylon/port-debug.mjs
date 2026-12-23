@@ -1,5 +1,5 @@
 import { ParameterInspector } from "fourJS/diagnostics";
-export { createRig } from "./babylon-port.mjs";
+export { createRig } from "./port.mjs";
 
 /** Attach the speed inspector and return the teardown to call before disposing the scene. */
 export function showInspector({ app, controls }, host) {

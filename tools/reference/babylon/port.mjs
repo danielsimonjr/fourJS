@@ -10,7 +10,7 @@ import { BufferGeometry } from "fourJS/geometry";
 import { UnlitMaterial } from "fourJS/materials";
 import { Mesh, NullRenderer } from "fourJS/render";
 import { Vector3 } from "fourJS/math";
-import { fixture } from "./babylon-scene.mjs";
+import { fixture } from "./scene.mjs";
 
 /** Start the two-target scene and expose its controls, world positions and disposal hook. */
 export async function createRig() {

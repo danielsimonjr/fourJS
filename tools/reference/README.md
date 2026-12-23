@@ -15,6 +15,12 @@ Values for `tests/mesh.test.mjs` live in `tests/recorded/mesh.test.json`. The
 `source` field names the package and version. Short values can be literals in
 the test, with the source named beside them. A missing name fails the test.
 
+Run `bun run check-reference` after the workspace build for the suites in this
+folder. The [babylon](babylon) folder holds the Babylon.js comparisons behind
+[the parity guides](../../docs/BABYLON-PARITY-STATUS.md). Commit 53d5c7b has the
+live Babylon.js scenes behind those recordings, in `tools/babylon-*.test.mjs` and
+`tests/browser/fixtures/babylon-*`.
+
 ## Record a value
 
 1. Install the reference package locally with `bun add --no-save`. Keep it out of `package.json` and `bun.lock`.

@@ -47,13 +47,13 @@ The builder does not register a scene object or implement Babylon's updatable me
 Run `cd packages/geometry && bun run test tests/tiled-ground.test.ts` after building workspace dependencies.
 The [offline tests](../packages/geometry/tests/tiled-ground.test.ts) cover the default fixture, independent tile ranges, UV restarts, 32-bit index promotion and invalid inputs.
 
-The differential run used 81 combinations with X bounds [−2, 6], Z bounds [1, 5] and tolerance 1e−6. All passed.
+The differential test uses 81 combinations with X bounds [−2, 6], Z bounds [1, 5] and tolerance 1e−6.
 
-Run `node --test tools/babylon-native.test.mjs` after the workspace build. The [differential tests](../tools/babylon-native.test.mjs) use the pinned development dependency.
+Run `node --test tools/reference/babylon/native.test.mjs` after the workspace build. The [differential tests](../tools/reference/babylon/native.test.mjs) check fourJS against vertex data recorded from 9.40.0. No Babylon package is installed.
 
 ## Ribbon and extrusion closure
 
-Run `node --test tools/babylon-topology.test.mjs` after building. The [topology fixtures](../tools/babylon-topology.test.mjs) compare the following cases against Babylon 9.40.0.
+Run `node --test tools/reference/babylon/topology.test.mjs` after building. The [topology fixtures](../tools/reference/babylon/topology.test.mjs) compare the following cases against recorded Babylon 9.40.0 output.
 
 - **Ribbon.** For equal-length paths, pass `closed: closePath` to [loftGeometry](../packages/geometry/src/loft.ts). Babylon defaults to an open path while fourJS defaults to a closed section. To reproduce `closeArray`, append the first section once. All four combinations match vertex positions and triangle connectivity after reversing Babylon winding. The fixture uses three sections of four points. Appending a section duplicates the ring without smoothing its normals across that seam. Single-path offsets, unequal lengths and identical UV streams are outside this mapping.
 - **Extrusion.** Sweep a 3 × 2 rectangular profile four units along +Z with +X as the initial normal. Babylon uses `closeShape: true` and either `NO_CAP` or `CAP_ALL`. Pass `depthOrigin: "start"` and the corresponding `capped` flag to [extrudeGeometry](../packages/geometry/src/primitives-3d.ts). Both uncapped surfaces have area 40 and the same eight exposed edges. Both capped surfaces have area 52 and no exposed edges. The test welds coincident positions and ignores collapsed fan triangles because Babylon adds cap centers and fourJS triangulates the polygon. Raw indices differ. An uncapped fourJS extrusion still closes the profile. Use an open loft for open sections. The straight builder has no separate start and end cap flags. This check does not cover closing the sweep path, curved frames, holes or custom scale and rotation.

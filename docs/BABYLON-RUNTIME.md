@@ -1,52 +1,22 @@
 # Babylon.js runtime parity
 
-This review compares fourJS `373be66` with [@babylonjs/core 9.40.0](https://www.npmjs.com/package/@babylonjs/core/v/9.40.0). It follows a scene from creation through interaction, simulation and device teardown. It covers selected workflows. It does not certify API compatibility, equivalent pixels, identical physics or support on a particular device.
+This review compares fourJS `373be66` with [@babylonjs/core 9.40.0](https://www.npmjs.com/package/@babylonjs/core/v/9.40.0). The repository does not install Babylon. The tests below use results recorded from that version. It follows a scene from creation through interaction, simulation and device teardown. It covers selected workflows. It does not certify API compatibility, equivalent pixels, identical physics or support on a particular device.
 
-## Reproduce a migration hazard
+## Name lookup is a migration hazard
 
 A Babylon scene searches meshes before transform nodes in `scene.pure.js#getNodeByName`. A fourJS scene walks the hierarchy depth first in insertion order, including the root. With a transform and mesh sharing a name, the same string can select a different object. Use an explicit source-to-destination identity map for animation, picking, audio and physics bindings. Preserve duplicate names. Rebuild `SceneIndex` after edits.
 
-After the workspace build, run this from the repository root with `node --input-type=module` reading standard input. The observed values were **false, true, true**. The first value records Babylon's default handedness. The others identify the selected objects.
+A Babylon 9.40.0 probe added a transform node and then a mesh, both named `shared`. `getNodeByName("shared")` returned the mesh. The same insertion order in fourJS makes `findByName("shared")` return the first node. The probe also confirmed that `useRightHandedSystem` is false by default.
 
-```js
-import { NullEngine, Scene, Mesh, TransformNode } from "@babylonjs/core";
-import { Scene as FourScene, Node } from "./packages/scene/dist/index.js";
-import { Mesh as FourMesh } from "./packages/render/dist/index.js";
-import { BufferGeometry } from "./packages/geometry/dist/index.js";
-import { UnlitMaterial } from "./packages/materials/dist/index.js";
-
-const engine = new NullEngine();
-const b = new Scene(engine);
-new TransformNode("shared", b);
-const mesh = new Mesh("shared", b);
-const f = new FourScene();
-const first = new Node();
-const second = new FourMesh(
-  new BufferGeometry({
-    positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
-  }),
-  new UnlitMaterial(),
-);
-first.name = second.name = "shared";
-f.add(first, second);
-console.log(
-  b.useRightHandedSystem,
-  b.getNodeByName("shared") === mesh,
-  f.findByName("shared") === first,
-);
-b.dispose();
-engine.dispose();
-```
-
-For later fixtures, set Babylon's `useRightHandedSystem` before creating objects or document a basis conversion. fourJS uses right-handed Y-up coordinates and seconds (§7a). For a Z reflection, transform positions and directions with the reflection matrix, conjugate transforms by it and reverse triangle winding exactly once. Transform angular velocities as axial vectors. Include a rotated parent, nonuniform scale, front-face pick and world-space normal. Record the unit scale and fixed step alongside the fixture.
+To record more fixtures, set Babylon's `useRightHandedSystem` before creating objects or document a basis conversion. fourJS uses right-handed Y-up coordinates and seconds (§7a). For a Z reflection, transform positions and directions with the reflection matrix, conjugate transforms by it and reverse triangle winding exactly once. Transform angular velocities as axial vectors. Include a rotated parent, nonuniform scale, front-face pick and world-space normal. Record the unit scale and fixed step alongside the fixture.
 
 ## Scene and interaction checks for [#1761](https://github.com/danielsimonjr/fourJS/issues/1761)
 
-After building the workspace, run `node --test tools/babylon-interaction.test.mjs`. The four headless cases exercise these boundaries.
+After building the workspace, run `node --test tools/reference/babylon/interaction.test.mjs`. The four headless cases check the fourJS side of these boundaries. The Babylon results come from 9.40.0 with NullEngine.
 
 - Babylon's NullEngine scene emits the mesh addition asynchronously. Reparenting leaves scene membership unchanged. The removal observer runs before mesh disposal. In fourJS, the old parent emits `childremoved` and the next emits `childadded` immediately. Unsubscribe application listeners explicitly. Detaching a node allows reuse.
 - Recursive notification of the same event yields A1, A2, B2, B1 with Babylon Observable and A1, B1, A2, B2 with the fourJS queue. Schedule dependent work after the outer dispatch if order matters.
-- [The shared scene](../tools/babylon-scene.mjs) places Arm and Leg under a nonuniformly scaled parent. A ray from (1, 2, 0) along negative Z reaches Leg first despite Arm being registered first. Assert hit distance within 0.000001 world units and a miss at x = 8. The test explicitly invokes Babylon's pick trigger for the winning mesh and compares it to a fourJS click from synthetic pointer down and up through exact triangle picking.
+- [The shared scene](../tools/reference/babylon/scene.mjs) places Arm and Leg under a nonuniformly scaled parent. A ray from (1, 2, 0) along negative Z reaches Leg first despite Arm being registered first. Assert hit distance within 0.000001 world units and a miss at x = 8. Babylon picked Leg at distance 2 and ran its pick trigger. The test expects the same target from a fourJS click with synthetic pointer down and up through exact triangle picking.
 - The native GUI replay presses a button, moves over its neighbor under capture and cancels without activation. Tab transfers focus and Enter activates the neighbor. Gamepad connection, axis and disconnection events route to the current focus. The test releases the capture, widget subscriptions, traversal and host listeners. This is a synthetic host test. Browser device discovery and Babylon GUI rendering are outside its scope.
 
 Use `const detach = bindGamepadConnections(window, keyboardFocusTarget(root))` for focused events. Handle `gamepadconnection` using `event.sample.connected`, `index` and `id`. For held controls shared across focus changes, use a stable root as the target and clear state by index on disconnect. Call `detach()` on teardown. Unlike Babylon's GamepadManager, the binding forwards changes only. Enumerate already connected devices and poll their axes and buttons in the host.
@@ -98,7 +68,7 @@ Run physics cases per advertised adapter capability. Keep Rapier 3D, Box2D, Phys
 
 ## Local verification
 
-The following focused run passed **601 tests across 23 files**. It exercises existing fourJS behavior. The separate #1761 suite adds direct comparisons of lifecycle, observer order, picks and actions. Browser, headset, GPU, Havok and Recast checks remain outstanding.
+The following focused run passed **601 tests across 23 files**. It exercises existing fourJS behavior. The separate #1761 suite covers lifecycle, observer order, picks and actions against recorded Babylon behavior. Browser, headset, GPU and Recast checks remain outstanding.
 
 ```bash
 node_modules/.bin/vitest run --maxWorkers=2 packages/{scene/tests/{scene-index,scene,reparent},input/tests/{gesture-input,pointer,pick-surface},ui/tests/{panel,accessibility},physics/tests/{physics-event-system,queries,swept-character-controller},physics-rapier/tests/rapier3d-adapter,particles/tests/{emitter,gpu-field-stack,gpu-simulation},motion/tests/{path-planning,waypoint-graph-planner,steering},fourjs/tests/{scene-collision,scene-audio,buffer-audio,audio-bus,webxr,webxr-depth}}.test.ts
@@ -106,7 +76,7 @@ node_modules/.bin/vitest run --maxWorkers=2 packages/{scene/tests/{scene-index,s
 
 ## Physics V2 differential checks (#1764)
 
-Run `node --test tools/babylon-physics.test.mjs` after building. The [fixture](../tools/babylon-physics.test.mjs) uses Babylon.js 9.40.0 NullEngine with Havok 1.3.14 and the fourJS Rapier 3D adapter through the solver contract. Havok is a test dependency. Both worlds use right-handed coordinates, zero gravity and 1/60 s steps. Box dimensions are the [parent scale](../tools/babylon-scene.mjs) in full units, halved for fourJS.
+Run `node --test tools/reference/babylon/physics.test.mjs` after building. The [fixture](../tools/reference/babylon/physics.test.mjs) runs the fourJS Rapier 3D adapter through the solver contract. It compares the results with a recording from Babylon.js 9.40.0 NullEngine with Havok 1.3.14. Both worlds use right-handed coordinates, zero gravity and 1/60 s steps. Box dimensions are the [parent scale](../tools/reference/babylon/scene.mjs) in full units, halved for fourJS.
 
 | Question                          | Conversion and observed result                                                                                                                                                                                                                                                                                                                                                                                                                |
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

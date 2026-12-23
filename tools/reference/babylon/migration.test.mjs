@@ -4,64 +4,10 @@ import { getEventListeners } from "node:events";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { build } from "vite";
-import {
-  Camera,
-  FreeCamera,
-  Mesh,
-  NullEngine,
-  Scene,
-  StandardMaterial,
-  TransformNode,
-  Vector3,
-  VertexData,
-} from "@babylonjs/core";
-import { fixture } from "./babylon-scene.mjs";
-import { createRig, showInspector } from "./babylon-port-debug.mjs";
+import { recorded } from "../recorded.mjs";
+import { createRig, showInspector } from "./port-debug.mjs";
 
-function reference(t) {
-  const engine = new NullEngine();
-  t.after(() => engine.dispose());
-  const scene = new Scene(engine);
-  scene.useRightHandedSystem = true;
-  const camera = new FreeCamera("view", Vector3.Zero(), scene);
-  camera.setTarget(new Vector3(0, 0, -1));
-  camera.mode = Camera.ORTHOGRAPHIC_CAMERA;
-  camera.orthoLeft = -4;
-  camera.orthoRight = 6;
-  camera.orthoBottom = -3;
-  camera.orthoTop = 7;
-  camera.minZ = 0.1;
-  camera.maxZ = 20;
-  const rig = new TransformNode(fixture.parent.name, scene);
-  rig.position.set(...fixture.parent.translation);
-  rig.scaling.set(...fixture.parent.scale);
-  const meshes = fixture.targets.map((name, i) => {
-    const mesh = new Mesh(name, scene);
-    const data = new VertexData();
-    data.positions = fixture.positions.slice();
-    data.indices = [0, 1, 2];
-    data.applyToMesh(mesh);
-    mesh.material = new StandardMaterial(fixture.materials[i], scene);
-    mesh.material.disableLighting = true;
-    mesh.material.emissiveColor.set(1 - i, i, 0);
-    mesh.parent = rig;
-    mesh.position.z = i * 2;
-    return mesh;
-  });
-  let speed = 1;
-  scene.onBeforeRenderObservable.add(() => {
-    meshes[0].position.x += speed / 60;
-    meshes[1].position.x -= speed / 60;
-  });
-  return {
-    advance(rate) {
-      speed = rate;
-      scene.render();
-    },
-    positions: () =>
-      meshes.map((m) => m.computeWorldMatrix(true).getTranslation().asArray()),
-  };
-}
+const reference = recorded(import.meta.url);
 
 // Minimal ParameterElement host. Retain removed inputs to check for stale callbacks.
 class Element extends EventTarget {
@@ -83,13 +29,14 @@ class Element extends EventTarget {
 }
 
 test("port moves the two targets, edits speed and releases the overlay twice", async (t) => {
-  const b = reference(t);
+  const frames = reference("target positions");
+  assert.equal(frames.length, 61);
   const rig = await createRig();
   t.after(() => rig.dispose());
   const host = new Element();
   const baseline = rig.app.listenerCountAll();
   function compare() {
-    const expected = b.positions();
+    const expected = frames.shift();
     const actual = rig.positions();
     for (let i = 0; i < 2; i++)
       for (let j = 0; j < 3; j++)
@@ -106,7 +53,6 @@ test("port moves the two targets, edits speed and releases the overlay twice", a
     slider.dispatchEvent(new Event("input"));
     assert.equal(rig.controls.speed, speed);
     for (let i = 0; i < 30; i++) {
-      b.advance(speed);
       rig.app.step(1 / 60);
       compare();
     }
@@ -152,7 +98,7 @@ async function measure(entry) {
   assert.deepEqual(chunk.imports, []);
   assert.deepEqual(chunk.dynamicImports, []);
   const modules = Object.keys(chunk.modules);
-  assert.ok(!modules.some((id) => id.includes("@babylonjs/")));
+  assert.ok(!modules.some((id) => id.includes("/node_modules/")));
   assert.equal(
     modules.some((id) => id.endsWith("/inspector-parameters.js")),
     entry.includes("debug"),
@@ -163,8 +109,8 @@ async function measure(entry) {
   };
 }
 test("native app bundles independently with and without the inspector", async (t) => {
-  const base = await measure("./babylon-port.mjs");
-  const debug = await measure("./babylon-port-debug.mjs");
+  const base = await measure("./port.mjs");
+  const debug = await measure("./port-debug.mjs");
   t.diagnostic(
     JSON.stringify({ base, debug, addedGzip: debug.gzip - base.gzip }),
   );

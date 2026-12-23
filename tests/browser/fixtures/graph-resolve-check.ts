@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 import { build } from "vite";
 import { serveFixture } from "./fixture-server.js";
 export function registerGraphCheck() {
-  test("Babylon clear through a four-sample transient and resolve pass", async ({
+  test("clear through a four-sample transient and resolve pass", async ({
     page,
   }, info) => {
     test.setTimeout(90000);
@@ -15,7 +15,7 @@ export function registerGraphCheck() {
         target: "es2022",
         lib: {
           entry: fileURLToPath(
-            new URL("babylon-graph-page.mjs", import.meta.url),
+            new URL("graph-resolve-page.mjs", import.meta.url),
           ),
           formats: ["iife"],
           name: "graph",
@@ -36,10 +36,9 @@ export function registerGraphCheck() {
         body: JSON.stringify(frames),
         contentType: "application/json",
       });
-      expect(frames.expected).toEqual(
-        Array(128).fill([32, 96, 180, 255]).flat(),
-      );
-      expect(frames.actual).toEqual(frames.expected);
+      // Babylon.js 9.40.0 returned the same bytes from a one-sample
+      // FrameGraphClearTextureTask copied to the WebGL2 back buffer.
+      expect(frames.actual).toEqual(Array(128).fill([32, 96, 180, 255]).flat());
       expect(frames.passes).toBe(2);
       expect(frames.slots).toBe(1);
       expect(frames.planned).toBe(3584);

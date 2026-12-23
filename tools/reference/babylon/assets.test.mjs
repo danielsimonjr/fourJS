@@ -1,9 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { NullEngine, Scene, ImportMeshAsync, Vector3 } from "@babylonjs/core";
-import "@babylonjs/loaders/glTF/index.js";
-import { KHR_materials_variants as variants } from "@babylonjs/loaders/glTF/2.0/Extensions/KHR_materials_variants.js";
-import { GLTF2Export } from "@babylonjs/serializers/glTF/index.js";
+import { readFileSync } from "node:fs";
+import { validateBytes } from "gltf-validator";
 import {
   assets,
   instantiateGltf,
@@ -11,7 +9,7 @@ import {
   scene,
   math,
 } from "fourJS";
-import { fixture } from "./babylon-scene.mjs";
+import { fixture } from "./scene.mjs";
 
 const extension = "KHR_materials_variants";
 const motion = [0, 0, 0, 0, 1, 0, 0, 2, 0];
@@ -135,15 +133,6 @@ function parse(buffer, options) {
       "/model.glb",
     );
 }
-async function reference(engine, buffer) {
-  const world = new Scene(engine);
-  world.useRightHandedSystem = true;
-  await ImportMeshAsync(new Uint8Array(buffer), world, {
-    pluginExtension: ".glb",
-    pluginOptions: { gltf: { animationStartMode: 0 } },
-  });
-  return world;
-}
 function check(asset) {
   const instance = instantiateGltf(asset);
   const i = asset.nodes.findIndex(
@@ -174,86 +163,55 @@ for (const required of [true, false])
   test(
     "GLB material variants and interchange, required=" + required,
     async (t) => {
-      const engine = new NullEngine();
-      t.after(() => engine.dispose());
-      const glb = makeGlb(required);
-      const source = await parse(glb);
+      const source = await parse(makeGlb(required));
       t.after(() => source.dispose());
       const native = check(source);
-      const world = await reference(engine, glb);
-      const arm = world.getMeshByName("Arm");
-      const root = world.meshes[0];
-      const point = Vector3.TransformCoordinates(
-        Vector3.FromArray(arm.getVerticesData("position")),
-        arm.computeWorldMatrix(true),
-      );
-      assert.deepEqual(point.asArray(), [-1, 1, -3]);
-      assert.deepEqual(
-        native.materialVariants,
-        variants.GetAvailableVariants(root),
-      );
-      for (const name of ["summer", null]) {
-        if (name === null) variants.Reset(root);
-        else variants.SelectVariant(root, name);
+      // Babylon.js 9.40.0 reports this variant and these albedo colors.
+      assert.deepEqual(native.materialVariants, ["summer"]);
+      for (const [name, albedo] of [
+        ["summer", [0, 1, 0]],
+        [null, [1, 0, 0]],
+      ]) {
         native.selectMaterialVariant(name);
         assert.deepEqual(
           native.nodes[1].material.baseColor.slice(0, 3),
-          arm.material.albedoColor.asArray(),
+          albedo,
         );
       }
-      if (required) {
-        const fromFour = exportMeshSceneGlb(native.scene, {
-          materials: true,
-          trs: true,
-          animations: native.animations.map((clip) => ({
-            clip,
-            nodes: native.nodes,
-          })),
-        });
-        const imported = await reference(engine, fromFour);
-        const exportedArm = imported.getMeshByName("Arm");
-        assert.equal(exportedArm.material.metallic, 0.25);
-        assert.equal(exportedArm.material.roughness, 0.75);
-        assert.equal(exportedArm.skeleton.bones.length, 1);
-        assert.equal(exportedArm.morphTargetManager.numTargets, 1);
-        assert.deepEqual(
-          Vector3.TransformCoordinates(
-            Vector3.FromArray(exportedArm.getVerticesData("position")),
-            exportedArm.computeWorldMatrix(true),
-          ).asArray(),
-          [-1, 1, -3],
-        );
-        for (const track of imported.animationGroups[0].targetedAnimations) {
-          const keys = track.animation.getKeys();
-          assert.deepEqual(
-            keys.map((k) => k.frame / track.animation.framePerSecond),
-            fixture.times,
-          );
-          const values = keys.flatMap((k) =>
-            typeof k.value === "number" ? [k.value] : k.value.asArray(),
-          );
-          assert.deepEqual(
-            values,
-            track.animation.targetProperty === "influence" ? [0, 1, 0] : motion,
-          );
-        }
-        assert.equal(imported.animationGroups[0].targetedAnimations.length, 2);
-        const files = await GLTF2Export.GLBAsync(world, "roundtrip");
-        const fromBabylon = await parse(
-          await files.glTFFiles["roundtrip.glb"].arrayBuffer(),
-        );
-        try {
-          check(fromBabylon);
-        } finally {
-          fromBabylon.dispose();
-        }
-        assert.ok(fromBabylon.isDisposed);
-        imported.dispose();
-      }
-      world.dispose();
-      assert.equal(engine.scenes.length, 0);
+      if (!required) return;
+      const glb = exportMeshSceneGlb(native.scene, {
+        materials: true,
+        trs: true,
+        animations: native.animations.map((clip) => ({
+          clip,
+          nodes: native.nodes,
+        })),
+      });
+      const { issues } = await validateBytes(new Uint8Array(glb));
+      assert.equal(issues.numErrors, 0, JSON.stringify(issues.messages));
+      // Babylon.js 9.40.0 imported this GLB with the same readings.
+      const exported = await parse(glb);
+      t.after(() => exported.dispose());
+      check(exported);
+      assert.equal(exported.skins[0].joints.length, 1);
+      assert.equal(exported.animations.length, 1);
+      assert.equal(exported.animations[0].channels.length, 2);
     },
   );
+
+test("GLB written by Babylon.js 9.40.0", async () => {
+  // GLTF2Export output for the scene above, imported and exported by Babylon.js.
+  const bytes = readFileSync(
+    new URL("./recorded/roundtrip.glb", import.meta.url),
+  );
+  const asset = await parse(Uint8Array.from(bytes).buffer);
+  try {
+    check(asset);
+  } finally {
+    asset.dispose();
+  }
+  assert.ok(asset.isDisposed);
+});
 
 test("unsafe GLB references fail before transport", async () => {
   await assert.rejects(

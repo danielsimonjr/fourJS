@@ -1,27 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  Color4,
-  GPUParticleSystem,
-  Matrix,
-  NullEngine,
-  ParticleSystem,
-  Scene,
-  SphereParticleEmitter,
-  Vector3,
-} from "@babylonjs/core";
-import {
-  ParticleEmitter,
-  SeededRandom,
-  particleSpriteCell,
-} from "@fourjs/particles";
+import { ParticleEmitter, particleSpriteCell } from "@fourjs/particles";
 import { Vector4, Vector3 as NativeVector } from "@fourjs/math";
 import {
   WgpuParticleSimulation,
   WgpuComputeCache,
 } from "@fourjs/render-webgpu";
-import { createRecordingGpu } from "../tests/integration/helpers/recording-gpu.ts";
+import { recorded } from "../recorded.mjs";
+import { createRecordingGpu } from "../../../tests/integration/helpers/recording-gpu.ts";
 
+const reference = recorded(import.meta.url);
 const dt = 1 / 8;
 const options = {
   maxParticles: 8,
@@ -31,86 +19,76 @@ const options = {
   color: { start: { r: 1, g: 0, b: 0, a: 1 }, end: { r: 0, g: 0, b: 1, a: 0 } },
 };
 
-test("point emitter positions, gradients, atlas cells and expiry at fixed dt", (t) => {
-  const engine = new NullEngine();
-  t.after(() => engine.dispose());
-  const scene = new Scene(engine);
-  assert.ok(!GPUParticleSystem.IsSupported);
-  const r = new ParticleSystem("reference", 8, scene, null, true);
-  r.emitter = Vector3.Zero();
-  r.createPointEmitter(Vector3.Up(), Vector3.Up());
-  r.minEmitPower = r.maxEmitPower = 2;
-  r.minLifeTime = r.maxLifeTime = 1;
-  r.startSpriteCellID = 2;
-  r.endSpriteCellID = 5;
-  r.spriteCellLoop = true;
-  r.spriteCellChangeSpeed = 2;
-  r.addSizeGradient(0, 1).addSizeGradient(0.5, 3).addSizeGradient(1, 2);
-  r.addColorGradient(0, new Color4(1, 0, 0, 1)).addColorGradient(
-    1,
-    new Color4(0, 0, 1, 0),
-  );
-  r.updateSpeed = dt;
-  r.manualEmitCount = 4;
-  r.start();
+test("point emitter positions, gradients, atlas cells and expiry at fixed dt", () => {
+  const steps = reference("point emitter steps");
   const n = new ParticleEmitter(options);
   n.emit(4);
   for (let step = 0; step <= 8; step++) {
-    r.animate(true);
     if (step) n.step(dt);
     assert.equal(n.particleCount, step < 8 ? 4 : 0);
-    assert.equal(r.getActiveCount(), n.particleCount);
-    for (const [i, p] of r.particles.entries()) {
+    assert.equal(steps[step].length, n.particleCount);
+    for (const [i, p] of steps[step].entries()) {
       assert.equal(n.pool.ages[i], p.age);
       assert.deepEqual(
         [...n.pool.positions.slice(i * 3, i * 3 + 3)],
-        p.position.asArray(),
+        p.position,
       );
       assert.equal(n.evaluateSize(i), p.size);
       const c = n.evaluateColor(i, new Vector4());
-      assert.deepEqual([c.x, c.y, c.z, c.w], p.color.asArray());
+      assert.deepEqual([c.x, c.y, c.z, c.w], p.color);
       assert.equal(
         particleSpriteCell(
           { start: 2, end: 5, cycles: 2 },
           n.pool.getNormalizedAge(i),
         ),
-        p.cellIndex,
+        p.cell,
       );
     }
   }
 });
 
-test("full-spread velocities match Babylon unit sphere Y distribution", (t) => {
-  const count = 4096,
-    seed = 17;
+test("transform feedback positions match until Babylon recycles a slot", () => {
+  // Read from a WebGL2 GPUParticleSystem on Chromium SwiftShader. A second run
+  // after reset gave the same states.
+  const states = reference("transform feedback states");
+  const native = new ParticleEmitter({
+    maxParticles: 8,
+    initialSpeed: { min: 2, max: 2 },
+  });
+  native.emit(4);
+  for (let step = 0; step <= 6; step++) {
+    assert.deepEqual(states[step], [
+      native.particleCount,
+      ...native.pool.positions.slice(0, 12),
+    ]);
+    native.step(0.125);
+  }
+  // Babylon starts over from states[0]. Native one-shot particles expire.
+  assert.deepEqual(states.slice(7), states.slice(0, 2));
+  native.step(0.125);
+  assert.equal(native.particleCount, 0);
+});
+
+test("full-spread velocities match a recorded unit sphere Y distribution", () => {
+  const count = 4096;
+  // SphereParticleEmitter heights for the azimuth and polar samples of SeededRandom(17).
+  const heights = reference("sphere emitter y");
+  assert.equal(heights.length, count);
   const n = new ParticleEmitter({
     maxParticles: count,
-    seed,
+    seed: 17,
     spreadAngle: Math.PI,
     initialSpeed: { min: 1, max: 1 },
   });
   n.emit(count);
-  const stream = new SeededRandom(seed);
-  const sphere = new SphereParticleEmitter(1, 0, 0),
-    p = new Vector3(),
-    identity = Matrix.Identity();
   const bins = Array(8).fill(0),
     expected = Array(8).fill(0);
-  let samples = [];
-  t.mock.method(Math, "random", () => samples.shift());
   for (let i = 0; i < count; i++) {
-    // Skip lifetime and speed. Babylon samples elevation before azimuth.
-    stream.nextFloat01();
-    stream.nextFloat01();
-    const azimuth = stream.nextFloat01(),
-      polar = stream.nextFloat01();
-    samples = [1 - polar, azimuth];
-    sphere.startPositionFunction(identity, p, null, true);
     const [x, y, z] = n.pool.velocities.subarray(i * 3, i * 3 + 3);
     assert.ok(Math.abs(Math.hypot(x, y, z) - 1) < 1e-6 && y >= -1 && y <= 1);
-    assert.ok(Math.abs(y - p.y) < 1e-6);
+    assert.ok(Math.abs(y - heights[i]) < 1e-6);
     bins[Math.min(7, Math.floor((y + 1) * 4))]++;
-    expected[Math.min(7, Math.floor((p.y + 1) * 4))]++;
+    expected[Math.min(7, Math.floor((heights[i] + 1) * 4))]++;
   }
   assert.deepEqual(bins, expected);
   assert.ok(bins.every((value) => Math.abs(value - count / 8) < 80));

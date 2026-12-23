@@ -1,28 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  ActionManager,
-  ExecuteCodeAction,
-  Mesh as BMesh,
-  NullEngine,
-  Observable,
-  Ray,
-  Scene as BScene,
-  TransformNode,
-  Vector3 as BVector,
-  VertexData,
-  StandardMaterial,
-} from "@babylonjs/core";
-import {
   Group,
   Scene,
   OrthographicCamera,
-} from "../packages/scene/dist/index.js";
-import { Mesh } from "../packages/render/dist/index.js";
-import { BufferGeometry } from "../packages/geometry/dist/index.js";
-import { UnlitMaterial } from "../packages/materials/dist/index.js";
-import { Vector3 } from "../packages/math/dist/index.js";
-import { SceneRaycaster } from "../packages/fourjs/dist/index.js";
+} from "../../../packages/scene/dist/index.js";
+import { Mesh } from "../../../packages/render/dist/index.js";
+import { BufferGeometry } from "../../../packages/geometry/dist/index.js";
+import { UnlitMaterial } from "../../../packages/materials/dist/index.js";
+import { Vector3 } from "../../../packages/math/dist/index.js";
+import { SceneRaycaster } from "../../../packages/fourjs/dist/index.js";
 import {
   PointerInput,
   createMeshPickable,
@@ -31,7 +18,7 @@ import {
   dispatchKeyEvent,
   bindGamepadConnections,
   routeGamepad,
-} from "../packages/input/dist/index.js";
+} from "../../../packages/input/dist/index.js";
 import {
   Button,
   Panel,
@@ -39,8 +26,8 @@ import {
   focusedWidget,
   installKeyboardTraversal,
   keyboardFocusTarget,
-} from "../packages/ui/dist/index.js";
-import { fixture } from "./babylon-scene.mjs";
+} from "../../../packages/ui/dist/index.js";
+import { fixture } from "./scene.mjs";
 
 function host() {
   const handlers = new Map();
@@ -60,37 +47,9 @@ function host() {
   return { surface, handlers };
 }
 
-function reference(t) {
-  const engine = new NullEngine();
-  t.after(() => engine.dispose());
-  const scene = new BScene(engine);
-  scene.useRightHandedSystem = true;
-  return scene;
-}
-
-test("scene membership and parentage have different callback boundaries", async (t) => {
-  const b = reference(t),
-    trace = [];
-  const added = new Promise((resolve) =>
-    b.onNewMeshAddedObservable.addOnce((m) => {
-      trace.push("add:" + m.name);
-      resolve();
-    }),
-  );
-  b.onMeshRemovedObservable.add((m) => trace.push("remove:" + m.name));
-  const m = new BMesh("child", b);
-  m.onDisposeObservable.add(() => trace.push("dispose"));
-  assert.deepEqual(trace, []);
-  await added;
-  m.parent = new TransformNode("a", b);
-  m.parent = new TransformNode("b", b);
-  assert.deepEqual(trace, ["add:child"]);
-  m.dispose();
-  assert.deepEqual(trace, ["add:child", "remove:child", "dispose"]);
-  assert.equal(m.onDisposeObservable.hasObservers(), false);
-  b.dispose();
-  assert.equal(b.onMeshRemovedObservable.hasObservers(), false);
-
+test("parentage changes notify each parent synchronously", () => {
+  // Babylon.js 9.40.0 instead reports scene membership: a deferred add, then
+  // remove and dispose. Reparenting emits nothing.
   const root = new Scene(),
     a = new Group(),
     c = new Group(),
@@ -112,19 +71,10 @@ test("scene membership and parentage have different callback boundaries", async 
   assert.equal(a.listenerCountAll() + c.listenerCountAll(), 0);
 });
 
-test("nested notification recurses in Observable and queues in fourJS", () => {
-  const b = new Observable(),
-    node = new Group(),
-    upstream = [],
+test("nested notification is queued until the current event finishes", () => {
+  // A Babylon.js 9.40.0 Observable recurses and gives a1, a2, b2, b1.
+  const node = new Group(),
     native = [];
-  b.add((n) => {
-    upstream.push("a" + n);
-    if (n === 1) b.notifyObservers(2);
-  });
-  b.add((n) => upstream.push("b" + n));
-  b.notifyObservers(1);
-  assert.deepEqual(upstream, ["a1", "a2", "b2", "b1"]);
-  b.clear();
   const detach = node.on("childadded", ({ node: child }) => {
     native.push("a" + child.name);
     if (child.name === "1") node.add(Object.assign(new Group(), { name: "2" }));
@@ -140,35 +90,15 @@ test("nested notification recurses in Observable and queues in fourJS", () => {
 });
 
 test("closest transformed triangle receives the pick action despite far-first insertion", (t) => {
-  const b = reference(t),
-    root = new Group(),
-    parent = new TransformNode(fixture.parent.name, b);
-  parent.position.set(...fixture.parent.translation);
-  parent.scaling.set(...fixture.parent.scale);
+  const root = new Group();
   root.position.set(...fixture.parent.translation);
   root.scale.set(...fixture.parent.scale);
-  const actions = [],
-    native = [];
+  const native = [];
   for (const [i, name] of fixture.targets.entries()) {
-    const data = new VertexData();
-    data.positions = fixture.positions.slice();
-    data.indices = [0, 1, 2];
-    const upstream = new BMesh(name, b);
-    data.applyToMesh(upstream);
-    upstream.material = new StandardMaterial(fixture.materials[i], b);
-    upstream.parent = parent;
-    upstream.position.z = i * 2;
-    upstream.computeWorldMatrix(true);
-    upstream.actionManager = new ActionManager(b);
-    upstream.actionManager.registerAction(
-      new ExecuteCodeAction(ActionManager.OnPickTrigger, () =>
-        actions.push(name),
-      ),
-    );
     const mesh = new Mesh(
       new BufferGeometry({
         positions: new Float32Array(fixture.positions),
-        indices: new Uint16Array(data.indices),
+        indices: new Uint16Array([0, 1, 2]),
       }),
       new UnlitMaterial(),
     );
@@ -195,14 +125,10 @@ test("closest transformed triangle receives the pick action despite far-first in
   for (const x of [1, 8]) {
     for (const type of ["pointerdown", "pointerup"])
       handlers.get(type)({ pointerId: 1, clientX: (x + 9) * 5, clientY: 50 });
-    const hit = b.pickWithRay(
-      new Ray(new BVector(x, 2, 0), new BVector(0, 0, -1)),
-    );
     const all = new SceneRaycaster()
       .set(new Vector3(x, 2, 0), new Vector3(0, 0, -1))
       .intersectObject(root);
     if (x === 8) {
-      assert.equal(hit.hit, false);
       assert.deepEqual(all, []);
       continue;
     }
@@ -210,12 +136,10 @@ test("closest transformed triangle receives the pick action despite far-first in
       all.map((h) => h.object.name),
       ["Leg", "Arm"],
     );
-    assert.equal(hit.pickedMesh.name, all[0].object.name);
-    assert.ok(Math.abs(hit.distance - all[0].distance) < 1e-6);
-    hit.pickedMesh.actionManager.processTrigger(ActionManager.OnPickTrigger);
+    // Babylon.js 9.40.0 picks Leg at distance 2, runs its action and misses at x = 8.
+    assert.ok(Math.abs(all[0].distance - 2) < 1e-6);
   }
-  assert.deepEqual(actions, ["Leg"]);
-  assert.deepEqual(native, actions);
+  assert.deepEqual(native, ["Leg"]);
 });
 
 test("host replay through GUI picking, cancellation, traversal and disconnect", () => {
