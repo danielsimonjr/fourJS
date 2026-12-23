@@ -1,0 +1,4 @@
+{"source":"three 0.187.0","values":{
+"composite":{"reads":[3,-5,-7],"writes":[[3,8],[3,6],[-7,-7],[10,-7]],"cached":1},
+"track buffers":{"seconds":{"$array":"Float32Array","base64":"AAAAAM3MzD2rqqo+"},"values":{"$array":"Float32Array","base64":"2w9JQCVJEj4zMyPB"},"booleans":[true,false,true],"strings":["open","half","closed"],"samples":[[3.1415927410125732,true,"open"],[0.14285719394683838,true,"open"],[0.1428571492433548,false,"half"],[-5.176326274871826,false,"half"],[-10.199999809265137,true,"closed"]]}
+}}

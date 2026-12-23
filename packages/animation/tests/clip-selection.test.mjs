@@ -1,5 +1,4 @@
 import { it, expect } from "vitest";
-import * as T from "three";
 import {
   parseThreeAnimationClip,
   AnimationActionMixer,
@@ -15,31 +14,24 @@ import {
   findClipByName,
   subclip,
 } from "../src/index.ts";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 it("resolves root-local names, defaults to authored additive blending and reuses cached UUIDs", () => {
-  const ref = new T.AnimationClip(
-    "offset",
-    1,
-    [new T.NumberKeyframeTrack(".x", [0, 1], [1, 3])],
-    T.AdditiveAnimationBlendMode,
-  );
-  const root = Object.assign(new T.Object3D(), { x: 7, animations: [ref] });
-  const native = parseThreeAnimationClip(ref.toJSON(), { mapPath: () => "x" });
+  // The clip as r187 writes it, and the pose its mixer gives after 0.25 s.
+  const reference = recording("additive clip by name");
+  const native = parseThreeAnimationClip(reference.clip, {
+    mapPath: () => "x",
+  });
   const target = { x: 7, animations: [native] },
-    n = new AnimationActionMixer(target),
-    r = new T.AnimationMixer(root);
+    n = new AnimationActionMixer(target);
   expect(n.existingAction("offset")).toBeUndefined();
-  expect(r.existingAction("offset")).toBeNull();
   expect(n.action("missing")).toBeUndefined();
-  expect(r.clipAction("missing")).toBeNull();
-  const a = n.action("offset").play(),
-    ra = r.clipAction("offset").play();
+  const a = n.action("offset").play();
   expect(a.blendMode).toBe("additive");
-  expect(ra.blendMode).toBe(T.AdditiveAnimationBlendMode);
   n.advance(0.25);
-  r.update(0.25);
-  expect(target.x).toBe(root.x);
+  expect(target.x).toBe(reference.x);
   expect(n.existingAction(native.uuid)).toBe(a);
-  expect(r.existingAction(ref.uuid)).toBe(ra);
   const other = { x: 4, animations: [] };
   expect(n.action(native.uuid, undefined, other).clip).toBe(native);
   expect(n.action(native, "normal")).not.toBe(a);
@@ -80,9 +72,7 @@ it("keeps blend semantics through native edits, persistence and Three interchang
     expect(parseAnimationClip(serializeAnimationClip(c)).blendMode).toBe(
       "additive",
     );
-    expect(writeThreeAnimationClip(c).blendMode).toBe(
-      T.AdditiveAnimationBlendMode,
-    );
+    expect(writeThreeAnimationClip(c).blendMode).toBe(2501); // three r187 AdditiveAnimationBlendMode
   }
   expect(subclip(additive, 0, 1, "sub").blendMode).toBe("additive");
   const bad = JSON.parse(serializeAnimationClip(parsed));
@@ -115,12 +105,10 @@ it("keeps RGB alpha unchanged under authored additive color and Bézier mixes", 
   m.action(clip).play();
   m.advance(0.35);
   expect(pose.c[3]).toBe(0.7);
-  const wire = writeThreeAnimationClip(clip);
-  const rr = Object.assign(new T.Object3D(), { c: new T.Color(0.2, 0.2, 0.2) });
-  const rm = new T.AnimationMixer(rr);
-  rm.clipAction(T.AnimationClip.parse(wire)).play();
-  rm.update(0.35);
-  rr.c.toArray().forEach((v, i) => expect(pose.c[i]).toBeCloseTo(v, 4));
+  // The clip as r187 reads and rewrites it, and the color it gives at 0.35 s.
+  const reference = recording("additive color");
+  expect(writeThreeAnimationClip(clip)).toMatchObject(reference.clip);
+  reference.color.forEach((v, i) => expect(pose.c[i]).toBeCloseTo(v, 4));
   const source = parseThreeAnimationClip({ ...data, blendMode: 2500 });
   const shifted = makeAdditiveClip(source, 0.4);
   expect(writeThreeAnimationClip(shifted).tracks[0].interpolation).toBe(2303);
@@ -173,14 +161,14 @@ it("keeps Hermite derivative transforms and procedural sampler deltas", async ()
 });
 
 it("deep-copies userData on clone and preserves metadata in native JSON", () => {
-  const ref = new T.AnimationClip("metadata", 0, []);
-  ref.userData = { nested: [{ v: 3 }] };
-  const native = parseThreeAnimationClip(ref.toJSON()),
+  // The clip as r187 writes it.
+  const reference = recording("metadata clip");
+  const native = parseThreeAnimationClip(reference),
     copy = cloneClip(native);
   copy.userData.nested[0].v = 8;
-  expect(native.userData).toEqual(ref.userData);
+  expect(native.userData).toEqual({ nested: [{ v: 3 }] });
   expect(parseAnimationClip(serializeAnimationClip(copy)).userData).toEqual({
     nested: [{ v: 8 }],
   });
-  expect(writeThreeAnimationClip(copy).uuid).not.toBe(ref.uuid);
+  expect(writeThreeAnimationClip(copy).uuid).not.toBe(reference.uuid);
 });

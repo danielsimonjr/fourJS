@@ -1,0 +1,6 @@
+{"source":"three 0.187.0","values":{
+"extracts containing directories":{"extractUrlBase":["./","models/","/assets/","https://cdn.example/models/"],"resolveURL":["","","",""]},
+"preserves significant empty segments":{"resolveURL":["https://cdn.example/a//models/maps//a.png?x=1#layer","https://cdn.example/a//models/maps//","https://cdn.example/a//models/img.png"]},
+"resolves hosted child paths and absolute http://files.example/model.obj":{"resolveURL":["http://files.example/textures/albedo.png","http://files.example/images/a.ktx2?size=2#lod","//other.example/tex.png","https://another.example/a","data:text/plain;base64,QQ==","blob:https://example.test/abc","http://files.example/textures/diffuse.png"]},
+"resolves hosted child paths and absolute https://cdn.example:8043/models/model.gltf":{"resolveURL":["https://cdn.example:8043/textures/albedo.png","https://cdn.example:8043/images/a.ktx2?size=2#lod","//other.example/tex.png","https://another.example/a","data:text/plain;base64,QQ==","blob:https://example.test/abc","https://cdn.example:8043/models/textures/diffuse.png"]}
+}}

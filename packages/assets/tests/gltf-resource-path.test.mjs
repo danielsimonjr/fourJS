@@ -1,6 +1,8 @@
-import { expect, it, vi } from "vitest";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { expect, it } from "vitest";
 import { createGltfLoader } from "../src/gltf.ts";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 it("matches r187 loading geometry from a resource directory independent of the document URL", async () => {
   const model = "https://models.example/assets/chair.gltf";
@@ -34,24 +36,13 @@ it("matches r187 loading geometry from a resource directory independent of the d
     if (url === mesh) return Promise.resolve(new Response(positions.buffer));
     throw new Error(url);
   }
-  vi.stubGlobal("fetch", fetchResource);
-  vi.stubGlobal("ProgressEvent", Event);
-  try {
-    const reference = await new GLTFLoader()
-      .setResourcePath(path)
-      .loadAsync(model);
-    const referenceUrls = seen.splice(0);
-    const native = await createGltfLoader({
-      fetch: fetchResource,
-      resourcePath: path,
-    }).load(await fetchResource(model), model);
-    expect(referenceUrls).toEqual([model, mesh]);
-    expect(seen).toEqual(referenceUrls);
-    expect(native.meshes[0].primitives[0].positions).toEqual(
-      reference.scene.children[0].geometry.attributes.position.array,
-    );
-    native.dispose();
-  } finally {
-    vi.unstubAllGlobals();
-  }
+  const reference = recording("GLTFLoader requests and positions");
+  const native = await createGltfLoader({
+    fetch: fetchResource,
+    resourcePath: path,
+  }).load(await fetchResource(model), model);
+  expect(reference.urls).toEqual([model, mesh]);
+  expect(seen).toEqual(reference.urls);
+  expect(native.meshes[0].primitives[0].positions).toEqual(reference.positions);
+  native.dispose();
 });

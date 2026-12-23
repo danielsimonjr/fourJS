@@ -1,0 +1,5 @@
+{"source":"three 0.187.0","values":{
+"additive clip by name":{"clip":{"name":"offset","duration":1,"tracks":[{"name":".x","times":[0,1],"values":[1,3],"type":"number"}],"uuid":"987941ef-51b3-4a06-adf5-9df9d1ef4b17","blendMode":2501,"userData":"{}"},"x":8.5},
+"additive color":{"clip":{"tracks":[{"name":".c","times":[0,1],"values":[0,0,0,0.10000000149011612,0.20000000298023224,0.4000000059604645],"interpolation":2303,"settings":{"inTangents":[0,0,0,0,0,0,0.800000011920929,0.699999988079071,0.699999988079071,0.20000000298023224,0.699999988079071,0.5],"outTangents":[0.30000001192092896,0.4000000059604645,0.4000000059604645,0.30000001192092896,0.30000001192092896,0.5,1,0.10000000149011612,1,0.20000000298023224,1,0.4000000059604645]},"type":"color"}],"duration":1,"blendMode":2501},"color":[0.5382321781904739,0.37967468182998954,0.5622821690317754]},
+"metadata clip":{"name":"metadata","duration":0,"tracks":[],"uuid":"d790ae71-c18e-44b4-8156-4de4bb047e0d","blendMode":2500,"userData":"{\"nested\":[{\"v\":3}]}"}
+}}

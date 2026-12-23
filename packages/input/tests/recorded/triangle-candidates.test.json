@@ -1,0 +1,4 @@
+{"source":"three 0.187.0","values":{
+"indexed=false":{"face":19,"hits":{"ray":[19],"box":[19],"capsule":[19],"sphere":[19]}},
+"indexed=true":{"face":28,"hits":{"ray":[28],"box":[28],"capsule":[28],"sphere":[28]}}
+}}

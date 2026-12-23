@@ -1,5 +1,4 @@
 import { expect, it } from "vitest";
-import * as Three from "three";
 import { Vector3 } from "@fourjs/math";
 import { Group } from "@fourjs/scene";
 import {
@@ -7,6 +6,9 @@ import {
   StaticTriangleIndex,
   TrianglePickPool,
 } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 it.each([true, false])(
   "uses live element intervals for direct and BVH picks (indexed=%s)",
@@ -15,27 +17,15 @@ it.each([true, false])(
       -1, -1, -2, 1, -1, -2, 0, 1, -2, -1, -1, -4, 1, -1, -4, 0, 1, -4,
     ]);
     const indices = indexed ? new Uint16Array([3, 4, 5, 0, 1, 2]) : undefined;
-    const ref = new Three.BufferGeometry().setAttribute(
-      "position",
-      new Three.BufferAttribute(positions, 3),
-    );
-    if (indices) ref.setIndex(new Three.BufferAttribute(indices, 1));
-    const mesh = new Three.Mesh(
-      ref,
-      new Three.MeshBasicMaterial({ side: Three.DoubleSide }),
-    );
-    const native = { positions, indices, drawRange: ref.drawRange };
+    const drawRange = { start: 0, count: Infinity };
+    const native = { positions, indices, drawRange };
     const index = new StaticTriangleIndex(native);
     const candidate = {
       node: new Group(),
       boundsMin: new Vector3(-1, -1, -4),
       boundsMax: new Vector3(1, 1, -2),
     };
-    const viewer = new Group(),
-      ray = new Three.Raycaster(
-        new Three.Vector3(),
-        new Three.Vector3(0, 0, -1),
-      );
+    const viewer = new Group();
     for (const [start, count] of [
       [0, Infinity],
       [3, 3],
@@ -44,8 +34,11 @@ it.each([true, false])(
       [3, 0],
       [9, 3],
     ]) {
-      ref.setDrawRange(start, count);
-      const expected = ray.intersectObject(mesh)[0];
+      Object.assign(drawRange, { start, count });
+      // The nearest r187 hit, or null.
+      const expected = recording(
+        `indexed=${indexed} start=${start} count=${count}`,
+      );
       for (const fields of [{ triangles: native }, { triangleIndex: index }]) {
         const actual = pickFromNode(
           viewer,

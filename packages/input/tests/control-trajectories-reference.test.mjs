@@ -1,18 +1,15 @@
 import { afterEach, expect, it, vi } from "vitest";
-import {
-  PerspectiveCamera as ReferenceCamera,
-  Vector3 as ReferenceVector,
-} from "three";
-import { FlyControls as ReferenceFly } from "three/addons/controls/FlyControls.js";
-import { FirstPersonControls as ReferenceWalk } from "three/addons/controls/FirstPersonControls.js";
 import { PerspectiveCamera } from "@fourjs/scene";
-import { Vector3 } from "@fourjs/math";
+import { Quaternion, Vector3 } from "@fourjs/math";
 import { FlyControls } from "../src/fly-controls.js";
 import { FirstPersonControls } from "../src/first-person-controls.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 afterEach(() => vi.unstubAllGlobals());
 
-function input(Native, Reference) {
+function input(Native) {
   const keyboard = new EventTarget(),
     doc = new EventTarget();
   vi.stubGlobal("window", keyboard);
@@ -31,12 +28,10 @@ function input(Native, Reference) {
       return { left: 19, top: 28, width: 240, height: 180 };
     },
   });
-  const camera = new PerspectiveCamera(),
-    other = new ReferenceCamera();
+  const camera = new PerspectiveCamera();
   camera.position.set(1, 2, 3);
-  other.position.copy(camera.position);
-  const native = new Native(camera),
-    ref = new Reference(other, surface);
+  const native = new Native(camera);
+  const frames = [];
   native.connect(surface, keyboard);
   const key = (code, pressed = true) =>
     keyboard.dispatchEvent(
@@ -59,38 +54,43 @@ function input(Native, Reference) {
   function step(...deltas) {
     for (const dt of deltas) {
       native.update(dt);
-      ref.update(dt);
-      for (const axis of ["x", "y", "z"])
-        expect(camera.position[axis]).toBeCloseTo(other.position[axis], 11);
-      expect(Math.abs(camera.rotation.dot(other.quaternion))).toBeCloseTo(
-        1,
-        12,
-      );
+      frames.push({
+        position: camera.position.clone(),
+        rotation: camera.rotation.clone(),
+      });
+    }
+  }
+  /** Compares every frame with the camera r187 moved by the same input. */
+  function compare(name) {
+    const reference = recording(name);
+    expect(frames).toHaveLength(reference.length);
+    for (const [i, { position, rotation }] of frames.entries()) {
+      for (const [k, axis] of ["x", "y", "z"].entries())
+        expect(position[axis]).toBeCloseTo(reference[i].position[k], 11);
+      expect(
+        Math.abs(rotation.dot(new Quaternion(...reference[i].quaternion))),
+      ).toBeCloseTo(1, 12);
     }
   }
   return {
     native,
-    ref,
     key,
     pointer,
     step,
+    compare,
     dispose() {
       native.dispose();
-      ref.dispose();
     },
   };
 }
 it.each([false, true])(
   "matches the r187 flight trajectory during simultaneous pointer steering and keyboard roll (drag=%s)",
   (drag) => {
-    const { native, ref, key, pointer, step, dispose } = input(
-      FlyControls,
-      ReferenceFly,
-    );
+    const { native, key, pointer, step, compare, dispose } = input(FlyControls);
     try {
-      native.dragToLook = ref.dragToLook = drag;
-      native.movementSpeed = ref.movementSpeed = 4.5;
-      native.rollSpeed = ref.rollSpeed = 1.8;
+      native.dragToLook = drag;
+      native.movementSpeed = 4.5;
+      native.rollSpeed = 1.8;
       key("KeyD");
       key("KeyQ");
       pointer("pointermove", 210, 50);
@@ -110,6 +110,7 @@ it.each([false, true])(
       key("KeyD", false);
       pointer("pointermove", 139, 118);
       step(0.18);
+      compare(`flight, drag=${drag}`);
     } finally {
       dispose();
     }
@@ -118,22 +119,19 @@ it.each([false, true])(
 it.each([false, true])(
   "matches the r187 first-person trajectory with mixed keyboard and multitouch input (vertical bounds=%s)",
   (constrained) => {
-    const { native, ref, key, pointer, step, dispose } = input(
-      FirstPersonControls,
-      ReferenceWalk,
-    );
+    const { native, key, pointer, step, compare, dispose } =
+      input(FirstPersonControls);
     try {
       native.lookAt(new Vector3(3, 2, -5));
-      ref.lookAt(new ReferenceVector(3, 2, -5));
-      native.dampingFactor = ref.dampingFactor = 0.32;
-      native.lookSpeed = ref.lookSpeed = 3.7;
-      native.movementSpeed = ref.movementSpeed = 3;
-      native.heightSpeed = ref.heightSpeed = true;
-      native.heightCoef = ref.heightCoef = 0.8;
-      native.heightMax = ref.heightMax = 3;
-      native.verticalMin = ref.verticalMin = 0.4;
-      native.verticalMax = ref.verticalMax = 2.2;
-      native.constrainVertical = ref.constrainVertical = constrained;
+      native.dampingFactor = 0.32;
+      native.lookSpeed = 3.7;
+      native.movementSpeed = 3;
+      native.heightSpeed = true;
+      native.heightCoef = 0.8;
+      native.heightMax = 3;
+      native.verticalMin = 0.4;
+      native.verticalMax = 2.2;
+      native.constrainVertical = constrained;
       key("KeyW");
       key("KeyR");
       key("KeyA");
@@ -155,8 +153,9 @@ it.each([false, true])(
       key("KeyR", false);
       key("KeyS", false);
       step(0.17, 0.03);
-      native.autoForward = ref.autoForward = true;
+      native.autoForward = true;
       step(0.08);
+      compare(`first person, vertical bounds=${constrained}`);
     } finally {
       dispose();
     }

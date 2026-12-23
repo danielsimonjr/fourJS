@@ -1,5 +1,4 @@
 import { expect, it } from "vitest";
-import { LoadingManager } from "three";
 import {
   AssetLoaderRegistry,
   AssetManager,
@@ -8,8 +7,7 @@ import {
 } from "../src/index.js";
 
 it("matches r187 first-match, regular expression state and identity-based removal", () => {
-  const native = new AssetLoaderRegistry(),
-    upstream = new LoadingManager();
+  const native = new AssetLoaderRegistry();
   function exercise(r) {
     const generic = /\.json/g,
       special = /manifest/,
@@ -29,23 +27,19 @@ it("matches r187 first-match, regular expression state and identity-based remova
     results.push(r.getHandler("test"), r.getHandler("test"));
     return results;
   }
-  expect(exercise(native)).toEqual(exercise(upstream));
+  // Results from the r187 LoadingManager.
+  const loaders = ["text", "text", null, "text", "json", "json", "text", null];
+  const named = { text: textLoader, json: jsonLoader };
+  expect(exercise(native)).toEqual(loaders.map((k) => named[k] ?? k));
   const uri = "alias",
     handle = /scene/;
   const manager = new AssetManager();
   const rewrite = (url) => (url === "alias" ? "scene.gltf" : url);
   manager.setURLModifier(rewrite);
-  upstream.setURLModifier(rewrite);
-  upstream.addHandler(handle, jsonLoader);
   native.addHandler(handle, jsonLoader);
-  expect(native.getHandler(manager.resolveURL(uri))).toBe(
-    upstream.getHandler(upstream.resolveURL(uri)),
-  );
-  upstream.removeHandler(handle);
+  expect(native.getHandler(manager.resolveURL(uri))).toBe(jsonLoader);
   native.removeHandler(handle);
-  expect(native.getHandler("scene.gltf")).toBe(
-    upstream.getHandler("scene.gltf"),
-  );
+  expect(native.getHandler("scene.gltf")).toBe(null);
   manager.dispose();
 });
 it("reuses the selected decoder identity for native cache ownership", async () => {

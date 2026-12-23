@@ -1,11 +1,9 @@
 import { readFileSync } from "node:fs";
-import {
-  readMtlxArchive,
-  createArchiveResolver,
-} from "three/addons/loaders/materialx/MaterialXArchive.js";
-import { zipSync, strToU8 } from "three/addons/libs/fflate.module.js";
 import { expect, it } from "vitest";
 import { createMaterialXLoader } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 const independent = readFileSync(
   new URL("./fixtures/materialx-archive/swatch.mtlx.zip", import.meta.url),
 );
@@ -14,42 +12,26 @@ const load = (
   options = {},
   name = "https://cdn.example/objects/paint.mtlx.zip",
 ) => createMaterialXLoader(options).load(new Response(bytes), name);
-it("reads the same document and embedded PNG bytes as the pinned r187 archive reader", async () => {
-  const reference = readMtlxArchive(independent),
-    resolver = createArchiveResolver(reference.files);
-  try {
-    const asset = await load(independent, {}, "swatch.bin"),
-      surface = asset.materials[0];
-    expect(asset.documentPath).toBe(reference.mtlxPath);
-    expect([surface.name, surface.category]).toEqual([
-      "swatch",
-      "surface_unlit",
-    ]);
-    const binding = surface.images.get("emission_color");
-    expect(binding.url).toBe("author/textures/two colors.png");
-    const [a, b] = await Promise.all([
-      binding.readBytes(),
-      binding.readBytes(),
-    ]);
-    expect(a).toBe(b);
-    const upstream = await fetch(resolver.resolve("textures/two%20colors.png"));
-    expect(a).toEqual(new Uint8Array(await upstream.arrayBuffer()));
-    expect(
-      new DataView(a.buffer, a.byteOffset, a.byteLength).getUint32(16),
-    ).toBe(2);
-  } finally {
-    resolver.dispose();
-  }
+it("reads the same document and embedded PNG bytes as the r187 archive reader", async () => {
+  const reference = recording("swatch archive");
+  const asset = await load(independent, {}, "swatch.bin"),
+    surface = asset.materials[0];
+  expect(asset.documentPath).toBe(reference.path);
+  expect([surface.name, surface.category]).toEqual(["swatch", "surface_unlit"]);
+  const binding = surface.images.get("emission_color");
+  expect(binding.url).toBe("author/textures/two colors.png");
+  const [a, b] = await Promise.all([binding.readBytes(), binding.readBytes()]);
+  expect(a).toBe(b);
+  expect(a).toEqual(reference.image);
+  expect(new DataView(a.buffer, a.byteOffset, a.byteLength).getUint32(16)).toBe(
+    2,
+  );
 });
 it("resolves root and unique suffix matches, retains external URLs and rejects ambiguity", async () => {
-  const xml = readMtlxArchive(independent).text;
+  // Archives written by the fflate copy in three r187. Each holds
+  // materials/a.mtlx, which refers to `uri`, and the listed images.
   const source = (uri, extra = {}) =>
-    zipSync({
-      "materials/a.mtlx": strToU8(
-        xml.replace("textures/two%20colors.png", uri),
-      ),
-      ...extra,
-    });
+    recording(`${uri} with ${Object.keys(extra).join(" and ") || "no image"}`);
   for (const [uri, entry] of [
     ["/maps/a.png", "maps/a.png"],
     ["a.png", "icons/a.png"],
@@ -82,11 +64,10 @@ it("resolves root and unique suffix matches, retains external URLs and rejects a
   await expect(load(source("%!!"))).rejects.toThrow(/encoded/);
 });
 it("bounds compressed and decoded bytes and requires one MaterialX document", async () => {
-  for (const entries of [
-    { a: Uint8Array.of(1) },
-    { "a.mtlx": strToU8("a"), "b.MTLX": strToU8("b") },
-  ])
-    await expect(load(zipSync(entries))).rejects.toThrow(/exactly one/);
+  for (const count of ["none", "two"])
+    await expect(
+      load(recording(`${count} of the entries is MaterialX`)),
+    ).rejects.toThrow(/exactly one/);
   await expect(load(new Uint8Array(4), {}, "a.MTLX.ZIP?v=1")).rejects.toThrow(
     /ZIP/,
   );

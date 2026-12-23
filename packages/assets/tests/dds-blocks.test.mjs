@@ -1,9 +1,9 @@
-import { CompressedTextureLoader } from "three";
-import { expect, it, vi } from "vitest";
-import { DDSLoader } from "three/addons/loaders/DDSLoader.js";
-import { RGB_BPTC_SIGNED_Format, RGB_BPTC_UNSIGNED_Format } from "three";
+import { expect, it } from "vitest";
 import { Texture } from "@fourjs/render";
 import { createDdsBlockLoader } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 function dds(code, dxgi, cube) {
   const dx10 = code === "DX10",
@@ -48,12 +48,10 @@ it.each([
   "preserves r187 %s/%i blocks and constructs native 2D and cube textures",
   async (code, dxgi, format) => {
     for (const cube of [false, true]) {
-      const encoded = dds(code, dxgi, cube),
-        ref = new DDSLoader().parse(encoded, true);
-      if (dxgi)
-        expect(ref.format).toBe(
-          dxgi === 95 ? RGB_BPTC_UNSIGNED_Format : RGB_BPTC_SIGNED_Format,
-        );
+      const encoded = dds(code, dxgi, cube);
+      const mipmaps = recording(
+        `${code} ${dxgi} ${cube ? "cube" : "2D"} mipmaps`,
+      );
       const actual = await createDdsBlockLoader({
         supportedFormats: [format],
       }).load(new Response(encoded), "file.dds");
@@ -63,13 +61,13 @@ it.each([
       expect(texture.format).toBe(format);
       expect(actual.levels.length).toBe(3);
       for (let m = 0; m < 3; m++) {
-        const refs = ref.mipmaps.filter((_, i) => i % 3 === m);
-        expect([...actual.levels[m]]).toEqual(refs.flatMap((r) => [...r.data]));
+        const refs = mipmaps.filter((_, i) => i % 3 === m);
+        expect([...actual.levels[m]]).toEqual(refs.flatMap((r) => [...r]));
       }
       const face = cube ? 4 : 0,
         one = createDdsBlockLoader({ face, mipmaps: false }).parse(encoded);
       expect(one.dimension).toBe("2d");
-      expect(one.levels).toEqual([ref.mipmaps[face * 3].data]);
+      expect(one.levels).toEqual([mipmaps[face * 3]]);
       texture.dispose();
     }
   },
@@ -108,27 +106,12 @@ it("checks DX10 resource shape, filter capabilities, byte limits and all faces b
 
 it("matches CompressedTextureLoader face and mip placement for a single DDS cube", async () => {
   const encoded = dds("DXT1", 0, true);
-  vi.stubGlobal("fetch", async () => ({
-    status: 200,
-    arrayBuffer: async () => encoded,
-  }));
-  try {
-    const loader = new CompressedTextureLoader();
-    loader.parse = (buffer, mips) => new DDSLoader().parse(buffer, mips);
-    const reference = await new Promise((resolve, reject) =>
-      loader.load("https://assets.test/cube.dds", resolve, undefined, reject),
-    );
-    const native = await createDdsBlockLoader({
-      supportedFormats: ["bc1-rgba-unorm"],
-    }).load(new Response(encoded), "cube.dds");
-    expect(reference.image).toHaveLength(6);
-    expect(native.levels).toHaveLength(3);
-    for (const [level, bytes] of native.levels.entries())
-      expect([...bytes]).toEqual(
-        reference.image.flatMap((face) => [...face.mipmaps[level].data]),
-      );
-    reference.dispose();
-  } finally {
-    vi.unstubAllGlobals();
-  }
+  const faces = recording("CompressedTextureLoader cube faces");
+  const native = await createDdsBlockLoader({
+    supportedFormats: ["bc1-rgba-unorm"],
+  }).load(new Response(encoded), "cube.dds");
+  expect(faces).toHaveLength(6);
+  expect(native.levels).toHaveLength(3);
+  for (const [level, bytes] of native.levels.entries())
+    expect([...bytes]).toEqual(faces.flatMap((face) => [...face[level]]));
 });

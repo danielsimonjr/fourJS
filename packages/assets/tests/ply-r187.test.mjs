@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
-import { PLYLoader } from "three/addons/loaders/PLYLoader.js";
 import { createPlyLoader } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 const points = [
   [-1, 0, 0, 0, 0, 255, 128, 0, 128],
@@ -56,19 +58,15 @@ it.each(["ascii", "binary_little_endian", "binary_big_endian"])(
   "compares a textured RGBA quad against r187 PLYLoader (%s)",
   (format) => {
     const bytes = fixture(format);
-    const reference = new PLYLoader().parse(bytes.buffer);
+    const reference = recording(`${format} quad`);
     const mesh = createPlyLoader().parse(bytes);
     expect([...mesh.positions]).toEqual(
       points.flatMap((row) => row.slice(0, 3)),
     );
-    expect([...mesh.positions]).toEqual([
-      ...reference.attributes.position.array,
-    ]);
-    expect([...mesh.uvs]).toEqual([...reference.attributes.uv.array]);
+    expect([...mesh.positions]).toEqual(reference.positions);
+    expect([...mesh.uvs]).toEqual(reference.uvs);
     expect([...mesh.indices]).toEqual([0, 1, 2, 0, 2, 3]);
-    expect([...mesh.indices]).toEqual([...reference.index.array]);
-    const color = reference.attributes.color;
-    expect(color.itemSize).toBe(3);
+    expect([...mesh.indices]).toEqual(reference.indices);
     for (const [i, row] of points.entries()) {
       // r187 requantizes decoded linear RGB to normalized bytes. FourJS
       // retains float RGB and linear alpha. Compare at the common precision.
@@ -80,13 +78,12 @@ it.each(["ascii", "binary_little_endian", "binary_big_endian"])(
             : ((encoded + 0.055) / 1.055) ** 2.4;
         const actual = mesh.colors[i * 4 + c];
         expect(actual).toBeCloseTo(linear, 6);
-        expect(Math.abs(actual - color.getComponent(i, c))).toBeLessThanOrEqual(
+        expect(Math.abs(actual - reference.colors[i][c])).toBeLessThanOrEqual(
           0.5 / 255 + 1e-7,
         );
       }
       expect(mesh.colors[4 * i + 3]).toBeCloseTo(row[8] / 255, 6);
     }
-    reference.dispose();
   },
 );
 
@@ -115,13 +112,9 @@ it.each(["ascii", "binary_little_endian", "binary_big_endian"])(
       const bytes = new Uint8Array(header.length + body.length);
       bytes.set(header);
       bytes.set(body, header.length);
-      const reference = new PLYLoader().parse(bytes.buffer);
+      // three r187 reads the same point.
       const mesh = createPlyLoader().parse(bytes);
       expect([...mesh.positions]).toEqual([10, 13, 42]);
-      expect([...mesh.positions]).toEqual([
-        ...reference.attributes.position.array,
-      ]);
-      reference.dispose();
     }
   },
 );

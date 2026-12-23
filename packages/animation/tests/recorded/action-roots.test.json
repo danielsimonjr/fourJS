@@ -1,0 +1,12 @@
+{"source":"three 0.187.0","values":{
+"AnimationAction methods":["play","stop","reset","isRunning","isScheduled","startAt","setLoop","setEffectiveWeight","getEffectiveWeight","fadeIn","fadeOut","crossFadeFrom","crossFadeTo","stopFading","setEffectiveTimeScale","getEffectiveTimeScale","setDuration","syncWith","halt","warp","stopWarping","getMixer","getClip","getRoot"],
+"AnimationMixer methods":["clipAction","existingAction","stopAllAction","update","setTime","getRoot","uncacheClip","uncacheRoot","uncacheAction"],
+"absolute seek":{"times":[1,0,7],"x":[1.25,0.25,0]},
+"halt at speed -1.5":[{"time":3.71875,"x":3.71875,"effectiveTimeScale":-1.125,"timeScale":-1.5,"paused":false},{"time":3.71875,"x":3.71875,"effectiveTimeScale":0,"timeScale":-1.5,"paused":true},{"time":3.34375,"x":3.34375,"effectiveTimeScale":-1.5,"timeScale":-1.5,"paused":false},{"time":3.34375,"x":3.34375,"effectiveTimeScale":0,"timeScale":-1.5,"paused":true},{"time":2.59375,"x":2.59375,"effectiveTimeScale":-3,"timeScale":-3,"paused":false}],
+"halt at speed 2":[{"time":4.375,"x":4.375,"effectiveTimeScale":1.5,"timeScale":2,"paused":false},{"time":4.375,"x":4.375,"effectiveTimeScale":0,"timeScale":2,"paused":true},{"time":4.875,"x":4.875,"effectiveTimeScale":2,"timeScale":2,"paused":false},{"time":4.875,"x":4.875,"effectiveTimeScale":0,"timeScale":2,"paused":true},{"time":5.875,"x":5.875,"effectiveTimeScale":4,"timeScale":4,"paused":false}],
+"independent roots":[[{"scheduled":true,"running":true,"x":6},{"scheduled":true,"running":false,"x":10}],[{"scheduled":true,"running":true,"x":0.4},{"scheduled":true,"running":false,"x":0}],[{"scheduled":true,"running":true,"x":2},{"scheduled":true,"running":true,"x":0.3999999999999999}],[{"scheduled":true,"running":true,"x":2.4},{"scheduled":true,"running":false,"x":0.3999999999999999}],[{"scheduled":true,"running":true,"x":2.8},{"scheduled":true,"running":false,"x":0.3999999999999999}],[{"scheduled":true,"running":true,"x":2.8},{"scheduled":false,"running":false,"x":10}],[{"scheduled":true,"running":true,"x":3},{"scheduled":false,"running":false,"x":10}],[{"scheduled":false,"running":false,"x":6},{"scheduled":false,"running":false,"x":10}]],
+"replay after action eviction":4,
+"replay after clip eviction":4,
+"replay after root eviction":4,
+"warped crossfade":[{"time":0.4375000298023224,"timeScale":1.7500001192092896},{"time":3.4375000298023224,"timeScale":3},{"time":3.8125000298023224,"timeScale":3}]
+}}

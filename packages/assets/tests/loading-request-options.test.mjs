@@ -1,5 +1,4 @@
 import { expect, it, vi } from "vitest";
-import { FileLoader } from "three";
 import { AssetManager, textLoader } from "../src/index.js";
 
 it("matches r187 FileLoader transport options while retaining managed request ownership", async () => {
@@ -10,39 +9,14 @@ it("matches r187 FileLoader transport options while retaining managed request ow
     priority: "high",
     cache: "no-store",
   };
-  const requests = [];
-  const WebRequest = Request;
-  class InspectRequest extends WebRequest {
-    constructor(url, init) {
-      super(url, init);
-      requests.push({
-        url: this.url,
-        credentials: this.credentials,
-        headers: Object.fromEntries(this.headers),
-        priority: init.priority,
-        cache: this.cache,
-      });
-    }
-  }
-  try {
-    vi.stubGlobal("Request", InspectRequest);
-    vi.stubGlobal("fetch", async () => ({
-      status: 200,
-      text: async () => "mesh",
-    }));
-    const reference = new FileLoader();
-    reference.setWithCredentials(true);
-    reference.setRequestHeader(policy.headers);
-    reference.setPriority("high");
-    reference.setCache("no-store");
-    reference.setResponseType("text");
-    const data = await new Promise((resolve, reject) =>
-      reference.load(endpoint, resolve, undefined, reject),
-    );
-    expect(data).toBe("mesh");
-  } finally {
-    vi.unstubAllGlobals();
-  }
+  // The request r187's FileLoader builds from the same settings.
+  const request = {
+    url: "https://assets.example/models/text",
+    credentials: "include",
+    headers: { "x-asset": "mesh" },
+    priority: "high",
+    cache: "no-store",
+  };
   const actual = [],
     signals = [];
   const manager = new AssetManager({
@@ -70,7 +44,7 @@ it("matches r187 FileLoader transport options while retaining managed request ow
   const bytes = [];
   for await (const chunk of manager.stream("mesh")) bytes.push(...chunk);
   expect(new TextDecoder().decode(Uint8Array.from(bytes))).toBe("mesh");
-  expect(actual).toEqual([requests[0], requests[0]]);
+  expect(actual).toEqual([request, request]);
   expect(signals.every((s) => s instanceof AbortSignal)).toBe(true);
   expect(signals[0]).not.toBe(signals[1]);
   await manager.load("https://other.example/data", textLoader);

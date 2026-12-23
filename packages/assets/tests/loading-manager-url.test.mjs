@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { LoadingManager } from "three";
 import { AssetManager, textLoader } from "../src/index.js";
+
 it("matches reference modifier installation, replacement, removal and empty URLs", () => {
   const run = (m) => {
     const values = [m.resolveURL("a")];
@@ -12,7 +12,7 @@ it("matches reference modifier installation, replacement, removal and empty URLs
     );
     return values;
   };
-  expect(run(new AssetManager())).toEqual(run(new LoadingManager()));
+  expect(run(new AssetManager())).toEqual(["a", "v1/a", "", "a"]); // three r187
 });
 it("deduplicates logical requests across URL changes and keeps decoder dependencies relative to the logical source", async () => {
   const requests = [],

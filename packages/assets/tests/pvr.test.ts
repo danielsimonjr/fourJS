@@ -1,12 +1,8 @@
 import { expect, it } from "vitest";
-import {
-  RGB_PVRTC_2BPPV1_Format,
-  RGBA_PVRTC_2BPPV1_Format,
-  RGB_PVRTC_4BPPV1_Format,
-  RGBA_PVRTC_4BPPV1_Format,
-} from "three";
-import { PVRLoader } from "three/addons/loaders/PVRLoader.js";
 import { createPvrLoader } from "../src/pvr.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 const v3 = [0x03525650, 0, 3, 0, 1, 0, 8, 8, 1, 1, 6, 2, 3];
 const v2 = [52, 8, 16, 0, 24, 32, 2, 0, 0, 0, 0, 0x21525650, 1];
 function file(words: number[], size: number) {
@@ -95,13 +91,13 @@ it("reads legacy RGBA 4bpp and rejects inconsistent v2 format and layout declara
 });
 
 it.each([
-  [0, 2, false, RGB_PVRTC_2BPPV1_Format],
-  [1, 2, true, RGBA_PVRTC_2BPPV1_Format],
-  [2, 4, false, RGB_PVRTC_4BPPV1_Format],
-  [3, 4, true, RGBA_PVRTC_4BPPV1_Format],
+  [0, 2, false],
+  [1, 2, true],
+  [2, 4, false],
+  [3, 4, true],
 ] as const)(
   "matches r187 PVRTC1 code %i for v2 images and v3 cubemaps",
-  async (code, bits, alpha, format) => {
+  async (code, bits, alpha) => {
     // Three mip levels include the minimum two-by-two block footprint.
     const flatSize = bits === 2 ? 128 + 32 + 32 : 256 + 64 + 32;
     const cubeSize = 6 * (bits === 2 ? 256 + 64 + 32 : 512 + 128 + 32);
@@ -130,9 +126,10 @@ it.each([
     for (const bytes of [flat, cube]) {
       for (let i = 52; i < bytes.length; i++)
         bytes[i] = (i * 7 + Math.floor(i / 32)) & 255;
-      const reference = new PVRLoader().parse(bytes.buffer, true);
+      const reference = recording(
+        `code ${code} ${bytes === flat ? "image" : "cubemap"}`,
+      );
       const actual = await load(bytes);
-      expect(reference.format).toBe(format);
       expect([actual.bitsPerPixel, actual.alpha]).toEqual([bits, alpha]);
       expect([actual.width, actual.height]).toEqual([
         reference.width,
@@ -141,11 +138,12 @@ it.each([
       expect(actual.faces).toHaveLength(reference.isCubemap ? 6 : 1);
       for (const [i, face] of actual.faces.entries()) {
         expect(face).toHaveLength(reference.mipmapCount);
-        for (const [level, mip] of face.entries()) {
-          expect(mip).toEqual(
-            reference.mipmaps[i * reference.mipmapCount + level],
-          );
-        }
+        expect(face).toEqual(
+          reference.mipmaps.slice(
+            i * reference.mipmapCount,
+            (i + 1) * reference.mipmapCount,
+          ),
+        );
       }
     }
   },

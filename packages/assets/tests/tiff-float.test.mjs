@@ -1,7 +1,10 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { TIFFLoader } from "three/addons/loaders/TIFFLoader.js";
 import { createTiffTextureLoader } from "../src/tiff.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
+
 const file = (name) =>
   Uint8Array.from(
     readFileSync(new URL("./fixtures/tiff/" + name + ".tif", import.meta.url)),
@@ -13,9 +16,11 @@ const load = (bytes, options = {}) =>
   );
 
 it("converts linear grayscale and color float samples against Three.js r187", async () => {
+  const r187 = recording.inOrder("converts linear grayscale and color float");
+
   for (const name of ["float-gray", "float-rgb"]) {
     const bytes = file(name);
-    const ref = new TIFFLoader().parse(bytes.buffer);
+    const ref = r187("ref");
     const native = await load(bytes, { colorSpace: "srgb" });
     expect(
       (
@@ -36,8 +41,9 @@ it("converts linear grayscale and color float samples against Three.js r187", as
 });
 
 it("restores libtiff floating-point prediction and unpremultiplies separate alpha planes in source precision", async () => {
-  const color = file("float-rgb");
-  const rgb = new TIFFLoader().parse(color.buffer).data;
+  const r187 = recording.inOrder("restores libtiff floating-point prediction");
+
+  const rgb = r187("rgb");
   expect(
     (await load(file("float-rgb-predicted"), { colorSpace: "srgb" })).data,
   ).toEqual(rgb);
@@ -105,10 +111,10 @@ it("takes a snapshot of float color conversion settings and applies the same res
 });
 
 it("decodes every ThunderScan code family against r187 and honors odd-width scanline padding", async () => {
+  const r187 = recording.inOrder("decodes every ThunderScan code family");
+
   const bytes = file("thunder-even");
-  expect((await load(bytes)).data).toEqual(
-    new TIFFLoader().parse(bytes.buffer).data,
-  );
+  expect((await load(bytes)).data).toEqual(r187("data"));
   const odd = await load(file("thunder-odd"));
   // libtiff returns packed rows ff ff f0 and 22 22 20, both white-is-zero.
   expect([...odd.data.filter((_, i) => i % 4 === 0)]).toEqual([
