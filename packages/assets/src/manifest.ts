@@ -43,6 +43,7 @@ import { FourError } from "@fourjs/core";
 
 import type { AssetLoader, AssetLoadOptions } from "./asset-manager.js";
 import { AssetManager } from "./asset-manager.js";
+import { namesOrigin } from "./asset-uri.js";
 
 /** One manifest row: where an asset lives, and what its bytes must hash to. */
 export interface AssetManifestEntry {
@@ -92,11 +93,6 @@ export interface ManifestParseOptions {
    * as `createGltfLoader({ allowAbsoluteUris: true })` does for glTF.
    */
   readonly allowCrossOriginUrls?: boolean;
-}
-
-/** `scheme:` or `//host` — anything that names an origin. */
-function namesAnotherOrigin(url: string): boolean {
-  return /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(url) || url.startsWith("//");
 }
 
 /**
@@ -149,7 +145,7 @@ export function parseAssetManifest(
         { source, key },
       );
     }
-    if (!(options.allowCrossOriginUrls ?? false) && namesAnotherOrigin(url)) {
+    if (!(options.allowCrossOriginUrls ?? false) && namesOrigin(url)) {
       throw refuse(
         `"${source}" entry ${JSON.stringify(key)} names another origin ` +
           `(${JSON.stringify(url)}); only same-origin URLs are accepted ` +
