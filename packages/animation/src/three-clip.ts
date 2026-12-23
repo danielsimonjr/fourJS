@@ -1,3 +1,4 @@
+import { parseUntrustedJson } from "@fourjs/core";
 import { Quaternion, Vector2, Vector3, Vector4 } from "@fourjs/math";
 import { parseThreeTrackPath } from "./three-track-path.js";
 import { bindingSegments } from "./binding.js";
@@ -312,7 +313,9 @@ export function parseThreeAnimationClip(
     ),
   });
   const userData: unknown =
-    c.userData === undefined ? {} : JSON.parse(text(c.userData));
+    c.userData === undefined
+      ? {}
+      : parseUntrustedJson(text(c.userData), "Three animation clip userData");
   return Object.assign(clip, {
     uuid: c.uuid === undefined ? undefined : text(c.uuid),
     userData,

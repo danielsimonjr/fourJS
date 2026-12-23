@@ -90,7 +90,12 @@ import {
 import type { TransformAuthority } from "@fourjs/scene";
 
 import { bindClipTrack, type PropertyBinding } from "./binding.js";
-import type { AnimationClip, AnimationEvent, TrackSampleSink } from "./clip.js";
+import {
+  MAXIMUM_ITERATIONS_PER_ADVANCE,
+  type AnimationClip,
+  type AnimationEvent,
+  type TrackSampleSink,
+} from "./clip.js";
 import type { AnimationTrackLike } from "./track.js";
 import {
   claimProperty,
@@ -1217,7 +1222,10 @@ export class AnimationMixer {
 
     const duration = this.#duration;
     const lastIteration = this.#iterationAt(target);
-    const firstIteration = from <= 0 ? 0 : this.#iterationAt(from);
+    const firstIteration = Math.max(
+      from <= 0 ? 0 : this.#iterationAt(from),
+      lastIteration - MAXIMUM_ITERATIONS_PER_ADVANCE + 1,
+    );
     for (
       let iteration = firstIteration;
       iteration <= lastIteration;

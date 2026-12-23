@@ -167,7 +167,7 @@ import {
   type BlendTree,
 } from "./blend-tree.js";
 import { createBinding, type PropertyBinding } from "./binding.js";
-import { AnimationClip } from "./clip.js";
+import { AnimationClip, MAXIMUM_ITERATIONS_PER_ADVANCE } from "./clip.js";
 import type { AnimationEventListener } from "./mixer.js";
 import type { AnimationTrackLike } from "./track.js";
 import {
@@ -2158,8 +2158,10 @@ function fireClipEvents(
     return;
   }
   const lastIteration = iterationAt(toElapsed, duration, iterations);
-  const firstIteration =
-    fromElapsed <= 0 ? 0 : iterationAt(fromElapsed, duration, iterations);
+  const firstIteration = Math.max(
+    fromElapsed <= 0 ? 0 : iterationAt(fromElapsed, duration, iterations),
+    lastIteration - MAXIMUM_ITERATIONS_PER_ADVANCE + 1,
+  );
   for (
     let iteration = firstIteration;
     iteration <= lastIteration;

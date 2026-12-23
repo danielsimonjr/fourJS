@@ -69,6 +69,7 @@
  */
 
 import { DEV_WARNING_PREFIX, FourError } from "@fourjs/core";
+import { MAXIMUM_ITERATIONS_PER_ADVANCE } from "./clip.js";
 
 import {
   claimProperty,
@@ -945,7 +946,10 @@ export class Timeline {
 
     const duration = this.#duration;
     const lastIteration = this.#iterationAt(target);
-    const firstIteration = from <= 0 ? 0 : this.#iterationAt(from);
+    const firstIteration = Math.max(
+      from <= 0 ? 0 : this.#iterationAt(from),
+      lastIteration - MAXIMUM_ITERATIONS_PER_ADVANCE + 1,
+    );
     if (this.#ordered.length === 0 && !this.#hasNestedChildren()) {
       this.#applyChildren(this.#localAt(target), mode);
     } else {

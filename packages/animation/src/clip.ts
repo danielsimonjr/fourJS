@@ -154,6 +154,16 @@ function isSortedByTime(events: readonly AnimationEvent[]): boolean {
 }
 
 /**
+ * Most loop iterations one advance or seek walks to fire events and markers.
+ *
+ * A clip's duration comes from its file, so a looping clip a few nanoseconds
+ * long would otherwise ask a single frame to walk billions of wraps. A move
+ * that spans more wraps than this fires the events of the most recent
+ * iterations only; the resulting pose and position are unaffected.
+ */
+export const MAXIMUM_ITERATIONS_PER_ADVANCE = 10_000;
+
+/**
  * §17's animation clip: named, timed, tracks plus events.
  *
  * ```ts
