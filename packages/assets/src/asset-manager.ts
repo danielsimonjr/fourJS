@@ -877,10 +877,16 @@ function decodeWithWorker(
   factory: () => WorkerLike,
   url: string,
   buffer: ArrayBuffer,
+  pending: PendingAsset,
 ): Promise<ArrayBuffer> {
   return new Promise<ArrayBuffer>((resolve, reject) => {
     let settled = false;
     let worker: WorkerLike;
+    // A load that was abandoned while its bytes arrived starts no worker.
+    if (pending.failure) {
+      reject(pending.failure);
+      return;
+    }
     try {
       worker = factory();
     } catch (error) {
@@ -892,6 +898,7 @@ function decodeWithWorker(
         return;
       }
       settled = true;
+      forget();
       try {
         worker.terminate?.();
       } catch {
@@ -899,6 +906,13 @@ function decodeWithWorker(
       }
       fn();
     };
+    // A deadline or an abort ends the load without a message from the worker,
+    // so the worker is stopped with it rather than left decoding.
+    const forget = pending.defer(() => {
+      finish(() => {
+        reject(pending.failure ?? new Error("worker decode was abandoned"));
+      });
+    });
     worker.onmessage = (event: { data: unknown }): void => {
       try {
         const decoded = extractDecodedBuffer(event.data);
@@ -2014,7 +2028,7 @@ export class AssetManager<TSignal = never> implements Disposable {
     if (useWorker) {
       try {
         const bytes = await response.arrayBuffer();
-        const decoded = await decodeWithWorker(factory, url, bytes);
+        const decoded = await decodeWithWorker(factory, url, bytes, pending);
         response = responseFromBytes(decoded, response);
       } catch (error) {
         throw assetLoadFailure(

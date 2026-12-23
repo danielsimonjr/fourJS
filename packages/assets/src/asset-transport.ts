@@ -113,6 +113,7 @@ export interface TimerLike {
 export class PendingAsset {
   #stopTimer?: () => void;
   #readers?: Set<ByteReaderLike>;
+  #cleanups?: Set<() => void>;
 
   /** Reader locks still held by a decoder that stalls or exits early. */
   get readers(): Set<ByteReaderLike> {
@@ -150,9 +151,32 @@ export class PendingAsset {
     this.#stopTimer = () => timer.clearTimeout(handle);
   }
 
+  /**
+   * Registers work to undo when this load finishes or is aborted. Calling the
+   * returned function first withdraws it.
+   */
+  defer(cleanup: () => void): () => void {
+    const cleanups = (this.#cleanups ??= new Set());
+    cleanups.add(cleanup);
+    return () => {
+      cleanups.delete(cleanup);
+    };
+  }
+
   finish(): void {
     this.#stopTimer?.();
     this.#stopTimer = undefined;
+    if (this.#cleanups) {
+      const cleanups = [...this.#cleanups];
+      this.#cleanups.clear();
+      for (const cleanup of cleanups) {
+        try {
+          cleanup();
+        } catch {
+          // One failed cleanup must not keep the others from running.
+        }
+      }
+    }
     if (this.#readers) {
       for (const reader of this.#readers) {
         cancelReader(reader, this.failure);
