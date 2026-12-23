@@ -22,12 +22,16 @@ export interface TiffTextureOptions extends Omit<
 
 function directory(encoded: ArrayBuffer) {
   const view = new DataView(encoded);
+  if (encoded.byteLength < 8)
+    throw new RangeError("Invalid classic TIFF header.");
   const marker = view.getUint16(0),
     little = marker === 0x4949;
   if ((!little && marker !== 0x4d4d) || view.getUint16(2, little) !== 42)
     throw new RangeError("Invalid classic TIFF header.");
-  const offset = view.getUint32(4, little),
-    count = view.getUint16(offset, little);
+  const offset = view.getUint32(4, little);
+  if (offset + 2 > encoded.byteLength)
+    throw new RangeError("Truncated TIFF directory.");
+  const count = view.getUint16(offset, little);
   if (offset + 2 + 12 * count + 4 > encoded.byteLength)
     throw new RangeError("Truncated TIFF directory.");
   const tags = new Map<number, number>();
@@ -218,6 +222,9 @@ async function decode(
       : undefined;
   const stride = Math.ceil((columns * bits * channels) / 8),
     max = 2 ** bits - 1;
+  // Blocks can share file bytes, and a tile can be padded far beyond the
+  // image, so the budget covers all blocks together, not each one alone.
+  let storage = limit * (floating ? Math.max(2.5, samples) : 2.5);
   for (let s = 0; s < offsets.count; s++) {
     const base = offsets.at(s),
       size = sizes.at(s);
@@ -229,8 +236,9 @@ async function decode(
       plane = Math.floor(s / strips);
     const rawLength = stride * (tiled ? rows : nrows);
     // An edge tile can have much more padding than the visible image.
-    if (rawLength > limit * (floating ? Math.max(2.5, samples) : 2.5))
-      throw new RangeError("TIFF block exceeds decoded storage limit.");
+    if (rawLength > storage)
+      throw new RangeError("TIFF blocks exceed decoded storage limit.");
+    storage -= rawLength;
     const block = bytes.subarray(base, base + size);
     const blockRows = tiled ? rows : nrows;
     const raw = jpeg

@@ -82,7 +82,8 @@ export async function unpackTiffStrip(
       }
     } catch (error) {
       await reader.cancel(error).catch(() => {});
-      throw error;
+      if (error instanceof RangeError) throw error;
+      throw new RangeError("Invalid TIFF deflate strip.", { cause: error });
     } finally {
       reader.releaseLock();
     }
