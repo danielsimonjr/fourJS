@@ -1,3 +1,4 @@
+import { MAXIMUM_HIERARCHY_DEPTH } from "./hierarchy-limit.js";
 import { indexThreeShaderNodes } from "./three-shader-node.js";
 import {
   threePrimitiveSources,
@@ -360,13 +361,19 @@ export function parseThreeObject(
       unique(animations, key);
       animations.set(key, parseThreeAnimationClip(value));
     }
-    const todo: { value: unknown; parent?: Node }[] = [
-      { value: source.object },
+    const todo: { value: unknown; parent?: Node; depth: number }[] = [
+      { value: source.object, depth: 1 },
     ];
     while (todo.length) {
-      const { value, parent } = todo.pop()!,
+      const { value, parent, depth } = todo.pop()!,
         d = doc(value),
         key = id(d.uuid);
+      if (depth > MAXIMUM_HIERARCHY_DEPTH)
+        throw new RangeError(
+          "Three Object hierarchy is deeper than " +
+            MAXIMUM_HIERARCHY_DEPTH +
+            " levels.",
+        );
       unique(nodes, key);
       let node: Node;
       switch (d.type) {
@@ -608,7 +615,7 @@ export function parseThreeObject(
       }
       const children = records(d.children);
       for (let i = children.length - 1; i >= 0; i--)
-        todo.push({ value: children[i], parent: node });
+        todo.push({ value: children[i], parent: node, depth: depth + 1 });
     }
     for (const [lod, levels] of lodLevels) {
       for (const entry of levels) {

@@ -101,6 +101,7 @@ import {
   type ValueAdapter,
 } from "@fourjs/animation";
 import { FourError, type JsonValue } from "@fourjs/core";
+import { MAXIMUM_HIERARCHY_DEPTH } from "./hierarchy-limit.js";
 import { BufferAttribute, BufferGeometry } from "@fourjs/geometry";
 import {
   StandardMaterial,
@@ -434,6 +435,44 @@ function resourcesFor(asset: GltfAsset): SharedResources {
   return built;
 }
 
+/** Refuses a node chain the scene graph cannot traverse, before any node is built. */
+function requireBoundedDepth(asset: GltfAsset): void {
+  const count = asset.nodes.length;
+  // The parse tier guarantees one parent per node and no cycles.
+  const child = new Uint8Array(count);
+  for (const record of asset.nodes)
+    for (const index of record.children) child[index] = 1;
+  const depth = new Uint32Array(count);
+  const pending: number[] = [];
+  for (let i = 0; i < count; i += 1) {
+    if (child[i] === 0) {
+      depth[i] = 1;
+      pending.push(i);
+    }
+  }
+  while (pending.length > 0) {
+    const i = pending.pop()!;
+    if (depth[i] > MAXIMUM_HIERARCHY_DEPTH) {
+      throw new FourError(
+        "ASSET_LOAD_FAILED",
+        `Cannot instantiate glTF "${asset.url}": the node hierarchy is deeper than ${String(MAXIMUM_HIERARCHY_DEPTH)} levels (§96).`,
+        {
+          context: {
+            url: asset.url,
+            node: i,
+            limitName: "MAXIMUM_HIERARCHY_DEPTH",
+            limit: MAXIMUM_HIERARCHY_DEPTH,
+          },
+        },
+      );
+    }
+    for (const index of asset.nodes[i].children) {
+      depth[index] = depth[i] + 1;
+      pending.push(index);
+    }
+  }
+}
+
 /** Creates a fresh camera for a node referencing a glTF projection definition. */
 function instantiateCamera(record: GltfCameraRecord): Camera {
   const camera =
@@ -471,6 +510,8 @@ function instantiateCamera(record: GltfCameraRecord): Camera {
  * @param options - Optional bound on additional live nodes created for repeated scene roots.
  * @returns The instantiated scene content.
  * @throws FourError `INVALID_APPLICATION_STATE` for a disposed asset.
+ * @throws FourError `ASSET_LOAD_FAILED` for a node hierarchy deeper than
+ * {@link MAXIMUM_HIERARCHY_DEPTH} levels.
  */
 export function instantiateGltf(
   asset: GltfAsset,
@@ -488,6 +529,7 @@ export function instantiateGltf(
       { context: { url: asset.url } },
     );
   }
+  requireBoundedDepth(asset);
   const resources = resourcesFor(asset);
 
   // Fresh materials per call (mutable state; module header). The default

@@ -1,5 +1,6 @@
 import { AssetManager, jsonLoader } from "@fourjs/assets";
 import { parseThreeBufferGeometry } from "@fourjs/geometry";
+import { MAXIMUM_HIERARCHY_DEPTH } from "../hierarchy-limit.js";
 import { parseThreeEuler } from "../three-euler.js";
 import {
   byId,
@@ -642,7 +643,13 @@ export class ObjectLoader extends JsonLoader<Object3D> {
           throw new TypeError("Unsupported object: " + String(d.type));
       }
     }
-    function read(d: Doc) {
+    function read(d: Doc, depth = 1) {
+      if (depth > MAXIMUM_HIERARCHY_DEPTH)
+        throw new RangeError(
+          "Object JSON hierarchy is deeper than " +
+            MAXIMUM_HIERARCHY_DEPTH +
+            " levels.",
+        );
       const uuid = d.uuid === undefined ? undefined : id(d.uuid);
       if (uuid) unique(nodes, uuid);
       const node = create(d);
@@ -685,7 +692,8 @@ export class ObjectLoader extends JsonLoader<Object3D> {
           cameraSettings(shadow.camera, camera);
         }
       }
-      for (const child of records(d.children)) node.add(read(doc(child)));
+      for (const child of records(d.children))
+        node.add(read(doc(child), depth + 1));
       return node;
     }
     let root: Object3D;
