@@ -1,6 +1,6 @@
 {
   "generated": "2026-12-23",
-  "totalFiles": 3166,
+  "totalFiles": 3165,
   "byDisposition": {
     "reachable": 1288,
     "build-entry": 68,
@@ -8,18 +8,18 @@
     "orphan": 0,
     "test": 1711,
     "tool": 6,
-    "config": 20,
+    "config": 19,
     "example": 70
   },
   "byArea": {
     "tools": 6,
     "examples": 70,
-    "config": 20,
+    "config": 19,
     "src": 1359,
     "tests": 1711
   },
   "byPackage": {
-    "(root)": 768,
+    "(root)": 767,
     "@fourjs/animation": 66,
     "@fourjs/assets": 282,
     "@fourjs/core": 43,
@@ -17471,13 +17471,6 @@
       "loc": 457
     },
     {
-      "file": "pw.local.config.ts",
-      "package": "(root)",
-      "area": "config",
-      "disposition": "config",
-      "loc": 14
-    },
-    {
       "file": "tests/browser/addon-blur.spec.ts",
       "package": "(root)",
       "area": "tests",
@@ -22186,7 +22179,7 @@
       "package": "(root)",
       "area": "tools",
       "disposition": "tool",
-      "loc": 5678
+      "loc": 5694
     },
     {
       "file": "tools/create-dependency-graph/yaml.ts",

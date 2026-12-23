@@ -8,9 +8,9 @@
 
 Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-root cross-package `tests/`, `tools/`, `benchmarks/`, build/test `*.config.ts`, `examples/`, and `docs/` reference sources — tagged with a disposition. A completeness census: no `.ts` may be silently missing. The self-check gate (`verifyFileCensus`) does a MAXIMAL, location-agnostic repo walk (broader than this census’s enumerated discovery) and HARD-FAILS `npm run docs:deps` if any `.ts` on disk is unaccounted, or if any `orphan` exists.
 
-**Excluded by design (not source):** `node_modules/`, `dist/`, `*.d.ts` ambient declarations, and dot-directories (`.git/`, `.remember/`, `.changeset/`, …). The walk set equals the git-tracked `.ts` files, so there is no silent allowlist — every tracked `.ts` appears below with an explicit disposition.
+**Excluded by design (not source):** `node_modules/`, `dist/`, `*.d.ts` ambient declarations, files that git ignores, and dot-directories (`.git/`, `.remember/`, `.changeset/`, …). The walk set equals the git-tracked `.ts` files, so there is no silent allowlist — every tracked `.ts` appears below with an explicit disposition.
 
-**Total files**: 3166
+**Total files**: 3165
 
 ## Disposition counts
 
@@ -22,15 +22,15 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `orphan`      |        0 | A `src/` file reachable from nothing — a delete/wire candidate (hard-fails the gate).                        |
 | `test`        |     1711 | A test source file (under a `tests/` dir, or a `*.test.ts`/`*.spec.ts`).                                     |
 | `tool`        |        6 | A file under `tools/` or `benchmarks/` — repository tooling and performance measurements.                    |
-| `config`      |       20 | A build/test config source (`*.config.ts`: vitest/tsup, per-package or root).                                |
+| `config`      |       19 | A build/test config source (`*.config.ts`: vitest/tsup, per-package or root).                                |
 | `example`     |       70 | An `examples/` or `docs/` reference/illustration source.                                                     |
-| **Total**     | **3166** |                                                                                                              |
+| **Total**     | **3165** |                                                                                                              |
 
 ## Per-area counts
 
 | Area       | Files |
 | ---------- | ----: |
-| `config`   |    20 |
+| `config`   |    19 |
 | `examples` |    70 |
 | `src`      |  1359 |
 | `tests`    |  1711 |
@@ -40,7 +40,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 
 | Package                  | Files |
 | ------------------------ | ----: |
-| `(root)`                 |   768 |
+| `(root)`                 |   767 |
 | `@fourjs/animation`      |    66 |
 | `@fourjs/assets`         |   282 |
 | `@fourjs/core`           |    43 |
@@ -2560,7 +2560,6 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/ui/tests/smoke.test.ts`                                      | @fourjs/ui             | tests    | test        |
 | `packages/ui/tests/widget.test.ts`                                     | @fourjs/ui             | tests    | test        |
 | `playwright.config.ts`                                                 | (root)                 | config   | config      |
-| `pw.local.config.ts`                                                   | (root)                 | config   | config      |
 | `tests/browser/addon-blur.spec.ts`                                     | (root)                 | tests    | test        |
 | `tests/browser/addon-color.spec.ts`                                    | (root)                 | tests    | test        |
 | `tests/browser/addon-film.spec.ts`                                     | (root)                 | tests    | test        |

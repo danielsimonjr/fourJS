@@ -12,6 +12,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - `bun.lock` holds one version of `source-map-js` instead of two.
 - The standalone build of the dependency graph tool uses the same TypeScript and `@types/node` versions as the workspace.
+- The dependency graph tool leaves out files that git ignores. Built API docs no longer appear in the file inventory.
 
 ### 2026-12-23 — Native font reader
 

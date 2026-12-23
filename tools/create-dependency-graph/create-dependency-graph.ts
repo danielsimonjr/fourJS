@@ -26,6 +26,7 @@
  * nothing). `.d.ts` ambient declarations are excluded from the dormant count.
  */
 
+import { spawnSync } from "child_process";
 import {
   existsSync,
   mkdirSync,
@@ -4610,8 +4611,9 @@ function generateDuplicateSymbolsMarkdown(
 //     its blind spot.
 //
 // Both walks exclude only `node_modules`, `dist`, `*.d.ts`, and dot-directories
-// (`.git`, `.remember`, `.changeset`, …; tooling/transients, not source). That set
-// equals the git-tracked `.ts` files, so there is provably no silent blind spot.
+// (`.git`, `.remember`, `.changeset`, …; tooling/transients, not source), plus
+// files that git ignores, such as built API docs. That set equals the git-tracked
+// `.ts` files, so there is provably no silent blind spot.
 
 type FileDisposition =
   | "reachable"
@@ -4642,6 +4644,20 @@ interface FileInventory {
   files: FileInventoryRow[];
 }
 
+/** Removes the files that git ignores. Keeps every file outside a git repository. */
+function withoutGitIgnored(rootDir: string, files: string[]): string[] {
+  const result = spawnSync("git", ["check-ignore", "-z", "--stdin"], {
+    cwd: rootDir,
+    input: files.join("\0"),
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  // Status 1 means that no file is ignored. Any other failure has no answer.
+  if (result.status !== 0) return files;
+  const ignored = new Set(result.stdout.split("\0"));
+  return files.filter((file) => !ignored.has(file));
+}
+
 /** MAXIMAL repo walk — every `.ts` (except `.d.ts`) under `rootDir`, skipping
  *  `node_modules`, `dist`, and any dot-directory (`.git`/`.remember`/`.changeset`
  *  — tooling/transients, matching the git-tracked set). Repo-relative, sorted.
@@ -4665,7 +4681,7 @@ function walkRepoTsFiles(rootDir: string): string[] {
     }
   };
   walk(rootDir);
-  return out.sort();
+  return withoutGitIgnored(rootDir, out).sort();
 }
 
 /** The CENSUS's file discovery: ENUMERATED source roots only — each workspace
@@ -4704,7 +4720,7 @@ function collectCensusFiles(
       set.add(e.name);
     }
   }
-  return [...set];
+  return withoutGitIgnored(rootDir, [...set]);
 }
 
 /** Classify a repo-relative `.ts` path into an AREA purely by location/name —
@@ -4865,7 +4881,7 @@ function generateFileInventoryMarkdown(inv: FileInventory): string {
   lines.push("");
   lines.push(
     "**Excluded by design (not source):** `node_modules/`, `dist/`, `*.d.ts` ambient " +
-      "declarations, and dot-directories (`.git/`, `.remember/`, `.changeset/`, …). The " +
+      "declarations, files that git ignores, and dot-directories (`.git/`, `.remember/`, `.changeset/`, …). The " +
       "walk set equals the git-tracked `.ts` files, so there is no silent allowlist — every " +
       "tracked `.ts` appears below with an explicit disposition.",
   );
