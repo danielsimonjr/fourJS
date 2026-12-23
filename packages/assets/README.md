@@ -458,7 +458,7 @@ The USD loader also accepts binary PXR-USDC layers with compressed structural ta
 `composeUsd(asset, options)` resolves sublayers, internal and external
 references, payloads and inherited prims before scene assembly. Subordinate
 layers may be USDA or USDC. Packaged references stay inside the archive.
-Standalone layers can provide a `readExternalLayer` resolver. Relationship targets and metadata lists preserve explicit, add, prepend, append, delete and reorder operations.
+Standalone layers can provide a `readExternalLayer` resolver. A standalone layer loaded from a URL may name other layers only by references relative to itself: a reference that carries a scheme, is protocol-relative or is root-relative is refused, and a resolved reference never leaves the layer's origin. Pass `allowAbsoluteUris: true` to `composeUsd` for a trusted layout, as `createGltfLoader({ allowAbsoluteUris: true })` does for glTF. Composed prims may nest at most 256 levels deep. Relationship targets and metadata lists preserve explicit, add, prepend, append, delete and reorder operations.
 
 USD prims expose authored variant sets separately. Composition applies the
 authored selections, and `variantSelections` can override a set by prim path. Layer time offsets, scales and different time code rates compose into the stage timeline.
