@@ -240,3 +240,28 @@ it("samples a curve of many dimensions through its three coordinates alone", () 
   expect(curve.length).toBe(300);
   expect(performance.now() - started).toBeLessThan(2000);
 }, 60000);
+
+it("charges the triangles of a mesh before it makes room for their indices", () => {
+  const quads = 50000;
+  const faces = new Uint8Array(4 * quads);
+  for (let i = 0; i < faces.length; i++) faces[i] = i % 4;
+  const record = objectRecord(
+    object(MESH, [0x35], u32(4, quads), new Uint8Array(148 + 5), u32(1), faces),
+  );
+  const made: number[] = [];
+  const original = globalThis.Uint32Array;
+  globalThis.Uint32Array = new Proxy(original, {
+    construct(target, parameters: unknown[], self) {
+      if (typeof parameters[0] === "number") made.push(parameters[0]);
+      return Reflect.construct(target, parameters, self) as object;
+    },
+  });
+  try {
+    expect(() => parse([record], { maximumDecodedBytes: 4096 })).toThrow(
+      /maximumDecodedBytes/,
+    );
+  } finally {
+    globalThis.Uint32Array = original;
+  }
+  expect(made).not.toContain(6 * quads);
+});

@@ -101,8 +101,12 @@ function isFace(faces: Int32Array, at: number, vertices: number): boolean {
   );
 }
 
-/** Splits quads into the triangles 0-1-2 and 2-3-0. */
-function triangulate(faces: Int32Array, vertices: number): Uint32Array {
+/** Splits quads into the triangles 0-1-2 and 2-3-0, after charging their indices. */
+function triangulate(
+  faces: Int32Array,
+  vertices: number,
+  reserve: (bytes: number) => void,
+): Uint32Array {
   let count = 0,
     broken = false;
   for (let i = 0; i < faces.length; i += 4)
@@ -110,6 +114,7 @@ function triangulate(faces: Int32Array, vertices: number): Uint32Array {
       count += faces[i + 2] === faces[i + 3] ? 3 : 6;
     else broken = true;
   if (count > 0 && broken) rhinoError("Invalid 3DM display mesh faces.");
+  reserve(4 * count);
   const indices = new Uint32Array(count);
   if (count > 0)
     for (let i = 0, n = 0; i < faces.length; i += 4) {
@@ -144,7 +149,9 @@ export function readRhinoMesh(
   for (let i = 0; i < 5; i++)
     if (reader.u8()) reader.chunk(TCODE_ANONYMOUS_CHUNK, () => undefined);
   const faces = readFaces(reader, faceCount);
-  const indices = triangulate(faces, vertices);
+  const indices = triangulate(faces, vertices, (bytes) =>
+    reader.reserve(bytes),
+  );
   if (vertices === 0 || indices.length === 0) return;
 
   /** Reads one optional attribute after charging its decoded size. */
@@ -169,7 +176,7 @@ export function readRhinoMesh(
     return convert(reader.compressedBuffer(vertices * components * 4, true));
   }
   // Normals are always part of the result, stored or computed.
-  reader.reserve(4 * (vertices * 3 + indices.length));
+  reader.reserve(4 * vertices * 3);
   const positions = attribute(3, 12, floats);
   if (!positions) rhinoError("3DM mesh has no vertices.");
   const normals = attribute(3, 0, floats),
