@@ -167,4 +167,50 @@ describe("hostile glTF documents", () => {
     expect(isFourError(error)).toBe(true);
     expect(({} as Record<string, unknown>)["x"]).toBeUndefined();
   });
+
+  it("counts repeated Draco decodes of one view against the accessor budget", async () => {
+    const count = 50;
+    const document = {
+      asset: { version: "2.0" },
+      extensionsUsed: ["KHR_draco_mesh_compression"],
+      extensionsRequired: ["KHR_draco_mesh_compression"],
+      buffers: [
+        { byteLength: 4, uri: "data:application/octet-stream;base64,AAAAAA==" },
+      ],
+      bufferViews: [{ buffer: 0, byteLength: 4 }],
+      accessors: [{ componentType: 5126, count: 3, type: "VEC3" }],
+      meshes: [
+        {
+          primitives: Array.from({ length: count }, () => ({
+            attributes: { POSITION: 0 },
+            extensions: {
+              KHR_draco_mesh_compression: {
+                bufferView: 0,
+                attributes: { POSITION: 0 },
+              },
+            },
+          })),
+        },
+      ],
+    };
+    let decodes = 0;
+    const dracoDecoder = () => {
+      decodes += 1;
+      return { vertexCount: 3, positions: new Float32Array(9) };
+    };
+    const error: unknown = await createGltfLoader({
+      dracoDecoder,
+      maximumAccessorBytes: 36 * 10,
+    })
+      .load(jsonResponse(document), "draco.gltf")
+      .catch((caught: unknown) => caught);
+    expect(isFourError(error)).toBe(true);
+    expect((error as Error).message).toMatch(/maximumAccessorBytes/);
+    expect(decodes).toBe(10);
+    const asset = await createGltfLoader({
+      dracoDecoder,
+      maximumAccessorBytes: 36 * count,
+    }).load(jsonResponse(document), "draco.gltf");
+    expect(asset.meshes[0].primitives).toHaveLength(count);
+  });
 });

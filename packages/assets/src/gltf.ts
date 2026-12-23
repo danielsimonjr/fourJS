@@ -4663,10 +4663,36 @@ function decodeDraco(
   if (mapped["POSITION"] === undefined) {
     refuse(url, `${at}.attributes`, "POSITION is required at this tier.");
   }
+  // Every primitive naming a compressed view decodes it again, so the decoded
+  // streams draw on the same budget as plain accessor reads.
+  const overBudget = (): never =>
+    refuse(
+      url,
+      at,
+      "the decoded Draco streams exceed the document's maximumAccessorBytes budget (§96).",
+      { limitName: "maximumAccessorBytes" },
+    );
+  if (!(context.remainingAccessorBytes > 0)) overBudget();
   const streams = context.draco(
     context.views[view].bytes,
     mapped as unknown as DracoAttributeIds,
   );
+  let decodedBytes = 0;
+  for (const stream of [
+    streams.positions,
+    streams.normals,
+    streams.tangents,
+    streams.uvs,
+    streams.uvs1,
+    streams.colors,
+    streams.joints,
+    streams.weights,
+    streams.indices,
+    ...(streams.customAttributes?.values() ?? []),
+  ])
+    decodedBytes += stream?.byteLength ?? 0;
+  if (!(decodedBytes <= context.remainingAccessorBytes)) overBudget();
+  context.remainingAccessorBytes -= decodedBytes;
   for (const key of Object.keys(mapped)) {
     if (key.startsWith("_") && !streams.customAttributes?.has(key))
       refuse(
