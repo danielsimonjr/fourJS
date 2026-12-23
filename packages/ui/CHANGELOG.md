@@ -1,5 +1,13 @@
 # @fourjs/ui
 
+## 0.2.4
+
+### Patch Changes
+
+- Updated dependencies [549a097]
+  - @fourjs/text@0.3.0
+  - @fourjs/input@0.3.1
+
 ## 0.2.3
 
 ### Patch Changes

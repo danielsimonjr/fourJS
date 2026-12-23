@@ -1,5 +1,30 @@
 # four
 
+## 0.5.0
+
+### Minor Changes
+
+- 549a097: Read TrueType and OpenType fonts in TypeScript. `fourJS/text/opentype` no longer depends on opentype.js. Damaged glyphs, endless composites and endless subroutines are refused with `UNTRUSTED_INPUT_REJECTED`. Characters that a font maps to glyph 0 now count as missing, so `fontChain` can supply them. Fallback fonts in `createOpenTypeMsdfAtlas` are scaled by their own units per em. Atlases build about four times as fast, and `createOpenTypeMsdfAtlas` throws a `RangeError` for outlines that need too much work.
+- b3d1fb6: Decode Rhino 3DM files in TypeScript. **Breaking:** `createRhinoLoader(options?)` no longer takes a rhino3dm codec as its first argument, and applications no longer need the rhino3dm JavaScript or WebAssembly files. The loader reads Rhino 2 to Rhino 8 archives and refuses damaged ones with `UNTRUSTED_INPUT_REJECTED`. Objects without an id get the same generated id on every load.
+
+### Patch Changes
+
+- 4fdcda6: Run `simplifyGeometryByVertexCount` without WebAssembly. The edge collapse is now TypeScript, ported from meshoptimizer 1.3, and returns the same meshes. `@fourjs/geometry` no longer depends on `meshoptimizer`. Applications that pass `MeshoptDecoder` to `createGltfLoader` install the package themselves, as before.
+- Updated dependencies [549a097]
+- Updated dependencies [4fdcda6]
+- Updated dependencies [b3d1fb6]
+  - @fourjs/text@0.3.0
+  - @fourjs/geometry@0.4.1
+  - @fourjs/assets@0.4.0
+  - @fourjs/ui@0.2.4
+  - @fourjs/input@0.3.1
+  - @fourjs/physics-soft@0.2.3
+  - @fourjs/render@0.3.4
+  - @fourjs/render-canvas@0.3.4
+  - @fourjs/render-svg@0.3.4
+  - @fourjs/render-webgl@0.3.4
+  - @fourjs/render-webgpu@0.3.4
+
 ## 0.4.0
 
 ### Minor Changes

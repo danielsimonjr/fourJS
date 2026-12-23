@@ -1,5 +1,16 @@
 # @fourjs/text
 
+## 0.3.0
+
+### Minor Changes
+
+- 549a097: Read TrueType and OpenType fonts in TypeScript. `fourJS/text/opentype` no longer depends on opentype.js. Damaged glyphs, endless composites and endless subroutines are refused with `UNTRUSTED_INPUT_REJECTED`. Characters that a font maps to glyph 0 now count as missing, so `fontChain` can supply them. Fallback fonts in `createOpenTypeMsdfAtlas` are scaled by their own units per em. Atlases build about four times as fast, and `createOpenTypeMsdfAtlas` throws a `RangeError` for outlines that need too much work.
+
+### Patch Changes
+
+- Updated dependencies [4fdcda6]
+  - @fourjs/geometry@0.4.1
+
 ## 0.2.2
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @fourjs/assets
 
+## 0.4.0
+
+### Minor Changes
+
+- b3d1fb6: Decode Rhino 3DM files in TypeScript. **Breaking:** `createRhinoLoader(options?)` no longer takes a rhino3dm codec as its first argument, and applications no longer need the rhino3dm JavaScript or WebAssembly files. The loader reads Rhino 2 to Rhino 8 archives and refuses damaged ones with `UNTRUSTED_INPUT_REJECTED`. Objects without an id get the same generated id on every load.
+
 ## 0.3.0
 
 ### Minor Changes
