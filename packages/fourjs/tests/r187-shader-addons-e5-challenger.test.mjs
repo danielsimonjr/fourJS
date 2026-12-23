@@ -30,13 +30,13 @@ import * as R from "../../../tests/browser/fixtures/addon-scene-trace-reflective
  * 2. **`thickness` is not "provably inert".** It is inert *on this scene*, and
  *    the packet's package test pins that. On a scene where reflections land,
  *    `thickness` moves the pixels on both engines, so the general claim in
- *    `TODO.md` and in the expected file's header is not a property of the
+ *    the ledger and in the expected file's header is not a property of the
  *    implementation.
  *
  * 3. **`MAX_STEP` is the diagonal, not "the resolution's larger side".**
  *    `SSRPass.js:356` and `SSRPass.js:694` use
  *    `Math.sqrt(width² + height²)`; the page pins `SIZE` (32) where r187 would
- *    use 45.2548. The `TODO.md` row states the wrong rule.
+ *    use 45.2548. The first ledger row stated the wrong rule.
  *
  * 4. **`SSRPass`'s default output is blurred.** `SSRPass.js:222` sets
  *    `this.blur = true`, so `OUTPUT.Default` composites `blurRenderTarget2`.
@@ -452,7 +452,7 @@ describe("the rows that cannot fail", () => {
 
 describe("the ledger states what the rows verify", () => {
   const row = () =>
-    read("TODO.md")
+    read("docs/archive/TODO-DONE.md")
       .split("\n")
       .find((line) => line.includes("#1409e-5"));
 
@@ -464,7 +464,7 @@ describe("the ledger states what the rows verify", () => {
   it("the row states r187's MAX_STEP rule correctly", () => {
     expect(
       row(),
-      'TODO.md says "the resolution\'s larger side"; SSRPass.js uses the diagonal',
+      'the ledger says "the resolution\'s larger side"; SSRPass.js uses the diagonal',
     ).not.toMatch(/resolution's larger side/);
   });
 
