@@ -10748,6 +10748,16 @@ describe("WebglRenderer.render — the §69 shadow pass (R-18)", () => {
     expect(gl.callsOf("viewport")[0].args).toEqual([0, 0, 32, 32]);
   });
 
+  it("allocates a map no larger than the context's texture limit", async () => {
+    const { renderer, gl, camera } = await initialized({ maxTextureSize: 64 });
+    const { root } = shadowScene(16384);
+    gl.reset();
+
+    renderer.render(root, [createView(camera)]);
+
+    expect(gl.callsOf("viewport")[0].args).toEqual([0, 0, 64, 64]);
+  });
+
   it("skips the shadow, not the frame, when the framebuffer is incomplete", async () => {
     const { renderer, gl, camera } = await initialized({
       framebufferStatus: 0x8cd6,

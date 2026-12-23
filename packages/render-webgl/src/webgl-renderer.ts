@@ -80,6 +80,7 @@ import {
   MAX_SHADOWED_PUNCTUAL_LIGHTS,
   MAX_SHADOW_CASCADES,
   collectUnshadowedSceneLights,
+  limitShadowAtlasEdge,
   unionViewLayerMask,
   ShadowAtlasRefresh,
   createSceneLights,
@@ -2249,6 +2250,8 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         if (sceneLights.shadowExtended && !this.#shadowAtlasCompiled) {
           degradeToSingleShadowMap(sceneLights);
         }
+        // A light's `mapSize` may exceed what this context can allocate.
+        limitShadowAtlasEdge(sceneLights, this.#capabilities.maxTextureSize);
       }
 
       // §69's shadow map (R-18), rendered **before** the view loop: §63's own

@@ -4140,6 +4140,25 @@ describe("WebgpuRenderer shadows (§69, WP-R1.7)", () => {
     ]);
   });
 
+  it("allocates a map no larger than the device's texture limit", async () => {
+    const small = await initialized({
+      limits: { maxTextureDimension2D: 2048 },
+    });
+    const { root, light } = shadowedScene();
+    light.shadow = { mapSize: 16384, bias: 0.004, normalBias: 0.01 };
+    small.renderer.render(root, [createView()]);
+    const depthAllocations = small.gpu
+      .callsOf("device.createTexture")
+      .map((call) => call.args[0] as { label?: string; size?: number[] })
+      .filter((descriptor) =>
+        String(descriptor.label).startsWith("fourJS:render-target-depth:"),
+      );
+    expect(depthAllocations.map((descriptor) => descriptor.size)).toEqual([
+      [2048, 2048],
+    ]);
+    small.renderer.dispose();
+  });
+
   it("draws the map once per frame, shared by every view", () => {
     const { root } = shadowedScene();
     harness.renderer.render(root, [
