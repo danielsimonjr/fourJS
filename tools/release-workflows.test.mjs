@@ -5,6 +5,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -208,11 +209,11 @@ test("both documentation tools run independently with the original pins and posi
     );
     assert.equal(
       step.run.trim(),
-      `npm install --global --prefix "$TOOL_PREFIX" @danielsimonjr/repo-tools@${pin}\n"$TOOL_PREFIX/bin/repo-tools" ${command}`,
+      `npm install --global --ignore-scripts --prefix "$TOOL_PREFIX" @danielsimonjr/repo-tools@${pin}\n"$TOOL_PREFIX/bin/repo-tools" ${command}`,
     );
     // bash -e stops on a failed install and never executes another globally installed version.
     const script =
-      'npm() { [[ "$*" == "install --global --prefix $TOOL_PREFIX @danielsimonjr/repo-tools@$PIN" ]] || return 99; return "$INSTALL"; }\nrepo-tools() { return 99; }\n' +
+      'npm() { [[ "$*" == "install --global --ignore-scripts --prefix $TOOL_PREFIX @danielsimonjr/repo-tools@$PIN" ]] || return 99; return "$INSTALL"; }\nrepo-tools() { return 99; }\n' +
       step.run;
     for (const [install, check, expected, ran] of [
       [0, 0, 0, true],
@@ -2028,4 +2029,150 @@ test("links full PR verification to the exact immutable squash tree and protecte
       undefined,
       path,
     );
+});
+
+const workflowNames = [
+  "benchmark-trends",
+  "ci",
+  "ci-work",
+  "dependabot-bun-lock",
+  "doc-gates",
+  "docs",
+  "release",
+  "verify-release",
+  "visual-goldens",
+];
+
+/** Every step of every job, with the workflow and job that own it. */
+function allSteps() {
+  return workflowNames.flatMap((name) =>
+    Object.entries(workflow(name).jobs).flatMap(([job, definition]) =>
+      (definition.steps ?? []).map((step) => ({ name, job, step })),
+    ),
+  );
+}
+
+test("the hardening checks cover every workflow file", () => {
+  const dir = fileURLToPath(new URL("../.github/workflows/", import.meta.url));
+  const present = readdirSync(dir)
+    .filter((file) => /\.ya?ml$/.test(file))
+    .map((file) => file.replace(/\.ya?ml$/, ""))
+    .sort();
+  assert.deepEqual(present, workflowNames);
+});
+
+test("every action is pinned to a full commit and only local workflows are reused", () => {
+  for (const { name, step } of allSteps()) {
+    if (step.uses === undefined) continue;
+    assert.match(
+      step.uses,
+      /^[\w.-]+\/[\w.-]+(?:\/[\w./-]+)?@[0-9a-f]{40}$/,
+      `${name}: ${step.uses}`,
+    );
+  }
+  for (const name of workflowNames)
+    for (const [job, definition] of Object.entries(workflow(name).jobs))
+      if (definition.uses !== undefined)
+        assert.match(
+          definition.uses,
+          /^\.\/\.github\/workflows\/[\w-]+\.yml$/,
+          `${name}.${job}`,
+        );
+});
+
+test("no workflow runs with the privileges of the base repository on pull request content", () => {
+  for (const name of workflowNames) {
+    const triggers = Object.keys(workflow(name).on);
+    assert.ok(!triggers.includes("pull_request_target"), name);
+    assert.ok(!triggers.includes("workflow_run"), name);
+    assert.ok(!triggers.includes("issue_comment"), name);
+  }
+});
+
+test("shell steps receive event data through the environment, never by expression expansion", () => {
+  for (const { name, job, step } of allSteps()) {
+    if (step.run === undefined) continue;
+    assert.ok(
+      !step.run.includes("${{"),
+      `${name}.${job}: "${step.name ?? step.run}" expands an expression inside its script`,
+    );
+  }
+});
+
+test("every workflow defaults to read access and only named jobs can write", () => {
+  const writers = [];
+  for (const name of workflowNames) {
+    const definition = workflow(name);
+    assert.ok(definition.permissions, `${name} has no default permissions`);
+    for (const [scope, access] of Object.entries(definition.permissions))
+      assert.equal(access, "read", `${name} default ${scope}`);
+    for (const [job, { permissions = {} }] of Object.entries(definition.jobs))
+      for (const [scope, access] of Object.entries(permissions))
+        if (access !== "read") writers.push(`${name}.${job}.${scope}`);
+  }
+  assert.deepEqual(writers.sort(), [
+    "dependabot-bun-lock.regenerate-lockfile.actions",
+    "dependabot-bun-lock.regenerate-lockfile.contents",
+    "docs.deploy.id-token",
+    "docs.deploy.pages",
+    "release.release.contents",
+    "release.release.id-token",
+    "release.release.pull-requests",
+  ]);
+});
+
+test("the Pages build cannot publish and the deploy job runs no repository code", () => {
+  const { build, deploy } = workflow("docs").jobs;
+  assert.deepEqual(build.permissions, { contents: "read", pages: "read" });
+  assert.deepEqual(deploy.permissions, {
+    pages: "write",
+    "id-token": "write",
+  });
+  assert.equal(deploy.needs, "build");
+  assert.ok(
+    deploy.steps.every((step) => !step.uses?.startsWith("actions/checkout@")),
+  );
+});
+
+test("the lockfile refresh resolves dependencies without running any of their code", () => {
+  const definition = workflow("dependabot-bun-lock");
+  const job = definition.jobs["regenerate-lockfile"];
+  assert.equal(
+    definition.concurrency.group,
+    "dependabot-bun-lock-${{ github.event.pull_request.number }}",
+  );
+  assert.match(
+    job.if,
+    /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/,
+  );
+  const scripts = job.steps.filter((step) => step.run !== undefined);
+  assert.deepEqual(
+    scripts.map((step) => step.name),
+    [
+      "Regenerate bun.lock",
+      "Commit and push bun.lock if it changed",
+      "Approve the CI runs held on the regenerated commit",
+    ],
+  );
+  assert.equal(scripts[0].run, "bun install --lockfile-only --ignore-scripts");
+  // The remaining steps use git and the GitHub CLI only.
+  for (const step of scripts.slice(1))
+    assert.doesNotMatch(
+      step.run,
+      /(?:^|[\s;&|(])(?:bun|bunx|node|npm|npx)\s/m,
+      step.name,
+    );
+  assert.match(scripts[1].run, /^git add bun\.lock$/m);
+  assert.doesNotMatch(scripts[1].run, /git add (?:-A|--all|\.)/);
+});
+
+test("the release job installs dependencies without lifecycle scripts", () => {
+  const installs = publish.steps.filter((step) =>
+    /\bbun install\b/.test(step.run ?? ""),
+  );
+  assert.deepEqual(
+    installs.map((step) => step.run),
+    ["bun install --frozen-lockfile --ignore-scripts"],
+  );
+  assert.match(changesets.uses, /^changesets\/action@[0-9a-f]{40}$/);
 });

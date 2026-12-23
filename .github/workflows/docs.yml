@@ -28,10 +28,10 @@ on:
       - docs/R187-TSL-MATH-UTILITIES.md
   workflow_dispatch:
 
+# The build job runs the workspace's dependencies and build scripts, so it only reads.
+# Only the deploy job, which runs no repository code, can publish or request an OIDC token.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 # Pages allows one deployment at a time; queue rather than cancel, so a
 # superseded run cannot abort a deployment that is already mid-flight.
@@ -48,6 +48,9 @@ jobs:
     # 2.7x because the sample is a whole-workflow duration rather than a per-job one, and a
     # bound should track how much the measurement is trusted, not a house number.
     timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: read # configure-pages reads the site's base path
     env:
       # Examples linked from the project site. Named once, looped over
       # twice. Nested flagships (`flagship/<demo>`) are taken as written —
@@ -55,10 +58,10 @@ jobs:
       EXAMPLES: first-2d-scene first-3d-scene first-animated-scene first-physics-scene mixed-scene physics-playground mechanism blending particles-demo ui-demo character-controller flagship/one-scene-everything-moves flagship/motor-digital-twin nested-orbits trefoil-knot porcelain-wave orbital-planes spring-ripple elastic-tower pinwheel ripple-grid crystal-shell terrain-atlas convex-lantern spline-ribbon color-loom prism-lights scatter-garden periapsis enamel-vase tide-surface phase-tracer neon-type spiral-galaxy golden-spiral starfall-pier skyreef rockefeller
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.2
 
@@ -76,7 +79,7 @@ jobs:
 
       - name: Configure Pages
         id: pages
-        uses: actions/configure-pages@v6
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
 
       - name: Build the example sites
         env:
@@ -103,7 +106,7 @@ jobs:
           find _site -maxdepth 2 -type d
 
       - name: Upload the site artifact
-        uses: actions/upload-pages-artifact@v5
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: _site
 
@@ -113,13 +116,16 @@ jobs:
     runs-on: ubuntu-latest
     # Activation retains its ten-minute limit; optional cache work happens after the site is live.
     timeout-minutes: 16
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Deploy
         id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
         timeout-minutes: 10
 
       - name: Identify the default-branch Playwright font cache

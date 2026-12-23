@@ -36,19 +36,19 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Pinned to CI's exact toolchain on purpose: a golden is only comparable
       # against the renderer that recorded it, so recording on a different Bun
       # or Node than `ci.yml` compares with would reintroduce the mismatch this
       # job exists to remove.
       - name: Set up Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.2
 
       - name: Set up Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22.22"
 
@@ -73,7 +73,7 @@ jobs:
         run: git --no-pager diff --stat -- tests/visual
 
       - name: Upload the regenerated goldens
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: visual-goldens-linux
           path: tests/visual/**/*-visual-linux.png

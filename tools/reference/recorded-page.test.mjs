@@ -94,3 +94,37 @@ test("the recorder accepts values over HTTP and reports conflicts", async () => 
   recorder.save();
   assert.equal(recordedPage(load())("a"), 1);
 });
+
+test("recorded names cannot reach the object prototype", () => {
+  const page = "sample-page";
+  try {
+    recorder.add({
+      page,
+      name: "__proto__",
+      label: "leaked",
+      index: 0,
+      data: 1,
+    });
+    assert.equal({}.leaked, undefined);
+    assert.throws(
+      () =>
+        recorder.add({
+          page,
+          name: "list",
+          label: "a",
+          index: "__proto__",
+          data: {},
+        }),
+      /index/,
+    );
+    assert.throws(
+      () =>
+        recorder.add({ page, name: "list", label: "a", index: -1, data: 1 }),
+      /index/,
+    );
+    recorder.save();
+    assert.deepEqual(Object.keys(load().values), ["__proto__"]);
+  } finally {
+    delete Object.prototype.leaked;
+  }
+});

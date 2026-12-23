@@ -20,6 +20,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# Each job names the access it needs. A job added without its own block gets read access only.
+permissions:
+  contents: read
+
 jobs:
   ci:
     permissions:
@@ -51,13 +55,13 @@ jobs:
     steps:
       # Changesets compares against `baseBranch`, so it needs real history.
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
 
       - name: Set up Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.2
 
@@ -65,13 +69,15 @@ jobs:
       # NODE_AUTH_TOKEN; without it `npm publish` has no credentials. Node stays
       # for the publish loop and `node --test` publish-names suite (RFC 0006).
       - name: Set up Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22.22"
           registry-url: https://registry.npmjs.org
 
+      # This job can push, open pull requests and request an OIDC token. Install without
+      # lifecycle scripts, so a dependency cannot run code here merely by being installed.
       - name: Install dependencies
-        run: bun install --frozen-lockfile
+        run: bun install --frozen-lockfile --ignore-scripts
 
       # The staging copy publishes each package's `files` entries, which for
       # every package here means `dist`. Nothing is publishable unbuilt.
@@ -123,7 +129,7 @@ jobs:
       # step after this one — deliberately left out rather than shipped untested.
       - name: Create version pull request, and publish when enabled
         if: steps.current.outputs.verified == 'true'
-        uses: changesets/action@v2
+        uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
         with:
           version-script: bun run release:version
           # Changesets v2 only maintains the version PR when this input is empty.

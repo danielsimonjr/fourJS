@@ -18,3 +18,9 @@ examples/**/dist
 # add dead files that never match CI. Ignore them so a local run cannot leak.
 tests/visual/*-snapshots/*-visual-win32.png
 tests/visual/*-snapshots/*-visual-darwin.png
+
+# Local credentials and environment files never belong in the repository.
+.env
+.env.*
+!.env.example
+*.pem

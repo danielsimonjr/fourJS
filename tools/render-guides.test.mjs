@@ -1,7 +1,13 @@
 /** Regression checks for the GitHub Pages guide renderer. */
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import {
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -97,4 +103,64 @@ test("Pages guide links resolve to the generated filenames and heading IDs", (t)
       }
     }
   }
+});
+
+test("guide links with a script or data scheme stop the render", (t) => {
+  const renderer = fileURLToPath(
+    new URL("./render-guides.mjs", import.meta.url),
+  );
+  const render = (markdown) => {
+    const dir = mkdtempSync(join(tmpdir(), "fourjs-guide-links-"));
+    t.after(() => rmSync(dir, { force: true, recursive: true }));
+    writeFileSync(join(dir, "README.md"), markdown);
+    const result = spawnSync(
+      process.execPath,
+      [renderer, `--guides=${dir}`, `--out=${join(dir, "out")}`],
+      { encoding: "utf8" },
+    );
+    return {
+      ...result,
+      html:
+        result.status === 0
+          ? readFileSync(join(dir, "out", "index.html"), "utf8")
+          : "",
+    };
+  };
+  for (const href of [
+    "javascript:alert(document.domain)",
+    "JavaScript:alert(1)",
+    " java\tscript:alert(1)",
+    "data:text/html,<script>alert(1)</script>",
+    "vbscript:msgbox(1)",
+    "file:///etc/passwd",
+  ]) {
+    const result = render(`# Guide\n\n[open](${href})\n`);
+    assert.notEqual(result.status, 0, href);
+    assert.match(result.stderr, /unsupported link scheme/, href);
+    assert.equal(result.html, "", href);
+  }
+  const safe = render(
+    "# Guide\n\n[a](https://example.com/x) [b](mailto:a@example.com) " +
+      "[c](other.md#part) [d](../README.md) [e](#guide)\n",
+  );
+  assert.equal(safe.status, 0, safe.stderr);
+  assert.ok(safe.html.includes('href="https://example.com/x"'));
+  assert.ok(safe.html.includes('href="mailto:a@example.com"'));
+  assert.ok(safe.html.includes('href="other.html#part"'));
+  assert.ok(safe.html.includes('href="#guide"'));
+  // Rendered guides carry no script, so the page forbids all of it.
+  assert.match(
+    safe.html,
+    /<meta\s+http-equiv="Content-Security-Policy"\s+content="default-src 'none'; [^"]*"/,
+  );
+  assert.doesNotMatch(safe.html, /script-src/);
+  const landing = readFileSync(
+    new URL("../website/index.html", import.meta.url),
+    "utf8",
+  );
+  assert.match(
+    landing,
+    /<meta\s+http-equiv="Content-Security-Policy"\s+content="default-src 'none'; [^"]*"/,
+  );
+  assert.doesNotMatch(landing, /<script|script-src|\son[a-z]+=/i);
 });

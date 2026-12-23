@@ -8,6 +8,16 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-23 — Security review: workflows and tools
+
+- Every workflow action is pinned to a commit. `changesets/action@v2` was a branch, in the step that holds the npm token.
+- The Dependabot lockfile job resolves `bun.lock` without unpacking packages or running lifecycle scripts. The release job installs with `--ignore-scripts`.
+- Only the deploy job of `docs.yml` can publish Pages or request an OIDC token. `release.yml` and `dependabot-bun-lock.yml` default to read access.
+- `tools/render-guides.mjs` stops on a link whose scheme is not `http`, `https` or `mailto`. Rendered guides and the site's front page carry a content security policy that allows no script.
+- `tools/yaml.mjs` splits mapping keys in linear time, and the page recorder keeps names from HTTP off `Object.prototype`.
+- `semver` in the graph tool's `package-lock.json` is 7.8.6 (GHSA-rfgr-cjwv-66j6).
+- Added `SECURITY.md`. `.gitignore` covers `.env` files and `*.pem`.
+
 ## [0.5.0] — 2026-12-23
 
 The versions here are those of the `fourJS` package. Each package's own `CHANGELOG.md` lists its version. Versions 0.2.0 to 0.4.0 had no tag and were not published to npm, so this section holds everything since 0.1.0.

@@ -52,7 +52,8 @@ export function createRecorder(source, pages) {
     const page = basename(path).replace(/\.[^.]+$/, "");
     if (files.has(page)) throw new Error(`Two pages are named ${page}.`);
     files.set(page, join(dirname(path), "recorded", `${page}.json`));
-    recordings.set(page, {});
+    // Names arrive over HTTP. Without a prototype, "__proto__" is an ordinary name.
+    recordings.set(page, Object.create(null));
   }
 
   function add({ page, name, label, index, data }) {
@@ -61,7 +62,9 @@ export function createRecorder(source, pages) {
     let owner = values;
     let key = name;
     if (label !== undefined) {
-      owner = (values[name] ??= {})[label] ??= [];
+      if (!Number.isSafeInteger(index) || index < 0)
+        throw new Error(`${page}: "${name} / ${label}" needs a list index.`);
+      owner = (values[name] ??= Object.create(null))[label] ??= [];
       key = index;
     }
     const before = JSON.stringify(owner[key]);
