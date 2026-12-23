@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-23
+
+The versions here are those of the `fourJS` package. Each package's own `CHANGELOG.md` lists its version. Versions 0.2.0 to 0.4.0 had no tag and were not published to npm, so this section holds everything since 0.1.0.
+
 ### 2026-12-23 — One version of each development package
 
 - `bun.lock` holds one version of `source-map-js` instead of two.

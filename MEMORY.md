@@ -6833,3 +6833,11 @@ To record again, run `bun add --no-save meshoptimizer@1.3.0`, then `node tools/r
 [packages/text/src/sfnt](packages/text/src/sfnt/font.ts) reads TrueType, CFF and CFF2 fonts. Where opentype.js and the OpenType specification differ, it follows the specification. Reference values come from opentype.js 2.0.2. [sfnt-snapshot.mjs](packages/text/tests/sfnt-snapshot.mjs) says how to record them again, and `sfnt-builder.mjs` builds small test fonts.
 
 Font bytes are untrusted, so three limits bound the work. `WorkBudget` allows 2^20 units plus 8 per font byte, up to 2^25. The most a real font used was 19.1 million, for NotoSansCJKsc. One MSDF atlas may flatten into 2^23 segments and measure 2^34 pairs of texel and segment. The 512 most detailed characters of the installed fonts need at most 1.2e10 pairs at 64 texels per em.
+
+## 2026-12-23 — Release 0.5.0
+
+A release tag is `v` plus the version of the `fourJS` package. Versions 0.2.0 to 0.4.0 were never tagged. Without an `NPM_TOKEN` secret, a release does not publish to npm, where 0.1.0 is still the latest.
+
+GitHub holds CI on the version PR until a maintainer approves the run. `bun run release:version` on a normal branch gives the same files, and CI starts by itself.
+
+The owner deferred the remaining dependency replacements to later sprints. #1791 lists them.
