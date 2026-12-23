@@ -1,3 +1,4 @@
+import { requireAssemblyDepth } from "./assembly-depth.js";
 import type { UsdAsset, UsdPrim, UsdValue } from "@fourjs/assets";
 import { Matrix4 } from "@fourjs/math";
 import { Bone, Group, Skeleton } from "@fourjs/scene";
@@ -58,7 +59,9 @@ export function usdSkeletons(
       byName = new Map(joints.map((name, i) => [name, bones[i]]));
     for (const [i, name] of joints.entries()) {
       const bone = bones[i];
-      bone.name = name.split("/").at(-1)!;
+      const path = name.split("/");
+      requireAssemblyDepth(path.length, "USD skeleton joint");
+      bone.name = path.at(-1)!;
       const parent = byName.get(
         name.includes("/") ? name.slice(0, name.lastIndexOf("/")) : "",
       );
@@ -139,7 +142,16 @@ export function usdSkeletons(
       lookup = order.map((x) => jointIndices.get(x));
     const jointArray = new Uint16Array(points.length * 4),
       weightArray = new Float32Array(points.length * 4);
+    // A constant binding gives every point the same influences: read them once.
+    let shared: { index: number; weight: number }[] | undefined;
     for (const [i, point] of points.entries()) {
+      if (shared) {
+        shared.forEach((x, j) => {
+          jointArray[i * 4 + j] = x.index;
+          weightArray[i * 4 + j] = x.weight;
+        });
+        continue;
+      }
       const start = mode === "constant" ? 0 : point * size;
       const influences = [];
       for (let j = 0; j < size; j++) {
@@ -158,6 +170,11 @@ export function usdSkeletons(
         jointArray[i * 4 + j] = x.index;
         weightArray[i * 4 + j] = x.weight / sum;
       });
+      if (mode === "constant")
+        shared = strongest.map((x) => ({
+          index: x.index,
+          weight: x.weight / sum,
+        }));
     }
     const geomBind = property(prim, "primvars:skel:geomBindTransform");
     const geometryBind =
