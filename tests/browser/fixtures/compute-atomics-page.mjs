@@ -1,43 +1,20 @@
-import { observe } from "./observe-renderer.mjs";
 import { WebgpuRenderer } from "@fourjs/render-webgpu";
-import { StorageBufferAttribute, WebGPURenderer } from "three/webgpu";
-import {
-  atomicAdd,
-  atomicAnd,
-  atomicFunc,
-  atomicLoad,
-  atomicMax,
-  atomicMin,
-  atomicOr,
-  atomicStore,
-  atomicSub,
-  atomicXor,
-  Fn,
-  globalId,
-  instanceIndex,
-  int,
-  invocationLocalIndex,
-  localId,
-  numWorkgroups,
-  storage,
-  storageBarrier,
-  uint,
-  workgroupArray,
-  workgroupBarrier,
-  workgroupId,
-} from "three/tsl";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/compute-atomics-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 const workers = 32,
   stride = 15;
 const mutations = [
-  ["atomicAdd", 5, atomicAdd],
-  ["atomicSub", 9, atomicSub],
-  ["atomicMin", 7, atomicMin],
-  ["atomicMax", 3, atomicMax],
-  ["atomicAnd", 15, atomicAnd],
-  ["atomicOr", 16, atomicOr],
-  ["atomicXor", 6, atomicXor],
-  ["atomicExchange", 11, (p, v) => atomicFunc("atomicExchange", p, v)],
+  ["atomicAdd", 5],
+  ["atomicSub", 9],
+  ["atomicMin", 7],
+  ["atomicMax", 3],
+  ["atomicAnd", 15],
+  ["atomicOr", 16],
+  ["atomicXor", 6],
+  ["atomicExchange", 11],
 ];
 
 function expectedWords(signed) {
@@ -70,52 +47,16 @@ function expectedWords(signed) {
 }
 
 const runProbe = async () => {
-  const native = new WebgpuRenderer(),
-    ref = new WebGPURenderer({ canvas: document.createElement("canvas") });
+  const r187 = recorded.inOrder("page");
+  const native = new WebgpuRenderer();
   await native.initialize({ canvas: document.createElement("canvas") });
-  await ref.init();
   try {
     const reports = [];
     for (const signed of [false, true]) {
       const Kind = signed ? Int32Array : Uint32Array,
-        scalar = signed ? "i32" : "u32",
-        type = signed ? "int" : "uint",
-        cast = signed ? int : uint;
+        scalar = signed ? "i32" : "u32";
       const data = native.createComputeBuffer({ size: workers * 4 }),
         output = native.createComputeBuffer({ size: workers * stride * 4 });
-      const attr = new StorageBufferAttribute(new Kind(workers), 1),
-        dest = new StorageBufferAttribute(new Kind(workers * stride), 1);
-      const cells = storage(attr, type, workers).toAtomic(),
-        results = storage(dest, type, workers * stride);
-      const values = workgroupArray("uint", 8),
-        tally = workgroupArray("uint", 1).toAtomic();
-      const kernel = Fn(() => {
-        const i = instanceIndex,
-          base = i.mul(uint(stride)),
-          p = cells.element(i),
-          lane = invocationLocalIndex;
-        const g = workgroupId.x.add(workgroupId.y.mul(numWorkgroups.x));
-        const put = (slot, v) =>
-          results.element(base.add(uint(slot))).assign(cast(v));
-        atomicStore(p, cast(i.mul(uint(3)).sub(uint(41))));
-        put(0, atomicLoad(p));
-        mutations.forEach(([, v, operation], k) =>
-          put(k + 1, operation(p, cast(v))),
-        );
-        put(9, atomicLoad(p));
-        values.element(lane).assign(g.mul(uint(100)).add(lane));
-        atomicAdd(tally.element(uint(0)), lane.add(uint(1)));
-        workgroupBarrier();
-        put(10, values.element(lane.bitXor(uint(1))));
-        put(11, atomicLoad(tally.element(uint(0))));
-        put(12, globalId.x.add(globalId.y.mul(uint(8))).add(uint(19)));
-        storageBarrier();
-        put(
-          13,
-          results.element(i.bitXor(uint(1)).mul(uint(stride)).add(uint(12))),
-        );
-        put(14, localId.x.add(localId.y.mul(uint(4))));
-      })().compute([2, 2, 1], [4, 2, 1]);
       const shader = `@group(0) @binding(0) var<storage,read_write> cells:array<atomic<${scalar}>>;
 @group(0) @binding(1) var<storage,read_write> output:array<${scalar}>;
 var<workgroup> adjacent:array<u32,8>;
@@ -139,17 +80,13 @@ var<workgroup> tally:atomic<u32>;
  output[base+14u]=${scalar}(lid.x+lid.y*4u);
 }`;
       try {
-        ref.backend.device.pushErrorScope("validation");
-        ref.compute(kernel);
-        const validation = await ref.backend.device.popErrorScope();
-        if (validation) throw Error(validation.message);
         native.compute({
           shader,
           workgroups: [2, 2, 1],
           bindings: [data, output],
         });
         const a = new Kind(await native.readComputeBuffer(output)),
-          b = new Kind(await ref.getArrayBufferAsync(dest)),
+          b = new Kind(r187("getArrayBufferAsync")),
           expected = expectedWords(signed);
         const mismatch = Array.from(a).findIndex(
           (v, i) => v !== b[i] || v !== expected[i],
@@ -162,7 +99,6 @@ var<workgroup> tally:atomic<u32>;
             mismatch < 0 ? [] : [a[mismatch], b[mismatch], expected[mismatch]],
         });
       } finally {
-        kernel.dispose();
         output.dispose();
         data.dispose();
       }
@@ -170,9 +106,7 @@ var<workgroup> tally:atomic<u32>;
     return reports;
   } finally {
     native.dispose();
-    ref.dispose();
   }
 };
-window.computeAtomicsProbe = () =>
-  observe({ WGSLNodeBuilder: "getScopedArray" }, () => runProbe());
+window.computeAtomicsProbe = runProbe;
 document.body.dataset.computeAtomics = "ready";

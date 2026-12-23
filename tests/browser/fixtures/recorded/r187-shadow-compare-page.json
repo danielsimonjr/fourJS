@@ -1,0 +1,3 @@
+{"page":"r187-shadow-compare-page","source":"three 0.187.0","values":{
+"comparison sampler GLSL":"texture( referenceMap, vec3( uv, receiver ) )"
+}}

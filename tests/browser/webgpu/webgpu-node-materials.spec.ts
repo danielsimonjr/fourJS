@@ -45,9 +45,6 @@
 
 import { execFileSync } from "node:child_process";
 import { existsSync, writeFileSync } from "node:fs";
-import { SSRShader } from "three/addons/shaders/SSRShader.js";
-import { TriangleBlurShader } from "three/addons/shaders/TriangleBlurShader.js";
-import { HalftoneShader } from "three/addons/shaders/HalftoneShader.js";
 import { fileURLToPath } from "node:url";
 
 import { emitShaderGraphWgsl } from "@fourjs/render-webgpu";
@@ -55,7 +52,10 @@ import type { ShaderGraph } from "@fourjs/render";
 import { expect, test } from "@playwright/test";
 import { build } from "vite";
 
+import { recorded } from "../../../tools/reference/recorded.mjs";
 import { surfaceScenario } from "../../determinism/helpers/node-shader-scenarios.js";
+
+const r187 = recorded(import.meta.url);
 
 /** Restates `PORT` in `playwright.config.ts` — the site whose origin is borrowed. */
 const PORT = 4173;
@@ -560,7 +560,7 @@ test.describe("§60 node materials on a real WebGPU adapter (WP-R1.9)", () => {
         fileURLToPath(new URL(relative, import.meta.url));
       let input = file(`../fixtures/transpiler-${fixture}.glsl`);
       if (fixture === "halftone-loop") {
-        const source = HalftoneShader.fragmentShader;
+        const source = r187<string>("HalftoneShader");
         const extract = (start: string, end: string) =>
           source.slice(source.indexOf(start), source.indexOf(end));
         const random = extract(
@@ -590,7 +590,7 @@ vec4 shade(vec2 uv){return getSample(uv*${SIZE}.0);}
       if (fixture === "triangle-loop") {
         // Retain the upstream 21-tap weighted loop. Fix the random sample jitter
         // and vertical blur offset so both compilers see the same filter taps.
-        const original = TriangleBlurShader.fragmentShader;
+        const original = r187<string>("TriangleBlurShader");
         const bound = original.match(/#define ITERATIONS (\d+\.\d+)/)?.[1];
         expect(bound).toBeDefined();
         const body = original
@@ -608,7 +608,7 @@ ${body}`,
         );
       }
       if (fixture === "ssr-exits") {
-        const source = SSRShader.fragmentShader;
+        const source = r187<string>("SSRShader");
         const traversal = source
           .slice(
             source.indexOf("for(float i=1."),
@@ -645,12 +645,7 @@ ${body}`,
       ) as ShaderGraph;
       const withTexture = fixture === "sampler" || fixture.endsWith("-loop");
       const native = emitShaderGraphWgsl(graph, ["image", "tDiffuse"]).code;
-      const reference = compile(
-        "../fixtures/reference-glsl-wgsl.mjs",
-        fixture === "components"
-          ? file("../fixtures/transpiler-components-reference.glsl")
-          : input,
-      );
+      const reference = r187<string>(`${fixture} WGSL`);
       // Keep vertex coordinates and attachment state identical for both fragment functions.
       const oracle =
         native.slice(
@@ -716,50 +711,8 @@ ${body}`,
     });
     test.skip(!native.adapter, SKIP);
     expect(native.error).toBeNull();
-    const moduleName = "virtual:shadertoy-reference";
-    const reference = compile("../fixtures/reference-shadertoy-tsl.mjs");
-    const result = await build({
-      logLevel: "error",
-      plugins: [
-        {
-          name: "reference-tsl",
-          resolveId(id) {
-            if (id === moduleName) return "\0" + id;
-          },
-          load(id) {
-            if (id === "\0" + moduleName) return reference;
-          },
-        },
-      ],
-      build: {
-        write: false,
-        target: "es2022",
-        lib: {
-          entry: file("../fixtures/shadertoy-reference.mjs"),
-          formats: ["es"],
-        },
-      },
-    });
-    const output = Array.isArray(result) ? result[0] : result;
-    if (!("output" in output))
-      throw new Error("Missing reference shader fixture");
-    const script = output.output
-      .filter((chunk) => chunk.type === "chunk")
-      .map((chunk) => chunk.code)
-      .join("\n");
-    await page.addScriptTag({ type: "module", content: script });
-    await page.waitForSelector("[data-toy='ready']", { state: "attached" });
-    const expected = await page.evaluate(
-      (size) =>
-        (
-          window as unknown as {
-            referenceShaderToy: (
-              size: number,
-            ) => Promise<Pick<ScreenResult, "top" | "bottom">>;
-          }
-        ).referenceShaderToy(size),
-      SIZE,
-    );
+    const expected =
+      r187<Pick<ScreenResult, "top" | "bottom">>("ShaderToy pixels");
     expect(expected.top[1] - expected.bottom[1]).toBeGreaterThan(200);
     expect(native.top).toEqual(expected.top);
     expect(native.bottom).toEqual(expected.bottom);
