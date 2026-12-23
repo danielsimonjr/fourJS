@@ -28,7 +28,11 @@ async function unpackLevel(
     }
   } catch (error) {
     if (error instanceof RangeError) throw error;
-    await reader.cancel(error).catch(() => {});
+    try {
+      await reader.cancel(error);
+    } catch {
+      // The stream has already failed; the decode error below is the one to report.
+    }
     throw new RangeError("Invalid KTX2 compressed level.", { cause: error });
   } finally {
     reader.releaseLock();
