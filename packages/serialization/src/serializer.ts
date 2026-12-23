@@ -788,6 +788,7 @@ function restoreLevels(node: LOD, data: JsonValue | undefined): void {
   )
     throw invalid();
   const children = new Map(node.children.map((child) => [child.id, child]));
+  const levels: { node: Node; distance: number; hysteresis: number }[] = [];
   for (const value of data.levels) {
     if (
       !isJsonObject(value) ||
@@ -799,8 +800,14 @@ function restoreLevels(node: LOD, data: JsonValue | undefined): void {
     const child = children.get(value.node);
     if (!child) throw invalid();
     children.delete(child.id);
-    node.addLevel(child, value.distance, value.hysteresis ?? 0);
+    levels.push({
+      node: child,
+      distance: value.distance,
+      hysteresis: value.hysteresis ?? 0,
+    });
   }
+  // One call, one sort: a level list is as long as the file makes it.
+  node.addLevels(levels);
   node.autoUpdate = data.autoUpdate ?? true;
 }
 
