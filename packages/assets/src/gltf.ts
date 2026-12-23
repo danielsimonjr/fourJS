@@ -159,6 +159,7 @@ import {
 import type { BasisTextureSource, BasisTranscoder } from "./bounded-basis.js";
 import {
   createTextureDecoder,
+  DEFAULT_MAXIMUM_DECODED_BYTES,
   type TexelDecodeLike,
   type TexelProbeLike,
   type TextureAsset,
@@ -660,6 +661,21 @@ export interface GltfLoaderOptions {
   readonly maximumBytes?: number;
   /** Aggregate decoded bytes produced by sparse and implicit-zero accessor reads per document. Defaults to 64 MiB. */
   readonly maximumSparseBytes?: number;
+  /**
+   * Aggregate bytes of the typed arrays one document's accessor reads may
+   * produce (§96). Every primitive, skin, instance set and animation channel
+   * that names an accessor gets its own decoded copy, so a small file can ask
+   * for many copies of one large accessor. Defaults to 16 times
+   * `maximumBytes`; `Number.POSITIVE_INFINITY` disables the limit.
+   */
+  readonly maximumAccessorBytes?: number;
+  /**
+   * Aggregate decoded pixel bytes of one document's image textures (§96).
+   * Every texture that names an image decodes it again, each up to
+   * `maximumDecodedBytes`. Defaults to 32 times that per-image bound;
+   * `Number.POSITIVE_INFINITY` disables the limit.
+   */
+  readonly maximumTextureBytes?: number;
 
   /**
    * Whether a document may name an **absolute** or root-relative subresource
@@ -1229,14 +1245,32 @@ function optionalTuple(
 }
 
 /** Detaches an `extras` field as engine-owned JSON, when one exists (§78). */
-function extrasOf(record: Record<string, unknown>): JsonValue | undefined {
+function extrasOf(
+  record: Record<string, unknown>,
+  url: string,
+  where: string,
+): JsonValue | undefined {
   const value = record["extras"];
   if (value === undefined) {
     return undefined;
   }
   // The value came out of `JSON.parse`, so it is a `JsonValue` by
   // construction; the clone detaches it from the parse tree.
-  return cloneJsonValue(value);
+  return detach(value, url, where + ".extras");
+}
+
+/** Clones document JSON, turning the clone's refusals into this loader's. */
+function detach(value: unknown, url: string, where: string): JsonValue {
+  try {
+    return cloneJsonValue(value);
+  } catch (error) {
+    if (isFourError(error)) throw error;
+    throw new FourError(
+      "ASSET_LOAD_FAILED",
+      `Cannot load glTF "${url}": ${where}: ${error instanceof Error ? error.message : "the value cannot be copied."}`,
+      { context: { url, where }, cause: error },
+    );
+  }
 }
 
 function customExtensionFields(
@@ -1250,7 +1284,13 @@ function customExtensionFields(
     asObject(record["extensions"], url, where + ".extensions"),
   ).filter(([name]) => !known(name));
   return entries.length
-    ? { customExtensions: cloneJsonValue(Object.fromEntries(entries)) }
+    ? {
+        customExtensions: detach(
+          Object.fromEntries(entries),
+          url,
+          where + ".extensions",
+        ),
+      }
     : {};
 }
 
@@ -1446,6 +1486,8 @@ export interface ParseContext {
   readonly quantized: boolean;
   readonly gaussianSplats?: GltfGaussianDecoder;
   remainingSparseBytes: number;
+  /** Remaining bytes for the typed arrays that accessor reads produce. */
+  remainingAccessorBytes: number;
   /** Remaining bytes for indices generated from strip, loop and fan primitives. */
   remainingAssemblyBytes: number;
   readonly url: string;
@@ -1864,6 +1906,15 @@ function accessorElements(
         viewByteLength: view.bytes.byteLength,
       },
     );
+  const output = outputBytes * accessor.count;
+  if (!(output <= context.remainingAccessorBytes))
+    refuse(
+      url,
+      where,
+      `accessor ${String(accessorIndex)} decodes to ${String(output)} bytes, more than is left of the document's maximumAccessorBytes budget (§96).`,
+      { accessor: accessorIndex, limitName: "maximumAccessorBytes" },
+    );
+  context.remainingAccessorBytes -= output;
   reserveSparseOutput(context, accessorIndex, outputBytes, where);
   const base =
     view &&
@@ -2067,6 +2118,21 @@ export function createGltfLoader(
       "maximumSparseBytes must be a positive safe integer.",
     );
   }
+  const maximumAccessorBytes = aggregateLimit(
+    options.maximumAccessorBytes,
+    16 * maximumBytes,
+    "maximumAccessorBytes",
+  );
+  const maximumTextureBytes = aggregateLimit(
+    options.maximumTextureBytes,
+    // An unusable per-image bound is refused where the image tier reads it.
+    32 *
+      (options.maximumDecodedBytes !== undefined &&
+      options.maximumDecodedBytes > 0
+        ? options.maximumDecodedBytes
+        : DEFAULT_MAXIMUM_DECODED_BYTES),
+    "maximumTextureBytes",
+  );
   const decodeText = options.decodeText ?? resolveGlobalTextDecoder();
 
   return {
@@ -2094,6 +2160,8 @@ export function createGltfLoader(
         probeTexture: options.probeTexture,
         maximumBytes,
         maximumSparseBytes,
+        maximumAccessorBytes,
+        maximumTextureBytes,
         maximumDecodedBytes: options.maximumDecodedBytes,
         maximumExpansionRatio: options.maximumExpansionRatio,
         maximumWorkingBytes: options.maximumWorkingBytes,
@@ -2112,6 +2180,24 @@ export function createGltfLoader(
   };
 }
 
+/** Resolves a per-document aggregate byte limit: positive, and possibly infinite. */
+function aggregateLimit(
+  value: number | undefined,
+  fallback: number,
+  limitName: string,
+): number {
+  const limit = value ?? fallback;
+  if (!(limit > 0)) {
+    throw new FourError(
+      "INVALID_APPLICATION_STATE",
+      `GltfLoaderOptions.${limitName} must be greater than zero (or ` +
+        `Number.POSITIVE_INFINITY to disable the limit); got ${String(limit)}.`,
+      { context: { limitName, found: limit } },
+    );
+  }
+  return limit;
+}
+
 /** The resolved options {@link parseGltf} runs with. */
 interface ResolvedOptions {
   readonly resourceBase: string;
@@ -2123,6 +2209,8 @@ interface ResolvedOptions {
   readonly probeTexture: TexelProbeLike | undefined;
   readonly maximumBytes: number;
   readonly maximumSparseBytes: number;
+  readonly maximumAccessorBytes: number;
+  readonly maximumTextureBytes: number;
   readonly maximumDecodedBytes: number | undefined;
   readonly maximumExpansionRatio: number | undefined;
   readonly maximumWorkingBytes: number | undefined;
@@ -2447,6 +2535,7 @@ async function parseGltf(
       (Array.isArray(used) && used.includes(QUANTIZATION_EXTENSION)) ||
       (Array.isArray(required) && required.includes(QUANTIZATION_EXTENSION)),
     remainingSparseBytes: options.maximumSparseBytes,
+    remainingAccessorBytes: options.maximumAccessorBytes,
     remainingAssemblyBytes: options.maximumBytes,
     url,
     views: [],
@@ -3538,7 +3627,7 @@ async function parseGltf(
       doubleSided: record["doubleSided"] === true,
       ignoredTextures,
     };
-    const extras = extrasOf(record);
+    const extras = extrasOf(record, url, where);
     materials.push(extras === undefined ? material : { ...material, extras });
   }
 
@@ -3553,6 +3642,7 @@ async function parseGltf(
   // working-memory budget (default 128 MiB, the transcoder's own default).
   const transcodeBudget = options.maximumWorkingBytes ?? 134217728;
   let transcodedBytes = 0;
+  let decodedTextureBytes = 0;
   const loadImage = async (
     imageIndex: number,
   ): Promise<{ encoded: Uint8Array; textureUrl: string }> => {
@@ -3689,6 +3779,18 @@ async function parseGltf(
           "decoder. Pass { decodeTexture } to createGltfLoader.",
       );
     }
+    if (decodedTextureBytes >= options.maximumTextureBytes) {
+      refuse(
+        url,
+        where,
+        `the document's decoded textures exceed the ${String(options.maximumTextureBytes)}-byte maximumTextureBytes budget (§96).`,
+        {
+          limitName: "maximumTextureBytes",
+          limit: options.maximumTextureBytes,
+          observed: decodedTextureBytes,
+        },
+      );
+    }
     const loaded = await loadImage(ref.raster?.image ?? (ref.source as number));
     // The landed texture tier does the decoding, the §96 decompression
     // bounds, the §7a row flip, and the finite-dimension checks — reused
@@ -3707,10 +3809,12 @@ async function parseGltf(
       maximumExpansionRatio: options.maximumExpansionRatio,
       maximumWorkingBytes: options.maximumWorkingBytes,
     });
-    textures[index] = await decodeTexture(
+    const texture = await decodeTexture(
       loaded.encoded.slice().buffer,
       loaded.textureUrl,
     );
+    decodedTextureBytes += texture.data.byteLength;
+    textures[index] = texture;
   }
   if (basisRejected.size > 0) {
     // Drop every material slot that pointed at a rejected basisu-only texture.
@@ -3942,7 +4046,7 @@ async function parseGltf(
       ...(morphTargetCount === 0 ? {} : { morphTargetCount }),
       ...(morphWeights === undefined ? {} : { morphWeights }),
     };
-    const extras = extrasOf(record);
+    const extras = extrasOf(record, url, where);
     meshes.push(extras === undefined ? mesh : { ...mesh, extras });
   }
 
@@ -4074,7 +4178,7 @@ async function parseGltf(
         ? {}
         : { morphWeights: nodeMorphWeights }),
     };
-    const extras = extrasOf(record);
+    const extras = extrasOf(record, url, where);
     nodes.push(extras === undefined ? node : { ...node, extras });
   }
 
@@ -4093,19 +4197,21 @@ async function parseGltf(
       parents[child] = i;
     }
   }
+  // Each node is walked once: a walk stops at a node an earlier walk already
+  // followed to a root, so a long chain costs its length, not its square.
+  const walkOf = new Int32Array(nodes.length).fill(-1);
   for (let i = 0; i < nodes.length; i += 1) {
-    let ancestor = parents[i];
-    let steps = 0;
-    while (ancestor !== null) {
-      steps += 1;
-      if (steps > nodes.length) {
-        refuse(
-          url,
-          `nodes[${String(i)}]`,
-          "the node hierarchy contains a cycle (§85).",
-        );
-      }
-      ancestor = parents[ancestor];
+    let current: number | null = i;
+    while (current !== null && walkOf[current] === -1) {
+      walkOf[current] = i;
+      current = parents[current];
+    }
+    if (current !== null && walkOf[current] === i) {
+      refuse(
+        url,
+        `nodes[${String(i)}]`,
+        "the node hierarchy contains a cycle (§85).",
+      );
     }
   }
 
@@ -4240,7 +4346,7 @@ async function parseGltf(
       seen.add(root);
       roots.push(root);
     }
-    const extras = extrasOf(record);
+    const extras = extrasOf(record, url, where);
     scenes.push({
       name: nameOf(record, url, where),
       nodes: roots,
@@ -4425,7 +4531,7 @@ async function parseGltf(
     animations.push({ name: nameOf(record, url, where), channels });
   }
 
-  const documentExtras = extrasOf(document);
+  const documentExtras = extrasOf(document, url, "document");
   return new GltfAsset({
     url,
     cameras,

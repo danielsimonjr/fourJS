@@ -291,6 +291,10 @@ interpolation. A mesh supports up to four morph targets. Sparse accessors overla
 and value records on zero-filled or strided dense bases. The per-document
 `maximumSparseBytes` limit defaults to 64 MiB and bounds expanded typed arrays
 across all sparse reads, including repeated references and RGB-to-RGBA conversion.
+Every use of an accessor decodes its own typed array, so `maximumAccessorBytes`
+(16 times `maximumBytes` by default) bounds the total across one document, and
+`maximumTextureBytes` (32 times `maximumDecodedBytes` by default) bounds the decoded
+pixels of all its image textures. Pass `Infinity` to lift either limit.
 
 glTF morph targets support `POSITION`, `NORMAL`, and `TANGENT` deltas. Tangent targets use VEC3 accessors and require a VEC4 base tangent. The importer keeps the base handedness for every pose.
 
