@@ -70,6 +70,7 @@ export interface RhinoGeometry {
   };
 }
 
+/** Loader settings and document context that a geometry record needs. */
 export interface RhinoGeometryOptions {
   readonly subdivisionLevel: number;
   readonly castsShadows: boolean;

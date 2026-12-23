@@ -60,10 +60,12 @@ export interface SubDLevel {
   readonly saved?: SubDSavedPoints;
 }
 
+/** Whether an edge tag is smooth, including one next to a crease at both ends. */
 export function isSmoothEdge(tag: number): boolean {
   return tag === EDGE_SMOOTH || tag === EDGE_SMOOTH_X;
 }
 
+/** Returns how many faces meet at an edge. */
 export function edgeFaceCount(level: SubDLevel, edge: number): number {
   return level.edgeFaces.start[edge + 1] - level.edgeFaces.start[edge];
 }

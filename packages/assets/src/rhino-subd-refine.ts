@@ -317,6 +317,7 @@ function savedPoint(
   return true;
 }
 
+/** Writes the saved subdivision point of a face, or else its computed one, to `out`. */
 export function faceSubdivisionPoint(
   level: SubDLevel,
   face: number,

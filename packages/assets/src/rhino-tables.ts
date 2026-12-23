@@ -14,6 +14,7 @@ import {
 import { rhinoError } from "./rhino-error.js";
 import { rhinoComponentName, rhinoUniqueNames } from "./rhino-text.js";
 
+/** Color bytes as openNURBS stores them. */
 export type RhinoColor = readonly [
   red: number,
   green: number,
@@ -66,6 +67,7 @@ interface RhinoTable {
   readonly end: number;
 }
 
+/** One layer of the document, with its parent and its own visibility. */
 export interface RhinoLayerRecord {
   readonly id: string;
   readonly parentId: string;
@@ -74,6 +76,7 @@ export interface RhinoLayerRecord {
   readonly visible: boolean;
 }
 
+/** Attributes stored beside an object or light record. */
 export interface RhinoAttributes {
   id: string;
   name: string;

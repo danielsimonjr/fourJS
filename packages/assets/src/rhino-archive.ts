@@ -47,6 +47,7 @@ export function rhinoCrc32(
   return ~crc >>> 0;
 }
 
+/** Point or vector in model coordinates. */
 export type RhinoPoint3 = [x: number, y: number, z: number];
 
 /** Header of a chunk. Short chunks carry `value` and have no payload. */
@@ -70,6 +71,7 @@ export interface RhinoUserDataHeader {
   readonly transform: readonly number[];
 }
 
+/** Versions, byte range and decoded-byte budget of an archive reader. */
 export interface RhinoArchiveOptions {
   /** 2, 3, 4, 5, 50, 60, 70 and so on. Chunk lengths use 64 bits from 50. */
   readonly archiveVersion: number;

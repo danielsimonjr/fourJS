@@ -33,6 +33,7 @@ const MAXIMUM_ORDER = 128;
 /** Points along a curve that has neither authored vertices nor an arc angle. */
 const CURVE_SAMPLES = 100;
 
+/** Receives points in model coordinates and index pairs, one pair per line segment. */
 export type RhinoSegmentVisitor = (
   positions: Float32Array,
   indices: Uint32Array,
