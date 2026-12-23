@@ -2983,7 +2983,7 @@ graph LR
 
 ---
 
-### `packages/text/src/sfnt/cff-data.ts` - cff-data module
+### `packages/text/src/sfnt/cff-data.ts` - Reads the INDEX header at `start`.
 
 **Internal Dependencies:**
 
@@ -3050,7 +3050,7 @@ graph LR
 
 ---
 
-### `packages/text/src/sfnt/charstring.ts` - Takes the operands of an operator that clears the stack. The first such
+### `packages/text/src/sfnt/charstring.ts` - Runs a charstring or subroutine.
 
 **Internal Dependencies:**
 
@@ -28020,7 +28020,7 @@ graph TD
 | ----------------------- | ------ |
 | Total TypeScript Files  | 1356   |
 | Total Modules           | 31     |
-| Total Lines of Code     | 380110 |
+| Total Lines of Code     | 380130 |
 | Total Exports           | 8414   |
 | Total Re-exports        | 4637   |
 | Total Classes           | 650    |

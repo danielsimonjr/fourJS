@@ -7585,7 +7585,7 @@
         "interfaces": ["GlyphOutlines"]
       },
       "packages/text/src/sfnt/cff-data.ts": {
-        "description": "cff-data module",
+        "description": "Reads the INDEX header at `start`.",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -7678,7 +7678,7 @@
         "classes": ["WorkBudget"]
       },
       "packages/text/src/sfnt/charstring.ts": {
-        "description": "Takes the operands of an operator that clears the stack. The first such",
+        "description": "Runs a charstring or subroutine.",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -68660,7 +68660,7 @@
   "statistics": {
     "totalTypeScriptFiles": 1356,
     "totalModules": 31,
-    "totalLinesOfCode": 380110,
+    "totalLinesOfCode": 380130,
     "totalExports": 8414,
     "totalClasses": 650,
     "totalInterfaces": 1406,

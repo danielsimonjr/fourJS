@@ -53,7 +53,11 @@ class CharstringMachine {
     this.#variationIndex = context.variationIndex;
   }
 
-  /** @returns `true` when the glyph has ended. */
+  /**
+   * Runs a charstring or subroutine.
+   *
+   * @returns `true` when the glyph has ended.
+   */
   run(code: DataView, depth: number): boolean {
     this.#context.budget.spend(code.byteLength + 1);
     const cursor = new Cursor(code);

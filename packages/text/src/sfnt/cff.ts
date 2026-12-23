@@ -247,7 +247,11 @@ export class CffOutlines implements GlyphOutlines {
     );
   }
 
-  /** @param isPart - Whether the glyph is part of an accented character. */
+  /**
+   * Decodes one glyph before its font matrix is applied.
+   *
+   * @param isPart - Whether the glyph is part of an accented character.
+   */
   #run(glyph: number, isPart: boolean): OpenTypePathCommand[] {
     const { subroutines, variationIndex } =
       this.#privates[this.#selected?.[glyph] ?? 0];

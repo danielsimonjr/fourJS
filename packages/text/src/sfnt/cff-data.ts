@@ -12,7 +12,11 @@ export class CffIndex {
   /** Offsets count from the byte before the data. */
   readonly #base: number;
 
-  /** @param version - The CFF major version. Version 2 has 32-bit counts. */
+  /**
+   * Reads the INDEX header at `start`.
+   *
+   * @param version - The CFF major version. Version 2 has 32-bit counts.
+   */
   constructor(view: DataView, start: number, version: number) {
     this.#view = view;
     this.count = version === 1 ? view.getUint16(start) : view.getUint32(start);

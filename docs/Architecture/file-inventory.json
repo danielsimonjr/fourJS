@@ -17182,21 +17182,21 @@
       "package": "@fourjs/text",
       "area": "src",
       "disposition": "reachable",
-      "loc": 151
+      "loc": 155
     },
     {
       "file": "packages/text/src/sfnt/cff.ts",
       "package": "@fourjs/text",
       "area": "src",
       "disposition": "reachable",
-      "loc": 349
+      "loc": 353
     },
     {
       "file": "packages/text/src/sfnt/charstring.ts",
       "package": "@fourjs/text",
       "area": "src",
       "disposition": "reachable",
-      "loc": 461
+      "loc": 465
     },
     {
       "file": "packages/text/src/sfnt/cmap.ts",
@@ -17231,7 +17231,7 @@
       "package": "@fourjs/text",
       "area": "src",
       "disposition": "reachable",
-      "loc": 329
+      "loc": 337
     },
     {
       "file": "packages/text/src/sfnt/mac-roman.ts",

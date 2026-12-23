@@ -206,7 +206,11 @@ export class GlyfOutlines implements GlyphOutlines {
   /** Points of glyphs that composites use, so each is decoded once. */
   readonly #components = new Map<number, readonly OutlinePoint[]>();
 
-  /** @param offsetFormat - `head.indexToLocFormat`: 0 for short offsets, 1 for long ones. */
+  /**
+   * Checks that `loca` has an offset for every glyph.
+   *
+   * @param offsetFormat - `head.indexToLocFormat`: 0 for short offsets, 1 for long ones.
+   */
   constructor(
     glyf: DataView,
     loca: DataView,
@@ -237,7 +241,11 @@ export class GlyfOutlines implements GlyphOutlines {
       : this.#loca.getUint16(glyph * 2) * 2;
   }
 
-  /** @param parents - The composites being assembled, outermost first. */
+  /**
+   * Decodes a glyph's points, with its components in place.
+   *
+   * @param parents - The composites being assembled, outermost first.
+   */
   #points(glyph: number, parents: readonly number[]): readonly OutlinePoint[] {
     const start = this.#offset(glyph);
     const end = this.#offset(glyph + 1);
