@@ -43,7 +43,7 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
   if (!/^\uFEFF?#usda 1\.0(?:\s|$)/.test(text))
     fail("Expected a USDA 1.0 header.");
   const lexer =
-    /\s+|#[^\n]*|\/\/[^\n]*|\/\*[\s\S]*?\*\/|"""(?:\\[\s\S]|(?!""")[^\\])*"""|'''(?:\\[\s\S]|(?!''')[^\\])*'''|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|@@@(?:\\@@@|(?!@@@)[\s\S])*@@@|@[^@]*@|<[^>]*>|[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?:|[{}()[\]=,;]|[^\s{}()[\]=,;#"'@<>]+/giy;
+    /\s+|#[^\n]*|\/\/[^\n]*|\/\*[\s\S]*?\*\/|"""(?:\\[\s\S]|(?!""")[^\\])*"""|'''(?:\\[\s\S]|(?!''')[^\\])*'''|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|@@@(?:\\@@@|(?!@@@)[\s\S])*@@@|@[^@]*@|<[^>]*>|[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?:|[{}()[\]=,;]|[^\s{}()[\]=,;#"'@<>]+/giy;
   let cursor = 0,
     token = "";
   function next(): string {
@@ -179,7 +179,7 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
     if (t === "inf" || t === "+inf") return Infinity;
     if (t === "-inf") return -Infinity;
     if (t === "nan") return NaN;
-    return /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i.test(t)
+    return /^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?$/i.test(t)
       ? Number(t)
       : literal(t);
   }

@@ -205,6 +205,10 @@ export function packageReader(
     )
       reject("ZIP part extent or name mismatch.");
     const source = bytes.subarray(begin, begin + e.packed);
+    // Deflate expands at most 1032 times, so a larger declared size is false
+    // and is refused before it is allocated.
+    if (e.method === 8 && e.size > e.packed * 1032 + 64)
+      reject("ZIP entry declares more than its deflate data can hold.");
     budget.take(e.size);
     let output: Uint8Array<ArrayBuffer>;
     if (e.method === 0) {
@@ -265,7 +269,9 @@ function unescapeXml(
   input: string,
   reject: (message: string) => never,
 ): string {
-  return input.replace(/&([^;]+);/g, (_, entity: string) => {
+  // An entity name holds no "&", so a run of "&" with no ";" is scanned once
+  // rather than once from every "&".
+  return input.replace(/&([^;&]+);/g, (_, entity: string) => {
     const known: Record<string, string> = {
       amp: "&",
       lt: "<",
