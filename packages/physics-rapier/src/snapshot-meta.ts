@@ -5,6 +5,13 @@
  * metadata drives the adapter's registries and its solver bytes go to Rapier's
  * deserializer, so both are checked in full before the live world is replaced.
  * Every refusal is `UNTRUSTED_INPUT_REJECTED` and leaves the adapter as it was.
+ *
+ * What this cannot do: Rapier deserializes its own bytes without checking the
+ * invariants its solver relies on, and nothing outside WebAssembly can check
+ * them for it. Solver bytes that were altered and still deserialize can make a
+ * later Rapier call trap or never return. An application that accepts
+ * snapshots from a party it does not trust has to authenticate them (a MAC or
+ * signature over the whole envelope) before calling `restoreSnapshot`.
  */
 
 import { FourError } from "@fourjs/core";
@@ -173,8 +180,8 @@ export function validateSnapshotTables(
  * @param live the world being replaced, whose step counts bound the restore
  * @throws FourError `UNTRUSTED_INPUT_REJECTED` — Rapier refused the bytes, the
  * world they describe does not contain what the tables name, or it carries a
- * per-step loop count over the ceiling. The world
- * built from the bytes is freed before the throw.
+ * per-step loop count over the ceiling. The world built from the bytes is freed
+ * before the throw.
  */
 export function restoreSolverWorld<World extends RestoredSolverWorld>(
   restore: () => World | null | undefined,
@@ -211,7 +218,7 @@ export function restoreSolverWorld<World extends RestoredSolverWorld>(
       count !== undefined &&
       !(typeof count === "number" && count >= 0 && count <= ceiling)
     ) {
-      restored.free();
+      releaseSolverWorld(restored);
       throw new FourError(
         "UNTRUSTED_INPUT_REJECTED",
         `Snapshot sets ${name} to ${String(count)}, over the ${String(ceiling)} a restore may install (§34, §96).`,
@@ -245,7 +252,7 @@ export function restoreSolverWorld<World extends RestoredSolverWorld>(
     missing = "handle";
   }
   if (missing !== undefined) {
-    restored.free();
+    releaseSolverWorld(restored);
     throw new FourError(
       "UNTRUSTED_INPUT_REJECTED",
       `Snapshot names a ${missing} that the restored Rapier world does not contain (§34, §96); the envelope and its Rapier bytes do not belong together.`,
@@ -253,4 +260,20 @@ export function restoreSolverWorld<World extends RestoredSolverWorld>(
     );
   }
   return restored;
+}
+
+/**
+ * Frees the world a restore replaces.
+ *
+ * A Rapier call that trapped inside WebAssembly leaves its world marked as
+ * borrowed, and freeing such a world throws. That world is unusable either
+ * way, so the failure is swallowed here: restoring a good snapshot is the one
+ * way out of that state and must not be blocked by it.
+ */
+export function releaseSolverWorld(world: { free(): void }): void {
+  try {
+    world.free();
+  } catch {
+    // The trapped world's memory stays with the module; nothing can free it.
+  }
 }

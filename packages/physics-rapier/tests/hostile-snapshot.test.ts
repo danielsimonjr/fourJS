@@ -1,6 +1,7 @@
 import { Vector2, Vector3 } from "@fourjs/math";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
+import { initializeRapier2d, initializeRapier3d } from "../src/init.js";
 import { Rapier2dAdapter, Rapier3dAdapter } from "../src/index.js";
 
 type Adapter = Rapier2dAdapter | Rapier3dAdapter;
@@ -267,6 +268,46 @@ describe("a snapshot cannot raise the per-step solver loop counts", () => {
       light.step(1 / 60);
       heavy.dispose();
       light.dispose();
+    });
+  }
+});
+
+describe("a good snapshot restores after a Rapier call trapped", () => {
+  for (const [label, make, load] of [
+    ["Rapier2dAdapter", world2d, initializeRapier2d],
+    ["Rapier3dAdapter", world3d, initializeRapier3d],
+  ] as const) {
+    it(`${label} replaces a world and an event queue it can no longer free or clear`, async () => {
+      const adapter: Adapter = await make();
+      const snapshot = adapter.createSnapshot();
+      const before = state(adapter);
+      // A trap inside WebAssembly leaves the objects it was using borrowed:
+      // freeing the world and clearing the queue both throw from then on.
+      const rapier = (await load()) as unknown as {
+        World: { prototype: { free(): void } };
+        EventQueue: { prototype: { clear(): void } };
+      };
+      const borrowed = (): never => {
+        throw new Error("recursive use of an object detected");
+      };
+      const free = vi
+        .spyOn(rapier.World.prototype, "free")
+        .mockImplementationOnce(borrowed);
+      const clear = vi
+        .spyOn(rapier.EventQueue.prototype, "clear")
+        .mockImplementationOnce(borrowed);
+      try {
+        expect(() => adapter.restoreSnapshot(snapshot)).not.toThrow();
+        expect(free).toHaveBeenCalledTimes(1);
+        expect(clear).toHaveBeenCalledTimes(1);
+      } finally {
+        free.mockRestore();
+        clear.mockRestore();
+      }
+      expect(state(adapter)).toBe(before);
+      adapter.step(1 / 60);
+      adapter.drainEvents();
+      adapter.dispose();
     });
   }
 });

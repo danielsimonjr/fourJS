@@ -147,7 +147,11 @@ import type {
 } from "@fourjs/physics";
 
 import { customSleep, restTime, validateRestTimes } from "./sleep.js";
-import { restoreSolverWorld, validateSnapshotTables } from "./snapshot-meta.js";
+import {
+  releaseSolverWorld,
+  restoreSolverWorld,
+  validateSnapshotTables,
+} from "./snapshot-meta.js";
 import { resolveCcdMode } from "./ccd.js";
 import {
   createRapierColliderDesc,
@@ -1922,11 +1926,17 @@ export class Rapier2dAdapter
       ADAPTER_NAME,
       world,
     );
-    world.free();
+    releaseSolverWorld(world);
     this.#world = restored;
 
     this.#rebuildRegistries(restored, meta);
-    this.#eventQueue?.clear();
+    try {
+      this.#eventQueue?.clear();
+    } catch {
+      // A step that trapped left the queue borrowed for good; the restored
+      // world gets a new one and the old one stays with the module.
+      this.#eventQueue = new rapier.EventQueue(true);
+    }
     this.#pendingEvents = [];
     this.#rebuildActivePairs(restored);
   }
