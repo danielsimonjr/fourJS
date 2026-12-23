@@ -19,17 +19,19 @@ import { fileURLToPath } from "node:url";
 import { headingId } from "./markdown-headings.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const guidesDir = join(root, "docs", "guides");
+/** Reads `--name=value` or `--name value` from the command line. */
+function readOption(argv, name) {
+  const eq = argv.find((arg) => arg.startsWith(`--${name}=`));
+  if (eq) return eq.slice(name.length + 3);
+  const flag = argv.indexOf(`--${name}`);
+  if (flag >= 0 && argv[flag + 1]) return argv[flag + 1];
+  return undefined;
+}
+const guidesDir =
+  readOption(process.argv, "guides") ?? join(root, "docs", "guides");
 const GITHUB_BLOB = "https://github.com/danielsimonjr/fourJS/blob/main";
 
-function readOutDir(argv) {
-  const eq = argv.find((arg) => arg.startsWith("--out="));
-  if (eq) return eq.slice("--out=".length);
-  const flag = argv.indexOf("--out");
-  if (flag >= 0 && argv[flag + 1]) return argv[flag + 1];
-  return join(root, "_site", "guides");
-}
-const outDir = readOutDir(process.argv);
+const outDir = readOption(process.argv, "out") ?? join(root, "_site", "guides");
 
 const SITE_CSS = `:root {
         color-scheme: light dark;
@@ -181,6 +183,18 @@ function htmlFilename(name) {
  * Same-folder `.md` → `.html`. Paths that leave `docs/guides/` go to GitHub.
  */
 function rewriteHref(href) {
+  // Browsers drop control characters and spaces before reading a URL's scheme.
+  const visible = Array.from(href)
+    .filter((character) => character > " ")
+    .join("");
+  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(visible)?.[1];
+  // A link with any other scheme (`javascript:`, `data:`, ...) would run or load
+  // content on the documentation site's origin when a reader follows it.
+  if (scheme && !/^(?:https?|mailto)$/i.test(scheme)) {
+    throw new Error(
+      `render-guides: unsupported link scheme "${scheme}:" in ${JSON.stringify(href)}`,
+    );
+  }
   if (
     /^(https?:|mailto:|#)/i.test(href) ||
     href.startsWith("//") ||
@@ -371,6 +385,10 @@ function page({ title, sourceRel, body }) {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'"
+    />
     <title>${escapeHtml(title)} — fourJS</title>
     <style>
       ${SITE_CSS}
