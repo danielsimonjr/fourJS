@@ -483,6 +483,8 @@ Native triangle meshes retain their indices, normals and UVs. Point clouds retai
 
 `maximumBytes` limits the input archive. `maximumDecodedBytes` bounds the numeric attribute storage of the asset, including color conversion. A compressed buffer that does not fit the remaining budget is refused before it is expanded. Damaged archives are refused with `UNTRUSTED_INPUT_REJECTED`.
 
+The decoder follows the [openNURBS toolkit](https://www.rhino3d.com/features/developer/opennurbs/), and its SubD refinement is ported from it. openNURBS is copyright 1993–2026 Robert McNeel & Associates, which permits free use, modification and redistribution and provides it "as is" without warranty. openNURBS and Rhinoceros are registered trademarks of Robert McNeel & Associates.
+
 ## Wavefront material libraries
 
 Load an MTL file with `createMtlLoader()` and look up each OBJ draw range’s `material` in the returned map. Materials retain authored RGB values, shininess, opacity, optical density and illumination model. Set `normalizeRGB` for libraries that write ambient, diffuse and specular colors as 0–255 values. `ignoreZeroRGBs` treats black entries in those channels as unspecified, and `invertTrProperty` reads Tr as opacity. These options also apply to external libraries loaded by `createNativeObjLoader`. Texture bindings preserve filenames relative to the MTL file, UV offsets and scales, clamp mode, bump strength and sample range. Each binding also carries the colour space r187 `MTLLoader` assigns it: `"srgb"` for the diffuse and emissive maps and `"linear"` for every other slot. [r187 comparison](tests/mtl-r187.test.mjs)

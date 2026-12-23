@@ -5,7 +5,7 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 ## [Reference engine dependencies](https://github.com/danielsimonjr/fourJS/issues/1781)
 
 - [x] Replace the live Babylon.js comparisons with [recorded values](tools/reference/README.md) and remove its packages (#1778).
-- [ ] Decode 3DM files natively and remove rhino3dm (#1779).
+- [x] [Decode 3DM files natively](packages/assets/README.md#rhino-3dm) and remove rhino3dm (#1779).
 - [ ] Record the Three.js r187 comparisons and remove its packages (#1780).
 
 ## [Babylon.js parity](https://github.com/danielsimonjr/fourJS/issues/1756)

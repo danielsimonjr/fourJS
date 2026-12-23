@@ -202,7 +202,7 @@ it("refuses deflate streams that zlib never writes", () => {
   /** Packs bits, first bit lowest, behind a zlib header. */
   const stream = (bits: string) => {
     const body = bits.replaceAll(" ", "").match(/.{1,8}/g)!;
-    const values = body.map((b) => parseInt([...b].reverse().join(""), 2));
+    const values = body.map((b) => parseInt(b.split("").reverse().join(""), 2));
     return Uint8Array.of(0x78, 1, ...values, 0, 0, 0, 0, 0, 0, 0, 0);
   };
   // A dynamic block with 257 literals and one distance whose code length table

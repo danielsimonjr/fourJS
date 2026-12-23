@@ -6793,3 +6793,9 @@ Use LocalTangentFrame for scaled, origin-relative coordinates. Tile large ground
 Owner decision: the codebase no longer depends on Babylon.js. This supersedes the 2026-12-18 entries that keep @babylonjs/core as a development reference, name `check-babylon-parity` or point to tools/babylon-\*.mjs.
 
 Comparisons use values recorded from 9.40.0 with [tools/reference/recorded.mjs](tools/reference/README.md). Record plain data from the reference engine, never from fourJS. To extend a comparison, install the package locally with `bun add --no-save`, record, then remove the import. Run `bun run check-reference` after a build.
+
+## 2026-12-23 — Native Rhino 3DM decoder (#1779)
+
+Owner decision: no dependency on rhino3dm. This supersedes "2026-12-15 — Rhino codec versions (#1720)". `createRhinoLoader(options?)` decodes archives in `packages/assets/src/rhino*.ts`, following openNURBS 8. Robert McNeel & Associates grants free use, modification and redistribution on [its openNURBS page](https://www.rhino3d.com/features/developer/opennurbs/). Keep the notices in the file headers.
+
+SubD refinement keeps the floating-point operation order of openNURBS, so its results match rhino3dm 9.2.0 bit for bit. Do not reorder that arithmetic. The loader name in errors stays `rhino3dm` for compatibility.

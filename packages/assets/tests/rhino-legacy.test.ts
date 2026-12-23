@@ -273,6 +273,7 @@ function chunksOf(file: ArrayBuffer) {
   }
   const visits: Visit[] = [],
     open: Visit[] = [];
+  // eslint-disable-next-line @typescript-eslint/unbound-method -- called with its receiver below
   const original = RhinoArchiveReader.prototype.chunk;
   const spy = vi
     .spyOn(RhinoArchiveReader.prototype, "chunk")

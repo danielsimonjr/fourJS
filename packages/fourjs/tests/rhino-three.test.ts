@@ -9,10 +9,10 @@ import { instantiateRhino } from "../src/rhino.js";
 const reference = recorded(import.meta.url);
 
 test("matches r187 Rhino curve segments, block placements and world lights", () => {
-  const { lights, segments } = reference("scene") as {
+  const { lights, segments } = reference<{
     lights: Record<string, number[]>;
     segments: Record<string, Float64Array>;
-  };
+  }>("scene");
   const instance = instantiateRhino(
     createRhinoLoader().parse(rhinoFixture("scene_lights")),
   );
@@ -98,11 +98,11 @@ test("matches r187 Rhino curve segments, block placements and world lights", () 
 
 test("matches r187 Rhino creased SubD display vertices, normals and triangle indices at three levels", () => {
   for (const level of [0, 1, 3]) {
-    const expected = reference(`subd level ${level}`) as {
+    const expected = reference<{
       positions: Float32Array;
       normals: Float32Array;
       indices: Uint32Array;
-    };
+    }>(`subd level ${level}`);
     const app = instantiateRhino(
       createRhinoLoader(level === 3 ? {} : { subdivisionLevel: level }).parse(
         rhinoFixture("subd_creases"),

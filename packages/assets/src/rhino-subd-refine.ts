@@ -382,7 +382,7 @@ function oppositePoints(
 const faceSums = new WeakMap<SubDLevel, Map<number, Point>>();
 function faceSum(level: SubDLevel, face: number, axis: number): number {
   let sums = faceSums.get(level);
-  if (!sums) faceSums.set(level, (sums = new Map()));
+  if (!sums) faceSums.set(level, (sums = new Map<number, Point>()));
   let sum = sums.get(face);
   if (!sum) {
     sums.set(face, (sum = [0, 0, 0]));
