@@ -101,7 +101,7 @@ import {
   type ValueAdapter,
 } from "@fourjs/animation";
 import { FourError, type JsonValue } from "@fourjs/core";
-import { MAXIMUM_HIERARCHY_DEPTH } from "./hierarchy-limit.js";
+import { requireHierarchyDepth } from "./hierarchy-limit.js";
 import { BufferAttribute, BufferGeometry } from "@fourjs/geometry";
 import {
   StandardMaterial,
@@ -452,20 +452,7 @@ function requireBoundedDepth(asset: GltfAsset): void {
   }
   while (pending.length > 0) {
     const i = pending.pop()!;
-    if (depth[i] > MAXIMUM_HIERARCHY_DEPTH) {
-      throw new FourError(
-        "ASSET_LOAD_FAILED",
-        `Cannot instantiate glTF "${asset.url}": the node hierarchy is deeper than ${String(MAXIMUM_HIERARCHY_DEPTH)} levels (§96).`,
-        {
-          context: {
-            url: asset.url,
-            node: i,
-            limitName: "MAXIMUM_HIERARCHY_DEPTH",
-            limit: MAXIMUM_HIERARCHY_DEPTH,
-          },
-        },
-      );
-    }
+    requireHierarchyDepth(depth[i], "glTF node", asset.url);
     for (const index of asset.nodes[i].children) {
       depth[index] = depth[i] + 1;
       pending.push(index);
@@ -511,7 +498,7 @@ function instantiateCamera(record: GltfCameraRecord): Camera {
  * @returns The instantiated scene content.
  * @throws FourError `INVALID_APPLICATION_STATE` for a disposed asset.
  * @throws FourError `ASSET_LOAD_FAILED` for a node hierarchy deeper than
- * {@link MAXIMUM_HIERARCHY_DEPTH} levels.
+ * `MAXIMUM_HIERARCHY_DEPTH` levels.
  */
 export function instantiateGltf(
   asset: GltfAsset,

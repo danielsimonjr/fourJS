@@ -5,7 +5,11 @@
  */
 import { createGltfLoader, parseBvh } from "@fourjs/assets";
 import { isFourError } from "@fourjs/core";
-import { resolveWorldTransforms } from "@fourjs/scene";
+import {
+  Group,
+  MAXIMUM_SCENE_DEPTH,
+  resolveWorldTransforms,
+} from "@fourjs/scene";
 import { describe, expect, it } from "vitest";
 
 import { instantiateBvh } from "../src/bvh.js";
@@ -13,6 +17,10 @@ import { ObjectLoader } from "../src/compat/loaders.js";
 import { instantiateGltf } from "../src/gltf.js";
 import { MAXIMUM_HIERARCHY_DEPTH } from "../src/hierarchy-limit.js";
 import { parseThreeObject } from "../src/three-object.js";
+
+const refusal = new RegExp(
+  "deeper than " + String(MAXIMUM_HIERARCHY_DEPTH) + " levels",
+);
 
 async function chain(depth: number, rootFirst: boolean) {
   const nodes = Array.from({ length: depth }, (_, i) =>
@@ -42,6 +50,11 @@ function nested(depth: number) {
 }
 
 describe("hierarchy depth limit", () => {
+  it("is taken from the scene depth limit and leaves levels for the application", () => {
+    expect(MAXIMUM_HIERARCHY_DEPTH).toBeLessThan(MAXIMUM_SCENE_DEPTH);
+    expect(MAXIMUM_HIERARCHY_DEPTH).toBeGreaterThan(MAXIMUM_SCENE_DEPTH / 2);
+  });
+
   it("refuses a glTF node chain deeper than the limit, in either file order", async () => {
     for (const rootFirst of [true, false]) {
       const asset = await chain(5000, rootFirst);
@@ -54,7 +67,7 @@ describe("hierarchy depth limit", () => {
       }
       expect(isFourError(error)).toBe(true);
       expect((error as { code: string }).code).toBe("ASSET_LOAD_FAILED");
-      expect(String((error as Error).message)).toMatch(/deeper than 1024/);
+      expect(String((error as Error).message)).toMatch(refusal);
       expect(performance.now() - started).toBeLessThan(2000);
       asset.dispose();
     }
@@ -68,6 +81,8 @@ describe("hierarchy depth limit", () => {
     instance.scene!.traverse(() => count++);
     // The scene group is one level above the file's root node.
     expect(count).toBe(MAXIMUM_HIERARCHY_DEPTH + 1);
+    // The scene graph's own limit leaves room to place the instance.
+    new Group().add(new Group().add(instance.scene!));
     asset.dispose();
   });
 
@@ -84,9 +99,7 @@ describe("hierarchy depth limit", () => {
           "MOTION\nFrames: 1\nFrame Time: 0.1\n0 0 0\n",
       );
     }
-    expect(() => instantiateBvh(skeleton(20_000))).toThrow(
-      /deeper than 1024 levels/,
-    );
+    expect(() => instantiateBvh(skeleton(20_000))).toThrow(refusal);
     // The end site is the last level of the chain.
     const rig = instantiateBvh(skeleton(MAXIMUM_HIERARCHY_DEPTH - 1));
     resolveWorldTransforms(rig.root);
@@ -96,10 +109,8 @@ describe("hierarchy depth limit", () => {
   it("refuses deep Three Object JSON in the native and compat loaders", () => {
     const deep = nested(200_000);
     const started = performance.now();
-    expect(() => parseThreeObject(deep)).toThrow(/deeper than 1024 levels/);
-    expect(() => new ObjectLoader().parse(deep)).toThrow(
-      /deeper than 1024 levels/,
-    );
+    expect(() => parseThreeObject(deep)).toThrow(refusal);
+    expect(() => new ObjectLoader().parse(deep)).toThrow(refusal);
     expect(performance.now() - started).toBeLessThan(2000);
     const asset = parseThreeObject(nested(MAXIMUM_HIERARCHY_DEPTH));
     expect(asset.nodes.size).toBe(MAXIMUM_HIERARCHY_DEPTH);

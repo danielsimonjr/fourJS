@@ -1,4 +1,5 @@
 import {
+  createColladaSceneLoader,
   createFbxLoader,
   createUsdLoader,
   type ColladaScene,
@@ -10,12 +11,16 @@ import {
   type VoxAsset,
 } from "@fourjs/assets";
 import { FourError } from "@fourjs/core";
+import { Group } from "@fourjs/scene";
 import { expect, it } from "vitest";
-import { MAXIMUM_ASSEMBLY_DEPTH } from "../src/assembly-depth.js";
-import { createNativeColladaLoader } from "../src/collada-images.js";
+import { MAXIMUM_HIERARCHY_DEPTH } from "../src/hierarchy-limit.js";
+import {
+  createNativeColladaLoader,
+  instantiateTexturedCollada,
+} from "../src/collada-images.js";
 import { instantiateCollada } from "../src/collada.js";
 import { instantiateFbx } from "../src/fbx.js";
-import { leavesDocument } from "../src/resource-reference.js";
+import { leavesDocument } from "../src/resource-uri.js";
 import { instantiateRhino } from "../src/rhino.js";
 import { instantiateTds } from "../src/tds.js";
 import { parseThreeTextureResources } from "../src/three-texture.js";
@@ -23,8 +28,10 @@ import { instantiateTexturedUsd } from "../src/usd-textures.js";
 import { instantiateUsd } from "../src/usd.js";
 import { instantiateVox } from "../src/vox.js";
 
-const tooDeep = MAXIMUM_ASSEMBLY_DEPTH + 1;
-const refusal = /deeper than 1024 levels/;
+const tooDeep = MAXIMUM_HIERARCHY_DEPTH + 1;
+const refusal = new RegExp(
+  "deeper than " + String(MAXIMUM_HIERARCHY_DEPTH) + " levels",
+);
 
 function fbxChain(length: number) {
   let models = "",
@@ -45,8 +52,10 @@ function fbxChain(length: number) {
 it("builds an FBX model chain at the depth limit and refuses one level more", async () => {
   const load = (length: number) =>
     createFbxLoader().load(new Response(fbxChain(length)), "chain.fbx");
-  const built = instantiateFbx(await load(MAXIMUM_ASSEMBLY_DEPTH));
-  expect(built.models.size).toBe(MAXIMUM_ASSEMBLY_DEPTH);
+  const built = instantiateFbx(await load(MAXIMUM_HIERARCHY_DEPTH));
+  // The instance still fits under an application's own nodes.
+  new Group().add(new Group().add(built.scene));
+  expect(built.models.size).toBe(MAXIMUM_HIERARCHY_DEPTH);
   built.dispose();
   const hostile = await load(tooDeep);
   expect(() => instantiateFbx(hostile)).toThrow(refusal);
@@ -79,8 +88,10 @@ function usdChain(length: number): UsdAsset {
 }
 
 it("builds a USD prim chain at the depth limit and refuses one level more", () => {
-  const built = instantiateUsd(usdChain(MAXIMUM_ASSEMBLY_DEPTH));
-  expect(built.nodes.size).toBe(MAXIMUM_ASSEMBLY_DEPTH);
+  const built = instantiateUsd(usdChain(MAXIMUM_HIERARCHY_DEPTH));
+  // The instance still fits under an application's own nodes.
+  new Group().add(new Group().add(built.scene));
+  expect(built.nodes.size).toBe(MAXIMUM_HIERARCHY_DEPTH);
   built.dispose();
   expect(() => instantiateUsd(usdChain(tooDeep))).toThrow(refusal);
 });
@@ -177,8 +188,10 @@ it("builds a COLLADA node chain at the depth limit and refuses one level more", 
     for (let i = 1; i < length; i++) node = colladaNode("n" + i, [node]);
     return colladaScene([node]);
   }
-  const built = instantiateCollada(chain(MAXIMUM_ASSEMBLY_DEPTH));
-  expect(built.nodes.size).toBe(MAXIMUM_ASSEMBLY_DEPTH);
+  const built = instantiateCollada(chain(MAXIMUM_HIERARCHY_DEPTH));
+  // The instance still fits under an application's own nodes.
+  new Group().add(new Group().add(built.scene));
+  expect(built.nodes.size).toBe(MAXIMUM_HIERARCHY_DEPTH);
   built.dispose();
   expect(() => instantiateCollada(chain(tooDeep))).toThrow(refusal);
 });
@@ -270,11 +283,13 @@ function voxChain(length: number): VoxAsset {
 }
 
 it("builds a VOX node chain at the depth limit and refuses one level more", () => {
-  const built = instantiateVox(voxChain(MAXIMUM_ASSEMBLY_DEPTH));
+  const built = instantiateVox(voxChain(MAXIMUM_HIERARCHY_DEPTH));
+  // The instance still fits under an application's own nodes.
+  new Group().add(new Group().add(built.scene));
   let depth = 0;
   for (let node = built.scene; node.children.length; depth++)
     node = node.children[0] as typeof built.scene;
-  expect(depth).toBe(MAXIMUM_ASSEMBLY_DEPTH);
+  expect(depth).toBe(MAXIMUM_HIERARCHY_DEPTH);
   built.dispose();
   expect(() => instantiateVox(voxChain(tooDeep))).toThrow(refusal);
 });
@@ -298,7 +313,9 @@ function rhinoLayers(length: number): RhinoAsset {
 }
 
 it("builds a Rhino layer chain at the depth limit and refuses one level more", () => {
-  const built = instantiateRhino(rhinoLayers(MAXIMUM_ASSEMBLY_DEPTH));
+  const built = instantiateRhino(rhinoLayers(MAXIMUM_HIERARCHY_DEPTH));
+  // The instance still fits under an application's own nodes.
+  new Group().add(new Group().add(built.scene));
   expect(built.scene.children).toHaveLength(1);
   built.dispose();
   expect(() => instantiateRhino(rhinoLayers(tooDeep))).toThrow(refusal);
@@ -313,7 +330,64 @@ it("refuses a Rhino layer that is its own ancestor", () => {
     objects: [],
     skipped: [],
   };
-  expect(() => instantiateRhino(asset)).toThrow(RangeError);
+  expect(() => instantiateRhino(asset)).toThrow(
+    expect.objectContaining({ code: "INVALID_SCENE_GRAPH" }),
+  );
+  // A long tail leading into the cycle is measured once per layer.
+  const tail: RhinoAsset = {
+    layers: [
+      ...asset.layers,
+      ...Array.from({ length: 20_000 }, (_, i) => ({
+        id: "t" + i,
+        parentId: i === 0 ? "a" : "t" + (i - 1),
+        index: i + 2,
+        name: "",
+        visible: true,
+      })),
+    ],
+    objects: [],
+    skipped: [],
+  };
+  const started = performance.now();
+  expect(() => instantiateRhino(tail)).toThrow(
+    expect.objectContaining({ code: "INVALID_SCENE_GRAPH" }),
+  );
+  expect(performance.now() - started).toBeLessThan(2000);
+});
+
+it("counts Rhino layers and nested blocks as one hierarchy", () => {
+  const half = Math.ceil(MAXIMUM_HIERARCHY_DEPTH / 2) + 1;
+  const layered = rhinoLayers(half);
+  const definitions = new Map<string, RhinoAsset["objects"]>();
+  const block = (id: string, layerIndex: number) =>
+    ({
+      name: "",
+      visible: true,
+      layerIndex,
+      color: [1, 1, 1, 1],
+      primitives: [],
+      instance: {
+        definitionId: id,
+        transform: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+      },
+    }) as unknown as RhinoAsset["objects"][number];
+  for (let i = 0; i < half; i++)
+    definitions.set("d" + i, i + 1 < half ? [block("d" + (i + 1), -1)] : []);
+  // Either half alone is within the limit.
+  instantiateRhino(layered).dispose();
+  instantiateRhino({
+    layers: [],
+    objects: [block("d0", -1)],
+    skipped: [],
+    definitions,
+  }).dispose();
+  expect(() =>
+    instantiateRhino({
+      ...layered,
+      objects: [block("d0", half - 1)],
+      definitions,
+    }),
+  ).toThrow(refusal);
 });
 
 it("refuses Rhino block definitions nested past the depth limit", () => {
@@ -482,6 +556,40 @@ it("hands only document-relative COLLADA image URIs to readImage unless absolute
   }).parse(colladaWithImage("https://cdn.example/pixel.png"), "a.dae");
   expect(requests.at(-1)).toBe("https://cdn.example/pixel.png");
   open.dispose();
+});
+
+it("guards instantiateTexturedCollada called without a loader", async () => {
+  const requests: string[] = [];
+  const options = {
+    decode: () => ({ width: 1, height: 1, data: Uint8Array.of(1, 2, 3, 4) }),
+    readImage: (uri: string) => {
+      requests.push(uri);
+      return Promise.resolve(Uint8Array.of(0));
+    },
+  };
+  const scene = (uri: string) =>
+    createColladaSceneLoader().parse(colladaWithImage(uri));
+  for (const uri of [
+    "https://evil.example/pixel.png",
+    " \t//evil.example/pixel.png",
+    "C:\\Users\\secret.png",
+    "/etc/passwd",
+  ]) {
+    const refused = await instantiateTexturedCollada(scene(uri), options).catch(
+      (error: unknown) => error,
+    );
+    expect(refused, uri).toBeInstanceOf(FourError);
+    expect((refused as FourError).code).toBe("ASSET_LOAD_FAILED");
+  }
+  expect(requests).toEqual([]);
+  (await instantiateTexturedCollada(scene("tex/pixel.png"), options)).dispose();
+  (
+    await instantiateTexturedCollada(scene("https://cdn.example/p.png"), {
+      ...options,
+      allowAbsoluteUris: true,
+    })
+  ).dispose();
+  expect(requests).toEqual(["tex/pixel.png", "https://cdn.example/p.png"]);
 });
 
 it("hands only layer-relative USD image paths to readExternalImage unless absolute URIs are allowed", async () => {

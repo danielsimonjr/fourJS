@@ -1,4 +1,4 @@
-import { requireAssemblyDepth } from "./assembly-depth.js";
+import { requireHierarchyDepth } from "./hierarchy-limit.js";
 import {
   bindColladaJoints,
   type ColladaJointControl,
@@ -197,7 +197,7 @@ export function instantiateCollada(
       Math.PI / 2,
     );
   function visit(source: ColladaSceneNode, parent: Group, depth: number) {
-    requireAssemblyDepth(depth, "COLLADA node");
+    requireHierarchyDepth(depth, "COLLADA node");
     const group = new Group();
     group.name = source.name ?? source.id ?? "";
     group.transform.matrixAutoUpdate = false;

@@ -8,7 +8,7 @@ import {
 import type { BvhAsset } from "@fourjs/assets";
 import { Matrix4, Quaternion, Vector3 } from "@fourjs/math";
 import { Bone, Skeleton } from "@fourjs/scene";
-import { MAXIMUM_HIERARCHY_DEPTH } from "./hierarchy-limit.js";
+import { requireHierarchyDepth } from "./hierarchy-limit.js";
 
 /** Independent native rig. Play the clip on an AnimationMixer targeting the skeleton. */
 export interface BvhInstance {
@@ -34,12 +34,7 @@ export function instantiateBvh(
   const depths = new Uint32Array(asset.joints.length);
   for (const [index, joint] of asset.joints.entries()) {
     depths[index] = joint.parent === null ? 1 : depths[joint.parent] + 1;
-    if (depths[index] > MAXIMUM_HIERARCHY_DEPTH)
-      throw new RangeError(
-        "BVH joint hierarchy is deeper than " +
-          MAXIMUM_HIERARCHY_DEPTH +
-          " levels.",
-      );
+    requireHierarchyDepth(depths[index], "BVH joint");
   }
   const bones: Bone[] = [];
   const restPositions: Vector3[] = [];

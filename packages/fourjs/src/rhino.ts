@@ -1,4 +1,4 @@
-import { requireAssemblyDepth } from "./assembly-depth.js";
+import { requireHierarchyDepth } from "./hierarchy-limit.js";
 import type { RhinoAsset, RhinoObject } from "@fourjs/assets";
 import { BufferGeometry } from "@fourjs/geometry";
 import { StandardMaterial, UnlitMaterial } from "@fourjs/materials";
@@ -135,34 +135,48 @@ export function instantiateRhino(
     return group;
   }
   try {
-    // Measured before linking, since each attachment walks to the root.
+    // Measured before linking, so a deep chain is refused before a node is
+    // attached. A layer that is its own ancestor is marked and left to the
+    // scene graph, which refuses the cycle when the layers are linked.
+    const cyclic = -1;
     const parents = new Map(asset.layers.map((l) => [l.id, l.parentId]));
     const depths = new Map<string, number>();
     for (const layer of asset.layers) {
       const chain: string[] = [];
+      const walked = new Set<string>();
       let id: string | undefined = layer.id;
-      while (id !== undefined && parents.has(id) && !depths.has(id)) {
+      while (
+        id !== undefined &&
+        parents.has(id) &&
+        !depths.has(id) &&
+        !walked.has(id)
+      ) {
+        walked.add(id);
         chain.push(id);
-        requireAssemblyDepth(chain.length, "Rhino layer");
         id = parents.get(id);
       }
       let depth = id === undefined ? 0 : (depths.get(id) ?? 0);
+      if (id !== undefined && walked.has(id)) depth = cyclic;
       for (let i = chain.length - 1; i >= 0; i--) {
-        requireAssemblyDepth(++depth, "Rhino layer");
+        if (depth !== cyclic) requireHierarchyDepth(++depth, "Rhino layer");
         depths.set(chain[i], depth);
       }
     }
+    const layerDepths = new Map<number, number>();
     for (const layer of asset.layers) {
       const group = layers.get(layer.id)!;
       group.name = layer.name;
       group.visible = layer.visible;
       (layers.get(layer.parentId) ?? scene).add(group);
       indices.set(layer.index, group);
+      layerDepths.set(layer.index, depths.get(layer.id) ?? 0);
     }
     const frames: {
       objects: readonly RhinoObject[];
       next: number;
       parent?: Group;
+      /** Nesting level of `parent`, counting its layers and enclosing blocks. */
+      level?: number;
       definition?: string;
     }[] = [{ objects: asset.objects, next: 0 }];
     while (frames.length) {
@@ -180,12 +194,14 @@ export function instantiateRhino(
       if (active.has(id)) throw new RangeError("Cyclic Rhino block reference.");
       const children = asset.definitions?.get(id);
       if (children) {
-        requireAssemblyDepth(frames.length + 1, "Rhino block");
+        const level = (frame.level ?? layerDepths.get(obj.layerIndex) ?? 0) + 1;
+        requireHierarchyDepth(level + 1, "Rhino block");
         active.add(id);
         frames.push({
           objects: children,
           next: 0,
           parent: group,
+          level,
           definition: id,
         });
       }

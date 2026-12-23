@@ -1,4 +1,4 @@
-import { MAXIMUM_HIERARCHY_DEPTH } from "./hierarchy-limit.js";
+import { requireHierarchyDepth } from "./hierarchy-limit.js";
 import { indexThreeShaderNodes } from "./three-shader-node.js";
 import {
   threePrimitiveSources,
@@ -373,12 +373,7 @@ export function parseThreeObject(
       const { value, parent, depth } = todo.pop()!,
         d = doc(value),
         key = id(d.uuid);
-      if (depth > MAXIMUM_HIERARCHY_DEPTH)
-        throw new RangeError(
-          "Three Object hierarchy is deeper than " +
-            MAXIMUM_HIERARCHY_DEPTH +
-            " levels.",
-        );
+      requireHierarchyDepth(depth, "Three Object");
       unique(nodes, key);
       let node: Node;
       switch (d.type) {

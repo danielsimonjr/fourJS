@@ -1,4 +1,4 @@
-import { requireAssemblyDepth } from "./assembly-depth.js";
+import { requireHierarchyDepth } from "./hierarchy-limit.js";
 import { usdImportShapes } from "./usd-blend-shapes.js";
 import type { UsdAsset, UsdPrim, UsdValue } from "@fourjs/assets";
 import { Matrix4, Vector3 } from "@fourjs/math";
@@ -89,7 +89,7 @@ export function instantiateUsd(asset: UsdAsset): UsdInstance {
   ) {
     if (prim.specifier === "class" || prim.metadata.get("active") === false)
       return;
-    requireAssemblyDepth(depth, "USD prim");
+    requireHierarchyDepth(depth, "USD prim");
     const node = new Group();
     node.name = prim.name;
     node.visible = prim.properties.get("visibility")?.value !== "invisible";

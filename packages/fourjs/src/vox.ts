@@ -1,4 +1,4 @@
-import { requireAssemblyDepth } from "./assembly-depth.js";
+import { requireHierarchyDepth } from "./hierarchy-limit.js";
 import type { VoxAsset } from "@fourjs/assets";
 import { BufferGeometry } from "@fourjs/geometry";
 import { StandardMaterial } from "@fourjs/materials";
@@ -57,7 +57,7 @@ export function instantiateVox(asset: VoxAsset): VoxInstance {
       let measured = 0;
       while (pending.length) {
         const { id, depth } = pending.pop()!;
-        requireAssemblyDepth(depth, "VOX node");
+        requireHierarchyDepth(depth, "VOX node");
         if (++measured > asset.nodes.length)
           throw new RangeError("VOX scene graph is not a tree.");
         for (const child of records.get(id)?.children ?? [])

@@ -15,11 +15,13 @@ import {
   type TextureWrap,
 } from "@fourjs/render";
 import { instantiateCollada, type ColladaInstance } from "./collada.js";
-import { requireRelativeReference } from "./resource-reference.js";
+import { requireRelativeReference } from "./resource-uri.js";
 
 /** Image decoder and resolver for the COLLADA document's authored image URIs. */
 export interface ColladaImageOptions extends TextureLoaderOptions {
   readImage: (uri: string) => Promise<Uint8Array>;
+  /** Pass image URIs that carry a scheme, host, root or drive to `readImage`. Refused by default. */
+  allowAbsoluteUris?: boolean;
 }
 function wrap(value: string | undefined): TextureWrap {
   if (value === "MIRROR" || value === "MIRRORED_REPEAT")
@@ -82,6 +84,12 @@ export async function instantiateTexturedCollada(
     for (const { texture, binding: b } of variants.values()) {
       let image = decoded.get(b.uri);
       if (!image) {
+        requireRelativeReference(
+          "the COLLADA document",
+          b.uri,
+          options.allowAbsoluteUris,
+          "image",
+        );
         const bytes = await options.readImage(b.uri);
         image = await decode(Uint8Array.from(bytes).buffer, b.uri);
         decoded.set(b.uri, image);
@@ -133,6 +141,8 @@ export function createKmzSceneLoader(
     return options.images
       ? instantiateTexturedCollada(archive.scene, {
           ...options.images,
+          // The archive resolves every URI to one of its own entries.
+          allowAbsoluteUris: true,
           readImage: (uri) => archive.readResource(uri),
         })
       : instantiateCollada(archive.scene);

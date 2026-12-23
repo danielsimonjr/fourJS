@@ -16,7 +16,7 @@ import { Texture } from "@fourjs/render";
 import { instantiateUsd, type UsdInstance } from "./usd.js";
 import type { Node } from "@fourjs/scene";
 import { usdNumbers, usdUvPrimvars } from "./usd-geometry.js";
-import { requireRelativeReference } from "./resource-reference.js";
+import { requireRelativeReference } from "./resource-uri.js";
 
 /** Image decoding and optional standalone asset resolution for a USD scene. */
 export interface UsdImageOptions extends TextureLoaderOptions {

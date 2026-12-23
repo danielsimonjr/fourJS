@@ -1,4 +1,4 @@
-import { requireAssemblyDepth } from "./assembly-depth.js";
+import { requireHierarchyDepth } from "./hierarchy-limit.js";
 import type { UsdAsset, UsdPrim, UsdValue } from "@fourjs/assets";
 import { Matrix4 } from "@fourjs/math";
 import { Bone, Group, Skeleton } from "@fourjs/scene";
@@ -55,12 +55,14 @@ export function usdSkeletons(
         (!Array.isArray(bind) || bind.length !== joints.length))
     )
       throw new Error("Invalid USD skeleton bind or rest pose.");
+    // Joints hang below the skeleton prim, so its own nesting counts.
+    const primDepth = prim.path.split("/").length - 1;
     const bones = joints.map(() => new Bone()),
       byName = new Map(joints.map((name, i) => [name, bones[i]]));
     for (const [i, name] of joints.entries()) {
       const bone = bones[i];
       const path = name.split("/");
-      requireAssemblyDepth(path.length, "USD skeleton joint");
+      requireHierarchyDepth(primDepth + path.length, "USD skeleton joint");
       bone.name = path.at(-1)!;
       const parent = byName.get(
         name.includes("/") ? name.slice(0, name.lastIndexOf("/")) : "",
