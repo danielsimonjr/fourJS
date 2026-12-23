@@ -3,6 +3,7 @@ import {
   createColladaMeshLoader,
   createColladaSceneLoader,
 } from "../src/collada-mesh.js";
+import { applyColladaTransformAnimation } from "../src/collada-visual.js";
 
 /** COLLADA documents a few megabytes long that once took minutes to read. */
 /** Each case is refused or read in well under this; the old code needed far longer. */
@@ -108,3 +109,44 @@ it("prefers the first COLLADA source and vertex group that carry an ID", () => {
   expect([...draw.attributes.keys()]).toEqual(["POSITION"]);
   expect(draw.attributes.get("POSITION")!.array[0]).toBe(1);
 });
+
+it(
+  "applies many COLLADA channels to many transforms of one node by SID",
+  () => {
+    const n = 60_000;
+    const source = (id: string, values: string, names: string[]) =>
+      `<source id="${id}"><float_array id="${id}a" count="${names.length}">${values}</float_array><technique_common>` +
+      `<accessor source="#${id}a" count="1" stride="${names.length}">` +
+      names.map((name) => `<param name="${name}" type="float"/>`).join("") +
+      "</accessor></technique_common></source>";
+    let xml =
+      '<COLLADA xmlns="c"><library_animations><animation id="a">' +
+      source("t", "0", ["TIME"]) +
+      source("o", "1 2 3", ["X", "Y", "Z"]) +
+      source("x", "9", ["X"]) +
+      '<sampler id="s"><input semantic="INPUT" source="#t"/><input semantic="OUTPUT" source="#o"/></sampler>' +
+      '<sampler id="sx"><input semantic="INPUT" source="#t"/><input semantic="OUTPUT" source="#x"/></sampler>';
+    for (let i = 0; i < n; i++)
+      xml += `<channel source="#s" target="node/t${i}"/>`;
+    xml +=
+      '<channel source="#sx" target="node/t0.X"/></animation></library_animations>' +
+      '<library_visual_scenes><visual_scene id="v"><node id="node"><translate>5 5 5</translate>';
+    for (let i = 0; i < n; i++)
+      xml += `<translate sid="t${i}">0 0 0</translate>`;
+    xml +=
+      '</node><node id="other"><translate sid="t0">4 4 4</translate></node></visual_scene></library_visual_scenes>' +
+      '<scene><instance_visual_scene url="#v"/></scene></COLLADA>';
+    const scene = createColladaSceneLoader().parse(xml);
+    expect(applyColladaTransformAnimation(scene, scene.animations[0], 0)).toBe(
+      1,
+    );
+    // The unnamed translation, n animated ones, and the later X override.
+    expect([...scene.nodes[0].matrix.subarray(12, 15)]).toEqual([
+      5 + n + 8,
+      5 + 2 * n,
+      5 + 3 * n,
+    ]);
+    expect([...scene.nodes[1].matrix.subarray(12, 15)]).toEqual([4, 4, 4]);
+  },
+  SOON,
+);
