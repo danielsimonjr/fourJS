@@ -1019,6 +1019,7 @@ export class Path {
       );
     }
     const result = new Path({ fillRule: this.fillRule });
+    offsetWork = 0;
     for (const polyline of this.polylines(tolerance)) {
       const ring = offsetPolyline(
         polyline,
@@ -1605,6 +1606,34 @@ function closedFillRings(path: Path, tolerance: number): Point2D[][] {
 const MAX_OFFSET_FAN_STEPS = 4096;
 
 /**
+ * The most work one {@link Path.offset} call may do before it is refused
+ * (§85). A miter join measures its tip against every segment of its subpath,
+ * so a subpath of about 11,000 points with a join at each stays below it.
+ */
+const MAXIMUM_OFFSET_WORK = 2 ** 29;
+
+/** What one segment distance costs. */
+const OFFSET_DISTANCE_WORK = 4;
+
+/**
+ * What one point of a round join or cap costs: the limit then also holds an
+ * offset to {@link MAXIMUM_FLATTENED_POINTS} such points.
+ */
+const OFFSET_FAN_POINT_WORK = MAXIMUM_OFFSET_WORK / MAXIMUM_FLATTENED_POINTS;
+
+let offsetWork = 0;
+
+function spendOffsetWork(amount: number): void {
+  offsetWork += amount;
+  if (offsetWork > MAXIMUM_OFFSET_WORK) {
+    throw new GeometryWorkLimitError(
+      "The path has too many points or round joins to offset within the work limit; " +
+        "pass a larger tolerance (§85).",
+    );
+  }
+}
+
+/**
  * Largest angular step whose chord's sagitta stays within `tolerance` on a
  * circle of `radius` — the bound §52's round joins and caps use, restated here
  * because the offset builds its fans beside the flattening rather than inside
@@ -1640,6 +1669,7 @@ function offsetArcFan(
     MAX_OFFSET_FAN_STEPS,
     Math.max(1, Math.ceil(Math.abs(sweep) / offsetArcStep(radius, tolerance))),
   );
+  spendOffsetWork(steps * OFFSET_FAN_POINT_WORK);
   const cosStep = Math.cos(sweep / steps);
   const sinStep = Math.sin(sweep / steps);
   const points: Point2D[] = [];
@@ -1686,6 +1716,7 @@ function distanceToPolyline(
 ): number {
   const count = points.length;
   const segments = closed ? count : count - 1;
+  spendOffsetWork(segments * OFFSET_DISTANCE_WORK);
   let best = Number.POSITIVE_INFINITY;
   for (let s = 0; s < segments; s += 1) {
     best = Math.min(

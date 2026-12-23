@@ -203,6 +203,25 @@ function spendTriangulationWork(amount: number): void {
 }
 
 /**
+ * The most vertices and dash cuts one {@link expandStroke} call may emit
+ * before it is refused (§85). A solid stroke uses about ten vertices a point,
+ * but a round join or cap can use thousands at a fine tolerance, and a dash
+ * pattern far shorter than the path cuts it without end.
+ */
+export const MAXIMUM_STROKE_VERTICES = 2 ** 24;
+
+let strokeVertices = 0;
+
+function spendStrokeVertices(amount: number): void {
+  strokeVertices += amount;
+  if (strokeVertices > MAXIMUM_STROKE_VERTICES) {
+    throw new GeometryWorkLimitError(
+      "The stroke needs too many vertices or dashes; use a larger tolerance or a longer dash pattern (§85).",
+    );
+  }
+}
+
+/**
  * A point in the XY plane — the input currency of every 2D builder and of the
  * tessellator (§7a: the 2D plane of this engine is the XY plane of the same
  * right-handed, Y-up space 3D lives in).
@@ -1375,6 +1394,7 @@ export function expandStroke(
   }
   const dash =
     options.dash === undefined ? undefined : normalizeDash(options.dash);
+  strokeVertices = 0;
 
   // The band as two signed distances along the left normal. `inside` is the
   // whole width to the left, `outside` the whole width to the right, `center`
@@ -1528,6 +1548,7 @@ function dashPolyline(
     const length = Math.sqrt(dx * dx + dy * dy);
     let walked = 0;
     while (length - walked > remaining) {
+      spendStrokeVertices(2);
       walked += remaining;
       const t = walked / length;
       const cut = { x: a.x + dx * t, y: a.y + dy * t };
@@ -1895,6 +1916,7 @@ class StrokeBuilder {
   }
 
   #push(point: Point2D): number {
+    spendStrokeVertices(1);
     this.#positions.push(point);
     return this.#positions.length - 1;
   }
