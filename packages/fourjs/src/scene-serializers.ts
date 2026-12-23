@@ -148,7 +148,12 @@
 import type { SdfTextMaterial } from "./sdf-text-material.js";
 import { Matrix3, Vector3, type EulerOrder } from "@fourjs/math";
 import { FourError, type JsonValue } from "@fourjs/core";
-import { Path, type BufferGeometry, type Point2D } from "@fourjs/geometry";
+import {
+  DEFAULT_FLATTEN_TOLERANCE,
+  Path,
+  type BufferGeometry,
+  type Point2D,
+} from "@fourjs/geometry";
 import type {
   Material,
   MaterialTexture,
@@ -2616,10 +2621,110 @@ function anyFinite(): boolean {
   return true;
 }
 
-/** An integer of at least `minimum` — a side or point count (§85). */
+/**
+ * The most sides or points a document may ask of one regular polygon or star.
+ * Fill tessellation is quadratic in the outline, so the count a document names
+ * is bounded before a shape is built from it (§96).
+ */
+const MAXIMUM_SHAPE_COUNT = 4096;
+
+/**
+ * The finest flattening tolerance a document shape is built with, as a
+ * fraction of its largest extent. A full circle at this ratio is about 2 200
+ * segments. A finer tolerance is raised to this floor.
+ */
+const MINIMUM_TOLERANCE_RATIO = 1e-6;
+
+/**
+ * The shortest dash period a document stroke may carry, as a fraction of the
+ * shape's largest extent. Dashing emits geometry per period.
+ */
+const MINIMUM_DASH_RATIO = 1e-5;
+
+/** An integer from `minimum` to {@link MAXIMUM_SHAPE_COUNT} — a side or point count (§85). */
 function isCountAtLeast(minimum: number): (value: number) => boolean {
   return (value: number): boolean =>
-    Number.isInteger(value) && value >= minimum;
+    Number.isInteger(value) && value >= minimum && value <= MAXIMUM_SHAPE_COUNT;
+}
+
+/**
+ * The largest coordinate or radius magnitude a shape payload carries, or 1
+ * when it names none and the class defaults apply.
+ */
+function shapeExtent(data: { readonly [key: string]: JsonValue }): number {
+  let extent = 0;
+  const pending: (JsonValue | undefined)[] = [
+    data.radius,
+    data.radiusX,
+    data.radiusY,
+    data.width,
+    data.height,
+    data.innerRadius,
+    data.outerRadius,
+    data.start,
+    data.end,
+    data.points,
+    data.path,
+  ];
+  while (pending.length > 0) {
+    const value = pending.pop();
+    if (typeof value === "number") {
+      if (Number.isFinite(value)) extent = Math.max(extent, Math.abs(value));
+    } else if (Array.isArray(value)) {
+      for (const entry of value as readonly JsonValue[]) pending.push(entry);
+    } else if (typeof value === "object" && value !== null) {
+      for (const entry of Object.values(value)) pending.push(entry);
+    }
+  }
+  return extent > 0 ? extent : 1;
+}
+
+/**
+ * The flattening tolerance a document shape is built with: the authored value
+ * (or the class default), raised to {@link MINIMUM_TOLERANCE_RATIO} of the
+ * shape's extent so one small record cannot demand an unbounded outline.
+ */
+function boundedTolerance(
+  data: { readonly [key: string]: JsonValue },
+  extent: number,
+): { tolerance?: number } {
+  const authored = readFinite(data.tolerance);
+  const tolerance =
+    authored !== undefined && authored > 0 ? authored : undefined;
+  const floor = extent * MINIMUM_TOLERANCE_RATIO;
+  if ((tolerance ?? DEFAULT_FLATTEN_TOLERANCE) < floor) {
+    return { tolerance: floor };
+  }
+  return tolerance === undefined ? {} : { tolerance };
+}
+
+/**
+ * Refuses a dash pattern whose period is below {@link MINIMUM_DASH_RATIO} of
+ * the shape's extent.
+ *
+ * @throws FourError `INVALID_APPLICATION_STATE`
+ */
+function requireBoundedDash(
+  document: SceneNodeDocument,
+  stroke: ResolvedStrokeStyle | null,
+  extent: number,
+): void {
+  if (stroke?.dash === undefined) return;
+  let period = 0;
+  for (const length of stroke.dash) period += length;
+  if (period < extent * MINIMUM_DASH_RATIO) {
+    throw new FourError(
+      "INVALID_APPLICATION_STATE",
+      `Scene document node ${JSON.stringify(document.id ?? null)} of type ${JSON.stringify(document.type)} carries a stroke dash period of ${String(period)} on a shape of extent ${String(extent)}; a period below ${String(MINIMUM_DASH_RATIO)} of the extent is refused (§79, §96).`,
+      {
+        context: {
+          node: document.id ?? null,
+          type: document.type,
+          field: "stroke.dash",
+        },
+      },
+    );
+  }
 }
 
 /**
@@ -3577,6 +3682,8 @@ export function registerShapeSerializers(
           objectPaints: materialKey === undefined,
         };
         const stroke = readStroke(document, data.stroke, paintContext);
+        const extent = shapeExtent(data);
+        requireBoundedDash(document, stroke, extent);
         const fill = readFill(
           data.fill,
           STROKE_ONLY_NODE_TYPES.has(document.type) ? "none" : "inherit",
@@ -3612,7 +3719,8 @@ export function registerShapeSerializers(
                   materials,
                 ),
               }),
-          ...positiveOptions(data, ["tolerance", "fringeWidth"]),
+          ...boundedTolerance(data, extent),
+          ...positiveOptions(data, ["fringeWidth"]),
           ...finiteOptions(data, ["renderLayer", "renderOrder"]),
           ...readRenderableFlags(data),
           ...readScissor(data),
