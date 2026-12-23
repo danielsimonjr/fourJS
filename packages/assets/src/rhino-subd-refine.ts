@@ -196,6 +196,15 @@ function updateCoefficients(level: SubDLevel): void {
   let walk: SubDSectorWalk | undefined;
   // Results are shared by all edges of a sector, so each sector is walked once.
   let results: Float64Array | undefined;
+  // Each sector is walked a few times at most, so all walks together cross
+  // each face corner a few times. Only damaged sectors, where a walk turns back
+  // on itself, are walked again from every edge. That costs time proportional
+  // to the square of their size, so the steps of all walks are limited.
+  const stepLimit =
+    16 * (coefficients.length + level.faceEdges.items.length) + 4096;
+  const checkSteps = () => {
+    if (walk && walk.steps > stepLimit) rhinoError("Invalid 3DM SubD sector.");
+  };
 
   const coefficient = (end: number): number => {
     const edge = end >>> 1,
@@ -220,6 +229,7 @@ function updateCoefficients(level: SubDLevel): void {
       if (walk.begin(face, corner))
         for (let i = 0; i < limit && walk.step(1); i++)
           results[walk.sides[0]] = 0;
+      checkSteps();
       return 0;
     }
     const from = walk.sides[0];
@@ -248,6 +258,7 @@ function updateCoefficients(level: SubDLevel): void {
     }
     for (const side of passed) results[side] = value;
     results[end] = value;
+    checkSteps();
     return value;
   };
   let cornerCache: Uint32Array | undefined;
