@@ -1,17 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  CreateRibbonVertexData,
-  ExtrudeShape,
-  Mesh,
-  NullEngine,
-  Scene,
-  Vector3,
-} from "@babylonjs/core";
-import {
   loftGeometry,
   extrudeGeometry,
-} from "../packages/geometry/dist/index.js";
+} from "../../../packages/geometry/dist/index.js";
+import { Vector3 } from "../../../packages/math/dist/index.js";
+import { recorded } from "../recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 const profile = [
   [0, 0],
@@ -26,11 +22,9 @@ test("ribbon profile and array closure independently preserve vertex order and o
   );
   for (const closePath of [false, true])
     for (const closeArray of [false, true]) {
-      const ref = CreateRibbonVertexData({
-        pathArray: sections,
-        closePath,
-        closeArray,
-      });
+      const ref = reference(
+        `ribbon closePath=${closePath} closeArray=${closeArray}`,
+      );
       const g = loftGeometry(
         closeArray ? [...sections, sections[0]] : sections,
         { closed: closePath },
@@ -59,16 +53,17 @@ function surface(positions, indices) {
   const edges = new Map();
   let area = 0;
   for (let k = 0; k < indices.length; k += 3) {
-    const points = Array.from(indices.slice(k, k + 3), (i) =>
-      Vector3.FromArray(positions, 3 * i),
+    const points = Array.from(
+      indices.slice(k, k + 3),
+      (i) => new Vector3(...positions.slice(3 * i, 3 * i + 3)),
     );
     const [a, b, c] = points;
-    const twice = Vector3.Cross(b.subtract(a), c.subtract(a)).length();
+    const twice = b.clone().sub(a).cross(c.clone().sub(a)).length();
     if (!twice) continue;
     area += twice / 2;
     for (let i = 0; i < 3; i++) {
       const key = [points[i], points[(i + 1) % 3]]
-        .map((p) => p.asArray().join(","))
+        .map((p) => p.toArray().join(","))
         .sort((a, b) => a.localeCompare(b))
         .join("|");
       edges.set(key, (edges.get(key) ?? 0) + 1);
@@ -82,38 +77,21 @@ function surface(positions, indices) {
   return { area, boundary: boundary.sort((a, b) => a.localeCompare(b)) };
 }
 
-test("straight closed-profile extrusions with and without end caps", (t) => {
-  const engine = new NullEngine();
-  t.after(() => engine.dispose());
-  const scene = new Scene(engine);
+test("straight closed-profile extrusions with and without end caps", () => {
   for (const capped of [false, true]) {
-    const ref = ExtrudeShape(
-      "reference",
-      {
-        shape: profile,
-        path: [Vector3.Zero(), new Vector3(0, 0, 4)],
-        firstNormal: new Vector3(1, 0, 0),
-        closeShape: true,
-        cap: capped ? Mesh.CAP_ALL : Mesh.NO_CAP,
-      },
-      scene,
-    );
     const g = extrudeGeometry({
       shape: profile,
       depthOrigin: "start",
       depth: 4,
       capped,
     });
+    const ref = reference(`extrusion capped=${capped}`);
     try {
       const native = surface(g.positions, g.indices);
       assert.equal(native.area, capped ? 52 : 40);
       assert.equal(native.boundary.length, capped ? 0 : 8);
-      assert.deepEqual(
-        native,
-        surface(ref.getVerticesData("position"), ref.getIndices()),
-      );
+      assert.deepEqual(native, surface(ref.positions, ref.indices));
     } finally {
-      ref.dispose();
       g.dispose();
     }
   }

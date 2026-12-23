@@ -6,10 +6,6 @@
       "name": "four.js-monorepo",
       "devDependencies": {
         "@actions/expressions": "0.3.62",
-        "@babylonjs/core": "9.40.0",
-        "@babylonjs/havok": "1.3.14",
-        "@babylonjs/loaders": "9.40.0",
-        "@babylonjs/serializers": "9.40.0",
         "@changesets/cli": "3.1.0",
         "@fourjs/animation": "workspace:*",
         "@fourjs/assets": "workspace:*",
@@ -59,7 +55,7 @@
     },
     "packages/animation": {
       "name": "@fourjs/animation",
-      "version": "0.1.0",
+      "version": "0.3.0",
       "dependencies": {
         "@fourjs/core": "workspace:*",
         "@fourjs/math": "workspace:*",
@@ -69,7 +65,7 @@
     },
     "packages/assets": {
       "name": "@fourjs/assets",
-      "version": "0.1.0",
+      "version": "0.3.0",
       "dependencies": {
         "@fourjs/core": "workspace:*",
         "hdrify": "2.2.0",
@@ -78,7 +74,7 @@
     },
     "packages/core": {
       "name": "@fourjs/core",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "devDependencies": {
         "@fourjs/math": "workspace:*",
         "@types/three": "0.187.0",
@@ -87,7 +83,7 @@
     },
     "packages/diagnostics": {
       "name": "@fourjs/diagnostics",
-      "version": "0.1.0",
+      "version": "0.2.1",
       "dependencies": {
         "@fourjs/core": "workspace:*",
         "@fourjs/math": "workspace:*",
@@ -100,7 +96,7 @@
     },
     "packages/fourjs": {
       "name": "fourJS",
-      "version": "0.1.0",
+      "version": "0.4.0",
       "dependencies": {
         "@fourjs/animation": "workspace:*",
         "@fourjs/assets": "workspace:*",
@@ -133,7 +129,7 @@
     },
     "packages/geometry": {
       "name": "@fourjs/geometry",
-      "version": "0.1.0",
+      "version": "0.4.0",
       "dependencies": {
         "@fourjs/core": "workspace:*",
         "@fourjs/math": "workspace:*",
@@ -146,7 +142,7 @@
     },
     "packages/input": {
       "name": "@fourjs/input",
-      "version": "0.1.0",
+      "version": "0.3.0",
       "dependencies": {
         "@fourjs/core": "workspace:*",
         "@fourjs/geometry": "workspace:*",
@@ -156,7 +152,7 @@
     },
     "packages/materials": {
       "name": "@fourjs/materials",
-      "version": "0.1.0",
+      "version": "0.2.1",
       "dependencies": {
         "@fourjs/core": "workspace:*",
         "@fourjs/math": "workspace:*",
@@ -164,7 +160,7 @@
     },
     "packages/math": {
       "name": "@fourjs/math",
-      "version": "0.1.0",
+      "version": "0.3.0",
       "devDependencies": {
         "@types/three": "0.187.0",
         "three": "0.187.0",
@@ -172,7 +168,7 @@
     },
     "packages/motion": {
       "name": "@fourjs/motion",
-      "version": "0.1.0",
+      "version": "0.2.1",
       "dependencies": {
         "@fourjs/core": "workspace:*",
         "@fourjs/math": "workspace:*",
@@ -185,7 +181,7 @@
     },
     "packages/particles": {
       "name": "@fourjs/particles",
-      "version": "0.1.0",
+      "version": "0.3.0",
       "dependencies": {
         "@fourjs/core": "workspace:*",
         "@fourjs/math": "workspace:*",
@@ -194,7 +190,7 @@
     },
     "packages/physics": {
       "name": "@fourjs/physics",
-      "version": "0.1.0",
+      "version": "0.2.2",
       "dependencies": {
         "@fourjs/core": "workspace:*",
         "@fourjs/math": "workspace:*",
@@ -204,7 +200,7 @@
     },
     "packages/physics-box2d": {
       "name": "@fourjs/physics-box2d",
-      "version": "0.1.0",
+      "version": "0.2.2",
       "dependencies": {
         "@box2d/core": "0.11.0",
         "@fourjs/core": "workspace:*",
@@ -214,7 +210,7 @@
     },
     "packages/physics-physjs": {
       "name": "@fourjs/physics-physjs",
-      "version": "0.1.0",
+      "version": "0.1.2",
       "dependencies": {
         "@danielsimonjr/physjs": "0.5.0",
         "@fourjs/core": "workspace:*",
@@ -224,7 +220,7 @@
     },
     "packages/physics-rapier": {
       "name": "@fourjs/physics-rapier",
-      "version": "0.1.0",
+      "version": "0.2.2",
       "dependencies": {
         "@dimforge/rapier2d-compat": "0.21.0",
         "@dimforge/rapier3d-compat": "0.21.0",
@@ -235,7 +231,7 @@
     },
     "packages/physics-soft": {
       "name": "@fourjs/physics-soft",
-      "version": "0.1.0",
+      "version": "0.2.2",
       "dependencies": {
         "@fourjs/core": "workspace:*",
         "@fourjs/geometry": "workspace:*",
@@ -246,7 +242,7 @@
     },
     "packages/render": {
       "name": "@fourjs/render",
-      "version": "0.1.0",
+      "version": "0.3.3",
       "dependencies": {
         "@fourjs/core": "workspace:*",
         "@fourjs/geometry": "workspace:*",
@@ -257,7 +253,7 @@
     },
     "packages/render-canvas": {
       "name": "@fourjs/render-canvas",
-      "version": "0.1.0",
+      "version": "0.3.3",
       "dependencies": {
         "@fourjs/core": "workspace:*",
         "@fourjs/math": "workspace:*",
@@ -266,7 +262,7 @@
     },
     "packages/render-svg": {
       "name": "@fourjs/render-svg",
-      "version": "0.1.0",
+      "version": "0.3.3",
       "dependencies": {
         "@fourjs/core": "workspace:*",
         "@fourjs/math": "workspace:*",
@@ -275,7 +271,7 @@
     },
     "packages/render-webgl": {
       "name": "@fourjs/render-webgl",
-      "version": "0.1.0",
+      "version": "0.3.3",
       "dependencies": {
         "@fourjs/core": "workspace:*",
         "@fourjs/math": "workspace:*",
@@ -284,7 +280,7 @@
     },
     "packages/render-webgpu": {
       "name": "@fourjs/render-webgpu",
-      "version": "0.1.0",
+      "version": "0.3.3",
       "dependencies": {
         "@fourjs/core": "workspace:*",
         "@fourjs/math": "workspace:*",
@@ -293,7 +289,7 @@
     },
     "packages/scene": {
       "name": "@fourjs/scene",
-      "version": "0.1.0",
+      "version": "0.2.1",
       "dependencies": {
         "@fourjs/core": "workspace:*",
         "@fourjs/math": "workspace:*",
@@ -301,7 +297,7 @@
     },
     "packages/serialization": {
       "name": "@fourjs/serialization",
-      "version": "0.1.0",
+      "version": "0.2.1",
       "dependencies": {
         "@fourjs/core": "workspace:*",
         "@fourjs/math": "workspace:*",
@@ -310,7 +306,7 @@
     },
     "packages/text": {
       "name": "@fourjs/text",
-      "version": "0.1.0",
+      "version": "0.2.2",
       "dependencies": {
         "@fourjs/core": "workspace:*",
         "@fourjs/geometry": "workspace:*",
@@ -325,7 +321,7 @@
     },
     "packages/ui": {
       "name": "@fourjs/ui",
-      "version": "0.1.0",
+      "version": "0.2.3",
       "dependencies": {
         "@fourjs/core": "workspace:*",
         "@fourjs/input": "workspace:*",
@@ -369,18 +365,6 @@
     "@changesets/assemble-release-plan": ["@changesets/assemble-release-plan@7.1.0", "", { "dependencies": { "@changesets/errors": "^1.0.0", "@changesets/get-dependents-graph": "^3.0.1", "@changesets/should-skip-package": "^1.0.1", "@changesets/types": "^7.1.0", "semver": "^7.8.1" } }, "sha512-n76HJimMhHsB2ILp4yom0teNOtBBhU1qu5z/ni0+TdB52Ogkh1i1xnBfGPQv2Kd3b6TrPfvzg1M+Wg8Sdh7AgA=="],
 
     "@changesets/changelog-git": ["@changesets/changelog-git@1.0.1", "", { "dependencies": { "@changesets/types": "^7.1.0" } }, "sha512-FdS99KzRb4fVUCeMcXcIyUCa6wkUHVyIqFEd1joVERZ+dOVHV77Aq4owRKnfb5LDJ1Ank1ZY+9b0qJG6jGHDIg=="],
-
-    "@babylonjs/core": ["@babylonjs/core@9.40.0", "", {}, "sha512-XWjjp31lrA7Oer6OmMdgoQ8Fs1Zwd9NJFhz8m4J/BX84oJ+gmzPaMQbjl2n5bQR0zwk11CFEyAleBonMw8GF3w=="],
-
-    "@babylonjs/havok": ["@babylonjs/havok@1.3.14", "", { "dependencies": { "@types/emscripten": "^1.39.6" } }, "sha512-+j2FDwLtkh5Gb//KizE8Ks3GIB/3vH8Yx9cQsMvZQpsKkH5gn089wIlJ9Yt8dJxbwBmWKGpMTIXxZE7YdOHUnQ=="],
-
-    "@babylonjs/loaders": ["@babylonjs/loaders@9.40.0", "", { "peerDependencies": { "@babylonjs/core": "^9.0.0", "babylonjs-gltf2interface": "^9.0.0" } }, "sha512-Tp91AhdU7nPq1kX+UASKxr4i3kx/SflDSWe6BxhL6YmfTCPKtHJeHW2XRL9wxx5TqLEVitkmbptkbZKxZ3e1aw=="],
-
-    "@babylonjs/serializers": ["@babylonjs/serializers@9.40.0", "", { "peerDependencies": { "@babylonjs/core": "^9.0.0", "babylonjs-gltf2interface": "^9.0.0" } }, "sha512-+asRXCWCgDW+BKIHH8pRS6QRIWr/ujG7/fMJyYvngeabfPF+OdoM8mDPlyblCS92cEhgHxOesHv47Xircrx3tA=="],
-
-    "@types/emscripten": ["@types/emscripten@1.41.6", "", {}, "sha512-uN+9i8bFT5CUcZfyIEYDrSueACEyKGbUs5kC/72DGlZZoinh84sJfVV0i8UOJD1asdzkvLPBRrKs41kZ8MdEXg=="],
-
-    "babylonjs-gltf2interface": ["babylonjs-gltf2interface@9.40.0", "", {}, "sha512-U2LT67PIHym+lzPEASmxomLbX0YhNZdOAZWgsycr0U0XkRTAyySgc4jVfsL9bUBmIxdzFK0mDwLYp8gR8+Kz7A=="],
 
     "@changesets/cli": ["@changesets/cli@3.1.0", "", { "dependencies": { "@changesets/apply-release-plan": "^8.2.0", "@changesets/assemble-release-plan": "^7.1.0", "@changesets/changelog-git": "^1.0.1", "@changesets/config": "^4.1.0", "@changesets/errors": "^1.0.0", "@changesets/get-dependents-graph": "^3.0.1", "@changesets/git": "^4.0.2", "@changesets/pre": "^3.0.1", "@changesets/read": "^1.1.0", "@changesets/should-skip-package": "^1.0.1", "@changesets/types": "^7.1.0", "@changesets/write": "^1.1.0", "@clack/prompts": "^1.8.1", "@manypkg/get-packages": "^3.1.0", "@pnpm/deps.graph-sequencer": "^1100.0.1", "cac": "^7.0.0", "import-meta-resolve": "^4.2.0", "launch-editor": "^2.14.2", "package-manager-detector": "^1.6.0", "semver": "^7.8.1", "tinyexec": "^1.3.1" }, "bin": { "changeset": "bin.js" } }, "sha512-5kiOk7//PkF2M0kdSR/cAlGVSCRH7BGTLjoR3KL/AVUw5/mnT0xFsCh1atajczKbup8tKDnG4UIW2ZpFHn62fw=="],
 
@@ -870,8 +854,6 @@
 
     "typed-function": ["@danielsimonjr/typed-function@5.0.0-alpha.4", "", {}, "sha512-8frL4OQGbB2v9NnKf4Uc92GBQZ9p9F8HbkfJlceiTEkpgJU7DWCC1x4evdxRdsW/tKyJkEqNQX9z3dueUEea1g=="],
 
-    "typedoc": ["typedoc@0.28.20", "", { "dependencies": { "@gerrit0/mini-shiki": "^3.23.0", "lunr": "^2.3.9", "markdown-it": "^14.3.0", "minimatch": "^10.2.5", "yaml": "^2.9.0" }, "peerDependencies": { "typescript": "5.0.x || 5.1.x || 5.2.x || 5.3.x || 5.4.x || 5.5.x || 5.6.x || 5.7.x || 5.8.x || 5.9.x || 6.0.x" }, "bin": { "typedoc": "bin/typedoc" } }, "sha512-uSKqkh8Cr48vllnEy+jdaAgOeR6Y+QCBW7usgUsKj7gJEfR7stw9U/fE49LBnj2tPRKPY0c0EBJSWe9Appmplg=="],
-
     "typescript": ["typescript@7.0.2", "", { "optionalDependencies": { "@typescript/typescript-aix-ppc64": "7.0.2", "@typescript/typescript-darwin-arm64": "7.0.2", "@typescript/typescript-darwin-x64": "7.0.2", "@typescript/typescript-freebsd-arm64": "7.0.2", "@typescript/typescript-freebsd-x64": "7.0.2", "@typescript/typescript-linux-arm": "7.0.2", "@typescript/typescript-linux-arm64": "7.0.2", "@typescript/typescript-linux-loong64": "7.0.2", "@typescript/typescript-linux-mips64el": "7.0.2", "@typescript/typescript-linux-ppc64": "7.0.2", "@typescript/typescript-linux-riscv64": "7.0.2", "@typescript/typescript-linux-s390x": "7.0.2", "@typescript/typescript-linux-x64": "7.0.2", "@typescript/typescript-netbsd-arm64": "7.0.2", "@typescript/typescript-netbsd-x64": "7.0.2", "@typescript/typescript-openbsd-arm64": "7.0.2", "@typescript/typescript-openbsd-x64": "7.0.2", "@typescript/typescript-sunos-x64": "7.0.2", "@typescript/typescript-win32-arm64": "7.0.2", "@typescript/typescript-win32-x64": "7.0.2" }, "bin": { "tsc": "bin/tsc" } }, "sha512-8FYau96o3NKOhbjKi/qNvG/W5jhzxkbdm5sj9AbZ/5T5sWqn3hJgLfGx27sRKZWTvyzCP8dLRBTf5tBTSRVUNA=="],
 
     "uc.micro": ["uc.micro@2.1.0", "", {}, "sha512-ARDJmphmdvUk6Glw7y9DQ2bFkKBHwQHLi2lsaH6PPmz/Ka9sFOBsBluozhDltWmnv9u/cF6Rt87znRTPV+yp/A=="],
@@ -889,6 +871,8 @@
     "yaml": ["yaml@2.9.1", "", { "bin": { "yaml": "bin.mjs" } }, "sha512-3NxN8+78OdzbT7C/WjGsyfPAtJaN3FNDsWxv7Y7mcDsT/oOmgW8BpyQQFFBnvZE3j9Y2Sdz1ULFLezL7Eb2yFw=="],
 
     "@danielsimonjr/mathts-expression/typed-function": ["typed-function@4.2.2", "", {}, "sha512-VwaXim9Gp1bngi/q3do8hgttYn2uC3MoT/gfuMWylnj1IeZBUAyPddHZlo1K05BDoj8DYPpMdiHqH1dDYdJf2A=="],
+
+    "@fourjs-tools/docs/typedoc": ["typedoc@0.28.20", "", { "dependencies": { "@gerrit0/mini-shiki": "^3.23.0", "lunr": "^2.3.9", "markdown-it": "^14.3.0", "minimatch": "^10.2.5", "yaml": "^2.9.0" }, "peerDependencies": { "typescript": "5.0.x || 5.1.x || 5.2.x || 5.3.x || 5.4.x || 5.5.x || 5.6.x || 5.7.x || 5.8.x || 5.9.x || 6.0.x" }, "bin": { "typedoc": "bin/typedoc" } }, "sha512-uSKqkh8Cr48vllnEy+jdaAgOeR6Y+QCBW7usgUsKj7gJEfR7stw9U/fE49LBnj2tPRKPY0c0EBJSWe9Appmplg=="],
 
     "@fourjs-tools/docs/typescript": ["typescript@6.0.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="],
 

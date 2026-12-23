@@ -2,7 +2,9 @@
 
 [Tracker #1756](https://github.com/danielsimonjr/fourJS/issues/1756) · [Current evidence and boundaries](../BABYLON-PARITY-STATUS.md)
 
-The first delivery establishes the P0 inventory and initial fixtures. A ticket can extend beyond that delivery. Check GitHub for current state. Keep changes independently reviewable, with a native API, negative tests and a documented conversion for each upstream operation.
+No Babylon package is installed any more. The differential tests use results recorded from 9.40.0, and the live inventory check from #1757 was removed. The queue below keeps the original tickets.
+
+The first delivery established the P0 inventory and initial fixtures. A ticket can extend beyond that delivery. Check GitHub for current state. Keep changes independently reviewable, with a native API, negative tests and a documented conversion for each upstream operation.
 
 ## Order and dependencies
 
@@ -89,4 +91,4 @@ Run the port from built packages. Verify debug overlay teardown and report bundl
 
 ## Review and release
 
-For each change, run affected package tests and coverage, then the build, both parity checks, lint, documentation checks and applicable browser and size gates. Keep the repository's 95% thresholds. Record platform, backend, feature flags, precise input, tolerance and reference version for each result. A skipped device test stays unverified. On an upstream upgrade, archive the previous JSON report, review added and removed origins, rerun every comparison and update the pin and baseline together. Retain regression fixtures for intentionally different behavior.
+For each change, run affected package tests and coverage, then the build, `check-reference` and `check-parity-score`, lint, documentation checks and applicable browser and size gates. Keep the repository's 95% thresholds. Record platform, backend, feature flags, precise input, tolerance and reference version for each result. A skipped device test stays unverified. To compare with a newer Babylon release, install the package temporarily, [record every comparison again](../../tools/reference/README.md) and review each changed value. Retain regression fixtures for intentionally different behavior.

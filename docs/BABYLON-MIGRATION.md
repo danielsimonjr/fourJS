@@ -1,18 +1,18 @@
 # Porting a Babylon.js application to fourJS
 
-[Issue #1768](https://github.com/danielsimonjr/fourJS/issues/1768) · [Plan](plans/BABYLON-PARITY-PLAN.md) · [Reference and comparison](../tools/babylon-migration.test.mjs) · [Native application](../tools/babylon-port.mjs) · [Optional inspector](../tools/babylon-port-debug.mjs)
+[Issue #1768](https://github.com/danielsimonjr/fourJS/issues/1768) · [Plan](plans/BABYLON-PARITY-PLAN.md) · [Recorded comparison](../tools/reference/babylon/migration.test.mjs) · [Native application](../tools/reference/babylon/port.mjs) · [Optional inspector](../tools/reference/babylon/port-debug.mjs)
 
 ## Run the port
 
 ```sh
 bun install --frozen-lockfile
 bun run build
-node --test tools/babylon-migration.test.mjs
+node --test tools/reference/babylon/migration.test.mjs
 ```
 
-The application moves two triangular meshes in opposite directions and exposes a live speed control. Both versions use the [same fixture](../tools/babylon-scene.mjs), right-handed Y-up coordinates and an orthographic camera. The Rig parent translates by (1, 2, −3) and scales by (2, 1, 0.5). Each run starts Arm at (1, 2, −3) and Leg at (1, 2, −2) in world space. There are two material bindings and one shared geometry in fourJS.
+The application moves two triangular meshes in opposite directions and exposes a live speed control. The port and the recorded Babylon version use the [same fixture](../tools/reference/babylon/scene.mjs), right-handed Y-up coordinates and an orthographic camera. The Rig parent translates by (1, 2, −3) and scales by (2, 1, 0.5). Each run starts Arm at (1, 2, −3) and Leg at (1, 2, −2) in world space. There are two material bindings and one shared geometry in fourJS.
 
-The test compares initial positions and all six world coordinates after each of 60 frames at 1/60 s, with absolute error below 0.000001. Speeds are 0.5 and 1.5 local units per second for 30 frames each. Arm ends at (3, 2, −3) and Leg at (−1, 2, −2). The reference uses Babylon.js 9.40.0 NullEngine and performs scene renders. The port steps an initialized Application and checks 60 submissions to NullRenderer. These backends do not demonstrate pixel equivalence or GPU performance.
+The test compares initial positions and all six world coordinates after each of 60 frames at 1/60 s, with absolute error below 0.000001. Speeds are 0.5 and 1.5 local units per second for 30 frames each. Arm ends at (3, 2, −3) and Leg at (−1, 2, −2). The reference positions are recorded from scene renders with the Babylon.js 9.40.0 NullEngine. The port steps an initialized Application and checks 60 submissions to NullRenderer. These backends do not demonstrate pixel equivalence or GPU performance.
 
 The native entry imports built ESM through the workspace package name `fourJS` and its declared subpaths. For the published package, substitute `@danielsimonjr/fourjs` and retain the subpath suffixes after confirming the release contains those exports.
 
@@ -41,11 +41,11 @@ The native panel mounts twice on a minimal EventTarget-based host. Each cycle ad
 | Application with inspector |         79,671 |     25,876 |
 | Added by the debug entry   |          3,694 |      1,350 |
 
-Measured with Node 24.22.3 and Vite 8.4.2, ES2022 target, production `__FOUR_DEV__=false`, preserved entry exports, gzip level 9. The test builds both in memory and prints fresh measurements. It checks one self-contained chunk per entry, no Babylon dependency and exclusion of the parameter inspector from the base chunk. These are fixture observations, separate from §86 example budgets. The harness, Babylon reference, DOM host and GPU backends are excluded.
+Measured with Node 24.22.3 and Vite 8.4.2, ES2022 target, production `__FOUR_DEV__=false`, preserved entry exports, gzip level 9. The test builds both in memory and prints fresh measurements. It checks one self-contained chunk per entry, no modules from `node_modules` and exclusion of the parameter inspector from the base chunk. These are fixture observations, separate from §86 example budgets. The harness, recorded reference, DOM host and GPU backends are excluded.
 
 ## Extension audit
 
-The core inventory excludes satellite packages. The following review sampled published `@babylonjs/<package>@9.40.0` npm archives and counted declaration files, including re-exports, implementation declarations and generated bundles. File counts identify the inspected artifacts. They do not count public APIs. To repeat a count, substitute the package name in this read-only command.
+The core inventory excluded satellite packages. The following review sampled published `@babylonjs/<package>@9.40.0` npm archives and counted declaration files, including re-exports, implementation declarations and generated bundles. File counts identify the inspected artifacts. They do not count public APIs. To repeat a count, substitute the package name in this read-only command.
 
 ```sh
 url=$(npm view @babylonjs/gui@9.40.0 dist.tarball)

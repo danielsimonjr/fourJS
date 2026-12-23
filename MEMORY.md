@@ -6787,3 +6787,9 @@ Use @babylonjs/core 9.40.0 as a development reference. Run bun run check-babylon
 ## 2026-12-18 — Local frames, topology and playback (#1758–1760)
 
 Use LocalTangentFrame for scaled, origin-relative coordinates. Tile large grounds in batches under 64 MiB. Explicitly synchronize edited masks. The parity command discovers tools/babylon-*.test.mjs automatically.
+
+## 2026-12-23 — Recorded reference engines (#1781)
+
+Owner decision: the codebase no longer depends on Babylon.js. This supersedes the 2026-12-18 entries that keep @babylonjs/core as a development reference, name `check-babylon-parity` or point to tools/babylon-\*.mjs.
+
+Comparisons use values recorded from 9.40.0 with [tools/reference/recorded.mjs](tools/reference/README.md). Record plain data from the reference engine, never from fourJS. To extend a comparison, install the package locally with `bun add --no-save`, record, then remove the import. Run `bun run check-reference` after a build.

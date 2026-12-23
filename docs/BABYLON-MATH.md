@@ -1,6 +1,6 @@
 # Babylon.js math parity
 
-This review compares `@babylonjs/core@9.40.0` against `@fourjs/math`, available through the fourJS `/math` subpath. The reference package is only needed to reproduce the differential checks. FourJS uses radians, right-handed Y-up scene space, mutable values and explicit result storage. See [the math package](../packages/math/README.md) and [§7b](SPECIFICATION.md).
+This review compares `@babylonjs/core@9.40.0` against `@fourjs/math`, available through the fourJS `/math` subpath. The differential checks use results recorded from that version. No Babylon package is installed. FourJS uses radians, right-handed Y-up scene space, mutable values and explicit result storage. See [the math package](../packages/math/README.md) and [§7b](SPECIFICATION.md).
 
 ## Reviewed operations
 
@@ -15,7 +15,7 @@ The sequence stores only the current point and parameters. Each step costs logar
 
 ## Local coordinates and inverse conversion
 
-[#1758](https://github.com/danielsimonjr/fourJS/issues/1758) extends Babylon's forward results with [native inverse and tangent frame operations](../packages/math/src/geospatial.ts). The pinned Babylon geospatial module supplies the forward oracle. These extensions have their own fourJS API.
+[#1758](https://github.com/danielsimonjr/fourJS/issues/1758) extends Babylon's forward results with [native inverse and tangent frame operations](../packages/math/src/geospatial.ts). The recorded Babylon geospatial results supply the forward oracle. These extensions have their own fourJS API.
 
 ECEF has +Z north and +X on the equator at zero longitude. Keep Earth-scale coordinates in double precision until after subtracting the local origin. Each `LocalTangentFrame` captures an origin, handedness and scale. The default axes are east, up and south, matching right-handed Y-up. Select `"left"` for east, up and north. At zero latitude and longitude, the ECEF difference maps to `(dy, dx, -dz)` or `(dy, dx, dz)` respectively before scaling. At the poles the supplied longitude fixes the east direction. This conversion operates on positions only. Mesh winding, camera projection and scene transforms remain the caller's responsibility.
 
@@ -49,11 +49,11 @@ Use finite coordinates and a positive finite scene scale. Inverse conversion rej
 
 Run `cd packages/math && bun run test` for the [regressions](../packages/math/tests/babylon-math.test.ts), including the southern hemisphere fixture, pole saturation, signed height, a sphere, result reuse, invalid sequences and wraparound.
 
-The comparison yielded exact same-runtime equality for 7,203 positions and normals and 1,536 pairs of offsets. Trigonometric results may vary across engines.
+The comparison requires exact equality for 7,203 positions and normals and 1,536 pairs of offsets. The recording used Node 22 on Linux x64. Trigonometric results may vary in the last bits on other runtimes.
 
-Run `node --test tools/babylon-native.test.mjs` after the workspace build. The [differential tests](../tools/babylon-native.test.mjs) use the pinned development dependency.
+Run `node --test tools/reference/babylon/native.test.mjs` after the workspace build. The [differential tests](../tools/reference/babylon/native.test.mjs) check fourJS against the recording.
 
-Run `node --test tools/babylon-geospatial.test.mjs` for [126 Babylon-derived points](../tools/babylon-geospatial.test.mjs) spanning both poles, the antimeridian, the equator, negative elevations and orbital heights. The test compares both handedness choices to bases constructed using Babylon normals and cross products, with Euclidean error below 10⁻⁷ meters. [Native tests](../packages/math/tests/local-tangent-frame.test.ts) also cover millimeter rebasing, scale, aliasing, singularities, invalid inputs and allocation counts.
+Run `node --test tools/reference/babylon/geospatial.test.mjs` for [126 recorded Babylon points](../tools/reference/babylon/geospatial.test.mjs) spanning both poles, the antimeridian, the equator, negative elevations and orbital heights. The test compares both handedness choices to targets constructed using Babylon normals and cross products, with Euclidean error below 10⁻⁷ meters. [Native tests](../packages/math/tests/local-tangent-frame.test.ts) also cover millimeter rebasing, scale, aliasing, singularities, invalid inputs and allocation counts.
 
 ## Next comparisons
 

@@ -1,23 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import HavokPhysics from "@babylonjs/havok";
-import * as B from "@babylonjs/core";
 import { math, physicsRapier, motion } from "fourJS";
-import { fixture } from "./babylon-scene.mjs";
+import { recorded } from "../recorded.mjs";
+import { fixture } from "./scene.mjs";
+
+// Babylon.js 9.40.0 Physics V2 with @babylonjs/havok 1.3.14.
+const reference = recorded(import.meta.url);
 
 test("Physics V2 segment queries and swept waypoint clearance", async (t) => {
-  const wasmBinary = readFileSync(
-    new URL(import.meta.resolve("@babylonjs/havok/lib/esm/HavokPhysics.wasm")),
-  );
-  const plugin = new B.HavokPlugin(true, await HavokPhysics({ wasmBinary }));
-  plugin.setMaxQueryCollectorHits(8);
-  const engine = new B.NullEngine();
-  t.after(() => engine.dispose());
-  const scene = new B.Scene(engine);
-  scene.useRightHandedSystem = true;
-  scene.enablePhysics(B.Vector3.Zero(), plugin);
-  const physics = scene.getPhysicsEngine();
   const adapter = new physicsRapier.Rapier3dAdapter();
   await adapter.initialize({ dimension: "3d", gravity: new math.Vector3() });
   t.after(() => adapter.dispose());
@@ -29,17 +19,6 @@ test("Physics V2 segment queries and swept waypoint clearance", async (t) => {
     [2, 0, 2, true],
     [-2, 0, 4, false],
   ]) {
-    const node = new B.TransformNode(String(group), scene);
-    node.position.set(x, y + offset, z);
-    node.rotationQuaternion = B.Quaternion.RotationAxis(B.Axis.Z, angle);
-    const box = new B.PhysicsAggregate(
-      node,
-      B.PhysicsShapeType.BOX,
-      { mass: 0, extents: new B.Vector3(w, h, d) },
-      scene,
-    );
-    box.shape.filterMembershipMask = group;
-    box.shape.isTrigger = sensor;
     const body = adapter.createBody({
       type: "static",
       position: new math.Vector3(x, y + offset, z),
@@ -58,26 +37,17 @@ test("Physics V2 segment queries and swept waypoint clearance", async (t) => {
       sensor,
     });
   }
-  const sphere = new B.PhysicsShapeSphere(B.Vector3.Zero(), 0.1, scene);
-  const start = new B.Vector3(x, y + 4, z),
-    end = new B.Vector3(x, y - 4, z);
   const origin = new math.Vector3(x, y + 4, z),
     direction = new math.Vector3(0, -1, 0);
   for (let frame = 0; frame < 3; frame++) {
     adapter.step(dt);
-    plugin.executeStep(dt, []);
     for (const [mask, sensors, count] of [
       [7, true, 3],
       [7, false, 2],
       [4, false, 1],
       [8, true, 0],
     ]) {
-      const refs = physics
-        .raycastMulti(start, end, {
-          collideWith: mask,
-          shouldHitTriggers: sensors,
-        })
-        .sort((a, b) => a.hitDistance - b.hitDistance);
+      const refs = reference(`ray hits mask=${mask} sensors=${sensors}`);
       const hits = adapter.raycast({
         origin,
         direction,
@@ -89,33 +59,20 @@ test("Physics V2 segment queries and swept waypoint clearance", async (t) => {
       assert.equal(refs.length, count);
       assert.equal(hits.length, count);
       for (const [i, hit] of hits.entries()) {
-        assert.ok(Math.abs(refs[i].hitDistance - hit.distance) < 1e-4);
-        for (const axis of ["x", "y", "z"])
-          assert.ok(
-            Math.abs(refs[i].hitNormalWorld[axis] - hit.normal[axis]) < 1e-4,
-          );
+        assert.ok(Math.abs(refs[i].distance - hit.distance) < 1e-4);
+        for (const [k, value] of hit.normal.toArray().entries())
+          assert.ok(Math.abs(refs[i].normal[k] - value) < 1e-4);
       }
     }
-    const result = new B.ShapeCastResult();
-    plugin.shapeCast(
-      {
-        shape: sphere,
-        rotation: B.Quaternion.Identity(),
-        startPosition: start,
-        endPosition: end,
-        shouldHitTriggers: false,
-      },
-      new B.ShapeCastResult(),
-      result,
-    );
     const [cast] = adapter.shapeCast({
       shape: { type: "sphere", radius: 0.1 },
       position: origin,
       direction,
       maxDistance: 8,
     });
-    assert.ok(result.hasHit);
-    assert.ok(Math.abs(result.hitFraction * 8 - cast.distance) < 0.002);
+    assert.ok(
+      Math.abs(reference("sphere cast fraction") * 8 - cast.distance) < 0.002,
+    );
     assert.ok(Math.abs(cast.normal.y - Math.cos(Math.PI / 6)) < 0.002);
   }
   const points = [
@@ -146,35 +103,24 @@ test("Physics V2 segment queries and swept waypoint clearance", async (t) => {
     assert.ok(!blocked(path.waypoints[i - 1], path.waypoints[i]));
   assert.equal(planner.plan({ start: points[3], goal: points[0] }), null);
   planner.dispose();
-  sphere.dispose();
   // Cross the upper sensor in isolation at constant speed.
-  const ball = new B.TransformNode("probe", scene);
-  ball.position.set(x - 2, y + 2, z);
-  const aggregate = new B.PhysicsAggregate(
-    ball,
-    B.PhysicsShapeType.SPHERE,
-    { mass: 1, radius: 0.1 },
-    scene,
-  );
-  aggregate.body.setLinearVelocity(new B.Vector3(3, 0, 0));
   const body = adapter.createBody({
     type: "dynamic",
     position: new math.Vector3(x - 2, y + 2, z),
     linearVelocity: new math.Vector3(3, 0, 0),
   });
   adapter.createCollider({ body, shape: { type: "sphere", radius: 0.1 } });
-  const actual = [],
-    expected = [];
-  plugin.onTriggerCollisionObservable.add((event) => expected.push(event.type));
+  const actual = [];
+  const xs = reference("ball x");
+  assert.equal(xs.length, 90);
   for (let tick = 0; tick < 90; tick++) {
-    plugin.executeStep(dt, [aggregate.body]);
     adapter.step(dt);
     for (const event of adapter.drainEvents())
       if (event.type.startsWith("trigger")) actual.push(event.type);
     const pos = new math.Vector3();
     adapter.getBodyTransform(body, pos, new math.Quaternion());
-    assert.ok(Math.abs(pos.x - ball.position.x) < 0.0001);
+    assert.ok(Math.abs(pos.x - xs[tick]) < 0.0001);
   }
-  assert.deepEqual(expected, ["TRIGGER_ENTERED", "TRIGGER_EXITED"]);
+  // The Havok observable reports TRIGGER_ENTERED, then TRIGGER_EXITED.
   assert.deepEqual(actual, ["triggerenter", "triggerexit"]);
 });

@@ -233,7 +233,7 @@ jobs:
         run: |
           bun run check-docs
           node tools/check-parity-score.mjs
-          bun run check-babylon-parity
+          bun run check-reference
           node --test tools/docs/three-method-sites.test.mjs
           node --test tools/check-parity-score.test.mjs
 

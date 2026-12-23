@@ -1,6 +1,6 @@
 # Babylon.js rendering and camera evidence
 
-Baseline: fourJS `373be66` and the published [@babylonjs/core 9.40.0](https://www.npmjs.com/package/@babylonjs/core/v/9.40.0). Use the installed package as the reference because the [upstream source](https://github.com/BabylonJS/Babylon.js/tree/master/packages/dev/core/src) changes independently of releases. The first column gives paths inside the npm package, omitting extensions. Follow re-exports into `.pure.js` for implementations.
+Baseline: fourJS `373be66` and the published [@babylonjs/core 9.40.0](https://www.npmjs.com/package/@babylonjs/core/v/9.40.0). The reference results are recorded from that release. No Babylon package is installed. The [upstream source](https://github.com/BabylonJS/Babylon.js/tree/master/packages/dev/core/src) changes independently of releases. The first column gives paths inside the npm package, omitting extensions. Follow re-exports into `.pure.js` for implementations.
 
 ## What transfers today
 
@@ -56,7 +56,7 @@ Source paths use `packages/<package>/src/`. Tests with a package prefix use `pac
 
 ## Reproduce the orbit comparison
 
-After a workspace build, run `node --test tools/babylon-camera.test.mjs`. The [probe](../tools/babylon-camera.test.mjs) uses Babylon NullEngine and the built fourJS packages. For a +Y up world, positive radius and pitch inside the rig limits, Babylon's target-relative position is
+After a workspace build, run `node --test tools/reference/babylon/camera.test.mjs`. The [probe](../tools/reference/babylon/camera.test.mjs) checks the built fourJS packages against 20 poses recorded with Babylon NullEngine. For a +Y up world, positive radius and pitch inside the rig limits, Babylon's target-relative position is
 
 ```text
 x = radius × cos(alpha) × sin(beta)
@@ -66,7 +66,7 @@ z = radius × sin(alpha) × sin(beta)
 
 Set `yaw = π/2 − alpha`, `pitch = π/2 − beta`, and `distance = radius`. Apply the rig, then aim the camera with `lookAt(target)`. The rig handles placement. The test checks each position and forward component within 0.000001 for five azimuths, four polar angles and an offset target. The initial run measured maximum absolute errors of 8.89 × 10⁻¹⁶ or less for position and 2.57 × 10⁻⁸ or less for direction.
 
-The test explicitly sets `scene.useRightHandedSystem = true`. Babylon defaults to left-handed in `scene.pure.js`. For imported left-handed data, establish one conversion boundary and test reflected winding, normals, tangents, camera orientation and cube faces together. This headless test excludes projection. The browser test below checks projection separately. The reference camera starts with FOV 0.8 radians and clipping distances 1 and 10000. FourJS defaults to π/3, 0.1 and 1000. Assign matching parameters, call `updateProjectionMatrix()`, and select the correct clip depth range before comparing projected points.
+The recorded scene set `scene.useRightHandedSystem = true`. Babylon defaults to left-handed in `scene.pure.js`. For imported left-handed data, establish one conversion boundary and test reflected winding, normals, tangents, camera orientation and cube faces together. This headless test excludes projection. The browser test below checks projection separately. The reference camera starts with FOV 0.8 radians and clipping distances 1 and 10000. FourJS defaults to π/3, 0.1 and 1000. Assign matching parameters, call `updateProjectionMatrix()`, and select the correct clip depth range before comparing projected points.
 
 ## Paired WebGL 2 and WebGPU readback for [#1762](https://github.com/danielsimonjr/fourJS/issues/1762)
 
@@ -77,9 +77,9 @@ bun run examples:build
 bunx playwright test babylon-render.spec.ts --project chromium --project webgpu
 ```
 
-The [fixture](../tests/browser/fixtures/babylon-render-page.mjs) draws the [shared triangle](../tools/babylon-scene.mjs) with its parent translation and nonuniform scale applied directly to the mesh. Both engines use right-handed axes, a 64 × 64 offscreen target and a vertical π/2 field of view. Babylon orbits to (1, 2, 1). FourJS places its perspective camera there with local −Z forward. Clip distances are 0.1 and 50. WebGL 2 uses −1 to 1 clip depth, WebGPU uses 0 to 1. The [assertions](../tests/browser/fixtures/babylon-render-check.ts) compare all 16 elements of each view and projection matrix with absolute error below 10⁻⁶ and four RGBA8 samples in each of seven passes within one code value per channel. Three samples are inside the triangle and one is outside. Additional checks require distinct labels, ambient occlusion and normal responses even if both engines regress together.
+The [fixture](../tests/browser/fixtures/babylon-render-page.mjs) draws the [shared triangle](../tools/reference/babylon/scene.mjs) with fourJS in the browser, with its parent translation and nonuniform scale applied directly to the mesh. The [recorded readings](../tests/browser/fixtures/recorded/babylon-render-check.json) hold the matching Babylon 9.40.0 draws from the same Chromium SwiftShader backends. Both engines use right-handed axes, a 64 × 64 offscreen target and a vertical π/2 field of view. Babylon orbited to (1, 2, 1). FourJS places its perspective camera there with local −Z forward. Clip distances are 0.1 and 50. WebGL 2 uses −1 to 1 clip depth, WebGPU uses 0 to 1. The [assertions](../tests/browser/fixtures/babylon-render-check.ts) compare all 16 elements of each view and projection matrix with absolute error below 10⁻⁶ and four RGBA8 samples in each of seven passes within one code value per channel. Three samples are inside the triangle and one is outside. The fixed readings hold distinct labels, ambient occlusion and normal responses, so a flat or swapped channel fails.
 
-Both [WebGL 2](../tests/browser/babylon-render.spec.ts) and [WebGPU](../tests/browser/webgpu/babylon-render.spec.ts) passed on headless Chromium with SwiftShader. The Linux WebGPU test requests the Vulkan SwiftShader path because Chromium could not allocate shared swap-chain images on the default path here. Hardware drivers and presentation to a visible canvas remain untested.
+Both [WebGL 2](../tests/browser/babylon-render.spec.ts) and [WebGPU](../tests/browser/webgpu/babylon-render.spec.ts) passed on headless Chromium with SwiftShader. The Babylon WebGPU capture on Linux needed the Vulkan SwiftShader path because Chromium could not allocate shared swap-chain images for its engine on the default path. The live fourJS test uses the default path. Hardware drivers and presentation to a visible canvas remain untested.
 
 | Pass                           | Transfer demonstrated                                                                                                                                                                                                                                                                                                                                                                           |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

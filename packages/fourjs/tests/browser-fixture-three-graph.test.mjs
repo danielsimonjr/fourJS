@@ -356,14 +356,16 @@ it("scans every module fixture file, including any nested subfolder", () => {
   // The scan is not vacuous: the two files this packet turns on are in it.
   expect(fixtureFiles).toContain("screen-coordinate-page.ts");
   expect(fixtureFiles).toContain("storage-image-page.mjs");
-  // Everything unscanned is a recorded non-module format (today: GLSL only),
-  // so a new fixture format fails here instead of escaping the guard.
+  // Everything unscanned is a known non-module format (GLSL, and the JSON data
+  // in recorded/), so a new fixture format fails here instead of escaping.
   const scanned = new Set(fixtureFiles),
     unscanned = readdirSync(FIXTURES, { recursive: true }).filter(
       (file) => /\.[a-z0-9]+$/i.test(file) && !scanned.has(file),
     );
   expect(
-    unscanned.every((file) => file.endsWith(".glsl")),
+    unscanned.every((file) =>
+      /^(?:[^\\/]+\.glsl|recorded[\\/][^\\/]+\.json)$/.test(file),
+    ),
     `unscanned non-module fixtures: ${unscanned.join(", ")}`,
   ).toBe(true);
 });
