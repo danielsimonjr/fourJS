@@ -191,3 +191,52 @@ it("refuses points that single precision cannot hold", () => {
     ])
       expect(() => parse([objectRecord(record)])).toThrow(FourError);
 });
+
+/** ON_NurbsCurve with clamped knots, which is evaluated as one Bezier span. */
+function bezier(dimension: number, order: number, vertices: Float64Array) {
+  const knots = Float64Array.from({ length: 2 * order - 2 }, (_, i) =>
+    i < order - 1 ? 0 : 1,
+  );
+  return objectRecord(
+    object(
+      "4ed7d4dd-e947-11d3-bfe5-0010830122f0",
+      [0x10],
+      u32(dimension, 0, order, order, 0, 0),
+      new Uint8Array(48),
+      u32(knots.length),
+      new Uint8Array(knots.buffer),
+      u32(order),
+      new Uint8Array(vertices.buffer),
+    ),
+  );
+}
+
+it("samples a curve of many dimensions through its three coordinates alone", () => {
+  const order = 6;
+  const wide = Float64Array.from({ length: order * 7 }, (_, i) =>
+    Math.sin(i * 1.7),
+  );
+  const narrow = Float64Array.from(
+    { length: order * 3 },
+    (_, i) => wide[Math.floor(i / 3) * 7 + (i % 3)],
+  );
+  const sampled = (record: Uint8Array) =>
+    parse([record]).objects[0].primitives[0].positions;
+  expect(sampled(bezier(7, order, wide))).toEqual(
+    sampled(bezier(3, order, narrow)),
+  );
+  // Evaluation once cost the order squared for every coordinate of each sample.
+  const dimension = 4096;
+  const record = [
+    bezier(dimension, 128, new Float64Array(128 * dimension).fill(1)),
+  ];
+  const file = archive(
+    { properties: [u32(0xa0000026, TOOLKIT)], objects: record },
+    "4",
+  );
+  const started = performance.now();
+  const curve =
+    createRhinoLoader().parse(file).objects[0].primitives[0].positions;
+  expect(curve.length).toBe(300);
+  expect(performance.now() - started).toBeLessThan(2000);
+}, 60000);
