@@ -269,3 +269,41 @@ it("retains offline scheduling before rendering starts", async () => {
   expect(listener.positionX.value).toBe(4);
   host.uninstall(spatial.name);
 });
+
+it("keeps the last pose when a world transform overflows instead of stopping the frame", () => {
+  // Web Audio parameters refuse non-finite values with a TypeError.
+  const strict = () => {
+    let stored = 0;
+    return {
+      get value() {
+        return stored;
+      },
+      set value(next: number) {
+        if (!Number.isFinite(next))
+          throw new TypeError("The provided float value is non-finite.");
+        stored = next;
+      },
+    };
+  };
+  const params = () =>
+    Object.fromEntries(
+      Object.keys(pose()).map((key) => [key, strict()]),
+    ) as ReturnType<typeof pose>;
+  const listener = params(),
+    panner = params();
+  const camera = new Group(),
+    outer = new Group(),
+    source = new Group();
+  outer.add(source);
+  source.transform.position.set(1, 2, 3);
+  const audio = new SpatialAudioPlugin(camera, listener);
+  audio.attach(source, panner);
+  expect(panner.positionX.value).toBe(1);
+  // Two finite scales whose product leaves the double range.
+  outer.transform.scale.set(1e200, 1e200, 1e200);
+  source.transform.scale.set(1e200, 1e200, 1e200);
+  source.transform.position.set(1e200, 0, 0);
+  expect(() => audio.update()).not.toThrow();
+  expect(panner.positionX.value).toBe(1);
+  expect(panner.positionY.value).toBe(0);
+});

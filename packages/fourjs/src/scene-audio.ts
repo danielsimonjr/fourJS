@@ -12,6 +12,9 @@ interface PoseParam {
 }
 
 function writePose(param: PoseParam, value: number, endTime?: number): void {
+  // An AudioParam throws on a non-finite value. A transform that overflowed
+  // keeps the last pose instead of stopping the frame that updates it.
+  if (!Number.isFinite(value)) return;
   if (endTime !== undefined && param.linearRampToValueAtTime)
     param.linearRampToValueAtTime(value, endTime);
   else param.value = value;
