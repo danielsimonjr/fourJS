@@ -297,6 +297,8 @@ describe("colour", () => {
     expect(cssColor(0, 0, 0, 1)).toBe("rgba(0,0,0,1)");
     expect(cssColor(1, 1, 1, 0.5)).toBe("rgba(255,255,255,0.5)");
     expect(cssColor(2, -1, 0.5, 5)).toBe("rgba(255,0,188,1)");
+    // A non-finite channel from loaded data must still be a parsable colour.
+    expect(cssColor(NaN, Infinity, -Infinity, NaN)).toBe("rgba(0,255,0,0)");
   });
 
   it("folds material opacity into alpha and reads baseColor / white fallbacks", async () => {
