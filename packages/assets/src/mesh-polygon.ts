@@ -6,6 +6,7 @@ export function splitMeshPolygon(
   reserve: (bytes: number) => void,
   reject: (reason: string) => never,
   outputIds = ids,
+  work: (corners: number) => void = reserve,
 ) {
   const component = (i: number, k: number) =>
     positions[ids[i] * 3 + k] - positions[ids[0] * 3 + k];
@@ -41,6 +42,13 @@ export function splitMeshPolygon(
   if (ids.length > 512)
     reject("Concave mesh polygon exceeds the 512-vertex triangulation bound.");
   reserve(ids.length * 8 + (ids.length - 2) * 72);
+  // The two in-plane coordinates of every corner, read once: ear clipping
+  // compares each candidate ear against the rest of the ring.
+  const px = Float64Array.from(ids, (_, i) => component(i, x)),
+    py = Float64Array.from(ids, (_, i) => component(i, y));
+  const side = (i: number, j: number, k: number) =>
+    sign *
+    ((px[j] - px[i]) * (py[k] - py[i]) - (py[j] - py[i]) * (px[k] - px[i]));
   const ring = ids.map((_, i) => i);
   while (ring.length > 3) {
     let clipped = false;
@@ -48,19 +56,24 @@ export function splitMeshPolygon(
       const a = ring[(j + ring.length - 1) % ring.length],
         b = ring[j],
         c = ring[(j + 1) % ring.length];
-      if (turn(a, b, c) <= 0) continue;
-      if (
-        ring.some(
-          (p) =>
-            p !== a &&
-            p !== b &&
-            p !== c &&
-            turn(a, b, p) >= 0 &&
-            turn(b, c, p) >= 0 &&
-            turn(c, a, p) >= 0,
-        )
-      )
-        continue;
+      if (side(a, b, c) <= 0) continue;
+      // One unit per corner tested, so a file of many hard polygons is refused
+      // by its byte budget instead of occupying the thread.
+      work(ring.length);
+      let blocked = false;
+      for (const p of ring)
+        if (
+          p !== a &&
+          p !== b &&
+          p !== c &&
+          side(a, b, p) >= 0 &&
+          side(b, c, p) >= 0 &&
+          side(c, a, p) >= 0
+        ) {
+          blocked = true;
+          break;
+        }
+      if (blocked) continue;
       emit([outputIds[a], outputIds[b], outputIds[c]]);
       ring.splice(j, 1);
       clipped = true;
