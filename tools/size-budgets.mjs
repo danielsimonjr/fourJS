@@ -4,6 +4,15 @@
  * Limits live in `.size-limit.json`. JSON has no comment field, so A/B
  * justification is recorded here and referenced from that file by path.
  *
+ * Security review limits (2026-12-23): CI A/B on the same toolchain, main
+ * 8a5ab02e against the review branch, measured first-2d 82.09 → 82.31 kB,
+ * first-3d 60.29 → 60.51, particles 60.38 → 60.55, UI 69.10 → 69.26,
+ * canvas 19.90 → 20.07 and soft-body 58.28 → 58.44. The growth is input
+ * checking every renderer now carries: surface sizes are validated on resize,
+ * non-finite colours are clamped, and program caches release unused entries.
+ * Particles rises from 60.5 to 60.8 kB and canvas from 20.0 to 20.3 kB. The
+ * other limits hold.
+ *
  * WebGL reversed depth: the selectable framebuffer format, clip convention,
  * projection and comparison state stay reachable through renderer initialization.
  * Against the shared depth foundation, first-3d measured 59.36 → 59.94 kB,
