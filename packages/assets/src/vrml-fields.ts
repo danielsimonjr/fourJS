@@ -1,4 +1,5 @@
 import { ModelBudget, modelError } from "./model-package.js";
+import { quotedTextEnd } from "./quoted-text.js";
 
 /** Parsed VRML node with document-scoped DEF/USE identity and typed fields. */
 export interface VrmlNode {
@@ -16,12 +17,16 @@ export function parseVrmlNodes(text: string, budget: ModelBudget) {
   if (!/^\uFEFF?#VRML V2\.0 utf8(?:\s|$)/.test(text))
     invalidVrml("Expected a VRML97 UTF-8 header.");
   const tokens: string[] = [];
-  for (const match of text.matchAll(
-    /#[^\r\n]*|"(?:\\.|[^"\\])*"|[{}[\]]|[^\s,{}[\]"#]+|"/g,
-  )) {
-    const token = match[0];
+  const pattern = /#[^\r\n]*|[{}[\]]|[^\s,{}[\]"#]+|"/g;
+  for (let match = pattern.exec(text); match; match = pattern.exec(text)) {
+    let token = match[0];
     if (token[0] === "#") continue;
-    if (token === '"') invalidVrml("Unterminated VRML string.");
+    if (token === '"') {
+      const end = quotedTextEnd(text, match.index);
+      if (end < 0) invalidVrml("Unterminated VRML string.");
+      token = text.slice(match.index, end);
+      pattern.lastIndex = end;
+    }
     budget.take(16 + 2 * token.length);
     tokens.push(token);
   }
