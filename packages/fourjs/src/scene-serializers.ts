@@ -237,6 +237,7 @@ import {
   HemisphereLight,
   RectAreaLight,
   LightProbe,
+  MAXIMUM_SHADOW_MAP_SIZE,
   MORPH_WEIGHTS_SERIALIZER,
   MorphWeights,
   NODE_SPACE_SERIALIZER,
@@ -895,7 +896,13 @@ function commonShadowOptions(
   const options: Record<string, number> = {};
   for (const key of ["mapSize", "mapType", "blurSamples"]) {
     const value = readFinite(data[key]);
-    if (value !== undefined && Number.isInteger(value) && value >= 1)
+    if (
+      value !== undefined &&
+      Number.isInteger(value) &&
+      value >= 1 &&
+      // A renderer allocates `mapSize²` texels per tile.
+      (key !== "mapSize" || value <= MAXIMUM_SHADOW_MAP_SIZE)
+    )
       options[key] = value;
   }
   const radius = readFinite(data.radius);

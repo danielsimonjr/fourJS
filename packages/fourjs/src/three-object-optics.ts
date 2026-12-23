@@ -6,6 +6,7 @@ import {
   HemisphereLight,
   Group,
   LightProbe,
+  MAXIMUM_SHADOW_MAP_SIZE,
   OrthographicCamera,
   PerspectiveCamera,
   PointLight,
@@ -220,9 +221,13 @@ function shadow(
     settings.mapType = value(s, "mapType", settings.mapType);
   const size = s.mapSize;
   if (Array.isArray(size) && size.length === 2)
-    settings.mapSize = Math.max(
-      value({ w: size[0] }, "w", 512),
-      value({ h: size[1] }, "h", 512),
+    // Three sets no limit on the map; the scene's largest is used past it.
+    settings.mapSize = Math.min(
+      MAXIMUM_SHADOW_MAP_SIZE,
+      Math.max(
+        value({ w: size[0] }, "w", 512),
+        value({ h: size[1] }, "h", 512),
+      ),
     );
   if (light instanceof SpotLight) {
     const tileAspect =

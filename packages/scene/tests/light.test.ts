@@ -6,6 +6,7 @@ import {
   DirectionalLightShadow,
   Group,
   HemisphereLight,
+  MAXIMUM_SHADOW_MAP_SIZE,
   PointLight,
   PunctualLight,
   PunctualLightShadow,
@@ -452,6 +453,40 @@ describe("DirectionalLightShadow (§69, R-18)", () => {
       shadow.mapSize = -1;
     }).toThrow(RangeError);
     expect(shadow.mapSize).toBe(1024);
+  });
+
+  it("refuses a map size above the documented maximum (§85)", () => {
+    // A renderer allocates `mapSize²` texels per tile, and the size can come
+    // from a loaded file.
+    expect(MAXIMUM_SHADOW_MAP_SIZE).toBe(16384);
+    expect(
+      new DirectionalLightShadow({ mapSize: MAXIMUM_SHADOW_MAP_SIZE }).mapSize,
+    ).toBe(16384);
+    expect(
+      new PunctualLightShadow({ mapSize: MAXIMUM_SHADOW_MAP_SIZE }).mapSize,
+    ).toBe(16384);
+    expect(() => new DirectionalLightShadow({ mapSize: 16385 })).toThrow(
+      /at most 16384/,
+    );
+    expect(() => new PunctualLightShadow({ mapSize: 2 ** 30 })).toThrow(
+      RangeError,
+    );
+    const directional = new DirectionalLightShadow();
+    const punctual = new PunctualLightShadow();
+    expect(() => {
+      directional.mapSize = 1e9;
+    }).toThrow(RangeError);
+    expect(() => {
+      punctual.mapSize = 1e9;
+    }).toThrow(RangeError);
+    expect([directional.mapSize, punctual.mapSize]).toEqual([1024, 1024]);
+    // The r187 type constants are not texel counts and keep their own range.
+    directional.mapType = 35899;
+    punctual.mapType = 35899;
+    expect([directional.mapType, punctual.mapType]).toEqual([35899, 35899]);
+    expect(() => {
+      directional.blurSamples = 0;
+    }).toThrow(/blurSamples/);
   });
 
   it("refuses a negative normal bias but accepts a negative constant bias", () => {

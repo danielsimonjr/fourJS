@@ -96,6 +96,7 @@ export type {
   LightImageTexture,
 } from "./light.js";
 export {
+  MAXIMUM_SHADOW_MAP_SIZE,
   DirectionalLight,
   DirectionalLightShadow,
   HemisphereLight,

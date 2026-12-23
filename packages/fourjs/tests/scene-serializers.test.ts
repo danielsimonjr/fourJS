@@ -1981,6 +1981,26 @@ describe("registerRenderSerializers — defensive reads", () => {
     ]).toEqual([1024, 0.02, 0.02, 0.1, 50]);
   });
 
+  it("restores the default for a shadow map larger than the scene allows", () => {
+    const io = registerSceneNodeTypes();
+    for (const type of [
+      DIRECTIONAL_LIGHT_NODE_TYPE,
+      POINT_LIGHT_NODE_TYPE,
+      SPOT_LIGHT_NODE_TYPE,
+    ]) {
+      const huge = io.read.nodeFactory({
+        type,
+        data: { castShadow: true, shadow: { mapSize: 2 ** 30 } },
+      }) as DirectionalLight | PointLight | SpotLight;
+      expect(huge.shadow.mapSize).toBe(1024);
+      const largest = io.read.nodeFactory({
+        type,
+        data: { castShadow: true, shadow: { mapSize: 16384 } },
+      }) as DirectionalLight | PointLight | SpotLight;
+      expect(largest.shadow.mapSize).toBe(16384);
+    }
+  });
+
   it("re-saves a default-shadow light document byte-stable and keeps a far-only record", () => {
     const write = (node: DirectionalLight | PointLight | SpotLight): string =>
       JSON.stringify(io.write.nodeDataOf(node));
