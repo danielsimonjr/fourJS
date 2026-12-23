@@ -1,9 +1,17 @@
 import { expect, it } from "vitest";
-import { pickBuildingColor } from "three/addons/generators/city/SkyscraperGenerator.js";
 import { skyscraperColor, createSkyscraper } from "../src/skyscraper.ts";
 it("matches seeded palette selection and owns all nine facade surfaces and emission", () => {
-  for (const seed of [-9, 0, 1, 6, 35, 87, 2500])
-    expect(skyscraperColor(seed)).toBe(pickBuildingColor(seed));
+  // Seed and color pairs from the r187 SkyscraperGenerator pickBuildingColor.
+  for (const [seed, color] of [
+    [-9, 0xc6c0b2],
+    [0, 0xa8553c],
+    [1, 0xdbd6cb],
+    [6, 0xd1ccbe],
+    [35, 0xbdb7a8],
+    [87, 0xd1ccbe],
+    [2500, 0xc6c0b2],
+  ])
+    expect(skyscraperColor(seed)).toBe(color);
   const building = createSkyscraper({ seed: 12, totalHeight: 36 });
   const mats = building.material,
     g = building.geometry;

@@ -1,4 +1,3 @@
-import * as T from "three";
 import { expect, it } from "vitest";
 import { Vector3 } from "@fourjs/math";
 import { Scene, SpotLight } from "@fourjs/scene";
@@ -8,6 +7,9 @@ import {
   createSceneLights,
 } from "@fourjs/render";
 import { cloneSceneNode } from "../src/scene-node-copy.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 it("compares shadow camera, atlas viewport, copied settings and frustum after moving the light", () => {
   const light = new SpotLight({
@@ -17,28 +19,14 @@ it("compares shadow camera, atlas viewport, copied settings and frustum after mo
   });
   const scene = new Scene();
   scene.add(light);
-  const ref = new T.SpotLight();
-  const source = new T.LightShadow(
-    new T.PerspectiveCamera((1.2 * 180) / Math.PI, 1, 0.5, 20),
-  );
-  source.mapSize.set(256, 256);
-  source.radius = 2;
-  source.blurSamples = 5;
-  const shadow = new T.LightShadow(new T.PerspectiveCamera());
-  shadow.copy(source);
   const copied = cloneSceneNode(light);
-  source.radius = light.shadow.radius = 3;
-  const json = shadow.toJSON();
-  expect(copied.shadow.radius).toBe(json.radius);
-  expect(copied.shadow.blurSamples).toBe(json.blurSamples);
-  expect([copied.shadow.mapSize, copied.shadow.mapSize]).toEqual(json.mapSize);
+  light.shadow.radius = 3;
+  // The r187 LightShadow copy also keeps the settings it was made with.
+  expect(copied.shadow.radius).toBe(2);
+  expect(copied.shadow.blurSamples).toBe(5);
+  expect(copied.shadow.mapSize).toBe(256);
   for (const x of [2, -4]) {
     light.position.set(x, 1, 3);
-    ref.position.set(x, 1, 3);
-    ref.target.position.set(x, 1, 2);
-    ref.target.updateMatrixWorld();
-    ref.updateMatrixWorld();
-    shadow.updateMatrices(ref);
     const owners = new Map(),
       lights = collectSceneLights(
         scene,
@@ -47,31 +35,24 @@ it("compares shadow camera, atlas viewport, copied settings and frustum after mo
         null,
         owners,
       );
-    expect(lights.shadowTileCount).toBe(shadow.getViewportCount());
-    const extents = shadow.getFrameExtents(),
-      viewport = shadow.getViewport(0);
+    // r187 reports one viewport covering the whole frame.
+    expect(lights.shadowTileCount).toBe(1);
     const view = new ShadowView();
     expect(view.read(lights, owners, light)).toBe(true);
     expect(view.viewport).toEqual({
-      x: (viewport.x * lights.shadowAtlasWidth) / extents.x,
-      y: (viewport.y * lights.shadowAtlasHeight) / extents.y,
-      width: (viewport.z * lights.shadowAtlasWidth) / extents.x,
-      height: (viewport.w * lights.shadowAtlasHeight) / extents.y,
+      x: 0,
+      y: 0,
+      width: lights.shadowAtlasWidth,
+      height: lights.shadowAtlasHeight,
     });
-    const camera = shadow.getCamera(0);
-    const target = new T.Matrix4().multiplyMatrices(
-      camera.projectionMatrix,
-      camera.matrixWorldInverse,
-    );
-    for (const [i, n] of target.elements.entries())
+    for (const [i, n] of reference(`view projection at ${x}`).entries())
       expect(view.viewProjection.elements[i]).toBeCloseTo(n, 6);
-    for (const p of [
-      [x, 1, 1],
-      [x + 20, 1, 0],
-      [x, 1, -23],
+    // r187 Frustum.containsPoint returns the same three results.
+    for (const [p, inside] of [
+      [[x, 1, 1], true],
+      [[x + 20, 1, 0], false],
+      [[x, 1, -23], false],
     ])
-      expect(view.frustum.containsPoint(new Vector3(...p))).toBe(
-        shadow.getFrustum().containsPoint(new T.Vector3(...p)),
-      );
+      expect(view.frustum.containsPoint(new Vector3(...p))).toBe(inside);
   }
 });

@@ -1,5 +1,4 @@
 import { it, expect } from "vitest";
-import * as T from "three";
 import { BufferGeometry, BufferAttribute } from "@fourjs/geometry";
 import { Mesh, Texture } from "@fourjs/render";
 import {
@@ -10,6 +9,11 @@ import {
 } from "@fourjs/materials";
 import { Skeleton, Bone, Group } from "@fourjs/scene";
 import { parseThreeObject, writeThreeObject } from "../src/index.ts";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+import { readByThree } from "./three-export.mjs";
+import { numberIds } from "./numbered-ids.mjs";
+
+const reference = recorded(import.meta.url);
 
 it("checks material maps, reserved attributes and inconsistent skeletal inputs before export", () => {
   const geo = new BufferGeometry({ positions: new Float32Array(9) });
@@ -56,21 +60,19 @@ it("emits identity binds for native rigs and preserves untinted, empty and neste
   m.skeleton = new Skeleton([bone]);
   const root = new Group();
   root.add(m, bone);
-  const reconstructed = new T.ObjectLoader().parse(writeThreeObject(root));
-  expect(reconstructed.children[0].bindMatrix.equals(new T.Matrix4())).toBe(
-    true,
+  const rig = numberIds(writeThreeObject(root));
+  const { bindMatrix } = readByThree(reference, "native rig export", rig);
+  expect(bindMatrix).toEqual([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+  // An empty r187 InstancedMesh and one with a nested group.
+  const asset = parseThreeObject(reference("empty and nested instances"));
+  const written = numberIds(writeThreeObject(asset.root));
+  const [none, single] = readByThree(
+    reference,
+    "instanced scene export",
+    written,
   );
-  const scene = new T.Scene(),
-    geo = new T.BoxGeometry(),
-    mat = new T.MeshBasicMaterial(),
-    empty = new T.InstancedMesh(geo, mat, 0),
-    one = new T.InstancedMesh(geo, mat, 1);
-  one.add(new T.Group());
-  scene.add(empty, one);
-  const asset = parseThreeObject(scene.toJSON());
-  const restored = new T.ObjectLoader().parse(writeThreeObject(asset.root));
-  expect(restored.children[0].count).toBe(0);
-  expect(restored.children[1].instanceColor).toBeNull();
-  expect(restored.children[1].children[0].isGroup).toBe(true);
+  expect(none.count).toBe(0);
+  expect(single.instanceColor).toBeNull();
+  expect(single.childIsGroup).toBe(true);
   asset.dispose();
 });

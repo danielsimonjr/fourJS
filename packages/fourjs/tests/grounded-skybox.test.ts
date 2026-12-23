@@ -1,32 +1,31 @@
 import { expect, it } from "vitest";
-import { GroundedSkybox } from "three/addons/objects/GroundedSkybox.js";
-import { Texture as ThreeTexture } from "three";
 import { Texture } from "@fourjs/render";
 import { createGroundedSkybox } from "../src/grounded-skybox.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 it.each([0.25, 1, 2.75, 12])(
   "matches r187 projection and UVs at resolution %s",
   (n) => {
+    const r187 = recording.inOrder(`projection and UVs at resolution ${n}`);
+
     const tex = new Texture({ width: 1, height: 1 });
     const height = 3,
       radius = 20,
       rings = Math.max(2, Math.floor(n)),
       columns = Math.max(3, Math.floor(2 * n));
     const mesh = createGroundedSkybox(tex, height, radius, n);
-    const ref = new GroundedSkybox(new ThreeTexture(), height, radius, n);
-    const pos = ref.geometry.getAttribute("position"),
-      uv = ref.geometry.getAttribute("uv");
-    expect(mesh.geometry.vertexCount).toBe(pos.count);
+    expect(mesh.geometry.vertexCount).toBe(r187("count"));
     for (let row = 0; row <= rings; row++)
       for (let col = 0; col <= columns; col++) {
-        const i = row * (columns + 1) + col,
-          j = (rings - row) * (columns + 1) + col;
+        const i = row * (columns + 1) + col;
         const p = mesh.geometry.positions;
-        expect(p[i * 3]).toBeCloseTo(pos.getX(j), 5);
-        expect(p[i * 3 + 1]).toBeCloseTo(pos.getY(j), 5);
-        expect(p[i * 3 + 2]).toBeCloseTo(pos.getZ(j), 5);
-        expect(mesh.geometry.uvs![2 * i]).toBeCloseTo(uv.getX(j), 6);
-        expect(mesh.geometry.uvs![2 * i + 1]).toBeCloseTo(uv.getY(j), 6);
+        expect(p[i * 3]).toBeCloseTo(r187("x"), 5);
+        expect(p[i * 3 + 1]).toBeCloseTo(r187("y"), 5);
+        expect(p[i * 3 + 2]).toBeCloseTo(r187("z"), 5);
+        expect(mesh.geometry.uvs![2 * i]).toBeCloseTo(r187("u"), 6);
+        expect(mesh.geometry.uvs![2 * i + 1]).toBeCloseTo(r187("v"), 6);
       }
     const equator = 3 * ((rings / 2) * (columns + 1) + Math.floor(columns / 2));
     expect(mesh.geometry.positions[equator]).toBeCloseTo(

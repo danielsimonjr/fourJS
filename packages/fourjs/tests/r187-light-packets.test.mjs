@@ -1,5 +1,4 @@
 import { expect, it } from "vitest";
-import * as T from "three/webgpu";
 import {
   Scene,
   SpotLight,
@@ -14,6 +13,9 @@ import {
   lights,
 } from "@fourjs/render";
 import { parseThreeObject } from "../src/index.ts";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 function close(actual, expected) {
   for (let i = 0; i < 3; ++i) expect(actual[i]).toBeCloseTo(expected[i], 5);
@@ -22,38 +24,21 @@ function close(actual, expected) {
 // Native punctual and ambient inputs include Lambert's reciprocal pi. Area
 // radiance does not. Compare the packed inputs before any draw or shadowing.
 it("tracks r187 ambient, directional and hemisphere updates through scene JSON", () => {
-  const ambient = new T.AmbientLight(0x334411);
-  const directional = new T.DirectionalLight(0xdec071);
-  const hemisphere = new T.HemisphereLight(0x8090ab, 0x1234ab);
-  const nodes = [
-    new T.AmbientLightNode(ambient),
-    new T.DirectionalLightNode(directional),
-    new T.HemisphereLightNode(hemisphere),
-  ];
-  const scene = new T.Scene().add(
-    ambient,
-    directional,
-    hemisphere,
-    directional.target,
-  );
   const out = createSceneLights();
   for (const intensity of [0.25, 3.5]) {
-    for (const node of nodes) {
-      node.light.intensity = intensity;
-      node.update();
-    }
-    const asset = parseThreeObject(scene.toJSON());
+    const { document, colors } = reference(`ambient lights at ${intensity}`);
+    const asset = parseThreeObject(document);
     try {
       collectUnshadowedSceneLights(asset.root, out);
-      for (const [native, binding] of [
-        [out.ambientColor, nodes[0].colorNode],
-        [out.directionalColor, nodes[1].colorNode],
-        [out.hemisphereSky, nodes[2].colorNode],
-        [out.hemisphereGround, nodes[2].groundColorNode],
-      ])
+      for (const [i, native] of [
+        out.ambientColor,
+        out.directionalColor,
+        out.hemisphereSky,
+        out.hemisphereGround,
+      ].entries())
         close(
           native,
-          binding.value.toArray().map((v) => v / Math.PI),
+          colors[i].map((v) => v / Math.PI),
         );
     } finally {
       asset.dispose();
@@ -62,19 +47,16 @@ it("tracks r187 ambient, directional and hemisphere updates through scene JSON",
 });
 
 it("matches RectAreaLightNode half-edges under rotation and unscaled radiance", () => {
-  const light = new T.RectAreaLight(0x3577f0, 2.5, 3, 8);
-  const node = new T.RectAreaLightNode(light);
-  const scene = new T.Scene().add(light);
   for (const angle of [0, 0.9]) {
-    light.rotation.set(angle, -angle, 0.5);
-    scene.updateMatrixWorld();
-    node.update();
-    const asset = parseThreeObject(scene.toJSON());
+    const { document, color, halfWidth, halfHeight } = reference(
+      `area light at ${angle}`,
+    );
+    const asset = parseThreeObject(document);
     try {
       const out = collectUnshadowedSceneLights(asset.root, createSceneLights());
-      close(out.punctualColors, node.colorNode.value.toArray());
-      close(out.punctualDirections, node.halfWidth.value.toArray());
-      close(out.punctualParams, node.halfHeight.value.toArray());
+      close(out.punctualColors, color);
+      close(out.punctualDirections, halfWidth);
+      close(out.punctualParams, halfHeight);
     } finally {
       asset.dispose();
     }
@@ -82,14 +64,9 @@ it("matches RectAreaLightNode half-edges under rotation and unscaled radiance", 
 });
 
 it("scales each LightProbeNode band before diffuse convolution", () => {
-  const light = new T.LightProbe();
-  const node = new T.LightProbeNode(light);
-  const scene = new T.Scene().add(light);
-  light.sh.coefficients.forEach((v, i) => v.set(i - 3, i * 0.7, 1 - i * 0.5));
   for (const intensity of [0, 0.5, 1.25]) {
-    light.intensity = intensity;
-    node.update();
-    const asset = parseThreeObject(scene.toJSON());
+    const { document, bands } = reference(`light probe at ${intensity}`);
+    const asset = parseThreeObject(document);
     try {
       const out = collectUnshadowedSceneLights(asset.root, createSceneLights());
       // SH polynomial factors for L00, L1 and L2 including the cosine kernel.
@@ -97,10 +74,10 @@ it("scales each LightProbeNode band before diffuse convolution", () => {
         0.282095, 0.325735, 0.325735, 0.325735, 0.273137, 0.273137, 0.078848,
         0.273137, 0.136569,
       ];
-      node.lightProbe.array.forEach((v, i) =>
+      bands.forEach((v, i) =>
         close(
           out.probeCoefficients.subarray(3 * i),
-          v.toArray().map((x) => x * weights[i]),
+          v.map((x) => x * weights[i]),
         ),
       );
     } finally {
@@ -110,13 +87,11 @@ it("scales each LightProbeNode band before diffuse convolution", () => {
 });
 
 it.each([
-  ["ordinary", T.SpotLight, T.SpotLightNode],
-  ["analytic IES fallback", T.IESSpotLight, T.IESSpotLightNode],
-  ["rectangular", T.ProjectorLight, T.ProjectorLightNode],
-])("updates %s spot decay, cutoff and penumbra", (_, Light, Ref) => {
-  const source = new Light(0xffffff, 2);
-  const node = new Ref(source);
-  const projector = Light === T.ProjectorLight;
+  ["ordinary", "SpotLight"],
+  ["analytic IES fallback", "IESSpotLight"],
+  ["rectangular", "ProjectorLight"],
+])("updates %s spot decay, cutoff and penumbra", (_, type) => {
+  const projector = type === "ProjectorLight";
   const light = new SpotLight({ projector });
   const scene = new Scene();
   scene.add(light);
@@ -125,48 +100,34 @@ it.each([
     [0.35, 0.25, 3, 1.5],
     [0.8, 1, 0, 2],
   ]) {
-    source.angle = light.outerConeAngle = angle;
-    source.penumbra = penumbra;
+    light.outerConeAngle = angle;
     light.innerConeAngle = angle * (1 - penumbra);
-    source.distance = light.range = range;
-    source.decay = light.decay = decay;
-    if (projector) {
-      source.aspect = 2 + angle;
-      setSpotShadowProjection(light, 1, source.aspect);
-    }
-    node.update();
+    light.range = range;
+    light.decay = decay;
+    if (projector) setSpotShadowProjection(light, 1, 2 + angle);
+    const uniforms = reference(`${type} at ${angle}`);
     collectUnshadowedSceneLights(scene, packet);
     const [distance, a, b, mode] = packet.punctualParams;
-    expect(distance).toBe(node.cutoffDistanceNode.value);
-    expect(packet.punctualFalloff[0] - 1).toBe(node.decayExponentNode.value);
+    expect(distance).toBe(uniforms.cutoff);
+    expect(packet.punctualFalloff[0] - 1).toBe(uniforms.decay);
     if (projector) {
-      expect(a).toBeCloseTo(source.shadow.aspect, 6);
-      expect(Math.cos(mode - 4)).toBeCloseTo(node.penumbraCosNode.value, 6);
+      expect(a).toBeCloseTo(uniforms.aspect, 6);
+      expect(Math.cos(mode - 4)).toBeCloseTo(uniforms.penumbraCos, 6);
     } else {
-      expect(a).toBeCloseTo(node.coneCosNode.value, 6);
-      expect(a + 1 / b).toBeCloseTo(node.penumbraCosNode.value, 6);
+      expect(a).toBeCloseTo(uniforms.coneCos, 6);
+      expect(a + 1 / b).toBeCloseTo(uniforms.penumbraCos, 6);
     }
   }
 });
 
 it("invokes LightingModel direct hooks before indirect with zero or multiple lights", () => {
   for (const count of [0, 2]) {
-    const expected = [],
-      actual = [];
-    const model = new T.LightingModel();
-    model.direct = () => expected.push("direct");
-    model.indirect = () => expected.push("indirect");
-    const refs = Array.from({ length: count }, () => new T.PointLight());
-    model.start({
-      lightsNode: {
-        getLightNodes: () => refs,
-        setupLights: (_, entries) =>
-          entries.forEach((light) => model.direct(light)),
-      },
-    });
+    const actual = [];
+    // Hook order of LightingModel.start in r187.
+    const expected = reference(`hooks for ${count} lights`);
     shaderLightingContext(
       new NodeMaterialBuilder(),
-      lights(refs.map(() => new PointLight())),
+      lights(Array.from({ length: count }, () => new PointLight())),
       {
         direct: () => actual.push("direct"),
         indirect: () => actual.push("indirect"),

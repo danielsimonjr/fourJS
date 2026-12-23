@@ -1,6 +1,4 @@
-import { expect, it, vi } from "vitest";
-import * as T from "three/webgpu";
-import * as S from "three/tsl";
+import { expect, it } from "vitest";
 import {
   ShaderGraphBuilder,
   shaderPackFloatNode,
@@ -12,8 +10,9 @@ import {
   shaderOperatorNode,
 } from "@fourjs/materials";
 import { emitShaderGraphWgsl } from "@fourjs/render-webgpu";
-import { withObservedMethods } from "./support/observe-r187-methods.mjs";
-import { restore } from "./support/restore-r187-node.mjs";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 const word = 0x12345678;
 const compact = (source) => source.replace(/\s+/g, "");
@@ -29,115 +28,72 @@ function native(graph, expr) {
 }
 
 it("compares bit operations and all r187 float pack/unpack layouts in generated WGSL", () => {
-  withObservedMethods(
-    {
-      BitcastNode: "generate generateNodeType",
-      BitcountNode: "setup",
-      PackFloatNode: "generate generateNodeType",
-      Packed4x8IntegerNode:
-        "deserialize generate generateNodeType getInputType serialize setup",
-      UnpackFloatNode: "generate generateNodeType",
-    },
-    () => {
-      const renderer = new T.WebGPURenderer({
-        canvas: { width: 8, height: 8, style: {} },
-      });
-      renderer.hasFeature = () => true;
-      renderer.hasCompatibility = () => true;
-      function reference(node) {
-        const b = new T.WGSLNodeBuilder(null, renderer);
-        b.setShaderStage("fragment");
-        const { result } = b.flowStagesNode(node);
-        return [node.getNodeType(b), compact(result)];
-      }
-      const u = S.uint(word);
-      for (const [encoding, layout, pack, unpack] of [
-        ["float16", "2x16", S.packHalf2x16, S.unpackHalf2x16],
-        ["snorm", "2x16", S.packSnorm2x16, S.unpackSnorm2x16],
-        ["unorm", "2x16", S.packUnorm2x16, S.unpackUnorm2x16],
-        ["snorm", "4x8", S.packSnorm4x8, S.unpackSnorm4x8],
-        ["unorm", "4x8", S.packUnorm4x8, S.unpackUnorm4x8],
-      ]) {
-        const values =
-          layout === "2x16" ? [0.5, 0.75] : [0.5, 0.75, 0.125, 0.25];
-        const v = layout === "2x16" ? S.vec2(...values) : S.vec4(...values);
-        const graph = new ShaderGraphBuilder("screen");
-        expect(
-          native(graph, shaderPackFloatNode(graph, encoding, values, layout)),
-        ).toEqual(reference(pack(v)));
-        expect(
-          native(
-            graph,
-            shaderUnpackFloatNode(
-              graph,
-              encoding,
-              graph.integer("uint", word),
-              layout,
-            ),
-          ),
-        ).toEqual(reference(unpack(u)));
-      }
-      const g = new ShaderGraphBuilder("screen"),
-        x = g.integer("uint", word);
-      expect(native(g, shaderBitcastNode(g, x, "float"))).toEqual(
-        reference(S.bitcast(u, "float")),
-      );
-      for (const [method, op] of [
-        ["countOneBits", S.countOneBits],
-        ["countLeadingZeros", S.countLeadingZeros],
-        ["countTrailingZeros", S.countTrailingZeros],
-      ]) {
-        expect(native(g, shaderBitcountNode(g, method, x))).toEqual(
-          reference(op(u)),
-        );
-      }
-
-      // Exercise the r187 native-language path offline. fourJS expands packed
-      // integers portably, preserving result types and byte-lane order.
-      vi.stubGlobal("navigator", {
-        gpu: {
-          wgslLanguageFeatures: new Set(["packed_4x8_integer_dot_product"]),
-        },
-      });
-      try {
-        for (const node of [
-          S.pack4xU8(S.uvec4(5)),
-          S.pack4xI8(S.ivec4(-5)),
-          S.pack4xI8Clamp(S.ivec4(500)),
-          S.pack4xU8Clamp(S.uvec4(500)),
-          S.unpack4xI8(u),
-          S.unpack4xU8(u),
-          S.dot4I8Packed(u, u),
-          S.dot4U8Packed(u, u),
-        ]) {
-          const copy = restore(node.toJSON());
-          expect(copy.method).toBe(node.method);
-          const graph = new ShaderGraphBuilder("screen");
-          const a = graph.integer(
-            copy.getInputType(),
-            copy.aNode.value.toArray?.() ?? copy.aNode.value,
-          );
-          const b = copy.bNode
-            ? graph.integer("uint", copy.bNode.value)
-            : undefined;
-          const [actual, term] = native(
-            graph,
-            shaderPacked4x8IntegerNode(graph, copy.method, a, b),
-          );
-          const [expected, call] = reference(copy);
-          expect(actual).toBe(expected);
-          expect(call.startsWith(copy.method + "(")).toBe(true);
-          for (const offset of [0, 8, 16, 24])
-            expect(term).toContain(offset + "u");
-          expect(term.includes("clamp(")).toBe(copy.method.endsWith("Clamp"));
-          if (copy.method.startsWith("dot"))
-            expect(term.split("*")).toHaveLength(5);
-        }
-      } finally {
-        vi.unstubAllGlobals();
-      }
-    },
+  // Each recording is the type and WGSL expression r187 generates, without spaces.
+  for (const [encoding, layout, name] of [
+    ["float16", "2x16", "Half2x16"],
+    ["snorm", "2x16", "Snorm2x16"],
+    ["unorm", "2x16", "Unorm2x16"],
+    ["snorm", "4x8", "Snorm4x8"],
+    ["unorm", "4x8", "Unorm4x8"],
+  ]) {
+    const values = layout === "2x16" ? [0.5, 0.75] : [0.5, 0.75, 0.125, 0.25];
+    const graph = new ShaderGraphBuilder("screen");
+    expect(
+      native(graph, shaderPackFloatNode(graph, encoding, values, layout)),
+    ).toEqual(reference("pack" + name));
+    expect(
+      native(
+        graph,
+        shaderUnpackFloatNode(
+          graph,
+          encoding,
+          graph.integer("uint", word),
+          layout,
+        ),
+      ),
+    ).toEqual(reference("unpack" + name));
+  }
+  const g = new ShaderGraphBuilder("screen"),
+    x = g.integer("uint", word);
+  expect(native(g, shaderBitcastNode(g, x, "float"))).toEqual(
+    reference("bitcast"),
   );
+  for (const method of [
+    "countOneBits",
+    "countLeadingZeros",
+    "countTrailingZeros",
+  ]) {
+    expect(native(g, shaderBitcountNode(g, method, x))).toEqual(
+      reference(method),
+    );
+  }
+
+  // r187 calls the packed_4x8_integer_dot_product builtins where the browser has
+  // them. fourJS expands packed integers portably, preserving result types and
+  // byte-lane order. Operands come from the nodes' JSON.
+  for (const method of [
+    "pack4xU8",
+    "pack4xI8",
+    "pack4xI8Clamp",
+    "pack4xU8Clamp",
+    "unpack4xI8",
+    "unpack4xU8",
+    "dot4I8Packed",
+    "dot4U8Packed",
+  ]) {
+    const operand = reference(method);
+    const graph = new ShaderGraphBuilder("screen");
+    const a = graph.integer(operand.inputType, operand.a);
+    const b = operand.b === null ? undefined : graph.integer("uint", operand.b);
+    const [actual, term] = native(
+      graph,
+      shaderPacked4x8IntegerNode(graph, method, a, b),
+    );
+    expect(actual).toBe(operand.type);
+    for (const offset of [0, 8, 16, 24]) expect(term).toContain(offset + "u");
+    expect(term.includes("clamp(")).toBe(method.endsWith("Clamp"));
+    if (method.startsWith("dot")) expect(term.split("*")).toHaveLength(5);
+  }
 });
 
 it("refuses unsupported packed encodings and inherited property names", () => {

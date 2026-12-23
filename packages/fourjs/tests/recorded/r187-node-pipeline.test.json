@@ -1,0 +1,5 @@
+{"source":"three 0.187.0","values":{
+"PCF taps":{"planarTaps":5,"pointTaps":5},
+"standard GLSL":{"channels":{"metalness":"z","roughness":"y"},"samples":6},
+"standard WGSL":{"channels":{"metalness":"z","roughness":"y"},"samples":6}
+}}

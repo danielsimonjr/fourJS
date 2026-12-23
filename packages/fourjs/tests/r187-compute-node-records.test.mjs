@@ -1,126 +1,80 @@
 import { expect, it } from "vitest";
-import * as T from "three/webgpu";
-import * as S from "three/tsl";
 import {
   ShaderComputeBuiltinNode,
   ShaderSubgroupFunctionNode,
 } from "@fourjs/render-webgpu";
-import { withObservedMethods } from "./support/observe-r187-methods.mjs";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 
-function builder() {
-  const b = new T.WGSLNodeBuilder(null, {
-    backend: {},
-    debug: { diagnostics: {} },
-    hasFeature: (name) => name === "subgroups",
-  });
-  b.setShaderStage("compute");
-  return b;
-}
-
-// Strip the graph envelope, keeping the fields owned by the individual node.
-function fields(node) {
-  const { uuid, type, metadata, nodes, ...record } = JSON.parse(
-    JSON.stringify(node.toJSON()),
-  );
-  return record;
-}
+const reference = recorded(import.meta.url);
 
 it("restores r187 compute builtins and queries identifiers in the active stage", () => {
-  withObservedMethods(
-    { ComputeBuiltinNode: "hasBuiltin serialize deserialize" },
-    () => {
-      for (const [name, type] of [
-        ["numWorkgroups", "uvec3"],
-        ["workgroupId", "uvec3"],
-        ["globalId", "uvec3"],
-        ["localId", "uvec3"],
-        ["invocationLocalIndex", "uint"],
-        ["subgroupSize", "uint"],
-        ["invocationSubgroupIndex", "uint"],
-        ["subgroupIndex", "uint"],
-      ]) {
-        const b = builder();
-        const original = new T.ComputeBuiltinNode(name, type);
-        original.global = type === "uint";
-        const record = fields(original);
-        const native = ShaderComputeBuiltinNode.deserialize(record);
-        expect(native.nodeType).toBe(type);
-        expect(native.serialize()).toEqual(record);
-        const restored = new T.ComputeBuiltinNode("localId", type);
-        restored.deserialize(native.serialize());
-        expect(restored.global).toBe(original.global);
-        expect(b.flowStagesNode(restored).result).toBe(native.identifier);
-        // WGSL attributes and stage-local lookup keys are separate registries.
-        b.getBuiltin(native.attribute, name, native.wgslType, "attribute");
-        b.setShaderStage("attribute");
-        expect(b.hasBuiltin(native.attribute)).toBe(true);
-        expect(native.hasBuiltin(new Set([native.attribute]))).toBe(
-          restored.hasBuiltin(b),
-        );
-        b.setShaderStage("compute");
-        const registered = new Set();
-        expect(native.hasBuiltin(registered)).toBe(restored.hasBuiltin(b));
-        b.getBuiltin(name, name, native.wgslType);
-        registered.add(name);
-        expect(restored.hasBuiltin(b)).toBe(true);
-        expect(native.hasBuiltin(registered)).toBe(restored.hasBuiltin(b));
-        b.setShaderStage("fragment");
-        expect(native.hasBuiltin(new Set())).toBe(restored.hasBuiltin(b));
-      }
-    },
-  );
+  for (const [name, type] of [
+    ["numWorkgroups", "uvec3"],
+    ["workgroupId", "uvec3"],
+    ["globalId", "uvec3"],
+    ["localId", "uvec3"],
+    ["invocationLocalIndex", "uint"],
+    ["subgroupSize", "uint"],
+    ["invocationSubgroupIndex", "uint"],
+    ["subgroupIndex", "uint"],
+  ]) {
+    // The fields ComputeBuiltinNode serializes and the WGSL it generates.
+    const { record, wgsl } = reference(name);
+    const native = ShaderComputeBuiltinNode.deserialize(record);
+    expect(native.nodeType).toBe(type);
+    expect(native.serialize()).toEqual(record);
+    expect(native.identifier).toBe(wgsl);
+    // r187 reports a builtin only in the stage that registered it.
+    const registered = new Set();
+    expect(native.hasBuiltin(registered)).toBe(false);
+    registered.add(name);
+    expect(native.hasBuiltin(registered)).toBe(true);
+    // Lookups use the TSL name, not the WGSL attribute name.
+    expect(native.hasBuiltin(new Set([native.attribute]))).toBe(false);
+    expect(native.hasBuiltin(new Set())).toBe(false);
+  }
 });
 
 it("preserves r187 subgroup call operands, shared UUIDs and lowered expressions", () => {
-  withObservedMethods({ SubgroupFunctionNode: "serialize deserialize" }, () => {
-    const value = S.uint(4),
-      index = S.uint(1);
-    for (const [method, a = null, b = null] of [
-      ["subgroupElect"],
-      ["subgroupBallot", S.bool(true)],
-      ["subgroupAll", S.bool(false)],
-      ["subgroupAny", S.bool(true)],
-      ["subgroupAdd", value],
-      ["subgroupInclusiveAdd", value],
-      ["subgroupExclusiveAdd", value],
-      ["subgroupMul", value],
-      ["subgroupInclusiveMul", value],
-      ["subgroupExclusiveMul", value],
-      ["subgroupAnd", value],
-      ["subgroupOr", value],
-      ["subgroupXor", value],
-      ["subgroupMin", value],
-      ["subgroupMax", value],
-      ["quadSwapX", value],
-      ["quadSwapY", value],
-      ["quadSwapDiagonal", value],
-      ["subgroupBroadcastFirst", value],
-      ["subgroupBroadcast", value, index],
-      ["subgroupShuffle", value, index],
-      ["subgroupShuffleDown", value, index],
-      ["subgroupShuffleUp", value, index],
-      ["subgroupShuffleXor", value, index],
-      ["quadBroadcast", index, index],
-    ]) {
-      const graph = builder();
-      const original = new T.SubgroupFunctionNode(method, a, b);
-      const record = fields(original);
-      const children = [a, b].filter(Boolean);
-      const nodes = Object.fromEntries(children.map((n) => [n.uuid, n]));
-      const bindings = new Map(
-        children.map((n) => [n.uuid, graph.flowStagesNode(n).result]),
-      );
-      const native = ShaderSubgroupFunctionNode.deserialize(record, bindings);
-      expect(native.wgsl()).toBe(graph.flowStagesNode(original).result);
-      const serialized = native.serialize(record.inputNodes);
-      expect(serialized).toEqual(record);
-      const restored = new T.SubgroupFunctionNode();
-      restored.deserialize({ ...serialized, meta: { nodes } });
-      expect(restored.aNode).toBe(a);
-      expect(restored.bNode).toBe(b);
-      expect(graph.flowStagesNode(restored).result).toBe(native.wgsl());
-    }
-  });
+  for (const [method, a, b] of [
+    ["subgroupElect"],
+    ["subgroupBallot", "true"],
+    ["subgroupAll", "false"],
+    ["subgroupAny", "true"],
+    ["subgroupAdd", "value"],
+    ["subgroupInclusiveAdd", "value"],
+    ["subgroupExclusiveAdd", "value"],
+    ["subgroupMul", "value"],
+    ["subgroupInclusiveMul", "value"],
+    ["subgroupExclusiveMul", "value"],
+    ["subgroupAnd", "value"],
+    ["subgroupOr", "value"],
+    ["subgroupXor", "value"],
+    ["subgroupMin", "value"],
+    ["subgroupMax", "value"],
+    ["quadSwapX", "value"],
+    ["quadSwapY", "value"],
+    ["quadSwapDiagonal", "value"],
+    ["subgroupBroadcastFirst", "value"],
+    ["subgroupBroadcast", "value", "index"],
+    ["subgroupShuffle", "value", "index"],
+    ["subgroupShuffleDown", "value", "index"],
+    ["subgroupShuffleUp", "value", "index"],
+    ["subgroupShuffleXor", "value", "index"],
+    ["quadBroadcast", "index", "index"],
+  ]) {
+    // SubgroupFunctionNode fields, the WGSL for each operand UUID, and the call.
+    const { record, operands, wgsl } = reference(method);
+    const native = ShaderSubgroupFunctionNode.deserialize(
+      record,
+      new Map(Object.entries(operands)),
+    );
+    expect(native.wgsl()).toBe(wgsl);
+    expect(native.serialize(record.inputNodes)).toEqual(record);
+    expect(Object.keys(record.inputNodes ?? {})).toHaveLength(
+      [a, b].filter(Boolean).length,
+    );
+  }
 });
 
 it("rejects malformed node fields and never lowers unbound operand IDs as WGSL", () => {

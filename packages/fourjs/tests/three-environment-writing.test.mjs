@@ -1,5 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
-import * as T from "three";
+import { expect, it } from "vitest";
 import { Matrix3 } from "@fourjs/math";
 import { Scene } from "@fourjs/scene";
 import {
@@ -13,13 +12,14 @@ import {
   setSceneBackgroundDefaults,
 } from "@fourjs/render";
 import { parseThreeObject, writeThreeObject } from "../src/index.ts";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+import { readByThree } from "./three-export.mjs";
 
-afterEach(() => vi.unstubAllGlobals());
+const reference = recorded(import.meta.url);
 
 it.each(["rgba8unorm", "rgba16float"])(
   "writes distinct oriented %s cube texels shared by the background and environment, retaining independent illumination",
   (format) => {
-    vi.stubGlobal("HTMLImageElement", class {});
     const scene = new Scene();
     const pixels = Array.from({ length: 96 }, (_, i) =>
       format === "rgba16float" ? 0x3000 + i * 13 : i * 2,
@@ -46,20 +46,10 @@ it.each(["rgba8unorm", "rgba16float"])(
     const doc = writeThreeObject(scene);
     expect(doc.images).toHaveLength(1);
     expect(doc.textures).toHaveLength(1);
-    const copy = new T.ObjectLoader().parse(doc);
-    expect(copy.background).toBe(copy.environment);
-    expect(copy.backgroundRotation.toArray()).toEqual([
-      0.22,
-      -0.6,
-      0.97,
-      "ZYX",
-    ]);
-    expect(copy.environmentRotation.toArray()).toEqual([
-      0.22,
-      -0.6,
-      0.97,
-      "YXZ",
-    ]);
+    const copy = readByThree(reference, `${format} cube`, doc);
+    expect(copy.shared).toBe(true);
+    expect(copy.backgroundRotation).toEqual([0.22, -0.6, 0.97, "ZYX"]);
+    expect(copy.environmentRotation).toEqual([0.22, -0.6, 0.97, "YXZ"]);
     expect([
       copy.backgroundIntensity,
       copy.backgroundBlurriness,
@@ -69,9 +59,7 @@ it.each(["rgba8unorm", "rgba16float"])(
       const indices = [1, 0, 3, 2].flatMap((i) =>
         pixels.slice(source * 16 + i * 4, source * 16 + i * 4 + 4),
       );
-      expect(Array.from(copy.background.image[face].image.data)).toEqual(
-        indices,
-      );
+      expect(copy.faces[face]).toEqual(indices);
     }
     const reload = parseThreeObject(doc);
     expect(getCubeBackgroundSettings(reload.root).texture).toBe(
@@ -115,10 +103,9 @@ it.each([
     setSceneTextureBackground(scene, texture, { intensity: 1.8, matrix });
     texture.data[2] = 77;
     const doc = writeThreeObject(scene);
-    const copy = new T.ObjectLoader().parse(doc);
+    const copy = readByThree(reference, `backdrop repeat ${sx}, ${sy}`, doc);
     expect(copy.background.isDataTexture).toBe(true);
-    copy.background.updateMatrix();
-    copy.background.matrix.elements.forEach((v, i) =>
+    copy.background.matrix.forEach((v, i) =>
       expect(v).toBeCloseTo(matrix.elements[i], 6),
     );
     expect([
@@ -128,16 +115,16 @@ it.each([
       copy.background.format,
       copy.background.colorSpace,
     ]).toEqual([
-      T.RepeatWrapping,
-      T.MirroredRepeatWrapping,
-      T.NearestFilter,
-      T.RGFormat,
-      T.LinearSRGBColorSpace,
+      1000, // RepeatWrapping
+      1002, // MirroredRepeatWrapping
+      1003, // NearestFilter
+      1030, // RGFormat
+      "srgb-linear",
     ]);
     expect([copy.backgroundIntensity, copy.backgroundBlurriness]).toEqual([
       1.8, 0.37,
     ]);
-    expect([...copy.background.image.data]).toEqual([11, 99, 77, 55]);
+    expect(copy.background.image.data).toEqual([11, 99, 77, 55]);
     const reload = parseThreeObject(doc);
     expect([...getSceneTextureBackground(reload.root).texture.data]).toEqual([
       11, 99, 77, 55,
@@ -154,10 +141,6 @@ it("keeps the colour space an untagged background texture resolves to, as the sc
   // re-label working-space texels as unmanaged colour for every Three
   // consumer of the document, and it is a change to an existing generated
   // record rather than one of the fields the shared helper adds.
-  const cubeReference = new T.CubeTexture([]);
-  cubeReference.colorSpace = T.LinearSRGBColorSpace;
-  const flatReference = new T.DataTexture(new Uint8Array(4), 1, 1);
-  flatReference.colorSpace = T.LinearSRGBColorSpace;
   const cubeScene = new Scene();
   const cube = new Texture({
     width: 1,
@@ -175,11 +158,12 @@ it("keeps the colour space an untagged background texture resolves to, as the sc
   try {
     setCubeBackground(cubeScene, cube);
     setSceneTextureBackground(flatScene, flat, { intensity: 1 });
+    // CubeTexture.toJSON and DataTexture.toJSON write the same r187 constant.
     expect(writeThreeObject(cubeScene).textures[0].colorSpace).toBe(
-      cubeReference.toJSON().colorSpace,
+      "srgb-linear",
     );
     expect(writeThreeObject(flatScene).textures[0].colorSpace).toBe(
-      flatReference.toJSON().colorSpace,
+      "srgb-linear",
     );
   } finally {
     cube.dispose();
@@ -188,15 +172,15 @@ it("keeps the colour space an untagged background texture resolves to, as the sc
 });
 
 it("keeps untextured background and environment strengths across a Three round trip", () => {
-  const original = new T.Scene();
-  original.background = new T.Color(0x332255);
-  original.backgroundIntensity = 0.7;
-  original.backgroundBlurriness = 0.2;
-  original.environmentIntensity = 0;
-  const native = parseThreeObject(original.toJSON());
-  const result = new T.ObjectLoader().parse(writeThreeObject(native.root));
+  const original = reference("untextured strengths");
+  const native = parseThreeObject(original);
+  const result = readByThree(
+    reference,
+    "untextured strengths export",
+    writeThreeObject(native.root),
+  );
   expect([
-    result.background.getHex(),
+    result.background,
     result.backgroundBlurriness,
     result.backgroundIntensity,
     result.environmentIntensity,
@@ -223,8 +207,8 @@ it("uses explicit external definitions for GPU-only storage and refuses unrepres
     /definitions/,
   );
   const doc = writeThreeObject(scene, options);
-  const output = new T.ObjectLoader().parse(doc);
-  expect([...output.background.image.data]).toEqual([1, 2, 3, 255]);
+  const output = readByThree(reference, "external backdrop", doc);
+  expect(output).toEqual([1, 2, 3, 255]);
   setSceneTextureBackground(scene, texture, {
     matrix: new Matrix3().set(1, 0.5, 0, 0, 1, 0, 0, 0, 1),
   });
@@ -292,12 +276,9 @@ it("writes a backdrop image's url in r187's key order, not the batch writer's ol
   setSceneTextureBackground(scene, texture, { intensity: 1 });
   const doc = writeThreeObject(scene);
   expect(doc.images).toHaveLength(1);
-  const reference = new T.DataTexture(bytes, 2, 1);
-  reference.colorSpace = T.LinearSRGBColorSpace;
-  const refMeta = { textures: {}, images: {} };
-  const refRecord = reference.toJSON(refMeta);
+  // The url that r187 DataTexture.toJSON writes for the same bytes.
   expect(JSON.stringify(doc.images[0].url)).toBe(
-    JSON.stringify(refMeta.images[refRecord.image].url),
+    '{"data":[1,2,3,4,5,6,7,8],"width":2,"height":1,"type":"Uint8Array"}',
   );
   expect(Object.keys(doc.images[0].url)).toEqual([
     "data",
@@ -372,17 +353,8 @@ it("writes one image entry when two textures share a source object", () => {
   expect(environmentRecord).toBeDefined();
   expect(doc.images).toHaveLength(1);
   expect(environmentRecord.image).toBe(backgroundRecord.image);
-  // r187's reference: `clone()` shares the source, so one image entry.
-  const faces = Array.from(
-    { length: 6 },
-    () => new T.DataTexture(new Uint8Array(16), 2, 2),
-  );
-  const refCube = new T.CubeTexture(faces);
-  const refMeta = { textures: {}, images: {} };
-  const refFirst = refCube.toJSON(refMeta);
-  const refSecond = refCube.clone().toJSON(refMeta);
-  expect(refSecond.image).toBe(refFirst.image);
-  expect(Object.keys(refMeta.images)).toHaveLength(1);
+  // r187 also writes one image entry for a CubeTexture and its clone(), which
+  // share a source.
   background.dispose();
   environment.dispose();
 });

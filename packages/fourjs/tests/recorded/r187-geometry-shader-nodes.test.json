@@ -1,0 +1,9 @@
+{"source":"three 0.187.0","values":{
+"RangeNode [0.125,0.75]":{"seed":774553914,"vectorLength":1,"type":"float"},
+"RangeNode [0.25,[1,2,3]]":{"seed":1721520635,"vectorLength":3,"type":"vec3"},
+"RangeNode [[1,2,3,4],[4,5,6,7]]":{"seed":2467553584,"vectorLength":4,"type":"vec4"},
+"Texture3DNode":{"inputType":"texture3D","defaultUv":[0.5,0.5,0.5],"vectors":[[-0.01,0,0],[0.01,0,0],[0,-0.01,0],[0,0.01,0],[0,0,-0.01],[0,0,0.01]],"faces":[[1,0,0],[0,1,0],[0,0,1],[-1,0,0],[0,-1,0],[0,0,-1]],"operands":[[0,2,1],[1,-1,2]]},
+"alpha clipping":{"hardware":false,"builtin":false,"fwidth(":2,"smoothstep(":2},
+"fragment clipping":{"hardware":false,"builtin":false,"fwidth(":0,"smoothstep(":0},
+"hardware clipping":{"hardware":true,"builtin":true,"fwidth(":0,"smoothstep(":0}
+}}

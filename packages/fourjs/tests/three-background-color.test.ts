@@ -2,16 +2,18 @@ import {
   getSceneBackgroundColor,
   setSceneBackgroundColor,
 } from "@fourjs/render";
-import * as THREE from "three";
 import { expect, it } from "vitest";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 import { parseThreeObject } from "../src/index.js";
 
+const reference = recorded(import.meta.url);
+
 it("restores an opaque Three scene color and releases it to viewport control", () => {
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x47619c);
-  const { root } = parseThreeObject(scene.toJSON());
+  // A three r187 Scene with background new Color(0x47619c), and its linear channels.
+  const { document, color } = reference("scene");
+  const { root } = parseThreeObject(document);
   const actual = getSceneBackgroundColor(root)!;
-  for (const [i, channel] of scene.background.toArray().entries())
+  for (const [i, channel] of color.entries())
     expect(actual[i]).toBeCloseTo(channel, 7);
   expect(actual[3]).toBe(1);
   expect(() => setSceneBackgroundColor(root, [0, NaN, 0])).toThrow(RangeError);

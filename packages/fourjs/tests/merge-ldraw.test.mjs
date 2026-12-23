@@ -1,66 +1,13 @@
 import { expect, it } from "vitest";
-import * as T from "three";
-import { LDrawUtils } from "three/addons/utils/LDrawUtils.js";
 import { createLdrawLoader } from "@fourjs/assets";
 import { OrthographicCamera } from "@fourjs/scene";
 import { Vector3 } from "@fourjs/math";
 import { instantiateLdraw } from "../src/ldraw.js";
 import { mergeLdrawParts } from "../src/merge-ldraw.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 
-function reference(asset) {
-  const materials = new Map();
-  function build(part) {
-    const group = new T.Group();
-    group.matrixAutoUpdate = false;
-    group.matrix.fromArray(part.matrix);
-    for (const b of part.batches) {
-      const g = new T.BufferGeometry().setAttribute(
-        "position",
-        new T.BufferAttribute(b.positions, 3),
-      );
-      if (b.normals)
-        g.setAttribute("normal", new T.BufferAttribute(b.normals, 3));
-      const key = [b.mode, b.color.name].join("/");
-      if (!materials.has(key))
-        materials.set(
-          key,
-          b.mode === "triangles"
-            ? new T.MeshBasicMaterial()
-            : new T.LineBasicMaterial(),
-        );
-      const child =
-        b.mode === "triangles"
-          ? new T.Mesh(g, materials.get(key))
-          : new T.LineSegments(g, materials.get(key));
-      if (b.controls) {
-        child.isConditionalLine = true;
-        const a = [],
-          c = [],
-          dir = [];
-        for (let i = 0; i < b.positions.length; i += 6) {
-          const p = b.controls.slice(i, i + 3),
-            q = b.controls.slice(i + 3, i + 6);
-          a.push(...p, ...p);
-          c.push(...q, ...q);
-          const d = b.positions
-            .slice(i + 3, i + 6)
-            .map((v, k) => v - b.positions[i + k]);
-          dir.push(...d, ...d);
-        }
-        for (const [name, array] of [
-          ["control0", a],
-          ["control1", c],
-          ["direction", dir],
-        ])
-          g.setAttribute(name, new T.Float32BufferAttribute(array, 3));
-      }
-      group.add(child);
-    }
-    for (const sub of part.children) group.add(build(sub));
-    return group;
-  }
-  return LDrawUtils.mergeObject(build(asset.root));
-}
+const reference = recorded(import.meta.url);
+
 it("matches r187 world-space surface and edge batches, mirrored winding, normals and conditional controls", async () => {
   const source = await createLdrawLoader().load(
     new Response(
@@ -77,30 +24,27 @@ it("matches r187 world-space surface and edge batches, mirrored winding, normals
     ),
     "root.ldr",
   );
-  const ref = reference(source),
-    flat = mergeLdrawParts(source);
+  // The object LDrawUtils.mergeObject returns for the same parts.
+  const ref = reference("merged parts");
+  const flat = mergeLdrawParts(source);
   expect(flat.root.children).toHaveLength(0);
-  expect(flat.root.step).toBe(ref.userData.constructionStep);
+  expect(flat.root.step).toBe(ref.step);
   expect(flat.root.batches.map((b) => b.mode)).toEqual([
     "triangles",
     "lines",
     "conditional",
   ]);
-  expect(flat.root.batches).toHaveLength(ref.children.length);
+  expect(flat.root.batches).toHaveLength(ref.batches.length);
   for (const [j, b] of flat.root.batches.entries()) {
-    const g = ref.children[j].geometry;
-    expect(b.positions).toEqual(g.attributes.position.array);
+    const g = ref.batches[j];
+    expect(b.positions).toEqual(g.position);
     if (b.normals)
-      b.normals.forEach((v, i) =>
-        expect(v).toBeCloseTo(g.attributes.normal.array[i], 6),
-      );
+      b.normals.forEach((v, i) => expect(v).toBeCloseTo(g.normal[i], 6));
     if (b.controls)
       for (let i = 0; i < b.controls.length; i += 6) {
-        expect(b.controls.slice(i, i + 3)).toEqual(
-          g.attributes.control0.array.slice(i, i + 3),
-        );
+        expect(b.controls.slice(i, i + 3)).toEqual(g.control0.slice(i, i + 3));
         expect(b.controls.slice(i + 3, i + 6)).toEqual(
-          g.attributes.control1.array.slice(i, i + 3),
+          g.control1.slice(i, i + 3),
         );
       }
   }

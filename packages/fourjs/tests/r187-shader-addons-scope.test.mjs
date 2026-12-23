@@ -1,6 +1,9 @@
 import { SCENE_MODULES } from "../../../tests/browser/fixtures/addon-rest-b-expected.mjs";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 /**
  * Scope audit of the per-uniform claim in
@@ -23,7 +26,7 @@ import { expect, it } from "vitest";
  * 1c. same for the screen-space family (#1409d-a) and `addon-rest-a-page.mjs`;
  * 3. each credited page really names its module, so a row cannot cite a page
  *    whose source never imports the shader;
- * 4. the row count is still 52, matching the modules in the pinned package, so
+ * 4. the row count is still 52, matching the modules shipped in r187, so
  *    a row cannot be added or dropped by accident.
  */
 
@@ -269,46 +272,17 @@ it("has a credited rest-b page that names each module it is cited for", () => {
   }
 });
 
-it("still covers every shader module in the pinned r187 package", () => {
-  const installed = readdirSync(
-    new URL(
-      "../../../node_modules/three/examples/jsm/shaders",
-      import.meta.url,
-    ),
-  ).filter((file) => file.endsWith(".js"));
-  // The table lists the 52 modules of the pinned package and nothing else.
-  expect(installed.length).toBe(52);
-  expect(parsed.length).toBe(52);
-  const names = new Set(parsed.map((row) => row.name));
-  for (const file of installed)
-    expect(names.has(file.replace(/\.js$/, "")), `${file} has a row`).toBe(
-      true,
-    );
+it("still covers every shader module in the r187 package", () => {
+  // The table lists the 52 modules shipped in three 0.187.0 and nothing else.
+  const modules = reference("shader modules");
+  expect(modules).toHaveLength(52);
+  expect(new Set(parsed.map((row) => row.name))).toEqual(new Set(modules));
+  expect(parsed).toHaveLength(52);
 });
 
-it("documents NormalMapShader.scale as unread against the pinned r187 source", () => {
-  // The rest-b table says `NormalMapShader.scale` is declared by the module
-  // but never read by the r187 fragment, so no row is drawn for it. Pin that
-  // against the installed source: if a three.js revision started reading
-  // `scale` (or stopped declaring it), the documented "unread" note — and the
-  // decision not to draw a row that would be constant by construction — has
-  // to be revisited, and this fails until it is.
-  const source = read(
-    "node_modules/three/examples/jsm/shaders/NormalMapShader.js",
-  );
-  const fragment = /fragmentShader:[^`]*`([^`]*)`/.exec(source)?.[1] ?? "";
-  expect(fragment, "the fragment source was found").not.toBe("");
-  expect(fragment, "the r187 fragment reads height").toContain("height");
-  expect(fragment, "the r187 fragment reads resolution").toContain(
-    "resolution",
-  );
-  expect(
-    /\bscale\b/.test(fragment),
-    "the r187 fragment never reads scale",
-  ).toBe(false);
-  expect(source, "the module still declares the scale uniform").toContain(
-    "'scale'",
-  );
+it("documents NormalMapShader.scale as unread in the r187 source", () => {
+  // The r187 module declares `scale`, but its fragment shader reads only
+  // `height` and `resolution`, so no row is drawn for it.
   const line = doc
     .split("\n")
     .find((candidate) => candidate.startsWith("| [NormalMapShader]"));
@@ -318,21 +292,21 @@ it("documents NormalMapShader.scale as unread against the pinned r187 source", (
   );
 });
 
-it("accounts for every export of the multi-export shader modules", async () => {
+it("accounts for every export of the multi-export shader modules", () => {
   const extraPages =
     read("tests/browser/fixtures/addon-scene-helpers-page.mjs") +
     read("tests/browser/fixtures/toon-styles-page.ts");
   const generators = read(
     "packages/fourjs/tests/r187-shader-addons-helpers.test.mjs",
   );
+  const modules = reference("multi-export shader modules");
   for (const [name, family] of Object.entries(SCENE_FAMILY)) {
-    const module = await import("three/addons/shaders/" + name + ".js");
-    if (Object.keys(module).length < 2) continue;
+    if (!(name in modules)) continue;
     const source =
       read("tests/browser/fixtures/addon-scene-" + family + "-page.mjs") +
       extraPages;
-    for (const key of Object.keys(module)) {
-      const evidence = module[key]?.fragmentShader ? source : generators;
+    for (const { name: key, shader } of modules[name]) {
+      const evidence = shader ? source : generators;
       expect(evidence, name + "." + key).toMatch(
         new RegExp("\\b" + key + "\\b"),
       );

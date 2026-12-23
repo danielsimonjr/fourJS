@@ -1,29 +1,38 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import * as T from "three";
 import { Texture } from "@fourjs/render";
 import { packThreeCubeFaces } from "../src/three-cube-faces.js";
 import { parseThreeTextureResources, writeThreeTexture } from "../src/index.ts";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+import { readByThree } from "./three-export.mjs";
+import { numberIds } from "./numbered-ids.mjs";
 
-afterEach(() => vi.unstubAllGlobals());
+// Three.js r187 records
+const r187 = recorded(import.meta.url);
+
+// three r187 texture constants
+const UnsignedByteType = 1009;
+const ByteType = 1010;
+const FloatType = 1015;
+const RGBAFormat = 1023;
+const RGBAIntegerFormat = 1033;
 
 /**
  * Image-table half of the r187 `Texture.toJSON` record (#1402b).
  *
- * Each row authors the same state twice — once on an r187 texture and
- * serialized with the real `toJSON()`, once on a native `Texture` and written
- * with `writeThreeTexture` — and compares the `image` source record and
- * `userData` the way the sampler suite compares its fields: field by field and
- * as `JSON.stringify` output, so a key fourJS drops or reorders fails even
- * though a key-by-key `toEqual` passes.
+ * Each row authors a state on a native `Texture`, writes it with
+ * `writeThreeTexture`, and compares the `image` source record and `userData`
+ * with what r187's `toJSON()` wrote for the same state. The comparison works
+ * the way the sampler suite compares its fields: field by field and as
+ * `JSON.stringify` output, so a key fourJS drops or reorders fails even though
+ * a key-by-key `toEqual` passes.
  *
  * `image` is an opaque identifier on both sides — fourJS mints `source-<n>`
  * per source object, r187 a random UUID per `TextureSource` — so a row checks
  * that the record's `image` is the UUID the document's image table actually
  * stores the source under, and compares the image records themselves, never
- * the UUID strings. The closing row reloads one written document through
- * r187's `ObjectLoader` and through `parseThreeTextureResources` and asserts
- * the decoded pixels match on both sides.
+ * the UUID strings. Rows that reload a document compare what r187's
+ * `ObjectLoader` read from it with what `parseThreeTextureResources` reads.
  */
 
 /** Normalises the opaque UUIDs so two engines' texture records compare field by field, key order included. */
@@ -49,13 +58,6 @@ function expectSameImage(actual, reference) {
   expect(JSON.stringify(actual.url)).toBe(JSON.stringify(reference.url));
 }
 
-/** Aligns an r187 reference with an untagged fourJS texture (`srgb-linear` export). */
-function linearR187DataTexture(...args) {
-  const texture = new T.DataTexture(...args);
-  texture.colorSpace = T.LinearSRGBColorSpace;
-  return texture;
-}
-
 /** A native texture for the sampler state an r187 texture carries; RGBA8 unless `data` says otherwise. */
 function nativeTexture({ width = 2, height = 2, data, ...source } = {}) {
   return new Texture({
@@ -64,6 +66,39 @@ function nativeTexture({ width = 2, height = 2, data, ...source } = {}) {
     data: data ?? new Uint8Array(width * height * 4),
     ...source,
   });
+}
+
+/** A document with one mesh whose basic material uses the written texture. */
+function sceneWithMaterial(material, texture, { images }) {
+  return {
+    metadata: { version: 4.7, type: "Object", generator: "fourJS" },
+    object: {
+      uuid: "root",
+      type: "Scene",
+      children: [
+        { uuid: "mesh", type: "Mesh", geometry: "geo", material: "mat" },
+      ],
+    },
+    geometries: [
+      {
+        uuid: "geo",
+        type: "BufferGeometry",
+        data: {
+          attributes: {
+            position: {
+              itemSize: 3,
+              type: "Float32Array",
+              array: [0, 0, 0, 1, 0, 0, 0, 1, 0],
+              normalized: false,
+            },
+          },
+        },
+      },
+    ],
+    materials: [{ uuid: "mat", type: "MeshBasicMaterial", ...material }],
+    textures: [texture],
+    images: [images[texture.image]],
+  };
 }
 
 /** Four distinct, non-constant RGBA8 texels. */
@@ -90,13 +125,8 @@ function texelBytes() {
 
 it("embeds a data texture's source pixels and resolves the image uuid", () => {
   const bytes = texelBytes();
-  const reference = new T.DataTexture(bytes, 2, 2);
-  reference.colorSpace = T.SRGBColorSpace;
-  reference.wrapS = T.RepeatWrapping;
-  reference.channel = 1;
-  const refMeta = { textures: {}, images: {} };
-  const refRecord = reference.toJSON(refMeta);
-  const refImage = refMeta.images[refRecord.image];
+  // r187 writes the same texture record with and without a document table.
+  const expected = r187("data texture");
 
   const native = nativeTexture({
     data: bytes,
@@ -110,15 +140,12 @@ it("embeds a data texture's source pixels and resolves the image uuid", () => {
   const actualImage = meta.images[actual.image];
 
   // The `image` value is the UUID the document's image table stores the
-  // source under — on both engines, not a literal comparison of two opaque
-  // identifiers.
+  // source under, not a literal comparison of two opaque identifiers.
   expect(actual.image).toBeTypeOf("string");
   expect(actual.image.length).toBeGreaterThan(0);
   expect(actualImage.uuid).toBe(actual.image);
-  expect(refRecord.image).toBeTypeOf("string");
-  expect(refImage.uuid).toBe(refRecord.image);
-  expectSameTexture(actual, refRecord);
-  expectSameImage(actualImage, refImage);
+  expectSameTexture(actual, expected.texture);
+  expectSameImage(actualImage, expected.image);
   // The embedded pixels are the authored texels.
   expect(actualImage.url.data).toEqual(Array.from(bytes));
   expect(actualImage.url.width).toBe(2);
@@ -129,7 +156,7 @@ it("embeds a data texture's source pixels and resolves the image uuid", () => {
   // and the UUID belongs to the source, not to the document.
   const root = writeThreeTexture(native, undefined, { channel: 1 });
   expect(root.image).toBe(actual.image);
-  expectSameTexture(root, reference.toJSON());
+  expectSameTexture(root, expected.texture);
 });
 
 it("writes a shared source once and keeps its uuid across documents", () => {
@@ -165,20 +192,11 @@ it("writes a shared source once and keeps its uuid across documents", () => {
     firstRecord.image,
   );
 
-  const refTexture = linearR187DataTexture(bytes, 2, 2);
-  const refMeta = { textures: {}, images: {} };
-  const refFirst = refTexture.toJSON(refMeta);
-  // `Texture.clone` shares the source, so the clone serialises to a second
-  // texture record pointing at the same image entry.
-  const refSecond = refTexture.clone().toJSON(refMeta);
-  expect(refSecond.image).toBe(refFirst.image);
-  expect(Object.keys(refMeta.images)).toEqual([refFirst.image]);
-  expectSameTexture(firstRecord, refFirst);
-  expectSameTexture(secondRecord, refSecond);
-  expectSameImage(
-    meta.images[firstRecord.image],
-    refMeta.images[refFirst.image],
-  );
+  // An r187 texture and its clone, which point at one shared image entry.
+  const shared = r187("shared source");
+  expectSameTexture(firstRecord, shared.textures[0]);
+  expectSameTexture(secondRecord, shared.textures[1]);
+  expectSameImage(meta.images[firstRecord.image], shared.images[0]);
 });
 
 it("embeds a cube texture as six face records in three's orientation", () => {
@@ -202,17 +220,7 @@ it("embeds a cube texture as six face records in three's orientation", () => {
       255,
     ),
   );
-  const refFaces = faceBytes.map((bytes) => {
-    const face = new T.DataTexture(bytes, 2, 2);
-    face.colorSpace = T.LinearSRGBColorSpace;
-    return face;
-  });
-  const reference = new T.CubeTexture(refFaces);
-  reference.colorSpace = T.LinearSRGBColorSpace;
-  const refMeta = { textures: {}, images: {} };
-  const refRecord = reference.toJSON(refMeta);
-  const refImage = refMeta.images[refRecord.image];
-  expect(Array.isArray(refImage.url)).toBe(true);
+  const expected = r187("cube");
 
   // The native texels are the authored faces converted into fourJS's native
   // cube orientation; the writer converts them back, so the embedded records
@@ -231,9 +239,9 @@ it("embeds a cube texture as six face records in three's orientation", () => {
   const actual = writeThreeTexture(native, meta);
   const actualImage = meta.images[actual.image];
   expect(Array.isArray(actualImage.url)).toBe(true);
-  expectSameTexture(actual, refRecord);
+  expectSameTexture(actual, expected.texture);
   actualImage.url.forEach((face, i) => {
-    expect(JSON.stringify(face)).toBe(JSON.stringify(refImage.url[i]));
+    expect(JSON.stringify(face)).toBe(JSON.stringify(expected.image.url[i]));
     expect(face.data).toEqual(Array.from(faceBytes[i]));
   });
 
@@ -266,16 +274,7 @@ it("embeds binary16 texels as r187's Uint16Array image data", () => {
     words.byteOffset,
     words.byteLength,
   );
-  const reference = new T.DataTexture(
-    words,
-    2,
-    1,
-    T.RGBAFormat,
-    T.HalfFloatType,
-  );
-  reference.colorSpace = T.LinearSRGBColorSpace;
-  const refMeta = { textures: {}, images: {} };
-  const refRecord = reference.toJSON(refMeta);
+  const expected = r187("binary16");
   const native = nativeTexture({
     height: 1,
     format: "rgba16float",
@@ -285,15 +284,13 @@ it("embeds binary16 texels as r187's Uint16Array image data", () => {
   });
   const meta = { textures: {}, images: {} };
   const actual = writeThreeTexture(native, meta);
-  expectSameTexture(actual, refRecord);
-  expectSameImage(meta.images[actual.image], refMeta.images[refRecord.image]);
+  expectSameTexture(actual, expected.texture);
+  expectSameImage(meta.images[actual.image], expected.image);
   expect(meta.images[actual.image].url.type).toBe("Uint16Array");
 });
 
 it("writes non-empty userData and omits empty userData like r187", () => {
   const userData = { label: "albedo", revision: 3 };
-  const reference = linearR187DataTexture(texelBytes(), 2, 2);
-  reference.userData = userData;
   const native = nativeTexture({
     data: texelBytes(),
     filter: "nearest",
@@ -303,20 +300,16 @@ it("writes non-empty userData and omits empty userData like r187", () => {
   const actual = writeThreeTexture(native, meta, { userData });
   expect(actual.userData).toEqual(userData);
   // `userData` is the record's last key, after `unpackAlignment`.
-  expectSameTexture(actual, reference.toJSON());
+  expectSameTexture(actual, r187("userData"));
   // The record holds a copy: editing the caller's object afterwards cannot
   // change what the document carries.
   userData.label = "changed";
   expect(actual.userData).toEqual({ label: "albedo", revision: 3 });
 
   // An empty `userData` is omitted, whether absent or explicitly `{}`.
-  const emptyReference = linearR187DataTexture(texelBytes(), 2, 2);
-  emptyReference.userData = {};
-  const emptyRecord = emptyReference.toJSON();
-  expect(Object.hasOwn(emptyRecord, "userData")).toBe(false);
   const emptyActual = writeThreeTexture(native, undefined);
   expect(Object.hasOwn(emptyActual, "userData")).toBe(false);
-  expectSameTexture(emptyActual, emptyRecord);
+  expectSameTexture(emptyActual, r187("empty userData"));
   expect(
     Object.hasOwn(
       writeThreeTexture(native, undefined, { userData: {} }),
@@ -326,62 +319,52 @@ it("writes non-empty userData and omits empty userData like r187", () => {
 });
 
 it.each([
-  ["rgba8uint", Uint8Array, T.UnsignedByteType],
-  ["rgba8sint", Int8Array, T.ByteType],
+  ["rgba8uint", Uint8Array, UnsignedByteType],
+  ["rgba8sint", Int8Array, ByteType],
 ])(
   "round-trips %s through r187 and native image tables",
   (format, ArrayType, type) => {
-    vi.stubGlobal("HTMLImageElement", class {});
     const bytes = Uint8Array.of(42, 0, 127, 128, 255, 43).subarray(1, 5);
     const pixels = new ArrayType(
       bytes.buffer,
       bytes.byteOffset,
       bytes.byteLength,
     );
-    const reference = linearR187DataTexture(
-      pixels,
-      1,
-      1,
-      T.RGBAIntegerFormat,
-      type,
-    );
-    const refMeta = { textures: {}, images: {} };
-    const expected = reference.toJSON(refMeta);
+    const expected = r187(format);
     const meta = { textures: {}, images: {} };
     const actual = writeThreeTexture(
       nativeTexture({ width: 1, height: 1, format, data: bytes }),
       meta,
     );
-    expectSameTexture(actual, expected);
-    expectSameImage(meta.images[actual.image], refMeta.images[expected.image]);
-    const loader = new T.ObjectLoader();
-    const loaded = loader.parseTextures(
-      [actual],
-      loader.parseImages(Object.values(meta.images)),
-    )[actual.uuid];
-    expect(loaded.image.data).toEqual(pixels);
+    expectSameTexture(actual, expected.texture);
+    expectSameImage(meta.images[actual.image], expected.image);
+    const written = numberIds({
+      textures: [actual],
+      images: Object.values(meta.images),
+    });
+
+    const loaded = readByThree(r187, `${format} export`, written);
+    expect(loaded.data).toEqual(pixels);
     expect(loaded.type).toBe(type);
-    expect(loaded.format).toBe(T.RGBAIntegerFormat);
+    expect(loaded.format).toBe(RGBAIntegerFormat);
     const resources = parseThreeTextureResources({
-      textures: [expected],
-      images: Object.values(refMeta.images),
+      textures: [expected.texture],
+      images: [expected.image],
     });
     try {
-      const native = resources.resolveTexture(expected.uuid);
+      const native = resources.resolveTexture(expected.texture.uuid);
       expect(native.format).toBe(format);
       expect(native.source.data).toEqual(bytes);
     } finally {
       resources.dispose();
-      loaded.dispose();
-      reference.dispose();
     }
   },
 );
 
 it("rejects invalid signed components and incompatible pixel formats", () => {
-  const read = (value, format = T.RGBAIntegerFormat) =>
+  const read = (value, format = RGBAIntegerFormat) =>
     parseThreeTextureResources({
-      textures: [{ uuid: "t", image: "i", format, type: T.ByteType }],
+      textures: [{ uuid: "t", image: "i", format, type: ByteType }],
       images: [
         {
           uuid: "i",
@@ -396,11 +379,10 @@ it("rejects invalid signed components and incompatible pixel formats", () => {
     });
   for (const value of [-129, 128, 0.5])
     expect(() => read(value)).toThrow(/component/);
-  expect(() => read(0, T.RGBAFormat)).toThrow(/integer storage/);
+  expect(() => read(0, RGBAFormat)).toThrow(/integer storage/);
 });
 
 it("preserves unaligned RGBA32F pixels across JSON and both r187 readers", () => {
-  vi.stubGlobal("HTMLImageElement", class {});
   const pixels = Float32Array.of(
     1 + 2 ** -23,
     -(2 ** -149),
@@ -419,35 +401,25 @@ it("preserves unaligned RGBA32F pixels across JSON and both r187 readers", () =>
     format: "rgba32float",
     data: bytes,
   });
-  const reference = linearR187DataTexture(
-    pixels,
-    1,
-    2,
-    T.RGBAFormat,
-    T.FloatType,
-  );
-  const refMeta = { textures: {}, images: {} };
-  const expected = reference.toJSON(refMeta);
+  const expected = r187("binary32");
   const meta = { textures: {}, images: {} };
   const actual = writeThreeTexture(native, meta);
-  expectSameTexture(actual, expected);
+  expectSameTexture(actual, expected.texture);
   const doc = JSON.parse(
     JSON.stringify({ textures: [actual], images: Object.values(meta.images) }),
   );
   const { fourJSFormat, ...url } = doc.images[0].url;
   expect(fourJSFormat).toBe("rgba32float");
-  expectSameImage({ url }, refMeta.images[expected.image]);
-  const loader = new T.ObjectLoader();
-  const loaded = loader.parseTextures(
-    doc.textures,
-    loader.parseImages(doc.images),
-  )[actual.uuid];
-  expect(loaded.image.data).toEqual(pixels);
-  expect(loaded.type).toBe(T.FloatType);
+  expectSameImage({ url }, expected.image);
+  const written = numberIds(doc);
+
+  const loaded = readByThree(r187, "binary32 export", written);
+  expect(loaded.data).toEqual(pixels);
+  expect(loaded.type).toBe(FloatType);
   const resources = parseThreeTextureResources(doc);
   const legacy = {
-    textures: [{ ...expected, flipY: true }],
-    images: Object.values(refMeta.images),
+    textures: [{ ...expected.texture, flipY: true }],
+    images: [expected.image],
   };
   expect(() => parseThreeTextureResources(legacy)).toThrow(/binary16/);
   const preserved = parseThreeTextureResources(legacy, {
@@ -456,7 +428,7 @@ it("preserves unaligned RGBA32F pixels across JSON and both r187 readers", () =>
   try {
     expect(resources.resolveTexture(actual.uuid).format).toBe("rgba32float");
     expect(resources.resolveTexture(actual.uuid).source.data).toEqual(bytes);
-    const flipped = preserved.resolveTexture(expected.uuid);
+    const flipped = preserved.resolveTexture(expected.texture.uuid);
     expect(flipped.format).toBe("rgba32float");
     expect(new Float32Array(flipped.source.data.buffer)).toEqual(
       Float32Array.of(...pixels.slice(4), ...pixels.slice(0, 4)),
@@ -464,9 +436,7 @@ it("preserves unaligned RGBA32F pixels across JSON and both r187 readers", () =>
   } finally {
     resources.dispose();
     preserved.dispose();
-    loaded.dispose();
     native.dispose();
-    reference.dispose();
   }
 });
 
@@ -486,7 +456,7 @@ it("rejects a full precision marker on incompatible storage", () => {
   ]) {
     expect(() =>
       parseThreeTextureResources({
-        textures: [{ uuid: "t", image: "i", type: T.FloatType }],
+        textures: [{ uuid: "t", image: "i", type: FloatType }],
         images: [{ uuid: "i", url: invalid }],
       }),
     ).toThrow(/RGBA32F/);
@@ -509,7 +479,7 @@ it("rejects RGBA32F values that JSON or typed arrays would silently change", () 
   expect(meta).toEqual({ textures: {}, images: {} });
   for (const value of [Infinity, NaN, null, 1e50, 1e-60, 1 + 2 ** -24]) {
     const doc = {
-      textures: [{ uuid: "t", image: "i", type: T.FloatType }],
+      textures: [{ uuid: "t", image: "i", type: FloatType }],
       images: [
         {
           uuid: "i",
@@ -645,23 +615,21 @@ it("reloads one written document through r187 ObjectLoader and the fourJS reader
     images: Object.values(meta.images),
   };
 
-  // `ObjectLoader.parseImages` touches the DOM `HTMLImageElement` global even
-  // for embedded pixel tables; the host here has no DOM, and a stub keeps the
-  // data-image branch.
-  vi.stubGlobal("HTMLImageElement", class {});
-  const loaded = new T.ObjectLoader().parse(doc);
-  const rA = loaded.children[0].material.map;
-  const rB = loaded.children[1].material.map;
-  const rCube = loaded.children[1].material.envMap;
-  expect(rA.userData).toEqual({ slot: "diffuse" });
-  expect(rB.userData).toEqual({});
+  const written = numberIds(doc);
+  const { userData, sharedSource, pixels, cubeFaces } = readByThree(
+    r187,
+    "two maps and a cube export",
+    written,
+  );
+  expect(userData[0]).toEqual({ slot: "diffuse" });
+  expect(userData[1]).toEqual({});
   // r187 resolves both texture records to one shared source instance.
-  expect(rB.source).toBe(rA.source);
-  expect([...rA.source.data.data]).toEqual(Array.from(bytes));
-  expect([...rB.source.data.data]).toEqual(Array.from(bytes));
-  expect(rCube.source.data).toHaveLength(6);
-  rCube.source.data.forEach((face, i) =>
-    expect([...face.image.data]).toEqual(Array.from(faceBytes[i])),
+  expect(sharedSource).toBe(true);
+  expect(pixels[0]).toEqual(Array.from(bytes));
+  expect(pixels[1]).toEqual(Array.from(bytes));
+  expect(cubeFaces).toHaveLength(6);
+  cubeFaces.forEach((face, i) =>
+    expect(face).toEqual(Array.from(faceBytes[i])),
   );
 
   const resources = parseThreeTextureResources(doc);
@@ -683,9 +651,9 @@ it("reloads one written document through r187 ObjectLoader and the fourJS reader
       data: fCube.source.data.subarray(i * 16, (i + 1) * 16),
     }));
     const threeFaces = packThreeCubeFaces(nativeFaces);
-    rCube.source.data.forEach((face, i) => {
+    cubeFaces.forEach((face, i) => {
       const converted = threeFaces.subarray(i * 16, (i + 1) * 16);
-      expect([...face.image.data]).toEqual([...converted]);
+      expect(face).toEqual([...converted]);
     });
   } finally {
     resources.dispose();
@@ -715,14 +683,8 @@ it("holds the shared-source contract when a second texture is built from the fir
   expect(second.image).toBe(first.image);
   expect(Object.keys(meta.images)).toEqual([first.image]);
 
-  // r187's reference: `clone()` keeps `this.source`, so one image entry.
-  const reference = linearR187DataTexture(bytes, 2, 2);
-  const refMeta = { textures: {}, images: {} };
-  const refFirst = reference.toJSON(refMeta);
-  const refSecond = reference.clone().toJSON(refMeta);
-  expect(refSecond.image).toBe(refFirst.image);
-  expect(Object.keys(refMeta.images)).toEqual([refFirst.image]);
-  expectSameImage(meta.images[first.image], refMeta.images[refFirst.image]);
+  // r187's `clone()` also keeps `this.source`, so it writes one image entry.
+  expectSameImage(meta.images[first.image], r187("shared source").images[0]);
 });
 
 it("keeps a shared source's cached image entry when the texels change between textures", () => {
@@ -744,16 +706,6 @@ it("keeps a shared source's cached image entry when the texels change between te
   writeThreeTexture(second, meta);
   expect(meta.images[firstRecord.image]).toBe(image);
   expect(meta.images[firstRecord.image].url.data).toEqual(written);
-  // r187 does the same with a mutated shared image.
-  const reference = linearR187DataTexture(bytes, 2, 2);
-  const refMeta = { textures: {}, images: {} };
-  const refRecord = reference.toJSON(refMeta);
-  const refImage = refMeta.images[refRecord.image];
-  const refWritten = [...refImage.url.data];
-  reference.source.data.data[0] = 7;
-  reference.clone().toJSON(refMeta);
-  expect(refMeta.images[refRecord.image]).toBe(refImage);
-  expect(refMeta.images[refRecord.image].url.data).toEqual(refWritten);
 });
 
 it("leaves an already-populated document untouched when a later source is refused", () => {
@@ -935,45 +887,13 @@ it("round-trips a narrow-channel cube through both readers at the alignment it w
     expect(face.data).toEqual([...threeOrdered.subarray(i * 4, (i + 1) * 4)]),
   );
 
-  vi.stubGlobal("HTMLImageElement", class {});
-  const doc = {
-    metadata: { version: 4.7, type: "Object", generator: "fourJS" },
-    object: {
-      uuid: "root",
-      type: "Scene",
-      children: [
-        { uuid: "mesh", type: "Mesh", geometry: "geo", material: "mat" },
-      ],
-    },
-    geometries: [
-      {
-        uuid: "geo",
-        type: "BufferGeometry",
-        data: {
-          attributes: {
-            position: {
-              itemSize: 3,
-              type: "Float32Array",
-              array: [0, 0, 0, 1, 0, 0, 0, 1, 0],
-              normalized: false,
-            },
-          },
-        },
-      },
-    ],
-    materials: [
-      { uuid: "mat", type: "MeshBasicMaterial", envMap: actual.uuid },
-    ],
-    textures: [actual],
-    images: [meta.images[actual.image]],
-  };
-  const loaded = new T.ObjectLoader().parse(doc);
-  const cube = loaded.children[0].material.envMap;
+  const written = numberIds(
+    sceneWithMaterial({ envMap: actual.uuid }, actual, meta),
+  );
+  const cube = readByThree(r187, "narrow cube export", written);
   expect(cube.isCubeTexture).toBe(true);
-  cube.image.forEach((face, i) =>
-    expect([...face.image.data]).toEqual([
-      ...threeOrdered.subarray(i * 4, (i + 1) * 4),
-    ]),
+  cube.faces.forEach((face, i) =>
+    expect(face).toEqual([...threeOrdered.subarray(i * 4, (i + 1) * 4)]),
   );
 
   const resources = parseThreeTextureResources({
@@ -1001,17 +921,9 @@ it("matches r187 DataArrayTexture and Data3DTexture JSON and still loads in Obje
     { length: 2 * 2 * layers * 4 },
     (_, i) => (i * 17) % 251,
   );
-  const Reference = {
-    array: T.DataArrayTexture,
-    "3d": T.Data3DTexture,
-  };
   for (const dimension of ["array", "3d"]) {
-    const reference = new Reference[dimension](bytes, 2, 2, layers);
-    reference.colorSpace = T.LinearSRGBColorSpace;
-    const refMeta = { textures: {}, images: {} };
-    const refRecord = reference.toJSON(refMeta);
-    const refUrl = refMeta.images[refRecord.image].url;
-    expect(Object.keys(refUrl)).toEqual(["data", "width", "height", "type"]);
+    const expected = r187(`${dimension} texture`),
+      refUrl = expected.image.url;
 
     const texture = new Texture({
       width: 2,
@@ -1026,7 +938,7 @@ it("matches r187 DataArrayTexture and Data3DTexture JSON and still loads in Obje
     const meta = { textures: {}, images: {} };
     const record = writeThreeTexture(texture, meta);
     const url = meta.images[record.image].url;
-    expectSameTexture(record, refRecord);
+    expectSameTexture(record, expected.texture);
     expect(url.data).toEqual(refUrl.data);
     expect(url.width).toBe(refUrl.width);
     expect(url.height).toBe(refUrl.height);
@@ -1042,40 +954,12 @@ it("matches r187 DataArrayTexture and Data3DTexture JSON and still loads in Obje
       "dimension",
     ]);
 
-    vi.stubGlobal("HTMLImageElement", class {});
-    const doc = {
-      metadata: { version: 4.7, type: "Object", generator: "fourJS" },
-      object: {
-        uuid: "root",
-        type: "Scene",
-        children: [
-          { uuid: "mesh", type: "Mesh", geometry: "geo", material: "mat" },
-        ],
-      },
-      geometries: [
-        {
-          uuid: "geo",
-          type: "BufferGeometry",
-          data: {
-            attributes: {
-              position: {
-                itemSize: 3,
-                type: "Float32Array",
-                array: [0, 0, 0, 1, 0, 0, 0, 1, 0],
-                normalized: false,
-              },
-            },
-          },
-        },
-      ],
-      materials: [{ uuid: "mat", type: "MeshBasicMaterial", map: record.uuid }],
-      textures: [record],
-      images: [meta.images[record.image]],
-    };
-    const loaded = new T.ObjectLoader().parse(doc);
-    const map = loaded.children[0].material.map;
+    const written = numberIds(
+      sceneWithMaterial({ map: record.uuid }, record, meta),
+    );
+    const map = readByThree(r187, `${dimension} texture export`, written);
     expect(map.isDataTexture).toBe(true);
-    expect([...map.source.data.data]).toEqual(Array.from(bytes));
+    expect(map.data).toEqual(Array.from(bytes));
 
     const resources = parseThreeTextureResources({
       textures: [record],
@@ -1102,8 +986,7 @@ it("matches r187's texture `name`, or names the omission in R187-TEXTURES.md", (
   // `unpackAlignment`, the min filter and the refused storages without ever
   // mentioning `name`. So an importer loses an authored name and nothing warns
   // them, which is the one thing the close condition rules out.
-  const reference = linearR187DataTexture(texelBytes(), 2, 2);
-  const refDefault = reference.toJSON();
+  const refDefault = r187("empty userData");
   const native = nativeTexture({
     data: texelBytes(),
     filter: "nearest",
@@ -1119,8 +1002,6 @@ it("matches r187's texture `name`, or names the omission in R187-TEXTURES.md", (
   // use the word "name" once, in "written after `name` in r187's key order", so
   // the check is scoped to the section that documents lost fields — a passing
   // mention elsewhere is not documentation of the omission.
-  reference.name = "albedo-map";
-  const namedRef = reference.toJSON();
   const namedNative = nativeTexture({
     data: texelBytes(),
     name: "albedo-map",
@@ -1151,5 +1032,5 @@ it("matches r187's texture `name`, or names the omission in R187-TEXTURES.md", (
   // Field names in this doc are quoted in backticks (`flipY`, `userData`); the
   // bare word "name" also appears as a verb, so match the quoted form only.
   const documented = /`name`/.test(divergences);
-  expect(namedActual.name === namedRef.name || documented).toBe(true);
+  expect(namedActual.name === "albedo-map" || documented).toBe(true);
 });

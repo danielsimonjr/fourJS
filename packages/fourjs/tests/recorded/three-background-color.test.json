@@ -1,0 +1,3 @@
+{"source":"three 0.187.0","values":{
+"scene":{"document":{"metadata":{"version":4.7,"type":"Object","generator":"Object3D.toJSON"},"object":{"uuid":"cff1502c-a0b6-4494-8895-8e3c149b7e22","type":"Scene","name":"","castShadow":false,"receiveShadow":false,"visible":true,"frustumCulled":true,"renderOrder":0,"static":false,"matrixAutoUpdate":true,"layers":1,"matrix":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],"up":[0,1,0],"background":4678044,"backgroundBlurriness":0,"backgroundIntensity":1,"backgroundRotation":[0,0,0,"XYZ"],"environmentIntensity":1,"environmentRotation":[0,0,0,"XYZ"]}},"color":[0.06301001764564068,0.11953842797895521,0.33245153633549385]}
+}}

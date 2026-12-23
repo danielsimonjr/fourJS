@@ -1,5 +1,4 @@
 import { expect, it } from "vitest";
-import * as T from "three";
 import {
   DirectionalLight,
   Group,
@@ -13,6 +12,10 @@ import {
 } from "@fourjs/scene";
 import { Matrix4, Vector3 } from "@fourjs/math";
 import { parseThreeObject, writeThreeObject } from "../src/index.ts";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+import { readByThree } from "./three-export.mjs";
+
+const reference = recorded(import.meta.url);
 
 const document = (object) => ({
   metadata: { version: 4.7, type: "Object" },
@@ -34,24 +37,6 @@ function expectSameIntensity(actual, expected) {
   expect(Math.abs(actual - expected)).toBeLessThanOrEqual(
     Math.max(Math.abs(expected), Number.MIN_VALUE) * Number.EPSILON,
   );
-}
-
-/** The r187 target direction of a live light, as a world-space unit vector. */
-function referenceDirection(light) {
-  return light.target
-    .getWorldPosition(new T.Vector3())
-    .sub(light.getWorldPosition(new T.Vector3()))
-    .normalize()
-    .toArray();
-}
-
-/**
- * The hemisphere axis. fourJS defines it as the node's +Y world axis; r187 uses
- * the light's world *position* direction, which is the same ray when the light
- * sits at `Object3D.DEFAULT_UP` or is positioned along it.
- */
-function referenceHemisphereAxis(light) {
-  return light.getWorldPosition(new T.Vector3()).normalize().toArray();
 }
 
 function expectClose(actual, expected, digits = 12) {
@@ -79,28 +64,10 @@ function imported(json) {
 }
 
 it("round-trips every r187 light type through fourJS and back into r187 ObjectLoader", () => {
-  const scene = new T.Scene();
-  const ambient = new T.AmbientLight(0x8090ab, 3);
-  const directional = new T.DirectionalLight(0xffe2b0, 2.5);
-  const point = new T.PointLight(0x40ff80, 1.25, 9, 1.5);
-  const spot = new T.SpotLight(0xff8040, 2.5, 7, 0.6, 0.25, 1.5);
-  const hemisphere = new T.HemisphereLight(0x112233, 0x445566, 0.75);
-  const rectArea = new T.RectAreaLight(0xabcdef, 4, 3, 5);
-  const probe = new T.LightProbe(undefined, 1.75);
-  probe.sh.coefficients.forEach((c, i) =>
-    c.set(0.11 * i - 0.4, 0.07 * i + 0.2, -0.05 * i + 0.9),
-  );
-  directional.position.set(-4, 6, 2);
-  point.position.set(0.5, -1.5, 3.25);
-  spot.position.set(2, 5, -3);
-  hemisphere.position.set(2, 1, 0);
-  rectArea.position.set(-1, 0.5, 4);
-  const target = new T.Object3D();
-  target.name = "aim";
-  target.position.set(1, -2, 0.5);
-  directional.target = target;
-  spot.target = target;
-  scene.add(
+  // An r187 scene, with the ground color, target position and directional and
+  // spot directions r187 reads from it
+  const { json, ...expected } = reference("every light");
+  const [
     target,
     ambient,
     directional,
@@ -109,12 +76,7 @@ it("round-trips every r187 light type through fourJS and back into r187 ObjectLo
     hemisphere,
     rectArea,
     probe,
-  );
-  scene.updateMatrixWorld(true);
-
-  const json = JSON.parse(JSON.stringify(scene.toJSON()));
-  const reference = new T.ObjectLoader().parse(json);
-  reference.updateMatrixWorld(true);
+  ] = json.object.children;
   const asset = parseThreeObject(json);
   try {
     const byUuid = (uuid) => {
@@ -175,47 +137,32 @@ it("round-trips every r187 light type through fourJS and back into r187 ObjectLo
     expect(hemisphereNode.groundColor).toHaveLength(3);
     // Colours cross the 8-bit sRGB packing both ways here, so nine digits —
     // 1/255-decoded — is the honest bound; the exact pack is pinned separately.
-    const referenceHemisphere = reference.children.find(
-      (n) => n.uuid === hemisphere.uuid,
-    );
     for (let i = 0; i < 3; i++)
       expect(hemisphereNode.groundColor[i]).toBeCloseTo(
-        [
-          referenceHemisphere.groundColor.r,
-          referenceHemisphere.groundColor.g,
-          referenceHemisphere.groundColor.b,
-        ][i],
+        expected.groundColor[i],
         9,
       );
 
     // All nine SH bands, not the first three RGB triples.
-    const probeRecord = json.object.children.find((c) => c.uuid === probe.uuid);
-    expect(probeRecord.sh).toHaveLength(27);
+    expect(probe.sh).toHaveLength(27);
     const fourJsSh = probeNode.sh.toArray([]);
     expect(fourJsSh).toHaveLength(27);
-    expect(fourJsSh).toEqual(probeRecord.sh);
-    const referenceProbe = reference.children.find(
-      (n) => n.uuid === probe.uuid,
-    );
-    expect(referenceProbe.sh.toArray()).toEqual(probeRecord.sh);
+    expect(fourJsSh).toEqual(probe.sh);
 
     // Directional/spot targets are live, shared and keep the authored position.
-    const referenceTarget = reference.getObjectByProperty("uuid", target.uuid);
     expect(
       directionalNode.getWorldTargetPosition(new Vector3()).toArray(),
-    ).toEqual(referenceTarget.getWorldPosition(new T.Vector3()).toArray());
+    ).toEqual(expected.target);
     expect(spotNode.getWorldTargetPosition(new Vector3()).toArray()).toEqual(
-      referenceTarget.getWorldPosition(new T.Vector3()).toArray(),
+      expected.target,
     );
     expectClose(
       directionalNode.getWorldDirection(new Vector3()).toArray(),
-      referenceDirection(
-        reference.children.find((n) => n.uuid === directional.uuid),
-      ),
+      expected.directions[0],
     );
     expectClose(
       spotNode.getWorldDirection(new Vector3()).toArray(),
-      referenceDirection(reference.children.find((n) => n.uuid === spot.uuid)),
+      expected.directions[1],
     );
 
     // All 16 local matrix elements, and the native transform in metres/radians.
@@ -237,57 +184,58 @@ it("round-trips every r187 light type through fourJS and back into r187 ObjectLo
 
     // The writer reproduces every field for r187's own loader.
     const written = writeThreeObject(asset.root);
-    const rewritten = new T.ObjectLoader().parse(
-      JSON.parse(JSON.stringify(written)),
+    const { lights, sharedTarget } = readByThree(
+      reference,
+      "every light export",
+      written,
     );
-    rewritten.updateMatrixWorld(true);
-    const reload = (uuid) => rewritten.getObjectByProperty("uuid", uuid);
+    const reload = (uuid) => lights[uuid];
 
     const writtenDirectional = reload(directional.uuid);
-    expect(writtenDirectional.isDirectionalLight).toBe(true);
-    expect(writtenDirectional.color.getHex()).toBe(0xffe2b0);
+    expect(writtenDirectional.type).toBe("DirectionalLight");
+    expect(writtenDirectional.color).toBe(0xffe2b0);
     // r187's record is radiance; fourJS stores radiance for these too, so the
     // written intensity is the native one times π.
     expect(writtenDirectional.intensity).toBe(directional.intensity);
-    expect(writtenDirectional.target.position.toArray()).toEqual([1, -2, 0.5]);
+    expect(writtenDirectional.target.position).toEqual([1, -2, 0.5]);
 
     const writtenPoint = reload(point.uuid);
-    expect(writtenPoint.isPointLight).toBe(true);
+    expect(writtenPoint.type).toBe("PointLight");
     expect(writtenPoint.distance).toBe(9);
     expect(writtenPoint.decay).toBe(1.5);
-    expect(writtenPoint.color.getHex()).toBe(0x40ff80);
+    expect(writtenPoint.color).toBe(0x40ff80);
 
     const writtenSpot = reload(spot.uuid);
-    expect(writtenSpot.isSpotLight).toBe(true);
+    expect(writtenSpot.type).toBe("SpotLight");
     expect(writtenSpot.angle).toBe(0.6);
     expect(writtenSpot.penumbra).toBe(0.25);
     expect(writtenSpot.distance).toBe(7);
     expect(writtenSpot.decay).toBe(1.5);
     // The shared target is restored as one object that both lights point at.
-    expect(writtenSpot.target).toBe(writtenDirectional.target);
-    expect(writtenSpot.target.position.toArray()).toEqual([1, -2, 0.5]);
+    expect(sharedTarget).toBe(true);
+    expect(writtenSpot.target.position).toEqual([1, -2, 0.5]);
     expect(writtenSpot.target.name).toBe("aim");
 
     const writtenAmbient = reload(ambient.uuid);
-    expect(writtenAmbient.isAmbientLight).toBe(true);
-    expect(writtenAmbient.color.getHex()).toBe(0x8090ab);
+    expect(writtenAmbient.type).toBe("AmbientLight");
+    expect(writtenAmbient.color).toBe(0x8090ab);
     expect(writtenAmbient.intensity).toBeCloseTo(3, 12);
 
     const writtenHemisphere = reload(hemisphere.uuid);
-    expect(writtenHemisphere.isHemisphereLight).toBe(true);
-    expect(writtenHemisphere.groundColor.getHex()).toBe(0x445566);
-    expect(writtenHemisphere.color.getHex()).toBe(0x112233);
+    expect(writtenHemisphere.type).toBe("HemisphereLight");
+    expect(writtenHemisphere.groundColor).toBe(0x445566);
+    expect(writtenHemisphere.color).toBe(0x112233);
     expectSameIntensity(writtenHemisphere.intensity, hemisphere.intensity);
 
     const writtenRect = reload(rectArea.uuid);
-    expect(writtenRect.isRectAreaLight).toBe(true);
+    expect(writtenRect.type).toBe("RectAreaLight");
     expect(writtenRect.width).toBe(3);
     expect(writtenRect.height).toBe(5);
     expect(writtenRect.intensity).toBe(4);
 
     const writtenProbe = reload(probe.uuid);
-    expect(writtenProbe.isLightProbe).toBe(true);
-    expect(writtenProbe.sh.toArray()).toEqual(probeRecord.sh);
+    expect(writtenProbe.type).toBe("LightProbe");
+    expect(writtenProbe.sh).toEqual(probe.sh);
     expect(writtenProbe.intensity).toBe(1.75);
   } finally {
     asset.dispose();
@@ -295,13 +243,7 @@ it("round-trips every r187 light type through fourJS and back into r187 ObjectLo
 });
 
 it("keeps every coefficient of a nine-band light probe instead of truncating", () => {
-  const probe = new T.LightProbe();
-  // Distinct values in every one of the 27 slots, including the tail L22 band
-  // that a three-coefficient reader would drop.
-  probe.sh.coefficients.forEach((c, i) =>
-    c.set(1 + i, 100 + i * 10, -1000 - i * 100),
-  );
-  const json = saved(probe.toJSON().object);
+  const json = reference("nine bands");
   expect(json.object.sh).toHaveLength(27);
   expect(json.object.sh.slice(24)).toEqual([9, 180, -1800]);
 
@@ -314,77 +256,67 @@ it("keeps every coefficient of a nine-band light probe instead of truncating", (
     const written = writeThreeObject(asset.root);
     expect(written.object.sh).toHaveLength(27);
     expect(written.object.sh).toEqual(json.object.sh);
-    const rewritten = new T.ObjectLoader().parse(
-      JSON.parse(JSON.stringify(written)),
-    );
-    expect(rewritten.sh.toArray()).toEqual(json.object.sh);
+    const { sh } = readByThree(reference, "nine bands export", written);
+    expect(sh).toEqual(json.object.sh);
     // A truncated export would still be 27 long in r187 (fromArray tolerates
     // nothing), so pin the tail band explicitly.
-    expect(rewritten.sh.coefficients[8].toArray()).toEqual([9, 180, -1800]);
+    expect(sh.slice(24)).toEqual([9, 180, -1800]);
   } finally {
     asset.dispose();
   }
 });
 
 it("matches r187 defaults when light fields are absent from the record", () => {
-  const defaults = [
-    ["AmbientLight", T.AmbientLight],
-    ["DirectionalLight", T.DirectionalLight],
-    ["PointLight", T.PointLight],
-    ["SpotLight", T.SpotLight],
-    ["HemisphereLight", T.HemisphereLight],
-    ["RectAreaLight", T.RectAreaLight],
-  ];
-  for (const [type, Reference] of defaults) {
-    const reference = new Reference();
+  for (const type of [
+    "AmbientLight",
+    "DirectionalLight",
+    "PointLight",
+    "SpotLight",
+    "HemisphereLight",
+    "RectAreaLight",
+  ]) {
     const json = saved({ uuid: "default-" + type, type });
-    const reread = new T.ObjectLoader().parse(JSON.parse(JSON.stringify(json)));
-    reread.updateMatrixWorld(true);
+    // A light from r187's constructor. `position` is the one its loader gives
+    // the record.
+    const expected = reference(`default ${type}`);
     const { asset, light } = imported(json);
     try {
       expect(light).toBeDefined();
       // Rect area radiance is authored in r187's own units; every other type
       // carries Lambert's 1/π in the native packet.
       if (type === "RectAreaLight")
-        expect(light.intensity).toBe(reference.intensity);
-      else expectSameIntensity(light.intensity * Math.PI, reference.intensity);
+        expect(light.intensity).toBe(expected.intensity);
+      else expectSameIntensity(light.intensity * Math.PI, expected.intensity);
 
       // r187 starts a `DirectionalLight`, `SpotLight` and `HemisphereLight` at
       // `Object3D.DEFAULT_UP`; point, rect-area and ambient stay at the origin.
-      expect(light.transform.position.toArray()).toEqual(
-        reread.position.toArray(),
-      );
-      expect(light.transform.position.toArray()).toEqual(
-        new Reference().position.toArray(),
-      );
+      expect(light.transform.position.toArray()).toEqual(expected.position);
+      expect(light.transform.position.toArray()).toEqual(expected.constructed);
 
       if (type === "PointLight" || type === "SpotLight") {
-        expect(light.range).toBe(reference.distance);
-        expect(light.decay).toBe(reference.decay);
+        expect(light.range).toBe(expected.distance);
+        expect(light.decay).toBe(expected.decay);
       }
       if (type === "SpotLight") {
-        expect(light.outerConeAngle).toBe(reference.angle);
+        expect(light.outerConeAngle).toBe(expected.angle);
         expect(1 - light.innerConeAngle / light.outerConeAngle).toBe(
-          reference.penumbra,
+          expected.penumbra,
         );
       }
       if (type === "RectAreaLight") {
-        expect(light.width).toBe(reference.width);
-        expect(light.height).toBe(reference.height);
+        expect(light.width).toBe(expected.width);
+        expect(light.height).toBe(expected.height);
       }
       if (type === "HemisphereLight") {
-        expect(light.groundColor[0]).toBeCloseTo(reread.groundColor.r, 12);
-        expect(light.groundColor[1]).toBeCloseTo(reread.groundColor.g, 12);
-        expect(light.groundColor[2]).toBeCloseTo(reread.groundColor.b, 12);
-        expectClose(
-          light.getWorldUp(new Vector3()).toArray(),
-          referenceHemisphereAxis(reread),
-        );
+        expect(light.groundColor[0]).toBeCloseTo(expected.groundColor[0], 12);
+        expect(light.groundColor[1]).toBeCloseTo(expected.groundColor[1], 12);
+        expect(light.groundColor[2]).toBeCloseTo(expected.groundColor[2], 12);
+        expectClose(light.getWorldUp(new Vector3()).toArray(), expected.axis);
       }
       if (type === "DirectionalLight" || type === "SpotLight") {
         expectClose(
           light.getWorldDirection(new Vector3()).toArray(),
-          referenceDirection(reread),
+          expected.direction,
         );
       }
 
@@ -393,17 +325,16 @@ it("matches r187 defaults when light fields are absent from the record", () => {
       const written = writeThreeObject(asset.root);
       const text = JSON.stringify(written);
       expect(text).not.toMatch(/:null/);
-      const rewritten = new T.ObjectLoader().parse(JSON.parse(text));
-      rewritten.updateMatrixWorld(true);
-      const lightOut =
-        type === "HemisphereLight"
-          ? rewritten.getObjectByProperty("type", "HemisphereLight")
-          : rewritten.getObjectByProperty("uuid", json.object.uuid);
-      expect(lightOut).not.toBeUndefined();
-      expectSameIntensity(lightOut.intensity, reference.intensity);
-      expect(lightOut.position.toArray()).toEqual(reread.position.toArray());
+      const lightOut = readByThree(
+        reference,
+        `default ${type} export`,
+        JSON.parse(text),
+      );
+      expect(lightOut.type).toBe(type);
+      expectSameIntensity(lightOut.intensity, expected.intensity);
+      expect(lightOut.position).toEqual(expected.position);
       if (type === "DirectionalLight" || type === "SpotLight")
-        expectClose(referenceDirection(lightOut), referenceDirection(reread));
+        expectClose(lightOut.direction, expected.direction);
     } finally {
       asset.dispose();
     }
@@ -419,8 +350,7 @@ it("keeps spot angle and penumbra separable in both directions", () => {
     [Math.PI / 2, 0.75],
   ];
   for (const [angle, penumbra] of cases) {
-    const spot = new T.SpotLight(0xffffff, 2, 4, angle, penumbra);
-    const json = saved(spot.toJSON().object);
+    const json = reference(`spot ${angle} ${penumbra}`);
     const { asset, light } = imported(json);
     try {
       expect(light).toBeInstanceOf(SpotLight);
@@ -434,8 +364,10 @@ it("keeps spot angle and penumbra separable in both directions", () => {
       const written = writeThreeObject(asset.root);
       expect(written.object.angle).toBe(angle);
       expect(written.object.penumbra).toBeCloseTo(penumbra, 15);
-      const rewritten = new T.ObjectLoader().parse(
-        JSON.parse(JSON.stringify(written)),
+      const rewritten = readByThree(
+        reference,
+        `spot ${angle} ${penumbra} export`,
+        written,
       );
       expect(rewritten.angle).toBe(angle);
       expect(rewritten.penumbra).toBeCloseTo(penumbra, 15);
@@ -445,7 +377,7 @@ it("keeps spot angle and penumbra separable in both directions", () => {
   }
 
   // A zero-width cone has no penumbra ratio; r187 reports 0 and so must fourJS.
-  const closed = saved(new T.SpotLight(0xffffff, 1, 0, 0, 1).toJSON().object);
+  const closed = reference("closed spot");
   const { asset, light } = imported(closed);
   try {
     expect(light.outerConeAngle).toBe(0);
@@ -462,8 +394,7 @@ it("carries decay, distance and rect extents across all authored values", () => 
     [12, 1.5],
     [3.5, 0.25],
   ]) {
-    const point = new T.PointLight(0x00ff00, 1.5, distance, decay);
-    const json = saved(point.toJSON().object);
+    const json = reference(`point ${distance} ${decay}`);
     const { asset, light } = imported(json);
     try {
       expect(light).toBeInstanceOf(PointLight);
@@ -472,8 +403,10 @@ it("carries decay, distance and rect extents across all authored values", () => 
       const written = writeThreeObject(asset.root);
       expect(written.object.distance).toBe(distance);
       expect(written.object.decay).toBe(decay);
-      const rewritten = new T.ObjectLoader().parse(
-        JSON.parse(JSON.stringify(written)),
+      const rewritten = readByThree(
+        reference,
+        `point ${distance} ${decay} export`,
+        written,
       );
       expect(rewritten.distance).toBe(distance);
       expect(rewritten.decay).toBe(decay);
@@ -487,8 +420,7 @@ it("carries decay, distance and rect extents across all authored values", () => 
     [0, 5],
     [2.5, 7.5],
   ]) {
-    const rect = new T.RectAreaLight(0xabcdef, 1.5, width, height);
-    const json = saved(rect.toJSON().object);
+    const json = reference(`rect ${width} ${height}`);
     const { asset, light } = imported(json);
     try {
       expect(light).toBeInstanceOf(RectAreaLight);
@@ -497,8 +429,10 @@ it("carries decay, distance and rect extents across all authored values", () => 
       const written = writeThreeObject(asset.root);
       expect(written.object.width).toBe(width);
       expect(written.object.height).toBe(height);
-      const rewritten = new T.ObjectLoader().parse(
-        JSON.parse(JSON.stringify(written)),
+      const rewritten = readByThree(
+        reference,
+        `rect ${width} ${height} export`,
+        written,
       );
       expect(rewritten.width).toBe(width);
       expect(rewritten.height).toBe(height);
@@ -509,21 +443,9 @@ it("carries decay, distance and rect extents across all authored values", () => 
 });
 
 it("restores a live directional or spot target that is present in the hierarchy", () => {
-  const scene = new T.Scene();
-  const target = new T.Object3D();
-  target.name = "aim";
-  target.position.set(2, -1, 3);
-  const sun = new T.DirectionalLight(0xffffff, 2);
-  sun.position.set(-1, 4, 2);
-  const spot = new T.SpotLight(0xffffff, 3, 10, 0.4, 0.3);
-  spot.position.set(1, 5, -2);
-  sun.target = target;
-  spot.target = target;
-  scene.add(target, sun, spot);
-  scene.updateMatrixWorld(true);
-
-  const json = JSON.parse(JSON.stringify(scene.toJSON()));
-  const reference = new T.ObjectLoader().parse(json);
+  // An r187 scene, and its sun and spot directions by target x
+  const { json, directions } = reference("shared target");
+  const [target, sun, spot] = json.object.children;
   const asset = parseThreeObject(json);
   try {
     const nativeSun = asset.nodes.get(sun.uuid);
@@ -540,45 +462,42 @@ it("restores a live directional or spot target that is present in the hierarchy"
     );
     expectClose(
       nativeSun.getWorldDirection(new Vector3()).toArray(),
-      referenceDirection(sun),
+      directions[2][0],
     );
     expectClose(
       nativeSpot.getWorldDirection(new Vector3()).toArray(),
-      referenceDirection(spot),
+      directions[2][1],
     );
 
-    // Moving the target moves both lights on both engines.
+    // Moving the target moves both lights as in r187.
     for (const x of [0.5, -3]) {
-      target.position.x = x;
       targetNode.transform.position.set(x, -1, 3);
-      scene.updateMatrixWorld(true);
       asset.root.transform.updateLocalMatrix();
       expectClose(
         nativeSun.getWorldDirection(new Vector3()).toArray(),
-        referenceDirection(sun),
+        directions[x][0],
       );
       expectClose(
         nativeSpot.getWorldDirection(new Vector3()).toArray(),
-        referenceDirection(spot),
+        directions[x][1],
       );
     }
 
     // The writer restores one shared target object for both lights.
     const written = writeThreeObject(asset.root);
-    const rewritten = new T.ObjectLoader().parse(
-      JSON.parse(JSON.stringify(written)),
+    const { outSun, outSpot, sharedTarget } = readByThree(
+      reference,
+      "shared target export",
+      written,
     );
-    rewritten.updateMatrixWorld(true);
-    const outSun = rewritten.getObjectByProperty("uuid", sun.uuid);
-    const outSpot = rewritten.getObjectByProperty("uuid", spot.uuid);
-    expect(outSun.target).toBe(outSpot.target);
+    expect(sharedTarget).toBe(true);
     expect(outSun.target.name).toBe("aim");
     // Both lights point at one object restored at the moved position the loop
     // above left the target at, not at the position it was authored with.
-    expect(outSun.target.position.x).toBe(-3);
-    expectClose(outSun.target.position.toArray(), [target.position.x, -1, 3]);
-    expectClose(referenceDirection(outSun), referenceDirection(sun));
-    expectClose(referenceDirection(outSpot), referenceDirection(spot));
+    expect(outSun.target.position[0]).toBe(-3);
+    expectClose(outSun.target.position, [-3, -1, 3]);
+    expectClose(outSun.direction, directions[-3][0]);
+    expectClose(outSpot.direction, directions[-3][1]);
   } finally {
     asset.dispose();
   }
@@ -593,17 +512,13 @@ it("keeps an absent target at the scene origin and matches r187's direction", ()
         "rotated",
         {
           position: [3, 2, -1],
-          quaternion: new T.Quaternion()
-            .setFromEuler(new T.Euler(0.3, 0.6, 0.2))
-            .toArray(),
+          // The quaternion of Euler(0.3, 0.6, 0.2)
+          quaternion: reference("emitter quaternion"),
         },
       ],
     ]) {
       const json = saved({ uuid: `${type}-${label}`, type, ...placement });
-      const reference = new T.ObjectLoader().parse(
-        JSON.parse(JSON.stringify(json)),
-      );
-      reference.updateMatrixWorld(true);
+      const direction = reference(`no target ${type} ${label}`);
       const { asset, light } = imported(json);
       try {
         expect(light).toBeDefined();
@@ -614,7 +529,7 @@ it("keeps an absent target at the scene origin and matches r187's direction", ()
         );
         expectClose(
           light.getWorldDirection(new Vector3()).toArray(),
-          referenceDirection(reference),
+          direction,
         );
         const written = writeThreeObject(asset.root);
         // An unresolved target is still the scene origin, so the writer emits
@@ -623,16 +538,13 @@ it("keeps an absent target at the scene origin and matches r187's direction", ()
         expect(written.object.target).toBeUndefined();
         expect(written.object.children).toBeUndefined();
 
-        const rewritten = new T.ObjectLoader().parse(
-          JSON.parse(JSON.stringify(written)),
+        const out = readByThree(
+          reference,
+          `no target ${type} ${label} export`,
+          written,
         );
-        rewritten.updateMatrixWorld(true);
-        const out = rewritten.getObjectByProperty("uuid", json.object.uuid);
-        expectClose(
-          out.target.getWorldPosition(new T.Vector3()).toArray(),
-          [0, 0, 0],
-        );
-        expectClose(referenceDirection(out), referenceDirection(reference));
+        expectClose(out.targetWorld, [0, 0, 0]);
+        expectClose(out.direction, direction);
       } finally {
         asset.dispose();
       }
@@ -657,12 +569,8 @@ it("preserves hemisphere sky colour, ground colour and world axis", () => {
   const expectedAxis = hemisphere.getWorldUp(new Vector3()).toArray();
   expect(expectedAxis).not.toEqual([0, 1, 0]);
   const written = writeThreeObject(scene);
-  const rewritten = new T.ObjectLoader().parse(
-    JSON.parse(JSON.stringify(written)),
-  );
-  rewritten.updateMatrixWorld(true);
-  const out = rewritten.getObjectByProperty("type", "HemisphereLight");
-  expect(out).not.toBeUndefined();
+  const out = readByThree(reference, "native hemisphere export", written);
+  expect(out.type).toBe("HemisphereLight");
   // fourJS packs linear radiance back to sRGB, so the written hex is the
   // authored hex only if the pipeline round-trips; compare to the record the
   // native light itself produces rather than a hand-evaluated literal.
@@ -670,12 +578,15 @@ it("preserves hemisphere sky colour, ground colour and world axis", () => {
   const authoredEmitter = authoredRecord.object.children
     ? authoredRecord.object.children[0]
     : authoredRecord.object;
-  expect(out.groundColor.getHex()).toBe(authoredEmitter.groundColor);
-  expect(out.color.getHex()).toBe(authoredEmitter.color);
+  expect(out.groundColor).toBe(authoredEmitter.groundColor);
+  expect(out.color).toBe(authoredEmitter.color);
   // r187's HemisphereLight intensity is radiance; the native light stores it
   // over π like every other emitter here.
   expectSameIntensity(out.intensity, 2 * Math.PI);
-  expectClose(referenceHemisphereAxis(out), expectedAxis);
+  // `axis` is r187's: the direction of the light's world *position*. That is
+  // the same ray as the node's +Y world axis when the light sits at
+  // `Object3D.DEFAULT_UP` or is positioned along it.
+  expectClose(out.axis, expectedAxis);
 
   // The sky/ground pair also survives the reader. The record is built with the
   // writer so the native linear colours are the ones under test, not a lossy
@@ -684,26 +595,17 @@ it("preserves hemisphere sky colour, ground colour and world axis", () => {
   expect(json.object.type).toBe("Group");
   const emitter = json.object.children[0];
   expect(emitter.type).toBe("HemisphereLight");
-  const reference = new T.ObjectLoader().parse(
-    JSON.parse(
-      JSON.stringify({
-        metadata: json.metadata,
-        object: emitter,
-      }),
-    ),
-  );
+  // The ground color packed to 8-bit sRGB by r187, and as it reads it back
+  const { hex, rgb } = reference("packed ground color");
+  expect(emitter.groundColor).toBe(hex);
   const { asset, light } = imported({
     metadata: json.metadata,
     object: emitter,
   });
   try {
     expect(light).toBeInstanceOf(HemisphereLight);
-    for (const [i, key] of [
-      [0, "r"],
-      [1, "g"],
-      [2, "b"],
-    ])
-      expect(light.groundColor[i]).toBeCloseTo(reference.groundColor[key], 9);
+    for (const i of [0, 1, 2])
+      expect(light.groundColor[i]).toBeCloseTo(rgb[i], 9);
   } finally {
     asset.dispose();
   }
@@ -715,21 +617,18 @@ it("writes every light colour and packed channel without drift", () => {
   for (const hex of [
     0x000000, 0xffffff, 0x010203, 0x7f80fe, 0x123456, 0xfeedc0,
   ]) {
-    const point = new T.PointLight(hex, 1, 0, 2);
-    const { asset, light } = imported(saved(point.toJSON().object));
+    const records = reference(`color ${hex}`);
+    const { asset } = imported(records.point);
     try {
       const written = writeThreeObject(asset.root);
       expect(written.object.color).toBe(hex);
-      const rewritten = new T.ObjectLoader().parse(
-        JSON.parse(JSON.stringify(written)),
-      );
-      expect(rewritten.color.getHex()).toBe(hex);
+      const rewritten = readByThree(reference, `color ${hex} export`, written);
+      expect(rewritten.color).toBe(hex);
     } finally {
       asset.dispose();
     }
 
-    const hemisphere = new T.HemisphereLight(hex, 0xffffff - hex, 1);
-    const sky = imported(saved(hemisphere.toJSON().object));
+    const sky = imported(records.hemisphere);
     try {
       const written = writeThreeObject(sky.asset.root);
       const record = written.object.children
@@ -806,9 +705,6 @@ it("rejects malformed light records instead of substituting a Group", () => {
   expect(() =>
     parseThreeObject(saved({ uuid: "no-sh", type: "LightProbe" })),
   ).toThrow(RangeError);
-  expect(() =>
-    new T.ObjectLoader().parse(saved({ uuid: "no-sh", type: "LightProbe" })),
-  ).toThrow();
 
   // A probe needs all 27 coefficients; 26 is short and 28 is not silently
   // truncated to the first nine bands.
@@ -836,55 +732,35 @@ it("rejects malformed light records instead of substituting a Group", () => {
 });
 
 it("round-trips shadow radius, blurSamples and mapType on casters", () => {
-  for (const make of [
-    () => {
-      const point = new T.PointLight(0xffffff, 1, 0, 2);
-      point.castShadow = true;
-      point.shadow.radius = 4;
-      point.shadow.blurSamples = 16;
-      point.shadow.mapType = T.UnsignedByteType;
-      return point;
-    },
-    () => {
-      const spot = new T.SpotLight(0xffffff, 1);
-      spot.castShadow = true;
-      spot.shadow.radius = 2.5;
-      spot.shadow.blurSamples = 12;
-      spot.shadow.mapType = T.UnsignedByteType;
-      return spot;
-    },
-    () => {
-      const sun = new T.DirectionalLight(0xffffff, 1);
-      sun.castShadow = true;
-      sun.shadow.radius = 3;
-      sun.shadow.blurSamples = 10;
-      sun.shadow.mapType = T.UnsignedByteType;
-      return sun;
-    },
+  const mapType = 1009; // UnsignedByteType
+
+  for (const [type, radius, blurSamples] of [
+    ["PointLight", 4, 16],
+    ["SpotLight", 2.5, 12],
+    ["DirectionalLight", 3, 10],
   ]) {
-    const source = make();
-    const json = saved(source.toJSON().object);
-    expect(json.object.shadow.radius).toBe(source.shadow.radius);
-    expect(json.object.shadow.blurSamples).toBe(source.shadow.blurSamples);
-    expect(json.object.shadow.mapType).toBe(T.UnsignedByteType);
+    const json = reference(`${type} shadow`);
+    expect(json.object.shadow).toMatchObject({ radius, blurSamples, mapType });
 
     const { asset, light } = imported(json);
     try {
-      expect(light.shadow.radius).toBe(source.shadow.radius);
-      expect(light.shadow.blurSamples).toBe(source.shadow.blurSamples);
-      expect(light.shadow.mapType).toBe(T.UnsignedByteType);
+      expect(light.shadow.radius).toBe(radius);
+      expect(light.shadow.blurSamples).toBe(blurSamples);
+      expect(light.shadow.mapType).toBe(mapType);
 
       const written = writeThreeObject(asset.root);
-      expect(written.object.shadow.radius).toBe(source.shadow.radius);
-      expect(written.object.shadow.blurSamples).toBe(source.shadow.blurSamples);
-      expect(written.object.shadow.mapType).toBe(T.UnsignedByteType);
+      expect(written.object.shadow.radius).toBe(radius);
+      expect(written.object.shadow.blurSamples).toBe(blurSamples);
+      expect(written.object.shadow.mapType).toBe(mapType);
 
-      const reference = new T.ObjectLoader().parse(
-        JSON.parse(JSON.stringify(written)),
+      const { shadow } = readByThree(
+        reference,
+        `${type} shadow export`,
+        written,
       );
-      expect(reference.shadow.radius).toBe(source.shadow.radius);
-      expect(reference.shadow.blurSamples).toBe(source.shadow.blurSamples);
-      expect(reference.shadow.mapType).toBe(T.UnsignedByteType);
+      expect(shadow.radius).toBe(radius);
+      expect(shadow.blurSamples).toBe(blurSamples);
+      expect(shadow.mapType).toBe(mapType);
     } finally {
       asset.dispose();
     }
@@ -1070,22 +946,21 @@ it("exports and reimports all 16 local matrix elements for matrix-owned lights",
   // column differs from the identity.
   expect(written.object.children[1].matrix[0]).toBeCloseTo(Math.cos(0.6), 12);
 
-  const rewritten = new T.ObjectLoader().parse(
-    JSON.parse(JSON.stringify(written)),
+  const [outFixed, outPoint] = readByThree(
+    reference,
+    "matrix-owned export",
+    written,
   );
-  expect(rewritten.children[0].matrixAutoUpdate).toBe(false);
+  expect(outFixed.matrixAutoUpdate).toBe(false);
   for (let i = 0; i < 16; i++) {
-    expect(rewritten.children[0].matrix.elements[i]).toBeCloseTo(
-      authored.elements[i],
-      12,
-    );
-    expect(rewritten.children[1].matrix.elements[i]).toBeCloseTo(
+    expect(outFixed.matrix[i]).toBeCloseTo(authored.elements[i], 12);
+    expect(outPoint.matrix[i]).toBeCloseTo(
       point.transform.localMatrix.elements[i],
       12,
     );
   }
-  expect(rewritten.children[0].width).toBe(2);
-  expect(rewritten.children[0].height).toBe(4);
+  expect(outFixed.width).toBe(2);
+  expect(outFixed.height).toBe(4);
 
   // The same record survives the fourJS reader, matrix and extents included.
   const asset = parseThreeObject(written);
@@ -1122,8 +997,8 @@ it("lets an authored matrix override the DEFAULT_UP seed in both matrix modes", 
   // position survives beside the frozen matrix. The DEFAULT_UP fix must lose
   // to the matrix in the first mode and coexist with it in the second — an
   // authored identity matrix must not be "repaired" back to (0, 1, 0).
-  const identity = Array.from(new T.Matrix4().elements);
-  const moved = Array.from(new T.Matrix4().makeTranslation(2, 3, 4).elements);
+  const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  const moved = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2, 3, 4, 1];
   for (const type of ["DirectionalLight", "SpotLight", "HemisphereLight"]) {
     for (const [label, matrix, frozen] of [
       ["identity-frozen", identity, true],
@@ -1138,44 +1013,28 @@ it("lets an authored matrix override the DEFAULT_UP seed in both matrix modes", 
         ...(frozen ? { matrixAutoUpdate: false } : {}),
       };
       const json = saved(record);
-      const reference = new T.ObjectLoader().parse(
-        JSON.parse(JSON.stringify(json)),
-      );
-      reference.updateMatrixWorld(true);
+      // r187's position for the light, and its direction or hemisphere axis
+      const expected = reference(`${type} ${label}`);
       const { asset, light } = imported(json);
       try {
         expect(light).toBeDefined();
-        expectClose(
-          light.transform.position.toArray(),
-          reference.position.toArray(),
-        );
+        expectClose(light.transform.position.toArray(), expected.position);
         if (type === "HemisphereLight")
-          expectClose(
-            light.getWorldUp(new Vector3()).toArray(),
-            referenceHemisphereAxis(reference),
-          );
+          expectClose(light.getWorldUp(new Vector3()).toArray(), expected.ray);
         else
           expectClose(
             light.getWorldDirection(new Vector3()).toArray(),
-            referenceDirection(reference),
+            expected.ray,
           );
 
         const written = writeThreeObject(asset.root);
-        const rewritten = new T.ObjectLoader().parse(
-          JSON.parse(JSON.stringify(written)),
+        const rewritten = readByThree(
+          reference,
+          `${type} ${label} export`,
+          written,
         );
-        rewritten.updateMatrixWorld(true);
-        expectClose(rewritten.position.toArray(), reference.position.toArray());
-        if (type === "HemisphereLight")
-          expectClose(
-            referenceHemisphereAxis(rewritten),
-            referenceHemisphereAxis(reference),
-          );
-        else
-          expectClose(
-            referenceDirection(rewritten),
-            referenceDirection(reference),
-          );
+        expectClose(rewritten.position, expected.position);
+        expectClose(rewritten.ray, expected.ray);
       } finally {
         asset.dispose();
       }
@@ -1194,10 +1053,7 @@ it("treats a dangling target uuid like r187's fresh origin target", () => {
       position: [3, 2, -1],
       target: "uuid-not-in-this-document",
     });
-    const reference = new T.ObjectLoader().parse(
-      JSON.parse(JSON.stringify(json)),
-    );
-    reference.updateMatrixWorld(true);
+    const direction = reference(`dangling ${type}`);
     const { asset, light } = imported(json);
     try {
       expect(light).toBeDefined();
@@ -1205,24 +1061,14 @@ it("treats a dangling target uuid like r187's fresh origin target", () => {
         light.getWorldTargetPosition(new Vector3()).toArray(),
         [0, 0, 0],
       );
-      expectClose(
-        light.getWorldDirection(new Vector3()).toArray(),
-        referenceDirection(reference),
-      );
+      expectClose(light.getWorldDirection(new Vector3()).toArray(), direction);
 
       const written = writeThreeObject(asset.root);
       expect(written.object.target).toBeUndefined();
       expect(written.object.children).toBeUndefined();
-      const rewritten = new T.ObjectLoader().parse(
-        JSON.parse(JSON.stringify(written)),
-      );
-      rewritten.updateMatrixWorld(true);
-      const out = rewritten.getObjectByProperty("uuid", json.object.uuid);
-      expectClose(
-        out.target.getWorldPosition(new T.Vector3()).toArray(),
-        [0, 0, 0],
-      );
-      expectClose(referenceDirection(out), referenceDirection(reference));
+      const out = readByThree(reference, `dangling ${type} export`, written);
+      expectClose(out.targetWorld, [0, 0, 0]);
+      expectClose(out.direction, direction);
     } finally {
       asset.dispose();
     }
@@ -1234,51 +1080,27 @@ it("resolves a target nested under a transformed parent and restores it on expor
   // not its authored position; the light direction must use the world pose on
   // import, and the writer must restore one shared target object back under
   // its parent rather than flattening it.
-  const scene = new T.Scene();
-  const parent = new T.Group();
-  parent.position.set(5, -2, 1);
-  parent.rotation.set(0.4, 0.9, -0.3);
-  parent.scale.set(2, 2, 2);
-  const target = new T.Object3D();
-  target.name = "deep-aim";
-  target.position.set(1, 1, -2);
-  parent.add(target);
-  const sun = new T.DirectionalLight(0xffffff, 2);
-  sun.position.set(-1, 4, 2);
-  sun.target = target;
-  scene.add(parent, sun);
-  scene.updateMatrixWorld(true);
-
-  const json = JSON.parse(JSON.stringify(scene.toJSON()));
-  const reference = new T.ObjectLoader().parse(json);
-  reference.updateMatrixWorld(true);
-  const referenceTarget = reference.getObjectByProperty("name", "deep-aim");
+  // An r187 scene, with the target's world position and the sun's direction
+  const { json, ...expected } = reference("nested target");
+  const sun = json.object.children[1];
   const asset = parseThreeObject(json);
   try {
     const nativeSun = asset.nodes.get(sun.uuid);
     expect(nativeSun).toBeDefined();
     expectClose(
       nativeSun.getWorldTargetPosition(new Vector3()).toArray(),
-      referenceTarget.getWorldPosition(new T.Vector3()).toArray(),
+      expected.position,
     );
     expectClose(
       nativeSun.getWorldDirection(new Vector3()).toArray(),
-      referenceDirection(reference.getObjectByProperty("uuid", sun.uuid)),
+      expected.direction,
     );
 
     const written = writeThreeObject(asset.root);
-    const rewritten = new T.ObjectLoader().parse(
-      JSON.parse(JSON.stringify(written)),
-    );
-    rewritten.updateMatrixWorld(true);
-    const outTarget = rewritten.getObjectByProperty("name", "deep-aim");
-    const outSun = rewritten.getObjectByProperty("uuid", sun.uuid);
-    expect(outSun.target).toBe(outTarget);
-    expectClose(
-      outTarget.getWorldPosition(new T.Vector3()).toArray(),
-      referenceTarget.getWorldPosition(new T.Vector3()).toArray(),
-    );
-    expectClose(referenceDirection(outSun), referenceDirection(sun));
+    const outSun = readByThree(reference, "nested target export", written);
+    expect(outSun.targetInParent).toBe(true);
+    expectClose(outSun.targetWorld, expected.position);
+    expectClose(outSun.direction, expected.direction);
   } finally {
     asset.dispose();
   }
@@ -1288,20 +1110,14 @@ it("keeps r187 luminous power separate from intensity across the round trip", ()
   // r187 derives power from intensity per family (point 4π, spot π, rect
   // width·height·π); a writer that confused the two scales would show up here
   // as a power that survives the round trip changed by the ratio between them.
-  const lights = [
-    ["point", new T.PointLight(0xffffff, 2, 5, 2)],
-    ["spot", new T.SpotLight(0xffffff, 3, 5, 0.5, 0.2, 2)],
-    ["rect", new T.RectAreaLight(0xffffff, 2, 4, 6)],
-  ];
-  for (const [name, light] of lights) {
-    const json = saved(light.toJSON().object);
-    const { asset } = imported(json);
+  for (const name of ["point", "spot", "rect"]) {
+    const expected = reference(`${name} power`);
+    const { asset } = imported(expected.json);
     try {
-      const rewritten = new T.ObjectLoader().parse(
-        JSON.parse(JSON.stringify(writeThreeObject(asset.root))),
-      );
-      expect(rewritten.power).toBe(light.power);
-      expectSameIntensity(rewritten.intensity, light.intensity);
+      const written = writeThreeObject(asset.root);
+      const rewritten = readByThree(reference, `${name} power export`, written);
+      expect(rewritten.power).toBe(expected.power);
+      expectSameIntensity(rewritten.intensity, expected.intensity);
     } finally {
       asset.dispose();
     }
@@ -1309,15 +1125,12 @@ it("keeps r187 luminous power separate from intensity across the round trip", ()
 
   // Authoring through the power setter reaches the record as an intensity, so
   // the reloaded light reports the same power again.
-  const powered = new T.PointLight(0xffffff, 1);
-  powered.power = 40;
-  const json = saved(powered.toJSON().object);
+  const json = reference("point with power 40");
   const { asset } = imported(json);
   try {
-    const rewritten = new T.ObjectLoader().parse(
-      JSON.parse(JSON.stringify(writeThreeObject(asset.root))),
-    );
-    expectSameIntensity(rewritten.intensity, powered.intensity);
+    const written = writeThreeObject(asset.root);
+    const rewritten = readByThree(reference, "power 40 export", written);
+    expectSameIntensity(rewritten.intensity, json.object.intensity);
     expect(rewritten.power).toBeCloseTo(40, 9);
   } finally {
     asset.dispose();
@@ -1329,20 +1142,7 @@ it("round-trips the directional and spot shadow fields r187 serializes", () => {
   // the whole shadow camera; SpotLightShadow adds focus and aspect. r187 also
   // writes `radius`, `blurSamples` and `mapType`, which the fourJS shadow
   // model has no fields for — those are outside this file's comparisons.
-  const sun = new T.DirectionalLight(0xffffff, 2);
-  sun.position.set(-1, 4, 2);
-  sun.shadow.bias = -0.0015;
-  sun.shadow.normalBias = 0.02;
-  sun.shadow.intensity = 0.8;
-  sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.camera.left = -7;
-  sun.shadow.camera.right = 9;
-  sun.shadow.camera.top = 6;
-  sun.shadow.camera.bottom = -4;
-  sun.shadow.camera.near = 0.7;
-  sun.shadow.camera.far = 120;
-  sun.shadow.camera.zoom = 1.5;
-  const sunJson = saved(sun.toJSON().object);
+  const sunJson = reference("sun shadow");
   const sunAsset = parseThreeObject(JSON.parse(JSON.stringify(sunJson)));
   try {
     const written = writeThreeObject(sunAsset.root);
@@ -1360,13 +1160,11 @@ it("round-trips the directional and spot shadow fields r187 serializes", () => {
       ["zoom", 1.5],
     ])
       expect(written.object.shadow.camera[key]).toBe(value);
-    const rewritten = new T.ObjectLoader().parse(
-      JSON.parse(JSON.stringify(written)),
-    );
+    const rewritten = readByThree(reference, "sun shadow export", written);
     expect(rewritten.shadow.bias).toBe(-0.0015);
     expect(rewritten.shadow.normalBias).toBe(0.02);
     expect(rewritten.shadow.intensity).toBe(0.8);
-    expect(rewritten.shadow.mapSize.toArray()).toEqual([1024, 1024]);
+    expect(rewritten.shadow.mapSize).toEqual([1024, 1024]);
     for (const [key, value] of [
       ["left", -7],
       ["right", 9],
@@ -1384,15 +1182,7 @@ it("round-trips the directional and spot shadow fields r187 serializes", () => {
   // The spot shadow's focus and aspect must land in their own slots (the
   // writer multiplies the square map tile aspect into `aspect`), and the
   // derived camera fov/far must survive into r187.
-  const spot = new T.SpotLight(0xffffff, 2, 10, 0.6, 0.3, 2);
-  spot.position.set(1, 2, 3);
-  spot.shadow.bias = -0.002;
-  spot.shadow.normalBias = 0.05;
-  spot.shadow.intensity = 0.7;
-  spot.shadow.focus = 2;
-  spot.shadow.aspect = 3;
-  spot.shadow.mapSize.set(1024, 1024);
-  const spotJson = saved(spot.toJSON().object);
+  const spotJson = reference("spot shadow");
   const spotAsset = parseThreeObject(JSON.parse(JSON.stringify(spotJson)));
   try {
     const written = writeThreeObject(spotAsset.root);
@@ -1406,9 +1196,7 @@ it("round-trips the directional and spot shadow fields r187 serializes", () => {
       (0.6 * 360 * 2) / Math.PI,
       9,
     );
-    const rewritten = new T.ObjectLoader().parse(
-      JSON.parse(JSON.stringify(written)),
-    );
+    const rewritten = readByThree(reference, "spot shadow export", written);
     expect(rewritten.shadow.focus).toBe(2);
     expect(rewritten.shadow.aspect).toBe(3);
     expect(rewritten.shadow.bias).toBe(-0.002);

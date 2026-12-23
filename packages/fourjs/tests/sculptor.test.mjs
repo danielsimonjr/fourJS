@@ -1,12 +1,13 @@
 import { expect, it } from "vitest";
-import * as T from "three";
-import { Sculptor as Reference } from "three/addons/misc/Sculptor.js";
 import { BufferGeometry } from "@fourjs/geometry";
 import { Ray, Vector3 } from "@fourjs/math";
 import { UnlitMaterial } from "@fourjs/materials";
 import { Mesh } from "@fourjs/render";
 import { OrthographicCamera } from "@fourjs/scene";
 import { Sculptor } from "../src/sculptor.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 class Surface extends EventTarget {
   getBoundingClientRect() {
@@ -52,92 +53,51 @@ function rig(curved = false) {
       near: 0.1,
       far: 30,
     });
-  const original = new T.BufferGeometry()
-      .setAttribute("position", new T.BufferAttribute(p.slice(), 3))
-      .setIndex(new T.BufferAttribute(i.slice(), 1)),
-    refMesh = new T.Mesh(original),
-    refCam = new T.OrthographicCamera(-2, 2, 2, -2, 0.1, 30);
   cam.position.set(0, 0, 4);
-  refCam.position.set(0, 0, 4);
   cam.updateViewMatrix();
-  refCam.updateMatrixWorld();
   const native = new Sculptor(mesh, cam),
-    ref = new Reference(refMesh, refCam),
-    surface = new Surface(),
-    refSurface = new Surface();
+    surface = new Surface();
   native.connect(surface);
-  ref.connect(refSurface);
   native.detail = 0;
-  ref.setDetail(0);
-  function compare() {
-    const a = mesh.bindGeometry,
-      b = ref.getGeometry();
-    try {
-      const coords = (pos, ind) =>
-        Array.from(ind).flatMap((k) => Array.from(pos.slice(3 * k, 3 * k + 3)));
-      const actual = coords(a.positions, a.indices),
-        expected = coords(b.attributes.position.array, b.index.array);
-      expect(actual.length).toBe(expected.length);
-      actual.forEach((v, k) => expect(v).toBeCloseTo(expected[k], 5));
-    } finally {
-      b.dispose();
-    }
+  function compare(expected) {
+    const { positions, indices } = mesh.bindGeometry;
+    const actual = Array.from(indices).flatMap((k) =>
+      Array.from(positions.slice(3 * k, 3 * k + 3)),
+    );
+    expect(actual.length).toBe(expected.length);
+    actual.forEach((v, k) => expect(v).toBeCloseTo(expected[k], 5));
   }
   function dispose() {
     native.dispose();
-    ref.dispose();
     mesh.bindGeometry.dispose();
     source.dispose();
     mat.dispose();
-    refMesh.geometry.dispose();
-    original.dispose();
-    refMesh.material.dispose();
   }
-  return {
-    native,
-    ref,
-    mesh,
-    refMesh,
-    source,
-    surface,
-    refSurface,
-    dispose,
-    compare,
-  };
+  return { native, mesh, source, surface, dispose, compare };
 }
 it.each(["brush", "clay", "flatten", "inflate", "crease", "smooth", "pinch"])(
   "matches the r187 world-ray %s stamp and stroke lifecycle",
   (tool) => {
-    const { native, ref, mesh, refMesh, source, dispose, compare } = rig(true);
+    const { native, mesh, source, dispose, compare } = rig(true);
+    const r187 = reference(`${tool} stamp`);
     try {
       mesh.position.set(0.4, -0.2, 1);
-      refMesh.position.set(0.4, -0.2, 1);
       mesh.scale.set(2, 2, 2);
-      refMesh.scale.setScalar(2);
       native.tool = tool;
-      ref.setTool(tool);
-      const ray = new Ray(new Vector3(0.45, -0.15, 5), new Vector3(0, 0, -4)),
-        tr = new T.Ray(new T.Vector3(0.45, -0.15, 5), new T.Vector3(0, 0, -4));
+      const ray = new Ray(new Vector3(0.45, -0.15, 5), new Vector3(0, 0, -4));
       const events = [];
       for (const e of ["start", "change", "end"])
         native.on(e, () => events.push(e));
-      expect(native.pickFromRay(ray, 1.8)).toBe(ref.pickFromRay(tr, 1.8));
+      expect(native.pickFromRay(ray, 1.8)).toBe(r187.picked);
       expect(native.hit.point.toArray()).toEqual(
-        ref
-          .getHitPoint(new T.Vector3())
-          .toArray()
-          .map((v) => expect.closeTo(v, 6)),
+        r187.point.map((v) => expect.closeTo(v, 6)),
       );
       expect(native.hit.normal.toArray()).toEqual(
-        ref
-          .getHitNormal(new T.Vector3())
-          .toArray()
-          .map((v) => expect.closeTo(v, 5)),
+        r187.normal.map((v) => expect.closeTo(v, 5)),
       );
-      expect(native.strokeFromRay(ray, 1.8)).toBe(ref.strokeFromRay(tr, 1.8));
+      expect(native.strokeFromRay(ray, 1.8)).toBe(r187.stroked);
       native.endStroke();
-      ref.endStroke();
-      compare();
+      compare(r187.corners);
       expect(events[0]).toBe("start");
       expect(events.at(-1)).toBe("end");
       expect(source.disposed).toBe(false);
@@ -150,28 +110,22 @@ it.each(["brush", "clay", "flatten", "inflate", "crease", "smooth", "pinch"])(
 it.each(["drag", "scale", "brush"])(
   "matches connected r187 %s pointer movement, stamp spacing and capture",
   (tool) => {
-    const { native, ref, surface, refSurface, dispose, compare } = rig(true);
+    const { native, surface, dispose, compare } = rig(true);
+    const r187 = reference(`${tool} pointer`);
     try {
       native.tool = tool;
-      ref.setTool(tool);
       native.size = 45;
-      ref.setSize(45);
-      for (const s of [surface, refSurface]) {
-        s.send("pointerdown", 110, 105);
-        s.send("pointermove", 111, 105, 4);
-        s.send("pointermove", 113, 106);
-        s.send("pointermove", 128, 110);
-        s.send("pointercancel", 128, 110);
-      }
+      surface.send("pointerdown", 110, 105);
+      surface.send("pointermove", 111, 105, 4);
+      surface.send("pointermove", 113, 106);
+      surface.send("pointermove", 128, 110);
+      surface.send("pointercancel", 128, 110);
       expect(native.isSculpting).toBe(false);
-      expect(surface.captures).toEqual(refSurface.captures);
-      compare();
-      expect(native.worldRadius).toBeCloseTo(ref.getWorldRadius());
+      expect(surface.captures).toEqual(r187.captures);
+      compare(r187.corners);
+      expect(native.worldRadius).toBeCloseTo(r187.radius);
       expect(native.hit.normal.toArray()).toEqual(
-        ref
-          .getHitNormal(new T.Vector3())
-          .toArray()
-          .map((v) => expect.closeTo(v, 5)),
+        r187.normal.map((v) => expect.closeTo(v, 5)),
       );
     } finally {
       dispose();

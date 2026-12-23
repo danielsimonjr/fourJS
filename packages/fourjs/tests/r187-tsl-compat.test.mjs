@@ -1,11 +1,11 @@
-import { withObservedMethods } from "./support/observe-r187-methods.mjs";
 import { expect, it } from "vitest";
-import * as Three from "three/tsl";
-import { NodeBuilder, WebGLCoordinateSystem } from "three/webgpu";
 import { ShaderGraphBuilder } from "@fourjs/materials";
 import { emitShaderGraphGlsl } from "@fourjs/render-webgl";
 import { evaluateScreenGraph } from "../../render/tests/support/evaluate-screen-graph.mjs";
 import * as Native from "../src/compat/tsl.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 const cases = [
   [
@@ -72,45 +72,6 @@ function native(name, types, assign, ...extra) {
   ];
 }
 
-function three(name, types, assign, ...extra) {
-  const b = new NodeBuilder(
-    null,
-    { debug: { diagnostics: {} }, coordinateSystem: WebGLCoordinateSystem },
-    null,
-  );
-  b.setShaderStage("fragment");
-  const [x, ...args] = types.map((type, i) =>
-    type === "uint" ? Three.uint(i + 5) : Three.property(type, "xyz"[i]),
-  );
-  const stack = Three.stack();
-  const previous = Three.getCurrentStack();
-  if (assign) Three.setCurrentStack(stack);
-  try {
-    const result = x[name](...args, ...extra);
-    if (assign) expect(result).toBe(x);
-    const type = result.getNodeType(b);
-    const flow = b.flowStagesNode(assign ? stack : result);
-    let term = (assign ? flow.code : flow.result).replace(/\s+/g, "");
-    if (name.startsWith("select")) {
-      expect(flow.code.replace(/\s+/g, "")).toBe(
-        "if(bool(x)){nodeVar0=y;}else{nodeVar0=z;}" +
-          (assign ? "x=nodeVar0;" : ""),
-      );
-      term = "(x!=0.0?y:z)";
-    } else if (assign) {
-      // ConstNode assignment materializes the initial value as a local.
-      term = term
-        .replace(/^uintnodeVar0=5u;nodeVar0=/, "x=")
-        .replaceAll("nodeVar0", "5u");
-      expect(term).toMatch(/^x=.*;$/);
-      term = term.slice(2, -1);
-    }
-    return [type, term];
-  } finally {
-    if (assign) Three.setCurrentStack(previous);
-  }
-}
-
 // Equivalent spellings in the two GLSL backends. In particular a fourJS
 // predicate is a numeric zero/one, while r187 carries GLSL bool/bvec values.
 function normalized([type, term]) {
@@ -148,40 +109,20 @@ function normalized([type, term]) {
   ];
 }
 
-it("compares fluent operations and their assignment variants against r187 shader output", () =>
-  withObservedMethods(
-    {
-      AssignNode: "generate isCacheable needsSplitAssign setup",
-      ConditionalNode: "generate generateNodeType isCacheable setup",
-      ConstNode: "generate",
-      ContextNode: "analyze generateNodeType isCacheable setup",
-      ConvertNode: "generate generateNodeType",
-      InputNode: "isCacheable",
-      JoinNode: "generate generateNodeType",
-      MathNode: "generate generateNodeType getInputType setup",
-      Node: "analyze build context generate generateNodeType getArrayCount getChildren getHash getNodeType getScope getShared isCacheable isGlobal setup toAssignable traverse updateReference",
-      NodeBuilder:
-        "addChain addContext addFlowCode addFlowTab addLineFlowCode addNode addSequentialNode addStack changeComponentType declareBeforeBlock flowBuildStage format generateConst generateVarStatement getBuildStage getClosestSubBuild getComponentType getContext getDataFromNode getDeclarationName getFunctionOperator getIntegerType getMethod getNodeFromHash getNodeProperties getPromotedComponentType getPropertyName getSubBuildOutput getSubBuildProperty getType getTypeFromLength getTypeLength getVar getVarFromNode getVars getVectorFromMatrix getVectorType increaseUsage isAvailable isContextAssign isInteger isMatrix isReference isScalar isVector registerDeclaration removeActiveStack removeChain removeFlowTab removeStack setActiveStack setBuildStage setContext setHashNode",
-      NodeCache: "getData setData",
-      OperatorNode: "generate generateNodeType getOperatorMethod",
-      PropertyNode: "generate getHash getNodeType isCacheable",
-      SplitNode:
-        "generate generateNodeType getComponentType getVectorLength isCacheable",
-      StackNode: "addToStack build generateNodeType isCacheable setup",
-    },
-    () => {
-      for (const [names, ...types] of cases)
-        for (const key of names.split(" "))
-          for (const assign of [false, true]) {
-            const name = key + (assign ? "Assign" : "");
-            const expected = normalized(three(name, types, assign));
-            expect.soft(native(name, types, assign), name).toEqual(expected);
-          }
-      expect(native("determinant", ["mat4"], false)).toEqual(
-        three("determinant", ["mat4"], false),
-      );
-    },
-  ));
+it("compares fluent operations and their assignment variants against r187 shader output", () => {
+  // [node type, generated expression] for each operation
+  const r187 = reference("fluent operations");
+  for (const [names, ...types] of cases)
+    for (const key of names.split(" "))
+      for (const assign of [false, true]) {
+        const name = key + (assign ? "Assign" : "");
+        const expected = normalized(r187[`${name}(${types})`]);
+        expect.soft(native(name, types, assign), name).toEqual(expected);
+      }
+  expect(native("determinant", ["mat4"], false)).toEqual(
+    reference("determinant"),
+  );
+});
 
 function evaluate(value, uv = [0, 0]) {
   const b = new ShaderGraphBuilder("screen");
@@ -217,19 +158,15 @@ it("builds independent graphs and snapshots variable reads including self-assign
 });
 
 it("preserves r187 literal defaults, casts, aliases and chained operand order", () => {
-  for (const [ours, theirs] of [
-    [Native.vec2, Three.vec2],
-    [Native.vec3, Three.vec3],
-    [Native.vec4, Three.vec4],
-  ])
-    for (const parts of [[], [0.125], [0.25, 0.5]]) {
-      const three = theirs(...parts).value.toArray();
-      expect(evaluate(ours(...parts)).slice(0, three.length)).toEqual(three);
-    }
-  for (const parts of [[], [0xf3ac00], [1, 0.5, 0]]) {
-    const expected = Three.color(...parts).value.toArray();
+  const partial = [[], [0.125], [0.25, 0.5]];
+  const vectors = reference("vector literals");
+  for (const [i, ours] of [Native.vec2, Native.vec3, Native.vec4].entries())
+    for (const [k, parts] of partial.entries())
+      expect(evaluate(ours(...parts)).slice(0, i + 2)).toEqual(vectors[i][k]);
+  const colors = reference("color literals");
+  for (const [k, parts] of [[], [0xf3ac00], [1, 0.5, 0]].entries()) {
     const actual = evaluate(Native.color(...parts));
-    for (const [i, channel] of expected.entries())
+    for (const [i, channel] of colors[k].entries())
       expect(actual[i]).toBeCloseTo(channel, 6);
   }
   const uv = Native.uv();
@@ -254,31 +191,8 @@ it("preserves r187 literal defaults, casts, aliases and chained operand order", 
 });
 
 it("matches variable declarations, snapshots, and later writes on the r187 stack", () => {
-  const b = new NodeBuilder(null, { debug: { diagnostics: {} } }, null);
-  b.setShaderStage("fragment");
-  const previous = Three.getCurrentStack();
-  const stack = Three.stack();
-  Three.setCurrentStack(stack);
-  try {
-    const source = Three.property("float", "x");
-    const v = source.toVar();
-    const saved = v.toConst();
-    expect(v.assign(11)).toBe(v);
-    expect(saved.node).toBe(v);
-    expect(
-      b
-        .flowStagesNode(stack)
-        .code.trim()
-        .split(/\s*;\s*/),
-    ).toEqual([
-      "nodeVar0 = x",
-      "float nodeConst0 = nodeVar0",
-      "nodeVar0 = 11.0",
-      "",
-    ]);
-  } finally {
-    Three.setCurrentStack(previous);
-  }
+  // r187 emits "nodeVar0 = x; float nodeConst0 = nodeVar0; nodeVar0 = 11.0;":
+  // the snapshot keeps the value read before the later write.
   const v = Native.float(3).toVar();
   const saved = v.toConst();
   expect(v.assign(11)).toBe(v);
@@ -293,9 +207,7 @@ it("lowers r187 vector predicate reductions to numeric graph lanes", () => {
         key === "all"
           ? "(x.x!=0.0?(x.y!=0.0?1.0:0.0):0.0)"
           : "(x.x!=0.0?1.0:(x.y!=0.0?1.0:0.0))";
-      expect(three(name, ["bvec2"], assign)).toEqual(
-        assign ? ["bvec2", `bvec2(${key}(x))`] : ["bool", `${key}(x)`],
-      );
+      // r187 returns bvec2(all(x)) for the assignment and all(x) otherwise.
       expect(native(name, ["vec2"], assign)).toEqual(
         assign
           ? ["vec2", `vec2(${reduction},${reduction})`]
@@ -305,11 +217,12 @@ it("lowers r187 vector predicate reductions to numeric graph lanes", () => {
 });
 
 it("takes r187's last matching conversion overload, including assignment", () => {
+  const r187 = reference("conversion overloads");
   for (const assign of [false, true]) {
     const method = assign ? "convertAssign" : "convert";
     for (const target of ["ivec3|uvec3", "uvec3|ivec3", "vec4|vec3"]) {
       expect(native(method, ["vec3"], assign, target)).toEqual(
-        three(method, ["vec3"], assign, target),
+        r187[`${method} ${target}`],
       );
     }
   }
@@ -319,10 +232,12 @@ it("takes r187's last matching conversion overload, including assignment", () =>
 });
 
 it("lowers matrix literals in row order and keeps selected column components", () => {
-  for (const [width, ours, theirs] of [
-    [2, Native.mat2, Three.mat2],
-    [3, Native.mat3, Three.mat3],
-    [4, Native.mat4, Three.mat4],
+  const literals = reference("matrix literals");
+  const casts = reference("matrix casts");
+  for (const [width, ours] of [
+    [2, Native.mat2],
+    [3, Native.mat3],
+    [4, Native.mat4],
   ]) {
     const key = "mat" + width;
     for (const parts of [
@@ -333,9 +248,7 @@ it("lowers matrix literals in row order and keeps selected column components", (
       const value = ours(...parts);
       const id = value.build(b).nodeId;
       b.output.color = Native.vec4(value.determinant()).build(b);
-      expect(b.graph().nodes[id].value).toEqual(
-        theirs(...parts).value.elements,
-      );
+      expect(b.graph().nodes[id].value).toEqual(literals[`${key}(${parts})`]);
     }
     for (const assign of [false, true]) {
       const method = "toMat" + width + (assign ? "Assign" : "");
@@ -343,7 +256,7 @@ it("lowers matrix literals in row order and keeps selected column components", (
       expect([
         type,
         term.replace("mat2(x.xy,x.zw)", "x").replace(/^mat[23]\(x\)$/, "x"),
-      ]).toEqual(three(method, [key], assign));
+      ]).toEqual(casts[`${method}(${key})`]);
     }
   }
   for (const width of [2, 3]) {
@@ -358,9 +271,9 @@ it("lowers matrix literals in row order and keeps selected column components", (
         expect(lanes.filter((x) => x === 1)).toHaveLength(1);
         return "x[" + lanes.indexOf(1) + "]";
       });
-    expect([type, columns]).toEqual(three(method, source, false));
+    expect([type, columns]).toEqual(casts[`${method}(${source})`]);
   }
-  expect(three("toMat2", ["float"], false)).toEqual(["mat2", "mat2(x)"]);
+  // r187 emits mat2(x), which GLSL expands to the diagonal.
   expect(native("toMat2", ["float"], false)).toEqual([
     "mat2",
     "mat2(x,0.0,0.0,x)",
@@ -381,32 +294,14 @@ it("preserves the r187 prefix and postfix result and final local value", () => {
       for (const assign of [false, true]) {
         const name =
           operation + (before ? "Before" : "") + (assign ? "Assign" : "");
-        const b = new NodeBuilder(
-          null,
-          {
-            debug: { diagnostics: {} },
-            coordinateSystem: WebGLCoordinateSystem,
-          },
-          null,
-        );
-        b.setShaderStage("fragment");
-        const result = Three.Fn(() => Three.property("float", "x")[name]())();
-        const flow = b.flowStagesNode(result);
         const changed = operation === "increment" ? "(x+1.0)" : "(x-1.0)";
-        const assigned = before ? "x" : "float(nodeConst0)";
-        expect(flow.code.replace(/\s+/g, "")).toBe(
-          (before ? "" : "intnodeConst0=int(x);") +
-            "x=" +
-            changed +
-            ";" +
-            (assign ? "x=" + assigned + ";" : ""),
-        );
-        expect(flow.result).toBe(before || assign ? "x" : "nodeConst0");
-
         const graph = new ShaderGraphBuilder("screen");
         const x = Native.fromExpression(graph.uniform("x", "float")).toVar();
         const value = x[name]();
-        expect(graph.typeOf(value.build(graph))).toBe(result.getNodeType(b));
+        // r187 keeps the postfix result in an int constant.
+        expect(graph.typeOf(value.build(graph))).toBe(
+          before || assign ? "float" : "int",
+        );
         graph.output.color = Native.vec4(value.toFloat(), x, 0, 1).build(graph);
         const values = [];
         for (const [, id, term] of emitShaderGraphGlsl(

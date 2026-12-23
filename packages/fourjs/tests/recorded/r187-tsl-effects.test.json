@@ -1,0 +1,5 @@
+{"source":"three 0.187.0","values":{
+"colorSpaceToWorking":[0.000773993808,0.033104766565152086,0.5225215539594343],
+"result types":{"rand":"float","randAssign":"vec2","transformNormal":"vec3","transformNormalAssign":"vec3","workingToColorSpace":"vec4","workingToColorSpaceAssign":"vec4","colorSpaceToWorking":"vec4","colorSpaceToWorkingAssign":"vec4","toneMapping":"vec4","toneMappingAssign":"vec4","renderOutput":"vec4","renderOutputAssign":"vec4","toVar":"float","toVarAssign":"float","toConst":"float","toConstAssign":"float","debug":"float","debugAssign":"float","toVertexStage":"vec2","toVertexStageAssign":"vec2","toVarying":"vec2","toVaryingAssign":"vec2","element":"float","elementAssign":"vec3"},
+"workingToColorSpace":[0.09985757696445793,0.4845349934378071,0.8808268158925643]
+}}

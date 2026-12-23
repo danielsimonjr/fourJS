@@ -1,6 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import * as T from "three";
-import { PLYLoader as ThreePLY } from "three/addons/loaders/PLYLoader.js";
+import { LoadingManager } from "./fixtures/loading-manager.mjs";
 import { PLYLoader } from "../src/compat/addons/loaders/PLYLoader.js";
 import { XYZLoader } from "../src/compat/addons/loaders/XYZLoader.js";
 import {
@@ -8,6 +7,9 @@ import {
   AnimationLoader,
   BufferGeometryLoader,
 } from "../src/compat/loaders.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -78,7 +80,7 @@ it.each([ObjectLoader, XYZLoader])(
   },
 );
 it("cancels concurrent JSON transfers and balances manager lifecycle events", async () => {
-  const manager = new T.LoadingManager();
+  const manager = new LoadingManager();
   manager.onError = vi.fn();
   manager.onProgress = vi.fn();
   const loader = new ObjectLoader(manager);
@@ -102,6 +104,8 @@ it("cancels concurrent JSON transfers and balances manager lifecycle events", as
 });
 
 it("projects scalar and vector PLY properties and refuses aliases that overwrite a built-in stream", () => {
+  const r187 = recording.inOrder("projects scalar and vector PLY properties");
+
   const text = `ply
 format ascii 1.0
 element vertex 1
@@ -120,16 +124,10 @@ end_header
   const result = new PLYLoader()
     .setCustomPropertyNameMapping(fields)
     .parse(text);
-  const reference = new ThreePLY();
-  reference.setCustomPropertyNameMapping(fields);
-  const expected = reference.parse(text);
   for (const name of Object.keys(fields))
-    expect(result.getAttribute(name).array).toEqual(
-      expected.getAttribute(name).array,
-    );
+    expect(result.getAttribute(name).array).toEqual(r187("array"));
   expect([...result.native.getAttribute("sample").array]).toEqual([1, 2, 3, 4]);
   result.dispose();
-  expected.dispose();
   for (const mapping of [
     { position: ["x"] },
     { oversized: ["x", "y", "z", "size", "x"] },
@@ -224,7 +222,7 @@ it("rejects malformed tables, unsupported scene state and invalid resource setti
   for (const change of [
     (d) => (d.shapes = [{}]),
     (d) => (d.geometries[0].type = "UnknownGeometry"),
-    (d) => (d.materials[0].blending = T.AdditiveBlending),
+    (d) => (d.materials[0].blending = 2),
     (d) => (d.materials[0].side = 3),
     (d) => (d.textures[0].colorSpace = 0),
     (d) => (d.textures[0].unpackAlignment = 3),

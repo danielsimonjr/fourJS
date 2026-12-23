@@ -1,0 +1,4 @@
+{"source":"three 0.187.0","values":{
+"defaults":{"colors":{"$array":"Float32Array","base64":"AAAAAAAAAAAAAIA/AAAAAAAAgD8AAAAAAAAAAAAAAAAAAIA/AAAAAAAAgD8AAAAA"},"positions":{"$array":"Float32Array","base64":"AACAPwAAAEAAAEBAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAOBAAACAPwAAAEAAAEBA"}},
+"recolored":{"colors":{"$array":"Float32Array","base64":"zcxMPs3MzD6amRk/mpmZPgAAAD8zMzM/zcxMPs3MzD6amRk/mpmZPgAAAD8zMzM/"},"positions":{"$array":"Float32Array","base64":"AAAAAAAAQEAAAIC/AAAAAAAAAAAAAAAAAACAvwAAQEAAAEBAAAAAAAAAQEAAAIC/"}}
+}}

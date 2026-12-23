@@ -1,6 +1,9 @@
 import { expect, it } from "vitest";
 import { createVrmlLoader } from "@fourjs/assets";
 import { instantiateVrml } from "../src/vrml.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 const make = async (g: string) =>
   instantiateVrml(
     await createVrmlLoader().load(
@@ -46,30 +49,10 @@ it("produces native geometry and respects individual cap flags and cap-only boun
   p.dispose();
 });
 it("matches r187 vertex positions, normal directions and texture coordinates for round primitives", async () => {
-  const { VRMLLoader } = await import("three/addons/loaders/VRMLLoader.js");
   for (const shape of ["Sphere {}", "Cylinder {}", "Cone {}"]) {
-    const ref = new VRMLLoader().parse(
-      "#VRML V2.0 utf8\nShape {geometry " + shape + "}",
-      "",
-    ).children[0] as import("three").Mesh;
-    const attrs = ref.geometry.attributes,
-      native = await make(shape),
+    const native = await make(shape),
       g = native.meshes[0].geometry;
     const key = (v: number[]) => v.map((x) => Math.round(x * 10000)).join(",");
-    const expected = new Set<string>();
-    for (let i = 0; i < attrs.position.count; i++)
-      expected.add(
-        key([
-          attrs.position.getX(i),
-          attrs.position.getY(i),
-          attrs.position.getZ(i),
-          attrs.normal.getX(i),
-          attrs.normal.getY(i),
-          attrs.normal.getZ(i),
-          attrs.uv.getX(i),
-          attrs.uv.getY(i),
-        ]),
-      );
     const actual = new Set<string>();
     for (let i = 0; i < g.vertexCount; i++)
       actual.add(
@@ -79,31 +62,24 @@ it("matches r187 vertex positions, normal directions and texture coordinates for
           ...g.uvs!.slice(2 * i, 2 * i + 2),
         ]),
       );
-    expect(actual).toEqual(expected);
+    // Rounded r187 position, normal and uv tuples
+    expect(actual).toEqual(new Set(reference(shape)));
     native.dispose();
-    ref.geometry.dispose();
   }
 });
 it("places rectangular terrain on the VRML97 axes and matches r187 heights and point samples", async () => {
-  const { VRMLLoader } = await import("three/addons/loaders/VRMLLoader.js");
   const shape =
     "ElevationGrid {xDimension 3 zDimension 2 xSpacing 2 zSpacing 0.5 height [0 1 2 3 4 5]}";
   const g = (await make(shape)).meshes[0].geometry;
-  const reference = new VRMLLoader().parse(
-    "#VRML V2.0 utf8\nShape {geometry " + shape + "}",
-    "",
-  ).children[0] as import("three").Mesh;
-  const pos = reference.geometry.attributes.position;
-  const nativeSamples = new Set<string>(),
-    refSamples = new Set<string>();
+  const nativeSamples = new Set<string>();
   for (let i = 0; i < g.vertexCount; i++)
     nativeSamples.add(
       Array.from(g.positions.slice(3 * i, 3 * i + 3)).join(","),
     );
   // r187 uses the row for X and column for Z. Transform its positions back to VRML97's columns-along-X convention.
-  for (let i = 0; i < pos.count; i++)
-    refSamples.add([pos.getZ(i) * 4, pos.getY(i), pos.getX(i) / 4].join(","));
-  expect(nativeSamples).toEqual(refSamples);
-  reference.geometry.dispose();
+  const samples: number[][] = reference("elevation grid positions");
+  expect(nativeSamples).toEqual(
+    new Set(samples.map(([x, y, z]) => [z * 4, y, x / 4].join(","))),
+  );
   g.dispose();
 });

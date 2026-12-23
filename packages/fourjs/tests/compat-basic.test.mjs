@@ -1,4 +1,3 @@
-import * as T from "three";
 import { expect, it } from "vitest";
 import { BufferGeometry } from "@fourjs/geometry";
 import { Mesh } from "@fourjs/render";
@@ -9,52 +8,50 @@ import {
   FrontSide,
   MeshBasicMaterial,
 } from "../src/compat/basic.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 
-function compareColor(actual, ref) {
-  expect(actual.toJSON()).toBe(ref.toJSON());
-  expect(actual.getHexString()).toBe(ref.getHexString());
-  expect(actual.getHex()).toBe(ref.getHex());
-  const values = ref.toArray([]);
+const recording = recorded(import.meta.url);
+
+function compareColor(actual, { json, hex, values }) {
+  expect(actual.toJSON()).toBe(json);
+  expect(actual.getHexString()).toBe(hex);
+  expect(actual.getHex()).toBe(parseInt(hex, 16));
   for (let i = 0; i < 3; i++)
     expect(actual.native[i]).toBeCloseTo(values[i], 8);
 }
 it("decodes sRGB input and copies independent linear components", () => {
-  const ref = new T.Color();
+  const r187 = recording.inOrder("sRGB colors");
   const color = new Color();
-  compareColor(color, ref);
+  compareColor(color, r187("color"));
   for (const hex of [0x010203, 0x3366cc, 0xabcdef, 0xff0000]) {
-    ref.setHex(hex);
     expect(color.setHex(hex)).toBe(color);
-    compareColor(color, ref);
+    compareColor(color, r187("color"));
   }
-  compareColor(new Color(0x8caf32), new T.Color(0x8caf32));
-  compareColor(new Color("#88caff"), new T.Color("#88caff"));
-  compareColor(new Color(0.25, 0.5, 0.75), new T.Color(0.25, 0.5, 0.75));
-  ref.setRGB(0.5, -0.2, 1.4);
+  compareColor(new Color(0x8caf32), r187("color"));
+  compareColor(new Color("#88caff"), r187("color"));
+  compareColor(new Color(0.25, 0.5, 0.75), r187("color"));
   color.setRGB(0.5, -0.2, 1.4);
-  const other = ref.clone(),
-    clone = color.clone();
-  expect(color.equals(clone)).toBe(ref.equals(other));
-  other.b = clone.b = 0.4;
-  expect(color.equals(clone)).toBe(ref.equals(other));
-  ref.copy(other);
+  const clone = color.clone();
+  expect(color.equals(clone)).toBe(true);
+  clone.b = 0.4;
+  expect(color.equals(clone)).toBe(false);
   color.copy(clone);
-  compareColor(color, ref);
-  expect(color.toArray([0], 1)).toEqual(ref.toArray([0], 1));
+  compareColor(color, r187("color"));
+  expect(color.toArray([0], 1)).toEqual([0, 0.5, -0.2, 0.4]);
   expect(() => color.setHex(Infinity)).toThrow(RangeError);
   expect(() => color.setRGB(2, NaN, 1)).toThrow(RangeError);
-  compareColor(color, ref);
+  compareColor(color, r187("color"));
 });
 
 it("reflects component edits in the material a native mesh already holds", () => {
-  const ref = new T.MeshBasicMaterial();
+  const r187 = recording.inOrder("material edits");
   const view = new MeshBasicMaterial();
   const geometry = new BufferGeometry({
     positions: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0),
   });
   const mesh = new Mesh(geometry, view.native);
   const material = mesh.material;
-  expect(material.color).toEqual([...ref.color.toArray(), 1]);
+  expect(material.color).toEqual([1, 1, 1, 1]);
   const options = {
     color: 0x123456,
     name: "test",
@@ -67,20 +64,18 @@ it("reflects component edits in the material a native mesh already holds", () =>
     colorWrite: false,
     opacity: 0.35,
   };
-  ref.setValues(options);
   view.setValues(options);
-  compareColor(view.color, ref.color);
+  compareColor(view.color, r187("color"));
   const version = material.version;
-  ref.color.r = view.color.r = 0.65;
-  ref.color.g = view.color.g = 0.41;
-  ref.color.b = view.color.b = 0.2;
+  view.color.r = 0.65;
+  view.color.g = 0.41;
+  view.color.b = 0.2;
   expect(material.version).toBeGreaterThan(version);
-  expect(material.color).toEqual([...ref.color.toArray(), 1]);
+  expect(material.color).toEqual([0.65, 0.41, 0.2, 1]);
   for (const side of [FrontSide, BackSide, DoubleSide]) {
-    ref.side = side;
     view.side = side;
-    expect(view.side).toBe(ref.side);
-    expect(material.side).toBe(["front", "back", "double"][ref.side]);
+    expect(view.side).toBe(r187("side"));
+    expect(material.side).toBe(["front", "back", "double"][r187("ref.side")]);
   }
   for (const field of [
     "transparent",
@@ -91,24 +86,20 @@ it("reflects component edits in the material a native mesh already holds", () =>
     "visible",
     "vertexColors",
   ])
-    expect(material[field]).toBe(ref[field]);
-  const expected = new T.MeshBasicMaterial();
-  expected.copy(ref);
+    expect(material[field]).toBe(r187("field"));
   const copy = new MeshBasicMaterial();
   copy.copy(view);
   const clone = view.clone();
   view.color = new Color(0);
-  expect(copy.native.color).toEqual([...expected.color.toArray(), 1]);
+  expect(copy.native.color).toEqual([0.65, 0.41, 0.2, 1]);
   expect(clone.native.color).toEqual(copy.native.color);
-  expect(copy.name).toBe(expected.name);
-  expect(copy.wireframe).toBe(expected.wireframe);
+  expect(copy.name).toBe("test");
+  expect(copy.wireframe).toBe(true);
   expect(copy.native).not.toBe(view.native);
   expect(() => new MeshBasicMaterial({ side: 7 })).toThrow(RangeError);
   copy.dispose();
   clone.dispose();
   view.dispose();
   geometry.dispose();
-  ref.dispose();
-  expected.dispose();
   expect(material.disposed).toBe(true);
 });

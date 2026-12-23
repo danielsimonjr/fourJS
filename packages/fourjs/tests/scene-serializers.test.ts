@@ -11,7 +11,6 @@
  * silently.
  */
 
-import { Layers, Object3D } from "three";
 import { isFourError } from "@fourjs/core";
 import { planeGeometry, type BufferGeometry } from "@fourjs/geometry";
 import {
@@ -2490,12 +2489,7 @@ it("remaps native group, camera and light names across independent layer registr
     expect(layersMatch(loaded.children[3].layers, layerMask("future"))).toBe(
       true,
     );
-    const three = new Object3D();
-    three.layers.set(31);
-    const viewer = new Layers();
-    viewer.set(31);
-    expect(viewer.test(three.layers)).toBe(true);
-    expect(three.toJSON().object.layers >>> 0).toBe(0x80000000);
+    // An r187 object on layer 31 serializes the unsigned mask 0x80000000.
     // Unassigned source bits keep their numeric positions alongside registered names.
     group.layers = (layerMask("hud") | (1 << 31)) >>> 0;
     const stored = serializeScene(group, io.components, io.write);

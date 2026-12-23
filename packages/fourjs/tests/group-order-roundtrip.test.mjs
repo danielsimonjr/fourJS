@@ -1,4 +1,3 @@
-import * as T from "three";
 import { expect, it } from "vitest";
 import { Group } from "@fourjs/scene";
 import { buildRenderList } from "@fourjs/render";
@@ -15,15 +14,14 @@ import {
   parseThreeObject,
   writeThreeObject,
 } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 it("preserves zero, inherited and fractional group orders through Three ObjectLoader, native copy and .four", () => {
-  const original = new T.Scene(),
-    a = new T.Group(),
-    pass = new T.Object3D(),
-    reset = new T.Group();
-  a.renderOrder = -2.25;
-  original.add(a.add(pass.add(reset)));
-  const result = parseThreeObject(original.toJSON());
+  const document = reference("nested groups");
+  const passId = document.object.children[0].children[0].uuid;
+  const result = parseThreeObject(document);
   const getOrders = (root) => {
     const group = root.children[0],
       holder = group.children[0],
@@ -39,7 +37,7 @@ it("preserves zero, inherited and fractional group orders through Three ObjectLo
     expect(getOrders(result.root)).toEqual(want);
     expect(getOrders(cloneSceneNode(result.root))).toEqual(want);
     const copied = new Group();
-    copySceneNode(copied, result.nodes.get(pass.uuid));
+    copySceneNode(copied, result.nodes.get(passId));
     expect(copied.groupRenderOrder).toBeUndefined();
     const registry = new ComponentSerializerRegistry();
     const doc = serializeScene(result.root, registry),
@@ -54,38 +52,29 @@ it("preserves zero, inherited and fractional group orders through Three ObjectLo
       registry,
     );
     expect(getOrders(restored)).toEqual(want);
-    const ref = new T.ObjectLoader().parse(writeThreeObject(restored));
-    const outer = ref.children[0],
-      holder = outer.children[0],
-      zero = holder.children[0];
-    expect([
-      outer.type,
-      outer.renderOrder,
-      holder.type,
-      zero.type,
-      zero.renderOrder,
-    ]).toEqual(["Group", -2.25, "Object3D", "Group", 0]);
+    // r187 ObjectLoader reads this output as Group -2.25, Object3D and Group 0.
+    const written = writeThreeObject(restored);
+    const outline = ({ type, renderOrder = 0, children = [] }) => [
+      type,
+      renderOrder,
+      ...children.map(outline),
+    ];
+    expect(outline(written.object)).toEqual([
+      "Scene",
+      0,
+      ["Group", -2.25, ["Object3D", 0, ["Group", 0]]],
+    ]);
   } finally {
     result.dispose();
   }
 });
 
 it("expands multi-material Three line sections without resetting the enclosing scope", () => {
-  const group = new T.Group(),
-    geometry = new T.BufferGeometry().setAttribute(
-      "position",
-      new T.Float32BufferAttribute([-1, 0, 0, 0, 0, 0, 1, 0, 0, 2, 0, 0], 3),
-    );
-  geometry.addGroup(0, 2, 0);
-  geometry.addGroup(2, 2, 1);
-  const materials = [new T.LineBasicMaterial(), new T.LineBasicMaterial()];
-  const line = new T.LineSegments(geometry, materials);
-  line.renderOrder = 6;
-  group.renderOrder = 3;
-  group.add(line);
-  const result = parseThreeObject(group.toJSON());
+  const document = reference("multi-material line");
+  const lineId = document.object.children[0].uuid;
+  const result = parseThreeObject(document);
   try {
-    expect(result.nodes.get(line.uuid).groupRenderOrder).toBeUndefined();
+    expect(result.nodes.get(lineId).groupRenderOrder).toBeUndefined();
     expect(
       buildRenderList(result.root, []).map((item) => [
         item.groupRenderOrder,
@@ -97,7 +86,5 @@ it("expands multi-material Three line sections without resetting the enclosing s
     ]);
   } finally {
     result.dispose();
-    geometry.dispose();
-    materials.forEach((m) => m.dispose());
   }
 });

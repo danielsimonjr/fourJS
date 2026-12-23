@@ -1,0 +1,7 @@
+{"source":"three 0.187.0","values":{
+"Radiance faces":[{"$array":"Uint16Array","base64":"hDAFMYUxADyGMgczhzMAPEQ0hDTENAA8RXmFecV5ADw="},{"$array":"Uint16Array","base64":"JTlFOWU5ADylOcU55TkAPCY6RjpmOgA8/3v/e/97ADw="},{"$array":"Uint16Array","base64":"lDykPLQ8ADzUPOQ89DwAPBU9JT01PQA8/3v/e/97ADw="},{"$array":"Uint16Array","base64":"lj6mPrY+ADzWPuY+9j4APBc/Jz83PwA8/3v/e/97ADw="},{"$array":"Uint16Array","base64":"TEBUQFxAADxsQHRAfEAAPIxAlECcQAA8/3v/e/97ADw="},{"$array":"Uint16Array","base64":"TUFVQV1BADxtQXVBfUEAPI1BlUGdQQA8/3v/e/97ADw="}],
+"asymmetric faces":[{"$array":"Uint8Array","base64":"CQoL/w0OD/8REhP/FRYX/w=="},{"$array":"Uint8Array","base64":"KSor/y0uL/8xMjP/NTY3/w=="},{"$array":"Uint8Array","base64":"SUpL/01OT/9RUlP/VVZX/w=="},{"$array":"Uint8Array","base64":"aWpr/21ub/9xcnP/dXZ3/w=="},{"$array":"Uint8Array","base64":"iYqL/42Oj/+RkpP/lZaX/w=="},{"$array":"Uint8Array","base64":"qaqr/62ur/+xsrP/tba3/w=="}],
+"image URL":"faces/2",
+"loaded faces":[{"$array":"Uint8Array","base64":"CQoL/w0OD/8REhP/FRYX/w=="},{"$array":"Uint8Array","base64":"KSor/y0uL/8xMjP/NTY3/w=="},{"$array":"Uint8Array","base64":"SUpL/01OT/9RUlP/VVZX/w=="},{"$array":"Uint8Array","base64":"aWpr/21ub/9xcnP/dXZ3/w=="},{"$array":"Uint8Array","base64":"iYqL/42Oj/+RkpP/lZaX/w=="},{"$array":"Uint8Array","base64":"qaqr/62ur/+xsrP/tba3/w=="}],
+"loaded rows":{"$array":"Uint8Array","base64":"aWpr/21ub/9xcnP/dXZ3/w=="}
+}}

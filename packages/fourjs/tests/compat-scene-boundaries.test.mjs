@@ -1,25 +1,21 @@
-import * as THREE from "three";
 import * as F from "../src/compat/three.js";
 import { Group as NativeGroup } from "@fourjs/scene";
 import { expect, it } from "vitest";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 it("computes actual geometry bounds lazily for Mesh frustum tests", () => {
-  const mesh = new F.Mesh(new F.SphereGeometry(1, 8, 6)),
-    ref = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6));
+  const r187 = recording.inOrder("computes actual geometry bounds lazily");
+
+  const mesh = new F.Mesh(new F.SphereGeometry(1, 8, 6));
   const frustum = new F.Frustum().setFromProjectionMatrix(new F.Matrix4());
-  const other = new THREE.Frustum().setFromProjectionMatrix(
-    new THREE.Matrix4(),
-  );
   for (const x of [0, 1.8, 2.2]) {
-    mesh.position.x = ref.position.x = x;
+    mesh.position.x = x;
     mesh.updateMatrixWorld();
-    ref.updateMatrixWorld();
-    expect(frustum.intersectsObject(mesh)).toBe(other.intersectsObject(ref));
+    expect(frustum.intersectsObject(mesh)).toBe(r187("intersectsObject"));
   }
-  expect(mesh.geometry.boundingSphere.radius).toBeCloseTo(
-    ref.geometry.boundingSphere.radius,
-    6,
-  );
+  expect(mesh.geometry.boundingSphere.radius).toBeCloseTo(r187("radius"), 6);
   expect(
     frustum.intersectsObject({
       matrixWorld: mesh.matrixWorld,
@@ -30,11 +26,9 @@ it("computes actual geometry bounds lazily for Mesh frustum tests", () => {
   expect(() => frustum.setFromProjectionMatrix(mesh.matrixWorld, -1)).toThrow(
     RangeError,
   );
-  const g = new F.BufferGeometry(),
-    eg = new THREE.BufferGeometry();
+  const g = new F.BufferGeometry();
   g.computeBoundingSphere();
-  eg.computeBoundingSphere();
-  expect(g.boundingSphere.toJSON()).toEqual(eg.boundingSphere.toJSON());
+  expect(g.boundingSphere.toJSON()).toEqual({ radius: -1, center: [0, 0, 0] });
   g.setAttribute(
     "position",
     new F.Float32BufferAttribute([2, 3, 4, 5, 6, 7, 5, 3, 7], 3),
@@ -43,37 +37,28 @@ it("computes actual geometry bounds lazily for Mesh frustum tests", () => {
   expect(g.boundingSphere.center.toArray()).toEqual([3.5, 4.5, 5.5]);
 });
 it("updates inverse projection for manual cameras and preserves reversed perspective depth", () => {
+  const r187 = recording.inOrder("updates inverse projection for manual");
+
   const camera = new F.Camera();
   camera.projectionMatrix.makeScale(2, 4, 8);
   camera.native.updateProjectionMatrix();
-  expect(camera.projectionMatrixInverse.toArray()).toEqual(
-    new THREE.Matrix4().makeScale(0.5, 0.25, 0.125).toArray(),
-  );
-  const view = new F.PerspectiveCamera(50, 2, 0.5, 31),
-    ref = new THREE.PerspectiveCamera(50, 2, 0.5, 31);
+  expect(camera.projectionMatrixInverse.toArray()).toEqual(r187("makeScale"));
+  const view = new F.PerspectiveCamera(50, 2, 0.5, 31);
   view.native.projectionDepthRange = "reversed-zero-to-one";
-  ref._reversedDepth = true;
-  ref.updateProjectionMatrix();
   view.updateProjectionMatrix();
   view.projectionMatrix
     .toArray()
-    .forEach((v, i) =>
-      expect(v).toBeCloseTo(ref.projectionMatrix.elements[i], 10),
-    );
+    .forEach((v, i) => expect(v).toBeCloseTo(r187("projectionMatrix"), 10));
 });
 it("serializes sky and area lights and keeps native attenuation defaults", () => {
-  for (const [light, source] of [
-    [
-      new F.HemisphereLight(0xaaaaaa, 0x668811, 2),
-      new THREE.HemisphereLight(0xaaaaaa, 0x668811, 2),
-    ],
-    [
-      new F.RectAreaLight(0x444444, 0.2, 6, 8),
-      new THREE.RectAreaLight(0x444444, 0.2, 6, 8),
-    ],
+  const r187 = recording.inOrder("serializes sky and area lights and keeps");
+
+  for (const light of [
+    new F.HemisphereLight(0xaaaaaa, 0x668811, 2),
+    new F.RectAreaLight(0x444444, 0.2, 6, 8),
   ]) {
-    light.uuid = source.uuid;
-    expect(light.toJSON()).toEqual(source.toJSON());
+    light.uuid = r187("uuid");
+    expect(light.toJSON()).toEqual(r187("toJSON"));
   }
   for (const light of [new F.PointLight(), new F.SpotLight()]) {
     light.native.decay = undefined;
@@ -82,13 +67,11 @@ it("serializes sky and area lights and keeps native attenuation defaults", () =>
     expect(() => (light.shadow.mapSize.x = 3.1)).toThrow(RangeError);
     expect(light.native.shadow.mapSize).toBe(512);
   }
-  const sun = new F.DirectionalLight(),
-    ref = new THREE.DirectionalLight();
+  const sun = new F.DirectionalLight();
   sun.lookAt(2, 1, 0);
-  ref.lookAt(2, 1, 0);
   sun.quaternion
     .toArray()
-    .forEach((v, i) => expect(v).toBeCloseTo(ref.quaternion.toArray()[i], 10));
+    .forEach((v, i) => expect(v).toBeCloseTo(r187("quaternion"), 10));
 });
 it("keeps one facade per native node and walks through unwrapped native groups", () => {
   const root = new F.Group(),

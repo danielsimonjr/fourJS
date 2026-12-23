@@ -1,11 +1,12 @@
 import { expect, it } from "vitest";
-import * as T from "three/tsl";
-import { NodeBuilder, WebGLCoordinateSystem } from "three/webgpu";
 import { ShaderGraphBuilder } from "@fourjs/materials";
 import { emitShaderGraphGlsl } from "@fourjs/render-webgl";
 import { emitShaderGraphWgsl } from "@fourjs/render-webgpu";
 import { evaluateScreenGraph } from "../../render/tests/support/evaluate-screen-graph.mjs";
 import * as F from "../src/compat/tsl.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 const groups = [
   [
@@ -43,21 +44,6 @@ function namedCall(module, name, ...args) {
   return fn(...args);
 }
 
-function reference(name, types, fluent) {
-  const builder = new NodeBuilder(
-    null,
-    { debug: { diagnostics: {} }, coordinateSystem: WebGLCoordinateSystem },
-    null,
-  );
-  builder.setShaderStage("fragment");
-  const [first, ...rest] = types.map((type, i) => T.property(type, "xyz"[i]));
-  const expression = fluent
-    ? first[name](...rest)
-    : namedCall(T, name, first, ...rest);
-  const type = expression.getNodeType(builder);
-  const { result, code } = builder.flowStagesNode(expression);
-  return { type, result, code };
-}
 function native(name, types, fluent) {
   const b = new ShaderGraphBuilder("screen");
   const [first, ...rest] = types.map((type, i) =>
@@ -90,7 +76,9 @@ function native(name, types, fluent) {
 
 // r187-tsl-compat.test.mjs compares the fluent operations to r187 expressions.
 // For each named import check that the free call takes the same operands in the
-// same order as its receiver form in both implementations, on both backends.
+// same order as its receiver form on both backends, and returns the width r187
+// reports for the same types.
+const resultTypes = reference("result types");
 for (const [names, ...types] of groups)
   for (const name of names.split(" ")) {
     it(
@@ -100,12 +88,11 @@ for (const [names, ...types] of groups)
         types.join(", ") +
         ") with r187 argument order and result width",
       () => {
-        const ref = reference(name, types, false);
-        expect(ref).toEqual(reference(name, types, true));
         const actual = native(name, types, false);
         expect(actual).toEqual(native(name, types, true));
+        const type = resultTypes[`${name}(${types})`];
         expect(actual.type).toBe(
-          ref.type.replace("bool", "float").replace("bvec", "vec"),
+          type.replace("bool", "float").replace("bvec", "vec"),
         );
       },
     );
@@ -162,30 +149,22 @@ it("supports optional defaults, both matrix orders and variadic logical operator
 });
 
 it("matches r187 shader operands in composed expressions using only named imports", () => {
-  const x = T.property("vec3", "x"),
-    y = T.property("vec3", "y");
   const b = new ShaderGraphBuilder("screen");
   const a = F.fromExpression(b.uniform("x", "vec3")),
     c = F.fromExpression(b.uniform("y", "vec3"));
-  const pairs = [
-    [T.sin(T.dot(T.normalize(x), y)), F.sin(F.dot(F.normalize(a), c))],
-    [T.pow(T.atan(y.x, x.y), 2), F.pow(F.atan(c.x, a.y), 2)],
-    [T.abs(T.cross(x, y)), F.abs(F.cross(a, c))],
-    [T.reflect(x, T.normalize(y)), F.reflect(a, F.normalize(c))],
-    [T.refract(x, T.normalize(y), 0.5), F.refract(a, F.normalize(c), 0.5)],
-    [
-      T.transformDirection(T.property("mat4", "m"), x),
-      F.transformDirection(F.fromExpression(b.uniform("m", "mat4")), a),
-    ],
-  ];
-  for (const [ref, expr] of pairs) {
-    const builder = new NodeBuilder(
-      null,
-      { debug: { diagnostics: {} }, coordinateSystem: WebGLCoordinateSystem },
-      null,
-    );
-    builder.setShaderStage("fragment");
-    const { result } = builder.flowStagesNode(ref);
+  const r187 = reference("composed expressions");
+  const expressions = {
+    "sin(dot(normalize(x), y))": F.sin(F.dot(F.normalize(a), c)),
+    "pow(atan(y.x, x.y), 2)": F.pow(F.atan(c.x, a.y), 2),
+    "abs(cross(x, y))": F.abs(F.cross(a, c)),
+    "reflect(x, normalize(y))": F.reflect(a, F.normalize(c)),
+    "refract(x, normalize(y), 0.5)": F.refract(a, F.normalize(c), 0.5),
+    "transformDirection(m, x)": F.transformDirection(
+      F.fromExpression(b.uniform("m", "mat4")),
+      a,
+    ),
+  };
+  for (const [name, expr] of Object.entries(expressions)) {
     const id = expr.build(b).nodeId;
     b.output.color = F.vec4(expr).build(b);
     const { fragment } = emitShaderGraphGlsl(b.graph());
@@ -196,6 +175,6 @@ it("matches r187 shader operands in composed expressions using only named import
         .replaceAll(/u_([xym])/g, "$1")
         .replaceAll(" ", "");
     }
-    expect(terms[id]).toBe(result.replaceAll(/\s+/g, ""));
+    expect(terms[id]).toBe(r187[name]);
   }
 });

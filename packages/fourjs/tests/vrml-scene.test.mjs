@@ -1,7 +1,9 @@
 import { expect, it } from "vitest";
-import { VRMLLoader } from "three/addons/loaders/VRMLLoader.js";
 import { createVrmlLoader } from "@fourjs/assets";
 import { instantiateVrml } from "../src/vrml.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 const header = "#VRML V2.0 utf8\n";
 const text =
@@ -25,74 +27,62 @@ Background { skyColor [.5 .75 .25] }
 ROUTE Clock.fraction_changed TO Spin.set_fraction`;
 
 it("loads the same grouping, metadata, camera projections and gradient surfaces as r187", async () => {
-  const ref = new VRMLLoader().parse(text, "");
   const loader = createVrmlLoader();
   const asset = loader.parse(text);
   expect(await loader.load(new Response(text), "world.wrl")).toEqual(asset);
   const native = instantiateVrml(asset);
-  expect(native.scene.metadata.worldInfo).toEqual(ref.userData.worldInfo);
-  const refCameras = [],
-    refMeshes = [];
-  ref.traverse((node) => {
-    if (node.isCamera) refCameras.push(node);
-    if (node.isMesh) refMeshes.push(node);
-  });
   const names = (node) => [node.name, node.children.map(names)];
-  expect(names(native.scene)).toEqual(names(ref));
+  const upstream = reference("scene");
+  expect(native.scene.metadata.worldInfo).toEqual(upstream.worldInfo);
+  expect(names(native.scene)).toEqual(upstream.names);
   expect(native.cameras).toHaveLength(4);
   for (const [i, camera] of native.cameras.entries()) {
-    const source = refCameras[i];
-    expect(camera.transform.position.x).toBe(source.position.x);
-    expect(camera.transform.position.y).toBe(source.position.y);
-    expect(camera.transform.position.z).toBe(
-      source.isPerspectiveCamera ? 7 : 0,
-    );
+    const source = upstream.cameras[i];
+    expect(camera.transform.position.x).toBe(source.position[0]);
+    expect(camera.transform.position.y).toBe(source.position[1]);
+    expect(camera.transform.position.z).toBe(source.perspective ? 7 : 0);
     for (const key of ["x", "y", "z", "w"])
       expect(camera.transform.rotation[key]).toBeCloseTo(
         source.quaternion[key],
         10,
       );
-    expect(camera.metadata.focalDistance).toBe(source.userData.focalDistance);
+    expect(camera.metadata.focalDistance).toBe(source.focalDistance);
     expect(camera.near).toBe(source.near);
     expect(camera.far).toBe(source.far);
-    if (source.isPerspectiveCamera) {
+    if (source.perspective) {
       expect(camera.fieldOfView).toBeCloseTo((source.fov * Math.PI) / 180, 12);
       expect(camera.focus).toBe(6);
     } else
-      expect([camera.left, camera.right, camera.top, camera.bottom]).toEqual([
-        source.left,
-        source.right,
-        source.top,
-        source.bottom,
-      ]);
+      expect([camera.left, camera.right, camera.top, camera.bottom]).toEqual(
+        source.bounds,
+      );
   }
   expect(native.meshes).toHaveLength(5);
   expect(native.meshes.map((mesh) => mesh.renderLayer)).toEqual(
     Array.from({ length: 5 }, (_, i) => Number.MIN_SAFE_INTEGER + i),
   );
   for (const [i, mesh] of native.meshes.entries()) {
-    const { geometry, material } = refMeshes[i];
-    expect(mesh.geometry.positions).toEqual(geometry.attributes.position.array);
+    const source = upstream.meshes[i];
+    expect(mesh.geometry.positions).toEqual(source.positions);
     expect(mesh.material.side).toBe("back");
     expect(mesh.material.unlit).toBe(true);
-    expect(mesh.material.depthWrite).toBe(material.depthWrite);
-    expect(mesh.material.depthTest).toBe(material.depthTest);
-    expect(mesh.material.vertexColors).toBe(material.vertexColors);
-    if (material.vertexColors) {
-      const actual = mesh.geometry.colors,
-        expected = geometry.attributes.color;
+    expect(mesh.material.depthWrite).toBe(source.depthWrite);
+    expect(mesh.material.depthTest).toBe(source.depthTest);
+    expect(mesh.material.vertexColors).toBe(source.vertexColors);
+    if (source.vertexColors) {
+      const actual = mesh.geometry.colors;
       let maxDifference = 0;
-      for (const j of geometry.index.array) {
+      for (const j of source.indices) {
         for (let c = 0; c < 3; c++)
           maxDifference = Math.max(
             maxDifference,
-            Math.abs(actual[4 * j + c] - expected.array[3 * j + c]),
+            Math.abs(actual[4 * j + c] - source.colors[3 * j + c]),
           );
         expect(actual[4 * j + 3]).toBe(1);
       }
       expect(maxDifference).toBeLessThan(1e-6);
     } else {
-      for (const [c, v] of material.color.toArray().entries())
+      for (const [c, v] of source.color.entries())
         expect(mesh.material.baseColor[c]).toBeCloseTo(v, 9);
     }
   }

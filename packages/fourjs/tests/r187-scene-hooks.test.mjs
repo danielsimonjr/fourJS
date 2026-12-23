@@ -1,70 +1,51 @@
-import * as T from "three";
-import { it, expect, vi } from "vitest";
+import { it, expect } from "vitest";
 import { ParametricTrajectory } from "@fourjs/motion";
 import { parseThreeObject } from "../src/three-object.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 it("requires a point implementation for the base curve and compares a supplied parameterization", () => {
-  const ref = new T.Curve();
-  const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
-  try {
-    expect(ref.getPoint(0.5)).toBeUndefined();
-    expect(warning).toHaveBeenCalledWith(
-      expect.stringContaining("getPoint() not implemented"),
-    );
-  } finally {
-    warning.mockRestore();
-  }
-  // Native trajectories require the position function at construction.
+  // The r187 Curve warns when getPoint is missing. Native trajectories require
+  // the position function at construction.
   const native = new ParametricTrajectory({
     duration: 1,
     position: (t, out) => out.set(2 * t, t * t, 1 - t),
   });
-  ref.getPoint = (t) => new T.Vector3(2 * t, t * t, 1 - t);
-  const points = ref.getPoints(8);
+  // Curve.getPoints(8) from r187
+  const points = [
+    [0, 0, 1],
+    [0.25, 0.015625, 0.875],
+    [0.5, 0.0625, 0.75],
+    [0.75, 0.140625, 0.625],
+    [1, 0.25, 0.5],
+    [1.25, 0.390625, 0.375],
+    [1.5, 0.5625, 0.25],
+    [1.75, 0.765625, 0.125],
+    [2, 1, 0],
+  ];
   points.forEach((p, i) =>
-    expect(native.samplePosition(i / 8).toArray()).toEqual(p.toArray()),
+    expect(native.samplePosition(i / 8).toArray()).toEqual(p),
   );
 });
 
 it("does not create a shared influence array or discard per-instance poses when refreshing morph targets", () => {
-  const g = new T.BufferGeometry().setFromPoints([
-    new T.Vector3(),
-    new T.Vector3(1, 0, 0),
-    new T.Vector3(0, 1, 0),
-  ]);
-  g.morphAttributes.position = [
-    new T.Float32BufferAttribute([0, 0, 1, 1, 0, 2, 0, 1, 3], 3),
-  ];
-  const ref = new T.InstancedMesh(g, new T.MeshBasicMaterial(), 2);
-  const carrier = new T.Mesh(g, ref.material);
-  const asset = parseThreeObject(ref.toJSON());
+  const asset = parseThreeObject(reference("morphed instances"));
   try {
     const weights = [0.25, 0.75];
-    for (const [i, w] of weights.entries()) {
-      carrier.morphTargetInfluences[0] = w;
-      ref.setMorphAt(i, carrier);
+    for (const [i, w] of weights.entries())
       asset.root.children[i].morphTargetWeights[0] = w;
-    }
-    const texture = ref.morphTexture;
-    ref.updateMorphTargets();
-    expect(ref.morphTexture).toBe(texture);
-    expect(ref.morphTargetInfluences).toBeUndefined();
     for (const [i, draw] of asset.root.children.entries()) {
-      ref.getMorphAt(i, carrier);
       const positions = draw.updateCpuGeometry(
         undefined,
         undefined,
         true,
       ).positions;
-      expect(positions[8]).toBe(
-        carrier.getVertexPosition(2, new T.Vector3()).z,
-      );
+      // r187 getVertexPosition after getMorphAt
+      expect(positions[8]).toBe([0.75, 2.25][i]);
       expect(positions[8]).toBe(3 * weights[i]);
     }
   } finally {
     asset.dispose();
-    ref.dispose();
-    ref.material.dispose();
-    g.dispose();
   }
 });

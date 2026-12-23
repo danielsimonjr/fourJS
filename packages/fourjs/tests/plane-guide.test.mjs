@@ -1,12 +1,13 @@
 import { expect, it } from "vitest";
-import * as THREE from "three";
 import { Plane, Vector3 } from "@fourjs/math";
 import { resolveWorldTransform } from "@fourjs/scene";
 import { PlaneGuide } from "../src/plane-guide.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 it("matches r187 PlaneHelper outline and face after edits to the plane and side length", () => {
-  const plane = new Plane(),
-    reference = new THREE.PlaneHelper(new THREE.Plane());
+  const plane = new Plane();
   const guide = new PlaneGuide(plane);
   for (const [x, y, z, d, size] of [
     [0, 0, 1, 2, 4],
@@ -17,28 +18,21 @@ it("matches r187 PlaneHelper outline and face after edits to the plane and side 
     plane.constant = d;
     guide.size = size;
     guide.update();
-    reference.plane.normal.set(x, y, z).normalize();
-    reference.plane.constant = d;
-    reference.size = size;
-    reference.updateMatrixWorld(true);
-    for (const [native, upstream, line] of [
-      [guide, reference, true],
-      [guide.face, reference.children[0], false],
+    // World positions of the r187 line segments and face corners in draw order.
+    const { outline, face } = reference(
+      `plane ${x},${y},${z},${d} size ${size}`,
+    );
+    for (const [native, points] of [
+      [guide, outline],
+      [guide.face, face],
     ]) {
-      const attr = upstream.geometry.attributes.position;
-      const indices = line
-        ? Array.from({ length: attr.count - 1 }, (_, i) => [i, i + 1]).flat()
-        : Array.from({ length: attr.count }, (_, i) => i);
-      expect(native.geometry.indices.length).toBe(indices.length);
-      indices.forEach((sourceIndex, i) => {
-        const p = new THREE.Vector3()
-          .fromBufferAttribute(attr, sourceIndex)
-          .applyMatrix4(upstream.matrixWorld);
+      expect(native.geometry.indices.length).toBe(points.length);
+      points.forEach((p, i) => {
         const q = new Vector3()
           .fromArray(native.geometry.positions, native.geometry.indices[i] * 3)
           .applyMatrix4(resolveWorldTransform(native));
-        for (const axis of ["x", "y", "z"])
-          expect(q[axis]).toBeCloseTo(p[axis], 8);
+        for (const [k, axis] of ["x", "y", "z"].entries())
+          expect(q[axis]).toBeCloseTo(p[k], 8);
       });
     }
   }
@@ -49,7 +43,6 @@ it("matches r187 PlaneHelper outline and face after edits to the plane and side 
     expect(mesh.geometry.disposed).toBe(true);
     expect(mesh.material.disposed).toBe(true);
   }
-  reference.dispose();
 });
 
 it("preserves non-unit plane equations and validates edits before changing placement", () => {
