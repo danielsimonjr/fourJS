@@ -112,10 +112,21 @@ export const DEV: boolean =
  *
  * A `Set` of strings, never of objects — the same rule `resource-memory.ts`
  * follows for §83 accounting: a diagnostic that retained what it reported on
- * would be a leak of its own. It also means the set is bounded by the number of
- * *distinct authoring mistakes*, not by the number of nodes.
+ * would be a leak of its own. Keys usually embed an id, and ids come from
+ * loaded content, so the set is also capped at
+ * {@link MAXIMUM_REMEMBERED_WARNINGS}: past that the oldest key is forgotten.
  */
 const emittedWarnings = new Set<string>();
+
+/**
+ * How many {@link devWarnOnce} keys are remembered at once.
+ *
+ * Without a cap a long-running session that keeps meeting new ids — a stream
+ * of loaded scenes, one finalized-leak report per collected resource — grows
+ * the set for as long as it runs. Forgetting the oldest key means a mistake
+ * can warn a second time only after this many other distinct ones.
+ */
+export const MAXIMUM_REMEMBERED_WARNINGS = 4096;
 
 /**
  * The prefix every engine console message carries, so a host can filter.
@@ -204,6 +215,13 @@ export function devWarnOnce(
 ): boolean {
   if (!DEV) return false;
   if (emittedWarnings.has(key)) return false;
+  if (emittedWarnings.size >= MAXIMUM_REMEMBERED_WARNINGS) {
+    // A Set iterates in insertion order, so its first value is the oldest key.
+    for (const oldest of emittedWarnings) {
+      emittedWarnings.delete(oldest);
+      break;
+    }
+  }
   emittedWarnings.add(key);
   diagnostic("warn", message, details);
   return true;
