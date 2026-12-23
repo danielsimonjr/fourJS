@@ -6841,3 +6841,11 @@ A release tag is `v` plus the version of the `fourJS` package. Versions 0.2.0 to
 GitHub holds CI on the version PR until a maintainer approves the run. `bun run release:version` on a normal branch gives the same files, and CI starts by itself.
 
 The owner deferred the remaining dependency replacements to later sprints. #1791 lists them.
+
+## 2026-12-23 — Security review: workflows and tools
+
+Workflow actions are pinned to full commit ids with the version in a comment, and `tools/release-workflows.test.mjs` fails on a tag or branch. Dependabot's `github-actions` entry keeps the pins current.
+
+A job that holds a write token or OIDC must not run package code: the Dependabot lockfile job uses `bun install --lockfile-only --ignore-scripts`, and the release job installs with `--ignore-scripts`. The same test lists the exact write scopes each workflow may hold.
+
+`SECURITY.md` sends reports to GitHub private vulnerability reporting, which the owner has to enable in the repository settings. Still open for the owner: split the release job's build from its publish step and move to npm trusted publishing, and refresh the reviewed workflow hashes in `verify-release.yml`, which have been stale since before this change (the fast path is off and full verification runs).
