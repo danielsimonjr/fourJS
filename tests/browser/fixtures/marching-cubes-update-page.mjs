@@ -9,17 +9,13 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
-import * as T from "three/webgpu";
-import { MarchingCubes } from "three/addons/objects/MarchingCubes.js";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/marching-cubes-update-page.json" with { type: "json" };
 
 window.marchingCubesUpdateProbe = async function (gpu) {
+  const r187 = recordedPage(recording).inOrder(gpu ? "webgpu" : "webgl");
   const renderer = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await renderer.initialize({ canvas: document.createElement("canvas") });
-  const reference = new T.WebGPURenderer({
-    forceWebGL: !gpu,
-    canvas: document.createElement("canvas"),
-  });
-  await reference.init();
   const n = 16,
     cap = 1800,
     w = 40,
@@ -29,30 +25,20 @@ window.marchingCubesUpdateProbe = async function (gpu) {
     positions: new Float32Array(9 * cap),
     normals: new Float32Array(9 * cap),
   });
-  const m = new UnlitMaterial({ color: [1, 1, 1, 1] }),
-    rm = new T.MeshBasicMaterial({ color: 0xffffff });
-  const cube = new MarchingCubes(n, rm, false, false, cap);
-  cube.isolation = 0;
-  const scene = new Scene(),
-    rs = new T.Scene();
+  const m = new UnlitMaterial({ color: [1, 1, 1, 1] });
+  const scene = new Scene();
   scene.add(new Mesh(geometry, m));
-  rs.add(cube);
   const c = new OrthographicCamera({
-      left: -1,
-      right: 1,
-      bottom: -1,
-      top: 1,
-      near: 0.1,
-      far: 10,
-    }),
-    rc = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
-  c.position.z = rc.position.z = 3;
-  const rt = new RenderTarget({ width: w, height: h }),
-    tr = new T.RenderTarget(w, h);
+    left: -1,
+    right: 1,
+    bottom: -1,
+    top: 1,
+    near: 0.1,
+    far: 10,
+  });
+  c.position.z = 3;
+  const rt = new RenderTarget({ width: w, height: h });
   const view = { ...createFullscreenViewport(c), clearColor: [0, 0, 0, 1] };
-  reference.setSize(w, h);
-  reference.setClearColor(0, 1);
-  reference.setRenderTarget(tr);
   resolveWorldTransforms(scene);
   const out = [];
   try {
@@ -63,7 +49,6 @@ window.marchingCubesUpdateProbe = async function (gpu) {
       [0, 0],
       [-0.3, 0.31],
     ]) {
-      cube.reset();
       for (let z = 0; z < n; z++)
         for (let y = 0; y < n; y++)
           for (let x = 0; x < n; x++) {
@@ -75,20 +60,11 @@ window.marchingCubesUpdateProbe = async function (gpu) {
                     ((2 * y) / n - 1) ** 2 +
                     ((2 * z) / n - 1) ** 2);
             field.setCell(x, y, z, density);
-            cube.setCell(x, y, z, density);
           }
       field.extractInto(geometry, 0);
-      cube.update();
       renderer.render(scene, [view], undefined, rt);
-      reference.render(rs, rc);
       const pixels = new Uint8Array(await renderer.readPixels(rt));
-      const oracle = await reference.readRenderTargetPixelsAsync(
-        tr,
-        0,
-        0,
-        w,
-        h,
-      );
+      const oracle = r187("oracle");
       let covered = 0,
         differences = 0;
       for (let i = 0; i < pixels.length; i++) {
@@ -99,7 +75,7 @@ window.marchingCubesUpdateProbe = async function (gpu) {
         covered,
         differences,
         count: geometry.drawRange.count,
-        expected: cube.count,
+        expected: r187("count"),
       });
     }
     return out;
@@ -108,10 +84,6 @@ window.marchingCubesUpdateProbe = async function (gpu) {
     geometry.dispose();
     m.dispose();
     renderer.dispose();
-    cube.geometry.dispose();
-    rm.dispose();
-    tr.dispose();
-    await reference.dispose();
   }
 };
 document.body.dataset.marchingEdit = "ready";

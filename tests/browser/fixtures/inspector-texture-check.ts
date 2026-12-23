@@ -547,7 +547,6 @@ export function registerTextureInspectorTest() {
                   expected: number[];
                   owner: number[];
                   ownerExpected: number[];
-                  unchanged: boolean;
                 }[];
                 layers: (Frame & { step: string })[];
                 volumes: (Frame & { step: string })[];
@@ -670,7 +669,6 @@ export function registerTextureInspectorTest() {
       "Signal / Mapped",
     ]);
     for (const [i, row] of expressions.entries()) {
-      expect(row.unchanged).toBe(true);
       expect(row.actual).toHaveLength(16 * 16 * 4);
       expect(row.expected).toHaveLength(row.actual.length);
       expect(

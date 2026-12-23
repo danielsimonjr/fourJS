@@ -1,32 +1,13 @@
-import * as T from "three";
-import { BokehDepthShader } from "three/addons/shaders/BokehShader2.js";
-import {
-  GTAODepthShader,
-  GTAOBlendShader,
-} from "three/addons/shaders/GTAOShader.js";
-import {
-  SSAODepthShader,
-  SSAOBlurShader,
-} from "three/addons/shaders/SSAOShader.js";
-import {
-  SSRDepthShader,
-  SSRBlurShader,
-} from "three/addons/shaders/SSRShader.js";
 import { RenderTarget, Texture, createBokehDepthPass } from "@fourjs/render";
 import { ShaderGraphBuilder } from "@fourjs/materials";
 import { registerEffectPipeline } from "@fourjs/render-webgl";
 import { createAddonSceneInputs } from "./addon-scene-inputs-page.mjs";
 import { GATES, SIZE } from "./addon-scene-inputs-expected.mjs";
 import { rows, pattern } from "./addon-scene-helpers-expected.mjs";
-const shaders = {
-  BokehDepthShader,
-  GTAODepthShader,
-  GTAOBlendShader,
-  SSAODepthShader,
-  SSAOBlurShader,
-  SSRDepthShader,
-  SSRBlurShader,
-};
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/addon-scene-helpers-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 // Compose the auxiliary debug and filter outputs from public screen nodes.
 function graph({ name, near, far, stride, intensity }) {
@@ -68,18 +49,11 @@ function graph({ name, near, far, stride, intensity }) {
   return b.graph();
 }
 async function probe(gpu) {
+  const r187 = recorded.inOrder(gpu ? "webgpu" : "webgl");
   registerEffectPipeline();
   const session = await createAddonSceneInputs(gpu);
-  const { native, reference: ref } = session;
+  const { native } = session;
   const target = new RenderTarget({ width: SIZE, height: SIZE, depth: false });
-  const gl = new T.WebGLRenderer({ alpha: true });
-  const rt = new T.WebGLRenderTarget(SIZE, SIZE);
-  gl.setRenderTarget(rt);
-  gl.setClearColor(0, 1);
-  const scene = new T.Scene(),
-    cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  const quad = new T.Mesh(new T.PlaneGeometry(2, 2), null);
-  scene.add(quad);
   const texture = new Texture({
     width: SIZE,
     height: SIZE,
@@ -87,30 +61,14 @@ async function probe(gpu) {
     filter: "nearest",
     data: pattern(),
   });
-  const map = new T.DataTexture(pattern(), SIZE, SIZE);
-  map.needsUpdate = true;
   const results = [];
   try {
     for (const row of rows) {
-      const { name, near, far, intensity, stride } = row;
-      const uniforms = {
-        tDiffuse: { value: map },
-        tDepth: { value: map },
-        resolution: { value: new T.Vector2(SIZE / stride, SIZE / stride) },
-        intensity: { value: intensity },
-        cameraNear: { value: near },
-        cameraFar: { value: far },
-        mNear: { value: near },
-        mFar: { value: far },
-      };
-      const material = new T.ShaderMaterial({ ...shaders[name], uniforms });
+      const { name, near, far } = row;
       if (name === "BokehDepthShader") {
         native.renderer.renderEffect(
           createBokehDepthPass(native.color, native.camera, near, far, target),
         );
-        ref.scene.overrideMaterial = material;
-        gl.render(ref.scene, ref.camera);
-        ref.scene.overrideMaterial = null;
       } else {
         native.renderer.renderEffect({
           kind: "effect",
@@ -122,27 +80,19 @@ async function probe(gpu) {
             textures: { pattern: texture },
           },
         });
-        quad.material = material;
-        gl.render(scene, cam);
       }
-      material.dispose();
       const actual = new Uint8Array(await native.renderer.readPixels(target));
-      const reference = new Uint8Array(actual.length);
-      gl.readRenderTargetPixels(rt, 0, 0, SIZE, SIZE, reference);
+      const reference = r187(name);
       results.push(
-        GATES.map(({ bx, by }) => {
+        GATES.map(({ bx, by }, index) => {
           const i = 4 * (by * SIZE + bx);
-          return [
-            Array.from(actual.slice(i, i + 4)),
-            Array.from(reference.slice(i, i + 4)),
-          ];
+          return [Array.from(actual.slice(i, i + 4)), reference[index]];
         }),
       );
     }
     return results;
   } finally {
-    for (const item of [target, texture, map, quad.geometry, rt, gl])
-      item.dispose();
+    for (const item of [target, texture]) item.dispose();
     await session.dispose();
   }
 }

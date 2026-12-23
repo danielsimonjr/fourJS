@@ -22,21 +22,15 @@ import {
   Scene,
   createFullscreenViewport,
 } from "@fourjs/scene";
-import * as T from "three/webgpu";
-import {
-  float,
-  frontFacing,
-  screenCoordinate,
-  screenSize,
-  screenUV,
-  viewport,
-  viewportUV,
-  vec4,
-} from "three/tsl";
 import {
   expectedFacing,
   expectedScreenRow,
 } from "./shader-screen-bindings-expected.mjs";
+
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/shader-screen-bindings-page.json" with { type: "json" };
+
+const r187 = recordedPage(recording);
 
 const screenRows = [
   {
@@ -48,13 +42,6 @@ const screenRows = [
         .subtract(shaderViewport(b).swizzle("y"));
       return b.vec4(coord.swizzle("x"), coord.swizzle("y"), fromViewport, 1);
     },
-    ref: () =>
-      vec4(
-        screenCoordinate.x,
-        screenCoordinate.y,
-        screenCoordinate.y.sub(viewport.y),
-        1,
-      ),
   },
   {
     op: "screenSize",
@@ -62,7 +49,6 @@ const screenRows = [
       const size = shaderScreenSize(b);
       return b.vec4(size.swizzle("x"), size.swizzle("y"), 0, 1);
     },
-    ref: () => vec4(screenSize.x, screenSize.y, 0, 1),
   },
   {
     op: "screenUV",
@@ -75,12 +61,10 @@ const screenRows = [
         1,
       );
     },
-    ref: () => vec4(screenUV.x, screenUV.y, viewportUV.y, 1),
   },
   {
     op: "viewport",
     native: (b) => shaderViewport(b),
-    ref: () => viewport,
   },
 ];
 
@@ -106,38 +90,24 @@ function quadGeometry(back) {
   return new BufferGeometry({ positions, normals, uvs, indices });
 }
 
-async function runScreenRows(native, ref, gpu) {
+async function runScreenRows(native, reference) {
   const source = new RenderTarget({ width: 2, height: 2 });
   const blank = new Scene();
   const view = createFullscreenViewport(new OrthographicCamera());
   native.render(blank, [view], undefined, source);
-  const scene = new T.Scene();
-  const cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
-  cam.position.z = 2;
-  const quad = new T.PlaneGeometry(2, 2);
-  const mesh = new T.Mesh(quad, new T.MeshBasicNodeMaterial());
-  scene.add(mesh);
   const rows = [];
   try {
     for (const pass of passes) {
       native.resize(8, 8, pass.dpr);
-      ref.setPixelRatio(pass.dpr);
       for (const row of screenRows) {
         const b = new ShaderGraphBuilder("screen");
         b.output.color = row.native(b);
         const graph = b.graph();
-        const mat = new T.MeshBasicNodeMaterial();
-        mat.fragmentNode = row.ref();
-        mesh.material = mat;
         const target = new RenderTarget({
           width: pass.w,
           height: pass.h,
           format: "rgba16float",
         });
-        const rt = new T.RenderTarget(pass.w, pass.h, {
-          type: T.HalfFloatType,
-        });
-        rt.texture.colorSpace = T.NoColorSpace;
         try {
           native.render(
             blank,
@@ -152,34 +122,7 @@ async function runScreenRows(native, ref, gpu) {
             rect: pass.rect,
             effect: { kind: "graph", graph },
           });
-          rt.viewport.set(
-            pass.rect.x,
-            pass.h - pass.rect.y - pass.rect.height,
-            pass.rect.width,
-            pass.rect.height,
-          );
-          ref.setRenderTarget(rt);
-          ref.render(scene, cam);
-          ref.setRenderTarget(null);
           const actual = [...new Float32Array(await native.readPixels(target))];
-          const words = await ref.readRenderTargetPixelsAsync(
-            rt,
-            0,
-            0,
-            pass.w,
-            pass.h,
-          );
-          const reference = [];
-          for (let by = 0; by < pass.h; by++) {
-            const rawRow = gpu ? pass.h - 1 - by : by;
-            for (let bx = 0; bx < pass.w; bx++)
-              for (let c = 0; c < 4; c++)
-                reference.push(
-                  T.DataUtils.fromHalfFloat(
-                    words[4 * (rawRow * pass.w + bx) + c],
-                  ),
-                );
-          }
           rows.push({
             op: row.op,
             dpr: pass.dpr,
@@ -187,24 +130,20 @@ async function runScreenRows(native, ref, gpu) {
             h: pass.h,
             rect: pass.rect,
             actual,
-            reference,
+            reference: reference[rows.length],
           });
         } finally {
           target.dispose();
-          rt.dispose();
-          mat.dispose();
         }
       }
     }
   } finally {
     source.dispose();
-    quad.dispose();
-    mesh.material.dispose();
   }
   return rows;
 }
 
-async function runFacingRows(native, ref) {
+async function runFacingRows(native, reference) {
   const width = 8;
   const height = 8;
   const camera = new OrthographicCamera({
@@ -218,21 +157,11 @@ async function runFacingRows(native, ref) {
   camera.position.set(0, 0, 2);
   const view = createFullscreenViewport(camera);
   const scene = new Scene();
-  const cam = new T.OrthographicCamera(-2, 2, 2, -2, 0.1, 10);
-  cam.position.z = 2;
-  const quad = new T.PlaneGeometry(2, 2);
-  const refMat = new T.MeshBasicNodeMaterial({ side: T.DoubleSide });
-  refMat.fragmentNode = vec4(float(frontFacing), 0.5, 0, 1);
-  const refMesh = new T.Mesh(quad, refMat);
-  const rs = new T.Scene();
-  rs.add(refMesh);
   const target = new RenderTarget({
     width,
     height,
     format: "rgba16float",
   });
-  const rt = new T.RenderTarget(width, height, { type: T.HalfFloatType });
-  rt.texture.colorSpace = T.NoColorSpace;
   const rows = [];
   try {
     for (const back of [false, true]) {
@@ -243,32 +172,18 @@ async function runFacingRows(native, ref) {
       })();
       const mesh = new Mesh(quadGeometry(back), nativeMat);
       scene.add(mesh);
-      refMesh.rotation.y = back ? Math.PI : 0;
       native.render(
         scene,
         [{ ...view, clearColor: [0, 0, 0, 0] }],
         undefined,
         target,
       );
-      ref.setRenderTarget(rt);
-      ref.render(rs, cam);
-      ref.setRenderTarget(null);
       const actual = new Float32Array(await native.readPixels(target));
-      const words = await ref.readRenderTargetPixelsAsync(
-        rt,
-        0,
-        0,
-        width,
-        height,
-      );
-      const reference = [];
-      for (let i = 0; i < width * height * 4; i++)
-        reference.push(T.DataUtils.fromHalfFloat(words[i]));
       rows.push({
         op: "frontFacing",
         back,
         actual: [...actual],
-        reference,
+        reference: reference[rows.length],
         width,
         height,
       });
@@ -277,9 +192,6 @@ async function runFacingRows(native, ref) {
     }
   } finally {
     target.dispose();
-    rt.dispose();
-    quad.dispose();
-    refMat.dispose();
   }
   return rows;
 }
@@ -288,21 +200,13 @@ window.shaderScreenBindingsProbe = async (gpu) => {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
-  const ref = new T.WebGPURenderer({
-    canvas: document.createElement("canvas"),
-    forceWebGL: !gpu,
-  });
+  const reference = r187(gpu ? "webgpu" : "webgl");
   await native.initialize({
     canvas: document.createElement("canvas"),
   });
-  await ref.init();
-  ref.outputColorSpace = T.LinearSRGBColorSpace;
-  ref.toneMapping = T.NoToneMapping;
-  ref.setClearColor(new T.Color(0, 0, 0), 0);
-  const screen = await runScreenRows(native, ref, gpu);
-  const facing = await runFacingRows(native, ref);
+  const screen = await runScreenRows(native, reference.screen);
+  const facing = await runFacingRows(native, reference.facing);
   native.dispose();
-  await ref.dispose();
   return { screen, facing };
 };
 document.body.dataset.shaderScreenBindings = "ready";

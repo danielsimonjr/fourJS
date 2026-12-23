@@ -1,24 +1,3 @@
-import * as T from "three/webgpu";
-import {
-  cameraProjectionMatrix,
-  cameraProjectionMatrixInverse,
-  cameraViewMatrix,
-  cameraWorldMatrix,
-  cameraNormalMatrix,
-  cameraPosition,
-  cameraNear,
-  cameraFar,
-  cameraIndex,
-  cameraViewport,
-  positionLocal,
-  reflectView,
-  refractView,
-  reflectVector,
-  refractVector,
-  vec4,
-  vec3,
-  float,
-} from "three/tsl";
 import { planeGeometry } from "@fourjs/geometry";
 import { Matrix3 } from "@fourjs/math";
 import { NodeMaterialBuilder } from "@fourjs/materials";
@@ -43,14 +22,10 @@ import {
   WebgpuRenderer,
   registerWebgpuNodeMaterialPipeline,
 } from "@fourjs/render-webgpu";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/camera-shader-page.json" with { type: "json" };
 
-const sources = {
-  projection: cameraProjectionMatrix,
-  inverseProjection: cameraProjectionMatrixInverse,
-  view: cameraViewMatrix,
-  world: cameraWorldMatrix,
-  normal: cameraNormalMatrix,
-};
+const recorded = recordedPage(recording);
 
 function cameras(ortho, aspect) {
   const options = { near: 0.45, far: 22 };
@@ -68,68 +43,44 @@ function cameras(ortho, aspect) {
         aspect,
         autoAspect: false,
       });
-  const ref = ortho
-    ? new T.OrthographicCamera(-2, 2, 2, -2, options.near, options.far)
-    : new T.PerspectiveCamera(60, aspect, options.near, options.far);
-  return { native, ref };
-}
-function move(pair, x, y, z) {
-  pair.ref.position.set(x, y, z);
-  pair.ref.lookAt(0, 0, 0);
-  pair.native.position.set(x, y, z);
-  const q = pair.ref.quaternion;
-  pair.native.rotation.set(q.x, q.y, q.z, q.w);
-  pair.ref.updateMatrixWorld();
+  return native;
 }
 
-const environmentNodes = {
-  reflectView,
-  refractView,
-  reflectWorld: reflectVector,
-  refractWorld: refractVector,
-};
+const environmentMembers = [
+  "reflectView",
+  "refractView",
+  "reflectWorld",
+  "refractWorld",
+];
+// Both sides use the same shading normal and position offset.
+const environmentNormal = [0.49, -0.34, 0.71];
+const environmentOffset = [0.13, -0.08, 0.24];
 
 function environmentMaterial(member, custom) {
   const b = new NodeMaterialBuilder();
-  const ref = new T.MeshStandardNodeMaterial();
-  ref.side = T.DoubleSide;
   const refract = member.startsWith("refract");
-  const normal = [0.49, -0.34, 0.71];
-  const offset = [0.13, -0.08, 0.24];
-  if (custom) {
-    ref.normalNode = vec3(...normal).normalize();
-    ref.positionNode = positionLocal.add(vec3(...offset));
-    b.output.positionOffset = b.constant(offset);
-  }
+  if (custom) b.output.positionOffset = b.constant(environmentOffset);
   const ray = b.cubeDirection(
     refract ? b.uniform("eta", "float") : undefined,
     member.endsWith("World") ? "world" : "view",
     custom
       ? {
-          position: b.attribute("position").add(offset),
+          position: b.attribute("position").add(environmentOffset),
           // Normalizing a small nonzero shading normal preserves its direction.
-          normalView: b.constant(normal).multiply(1e-13),
+          normalView: b.constant(environmentNormal).multiply(1e-13),
         }
       : {},
   );
   b.output.color = b.vec4(ray.multiply(0.4).add(0.5), 1);
-  // r187 normalizes its world refraction vector even when refractView is zero.
-  // Its normalized zero is undefined, so use the defined view-space TIR sentinel.
-  const expected =
-    member === "refractWorld"
-      ? refractView.length().greaterThan(0).select(refractVector, vec3(0))
-      : environmentNodes[member];
-  ref.fragmentNode = vec4(expected.mul(0.4).add(0.5), 1);
   const native = b.build(refract ? { uniforms: { eta: 0.8 } } : {});
   native.side = "double";
-  return { native, ref, member, column: Number(custom), refract };
+  return { native, member, column: Number(custom), refract };
 }
 
 function material(member, column) {
   const b = new NodeMaterialBuilder(),
-    live = new ShaderCameraBindings(b),
-    ref = new T.MeshBasicNodeMaterial();
-  let value, expected;
+    live = new ShaderCameraBindings(b);
+  let value;
   if (member === "planes") {
     value = b.vec4(
       live.read("near"),
@@ -137,31 +88,26 @@ function material(member, column) {
       live.read("index"),
       1,
     );
-    expected = vec4(cameraNear, cameraFar.div(16), float(cameraIndex), 1);
   } else if (member === "viewport") {
     value = live.read("viewport").divide(16);
-    expected = cameraViewport.div(16);
   } else if (member === "position") {
     value = b.vec4(live.read("position"), 1);
-    expected = vec4(cameraPosition, 1);
   } else {
     const dim = member === "normal" ? 3 : 4,
       basis = Array.from({ length: dim }, (_, i) => Number(i === column));
     value = live.read(member).multiply(b.constant(basis));
-    expected = sources[member].mul(dim === 3 ? vec3(...basis) : vec4(...basis));
-    if (dim === 3) {
-      value = b.vec4(value, 1);
-      expected = vec4(expected, 1);
-    }
+    if (dim === 3) value = b.vec4(value, 1);
   }
   b.output.color = value.multiply(0.085).add(0.5);
-  ref.fragmentNode = expected.mul(0.085).add(0.5);
   const native = b.build();
   setShaderDrawHooks(native, { material: live.update });
-  return { native, ref, member, column };
+  return { native, member, column };
 }
 
 window.cameraShaderProbe = async (gpu, reversed, environment = false) => {
+  const r187 = recorded.inOrder(
+    `${gpu ? "webgpu" : "webgl"} ${reversed} ${environment}`,
+  );
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const renderer = gpu ? new WebgpuRenderer() : new WebglRenderer();
@@ -169,36 +115,24 @@ window.cameraShaderProbe = async (gpu, reversed, environment = false) => {
     canvas: document.createElement("canvas"),
     reversedDepthBuffer: reversed,
   });
-  const reference = new T.WebGPURenderer({
-    forceWebGL: !gpu,
-    reversedDepthBuffer: reversed,
-  });
-  await reference.init();
   const width = 32,
     height = 8;
-  reference.setSize(width, height, false);
-  const target = new RenderTarget({ width, height }),
-    rt = new T.RenderTarget(width, height);
-  const scene = new Scene(),
-    rs = new T.Scene();
-  const geo = planeGeometry({ width: 90, height: 90 }),
-    rg = new T.PlaneGeometry(90, 90);
+  const target = new RenderTarget({ width, height });
+  const scene = new Scene();
+  const geo = planeGeometry({ width: 90, height: 90 });
   const p = cameras(false, 4),
     o = cameras(true, 4),
     l = cameras(false, 2),
     r = cameras(false, 2);
-  const array = new T.ArrayCamera([l.ref, r.ref]);
-  array.near = l.ref.near;
-  array.far = l.ref.far;
-  l.ref.viewport = new T.Vector4(0, 0, 16, height);
-  r.ref.viewport = new T.Vector4(16, 0, 16, height);
-  for (const pair of [p, o, l, r]) {
-    scene.add(pair.native);
-    rs.add(pair.ref);
+  scene.add(p, o, l, r);
+  function move(camera, x, y, z) {
+    camera.position.set(x, y, z);
+    // The rotation of r187's lookAt(0, 0, 0).
+    camera.rotation.set(...r187("rotation"));
   }
   const materials = [];
   if (environment) {
-    for (const member of Object.keys(environmentNodes))
+    for (const member of environmentMembers)
       for (const custom of [false, true])
         materials.push(environmentMaterial(member, custom));
   } else
@@ -223,25 +157,13 @@ window.cameraShaderProbe = async (gpu, reversed, environment = false) => {
         col++
       )
         materials.push(material(name, col));
-  const mesh = new Mesh(geo, materials[0].native),
-    rm = new T.Mesh(rg, materials[0].ref);
+  const mesh = new Mesh(geo, materials[0].native);
   scene.add(mesh);
-  rs.add(rm);
   if (environment) {
-    const normal = new T.Vector3(0.41, -0.24, 0.89).normalize();
-    for (let i = 0; i < geo.normals.length; i += 3) {
-      geo.normals.set(normal.toArray(), i);
-      rg.attributes.normal.setXYZ(i / 3, normal.x, normal.y, normal.z);
-    }
-    rm.rotation.set(0.13, -0.29, 0.23);
-    mesh.rotation.set(
-      rm.quaternion.x,
-      rm.quaternion.y,
-      rm.quaternion.z,
-      rm.quaternion.w,
-    );
+    const normal = r187("normal");
+    for (let i = 0; i < geo.normals.length; i += 3) geo.normals.set(normal, i);
+    mesh.rotation.set(...r187("mesh rotation"));
     mesh.scale.set(1.3, 0.8, 0.7);
-    rm.scale.set(1.3, 0.8, 0.7);
   }
   const rows = [];
   try {
@@ -253,76 +175,61 @@ window.cameraShaderProbe = async (gpu, reversed, environment = false) => {
       "per-eye",
       ...(environment ? ["back"] : []),
     ]) {
-      let views, rc;
+      let views;
       if (mode === "array" || mode === "per-eye") {
         move(l, -0.8, 0.5, 3.2);
         move(r, 1.5, -0.9, 3.7);
         views = [l, r].map((eye, i) => ({
-          ...createFullscreenViewport(eye.native),
+          ...createFullscreenViewport(eye),
           id: "eye" + i,
           ...(mode === "per-eye" && { cameraIndex: i }),
           x: i / 2,
           width: 0.5,
         }));
-        rc = array;
       } else {
-        const pair = mode === "orthographic" ? o : p;
+        const camera = mode === "orthographic" ? o : p;
         move(
-          pair,
+          camera,
           mode === "moved" ? 1.2 : -0.6,
           mode === "moved" ? -0.8 : 0.4,
           mode === "orthographic" ? 4.1 : mode === "back" ? -3.4 : 3.4,
         );
         if (mode === "moved") {
-          pair.native.near = pair.ref.near = 0.75;
-          pair.native.far = pair.ref.far = 29;
-          pair.native.filmOffset = pair.ref.filmOffset = 2.5;
-          pair.native.updateProjectionMatrix();
-          pair.ref.updateProjectionMatrix();
-          pair.native.normalMatrix = new Matrix3().makeRotation(0.53);
-          pair.ref.normalMatrix.fromArray(pair.native.normalMatrix.elements);
+          camera.near = 0.75;
+          camera.far = 29;
+          camera.filmOffset = 2.5;
+          camera.updateProjectionMatrix();
+          camera.normalMatrix = new Matrix3().makeRotation(0.53);
         }
-        views = [createFullscreenViewport(pair.native)];
-        rc = pair.ref;
+        views = [createFullscreenViewport(camera)];
       }
       if (environment)
         views = views.map((view) => ({ ...view, clearColor: [0, 0, 0, 0] }));
       resolveWorldTransforms(scene);
-      for (const mat of materials) {
+      for (const [index, mat] of materials.entries()) {
         if (mat.refract) {
           const eta =
             mode === "orthographic" ? 1.8 : mode === "moved" ? 0.48 : 0.86;
           mat.native.setUniform("eta", eta);
-          mat.ref.refractionRatio = eta;
         }
         mesh.material = mat.native;
-        rm.material = mat.ref;
         if (mode !== "per-eye")
           renderer.render(scene, views, undefined, target);
-        reference.setRenderTarget(rt);
-        reference.render(rs, rc);
-        const e = await reference.readRenderTargetPixelsAsync(
-          rt,
-          0,
-          0,
-          width,
-          height,
-        );
         const capture = () =>
           renderer.readPixels(target).then((bytes) => new Uint8Array(bytes));
         const sharedFrame = mode === "per-eye" ? null : await capture();
         const points =
             views.length === 2 ? [8, 24] : environment ? [11, 16, 22] : [16],
           results = [];
+        const expected = r187(`${mode} ${mat.member} ${mat.column}`);
         for (const [eye, x] of points.entries()) {
           if (mode === "per-eye")
             renderer.render(scene, [views[eye]], undefined, target);
           const a = sharedFrame ?? (await capture());
-          const ai = (x + 2 * width) * 4,
-            ei = (x + (gpu ? height - 3 : 2) * width) * 4;
+          const ai = (x + 2 * width) * 4;
           results.push({
             actual: [...a.slice(ai, ai + 4)],
-            expected: [...e.slice(ei, ei + 4)],
+            expected: expected[eye],
           });
         }
         rows.push({ mode, member: mat.member, col: mat.column, results });
@@ -331,20 +238,16 @@ window.cameraShaderProbe = async (gpu, reversed, environment = false) => {
     return {
       rows,
       reversed: renderer.reversedDepthBuffer,
-      referenceReversed: reference.reversedDepthBuffer,
+      referenceReversed: r187("reversed"),
     };
   } finally {
-    for (const { native, ref } of materials) {
+    for (const { native } of materials) {
       setShaderDrawHooks(native, null);
       native.dispose();
-      ref.dispose();
     }
     geo.dispose();
-    rg.dispose();
     target.dispose();
-    rt.dispose();
     renderer.dispose();
-    reference.dispose();
   }
 };
 document.body.dataset.cameraShader = "ready";

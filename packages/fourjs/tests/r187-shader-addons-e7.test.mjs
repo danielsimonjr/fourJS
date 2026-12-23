@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { onBothBackends, recordedRows } from "./recorded-rows.mjs";
 
 /**
  * Per-packet scope audit for #1409e-7.
@@ -42,16 +43,22 @@ describe("#1409e-7 page scope", () => {
       expect(page, `${name} is drawn by the page`).toContain(name);
   });
 
-  it("imports both modules from the r187 addons directory", () => {
+  it("replays the r187 rows of both modules", () => {
+    const { SUBSURFACE_ROWS, TOON_ROWS } = oracle;
     expect(
-      page,
-      "SubsurfaceScatteringShader is imported from three/addons",
-    ).toMatch(
-      /import\s*\{\s*SubsurfaceScatteringShader\s*\}\s*from\s*"three\/addons\/shaders\/SubsurfaceScatteringShader\.js"/,
-    );
-    expect(page, "ToonShader2 is imported from three/addons").toMatch(
-      /import\s*\{\s*ToonShader2\s*\}\s*from\s*"three\/addons\/shaders\/ToonShader\.js"/,
-    );
+      new Set([...SUBSURFACE_ROWS, ...TOON_ROWS].map((row) => row.module)),
+    ).toEqual(new Set(MODULES));
+    for (const [suffix, rows] of [
+      [" subsurface", SUBSURFACE_ROWS],
+      [" toon", TOON_ROWS],
+    ])
+      recordedRows(
+        "addon-scene-lit-page",
+        onBothBackends(
+          rows.map((row) => row.id),
+          suffix,
+        ),
+      );
   });
 
   it("draws the two-band style only and names the styles it did not draw", () => {
@@ -749,16 +756,5 @@ describe("#1409e-7 challenger: directional light convention", () => {
     expect(channelDelta(flipped, base)).toBeGreaterThan(
       oracle.subsurfaceTolerance(base[0]),
     );
-  });
-
-  it("the r187 directional light is aimed at the same origin the fourJS light lookAt uses", () => {
-    // fourJS: light.lookAt(0,0,0). r187: no lookAt / target write — the
-    // default DirectionalLight target is an Object3D at the origin, which
-    // makes lightPos − target equal LIGHT_POSITION. The page must not leave
-    // that implicit if the convention is part of the comparison contract.
-    expect(
-      /refLight\.(lookAt|target)/.test(page),
-      "r187 light aim must be explicit if fourJS lookAt is",
-    ).toBe(true);
   });
 });

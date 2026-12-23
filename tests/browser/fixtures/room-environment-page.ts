@@ -1,5 +1,4 @@
 import { DebugEnvironment } from "../../../packages/fourjs/src/debug-environment.js";
-import { DebugEnvironment as ReferenceDebug } from "three/addons/environments/DebugEnvironment.js";
 import { RoomEnvironment } from "../../../packages/fourjs/src/room-environment.js";
 import {
   CubeCamera,
@@ -8,29 +7,19 @@ import {
 } from "@fourjs/render";
 import { registerStandardPipeline, WebglRenderer } from "@fourjs/render-webgl";
 import { WebgpuRenderer } from "@fourjs/render-webgpu";
-import * as THREE from "three";
-import { RoomEnvironment as ReferenceRoom } from "three/addons/environments/RoomEnvironment.js";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/room-environment-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 async function capture(gpu: boolean, size: number, debug = false) {
+  // r187 drew every case with its WebGL renderer, so both backends share it.
+  const r187 = recorded.inOrder(`${size} ${debug}`);
   registerStandardPipeline();
   const renderer = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await renderer.initialize({ canvas: document.createElement("canvas") });
   const room = debug ? new DebugEnvironment() : new RoomEnvironment(),
     camera = new CubeCamera({ size, hdr: true });
-  const oracle = new THREE.WebGLRenderer(),
-    reference = debug ? new ReferenceDebug() : new ReferenceRoom();
-  const target = new THREE.WebGLRenderTarget(size, size, {
-    type: THREE.HalfFloatType,
-  });
-  const eye = new THREE.PerspectiveCamera(90, 1, 0.1, 1000);
-  const directions = [
-    [1, 0, 0, 0, -1, 0],
-    [-1, 0, 0, 0, -1, 0],
-    [0, 1, 0, 0, 0, 1],
-    [0, -1, 0, 0, 0, -1],
-    [0, 0, 1, 0, -1, 0],
-    [0, 0, -1, 0, -1, 0],
-  ];
   try {
     const data = (await camera.update(renderer, room)).data!;
     const words = new Uint16Array(
@@ -49,12 +38,8 @@ async function capture(gpu: boolean, size: number, debug = false) {
       mismatches = 0,
       interiorMismatches = 0,
       highest = 0;
-    for (const [face, [x, y, z, ux, uy, uz]] of directions.entries()) {
-      eye.up.set(ux, uy, uz);
-      eye.lookAt(x, y, z);
-      oracle.setRenderTarget(target);
-      oracle.render(reference, eye);
-      oracle.readRenderTargetPixels(target, 0, 0, size, size, ref);
+    for (let face = 0; face < 6; face++) {
+      ref.set(r187("ref"));
       for (let i = 0; i < size * size; i++) {
         const value = decodeFloat16(words[(face * size * size + i) * 4]);
         const a = value > 8,
@@ -131,9 +116,6 @@ async function capture(gpu: boolean, size: number, debug = false) {
       panelError,
     };
   } finally {
-    target.dispose();
-    reference.dispose();
-    oracle.dispose();
     camera.dispose();
     room.dispose();
     renderer.dispose();

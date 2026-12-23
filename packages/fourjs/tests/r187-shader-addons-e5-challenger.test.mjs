@@ -270,16 +270,6 @@ describe("the r187 pipeline the page reproduces", () => {
     expect(page).toContain("OUTPUT.SSR");
     expect(page).toMatch(/does not claim Default parity|not `OUTPUT\.Default`/);
     expect(page).toContain("blurRenderTarget2");
-    expect(page).toContain(
-      "composite.material.uniforms.tDiffuse.value = scratchTarget.texture",
-    );
-  });
-
-  it("the module's NoBlending material writes its clear on a miss", () => {
-    const page = read("tests/browser/fixtures/addon-scene-trace-page.mjs");
-    expect(page).toContain(
-      "reference.setClearColor(new THREE.Color(0, 0, 0), 0)",
-    );
   });
 });
 

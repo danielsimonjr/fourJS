@@ -1,6 +1,12 @@
-import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 import { loadProbe } from "./cube-background-check.js";
+
+const r187 = recorded(import.meta.url);
+interface LookupImages {
+  area: string;
+  search: string;
+}
 interface Row {
   threshold: number;
   nonzero: number;
@@ -19,13 +25,8 @@ export function registerSceneSmaa() {
   test("SMAAShader scene edges, lookup weights and neighborhood blending", async ({
     page,
   }, info) => {
-    const source = readFileSync(
-      new URL(
-        "../../../node_modules/three/examples/jsm/postprocessing/SMAAPass.js",
-        import.meta.url,
-      ),
-      "utf8",
-    );
+    // The lookup textures that r187 SMAAPass.js embeds, as PNG data URLs.
+    const images = r187<LookupImages>("SMAAPass lookup images");
     await loadProbe(page, "addon-scene-smaa-page.mjs", "[data-smaa-scene]");
     const results = await page.evaluate(
       (options) =>
@@ -33,11 +34,11 @@ export function registerSceneSmaa() {
           window as unknown as {
             smaaScene(options: {
               gpu: boolean;
-              source: string;
+              images: LookupImages;
             }): Promise<Row[]>;
           }
         ).smaaScene(options),
-      { source, gpu: info.project.name === "webgpu" },
+      { images, gpu: info.project.name === "webgpu" },
     );
     expect(results.map((row) => row.threshold)).toEqual([0.1, 0.98]);
     expect(results.map((row) => row.nonzero)).toEqual([64, 6]);

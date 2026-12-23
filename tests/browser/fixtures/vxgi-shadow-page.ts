@@ -27,42 +27,29 @@ import {
   resolveWorldTransforms,
 } from "@fourjs/scene";
 import { createSceneVoxelVolume } from "fourJS";
-import * as T from "three/webgpu";
-import { Fn, storage, texture3D, instanceIndex, uvec3, uint } from "three/tsl";
-import { VXGIVolume } from "three/addons/lighting/vxgi/VXGIVolume.js";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/vxgi-shadow-page.json" with { type: "json" };
 
 async function probe(gpu: boolean) {
+  const r187 = recordedPage(recording).inOrder(gpu ? "webgpu" : "webgl");
   registerGlShadowAtlas();
   registerStandardPipeline();
   registerShadowPipeline();
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const r = gpu ? new WebgpuRenderer() : new WebglRenderer();
-  const ref = new T.WebGPURenderer({
-    canvas: document.createElement("canvas"),
-  });
-  const scene = new Scene(),
-    upstream = new T.Scene();
-  const geometry = planeGeometry({ width: 1.8, height: 1.8 }),
-    geo = new T.PlaneGeometry(1.8, 1.8);
-  const black = new UnlitMaterial({ shadowSide: "double" }),
-    depth = new T.MeshBasicMaterial({ side: T.DoubleSide });
+  const scene = new Scene();
+  const geometry = planeGeometry({ width: 1.8, height: 1.8 });
+  const black = new UnlitMaterial({ shadowSide: "double" });
   const white = new StandardMaterial(),
-    diffuse = new T.MeshStandardMaterial(),
     catcher = new ShadowMaterial();
   const receiver = new Mesh(geometry, white),
     block = new Mesh(geometry, black),
     shaded = new Mesh(geometry, catcher);
   receiver.castShadow = false;
   shaded.castShadow = false;
-  const receiverRef = new T.Mesh(geo, diffuse),
-    blockRef = new T.Mesh(geo, depth);
-  receiverRef.receiveShadow = true;
-  blockRef.castShadow = true;
   block.position.set(-0.35, 0.28, 0.55);
-  blockRef.position.set(-0.35, 0.28, 0.55);
   block.scale.set(0.42, 0.32, 1);
-  blockRef.scale.set(0.42, 0.32, 1);
   const cfg = { mapSize: 64, near: 0.1, far: 5, bias: 0 };
   const sun = new DirectionalLight({
       color: [1, 0, 0],
@@ -83,31 +70,11 @@ async function probe(gpu: boolean) {
       outerConeAngle: 0.8,
       shadow: cfg,
     });
-  const sr = new T.DirectionalLight(0xff0000),
-    pr = new T.PointLight(0x00ff00, 1, 0, 0),
-    tr = new T.SpotLight(0x0000ff, 1, 0, 0.8, 0.125, 0);
   for (const light of [sun, point, spot]) {
     light.position.set(0, 0, 2);
     scene.add(light);
   }
-  for (const light of [sr, pr, tr]) {
-    light.position.set(0, 0, 2);
-    light.castShadow = true;
-    light.shadow.mapSize.set(64, 64);
-    light.shadow.camera.near = 0.1;
-    light.shadow.camera.far = 5;
-    light.shadow.camera.updateProjectionMatrix();
-    upstream.add(light);
-  }
-  Object.assign(sr.shadow.camera, {
-    left: -1.4,
-    right: 1.4,
-    bottom: -1.4,
-    top: 1.4,
-  });
-  sr.shadow.camera.updateProjectionMatrix();
   scene.add(receiver, block, shaded);
-  upstream.add(receiverRef, blockRef, sr.target, tr.target);
   const cam = new OrthographicCamera({
     left: -1,
     right: 1,
@@ -118,52 +85,23 @@ async function probe(gpu: boolean) {
   });
   cam.position.z = 2;
   scene.add(cam);
-  const rc = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 5);
-  rc.position.z = 2;
-  const refTarget = new T.RenderTarget(32, 32);
-  const target = new RenderTarget({ width: 32, height: 32 }),
-    volume = new VXGIVolume(16);
+  const target = new RenderTarget({ width: 32, height: 32 });
   try {
     await r.initialize({ canvas: document.createElement("canvas") });
     r.resize(32, 32);
-    await ref.init();
-    ref.setSize(32, 32);
-    ref.shadowMap.enabled = true;
-    ref.shadowMap.type = T.BasicShadowMap;
-    ref.setRenderTarget(refTarget);
-    ref.render(upstream, rc);
     const maps = await captureVoxelShadowMaps(r, () => {
       resolveWorldTransforms(scene);
       r.render(scene, [createFullscreenViewport(cam)], undefined, target);
     });
     // A map-only occluder distinguishes shadow-map comparisons from voxel cone visibility.
-    block.visible = shaded.visible = blockRef.visible = false;
+    block.visible = shaded.visible = false;
     const native = createSceneVoxelVolume(scene, {
       resolution: 16,
       bounds: new Box3(new Vector3(-1, -1, -1), new Vector3(1, 1, 1)),
       shadowMaps: maps,
     });
-    volume.bounds.set(new T.Vector3(-1, -1, -1), new T.Vector3(1, 1, 1));
-    volume.bounces = 0;
-    volume.update(ref, upstream);
-    const field = native.radiance![0],
-      count = field.width * field.height * field.depth;
-    const result = new T.StorageBufferAttribute(count, 4),
-      out = storage(result, "vec4", count);
-    const kernel = Fn(() => {
-      const coord = uvec3(
-        instanceIndex.mod(uint(field.width)),
-        instanceIndex.div(uint(field.width)).mod(uint(field.height)),
-        instanceIndex.div(uint(field.width * field.height)),
-      );
-      out
-        .element(instanceIndex)
-        .assign(texture3D(volume.radianceTexture).load(coord).level(uint(0)));
-    })().compute(count);
-    await ref.compute(kernel);
-    const expected = new Float32Array(await ref.getArrayBufferAsync(result));
-    result.dispose();
-    kernel.dispose();
+    const field = native.radiance![0];
+    const expected = r187("expected");
     const shadowed = [0, 0, 0],
       lit = [0, 0, 0],
       error = [0, 0, 0];
@@ -188,19 +126,12 @@ async function probe(gpu: boolean) {
       ]),
     };
   } finally {
-    refTarget.dispose();
-    volume.dispose();
     target.dispose();
     geometry.dispose();
-    geo.dispose();
     white.dispose();
     black.dispose();
-    depth.dispose();
-    diffuse.dispose();
     catcher.dispose();
-    for (const l of [sr, pr, tr]) l.shadow.dispose();
     r.dispose();
-    await ref.dispose();
   }
 }
 declare global {

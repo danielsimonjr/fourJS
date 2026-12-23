@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import * as O from "../../tests/browser/fixtures/addon-scene-dof-expected.mjs";
-import * as E from "../../tests/browser/fixtures/addon-scene-inputs-expected.mjs";
+import * as O from "../../../tests/browser/fixtures/addon-scene-dof-expected.mjs";
+import * as E from "../../../tests/browser/fixtures/addon-scene-inputs-expected.mjs";
 
 import { recorded } from "../../../tools/reference/recorded.mjs";
+import { onBothBackends, recordedRows } from "./recorded-rows.mjs";
 
 const reference = recorded(import.meta.url);
 
@@ -14,8 +15,8 @@ const reference = recorded(import.meta.url);
  * Three claims are checked here, none of which needs a renderer:
  *
  * 1. this packet's module list is exactly the two DOF modules — the page
- *    imports both by name from `three/addons/shaders/`, imports no other
- *    add-on shader module, and does not touch `SCENE_FAMILY` (the shared
+ *    names both and replays the recorded r187 values of every scheduled row,
+ *    and it does not touch `SCENE_FAMILY` (the shared
  *    scope test and the add-on table stay #1409e-9's to edit);
  * 2. the oracle's transcriptions match values recorded from the r187
  *    modules: the 41-tap ring constants, the gaussian weights, the sample
@@ -38,19 +39,17 @@ const expected = read("tests/browser/fixtures/addon-scene-dof-expected.mjs");
 const check = read("tests/browser/fixtures/addon-scene-dof-check.ts");
 
 describe("the #1409e-1 packet scope", () => {
-  it("lists exactly the two DOF modules and imports them by name", () => {
+  it("lists exactly the two DOF modules and replays their r187 rows", () => {
     expect(E1_MODULES).toEqual(["BokehShader", "DepthLimitedBlurShader"]);
     for (const module of E1_MODULES)
       expect(page.includes(module), `the page names ${module}`).toBe(true);
-    const shaderImports = [
-      ...page.matchAll(
-        /import\s+\{[^}]*\}\s+from\s+"three\/addons\/shaders\/([^/]+)\.js"/g,
-      ),
-    ].map((match) => match[1]);
-    expect(shaderImports.sort()).toEqual([
-      "BokehShader",
-      "DepthLimitedBlurShader",
-    ]);
+    expect(new Set(O.DOF_ROWS.map((row) => row.module))).toEqual(
+      new Set(E1_MODULES),
+    );
+    recordedRows(
+      "addon-scene-dof-page",
+      onBothBackends(O.DOF_ROWS.map((row) => row.id)),
+    );
   });
 
   it("does not touch SCENE_FAMILY or the shared scope test", () => {
@@ -66,17 +65,6 @@ describe("the #1409e-1 packet scope", () => {
 
   it("keeps the #1486 module graph: no three/src import in the page", () => {
     expect(page.includes("three/src")).toBe(false);
-  });
-
-  it("overrides DEPTH_PACKING to 0 on both passes and pins the harness camera", () => {
-    expect([...page.matchAll(/DEPTH_PACKING: 0/g)].length).toBe(2);
-    expect(page.includes("pass.uniforms.nearClip.value = NEAR")).toBe(true);
-    expect(page.includes("pass.uniforms.farClip.value = FAR")).toBe(true);
-    expect(page.includes("pass.uniforms.size.value.set(SIZE, SIZE)")).toBe(
-      true,
-    );
-    expect(page.includes("pass.uniforms.cameraNear.value = NEAR")).toBe(true);
-    expect(page.includes("pass.uniforms.cameraFar.value = FAR")).toBe(true);
   });
 
   it("wires both Playwright projects to the same check", () => {

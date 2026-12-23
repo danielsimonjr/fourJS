@@ -1,7 +1,11 @@
-import { SCENE_MODULES } from "../../../tests/browser/fixtures/addon-rest-b-expected.mjs";
+import {
+  REST_B_ROWS,
+  SCENE_MODULES,
+} from "../../../tests/browser/fixtures/addon-rest-b-expected.mjs";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { recorded } from "../../../tools/reference/recorded.mjs";
+import { onBothBackends, recordedRows } from "./recorded-rows.mjs";
 
 const reference = recorded(import.meta.url);
 
@@ -25,7 +29,7 @@ const reference = recorded(import.meta.url);
  * 1b. same for the colour family (#1409c) and `addon-color-page.mjs`;
  * 1c. same for the screen-space family (#1409d-a) and `addon-rest-a-page.mjs`;
  * 3. each credited page really names its module, so a row cannot cite a page
- *    whose source never imports the shader;
+ *    that never draws the shader;
  * 4. the row count is still 52, matching the modules shipped in r187, so
  *    a row cannot be added or dropped by accident.
  */
@@ -166,8 +170,12 @@ it("has a credited blur page that names each blur module it is cited for", () =>
     expect(page, `${name} cites a page`).toBeTruthy();
     pages.set(name, read("tests/browser/fixtures/" + page));
   }
-  for (const [name, source] of pages)
-    expect(source, `${name} is imported by the page`).toContain(name);
+  for (const [name, source] of pages) {
+    expect(source, `${name} is drawn by the page`).toContain(name);
+    expect(source, `${name} is compared with recorded r187 texels`).toContain(
+      "./recorded/addon-blur-page.json",
+    );
+  }
 });
 
 it("has a credited colour page that names each colour module it is cited for", () => {
@@ -213,8 +221,12 @@ it("has a credited rest-a page that names each screen-space module it is cited f
     expect(page, `${name} cites a page`).toBeTruthy();
     pages.set(name, read("tests/browser/fixtures/" + page));
   }
-  for (const [name, source] of pages)
-    expect(source, `${name} is imported by the page`).toContain(name);
+  for (const [name, source] of pages) {
+    expect(source, `${name} is drawn by the page`).toContain(name);
+    expect(source, `${name} is compared with recorded r187 texels`).toContain(
+      "./recorded/addon-rest-a-page.json",
+    );
+  }
 });
 
 it("gives every rest-b module exactly one row pointing at the rest-b page", () => {
@@ -261,14 +273,15 @@ it("links each scene module to its comparison page", () => {
   }
 });
 
-it("has a credited rest-b page that names each module it is cited for", () => {
-  const page = read("tests/browser/fixtures/addon-rest-b-page.mjs");
+it("has a credited rest-b page that replays each module it is cited for", () => {
   for (const name of REST_B_FAMILY) {
-    // `OutputShader` and `ACESFilmicToneMappingShader` are driven through
-    // three's `OutputPass` and `ACESFilmicToneMappingShader` passes; the rest
-    // are imported by name from the addons directory.
-    const imported = name === "OutputShader" ? "OutputPass" : name;
-    expect(page, `${name} is imported by the page`).toContain(imported);
+    // The page draws this schedule and replays one recorded r187 row for each.
+    const scheduled = REST_B_ROWS.filter((row) => row.module === name);
+    expect(scheduled.length, `${name} has rows`).toBeGreaterThan(1);
+    recordedRows(
+      "addon-rest-b-page",
+      onBothBackends(scheduled.map((row) => row.id)),
+    );
   }
 });
 
@@ -294,7 +307,8 @@ it("documents NormalMapShader.scale as unread in the r187 source", () => {
 
 it("accounts for every export of the multi-export shader modules", () => {
   const extraPages =
-    read("tests/browser/fixtures/addon-scene-helpers-page.mjs") +
+    // The helpers page replays one group of r187 values for each module name.
+    read("tests/browser/fixtures/recorded/addon-scene-helpers-page.json") +
     read("tests/browser/fixtures/toon-styles-page.ts");
   const generators = read(
     "packages/fourjs/tests/r187-shader-addons-helpers.test.mjs",

@@ -17,20 +17,19 @@ import {
   OrthographicCamera,
   createFullscreenViewport,
 } from "@fourjs/scene";
-import * as T from "three";
-import { BloomPass } from "three/addons/postprocessing/BloomPass.js";
-import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/multiscale-bloom-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 async function probe(gpu: boolean) {
+  const r187 = recorded.inOrder(gpu ? "webgpu" : "webgl");
   registerEffectPipeline();
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const n = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await n.initialize({ canvas: document.createElement("canvas") });
-  const r = new T.WebGLRenderer({ premultipliedAlpha: false });
-  r.autoClear = false;
-  const bloom = new MultiscaleBloomPass(),
-    ref = new UnrealBloomPass(new T.Vector2(64, 32), 1, 0, 0);
+  const bloom = new MultiscaleBloomPass();
   const src = new RenderTarget({
       width: 64,
       height: 32,
@@ -52,7 +51,6 @@ async function probe(gpu: boolean) {
     });
   const horizontal = tmp(),
     vertical = tmp();
-  const rs = new T.WebGLRenderTarget(64, 32, { type: T.HalfFloatType });
   const scene = new Scene(),
     v = createFullscreenViewport(new OrthographicCamera());
   const frames = [];
@@ -66,8 +64,6 @@ async function probe(gpu: boolean) {
     ]) {
       src.resize(w, h);
       out.resize(w, h);
-      rs.setSize(w, h);
-      ref.setSize(w, h);
       const rects = [
         { x: 0, width: w, color: [0.01, 0.02, 0.04, 0.2] as const },
         {
@@ -89,20 +85,11 @@ async function probe(gpu: boolean) {
         undefined,
         src,
       );
-      r.setRenderTarget(rs);
-      r.setScissorTest(true);
-      for (const { x, width, color } of rects) {
-        r.setScissor(x, 0, width, h);
-        r.setClearColor(new T.Color(color[0], color[1], color[2]), color[3]);
-        r.clear();
-      }
-      r.setScissorTest(false);
-      ref.strength = bloom.strength = strength;
-      ref.radius = bloom.radius = radius;
-      ref.threshold = bloom.threshold = threshold;
+      bloom.strength = strength;
+      bloom.radius = radius;
+      bloom.threshold = threshold;
       for (let i = 0; i < 5; i++) {
         bloom.tints[i] = [1 - i / 6, 0.3 + i / 7, 0.2 + i / 5];
-        ref.bloomTintColors[i].set(...bloom.tints[i]);
       }
       if (radius < 0) {
         horizontal.resize(w, h);
@@ -116,25 +103,11 @@ async function probe(gpu: boolean) {
           strength,
         }))
           n.renderEffect(pass);
-        const gaussian = new BloomPass(
-          strength,
-          Math.min(25, 1 + 2 * Math.ceil(threshold * 3)),
-          threshold,
-        );
-        gaussian.setSize(w, h);
-        try {
-          gaussian.render(r, rs, rs, 0, false);
-        } finally {
-          gaussian.dispose();
-        }
       } else {
         bloom.render(n, src, out);
-        ref.render(r, rs, rs, 0, false);
       }
-      const actual = new Float32Array(await n.readPixels(out)),
-        raw = new Uint16Array(actual.length);
-      r.readRenderTargetPixels(rs, 0, 0, w, h, raw);
-      const expected = Array.from(raw, (v) => T.DataUtils.fromHalfFloat(v));
+      const actual = new Float32Array(await n.readPixels(out));
+      const expected = r187("expected");
       frames.push({
         error: Math.max(...actual.map((v, i) => Math.abs(v - expected[i]))),
         halo: actual[0],
@@ -142,17 +115,7 @@ async function probe(gpu: boolean) {
       });
     }
   } finally {
-    for (const resource of [
-      bloom,
-      ref,
-      src,
-      out,
-      horizontal,
-      vertical,
-      rs,
-      r,
-      n,
-    ])
+    for (const resource of [bloom, src, out, horizontal, vertical, n])
       resource.dispose();
   }
   return frames;

@@ -27,18 +27,6 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
-import * as T from "three/webgpu";
-import {
-  BRDF_EON,
-  EON_DirectionalAlbedo,
-  EnvironmentBRDF,
-  array,
-  float,
-  getShIrradianceAt,
-  uv,
-  vec3,
-  vec4,
-} from "three/tsl";
 import {
   CLEAR,
   DIFFUSE,
@@ -53,33 +41,14 @@ import {
   shCoefficients,
 } from "./shader-eon-sh-expected.mjs";
 
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/shader-eon-sh-page.json" with { type: "json" };
+
+const r187 = recordedPage(recording);
 const size = SIZE;
 
-/**
- * The arithmetic both libraries must supply, named once. `fourJS` is the
- * builder expression protocol, `reference` is `three/tsl`'s: they differ only in
- * method spelling (`multiply`/`mul`, `subtract`/`sub`, `constant`/`float`).
- */
-function operations(builder, reference) {
-  if (reference)
-    return {
-      u: uv().x,
-      v: uv().y,
-      vec3,
-      num: (value) => float(value),
-      mul: (value, k) => value.mul(k),
-      add: (value, k) => value.add(k),
-      sub: (a, b) => a.sub(b),
-      normalize: (value) => value.normalize(),
-      /**
-       * r187's `getShIrradianceAt` reads its coefficients through a `array(...)`
-       * node; `LightProbeNode` passes them as the second positional argument,
-       * which is the call form that binds (a single array argument reads the
-       * nodes as the parameter list and loses the normal).
-       */
-      coefficientArray: (list) => array(list),
-      color: (r, g, b) => vec4(r, g, b, 1),
-    };
+/** The arithmetic that the rows need, in the builder expression protocol. */
+function operations(builder) {
   return {
     u: builder.uv().swizzle("x"),
     v: builder.uv().swizzle("y"),
@@ -89,16 +58,14 @@ function operations(builder, reference) {
     add: (value, k) => value.add(k),
     sub: (a, b) => a.subtract(b),
     normalize: (value) => value.normalize(),
-    /** fourJS takes the nine bands as a plain list the helper indexes itself. */
-    coefficientArray: (list) => list,
     color: (r, g, b) => builder.vec4(r, g, b, 1),
   };
 }
 
 /**
  * Every per-fragment value the rows share. The numbers come from
- * `shader-eon-sh-expected.mjs` — the same table the CPU oracle evaluates — so
- * the two graph sides cannot drift from the expected values.
+ * `shader-eon-sh-expected.mjs`, the same table the CPU oracle evaluates. The
+ * recorded r187 rows used them too.
  */
 function buildInputs(o) {
   return {
@@ -166,7 +133,7 @@ function shVectors(o) {
 
 /**
  * One row per credited export: `native` builds the fourJS graph value,
- * `reference` builds the r187 node, `cpu` is the independent expected value.
+ * `expectedRow` is the independent CPU value.
  *
  * The EON rows keep `normalView` and `viewDirection` explicit and different: a
  * swap of the two moves the pixel, because `dot(N, V)` stays 0.526 while
@@ -177,14 +144,6 @@ const ROWS = [
     op: "BRDF_EON_zero",
     native: (b, i) =>
       shaderBrdfEon(b, {
-        lightDirection: i.light,
-        diffuseColor: i.diffuseSweep,
-        roughness: i.zero,
-        normalView: i.normalView,
-        viewDirection: i.viewDirection,
-      }),
-    reference: (i) =>
-      BRDF_EON({
         lightDirection: i.light,
         diffuseColor: i.diffuseSweep,
         roughness: i.zero,
@@ -203,14 +162,6 @@ const ROWS = [
         normalView: i.normalView,
         viewDirection: i.viewDirection,
       }),
-    reference: (i) =>
-      BRDF_EON({
-        lightDirection: i.light,
-        diffuseColor: i.diffuse,
-        roughness: i.roughness,
-        normalView: i.normalView,
-        viewDirection: i.viewDirection,
-      }),
     width: 3,
   },
   {
@@ -221,24 +172,12 @@ const ROWS = [
         roughness: i.zero,
         dotNV: i.albedoDotNV,
       }),
-    reference: (i) =>
-      EON_DirectionalAlbedo({
-        diffuseColor: i.diffuseSweep,
-        roughness: i.zero,
-        dotNV: i.albedoDotNV,
-      }),
     width: 3,
   },
   {
     op: "EON_DirectionalAlbedo_rough",
     native: (b, i) =>
       shaderEonDirectionalAlbedo(b, {
-        diffuseColor: i.diffuse,
-        roughness: i.roughness,
-        dotNV: i.albedoDotNV,
-      }),
-    reference: (i) =>
-      EON_DirectionalAlbedo({
         diffuseColor: i.diffuse,
         roughness: i.roughness,
         dotNV: i.albedoDotNV,
@@ -254,13 +193,6 @@ const ROWS = [
         specularColor: i.specularColor,
         specularF90: i.specularF90,
       }),
-    reference: (i) =>
-      EnvironmentBRDF({
-        dotNV: i.v,
-        roughness: i.u,
-        specularColor: i.specularColor,
-        specularF90: i.specularF90,
-      }),
     width: 3,
     texture: true,
   },
@@ -271,8 +203,6 @@ const ROWS = [
         normal: i.normalUp,
         shCoefficients: i.shCoefficients(),
       }),
-    reference: (i) =>
-      getShIrradianceAt(i.normalUp, i.coefficientArray(i.shCoefficients())),
     width: 3,
   },
   {
@@ -282,8 +212,6 @@ const ROWS = [
         normal: i.normalRight,
         shCoefficients: i.shCoefficients(),
       }),
-    reference: (i) =>
-      getShIrradianceAt(i.normalRight, i.coefficientArray(i.shCoefficients())),
     width: 3,
   },
   {
@@ -293,11 +221,6 @@ const ROWS = [
         normal: i.normalDiagonal,
         shCoefficients: i.shCoefficients(),
       }),
-    reference: (i) =>
-      getShIrradianceAt(
-        i.normalDiagonal,
-        i.coefficientArray(i.shCoefficients()),
-      ),
     width: 3,
   },
 ];
@@ -307,33 +230,13 @@ const PADDING = { 1: [0, 0, 1], 2: [0, 1], 3: [1] };
 
 function nativeMaterial(row, textures) {
   const builder = new NodeMaterialBuilder();
-  const inputs = buildInputs(operations(builder, false));
+  const inputs = buildInputs(operations(builder));
   const value = row.native(builder, inputs);
   builder.output.color = builder.vec4(value, ...PADDING[row.width]);
   return builder.build(row.texture ? { textures } : {});
 }
 
-function referenceMaterial(row) {
-  const inputs = buildInputs(operations(null, true));
-  const material = new T.MeshBasicNodeMaterial({
-    depthTest: false,
-    depthWrite: false,
-  });
-  material.fragmentNode = vec4(row.reference(inputs), ...PADDING[row.width]);
-  return material;
-}
-
-/** A quad filling the view, in both the fourJS and r187 flavours. */
-function geometryFor(arrays) {
-  return {
-    native: new BufferGeometry(arrays),
-    reference: new T.BufferGeometry()
-      .setAttribute("position", new T.BufferAttribute(arrays.positions, 3))
-      .setAttribute("uv", new T.BufferAttribute(arrays.uvs, 2))
-      .setIndex(new T.BufferAttribute(arrays.indices, 1)),
-  };
-}
-
+/** A quad filling the view. */
 const QUAD = {
   positions: new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]),
   uvs: new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]),
@@ -345,18 +248,13 @@ window.eonShProbe = async (gpu) => {
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await native.initialize({ canvas: document.createElement("canvas") });
-  const ref = new T.WebGPURenderer({
-    forceWebGL: !gpu,
-    canvas: document.createElement("canvas"),
-  });
-  await ref.init();
+  const reference = r187(gpu ? "webgpu" : "webgl");
 
   const target = new RenderTarget({
     width: size,
     height: size,
     format: "rgba16float",
   });
-  const rt = new T.RenderTarget(size, size, { type: T.HalfFloatType });
   const camera = new OrthographicCamera({
     left: -1,
     right: 1,
@@ -366,13 +264,10 @@ window.eonShProbe = async (gpu) => {
     far: 10,
   });
   camera.position.z = 2;
-  const tc = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
-  tc.position.z = 2;
   const view = { ...createFullscreenViewport(camera), clearColor: CLEAR };
 
-  const sets = geometryFor(QUAD);
-  const scene = new Scene(),
-    rs = new T.Scene();
+  const geometry = new BufferGeometry(QUAD);
+  const scene = new Scene();
   const lut = new Texture({
     width: 16,
     height: 16,
@@ -380,47 +275,25 @@ window.eonShProbe = async (gpu) => {
     format: "rgba16float",
     filter: "linear",
   });
-  const mesh = new Mesh(sets.native, nativeMaterial(ROWS[0], { dfgLut: lut }));
+  const mesh = new Mesh(geometry, nativeMaterial(ROWS[0], { dfgLut: lut }));
   scene.add(mesh);
   resolveWorldTransforms(scene);
-  const refMesh = new T.Mesh(sets.reference, referenceMaterial(ROWS[0]));
-  rs.add(refMesh);
-  ref.setSize(size, size);
-  ref.setRenderTarget(rt);
-  ref.setClearColor(new T.Color(CLEAR[0], CLEAR[1], CLEAR[2]), 1);
 
   const halves = Array.from(GGX_DFG_LUT_HALVES);
   const rows = [];
   try {
-    for (const row of ROWS) {
+    for (const [index, row] of ROWS.entries()) {
       const material = nativeMaterial(row, { dfgLut: lut });
-      const reference = referenceMaterial(row);
       mesh.material = material;
-      refMesh.material = reference;
       try {
         native.render(scene, [view], undefined, target);
-        ref.render(rs, tc);
         const actual = new Float32Array(await native.readPixels(target));
-        const bytes = await ref.readRenderTargetPixelsAsync(
-          rt,
-          0,
-          0,
-          size,
-          size,
-        );
         const pixels = [],
-          referencePixels = [],
           expectedPixels = [];
         for (let j = 0; j < size; j++)
           for (let i = 0; i < size; i++) {
             const offset = 4 * (j * size + i);
-            const refOffset = 4 * ((gpu ? size - 1 - j : j) * size + i);
             pixels.push(Array.from(actual.slice(offset, offset + 4)));
-            referencePixels.push(
-              Array.from(bytes.slice(refOffset, refOffset + 4), (half) =>
-                T.DataUtils.fromHalfFloat(half),
-              ),
-            );
             const u = (i + 0.5) / size,
               v = (j + 0.5) / size;
             expectedPixels.push(expectedRow(row.op, u, v, halves));
@@ -428,24 +301,19 @@ window.eonShProbe = async (gpu) => {
         rows.push({
           op: row.op,
           pixels,
-          reference: referencePixels,
+          reference: reference[index],
           expected: expectedPixels,
         });
       } finally {
         material.dispose();
-        reference.dispose();
       }
     }
   } finally {
     mesh.material.dispose();
-    refMesh.material.dispose();
-    sets.native.dispose();
-    sets.reference.dispose();
+    geometry.dispose();
     lut.dispose();
     target.dispose();
-    rt.dispose();
     native.dispose();
-    await ref.dispose();
   }
   return { ops: ROWS.map(({ op }) => op), rows, halves };
 };

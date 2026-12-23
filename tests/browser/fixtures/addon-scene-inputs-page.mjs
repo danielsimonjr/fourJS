@@ -1,11 +1,3 @@
-import * as THREE from "three/webgpu";
-import {
-  depth as viewportDepth,
-  normalView,
-  positionView,
-  uniform,
-  vec4,
-} from "three/tsl";
 import { boxGeometry, sphereGeometry } from "@fourjs/geometry";
 import {
   ShaderGraphBuilder,
@@ -41,16 +33,20 @@ import {
   SPHERE_RADIUS,
   SPHERE_SEGMENTS,
   cameraPose,
-  sphereCenterView,
 } from "./addon-scene-inputs-expected.mjs";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/addon-scene-inputs-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 /**
  * The shared 32×32 scene-input harness of the #1409e packets.
  *
  * One scene — a unit box at the origin and a sphere of radius 0.4 at
- * `(0.8, 0.4, 0.2)` under one perspective camera — is rendered by fourJS and
- * by three.js r187 into the three textures the later scene-input packets
- * sample:
+ * `(0.8, 0.4, 0.2)` under one perspective camera — is rendered by fourJS into
+ * the three textures the later scene-input packets sample. The page compares
+ * them with the r187 textures of the same scene, recorded from three 0.187.0
+ * in `recorded/addon-scene-inputs-page.json`:
  *
  * - `tColor`: the RGBA8 scene colour, unlit object colours over the clear.
  * - `tDepth`: window depth in the red channel of an `rgba16float` target,
@@ -68,9 +64,9 @@ import {
  *   geometry at each pixel; the measured gap to the analytic ray normal is
  *   `SPHERE_NORMAL_DEVIATION` in the oracle file.
  *
- * The camera pose is the one `cameraPose()` computes in the oracle file: the
- * page writes the same position and quaternion onto both engines' cameras and
- * calls neither engine's `lookAt`.
+ * The camera pose is the one `cameraPose()` computes in the oracle file: both
+ * engines' cameras got the same position and quaternion, and neither engine's
+ * `lookAt` was called.
  *
  * Later packets (#1409e-1 through #1409e-9) import {@link createAddonSceneInputs}
  * rather than reconstructing this scene. That function leaves the live
@@ -78,8 +74,8 @@ import {
  *
  * Readback conventions: fourJS `readPixels` is bottom-up (§7a) on both
  * backends; r187 `readRenderTargetPixelsAsync` is bottom-up under WebGL and
- * **top-down under WebGPU**, so the r187 rows are flipped when `gpu` is true —
- * the same convention `screen-coordinate-page.ts` names.
+ * **top-down under WebGPU**, so the recording step flipped the r187 WebGPU
+ * rows. The recorded rows are bottom-up for both backends.
  */
 
 /** The fourJS scene: box and sphere meshes shared by every pass. */
@@ -115,47 +111,6 @@ function nativeScene(boxMaterial, sphereMaterial) {
   scene.add(box, sphere, camera);
   return { scene, camera, box, sphere };
 }
-
-/** The r187 scene: the same box and sphere under the same pose. */
-function referenceScene() {
-  const scene = new THREE.Scene();
-  const pose = cameraPose();
-  const camera = new THREE.PerspectiveCamera(
-    (FIELD_OF_VIEW * 180) / Math.PI,
-    ASPECT,
-    NEAR,
-    FAR,
-  );
-  camera.position.set(pose.position[0], pose.position[1], pose.position[2]);
-  camera.quaternion.set(
-    pose.quaternion[0],
-    pose.quaternion[1],
-    pose.quaternion[2],
-    pose.quaternion[3],
-  );
-  const box = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), null);
-  const sphere = new THREE.Mesh(
-    new THREE.SphereGeometry(
-      SPHERE_RADIUS,
-      SPHERE_SEGMENTS.widthSegments,
-      SPHERE_SEGMENTS.heightSegments,
-    ),
-    null,
-  );
-  sphere.position.set(SPHERE_CENTER[0], SPHERE_CENTER[1], SPHERE_CENTER[2]);
-  scene.add(box, sphere);
-  return { scene, camera, box, sphere };
-}
-
-/**
- * The clear colour as an r187 `Color`, numeric components, working space. */
-const clearColor = () => new THREE.Color(CLEAR[0], CLEAR[1], CLEAR[2]);
-
-/** The depth pass's clear colour: window depth 1 in the background. */
-const depthClearColor = () => new THREE.Color(1, 0, 0);
-
-/** The normal pass's clear colour: the packed zero vector. */
-const normalClearColor = () => new THREE.Color(0.5, 0.5, 0.5);
 
 /**
  * The sphere's view-space normal, rebuilt per fragment from the interpolated
@@ -195,23 +150,6 @@ function analyticSphereViewNormal(builder) {
   return view.divide(view.length().max(1e-12));
 }
 
-/**
- * Flips an r187 readback from its own row order into the bottom-up order
- * fourJS reads and the oracle indexes. Under WebGL the readback is already
- * bottom-up; under WebGPU r187 returns row 0 as the top row.
- */
-function bottomUp(raw, gpu) {
-  if (!gpu) return raw;
-  const flipped = new raw.constructor(raw.length);
-  const rowBytes = SIZE * 4;
-  for (let by = 0; by < SIZE; by++)
-    flipped.set(
-      raw.subarray((SIZE - 1 - by) * rowBytes, (SIZE - by) * rowBytes),
-      by * rowBytes,
-    );
-  return flipped;
-}
-
 /** One texture's sampled texels, both engines, in the oracle's texel order. */
 function texelRows(actualImage, referenceImage, channels) {
   return SAMPLED_TEXELS.map(({ name, bx, by }) => {
@@ -227,19 +165,18 @@ function texelRows(actualImage, referenceImage, channels) {
 }
 
 /**
- * Renders the shared #1409e scene on both engines into `tColor`, `tDepth` and
- * `tNormal`. Later packets (#1409e-1 through #1409e-9) import this function
- * rather than reconstructing the camera, meshes or passes.
+ * Renders the shared #1409e scene into `tColor`, `tDepth` and `tNormal`. Later
+ * packets (#1409e-1 through #1409e-9) import this function rather than
+ * reconstructing the camera, meshes or passes.
  *
- * - `native.color` / `reference.color`: RGBA8 scene colour.
- * - `native.depth` / `reference.depth`: window depth in the red channel of a
- *   half-float target. Not RGBA-packed depth. Bokeh rows must set
- *   `defines.DEPTH_PACKING = 0`.
- * - `native.normal` / `reference.normal`: packed view-space normals.
- * - `native.box` / `native.sphere` and `reference.box` / `reference.sphere`:
- *   the meshes themselves, for the packets that draw one of them — the
- *   motion-vector rows of #1409e-6 need the box alone, so the sphere must be
- *   hideable by name. They are the same meshes every pass above rendered.
+ * - `native.color`: RGBA8 scene colour.
+ * - `native.depth`: window depth in the red channel of a half-float target. Not
+ *   RGBA-packed depth. Bokeh rows must set `defines.DEPTH_PACKING = 0`.
+ * - `native.normal`: packed view-space normals.
+ * - `native.box` / `native.sphere`: the meshes themselves, for the packets that
+ *   draw one of them. The motion-vector rows of #1409e-6 need the box alone, so
+ *   the sphere must be hideable by name. They are the same meshes every pass
+ *   above rendered.
  *
  * Call `dispose()` when finished. Do not dispose the individual targets.
  *
@@ -253,12 +190,6 @@ export async function createAddonSceneInputs(gpu) {
     canvas: document.createElement("canvas"),
     reversedDepthBuffer: false,
   });
-  const reference = new THREE.WebGPURenderer({
-    canvas: document.createElement("canvas"),
-    forceWebGL: !gpu,
-  });
-  reference.setPixelRatio(1);
-  await reference.init();
 
   const boxColor = new UnlitMaterial({ color: BOX_COLOR });
   const sphereColor = new UnlitMaterial({ color: SPHERE_COLOR });
@@ -278,14 +209,12 @@ export async function createAddonSceneInputs(gpu) {
       boxMaterial: boxColor,
       sphereMaterial: sphereColor,
       nativeClear: CLEAR,
-      refClear: clearColor,
     },
     {
       texture: "depth",
       boxMaterial: boxColor,
       sphereMaterial: sphereColor,
       nativeClear: CLEAR,
-      refClear: depthClearColor,
     },
     {
       texture: "normal",
@@ -294,7 +223,6 @@ export async function createAddonSceneInputs(gpu) {
       // The normal pass's background is the packed zero vector, not the scene
       // clear: a background texel's packed normal reads (0.5, 0.5, 0.5).
       nativeClear: [0.5, 0.5, 0.5, 1],
-      refClear: normalClearColor,
     },
   ];
 
@@ -329,69 +257,9 @@ export async function createAddonSceneInputs(gpu) {
     format: "rgba16float",
   });
 
-  const referenceSceneParts = referenceScene();
-  const refBoxColor = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(BOX_COLOR[0], BOX_COLOR[1], BOX_COLOR[2]),
-  });
-  const refSphereColor = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(SPHERE_COLOR[0], SPHERE_COLOR[1], SPHERE_COLOR[2]),
-  });
-  const refDepthMaterial = new THREE.MeshBasicNodeMaterial();
-  refDepthMaterial.fragmentNode = vec4(viewportDepth, 0, 0, 1);
-  const refBoxNormalMaterial = new THREE.MeshBasicNodeMaterial();
-  refBoxNormalMaterial.fragmentNode = vec4(
-    normalView.normalize().mul(0.5).add(0.5),
-    1,
-  );
-  // The sphere's normal is rebuilt analytically from the interpolated
-  // view-space position, mirroring the fourJS reconstruction; the measured
-  // gap to the analytic ray oracle is the oracle file's
-  // SPHERE_NORMAL_DEVIATION term.
-  const centreView = sphereCenterView();
-  const refSphereNormalMaterial = new THREE.MeshBasicNodeMaterial();
-  refSphereNormalMaterial.fragmentNode = vec4(
-    positionView
-      .sub(
-        uniform(new THREE.Vector3(centreView[0], centreView[1], centreView[2])),
-      )
-      .normalize()
-      .mul(0.5)
-      .add(0.5),
-    1,
-  );
-  const refColorTarget = new THREE.RenderTarget(SIZE, SIZE);
-  refColorTarget.texture.colorSpace = THREE.NoColorSpace;
-  const refDepthTarget = new THREE.RenderTarget(SIZE, SIZE, {
-    type: THREE.HalfFloatType,
-  });
-  refDepthTarget.texture.colorSpace = THREE.NoColorSpace;
-  const refNormalTarget = new THREE.RenderTarget(SIZE, SIZE, {
-    type: THREE.HalfFloatType,
-  });
-  refNormalTarget.texture.colorSpace = THREE.NoColorSpace;
-
   for (const pass of passes) {
     box.material = pass.boxMaterial;
     sphere.material = pass.sphereMaterial;
-    const {
-      scene: refScene,
-      camera: refCamera,
-      box: refBox,
-      sphere: refSphere,
-    } = referenceSceneParts;
-    refBox.material =
-      pass.texture === "color"
-        ? refBoxColor
-        : pass.texture === "depth"
-          ? refDepthMaterial
-          : refBoxNormalMaterial;
-    refSphere.material =
-      pass.texture === "color"
-        ? refSphereColor
-        : pass.texture === "depth"
-          ? refDepthMaterial
-          : refSphereNormalMaterial;
-
     if (pass.texture === "depth") {
       native.render(
         scene,
@@ -418,16 +286,6 @@ export async function createAddonSceneInputs(gpu) {
         target,
       );
     }
-
-    const refTarget =
-      pass.texture === "color"
-        ? refColorTarget
-        : pass.texture === "depth"
-          ? refDepthTarget
-          : refNormalTarget;
-    reference.setRenderTarget(refTarget);
-    reference.setClearColor(pass.refClear(), 1);
-    reference.render(refScene, refCamera);
   }
 
   async function rerenderAtLookAt(eye, target, quaternion) {
@@ -439,37 +297,10 @@ export async function createAddonSceneInputs(gpu) {
       quaternion[3],
     );
     camera.updateProjectionMatrix();
-    const refCamera = referenceSceneParts.camera;
-    refCamera.position.set(eye[0], eye[1], eye[2]);
-    refCamera.quaternion.set(
-      quaternion[0],
-      quaternion[1],
-      quaternion[2],
-      quaternion[3],
-    );
-    refCamera.updateProjectionMatrix();
     resolveWorldTransforms(scene);
     for (const pass of passes) {
       box.material = pass.boxMaterial;
       sphere.material = pass.sphereMaterial;
-      const {
-        scene: refScene,
-        camera: refCam,
-        box: refBox,
-        sphere: refSphere,
-      } = referenceSceneParts;
-      refBox.material =
-        pass.texture === "color"
-          ? refBoxColor
-          : pass.texture === "depth"
-            ? refDepthMaterial
-            : refBoxNormalMaterial;
-      refSphere.material =
-        pass.texture === "color"
-          ? refSphereColor
-          : pass.texture === "depth"
-            ? refDepthMaterial
-            : refSphereNormalMaterial;
       if (pass.texture === "depth") {
         native.render(
           scene,
@@ -496,15 +327,6 @@ export async function createAddonSceneInputs(gpu) {
           tgt,
         );
       }
-      const refTarget =
-        pass.texture === "color"
-          ? refColorTarget
-          : pass.texture === "depth"
-            ? refDepthTarget
-            : refNormalTarget;
-      reference.setRenderTarget(refTarget);
-      reference.setClearColor(pass.refClear(), 1);
-      reference.render(refScene, refCam);
     }
     const colourBytes = new Uint8Array(await native.readPixels(colorTarget));
     const depthWords = new Float32Array(await native.readPixels(depthTarget));
@@ -557,15 +379,6 @@ export async function createAddonSceneInputs(gpu) {
     colorTarget.dispose();
     depthTarget.dispose();
     normalTarget.dispose();
-    refBoxColor.dispose();
-    refSphereColor.dispose();
-    refDepthMaterial.dispose();
-    refBoxNormalMaterial.dispose();
-    refSphereNormalMaterial.dispose();
-    refColorTarget.dispose();
-    refDepthTarget.dispose();
-    refNormalTarget.dispose();
-    await reference.dispose();
     native.dispose();
   }
 
@@ -581,16 +394,6 @@ export async function createAddonSceneInputs(gpu) {
       depth: depthTarget,
       normal: normalTarget,
     },
-    reference: {
-      renderer: reference,
-      scene: referenceSceneParts.scene,
-      camera: referenceSceneParts.camera,
-      box: referenceSceneParts.box,
-      sphere: referenceSceneParts.sphere,
-      color: refColorTarget,
-      depth: refDepthTarget,
-      normal: refNormalTarget,
-    },
     dispose,
     rerenderAtLookAt,
   };
@@ -598,12 +401,12 @@ export async function createAddonSceneInputs(gpu) {
 
 /** Reads the harness textures into the oracle's sampled texels plus full images. */
 async function probe(gpu) {
+  const r187 = recorded.inOrder(gpu ? "webgpu" : "webgl");
   const session = await createAddonSceneInputs(gpu);
   try {
     const rows = [];
     for (const texture of ["color", "depth", "normal"]) {
       const nativeTarget = session.native[texture];
-      const refTarget = session.reference[texture];
       const nativePixels =
         texture === "color"
           ? new Uint8Array(
@@ -612,18 +415,7 @@ async function probe(gpu) {
           : new Float32Array(
               await session.native.renderer.readPixels(nativeTarget),
             );
-      const raw = await session.reference.renderer.readRenderTargetPixelsAsync(
-        refTarget,
-        0,
-        0,
-        SIZE,
-        SIZE,
-      );
-      const aligned = bottomUp(raw, gpu);
-      const referencePixels =
-        texture === "color"
-          ? Array.from(aligned, (byte) => byte / 255)
-          : Array.from(aligned, (word) => THREE.DataUtils.fromHalfFloat(word));
+      const referencePixels = r187(texture);
       const actualImage =
         texture === "color"
           ? Array.from(nativePixels, (byte) => byte / 255)

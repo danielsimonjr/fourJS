@@ -1,0 +1,4 @@
+{"page":"multisample-page","source":"three 0.187.0","values":{
+"webgl":{"referenceCoverage":[{"maxima":[0,64,128,192,255],"ramp":{"$list":{"$array":"Uint8Array","zlib":"eNpjYICC/2DQwIDCR3AZ0LgMaFwGNC4DGpcBjTtYAACOPBhs"}}}]},
+"webgpu":{"referenceCoverage":[{"maxima":[0,64,128,192,255],"ramp":{"$list":{"$array":"Uint8Array","zlib":"eNpjYICC/2DQwIDCR3AZ0LgMaFwGNC4DGpcBjTtYAACOPBhs"}}}]}
+}}

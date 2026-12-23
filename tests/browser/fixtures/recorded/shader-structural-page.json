@@ -1,0 +1,4 @@
+{"page":"shader-structural-page","source":"three 0.187.0","values":{
+"webgl":{"ArrayElementNode":[[115,140,166,255]],"ConvertNode":[[76,153,230,128]],"FlipNode":[[51,102,102,255]],"JoinNode":[[64,102,191,255]],"MemberNode":[[51,128,204,255]],"SetNode":[[178,230,76,102]],"SplitNode":[[38,89,242,159]],"StorageArrayElementNode":[[153,0,0,255,179,0,0,255,102,0,0,255]]},
+"webgpu":{"ArrayElementNode":[[115,140,166,255]],"ConvertNode":[[76,153,230,128]],"FlipNode":[[51,102,102,255]],"JoinNode":[[64,102,191,255]],"MemberNode":[[51,128,204,255]],"SetNode":[[178,230,76,102]],"SplitNode":[[38,89,242,159]],"StorageArrayElementNode":[[51,0,0,255,128,0,0,255,230,0,0,255]]}
+}}

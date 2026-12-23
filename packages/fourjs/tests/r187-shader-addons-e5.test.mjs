@@ -4,6 +4,7 @@ import * as E from "../../../tests/browser/fixtures/addon-scene-trace-expected.m
 import * as I from "../../../tests/browser/fixtures/addon-scene-inputs-expected.mjs";
 import * as R from "../../../tests/browser/fixtures/addon-scene-trace-reflective-expected.mjs";
 import { recorded } from "../../../tools/reference/recorded.mjs";
+import { onBothBackends, recordedRows } from "./recorded-rows.mjs";
 
 const reference = recorded(import.meta.url);
 
@@ -14,15 +15,12 @@ const reference = recorded(import.meta.url);
  * Four claims are checked here, none of which needs a renderer:
  *
  * 1. this packet's module list is exactly the two trace modules — the page
- *    imports both by name from `three/addons/shaders/`, imports no other
- *    add-on shader module, and does not touch `SCENE_FAMILY` (the shared
+ *    names both and replays the recorded r187 values of every scheduled row,
+ *    and it does not touch `SCENE_FAMILY` (the shared
  *    scope test and the add-on table stay #1409e-9's to edit);
- * 2. the page's wiring matches what the r187 sources demand: `MAX_STEP` set
- *    to the resolution diagonal (the module default 0 never marches),
- *    `SELECTIVE` on over the 1×1 white `tMetalness`, attenuation and Fresnel
- *    off so `op` is the raw uniform, the prefilled-destination convention
- *    for the write-only-on-hit module, and FXAA's resolution at the harness
- *    texel size;
+ * 2. the fourJS passes use the r187 kernels with the settings of the recorded
+ *    rows: the resolution diagonal as step limit and no distance falloff. A
+ *    recorded miss keeps the prefilled source texel, whatever the uniform;
  * 3. the oracle's perspective decode and FXAA constants match values
  *    recorded from the r187 modules;
  * 4. the schedule's declared bounds hold over the analytic field: no SSR
@@ -44,16 +42,17 @@ const expected = read("tests/browser/fixtures/addon-scene-trace-expected.mjs");
 const check = read("tests/browser/fixtures/addon-scene-trace-check.ts");
 
 describe("the #1409e-5 packet scope", () => {
-  it("lists exactly the two trace modules and imports them by name", () => {
+  it("lists exactly the two trace modules and replays their r187 rows", () => {
     expect(E5_MODULES).toEqual(["SSRShader", "FXAAShader"]);
     for (const module of E5_MODULES)
       expect(page.includes(module), `the page names ${module}`).toBe(true);
-    const shaderImports = [
-      ...page.matchAll(
-        /import\s+\{[^}]*\}\s+from\s+"three\/addons\/shaders\/([^/]+)\.js"/g,
-      ),
-    ].map((match) => match[1]);
-    expect(shaderImports.sort()).toEqual(["FXAAShader", "SSRShader"]);
+    expect(new Set(E.TRACE_ROWS.map((row) => row.module))).toEqual(
+      new Set(E5_MODULES),
+    );
+    recordedRows(
+      "addon-scene-trace-page",
+      onBothBackends(E.TRACE_ROWS.map((row) => row.id)),
+    );
   });
 
   it("does not touch SCENE_FAMILY or the shared scope test", () => {
@@ -79,56 +78,25 @@ describe("the #1409e-5 packet scope", () => {
   });
 });
 
-describe("the page wiring matches the r187 sources' demands", () => {
-  it("sets MAX_STEP to the resolution diagonal and the comparison defines", () => {
-    expect(page.includes("MAX_STEP: SSR_MAX_STEP")).toBe(true);
-    expect(page.includes("DISTANCE_ATTENUATION: false")).toBe(true);
-    expect(page.includes("FRESNEL: false")).toBe(true);
-    expect(page.includes("SELECTIVE: true")).toBe(true);
-    // PERSPECTIVE_CAMERA and INFINITE_THICK stay at the module defaults; the
-    // page must not pretend to choose them.
-    expect(page.includes("PERSPECTIVE_CAMERA:")).toBe(false);
-    expect(page.includes("INFINITE_THICK:")).toBe(false);
+describe("the fourJS passes use the settings of the recorded r187 rows", () => {
+  it("marches the resolution diagonal without distance falloff", () => {
+    expect(page).toContain('kernel: "r187"');
+    expect(page).toContain("maxStep: SSR_MAX_STEP");
+    expect(page).toContain("distanceFalloff: false");
+    expect(page).toContain('effect: { kind: "fxaa", variant: "r187" }');
   });
 
-  it("binds the 1x1 white tMetalness and the harness depth inputs", () => {
-    expect(page.includes("Uint8Array.of(255, 255, 255, 255)")).toBe(true);
-    expect(page.includes("pass.uniforms.tDepth.value = textures.depth")).toBe(
-      true,
+  it("reads r187 rows whose misses keep the prefilled source", () => {
+    const misses = E.SSR_ROWS.filter((row) => row.scene !== "reflective");
+    const recordings = recordedRows(
+      "addon-scene-trace-page",
+      onBothBackends(misses.map((row) => row.id)),
     );
-    expect(page.includes("pass.uniforms.tNormal.value = textures.normal")).toBe(
-      true,
-    );
-    expect(
-      page.includes("pass.uniforms.tMetalness.value = textures.metalness"),
-    ).toBe(true);
-    expect(page.includes("pass.uniforms.cameraNear.value = NEAR")).toBe(true);
-    expect(page.includes("pass.uniforms.cameraFar.value = FAR")).toBe(true);
-    expect(
-      page.includes("pass.uniforms.resolution.value.set(SIZE, SIZE)"),
-    ).toBe(true);
-    expect(
-      /pass\.uniforms\.cameraProjectionMatrix\.value\s*=\s*\n?\s*projectionCamera\.projectionMatrix;/.test(
-        page,
-      ),
-    ).toBe(true);
-    expect(
-      /pass\.uniforms\.cameraInverseProjectionMatrix\.value\s*=\s*\n?\s*projectionCamera\.projectionMatrixInverse;/.test(
-        page,
-      ),
-    ).toBe(true);
-  });
-
-  it("prefills the SSR destination and disables the auto-clear", () => {
-    expect(page.includes("reference.autoClear = false")).toBe(true);
-    expect(page.includes("prefill.render(reference)")).toBe(true);
-    expect(page.includes("distanceFalloff: false")).toBe(true);
-  });
-
-  it("pins the FXAA resolution to the harness texel size", () => {
-    expect(
-      page.includes("pass.uniforms.resolution.value.set(1 / SIZE, 1 / SIZE)"),
-    ).toBe(true);
+    for (const rows of Object.values(recordings)) {
+      const [first, ...others] = Object.values(rows);
+      expect(new Set(first).size).toBeGreaterThan(1);
+      for (const other of others) expect(other).toEqual(first);
+    }
   });
 });
 

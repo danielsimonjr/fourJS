@@ -88,7 +88,6 @@ interface ProbeResult {
   readonly velocity: { readonly rows: VelocityRow[] };
   readonly harnessIdentity: {
     readonly native: { readonly box: boolean; readonly sphere: boolean };
-    readonly reference: { readonly box: boolean; readonly sphere: boolean };
   };
 }
 
@@ -613,10 +612,7 @@ export function registerAddonSceneMotionTest(): void {
     // so no pass above rendered a different mesh than every earlier packet's.
     expect(
       result.harnessIdentity,
-      "the exported box and sphere are the harness's own meshes on both engines",
-    ).toEqual({
-      native: { box: true, sphere: true },
-      reference: { box: true, sphere: true },
-    });
+      "the exported box and sphere are the harness's own meshes",
+    ).toEqual({ native: { box: true, sphere: true } });
   });
 }

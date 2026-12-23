@@ -4116,7 +4116,7 @@ export function registerCubeBackgroundTest(): void {
     const [native, reference] = await page.evaluate(
       async (gpu) => [
         await window.fourAtmosphere(gpu ? "webgpu" : "webgl", true),
-        await window.skyDiscReference(gpu),
+        window.skyDiscReference(gpu),
       ],
       info.project.name === "webgpu",
     );

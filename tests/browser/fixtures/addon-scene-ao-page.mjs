@@ -1,7 +1,3 @@
-import * as THREE from "three";
-import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
-import { GTAOShader } from "three/addons/shaders/GTAOShader.js";
-import { SAOShader } from "three/addons/shaders/SAOShader.js";
 import {
   RenderTarget,
   createGroundTruthAmbientOcclusionPasses,
@@ -14,26 +10,24 @@ import {
   createFullscreenViewport,
 } from "@fourjs/scene";
 import { createAddonSceneInputs } from "./addon-scene-inputs-page.mjs";
-import {
-  ASPECT,
-  CLEAR,
-  FAR,
-  FIELD_OF_VIEW,
-  NEAR,
-  SIZE,
-} from "./addon-scene-inputs-expected.mjs";
-import {
-  AO_ROWS,
-  AO_TEXELS,
-  aoExpected,
-  noiseBytes,
-} from "./addon-scene-ao-expected.mjs";
+import { CLEAR, SIZE } from "./addon-scene-inputs-expected.mjs";
+import { AO_ROWS, AO_TEXELS, aoExpected } from "./addon-scene-ao-expected.mjs";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/addon-scene-ao-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
+
 /**
  * The #1409e-3 comparison page: r187 `GTAOShader` and `SAOShader` drawn per
  * uniform on the shared #1409e scene-input harness, against fourJS's native
  * passes (`createGroundTruthAmbientOcclusionPasses` in its raw horizon output
  * and `createScalableObscurancePasses` in its visibility output) and against
  * the renderer-free CPU oracle in `addon-scene-ao-expected.mjs`.
+ *
+ * ## Recorded r187 values
+ *
+ * No r187 code runs here. `recorded/addon-scene-ao-page.json` holds what three 0.187.0
+ * drew with the setup described below.
  *
  * ## Inputs
  *
@@ -71,76 +65,6 @@ import {
  * WebGPU flip, and only under project `webgpu`, where the session's r187
  * renderer really runs WebGPU and returns top-down rows.
  */
-
-/** Reads a harness half-float reference target as decoded floats, bottom-up. */
-async function readHalfTarget(session, target, gpu) {
-  const raw = await session.reference.renderer.readRenderTargetPixelsAsync(
-    target,
-    0,
-    0,
-    SIZE,
-    SIZE,
-  );
-  const aligned = bottomUp(raw, gpu);
-  return Array.from(aligned, (word) => THREE.DataUtils.fromHalfFloat(word));
-}
-
-/**
- * Flips a top-down r187 WebGPU readback into the bottom-up order the oracle
- * indexes. Under the session's WebGL path the readback is already bottom-up.
- */
-function bottomUp(raw, gpu) {
-  if (!gpu) return raw;
-  const flipped = new raw.constructor(raw.length);
-  const rowWords = SIZE * 4;
-  for (let by = 0; by < SIZE; by++)
-    flipped.set(
-      raw.subarray((SIZE - 1 - by) * rowWords, (SIZE - by) * rowWords),
-      by * rowWords,
-    );
-  return flipped;
-}
-
-/** A half-float RGBA `DataTexture` holding one decoded harness image. */
-function halfTexture(image, filter) {
-  const texture = new THREE.DataTexture(
-    Uint16Array.from(image, (value) => THREE.DataUtils.toHalfFloat(value)),
-    SIZE,
-    SIZE,
-    THREE.RGBAFormat,
-    THREE.HalfFloatType,
-  );
-  texture.minFilter = filter;
-  texture.magFilter = filter;
-  texture.needsUpdate = true;
-  return texture;
-}
-
-/** The magic-square `tNoise` the oracle file transcribes. */
-function noiseTexture() {
-  const { data, size } = noiseBytes();
-  const texture = new THREE.DataTexture(
-    data,
-    size,
-    size,
-    THREE.RGBAFormat,
-    THREE.UnsignedByteType,
-  );
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.wrapT = THREE.RepeatWrapping;
-  texture.minFilter = THREE.NearestFilter;
-  texture.magFilter = THREE.NearestFilter;
-  texture.needsUpdate = true;
-  return texture;
-}
-
-const halfFloatTarget = () =>
-  new THREE.WebGLRenderTarget(SIZE, SIZE, {
-    type: THREE.HalfFloatType,
-    minFilter: THREE.NearestFilter,
-    magFilter: THREE.NearestFilter,
-    depthBuffer: false,
-  });
 
 /** Drops a decoded RGBA image to its packed RGB triples for the oracle. */
 function packed3(image) {
@@ -195,46 +119,9 @@ async function readDepth24(renderer, source) {
 }
 
 async function probe(gpu) {
+  const r187 = recorded.inOrder(gpu ? "webgpu" : "webgl");
   const session = await createAddonSceneInputs(gpu);
-  const reference = new THREE.WebGLRenderer({
-    canvas: document.createElement("canvas"),
-    antialias: false,
-    premultipliedAlpha: false,
-  });
-  reference.setSize(SIZE, SIZE, false);
-  reference.setClearColor(
-    new THREE.Color(CLEAR[0], CLEAR[1], CLEAR[2]),
-    CLEAR[3],
-  );
-  const refCamera = session.reference.camera;
-  refCamera.updateMatrixWorld();
-  // three's WebGPURenderer rewrites the camera's projectionMatrix in place to
-  // the [0, 1] depth convention while rendering, so the session camera's
-  // matrices are only the harness's own under the WebGL-backed session. The
-  // GLSL add-on shaders expect the WebGL convention, so the passes get the
-  // matrices of a fresh camera with the harness's fov/aspect/near/far —
-  // bit-identical to what the harness camera was built with.
-  const projectionCamera = new THREE.PerspectiveCamera(
-    (FIELD_OF_VIEW * 180) / Math.PI,
-    ASPECT,
-    NEAR,
-    FAR,
-  );
-
-  const depthImage = await readHalfTarget(
-    session,
-    session.reference.depth,
-    gpu,
-  );
-  const normalImage = await readHalfTarget(
-    session,
-    session.reference.normal,
-    gpu,
-  );
-  const referenceImages = {
-    depth: depthImage.filter((_, i) => i % 4 === 0),
-    normal: packed3(normalImage),
-  };
+  const referenceImages = r187("harness images");
   // fourJS's own depth copy and normal target, read back for the input-exact
   // predictions. The GTAO/SAO passes themselves sample the colour render's
   // depth attachment, which the copy matches to one half-float write unit.
@@ -266,9 +153,6 @@ async function probe(gpu) {
         packedDepth[4 * i + 2]) /
       16777215,
   );
-  const refDepth = halfTexture(depthImage, THREE.NearestFilter);
-  const refNormal = halfTexture(normalImage, THREE.LinearFilter);
-  const refNoise = noiseTexture();
 
   const options = {
     width: SIZE,
@@ -285,32 +169,6 @@ async function probe(gpu) {
   const clearScene = new Scene();
   const clearView = createFullscreenViewport(new OrthographicCamera());
 
-  const gtaoPass = new ShaderPass(GTAOShader);
-  const saoPass = new ShaderPass(SAOShader);
-  for (const pass of [gtaoPass, saoPass]) {
-    pass.uniforms.tDepth.value = refDepth;
-    pass.uniforms.tNormal.value = refNormal;
-    pass.uniforms.cameraNear.value = NEAR;
-    pass.uniforms.cameraFar.value = FAR;
-  }
-  gtaoPass.uniforms.tNoise.value = refNoise;
-  gtaoPass.uniforms.resolution.value.set(SIZE, SIZE);
-  gtaoPass.uniforms.cameraProjectionMatrix.value =
-    projectionCamera.projectionMatrix;
-  gtaoPass.uniforms.cameraProjectionMatrixInverse.value =
-    projectionCamera.projectionMatrixInverse;
-  gtaoPass.uniforms.cameraWorldMatrix.value = refCamera.matrixWorld;
-  saoPass.uniforms.size.value.set(SIZE, SIZE);
-  saoPass.uniforms.cameraProjectionMatrix.value =
-    projectionCamera.projectionMatrix;
-  saoPass.uniforms.cameraInverseProjectionMatrix.value =
-    projectionCamera.projectionMatrixInverse;
-  saoPass.uniforms.intensity.value = 0.1;
-  saoPass.uniforms.bias.value = 0.5;
-  saoPass.uniforms.minResolution.value = 0;
-
-  const writeTarget = halfFloatTarget();
-  const readTarget = halfFloatTarget();
   const rows = [];
 
   try {
@@ -355,18 +213,6 @@ async function probe(gpu) {
           session.native.renderer.renderEffect(pass);
       }
 
-      // The r187 side: the module's own uniforms over the same harness inputs.
-      const pass = row.module === "GTAOShader" ? gtaoPass : saoPass;
-      if (row.module === "GTAOShader") {
-        pass.uniforms.radius.value = settings.radius;
-        pass.uniforms.scale.value = settings.scale;
-      } else {
-        pass.uniforms.kernelRadius.value = settings.kernelRadius;
-        pass.uniforms.scale.value = settings.scale;
-        pass.uniforms.randomSeed.value = settings.randomSeed;
-      }
-      pass.render(reference, writeTarget, readTarget, 0, false);
-
       const actual = Array.from(
         new Float32Array(
           await session.native.renderer.readPixels(
@@ -374,18 +220,8 @@ async function probe(gpu) {
           ),
         ),
       );
-      const words = new Uint16Array(SIZE * SIZE * 4);
-      await reference.readRenderTargetPixelsAsync(
-        writeTarget,
-        0,
-        0,
-        SIZE,
-        SIZE,
-        words,
-      );
-      const expected = Array.from(words, (word) =>
-        THREE.DataUtils.fromHalfFloat(word),
-      );
+      // The r187 side: the module's own uniforms over the same harness inputs.
+      const expected = r187(row.id);
       rows.push({
         id: row.id,
         module: row.module,
@@ -400,9 +236,9 @@ async function probe(gpu) {
         // these images.
         depthImages: {
           actual: nativeActualDepth,
-          reference: depthImage.filter((_, index) => index % 4 === 0),
+          reference: referenceImages.depth,
         },
-        texels: AO_TEXELS.map(({ name, bx, by }) => {
+        texels: AO_TEXELS.map(({ name, bx, by }, index) => {
           const offset = 4 * (by * SIZE + bx);
           const prediction = aoExpected(row, bx, by);
           return {
@@ -410,7 +246,7 @@ async function probe(gpu) {
             bx,
             by,
             actual: actual.slice(offset, offset + 4),
-            reference: expected.slice(offset, offset + 4),
+            reference: expected[index],
             prediction: prediction ?? [],
             predictionNative: aoExpected(row, bx, by, nativeImages) ?? [],
             predictionReference: aoExpected(row, bx, by, referenceImages) ?? [],
@@ -419,18 +255,10 @@ async function probe(gpu) {
       });
     }
   } finally {
-    gtaoPass.dispose();
-    saoPass.dispose();
-    writeTarget.dispose();
-    readTarget.dispose();
-    refDepth.dispose();
-    refNormal.dispose();
-    refNoise.dispose();
     scratchA.dispose();
     scratchB.dispose();
     gtaoTarget.dispose();
     saoTarget.dispose();
-    reference.dispose();
     // The harness textures outlive every pass above; dispose the session last.
     await session.dispose();
   }

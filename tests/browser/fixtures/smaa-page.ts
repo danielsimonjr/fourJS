@@ -1,5 +1,5 @@
-import * as THREE from "three";
-import { SMAAPass as ReferencePass } from "three/examples/jsm/postprocessing/SMAAPass.js";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/smaa-page.json" with { type: "json" };
 import { ShaderGraphBuilder } from "@fourjs/materials";
 import { RenderTarget, Texture, SmaaPass } from "@fourjs/render";
 import {
@@ -25,68 +25,6 @@ function image(width: number, height: number) {
     }
   return data;
 }
-async function reference(data: Uint8Array, width: number, height: number) {
-  const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: false });
-  renderer.setSize(width, height, false);
-  renderer.setClearColor(0, 0);
-  const source = new THREE.WebGLRenderTarget(width, height),
-    target = source.clone();
-  const texture = new THREE.DataTexture(new Uint8Array(data), width, height);
-  texture.needsUpdate = true;
-  const scene = new THREE.Scene(),
-    camera = new THREE.Camera(),
-    geometry = new THREE.PlaneGeometry(2, 2);
-  const material = new THREE.ShaderMaterial({
-    uniforms: { map: { value: texture as THREE.Texture } },
-    vertexShader:
-      "varying vec2 coord; void main(){coord=uv;gl_Position=vec4(position,1.0);}",
-    fragmentShader:
-      "uniform sampler2D map; varying vec2 coord; void main(){gl_FragColor=texture2D(map,coord);}",
-    depthTest: false,
-    depthWrite: false,
-  });
-  scene.add(new THREE.Mesh(geometry, material));
-  const pass = new ReferencePass() as ReferencePass & {
-    _areaTexture: THREE.Texture<HTMLImageElement>;
-    _searchTexture: THREE.Texture<HTMLImageElement>;
-    _edgesRT: THREE.WebGLRenderTarget;
-    _weightsRT: THREE.WebGLRenderTarget;
-  };
-  try {
-    await Promise.all([
-      pass._areaTexture.image.decode(),
-      pass._searchTexture.image.decode(),
-    ]);
-    // decode() can resolve before the upstream load-event callback marks the textures dirty.
-    pass._areaTexture.needsUpdate = true;
-    pass._searchTexture.needsUpdate = true;
-    pass.setSize(width, height);
-    renderer.setRenderTarget(source);
-    renderer.render(scene, camera);
-    pass.render(renderer, target, source, 0, false);
-    const read = () => {
-      const bytes = new Uint8Array(data.length);
-      renderer.readRenderTargetPixels(target, 0, 0, width, height, bytes);
-      return bytes;
-    };
-    const color = read();
-    const copy = (tex: THREE.Texture) => {
-      material.uniforms.map.value = tex;
-      renderer.setRenderTarget(target);
-      renderer.render(scene, camera);
-      return read();
-    };
-    return [copy(pass._edgesRT.texture), copy(pass._weightsRT.texture), color];
-  } finally {
-    pass.dispose();
-    source.dispose();
-    target.dispose();
-    geometry.dispose();
-    material.dispose();
-    texture.dispose();
-    renderer.dispose();
-  }
-}
 async function probe(
   backend: "webgl" | "webgpu",
   width: number,
@@ -95,8 +33,10 @@ async function probe(
   registerEffectPipeline();
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
-  const data = image(width, height),
-    expected = await reference(data, width, height);
+  const r187 = recordedPage(recording).inOrder(`${backend} ${width}x${height}`);
+  const data = image(width, height);
+  // The edge, weight and color targets of r187's SMAAPass.
+  const expected = r187("stages");
   const r = backend === "webgl" ? new WebglRenderer() : new WebgpuRenderer();
   await r.initialize({ canvas: document.createElement("canvas") });
   r.resize(width, height);

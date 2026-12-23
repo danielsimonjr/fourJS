@@ -1,10 +1,3 @@
-import * as THREE from "three";
-import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
-import { ConvolutionShader } from "three/addons/shaders/ConvolutionShader.js";
-import { HorizontalBlurShader } from "three/addons/shaders/HorizontalBlurShader.js";
-import { HorizontalTiltShiftShader } from "three/addons/shaders/HorizontalTiltShiftShader.js";
-import { VerticalBlurShader } from "three/addons/shaders/VerticalBlurShader.js";
-import { VerticalTiltShiftShader } from "three/addons/shaders/VerticalTiltShiftShader.js";
 import {
   createConvolutionEffect,
   createDirectionalBlurEffect,
@@ -36,20 +29,23 @@ import {
   WIDTH,
   HEIGHT,
 } from "./addon-blur-expected.mjs";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/addon-blur-page.json" with { type: "json" };
 
 /**
- * The five r187 blur-family shader modules, each drawn by fourJS and by r187
- * over the same source image, at two values of every non-texture uniform.
+ * The five r187 blur-family shader modules, each drawn by fourJS and compared
+ * with the texels that r187 drew over the same source image, at two values of
+ * every non-texture uniform.
  *
  * ## Geometry of a row
  *
- * Both sources are 8 x 4 `rgba16float` surfaces holding the exactly
+ * Every source is an 8 x 4 `rgba16float` surface holding the exactly
  * representable image `addon-blur-expected.mjs` describes; the setup is the
- * film family's (`addon-film-page.mjs`), re-used here. fourJS paints its own
+ * film family's (`addon-film-page.mjs`), re-used here. The page paints it
  * by clearing one full-screen viewport per texel, so the shader reads the
- * intended value with no upload rounding; r187 samples the identical image out
- * of a half-float `DataTexture` attached to its read target. Both destinations
- * are cleared to {@link CLEAR} before every row draws, so "this row is off the
+ * intended value with no upload rounding. r187 sampled the identical image out
+ * of a half-float `DataTexture` when it was recorded. The destination
+ * is cleared to {@link CLEAR} before every row draws, so "this row is off the
  * clear colour" is an assertion about a drawn frame rather than about an empty
  * framebuffer.
  *
@@ -59,7 +55,7 @@ import {
  * axis, and 1/2 and 1 texel on the 4-tall one), `r` is 0.25, 0.375, 0.5 and
  * 0.75, and `uImageIncrement` is ±1/8 or 1/16 on one axis. Every tap
  * coordinate `uv ± k * h` is therefore exactly representable in float32, so
- * neither engine drifts off a known sample position and the CPU oracle in
+ * the shader never drifts off a known sample position and the CPU oracle in
  * `addon-blur-expected.mjs` stays exact.
  *
  * On the horizontal axis, 1/8 and 1/4 are whole texel steps, so those taps land
@@ -84,30 +80,13 @@ const SOURCE_IMAGE = sourceImage();
 const ROW_FLAT_IMAGE = rowFlatImage();
 const COLUMN_FLAT_IMAGE = columnFlatImage();
 
-/** A half-float texture for `texels`, in the row-major layout `DataTexture` uses. */
-function imageTexture(texels, width = WIDTH, height = HEIGHT) {
-  const texture = new THREE.DataTexture(
-    Uint16Array.from(texels.flat(), (value) =>
-      THREE.DataUtils.toHalfFloat(value),
-    ),
-    width,
-    height,
-    THREE.RGBAFormat,
-    THREE.HalfFloatType,
-  );
-  texture.minFilter = THREE.LinearFilter;
-  texture.magFilter = THREE.LinearFilter;
-  texture.needsUpdate = true;
-  return texture;
-}
-
 async function probe(gpu) {
+  const r187 = recordedPage(recording).inOrder(gpu ? "webgpu" : "webgl");
   registerEffectPipeline();
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await native.initialize({ canvas: document.createElement("canvas") });
-  const reference = new THREE.WebGLRenderer({ premultipliedAlpha: false });
   const camera = new OrthographicCamera();
   const scene = new Scene();
   const view = createFullscreenViewport(camera);
@@ -142,32 +121,10 @@ async function probe(gpu) {
   const columnFlat = paint(COLUMN_FLAT_IMAGE);
   const destination = new RenderTarget(options);
 
-  const halfFloatTarget = () =>
-    new THREE.WebGLRenderTarget(WIDTH, HEIGHT, {
-      type: THREE.HalfFloatType,
-      minFilter: THREE.NearestFilter,
-      magFilter: THREE.NearestFilter,
-      depthBuffer: false,
-    });
-  const writeTarget = halfFloatTarget();
-  /** The r187 read target that carries `texture` as its `tDiffuse`. */
-  const readTarget = (texture) => {
-    const surface = halfFloatTarget();
-    surface.texture.dispose();
-    surface.texture = texture;
-    return surface;
-  };
-  const sourceTexture = imageTexture(SOURCE_IMAGE);
-  const rowFlatTexture = imageTexture(ROW_FLAT_IMAGE);
-  const columnFlatTexture = imageTexture(COLUMN_FLAT_IMAGE);
-  const sourceRead = readTarget(sourceTexture);
-  const rowFlatRead = readTarget(rowFlatTexture);
-  const columnFlatRead = readTarget(columnFlatTexture);
-
   const rows = [];
   /**
-   * Clears both destinations to {@link CLEAR}, runs `draw`, and records the
-   * sampled texels from both engines.
+   * Clears the destination to {@link CLEAR}, runs `draw`, and returns the
+   * sampled texels next to the recorded r187 ones.
    */
   async function capture(id, module, uniform, values, draw) {
     native.render(
@@ -176,42 +133,25 @@ async function probe(gpu) {
       undefined,
       destination,
     );
-    reference.setRenderTarget(writeTarget);
-    reference.setClearColor(
-      new THREE.Color(CLEAR[0], CLEAR[1], CLEAR[2]),
-      CLEAR[3],
-    );
-    reference.clear();
-    reference.setRenderTarget(null);
     draw();
     const actual = Array.from(
       new Float32Array(await native.readPixels(destination)),
     );
-    const words = new Uint16Array(WIDTH * HEIGHT * 4);
-    await reference.readRenderTargetPixelsAsync(
-      writeTarget,
-      0,
-      0,
-      WIDTH,
-      HEIGHT,
-      words,
-    );
-    const expected = Array.from(words, (word) =>
-      THREE.DataUtils.fromHalfFloat(word),
-    );
+    // One texel per entry of TEXELS.
+    const expected = r187(id);
     rows.push({
       id,
       module,
       uniform,
       values,
-      texels: TEXELS.map(([name, bx, by]) => {
+      texels: TEXELS.map(([name, bx, by], i) => {
         const offset = 4 * (by * WIDTH + bx);
         return {
           name,
           bx,
           by,
           actual: actual.slice(offset, offset + 4),
-          reference: expected.slice(offset, offset + 4),
+          reference: expected[i],
         };
       }),
     });
@@ -223,22 +163,13 @@ async function probe(gpu) {
    * axis-only structural rows; `null` keeps the base image.
    */
   const blurRow = (id, module, uniform, values, axis, step, flat = null) => {
-    const pass = new ShaderPass(
-      module === "HorizontalBlurShader"
-        ? HorizontalBlurShader
-        : VerticalBlurShader,
-    );
-    pass.uniforms[uniform].value = step;
     return capture(id, module, uniform, values, () => {
       native.renderEffect({
         kind: "effect",
-        source: (flat?.surface ?? source).colorTexture,
+        source: (flat ?? source).colorTexture,
         target: destination,
         effect: createDirectionalBlurEffect(axis, step),
       });
-      pass.render(reference, writeTarget, flat?.read ?? sourceRead, 0, false);
-    }).finally(() => {
-      pass.dispose();
     });
   };
   await blurRow(
@@ -266,7 +197,7 @@ async function probe(gpu) {
     [1 / 8, 1 / 4],
     "horizontal",
     1 / 8,
-    { surface: rowFlat, read: rowFlatRead },
+    rowFlat,
   );
   await blurRow(
     "hblur-rowflat-quarter",
@@ -275,7 +206,7 @@ async function probe(gpu) {
     [1 / 8, 1 / 4],
     "horizontal",
     1 / 4,
-    { surface: rowFlat, read: rowFlatRead },
+    rowFlat,
   );
   await blurRow(
     "vblur-v-eighth",
@@ -328,7 +259,7 @@ async function probe(gpu) {
     [1 / 8, 1 / 4],
     "vertical",
     1 / 8,
-    { surface: columnFlat, read: columnFlatRead },
+    columnFlat,
   );
   await blurRow(
     "vblur-columnflat-quarter",
@@ -337,19 +268,12 @@ async function probe(gpu) {
     [1 / 8, 1 / 4],
     "vertical",
     1 / 4,
-    { surface: columnFlat, read: columnFlatRead },
+    columnFlat,
   );
 
   // --- HorizontalTiltShiftShader / VerticalTiltShiftShader: h/v, r -------
   /** One tilt-shift row: `axis` names the shader and the tap axis. */
   const tiltRow = (id, module, uniform, values, axis, step, r) => {
-    const pass = new ShaderPass(
-      axis === "horizontal"
-        ? HorizontalTiltShiftShader
-        : VerticalTiltShiftShader,
-    );
-    pass.uniforms[axis === "horizontal" ? "h" : "v"].value = step;
-    pass.uniforms.r.value = r;
     return capture(id, module, uniform, values, () => {
       native.renderEffect({
         kind: "effect",
@@ -357,9 +281,6 @@ async function probe(gpu) {
         target: destination,
         effect: createTiltShiftEffect(axis, step, r),
       });
-      pass.render(reference, writeTarget, sourceRead, 0, false);
-    }).finally(() => {
-      pass.dispose();
     });
   };
   // `r` moves the focus band: the spacing `h * abs(r - uv.y)` rewrites which
@@ -440,7 +361,7 @@ async function probe(gpu) {
   // The focus band at a row's exact centre: `r` is set to the `uv.y` of the
   // sampled row, so `abs(r - uv.y)` is exactly 0 there and the nine taps
   // collapse onto the centre texel — the row must reproduce its source exactly
-  // on both engines, while the other sampled rows stay blurred. This is the
+  // while the other sampled rows stay blurred. This is the
   // only row where the *minimum* of the falloff is asserted; every other tilt
   // row only says the falloff changes something, which a falloff with the wrong
   // offset or a floor (a spacing clamped away from zero) would still satisfy.
@@ -466,9 +387,6 @@ async function probe(gpu) {
   // --- ConvolutionShader: tDiffuse, cKernel, uImageIncrement ------------
   /** One convolution row over the 25-tap r187 kernel array and UV increment. */
   const convRow = (id, uniform, values, kernel, increment) => {
-    const pass = new ShaderPass(ConvolutionShader);
-    pass.uniforms.cKernel.value = [...kernel];
-    pass.uniforms.uImageIncrement.value.set(increment[0], increment[1]);
     return capture(id, "ConvolutionShader", uniform, values, () => {
       native.renderEffect({
         kind: "effect",
@@ -476,9 +394,6 @@ async function probe(gpu) {
         target: destination,
         effect: createConvolutionEffect(kernel, increment),
       });
-      pass.render(reference, writeTarget, sourceRead, 0, false);
-    }).finally(() => {
-      pass.dispose();
     });
   };
   // Kernel A is the descending ramp; kernel B puts all weight on tap 6, so
@@ -544,15 +459,7 @@ async function probe(gpu) {
   rowFlat.dispose();
   columnFlat.dispose();
   destination.dispose();
-  sourceTexture.dispose();
-  rowFlatTexture.dispose();
-  columnFlatTexture.dispose();
-  sourceRead.dispose();
-  rowFlatRead.dispose();
-  columnFlatRead.dispose();
-  writeTarget.dispose();
   native.dispose();
-  reference.dispose();
   return rows;
 }
 

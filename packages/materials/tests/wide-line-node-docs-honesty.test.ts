@@ -301,14 +301,15 @@ it("keeps node line, point and sprite materials outside TSL credit", () => {
 
 /**
  * The docs list multisampled `alphaToCoverage` edges as the open remainder.
- * The probe sets `alphaToCoverage: false` and renders to a single-sample
- * target, so the comparison genuinely never exercises coverage-to-alpha — the
+ * r187 was recorded with `alphaToCoverage: false`, and the probe renders to a
+ * single-sample target, so the comparison genuinely never exercises coverage-to-alpha — the
  * statement is honest. This pins the fixture's setting so a later edit that
  * turned it on could not keep the deferral.
  */
 it("the fixture leaves alphaToCoverage off, matching the deferral", () => {
   const page = read("tests/browser/fixtures/node-wide-line-page.mjs");
   expect(page).not.toMatch(/alphaToCoverage:\s*true/);
+  expect(page).toContain("./recorded/node-wide-line-page.json");
   // ... and the target is single-sample, so a multisample-only path cannot run.
   expect(page).not.toMatch(/\bsamples\s*:/);
   for (const doc of ["docs/R187-MATERIALS.md", "docs/R187-PARITY-STATUS.md"])

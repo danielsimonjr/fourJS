@@ -22,18 +22,6 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
-import * as T from "three/webgpu";
-import {
-  CodeNode,
-  ExpressionNode,
-  FunctionCallNode,
-  FunctionNode,
-  call,
-  code,
-  expression,
-  uniform,
-  vec4,
-} from "three/tsl";
 import {
   CODE_NODE_INPUTS,
   EXPRESSION_TRIPLES,
@@ -43,8 +31,13 @@ import {
   expectedQuarterLane,
 } from "./shader-code-nodes-expected.mjs";
 
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/shader-code-nodes-page.json" with { type: "json" };
+
+const r187 = recordedPage(recording);
+
 /**
- * Clear colour for both sides. Every row writes channels strictly inside
+ * Clear colour, also of the recorded r187 rows. Every row writes channels strictly inside
  * (0.05, 0.9), so a row that failed to draw reads back as this constant on both
  * renderers and the spec's off-clear check fails instead of agreeing.
  */
@@ -86,8 +79,8 @@ function expressionSnippet(language, [r, g, b]) {
 
 /**
  * The named-comparison rows. `native` builds the fourJS graph for one column and
- * returns the expression to shade; `reference` builds the r187 node for the same
- * column with the same input; `expected` is the CPU value both must reproduce.
+ * returns the expression to shade; `expected` is the CPU value that both fourJS
+ * and the recorded r187 row must reproduce.
  * The input is a live uniform so the row is not a compile-time constant.
  */
 const caseRows = [
@@ -104,14 +97,6 @@ const caseRows = [
         expressionSnippet(language, EXPRESSION_TRIPLES[column]),
         "vec4",
       ),
-    reference: (language, column) => {
-      const [r, g, blue] = EXPRESSION_TRIPLES[column];
-      // Class constructor, distinct from the `expression` factory row.
-      return new ExpressionNode(
-        expressionSnippet(language, [r, g, blue]),
-        "vec4",
-      );
-    },
   },
   {
     name: "expression",
@@ -124,10 +109,6 @@ const caseRows = [
         expressionSnippet(language, EXPRESSION_TRIPLES[column]),
         "vec4",
       ),
-    reference: (language, column) => {
-      const [r, g, blue] = EXPRESSION_TRIPLES[column];
-      return expression(expressionSnippet(language, [r, g, blue]), "vec4");
-    },
   },
   {
     name: "FunctionNode",
@@ -135,10 +116,6 @@ const caseRows = [
     native: (b, language, _column, input) => {
       const fn = shaderFunctionNode(FADE[language], [], language);
       return shaderCall(b, fn, input);
-    },
-    reference: (language, _column, input) => {
-      const fn = new FunctionNode(FADE[language], [], language);
-      return call(fn, input);
     },
   },
   {
@@ -148,10 +125,6 @@ const caseRows = [
       const fn = shaderFunctionNode(ADD_QUARTER[language], [], language);
       return b.vec4(shaderCall(b, fn, input), 0.5, 0.75, 1);
     },
-    reference: (language, _column, input) => {
-      const fn = new FunctionNode(ADD_QUARTER[language], [], language);
-      return vec4(call(fn, input), 0.5, 0.75, 1);
-    },
   },
   {
     name: "FunctionCallNode",
@@ -160,10 +133,6 @@ const caseRows = [
       const fn = shaderFunctionNode(ADD_QUARTER[language], [], language);
       // r187's own constructor takes an object of parameters, not rest args.
       return b.vec4(shaderFunctionCallNode(b, fn, { x: input }), 0.5, 0.75, 1);
-    },
-    reference: (language, _column, input) => {
-      const fn = new FunctionNode(ADD_QUARTER[language], [], language);
-      return vec4(new FunctionCallNode(fn, { x: input }), 0.5, 0.75, 1);
     },
   },
   {
@@ -176,11 +145,6 @@ const caseRows = [
       const fn = shaderFunctionNode(SCAVED[language], [include], language);
       return b.vec4(shaderCall(b, fn, input), 0.5, 0.75, 1);
     },
-    reference: (language, _column, input) => {
-      const include = new CodeNode(QUARTER[language], [], language);
-      const fn = new FunctionNode(SCAVED[language], [include], language);
-      return vec4(call(fn, input), 0.5, 0.75, 1);
-    },
   },
   {
     name: "code",
@@ -190,11 +154,6 @@ const caseRows = [
       const fn = shaderFunctionNode(SCAVED[language], [include], language);
       return b.vec4(shaderCall(b, fn, input), 0.5, 0.75, 1);
     },
-    reference: (language, _column, input) => {
-      const include = code(QUARTER[language], [], language);
-      const fn = new FunctionNode(SCAVED[language], [include], language);
-      return vec4(call(fn, input), 0.5, 0.75, 1);
-    },
   },
 ];
 
@@ -203,18 +162,13 @@ window.shaderCodeNodesProbe = async (gpu) => {
   registerWebgpuNodeMaterialPipeline();
   const language = gpu ? "wgsl" : "glsl";
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
-  const reference = new T.WebGPURenderer({
-    canvas: document.createElement("canvas"),
-    forceWebGL: !gpu,
-  });
+  const reference = r187(gpu ? "webgpu" : "webgl");
   const geometry = planeGeometry({ width: 2, height: 2 });
   const target = new RenderTarget({
     width: COLUMNS,
     height: 1,
     format: "rgba16float",
   });
-  const rt = new T.RenderTarget(COLUMNS, 1, { type: T.HalfFloatType });
-  rt.texture.colorSpace = T.NoColorSpace;
   const scene = new Scene();
   const camera = new OrthographicCamera({
     left: -1,
@@ -226,22 +180,11 @@ window.shaderCodeNodesProbe = async (gpu) => {
   });
   camera.position.z = 2;
   scene.add(camera);
-  const rs = new T.Scene();
-  const rc = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
-  rc.position.z = 2;
-  const rg = new T.PlaneGeometry(2, 2);
   const rows = [];
   try {
     await native.initialize({ canvas: document.createElement("canvas") });
-    await reference.init();
-    reference.setClearColor(
-      new T.Color(CLEAR[0], CLEAR[1], CLEAR[2]),
-      CLEAR[3],
-    );
-    reference.setSize(COLUMNS, 1);
-    for (const row of caseRows) {
+    for (const [index, row] of caseRows.entries()) {
       const actual = [];
-      const referenceValues = [];
       const expected = [];
       for (const [column, value] of CODE_NODE_INPUTS.entries()) {
         const builder = new NodeMaterialBuilder();
@@ -262,11 +205,6 @@ window.shaderCodeNodesProbe = async (gpu) => {
         const mesh = new Mesh(geometry, material);
         scene.add(mesh);
         resolveWorldTransforms(scene);
-        const refInput = row.variesByColumn ? null : uniform(value);
-        const refMat = new T.MeshBasicNodeMaterial({ depthTest: false });
-        refMat.fragmentNode = row.reference(language, column, refInput);
-        const refMesh = new T.Mesh(rg, refMat);
-        rs.add(refMesh);
         try {
           native.render(
             scene,
@@ -274,45 +212,26 @@ window.shaderCodeNodesProbe = async (gpu) => {
             undefined,
             target,
           );
-          reference.setRenderTarget(rt);
-          reference.render(rs, rc);
           const pixels = new Float32Array(await native.readPixels(target));
-          const bytes = await reference.readRenderTargetPixelsAsync(
-            rt,
-            0,
-            0,
-            COLUMNS,
-            1,
-          );
           actual.push(Array.from(pixels.slice(column * 4, column * 4 + 4)));
-          referenceValues.push(
-            [0, 1, 2, 3].map((lane) =>
-              T.DataUtils.fromHalfFloat(bytes[column * 4 + lane]),
-            ),
-          );
           expected.push(row.expected({ value }, column));
         } finally {
           material.dispose();
           scene.remove(mesh);
-          rs.remove(refMesh);
-          refMat.dispose();
         }
       }
       rows.push({
         name: row.name,
         actual,
-        reference: referenceValues,
+        reference: reference[index],
         expected,
       });
     }
     return { rows, clear: CLEAR };
   } finally {
     geometry.dispose();
-    rg.dispose();
     target.dispose();
-    rt.dispose();
     native.dispose();
-    await reference.dispose();
   }
 };
 document.body.dataset.shaderCodeNodes = "ready";

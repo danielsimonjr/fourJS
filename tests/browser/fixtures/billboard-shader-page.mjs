@@ -1,5 +1,3 @@
-import * as T from "three/webgpu";
-import { uv, positionGeometry, vec4, uniform, billboarding } from "three/tsl";
 import { planeGeometry } from "@fourjs/geometry";
 import { NodeMaterialBuilder, shaderBillboard } from "@fourjs/materials";
 import { Mesh, RenderTarget } from "@fourjs/render";
@@ -18,28 +16,24 @@ import {
   registerWebgpuNodeMaterialPipeline,
   WebgpuRenderer,
 } from "@fourjs/render-webgpu";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/billboard-shader-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
+
 window.billboardProbe = async (gpu) => {
+  const r187 = recorded.inOrder(gpu ? "webgpu" : "webgl");
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const renderer = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await renderer.initialize({ canvas: document.createElement("canvas") });
-  const ref = new T.WebGPURenderer({
-    canvas: document.createElement("canvas"),
-    forceWebGL: !gpu,
-  });
-  await ref.init();
   const size = 48,
-    target = new RenderTarget({ width: size, height: size }),
-    rt = new T.RenderTarget(size, size);
+    target = new RenderTarget({ width: size, height: size });
   const geom = planeGeometry({ width: 1.3, height: 1.1 });
   // Exercise the forward column as well as the plane's two primary axes.
   geom.positions[2] = 0.35;
   geom.positions[5] = 0.12;
-  const rg = new T.BufferGeometry();
-  rg.setAttribute("position", new T.BufferAttribute(geom.positions, 3));
-  rg.setAttribute("uv", new T.BufferAttribute(geom.uvs, 2));
-  rg.setIndex(new T.BufferAttribute(geom.indices, 1));
-  const location = new T.Vector3(0.1, -0.15, -0.1),
+  const location = [0.1, -0.15, -0.1],
     out = [];
   try {
     for (const ortho of [false, true]) {
@@ -59,25 +53,9 @@ window.billboardProbe = async (gpu) => {
             filmOffset: 1.8,
             autoAspect: false,
           });
-      const rc = ortho
-        ? new T.OrthographicCamera(-1.9, 1.4, 1.4, -1.8, 0.1, 10)
-        : new T.PerspectiveCamera(60, 1, 0.1, 10);
-      if (!ortho) {
-        rc.filmOffset = 1.8;
-        rc.updateProjectionMatrix();
-      }
-      rc.position.set(1.4, 0.85, 2.7);
-      rc.lookAt(0, 0, 0);
-      rc.rotateZ(0.18);
-      camera.position.set(rc.position.x, rc.position.y, rc.position.z);
-      camera.rotation.set(
-        rc.quaternion.x,
-        rc.quaternion.y,
-        rc.quaternion.z,
-        rc.quaternion.w,
-      );
-      const scene = new Scene().add(camera),
-        rs = new T.Scene().add(rc);
+      camera.position.set(1.4, 0.85, 2.7);
+      camera.rotation.set(...r187("camera rotation"));
+      const scene = new Scene().add(camera);
       for (const [mode, options, override] of [
         ["default", {}, false],
         ["none", { horizontal: false }, false],
@@ -97,36 +75,14 @@ window.billboardProbe = async (gpu) => {
                 ...options,
                 ...(override && { position: b.uniform("center", "vec3") }),
               });
-        const mat = b.build(),
-          rm = new T.MeshBasicNodeMaterial();
+        const mat = b.build();
         mat.side = "double";
-        rm.side = T.DoubleSide;
-        if (override)
-          mat.setUniform("center", [location.x, location.y, location.z]);
-        rm.fragmentNode = vec4(uv(), 0.64, 1);
-        rm.vertexNode =
-          mode === "clip-only"
-            ? vec4(positionGeometry.mul(0.7), 1)
-            : billboarding({
-                ...options,
-                ...(override && { position: uniform(location) }),
-              });
-        const mesh = new Mesh(geom, mat),
-          rmesh = new T.Mesh(rg, rm);
-        rmesh.frustumCulled = false;
+        if (override) mat.setUniform("center", location);
+        const mesh = new Mesh(geom, mat);
         mesh.scale.set(1.05, 0.62, mode === "flat" ? 0 : 1.45);
-        rmesh.scale.set(mesh.scale.x, mesh.scale.y, mesh.scale.z);
-        rmesh.rotation.set(0.58, -0.41, 0.2);
-        mesh.rotation.set(
-          rmesh.quaternion.x,
-          rmesh.quaternion.y,
-          rmesh.quaternion.z,
-          rmesh.quaternion.w,
-        );
+        mesh.rotation.set(...r187("mesh rotation"));
         mesh.position.set(override ? 20 : 0.35, 0.15, 0);
-        rmesh.position.set(mesh.position.x, 0.15, 0);
         scene.add(mesh);
-        rs.add(rmesh);
         try {
           resolveWorldTransforms(scene);
           renderer.render(
@@ -135,17 +91,8 @@ window.billboardProbe = async (gpu) => {
             undefined,
             target,
           );
-          ref.setRenderTarget(rt);
-          ref.setClearColor(0, 1);
-          ref.render(rs, rc);
           const actual = new Uint8Array(await renderer.readPixels(target)),
-            expected = await ref.readRenderTargetPixelsAsync(
-              rt,
-              0,
-              0,
-              size,
-              size,
-            );
+            expected = r187(`${ortho} ${mode}`);
           let pixels = 0,
             maskError = 0,
             max = 0,
@@ -171,20 +118,15 @@ window.billboardProbe = async (gpu) => {
           out.push({ ortho, mode, pixels, maskError, max, hash });
         } finally {
           scene.remove(mesh);
-          rs.remove(rmesh);
           mat.dispose();
-          rm.dispose();
         }
       }
     }
     return out;
   } finally {
     geom.dispose();
-    rg.dispose();
     target.dispose();
-    rt.dispose();
     renderer.dispose();
-    ref.dispose();
   }
 };
 document.body.dataset.billboardShader = "ready";
