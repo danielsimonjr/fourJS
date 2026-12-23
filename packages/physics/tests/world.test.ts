@@ -1376,6 +1376,39 @@ describe("PhysicsWorld §34 snapshots", () => {
     expect(determinismError.message).toContain("determinism");
   });
 
+  it("refuses a configuration that is not a configuration record with a typed error (§34, §96)", async () => {
+    const { world } = await readyWorld();
+    const snapshot = world.createSnapshot();
+    const configuration = snapshot.configuration;
+    if (configuration === undefined) {
+      throw new Error("expected a configuration in the envelope");
+    }
+    const { gravity: _gravity, ...noGravity } = configuration;
+    const { sleeping: _sleeping, ...noSleeping } = configuration;
+    for (const hostile of [
+      null,
+      7,
+      "2d",
+      [],
+      {},
+      noGravity,
+      noSleeping,
+      { ...configuration, gravity: { 0: 0, 1: -9.81, 2: 0 } },
+      { ...configuration, sleeping: null },
+    ]) {
+      expectFourError(() =>
+        world.restoreSnapshot({
+          ...snapshot,
+          configuration: hostile as unknown as typeof configuration,
+        }),
+      );
+    }
+    // The world is untouched and the real snapshot still restores.
+    expect(() => {
+      world.restoreSnapshot(snapshot);
+    }).not.toThrow();
+  });
+
   it("tolerates a configuration-less snapshot: the pre-2026-08-04 envelope and the §34 replay document carry none", async () => {
     const { world } = await readyWorld();
     world.step(0.5);
