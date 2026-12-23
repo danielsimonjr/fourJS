@@ -72,6 +72,7 @@ import {
 import {
   DEFAULT_TRANSFORM_AUTHORITY,
   LAYER_COUNT,
+  MAXIMUM_SCENE_DEPTH,
   TRANSFORM_AUTHORITIES,
   type TransformAuthority,
   type HitTestMode,
@@ -429,6 +430,35 @@ export function asJsonObject(value: unknown, path: string): JsonObject {
 /** §42's authorities as a lookup, so validation states the vocabulary once. */
 const AUTHORITIES = new Set<string>(TRANSFORM_AUTHORITIES);
 
+/**
+ * The refusal for a document whose `children` nest past `@fourjs/scene`'s
+ * {@link MAXIMUM_SCENE_DEPTH} — the same code `Node.add` reports for a tree
+ * that deep, raised here before the recursion that walks the document can
+ * exhaust the stack (§96).
+ */
+export function sceneDepthExceeded(): FourError {
+  return new FourError(
+    "INVALID_SCENE_GRAPH",
+    `Scene document nests nodes deeper than the ${String(MAXIMUM_SCENE_DEPTH)}-level limit (§85, §96).`,
+    { context: { maximumDepth: MAXIMUM_SCENE_DEPTH } },
+  );
+}
+
+/**
+ * The JSON nesting bound {@link decodeSceneDocument} applies by default.
+ *
+ * A node on level *n* of a scene sits at JSON depth `2n + 1` (each generation
+ * is a `children` array and a node object), so a scene at
+ * {@link MAXIMUM_SCENE_DEPTH} needs twice that before any of its payloads is
+ * counted; the remaining 128 levels are for the transform, `metadata`, `data`
+ * and component payloads of the deepest nodes. Every scene `serializeScene`
+ * can write therefore decodes under the default unless a payload that deep in
+ * the tree nests further than that, and the bound stays well inside what the
+ * engine's own `JSON.stringify` recursion survives when the document is saved
+ * again.
+ */
+export const SCENE_DOCUMENT_MAXIMUM_JSON_DEPTH = 2 * MAXIMUM_SCENE_DEPTH + 128;
+
 function validateTransform(value: unknown, path: string): TransformDocument {
   const record = asRecord(value, path);
   const canonical: Record<string, unknown> = {};
@@ -546,8 +576,12 @@ function validateNode(
   value: unknown,
   path: string,
   ids: Set<string>,
+  level: number,
   parentId?: string,
 ): SceneNodeDocument {
+  if (level > MAXIMUM_SCENE_DEPTH) {
+    throw sceneDepthExceeded();
+  }
   const record = asRecord(value, path);
   const canonical: Record<string, unknown> = {};
 
@@ -693,6 +727,7 @@ function validateNode(
             source[i],
             `${path}.children[${String(i)}]`,
             ids,
+            level + 1,
             canonical.id as string | undefined,
           ),
         );
@@ -718,6 +753,8 @@ function validateNode(
  * @throws FourError `SERIALIZATION_VERSION_MISMATCH` if `formatVersion` is not
  * {@link SCENE_FORMAT_VERSION} — run the value through `runSceneMigrations`
  * (§80) first
+ * @throws FourError `INVALID_SCENE_GRAPH` if `children` nest deeper than
+ * `MAXIMUM_SCENE_DEPTH` levels
  * @throws TypeError if any field is missing, mistyped, or out of range; the
  * message names the field's path
  */
@@ -740,7 +777,7 @@ export function validateSceneDocument(value: unknown): SceneDocument {
   const ids = new Set<string>();
   const nodes: SceneNodeDocument[] = [];
   for (let i = 0; i < source.length; i += 1) {
-    nodes.push(validateNode(source[i], `document.nodes[${String(i)}]`, ids));
+    nodes.push(validateNode(source[i], `document.nodes[${String(i)}]`, ids, 1));
   }
   const sections: Partial<
     Record<"physics" | "animation" | "replay", JsonObject>
@@ -798,9 +835,10 @@ export type { UntrustedJsonLimits } from "@fourjs/core";
  * value is already a live object the caller built or vouched for.
  *
  * Both bounds default to finite, generous values (`DEFAULT_MAXIMUM_TEXT_LENGTH`,
- * `DEFAULT_MAXIMUM_DEPTH`), so a document this engine has ever written decodes
- * exactly as it did before the guard existed. Raising one is an explicit,
- * per-call decision.
+ * {@link SCENE_DOCUMENT_MAXIMUM_JSON_DEPTH}), so every document
+ * `serializeScene` can write decodes. Raising one is an explicit, per-call
+ * decision. Node nesting has its own bound that no option raises:
+ * `MAXIMUM_SCENE_DEPTH` levels, checked by {@link validateSceneDocument}.
  *
  * @param text JSON text, typically read from a `.four.json` file (§79)
  * @param limits optional §96 bounds; omitted fields take their defaults
@@ -815,6 +853,9 @@ export function decodeSceneDocument(
   limits?: UntrustedJsonLimits,
 ): SceneDocument {
   return validateSceneDocument(
-    parseUntrustedJson(text, "Scene document", limits),
+    parseUntrustedJson(text, "Scene document", {
+      maximumTextLength: limits?.maximumTextLength,
+      maximumDepth: limits?.maximumDepth ?? SCENE_DOCUMENT_MAXIMUM_JSON_DEPTH,
+    }),
   );
 }

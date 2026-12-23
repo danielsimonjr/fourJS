@@ -81,6 +81,7 @@ import {
   layerNames,
   Group,
   LOD,
+  MAXIMUM_SCENE_DEPTH,
   Node,
   PoseTarget,
   Scene,
@@ -91,6 +92,7 @@ import {
 import {
   SCENE_FORMAT_VERSION,
   asJsonObject,
+  sceneDepthExceeded,
   isJsonArray,
   isJsonObject,
   validateQuaternionDocument,
@@ -840,8 +842,15 @@ function instantiateNode(
     named: Map<string, Node>;
     link: (id: string, bind: (target: Node) => void) => void;
   },
+  level: number,
   parentId?: string,
 ): Node {
+  // Children are built before they are attached, so `Node.add` would only see
+  // a document nested too deeply after this recursion had already reached its
+  // deepest level.
+  if (level > MAXIMUM_SCENE_DEPTH) {
+    throw sceneDepthExceeded();
+  }
   if (document.parentId !== undefined && document.parentId !== parentId)
     throw new FourError(
       "INVALID_SCENE_GRAPH",
@@ -914,6 +923,7 @@ function instantiateNode(
         options,
         seenIds,
         staged,
+        level + 1,
         document.id,
       ),
     );
@@ -955,7 +965,7 @@ export function instantiateSceneNodes(
   };
   for (const nodeDocument of document.nodes) {
     roots.push(
-      instantiateNode(nodeDocument, registry, options, seenIds, staged),
+      instantiateNode(nodeDocument, registry, options, seenIds, staged, 1),
     );
   }
   for (const { id, bind } of pending) {

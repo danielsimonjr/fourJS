@@ -91,9 +91,12 @@ describe("decodeSceneDocument treats its text as untrusted (§96)", () => {
     expect(() => {
       JSON.parse(text);
     }).not.toThrow();
-    // … `validateSceneDocument`'s per-generation recursion is.
-    expect(() => validateSceneDocument(JSON.parse(text))).toThrow(RangeError);
-    // The guard turns that into a diagnosable refusal, before any recursion.
+    // … `validateSceneDocument`'s per-generation recursion would be, so it
+    // stops at the scene depth limit instead of exhausting the stack.
+    expect(() => validateSceneDocument(JSON.parse(text))).toThrow(
+      expect.objectContaining({ code: "INVALID_SCENE_GRAPH" }),
+    );
+    // The text guard refuses it earlier still, before any recursion.
     const failure = (() => {
       try {
         decodeSceneDocument(text);
