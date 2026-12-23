@@ -82,3 +82,8 @@ name lacks something or the value is not deterministic.
 
 Record the smallest reading that the assertion needs, such as sampled pixels
 instead of a whole frame. Long arrays are compressed.
+
+Do not record pixels that a 2D canvas antialiased or shaded with a gradient.
+They depend on the CPU, so they fail on another machine. Record the drawing
+commands with `observeCanvas`, and draw them in the page with `replayCanvas`.
+Both are in [canvas-commands.ts](../../tests/browser/fixtures/canvas-commands.ts).

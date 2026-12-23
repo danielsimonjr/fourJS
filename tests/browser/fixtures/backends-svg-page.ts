@@ -25,6 +25,7 @@ import {
   resolveWorldTransforms,
 } from "@fourjs/scene";
 import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import { replayCanvas, type CanvasCommand } from "./canvas-commands.js";
 import recording from "./recorded/backends-svg-page.json" with { type: "json" };
 
 const recorded = recordedPage(recording);
@@ -47,7 +48,8 @@ interface ReferenceStroke {
 interface ReferenceFill {
   width: number;
   height: number;
-  pixels: number[];
+  /** What r187 drew on its gradient canvas. */
+  commands: CanvasCommand[];
   matrix: number[];
 }
 
@@ -179,10 +181,11 @@ window.compareSvgGradientBake = () => {
   const reference: ReferenceFill[] = recorded("gradient fills");
   return reference.every((map, i) => {
     const { texture, matrix } = bakeSvgFillTexture(native, native.paths[i])!;
+    const pixels = replayCanvas(map.width, map.height, map.commands);
     const ok =
       texture.width === map.width &&
       texture.height === map.height &&
-      texture.source.data!.every((v, j) => v === map.pixels[j]) &&
+      texture.source.data!.every((v, j) => v === pixels[j]) &&
       Array.from(matrix.elements).every(
         (n, j) => Math.abs(n - map.matrix[j]) < 1e-5,
       );
