@@ -6813,3 +6813,11 @@ Never run `bun install` on a `bun.lock` that has conflict markers. Bun cannot re
 Send touch input in browser tests with [touch-input.ts](tests/browser/fixtures/touch-input.ts). It waits until the page has handled the event, which a comparison with recorded poses needs.
 
 The closed rows of `TODO.md` are in `docs/archive/TODO-DONE.md`. Move a row there when you close it.
+
+## 2026-12-23 — Repository tools instead of packages (#1788, #1791)
+
+`bun run size` must run in Node. Bun's gzip gives results about 1% larger on the big bundles.
+
+Read YAML in tools with `parseYaml` from [tools/yaml.mjs](tools/yaml.mjs). `Bun.YAML.parse` alone accepts repeated keys. `tools/create-dependency-graph` has its own `yaml.ts` because its standalone build runs in Node. This ends the js-yaml 5 block. The copy of that tool in `llm-wiki` needs the same change.
+
+[tools/workflow-expressions.mjs](tools/workflow-expressions.mjs) throws on syntax it does not support. Extend it, and record results of the real package, when a tested workflow needs more.

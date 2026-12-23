@@ -8,6 +8,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-23 — Fewer development packages
+
+- Removed `js-yaml`, `yaml`, `size-limit`, `@size-limit/preset-small-lib`, `@actions/expressions`, `@types/js-yaml` and `@types/opentype.js` (#1788). Small scripts in `tools/` replace them.
+- `bun run size` measures the gzip size of the built files directly. All limits stay the same, and results are up to 0.35% lower because the files are no longer bundled again first.
+- The dependency graph generator stops when it cannot read a `pnpm-workspace.yaml` package list.
+
 ### 2026-12-23 — Reliable browser touch tests
 
 - The arcball, map and first-person control tests wait until the page has handled each touch before they compare poses. They could compare too early on a slow machine.
