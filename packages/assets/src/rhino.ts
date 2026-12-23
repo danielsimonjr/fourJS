@@ -1,25 +1,34 @@
 import { readBoundedBytes } from "./bounded-body.js";
-import type { Mesh, PointCloud, RhinoModule, SubD } from "rhino3dm";
-import { FourError } from "@fourjs/core";
-import { readRhinoLight, type RhinoLight } from "./rhino-light.js";
-export type { RhinoLight } from "./rhino-light.js";
-import { visitRhinoCurveSegments } from "./rhino-curves.js";
 import type { AssetLoader } from "./asset-manager.js";
 import {
   linearMeshChannel,
   meshLoaderSettings,
   type MeshLoaderOptions,
 } from "./mesh-loader-support.js";
+import {
+  NIL_UUID,
+  TCODE_OPENNURBS_CLASS,
+  type RhinoArchiveReader,
+} from "./rhino-archive.js";
+import { rhinoError } from "./rhino-error.js";
+import { readRhinoGeometry, type RhinoGeometry } from "./rhino-geometry.js";
+import type { RhinoLight } from "./rhino-light.js";
+import type { RhinoPrimitive } from "./rhino-mesh.js";
+import {
+  readRhinoTables,
+  rhinoUniqueId,
+  TCODE_LIGHT_RECORD,
+  TCODE_LIGHT_RECORD_ATTRIBUTES,
+  TCODE_LIGHT_TABLE,
+  TCODE_OBJECT_RECORD,
+  TCODE_OBJECT_RECORD_ATTRIBUTES,
+  TCODE_OBJECT_TABLE,
+  type RhinoAttributes,
+} from "./rhino-tables.js";
+import { rhinoComponentName } from "./rhino-text.js";
+export type { RhinoLight } from "./rhino-light.js";
+export type { RhinoPrimitive } from "./rhino-mesh.js";
 
-/** Native triangle, line or point attributes in the file's original model coordinates. */
-export interface RhinoPrimitive {
-  readonly mode: "triangles" | "lines" | "points";
-  readonly positions: Float32Array;
-  readonly normals?: Float32Array;
-  readonly uvs?: Float32Array;
-  readonly colors?: Float32Array;
-  readonly indices?: Uint32Array;
-}
 /** Layer membership, display color and geometry for a model-space object. */
 export interface RhinoObject {
   readonly id: string;
@@ -60,12 +69,6 @@ export interface RhinoAsset {
   /** Model-space objects owned by each block definition, in authored order. */
   readonly definitions?: ReadonlyMap<string, readonly RhinoObject[]>;
 }
-function invalid(message: string): never {
-  throw new FourError("UNTRUSTED_INPUT_REJECTED", message, {
-    context: { loader: "rhino3dm" },
-  });
-}
-
 /** Native display mesh settings for a 3DM document. */
 export interface RhinoLoaderOptions extends Pick<
   MeshLoaderOptions,
@@ -75,9 +78,12 @@ export interface RhinoLoaderOptions extends Pick<
   readonly subdivisionLevel?: number;
 }
 
-/** Loads OpenNURBS world lights, curves, meshes, points, subdivided control nets, block placements and stored Brep or extrusion display meshes. */
+/**
+ * Loads OpenNURBS world lights, curves, meshes, points, subdivided control
+ * nets, block placements and stored Brep or extrusion display meshes from 3DM
+ * archives of Rhino 2 and later.
+ */
 export function createRhinoLoader(
-  codec: RhinoModule,
   options: RhinoLoaderOptions = {},
 ): AssetLoader<RhinoAsset> & { parse(buffer: ArrayBuffer): RhinoAsset } {
   const limits = meshLoaderSettings(options, "Rhino");
@@ -86,306 +92,134 @@ export function createRhinoLoader(
     throw new RangeError(
       "Rhino subdivisionLevel must be a nonnegative safe integer.",
     );
-  const lightComponents = {
-    point: 7,
-    directional: 10,
-    spot: 12,
-    rectangular: 16,
-  };
   const loader = {
     name: "rhino3dm",
     async load(response: Response) {
       return loader.parse(
         await readBoundedBytes(response, limits.maximumBytes, () =>
-          invalid("3DM exceeds maximumBytes."),
+          rhinoError("3DM exceeds maximumBytes."),
         ),
       );
     },
     parse(buffer: ArrayBuffer): RhinoAsset {
       if (buffer.byteLength > limits.maximumBytes)
-        invalid("3DM exceeds maximumBytes.");
-      const bytes = new Uint8Array(buffer);
-      const doc = codec.File3dm.fromByteArray(bytes);
-      if (!doc) invalid("Invalid 3DM archive.");
-      // Embind table classes overload delete(id). Use the base handle destructor for every wrapper.
-      const baseHandle = doc as unknown as { delete(): void };
-      function withHandle<T, R>(handle: T, read: (value: T) => R): R {
-        try {
-          return read(handle);
-        } finally {
-          baseHandle.delete.call(handle);
-        }
-      }
-      // Both the iterator and each value it yields own native handles.
-      // Release the current value first if decoding fails during traversal.
-      function visitHandles<T>(
-        iterator: Iterable<T>,
-        visit: (value: T) => void,
-      ) {
-        withHandle(iterator, (entries) => {
-          for (const entry of entries) withHandle(entry, visit);
-        });
-      }
-      let remaining = limits.maximumDecodedBytes;
-      function reserve(count: number) {
-        if (!Number.isSafeInteger(count) || count < 0 || count > remaining)
-          invalid("3DM exceeds maximumDecodedBytes.");
-        remaining -= count;
-      }
-      function subdDisplayMesh(subd: SubD): Mesh | null {
-        // One quad per original face corner after the first Catmull-Clark
-        // step, then four per quad. At level zero an n-gon can fan into n
-        // triangles. Each fully split triangle stores three positions, three
-        // normals and three indices. The actual output is charged by primitive().
-        const trianglesPerCorner =
-          subdivisionLevel === 0 ? 1 : 2 * 4 ** (subdivisionLevel - 1);
-        const bytesPerTriangle =
-          3 * (3 + 3 + 1) * Float32Array.BYTES_PER_ELEMENT;
-        const maximumCorners = Math.floor(
-          remaining / (bytesPerTriangle * trianglesPerCorner),
-        );
-        let corners = 0;
-        withHandle(subd.faces, (faces) =>
-          visitHandles(faces.iterator(), ({ edgeCount }) => {
-            if (!Number.isSafeInteger(edgeCount) || edgeCount < 3)
-              invalid("Invalid 3DM SubD face.");
-            corners += edgeCount;
-            if (corners > maximumCorners)
-              invalid("3DM SubD refinement exceeds maximumDecodedBytes.");
-          }),
-        );
-        if (corners === 0) return null;
-        if (subdivisionLevel > 0 && !subd.subdivide(subdivisionLevel))
-          invalid("Could not refine 3DM SubD.");
-        return codec.Mesh.createFromSubDControlNet(subd);
-      }
-      function primitive(
-        source: Mesh | PointCloud,
-      ): RhinoPrimitive | undefined {
-        const mesh = source instanceof codec.Mesh;
-        const vertices = mesh
-          ? withHandle(source.vertices, (v) => v.count)
-          : source.count;
-        const indices = mesh
-          ? withHandle(
-              source.faces,
-              (f) => 3 * f.triangleCount + 6 * f.quadCount,
-            )
-          : 0;
-        if (!vertices || (mesh && !indices)) return;
-        const colors = mesh
-          ? withHandle(source.vertexColors, (v) => v.count) > 0
-          : source.containsColors;
-        const normals = mesh || source.containsNormals;
-        const uvs =
-          mesh && withHandle(source.textureCoordinates, (v) => v.count) > 0;
-        reserve(
-          4 *
-            (vertices *
-              (3 + (normals ? 3 : 0) + (uvs ? 2 : 0) + (colors ? 7 : 0)) +
-              indices),
-        );
-        const data = source.toThreejsBuffers(false);
-        const { position, normal, color } = data;
-        const index = "index" in data ? data.index : undefined;
-        const uv = "uv" in data ? data.uv : undefined;
-        if (
-          position.length !== vertices * 3 ||
-          (index?.length ?? 0) !== indices ||
-          (normal && normal.length !== vertices * 3) ||
-          (uv && uv.length !== vertices * 2) ||
-          (color && color.length !== vertices * 3) ||
-          [position, normal, uv, color].some(
-            (a) => a && !a.every(Number.isFinite),
-          ) ||
-          index?.some((i) => i >= vertices)
-        )
-          invalid("Invalid 3DM display mesh attributes.");
-        let rgba: Float32Array | undefined;
-        if (color) {
-          rgba = new Float32Array(vertices * 4);
-          for (let i = 0; i < vertices; i++) {
-            for (let j = 0; j < 3; j++)
-              rgba[4 * i + j] = linearMeshChannel(color[3 * i + j]);
-            rgba[4 * i + 3] = 1;
-          }
-        }
-        return {
-          mode: mesh ? "triangles" : "points",
-          positions: position,
-          normals: normal,
-          uvs: uv,
-          colors: rgba,
-          indices: index,
-        };
-      }
-      return withHandle(doc, (d) => {
-        const layers = withHandle(d.layers, (table) =>
-          Array.from({ length: table.count }, (_, i) =>
-            withHandle(table.get(i), (l) => ({
-              id: l.id,
-              parentId: l.parentLayerId,
-              index: l.index,
-              name: l.name,
-              visible: l.isVisible,
-            })),
-          ),
-        );
-        const memberIds = withHandle(d.instanceDefinitions, (table) => {
-          const ids = new Map<string, readonly string[]>();
-          for (let i = 0; i < table.count; i++)
-            withHandle(table.get(i), (definition) => {
-              const members = definition.getObjectIds();
-              if (
-                !Array.isArray(members) ||
-                !members.every((m) => typeof m === "string")
-              )
-                invalid("Invalid 3DM block member list.");
-              ids.set(definition.id, members);
-            });
-          return ids;
-        });
-        const memberObjects = new Map<string, RhinoObject>();
-        const objects: RhinoObject[] = [],
-          skipped: string[] = [];
-        withHandle(d.objects, (table) =>
-          visitHandles(table.iterator(), (o) =>
-            withHandle(o.attributes, (a) => {
-              let instance: RhinoObject["instance"];
-              let dot:
-                | Omit<NonNullable<RhinoObject["textDot"]>, "background">
-                | undefined;
-              let light: RhinoLight | undefined;
-              const parts: RhinoPrimitive[] = [];
-              const append = (mesh: Mesh | PointCloud) => {
-                const p = primitive(mesh);
-                if (p) parts.push(p);
-              };
-              if (a.space !== codec.ActiveSpace.PageSpace)
-                withHandle(o.geometry, (g) => {
-                  if (g instanceof codec.TextDot) {
-                    const {
-                      text,
-                      fontFace,
-                      fontHeight,
-                      point: { X, Y, Z },
-                    } = g;
-                    const point = [X, Y, Z];
-                    if (
-                      !point.every(Number.isFinite) ||
-                      !Number.isFinite(fontHeight) ||
-                      fontHeight <= 0
-                    )
-                      invalid("Invalid 3DM text dot.");
-                    reserve(4 * 8 + 4 + 2 * (text.length + fontFace.length));
-                    dot = { text, fontFace, fontHeight, point };
-                  } else if (g instanceof codec.Light) {
-                    light = readRhinoLight(codec, g, a.castsShadows);
-                    if (light)
-                      reserve(
-                        lightComponents[light.type] *
-                          Float64Array.BYTES_PER_ELEMENT,
-                      );
-                  } else if (g instanceof codec.InstanceReferenceGeometry) {
-                    if (memberIds.has(g.parentIdefId)) {
-                      reserve(16 * 8);
-                      const transform = codec.Transform.toFloatArray(
-                        g.xform,
-                        false,
-                      );
-                      if (
-                        transform.length !== 16 ||
-                        !transform.every(Number.isFinite)
-                      )
-                        invalid("Invalid 3DM block transform.");
-                      instance = { definitionId: g.parentIdefId, transform };
-                    }
-                  } else if (g instanceof codec.Curve) {
-                    visitRhinoCurveSegments(
-                      codec,
-                      g,
-                      (positions, indices) =>
-                        parts.push({ mode: "lines", positions, indices }),
-                      reserve,
-                      (handle) => baseHandle.delete.call(handle),
-                    );
-                  } else if (
-                    g instanceof codec.Mesh ||
-                    g instanceof codec.PointCloud
-                  )
-                    append(g);
-                  else if (g instanceof codec.Point) {
-                    reserve(12);
-                    const { X, Y, Z } = g.location;
-                    parts.push({
-                      mode: "points",
-                      positions: new Float32Array([X, Y, Z]),
-                    });
-                  } else if (g instanceof codec.SubD) {
-                    const mesh = subdDisplayMesh(g);
-                    if (mesh) withHandle(mesh, append);
-                  } else if (g instanceof codec.Extrusion) {
-                    const cached = g.getMesh(codec.MeshType.Any);
-                    if (cached) withHandle(cached, append);
-                  } else if (g instanceof codec.Brep)
-                    withHandle(g.faces, (faces) => {
-                      for (let j = 0; j < faces.count; j++)
-                        withHandle(faces.get(j), (face) => {
-                          const cached = face.getMesh(codec.MeshType.Any);
-                          if (cached) withHandle(cached, append);
-                        });
-                    });
-                });
-              if (!parts.length && !instance && !light && !dot) {
-                skipped.push(a.objectId);
-                return;
-              }
-              const c = a.drawColor(d);
-              const object = {
-                id: a.objectId,
-                name: a.name,
-                layerIndex: a.layerIndex,
-                visible: a.visible,
-                color: [
-                  linearMeshChannel(c.r / 255),
-                  linearMeshChannel(c.g / 255),
-                  linearMeshChannel(c.b / 255),
-                  c.a / 255,
-                ] as const,
-                primitives: parts,
-                ...(instance && { instance }),
-                ...(dot && {
-                  textDot: {
-                    ...dot,
-                    background: [c.r, c.g, c.b, c.a] as const,
-                  },
-                }),
-                ...(light && { light }),
-              };
-              if (a.isInstanceDefinitionObject)
-                memberObjects.set(a.objectId, object);
-              else objects.push(object);
-            }),
-          ),
-        );
-        const definitions = new Map<string, readonly RhinoObject[]>();
-        for (const [id, members] of memberIds) {
-          const children: RhinoObject[] = [];
-          for (const member of members) {
-            const child = memberObjects.get(member);
-            if (child) children.push(child);
-          }
-          definitions.set(id, children);
-        }
-        return {
-          layers,
-          objects,
-          skipped,
-          definitions,
-          textDotRasterBytes: remaining,
-        };
-      });
+        rhinoError("3DM exceeds maximumBytes.");
+      return parseRhino(
+        new Uint8Array(buffer),
+        limits.maximumDecodedBytes,
+        subdivisionLevel,
+      );
     },
   };
   return loader;
+}
+
+function parseRhino(
+  bytes: Uint8Array,
+  maximumDecodedBytes: number,
+  subdivisionLevel: number,
+): RhinoAsset {
+  let remaining = maximumDecodedBytes;
+  const tables = readRhinoTables(bytes, {
+    reserve(count) {
+      if (!Number.isSafeInteger(count) || count < 0 || count > remaining)
+        rhinoError("3DM exceeds maximumDecodedBytes.");
+      remaining -= count;
+    },
+    remaining: () => remaining,
+  });
+  const memberObjects = new Map<string, RhinoObject>();
+  const objects: RhinoObject[] = [],
+    skipped: string[] = [],
+    ids = new Set<string>();
+
+  function addObject(attributes: RhinoAttributes, geometry: RhinoGeometry) {
+    const { primitives, instance, light, textDot } = geometry;
+    if (!primitives.length && !instance && !light && !textDot) {
+      skipped.push(attributes.id);
+      return;
+    }
+    const [r, g, b, transparency] = tables.drawColor(attributes);
+    const alpha = 255 - transparency;
+    const object: RhinoObject = {
+      id: attributes.id,
+      name: attributes.name,
+      layerIndex: attributes.layerIndex,
+      visible: attributes.visible,
+      color: [
+        linearMeshChannel(r / 255),
+        linearMeshChannel(g / 255),
+        linearMeshChannel(b / 255),
+        alpha / 255,
+      ],
+      primitives,
+      ...(instance && { instance }),
+      ...(textDot && {
+        textDot: { ...textDot, background: [r, g, b, alpha] as const },
+      }),
+      ...(light && { light }),
+    };
+    if (attributes.definitionMember) memberObjects.set(object.id, object);
+    else objects.push(object);
+  }
+
+  /** Reads one record: its geometry in front of the attributes that describe it. */
+  function readRecord(reader: RhinoArchiveReader, attributesTypecode: number) {
+    while (reader.peekChunk()?.typecode !== TCODE_OPENNURBS_CLASS)
+      reader.skipChunk();
+    const attributes = reader.lookAhead(() => {
+      reader.skipChunk();
+      while (reader.available > 0) {
+        if (reader.peekChunk()?.typecode === attributesTypecode)
+          return reader.chunk(attributesTypecode, () =>
+            tables.attributes(reader),
+          );
+        reader.skipChunk();
+      }
+      return tables.attributes();
+    });
+    const geometry: RhinoGeometry = attributes.pageSpace
+      ? { primitives: [] }
+      : readRhinoGeometry(reader, {
+          subdivisionLevel,
+          castsShadows: attributes.castsShadows,
+          isDefinition: (id) => tables.definitions.has(id),
+        });
+    return { attributes, geometry };
+  }
+
+  tables.records(TCODE_OBJECT_TABLE, TCODE_OBJECT_RECORD, (reader) => {
+    const { attributes, geometry } = readRecord(
+      reader,
+      TCODE_OBJECT_RECORD_ATTRIBUTES,
+    );
+    attributes.id = rhinoUniqueId(attributes.id, ids);
+    addObject(attributes, geometry);
+  });
+  tables.records(TCODE_LIGHT_TABLE, TCODE_LIGHT_RECORD, (reader) => {
+    const { attributes, geometry } = readRecord(
+      reader,
+      TCODE_LIGHT_RECORD_ATTRIBUTES,
+    );
+    // Records of this table are identified by the light they contain.
+    const { lightId = NIL_UUID, lightName = "" } = geometry;
+    if (lightId !== NIL_UUID) attributes.id = lightId;
+    attributes.id = rhinoUniqueId(attributes.id, ids);
+    attributes.name = rhinoComponentName(lightName, false);
+    addObject(attributes, geometry);
+  });
+
+  const definitions = new Map<string, readonly RhinoObject[]>();
+  for (const [id, members] of tables.definitions)
+    definitions.set(
+      id,
+      members.flatMap((member) => memberObjects.get(member) ?? []),
+    );
+  return {
+    layers: tables.layers,
+    objects,
+    skipped,
+    definitions,
+    textDotRasterBytes: remaining,
+  };
 }

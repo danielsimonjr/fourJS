@@ -1,14 +1,9 @@
-import { readFileSync } from "node:fs";
-import rhino3dm from "rhino3dm";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import { createRhinoLoader } from "../src/index.js";
-import { rhinoSceneFixture } from "./rhino-scene-fixture.js";
-const bytes = Uint8Array.from(
-  readFileSync(new URL("./fixtures/rhino/cached.3dm", import.meta.url)),
-).buffer;
-const codec = await rhino3dm();
+import { rhinoFixture } from "./rhino-fixture.js";
+const bytes = rhinoFixture("cached");
 it("imports real OpenNURBS meshes, point clouds, cached faces and extrusions without rotating model coordinates", async () => {
-  const asset = await createRhinoLoader(codec).load(
+  const asset = await createRhinoLoader().load(
     new Response(bytes),
     "cached.3dm",
   );
@@ -26,10 +21,10 @@ it("imports real OpenNURBS meshes, point clouds, cached faces and extrusions wit
     mode: "lines",
     indices: Uint32Array.of(0, 1),
   });
-  expect(createRhinoLoader(codec).parse(bytes)).toEqual(asset);
-  expect(() =>
-    createRhinoLoader(codec, { maximumBytes: 3 }).parse(bytes),
-  ).toThrow(/maximumBytes/);
+  expect(createRhinoLoader().parse(bytes)).toEqual(asset);
+  expect(() => createRhinoLoader({ maximumBytes: 3 }).parse(bytes)).toThrow(
+    /maximumBytes/,
+  );
   const quad = asset.objects[0].primitives[0];
   expect(Array.from(quad.positions)).toEqual([
     0, 0, 3, 2, 0, 3, 2, 1, 3, 0, 1, 3,
@@ -50,39 +45,22 @@ it("imports real OpenNURBS meshes, point clouds, cached faces and extrusions wit
 });
 it("rejects oversized input, decoded meshes and invalid archives", async () => {
   await expect(
-    createRhinoLoader(codec, { maximumBytes: 8 }).load(
-      new Response(bytes),
-      "x",
-    ),
+    createRhinoLoader({ maximumBytes: 8 }).load(new Response(bytes), "x"),
   ).rejects.toThrow(/maximumBytes/);
   await expect(
-    createRhinoLoader(codec, { maximumDecodedBytes: 12 }).load(
+    createRhinoLoader({ maximumDecodedBytes: 12 }).load(
       new Response(bytes),
       "x",
     ),
   ).rejects.toThrow(/maximumDecodedBytes/);
   await expect(
-    createRhinoLoader(codec).load(new Response(new Uint8Array(8)), "x"),
+    createRhinoLoader().load(new Response(new Uint8Array(8)), "x"),
   ).rejects.toThrow(/3DM/);
 });
 
 it("retains plain point clouds and reports an extrusion without render meshes", async () => {
-  const doc = new codec.File3dm(),
-    table = doc.objects,
-    attr = new codec.ObjectAttributes(),
-    cloud = new codec.PointCloud();
-  cloud.add({ X: 0, Y: 0, Z: 1 });
-  table.addPointCloud(cloud, attr);
-  const curve = new codec.PolylineCurve([
-    { X: 0, Y: 0, Z: 0 },
-    { X: 1, Y: 0, Z: 0 },
-    { X: 1, Y: 1, Z: 0 },
-    { X: 0, Y: 0, Z: 0 },
-  ]);
-  const extrusion = codec.Extrusion.create(curve, 1, true);
-  const id = table.addExtrusion(extrusion, attr);
-  const asset = await createRhinoLoader(codec).load(
-    new Response(Uint8Array.from(doc.toByteArray()).buffer),
+  const asset = await createRhinoLoader().load(
+    new Response(rhinoFixture("uncached")),
     "plain.3dm",
   );
   expect(asset.objects[0].primitives[0]).toEqual({
@@ -93,15 +71,12 @@ it("retains plain point clouds and reports an extrusion without render meshes", 
     uvs: undefined,
     colors: undefined,
   });
-  expect(asset.skipped).toEqual([id]);
-  const base = doc as unknown as { delete(): void };
-  for (const h of [extrusion, curve, cloud, attr, table, doc])
-    base.delete.call(h);
+  expect(asset.skipped).toEqual(["c0f9c8ad-aa8b-e44b-a183-2da44bc4eb4a"]);
 });
 
-it("preserves exact line and polyline vertices, samples smooth curves, and resolves ordered block members", async () => {
-  const { bytes } = await rhinoSceneFixture(codec),
-    loader = createRhinoLoader(codec);
+it("preserves exact line and polyline vertices, samples smooth curves, and resolves ordered block members", () => {
+  const bytes = rhinoFixture("scene"),
+    loader = createRhinoLoader();
   const model = loader.parse(bytes);
   expect(model.skipped).toEqual([]);
   expect(model.objects.map((o) => o.name)).toEqual([
@@ -133,13 +108,13 @@ it("preserves exact line and polyline vertices, samples smooth curves, and resol
       .map((child) => child.name),
   ).toEqual(["Block diagonal"]);
   expect(() =>
-    createRhinoLoader(codec, { maximumDecodedBytes: 256 }).parse(bytes),
+    createRhinoLoader({ maximumDecodedBytes: 256 }).parse(bytes),
   ).toThrow(/maximumDecodedBytes/);
 });
 
-it("reads all four world emitters and records unsupported linear lights by UUID", async () => {
-  const { bytes } = await rhinoSceneFixture(codec, true);
-  const asset = createRhinoLoader(codec).parse(bytes);
+it("reads all four world emitters and records unsupported linear lights by UUID", () => {
+  const bytes = rhinoFixture("scene_lights");
+  const asset = createRhinoLoader().parse(bytes);
   const lights = asset.objects.flatMap((o) => (o.light ? [o.light] : []));
   expect(lights.map((l) => l.type)).toEqual([
     "point",
@@ -165,79 +140,41 @@ it("reads all four world emitters and records unsupported linear lights by UUID"
 });
 
 it("charges world light numeric components against the model decode limit", () => {
-  const doc = new codec.File3dm(),
-    table = doc.objects,
-    attrs = new codec.ObjectAttributes(),
-    light = new codec.Light();
-  try {
-    light.lightStyle = codec.LightStyle.WorldPoint;
-    table.add(light, attrs);
-    const bytes = Uint8Array.from(doc.toByteArray()).buffer;
-    expect(() =>
-      createRhinoLoader(codec, { maximumDecodedBytes: 55 }).parse(bytes),
-    ).toThrow(/maximumDecodedBytes/);
-    expect(
-      createRhinoLoader(codec, { maximumDecodedBytes: 56 }).parse(bytes)
-        .objects[0].light?.type,
-    ).toBe("point");
-  } finally {
-    const handle = doc as unknown as { delete(): void };
-    for (const h of [light, attrs, table, doc]) handle.delete.call(h);
-  }
+  const bytes = rhinoFixture("point_light");
+  expect(() =>
+    createRhinoLoader({ maximumDecodedBytes: 55 }).parse(bytes),
+  ).toThrow(/maximumDecodedBytes/);
+  expect(
+    createRhinoLoader({ maximumDecodedBytes: 56 }).parse(bytes).objects[0].light
+      ?.type,
+  ).toBe("point");
 });
 
 it("preflights SubD growth before refinement and mesh allocation, then reuses the decoder", () => {
-  const bytes = Uint8Array.from(
-    readFileSync(new URL("./fixtures/rhino/subd_creases.3dm", import.meta.url)),
-  ).buffer;
-  const objects = vi.spyOn(codec.File3dmObjectTable.prototype, "iterator");
-  const faces = vi.spyOn(codec.SubDFaceList.prototype, "iterator");
-  const subdivide = vi.spyOn(codec.SubD.prototype, "subdivide");
-  const mesh = vi.spyOn(codec.Mesh, "createFromSubDControlNet");
-  try {
-    for (const value of [-1, 0.5, Infinity])
-      expect(() =>
-        createRhinoLoader(codec, { subdivisionLevel: value }),
-      ).toThrow(/subdivisionLevel/);
-    for (const level of [0, 3, 64]) {
-      expect(() =>
-        createRhinoLoader(codec, {
-          subdivisionLevel: level,
-          maximumDecodedBytes: 100,
-        }).parse(bytes),
-      ).toThrow(/SubD.*maximumDecodedBytes/);
-    }
-    expect(subdivide).not.toHaveBeenCalled();
-    expect(mesh).not.toHaveBeenCalled();
-    const cage = createRhinoLoader(codec, { subdivisionLevel: 0 }).parse(bytes);
-    expect(cage.objects[0].primitives[0].indices).toHaveLength(36);
-    expect(subdivide).not.toHaveBeenCalled();
-    const refined = createRhinoLoader(codec).parse(bytes);
-    expect(refined.skipped).toEqual([]);
-    expect(refined.objects[0].primitives[0].indices).toHaveLength(2304);
-    expect(subdivide).toHaveBeenCalledWith(3);
-    // The three failed traversals and the two successful ones all acquired
-    // native iterators. Embind exposes isDeleted() only at runtime.
-    for (const spy of [objects, faces]) {
-      expect(spy).toHaveBeenCalledTimes(5);
-      for (const result of spy.mock.results) {
-        if (result.type !== "return") throw result.value;
-        const handle = result.value as unknown as { isDeleted(): boolean };
-        expect(handle.isDeleted()).toBe(true);
-      }
-    }
-  } finally {
-    objects.mockRestore();
-    faces.mockRestore();
-    mesh.mockRestore();
-    subdivide.mockRestore();
+  const bytes = rhinoFixture("subd_creases");
+  for (const value of [-1, 0.5, Infinity])
+    expect(() => createRhinoLoader({ subdivisionLevel: value })).toThrow(
+      /subdivisionLevel/,
+    );
+  for (const level of [0, 3, 64]) {
+    expect(() =>
+      createRhinoLoader({
+        subdivisionLevel: level,
+        maximumDecodedBytes: 100,
+      }).parse(bytes),
+    ).toThrow(/SubD.*maximumDecodedBytes/);
   }
+  const cage = createRhinoLoader({ subdivisionLevel: 0 }).parse(bytes);
+  expect(cage.objects[0].primitives[0].indices).toHaveLength(36);
+  const refined = createRhinoLoader().parse(bytes);
+  expect(refined.skipped).toEqual([]);
+  expect(refined.objects[0].primitives[0].indices).toHaveLength(2304);
 });
 
-it("decodes model and block text dots without a canvas and charges their strings and coordinates", async () => {
-  const { bytes } = await rhinoSceneFixture(codec, false, true);
+it("decodes model and block text dots without a canvas and charges their strings and coordinates", () => {
+  const bytes = rhinoFixture("scene_text");
   const read = (maximumDecodedBytes: number) =>
-    createRhinoLoader(codec, { maximumDecodedBytes }).parse(bytes);
+    createRhinoLoader({ maximumDecodedBytes }).parse(bytes);
   const asset = read(8192);
   const label = asset.objects.find((o) => o.name === "Model label")!;
   expect(label.textDot).toEqual({

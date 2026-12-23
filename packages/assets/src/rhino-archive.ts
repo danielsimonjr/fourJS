@@ -21,7 +21,7 @@ export const TCODE_OPENNURBS_CLASS_USERDATA = 0x00027ffd;
 export const TCODE_OPENNURBS_CLASS_USERDATA_HEADER = 0x0002fff9;
 export const TCODE_OPENNURBS_CLASS_END = 0x80027fff;
 
-const NIL_UUID = "00000000-0000-0000-0000-000000000000";
+export const NIL_UUID = "00000000-0000-0000-0000-000000000000";
 
 /** ON_VersionNumberConstruct(6, 0, 2017, 8, 24, 0), when ReadBool() became strict. */
 const STRICT_BOOL_VERSION = 2348836140;
@@ -184,6 +184,12 @@ export class RhinoArchiveReader {
       this.#view.getUint32(at, true) +
       this.#view.getUint32(at + 4, true) * 0x100000000
     );
+  }
+  /** Returns the next unsigned 32-bit integer without consuming it. */
+  peekU32(): number {
+    const value = this.u32();
+    this.#offset -= 4;
+    return value;
   }
   f32(): number {
     return this.#view.getFloat32(this.#take(4), true);
@@ -351,6 +357,18 @@ export class RhinoArchiveReader {
     }
   }
 
+  /** Runs `read` and then returns to the current position. */
+  lookAhead<T>(read: () => T): T {
+    const at = this.#offset,
+      crc = this.#crc && { ...this.#crc };
+    try {
+      return read();
+    } finally {
+      this.#offset = at;
+      this.#crc = crc;
+    }
+  }
+
   /** Skips one chunk of any type and returns its header. */
   skipChunk(): RhinoChunk {
     return this.chunk(undefined, (header) => header);
@@ -444,14 +462,15 @@ export class RhinoArchiveReader {
    * ReadCompressedBufferSize() and ReadCompressedBuffer(): a byte buffer stored
    * plain or as one zlib stream. The result is a view of the file when it was
    * stored plain. `expectedBytes`, when given, must equal the stored size and is
-   * checked before anything is allocated.
+   * checked before anything is allocated. A buffer must fit the remaining
+   * budget unless the caller `charged` the output it decodes into beforehand.
    */
-  compressedBuffer(expectedBytes?: number): Uint8Array {
+  compressedBuffer(expectedBytes?: number, charged = false): Uint8Array {
     const size = this.u32();
     if (expectedBytes !== undefined && size !== expectedBytes)
       rhinoError("3DM buffer has an unexpected size.");
     if (size === 0) return new Uint8Array(0);
-    if (size > this.#remaining())
+    if (!charged && size > this.#remaining())
       rhinoError("3DM exceeds maximumDecodedBytes.");
     const crc = this.u32(),
       method = this.u8();
