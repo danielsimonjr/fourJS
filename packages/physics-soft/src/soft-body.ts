@@ -98,9 +98,38 @@ function fail(message: string): never {
   throw new FourError("INVALID_APPLICATION_STATE", `SoftBody: ${message}`);
 }
 
-function positiveInt(name: string, v: number, min: number): void {
+/**
+ * Upper limit on the particles of one soft body. A descriptor reaches the
+ * constructor from a scene document (§79), and every particle costs about a
+ * hundred bytes of solver and geometry storage.
+ */
+const MAXIMUM_SOFT_BODY_PARTICLES = 1_048_576;
+
+/** Upper limit on `substeps`: each one is a full pass over the body per fixed step. */
+const MAXIMUM_SOFT_BODY_SUBSTEPS = 64;
+
+/** Upper limit on `iterations`: each one is a constraint pass per substep. */
+const MAXIMUM_SOFT_BODY_ITERATIONS = 256;
+
+function positiveInt(
+  name: string,
+  v: number,
+  min: number,
+  max: number = Number.MAX_SAFE_INTEGER,
+): void {
   if (!Number.isInteger(v) || v < min) {
     fail(`${name} must be an integer >= ${min}, got ${v}`);
+  }
+  if (v > max) {
+    fail(`${name} must be at most ${max}, got ${v}`);
+  }
+}
+
+function particleLimit(count: number): void {
+  if (count > MAXIMUM_SOFT_BODY_PARTICLES) {
+    fail(
+      `a body may hold at most ${MAXIMUM_SOFT_BODY_PARTICLES} particles, got ${count}`,
+    );
   }
 }
 
@@ -117,8 +146,8 @@ function fraction(name: string, v: number): void {
 }
 
 function validate(d: SoftBodyDescriptor): void {
-  positiveInt("substeps", d.substeps ?? 4, 1);
-  positiveInt("iterations", d.iterations ?? 4, 1);
+  positiveInt("substeps", d.substeps ?? 4, 1, MAXIMUM_SOFT_BODY_SUBSTEPS);
+  positiveInt("iterations", d.iterations ?? 4, 1, MAXIMUM_SOFT_BODY_ITERATIONS);
   fraction("stiffness", d.stiffness ?? 1);
   fraction("bendingStiffness", d.bendingStiffness ?? 0.1);
   const damping = d.damping ?? 0.1;
@@ -127,7 +156,7 @@ function validate(d: SoftBodyDescriptor): void {
   }
   positive("mass", d.mass ?? 1);
   if (d.kind === "rope") {
-    positiveInt("segments", d.segments, 2);
+    positiveInt("segments", d.segments, 2, MAXIMUM_SOFT_BODY_PARTICLES);
     positive("length", d.length);
     for (const i of d.pinned ?? [0]) {
       if (!Number.isInteger(i) || i < 0 || i >= d.segments) {
@@ -135,11 +164,12 @@ function validate(d: SoftBodyDescriptor): void {
       }
     }
   } else if (d.kind === "cloth") {
-    positiveInt("columns", d.columns, 2);
-    positiveInt("rows", d.rows, 2);
+    positiveInt("columns", d.columns, 2, MAXIMUM_SOFT_BODY_PARTICLES);
+    positiveInt("rows", d.rows, 2, MAXIMUM_SOFT_BODY_PARTICLES);
     positive("width", d.width);
     positive("height", d.height);
     const count = d.columns * d.rows;
+    particleLimit(count);
     for (const i of d.pinned ?? []) {
       if (!Number.isInteger(i) || i < 0 || i >= count) {
         fail(`pinned index ${i} is outside 0..${count - 1}`);
@@ -151,6 +181,19 @@ function validate(d: SoftBodyDescriptor): void {
     }
     if (d.indices.length < 3 || d.indices.length % 3 !== 0) {
       fail("indices must be a non-empty multiple of 3");
+    }
+    particleLimit(d.positions.length / 3);
+    // A closed mesh has twice as many triangles as vertices, less four; six
+    // times the particle limit is past every mesh the vertex limit admits.
+    if (d.indices.length > MAXIMUM_SOFT_BODY_PARTICLES * 6) {
+      fail(
+        `indices may hold at most ${MAXIMUM_SOFT_BODY_PARTICLES * 6} entries, got ${d.indices.length}`,
+      );
+    }
+    for (let i = 0; i < d.positions.length; i++) {
+      if (!Number.isFinite(d.positions[i])) {
+        fail(`positions[${i}] must be a finite number, got ${d.positions[i]}`);
+      }
     }
     positive("pressure", d.pressure ?? 1);
     fraction("pressureStiffness", d.pressureStiffness ?? 1);
