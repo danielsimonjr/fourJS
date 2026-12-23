@@ -1,3 +1,4 @@
+import { requireAssemblyDepth } from "./assembly-depth.js";
 import { usdImportShapes } from "./usd-blend-shapes.js";
 import type { UsdAsset, UsdPrim, UsdValue } from "@fourjs/assets";
 import { Matrix4, Vector3 } from "@fourjs/math";
@@ -84,9 +85,11 @@ export function instantiateUsd(asset: UsdAsset): UsdInstance {
     parentWorld: Matrix4,
     binding: string | undefined,
     locked: boolean,
+    depth: number,
   ) {
     if (prim.specifier === "class" || prim.metadata.get("active") === false)
       return;
+    requireAssemblyDepth(depth, "USD prim");
     const node = new Group();
     node.name = prim.name;
     node.visible = prim.properties.get("visibility")?.value !== "invisible";
@@ -199,11 +202,11 @@ export function instantiateUsd(asset: UsdAsset): UsdInstance {
       }
     }
     for (const child of prim.children)
-      visit(child, node, world, materialPath, childLocked);
+      visit(child, node, world, materialPath, childLocked, depth + 1);
   }
   try {
     for (const prim of asset.roots)
-      visit(prim, scene, new Matrix4(), undefined, false);
+      visit(prim, scene, new Matrix4(), undefined, false, 1);
     poseSkeletons = usdSkeletons(asset, nodes, parts);
   } catch (error) {
     dispose();

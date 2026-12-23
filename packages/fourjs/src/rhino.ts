@@ -1,3 +1,4 @@
+import { requireAssemblyDepth } from "./assembly-depth.js";
 import type { RhinoAsset, RhinoObject } from "@fourjs/assets";
 import { BufferGeometry } from "@fourjs/geometry";
 import { StandardMaterial, UnlitMaterial } from "@fourjs/materials";
@@ -134,6 +135,23 @@ export function instantiateRhino(
     return group;
   }
   try {
+    // Measured before linking, since each attachment walks to the root.
+    const parents = new Map(asset.layers.map((l) => [l.id, l.parentId]));
+    const depths = new Map<string, number>();
+    for (const layer of asset.layers) {
+      const chain: string[] = [];
+      let id: string | undefined = layer.id;
+      while (id !== undefined && parents.has(id) && !depths.has(id)) {
+        chain.push(id);
+        requireAssemblyDepth(chain.length, "Rhino layer");
+        id = parents.get(id);
+      }
+      let depth = id === undefined ? 0 : (depths.get(id) ?? 0);
+      for (let i = chain.length - 1; i >= 0; i--) {
+        requireAssemblyDepth(++depth, "Rhino layer");
+        depths.set(chain[i], depth);
+      }
+    }
     for (const layer of asset.layers) {
       const group = layers.get(layer.id)!;
       group.name = layer.name;
@@ -162,6 +180,7 @@ export function instantiateRhino(
       if (active.has(id)) throw new RangeError("Cyclic Rhino block reference.");
       const children = asset.definitions?.get(id);
       if (children) {
+        requireAssemblyDepth(frames.length + 1, "Rhino block");
         active.add(id);
         frames.push({
           objects: children,

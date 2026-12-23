@@ -1,5 +1,6 @@
 import { bindFbxAnimations, type FbxAnimationTarget } from "./fbx-animation.js";
 import type { AnimationClip } from "@fourjs/animation";
+import { requireAssemblyDepth } from "./assembly-depth.js";
 import { fbxCpuMorph } from "./fbx-cpu-morph.js";
 import {
   setFbxMorphWeights,
@@ -345,10 +346,12 @@ export function instantiateFbx(
         parent: scene,
         local: identity,
         world: identity,
+        depth: 1,
       }))
       .reverse();
     while (pending.length) {
-      const { model, parent, local, world } = pending.pop()!;
+      const { model, parent, local, world, depth } = pending.pop()!;
+      requireAssemblyDepth(depth, "FBX model");
       const isJoint = joints.has(model.id);
       const group =
         isJoint || model.kind === "LimbNode" || model.kind === "Root"
@@ -388,6 +391,7 @@ export function instantiateFbx(
             parent: group,
             local: actual,
             world: global,
+            depth: depth + 1,
           });
     }
     if (!asset.models.length)
