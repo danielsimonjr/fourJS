@@ -19,6 +19,11 @@
  * are refused rather than approximated.
  */
 
+import {
+  MAX_SNIPPET_NESTING,
+  MAX_SNIPPET_OPERANDS,
+} from "./shader-snippet-limits.js";
+
 /** The one language a host-only code node carries. */
 export const SHADER_JS_LANGUAGE = "js" as const;
 
@@ -158,6 +163,8 @@ function tokenize(source: string): Token[] {
 class JsParser {
   readonly #tokens: Token[];
   #index = 0;
+  #depth = 0;
+  #operands = 0;
 
   constructor(tokens: Token[]) {
     this.#tokens = tokens;
@@ -297,7 +304,26 @@ class JsParser {
     return left;
   }
 
+  /** Parses one operand inside the nesting and size bounds of an expression. */
   #parseUnary(): JsExpression {
+    this.#operands += 1;
+    if (this.#operands > MAX_SNIPPET_OPERANDS)
+      refuse(
+        this.#at(),
+        `expression exceeds ${String(MAX_SNIPPET_OPERANDS)} operands`,
+      );
+    this.#depth += 1;
+    if (this.#depth > MAX_SNIPPET_NESTING)
+      refuse(
+        this.#at(),
+        `expression nests deeper than ${String(MAX_SNIPPET_NESTING)} levels`,
+      );
+    const value = this.#parseSigned();
+    this.#depth -= 1;
+    return value;
+  }
+
+  #parseSigned(): JsExpression {
     if (this.#isOperator("-")) {
       this.#index += 1;
       return { kind: "negate", value: this.#parseUnary() };
