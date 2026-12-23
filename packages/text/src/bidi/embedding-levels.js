@@ -70,6 +70,23 @@ export function getEmbeddingLevels(string, baseDirection) {
     charTypes[i] = getBidiCharType(string[i]);
   }
 
+  // 3.1.2 BD9: the matching PDI of each isolate initiator that has one, found in one pass so
+  // that no later step has to scan for it.
+  const matchingPDIs = new Map();
+  {
+    const openInitiators = [];
+    for (let i = 0; i < string.length; i++) {
+      const charType = charTypes[i];
+      if (charType & TYPE_B) {
+        openInitiators.length = 0;
+      } else if (charType & ISOLATE_INIT_TYPES) {
+        openInitiators.push(i);
+      } else if (charType & TYPE_PDI && openInitiators.length > 0) {
+        matchingPDIs.set(openInitiators.pop(), i);
+      }
+    }
+  }
+
   const charTypeCounts = new Map(); //will be cleared at start of each paragraph
   function changeCharType(i, type) {
     const oldType = charTypes[i];
@@ -339,15 +356,18 @@ export function getEmbeddingLevels(string, baseDirection) {
         (run._startsWithPDI && !isolationPairs.has(run._start))
       ) {
         const seqRuns = [(currentRun = run)];
+        // Each run of the sequence lies after the one before it, so the search never goes back.
+        let nextRunIdx = runIdx + 1;
         for (
           let pdiIndex;
           currentRun &&
           currentRun._endsWithIsolInit &&
           (pdiIndex = isolationPairs.get(currentRun._end)) != null;
         ) {
-          for (let i = runIdx + 1; i < levelRuns.length; i++) {
-            if (levelRuns[i]._start === pdiIndex) {
-              seqRuns.push((currentRun = levelRuns[i]));
+          currentRun = null;
+          for (; nextRunIdx < levelRuns.length; nextRunIdx++) {
+            if (levelRuns[nextRunIdx]._start === pdiIndex) {
+              seqRuns.push((currentRun = levelRuns[nextRunIdx++]));
               break;
             }
           }
@@ -363,7 +383,7 @@ export function getEmbeddingLevels(string, baseDirection) {
         // determine the sos/eos types:
         const firstLevel = embedLevels[seqIndices[0]];
         let prevLevel = paragraph.level;
-        for (let i = seqIndices[0] - 1; i >= 0; i--) {
+        for (let i = seqIndices[0] - 1; i >= paragraph.start; i--) {
           if (!(charTypes[i] & BN_LIKE_TYPES)) {
             //5.2
             prevLevel = embedLevels[i];
@@ -431,20 +451,21 @@ export function getEmbeddingLevels(string, baseDirection) {
 
       // W2. Search backward from each instance of a European number until the first strong type (R, L, AL, or sos)
       // is found. If an AL is found, change the type of the European number to Arabic number.
+      // NOTE: implemented in single forward pass for efficiency
       if (charTypeCounts.get(TYPE_EN)) {
-        for (let si = 0; si < seqIndices.length; si++) {
+        for (
+          let si = 0, prevStrongType = sosType;
+          si < seqIndices.length;
+          si++
+        ) {
           const i = seqIndices[si];
-          if (charTypes[i] & TYPE_EN) {
-            for (let sj = si - 1; sj >= -1; sj--) {
-              const prevCharType =
-                sj === -1 ? sosType : charTypes[seqIndices[sj]];
-              if (prevCharType & STRONG_TYPES) {
-                if (prevCharType === TYPE_AL) {
-                  changeCharType(i, TYPE_AN);
-                }
-                break;
-              }
+          const type = charTypes[i];
+          if (type & TYPE_EN) {
+            if (prevStrongType === TYPE_AL) {
+              changeCharType(i, TYPE_AN);
             }
+          } else if (type & STRONG_TYPES) {
+            prevStrongType = type;
           }
         }
       }
@@ -741,6 +762,8 @@ export function getEmbeddingLevels(string, baseDirection) {
 
     // === 3.3.6 Resolving Implicit Levels ===
 
+    // The last position that L1 has reset. Everything before it that L1 can reach is reset too.
+    let lastReset = paragraph.start - 1;
     for (let i = paragraph.start; i <= paragraph.end; i++) {
       const level = embedLevels[i];
       const type = charTypes[i];
@@ -776,11 +799,12 @@ export function getEmbeddingLevels(string, baseDirection) {
       ) {
         for (
           let j = i;
-          j >= 0 && getBidiCharType(string[j]) & TRAILING_TYPES;
+          j > lastReset && getBidiCharType(string[j]) & TRAILING_TYPES;
           j--
         ) {
           embedLevels[j] = paragraph.level;
         }
+        lastReset = i;
       }
     }
   }
@@ -811,21 +835,7 @@ export function getEmbeddingLevels(string, baseDirection) {
   }
 
   function indexOfMatchingPDI(isolateStart) {
-    // 3.1.2 BD9
-    let isolationLevel = 1;
-    for (let i = isolateStart + 1; i < string.length; i++) {
-      const charType = charTypes[i];
-      if (charType & TYPE_B) {
-        break;
-      }
-      if (charType & TYPE_PDI) {
-        if (--isolationLevel === 0) {
-          return i;
-        }
-      } else if (charType & ISOLATE_INIT_TYPES) {
-        isolationLevel++;
-      }
-    }
-    return -1;
+    const pdi = matchingPDIs.get(isolateStart);
+    return pdi === undefined ? -1 : pdi;
   }
 }
