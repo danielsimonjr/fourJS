@@ -7,7 +7,17 @@ import type { UsdLayer, UsdPrim, UsdProperty, UsdValue } from "./usda.js";
 /** Decodes a compressed-table PXR crate directly into the common authored layer model. */
 export function decodeUsdc(bytes: Uint8Array, budget: ModelBudget): UsdLayer {
   const file = new CrateReader(bytes, budget),
-    text = new TextDecoder("utf-8", { fatal: true });
+    utf8 = new TextDecoder("utf-8", { fatal: true });
+  // Malformed UTF-8 is a crate defect, reported as one.
+  const text = {
+    decode(encoded: Uint8Array): string {
+      try {
+        return utf8.decode(encoded);
+      } catch {
+        return crateError("text encoding");
+      }
+    },
+  };
   if (text.decode(file.read(8)) !== "PXR-USDC") crateError("magic");
   const major = file.u8(),
     minor = file.u8();

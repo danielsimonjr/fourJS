@@ -1,3 +1,4 @@
+import { isFourError } from "@fourjs/core";
 import { fbxLayerFields, type FbxLayer } from "./fbx-layers.js";
 import { FbxModelTable } from "./fbx-model.js";
 import type { TextDecodeLike } from "./content-hash.js";
@@ -37,6 +38,10 @@ async function inflate(bytes: Uint8Array<ArrayBuffer>, size: number) {
       output.set(value, at);
       at += value.length;
     }
+  } catch (error) {
+    if (isFourError(error)) throw error;
+    await reader.cancel(error).catch(() => {});
+    invalid("Invalid FBX deflate data.");
   } finally {
     reader.releaseLock();
   }
