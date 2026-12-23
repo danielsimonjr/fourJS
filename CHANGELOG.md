@@ -8,6 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-23 — Babylon.js dependency removal
+
+- Removed the four `@babylonjs` development packages. The [comparison suite](tools/reference/babylon) checks fourJS against values recorded from Babylon.js 9.40.0. Run it with `bun run check-reference` after a build.
+- Removed the live export inventory. GLB files exported by fourJS are now checked with its own importer and the Khronos validator, without a second engine.
+
 - Record the [maintainer-approved device deferrals](docs/BABYLON-HOSTS.md) so sprint closure cannot imply verified headset, multitouch or live audio behavior.
 
 - Add a [device capture page](docs/BABYLON-HOSTS.md#capture-page) for WebXR, touch and live audio checks.
