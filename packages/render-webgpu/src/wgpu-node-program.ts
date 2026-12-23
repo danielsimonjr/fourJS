@@ -1582,6 +1582,9 @@ function nodePipelineKey(state: NodePipelineState): string {
  */
 export const WGPU_NODE_PROGRAM_SLACK = 64;
 
+/** Most asynchronous compiler diagnostics a store retains; older ones drop. */
+export const MAXIMUM_RETAINED_COMPILATION_ERRORS = 32;
+
 /**
  * One renderer's node pipeline store — the registry interface implemented
  * (`wgpu-node-registry.ts` owns each member's contract). Created per device
@@ -2729,7 +2732,7 @@ export class WgpuNodePipelineStore
             },
           },
         );
-        this.#compilationErrors.push(error);
+        this.#retainCompilationError(error);
         if (DEV) {
           this.#failureSerial += 1;
           devWarnOnce(
@@ -2740,7 +2743,7 @@ export class WgpuNodePipelineStore
       })
       .catch((cause: unknown) => {
         if (!this.#disposed)
-          this.#compilationErrors.push(
+          this.#retainCompilationError(
             new FourError(
               "SHADER_COMPILATION_FAILED",
               "Unable to retrieve WebGPU node shader diagnostics.",
@@ -2751,6 +2754,18 @@ export class WgpuNodePipelineStore
             ),
           );
       });
+  }
+
+  /**
+   * Keeps the newest {@link MAXIMUM_RETAINED_COMPILATION_ERRORS} diagnostics.
+   * Each carries a whole shader source, and content decides how many fail.
+   */
+  #retainCompilationError(error: FourError): void {
+    const errors = this.#compilationErrors;
+    errors.push(error);
+    if (errors.length > MAXIMUM_RETAINED_COMPILATION_ERRORS) {
+      errors.splice(0, errors.length - MAXIMUM_RETAINED_COMPILATION_ERRORS);
+    }
   }
 
   /** The pipeline for one (program × state), created on first use. */

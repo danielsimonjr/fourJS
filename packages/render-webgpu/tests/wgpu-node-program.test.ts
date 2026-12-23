@@ -36,7 +36,10 @@ import {
   type UnlitRenderItem,
 } from "@fourjs/render";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { WGPU_NODE_PROGRAM_SLACK } from "../src/wgpu-node-program.js";
+import {
+  MAXIMUM_RETAINED_COMPILATION_ERRORS,
+  WGPU_NODE_PROGRAM_SLACK,
+} from "../src/wgpu-node-program.js";
 
 import {
   createRecordingGpu,
@@ -2220,6 +2223,37 @@ it("retains asynchronous WebGPU compiler diagnostics with node provenance", asyn
     sourceMap: emitted.sourceMap,
     messages: [{ node: location }, { node: undefined }],
   });
+  store.dispose();
+});
+
+it("retains only the newest compiler diagnostics when content keeps failing", async () => {
+  const { device, store } = createStore();
+  device.createShaderModule = () => ({
+    getCompilationInfo: () =>
+      Promise.resolve({
+        messages: [{ type: "error", message: "bad", lineNum: 1, linePos: 1 }],
+      }),
+  });
+  const total = MAXIMUM_RETAINED_COMPILATION_ERRORS + 8;
+  const materials = [];
+  for (let index = 0; index < total; index += 1) {
+    const material = new TestNodeMaterial(colorGraph([index, 0, 0, 1]));
+    materials.push(material);
+    store.beginFrame([nodeItem(triangle(), material)], 1);
+  }
+  await vi.waitFor(() =>
+    expect(store.compilationErrors).toHaveLength(
+      MAXIMUM_RETAINED_COMPILATION_ERRORS,
+    ),
+  );
+  await Promise.resolve();
+  expect(store.compilationErrors).toHaveLength(
+    MAXIMUM_RETAINED_COMPILATION_ERRORS,
+  );
+  // The newest failure is the one kept.
+  expect(
+    (store.compilationErrors.at(-1)?.context as { source: string }).source,
+  ).toContain(String(total - 1));
   store.dispose();
 });
 
