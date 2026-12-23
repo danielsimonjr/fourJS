@@ -55,7 +55,7 @@ export class TextureSource {
   }
   toJSON(meta?: TextureMeta | string): Doc {
     const images = typeof meta === "object" ? meta.images : undefined;
-    if (images?.[this.uuid]) return images[this.uuid];
+    if (images && Object.hasOwn(images, this.uuid)) return images[this.uuid];
     const source = this.data;
     const output = {
       uuid: this.uuid,
@@ -315,7 +315,8 @@ export class Texture {
   }
   toJSON(meta?: TextureMeta | string): Doc {
     const textures = typeof meta === "object" ? meta.textures : undefined;
-    if (textures?.[this.uuid]) return textures[this.uuid];
+    if (textures && Object.hasOwn(textures, this.uuid))
+      return textures[this.uuid];
     const output = {
       metadata: { version: 4.7, type: "Texture", generator: "Texture.toJSON" },
       uuid: this.uuid,

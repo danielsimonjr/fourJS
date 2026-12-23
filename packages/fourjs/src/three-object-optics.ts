@@ -185,7 +185,9 @@ function applyViewOffset(
     // r187's ObjectLoader assigns the serialized tile verbatim instead of
     // calling setViewOffset, so the authored full-image aspect survives; only
     // the projection is recomputed from the recorded tile.
-    c.view = Object.assign({}, tile) as unknown as CameraViewOffset;
+    // Copied as own data properties, so a "__proto__" member of the record
+    // cannot supply inherited fields that skip the validation below.
+    c.view = { ...tile } as unknown as CameraViewOffset;
     if (tile.enabled) validateEnabledViewTile(tile);
     c.updateProjectionMatrix();
   }

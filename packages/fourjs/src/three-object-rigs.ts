@@ -304,6 +304,11 @@ export function instantiateThreeInstances(
             finite(index),
           ]),
         );
+  // Every instance receives its own copy of the mesh-level weights.
+  if (influences && count * influences.length > 16_000_000)
+    throw new RangeError(
+      "Three instance morph influences exceed the expansion limit.",
+    );
   if (influences) {
     const count = Math.max(
       geometry.positions1 ? 1 + (geometry.extraMorphTargets?.length ?? 0) : 0,

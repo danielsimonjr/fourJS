@@ -215,6 +215,14 @@ export class AnimationClip {
   }
 }
 
+/**
+ * Longest track name resolved against a hierarchy. The track grammar's pattern
+ * backtracks quadratically over bracketed selectors, so a name read from a
+ * file is bounded before it is matched. Authored names are a node name or
+ * UUID and a property.
+ */
+const MAXIMUM_TRACK_NAME_LENGTH = 1024;
+
 // Resolve only the supported transform grammar, never arbitrary object properties.
 // A stable numeric key keeps a binding on its original child after sibling reordering.
 function pathFor(
@@ -222,6 +230,12 @@ function pathFor(
   root: Object3D,
   targets: Record<string, Object3D>,
 ) {
+  if (track.name.length > MAXIMUM_TRACK_NAME_LENGTH)
+    throw new RangeError(
+      "Animation track name is longer than " +
+        MAXIMUM_TRACK_NAME_LENGTH +
+        " characters.",
+    );
   const { nodeName, objectName, propertyName, propertyIndex } =
     parseThreeTrackPath(track.name);
   const vector = propertyName === "position" || propertyName === "scale";
