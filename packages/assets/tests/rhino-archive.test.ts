@@ -7,17 +7,8 @@ import {
   rhinoCrc32,
 } from "../src/rhino-archive.js";
 import { inflateRhinoBuffer } from "../src/rhino-inflate.js";
+import { bytes, chunk, u32 } from "./rhino-writer.js";
 
-const bytes = (...parts: (Uint8Array | readonly number[])[]) =>
-  Uint8Array.from(parts.flatMap((p) => [...p]));
-const u32 = (...values: number[]) =>
-  new Uint8Array(Uint32Array.from(values).buffer);
-/** Encodes one chunk whose CRC covers `body` unless another checksum is given. */
-function chunk(typecode: number, body: Uint8Array, wide = false, crc?: number) {
-  const tail = typecode & 0x8000 ? u32(crc ?? rhinoCrc32(body)) : [];
-  const length = body.length + tail.length;
-  return bytes(u32(typecode, ...(wide ? [length, 0] : [length])), body, tail);
-}
 const open = (data: Uint8Array, archiveVersion = 4, remaining = Infinity) =>
   new RhinoArchiveReader(data, { archiveVersion, remaining: () => remaining });
 
@@ -205,4 +196,50 @@ it("expands compressed buffers within their declared size and the caller's limit
       ),
     ).toThrow(/3DM/);
   }
+});
+
+it("refuses deflate streams that zlib never writes", () => {
+  /** Packs bits, first bit lowest, behind a zlib header. */
+  const stream = (bits: string) => {
+    const body = bits.replaceAll(" ", "").match(/.{1,8}/g)!;
+    const values = body.map((b) => parseInt([...b].reverse().join(""), 2));
+    return Uint8Array.of(0x78, 1, ...values, 0, 0, 0, 0, 0, 0, 0, 0);
+  };
+  // A dynamic block with 257 literals and one distance whose code length table
+  // gives one bit to `symbol` and to zero.
+  const ORDER = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1];
+  const dynamic = (symbol: number) =>
+    `1 01 00000 00000 1111 ${[...ORDER, 15]
+      .map((s) => (s === symbol || s === 0 ? "100" : "000"))
+      .join("")}`;
+  for (const [bits, message] of [
+    // Nothing precedes the first repeat.
+    [`${dynamic(16)} 1 00`, /repeat/],
+    // Two runs of 138 zeros for 258 lengths, and then exactly 258 zeros.
+    [`${dynamic(18)} 1 1111111 1 1111111`, /repeat/],
+    [`${dynamic(18)} 1 1111111 1 1011011`, /no end code/],
+    // Symbol 286 of the fixed code.
+    ["1 10 11000110", /deflate length/],
+    ["0 10 0000000".repeat(20), /too many blocks/],
+  ] as const)
+    expect(() => inflateRhinoBuffer(stream(bits), 4)).toThrow(message);
+});
+
+it("refuses unknown buffer compression and limits outside its bytes", () => {
+  const unknown = bytes(u32(4, 0), [2], u32(0));
+  expect(() => open(unknown).compressedBuffer()).toThrow(/Unknown/);
+  expect(() => open(unknown).skipCompressedBuffer()).toThrow(/Unknown/);
+  for (const [start, end] of [
+    [0, 5],
+    [3, 2],
+    [-1, 4],
+  ])
+    expect(
+      () =>
+        new RhinoArchiveReader(new Uint8Array(4), {
+          archiveVersion: 8,
+          start,
+          end,
+        }),
+    ).toThrow(RangeError);
 });

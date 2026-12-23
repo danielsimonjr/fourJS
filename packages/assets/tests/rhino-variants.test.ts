@@ -28,7 +28,7 @@ function describe(asset: RhinoAsset) {
     })),
     skipped: asset.skipped.length,
     definitions: asset.definitions?.size,
-    objects: asset.objects.map(({ id, primitives, ...object }) => ({
+    objects: asset.objects.map(({ id: _id, primitives, ...object }) => ({
       ...object,
       primitives: primitives.map((primitive) =>
         Object.fromEntries(

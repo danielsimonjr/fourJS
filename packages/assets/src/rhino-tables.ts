@@ -12,7 +12,7 @@ import {
   type RhinoArchiveOptions,
 } from "./rhino-archive.js";
 import { rhinoError } from "./rhino-error.js";
-import { rhinoComponentName } from "./rhino-text.js";
+import { rhinoComponentName, rhinoUniqueNames } from "./rhino-text.js";
 
 export type RhinoColor = readonly [
   red: number,
@@ -214,29 +214,29 @@ export function readRhinoTables(
     });
   }
 
-  const materials = new Map<number, RhinoColor>();
+  // ONX_Model numbers materials and layers in table order. References are such
+  // positions too, so the numbers stored in the records do not matter.
+  const materials: RhinoColor[] = [];
   records(TCODE_MATERIAL_TABLE, TCODE_MATERIAL_RECORD, (reader) => {
     const material = readRecord(reader, CLASS_MATERIAL, readMaterial);
-    if (material) materials.set(material.index, material.diffuse);
+    if (material) materials.push(material);
   });
 
   const layers: RhinoLayerRecord[] = [],
     layerColors: RhinoColor[] = [],
     layerMaterials: number[] = [],
-    layerIndices = new Map<number, number>(),
-    layerIds = new Set<string>();
+    layerIds = new Set<string>(),
+    uniqueLayerName = rhinoUniqueNames("Layer");
   records(TCODE_LAYER_TABLE, TCODE_LAYER_RECORD, (reader) => {
     const layer = readRecord(reader, CLASS_LAYER, readLayer);
     if (!layer) return;
-    // ONX_Model numbers layers in table order, and drops references to a
-    // parent that the table has not defined yet.
-    const index = layers.length;
-    if (!layerIndices.has(layer.index)) layerIndices.set(layer.index, index);
+    const id = rhinoUniqueId(layer.id, layerIds);
     layers.push({
+      // References to a parent that the table has not defined yet are dropped.
       parentId: layerIds.has(layer.parentId) ? layer.parentId : NIL_UUID,
-      id: rhinoUniqueId(layer.id, layerIds),
-      index,
-      name: layer.name,
+      id,
+      index: layers.length,
+      name: uniqueLayerName(layer.name, layer.parentId),
       visible: layer.visible,
     });
     layerColors.push(layer.color);
@@ -269,8 +269,7 @@ export function readRhinoTables(
     attributes(reader) {
       const attributes = defaultAttributes();
       if (reader) readAttributes(reader, attributes);
-      if (attributes.layerIndex >= 0)
-        attributes.layerIndex = layerIndices.get(attributes.layerIndex) ?? 0;
+      if (attributes.layerIndex >= layers.length) attributes.layerIndex = 0;
       return attributes;
     },
     drawColor(attributes) {
@@ -282,7 +281,7 @@ export function readRhinoTables(
           materialSource === MATERIAL_FROM_PARENT
             ? attributes.materialIndex
             : (layerMaterials[layerIndex] ?? -1);
-        return materials.get(index) ?? DEFAULT_DIFFUSE_COLOR;
+        return materials[index] ?? DEFAULT_DIFFUSE_COLOR;
       }
       return layerColors[layerIndex] ?? DEFAULT_LAYER_COLOR;
     },
@@ -312,10 +311,7 @@ function readComponentId(reader: RhinoArchiveReader): string {
   });
 }
 
-function readMaterial(reader: RhinoArchiveReader): {
-  index: number;
-  diffuse: RhinoColor;
-} {
+function readMaterial(reader: RhinoArchiveReader): RhinoColor {
   // The plug-in identifier and the ambient color come before the diffuse one.
   if (
     reader.archiveVersion >= 60 &&
@@ -323,55 +319,41 @@ function readMaterial(reader: RhinoArchiveReader): {
   )
     return reader.anonymousChunk(({ major }) => {
       if (major !== 1) rhinoError("Unsupported 3DM material.");
-      // ON_ModelComponent::ReadModelComponentAttributes(): a bit field tells
-      // which of the identifier, parent, index and name follow.
-      const index = reader.anonymousChunk((version) => {
+      // ON_ModelComponent::ReadModelComponentAttributes()
+      reader.anonymousChunk((version) => {
         if (version.major !== 1)
           rhinoError("Unsupported 3DM component attributes.");
-        const present = reader.u32();
-        if (present & 1) reader.skip(16);
-        if (present & 2) reader.skip(16);
-        return present & 4 ? reader.i32() : -1;
       });
       reader.skip(16 + 4);
       const [red, green, blue] = reader.color();
-      return { index, diffuse: [red, green, blue, 0] };
+      return [red, green, blue, 0];
     });
   const { major } = reader.packedVersion();
   if (major === 2)
     return reader.anonymousChunk(() => {
-      reader.skip(16);
-      const index = reader.i32();
+      reader.skip(16 + 4);
       reader.string();
       reader.skip(16 + 4);
-      return { index, diffuse: reader.color() };
+      return reader.color();
     });
   if (major !== 1) rhinoError("Unsupported 3DM material.");
   // ON_Material::Internal_ReadV3()
   reader.skip(4);
-  const diffuse = reader.color();
-  // Emission and specular colors, shine, transparency, four flags, the wire
-  // color and its line style.
-  reader.skip(4 + 4 + 8 + 8 + 4 + 4 + 20);
-  // Texture, bump and environment bitmaps with their mode and index. The bump
-  // map also has a scale.
-  for (const extra of [0, 8, 0]) {
-    reader.string();
-    reader.skip(8 + extra);
-  }
-  return { index: reader.i32(), diffuse };
+  return reader.color();
 }
 
-function readLayer(reader: RhinoArchiveReader): RhinoLayerRecord & {
+function readLayer(reader: RhinoArchiveReader): Omit<
+  RhinoLayerRecord,
+  "index"
+> & {
   color: RhinoColor;
   materialIndex: number;
 } {
   const { major, minor } = reader.packedVersion();
   if (major !== 1) rhinoError("Unsupported 3DM layer.");
   let visible = reader.i32() !== 1;
-  const index = reader.i32();
-  // IGES level.
-  reader.skip(4);
+  // Layer number and IGES level.
+  reader.skip(4 + 4);
   const materialIndex = reader.i32();
   // One obsolete number.
   reader.skip(4);
@@ -398,7 +380,7 @@ function readLayer(reader: RhinoArchiveReader): RhinoLayerRecord & {
     if (minor >= 6 && reader.openNurbsVersion > 200505110)
       parentId = reader.uuid();
   }
-  return { id, parentId, index, name, visible, color, materialIndex };
+  return { id, parentId, name, visible, color, materialIndex };
 }
 
 function readUuids(reader: RhinoArchiveReader): string[] {

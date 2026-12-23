@@ -1,3 +1,9 @@
+/**
+ * World lights of 3DM archives.
+ *
+ * Follows openNURBS `ON_Light::Read` and its spot light accessors. See
+ * rhino-archive.ts for its notice.
+ */
 import type { RhinoArchiveReader, RhinoPoint3 } from "./rhino-archive.js";
 import { rhinoError } from "./rhino-error.js";
 

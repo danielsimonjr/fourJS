@@ -29,6 +29,20 @@ const FIXTURES = {
   ],
   "subd_v7.3dm": ["version 7 darts on 7-gons"],
   "subd_v6.3dm": ["version 6 corner", "version 6 saved points"],
+  // Generated cages that mix tags, sharpness, n-gons, holes and boundaries.
+  "subd_mixed.3dm": [
+    "mixed cage 1",
+    "mixed cage 2",
+    "mixed cage 3",
+    "mixed cage 4",
+    "mixed cage 5",
+  ],
+  "subd_mixed_v6.3dm": [
+    "version 6 cage 1",
+    "version 6 cage 2",
+    "version 6 cage 3",
+    "version 6 cage 4",
+  ],
 } as const;
 
 /** Start of the class record header that names ON_SubD. */

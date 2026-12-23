@@ -210,8 +210,8 @@ function readOldBrep(
 }
 
 /**
- * ON_SubDMeshProxyUserData: archives before version 70 store a SubD as a mesh
- * that carries it. Fingerprints tell whether that mesh was edited since.
+ * ON_SubDMeshProxyUserData: archives that predate SubD objects store one as a
+ * mesh that carries it. Fingerprints tell whether that mesh was edited since.
  */
 function readSubDProxy(
   reader: RhinoArchiveReader,
