@@ -1,5 +1,5 @@
 import { readBoundedBytes } from "./bounded-body.js";
-import { decodeFloat16 } from "@fourjs/core";
+import { decodeFloat16, FourError } from "@fourjs/core";
 import type { AssetLoader } from "./asset-manager.js";
 import {
   writeGaussianCovariance,
@@ -21,7 +21,13 @@ const components = [0, 9, 24, 45];
 const headerBytes = 4096,
   sectionBytes = 1024;
 function invalid(field: string): never {
-  throw new RangeError("Invalid KSPLAT " + field + ".");
+  throw new FourError(
+    "UNTRUSTED_INPUT_REJECTED",
+    "Invalid KSPLAT " + field + ".",
+    {
+      context: { loader: "ksplat" },
+    },
+  );
 }
 
 /** Loads GaussianSplats3D KSPLAT sections at compression levels 0, 1 and 2. */
