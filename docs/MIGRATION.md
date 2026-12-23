@@ -2,7 +2,8 @@
 
 **Status as of 2026-09-08 — the migration is DONE for the root.** The workspace root
 runs **TypeScript 7.0.2 on Bun 1.4.2**, with no second compiler above it. What remains
-is bounded and named below, and none of it blocks the root.
+is bounded and named below, and none of it blocks the root. The versions below are
+the ones measured that day. [package.json](../package.json) has the current versions.
 
 An earlier revision of this document said the opposite. It is kept honest by saying so:
 it concluded _"we cannot yet run one TypeScript"_, because it had proved each half

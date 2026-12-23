@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { build } from "vite";
+import { touchscreen } from "./fixtures/touch-input.js";
 
 test("arcball picks a new scene focus and follows r187 sphere and hyperboloid orbit paths", async ({
   page,
@@ -35,22 +36,12 @@ test("arcball picks a new scene focus and follows r187 sphere and hyperboloid or
   for (const ortho of [false, true]) {
     await compare(ortho);
     if (ortho) {
-      const cdp = await page.context().newCDPSession(page);
-      await cdp.send("Emulation.setTouchEmulationEnabled", {
-        enabled: true,
-        maxTouchPoints: 2,
-      });
+      const input = await touchscreen(page);
       for (let tap = 0; tap < 2; tap++) {
-        await cdp.send("Input.dispatchTouchEvent", {
-          type: "touchStart",
-          touchPoints: [{ x: 185, y: 128 }],
-        });
-        await cdp.send("Input.dispatchTouchEvent", {
-          type: "touchEnd",
-          touchPoints: [],
-        });
+        await input.send("touchStart", [[185, 128]]);
+        await input.send("touchEnd", []);
       }
-      await cdp.detach();
+      await input.detach();
     } else await page.mouse.dblclick(185, 128);
     const focus = await compare();
     expect(focus[2]).toBeCloseTo(2);

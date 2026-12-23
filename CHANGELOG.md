@@ -8,6 +8,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-23 — Reliable browser touch tests
+
+- The arcball, map and first-person control tests wait until the page has handled each touch before they compare poses. They could compare too early on a slow machine.
+- The WebGPU subgroup test reports when the adapter's subgroup width prevents the r187 comparison. The CPU check still covers every width.
+- Corrected comments and guides that still described live Three.js comparisons.
+
 ### 2026-12-23 — Compatibility attribute metadata
 
 - The compatibility `BufferGeometryLoader` and `ObjectLoader` keep each attribute's `name`, `usage` and `gpuType`, as Three.js r187 does. Cloning a geometry keeps `usage`, and WebGL buffers now use it.

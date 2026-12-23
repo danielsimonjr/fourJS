@@ -1,6 +1,6 @@
 /**
  * Three-way comparison for r187's three compute classes: fourJS's WGSL emitters
- * against the pinned r187 `three/tsl` classes and the CPU oracle in
+ * against words recorded from the r187 `three/tsl` classes and the CPU oracle in
  * `shader-compute-class-expected.mjs` (§1397a).
  *
  * fourJS's compute tier takes trusted WGSL rather than a graph, so the native

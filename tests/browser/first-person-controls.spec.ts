@@ -1,12 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { build } from "vite";
-
-declare global {
-  interface Window {
-    touchHandled: Promise<void>;
-  }
-}
+import { touchscreen } from "./fixtures/touch-input.js";
 
 test("first-person unlocked navigation matches r187 during steering, keyboard movement and touch", async ({
   page,
@@ -62,41 +57,9 @@ test("first-person unlocked navigation matches r187 during steering, keyboard mo
   await frame(30);
   await page.mouse.up({ button: "right" });
   await frame(0.1);
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send("Emulation.setTouchEmulationEnabled", {
-    enabled: true,
-    maxTouchPoints: 2,
-  });
-  const touch = async (
-    type: "touchStart" | "touchMove" | "touchEnd",
-    positions: number[][],
-  ) => {
-    // Chromium can answer the command before the page has handled the event. The
-    // r187 poses are recorded, so each frame must start from the same input.
-    const [event, count] = {
-      touchStart: ["pointerdown", 1] as const,
-      touchMove: ["pointermove", 1] as const,
-      touchEnd: ["pointerup", 2] as const,
-    }[type];
-    await page.evaluate(
-      ([name, expected]) => {
-        let seen = 0;
-        window.touchHandled = new Promise((resolve) => {
-          const listener = () => {
-            if (++seen < expected) return;
-            window.removeEventListener(name, listener);
-            resolve();
-          };
-          window.addEventListener(name, listener);
-        });
-      },
-      [event, count] as const,
-    );
-    await cdp.send("Input.dispatchTouchEvent", {
-      type,
-      touchPoints: positions.map(([x, y], id) => ({ x, y, id })),
-    });
-    await page.evaluate(() => window.touchHandled);
+  const input = await touchscreen(page);
+  const touch = async (...event: Parameters<typeof input.send>) => {
+    await input.send(...event);
     await frame(0.16);
   };
   await touch("touchStart", [[90, 65]]);

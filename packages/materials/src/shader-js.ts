@@ -3,7 +3,7 @@
  * (three@0.187.0). r187 spells it `code(src, includes, "js")` in
  * {@link https://github.com/mrdoob/three.js/blob/r187/src/nodes/code/CodeNode.js | src/nodes/code/CodeNode.js},
  * and a `js` code node never compiles as a WebGL or WebGPU fragment, so its
- * comparison is a package test against the pinned r187 export, not a browser
+ * comparison is a package test against recorded r187 results, not a browser
  * readback (see `packages/materials/tests/shader-js-host.test.mjs`).
  *
  * ## The source is evaluated on the host, never injected anywhere
