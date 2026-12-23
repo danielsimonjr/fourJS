@@ -1,4 +1,9 @@
-import { AssetDependencies, type AssetGraph } from "./asset-dependencies.js";
+import {
+  AssetDependencies,
+  DEFAULT_MAXIMUM_GRAPH_ASSETS,
+  type AssetGraph,
+} from "./asset-dependencies.js";
+export { DEFAULT_MAXIMUM_GRAPH_ASSETS };
 export type { AssetGraph } from "./asset-dependencies.js";
 import type { AssetLoadingLifecycle } from "./loading-lifecycle.js";
 export type { ReadableBodyLike, ByteReaderLike } from "./bounded-body.js";
@@ -354,6 +359,12 @@ export interface AssetGraphLoadOptions extends AssetLoadOptions {
    * documents). Mixed graphs (glTF + binaries) pass a second loader.
    */
   readonly dependencyLoader?: AssetLoader<unknown>;
+  /**
+   * The most assets one graph may load, the root included. Defaults to
+   * {@link DEFAULT_MAXIMUM_GRAPH_ASSETS}; a graph that names more rejects
+   * with `context.reason === "dependency-limit"` and releases what it loaded.
+   */
+  readonly maximumAssets?: number;
 }
 
 /**
@@ -1431,6 +1442,7 @@ export class AssetManager<TSignal = never> implements Disposable {
         this.#assertUsable("load a dependency graph");
         if (options?.signal?.aborted) throw abortFailure(rootUrl, loader.name);
       },
+      options?.maximumAssets,
     );
   }
 
