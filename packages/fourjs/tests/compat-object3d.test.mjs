@@ -1,11 +1,12 @@
-import * as T from "three";
 import * as F from "../src/compat/three.js";
 import { resolveWorldTransform } from "@fourjs/scene";
 import { expect, it } from "vitest";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 
-function equivalent(a, b) {
-  const actual = a.toArray(),
-    expected = b.toArray();
+const recording = recorded(import.meta.url);
+
+function equivalent(a, expected) {
+  const actual = a.toArray();
   expect(actual.length).toBe(expected.length);
   actual.forEach((v, i) =>
     typeof v === "number"
@@ -18,22 +19,13 @@ function checkPose(node, reference) {
   equivalent(node.rotation, reference.rotation);
   equivalent(node.quaternion, reference.quaternion);
   equivalent(node.scale, reference.scale);
-  equivalent(
-    node.getWorldPosition(new F.Vector3()),
-    reference.getWorldPosition(new T.Vector3()),
-  );
+  equivalent(node.getWorldPosition(new F.Vector3()), reference.worldPosition);
   equivalent(
     node.getWorldQuaternion(new F.Quaternion()),
-    reference.getWorldQuaternion(new T.Quaternion()),
+    reference.worldQuaternion,
   );
-  equivalent(
-    node.getWorldScale(new F.Vector3()),
-    reference.getWorldScale(new T.Vector3()),
-  );
-  equivalent(
-    node.getWorldDirection(new F.Vector3()),
-    reference.getWorldDirection(new T.Vector3()),
-  );
+  equivalent(node.getWorldScale(new F.Vector3()), reference.worldScale);
+  equivalent(node.getWorldDirection(new F.Vector3()), reference.worldDirection);
   equivalent(node.matrix, reference.matrix);
   equivalent(node.matrixWorld, reference.matrixWorld);
 }
@@ -60,15 +52,15 @@ function graph({ Scene, Group, Object3D }) {
 }
 
 it("runs the same Scene, Group and Object3D transform sequence as r187 on a live native tree", () => {
-  const a = graph(F),
-    b = graph(T);
+  const r187 = recording.inOrder("transforms");
+  const a = graph(F);
   expect(a.point.parent).toBe(a.group);
   expect(a.group.native.children[0]).toBe(a.point.native);
   expect(a.scene.native.children).toEqual([a.group.native, a.other.native]);
   const original = resolveWorldTransform(a.point.native).clone();
-  a.point.position.x = b.point.position.x = 7;
+  a.point.position.x = 7;
   expect(resolveWorldTransform(a.point.native).equals(original)).toBe(false);
-  checkPose(a.point, b.point);
+  checkPose(a.point, r187("pose"));
   for (const update of [
     (n, m) => n.setRotationFromEuler(new m.Euler(0.2, 0.4, -0.2, "XZY")),
     (n, m) => n.setRotationFromAxisAngle(new m.Vector3(1, 0, 0), 0.4),
@@ -100,32 +92,28 @@ it("runs the same Scene, Group and Object3D transform sequence as r187 on a live
     },
   ]) {
     update(a.point, F);
-    update(b.point, T);
-    checkPose(a.point, b.point);
+    checkPose(a.point, r187("pose"));
   }
-  const p = new F.Vector3(-2, 4, -6),
-    ref = new T.Vector3(-2, 4, -6);
+  const p = new F.Vector3(-2, 4, -6);
   expect(a.point.localToWorld(p)).toBe(p);
-  equivalent(p, b.point.localToWorld(ref));
-  equivalent(a.point.worldToLocal(p), b.point.worldToLocal(ref));
+  equivalent(p, r187("localToWorld"));
+  equivalent(a.point.worldToLocal(p), r187("worldToLocal"));
   a.other.attach(a.point);
-  b.other.attach(b.point);
-  checkPose(a.point, b.point);
+  checkPose(a.point, r187("pose"));
 });
 
 it("resolves mixed Euler and quaternion assignments, including writes through native APIs", () => {
-  const n = new F.Object3D(),
-    ref = new T.Object3D();
+  const r187 = recording.inOrder("rotation orders");
+  const n = new F.Object3D();
   for (const order of ["XYZ", "XZY", "ZXY", "ZYX", "YZX", "YXZ"]) {
-    n.rotation.order = ref.rotation.order = order;
-    n.rotation.x = ref.rotation.x = -0.78;
-    n.rotation.y = ref.rotation.y = 0.14;
-    checkPose(n, ref);
+    n.rotation.order = order;
+    n.rotation.x = -0.78;
+    n.rotation.y = 0.14;
+    checkPose(n, r187("pose"));
     n.native.rotation.copy(new F.Quaternion(0.5, -0.5, 0.5, 0.5));
-    ref.quaternion.set(0.5, -0.5, 0.5, 0.5);
-    checkPose(n, ref);
-    n.quaternion.z = ref.quaternion.z = -0.5;
-    checkPose(n, ref);
+    checkPose(n, r187("pose"));
+    n.quaternion.z = -0.5;
+    checkPose(n, r187("pose"));
   }
 });
 
@@ -179,7 +167,7 @@ function hierarchy(m) {
   return actions;
 }
 it("orders traversal, filtered queries, reparenting and disposal events like r187", () => {
-  expect(hierarchy(F)).toEqual(hierarchy(T));
+  expect(hierarchy(F)).toEqual(recording("hierarchy"));
 });
 
 function layers(m) {
@@ -202,7 +190,9 @@ function layers(m) {
   return states;
 }
 it("retains 32 layer bits and the native unsigned mask", () => {
-  expect(layers(F)).toEqual(layers(T));
+  const r187 = recording.inOrder("retains 32 layer bits and the native");
+
+  expect(layers(F)).toEqual(r187("layers"));
   const n = new F.Group();
   n.layers.enableAll();
   expect(n.native.layers).toBe(0xffffffff);
@@ -211,9 +201,9 @@ it("retains 32 layer bits and the native unsigned mask", () => {
 });
 
 it("copies a subtree, independent user data and manual matrices like r187", () => {
-  const { scene, group, point } = graph(F),
-    ref = graph(T);
-  for (const m of [{ scene, group, point }, ref]) {
+  const r187 = recording.inOrder("subtree copy");
+  const { scene, group, point } = graph(F);
+  function prepare(m) {
     m.point.userData = { nested: { name: "tag" } };
     m.point.matrixAutoUpdate = false;
     m.point.matrix.makeTranslation(1, -2, 3);
@@ -221,21 +211,20 @@ it("copies a subtree, independent user data and manual matrices like r187", () =
     m.group.layers.set(7);
     m.scene.updateMatrixWorld(true);
   }
-  const a = scene.clone(),
-    b = ref.scene.clone();
+  prepare({ scene, group, point });
+  const a = scene.clone();
   expect(a.getObjectByName("tip").userData).not.toBe(point.userData);
-  expect(a.getObjectByName("arm").layers.mask).toBe(
-    b.getObjectByName("arm").layers.mask,
-  );
+  expect(a.getObjectByName("arm").layers.mask).toBe(128);
   expect(a.clone(false).children).toHaveLength(0);
-  checkPose(a.getObjectByName("tip"), b.getObjectByName("tip"));
+  checkPose(a.getObjectByName("tip"), r187("pose"));
   const copy = new F.Group().copy(group, false);
   expect(copy.children).toHaveLength(0);
   copy.updateMatrix();
-  equivalent(copy.matrix, group.matrix);
+  equivalent(copy.matrix, group.matrix.toArray());
 });
 
 it("projects and unprojects points through the r187 Vector3 camera contract", () => {
+  const r187 = recording.inOrder("projection");
   function project(m) {
     const world = new m.Matrix4().makeTranslation(0.5, 1, 2);
     const projection = new m.Matrix4().makePerspective(-1, 1, 1, -1, 0.1, 50);
@@ -254,113 +243,77 @@ it("projects and unprojects points through the r187 Vector3 camera contract", ()
     ];
   }
   const a = project(F),
-    b = project(T);
+    b = r187("points");
   a.forEach((v, i) => equivalent(v, b[i]));
 });
 
 it("matches explicit Object3D operations with supplied axes, targets and copies", () => {
-  const native = new F.Object3D(),
-    ref = new T.Object3D();
-  const axis = new T.Vector3(1, 2, -1).normalize(),
-    fAxis = new F.Vector3(...axis);
-  ref.setRotationFromAxisAngle(axis, 0.4);
+  const r187 = recording.inOrder("object operations");
+  const native = new F.Object3D();
+  const fAxis = new F.Vector3(...r187("axis"));
   native.setRotationFromAxisAngle(fAxis, 0.4);
-  equivalent(native.quaternion, ref.quaternion);
-  ref.setRotationFromMatrix(new T.Matrix4().makeRotationZ(0.4));
+  equivalent(native.quaternion, r187("quaternion"));
   native.setRotationFromMatrix(new F.Matrix4().makeRotationZ(0.4));
-  equivalent(native.rotation, ref.rotation);
-  ref.setRotationFromEuler(new T.Euler(0.25, -0.3, 0.18));
+  equivalent(native.rotation, r187("rotation"));
   native.setRotationFromEuler(new F.Euler(0.25, -0.3, 0.18));
-  equivalent(native.quaternion, ref.quaternion);
-  ref.setRotationFromQuaternion(new T.Quaternion(0, 1, 0, 0));
+  equivalent(native.quaternion, r187("quaternion"));
   native.setRotationFromQuaternion(new F.Quaternion(0, 1, 0, 0));
-  equivalent(native.rotation, ref.rotation);
-  ref.applyQuaternion(new T.Quaternion().setFromAxisAngle(axis, 0.5));
+  equivalent(native.rotation, r187("rotation"));
   native.applyQuaternion(new F.Quaternion().setFromAxisAngle(fAxis, 0.5));
-  ref.rotateX(0.3);
-  ref.rotateY(-0.7);
-  ref.translateX(2);
-  ref.translateY(-4);
-  ref.translateZ(5);
   native.rotateX(0.3).rotateY(-0.7).translateX(2).translateY(-4).translateZ(5);
-  ref.updateWorldMatrix(true, true);
   native.updateWorldMatrix(true, true);
-  equivalent(native.matrixWorld, ref.matrixWorld);
-  equivalent(
-    native.getWorldDirection(new F.Vector3()),
-    ref.getWorldDirection(new T.Vector3()),
-  );
-  const target = new T.Object3D(),
-    copy = new F.Object3D();
-  target.copy(ref);
+  equivalent(native.matrixWorld, r187("matrixWorld"));
+  equivalent(native.getWorldDirection(new F.Vector3()), r187("Vector3"));
+  const copy = new F.Object3D();
   copy.copy(native);
-  target.name = copy.name = "tip";
-  ref.add(target);
+  copy.name = "tip";
   native.add(copy);
-  expect(native.getObjectById(copy.id).name).toBe(
-    ref.getObjectById(target.id).name,
-  );
-  expect(native.getObjectByName("tip").name).toBe(
-    ref.getObjectByName("tip").name,
-  );
-  expect(native.getObjectByProperty("name", "tip").type).toBe(
-    ref.getObjectByProperty("name", "tip").type,
-  );
+  expect(native.getObjectById(copy.id).name).toBe("tip");
+  expect(native.getObjectByName("tip").name).toBe("tip");
+  expect(native.getObjectByProperty("name", "tip").type).toBe("Object3D");
   const events = [];
-  ref.addEventListener("dispose", (event) => events.push(event.target));
   native.addEventListener("dispose", (event) => events.push(event.target));
-  ref.dispose();
   native.dispose();
-  expect(events[0]).toBe(ref);
-  expect(events[1]).toBe(native);
+  expect(events[0]).toBe(native);
 });
 
 it("matches the r187 base no-op render hooks and unconstrained frustum without claiming mesh behavior", () => {
-  const ref = new T.Object3D(),
-    node = new F.Object3D();
-  const raycaster = new T.Raycaster(),
-    actual = [],
-    expected = [];
-  ref.raycast(raycaster, expected);
-  node.raycast(raycaster, actual);
-  expect(actual).toEqual(expected);
-  const frustum = new T.Frustum();
-  expect(node.intersectsFrustum(frustum)).toBe(ref.intersectsFrustum(frustum));
-  expect(node.onBeforeRender()).toBe(ref.onBeforeRender());
-  expect(node.onAfterRender()).toBe(ref.onAfterRender());
-  expect(node.onBeforeShadow()).toBe(ref.onBeforeShadow());
-  expect(node.onAfterShadow()).toBe(ref.onAfterShadow());
+  const node = new F.Object3D();
+  const actual = [];
+  node.raycast(new F.Raycaster(), actual);
+  expect(actual).toEqual([]);
+  expect(node.intersectsFrustum(new F.Frustum())).toBe(true);
+  expect(node.onBeforeRender()).toBe(undefined);
+  expect(node.onAfterRender()).toBe(undefined);
+  expect(node.onBeforeShadow()).toBe(undefined);
+  expect(node.onAfterShadow()).toBe(undefined);
 });
 
 it("matches the r187 Layers mask at signed boundaries and selective disable", () => {
-  const ref = new T.Layers(),
-    native = new F.Layers();
-  ref.enableAll();
+  const r187 = recording.inOrder("Layers mask at signed boundaries");
+
+  const native = new F.Layers();
   native.enableAll();
-  expect(native.mask).toBe(ref.mask);
-  ref.toggle(31);
+  expect(native.mask).toBe(-1);
   native.toggle(31);
-  expect(native.mask).toBe(ref.mask);
-  ref.disable(5);
+  expect(native.mask).toBe(r187("ref.mask"));
   native.disable(5);
-  expect(native.mask).toBe(ref.mask);
-  expect(native.isEnabled(5)).toBe(ref.isEnabled(5));
-  expect(native.isEnabled(17)).toBe(ref.isEnabled(17));
+  expect(native.mask).toBe(r187("ref.mask 2"));
+  expect(native.isEnabled(5)).toBe(false);
+  expect(native.isEnabled(17)).toBe(true);
 });
 
 it("matches plain Scene JSON and listener snapshot semantics", () => {
-  const scene = new F.Scene(),
-    ref = new T.Scene();
-  const group = new F.Group(),
-    other = new T.Group();
-  scene.uuid = ref.uuid;
-  group.uuid = other.uuid;
-  group.name = other.name = "container";
+  const r187 = recording.inOrder("plain Scene JSON and listener snapshot");
+
+  const scene = new F.Scene();
+  const group = new F.Group();
+  scene.uuid = "2993e31a-377e-457f-b972-5a78c530c064";
+  group.uuid = "1632d917-ebca-4a06-bab1-fdac068afba9";
+  group.name = "container";
   scene.add(group);
-  ref.add(other);
-  expect(scene.toJSON()).toEqual(ref.toJSON());
-  const original = new T.EventDispatcher(),
-    native = new F.EventDispatcher();
+  expect(scene.toJSON()).toEqual(r187("toJSON"));
+  const native = new F.EventDispatcher();
   function run(dispatcher) {
     const calls = [];
     const second = () => calls.push("second");
@@ -377,5 +330,5 @@ it("matches plain Scene JSON and listener snapshot semantics", () => {
     calls.push(dispatcher.hasEventListener("change", second), event.target);
     return calls;
   }
-  expect(run(native)).toEqual(run(original));
+  expect(run(native)).toEqual(r187("run"));
 });

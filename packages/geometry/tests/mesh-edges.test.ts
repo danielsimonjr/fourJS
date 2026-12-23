@@ -1,10 +1,3 @@
-import { WireframeGeometry2 } from "three/addons/lines/WireframeGeometry2.js";
-import {
-  BufferGeometry as ThreeGeometry,
-  BufferAttribute as ThreeAttribute,
-  EdgesGeometry as ThreeEdges,
-  WireframeGeometry as ThreeWireframe,
-} from "three";
 import { expect, it } from "vitest";
 import {
   BufferGeometry,
@@ -12,6 +5,9 @@ import {
   edgesGeometry,
   wireframeGeometry,
 } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 it("welds duplicated cube corners and distinguishes creases from face diagonals", () => {
   const cube = boxGeometry();
@@ -47,32 +43,25 @@ it.each([true, false])(
       positions,
       indices: indexed ? indices : undefined,
     });
-    const upstream = new ThreeGeometry();
-    upstream.setAttribute("position", new ThreeAttribute(positions, 3));
-    if (indexed) upstream.setIndex(new ThreeAttribute(indices, 1));
-    for (const geometry of [native, upstream]) {
-      geometry.addGroup(6, 3, 1);
-      geometry.addGroup(0, 3, 0);
-      geometry.addGroup(6, 3, 2);
-      geometry.setDrawRange(3, 3);
-    }
+    native.addGroup(6, 3, 1);
+    native.addGroup(0, 3, 0);
+    native.addGroup(6, 3, 2);
+    native.setDrawRange(3, 3);
     const result = wireframeGeometry(native);
-    expect(result.positions).toEqual(
-      new ThreeWireframe(upstream).getAttribute("position").array,
-    );
+    const upstream = reference(`wireframe indexed=${indexed}`);
+    expect(result.positions).toEqual(upstream.positions);
     expect(result.vertexCount).toBe(indexed ? 12 : 18);
-    const lines = new WireframeGeometry2(upstream);
-    for (const [index, key] of ["instanceStart", "instanceEnd"].entries()) {
-      const endpoint = lines.getAttribute(key);
-      expect(endpoint.count).toBe(result.vertexCount / 2);
-      for (let i = 0; i < endpoint.count; i++) {
+    // Instance endpoints of r187 WireframeGeometry2.
+    const { start, end } = upstream.segments;
+    for (const [index, endpoints] of [start, end].entries()) {
+      expect(result.vertexCount / 2).toBe(endpoints.length);
+      for (let i = 0; i < endpoints.length; i++) {
         const offset = 6 * i + 3 * index;
-        expect([endpoint.getX(i), endpoint.getY(i), endpoint.getZ(i)]).toEqual(
-          Array.from(result.positions.slice(offset, offset + 3)),
+        expect(Array.from(result.positions.slice(offset, offset + 3))).toEqual(
+          endpoints[i],
         );
       }
     }
-    lines.dispose();
   },
 );
 
@@ -88,15 +77,10 @@ it.each([
     ]);
     const indices = new Uint16Array(faces);
     const geometry = new BufferGeometry({ positions, indices });
-    const upstream = new ThreeGeometry();
-    upstream.setAttribute("position", new ThreeAttribute(positions, 3));
-    upstream.setIndex(new ThreeAttribute(indices, 1));
     for (const degrees of [1, 75, 135]) {
       expect(
         edgesGeometry(geometry, (degrees * Math.PI) / 180).positions,
-      ).toEqual(
-        new ThreeEdges(upstream, degrees).getAttribute("position").array,
-      );
+      ).toEqual(reference(`faces ${faces.join(",")} at ${degrees}`));
     }
   },
 );
@@ -117,34 +101,28 @@ it.each([true, false])(
     ];
     const positions = new Float32Array(coords.flat()),
       indices = indexed ? new Uint16Array(coords.map((_, i) => i)) : undefined;
-    const geometry = new BufferGeometry({ positions, indices }),
-      ref = new ThreeGeometry();
-    ref.setAttribute("position", new ThreeAttribute(positions, 3));
-    if (indices) ref.setIndex(new ThreeAttribute(indices, 1));
+    const geometry = new BufferGeometry({ positions, indices });
     try {
       for (const degrees of [0, 45, 90, 135, 180]) {
-        const native = edgesGeometry(geometry, (degrees * Math.PI) / 180),
-          oracle = new ThreeEdges(ref, degrees);
+        const native = edgesGeometry(geometry, (degrees * Math.PI) / 180);
         try {
           expect(native.positions).toEqual(
-            oracle.getAttribute("position").array,
+            reference(`seams indexed=${indexed} at ${degrees}`),
           );
         } finally {
           native.dispose();
-          oracle.dispose();
         }
       }
-      const wire = wireframeGeometry(geometry),
-        upstream = new ThreeWireframe(ref);
+      const wire = wireframeGeometry(geometry);
       try {
-        expect(wire.positions).toEqual(upstream.getAttribute("position").array);
+        expect(wire.positions).toEqual(
+          reference(`seams indexed=${indexed} wireframe`),
+        );
       } finally {
         wire.dispose();
-        upstream.dispose();
       }
     } finally {
       geometry.dispose();
-      ref.dispose();
     }
   },
 );

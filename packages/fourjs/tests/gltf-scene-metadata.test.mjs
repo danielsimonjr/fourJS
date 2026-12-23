@@ -1,9 +1,11 @@
 import { expect, it } from "vitest";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { createGltfLoader } from "@fourjs/assets";
 import { instantiateGltf } from "../src/gltf.ts";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 
-it("preserves per-scene application metadata and optional extensions from the r187 loader", async () => {
+const recording = recorded(import.meta.url);
+
+it("preserves per-scene application metadata and optional extensions like the r187 loader", async () => {
   const json = {
     asset: { version: "2.0" },
     scene: 1,
@@ -20,11 +22,11 @@ it("preserves per-scene application metadata and optional extensions from the r1
     ],
     extensionsUsed: ["VENDOR_tour"],
   };
-  const ref = await new GLTFLoader().parseAsync(JSON.stringify(json), "");
   const asset = await createGltfLoader().load(Response.json(json), "tour.gltf");
   const live = instantiateGltf(asset);
+  const userData = recording("scene user data");
   for (const i of [0, 1]) {
-    const { gltfExtensions, ...extras } = ref.scenes[i].userData;
+    const { gltfExtensions, ...extras } = userData[i];
     expect(live.scenes[i].metadata.gltfExtras).toEqual(extras);
     expect(live.scenes[i].metadata.gltfExtensions).toEqual(gltfExtensions);
   }

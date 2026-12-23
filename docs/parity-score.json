@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "route": "three/tsl",
   "threeRevision": "0.187.0",
+  "comparisonRevision": "53d5c7b42cff978994f8d763bad9331b85f93bf0",
   "totalPublicBindings": 819,
   "inventoryCredit": 526,
   "outsideBehavioralCredit": 289,

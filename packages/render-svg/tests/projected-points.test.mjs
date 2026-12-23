@@ -1,6 +1,5 @@
-import { afterEach, expect, it, vi } from "vitest";
-import * as T from "three";
-import { SVGRenderer } from "three/addons/renderers/SVGRenderer.js";
+import { expect, it } from "vitest";
+import { Matrix4 } from "@fourjs/math";
 import { PointCloud } from "@fourjs/render";
 import { SvgRenderer } from "../src/index.js";
 import {
@@ -10,9 +9,10 @@ import {
   triangle,
   views,
 } from "./helpers.js";
-import { referenceDocument } from "./reference-document.mjs";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 
-afterEach(() => vi.unstubAllGlobals());
+const reference = recorded(import.meta.url);
+
 function pointSource(positions, indices) {
   const g = new TestGeometry(
     new Float32Array(positions),
@@ -30,39 +30,20 @@ function nativeBounds(el) {
   return [pts[0][0], pts[0][1], pts[1][0] - pts[0][0], pts[2][1] - pts[0][1]];
 }
 it.each(["perspective", "orthographic"])(
-  "matches transformed point cloud positions, footprints, fill and depth order in r187 %s SVG",
+  "matches transformed point cloud positions, footprints, fill and depth order in recorded r187 %s SVG",
   async (kind) => {
-    vi.stubGlobal("document", referenceDocument());
-    const camera =
-      kind === "perspective"
-        ? new T.PerspectiveCamera(70, 1, 1, 9)
-        : new T.OrthographicCamera(-2, 2, 2, -2, 1, 9);
-    const reference = new SVGRenderer();
-    reference.setSize(100, 100);
     const surface = new FakeSurface(),
       native = new SvgRenderer(surface),
       view = views();
     await native.initialize();
-    view[0].camera.projectionMatrix.elements.set(
-      camera.projectionMatrix.elements,
-    );
+    const { projectionMatrix } = view[0].camera;
+    if (kind === "perspective")
+      projectionMatrix.setPerspective((70 * Math.PI) / 180, 1, 1, 9);
+    else projectionMatrix.makeOrthographic(-2, 2, 2, -2, 1, 9);
     const source = pointSource([
       -0.2, 0.1, 0, 0.4, 0.2, -3, 0, 0, 8, 0, 0, -15,
     ]);
-    const refGeometry = new T.BufferGeometry().setAttribute(
-      "position",
-      new T.BufferAttribute(source.positions, 3),
-    );
-    const refPoints = new T.Points(
-      refGeometry,
-      new T.PointsMaterial({ size: 0.4, color: 0x00ff00, opacity: 0.25 }),
-    );
-    refPoints.position.set(0.1, -0.3, -2);
-    refPoints.scale.set(1.5, 0.75, 1);
-    refPoints.rotation.z = 0.35;
-    const refScene = new T.Scene();
-    refScene.add(refPoints);
-    reference.render(refScene, camera);
+    const r187 = reference(kind);
     const cloud = new PointCloud(source, {
       kind: "standard",
       unlit: true,
@@ -71,26 +52,12 @@ it.each(["perspective", "orthographic"])(
       size: 0.4,
       sizeAttenuation: true,
     });
-    cloud.transform.worldMatrix.elements.set(refPoints.matrixWorld.elements);
+    cloud.transform.worldMatrix.copy(new Matrix4().fromArray(r187.matrixWorld));
     native.render(sceneOf(cloud), view);
     const received = surface.children[1].children;
-    const expected = reference.domElement.children.flatMap((path) => {
-      expect(path.attrs.get("style")).toBe(
-        "fill:rgb(0,255,0);fill-opacity:0.25",
-      );
-      return [
-        ...path.attrs
-          .get("d")
-          .matchAll(/M([^,]+),([^h]+)h([^v]+)v([^h]+)h[^z]+z/g),
-      ].map(([, x, y, w, h]) => [
-        Number(x) + 50,
-        Number(y) + 50,
-        Number(w),
-        Number(h),
-      ]);
-    });
+    // r187 filled every point with rgb(0,255,0) at 0.25 opacity.
+    const expected = r187.points;
     expect(received).toHaveLength(2);
-    expect(expected).toHaveLength(2);
     received.forEach((el, i) => {
       expect(el.attrs.get("fill")).toBe("rgb(0,255,0)");
       expect(el.attrs.get("fill-opacity")).toBe("0.25");

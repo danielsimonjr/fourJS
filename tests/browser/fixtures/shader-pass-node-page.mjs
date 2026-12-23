@@ -32,18 +32,12 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
-import * as T from "three/webgpu";
 import { expectedViewportDepth } from "./shader-viewport-depth-expected.mjs";
-import {
-  PassNode as TPassNode,
-  ToonOutlinePassNode as TToonOutlinePassNode,
-  color as tColor,
-  depthPass as tDepthPass,
-  float as tFloat,
-  pass as tPass,
-  passTexture as tPassTexture,
-  toonOutlinePass as tToonOutlinePass,
-} from "three/tsl";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/shader-pass-node-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
+let r187;
 
 const SMALL = 8;
 const TOON = 128;
@@ -56,24 +50,6 @@ function addNativeSubjects(scene, near, far, spread) {
   const farMat = new UnlitMaterial({ color: far, side: "double" });
   const nearMesh = new Mesh(geo, nearMat);
   const farMesh = new Mesh(geo, farMat);
-  nearMesh.position.set(-spread, 0, -1.6);
-  farMesh.position.set(spread, 0, -4);
-  scene.add(nearMesh, farMesh);
-  return { geo, nearMat, farMat };
-}
-
-function addRefSubjects(scene, near, far, spread) {
-  const geo = new T.PlaneGeometry(1.4, 2.4);
-  const nearMat = new T.MeshBasicMaterial({
-    color: new T.Color(near[0], near[1], near[2]),
-    side: T.DoubleSide,
-  });
-  const farMat = new T.MeshBasicMaterial({
-    color: new T.Color(far[0], far[1], far[2]),
-    side: T.DoubleSide,
-  });
-  const nearMesh = new T.Mesh(geo, nearMat);
-  const farMesh = new T.Mesh(geo, farMat);
   nearMesh.position.set(-spread, 0, -1.6);
   farMesh.position.set(spread, 0, -4);
   scene.add(nearMesh, farMesh);
@@ -104,17 +80,6 @@ function nativeToonSubject(scene, base) {
   return { geo, material };
 }
 
-function refToonSubject(scene, base) {
-  const geo = new T.SphereGeometry(0.5, 48, 32);
-  const material = new T.MeshToonNodeMaterial({
-    color: new T.Color(base[0], base[1], base[2]),
-  });
-  material.lights = false;
-  const mesh = new T.Mesh(geo, material);
-  scene.add(mesh);
-  return { geo, material };
-}
-
 function sampleGraph() {
   const b = new ShaderGraphBuilder("screen");
   b.output.color = b.sampler("passOutput", shaderScreenUv(b));
@@ -141,7 +106,6 @@ const rows = [
     near: [1, 0.2, 0.2, 1],
     far: [0.2, 0.35, 1, 1],
     spread: 0.55,
-    r187: (scene, camera) => tPass(scene, camera),
     native: (scene, camera) =>
       pass(scene, camera, { width: SMALL, height: SMALL }),
   },
@@ -151,7 +115,6 @@ const rows = [
     near: [0.1, 0.9, 0.3, 1],
     far: [0.85, 0.5, 0.15, 1],
     spread: 0.8,
-    r187: (scene, camera) => new TPassNode(TPassNode.COLOR, scene, camera),
     native: (scene, camera) =>
       new PassNode(PassNode.COLOR, scene, camera, {
         width: SMALL,
@@ -166,7 +129,6 @@ const rows = [
     spread: 0.55,
     nearPlane: 0.5,
     farPlane: 8,
-    r187: (scene, camera) => tDepthPass(scene, camera),
     native: (scene, camera) =>
       depthPass(scene, camera, { width: SMALL, height: SMALL }),
   },
@@ -176,10 +138,6 @@ const rows = [
     near: [0.9, 0.1, 0.6, 1],
     far: [0.2, 0.7, 0.4, 1],
     spread: 0.6,
-    r187: (scene, camera) => {
-      const scenePass = tPass(scene, camera);
-      return tPassTexture(scenePass, scenePass.renderTarget.texture);
-    },
     native: (scene, camera) =>
       pass(scene, camera, { width: SMALL, height: SMALL }),
   },
@@ -190,14 +148,6 @@ const rows = [
     base: [1, 0.4, 0.1],
     ink: [0.02, 0.02, 0.02],
     thickness: 0.05,
-    r187: (scene, camera) =>
-      new TToonOutlinePassNode(
-        scene,
-        camera,
-        tColor(0.02, 0.02, 0.02),
-        tFloat(0.05),
-        tFloat(1),
-      ),
     native: (scene, camera) =>
       new ToonOutlinePassNode(scene, camera, [0.02, 0.02, 0.02], 0.05, 1, {
         width: TOON,
@@ -211,8 +161,6 @@ const rows = [
     base: [0.2, 0.75, 0.45],
     ink: [0.02, 0.02, 0.02],
     thickness: 0.1,
-    r187: (scene, camera) =>
-      tToonOutlinePass(scene, camera, new T.Color(0.02, 0.02, 0.02), 0.1, 1),
     native: (scene, camera) =>
       toonOutlinePass(scene, camera, [0.02, 0.02, 0.02], 0.1, 1, {
         width: TOON,
@@ -234,7 +182,7 @@ function countAnchor(pixels, color, tol) {
   return count;
 }
 
-async function compareRow(native, ref, row, gpu) {
+async function compareRow(native, row, gpu) {
   const size = row.size ?? SMALL;
   const perspective = row.kind !== "toon";
   native.resize(size, size);
@@ -307,37 +255,7 @@ async function compareRow(native, ref, row, gpu) {
       );
   }
 
-  ref.setSize(size, size);
-  ref.setClearColor(0x000000, 1);
-  const refScene = new T.Scene();
-  const refCamera = perspective
-    ? new T.PerspectiveCamera(90, 1, row.nearPlane ?? 0.5, row.farPlane ?? 8)
-    : new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
-  if (!perspective) refCamera.position.z = 2.5;
-  const refCleanup = perspective
-    ? addRefSubjects(refScene, row.near, row.far, row.spread)
-    : refToonSubject(refScene, row.base);
-
-  const node = row.r187(refScene, refCamera);
-  const sampleScene = new T.Scene();
-  const sampleCamera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 2);
-  sampleCamera.position.z = 1;
-  const quad = new T.PlaneGeometry(2, 2);
-  const shader = new T.MeshBasicNodeMaterial({
-    depthTest: false,
-    depthWrite: false,
-  });
-  shader.fragmentNode = node;
-  shader.needsUpdate = true;
-  const quadMesh = new T.Mesh(quad, shader);
-  sampleScene.add(quadMesh);
-  const refOutput = new T.RenderTarget(size, size);
-  ref.autoClear = true;
-  ref.setRenderTarget(refOutput);
-  ref.render(sampleScene, sampleCamera);
-  const expected = Array.from(
-    await ref.readRenderTargetPixelsAsync(refOutput, 0, 0, size, size),
-  );
+  const expected = r187("pixels");
 
   let mismatches = 0;
   let min = 255;
@@ -467,27 +385,19 @@ async function compareRow(native, ref, row, gpu) {
 
   output.dispose();
   scenePass.dispose();
-  node.dispose();
-  refOutput.dispose();
-  quad.dispose();
-  shader.dispose();
   if (perspective) {
     cleanup.geo.dispose();
     cleanup.nearMat.dispose();
     cleanup.farMat.dispose();
-    refCleanup.geo.dispose();
-    refCleanup.nearMat.dispose();
-    refCleanup.farMat.dispose();
   } else {
     cleanup.geo.dispose();
     cleanup.material.dispose();
-    refCleanup.geo.dispose();
-    refCleanup.material.dispose();
   }
   return result;
 }
 
 window.passNodeProbe = async (gpu) => {
+  r187 = recorded.inOrder(gpu ? "webgpu" : "webgl");
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
@@ -495,19 +405,12 @@ window.passNodeProbe = async (gpu) => {
     canvas: document.createElement("canvas"),
     reversedDepthBuffer: false,
   });
-  const ref = new T.WebGPURenderer({
-    canvas: document.createElement("canvas"),
-    forceWebGL: !gpu,
-  });
-  await ref.init();
   const rows_out = [];
   try {
-    for (const row of rows)
-      rows_out.push(await compareRow(native, ref, row, gpu));
+    for (const row of rows) rows_out.push(await compareRow(native, row, gpu));
     return rows_out;
   } finally {
     native.dispose();
-    await ref.dispose();
   }
 };
 

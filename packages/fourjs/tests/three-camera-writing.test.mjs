@@ -1,5 +1,4 @@
 import { expect, it } from "vitest";
-import * as T from "three";
 import {
   Group,
   PerspectiveCamera,
@@ -7,6 +6,10 @@ import {
   DirectionalLight,
 } from "@fourjs/scene";
 import { parseThreeObject, writeThreeCamera } from "../src/index.ts";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+import { readByThree } from "./three-export.mjs";
+
+const reference = recorded(import.meta.url);
 
 it("loads tiled nested camera lenses, matrices, layers and IDs with Three ObjectLoader", () => {
   const a = new PerspectiveCamera({
@@ -43,32 +46,30 @@ it("loads tiled nested camera lenses, matrices, layers and IDs with Three Object
   b.clearViewOffset();
   const json = writeThreeCamera(a, (n) => "camera-" + n.id);
   const serialized = JSON.stringify(json);
-  const reference = new T.ObjectLoader().parse(JSON.parse(serialized)),
+  const root = readByThree(reference, "nested cameras", json),
     native = parseThreeObject(JSON.parse(serialized));
-  reference.updateMatrixWorld(true);
   b.updateViewMatrix();
-  for (const c of [a, b]) {
-    const expected = reference.getObjectByProperty("uuid", "camera-" + c.id),
+  for (const [index, c] of [a, b].entries()) {
+    const expected = root.lenses[index],
       round = native.nodes.get("camera-" + c.id);
-    expected.updateProjectionMatrix();
     expect(expected.name).toBe(c.name);
     expect(expected.view).toEqual(c.view);
     expect(expected.visible).toBe(c.visible);
     expect(round.view).toEqual(c.view);
     for (let i = 0; i < 16; i++) {
-      expect(expected.projectionMatrix.elements[i]).toBeCloseTo(
+      expect(expected.projectionMatrix[i]).toBeCloseTo(
         c.projectionMatrix.elements[i],
         6,
       );
-      expect(expected.matrixWorld.elements[i]).toBeCloseTo(
+      expect(expected.matrixWorld[i]).toBeCloseTo(
         c.transform.worldMatrix.elements[i],
         6,
       );
     }
   }
-  expect(reference.focus).toBe(3.2);
-  expect(reference.layers.mask).toBe(5);
-  expect(reference.children[0].visible).toBe(false);
+  expect(root.focus).toBe(3.2);
+  expect(root.layers.mask).toBe(5);
+  expect(root.children[0].visible).toBe(false);
   json.object.children[0].children[0].userData.extra.push(9);
   expect(b.metadata.extra).toEqual([2]);
   native.dispose();
@@ -79,8 +80,8 @@ it("writes matrix-owned cameras and rejects unrepresentable children, IDs and in
   c.transform.setLocalMatrix(c.transform.localMatrix.makeTranslation(7, 8, 9));
   const source = writeThreeCamera(c);
   expect(source.object.uuid).toBe(c.id);
-  const ref = new T.ObjectLoader().parse(source);
-  expect(ref.matrix.elements[12]).toBe(7);
+  const ref = readByThree(reference, "matrix-owned camera", source);
+  expect(ref.matrix[12]).toBe(7);
   expect(ref.matrixAutoUpdate).toBe(false);
   expect(() => writeThreeCamera(c, () => "")).toThrow(/identifiers/);
   c.add(new Group());

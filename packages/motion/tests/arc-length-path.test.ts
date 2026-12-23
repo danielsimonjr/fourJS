@@ -1,18 +1,9 @@
 import {
   Vector3,
+  Vector4,
   constructionCount,
   resetConstructionCount,
 } from "@fourjs/math";
-import * as three from "three";
-import { NURBSCurve } from "three/addons/curves/NURBSCurve.js";
-import { NURBSSurface } from "three/addons/curves/NURBSSurface.js";
-import {
-  calcBSplineDerivatives,
-  calcBSplinePoint,
-  calcRationalCurveDerivatives,
-  calcNURBSDerivatives,
-} from "three/addons/curves/NURBSUtils.js";
-import { NURBSVolume } from "three/addons/curves/NURBSVolume.js";
 import { describe, expect, it } from "vitest";
 import {
   ArcLengthPath,
@@ -24,6 +15,9 @@ import {
   NurbsTrajectory,
   NurbsLattice,
 } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 const points = [
   new Vector3(-2, 0, 1),
@@ -32,7 +26,6 @@ const points = [
   new Vector3(5, 1, 3),
   new Vector3(8, 2, -1),
 ];
-const refPoints = points.map((p) => new three.Vector3(p.x, p.y, p.z));
 
 function expectPoint(
   point: Vector3,
@@ -46,6 +39,8 @@ function expectPoint(
 
 describe("native 3D trajectories against Three.js r187", () => {
   it("traverses quadratic and cubic Béziers by total length across different durations", () => {
+    const r187 = recording.inOrder("traverses quadratic and cubic Béziers");
+
     const quadratic = CubicBezierTrajectory.fromQuadratic({
       p0: points[0],
       p1: points[1],
@@ -60,33 +55,18 @@ describe("native 3D trajectories against Three.js r187", () => {
       duration: 0.5,
     });
     const path = new ArcLengthPath([quadratic, cubic]);
-    const q = new three.QuadraticBezierCurve3(
-      refPoints[0],
-      refPoints[1],
-      refPoints[2],
-    );
-    const c = new three.CubicBezierCurve3(
-      refPoints[2],
-      refPoints[3],
-      refPoints[1],
-      refPoints[4],
-    );
-    const reference = new three.CurvePath<three.Vector3>();
-    reference.add(q);
-    reference.add(c);
-    expect(path.length).toBeCloseTo(reference.getLength(), 10);
+    expect(path.length).toBeCloseTo(r187("getLength"), 10);
     for (let i = 0; i <= 32; i++) {
       const t = i / 32;
-      expectPoint(quadratic.samplePosition(t * 5), q.getPoint(t));
-      expectPoint(cubic.samplePosition(t * 0.5), c.getPoint(t));
-      expectPoint(path.getPointAt(t), reference.getPoint(t));
-      expectPoint(path.sampleDistance(t * path.length), reference.getPoint(t));
+      expectPoint(quadratic.samplePosition(t * 5), r187("getPoint"));
+      expectPoint(cubic.samplePosition(t * 0.5), r187("c.getPoint"));
+      expectPoint(path.getPointAt(t), r187("reference.getPoint"));
+      expectPoint(
+        path.sampleDistance(t * path.length),
+        r187("reference.getPoint 2"),
+      );
     }
-    expectPoint(
-      path.getTangentAt(0.2),
-      q.getTangentAt((0.2 * reference.getLength()) / q.getLength()),
-      6,
-    );
+    expectPoint(path.getTangentAt(0.2), r187("getTangentAt"), 6);
   });
 
   for (const [alpha, curveType] of [
@@ -96,17 +76,16 @@ describe("native 3D trajectories against Three.js r187", () => {
   ] as const) {
     for (const closed of [false, true]) {
       it(`matches ${curveType} spline shapes with closed=${String(closed)}`, () => {
+        const r187 = recording.inOrder(
+          `matches ${curveType} spline shapes with closed=${String(closed)}`,
+        );
+
         const curve = new CatmullRomTrajectory({
           points,
           duration: 2,
           alpha,
           closed,
         });
-        const reference = new three.CatmullRomCurve3(
-          refPoints,
-          closed,
-          curveType,
-        );
         const knots = [0];
         const count = closed ? points.length : points.length - 1;
         for (let i = 0; i < count; i++)
@@ -118,22 +97,14 @@ describe("native 3D trajectories against Three.js r187", () => {
           for (const u of [0, 0.125, 0.5, 0.875, 1]) {
             const time =
               (2 * (knots[i] + u * (knots[i + 1] - knots[i]))) / knots[count];
-            expectPoint(
-              curve.samplePosition(time),
-              reference.getPoint((i + u) / count),
-            );
+            expectPoint(curve.samplePosition(time), r187("getPoint"));
           }
         }
         if (closed)
           expectPoint(curve.sampleVelocity(0), curve.sampleVelocity(2));
         const path = new ArcLengthPath([curve], 4096);
-        reference.arcLengthDivisions = 4096;
         for (const fraction of [0, 0.1, 0.4, 0.7, 1])
-          expectPoint(
-            path.getPointAt(fraction),
-            reference.getPointAt(fraction),
-            4,
-          );
+          expectPoint(path.getPointAt(fraction), r187("getPointAt"), 4);
       });
     }
   }
@@ -290,30 +261,21 @@ describe("rational B-spline trajectories", () => {
     }
   });
   it("traverses a selected knot range over the trajectory duration", () => {
+    const r187 = recording.inOrder("traverses a selected knot range over");
+
     const knots = [0, 0, 0, 2, 3, 7, 7, 7];
-    const weighted = refPoints.map(
-      (p, i) => new three.Vector4(p.x, p.y, p.z, 1 + i / 2),
+    const weighted = points.map(
+      (p, i) => new Vector4(p.x, p.y, p.z, 1 + i / 2),
     );
-    const reference = new NURBSCurve(2, knots, weighted, 3, 5);
     const options = { degree: 2, points: weighted, knots, duration: 10 };
     const curve = new NurbsTrajectory({ ...options, knotRange: [3, 5] });
     for (let i = 0; i <= 50; i++) {
       const t = i / 50;
-      expectPoint(curve.samplePosition(10 * t), reference.getPoint(t));
-      const derivatives = calcNURBSDerivatives(
-        2,
-        knots,
-        weighted,
-        2 + 5 * t,
-        2,
-      );
-      expectPoint(
-        curve.sampleVelocity(10 * t),
-        derivatives[1].multiplyScalar(0.5),
-      );
+      expectPoint(curve.samplePosition(10 * t), r187("getPoint"));
+      expectPoint(curve.sampleVelocity(10 * t), r187("multiplyScalar"));
       expectPoint(
         curve.sampleAcceleration(10 * t),
-        derivatives[2].multiplyScalar(0.25),
+        r187("derivatives.multiplyScalar"),
       );
     }
     for (const knotRange of [
@@ -329,11 +291,12 @@ describe("rational B-spline trajectories", () => {
       );
   });
   it("matches upstream rational cubic positions and tangent directions across nonuniform spans", () => {
+    const r187 = recording.inOrder("upstream rational cubic positions");
+
     const knots = [0, 0, 0, 0, 0.15, 0.7, 1, 1, 1, 1];
-    const weighted = [...refPoints, new three.Vector3(4, -1, 3)].map(
-      (p, i) => new three.Vector4(p.x, p.y, p.z, (i + 1) / 3),
+    const weighted = [...points, new Vector3(4, -1, 3)].map(
+      (p, i) => new Vector4(p.x, p.y, p.z, (i + 1) / 3),
     );
-    const reference = new NURBSCurve(3, knots, weighted);
     const native = new NurbsTrajectory({
       degree: 3,
       points: weighted,
@@ -342,57 +305,48 @@ describe("rational B-spline trajectories", () => {
     });
     for (let i = 0; i <= 128; i++) {
       const fraction = i / 128;
-      expectPoint(
-        native.samplePosition(3 * fraction),
-        reference.getPoint(fraction),
-      );
-      const weightedDerivatives = calcBSplineDerivatives(
-        3,
-        knots,
-        weighted,
-        fraction,
-        3,
-      );
+      expectPoint(native.samplePosition(3 * fraction), r187("getPoint"));
       const target = native.sampleHomogeneous(3 * fraction);
       for (let order = 0; order <= 3; order++) {
         const expected =
-          order === 0
-            ? calcBSplinePoint(3, knots, weighted, fraction)
-            : weightedDerivatives[order].divideScalar(3 ** order);
+          order === 0 ? r187("calcBSplinePoint") : r187("divideScalar");
         expect(native.sampleHomogeneous(3 * fraction, order, target)).toBe(
           target,
         );
         for (const axis of ["x", "y", "z", "w"] as const)
           expect(target[axis]).toBeCloseTo(expected[axis], 8);
       }
-      const derivatives = calcNURBSDerivatives(3, knots, weighted, fraction, 3);
       for (let order = 1; order <= 3; order++) {
         expectPoint(
           native.sampleDerivative(3 * fraction, order),
-          derivatives[order].divideScalar(3 ** order),
+          r187("derivatives.divideScalar"),
           8,
         );
       }
       const velocity = native.sampleVelocity(3 * fraction);
       velocity.normalize();
-      expectPoint(velocity, reference.getTangent(fraction));
+      expectPoint(velocity, r187("getTangent"));
     }
   });
   it("projects arbitrary homogeneous derivatives without modifying the input", () => {
+    const r187 = recording.inOrder(
+      "projects arbitrary homogeneous derivatives",
+    );
+
     const derivatives = Array.from(
       { length: 7 },
-      (_, i) => new three.Vector4(i + 1, 2 - i, i * i, 0.25 + i),
+      (_, i) => new Vector4(i + 1, 2 - i, i * i, 0.25 + i),
     );
     const original = derivatives.map((point) => point.toArray());
-    const expected = calcRationalCurveDerivatives(derivatives);
+    const expected = r187("expected");
     rationalCurveDerivatives(derivatives).forEach((point, i) =>
       expectPoint(point, expected[i], 6),
     );
     expect(derivatives.map((point) => point.toArray())).toEqual(original);
     expect(rationalCurveDerivatives([])).toEqual([]);
-    expect(() =>
-      rationalCurveDerivatives([new three.Vector4(1, 1, 1, 0)]),
-    ).toThrow(RangeError);
+    expect(() => rationalCurveDerivatives([new Vector4(1, 1, 1, 0)])).toThrow(
+      RangeError,
+    );
   });
   it("rejects invalid configuration and rational poles", () => {
     for (const override of [
@@ -423,31 +377,23 @@ describe("rational tensor-product lattices", () => {
       Array.from(
         { length: 2 },
         (_, k) =>
-          new three.Vector4(
-            i * j + k,
-            i + k * k,
-            j - i * k,
-            1 + (i + j + k) / 4,
-          ),
+          new Vector4(i * j + k, i + k * k, j - i * k, 1 + (i + j + k) / 4),
       ),
     ),
   );
   it("matches upstream nonuniform surfaces and volumes at faces and interior points", () => {
+    const r187 = recording.inOrder("upstream nonuniform surfaces and volumes");
+
     const sheet = grid.map((row) => row.map((column) => column[0]));
     const surface = new NurbsLattice([u, v], sheet.flat()),
       volume = new NurbsLattice([u, v, w], grid.flat(2));
-    const refSheet = new NURBSSurface(2, 1, u.knots, v.knots, sheet),
-      refVolume = new NURBSVolume(2, 1, 1, u.knots, v.knots, w.knots, grid);
-    const expected = new three.Vector3(),
-      out = new Vector3();
+    const out = new Vector3();
     for (const a of [0, 0.1, 0.25, 0.85, 1])
       for (const b of [0, 0.3, 0.6, 1]) {
-        refSheet.getPoint(a, b, expected);
         expect(surface.getPoint([a, b], out)).toBe(out);
-        expectPoint(out, expected);
+        expectPoint(out, r187("expected"));
         for (const c of [0, 0.55, 1]) {
-          refVolume.getPoint(a, b, c, expected);
-          expectPoint(volume.getPoint([a, b, c]), expected);
+          expectPoint(volume.getPoint([a, b, c]), r187("expected 2"));
         }
       }
   });
@@ -463,19 +409,22 @@ describe("rational tensor-product lattices", () => {
 });
 describe("transported curve frames", () => {
   it("matches r187 transport on open and closed spatial curves", () => {
+    const r187 = recording.inOrder(
+      "transport on open and closed spatial curves",
+    );
+
     for (const closed of [false, true]) {
-      const curve = new three.CatmullRomCurve3(refPoints, closed);
       const frames = computePathFrames(
         {
           getTangentAt(t, out = new Vector3()) {
-            const v = curve.getTangentAt(t);
+            const v = r187("getTangentAt");
             return out.set(v.x, v.y, v.z);
           },
         },
         40,
         closed,
       );
-      const ref = curve.computeFrenetFrames(40, closed);
+      const ref = r187("ref");
       for (let i = 0; i <= 40; i++)
         for (const key of ["tangents", "normals", "binormals"] as const)
           expectPoint(frames[key][i], ref[key][i], 8);
@@ -533,6 +482,8 @@ it("differentiates rational trajectories beyond the polynomial degree in seconds
 });
 
 it("updates cumulative section lengths and closes a composed curve like r187", () => {
+  const r187 = recording.inOrder("updates cumulative section lengths");
+
   const first = new LinearTrajectory({
     from: points[0],
     to: points[1],
@@ -541,18 +492,12 @@ it("updates cumulative section lengths and closes a composed curve like r187", (
   const path = new ArcLengthPath([first]).add(
     new LinearTrajectory({ from: points[1], to: points[2], duration: 7 }),
   );
-  const ref = new three.CurvePath<three.Vector3>();
-  ref.add(new three.LineCurve3(refPoints[0], refPoints[1]));
-  ref.add(new three.LineCurve3(refPoints[1], refPoints[2]));
-  ref.closePath();
   path.closePath().closePath();
   const lengths = path.getCurveLengths();
   expect(lengths).toHaveLength(3);
-  lengths.forEach((v, i) =>
-    expect(v).toBeCloseTo(ref.getCurveLengths()[i], 10),
-  );
+  lengths.forEach((v) => expect(v).toBeCloseTo(r187("getCurveLengths"), 10));
   for (const t of [0, 0.3, 0.6, 0.85, 1])
-    expectPoint(path.getPointAt(t), ref.getPoint(t));
+    expectPoint(path.getPointAt(t), r187("getPoint"));
   expect(path.locateDistance(lengths[0])).toEqual({ sectionIndex: 0, time: 3 });
   expect(
     path.locateDistance(lengths[0] + (lengths[1] - lengths[0]) * 0.5).time,
@@ -569,15 +514,8 @@ it("updates cumulative section lengths and closes a composed curve like r187", (
 });
 
 it("matches r187 Curve distance mapping for a nonuniform parametric section", () => {
-  class Reference extends three.Curve<three.Vector3> {
-    constructor() {
-      super();
-    }
-    override getPoint(t: number, out = new three.Vector3()) {
-      return out.set(t * t, 1 - t, t * t * t);
-    }
-  }
-  const ref = new Reference();
+  const r187 = recording.inOrder("Curve distance mapping for a nonuniform");
+
   const section = new CubicBezierTrajectory({
     p0: new Vector3(0, 1, 0),
     p1: new Vector3(0, 2 / 3, 0),
@@ -586,8 +524,8 @@ it("matches r187 Curve distance mapping for a nonuniform parametric section", ()
     duration: 2,
   });
   const path = new ArcLengthPath([section]);
-  expect(path.length).toBeCloseTo(ref.getLength(), 12);
+  expect(path.length).toBeCloseTo(r187("getLength"), 12);
   for (const u of [0, 0.05, 0.25, 0.5, 0.9, 1]) {
-    expectPoint(path.getPointAt(u), ref.getPointAt(u));
+    expectPoint(path.getPointAt(u), r187("getPointAt"));
   }
 });

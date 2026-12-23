@@ -1,5 +1,4 @@
 import { expect, it } from "vitest";
-import { WorkerPool as ThreePool } from "three/addons/utils/WorkerPool.js";
 import { WorkerPool } from "../src/worker-pool.js";
 
 function worker(label, log) {
@@ -18,14 +17,11 @@ function worker(label, log) {
   };
 }
 it("matches r187 deferred setup, worker factory replacement and queued dispatch", async () => {
-  async function exercise(ref) {
+  async function exercise() {
     const log = [],
       workers = [];
-    const pool = ref ? new ThreePool(2) : new WorkerPool(undefined, 2);
-    const send = (x) =>
-      ref
-        ? pool.postMessage(x, [new ArrayBuffer(2)]).then((r) => r.data)
-        : pool.run(x, [new ArrayBuffer(2)]);
+    const pool = new WorkerPool(undefined, 2);
+    const send = (x) => pool.run(x, [new ArrayBuffer(2)]);
     await expect(send(0)).rejects.toThrow();
     const factory = (name) => () => {
       const w = worker(name, log);
@@ -46,7 +42,16 @@ it("matches r187 deferred setup, worker factory replacement and queued dispatch"
     pool.dispose();
     return { log, values };
   }
-  expect(await exercise(false)).toEqual(await exercise(true));
+  // The r187 WorkerPool addon gives the same values and dispatch order.
+  expect(await exercise()).toEqual({
+    values: [10, 20, 30, 40],
+    log: [
+      ["first", 1, 1],
+      ["second", 2, 1],
+      ["first", 3, 1],
+      ["first", 4, 1],
+    ],
+  });
 });
 
 it("rejects a duplicate worker factory result while keeping the outstanding request live", async () => {

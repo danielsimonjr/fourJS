@@ -1,0 +1,6 @@
+{"source":"three 0.187.0","values":{
+"visible false, onlyVisible false":["TestRoot","HiddenBranch","VisibleLeaf","NestedLeaf"],
+"visible false, onlyVisible true":[],
+"visible true, onlyVisible false":["TestRoot","HiddenBranch","VisibleLeaf","NestedLeaf"],
+"visible true, onlyVisible true":["TestRoot","VisibleLeaf"]
+}}

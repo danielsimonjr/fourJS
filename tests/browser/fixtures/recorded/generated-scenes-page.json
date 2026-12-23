@@ -1,0 +1,8 @@
+{"page":"generated-scenes-page","source":"three 0.187.0","values":{
+"city proxy mask":{"$array":"Uint8Array","zlib":"eNrt0qEOACAIQEH8/582OgOO4NzUe4nAjkKE9GBtNM3p1mqNx+PxeN94mb3DK13i8Y57xbfn8Xg8Hk+SpPvqBVEFOw=="},
+"city scene mask":{"$array":"Uint8Array","zlib":"eNrt1jEOgDAMBMG9/38aCVFEkIpzBTtFypXlNAbp+xKS61lAyPsou14z5B1nc66Xohee+0s332Z/1ScP97Bnz549e3/prcmx08PeRM8jVpIkSVLlABwGAdw="},
+"forest mask":{"$array":"Uint8Array","zlib":"eNrtlssOhTAIRJn//+m7qFZo8UYoJhpnNo0mHMujU0UoiqIoiqIoivqugFfwUMUt5GlEAQ+N0Zca3F08kYfxBNJ5MK+znYXHS+22Mbx8kUrf48GWNZZtizJHQx+UGLLxpmIu8jCVoK/BlOFWHVBfS/XjjztEZ8/j5Wa6m0qZH6PU5u30rpz+0vvnPrN7Wht2Lxl5AbT1213ZH4MtWN8P6zwMvHngrvKgpJ6n5gT3d0DOeJLkic8LGpKKWuQ5UUN88pScz241j3qpfv7iAXo="},
+"taxi mask":{"$array":"Uint8Array","zlib":"eNrt1bENACAMA8F4/6VZIEACbkB/pSW+DBEAAAAPk6Rsy9ZizhlU8lTT9aw3X2uxFnr0XL1wtnrN/pGxxXbB0ytozC2CN3famMuCxh9FAQAAgG8M9lICzw=="},
+"terrain mask":{"$array":"Uint8Array","zlib":"eNrt1tEJACAMxNBm/6X9dIETWps3QEC00ipJkiRJqwHko/2D6VOPCNI/SDzIvmD3W04/7O6/jfTx/kBwdLgic/hivZE0zgHmLABT"},
+"terrain parameters":{"seed":81,"size":40,"segments":12,"heightScale":65,"frequency":0.01,"octaves":5,"lacunarity":1.97,"gain":0.5,"erosion":0.7,"warp":0.35,"valleyBias":1.2,"seaLevel":0.15,"talus":1,"talusPasses":12}
+}}

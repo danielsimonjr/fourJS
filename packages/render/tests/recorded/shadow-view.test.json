@@ -1,0 +1,7 @@
+{"source":"three 0.187.0","values":{
+"receivers at x -10":[false,false,false,false,false],
+"receivers at x 0":[false,true,false,false,false],
+"receivers at x 12":[false,false,false,false,false],
+"receivers at x 2":[false,true,true,false,false],
+"receivers at x 4":[false,true,false,false,false]
+}}

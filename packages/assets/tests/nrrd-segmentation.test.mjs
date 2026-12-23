@@ -1,5 +1,4 @@
 import { expect, it } from "vitest";
-import { NRRDLoader } from "three/addons/loaders/NRRDLoader.js";
 import {
   createNrrdLoader,
   nrrdVoxelCoordinates,
@@ -7,6 +6,9 @@ import {
   renderNrrdSlice,
   sliceNrrdDisplay,
 } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 function encoded({
   space = "left-posterior-superior",
@@ -33,26 +35,20 @@ it("matches every r187 segmentation display pixel and the physical position of e
   const loader = createNrrdLoader();
   loader.setSegmentation(true);
   const volume = await loader.parse(buffer);
-  const r187 = new NRRDLoader();
-  r187.setSegmentation(true);
-  const ref = r187.parse(buffer);
-  expect(volume.segmentation).toBe(ref.segmentation);
-  expect(volume.displayWindow).toEqual([ref.windowLow, ref.windowHigh]);
+  const [segmentation, displayWindow] = [true, [1, 24]]; // three r187
+  expect(volume.segmentation).toBe(segmentation);
+  expect(volume.displayWindow).toEqual(displayWindow);
   for (const [axis, plane] of ["sagittal", "coronal", "axial"].entries()) {
     for (let index = 0; index < volume.sizes[axis]; index++) {
       const native = sliceNrrdDisplay(volume, plane, index);
-      const oracle = ref.extractPerpendicularPlane(
-        ["x", "y", "z"][axis],
-        index * [2, 3, 4][axis],
-      );
-      expect([native.width, native.height]).toEqual([
-        oracle.iLength,
-        oracle.jLength,
-      ]);
+      // Size, then the data index and value of each display pixel by row.
+      const oracle = recording(`${plane} ${index}`);
+      expect([native.width, native.height]).toEqual(oracle.size);
       for (let j = 0; j < native.height; j++)
         for (let i = 0; i < native.width; i++) {
-          const at = oracle.sliceAccess(i, j);
-          expect(native.data[i + j * native.width]).toBe(ref.data[at]);
+          const pixel = i + j * native.width,
+            at = oracle.indices[pixel];
+          expect(native.data[pixel]).toBe(oracle.data[pixel]);
           const file = nrrdWorldPoint(
             volume,
             ...nrrdVoxelCoordinates(volume, at),
@@ -141,10 +137,14 @@ it("preserves units and labels from r187 headers and application key/value metad
   const bytes = new TextEncoder().encode(
     source.replace("\n\n", "\nNotes:=  keep spacing  \n\n"),
   ).buffer;
-  const ref = new NRRDLoader().parse(bytes);
+  const header = {
+    content: "scalar phantom",
+    labels: '"file x" "file y" "file z"',
+    units: '"mm" "mm" "mm"',
+  }; // three r187
   const volume = await createNrrdLoader().parse(bytes);
   for (const field of ["content", "labels", "units"])
-    expect(volume.header.get(field)).toBe(ref.header[field]);
+    expect(volume.header.get(field)).toBe(header[field]);
   expect(volume.header.get("custom field")).toBe("value:=detail");
   expect(volume.metadata.get("CaseKey")).toBe("Line 1\nLine 2\\path");
   expect(volume.metadata.get("casekey")).toBe("separate");

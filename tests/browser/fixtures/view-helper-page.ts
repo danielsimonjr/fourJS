@@ -7,28 +7,47 @@ import {
   Scene,
   createFullscreenViewport,
 } from "@fourjs/scene";
-import * as THREE from "three";
-import { ViewHelper as ReferenceHelper } from "three/addons/helpers/ViewHelper.js";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/view-helper-page.json" with { type: "json" };
 
-async function probe(gpu: boolean) {
+const recorded = recordedPage(recording);
+
+const STEPS = [0.02, 0.08, 0.04, 0.2];
+
+function helperCanvas() {
   const canvas = document.createElement("canvas");
   canvas.width = 320;
   canvas.height = 200;
   canvas.style.cssText = "width:320px;height:200px";
   document.body.append(canvas);
+  return canvas;
+}
+
+/** A click that is x and y pixels away from the widget's center. */
+function widgetClick(canvas: HTMLCanvasElement, x: number, y: number) {
+  const rect = canvas.getBoundingClientRect();
+  return new PointerEvent("pointerup", {
+    clientX: rect.left + 256 + x,
+    clientY: rect.top + 136 + y,
+  });
+}
+
+interface ReferenceOrbit {
+  hit: boolean;
+  poses: { position: number[]; quaternion: number[] }[];
+  axes: { x: number; y: number; hit: boolean; position: number[] }[];
+}
+
+async function probe(gpu: boolean) {
+  const reference: ReferenceOrbit = recorded("orbit");
+  const canvas = helperCanvas();
   const r = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await r.initialize({ canvas });
   const target = new RenderTarget({ width: 320, height: 200 }),
     c = new PerspectiveCamera(),
     helper = new ViewHelper(c, canvas);
-  const refCam = new THREE.PerspectiveCamera(),
-    ref = new ReferenceHelper(refCam, canvas);
-  const threeRenderer = new THREE.WebGLRenderer({
-    canvas: document.createElement("canvas"),
-  });
   const scene = new Scene();
   c.position.z = 5;
-  refCam.position.z = 5;
   try {
     r.render(
       scene,
@@ -37,7 +56,6 @@ async function probe(gpu: boolean) {
       target,
     );
     helper.render(r, target);
-    ref.render(threeRenderer);
     const pixels = new Uint8Array(await r.readPixels(target));
     const color = (x: number, y: number) =>
       Array.from(pixels.slice(4 * (y * 320 + x), 4 * (y * 320 + x) + 4));
@@ -55,60 +73,33 @@ async function probe(gpu: boolean) {
         const index = 4 * (y * 320 + x);
         if (pixels[index] > 200 && labeled[index] < 90) glyphPixels++;
       }
-    const rect = canvas.getBoundingClientRect(),
-      e = new PointerEvent("pointerup", {
-        clientX: rect.left + 288,
-        clientY: rect.top + 136,
-      });
-    const hit = helper.handleClick(e),
-      refHit = ref.handleClick(e);
+    const hit = helper.handleClick(widgetClick(canvas, 32, 0));
     let maxError = 0;
-    for (const dt of [0.02, 0.08, 0.04, 0.2]) {
-      if (ref.animating) ref.update(dt);
+    for (const [step, dt] of STEPS.entries()) {
+      const { position, quaternion } = reference.poses[step];
       helper.update(dt);
       maxError = Math.max(
         maxError,
         ...c.position
           .toArray()
-          .map((value, i) => Math.abs(value - refCam.position.toArray()[i])),
+          .map((value, i) => Math.abs(value - position[i])),
         ...[c.rotation.x, c.rotation.y, c.rotation.z, c.rotation.w].map(
-          (value, i) => Math.abs(value - refCam.quaternion.toArray()[i]),
+          (value, i) => Math.abs(value - quaternion[i]),
         ),
       );
     }
     let axisHits = 0;
-    for (const axis of [
-      new THREE.Vector3(1, 0, 0),
-      new THREE.Vector3(0, 1, 0),
-      new THREE.Vector3(0, 0, 1),
-      new THREE.Vector3(-1, 0, 0),
-      new THREE.Vector3(0, -1, 0),
-      new THREE.Vector3(0, 0, -1),
-    ]) {
+    for (const axis of reference.axes) {
       c.position.set(4, 4, 4);
       c.lookAt(helper.center);
-      refCam.position.set(4, 4, 4);
-      refCam.lookAt(ref.center);
       helper.render(r, target);
-      ref.render(threeRenderer);
-      const local = axis
-        .clone()
-        .applyQuaternion(refCam.quaternion.clone().invert());
-      const event = new PointerEvent("pointerup", {
-        clientX: rect.left + 256 + 32 * local.x,
-        clientY: rect.top + 136 - 32 * local.y,
-      });
-      if (helper.handleClick(event) && ref.handleClick(event)) axisHits++;
+      const event = widgetClick(canvas, axis.x, axis.y);
+      if (helper.handleClick(event) && axis.hit) axisHits++;
       helper.update(1);
-      ref.update(1);
       maxError = Math.max(
         maxError,
-        ...c.position
-          .toArray()
-          .map((v, i) => Math.abs(v - refCam.position.toArray()[i])),
+        ...c.position.toArray().map((v, i) => Math.abs(v - axis.position[i])),
       );
-      if (refCam.position.clone().normalize().distanceTo(axis) > 0.001)
-        throw Error("Reference selected a different axis");
     }
     return {
       background,
@@ -116,14 +107,12 @@ async function probe(gpu: boolean) {
       yColor,
       zColor,
       hit,
-      refHit,
+      refHit: reference.hit,
       maxError,
       axisHits,
       glyphPixels,
     };
   } finally {
-    ref.dispose();
-    threeRenderer.dispose();
     helper.dispose();
     target.dispose();
     r.dispose();

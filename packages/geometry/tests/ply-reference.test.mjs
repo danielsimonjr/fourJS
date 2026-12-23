@@ -1,7 +1,8 @@
 import { expect, it } from "vitest";
-import * as T from "three";
-import { PLYExporter } from "three/addons/exporters/PLYExporter.js";
 import { BufferGeometry, exportPly } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 for (const colorType of ["ushort", "double"]) {
   it.each(["ascii", "binary_little_endian", "binary_big_endian"])(
@@ -11,19 +12,7 @@ for (const colorType of ["ushort", "double"]) {
       // r187 reads unnormalized integer channels as linear values. Use
       // endpoints there and fractional values on the linear sRGB segment for doubles.
       const v = colorType === "ushort" ? 1 : 1 / 512;
-      const rgb = colorType === "ushort" ? Uint16Array : Float64Array;
-      const points = new T.Points(
-        new T.BufferGeometry()
-          .setAttribute("position", new T.BufferAttribute(positions, 3))
-          .setAttribute(
-            "color",
-            new T.BufferAttribute(rgb.of(0, v, 0, v, 0, v), 3),
-          ),
-      );
-      const reference = new PLYExporter().parse(points, null, {
-        binary: format !== "ascii",
-        littleEndian: format === "binary_little_endian",
-      });
+      const expected = reference(`${colorType} points in ${format}`);
       const geometry = new BufferGeometry({
         mode: "points",
         positions,
@@ -34,8 +23,8 @@ for (const colorType of ["ushort", "double"]) {
         excludeAttributes: ["alpha"],
       });
       if (format === "ascii")
-        expect(actual.trimEnd()).toEqual(reference.trimEnd());
-      else expect(new Uint8Array(actual)).toEqual(new Uint8Array(reference));
+        expect(actual.trimEnd()).toEqual(expected.trimEnd());
+      else expect(new Uint8Array(actual)).toEqual(expected);
     },
   );
 }

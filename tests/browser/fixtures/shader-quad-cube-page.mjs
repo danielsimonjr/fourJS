@@ -24,24 +24,20 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
-import * as T from "three/webgpu";
-import * as THREE from "three";
-import {
-  CubeRenderTarget as RefCubeRenderTarget,
-  QuadMesh as RefQuadMesh,
-  positionWorld,
-  uv,
-  vec4,
-} from "three/tsl";
 import { CLEAR, CUBE_FACE_COLORS } from "./shader-quad-cube-expected.mjs";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/shader-quad-cube-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 /**
  * The r187 `three/tsl` `QuadMesh` and `CubeRenderTarget` comparisons (#1398a).
  *
- * Both probes draw the same authored scene through fourJS's native classes
- * (`packages/render/src/shader-quad-cube.ts`) and through the named `three/tsl`
- * imports, into half-float targets, and return full small dumps the check file
- * samples at its declared texels.
+ * Both probes draw an authored scene through fourJS's native classes
+ * (`packages/render/src/shader-quad-cube.ts`) into half-float targets. They
+ * return full small dumps, beside the dumps recorded from the named `three/tsl`
+ * imports for the same scene, and the check file samples both at its declared
+ * texels.
  *
  * Readback row order differs by engine and backend (the #1394b finding): fourJS
  * `readPixels` is bottom-up on both backends, r187's `readRenderTargetPixelsAsync`
@@ -53,7 +49,7 @@ import { CLEAR, CUBE_FACE_COLORS } from "./shader-quad-cube-expected.mjs";
 /** Face colors in GL cube face order: +X, −X, +Y, −Y, +Z, −Z. */
 const FACE_COLORS = CUBE_FACE_COLORS;
 
-/** The quad material both engines compare: color = (uv.x, uv.y, 0.25, 1). */
+/** The quad material, also used for the recorded r187 dumps: color = (uv.x, uv.y, 0.25, 1). */
 function nativeQuadMaterial() {
   const b = new NodeMaterialBuilder();
   const uvAttr = b.uv();
@@ -110,45 +106,13 @@ function nativeCubeScene() {
   return scene;
 }
 
-function refQuadMaterial() {
-  const material = new T.MeshBasicNodeMaterial({ side: T.DoubleSide });
-  material.fragmentNode = vec4(uv().x, uv().y, 0.25, 1);
-  return material;
-}
-
-/** The r187 twin of `nativeCubeScene`: same planes, same colors, same order. */
-function refCubeScene() {
-  const scene = new T.Scene();
-  const geometry = new T.PlaneGeometry(10, 10);
-  const placements = [
-    { rot: [0, Math.PI / 2, 0], position: [2, 0, 0] },
-    { rot: [0, -Math.PI / 2, 0], position: [-2, 0, 0] },
-    { rot: [-Math.PI / 2, 0, 0], position: [0, 2, 0] },
-    { rot: [Math.PI / 2, 0, 0], position: [0, -2, 0] },
-    { rot: [0, Math.PI, 0], position: [0, 0, 2] },
-    { rot: [0, 0, 0], position: [0, 0, -2] },
-  ];
-  for (const [i, placement] of placements.entries()) {
-    const material = new T.MeshBasicNodeMaterial({ side: T.DoubleSide });
-    material.color = new T.Color(...FACE_COLORS[i]);
-    const plane = new T.Mesh(geometry, material);
-    plane.rotation.set(...placement.rot);
-    plane.position.set(...placement.position);
-    scene.add(plane);
-  }
-  return scene;
-}
-
 const QUAD_SIZE = 4;
 
-async function quadRows(native, ref, gpu) {
+async function quadRows(native, gpu) {
   const target = new RenderTarget({
     width: QUAD_SIZE,
     height: QUAD_SIZE,
     format: "rgba16float",
-  });
-  const rt = new T.RenderTarget(QUAD_SIZE, QUAD_SIZE, {
-    type: T.HalfFloatType,
   });
   try {
     const quad = new QuadMesh(nativeQuadMaterial());
@@ -156,41 +120,18 @@ async function quadRows(native, ref, gpu) {
     const nativeTexels = Array.from(
       new Float32Array(await native.readPixels(target)),
     );
-    const refQuad = new RefQuadMesh(refQuadMaterial());
-    ref.setRenderTarget(rt);
-    refQuad.render(ref);
-    const bytes = await ref.readRenderTargetPixelsAsync(
-      rt,
-      0,
-      0,
-      QUAD_SIZE,
-      QUAD_SIZE,
-    );
-    const refTexels = [];
-    for (let i = 0; i < QUAD_SIZE * QUAD_SIZE; i++)
-      refTexels.push([
-        T.DataUtils.fromHalfFloat(bytes[i * 4]),
-        T.DataUtils.fromHalfFloat(bytes[i * 4 + 1]),
-        T.DataUtils.fromHalfFloat(bytes[i * 4 + 2]),
-        T.DataUtils.fromHalfFloat(bytes[i * 4 + 3]),
-      ]);
+    const refTexels = recorded(`${gpu ? "webgpu" : "webgl"} quad`);
     return { gpu, nativeTexels, refTexels };
   } finally {
     target.dispose();
-    rt.dispose();
   }
 }
 
 const CUBE_SIZE = 4;
 
-async function cubeRows(native, ref, gpu) {
+async function cubeRows(native, gpu) {
   const scene = nativeCubeScene();
   const cube = new CubeRenderTarget(CUBE_SIZE, { format: "rgba16float" });
-  const refScene = refCubeScene();
-  const refCube = new RefCubeRenderTarget(CUBE_SIZE, {
-    type: T.HalfFloatType,
-  });
-  const refCamera = new T.CubeCamera(0.1, 100, refCube);
   try {
     const atlas = new Float32Array(await cube.capture(native, scene));
     // fourJS face dumps: face i's cell of the atlas, rows bottom-to-top.
@@ -210,34 +151,7 @@ async function cubeRows(native, ref, gpu) {
         }
       nativeFaces.push(faceTexels);
     }
-    refCamera.update(ref, refScene);
-    const refFaces = [];
-    for (let face = 0; face < 6; face++) {
-      const bytes = await ref.readRenderTargetPixelsAsync(
-        refCube,
-        0,
-        0,
-        CUBE_SIZE,
-        CUBE_SIZE,
-        0,
-        face,
-      );
-      const decoded = [];
-      for (let i = 0; i < CUBE_SIZE * CUBE_SIZE; i++)
-        decoded.push([
-          T.DataUtils.fromHalfFloat(bytes[i * 4]),
-          T.DataUtils.fromHalfFloat(bytes[i * 4 + 1]),
-          T.DataUtils.fromHalfFloat(bytes[i * 4 + 2]),
-          T.DataUtils.fromHalfFloat(bytes[i * 4 + 3]),
-        ]);
-      const faceTexels = [];
-      for (let py = 0; py < CUBE_SIZE; py++)
-        for (let px = 0; px < CUBE_SIZE; px++)
-          faceTexels.push(
-            decoded[(gpu ? CUBE_SIZE - 1 - py : py) * CUBE_SIZE + px],
-          );
-      refFaces.push(faceTexels);
-    }
+    const refFaces = recorded(`${gpu ? "webgpu" : "webgl"} cube`);
     return { gpu, nativeFaces, refFaces };
   } finally {
     cube.dispose();
@@ -255,38 +169,19 @@ async function cubeRows(native, ref, gpu) {
  * top-down on WebGPU, so the r187 dump is normalised here into the same
  * bottom-up order the check file samples.
  */
-async function quadRowsAt(native, ref, gpu, width, height) {
+async function quadRowsAt(native, gpu, width, height) {
   const target = new RenderTarget({ width, height, format: "rgba16float" });
-  const rt = new T.RenderTarget(width, height, { type: T.HalfFloatType });
   try {
     new QuadMesh(nativeQuadMaterial()).render(native, target);
     const nativeTexels = Array.from(
       new Float32Array(await native.readPixels(target)),
     ).map((value) => Number(value.toFixed(4)));
-    ref.setRenderTarget(rt);
-    new RefQuadMesh(refQuadMaterial()).render(ref);
-    const bytes = await ref.readRenderTargetPixelsAsync(
-      rt,
-      0,
-      0,
-      width,
-      height,
+    const refTexels = recorded(
+      `${gpu ? "webgpu" : "webgl"} quad ${width}x${height}`,
     );
-    const decoded = [];
-    for (let i = 0; i < width * height; i++)
-      decoded.push(
-        [0, 1, 2, 3].map((channel) =>
-          Number(T.DataUtils.fromHalfFloat(bytes[i * 4 + channel]).toFixed(4)),
-        ),
-      );
-    const refTexels = [];
-    for (let py = 0; py < height; py++)
-      for (let px = 0; px < width; px++)
-        refTexels.push(...decoded[(gpu ? height - 1 - py : py) * width + px]);
     return { width, height, nativeTexels, refTexels };
   } finally {
     target.dispose();
-    rt.dispose();
   }
 }
 
@@ -348,43 +243,13 @@ function nativePatternCubeScene() {
   return scene;
 }
 
-/** The r187 twin of {@link nativePatternCubeScene}: same planes, same ramp. */
-function refPatternCubeScene() {
-  const scene = new T.Scene();
-  const geometry = new T.PlaneGeometry(10, 10);
-  const placements = [
-    { rot: [0, Math.PI / 2, 0], position: [2, 0, 0] },
-    { rot: [0, -Math.PI / 2, 0], position: [-2, 0, 0] },
-    { rot: [-Math.PI / 2, 0, 0], position: [0, 2, 0] },
-    { rot: [Math.PI / 2, 0, 0], position: [0, -2, 0] },
-    { rot: [0, Math.PI, 0], position: [0, 0, 2] },
-    { rot: [0, 0, 0], position: [0, 0, -2] },
-  ];
-  for (const placement of placements) {
-    const material = new T.MeshBasicNodeMaterial({ side: T.DoubleSide });
-    material.fragmentNode = vec4(
-      positionWorld.x.add(2).mul(0.25),
-      positionWorld.y.add(2).mul(0.25),
-      positionWorld.z.add(2).mul(0.25),
-      1,
-    );
-    const plane = new T.Mesh(geometry, material);
-    plane.rotation.set(...placement.rot);
-    plane.position.set(...placement.position);
-    scene.add(plane);
-  }
-  return scene;
-}
-
 /**
- * Both engines' face dumps for the patterned box, in image space: face `f`,
+ * The fourJS and recorded r187 face dumps for the patterned box, in image space: face `f`,
  * `(px, py from the bottom)`, so the check file can evaluate its CPU oracle
  * the same way for fourJS and r187.
  */
-async function patternCubeRows(native, ref, gpu, size) {
+async function patternCubeRows(native, gpu, size) {
   const cube = new CubeRenderTarget(size, { format: "rgba16float" });
-  const refCube = new RefCubeRenderTarget(size, { type: T.HalfFloatType });
-  const refCamera = new T.CubeCamera(0.1, 100, refCube);
   try {
     const atlas = new Float32Array(
       await cube.capture(native, nativePatternCubeScene()),
@@ -406,33 +271,9 @@ async function patternCubeRows(native, ref, gpu, size) {
         }
       nativeFaces.push(faceTexels);
     }
-    refCamera.update(ref, refPatternCubeScene());
-    const refFaces = [];
-    for (let face = 0; face < 6; face++) {
-      const bytes = await ref.readRenderTargetPixelsAsync(
-        refCube,
-        0,
-        0,
-        size,
-        size,
-        0,
-        face,
-      );
-      const decoded = [];
-      for (let i = 0; i < size * size; i++)
-        decoded.push(
-          [0, 1, 2, 3].map((channel) =>
-            Number(
-              T.DataUtils.fromHalfFloat(bytes[i * 4 + channel]).toFixed(4),
-            ),
-          ),
-        );
-      const faceTexels = [];
-      for (let py = 0; py < size; py++)
-        for (let px = 0; px < size; px++)
-          faceTexels.push(decoded[(gpu ? size - 1 - py : py) * size + px]);
-      refFaces.push(faceTexels);
-    }
+    const refFaces = recorded(
+      `${gpu ? "webgpu" : "webgl"} pattern cube ${size}`,
+    );
     return { size, nativeFaces, refFaces };
   } finally {
     cube.dispose();
@@ -492,67 +333,11 @@ async function roundTripRows(native, size) {
   }
 }
 
-/**
- * What r187's own `WebGLRenderer` does with a `three/tsl` `QuadMesh`.
- *
- * The plan requires this to be *asserted*, not skipped or silently replaced:
- * `QuadMesh` is documented for `WebGPURenderer`, and the PR's chromium spec
- * runs the r187 side through `WebGPURenderer({ forceWebGL: true })` — a
- * WebGPU-class renderer on a WebGL context — which is not the classic
- * `WebGLRenderer`. If `QuadMesh.render` throws or leaves the target at the
- * clear colour on the classic renderer, that is what the ledger must say.
- */
-async function classicWebglRows() {
-  const size = QUAD_SIZE;
-  const renderer = new THREE.WebGLRenderer({
-    canvas: document.createElement("canvas"),
-  });
-  const target = new THREE.WebGLRenderTarget(size, size, {
-    type: THREE.HalfFloatType,
-  });
-  try {
-    const result = {
-      isWebGLRenderer: renderer.isWebGLRenderer === true,
-      threw: false,
-      message: "",
-      texels: null,
-    };
-    renderer.setRenderTarget(target);
-    renderer.setClearColor(0x0d1a26, 1);
-    renderer.clear(true, true, true);
-    try {
-      new RefQuadMesh(refQuadMaterial()).render(renderer);
-    } catch (error) {
-      result.threw = true;
-      result.message = String(error && error.message ? error.message : error);
-    }
-    const buffer = new Uint16Array(size * size * 4);
-    renderer.readRenderTargetPixels(target, 0, 0, size, size, buffer);
-    result.texels = [];
-    for (let i = 0; i < size * size; i++)
-      result.texels.push(
-        Array.from(buffer.slice(i * 4, i * 4 + 4), (value) =>
-          Number(THREE.DataUtils.fromHalfFloat(value).toFixed(4)),
-        ),
-      );
-    return result;
-  } finally {
-    target.dispose();
-    renderer.dispose();
-  }
-}
-
 window.quadCubeProbe = async (gpu) => {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
-  const ref = new T.WebGPURenderer({
-    canvas: document.createElement("canvas"),
-    forceWebGL: !gpu,
-  });
   await native.initialize({ canvas: document.createElement("canvas") });
-  await ref.init();
-  ref.outputColorSpace = T.LinearSRGBColorSpace;
   try {
     const shapes = {};
     for (const [name, [width, height]] of Object.entries({
@@ -565,21 +350,19 @@ window.quadCubeProbe = async (gpu) => {
       tall: [3, 8],
       odd: [5, 2],
     }))
-      shapes[name] = await quadRowsAt(native, ref, gpu, width, height);
+      shapes[name] = await quadRowsAt(native, gpu, width, height);
     return {
-      quad: await quadRows(native, ref, gpu),
-      cube: await cubeRows(native, ref, gpu),
+      quad: await quadRows(native, gpu),
+      cube: await cubeRows(native, gpu),
       shapes,
       patterns: {
-        cube: await patternCubeRows(native, ref, gpu, CUBE_SIZE),
-        cube3: await patternCubeRows(native, ref, gpu, 3),
+        cube: await patternCubeRows(native, gpu, CUBE_SIZE),
+        cube3: await patternCubeRows(native, gpu, 3),
       },
       roundTrip: await roundTripRows(native, CUBE_SIZE),
-      classic: await classicWebglRows(),
     };
   } finally {
     native.dispose();
-    ref.dispose();
   }
 };
 document.body.dataset.quadCube = "ready";

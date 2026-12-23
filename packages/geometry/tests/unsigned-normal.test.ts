@@ -1,9 +1,3 @@
-import { BufferAttribute, BufferGeometry } from "three";
-import {
-  compressNormals,
-  compressUvs,
-  compressPositions,
-} from "three/addons/utils/GeometryCompressionUtils.js";
 import { expect, it } from "vitest";
 import {
   packUnsignedNormals,
@@ -13,6 +7,9 @@ import {
   dequantizeAttribute,
   type UnsignedNormalEncoding,
 } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 it("matches reference normal bytes and limits round-trip angular error across both hemispheres", () => {
   const source = new Float32Array(1024 * 3);
@@ -23,13 +20,8 @@ it("matches reference normal bytes and limits round-trip angular error across bo
     source.set([Math.cos(phi) * r, Math.sin(phi) * r, z], i * 3);
   }
   for (const mode of ["angles", "cartesian"] as const) {
-    const g = new BufferGeometry().setAttribute(
-      "normal",
-      new BufferAttribute(source, 3),
-    );
-    compressNormals(g, mode === "angles" ? "ANGLES" : "DEFAULT");
     const packed = packUnsignedNormals(source, mode);
-    expect(packed).toEqual(g.getAttribute("normal").array);
+    expect(packed).toEqual(reference(`normals as ${mode}`));
     const decoded = unpackUnsignedNormals(packed);
     for (let i = 0; i < source.length; i += 3) {
       const dot =
@@ -47,14 +39,9 @@ it("matches reference fixed-range UVs and bounds affine quantization error for t
     [2, new Float32Array([-4, -3, 1.21, -3, 9, -3])],
     [3, new Float32Array([-3, -4, -9, 3, -4, 9, 0.21, -4, 1])],
   ] as const) {
-    const name = width === 2 ? "uv" : "position";
-    const g = new BufferGeometry().setAttribute(
-      name,
-      new BufferAttribute(source, width),
+    const oracle = reference<ArrayLike<number>>(
+      `quantized ${width === 2 ? "UVs" : "positions"} from ${source[0]}`,
     );
-    if (width === 2) compressUvs(g);
-    else compressPositions(g);
-    const oracle = g.getAttribute(name).array;
     const packed =
       width === 2 ? quantizeUvs(source) : quantizeAttribute(source, width);
     const decoded = dequantizeAttribute(packed);

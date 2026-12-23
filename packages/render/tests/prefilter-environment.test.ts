@@ -1,4 +1,3 @@
-import { Color, SRGBColorSpace, LinearSRGBColorSpace } from "three";
 import { describe, expect, it } from "vitest";
 import {
   createPrefilteredEnvironment,
@@ -110,16 +109,14 @@ describe("GGX-prefiltered HDR cubes", () => {
         faceSize: 4,
         samples: 16,
       });
-      const c = new Color().setRGB(
-        rgba[0] / 255,
-        rgba[1] / 255,
-        rgba[2] / 255,
-        colorSpace === "srgb" ? SRGBColorSpace : LinearSRGBColorSpace,
-      );
-      const oracle = [c.r, c.g, c.b, 1];
+      // three r187 Color.setRGB of the same bytes, in linear components.
+      const linear =
+        colorSpace === "srgb"
+          ? [0.1912016827303171, 0.4452011945063733, 0.07227185067438519, 1]
+          : [0.4745098039215686, 0.6980392156862745, 0.2980392156862745, 1];
       for (const level of [output.data!, ...output.radianceMips!]) {
         float16Words(level).forEach((word, i) =>
-          expect(decodeFloat16(word)).toBeCloseTo(oracle[i % 4], 3),
+          expect(decodeFloat16(word)).toBeCloseTo(linear[i % 4], 3),
         );
       }
       expect(input.data).toBe(data);

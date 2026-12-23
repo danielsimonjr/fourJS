@@ -1,12 +1,11 @@
 import { expect, it } from "vitest";
-import { AnimationMixer, Mesh, MeshLambertMaterial, Vector3 } from "three";
-import { MD2Character as Reference } from "three/addons/misc/MD2Character.js";
-import { MD2CharacterComplex as ReferenceComplex } from "three/addons/misc/MD2CharacterComplex.js";
-import { MD2Loader } from "three/addons/loaders/MD2Loader.js";
 import { createMd2Loader } from "@fourjs/assets";
 import { Texture } from "@fourjs/render";
 import { Md2Character } from "../src/md2-character.ts";
 import { Md2CharacterComplex } from "../src/md2-character-complex.ts";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 // Six encoded poses, including a vertical ground offset, two actions and varying normals.
 async function fixture() {
@@ -42,23 +41,18 @@ async function fixture() {
     b.set(new TextEncoder().encode(name), o + 24);
     b.set([0, 0, 0, f, 4, 0, 0, f + 1, 0, 4, 4, f + 2], o + 40);
   });
-  return {
-    asset: await createMd2Loader().load(new Response(file), "body.md2"),
-    geo: new MD2Loader().parse(file),
-  };
+
+  return createMd2Loader().load(new Response(file), "body.md2");
 }
 
-function compareVertices(native, upstream) {
+function compareVertices(native, expected) {
   const positions = native.geometry.positions;
-  for (let i = 0; i < 3; i++) {
-    const v = upstream.getVertexPosition(i, new Vector3());
-    for (const [axis, n] of ["x", "y", "z"].entries())
-      expect(positions[i * 3 + axis]).toBeCloseTo(v[n], 4);
-  }
+  for (let i = 0; i < 9; i++) expect(positions[i]).toBeCloseTo(expected[i], 4);
 }
 
 it("matches r187 simple clip playback, pauses, reversals and a mid-clip weapon switch", async () => {
-  const { asset, geo } = await fixture();
+  const r187 = recording.inOrder("simple character");
+  const asset = await fixture();
   const texture = new Texture({ width: 1, height: 1, data: new Uint8Array(4) });
   const n = new Md2Character({
     body: asset,
@@ -66,15 +60,10 @@ it("matches r187 simple clip playback, pauses, reversals and a mid-clip weapon s
     skins: [texture],
     weapons: [{ asset, name: "blaster" }],
   });
-  const r = new Reference();
-  r.meshBody = new Mesh(geo, new MeshLambertMaterial());
-  r.weapons = [new Mesh(geo, new MeshLambertMaterial())];
-  r.mixer = new AnimationMixer(r.meshBody);
   expect(n.root.position.y).toBe(4);
-  expect(n.animationNames).toEqual(geo.animations.map((c) => c.name));
+  expect(n.animationNames).toEqual(["idle", "walk"]);
   n.update(0.3);
   n.setAnimation("walk");
-  r.setAnimation("walk");
   for (const [i, [dt, rate]] of [
     [0.014, 1],
     [0.28, 1],
@@ -84,21 +73,16 @@ it("matches r187 simple clip playback, pauses, reversals and a mid-clip weapon s
   ].entries()) {
     if (i === 2) {
       n.setWeapon(0);
-      r.setWeapon(0);
     }
     n.setPlaybackRate(rate);
-    r.setPlaybackRate(rate);
     n.update(dt);
-    r.update(dt);
-    compareVertices(n.meshBody, r.meshBody);
-    if (i >= 2) compareVertices(n.meshWeapon, r.meshWeapon);
+    compareVertices(n.meshBody, r187("body"));
+    if (i >= 2) compareVertices(n.meshWeapon, r187("weapon"));
   }
   n.setAnimation("idle");
-  r.setAnimation("idle");
   n.update(0.13);
-  r.update(0.13);
-  compareVertices(n.meshBody, r.meshBody);
-  compareVertices(n.meshWeapon, r.meshWeapon);
+  compareVertices(n.meshBody, r187("body"));
+  compareVertices(n.meshWeapon, r187("weapon"));
   n.setWireframe(true);
   n.setWireframe(true);
   n.setSkin(2);
@@ -120,16 +104,13 @@ it("matches r187 simple clip playback, pauses, reversals and a mid-clip weapon s
   texture.dispose();
 });
 it("matches r187 complex movement and sampled vertices through reversal, braking and action blends", async () => {
-  const { asset, geo } = await fixture();
+  const r187 = recording.inOrder("complex character");
+  const asset = await fixture();
   const n = new Md2CharacterComplex({
     body: asset,
     weapons: [{ name: "blaster", asset }],
   });
-  const r = new ReferenceComplex();
-  r.meshBody = r._createPart(geo, null);
-  r.weapons = [r._createPart(geo, null)];
-  r.meshes = [r.meshBody, ...r.weapons];
-  n.animations = r.animations = {
+  n.animations = {
     idle: "idle",
     move: "walk",
     crouchMove: "walk",
@@ -139,7 +120,6 @@ it("matches r187 complex movement and sampled vertices through reversal, braking
     crouchAttack: "idle",
   };
   n.setWeapon(0);
-  r.setWeapon(0);
   for (const controls of [
     {},
     { moveForward: true },
@@ -151,17 +131,17 @@ it("matches r187 complex movement and sampled vertices through reversal, braking
     { attack: true },
     {},
   ]) {
-    n.controls = r.controls = controls;
+    n.controls = controls;
     for (let i = 0; i < 18; i++) {
       const dt = 0.014 + i * 0.001;
       n.update(dt);
-      r.update(dt);
-      expect(n.speed).toBeCloseTo(r.speed, 10);
-      expect(n.root.position.x).toBeCloseTo(r.root.position.x, 10);
-      expect(n.root.position.z).toBeCloseTo(r.root.position.z, 10);
-      expect(n.activeAnimation).toBe(r.activeAnimation);
-      compareVertices(n.meshBody, r.meshBody);
-      compareVertices(n.meshWeapon, r.meshWeapon);
+      const pose = r187("pose");
+      expect(n.speed).toBeCloseTo(pose.speed, 10);
+      expect(n.root.position.x).toBeCloseTo(pose.x, 10);
+      expect(n.root.position.z).toBeCloseTo(pose.z, 10);
+      expect(n.activeAnimation).toBe(pose.animation);
+      compareVertices(n.meshBody, r187("body"));
+      compareVertices(n.meshWeapon, r187("weapon"));
     }
   }
   n.setAnimation("idle");
@@ -184,7 +164,7 @@ it("matches r187 complex movement and sampled vertices through reversal, braking
 it("loads named models and shared sRGB skins, releasing successful requests even on a part failure", async () => {
   const { loadMd2CharacterParts } =
     await import("../src/md2-character-loader.ts");
-  const { asset } = await fixture();
+  const asset = await fixture();
   const released = [];
   const config = {
     baseUrl: "models/",

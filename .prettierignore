@@ -19,3 +19,6 @@ docs/Architecture/dependency-summary.compact.json
 # converges. Including these in a `prettier --check` gate would make CI permanently red with no
 # action any contributor could take to fix it.
 docs/archive/TODO-DONE.md
+
+# Recorded reference data (tools/reference)
+**/recorded/*.json

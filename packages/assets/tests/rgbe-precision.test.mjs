@@ -1,18 +1,16 @@
 import { readFileSync } from "node:fs";
-import { FloatType, HalfFloatType } from "three";
-import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
 import { expect, it } from "vitest";
 import { createRgbeLoader } from "../src/rgbe.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 it("matches both r187 Radiance sample representations across two real scanlines", () => {
   const buffer = Uint8Array.from(
     readFileSync(new URL("./fixtures/venice-sunset-rows.hdr", import.meta.url)),
   ).buffer;
-  for (const [sampleType, type] of [
-    ["float", FloatType],
-    ["half", HalfFloatType],
-  ]) {
-    const reference = new HDRLoader().setDataType(type).parse(buffer);
+  for (const sampleType of ["float", "half"]) {
+    const reference = recording(`${sampleType} rows`);
     const asset = createRgbeLoader({ sampleType }).parse(buffer);
     expect(asset.data.constructor).toBe(reference.data.constructor);
     expect([asset.width, asset.height]).toEqual([

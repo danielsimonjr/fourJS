@@ -41,35 +41,10 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
-import * as T from "three/webgpu";
-import {
-  bool,
-  bvec2,
-  bvec3,
-  bvec4,
-  color,
-  convert,
-  defined,
-  element,
-  float,
-  int,
-  ivec2,
-  ivec3,
-  ivec4,
-  mat2,
-  mat3,
-  mat4,
-  split,
-  uint,
-  uniform,
-  uvec2,
-  uvec3,
-  uvec4,
-  uniformArray,
-  vec2,
-  vec3,
-  vec4,
-} from "three/tsl";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/shader-constructors-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 /**
  * Map a signed or zero integer lane into (0, 1) before an unorm write.
@@ -87,7 +62,6 @@ const caseRows = [
     name: "float",
     expected: [0.375, 0.625, 0.25, 1],
     native: (b) => shaderVec4(b, shaderFloat(b, 0.375), 0.625, 0.25, 1),
-    reference: () => vec4(float(0.375), 0.625, 0.25, 1),
   },
   {
     name: "int",
@@ -100,8 +74,6 @@ const caseRows = [
         0.25,
         1,
       ),
-    reference: () =>
-      vec4(convert(int(-2), "float").add(4).mul(0.1), 0.5, 0.25, 1),
   },
   {
     name: "uint",
@@ -114,19 +86,16 @@ const caseRows = [
         0.25,
         1,
       ),
-    reference: () => vec4(convert(uint(3), "float").mul(0.1), 0.5, 0.25, 1),
   },
   {
     name: "bool",
     expected: [1, 0.125, 0.5, 1],
     native: (b) => shaderVec4(b, shaderBool(b, true), 0.125, 0.5, 1),
-    reference: () => vec4(bool(true), 0.125, 0.5, 1),
   },
   {
     name: "color",
     expected: [0.2, 0.4, 0.6, 1],
     native: (b) => shaderVec4(b, shaderColor(b, 0.2, 0.4, 0.6), 1),
-    reference: () => vec4(color(0.2, 0.4, 0.6), 1),
   },
   {
     name: "vec2",
@@ -141,10 +110,6 @@ const caseRows = [
         1,
       );
     },
-    reference: () => {
-      const v = vec2(0.15, -0.35);
-      return vec4(v.x, v.y.add(1).mul(0.5), 0.75, 1);
-    },
   },
   {
     name: "vec3",
@@ -158,16 +123,11 @@ const caseRows = [
         1,
       );
     },
-    reference: () => {
-      const v = vec3(0.2, 0.45, -0.1);
-      return vec4(v.xy, v.z.add(0.5), 1);
-    },
   },
   {
     name: "vec4",
     expected: [0.05, 0.15, 0.35, 0.95],
     native: (b) => shaderVec4(b, shaderVec4(b, 0.05, 0.15, 0.35, 0.95)),
-    reference: () => vec4(vec4(0.05, 0.15, 0.35, 0.95)),
   },
   {
     name: "ivec2",
@@ -183,8 +143,6 @@ const caseRows = [
         0.25,
         1,
       ),
-    reference: () =>
-      vec4(convert(ivec2(-2, 5), "vec2").add(4).mul(0.1), 0.25, 1),
   },
   {
     name: "uvec2",
@@ -200,15 +158,12 @@ const caseRows = [
         0.25,
         1,
       ),
-    reference: () =>
-      vec4(convert(uvec2(1, 3), "vec2").add(1).mul(0.1), 0.25, 1),
   },
   {
     name: "bvec2",
     expected: [1, 0, 0.375, 1],
     native: (b) =>
       shaderVec4(b, shaderBvec2(b, true, false).swizzle("xy"), 0.375, 1),
-    reference: () => vec4(bvec2(true, false), 0.375, 1),
   },
   {
     name: "ivec3",
@@ -217,13 +172,6 @@ const caseRows = [
       shaderVec4(
         b,
         encodeLane(b.packed("ivec3ToFloat", shaderIvec3(b, -1, 2, 4)), 2, 0.1),
-        1,
-      ),
-    reference: () =>
-      vec4(
-        convert(ivec3(-1, 2, 4), "vec3")
-          .add(2)
-          .mul(0.1),
         1,
       ),
   },
@@ -236,20 +184,12 @@ const caseRows = [
         encodeLane(b.packed("uvec3ToFloat", shaderUvec3(b, 0, 2, 5)), 1, 0.1),
         1,
       ),
-    reference: () =>
-      vec4(
-        convert(uvec3(0, 2, 5), "vec3")
-          .add(1)
-          .mul(0.1),
-        1,
-      ),
   },
   {
     name: "bvec3",
     expected: [1, 0, 1, 0.5],
     native: (b) =>
       shaderVec4(b, shaderBvec3(b, true, false, true).swizzle("xyz"), 0.5),
-    reference: () => vec4(bvec3(true, false, true), 0.5),
   },
   {
     name: "ivec4",
@@ -262,12 +202,6 @@ const caseRows = [
           4,
           0.1,
         ),
-      ),
-    reference: () =>
-      vec4(
-        convert(ivec4(-3, 1, 2, 0), "vec4")
-          .add(4)
-          .mul(0.1),
       ),
   },
   {
@@ -282,18 +216,11 @@ const caseRows = [
           0.1,
         ),
       ),
-    reference: () =>
-      vec4(
-        convert(uvec4(1, 0, 4, 2), "vec4")
-          .add(1)
-          .mul(0.1),
-      ),
   },
   {
     name: "bvec4",
     expected: [0, 1, 0, 1],
     native: (b) => shaderVec4(b, shaderBvec4(b, false, true, false, true)),
-    reference: () => vec4(bvec4(false, true, false, true)),
   },
   {
     name: "mat2",
@@ -303,11 +230,6 @@ const caseRows = [
       const v = m.multiply(shaderVec2(b, 0.4, 0.7));
       return shaderVec4(b, v, m.determinant(), 1);
     },
-    reference: () => {
-      const m = mat2(vec2(0.6, 0.1), vec2(0.2, 0.7));
-      const v = m.mul(vec2(0.4, 0.7));
-      return vec4(v, m.determinant(), 1);
-    },
   },
   {
     name: "mat3",
@@ -316,10 +238,6 @@ const caseRows = [
       const m = shaderMat3(b, [1, 0, 0], [0, 1, 0], [0, 0, 1.25]);
       const v = m.multiply(shaderVec3(b, 0.2, 0.4, 0.8));
       return shaderVec4(b, v, 1);
-    },
-    reference: () => {
-      const m = mat3(vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1.25));
-      return vec4(m.mul(vec3(0.2, 0.4, 0.8)), 1);
     },
   },
   {
@@ -335,15 +253,6 @@ const caseRows = [
       );
       return shaderVec4(b, m.multiply(shaderVec4(b, 0.25, 0.5, 0.75, 1)));
     },
-    reference: () => {
-      const m = mat4(
-        vec4(1, 0, 0, 0),
-        vec4(0, 1, 0, 0),
-        vec4(0, 0, 1, 0),
-        vec4(0.05, -0.1, 0.2, 1),
-      );
-      return m.mul(vec4(0.25, 0.5, 0.75, 1));
-    },
   },
   {
     name: "convert",
@@ -352,10 +261,6 @@ const caseRows = [
       const source = shaderVec4(b, 0.2, 0.45, 0.7, 0.15);
       const rgb = shaderConvert(b, source, "vec3|color");
       return shaderVec4(b, rgb, source.swizzle("w"));
-    },
-    reference: () => {
-      const source = vec4(0.2, 0.45, 0.7, 0.15);
-      return vec4(convert(source, "vec3|color"), source.w);
     },
   },
   {
@@ -367,7 +272,6 @@ const caseRows = [
         shaderSplit(b, shaderVec4(b, 0.05, 0.15, 0.35, 0.95), "yzw"),
         0.625,
       ),
-    reference: () => vec4(split(vec4(0.05, 0.15, 0.35, 0.95), "yzw"), 0.625),
   },
   {
     name: "element",
@@ -380,31 +284,15 @@ const caseRows = [
       ];
       return shaderElement(b, table, shaderFloat(b, 1));
     },
-    reference: () => {
-      const table = uniformArray(
-        [
-          new T.Vector4(0.1, 0.2, 0.3, 1),
-          new T.Vector4(0.45, 0.55, 0.65, 1),
-          new T.Vector4(0.8, 0.7, 0.6, 1),
-        ],
-        "vec4",
-      );
-      return element(table, float(1));
-    },
   },
 ];
 
 window.shaderConstructorsProbe = async (gpu) => {
+  const r187 = recorded.inOrder(gpu ? "webgpu" : "webgl");
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
-  const reference = new T.WebGPURenderer({
-    canvas: document.createElement("canvas"),
-    forceWebGL: !gpu,
-  });
-  const target = new RenderTarget({ width: 4, height: 1 }),
-    rt = new T.RenderTarget(4, 1);
-  rt.texture.colorSpace = T.NoColorSpace;
+  const target = new RenderTarget({ width: 4, height: 1 });
   const geometry = planeGeometry({ width: 2, height: 2 });
   const scene = new Scene();
   const camera = new OrthographicCamera({
@@ -417,35 +305,36 @@ window.shaderConstructorsProbe = async (gpu) => {
   });
   camera.position.z = 2;
   scene.add(camera);
-  const rs = new T.Scene(),
-    rc = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
-  rc.position.z = 2;
-  const rg = new T.PlaneGeometry(2, 2);
   const rows = [];
+  const referenceDefined = r187("defined");
   const definedRows = [
-    { value: 0, ref: defined(0), native: shaderDefined(0), expected: false },
+    {
+      value: 0,
+      ref: referenceDefined[0],
+      native: shaderDefined(0),
+      expected: false,
+    },
     {
       value: 0.25,
-      ref: defined(float(0.25)),
+      ref: referenceDefined[1],
       native: null,
       expected: true,
     },
     {
       value: false,
-      ref: defined(false),
+      ref: referenceDefined[2],
       native: shaderDefined(false),
       expected: false,
     },
     {
       value: true,
-      ref: defined(true),
+      ref: referenceDefined[3],
       native: shaderDefined(true),
       expected: true,
     },
   ];
   try {
     await native.initialize({ canvas: document.createElement("canvas") });
-    await reference.init();
     for (const row of caseRows) {
       const gates = row.gate ?? [0];
       for (const gate of gates) {
@@ -457,19 +346,7 @@ window.shaderConstructorsProbe = async (gpu) => {
           const mesh = new Mesh(geometry, material);
           scene.add(mesh);
           resolveWorldTransforms(scene);
-          const refMat = new T.MeshBasicNodeMaterial();
-          refMat.fragmentNode = row.reference();
-          const refMesh = new T.Mesh(rg, refMat);
-          rs.add(refMesh);
-          reference.setRenderTarget(rt);
-          reference.render(rs, rc);
-          const oracle = await reference.readRenderTargetPixelsAsync(
-            rt,
-            0,
-            gpu ? rt.height - 1 : 0,
-            4,
-            1,
-          );
+          const referenceBytes = r187("pixels");
           native.render(
             scene,
             [createFullscreenViewport(camera)],
@@ -479,7 +356,6 @@ window.shaderConstructorsProbe = async (gpu) => {
           const actual = Array.from(
             new Uint8Array(await native.readPixels(target)),
           ).slice(0, 16);
-          const referenceBytes = Array.from(oracle).slice(0, 16);
           let max = 0;
           let cpu = 0;
           for (let i = 0; i < actual.length; i++) {
@@ -494,12 +370,9 @@ window.shaderConstructorsProbe = async (gpu) => {
             max,
             cpu,
             actual,
-            reference: referenceBytes,
           });
           material.dispose();
           scene.remove(mesh);
-          rs.remove(refMesh);
-          refMat.dispose();
         } catch (error) {
           const message =
             error instanceof Error ? error.message : String(error);
@@ -516,10 +389,7 @@ window.shaderConstructorsProbe = async (gpu) => {
   } finally {
     geometry.dispose();
     target.dispose();
-    rt.dispose();
-    rg.dispose();
     native.dispose();
-    await reference.dispose();
   }
 };
 

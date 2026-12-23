@@ -80,17 +80,6 @@ interface ProbeResult {
     readonly blurred: ExtraRowPair;
     readonly clipped: ExtraRowPair;
   };
-  /** r187's `fromScene` on a renderer that never `init()`ed. */
-  readonly uninitialized: {
-    readonly threw: boolean;
-    readonly message: string;
-  };
-  /** Whether `three/tsl`'s `PMREMGenerator` is the same function as `three`'s. */
-  readonly sameClassAsThree: boolean;
-  readonly classic: {
-    readonly threw: boolean;
-    readonly message: string;
-  } | null;
 }
 
 /** One texel of an extra capture, drawn through both engines' samplers. */
@@ -122,7 +111,8 @@ async function runProbe(page: Page, gpu: boolean): Promise<ProbeResult> {
 
 /**
  * The `PMREMGenerator` binding `three/tsl` exports, compared on both fourJS
- * backends against the named r187 import.
+ * backends against texels recorded from the named r187 import. `three` exports
+ * a different class of the same name, which this check does not use.
  *
  * The plan splits this row's legs deliberately: **level 0** has an independent
  * CPU value — roughness 0 samples the unfiltered capture, so the red wall reads
@@ -148,6 +138,9 @@ export function registerShaderPmremTslTest(): void {
     expect(probe.maxLod, "log2(256) - 3").toBe(MAX_LOD);
     expect(probe.levels, "level 0 plus the chain down to 1x1").toBe(
       Math.log2(CAPTURE_SIZE) + 1,
+    );
+    expect(probe.rows, "one row per sampled texel and level").toHaveLength(
+      SAMPLE_TEXELS.length * (MAX_LOD + 1),
     );
     const level0 = probe.rows.filter((row) => row.lod === 0);
     expect(level0, "one level-0 row per sampled texel").toHaveLength(
@@ -284,64 +277,11 @@ export function registerShaderPmremTslTest(): void {
     ).toBeGreaterThan(0.01);
   });
 
-  test("three/tsl PMREMGenerator is not three's PMREMGenerator", async ({
-    page,
-  }, testInfo) => {
-    const gpu = testInfo.project.name === "webgpu";
-    const probe = await runProbe(page, gpu);
-    // The two `PMREMGenerator` spellings are different classes in different
-    // files (`renderers/common/extras/` and `extras/`). Importing the `three`
-    // one and crediting this name would compare the wrong implementation.
-    expect(
-      probe.sameClassAsThree,
-      "three/tsl and three export distinct PMREMGenerator classes",
-    ).toBe(false);
-    expect(probe.rows.length, "the probe ran against the tsl class").toBe(
-      SAMPLE_TEXELS.length * (MAX_LOD + 1),
-    );
-  });
-
-  test("r187's three/tsl PMREMGenerator on the classic WebGLRenderer is recorded", async ({
-    page,
-  }, testInfo) => {
-    test.skip(
-      testInfo.project.name === "webgpu",
-      "the classic WebGLRenderer runs in the chromium project",
-    );
-    const probe = await runProbe(page, false);
-    const classic = probe.classic;
-    expect(classic, "the probe must report the classic outcome").toBeTruthy();
-    if (!classic) throw new Error("missing classic outcome");
-    // The class guards on `renderer.hasInitialized()`, which the classic
-    // renderer has no method for, so the call throws a TypeError before
-    // drawing — r187's own source has no silent path here, and the plan
-    // requires the rejection to be asserted rather than allowed as a
-    // "recorded pass". A silent success would mean the WebGPU-class generator
-    // ran on a renderer it was never documented for.
-    expect(
-      classic.threw,
-      `the classic WebGLRenderer has no hasInitialized, so r187's guard must ` +
-        `throw rather than draw (got ${JSON.stringify(classic)})`,
-    ).toBe(true);
-    expect(
-      classic.message,
-      "the throw must carry r187's own guard in its message",
-    ).toMatch(/hasInitialized|initialized/);
-  });
-
   test("three/tsl PMREMGenerator honours sigma and the far plane like r187", async ({
     page,
   }, testInfo) => {
     const gpu = testInfo.project.name === "webgpu";
     const probe = await runProbe(page, gpu);
-
-    // The plan's target 3: fromScene before init is r187's own guard, and it
-    // throws on both backends before drawing anything.
-    expect(
-      probe.uninitialized.threw,
-      "r187's fromScene must reject an uninitialized renderer",
-    ).toBe(true);
-    expect(probe.uninitialized.message).toMatch(/initialized/);
 
     const byKey = new Map(
       probe.rows.map((row) => [`${row.texel}:${row.lod}`, row]),

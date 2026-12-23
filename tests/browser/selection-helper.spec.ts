@@ -32,20 +32,24 @@ test("drag marquee matches r187 and selects a projected node on an offset canvas
     [170, 110],
   ]) {
     await page.mouse.move(x, y);
-    const styles = await page
-      .locator(".native,.reference")
-      .evaluateAll((nodes) =>
-        nodes.map((node) => {
-          const s = (node as HTMLElement).style;
-          return [s.left, s.top, s.width, s.height, s.display, s.pointerEvents];
-        }),
-      );
-    expect(styles).toHaveLength(2);
-    expect(styles[0]).toEqual(styles[1]);
+    const styles = await page.locator(".native").evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const s = (node as HTMLElement).style;
+        return [s.left, s.top, s.width, s.height, s.display, s.pointerEvents];
+      }),
+    );
+    expect(styles).toHaveLength(1);
+    expect(styles[0]).toEqual(
+      await page.evaluate(() =>
+        (
+          window as unknown as { referenceMarquee(): string[] }
+        ).referenceMarquee(),
+      ),
+    );
   }
   await page.mouse.up();
   await expect(page.locator("body")).toHaveAttribute("data-hits", "1");
-  await expect(page.locator(".native,.reference")).toHaveCount(0);
+  await expect(page.locator(".native")).toHaveCount(0);
   await page.mouse.move(110, 90);
   await page.mouse.down();
   await page.mouse.move(130, 105);

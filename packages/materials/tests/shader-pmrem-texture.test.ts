@@ -1,32 +1,18 @@
 /**
- * Host-only r187 comparisons for `PMREMNode` and `pmremTexture` (#1399).
+ * r187 comparisons for `PMREMNode` and `pmremTexture` (#1399).
  *
  * These rows pin the class contract and r187's roughness-to-level mapping; the
  * pixel comparison is the browser fixture `shader-pmrem-texture-page.mjs`, which
  * samples one off-centre texel of a closed box face at a roughness ladder on both
  * fourJS backends and through r187's own node.
- *
- * The missing `three/tsl` spellings come through the structural runtime view in
- * `three-tsl-1399.ts`: `@types/three@0.187.0` publishes none of `PMREMNode`,
- * `pmremTexture` or the TSL `PMREMGenerator` on that entry point.
  */
 
-import {
-  CubeTexture,
-  PMREMGenerator as ThreePmremGenerator,
-  Texture,
-} from "three";
-import * as TSL from "three/tsl";
 import { describe, expect, it } from "vitest";
 import {
   NodeMaterialBuilder,
   shaderPmremLevel,
   shaderPmremTexture,
 } from "../src/index.js";
-import type { Tsl1399Pmrem } from "./three-tsl-1399-pmrem.js";
-
-/** The runtime `three/tsl` exports, through the view the pinned typings lack. */
-const tsl = TSL as unknown as Tsl1399Pmrem;
 
 /** r187's `roughnessToMip` — `maxLod × r × (2 − r)` on a clamped roughness. */
 function mipOf(roughness: number, maxLod: number): number {
@@ -34,34 +20,9 @@ function mipOf(roughness: number, maxLod: number): number {
   return maxLod * r * (2 - r);
 }
 
+// r187's `pmremTexture` also accepts an equirectangular texture and generates
+// from it. The fourJS helper only emits a cube sampler.
 describe("pmremTexture mirrors r187's PMREMNode lookup", () => {
-  it("constructs the same class through both spellings", () => {
-    const cube = new CubeTexture();
-    const reference = tsl.pmremTexture(cube);
-    expect(reference).toBeInstanceOf(tsl.PMREMNode);
-    expect(reference.value).toBe(cube);
-    // A one-argument call leaves both optional nodes null, as
-    // `setParameterLength(1, 3)` declares.
-    expect(reference.uvNode).toBe(null);
-    expect(reference.levelNode).toBe(null);
-  });
-
-  it("takes uv and level as the second and third arguments", () => {
-    const cube = new CubeTexture();
-    const reference = tsl.pmremTexture(
-      cube,
-      TSL.vec2(0.5, 0.25),
-      TSL.float(0.75),
-    );
-    expect(reference.uvNode).not.toBe(null);
-    expect(reference.levelNode).not.toBe(null);
-    // A two-argument call must not be read as (value, level): the second
-    // argument is the uv node and the level stays unset.
-    const uvOnly = tsl.pmremTexture(cube, TSL.vec3(1, 0, 0));
-    expect(uvOnly.levelNode).toBe(null);
-    expect(uvOnly.uvNode).not.toBe(null);
-  });
-
   it("maps roughness to a level with r187's own formula", () => {
     const builder = new NodeMaterialBuilder();
     const level = shaderPmremLevel(builder, builder.uniform("r", "float"), 5);
@@ -96,20 +57,21 @@ describe("pmremTexture mirrors r187's PMREMNode lookup", () => {
   });
 
   it("is the inverse of r187's lodToRoughness", () => {
-    // r187's TSL PMREM generator exposes the forward mapping; composing it with
-    // the fourJS level must return the level it started from, which is what
-    // makes `pmremTexture(..., roughness)` comparable instead of a fixed level.
-    expect(typeof tsl.PMREMGenerator.lodToRoughness).toBe("function");
-    // The four browser rungs plus the near-mirror and near-rough ends the
-    // ladder cannot sample: 0.4875 is roughness 0.05's level, 4.9875 is
-    // roughness 0.95's, and the exact ends round-trip too.
-    for (const lod of [0, 0.4875, 1, 3.75, 4.9875, 5]) {
-      const roughness = tsl.PMREMGenerator.lodToRoughness(lod, 5);
+    // Composing r187's forward mapping with the fourJS level must return the
+    // level it started from, which is what makes `pmremTexture(..., roughness)`
+    // comparable instead of a fixed level. The four browser rungs come with the
+    // near-mirror and near-rough ends the ladder cannot sample: 0.4875 is
+    // roughness 0.05's level, 4.9875 is roughness 0.95's.
+    // Each pair is a level and three r187's lodToRoughness(level, 5).
+    for (const [lod, roughness] of [
+      [0, 0],
+      [0.4875, 0.050000000000000044],
+      [1, 0.10557280900008414],
+      [3.75, 0.5],
+      [4.9875, 0.9499999999999994],
+      [5, 1],
+    ])
       expect(mipOf(roughness, 5)).toBeCloseTo(lod, 12);
-    }
-    // The TSL class is the one `three/webgpu` re-exports, and it is not the
-    // classic `three` generator.
-    expect(tsl.PMREMGenerator).not.toBe(ThreePmremGenerator);
   });
 
   it("emits a cube lookup at the mapped level", () => {
@@ -213,19 +175,5 @@ describe("pmremTexture mirrors r187's PMREMNode lookup", () => {
       );
     expect(explicitConstants).toContain(8);
     expect(explicitConstants).not.toContain(5);
-  });
-
-  it("r187's factory is texture-shape-agnostic where the helper is cube-only", () => {
-    // r187's `pmremTexture` wraps any texture: `PMREMNode.updateBefore`
-    // generates from a cube map *or* an equirectangular texture, whichever the
-    // value is. The fourJS helper only emits a cube sampler, and the ledgers
-    // document that as the packet's shape — this row pins the r187 surface so
-    // the cube-only scope stays visible rather than silently assumed.
-    const equirect = new Texture();
-    const reference = tsl.pmremTexture(equirect);
-    expect(reference).toBeInstanceOf(tsl.PMREMNode);
-    expect(reference.value).toBe(equirect);
-    expect(reference.uvNode).toBe(null);
-    expect(reference.levelNode).toBe(null);
   });
 });

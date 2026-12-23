@@ -1,0 +1,9 @@
+{"source":"three 0.187.0","values":{
+"period of 4 s":{"degrees":{"x":360,"y":360,"z":360},"scale":{"x":1,"y":1,"z":1},"visibility":{"times":{"$array":"Float32Array","base64":"AAAAAAAAAEAAAIBA"},"values":[true,false,true]},"color":{"times":{"$array":"Float32Array","base64":"AAAAAAAAAEAAAIBA"},"values":{"$array":"Float32Array","base64":"AACAPwAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAIA/"}}},
+"pulsation for 0.01 s":{"duration":0.01,"times":{"$array":"Float32Array","base64":"AAAAAA=="},"values":{"$array":"Float32Array","base64":"8lZ2P/JWdj/yVnY/"}},
+"pulsation for 0.35 s":{"duration":0.35,"times":{"$array":"Float32Array","base64":"AAAAAM3MzD3NzEw+mpmZPg=="},"values":{"$array":"Float32Array","base64":"8lZ2P/JWdj/yVnY/8lb2P/JW9j/yVvY/NcE4QDXBOEA1wThAxltZP8ZbWT/GW1k/"}},
+"pulsation for 1 s":{"duration":1,"times":{"$array":"Float32Array","base64":"AAAAAM3MzD3NzEw+mpmZPs3MzD4AAAA/mpkZPzMzMz/NzEw/ZmZmPw=="},"values":{"$array":"Float32Array","base64":"8lZ2P/JWdj/yVnY/8lb2P/JW9j/yVvY/NcE4QDXBOEA1wThAxltZP8ZbWT/GW1k/XNnnP1zZ5z9c2ec/aoIxQGqCMUBqgjFAm2A8P5tgPD+bYDw/xlvZP8Zb2T/GW9k/n0MqQJ9DKkCfQypAb2UfP29lHz9vZR8/"}},
+"shake for 0.01 s":{"duration":0.01,"times":{"$array":"Float32Array","base64":"AAAAAA=="},"values":{"$array":"Float32Array","base64":"DqmJvwAAAADjrey/"}},
+"shake for 0.35 s":{"duration":0.35,"times":{"$array":"Float32Array","base64":"AAAAAM3MzD3NzEw+mpmZPg=="},"values":{"$array":"Float32Array","base64":"DqmJvwAAAADjrey/OqSmvwAAAADGW9m/ZZ/DvwAAAACpCca/kZrgvwAAAACMt7K/"}},
+"shake for 1 s":{"duration":1,"times":{"$array":"Float32Array","base64":"AAAAAM3MzD3NzEw+mpmZPs3MzD4AAAA/mpkZPzMzMz/NzEw/ZmZmPw=="},"values":{"$array":"Float32Array","base64":"DqmJvwAAAADjrey/OqSmvwAAAADGW9m/ZZ/DvwAAAACpCca/kZrgvwAAAACMt7K/vJX9vwAAAIBvZZ+/dEgNwAAAAIBSE4y/CsYbwAAAAIBqgnG/n0MqwAAAAIAw3kq/NcE4wAAAAID2OSS/NcE4QAAAAIB5K/u+"}}
+}}

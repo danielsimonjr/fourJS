@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
-import { PlaneGeometry } from "three";
 import { planeGeometry } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 it.each([
   [1, 3],
@@ -13,12 +15,12 @@ it.each([
     widthSegments: columns,
     heightSegments: rows,
   });
-  const ref = new PlaneGeometry(4, 3, columns, rows);
+  const ref = reference(`plane grid ${columns} by ${rows}`);
   expect(Array.from(mesh.positions, (x) => x + 0)).toEqual(
-    Array.from(ref.attributes.position.array, (x) => x + 0),
+    Array.from(ref.position, (x) => x + 0),
   );
-  expect(mesh.normals).toEqual(ref.attributes.normal.array);
-  expect(mesh.uvs).toEqual(ref.attributes.uv.array);
+  expect(mesh.normals).toEqual(ref.normal);
+  expect(mesh.uvs).toEqual(ref.uv);
   const oriented = (indices) => {
     const faces = [];
     for (let i = 0; i < indices.length; i += 3) {
@@ -28,7 +30,6 @@ it.each([
     }
     return faces;
   };
-  expect(oriented(mesh.indices)).toEqual(oriented(ref.index.array));
+  expect(oriented(mesh.indices)).toEqual(oriented(ref.index));
   mesh.dispose();
-  ref.dispose();
 });

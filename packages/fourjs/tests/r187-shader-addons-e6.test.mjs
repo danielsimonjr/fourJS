@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { onBothBackends, recordedRows } from "./recorded-rows.mjs";
 
 /**
  * Per-packet scope audit for #1409e-6.
@@ -35,13 +36,22 @@ describe("#1409e-6 page scope", () => {
       expect(page, `${name} is drawn by the page`).toContain(name);
   });
 
-  it("imports both modules from the r187 addons directory", () => {
-    expect(page, "HalftoneShader is imported from three/addons").toMatch(
-      /import\s*\{\s*HalftoneShader\s*\}\s*from\s*"three\/addons\/shaders\/HalftoneShader\.js"/,
-    );
-    expect(page, "VelocityShader is imported from three/addons").toMatch(
-      /import\s*\{\s*VelocityShader\s*\}\s*from\s*"three\/addons\/shaders\/VelocityShader\.js"/,
-    );
+  it("replays the r187 rows of both modules", () => {
+    const { HALFTONE_ROWS, VELOCITY_ROWS } = oracle;
+    expect(
+      new Set([...HALFTONE_ROWS, ...VELOCITY_ROWS].map((row) => row.module)),
+    ).toEqual(new Set(MODULES));
+    for (const [suffix, rows] of [
+      [" halftone", HALFTONE_ROWS],
+      [" velocity", VELOCITY_ROWS],
+    ])
+      recordedRows(
+        "addon-scene-motion-page",
+        onBothBackends(
+          rows.map((row) => row.id),
+          suffix,
+        ),
+      );
   });
 
   it("samples the shared harness rather than rebuilding the scene", () => {
@@ -301,14 +311,21 @@ describe("#1409e-6 oracle arithmetic (pinned, renderer-free)", () => {
   });
 });
 
-describe("#1409e-6 blend-mode ints", () => {
-  it("maps lighter/darker onto r187 BLENDING_LIGHTER/DARKER", () => {
-    expect(page).toMatch(/lighter:\s*4/);
-    expect(page).toMatch(/darker:\s*5/);
-    expect(page).toMatch(/multiply:\s*2/);
-    expect(page).toMatch(/add:\s*3/);
-    expect(page).toMatch(/linear:\s*1/);
-    expect(page).toMatch(/line:\s*3/);
-    expect(page).toMatch(/diamond:\s*5/);
+describe("#1409e-6 blend modes", () => {
+  it("replays a different r187 result for every blend mode and shape", () => {
+    for (const uniform of ["blendingMode", "shape"]) {
+      const ids = oracle.HALFTONE_ROWS.filter(
+        (row) => row.uniform === uniform,
+      ).map((row) => row.id);
+      expect(ids.length).toBe(4);
+      const recordings = recordedRows(
+        "addon-scene-motion-page",
+        onBothBackends(ids, " halftone"),
+      );
+      for (const rows of Object.values(recordings))
+        expect(
+          new Set(Object.values(rows).map((row) => JSON.stringify(row))).size,
+        ).toBe(ids.length);
+    }
   });
 });

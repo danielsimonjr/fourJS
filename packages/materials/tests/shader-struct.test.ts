@@ -1,27 +1,32 @@
 import { expect, it } from "vitest";
-import { StructTypeNode, NodeUtils } from "three/webgpu";
 import {
   ShaderStructType,
   NodeMaterialBuilder,
   SHADER_VALUE_COMPONENTS,
 } from "../src/index.js";
 import type { ShaderValueType } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 it("matches r187 struct layouts for every pair of numeric field types", () => {
   const shapes = Object.keys(SHADER_VALUE_COMPONENTS) as ShaderValueType[];
+  // StructTypeNode.getLength() for { first, scalar: "float", last } in r187
+  const lengths = reference("struct lengths in 32-bit words"),
+    sizes = reference("alignment and memory length");
   for (const a of shapes)
     for (const b of shapes) {
       const fields = { first: a, scalar: "float" as const, last: b };
       const layout = new ShaderStructType(fields);
-      const upstream = new StructTypeNode(fields);
-      expect(layout.byteStride).toBe(4 * upstream.getLength());
+      expect(layout.byteStride).toBe(4 * lengths[a][b]);
       let byteOffset = 0;
       for (const member of layout.members) {
-        const alignment =
-          4 * (NodeUtils.getAlignmentFromType(member.type) ?? 0);
+        const [alignment, length] = sizes[member.type].map(
+          (words: number) => 4 * words,
+        );
         byteOffset = Math.ceil(byteOffset / alignment) * alignment;
         expect(member.byteOffset).toBe(byteOffset);
-        byteOffset += 4 * (NodeUtils.getMemoryLengthFromType(member.type) ?? 0);
+        byteOffset += length;
       }
     }
 });

@@ -1,6 +1,5 @@
 import { execFileSync } from "node:child_process";
 import { version } from "../../packages/fourjs/package.json";
-import { devDependencies } from "../../package.json";
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 const result = await Bun.build({
   entrypoints: ["tools/host-capture/page.js"],
@@ -21,7 +20,6 @@ const result = await Bun.build({
         ),
       ),
       fourJS: version,
-      babylon: devDependencies["@babylonjs/core"],
     }),
   },
 });

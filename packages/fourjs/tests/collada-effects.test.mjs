@@ -1,13 +1,9 @@
 import { expect, it } from "vitest";
-import {
-  DoubleSide,
-  RepeatWrapping,
-  ClampToEdgeWrapping,
-  Texture as ThreeTexture,
-} from "three";
-import { ColladaComposer } from "three/addons/loaders/collada/ColladaComposer.js";
 import { createColladaSceneLoader } from "@fourjs/assets";
 import { instantiateCollada } from "../src/collada.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 function documentFor(diffuse, placement = "1") {
   return `<COLLADA version="1.4.1"><asset><unit meter="1"/><up_axis>Y_UP</up_axis></asset><library_images><image id="i"><init_from>ink.png</init_from></image></library_images><library_effects><effect id="e"><profile_COMMON><technique><phong>
@@ -18,52 +14,20 @@ function documentFor(diffuse, placement = "1") {
  <library_visual_scenes><visual_scene id="s"><node><instance_geometry url="#g"><bind_material><technique_common><instance_material symbol="m" target="#m"/></technique_common></bind_material></instance_geometry></node></visual_scene></library_visual_scenes><scene><instance_visual_scene url="#s"/></scene></COLLADA>`;
 }
 const parse = (text) => createColladaSceneLoader().parse(text);
-function reference(diffuse, double_sided) {
-  const technique = {
-    type: "phong",
-    parameters: {
-      diffuse,
-      emission: { color: [0.2, 0.4, 0.8, 1] },
-      specular: { color: [0.9, 0.6, 0.3, 1] },
-    },
-    extra: { technique: { double_sided } },
-  };
-  const composer = new ColladaComposer(
-    {
-      effects: {
-        e: {
-          profile: {
-            technique,
-            samplers: { id: { source: "src" } },
-            surfaces: { src: { init_from: "i" } },
-          },
-        },
-      },
-      images: { i: { init_from: "ink.png" } },
-    },
-    undefined,
-    {
-      load() {
-        return new ThreeTexture();
-      },
-    },
-  );
-  return composer.buildMaterial({ url: "e" });
-}
 it("matches r187 diffuse, specular and emissive channels in working space and double-sided selection", async () => {
   for (const side of [0, 1]) {
     const scene = instantiateCollada(
       await parse(documentFor("<color>.15 .5 .75 1</color>", side)),
     );
     const actual = scene.meshes[0].material,
-      expected = reference({ color: [0.15, 0.5, 0.75, 1] }, side);
+      expected = recording(`double_sided ${side}`);
     for (const [a, e] of [
       [actual.baseColor, expected.color],
       [actual.specularColor, expected.specular],
       [actual.emissive, expected.emissive],
     ])
-      e.toArray().forEach((c, i) => expect(a[i]).toBeCloseTo(c, 6));
-    expect(actual.side).toBe(expected.side === DoubleSide ? "double" : "front");
+      e.forEach((c, i) => expect(a[i]).toBeCloseTo(c, 6));
+    expect(actual.side).toBe(expected.double ? "double" : "front");
     scene.dispose();
   }
 });
@@ -75,30 +39,11 @@ it("matches r187 map placement with mirrored tiling, axis wrapping and offsets",
       "<wrapU>TRUE</wrapU><wrapV>false</wrapV><offsetU>.25</offsetU><offsetV>-.125</offsetV><repeatU>-2</repeatU><repeatV>3</repeatV>",
     ),
   );
-  const ref = reference(
-    {
-      texture: {
-        id: "id",
-        extra: {
-          technique: {
-            wrapU: 1,
-            wrapV: 0,
-            offsetU: 0.25,
-            offsetV: -0.125,
-            repeatU: -2,
-            repeatV: 3,
-          },
-        },
-      },
-    },
-    1,
-  );
+  const ref = recording("map placement");
   const asset = await parse(effect),
     map = asset.materials.get("m").channels.get("diffuse");
-  expect(map.wrapS).toBe(ref.map.wrapS === RepeatWrapping ? "REPEAT" : "CLAMP");
-  expect(map.wrapT).toBe(
-    ref.map.wrapT === ClampToEdgeWrapping ? "CLAMP" : "REPEAT",
-  );
+  expect(map.wrapS).toBe(ref.wrapS);
+  expect(map.wrapT).toBe(ref.wrapT);
   const scene = instantiateCollada(asset);
   const r = scene.meshes[0].material.textureTransformRows;
   for (const [u, v] of [
@@ -107,8 +52,8 @@ it("matches r187 map placement with mirrored tiling, axis wrapping and offsets",
     [0.25, 0.75],
   ]) {
     expect([(1 + r[0]) * u + r[2], (1 + r[5]) * v + r[6]]).toEqual([
-      ref.map.repeat.x * u + ref.map.offset.x,
-      ref.map.repeat.y * v + ref.map.offset.y,
+      ref.repeat[0] * u + ref.offset[0],
+      ref.repeat[1] * v + ref.offset[1],
     ]);
   }
   scene.dispose();

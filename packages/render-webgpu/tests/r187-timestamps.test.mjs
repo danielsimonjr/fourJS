@@ -1,4 +1,3 @@
-import { TimestampQuery, WebGPUBackend } from "three/webgpu";
 import { expect, it, vi } from "vitest";
 import { GPU_BUFFER_USAGE, GPU_MAP_MODE } from "../src/webgpu-device.js";
 import { WgpuGpuTimer } from "../src/wgpu-gpu-timer.js";
@@ -57,43 +56,34 @@ function timestampDevice() {
 it("writes and resolves r187 render timestamp pairs and converts milliseconds to seconds", async () => {
   vi.stubGlobal("GPUBufferUsage", GPU_BUFFER_USAGE);
   vi.stubGlobal("GPUMapMode", GPU_MAP_MODE);
-  const backend = new WebGPUBackend({ trackTimestamp: true });
-  backend.device = timestampDevice();
   const timer = new WgpuGpuTimer();
   const device = timestampDevice();
   try {
     expect(timer.beginPass(device)).toBeUndefined();
     timer.arm();
-    for (const [i, elapsed] of [2198877n, 327651n].entries()) {
-      const descriptor = {};
-      backend.initTimestampQuery(
-        TimestampQuery.RENDER,
-        "views:f" + i,
-        descriptor,
-      );
-      const expected = descriptor.timestampWrites;
+    // The second value is the duration in milliseconds that the WebGPUBackend of
+    // three r187 resolves for the same pass.
+    for (const [elapsed, ms] of [
+      [2198877n, 2.198877],
+      [327651n, 0.327651],
+    ]) {
       const native = timer.beginPass(device);
       expect(native).toMatchObject({
-        querySet: { type: expected.querySet.type },
-        beginningOfPassWriteIndex: expected.beginningOfPassWriteIndex,
-        endOfPassWriteIndex: expected.endOfPassWriteIndex,
+        querySet: { type: "timestamp" },
+        beginningOfPassWriteIndex: 0,
+        endOfPassWriteIndex: 1,
       });
-      writePass(expected, elapsed);
       writePass(native, elapsed);
       const encoder = device.createCommandEncoder();
       timer.resolve(encoder);
       device.queue.submit([encoder.finish()]);
       timer.afterSubmit();
-      const ms =
-        await backend.timestampQueryPool[
-          TimestampQuery.RENDER
-        ].resolveQueriesAsync();
-      expect(ms).toBe(Number(elapsed) / 1e6);
+      // Let the asynchronous buffer mapping finish.
+      await new Promise((resolve) => setImmediate(resolve));
       expect(timer.lastGpuFrameTimeSeconds).toBeCloseTo(ms / 1000, 12);
     }
   } finally {
     vi.unstubAllGlobals();
     timer.dispose();
-    await backend.timestampQueryPool[TimestampQuery.RENDER]?.dispose();
   }
 });

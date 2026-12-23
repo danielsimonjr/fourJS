@@ -1,27 +1,8 @@
 import {
   variableCases,
-  threeVariableSample,
   nativeVariableSample,
 } from "./shader-variable-cases.mjs";
 import { integerOperatorCases } from "./integer-operator-cases.mjs";
-import {
-  bitAnd,
-  bitNot,
-  bitOr,
-  bitXor,
-  shiftLeft,
-  shiftRight,
-  hash,
-} from "three/tsl";
-const integerOps = {
-  bitAnd,
-  bitNot,
-  bitOr,
-  bitXor,
-  shiftLeft,
-  shiftRight,
-  hash,
-};
 import { NodeMaterialBuilder } from "@fourjs/materials";
 import { planeGeometry } from "@fourjs/geometry";
 import { Mesh, RenderTarget } from "@fourjs/render";
@@ -39,90 +20,10 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
-import * as Three from "three/webgpu";
-import {
-  float,
-  uniform,
-  bitcast,
-  floatBitsToUint,
-  floatBitsToInt,
-  uintBitsToFloat,
-  intBitsToFloat,
-  uint,
-  vec2,
-  vec4,
-  ivec4,
-  uvec4,
-  int,
-  ivec2,
-  ivec3,
-  uvec2,
-  uvec3,
-  vec3,
-  packHalf2x16,
-  packSnorm2x16,
-  packUnorm2x16,
-  packSnorm4x8,
-  packUnorm4x8,
-  pack4xI8,
-  pack4xU8,
-  pack4xI8Clamp,
-  pack4xU8Clamp,
-  unpackHalf2x16,
-  unpackSnorm2x16,
-  unpackUnorm2x16,
-  unpackSnorm4x8,
-  unpackUnorm4x8,
-  unpack4xI8,
-  unpack4xU8,
-  dot4I8Packed,
-  dot4U8Packed,
-  countOneBits,
-  countLeadingZeros,
-  countTrailingZeros,
-} from "three/tsl";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/packed-shader-page.json" with { type: "json" };
 
-const bitcastNodes = {
-  floatBitsToUint,
-  floatBitsToInt,
-  uintBitsToFloat,
-  intBitsToFloat,
-};
-const valueNodes = {
-  float,
-  uint,
-  vec2,
-  vec4,
-  ivec4,
-  uvec4,
-  int,
-  ivec2,
-  ivec3,
-  uvec2,
-  uvec3,
-  vec3,
-};
-const packedNodes = {
-  packHalf2x16,
-  packSnorm2x16,
-  packUnorm2x16,
-  packSnorm4x8,
-  packUnorm4x8,
-  pack4xI8,
-  pack4xU8,
-  pack4xI8Clamp,
-  pack4xU8Clamp,
-  unpackHalf2x16,
-  unpackSnorm2x16,
-  unpackUnorm2x16,
-  unpackSnorm4x8,
-  unpackUnorm4x8,
-  unpack4xI8,
-  unpack4xU8,
-  dot4I8Packed,
-  dot4U8Packed,
-};
-const countNodes = { countOneBits, countLeadingZeros, countTrailingZeros };
+const recorded = recordedPage(recording);
 
 // Each RGBA8 channel carries one complete byte, least significant first.
 // The independent CPU words also detect matching pack/unpack lane permutations.
@@ -297,7 +198,7 @@ function bitcastCases(a) {
 function componentCases(a) {
   const source = a.value("vec4", [11, 29, 67, 151]);
   const rows = [];
-  for (const [i, component] of Three.vectorComponents.entries()) {
+  for (const [i, component] of ["x", "y", "z", "w"].entries()) {
     const bytes = [11, 29, 67, 151];
     bytes[i] = 201;
     rows.push([
@@ -325,17 +226,12 @@ window.packedWords = async (gpu, mode = "packed") => {
     bitcast: bitcastCases,
     operators: integerOperatorCases,
   }[mode];
+  const r187 = recorded.inOrder(`${gpu ? "webgpu" : "webgl"} ${mode}`);
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
-  const ref = new Three.WebGPURenderer({
-    canvas: document.createElement("canvas"),
-    forceWebGL: !gpu,
-  });
-  const plane = planeGeometry({ width: 2, height: 2 }),
-    rp = new Three.PlaneGeometry(2, 2);
-  const rt = new RenderTarget({ width: 2, height: 2 }),
-    tr = new Three.RenderTarget(2, 2);
+  const plane = planeGeometry({ width: 2, height: 2 });
+  const rt = new RenderTarget({ width: 2, height: 2 });
   const camera = new OrthographicCamera({
     left: -1,
     right: 1,
@@ -344,39 +240,11 @@ window.packedWords = async (gpu, mode = "packed") => {
     near: 0.1,
     far: 10,
   });
-  const rc = new Three.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
-  rc.position.z = camera.position.z = 2;
+  camera.position.z = 2;
   const results = [];
   try {
     await native.initialize({ canvas: document.createElement("canvas") });
-    await ref.init();
     native.resize(2, 2);
-    const runtimeWord = uniform(0);
-    const refCases = makeCases({
-      variableSample: (op, type) => threeVariableSample(runtimeWord, op, type),
-      replace: (source, pattern, value) =>
-        source["set" + pattern.toUpperCase()](value),
-      swapEnds: (source) => source.setW(source.x).setX(source.w),
-      // Keep high-bit shifts out of WGSL constant-expression evaluation.
-      word: (n) => uniform(n, "uint"),
-      // Three's WGSL generator requires an explicit four-lane shift count.
-      broadcastCount: (n) => uvec4(n),
-      integerOp: (name, ...args) => integerOps[name](...args),
-      scale: (x, n) => x.mul(n),
-      runtimeWord: () => runtimeWord,
-      bits: (op, x, target) =>
-        op === "bitcast" ? bitcast(x, target) : bitcastNodes[op](x),
-      count: (op, x) => countNodes[op](x),
-      floatLanes: (type, value) =>
-        (type.endsWith("int") ? float : valueNodes[type.slice(1)])(value),
-      value: (t, v) => valueNodes[t](...(Array.isArray(v) ? v : [v])),
-      op: (op, ...inputs) => packedNodes[op](...inputs),
-      float4: (v) => vec4(v),
-      add: (x, y) => x.add(y),
-      scalar: (v) => float(v),
-      byte: (x, k) => x.div(k).floor().mod(256),
-      vec4,
-    });
     const b = new NodeMaterialBuilder();
     const nativeCases = makeCases({
       variableSample: (op, type) =>
@@ -402,49 +270,34 @@ window.packedWords = async (gpu, mode = "packed") => {
       byte: (x, k) => x.divide(k).floor().mod(256),
       vec4: (...v) => (v.length === 1 ? v[0] : b.vec4(...v)),
     });
-    for (const [
-      i,
-      [name, oracle, expected, uniformValue],
-    ] of refCases.entries()) {
-      const [, node] = nativeCases[i];
+    for (const [name, node, expected, uniformValue] of nativeCases) {
       b.output.color = node.divide(255);
-      const material = b.build(),
-        rm = new Three.MeshBasicNodeMaterial();
+      const material = b.build();
       try {
         if (uniformValue !== undefined) {
-          runtimeWord.value = uniformValue;
           material.setUniform("runtimeWord", uniformValue);
         }
-        rm.fragmentNode = oracle.div(255);
-        const scene = new Scene(),
-          rs = new Three.Scene();
+        const scene = new Scene();
         scene.add(new Mesh(plane, material), camera);
-        rs.add(new Three.Mesh(rp, rm));
         resolveWorldTransforms(scene);
         native.render(scene, [createFullscreenViewport(camera)], undefined, rt);
-        ref.setRenderTarget(tr);
-        ref.render(rs, rc);
         const pixel = new Uint8Array(await native.readPixels(rt));
-        const sample = await ref.readRenderTargetPixelsAsync(tr, 0, 0, 1, 1);
+        const reference = r187(name);
         results.push({
           name,
           expected: [0, 8, 16, 24].map((s) => (expected >>> s) & 255),
           actual: Array.from(pixel.subarray(0, 4)),
-          reference: Array.from(sample).slice(0, 4),
+          reference,
         });
       } finally {
         material.dispose();
-        rm.dispose();
       }
     }
     return results;
   } finally {
     native.dispose();
-    await ref.dispose();
     plane.dispose();
-    rp.dispose();
     rt.dispose();
-    tr.dispose();
   }
 };
 document.body.dataset.packedShader = "ready";

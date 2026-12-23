@@ -58,11 +58,11 @@ Additional merged comparisons cover these named operations.
 
 ## Counting and verification
 
-Use the pinned `three@0.187.0` dev dependency. Enumerate the named and default exports of each JavaScript file under `src/nodes/accessors/`. For each export, match its runtime identity against the exports in `src/Three.js`, `src/Three.WebGPU.js` and `src/Three.TSL.js` from the same installation. For each matched source name, take its published value from that entry point, then search all three published entries for the same value. This second pass finds constructors added by the distribution bundle. Count each public name once across the routes. [Public core barrel](https://github.com/mrdoob/three.js/blob/r187/src/Three.js) · [WebGPU barrel](https://github.com/mrdoob/three.js/blob/r187/src/Three.WebGPU.js) · [TSL barrel](https://github.com/mrdoob/three.js/blob/r187/src/Three.TSL.js)
+The count was taken from `three@0.187.0`, and the names are recorded in `tools/docs/r187-surface.json`. To repeat it, enumerate the named and default exports of each JavaScript file under `src/nodes/accessors/`. For each export, match its runtime identity against the exports in `src/Three.js`, `src/Three.WebGPU.js` and `src/Three.TSL.js` from the same installation. For each matched source name, take its published value from that entry point, then search all three published entries for the same value. This second pass finds constructors added by the distribution bundle. Count each public name once across the routes. [Public core barrel](https://github.com/mrdoob/three.js/blob/r187/src/Three.js) · [WebGPU barrel](https://github.com/mrdoob/three.js/blob/r187/src/Three.WebGPU.js) · [TSL barrel](https://github.com/mrdoob/three.js/blob/r187/src/Three.TSL.js)
 
 Reference coverage requires a named upstream operation in a fixture and a comparison with a native result. Chained methods are recorded under the public accessor used by the fixture. For example, a call to `texture(map).level(0)` exercises the `texture` binding and leaves the separately exported `textureLevel` factory open. The 193 accessor names and 178 named math/utility callables have no names in common. Other node directories, entry-point overlaps, overloads and methods on the returned nodes need their own accounting.
 
-Run the following in the checkout with `node --input-type=module` to print the route, source file and public binding for every name.
+First run `bun add --no-save three@0.187.0`, because the repository does not install the package. Then run the following in the checkout with `node --input-type=module` to print the route, source file and public binding for every name.
 
 ```js
 import { readdirSync } from "node:fs";

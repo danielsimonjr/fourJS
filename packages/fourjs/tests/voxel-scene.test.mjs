@@ -1,6 +1,4 @@
 import { expect, it } from "vitest";
-import * as T from "three";
-import { collectSceneTriangles } from "three/addons/lighting/vxgi/VXGISceneCollector.js";
 import { BufferGeometry } from "@fourjs/geometry";
 import { Box3, Vector3 } from "@fourjs/math";
 import {
@@ -12,6 +10,10 @@ import { Mesh, Texture } from "@fourjs/render";
 import { Scene, Group } from "@fourjs/scene";
 import { collectVoxelSceneTriangles } from "../src/voxel-scene.js";
 import { createSceneVoxelVolume } from "../src/scene-voxel-volume.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
+
 const positions = Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0);
 const indices = Uint16Array.of(0, 1, 2, 2, 1, 3);
 const geometry = () =>
@@ -21,37 +23,27 @@ const geometry = () =>
     uvs: Float32Array.of(0, 0, 1, 0, 0, 1, 1, 1),
   });
 it("matches the r187 collector on grouped textured surfaces, transformed parents and excluded triangles", () => {
+  const r187 = recording.inOrder("collector on grouped textured surfaces");
+
   const scene = new Scene(),
-    ref = new T.Scene(),
-    group = new Group(),
-    rg = new T.Group();
+    group = new Group();
   scene.add(group);
-  ref.add(rg);
   group.position.set(1, 2, 3);
-  rg.position.set(1, 2, 3);
   group.scale.set(2, 1, 1);
-  rg.scale.set(2, 1, 1);
-  const g = geometry(),
-    g2 = new T.BufferGeometry()
-      .setIndex(new T.BufferAttribute(indices, 1))
-      .setAttribute("position", new T.BufferAttribute(positions, 3))
-      .setAttribute("uv", new T.BufferAttribute(g.uvs, 2));
+  const g = geometry();
   for (const [i, slot] of [
     [0, 0],
     [3, 1],
   ]) {
     g.addGroup(i, 3, slot);
-    g2.addGroup(i, 3, slot);
   }
   const bytes = Uint8Array.of(128, 64, 32, 255, 192, 128, 96, 255);
   const texture = new Texture({
-      width: 2,
-      height: 1,
-      data: bytes,
-      colorSpace: "srgb",
-    }),
-    t = new T.DataTexture(bytes, 2, 1);
-  t.colorSpace = T.SRGBColorSpace;
+    width: 2,
+    height: 1,
+    data: bytes,
+    colorSpace: "srgb",
+  });
   const native = [
     new UnlitMaterial({ color: [0.5, 1, 0.25, 1], map: texture }),
     new StandardMaterial({
@@ -61,27 +53,9 @@ it("matches the r187 collector on grouped textured surfaces, transformed parents
       side: "double",
     }),
   ];
-  const material = [
-    new T.MeshBasicMaterial({ color: new T.Color(0.5, 1, 0.25), map: t }),
-    new T.MeshStandardMaterial({
-      color: new T.Color(0.75, 0.25, 1),
-      emissive: new T.Color(1.5, 0.5, 0.25),
-      emissiveMap: t,
-      side: T.DoubleSide,
-    }),
-  ];
   const mesh = new Mesh(g, native);
   group.add(mesh);
-  rg.add(new T.Mesh(g2, material));
-  ref.updateMatrixWorld();
-  const oracle = collectSceneTriangles(ref, {
-    bounds: new T.Box3(new T.Vector3(-10, -10, -10), new T.Vector3(10, 10, 10)),
-    layers: new T.Layers(),
-    exclude: new Set(),
-    subVoxelSize: 1,
-    maxEdge: 100,
-    minOpacity: 0.1,
-  });
+  const oracle = r187("triangles");
   const ours = collectVoxelSceneTriangles(scene);
   expect(ours.length).toBe(oracle.count);
   for (const [i, triangle] of ours.entries()) {

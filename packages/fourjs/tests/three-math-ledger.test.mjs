@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import * as THREE from "three";
 import * as NativeMath from "@fourjs/math";
 import { FrustumArray } from "@fourjs/render";
-const referenceClasses = new Map(Object.entries(THREE));
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 const nativeClasses = new Map(Object.entries({ ...NativeMath, FrustumArray }));
 
 it("accounts for every public r187 callable in each inventoried family", () => {
@@ -14,8 +15,7 @@ it("accounts for every public r187 callable in each inventoried family", () => {
   const sections = doc.split(/^### /m).slice(1);
   expect(sections.length).toBe(20);
   for (const section of sections) {
-    const type = section.slice(0, section.indexOf("\n")),
-      C = referenceClasses.get(type);
+    const type = section.slice(0, section.indexOf("\n"));
     const publicMethods = (object, prefix = "") =>
       Reflect.ownKeys(object)
         .filter(
@@ -30,10 +30,8 @@ it("accounts for every public r187 callable in each inventoried family", () => {
             prefix +
             (key === Symbol.iterator ? "[Symbol.iterator]" : String(key)),
         );
-    const expected = [
-      ...publicMethods(C.prototype),
-      ...publicMethods(C, "static "),
-    ];
+    // Public methods of the r187 class, listed by the same function.
+    const expected = reference(type);
     for (const name of expected)
       expect(section, type + "." + name).toContain("`" + name + "`");
     const summary = doc

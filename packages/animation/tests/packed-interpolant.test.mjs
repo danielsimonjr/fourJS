@@ -1,10 +1,11 @@
 import { expect, it } from "vitest";
-import * as three from "three";
-import { BezierInterpolant } from "three/src/math/interpolants/BezierInterpolant.js";
 import {
   PackedInterpolant,
   PackedKeyframeInterpolant,
 } from "../src/packed-interpolant.ts";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 const times = [0, 0.3, 1.7, 2],
   width = 5;
@@ -25,47 +26,33 @@ const samples = [
   0.01,
   0.31,
 ];
-function compare(native, ref, precision = 11) {
-  for (const time of samples) {
+/** Compares with the r187 interpolant's values at every sample time. */
+function compare(native, reference, precision = 11) {
+  for (const [k, time] of samples.entries()) {
     const actual = native.evaluate(time),
-      expected = ref.evaluate(time);
+      expected = reference[k];
     expect(actual).toBe(native.result);
     for (let i = 0; i < expected.length; i++)
       expect(actual[i]).toBeCloseTo(expected[i], precision);
   }
 }
 it("matches discrete, linear, no-handle Bézier and cubic for five-channel records", () => {
-  for (const [mode, Type] of [
-    ["step", three.DiscreteInterpolant],
-    ["linear", three.LinearInterpolant],
-    ["bezier", BezierInterpolant],
-  ]) {
+  for (const mode of ["step", "linear", "bezier"]) {
     compare(
       new PackedKeyframeInterpolant(times, values, width, { mode }),
-      new Type(times, values, width, new Float64Array(width)),
+      recording(mode),
     );
   }
-  const ends = {
-    natural: three.ZeroCurvatureEnding,
-    flat: three.ZeroSlopeEnding,
-    wrap: three.WrapAroundEnding,
-  };
-  for (const start of Object.keys(ends))
-    for (const end of Object.keys(ends)) {
-      const ref = new three.CubicInterpolant(
-        times,
-        values,
-        width,
-        new Float64Array(width),
-      );
-      ref.settings = { endingStart: ends[start], endingEnd: ends[end] };
+  const ends = ["natural", "flat", "wrap"];
+  for (const start of ends)
+    for (const end of ends) {
       compare(
         new PackedKeyframeInterpolant(times, values, width, {
           mode: "smooth",
           start,
           end,
         }),
-        ref,
+        recording(`cubic ${start} to ${end}`),
       );
     }
 });
@@ -84,21 +71,13 @@ it("matches control handles with distinct time and value per component", () => {
         value + 0.2 * c,
       );
     }
-  const ref = new BezierInterpolant(
-    times,
-    values,
-    width,
-    new Float64Array(width),
-  );
-  ref.inTangents = ins;
-  ref.outTangents = outs;
   compare(
     new PackedKeyframeInterpolant(times, values, width, {
       mode: "bezier",
       inHandles: ins,
       outHandles: outs,
     }),
-    ref,
+    recording("bezier with handles"),
     4,
   );
 });
@@ -121,19 +100,10 @@ it("samples both packed quaternions against independent r187 rotation tracks", (
     { mode: "quaternion" },
     target,
   );
-  const refs = [0, 4].map(
-    (c) =>
-      new three.QuaternionLinearInterpolant(
-        times,
-        times.flatMap((_, i) => rotations.slice(8 * i + c, 8 * i + c + 4)),
-        4,
-        new Float32Array(4),
-      ),
-  );
-  for (const t of samples)
-    expect(Array.from(native.evaluate(t))).toEqual(
-      refs.flatMap((ref) => Array.from(ref.evaluate(t))),
-    );
+  // The two r187 rotation tracks' values, joined for each sample time.
+  const expected = recording("two quaternions");
+  for (const [i, t] of samples.entries())
+    expect(Array.from(native.evaluate(t))).toEqual(expected[i]);
 });
 it("exposes interval changes and clamps endpoints into caller-owned storage", () => {
   class Mid extends PackedInterpolant {
@@ -166,37 +136,10 @@ it("exposes interval changes and clamps endpoints into caller-owned storage", ()
     expect(() => new PackedKeyframeInterpolant(...args)).toThrow(RangeError);
 });
 
-it("checks the exact upstream base and derived callable inventories", () => {
-  const members = (type) =>
-    Object.getOwnPropertyNames(type.prototype).filter(
-      (name) => name !== "constructor",
-    );
-  expect(members(three.Interpolant)).toEqual([
-    "evaluate",
-    "getSettings_",
-    "copySampleValue_",
-    "interpolate_",
-    "intervalChanged_",
-  ]);
-  for (const type of [
-    three.LinearInterpolant,
-    three.DiscreteInterpolant,
-    three.QuaternionLinearInterpolant,
-    BezierInterpolant,
-  ])
-    expect(members(type)).toEqual(["interpolate_"]);
-  expect(members(three.CubicInterpolant)).toEqual([
-    "intervalChanged_",
-    "interpolate_",
-  ]);
-});
-
 it("matches r187 Interpolant interval selection, end clamps and buffer reuse on seeks", () => {
-  class Reference extends three.Interpolant {
-    interpolate_(right) {
-      return this.copySampleValue_(right - 1);
-    }
-  }
+  const seeks = [-1, 0, 0.3, 2, 1.1, 0.29, 1.7, 0, 3];
+  // Results of an r187 Interpolant that copies the left key.
+  const expected = recording("interval seeks");
   class Native extends PackedInterpolant {
     interpolate(left) {
       this.copySample(left);
@@ -204,9 +147,8 @@ it("matches r187 Interpolant interval selection, end clamps and buffer reuse on 
   }
   const output = new Float64Array(width);
   const native = new Native(times, values, width, output);
-  const ref = new Reference(times, values, width, new Float64Array(width));
-  for (const t of [-1, 0, 0.3, 2, 1.1, 0.29, 1.7, 0, 3]) {
+  for (const [i, t] of seeks.entries()) {
     expect(native.evaluate(t)).toBe(output);
-    expect(output).toEqual(ref.evaluate(t));
+    expect(output).toEqual(expected[i]);
   }
 });

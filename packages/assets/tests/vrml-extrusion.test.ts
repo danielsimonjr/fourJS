@@ -1,7 +1,8 @@
 import { expect, it } from "vitest";
-import { VRMLLoader } from "three/addons/loaders/VRMLLoader.js";
-import type { Mesh } from "three";
 import { createVrmlLoader } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 const text = (fields: string) =>
   "#VRML V2.0 utf8\nShape {geometry Extrusion {" + fields + "}}";
@@ -14,16 +15,13 @@ it("matches r187 side triangles, winding and crease normals for scaled and rotat
       "beginCap FALSE endCap FALSE spine [0 0 0,0 2 0,0 3 0] scale [1 1,0.8 1.5,0.5 0.5] orientation [0 1 0 0,0 1 0 0.6,0 1 0 1.2] creaseAngle 0.75 ccw " +
       ccw;
     const native = await get(fields),
-      ref = new VRMLLoader().parse(text(fields), "").children[0] as Mesh;
-    const geometry = ref.geometry;
-    expect([...native.positions]).toEqual([
-      ...geometry.getAttribute("position").array,
-    ]);
-    const other = geometry.getAttribute("normal").array;
-    native.normals!.forEach((v, i) => expect(v).toBeCloseTo(other[i], 5));
+      reference = recording(`sweep with ccw ${ccw}`);
+    expect([...native.positions]).toEqual([...reference.positions]);
+    native.normals!.forEach((v, i) =>
+      expect(v).toBeCloseTo(reference.normals[i], 5),
+    );
     expect(Math.min(...native.uvs!)).toBe(0);
     expect(Math.max(...native.uvs!)).toBe(1);
-    geometry.dispose();
   }
 });
 it("closes both caps, triangulates concave sections and preserves open ribbons", async () => {

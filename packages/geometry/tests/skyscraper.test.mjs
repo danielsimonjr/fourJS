@@ -1,6 +1,9 @@
 import { expect, it } from "vitest";
-import { SkyscraperGenerator } from "three/addons/generators/city/SkyscraperGenerator.js";
 import { skyscraperGeometry } from "../src/skyscraper.ts";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
+
 /** Compares surface area and spatial extents independently of triangulation and vertex order. */
 function metrics(positions, ids) {
   const areas = new Float64Array(9),
@@ -32,6 +35,21 @@ function metrics(positions, ids) {
   }
   return { areas, extents };
 }
+/** Zone, room center and room size of each glazed pane, one row per six vertices. */
+function panesOf(ids, center, size) {
+  const panes = [];
+  for (let i = 0; i < ids.length;) {
+    if (ids[i] === 4 || ids[i] === 6) {
+      panes.push([
+        ids[i],
+        ...center.slice(3 * i, 3 * i + 3),
+        ...size.slice(2 * i, 2 * i + 2),
+      ]);
+      i += 6;
+    } else i++;
+  }
+  return panes;
+}
 it.each([
   { seed: 12, totalHeight: 36 },
   {
@@ -60,14 +78,11 @@ it.each([
 ])(
   "reproduces r187 facade areas, extents and window room coordinates for %j",
   (options) => {
-    const generator = new SkyscraperGenerator(options),
-      reference = generator.build().geometry,
-      g = skyscraperGeometry(options);
+    const expected = reference(JSON.stringify(options));
+    const g = skyscraperGeometry(options);
     try {
-      const ids = g.getAttribute("partId").array,
-        refIds = reference.attributes.partId.array;
-      const actual = metrics(g.positions, ids),
-        expected = metrics(reference.attributes.position.array, refIds);
+      const ids = g.getAttribute("partId").array;
+      const actual = metrics(g.positions, ids);
       for (let zone = 0; zone < 9; zone++) {
         expect(
           Math.abs(actual.areas[zone] - expected.areas[zone]),
@@ -78,46 +93,24 @@ it.each([
           else expect(v).toBe(expected.extents[zone][i]);
         });
       }
-      let native = 0,
-        oracle = 0;
-      const center = g.getAttribute("roomCenter").array,
-        size = g.getAttribute("roomSize").array;
-      const refCenter = reference.attributes.roomCenter.array,
-        refSize = reference.attributes.roomSize.array;
-      let error = 0,
-        panes = 0;
-      while (native < ids.length && oracle < refIds.length) {
-        while (native < ids.length && ids[native] !== 4 && ids[native] !== 6)
-          native++;
-        while (
-          oracle < refIds.length &&
-          refIds[oracle] !== 4 &&
-          refIds[oracle] !== 6
-        )
-          oracle++;
-        if (native === ids.length || oracle === refIds.length) break;
-        for (let k = 0; k < 3; k++)
-          error = Math.max(
-            error,
-            Math.abs(center[3 * native + k] - refCenter[3 * oracle + k]),
-          );
-        for (let k = 0; k < 2; k++)
-          error = Math.max(
-            error,
-            Math.abs(size[2 * native + k] - refSize[2 * oracle + k]),
-          );
-        expect(ids[native]).toBe(refIds[oracle]);
-        native += 6;
-        oracle += 6;
-        panes++;
+      const panes = panesOf(
+        ids,
+        g.getAttribute("roomCenter").array,
+        g.getAttribute("roomSize").array,
+      );
+      let error = 0;
+      expect(panes).toHaveLength(expected.panes.length / 6);
+      for (const [i, pane] of panes.entries()) {
+        const other = expected.panes.subarray(6 * i, 6 * i + 6);
+        expect(pane[0]).toBe(other[0]);
+        for (let k = 1; k < 6; k++)
+          error = Math.max(error, Math.abs(pane[k] - other[k]));
       }
-      expect(panes).toBeGreaterThan(30);
+      expect(panes.length).toBeGreaterThan(30);
       expect(error).toBeLessThan(0.00001);
       expect(g.groups.reduce((n, r) => n + r.count, 0)).toBe(g.vertexCount);
     } finally {
       g.dispose();
-      reference.dispose();
-      generator.mesh.material.dispose();
     }
   },
 );

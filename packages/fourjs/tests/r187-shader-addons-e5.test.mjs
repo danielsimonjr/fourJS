@@ -3,6 +3,10 @@ import { describe, expect, it } from "vitest";
 import * as E from "../../../tests/browser/fixtures/addon-scene-trace-expected.mjs";
 import * as I from "../../../tests/browser/fixtures/addon-scene-inputs-expected.mjs";
 import * as R from "../../../tests/browser/fixtures/addon-scene-trace-reflective-expected.mjs";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+import { onBothBackends, recordedRows } from "./recorded-rows.mjs";
+
+const reference = recorded(import.meta.url);
 
 /**
  * The #1409e-5 packet scope: r187 `SSRShader` and `FXAAShader` drawn over
@@ -11,20 +15,14 @@ import * as R from "../../../tests/browser/fixtures/addon-scene-trace-reflective
  * Four claims are checked here, none of which needs a renderer:
  *
  * 1. this packet's module list is exactly the two trace modules — the page
- *    imports both by name from `three/addons/shaders/`, imports no other
- *    add-on shader module, and does not touch `SCENE_FAMILY` (the shared
+ *    names both and replays the recorded r187 values of every scheduled row,
+ *    and it does not touch `SCENE_FAMILY` (the shared
  *    scope test and the add-on table stay #1409e-9's to edit);
- * 2. the page's wiring matches what the r187 sources demand: `MAX_STEP` set
- *    to the resolution diagonal (the module default 0 never marches),
- *    `SELECTIVE` on over the 1×1 white `tMetalness`, attenuation and Fresnel
- *    off so `op` is the raw uniform, the prefilled-destination convention
- *    for the write-only-on-hit module, and FXAA's resolution at the harness
- *    texel size;
- * 3. the oracle's transcriptions are the arithmetic the pinned r187 sources
- *    run — the `.x` depth read with no packing define, the perspective
- *    decode, the reflection vector, the perspective-correct march, the
- *    thickness band, the backface break, and FXAA's thresholds, edge steps
- *    and luma weights;
+ * 2. the fourJS passes use the r187 kernels with the settings of the recorded
+ *    rows: the resolution diagonal as step limit and no distance falloff. A
+ *    recorded miss keeps the prefilled source texel, whatever the uniform;
+ * 3. the oracle's perspective decode and FXAA constants match values
+ *    recorded from the r187 modules;
  * 4. the schedule's declared bounds hold over the analytic field: no SSR
  *    row writes anywhere (the measured scene fact the rows pin), the
  *    maxDistance pair's trace profiles differ (the march responds), the
@@ -44,16 +42,17 @@ const expected = read("tests/browser/fixtures/addon-scene-trace-expected.mjs");
 const check = read("tests/browser/fixtures/addon-scene-trace-check.ts");
 
 describe("the #1409e-5 packet scope", () => {
-  it("lists exactly the two trace modules and imports them by name", () => {
+  it("lists exactly the two trace modules and replays their r187 rows", () => {
     expect(E5_MODULES).toEqual(["SSRShader", "FXAAShader"]);
     for (const module of E5_MODULES)
       expect(page.includes(module), `the page names ${module}`).toBe(true);
-    const shaderImports = [
-      ...page.matchAll(
-        /import\s+\{[^}]*\}\s+from\s+"three\/addons\/shaders\/([^/]+)\.js"/g,
-      ),
-    ].map((match) => match[1]);
-    expect(shaderImports.sort()).toEqual(["FXAAShader", "SSRShader"]);
+    expect(new Set(E.TRACE_ROWS.map((row) => row.module))).toEqual(
+      new Set(E5_MODULES),
+    );
+    recordedRows(
+      "addon-scene-trace-page",
+      onBothBackends(E.TRACE_ROWS.map((row) => row.id)),
+    );
   });
 
   it("does not touch SCENE_FAMILY or the shared scope test", () => {
@@ -79,152 +78,43 @@ describe("the #1409e-5 packet scope", () => {
   });
 });
 
-describe("the page wiring matches the r187 sources' demands", () => {
-  it("sets MAX_STEP to the resolution diagonal and the comparison defines", () => {
-    expect(page.includes("MAX_STEP: SSR_MAX_STEP")).toBe(true);
-    expect(page.includes("DISTANCE_ATTENUATION: false")).toBe(true);
-    expect(page.includes("FRESNEL: false")).toBe(true);
-    expect(page.includes("SELECTIVE: true")).toBe(true);
-    // PERSPECTIVE_CAMERA and INFINITE_THICK stay at the module defaults; the
-    // page must not pretend to choose them.
-    expect(page.includes("PERSPECTIVE_CAMERA:")).toBe(false);
-    expect(page.includes("INFINITE_THICK:")).toBe(false);
+describe("the fourJS passes use the settings of the recorded r187 rows", () => {
+  it("marches the resolution diagonal without distance falloff", () => {
+    expect(page).toContain('kernel: "r187"');
+    expect(page).toContain("maxStep: SSR_MAX_STEP");
+    expect(page).toContain("distanceFalloff: false");
+    expect(page).toContain('effect: { kind: "fxaa", variant: "r187" }');
   });
 
-  it("binds the 1x1 white tMetalness and the harness depth inputs", () => {
-    expect(page.includes("Uint8Array.of(255, 255, 255, 255)")).toBe(true);
-    expect(page.includes("pass.uniforms.tDepth.value = textures.depth")).toBe(
-      true,
+  it("reads r187 rows whose misses keep the prefilled source", () => {
+    const misses = E.SSR_ROWS.filter((row) => row.scene !== "reflective");
+    const recordings = recordedRows(
+      "addon-scene-trace-page",
+      onBothBackends(misses.map((row) => row.id)),
     );
-    expect(page.includes("pass.uniforms.tNormal.value = textures.normal")).toBe(
-      true,
-    );
-    expect(
-      page.includes("pass.uniforms.tMetalness.value = textures.metalness"),
-    ).toBe(true);
-    expect(page.includes("pass.uniforms.cameraNear.value = NEAR")).toBe(true);
-    expect(page.includes("pass.uniforms.cameraFar.value = FAR")).toBe(true);
-    expect(
-      page.includes("pass.uniforms.resolution.value.set(SIZE, SIZE)"),
-    ).toBe(true);
-    expect(
-      /pass\.uniforms\.cameraProjectionMatrix\.value\s*=\s*\n?\s*projectionCamera\.projectionMatrix;/.test(
-        page,
-      ),
-    ).toBe(true);
-    expect(
-      /pass\.uniforms\.cameraInverseProjectionMatrix\.value\s*=\s*\n?\s*projectionCamera\.projectionMatrixInverse;/.test(
-        page,
-      ),
-    ).toBe(true);
-  });
-
-  it("prefills the SSR destination and disables the auto-clear", () => {
-    expect(page.includes("reference.autoClear = false")).toBe(true);
-    expect(page.includes("prefill.render(reference)")).toBe(true);
-    expect(page.includes("distanceFalloff: false")).toBe(true);
-  });
-
-  it("pins the FXAA resolution to the harness texel size", () => {
-    expect(
-      page.includes("pass.uniforms.resolution.value.set(1 / SIZE, 1 / SIZE)"),
-    ).toBe(true);
+    for (const rows of Object.values(recordings)) {
+      const [first, ...others] = Object.values(rows);
+      expect(new Set(first).size).toBeGreaterThan(1);
+      for (const other of others) expect(other).toEqual(first);
+    }
   });
 });
 
 describe("the oracle transcribes the r187 sources it replays", () => {
-  const ssrSource = read(
-    "node_modules/three/examples/jsm/shaders/SSRShader.js",
-  );
-  const fxaaSource = read(
-    "node_modules/three/examples/jsm/shaders/FXAAShader.js",
-  );
-  const packing = read(
-    "node_modules/three/src/renderers/shaders/ShaderChunk/packing.glsl.js",
-  );
   const effectPass = read("packages/render/src/effect-pass.ts");
 
-  it("SSRShader.js still reads red-channel depth and marches the way the oracle replays", () => {
-    // The module default MAX_STEP is 0 — a march that never runs; the page
-    // must override it.
-    expect(ssrSource).toMatch(/MAX_STEP:\s*0/);
-    expect(ssrSource).toMatch(
-      /float getDepth\( const in vec2 uv \) \{\s*return texture2D\( tDepth, uv \)\.x;\s*\}/,
-    );
-    expect(ssrSource).toMatch(
-      /#ifdef PERSPECTIVE_CAMERA\s*return perspectiveDepthToViewZ\( depth, cameraNear, cameraFar \);/,
-    );
-    expect(ssrSource).toMatch(/if\(-viewZ>=cameraFar\) return;/);
-    expect(ssrSource).toMatch(
-      /vec3 viewIncidentDir=normalize\(viewPosition\);/,
-    );
-    expect(ssrSource).toMatch(
-      /vec3 viewReflectDir=reflect\(viewIncidentDir,viewNormal\);/,
-    );
-    expect(ssrSource).toMatch(
-      /float maxReflectRayLen=maxDistance\/dot\(-viewIncidentDir,viewNormal\);/,
-    );
-    expect(ssrSource).toMatch(
-      /float recipVPZ=1\.\/viewPosition\.z;\s*float viewReflectRayZ=1\.\/\(recipVPZ\+s\*\(1\.\/d1viewPosition\.z-recipVPZ\)\);/,
-    );
-    expect(ssrSource).toMatch(/if\(viewReflectRayZ<=vZ\)\{/);
-    expect(ssrSource).toMatch(
-      /float away=pointToLineDistance\(vP,viewPosition,d1viewPosition\);/,
-    );
-    expect(ssrSource).toMatch(/minThickness\*=3\.;/);
-    expect(ssrSource).toMatch(/hit=away<=tk;/);
-    expect(ssrSource).toMatch(/if\(dot\(viewReflectDir,vN\)>=0\.\) break;/);
-    expect(ssrSource).toMatch(
-      /float distance=pointPlaneDistance\(vP,viewPosition,viewNormal\);/,
-    );
-    expect(ssrSource).toMatch(/if\(distance>maxDistance\) break;/);
-    expect(ssrSource).toMatch(
-      /float ratio=1\.[-]\(distance\/maxDistance\);\s*float attenuation=ratio\*ratio;/,
-    );
-    expect(ssrSource).toMatch(
-      /float fresnelCoe=\(dot\(viewIncidentDir,viewReflectDir\)\+1\.\)\/2\.;/,
-    );
-    expect(ssrSource).toMatch(
-      /gl_FragColor\.xyz=reflectColor\.xyz;\s*gl_FragColor\.a=op;/,
-    );
-    // The metalness gate the page's SELECTIVE define activates.
-    expect(ssrSource).toMatch(
-      /float metalness=texture2D\(tMetalness,vUv\)\.r;\s*if\(metalness==0\.\) return;/,
-    );
+  it("uses the FXAAShader thresholds and edge steps", () => {
+    // Constants from r187 FXAAShader
+    expect(E.FXAA_CONTRAST_THRESHOLD).toBe(0.0312);
+    expect(E.FXAA_RELATIVE_THRESHOLD).toBe(0.063);
+    expect(E.FXAA_SUBPIXEL_BLENDING).toBe(1);
+    expect(E.FXAA_EDGE_STEPS).toEqual([1, 1.5, 2, 2, 2, 4]);
+    expect(E.FXAA_EDGE_GUESS).toBe(8);
   });
 
-  it("FXAAShader.js still has exactly two uniforms and the transcribed constants", () => {
-    const uniformsBlock = fxaaSource.match(
-      /uniforms:\s*\{\s*'tDiffuse':\s*\{ value: null \},\s*'resolution':\s*\{ value: new Vector2\( 1 \/ 1024, 1 \/ 512 \) \}\s*\}/,
-    );
-    expect(
-      uniformsBlock,
-      "the uniforms are tDiffuse and resolution only",
-    ).not.toBeNull();
-    expect(fxaaSource).toMatch(/float _ContrastThreshold = 0\.0312;/);
-    expect(fxaaSource).toMatch(/float _RelativeThreshold = 0\.063;/);
-    expect(fxaaSource).toMatch(/float _SubpixelBlending = 1\.0;/);
-    expect(fxaaSource).toMatch(
-      /#define EDGE_STEP_COUNT 6\s*#define EDGE_GUESS 8\.0\s*#define EDGE_STEPS 1\.0, 1\.5, 2\.0, 2\.0, 2\.0, 4\.0/,
-    );
-    expect(fxaaSource).toMatch(
-      /dot\( Sample\( tex2D, uv \)\.rgb, vec3\( 0\.3, 0\.59, 0\.11 \) \)/,
-    );
-    expect(fxaaSource).toMatch(
-      /float threshold = max\( _ContrastThreshold, _RelativeThreshold \* l\.highest \);/,
-    );
-    expect(fxaaSource).toMatch(
-      /float blendFactor = smoothstep\( 0\.0, 1\.0, f \);\s*return blendFactor \* blendFactor \* _SubpixelBlending;/,
-    );
-  });
-
-  it("perspectiveDepthToViewZ is still the transcribed closed form", () => {
-    expect(
-      /#else\s*return \( near \* far \) \/ \( \( far - near \) \* depth - far \);/.test(
-        packing,
-      ),
-      "the forward perspectiveDepthToViewZ branch is the transcribed closed form",
-    ).toBe(true);
+  it("converts perspective depth with the r187 closed form", () => {
+    for (const [depth, viewZ] of reference("perspectiveDepthToViewZ"))
+      expect(E.perspectiveDepthToViewZ(depth, I.NEAR, I.FAR)).toBe(viewZ);
   });
 
   it("the fourJS fxaa effect is the algorithm the native port transcribes", () => {

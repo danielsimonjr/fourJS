@@ -1,37 +1,31 @@
 import { expect, it } from "vitest";
-import { CityGenerator } from "three/addons/generators/CityGenerator.js";
-import { InstancedMesh } from "three";
 import { UnlitMaterial, type StandardMaterial } from "@fourjs/materials";
 import { Mesh, type Texture } from "@fourjs/render";
 import { Group } from "@fourjs/scene";
 import { createCity } from "../src/city-scene.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 it.each([13, 87])(
   "assembles seed %i towers and street draws in r187 world-space, sharing and releasing owned resources",
   (seed) => {
     const options = { seed, lotsX: 1, lotsZ: 1, blocksX: 1, blocksZ: 1 };
-    const ref = new CityGenerator(options),
-      reference = ref.build();
+    const r187 = recording.inOrder(`seed ${seed}`);
     const material = new UnlitMaterial(),
       city = createCity(options, () => material),
       root = new Group();
     root.add(city.root);
     try {
       const [tower, slabs, street] = city.root.children;
-      expect(tower.position.toArray()).toEqual(
-        reference.children[0].position.toArray(),
-      );
+      expect(tower.position.toArray()).toEqual(r187("position"));
       expect(slabs.children).toHaveLength(2);
-      const transforms: string[] = [];
       const key = (m: ArrayLike<number>) =>
         Array.from(m, (n) => Math.round(n * 10000)).join(",");
-      reference.children.at(-1)!.traverse((n) => {
-        if (n instanceof InstancedMesh)
-          for (let i = 0; i < n.count; i++)
-            transforms.push(
-              key(n.instanceMatrix.array.slice(i * 16, i * 16 + 16)),
-            );
-      });
+      const matrices = r187("instances");
+      const transforms = Array.from({ length: matrices.length / 16 }, (_, i) =>
+        key(matrices.slice(i * 16, i * 16 + 16)),
+      );
       expect(street.children).toHaveLength(transforms.length);
       expect(
         street.children
@@ -51,7 +45,6 @@ it.each([13, 87])(
     } finally {
       city.dispose();
       material.dispose();
-      ref.dispose();
     }
   },
 );

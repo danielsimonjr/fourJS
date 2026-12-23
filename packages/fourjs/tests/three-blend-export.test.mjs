@@ -1,21 +1,24 @@
 import { expect, it } from "vitest";
-import * as T from "three/webgpu";
-import { uniform } from "three/tsl";
 import { customBlending, NodeMaterialBuilder } from "@fourjs/materials";
 import { Mesh, Texture } from "@fourjs/render";
 import { planeGeometry } from "@fourjs/geometry";
 import { parseThreeObject, writeThreeObject } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+import { readByThree } from "./three-export.mjs";
 
-const custom = {
-  blending: T.CustomBlending,
-  blendEquation: T.ReverseSubtractEquation,
-  blendSrc: T.ConstantColorFactor,
-  blendDst: T.OneMinusConstantColorFactor,
-  blendEquationAlpha: T.SubtractEquation,
-  blendSrcAlpha: T.OneFactor,
-  blendDstAlpha: T.DstAlphaFactor,
-  blendColor: new T.Color(0x4d2093),
-  blendAlpha: 0.375,
+const reference = recorded(import.meta.url);
+
+/** Blending constants from three r187. */
+const R187 = {
+  NormalBlending: 1,
+  SubtractiveBlending: 3,
+  MultiplyBlending: 4,
+  CustomBlending: 5,
+  AddEquation: 100,
+  ReverseSubtractEquation: 102,
+  ZeroFactor: 200,
+  OneFactor: 201,
+  SrcAlphaFactor: 204,
 };
 const fields = [
   "blending",
@@ -29,54 +32,44 @@ const fields = [
   "blendAlpha",
   "transparent",
   "opacity",
+  "blendColor",
 ];
 
-function imported(source) {
-  const mesh = new T.Mesh(new T.BoxGeometry(), source);
-  const asset = parseThreeObject(mesh.toJSON());
-  const { material, nodeUniforms } = asset.materials.get(source.uuid);
+/** Import the recorded r187 mesh `name`, then export its material and read it with r187. */
+function imported(name) {
+  const source = reference(name);
+  const asset = parseThreeObject(source.document);
+  const { material, nodeUniforms } = asset.materials.get(source.material);
   const written = () =>
     JSON.parse(JSON.stringify(writeThreeObject(asset.root)));
   return {
+    source,
     material,
     nodeUniforms,
     written,
-    read() {
-      const restored = new T.ObjectLoader().parse(written());
-      restored.geometry.dispose();
-      restored.material.dispose();
-      return restored.material;
+    read(step) {
+      const document = written();
+      return readByThree(reference, `${name}: ${step}`, document.materials[0]);
     },
     dispose() {
       asset.dispose();
-      mesh.geometry.dispose();
-      source.dispose();
     },
   };
 }
 
-it.each(
-  [T.MeshBasicMaterial, T.MeshStandardMaterial, T.MeshPhysicalMaterial].map(
-    (Type) => [Type.name, Type],
-  ),
-)(
+it.each(["MeshBasicMaterial", "MeshStandardMaterial", "MeshPhysicalMaterial"])(
   "round trips %s blend state through ObjectLoader on both draw lists",
-  (_, Type) => {
-    for (const options of [
-      { blending: T.NoBlending },
-      { blending: T.NormalBlending },
-      { blending: T.AdditiveBlending },
-      custom,
-    ]) {
+  (type) => {
+    for (const blend of ["none", "normal", "additive", "custom"]) {
       for (const transparent of [true, false]) {
-        const original = new Type({ ...options, transparent, opacity: 0.625 });
-        const asset = imported(original);
+        const name = `${type}, ${blend} blend, transparent ${transparent}`;
+        const asset = imported(name);
         try {
-          const m = asset.read();
-          expect(m.type).toBe(original.type);
+          const m = asset.read("export");
+          const { settings } = asset.source;
+          expect(m.type).toBe(type);
           for (const field of fields)
-            expect(m[field], field).toBe(original[field]);
-          expect(m.blendColor.getHex()).toBe(original.blendColor.getHex());
+            expect(m[field], field).toBe(settings[field]);
         } finally {
           asset.dispose();
         }
@@ -85,31 +78,27 @@ it.each(
   },
 );
 
-it.each([T.MultiplyBlending, T.SubtractiveBlending])(
+it.each([R187.MultiplyBlending, R187.SubtractiveBlending])(
   "retains premultiplied preset %i, current opacity and authored color",
   (blending) => {
-    const original = new T.MeshBasicMaterial({
-      blending,
-      premultipliedAlpha: true,
-      color: 0xb49426,
-      opacity: 0.25,
-      transparent: true,
-    });
-    const asset = imported(original);
+    // An r187 basic material with color 0xb49426 and opacity 0.25.
+    const asset = imported(`premultiplied blending ${blending}`);
     try {
       asset.material.opacity = 0.5;
-      const restored = asset.read();
-      expect(restored.blending).toBe(original.blending);
+      const restored = asset.read("opacity 0.5");
+      expect(restored.blending).toBe(blending);
       expect(restored.premultipliedAlpha).toBe(true);
       expect(restored.opacity).toBe(0.5);
-      expect(restored.color.getHex()).toBe(original.color.getHex());
+      expect(restored.color).toBe(0xb49426);
       asset.material.blendMode = customBlending({
         src: "dst",
         dst: "one-minus-src-alpha",
         srcAlpha: "zero",
         dstAlpha: "one",
       });
-      expect(asset.read().blending).toBe(T.MultiplyBlending);
+      expect(asset.read("custom multiply").blending).toBe(
+        R187.MultiplyBlending,
+      );
       asset.material.blendMode = "source-over";
       expect(() => asset.written()).toThrow(/premultiplied/);
     } finally {
@@ -119,9 +108,7 @@ it.each([T.MultiplyBlending, T.SubtractiveBlending])(
 );
 
 it("writes the current custom blend and clears obsolete settings on subsequent edits", () => {
-  const asset = imported(
-    new T.MeshBasicMaterial({ ...custom, transparent: true, alphaTest: 0.25 }),
-  );
+  const asset = imported("custom blend");
   try {
     asset.material.blendMode = customBlending({
       src: "src-alpha",
@@ -131,32 +118,34 @@ it("writes the current custom blend and clears obsolete settings on subsequent e
       dstAlpha: "one",
       constant: [1, 0, 1, 0.25],
     });
-    const first = asset.read();
+    const first = asset.read("edited custom blend");
     expect(first.alphaTest).toBe(0.25);
     expect(first).toMatchObject({
       type: "MeshBasicMaterial",
-      blending: T.CustomBlending,
-      blendEquation: T.AddEquation,
-      blendSrc: T.SrcAlphaFactor,
-      blendDst: T.OneFactor,
-      blendEquationAlpha: T.ReverseSubtractEquation,
-      blendSrcAlpha: T.ZeroFactor,
-      blendDstAlpha: T.OneFactor,
+      blending: R187.CustomBlending,
+      blendEquation: R187.AddEquation,
+      blendSrc: R187.SrcAlphaFactor,
+      blendDst: R187.OneFactor,
+      blendEquationAlpha: R187.ReverseSubtractEquation,
+      blendSrcAlpha: R187.ZeroFactor,
+      blendDstAlpha: R187.OneFactor,
       blendAlpha: 0.25,
     });
-    expect(first.blendColor.getHex()).toBe(0xff00ff);
+    expect(first.blendColor).toBe(0xff00ff);
     asset.material.blendMode = "source-over";
-    const normal = asset.read();
-    expect(normal.blending).toBe(T.NormalBlending);
-    expect(normal.blendColor.getHex()).toBe(0);
+    const normal = asset.read("source-over");
+    expect(normal.blending).toBe(R187.NormalBlending);
+    expect(normal.blendColor).toBe(0);
     expect(normal.blendAlpha).toBe(0);
     expect(normal.blendEquationAlpha).toBeNull();
     asset.material.blendMode = "additive";
-    const additive = asset.read();
+    const additive = asset.read("additive");
     // The native string uses src-alpha on alpha as well as RGB, unlike r187's additive preset.
-    expect(additive.blending).toBe(T.CustomBlending);
-    expect(additive.blendSrc).toBe(T.SrcAlphaFactor);
-    expect(additive.blendSrcAlpha ?? additive.blendSrc).toBe(T.SrcAlphaFactor);
+    expect(additive.blending).toBe(R187.CustomBlending);
+    expect(additive.blendSrc).toBe(R187.SrcAlphaFactor);
+    expect(additive.blendSrcAlpha ?? additive.blendSrc).toBe(
+      R187.SrcAlphaFactor,
+    );
     asset.material.blendMode = customBlending({ dst: "src-alpha-saturated" });
     expect(() => asset.written()).toThrow(/destination/);
   } finally {
@@ -165,32 +154,30 @@ it("writes the current custom blend and clears obsolete settings on subsequent e
 });
 
 it("writes current opacity uniforms while refusing unrepresentable changes to an imported node blend", () => {
-  const source = new T.MeshBasicNodeMaterial({
-    blending: T.SubtractiveBlending,
-    premultipliedAlpha: true,
-  });
-  const gain = uniform(0.5);
-  source.opacityNode = gain;
-  const asset = imported(source);
+  const asset = imported("node material with an opacity uniform");
+  const gain = asset.source.node;
   try {
-    asset.material.setUniform(asset.nodeUniforms.get(gain.uuid), 0.875);
+    asset.material.setUniform(asset.nodeUniforms.get(gain), 0.875);
     const doc = asset.written();
-    const record = doc.nodes.find((n) => n.uuid === gain.uuid);
+    const record = doc.nodes.find((n) => n.uuid === gain);
     expect(record.value).toBe(0.875);
-    // r187 NodeLoader cannot assign a node's readonly UUID. Supply its dictionary directly.
-    const reference = new T.NodeMaterialLoader()
-      .setNodeMaterials({ MeshBasicNodeMaterial: T.MeshBasicNodeMaterial })
-      .setNodes({ [gain.uuid]: uniform(record.value) })
-      .parse(doc.materials[0]);
-    expect(reference.opacityNode.value).toBe(0.875);
-    expect(reference.blending).toBe(source.blending);
-    expect(reference.premultipliedAlpha).toBe(true);
-    reference.dispose();
+    // r187 NodeLoader cannot assign a node's readonly UUID, so the recorded
+    // NodeMaterialLoader received uniform(0.875) in its node dictionary.
+    const restored = readByThree(
+      reference,
+      "node material with opacity 0.875",
+      { nodes: doc.nodes, material: doc.materials[0] },
+    );
+    expect(restored).toEqual({
+      opacity: 0.875,
+      blending: R187.SubtractiveBlending,
+      premultipliedAlpha: true,
+    });
     const round = parseThreeObject(doc);
     const edited = round.materials.values().next().value;
-    expect(
-      edited.material.getUniform(edited.nodeUniforms.get(gain.uuid))[0],
-    ).toBe(0.875);
+    expect(edited.material.getUniform(edited.nodeUniforms.get(gain))[0]).toBe(
+      0.875,
+    );
     round.dispose();
     asset.material.opacity = 0.25;
     expect(() => asset.written()).toThrow(/opacityNode/);
@@ -200,18 +187,11 @@ it("writes current opacity uniforms while refusing unrepresentable changes to an
 });
 
 it("preserves an embedded premultiplied map but refuses stale texture snapshots", () => {
-  const map = new T.DataTexture(Uint8Array.of(12, 40, 100, 200), 1, 1);
-  const asset = imported(
-    new T.MeshBasicMaterial({
-      map,
-      blending: T.MultiplyBlending,
-      premultipliedAlpha: true,
-    }),
-  );
+  const asset = imported("premultiplied map");
   const replacement = new Texture({ width: 1, height: 1 });
   try {
     const doc = asset.written();
-    expect(doc.materials[0].map).toBe(map.uuid);
+    expect(doc.materials[0].map).toBe(asset.source.map);
     expect(doc.images[0].url.data).toEqual([12, 40, 100, 200]);
     const slot = asset.material.reflection.textures[0].name;
     const original = asset.material.getTexture(slot);
@@ -222,7 +202,6 @@ it("preserves an embedded premultiplied map but refuses stale texture snapshots"
     expect(() => asset.written()).toThrow(/texture/);
   } finally {
     asset.dispose();
-    map.dispose();
     replacement.dispose();
   }
 });
@@ -245,32 +224,20 @@ it("rejects an authored graph without an exportable Three source", () => {
 });
 
 it("retains non-normal alpha on opaque-list node materials and drops stale custom fields", () => {
-  for (const settings of [
-    { blending: T.NoBlending },
-    { blending: T.AdditiveBlending },
-    custom,
-  ]) {
-    const source = new T.MeshBasicNodeMaterial({ ...settings, opacity: 0.375 });
-    const asset = imported(source);
-    const loader = new T.NodeObjectLoader().setNodeMaterials({
-      MeshBasicNodeMaterial: T.MeshBasicNodeMaterial,
-    });
+  for (const blend of ["none", "additive", "custom"]) {
+    const asset = imported(`node material, ${blend} blend`);
     try {
-      const first = loader.parse(asset.written());
-      expect(first.material.blending).toBe(source.blending);
-      expect(first.material.opacity).toBe(0.375);
-      first.geometry.dispose();
-      first.material.dispose();
+      const first = asset.read("export");
+      expect(first.blending).toBe(asset.source.settings.blending);
+      expect(first.opacity).toBe(0.375);
       asset.material.blendMode = "source-over";
       expect(() => asset.written()).toThrow(/opaque coverage/);
       asset.material.transparent = true;
-      const next = loader.parse(asset.written());
-      expect(next.material.blending).toBe(T.NormalBlending);
-      expect(next.material.blendEquation).toBe(T.AddEquation);
-      expect(next.material.blendEquationAlpha).toBeNull();
-      expect(next.material.blendColor.getHex()).toBe(0);
-      next.geometry.dispose();
-      next.material.dispose();
+      const next = asset.read("source-over");
+      expect(next.blending).toBe(R187.NormalBlending);
+      expect(next.blendEquation).toBe(R187.AddEquation);
+      expect(next.blendEquationAlpha).toBeNull();
+      expect(next.blendColor).toBe(0);
     } finally {
       asset.dispose();
     }

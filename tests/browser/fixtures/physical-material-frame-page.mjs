@@ -21,60 +21,46 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
-import * as T from "three/webgpu";
-import {
-  alphaT,
-  anisotropy,
-  anisotropyB,
-  anisotropyT,
-  clearcoatRoughness,
-  materialAnisotropy,
-  roughness,
-  vec3,
-  vec4,
-} from "three/tsl";
 
-const terms = {
-  roughness,
-  clearcoatRoughness,
-  anisotropy,
-  alphaT,
-  anisotropyT,
-  anisotropyB,
-};
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/physical-material-frame-page.json" with { type: "json" };
+const recorded = recordedPage(recording);
+const names = Object.freeze([
+  "roughness",
+  "clearcoatRoughness",
+  "anisotropy",
+  "alphaT",
+  "anisotropyT",
+  "anisotropyB",
+]);
 const width = 4,
   height = 2;
-function geometries(profile) {
-  const reference = new T.PlaneGeometry(2, 2);
-  const normal = reference.attributes.normal,
-    uv = reference.attributes.uv;
-  if (profile === "missing") reference.deleteAttribute("normal");
-  else if (profile !== "plane") {
-    for (let i = 0; i < normal.count; i++) {
-      const x = uv.getX(i) * 0.54 - 0.13,
-        y = uv.getY(i) * 0.32 - 0.08,
-        inv = 1 / Math.hypot(x, y, 1);
-      normal.setXYZ(i, x * inv, y * inv, inv);
-    }
+function geometryFor(profile) {
+  // The corner data of the r187 PlaneGeometry(2, 2).
+  const positions = Float32Array.of(-1, 1, 0, 1, 1, 0, -1, -1, 0, 1, -1, 0),
+    uvs = Float32Array.of(0, 1, 1, 1, 0, 0, 1, 0),
+    indices = Uint16Array.of(0, 2, 1, 2, 3, 1);
+  const normals = new Float32Array(12);
+  for (let i = 0; i < 4; i++) {
+    const curved = profile !== "plane",
+      x = curved ? uvs[2 * i] * 0.54 - 0.13 : 0,
+      y = curved ? uvs[2 * i + 1] * 0.32 - 0.08 : 0,
+      inv = 1 / Math.hypot(x, y, 1);
+    normals.set([x * inv, y * inv, inv], 3 * i);
   }
-  if (profile === "authored")
-    reference.setAttribute(
-      "tangent",
-      new T.Float32BufferAttribute(
-        Array.from({ length: normal.count }, () => [0.8, 0.6, 0, -1]).flat(),
-        4,
-      ),
-    );
+  const tangents =
+    profile === "authored"
+      ? Float32Array.from({ length: 16 }, (_, i) => [0.8, 0.6, 0, -1][i % 4])
+      : undefined;
   if (profile === "mirrored")
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, 1 - uv.getX(i), uv.getY(i));
-  const geometry = new BufferGeometry({
-    positions: reference.attributes.position.array,
-    normals: reference.attributes.normal?.array,
-    tangents: reference.attributes.tangent?.array,
-    uvs: uv.array,
-    indices: reference.index.array,
+    for (let i = 0; i < 4; i++) uvs[2 * i] = 1 - uvs[2 * i];
+  return new BufferGeometry({
+    positions,
+    normals: profile === "missing" ? undefined : normals,
+    tangents,
+    uvs,
+    indices,
   });
-  return [geometry, reference];
 }
 function materials(profile, name) {
   const source = new StandardMaterial(),
@@ -87,30 +73,18 @@ function materials(profile, name) {
     rgb =
       b.typeOf(native) === "float" ? b.vec3(native, native, native) : native;
   b.output.color = b.vec4(rgb.multiply(0.231).add(0.421), 1);
-  const material = b.build(),
-    reference = new T.MeshPhysicalNodeMaterial();
-  reference.flatShading = source.flatShading;
-  reference.clearcoat = 0.8;
-  reference.anisotropyNode = materialAnisotropy;
-  reference.outputNode = vec4(vec3(terms[name]).mul(0.231).add(0.421), 1);
+  const material = b.build();
   setShaderDrawHooks(material, { object: inputs.update });
-  return { source, material, reference, inputs };
+  return { source, material, inputs };
 }
 export async function physicalFrameProbe(gpu) {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
+  const r187 = recorded.inOrder(gpu ? "webgpu" : "webgl");
   const renderer = gpu ? new WebgpuRenderer() : new WebglRenderer();
-  const ref = new T.WebGPURenderer({
-    canvas: document.createElement("canvas"),
-    forceWebGL: !gpu,
-  });
   await renderer.initialize({ canvas: document.createElement("canvas") });
-  await ref.init();
-  const target = new RenderTarget({ width, height }),
-    rt = new T.RenderTarget(width, height);
-  ref.setRenderTarget(rt);
+  const target = new RenderTarget({ width, height });
   const scene = new Scene(),
-    rs = new T.Scene(),
     camera = new OrthographicCamera({
       left: -1,
       right: 1,
@@ -118,23 +92,18 @@ export async function physicalFrameProbe(gpu) {
       bottom: -1,
       near: 0.1,
       far: 10,
-    }),
-    rc = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
-  camera.position.z = rc.position.z = 2;
+    });
+  camera.position.z = 2;
   scene.add(camera);
-  rs.add(rc);
   const view = createFullscreenViewport(camera);
   const bytes = new Uint8Array([32, 219, 97, 255, 190, 69, 211, 255]);
   const tex = new Texture({
-      width: 2,
-      height: 1,
-      data: bytes,
-      role: "data",
-      filter: "nearest",
-    }),
-    other = new T.DataTexture(bytes, 2, 1, T.RGBAFormat);
-  other.colorSpace = T.NoColorSpace;
-  other.needsUpdate = true;
+    width: 2,
+    height: 1,
+    data: bytes,
+    role: "data",
+    filter: "nearest",
+  });
   const rows = [];
   try {
     for (const profile of [
@@ -145,17 +114,12 @@ export async function physicalFrameProbe(gpu) {
       "flat",
       "missing",
     ]) {
-      const [geometry, rg] = geometries(profile);
+      const geometry = geometryFor(profile);
       try {
-        for (const name of Object.keys(terms)) {
-          const { source, material, reference, inputs } = materials(
-              profile,
-              name,
-            ),
-            mesh = new Mesh(geometry, material),
-            bm = new T.Mesh(rg, reference);
+        for (const name of names) {
+          const { source, material, inputs } = materials(profile, name),
+            mesh = new Mesh(geometry, material);
           scene.add(mesh);
-          rs.add(bm);
           resolveWorldTransforms(scene);
           try {
             for (const [phase, values] of [
@@ -165,36 +129,17 @@ export async function physicalFrameProbe(gpu) {
               [1, 0.99, 1, -0.43, false],
             ].entries()) {
               const [r, coat, strength, rotation, mapped] = values;
-              source.roughness = reference.roughness = r;
-              source.clearcoatRoughness = reference.clearcoatRoughness = coat;
-              source.anisotropy = reference.anisotropy = strength;
-              source.anisotropyRotation = reference.anisotropyRotation =
-                rotation;
+              source.roughness = r;
+              source.clearcoatRoughness = coat;
+              source.anisotropy = strength;
+              source.anisotropyRotation = rotation;
               source.metalRoughnessMap =
                 source.clearcoatRoughnessMap =
                 source.anisotropyMap =
                   mapped ? tex : null;
-              reference.roughnessMap =
-                reference.clearcoatRoughnessMap =
-                reference.anisotropyMap =
-                  mapped ? other : null;
-              reference.needsUpdate = true;
               renderer.render(scene, [view], undefined, target);
-              ref.render(rs, rc);
               const actual = new Uint8Array(await renderer.readPixels(target));
-              const raw = await ref.readRenderTargetPixelsAsync(
-                  rt,
-                  0,
-                  0,
-                  width,
-                  height,
-                ),
-                expected = [];
-              for (let y = 0; y < height; y++)
-                for (let x = 0; x < width; x++) {
-                  const pos = ((gpu ? height - 1 - y : y) * width + x) * 4;
-                  expected.push(...raw.slice(pos, pos + 4));
-                }
+              const expected = r187(`${profile} ${name}`);
               rows.push({
                 profile,
                 name,
@@ -205,26 +150,20 @@ export async function physicalFrameProbe(gpu) {
             }
           } finally {
             scene.remove(mesh);
-            rs.remove(bm);
             inputs.dispose();
             material.dispose();
             source.dispose();
-            reference.dispose();
           }
         }
       } finally {
         geometry.dispose();
-        rg.dispose();
       }
     }
     return rows;
   } finally {
-    other.dispose();
     tex.dispose();
-    rt.dispose();
     target.dispose();
     renderer.dispose();
-    await ref.dispose();
   }
 }
 window.physicalFrameProbe = physicalFrameProbe;

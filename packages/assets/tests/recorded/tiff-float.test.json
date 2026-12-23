@@ -1,0 +1,5 @@
+{"source":"three 0.187.0","values":{
+"converts linear grayscale and color float":{"ref":[{"width":3,"height":2,"data":{"$array":"Uint8Array","base64":"AAAA/0BAQP+/v7//ICAg/4CAgP//////"},"flipY":true,"magFilter":1006,"minFilter":1008},{"width":3,"height":2,"data":{"$array":"Uint8Array","base64":"AGOJ/4m8///hz6X/Y4m8/7z/8P//4c//"},"flipY":true,"magFilter":1006,"minFilter":1008}]},
+"decodes every ThunderScan code family":{"data":[{"$array":"Uint8Array","base64":"iIiI/3d3d/+IiIj/iIiI/2ZmZv93d3f/d3d3/3d3d/93d3f/d3d3/6qqqv/d3d3/ZmZm/2ZmZv9mZmb/ZmZm/2ZmZv9VVVX/VVVV/1VVVf93d3f/d3d3/3d3d/93d3f/"}]},
+"restores libtiff floating-point prediction":{"rgb":[{"$array":"Uint8Array","base64":"AGOJ/4m8///hz6X/Y4m8/7z/8P//4c//"}]}
+}}

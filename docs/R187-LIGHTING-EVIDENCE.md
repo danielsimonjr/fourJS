@@ -1,6 +1,6 @@
 # Lighting, shadow and helper coverage in r187
 
-This review follows the installed `three@0.187.0` source tree. The [inventory test](../packages/fourjs/tests/r187-lighting-inventory.test.mjs) compares the filenames below with all five directories recursively. Each entry names the observable behavior under test or a boundary of the native API. A filename match alone establishes no rendering parity.
+This review follows the `three@0.187.0` source tree. The [inventory test](../packages/fourjs/tests/r187-lighting-inventory.test.mjs) compares the filenames below with the r187 file list of all five directories. Each entry names the observable behavior under test or a boundary of the native API. A filename match alone establishes no rendering parity.
 
 ## Core lights
 

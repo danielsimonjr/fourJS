@@ -1,0 +1,20 @@
+{"source":"three 0.187.0","values":{
+"array copies":{"$array":"Float32Array","base64":"AACAPwAAAEAAAABBAADgQAAAoEAAAMBAAADgQAAAAEE="},
+"binary16 Z":0.00001996755599975586,
+"binary16 edits":{"$array":"Uint16Array","base64":"UzWzxE8BAHgAtMw+AAAAAABAAEQMyAAA"},
+"binary16 records":{"$array":"Uint16Array","base64":"UzWzxE8BAHgAgIBIADAAZABAAEQMyAAA"},
+"cloned field":8,
+"cloned stream":{"$array":"Float32Array","base64":"AADGQgAAAEEAAEBAAABwQJqZGb8AAMRCAACAPwAAgEDNzMw9AADgQAAAwkIAAIA/AACAvwAAgEAAAEBA"},
+"component edits":{"$array":"Float32Array","base64":"AACAv83MzD4zM/M/AACAwAAAoEAAAMBAAADgQAAAAEE="},
+"copied attribute":{"$array":"Float32Array","base64":"zczMPgAAEEHNzEy/AACAwAAAgEAAAEBAAADgQAAAAEE="},
+"interleaved components":[9,-2,3.75,-0.6000000238418579],
+"interleaved copies":{"$array":"Float32Array","base64":"AACwQgAA4EAAAEBAAABwQJqZGb8AAMRCAACAPwAAgEDNzMw9AADgQAAAxEIAAIA/AACAQM3MzD0AAOBA"},
+"interleaved edits":{"$array":"Float32Array","base64":"AADGQgAAAEEAAEBAAABwQJqZGb8AAMRCAACAPwAAgEDNzMw9AADgQAAAwkIAAIA/AACAvwAAgEAAAEBA"},
+"packed and strided copies":{"attributes":{"position":{"itemSize":3,"type":"Float32Array","array":[0,0,0,0,0,0,0,0,0],"normalized":false,"name":"","usage":35044,"gpuType":1015},"size":{"itemSize":1,"type":"Float32Array","array":[2,4],"normalized":false,"name":"","usage":35044,"gpuType":1015,"meshPerAttribute":3,"isInstancedBufferAttribute":true},"offset":{"isInterleavedBufferAttribute":true,"itemSize":2,"data":"ac6fb8c5-680f-424a-96ab-1144830318cc","offset":1,"normalized":false},"factor":{"isInterleavedBufferAttribute":true,"itemSize":1,"data":"3ee731b6-4ed8-4c2e-b478-f6c29c9e11a2","offset":1,"normalized":false}},"interleavedBuffers":{"ac6fb8c5-680f-424a-96ab-1144830318cc":{"uuid":"ac6fb8c5-680f-424a-96ab-1144830318cc","buffer":"8509174b-83d8-493b-be05-d3160ae68428","type":"Float32Array","stride":3,"usage":35044,"isInstancedInterleavedBuffer":true,"meshPerAttribute":2},"3ee731b6-4ed8-4c2e-b478-f6c29c9e11a2":{"uuid":"3ee731b6-4ed8-4c2e-b478-f6c29c9e11a2","buffer":"91ba5128-1abb-4607-b5f9-99d53ac20fcf","type":"Float32Array","stride":2,"usage":35044}},"arrayBuffers":{"8509174b-83d8-493b-be05-d3160ae68428":[0,1077936128,1073741824,0,1091567616,1090519040],"91ba5128-1abb-4607-b5f9-99d53ac20fcf":[1120272384,1065353216,1118830592,1073741824,1117388800,1077936128]}},
+"pair edit":{"$array":"Float32Array","base64":"AACAv83MzD4zM/M/AACAwAAAgEAAAEBAAADgQAAAAEE="},
+"transformed UVs":{"$array":"Float32Array","base64":"aMSmP6VEEUAzTEZBDooNQeFl4kCUUuRAI2AfQVoVGUE="},
+"transformed directions":{"$array":"Float32Array","base64":"AACwQj6IUj/apwm/6Uk+PpqZGb8AAMRCvL+uPZ8ze7/v7jA+AADgQAAAxEK8v649nzN7v+/uMD4AAOBA"},
+"transformed normals":{"$array":"Float32Array","base64":"AACwQv9/8j4GaVM+xC5bP5qZGb8AAMRCGi9kPSSt2j5LCWc/AADgQAAAxEIaL2Q9JK3aPksJZz8AAOBA"},
+"transformed points":{"$array":"Float32Array","base64":"AACwQgAAUEEAAAjBAAA8QJqZGb8AAMRCAACAPwAAOMGamQFAAADgQAAAxEIAAIA/AAA4wZqZAUAAAOBA"},
+"triple edit":{"$array":"Float32Array","base64":"zczMPgAAEEHNzEy/AACAwAAAgEAAAEBAAADgQAAAAEE="}
+}}

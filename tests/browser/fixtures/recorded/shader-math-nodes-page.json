@@ -1,0 +1,4 @@
+{"page":"shader-math-nodes-page","source":"three 0.187.0","values":{
+"webgl":{"MathNode":[[205,229,191,255]],"OperatorNode":[[159,159,159,255]],"ConditionalNode":[[212,48,64,255]],"BitcastNode":[[255,255,255,255]],"BitcountNode":[[64,64,64,255]],"PackFloatNode":[[0,192,0,62]],"UnpackFloatNode":[[191,32,0,255]],"Packed4x8IntegerNode":[[11,158,1,0]],"EPSILON":[[189,55,134,53]],"HALF_PI":[[219,15,201,63]],"INFINITY":[[0,36,116,73]],"PI":[[219,15,73,64]],"PI2":[[219,15,201,64]],"TWO_PI":[[219,15,201,64]]},
+"webgpu":{"MathNode":[[205,229,191,255]],"OperatorNode":[[159,159,159,255]],"ConditionalNode":[[212,48,64,255]],"BitcastNode":[[255,255,255,255]],"BitcountNode":[[64,64,64,255]],"PackFloatNode":[[0,192,0,62]],"UnpackFloatNode":[[191,32,0,255]],"Packed4x8IntegerNode":[[11,158,1,0]],"EPSILON":[[189,55,134,53]],"HALF_PI":[[219,15,201,63]],"INFINITY":[[0,36,116,73]],"PI":[[219,15,73,64]],"PI2":[[219,15,201,64]],"TWO_PI":[[219,15,201,64]]}
+}}

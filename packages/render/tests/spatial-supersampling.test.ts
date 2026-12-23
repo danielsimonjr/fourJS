@@ -1,24 +1,24 @@
 import { PerspectiveCamera, Scene } from "@fourjs/scene";
-import { PerspectiveCamera as ReferenceCamera, MathUtils } from "three";
 import { expect, it } from "vitest";
 import {
   SSAARenderPass,
   RenderTarget,
   type EffectRenderPass,
 } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 it("composes unbiased subpixel offsets with a tiled projection and restores it after failure", () => {
   const camera = new PerspectiveCamera({
-      fieldOfView: Math.PI / 3,
-      near: 0.1,
-      far: 100,
-    }),
-    ref = new ReferenceCamera(60, 2, 0.1, 100);
+    fieldOfView: Math.PI / 3,
+    near: 0.1,
+    far: 100,
+  });
   const scene = new Scene(),
     pass = new SSAARenderPass(),
     target = new RenderTarget({ width: 12, height: 8 });
   camera.setViewOffset(32, 16, 4, 3, 8, 6);
-  ref.fov = MathUtils.radToDeg(camera.fieldOfView);
   const before = camera.projectionMatrix.clone(),
     inverse = camera.inverseProjectionMatrix.clone(),
     view = { ...camera.view };
@@ -36,10 +36,10 @@ it("composes unbiased subpixel offsets with a tiled projection and restores it a
       if (fail) throw Error("failed capture");
       if (pass.sampleLevel === 1) {
         const sign = captures.length % 2 === 1 ? 1 : -1;
-        ref.setViewOffset(32, 16, 4 + sign / 4, 3 + sign / 4, 8, 6);
+        const expected = reference<number[]>(`projection offset ${sign / 4}`);
         for (let i = 0; i < 16; i++)
           expect(camera.projectionMatrix.elements[i]).toBeCloseTo(
-            ref.projectionMatrix.elements[i],
+            expected[i],
             6,
           );
       }

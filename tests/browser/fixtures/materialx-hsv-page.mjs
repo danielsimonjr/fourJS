@@ -21,23 +21,10 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
-import * as T from "three/webgpu";
-import {
-  mx_subtract,
-  mx_power,
-  mx_invert,
-  mx_modulo,
-  mx_rotate2d,
-  mx_rotate3d,
-  mx_hsvtorgb,
-  mx_rgbtohsv,
-  mx_add,
-  mx_multiply,
-  mx_divide,
-  uniform,
-  vec3,
-  vec4,
-} from "three/tsl";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/materialx-hsv-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 // Piecewise hexagon interpolation independently evaluates the triangular graph ramps.
 function toRgb([h, s, v]) {
@@ -87,7 +74,6 @@ const hsvCases = [
   {
     name: "rgbtohsv",
     graph: shaderRgbToHsv,
-    reference: mx_rgbtohsv,
     evaluate: toHsv,
     inputs: [
       [0, 0, 0],
@@ -106,7 +92,6 @@ const hsvCases = [
   {
     name: "hsvtorgb",
     graph: shaderHsvToRgb,
-    reference: mx_hsvtorgb,
     evaluate: toRgb,
     inputs: [
       [0, 0, 0.3],
@@ -132,7 +117,6 @@ const arithmeticCases = [
         v.multiply().swizzle("y"),
         v.divide().swizzle("z"),
       ),
-    reference: (v) => vec3(mx_add(v).x, mx_multiply(v).y, mx_divide(v).z),
     evaluate: (v) => v,
     inputs: arithmeticInputs,
   },
@@ -143,12 +127,6 @@ const arithmeticCases = [
         v.add(0.25).swizzle("x"),
         v.multiply([3, -2, 4]).swizzle("y"),
         v.divide(0.5).swizzle("z"),
-      ),
-    reference: (v) =>
-      vec3(
-        mx_add(v, 0.25).x,
-        mx_multiply(v, vec3(3, -2, 4)).y,
-        mx_divide(v, 0.5).z,
       ),
     evaluate: ([x, y, z]) => [x + 0.25, y * -2, z / 0.5],
     inputs: arithmeticInputs,
@@ -173,26 +151,22 @@ const transformCases = [
   {
     name: "rotation defaults",
     graph: (b, v) => rotateMaterialXVector(b, v),
-    reference: (v) => mx_rotate3d(v),
     evaluate: (v) => v,
   },
   {
     name: "clockwise plane",
     graph: (b, v) =>
       b.vec3(rotateMaterialXVector(b, v.swizzle("xy"), v.swizzle("z")), 0),
-    reference: (v) => vec3(mx_rotate2d(v.xy, v.z), 0),
     evaluate: ([x, y, d]) => rotateQuaternion([x, y, 0], d, [0, 0, 1]),
   },
   {
     name: "unit Y",
     graph: (b, v) => rotateMaterialXVector(b, v, 90),
-    reference: (v) => mx_rotate3d(v, 90),
     evaluate: (v) => rotateQuaternion(v, 90, [0, 1, 0]),
   },
   {
     name: "scaled oblique axis",
     graph: (b, v) => rotateMaterialXVector(b, v, -35, [2, -3, 4]),
-    reference: (v) => mx_rotate3d(v, -35, vec3(2, -3, 4)),
     evaluate: (v) => rotateQuaternion(v, -35, [2, -3, 4]),
   },
   {
@@ -203,8 +177,6 @@ const transformCases = [
         v.mod().swizzle("y"),
         v.abs().pow().swizzle("z"),
       ),
-    reference: (v) =>
-      vec3(mx_subtract(v).x, mx_modulo(v).y, mx_power(v.abs()).z),
     evaluate: ([x, y, z]) => [x, y - Math.floor(y), Math.abs(z)],
   },
   {
@@ -214,12 +186,6 @@ const transformCases = [
         v.subtract(0.25).swizzle("x"),
         v.mod(-1.25).swizzle("y"),
         v.abs().pow(2).swizzle("z"),
-      ),
-    reference: (v) =>
-      vec3(
-        mx_subtract(v, 0.25).x,
-        mx_modulo(v, -1.25).y,
-        mx_power(v.abs(), 2).z,
       ),
     evaluate: ([x, y, z]) => [
       x - 0.25,
@@ -235,7 +201,6 @@ const transformCases = [
         b.constant(2).subtract(v.swizzle("y")),
         b.constant(-1).subtract(v.swizzle("z")),
       ),
-    reference: (v) => vec3(mx_invert(v).x, mx_invert(v, vec3(0, 2, -1)).yz),
     evaluate: ([x, y, z]) => [1 - x, 2 - y, -1 - z],
   },
 ].map((test) => ({
@@ -247,18 +212,17 @@ const transformCases = [
   ],
 }));
 window.materialXHsvProbe = async (gpu, arithmetic = false) => {
+  const mode = arithmetic === true ? "arithmetic" : arithmetic || "hsv";
+  const r187 = recorded.inOrder(`${gpu ? "webgpu" : "webgl"} ${mode}`);
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
-  const native = gpu ? new WebgpuRenderer() : new WebglRenderer(),
-    reference = new T.WebGPURenderer({ forceWebGL: !gpu });
+  const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
   const target = new RenderTarget({
-      width: 1,
-      height: 1,
-      format: "rgba16float",
-    }),
-    rt = new T.RenderTarget(1, 1, { type: T.FloatType });
+    width: 1,
+    height: 1,
+    format: "rgba16float",
+  });
   const scene = new Scene(),
-    rs = new T.Scene(),
     camera = new OrthographicCamera({
       left: -1,
       right: 1,
@@ -266,17 +230,13 @@ window.materialXHsvProbe = async (gpu, arithmetic = false) => {
       bottom: -1,
       near: 0.1,
       far: 4,
-    }),
-    rc = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 4);
-  camera.position.z = rc.position.z = 2;
+    });
+  camera.position.z = 2;
   const geom = planeGeometry({ width: 2, height: 2 }),
-    rg = new T.PlaneGeometry(2, 2),
     rows = [];
   scene.add(camera);
   try {
     await native.initialize({ canvas: document.createElement("canvas") });
-    await reference.init();
-    reference.setRenderTarget(rt);
     for (const test of arithmetic === "numeric"
       ? numericCases
       : arithmetic === "transform"
@@ -286,35 +246,22 @@ window.materialXHsvProbe = async (gpu, arithmetic = false) => {
           : hsvCases) {
       const b = new NodeMaterialBuilder(),
         color = b.uniform("color", "vec3");
-      const p = uniform(new T.Vector3());
       b.output.color = b.vec4(test.graph(b, color), 1);
-      const mat = b.build({ uniforms: { color: [0, 0, 0] } }),
-        rm = new T.MeshBasicNodeMaterial();
-      rm.fragmentNode = vec4(test.reference(p), 1);
-      const mesh = new Renderable(geom, mat),
-        ref = new T.Mesh(rg, rm);
+      const mat = b.build({ uniforms: { color: [0, 0, 0] } });
+      const mesh = new Renderable(geom, mat);
       scene.add(mesh);
-      rs.add(ref);
       resolveWorldTransforms(scene);
       try {
         for (const input of test.inputs) {
           mat.setUniform("color", input);
-          p.value.set(...input);
           native.render(
             scene,
             [createFullscreenViewport(camera)],
             undefined,
             target,
           );
-          reference.render(rs, rc);
           const actual = new Float32Array(await native.readPixels(target));
-          const upstream = await reference.readRenderTargetPixelsAsync(
-            rt,
-            0,
-            0,
-            1,
-            1,
-          );
+          const upstream = r187("color");
           const expected = test.evaluate(input);
           const delta = (a, b) =>
             Math.max(...expected.map((_, i) => Math.abs(a[i] - b[i])));
@@ -330,18 +277,13 @@ window.materialXHsvProbe = async (gpu, arithmetic = false) => {
         }
       } finally {
         scene.remove(mesh);
-        rs.remove(ref);
         mat.dispose();
-        rm.dispose();
       }
     }
   } finally {
     native.dispose();
-    reference.dispose();
     target.dispose();
-    rt.dispose();
     geom.dispose();
-    rg.dispose();
   }
   return rows;
 };

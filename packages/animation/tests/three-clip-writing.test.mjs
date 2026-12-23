@@ -1,5 +1,4 @@
 import { expect, it } from "vitest";
-import * as T from "three";
 import { Vector3, Quaternion } from "@fourjs/math";
 import {
   AnimationClip,
@@ -15,13 +14,22 @@ import {
   quaternionAdapter,
   discreteAdapter,
 } from "../src/index.ts";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 const times = [0, 0.7, 2];
 const track = (adapter, values, path, interpolation = "linear", extra = {}) =>
   new AnimationTrack({ path, adapter, times, values, interpolation, ...extra });
-function compare(native, reference) {
-  const result = reference.createInterpolant(),
-    scratch = native.adapter.clone(native.values[0]);
-  for (const time of [-1, 0, 0.13, 0.69, 0.7, 1.62, 2, 3]) {
+const sampleTimes = [-1, 0, 0.13, 0.69, 0.7, 1.62, 2, 3];
+/** Rounds every key and handle as the Float32Arrays of an r187 track do. */
+const singlePrecision = (tracks) =>
+  JSON.parse(JSON.stringify(tracks), (_, v) =>
+    typeof v === "number" ? Math.fround(v) : v,
+  );
+/** Compares a native track with r187's samples of the same written track. */
+function compare(native, samples) {
+  const scratch = native.adapter.clone(native.values[0]);
+  for (const [i, time] of sampleTimes.entries()) {
     const v = native.sample(time, scratch),
       expected =
         typeof v === "object"
@@ -29,7 +37,7 @@ function compare(native, reference) {
             ? v.slice(0, 3)
             : v.toArray([])
           : [v];
-    const actual = result.evaluate(time);
+    const actual = samples[i];
     expect(actual.length).toBe(expected.length);
     expected.forEach((n, c) =>
       typeof n === "number"
@@ -38,7 +46,7 @@ function compare(native, reference) {
     );
   }
 }
-it("plays native numeric, vector, color, quaternion and discrete tracks through the r187 reader", () => {
+it("writes numeric, vector, color, quaternion and discrete tracks that the r187 reader plays alike", () => {
   const tracks = [
     track(numberAdapter, [1, 4, 2], "opacity"),
     track(
@@ -74,47 +82,31 @@ it("plays native numeric, vector, color, quaternion and discrete tracks through 
     }),
   ];
   const clip = new AnimationClip({ name: "all", tracks });
-  const data = writeThreeAnimationClip(clip),
-    ref = T.AnimationClip.parse(JSON.parse(JSON.stringify(data)));
+  const data = writeThreeAnimationClip(clip);
+  // r187 AnimationClip.parse reads these tracks. The record holds the tracks as
+  // it rewrites them, its samples of each one, and the position its mixer sets
+  // after 0.4 s.
+  const reference = recording("written tracks");
   expect(data.uuid).toMatch(/^[\da-f]{8}-[\da-f]{4}-4/);
   expect(writeThreeAnimationClip(clip).uuid).toBe(data.uuid);
-  expect(ref.tracks.map((t) => t.name)).toEqual([
-    ".opacity",
-    ".position",
-    ".material.color",
-    ".quaternion",
-    ".visible",
-    ".name",
-    ".scale[x]",
+  expect(data.tracks.map((t) => [t.name, t.type])).toEqual([
+    [".opacity", "number"],
+    [".position", "vector"],
+    [".material.color", "color"],
+    [".quaternion", "quaternion"],
+    [".visible", "bool"],
+    [".name", "string"],
+    [".scale[x]", "number"],
   ]);
-  expect(ref.tracks.map((t) => t.constructor)).toEqual([
-    T.NumberKeyframeTrack,
-    T.VectorKeyframeTrack,
-    T.ColorKeyframeTrack,
-    T.QuaternionKeyframeTrack,
-    T.BooleanKeyframeTrack,
-    T.StringKeyframeTrack,
-    T.NumberKeyframeTrack,
-  ]);
-  tracks.forEach((t, i) => compare(t, ref.tracks[i]));
-  const root = new T.Object3D();
-  root.material = { color: new T.Color() };
-  root.opacity = 0;
-  new T.AnimationMixer(root).clipAction(ref).play().getMixer().update(0.4);
-  expect(root.position.x).toBeCloseTo(
-    tracks[1].sample(0.4, new Vector3()).x,
-    4,
-  );
-  expect(root.name).toBe("a");
+  expect(singlePrecision(data.tracks)).toEqual(reference.tracks);
+  tracks.forEach((t, i) => compare(t, reference.samples[i]));
+  expect(tracks[1].sample(0.4, new Vector3()).x).toBeCloseTo(reference.x, 4);
 });
 it("retains emitted author metadata, exact handles, remapped paths and RGB-only shape", () => {
-  const ref = new T.AnimationClip("scene", 2, [
-    new T.NumberKeyframeTrack(".rotation[z]", [0, 1], [1, 2]),
-  ]);
-  ref.blendMode = T.AdditiveAnimationBlendMode;
-  ref.userData = { source: [4] };
-  const imported = parseThreeAnimationClip(ref.toJSON());
-  expect(writeThreeAnimationClip(imported)).toEqual(ref.toJSON());
+  // The clip as r187 writes it.
+  const reference = recording("scene clip");
+  const imported = parseThreeAnimationClip(reference);
+  expect(writeThreeAnimationClip(imported)).toEqual(reference);
   const bez = new BezierKeyframeTrack({
     path: "t",
     times: [0, 1],
@@ -133,7 +125,10 @@ it("retains emitted author metadata, exact handles, remapped paths and RGB-only 
   });
   expect(data.uuid).toBe("custom");
   expect(data.tracks[0].settings.inTangents.length).toBe(12);
-  compare(bez, T.AnimationClip.parse(data).tracks[0]);
+  // The track as r187 reads and rewrites it, and its samples.
+  const color = recording("written color handles");
+  expect(singlePrecision(data.tracks)).toEqual(color.tracks);
+  compare(bez, color.samples[0]);
   const plain = new BezierKeyframeTrack({
     path: "x",
     times,
@@ -192,29 +187,13 @@ it("counts exact owned clip and track methods, separating static and instance JS
     new URL("../../../docs/guides/three-animation-clips.md", import.meta.url),
     "utf8",
   );
-  const members = (c) =>
-    Object.getOwnPropertyNames(c).filter(
-      (k) =>
-        ![
-          "constructor",
-          "TimeBufferType",
-          "ValueBufferType",
-          "length",
-          "prototype",
-          "name",
-        ].includes(k) &&
-        !k.startsWith("_") &&
-        typeof c[k] === "function",
-    );
   for (const [cls, count] of [
-    [T.AnimationClip, 11],
-    [T.KeyframeTrack, 14],
+    ["AnimationClip", 11],
+    ["KeyframeTrack", 14],
   ]) {
-    const names = [
-      ...members(cls).map((k) => "static " + k),
-      ...members(cls.prototype),
-    ];
-    const section = doc.split(`## ${cls.name} (${count})`)[1].split("\n## ")[0];
+    // The public static and prototype methods of the r187 class.
+    const names = recording(`${cls} methods`);
+    const section = doc.split(`## ${cls} (${count})`)[1].split("\n## ")[0];
     const listed = section
       .split("\n")
       .filter((s) => s.startsWith("|"))
@@ -223,39 +202,16 @@ it("counts exact owned clip and track methods, separating static and instance JS
     expect(names).toHaveLength(count);
     expect(listed.sort()).toEqual(names.sort());
   }
-  for (const cls of [
-    T.BooleanKeyframeTrack,
-    T.ColorKeyframeTrack,
-    T.NumberKeyframeTrack,
-    T.StringKeyframeTrack,
-    T.VectorKeyframeTrack,
-  ])
-    expect(members(cls.prototype)).toEqual([]);
-  expect(members(T.QuaternionKeyframeTrack.prototype)).toEqual([
-    "InterpolantFactoryMethodLinear",
-  ]);
 });
 
 it("binds re-exported tracks to the complete dotted node name in r187", () => {
   const nodeName = 'pilot."eye".transform.position';
-  const reference = new T.AnimationClip("blink", 2, [
-    new T.NumberKeyframeTrack(nodeName + ".position[y]", [0, 2], [0, 8]),
-    new T.NumberKeyframeTrack(nodeName + ".rotation[z]", [0, 2], [0, 0.8]),
-  ]);
-  const native = parseThreeAnimationClip(reference.toJSON());
+  // The clip as r187 writes it. Its mixer resolves both tracks on a child with
+  // this name: at 0.5 s position.y is 2 and rotation.z is 0.2.
+  const reference = recording("dotted node name");
+  const native = parseThreeAnimationClip(reference);
   const written = writeThreeAnimationClip(native);
-  expect(written.tracks.map((t) => t.name)).toEqual(
-    reference.tracks.map((t) => t.name),
-  );
-  const root = new T.Group(),
-    child = new T.Group();
-  child.name = nodeName;
-  root.add(child);
-  const mixer = new T.AnimationMixer(root);
-  mixer.clipAction(T.AnimationClip.parse(written)).play();
-  mixer.update(0.5);
-  expect(child.position.y).toBeCloseTo(2);
-  expect(child.rotation.z).toBeCloseTo(0.2);
+  expect(written.tracks).toEqual(reference.tracks);
   const reserved = track(numberAdapter, [0, 1, 2], '["rig/eye"].position.x');
   expect(() => writeThreeAnimationTrack(reserved)).toThrow();
   expect(
@@ -281,7 +237,8 @@ it("matches r187 key transitions and Bézier controls after fractional frame con
         type: "number",
         times: [0, 1.2],
         values: [0.1, 0.9],
-        interpolation: T.InterpolateBezier,
+        interpolation: 2303, // three r187 InterpolateBezier
+
         settings: {
           inTangents: [0, 0.1, 0.6, 0.7],
           outTangents: [0.3, 0.4, 1.2, 0.9],
@@ -289,28 +246,24 @@ it("matches r187 key transitions and Bézier controls after fractional frame con
       },
     ],
   };
-  const reference = T.AnimationClip.parse(json);
+  // The second visibility time, both visibility samples, the clip duration and
+  // the rewritten opacity track from r187 AnimationClip.parse.
+  const reference = recording("fractional frames");
   const clip = parseThreeAnimationClip(json);
-  const discrete = reference.tracks[0].createInterpolant();
   // 0.01 s lies between the results of one and two float32 conversions.
-  for (const t of [0.01, reference.tracks[0].times[1]]) {
-    expect(clip.tracks[0].sample(t, false)).toBe(discrete.evaluate(t)[0]);
+  for (const [i, t] of [0.01, reference.time].entries()) {
+    expect(clip.tracks[0].sample(t, false)).toBe(reference.visible[i]);
   }
   expect(clip.duration).toBe(reference.duration);
   const written = writeThreeAnimationClip(clip).tracks[1];
-  const expected = reference.toJSON().tracks[1];
+  const expected = reference.opacity;
   expect(written.times).toEqual(expected.times);
   expect(written.values).toEqual(expected.values);
   expect(written.settings).toEqual(expected.settings);
 });
 
 it("matches KeyframeTrack serialization for stepped numeric keys", () => {
-  const reference = new T.NumberKeyframeTrack(
-    ".opacity",
-    [0, 1, 2],
-    [1, 0.5, 0],
-    T.InterpolateDiscrete,
-  );
+  const reference = recording("stepped numeric keys");
   const native = new AnimationTrack({
     path: ".opacity",
     adapter: numberAdapter,
@@ -318,7 +271,5 @@ it("matches KeyframeTrack serialization for stepped numeric keys", () => {
     values: [1, 0.5, 0],
     interpolation: "step",
   });
-  expect(writeThreeAnimationTrack(native)).toEqual(
-    T.KeyframeTrack.toJSON(reference),
-  );
+  expect(writeThreeAnimationTrack(native)).toEqual(reference);
 });

@@ -473,14 +473,17 @@ The loader reads ISO 21496-1 binary and Adobe XMP gain metadata, single- and thr
 
 ### Rhino 3DM
 
-Pass an initialized `rhino3dm` 9.2.0 module to `createRhinoLoader(codec)`.
-When upgrading from 8.x, update both the JavaScript module and its matching
-WebAssembly file. Node.js users need Node 22 or later. Browser applications
-can configure the WASM URL and reuse one instance across loads.
+`createRhinoLoader()` decodes 3DM archives in TypeScript, without a codec or a
+WebAssembly file. It reads the archive layouts of Rhino 2 to Rhino 8. Rhino 1
+files are refused. Tests compare archives in the layouts of Rhino 2, 4, 5 and 8,
+and SubD surfaces in those of Rhino 5 to 8, with results recorded from rhino3dm
+9.2.0.
 
 Native triangle meshes retain their indices, normals and UVs. Point clouds retain positions, normals and linearized vertex colors. The loader uses stored display meshes for Brep faces and extrusions. For SubD surfaces, pass `{ subdivisionLevel: 0 }` to display the authored control cage, or a positive level to apply Catmull-Clark refinement. The default is three steps. The loader checks the potential display triangles, including split normals at creases, against the remaining decoded-byte budget before it refines a surface. Single points use the object's Rhino display color. Model units, axes, names, layer visibility and hierarchy are preserved. Objects without supported display geometry appear in `asset.skipped` by UUID. Lines, polylines, arcs, NURBS and composite curves retain model-space line segments. Placed block references retain their column-major affine transform and point to ordered children in `asset.definitions`. Point, directional, spot and rectangular world lights retain their color, intensity, model coordinates and emitter settings. Use `parse(buffer)` for an in-memory archive. Material texture conversion and CAD surface tessellation remain open.
 
-`maximumBytes` limits the input archive. `maximumDecodedBytes` bounds numeric attribute storage extracted from the codec, including color conversion. OpenNURBS parses the archive in its own WASM memory before extracting those attributes.
+`maximumBytes` limits the input archive. `maximumDecodedBytes` bounds the numeric attribute storage of the asset, including color conversion. A compressed buffer that does not fit the remaining budget is refused before it is expanded. Damaged archives are refused with `UNTRUSTED_INPUT_REJECTED`.
+
+The decoder follows the [openNURBS toolkit](https://www.rhino3d.com/features/developer/opennurbs/), and its SubD refinement is ported from it. openNURBS is copyright 1993–2026 Robert McNeel & Associates, which permits free use, modification and redistribution and provides it "as is" without warranty. openNURBS and Rhinoceros are registered trademarks of Robert McNeel & Associates.
 
 ## Wavefront material libraries
 

@@ -1,0 +1,16 @@
+{"source":"three 0.187.0","values":{
+"Float32Array normalized=false":{"count":2,"before":[-1,127],"array":{"$array":"Float32Array","base64":"AACoQQAAgD8AAIC/AAD+Qg=="},"x":21},
+"Float32Array normalized=true":{"count":2,"before":[-1,127],"array":{"$array":"Float32Array","base64":"AADAPgAAgD8AAIC/AAD+Qg=="},"x":0.375},
+"Int16Array normalized=false":{"count":2,"before":[-1,127],"array":{"$array":"Int16Array","base64":"FQABAP//fwA="},"x":21},
+"Int16Array normalized=true":{"count":2,"before":[-0.00003051850947599719,0.0038758507034516434],"array":{"$array":"Int16Array","base64":"ADD/f///fwA="},"x":0.3750114444410535},
+"Int32Array normalized=false":{"count":2,"before":[-1,127],"array":{"$array":"Int32Array","base64":"FQAAAAEAAAD/////fwAAAA=="},"x":21},
+"Int32Array normalized=true":{"count":2,"before":[-4.656612875245797e-10,5.913898351562162e-8],"array":{"$array":"Int32Array","base64":"AAAAMP///3//////fwAAAA=="},"x":0.375000000174623},
+"Int8Array normalized=false":{"count":2,"before":[-1,127],"array":{"$array":"Int8Array","base64":"FQH/fw=="},"x":21},
+"Int8Array normalized=true":{"count":2,"before":[-0.007874015748031496,1],"array":{"$array":"Int8Array","base64":"MH//fw=="},"x":0.3779527559055118},
+"Uint16Array normalized=false":{"count":2,"before":[65535,127],"array":{"$array":"Uint16Array","base64":"FQABAP//fwA="},"x":21},
+"Uint16Array normalized=true":{"count":2,"before":[1,0.0019378957808804456],"array":{"$array":"Uint16Array","base64":"AGD/////fwA="},"x":0.37500572213321126},
+"Uint32Array normalized=false":{"count":2,"before":[4294967295,127],"array":{"$array":"Uint32Array","base64":"FQAAAAEAAAD/////fwAAAA=="},"x":21},
+"Uint32Array normalized=true":{"count":2,"before":[1,2.9569491750926127e-8],"array":{"$array":"Uint32Array","base64":"AAAAYP//////////fwAAAA=="},"x":0.3750000000873115},
+"Uint8Array normalized=false":{"count":2,"before":[255,127],"array":{"$array":"Uint8Array","base64":"FQH/fw=="},"x":21},
+"Uint8Array normalized=true":{"count":2,"before":[1,0.4980392156862745],"array":{"$array":"Uint8Array","base64":"YP//fw=="},"x":0.3764705882352941}
+}}

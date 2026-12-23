@@ -1,17 +1,19 @@
 import { it, expect } from "vitest";
-import * as three from "three";
 import {
   AnimationActionMixer,
   AnimationClip,
   AnimationTrack,
   numberAdapter,
 } from "../src/index.ts";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 it("matches independent optional roots, action state and restoration against the r187 mixer", () => {
-  const roots = [{ x: 6 }, { x: 10 }],
-    refs = roots.map(({ x }) => Object.assign(new three.Object3D(), { x }));
-  const mixer = new AnimationActionMixer(roots[0]),
-    oracle = new three.AnimationMixer(refs[0]);
+  const roots = [{ x: 6 }, { x: 10 }];
+  // The r187 state of both actions at each check below.
+  const checks = recording("independent roots").values();
+  const mixer = new AnimationActionMixer(roots[0]);
   const clip = new AnimationClip({
     name: "move",
     tracks: [
@@ -23,56 +25,40 @@ it("matches independent optional roots, action state and restoration against the
       }),
     ],
   });
-  const rc = new three.AnimationClip("move", 1, [
-    new three.NumberKeyframeTrack(".x", [0, 1], [0, 4]),
-  ]);
   const a = mixer.action(clip),
-    b = mixer.action(clip, "normal", roots[1]),
-    ra = oracle.clipAction(rc),
-    rb = oracle.clipAction(rc, refs[1]);
+    b = mixer.action(clip, "normal", roots[1]);
   const check = () => {
-    for (const [i, [n, r]] of [
-      [a, ra],
-      [b, rb],
-    ].entries()) {
-      expect(n.scheduled).toBe(r.isScheduled());
-      expect(n.running).toBe(r.isRunning());
-      expect(roots[i].x).toBeCloseTo(refs[i].x, 7);
+    const expected = checks.next().value;
+    for (const [i, n] of [a, b].entries()) {
+      expect(n.scheduled).toBe(expected[i].scheduled);
+      expect(n.running).toBe(expected[i].running);
+      expect(roots[i].x).toBeCloseTo(expected[i].x, 7);
       expect(n.root).toBe(roots[i]);
-      expect(r.getRoot()).toBe(refs[i]);
       expect(n.mixer).toBe(mixer);
-      expect(r.getMixer()).toBe(oracle);
       expect(n.clip).toBe(clip);
-      expect(r.getClip()).toBe(rc);
     }
   };
   const update = (dt) => {
     mixer.advance(dt);
-    oracle.update(dt);
     check();
   };
   expect(mixer.existingAction(clip, "normal", roots[1])).toBe(b);
   a.play();
-  ra.play();
   b.startAt(0.4).play();
-  rb.startAt(0.4).play();
   check();
   update(0.1);
   update(0.4);
-  b.paused = rb.paused = true;
+  b.paused = true;
   update(0.1);
-  b.paused = rb.paused = false;
+  b.paused = false;
   b.setTimeScale(0);
-  rb.setEffectiveTimeScale(0);
   update(0.1);
   mixer.uncacheRoot(roots[1]);
-  oracle.uncacheRoot(refs[1]);
   check();
   expect(mixer.existingAction(clip, "normal", roots[1])).toBeUndefined();
   expect(mixer.existingAction(clip)).toBe(a);
   update(0.05);
   mixer.uncacheAction(clip);
-  oracle.uncacheAction(rc);
   check();
   expect(mixer.existingAction(clip)).toBeUndefined();
   mixer.uncacheRoot({}).uncacheAction(clip).uncache(clip);
@@ -127,18 +113,12 @@ it("lists every public mixer and action callable in the scoped ledger", async ()
     "utf8",
   );
   for (const [type, count] of [
-    [three.AnimationMixer, 9],
-    [three.AnimationAction, 24],
+    ["AnimationMixer", 9],
+    ["AnimationAction", 24],
   ]) {
-    const methods = Object.getOwnPropertyNames(type.prototype).filter(
-      (k) =>
-        k !== "constructor" &&
-        !k.startsWith("_") &&
-        typeof type.prototype[k] === "function",
-    );
-    const section = docs
-      .split(`## ${type.name} (${count})`)[1]
-      .split("\n## ")[0];
+    // The public methods on the r187 class prototype.
+    const methods = recording(`${type} methods`);
+    const section = docs.split(`## ${type} (${count})`)[1].split("\n## ")[0];
     const rows = section
       .split("\n")
       .filter((line) => line.startsWith("|"))
@@ -153,10 +133,10 @@ it("lists every public mixer and action callable in the scoped ledger", async ()
 it.each([2, -1.5])(
   "resumes the configured rate after a halt at speed %s, as r187 does",
   (speed) => {
+    // The r187 state after each step.
+    const frames = recording(`halt at speed ${speed}`).values();
     const target = { x: 0 };
-    const refTarget = Object.assign(new three.Object3D(), { x: 0 });
-    const mixer = new AnimationActionMixer(target),
-      reference = new three.AnimationMixer(refTarget);
+    const mixer = new AnimationActionMixer(target);
     const clip = new AnimationClip({
       name: "pose",
       tracks: [
@@ -168,68 +148,57 @@ it.each([2, -1.5])(
         }),
       ],
     });
-    const refClip = new three.AnimationClip("pose", 10, [
-      new three.NumberKeyframeTrack(".x", [0, 10], [0, 10]),
-    ]);
-    const action = mixer.action(clip).setTimeScale(speed).play(),
-      ref = reference.clipAction(refClip).setEffectiveTimeScale(speed).play();
-    action.time = ref.time = 4;
+    const action = mixer.action(clip).setTimeScale(speed).play();
+    action.time = 4;
     const step = (dt) => {
+      const expected = frames.next().value;
       mixer.advance(dt);
-      reference.update(dt);
-      expect(action.time).toBeCloseTo(ref.time, 6);
-      expect(target.x).toBeCloseTo(refTarget.x, 6);
+      expect(action.time).toBeCloseTo(expected.time, 6);
+      expect(target.x).toBeCloseTo(expected.x, 6);
       expect(action.effectiveTimeScale).toBeCloseTo(
-        ref.getEffectiveTimeScale(),
+        expected.effectiveTimeScale,
         6,
       );
-      expect(action.timeScale).toBe(ref.timeScale);
-      expect(action.paused).toBe(ref.paused);
+      expect(action.timeScale).toBe(expected.timeScale);
+      expect(action.paused).toBe(expected.paused);
     };
     action.halt(1);
-    ref.halt(1);
     step(0.25);
     step(1);
-    action.paused = ref.paused = false;
+    action.paused = false;
     step(0.25);
     action.warp(speed, speed * 2, 1);
-    ref.warp(speed, speed * 2, 1);
-    action.paused = ref.paused = true;
+    action.paused = true;
     step(1.5);
-    action.paused = ref.paused = false;
+    action.paused = false;
     step(0.25);
   },
 );
 
 it("uses the restored incoming rate on the update crossing a warped crossfade endpoint", () => {
-  const mixer = new AnimationActionMixer({}),
-    reference = new three.AnimationMixer(new three.Object3D());
+  const steps = [0.25, 1, 0.125];
+  // Time and rate of the incoming r187 action after each step.
+  const frames = recording("warped crossfade");
+  const mixer = new AnimationActionMixer({});
   const clip = (duration) =>
     new AnimationClip({ name: "hold", duration, tracks: [] });
   const first = mixer.action(clip(10)).play(),
     second = mixer.action(clip(20)).setTimeScale(3).play();
-  const a = reference.clipAction(new three.AnimationClip("a", 10, [])).play();
-  const b = reference
-    .clipAction(new three.AnimationClip("b", 20, []))
-    .setEffectiveTimeScale(3)
-    .play();
   first.crossFadeTo(second, 1, true);
-  a.crossFadeTo(b, 1, true);
-  for (const dt of [0.25, 1, 0.125]) {
+  for (const [i, dt] of steps.entries()) {
     mixer.advance(dt);
-    reference.update(dt);
-    expect(second.time).toBeCloseTo(b.time, 6);
-    expect(second.effectiveTimeScale).toBeCloseTo(b.getEffectiveTimeScale(), 6);
+    expect(second.time).toBeCloseTo(frames[i].time, 6);
+    expect(second.effectiveTimeScale).toBeCloseTo(frames[i].timeScale, 6);
   }
 });
 
 it.each(["action", "root", "clip"])(
   "recaches a retained handle after %s eviction, matching r187",
   (kind) => {
-    const root = { x: 2 },
-      obj = Object.assign(new three.Object3D(), { x: 2 });
-    const mixer = new AnimationActionMixer(root),
-      oracle = new three.AnimationMixer(obj);
+    // The r187 pose half a second after the evicted handle plays again.
+    const expected = recording(`replay after ${kind} eviction`);
+    const root = { x: 2 };
+    const mixer = new AnimationActionMixer(root);
     const clip = new AnimationClip({
       name: "retained",
       tracks: [
@@ -241,47 +210,27 @@ it.each(["action", "root", "clip"])(
         }),
       ],
     });
-    const rc = new three.AnimationClip("retained", 1, [
-      new three.NumberKeyframeTrack(".x", [0, 1], [2, 6]),
-    ]);
-    const a = mixer.action(clip),
-      b = oracle.clipAction(rc);
+    const a = mixer.action(clip);
     function evict() {
-      if (kind === "action") {
-        mixer.uncacheAction(clip);
-        oracle.uncacheAction(rc);
-      } else if (kind === "root") {
-        mixer.uncacheRoot(root);
-        oracle.uncacheRoot(obj);
-      } else {
-        mixer.uncache(clip);
-        oracle.uncacheClip(rc);
-      }
+      if (kind === "action") mixer.uncacheAction(clip);
+      else if (kind === "root") mixer.uncacheRoot(root);
+      else mixer.uncache(clip);
     }
     const sibling = new AnimationClip({
       name: "shared binding",
       tracks: clip.tracks,
     });
-    const refSibling = rc.clone();
     mixer.action(sibling);
-    oracle.clipAction(refSibling);
     evict();
     expect(mixer.existingAction(clip)).toBeUndefined();
-    expect(oracle.existingAction(rc)).toBeNull();
     // Keep a live sibling binding during the pose comparison.
     mixer.action(sibling).setWeight(0).play();
-    oracle.clipAction(refSibling).setEffectiveWeight(0).play();
     a.play();
-    b.play();
     expect(mixer.action(clip)).toBe(a);
-    expect(oracle.clipAction(rc)).toBe(b);
     mixer.advance(0.5);
-    oracle.update(0.5);
-    expect(root.x).toBe(obj.x);
+    expect(root.x).toBe(expected);
     a.stop();
-    b.stop();
     mixer.stopAll();
-    oracle.stopAllAction();
     evict();
     expect(root.x).toBe(2);
     expect(mixer.existingAction(clip)).toBeUndefined();
@@ -302,10 +251,10 @@ it("releases both handles if a previously evicted action and its replacement are
 });
 
 it("absolute seeking resets inactive cached clocks across roots before later playback", () => {
-  const roots = [{ x: 0 }, { x: 0 }, { x: 0 }],
-    refs = roots.map(() => Object.assign(new three.Object3D(), { x: 0 }));
-  const mixer = new AnimationActionMixer(roots[0]),
-    reference = new three.AnimationMixer(refs[0]);
+  // r187 action times after the seek and poses after the later update.
+  const reference = recording("absolute seek");
+  const roots = [{ x: 0 }, { x: 0 }, { x: 0 }];
+  const mixer = new AnimationActionMixer(roots[0]);
   const clip = new AnimationClip({
     name: "seek",
     tracks: [
@@ -317,26 +266,16 @@ it("absolute seeking resets inactive cached clocks across roots before later pla
       }),
     ],
   });
-  const refClip = new three.AnimationClip("seek", 8, [
-    new three.NumberKeyframeTrack(".x", [0, 8], [0, 8]),
-  ]);
   const actions = roots.map((root) => mixer.action(clip, "normal", root));
-  const refActions = refs.map((root) => reference.clipAction(refClip, root));
   actions[0].play();
-  refActions[0].play();
-  for (let i = 0; i < actions.length; i++)
-    actions[i].time = refActions[i].time = 5;
+  for (const action of actions) action.time = 5;
   mixer.uncacheRoot(roots[2]);
-  reference.uncacheRoot(refs[2]);
-  actions[2].time = refActions[2].time = 7;
-  mixer.timeScale = reference.timeScale = 0.5;
+  actions[2].time = 7;
+  mixer.timeScale = 0.5;
   mixer.setTime(2);
-  reference.setTime(2);
-  expect(actions.map((a) => a.time)).toEqual(refActions.map((a) => a.time));
+  expect(actions.map((a) => a.time)).toEqual(reference.times);
   expect(actions.map((a) => a.time)).toEqual([1, 0, 7]);
   actions[1].play();
-  refActions[1].play();
   mixer.advance(0.5);
-  reference.update(0.5);
-  expect(roots.map((root) => root.x)).toEqual(refs.map((root) => root.x));
+  expect(roots.map((root) => root.x)).toEqual(reference.x);
 });

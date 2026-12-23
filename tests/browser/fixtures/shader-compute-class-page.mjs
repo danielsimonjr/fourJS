@@ -27,20 +27,6 @@ import {
   WebgpuRenderer,
 } from "@fourjs/render-webgpu";
 import { WebglRenderer } from "@fourjs/render-webgl";
-import * as T from "three/webgpu";
-import {
-  AtomicFunctionNode,
-  BarrierNode,
-  ComputeNode,
-  Fn,
-  If,
-  StorageBufferAttribute,
-  WorkgroupInfoNode,
-  int,
-  invocationLocalIndex,
-  storage,
-  uint,
-} from "three/tsl";
 import {
   ATOMIC_OPS,
   COMPUTE_VALUES,
@@ -51,6 +37,10 @@ import {
   barrierLanesExpected,
   expectedWords,
 } from "./shader-compute-class-expected.mjs";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/shader-compute-class-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 const STORAGE_HEADER = `@group(0) @binding(0) var<storage, read_write> words: array<u32>;`;
 
@@ -183,152 +173,15 @@ ${tiles.declaration()}
 }`;
 }
 
-/** Builds the r187 node for one row, run through `ComputeNode` exactly as the class documents. */
-function referenceNode(name, value, attribute) {
-  if (name === "AtomicFunctionNode") {
-    const cells = storage(attribute, "uint", 3).toAtomic();
-    const fn = Fn(() => {
-      new AtomicFunctionNode(
-        AtomicFunctionNode.ATOMIC_ADD,
-        cells.element(uint(1)),
-        uint(value),
-      ).toStack();
-    })();
-    const node = new ComputeNode(fn, [1, 1, 1]);
-    node.count = 1;
-    return node;
-  }
-  if (name === "BarrierNode") {
-    const words = storage(attribute, "uint", 3);
-    const fn = Fn(() => {
-      If(invocationLocalIndex.equal(uint(0)), () => {
-        words.element(uint(1)).assign(uint(value));
-      });
-      new BarrierNode("storage").toStack();
-      If(invocationLocalIndex.equal(uint(1)), () => {
-        words.element(uint(0)).assign(words.element(uint(1)));
-        words.element(uint(2)).assign(words.element(uint(1)).add(uint(1)));
-      });
-    })();
-    const node = new ComputeNode(fn, [2, 1, 1]);
-    node.count = 2;
-    return node;
-  }
-  const words = storage(attribute, "uint", 3);
-  const shared = new WorkgroupInfoNode("Workgroup", "uint", 1);
-  const fn = Fn(() => {
-    If(invocationLocalIndex.equal(uint(0)), () => {
-      shared.element(uint(0)).assign(uint(value));
-      words.element(uint(0)).assign(uint(value));
-    });
-    new BarrierNode("workgroup").toStack();
-    If(invocationLocalIndex.equal(uint(1)), () => {
-      words.element(uint(1)).assign(shared.element(uint(0)));
-      words.element(uint(2)).assign(shared.element(uint(0)).add(uint(1)));
-    });
-  })();
-  const node = new ComputeNode(fn, [2, 1, 1]);
-  node.count = 2;
-  return node;
-}
-
-/** The r187 node for one atomic-op row: the call's value lands in `out[0]`. */
-function referenceOpNode(op, value, wordsAttribute, outAttribute) {
-  const cells = storage(wordsAttribute, "uint", 3).toAtomic();
-  const out = storage(outAttribute, "uint", 1);
-  const fn = Fn(() => {
-    if (op === "atomicStore") {
-      new AtomicFunctionNode(
-        AtomicFunctionNode.ATOMIC_STORE,
-        cells.element(uint(1)),
-        uint(value),
-      ).toStack();
-      out.element(uint(0)).assign(
-        new AtomicFunctionNode(
-          AtomicFunctionNode.ATOMIC_LOAD,
-          cells.element(uint(1)),
-          // r187's constructor does not default valueNode; its TSL wrapper
-          // passes null explicitly for a load.
-          null,
-        ),
-      );
-      return;
-    }
-    out
-      .element(uint(0))
-      .assign(
-        new AtomicFunctionNode(
-          AtomicFunctionNode["ATOMIC_" + op.slice(6).toUpperCase()],
-          cells.element(uint(1)),
-          uint(value),
-        ),
-      );
-  })();
-  const node = new ComputeNode(fn, [1, 1, 1]);
-  node.count = 1;
-  return node;
-}
-
-/** The r187 node for one edge row: `atomicAdd` at index 0 or the last index. */
-function referenceEdgeNode(index, value, attribute) {
-  const cells = storage(attribute, "uint", 3).toAtomic();
-  const fn = Fn(() => {
-    new AtomicFunctionNode(
-      AtomicFunctionNode.ATOMIC_ADD,
-      cells.element(uint(index)),
-      uint(value),
-    ).toStack();
-  })();
-  const node = new ComputeNode(fn, [1, 1, 1]);
-  node.count = 1;
-  return node;
-}
-
-/** The r187 node for the signed row: `atomicAdd` with a negative `i32` operand. */
-function referenceSignedNode(value, attribute) {
-  const cells = storage(attribute, "int", 3).toAtomic();
-  const fn = Fn(() => {
-    new AtomicFunctionNode(
-      AtomicFunctionNode.ATOMIC_ADD,
-      cells.element(uint(1)),
-      int(value),
-    ).toStack();
-  })();
-  const node = new ComputeNode(fn, [1, 1, 1]);
-  node.count = 1;
-  return node;
-}
-
-/** The r187 node for the 64-lane barrier row, mirrored statement for statement. */
-function referenceBarrierLanesNode(value, lanes, attribute) {
-  const words = storage(attribute, "uint", lanes);
-  const tiles = new WorkgroupInfoNode("Workgroup", "uint", lanes);
-  const fn = Fn(() => {
-    tiles
-      .element(invocationLocalIndex)
-      .assign(uint(value).add(invocationLocalIndex));
-    new BarrierNode("workgroup").toStack();
-    words
-      .element(invocationLocalIndex)
-      .addAssign(tiles.element(uint(lanes - 1).sub(invocationLocalIndex)));
-  })();
-  const node = new ComputeNode(fn, [lanes, 1, 1]);
-  node.count = lanes;
-  return node;
-}
-
 /**
  * Runs every row on the WebGPU project: the fourJS emitter's kernel and the
  * r187 class's node, both against the CPU oracle. Each row runs at two
  * operands so it cannot agree by being constant.
  */
 window.shaderComputeClassProbe = async () => {
+  const r187 = recorded.inOrder("webgpu");
   const native = new WebgpuRenderer();
   await native.initialize({ canvas: document.createElement("canvas") });
-  const reference = new T.WebGPURenderer({
-    canvas: document.createElement("canvas"),
-  });
-  await reference.init();
   const rows = [];
   const ops = [];
   const edges = [];
@@ -365,23 +218,14 @@ window.shaderComputeClassProbe = async () => {
           new Uint32Array(await native.readComputeBuffer(buffer)),
         );
 
-        const attribute = new StorageBufferAttribute(
-          new Uint32Array(initial),
-          1,
-        );
-        const node = referenceNode(name, value, attribute);
-        reference.compute(node);
-        const readback = await reference.getArrayBufferAsync(attribute);
-
         rows.push({
           name,
           value,
           shader,
           actual,
-          reference: Array.from(new Uint32Array(readback)),
+          reference: r187("rows"),
           expected: expectedWords(name, value),
         });
-        node.dispose();
         buffer.dispose();
       }
     }
@@ -403,16 +247,8 @@ window.shaderComputeClassProbe = async () => {
         new Uint32Array(await native.readComputeBuffer(outBuffer)),
       );
 
-      const wordsAttribute = new StorageBufferAttribute(wordsInit, 1);
-      const outAttribute = new StorageBufferAttribute(new Uint32Array(1), 1);
-      const node = referenceOpNode(op, operand, wordsAttribute, outAttribute);
-      reference.compute(node);
-      const referenceWords = Array.from(
-        new Uint32Array(await reference.getArrayBufferAsync(wordsAttribute)),
-      );
-      const referenceOut = Array.from(
-        new Uint32Array(await reference.getArrayBufferAsync(outAttribute)),
-      );
+      const referenceWords = r187("ops words");
+      const referenceOut = r187("ops out");
 
       const expected = atomicOpExpected(op, initial, operand);
       ops.push({
@@ -426,7 +262,6 @@ window.shaderComputeClassProbe = async () => {
         expected: expected.words,
         expectedOut: expected.out,
       });
-      node.dispose();
       words.dispose();
       outBuffer.dispose();
     }
@@ -439,18 +274,13 @@ window.shaderComputeClassProbe = async () => {
       const actual = Array.from(
         new Uint32Array(await native.readComputeBuffer(buffer)),
       );
-      const attribute = new StorageBufferAttribute(new Uint32Array(initial), 1);
-      const node = referenceEdgeNode(index, 5, attribute);
-      reference.compute(node);
-      const read = await reference.getArrayBufferAsync(attribute);
       edges.push({
         index,
         shader,
         actual,
-        reference: Array.from(new Uint32Array(read)),
+        reference: r187("edges"),
         expected: atomicEdgeWords(index, 5),
       });
-      node.dispose();
       buffer.dispose();
     }
 
@@ -462,17 +292,12 @@ window.shaderComputeClassProbe = async () => {
       const actual = Array.from(
         new Int32Array(await native.readComputeBuffer(buffer)),
       );
-      const attribute = new StorageBufferAttribute(new Int32Array(initial), 1);
-      const node = referenceSignedNode(-5, attribute);
-      reference.compute(node);
-      const read = await reference.getArrayBufferAsync(attribute);
       signed.push({
         shader,
         actual,
-        reference: Array.from(new Int32Array(read)),
+        reference: r187("signed"),
         expected: atomicSignedWords(-5),
       });
-      node.dispose();
       buffer.dispose();
     }
 
@@ -484,26 +309,12 @@ window.shaderComputeClassProbe = async () => {
       const actual = Array.from(
         new Uint32Array(await native.readComputeBuffer(buffer)),
       );
-      const attribute = new StorageBufferAttribute(new Uint32Array(initial), 1);
-      const cells = storage(attribute, "uint", 3).toAtomic();
-      const fn = Fn(() => {
-        new AtomicFunctionNode(
-          AtomicFunctionNode.ATOMIC_ADD,
-          cells.element(uint(1)),
-          uint(4294967295),
-        ).toStack();
-      })();
-      const node = new ComputeNode(fn, [1, 1, 1]);
-      node.count = 1;
-      reference.compute(node);
-      const read = await reference.getArrayBufferAsync(attribute);
       overflow.push({
         shader,
         actual,
-        reference: Array.from(new Uint32Array(read)),
+        reference: r187("overflow"),
         expected: atomicOverflowWords(4294967295),
       });
-      node.dispose();
       buffer.dispose();
     }
 
@@ -524,31 +335,20 @@ window.shaderComputeClassProbe = async () => {
         new Uint32Array(await native.readComputeBuffer(buffer)),
       );
 
-      const attribute = new StorageBufferAttribute(
-        new Uint32Array(BARRIER_LANES),
-        1,
-      );
-      const node = referenceBarrierLanesNode(5, BARRIER_LANES, attribute);
-      for (let repeat = 0; repeat < BARRIER_REPEATS; repeat += 1)
-        reference.compute(node);
-      const read = await reference.getArrayBufferAsync(attribute);
-
       barrier = {
         lanes: BARRIER_LANES,
         repeats: BARRIER_REPEATS,
         shader,
         actual,
-        reference: Array.from(new Uint32Array(read)),
+        reference: r187("barrier"),
         expected: barrierLanesExpected(5, BARRIER_LANES, BARRIER_REPEATS),
       };
-      node.dispose();
       buffer.dispose();
     }
 
     return { rows, ops, edges, signed, overflow, barrier };
   } finally {
     native.dispose();
-    await reference.dispose();
   }
 };
 
@@ -567,35 +367,6 @@ window.shaderComputeClassProbe = async () => {
 window.shaderComputeClassWebglProbe = async () => {
   const native = new WebglRenderer();
   await native.initialize({ canvas: document.createElement("canvas") });
-  const reference = new T.WebGPURenderer({ forceWebGL: true });
-  await reference.init();
-  const errors = [];
-  const realError = console.error;
-  console.error = (...args) => {
-    errors.push(args.map(String).join(" "));
-    realError(...args);
-  };
-  const outcome = async (name, value) => {
-    const attribute = new StorageBufferAttribute(new Uint32Array(3), 1);
-    try {
-      const node = referenceNode(name, value, attribute);
-      reference.compute(node);
-      node.dispose();
-      return {
-        threw: false,
-        message: "",
-        words: Array.from(
-          new Uint32Array(await reference.getArrayBufferAsync(attribute)),
-        ),
-      };
-    } catch (error) {
-      return {
-        threw: true,
-        message: String(error && "message" in error ? error.message : error),
-        words: [],
-      };
-    }
-  };
   const report = { capability: native.capabilities.computeShaders ?? null };
   report.supportsCompute = supportsCompute(native);
   report.hasCompute = "compute" in native;
@@ -608,13 +379,9 @@ window.shaderComputeClassWebglProbe = async () => {
       message: String(error && "message" in error ? error.message : error),
     };
   }
-  report.workgroup = await outcome("WorkgroupInfoNode", COMPUTE_VALUES[0]);
-  report.atomic = await outcome("AtomicFunctionNode", COMPUTE_VALUES[0]);
-  report.barrier = await outcome("BarrierNode", COMPUTE_VALUES[0]);
-  console.error = realError;
-  report.errors = errors;
+  // r187's three outcomes, and what it reported through `console.error`.
+  Object.assign(report, recorded("webgl"));
   native.dispose();
-  await reference.dispose();
   return report;
 };
 document.body.dataset.shaderComputeClass = "ready";

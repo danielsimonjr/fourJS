@@ -1,7 +1,9 @@
 import { expect, it } from "vitest";
-import { Vector2 } from "three";
-import { SVGLoader } from "three/addons/loaders/SVGLoader.js";
+import { Vector2 } from "@fourjs/math";
 import { expandStroke } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 function contains(p, triangles) {
   const det = (a, b) => (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
   return triangles.some(([a, b, c]) => {
@@ -24,32 +26,21 @@ it.each([-1, 1])(
         lineJoin: "miter-clip",
         miterLimit,
       });
-      const style = SVGLoader.getStrokeStyle(
-        2,
-        "black",
-        "miter-clip",
-        "butt",
-        miterLimit,
-      );
       // r187 emits degenerate clip triangles for the mirrored turn when the limit is exceeded.
-      // Compare to the reflected, nondegenerate r187 stroke for that case.
+      // That case is recorded from the reflected points, and reflected back here.
       const reflect = sign < 0 && miterLimit < 5;
-      const ref = SVGLoader.pointsToStroke(
-        reflect ? points.map((p) => new Vector2(p.x, -p.y)) : points,
-        style,
-      );
-      const verts = ref.attributes.position;
+      const verts = reference(`turn ${sign} limit ${miterLimit}`);
       const src = [],
         dst = [];
       for (let i = 0; i < mesh.indices.length; i += 3)
         src.push(
           Array.from(mesh.indices.slice(i, i + 3), (j) => mesh.positions[j]),
         );
-      for (let i = 0; i < verts.count; i += 3)
+      for (let i = 0; i < verts.length / 3; i += 3)
         dst.push(
           [i, i + 1, i + 2].map(
             (j) =>
-              new Vector2(verts.getX(j), verts.getY(j) * (reflect ? -1 : 1)),
+              new Vector2(verts[3 * j], verts[3 * j + 1] * (reflect ? -1 : 1)),
           ),
         );
       const samples = [];
@@ -58,7 +49,6 @@ it.each([-1, 1])(
       expect(
         samples.filter((p) => contains(p, src) !== contains(p, dst)),
       ).toEqual([]);
-      ref.dispose();
     }
   },
 );

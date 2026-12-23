@@ -1,30 +1,23 @@
 import { expect, it } from "vitest";
-import * as Three from "three";
 import { Group } from "@fourjs/scene";
 import { Vector3 } from "@fourjs/math";
 import { createPrimitivePickable, pickFromNode } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 it.each([true, false])(
   "picks a line loop's closing segment for a single visible entry (indexed=%s)",
   (indexed) => {
     const positions = new Float32Array([3, 0, -2, 0.25, 0, -3, -0.125, 0, -4]);
     const indices = indexed ? new Uint16Array([1, 2, 0]) : undefined;
-    const geometry = new Three.BufferGeometry().setAttribute(
-      "position",
-      new Three.BufferAttribute(positions, 3),
-    );
-    if (indices) geometry.setIndex(new Three.BufferAttribute(indices, 1));
-    const ref = new Three.LineLoop(geometry);
-    const rq = new Three.Raycaster(
-      new Three.Vector3(),
-      new Three.Vector3(0, 0, -1),
-    );
+    const drawRange = { start: 0, count: Infinity };
     const node = Object.assign(new Group(), {
       geometry: {
         positions,
         indices,
         mode: "lines",
-        drawRange: geometry.drawRange,
+        drawRange,
         computeBounds: () => ({
           min: new Vector3(-1, -1, -4),
           max: new Vector3(3, 1, -2),
@@ -32,10 +25,10 @@ it.each([true, false])(
       },
     });
     const viewer = new Group();
-    geometry.setDrawRange(1, 1);
+    Object.assign(drawRange, { start: 1, count: 1 });
     for (const threshold of [0, 0.25, 1]) {
-      rq.params.Line.threshold = threshold;
-      const expected = rq.intersectObject(ref);
+      // Index, distance and point of each r187 LineLoop hit.
+      const expected = recording(`indexed=${indexed} threshold=${threshold}`);
       const pickable = createPrimitivePickable(node, {
         kind: "line-loop",
         threshold,
@@ -47,9 +40,7 @@ it.each([true, false])(
           hit.distance,
           hit.point.toArray(),
         ]),
-      ).toEqual(
-        expected.map((hit) => [hit.index, hit.distance, hit.point.toArray()]),
-      );
+      ).toEqual(expected);
       for (const kind of ["line-strip", "line-segments"])
         expect(
           pickFromNode(viewer, [
@@ -57,7 +48,7 @@ it.each([true, false])(
           ]),
         ).toHaveLength(0);
     }
-    geometry.setDrawRange(1, 0);
+    drawRange.count = 0;
     expect(
       pickFromNode(viewer, [
         createPrimitivePickable(node, { kind: "line-loop" }),

@@ -22,9 +22,7 @@ test("parameter controls change live camera projection and scene properties like
   });
   const result = Array.isArray(bundle) ? bundle[0] : bundle;
   if (!("output" in result)) throw Error("Missing inspector fixture");
-  await page.setContent(
-    '<section id="native"></section><section id="reference"></section>',
-  );
+  await page.setContent('<section id="native"></section>');
   for (const chunk of result.output)
     if (chunk.type === "chunk")
       await page.addScriptTag({ content: chunk.code });
@@ -56,13 +54,10 @@ test("parameter controls change live camera projection and scene properties like
     [2, 48, [2, 4]],
     [3, 48, [2, 4, 6]],
   ]);
-  const native = page.locator("#native"),
-    reference = page.locator("#reference");
-  for (const scope of [native, reference]) {
-    await scope.locator('input[type="range"]').fill("3.25");
-    await scope.locator('input[type="checkbox"]').uncheck();
-    await scope.locator("select").selectOption({ label: "Overlay" });
-  }
+  const native = page.locator("#native");
+  await native.locator('input[type="range"]').fill("3.25");
+  await native.locator('input[type="checkbox"]').uncheck();
+  await native.locator("select").selectOption({ label: "Overlay" });
   const state = () =>
     page.evaluate(() =>
       (
@@ -72,16 +67,13 @@ test("parameter controls change live camera projection and scene properties like
   let [a, b] = await state();
   expect(a).toEqual(b);
   expect(a).toEqual([3.25, 1.625, false, 8]);
-  for (const scope of [native, reference]) {
-    const number = scope.locator('input[type="number"]');
-    await number.fill("3.17");
-    await number.press("Tab");
-  }
+  const number = native.locator('input[type="number"]');
+  await number.fill("3.17");
+  await number.press("Tab");
   [a, b] = await state();
   expect(a).toEqual(b);
   expect(a[0]).toBe(3.25);
-  for (const scope of [native, reference])
-    await scope.getByRole("button", { name: "Reset" }).click();
+  await native.getByRole("button", { name: "Reset" }).click();
   [a, b] = await state();
   expect(a).toEqual(b);
   expect(a).toEqual([1, 0.5, true, 1]);
@@ -91,13 +83,11 @@ test("parameter controls change live camera projection and scene properties like
   await expect(native.getByRole("spinbutton", { name: "Zoom" })).toHaveValue(
     "4",
   );
-  for (const scope of [native, reference]) {
-    await scope.locator('input[type="text"]').fill("Rim light");
-    await scope.locator('input[type="color"]').evaluate((el) => {
-      (el as HTMLInputElement).value = "#6b28de";
-      el.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-  }
+  await native.locator('input[type="text"]').fill("Rim light");
+  await native.locator('input[type="color"]').evaluate((el) => {
+    (el as HTMLInputElement).value = "#6b28de";
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
   const settings = await page.evaluate(() =>
     (
       window as unknown as { compareEditableSettings(): string[][] }
@@ -115,31 +105,26 @@ test("parameter controls change live camera projection and scene properties like
         ).presentInspectorText(show),
       visible,
     );
-    for (const scope of [native, reference]) {
-      const control = scope.locator('input[type="text"]');
-      if (visible) {
-        await expect(control).toBeVisible();
-        await expect(
-          scope.getByText("Display name", { exact: true }),
-        ).toBeVisible();
-      } else await expect(control).toBeHidden();
-    }
+    const control = native.locator('input[type="text"]');
+    if (visible) {
+      await expect(control).toBeVisible();
+      await expect(
+        native.getByText("Display name", { exact: true }),
+      ).toBeVisible();
+    } else await expect(control).toBeHidden();
   }
-  for (const scope of [native, reference]) {
-    const number = scope.locator('input[type="number"]');
-    await number.fill("2");
-    await number.press("Tab");
-    await number.scrollIntoViewIfNeeded();
-    const box = await number.boundingBox();
-    if (!box) throw Error("Missing visible numeric field");
-    const x = box.x + box.width / 2,
-      y = box.y + box.height / 2;
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    await page.mouse.move(x, y - 4);
-    await page.mouse.move(x, y - 29);
-    await page.mouse.up();
-  }
+  await number.fill("2");
+  await number.press("Tab");
+  await number.scrollIntoViewIfNeeded();
+  const box = await number.boundingBox();
+  if (!box) throw Error("Missing visible numeric field");
+  const x = box.x + box.width / 2,
+    y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y - 4);
+  await page.mouse.move(x, y - 29);
+  await page.mouse.up();
   [a, b] = await state();
   expect(a).toEqual(b);
   expect(a[0]).toBe(3);
@@ -201,66 +186,35 @@ test("settings restore editor registration and URL or origin scope like r187", a
       return route.fulfill({ contentType: "text/javascript", body: script });
     return route.fulfill({
       contentType: "text/html",
-      body: '<section id="native"></section><section id="reference"></section><script src="/editor/fixture.js"></script>',
+      body: '<section id="native"></section><script src="/editor/fixture.js"></script>',
     });
   });
   const open = (path: string) => page.goto("http://localhost/editor/" + path);
   await open("first");
-  const native = page.locator("#native"),
-    reference = page.locator("#reference");
-  const toggle = (root: typeof native) =>
-    root
-      .locator("label")
-      .filter({ hasText: /^Exposure$/ })
-      .locator("input");
-  const referenceToggle = reference.locator('input[type="checkbox"]').last();
-  await toggle(native).check();
-  await referenceToggle.check();
-  for (const root of [native, reference]) {
-    const value = root.getByRole("spinbutton", { name: "Exposure value" });
-    await value.fill("2.5");
-    await value.press("Tab");
-  }
+  const native = page.locator("#native");
+  const toggle = native
+    .locator("label")
+    .filter({ hasText: /^Exposure$/ })
+    .locator("input");
+  const value = native.getByRole("spinbutton", { name: "Exposure value" });
+  await toggle.check();
+  await value.fill("2.5");
+  await value.press("Tab");
   expect(
     await page.evaluate(() =>
       (window as unknown as { settingsState(): unknown }).settingsState(),
     ),
-  ).toEqual([2.5, 2.5, ["Exposure"]]);
+  ).toBe(2.5);
   await open("first");
-  for (const root of [native, reference])
-    await expect(
-      root.getByRole("spinbutton", { name: "Exposure value" }),
-    ).toBeVisible();
+  await expect(value).toBeVisible();
   await open("second");
-  for (const root of [native, reference])
-    await expect(
-      root.getByRole("spinbutton", { name: "Exposure value" }),
-    ).toHaveCount(0);
+  await expect(value).toHaveCount(0);
   await native.locator("select").selectOption({ label: "Keep across origin" });
-  await reference
-    .locator("select")
-    .selectOption({ label: "Keep across Origin" });
-  await toggle(native).check();
-  await referenceToggle.check();
-  await expect
-    .poll(() =>
-      page.evaluate(() =>
-        (window as unknown as { savedEditor(): unknown }).savedEditor(),
-      ),
-    )
-    .toEqual(["origin", ["Exposure"]]);
+  await toggle.check();
   await open("third");
-  for (const root of [native, reference])
-    await expect(
-      root.getByRole("spinbutton", { name: "Exposure value" }),
-    ).toBeVisible();
-  await toggle(native).uncheck();
-  await referenceToggle.uncheck();
-  for (const root of [native, reference])
-    await expect(
-      root.getByRole("spinbutton", { name: "Exposure value" }),
-    ).toHaveCount(0);
-  // The upstream control reloads the page after persisting the backend selection.
+  await expect(value).toBeVisible();
+  await toggle.uncheck();
+  await expect(value).toHaveCount(0);
   const captureBackend = () =>
     page.evaluate(() =>
       (
@@ -271,20 +225,20 @@ test("settings restore editor registration and URL or origin scope like r187", a
     );
   const first = await captureBackend();
   expect(first[0]).toBe("auto");
-  expect(first[1]).toBe(first[2]);
+  expect(first[1]).toBe(
+    await page.evaluate(() =>
+      (
+        window as unknown as { availableBackend(): Promise<string> }
+      ).availableBackend(),
+    ),
+  );
   for (const force of [true, false]) {
     await native.getByLabel("Force WebGL", { exact: true }).setChecked(force);
-    await Promise.all([
-      page.waitForEvent(
-        "framenavigated",
-        (frame) => frame === page.mainFrame(),
-      ),
-      reference.locator('input[type="checkbox"]').first().click(),
-    ]);
+    await page.reload();
     await expect(native.getByLabel("Force WebGL", { exact: true })).toBeChecked(
       { checked: force },
     );
     const actual = await captureBackend();
-    expect(actual).toEqual(force ? ["webgl2", "webgl2", "webgl2"] : first);
+    expect(actual).toEqual(force ? ["webgl2", "webgl2"] : first);
   }
 });

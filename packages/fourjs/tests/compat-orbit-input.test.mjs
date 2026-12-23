@@ -1,8 +1,10 @@
-import * as THREE from "three";
-import { OrbitControls as Ref } from "three/addons/controls/OrbitControls.js";
 import { OrbitControls } from "../src/compat/addons/controls/OrbitControls.js";
+import { TOUCH } from "../src/compat/three.js";
 import { PerspectiveCamera } from "../src/compat/cameras.js";
 import { expect, it } from "vitest";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 function emit(target, type, props = {}) {
   const event = Object.assign(new Event(type, { cancelable: true }), props);
@@ -27,17 +29,21 @@ function orbit(Controls, Camera, y = 4) {
   eye.updateMatrixWorld();
   return c;
 }
-function compare(scenario, y) {
-  const a = orbit(OrbitControls, PerspectiveCamera, y),
-    b = orbit(Ref, THREE.PerspectiveCamera, y);
-  for (const c of [a, b]) scenario(c, c.domElement, c.domElement.ownerDocument);
-  const pose = (c) => [
-    ...c.object.position.toArray(),
-    ...c.target.toArray(),
-    c.getPolarAngle(),
-    c.getAzimuthalAngle(),
-  ];
-  pose(a).forEach((n, i) => expect(n).toBeCloseTo(pose(b)[i], 9));
+/** Compares the pose after a scenario with the pose r187 controls reached. */
+function compare(label, scenario, y) {
+  function pose(c) {
+    scenario(c, c.domElement, c.domElement.ownerDocument);
+    return [
+      ...c.object.position.toArray(),
+      ...c.target.toArray(),
+      c.getPolarAngle(),
+      c.getAzimuthalAngle(),
+    ];
+  }
+  const expected = recording(label);
+  pose(orbit(OrbitControls, PerspectiveCamera, y)).forEach((n, i) =>
+    expect(n).toBeCloseTo(expected[i], 9),
+  );
 }
 const mouse = {
   clientX: 110,
@@ -48,7 +54,7 @@ const mouse = {
 };
 it("clamps across the azimuth seam, including equivalent angles beyond one turn", () => {
   for (const x of [-4, 4])
-    compare((c) => {
+    compare(`azimuth seam from ${x}`, (c) => {
       c.minAzimuthAngle = 2.2 - 2 * Math.PI;
       c.maxAzimuthAngle = -2.7 + 2 * Math.PI;
       c.object.position.x = x;
@@ -57,7 +63,7 @@ it("clamps across the azimuth seam, including equivalent angles beyond one turn"
     });
 });
 it("connects context, cursor, pan and modifier-key actions to the active viewport", () => {
-  compare((c, el, doc) => {
+  compare("viewport input", (c, el, doc) => {
     c.cursorStyle = "auto";
     expect(emit(el, "contextmenu")).toBe(true);
     c.cursorStyle = "grab";
@@ -85,23 +91,27 @@ it("connects context, cursor, pan and modifier-key actions to the active viewpor
 });
 it("distinguishes control-key scrolling from trackpad pinch, including page-mode deltas", () => {
   for (const y of [0, 6])
-    compare((c, el, doc) => {
-      c.zoomToCursor = true;
-      c.screenSpacePanning = false;
-      const wheel = { ...mouse, ctrlKey: true, deltaMode: 2, deltaY: 1 };
-      emit(doc, "keydown", { key: "Shift" });
-      emit(doc, "keydown", { key: "Control" });
-      emit(el, "wheel", wheel);
-      emit(doc, "keyup", { key: "Control" });
-      emit(el, "wheel", { ...wheel, deltaY: -0.2 });
-      emit(el, "wheel", { ...wheel, deltaY: 0 });
-      c.enableZoom = false;
-      expect(emit(el, "wheel", wheel)).toBe(false);
-    }, y);
+    compare(
+      `trackpad from height ${y}`,
+      (c, el, doc) => {
+        c.zoomToCursor = true;
+        c.screenSpacePanning = false;
+        const wheel = { ...mouse, ctrlKey: true, deltaMode: 2, deltaY: 1 };
+        emit(doc, "keydown", { key: "Shift" });
+        emit(doc, "keydown", { key: "Control" });
+        emit(el, "wheel", wheel);
+        emit(doc, "keyup", { key: "Control" });
+        emit(el, "wheel", { ...wheel, deltaY: -0.2 });
+        emit(el, "wheel", { ...wheel, deltaY: 0 });
+        c.enableZoom = false;
+        expect(emit(el, "wheel", wheel)).toBe(false);
+      },
+      y,
+    );
 });
 it("dollies on middle-button drags and cancels captured gestures", () => {
   for (const zoomToCursor of [true, false])
-    compare((c, el, doc) => {
+    compare(`middle button, cursor ${zoomToCursor}`, (c, el, doc) => {
       c.zoomToCursor = zoomToCursor;
       const press = { ...mouse, button: 1 };
       emit(el, "pointerdown", press);
@@ -113,8 +123,8 @@ it("dollies on middle-button drags and cancels captured gestures", () => {
     });
 });
 it("supports one-finger panning and pauses when three touches are active", () => {
-  compare((c, el, doc) => {
-    c.touches.ONE = THREE.TOUCH.PAN;
+  compare("one-finger pan", (c, el, doc) => {
+    c.touches.ONE = TOUCH.PAN;
     const touch = (pointerId, pageX) => ({
       pointerType: "touch",
       pointerId,
@@ -148,7 +158,7 @@ it("leaves disconnected or disabled inputs idle and cleans up an interrupted dra
   c.enableRotate = false;
   emit(el, "pointerdown", mouse);
   expect(c.state).toBe(-1);
-  for (const action of [null, THREE.TOUCH.ROTATE, THREE.TOUCH.PAN]) {
+  for (const action of [null, TOUCH.ROTATE, TOUCH.PAN]) {
     c.touches.ONE = action;
     c.enablePan = false;
     const finger = { ...mouse, pointerType: "touch", pageX: 70, pageY: 80 };
@@ -168,9 +178,9 @@ it("leaves disconnected or disabled inputs idle and cleans up an interrupted dra
 });
 
 it("preserves pinch zoom while touch panning is disabled", () => {
-  compare((c, el, doc) => {
+  compare("pinch without pan", (c, el, doc) => {
     c.enablePan = false;
-    c.touches.ONE = THREE.TOUCH.PAN;
+    c.touches.ONE = TOUCH.PAN;
     const touch = (pointerId, pageX) => ({
       pointerType: "touch",
       pointerId,

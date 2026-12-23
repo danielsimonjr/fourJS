@@ -1,5 +1,5 @@
-import { ShapeUtils, Vector2 } from "three";
 import { expect, it } from "vitest";
+import { Vector2 } from "@fourjs/math";
 import { extrudeGeometry, triangulatePolygon } from "../src/index.js";
 
 function ring(coordinates, reverse, closed) {
@@ -13,7 +13,8 @@ function triangleArea(points, indices) {
   let area = 0;
   for (let i = 0; i < indices.length; i += 3) {
     const tri = indices.slice(i, i + 3).map((index) => points[index]);
-    const signed = ShapeUtils.area(tri);
+    const [a, b, c] = tri;
+    const signed = b.clone().sub(a).cross(c.clone().sub(a)) / 2;
     expect(signed).toBeGreaterThan(0);
     area += signed;
   }
@@ -55,17 +56,11 @@ it("matches r187 triangle winding and area for mixed hole winding, collinear ver
         mask & 32,
       ),
     ];
-    const reference = rings.map((r) => r.slice());
-    const triangles = ShapeUtils.triangulateShape(
-      reference[0],
-      reference.slice(1),
-    ).flat();
     const before = rings.map((r) => r.slice());
     const native = Array.from(triangulatePolygon(rings[0], rings.slice(1)));
     expect(rings).toEqual(before);
-    const area = triangleArea(reference.flat(), triangles);
-    expect(area).toBe(70);
-    expect(triangleArea(rings.flat(), native)).toBe(area);
+    // Three r187 fills the same 70 square units for every mask.
+    expect(triangleArea(rings.flat(), native)).toBe(70);
     let offset = 0;
     for (const r of rings) {
       offset += r.length;

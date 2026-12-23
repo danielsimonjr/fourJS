@@ -1,12 +1,27 @@
 import { expect, it } from "vitest";
-import * as THREE from "three";
-import { SimplifyModifier } from "three/addons/modifiers/SimplifyModifier.js";
 import {
   BufferGeometry,
   BufferAttribute,
   mergeVertices,
   simplifyGeometryByVertexCount,
 } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
+
+interface Streams {
+  position: Float32Array;
+  normal: Float32Array;
+  uv: Float32Array;
+  index?: Uint16Array;
+}
+interface Simplified {
+  position: Float32Array;
+  normal?: Float32Array;
+  uv?: Float32Array;
+  label: Uint16Array;
+  index: number[];
+}
 
 it("matches r187's exact collapse order and compacted attributes for indexed and welded torus knots", async () => {
   for (const [indexed, normals, uv, remove] of [
@@ -17,23 +32,16 @@ it("matches r187's exact collapse order and compacted attributes for indexed and
     [true, false, false, 9999],
     [false, false, false, -2],
   ] as const) {
-    const indexedRef = new THREE.TorusKnotGeometry(1, 0.35, 24, 8);
-    const ref = indexed ? indexedRef : indexedRef.toNonIndexed();
-    if (!normals) ref.deleteAttribute("normal");
-    if (!uv) ref.deleteAttribute("uv");
-    const positions = Float32Array.from(ref.getAttribute("position").array);
+    const knot = reference<Streams>(indexed ? "indexed knot" : "expanded knot");
     const native = new BufferGeometry({
-      positions,
-      normals: normals
-        ? Float32Array.from(ref.getAttribute("normal").array)
-        : undefined,
-      uvs: uv ? Float32Array.from(ref.getAttribute("uv").array) : undefined,
-      indices: ref.index ? Uint16Array.from(ref.index.array) : undefined,
+      positions: knot.position,
+      normals: normals ? knot.normal : undefined,
+      uvs: uv ? knot.uv : undefined,
+      indices: knot.index,
     });
     const ids = Uint16Array.from({ length: native.vertexCount }, (_, i) =>
       indexed ? i % 13 : 0,
     );
-    ref.setAttribute("label", new THREE.Uint16BufferAttribute(ids, 1, true));
     new BufferAttribute(ids, 1, true).attach(native, "label");
     const instance = new BufferAttribute(
       new Float32Array([1, 2]),
@@ -43,20 +51,13 @@ it("matches r187's exact collapse order and compacted attributes for indexed and
     );
     instance.attach(native, "phase");
     const original = native.positions.slice();
-    const [result, expected] = await Promise.all([
-      simplifyGeometryByVertexCount(native, remove),
-      new SimplifyModifier().modify(ref, remove),
-    ]);
-    expect(Array.from(result.indices!)).toEqual(
-      Array.from(expected.index!.array),
-    );
-    expect(result.positions).toEqual(expected.getAttribute("position").array);
-    if (normals)
-      expect(result.normals).toEqual(expected.getAttribute("normal").array);
-    if (uv) expect(result.uvs).toEqual(expected.getAttribute("uv").array);
-    expect(result.getAttribute("label")?.array).toEqual(
-      expected.getAttribute("label").array,
-    );
+    const result = await simplifyGeometryByVertexCount(native, remove);
+    const expected = reference<Simplified>(`remove ${remove} vertices`);
+    expect(Array.from(result.indices!)).toEqual(expected.index);
+    expect(result.positions).toEqual(expected.position);
+    if (normals) expect(result.normals).toEqual(expected.normal);
+    if (uv) expect(result.uvs).toEqual(expected.uv);
+    expect(result.getAttribute("label")?.array).toEqual(expected.label);
     expect(result.getAttribute("phase")?.array).toEqual(instance.array);
     expect(result.positions).not.toBe(native.positions);
     expect(native.positions).toEqual(original);
@@ -145,15 +146,14 @@ it("matches r187 weld buckets for small negative coordinates and normalized attr
     1,
     0,
   );
-  const g = new BufferGeometry({ positions }),
-    t = new THREE.BufferGeometry();
-  t.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  const g = new BufferGeometry({ positions });
   const uv = Uint16Array.of(0, 0, 0, 1, 0, 0);
-  t.setAttribute("data", new THREE.BufferAttribute(uv, 1, true));
   new BufferAttribute(uv, 1, true).attach(g, "data");
-  const result = await simplifyGeometryByVertexCount(g, 0),
-    ref = await new SimplifyModifier().modify(t, 0);
+  const result = await simplifyGeometryByVertexCount(g, 0);
+  const ref = reference<Pick<Simplified, "position"> & { index: Uint32Array }>(
+    "negative weld bucket",
+  );
   expect(result.vertexCount).toBe(3);
-  expect(result.positions).toEqual(ref.getAttribute("position").array);
-  expect(result.indices).toEqual(ref.index!.array);
+  expect(result.positions).toEqual(ref.position);
+  expect(result.indices).toEqual(ref.index);
 });

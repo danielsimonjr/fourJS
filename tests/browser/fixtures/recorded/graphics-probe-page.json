@@ -1,0 +1,4 @@
+{"page":"graphics-probe-page","source":"three 0.187.0","values":{
+"with a WebGPU adapter":{"reference":[true,true,true,true],"upstreamMessages":["WebGL 2","WebGPU"]},
+"without a WebGPU adapter":{"reference":[true,true,true,false],"upstreamMessages":["WebGL 2","WebGPU"]}
+}}

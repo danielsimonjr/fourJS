@@ -1,8 +1,11 @@
 import { AnimationClip as NativeClip } from "@fourjs/animation";
 import { expect, it } from "vitest";
-import * as T from "three";
 import * as anim from "../src/compat/animation.js";
 import { Object3D } from "../src/compat/object3d.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
+
 const F = { ...anim, Object3D };
 
 function make(api) {
@@ -26,7 +29,7 @@ it("keeps scheduled playback, fades, warps, synchronization and cancellation in 
     action.weight = 0.75;
     action.clampWhenFinished = true;
     expect([action.loop, action.repetitions, action.clampWhenFinished]).toEqual(
-      [T.LoopRepeat, 3, true],
+      [2201, 3, true] /* three r187 LoopRepeat */,
     );
     const values = [];
     function sample(dt) {
@@ -63,7 +66,7 @@ it("keeps scheduled playback, fades, warps, synchronization and cancellation in 
     mixer.stopAllAction();
     return values;
   }
-  const ref = run(T);
+  const ref = recording("scheduled playback");
   run(F).forEach((v, i) => expect(v).toBeCloseTo(ref[i], 5));
 });
 
@@ -106,13 +109,13 @@ it("parses anonymous and additive transforms and rejects invalid controls before
   const parsed = F.AnimationClip.parse(data);
   expect(parsed.name).toBe("");
   expect(parsed.duration).toBe(1);
-  expect(parsed.blendMode).toBe(T.NormalAnimationBlendMode);
+  expect(parsed.blendMode).toBe(2500);
   const root = new Object3D(),
     mixer = new F.AnimationMixer(root);
   root.position.y = 3;
   const additive = F.AnimationClip.parse({
     ...data,
-    blendMode: T.AdditiveAnimationBlendMode,
+    blendMode: 2501,
   });
   const action = mixer.clipAction(additive);
   expect(() => action.setLoop(-1)).toThrow(/loop/);

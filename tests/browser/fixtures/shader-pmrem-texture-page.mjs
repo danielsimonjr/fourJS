@@ -41,15 +41,6 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
-import { WebGLRenderer } from "three";
-import * as T from "three/webgpu";
-import {
-  PMREMGenerator as RefPMREMGenerator,
-  pmremTexture,
-  uniform,
-  vec3,
-  vec4,
-} from "three/tsl";
 import {
   CAPTURE_SIZE,
   FACE_COLORS,
@@ -58,6 +49,10 @@ import {
   SAMPLE_TEXELS,
   sampledDirection,
 } from "./shader-pmrem-texture-expected.mjs";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/shader-pmrem-texture-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 const WALL = 2,
   EDGE = 10;
@@ -85,31 +80,6 @@ function nativeBox() {
       new Vector3(...placement.axis),
       placement.angle,
     );
-    scene.add(plane);
-  }
-  return scene;
-}
-
-/** The r187 twin of {@link nativeBox}: same planes, colours and order. */
-function referenceBox() {
-  const scene = new T.Scene(),
-    geometry = new T.PlaneGeometry(EDGE, EDGE);
-  const placements = [
-    { rot: [0, Math.PI / 2, 0], position: [WALL, 0, 0] },
-    { rot: [0, -Math.PI / 2, 0], position: [-WALL, 0, 0] },
-    { rot: [-Math.PI / 2, 0, 0], position: [0, WALL, 0] },
-    { rot: [Math.PI / 2, 0, 0], position: [0, -WALL, 0] },
-    { rot: [0, Math.PI, 0], position: [0, 0, WALL] },
-    { rot: [0, 0, 0], position: [0, 0, -WALL] },
-  ];
-  for (const [i, placement] of placements.entries()) {
-    const material = new T.MeshBasicNodeMaterial({
-      color: new T.Color(...FACE_COLORS[i].slice(0, 3)),
-      side: T.DoubleSide,
-    });
-    const plane = new T.Mesh(geometry, material);
-    plane.rotation.set(...placement.rot);
-    plane.position.set(...placement.position);
     scene.add(plane);
   }
   return scene;
@@ -166,85 +136,15 @@ async function drawNativeLookup(renderer, texture, direction, roughness) {
   }
 }
 
-/** The r187 half of the same lookup, through the named `pmremTexture` import. */
-async function drawReferenceLookup(renderer, texture, direction, roughness) {
-  const target = new T.RenderTarget(1, 1, { type: T.HalfFloatType });
-  const material = new T.MeshBasicNodeMaterial({
-    depthTest: false,
-    depthWrite: false,
-  });
-  // `pmremTexture(value, uv, level)` — the level is the third argument, and the
-  // roughness reaches it as a uniform so the row states the same number the
-  // fourJS row does.
-  material.fragmentNode = vec4(
-    pmremTexture(texture, vec3(...direction), uniform(roughness, "float")),
-    1,
-  );
-  const scene = new T.Scene();
-  const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 5);
-  camera.position.z = 2;
-  scene.add(new T.Mesh(new T.PlaneGeometry(2, 2), material));
-  try {
-    renderer.setRenderTarget(target);
-    renderer.render(scene, camera);
-    const bytes = await renderer.readRenderTargetPixelsAsync(
-      target,
-      0,
-      0,
-      1,
-      1,
-    );
-    return [0, 1, 2, 3].map((channel) =>
-      T.DataUtils.fromHalfFloat(bytes[channel]),
-    );
-  } finally {
-    target.dispose();
-    material.dispose();
-  }
-}
-
-/**
- * What r187's `three/tsl` `PMREMGenerator` does on the classic `WebGLRenderer`:
- * the class guards on `renderer.hasInitialized()`, which the classic renderer
- * has no method for, so the call throws before drawing. Recorded, not skipped —
- * the plan requires the rejection to be asserted rather than replaced with the
- * `three` class.
- */
-function classicWebgl() {
-  const renderer = new WebGLRenderer({
-    canvas: document.createElement("canvas"),
-  });
-  const generator = new RefPMREMGenerator(renderer);
-  try {
-    generator.fromScene(referenceBox(), 0);
-    return { threw: false, message: "" };
-  } catch (error) {
-    return {
-      threw: true,
-      message: String(error && error.message ? error.message : error),
-    };
-  } finally {
-    generator.dispose();
-    renderer.dispose();
-  }
-}
-
 window.pmremTextureProbe = async (gpu) => {
+  const r187 = recorded.inOrder(gpu ? "webgpu" : "webgl");
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
-  const ref = new T.WebGPURenderer({
-    canvas: document.createElement("canvas"),
-    forceWebGL: !gpu,
-  });
   await native.initialize({ canvas: document.createElement("canvas") });
-  await ref.init();
-  ref.outputColorSpace = T.LinearSRGBColorSpace;
   const generator = new PmremGenerator(native);
-  const referenceGenerator = new RefPMREMGenerator(ref);
   try {
     const result = await generator.fromScene(nativeBox(), 0);
-    const target = referenceGenerator.fromScene(referenceBox(), 0);
     // Every declared texel is sampled at every rung, each through its own
     // unit direction, so no row can stand in for its `t`-reflection.
     const rows = [];
@@ -263,12 +163,7 @@ window.pmremTextureProbe = async (gpu) => {
             direction,
             roughness,
           ),
-          reference: await drawReferenceLookup(
-            ref,
-            target.texture,
-            direction,
-            roughness,
-          ),
+          reference: r187("drawReferenceLookup"),
         });
     }
     return {
@@ -277,13 +172,10 @@ window.pmremTextureProbe = async (gpu) => {
       clampedSize: pmremCaptureSize(64),
       captureSize: CAPTURE_SIZE,
       rows,
-      classic: gpu ? null : classicWebgl(),
     };
   } finally {
     generator.dispose();
-    referenceGenerator.dispose();
     native.dispose();
-    ref.dispose();
   }
 };
 document.body.dataset.pmremTexture = "ready";

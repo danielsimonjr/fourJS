@@ -10,8 +10,8 @@
  *
  * fourJS authors the effect rect from the bottom (§48); r187 stores a
  * top-left render-target viewport. `writeEffectViewport` converts y before
- * binding, and this page feeds r187 `rt.viewport.set` the matching top-origin
- * y, so both engines draw the same physical rows and report the same
+ * binding, and r187 was recorded with the matching top-origin y in
+ * `rt.viewport.set`, so both engines drew the same physical rows and reported the same
  * `viewport` vec4. The CPU oracle in
  * `shader-screen-bindings-asymmetric-expected.mjs` says which rows those are.
  */
@@ -41,18 +41,11 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
-import * as T from "three/webgpu";
-import {
-  float,
-  frontFacing,
-  screenCoordinate,
-  screenSize,
-  screenUV,
-  viewport,
-  viewportCoordinate,
-  viewportUV,
-  vec4,
-} from "three/tsl";
+
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/shader-screen-bindings-asymmetric-page.json" with { type: "json" };
+
+const r187 = recordedPage(recording);
 
 const asymmetricRows = [
   {
@@ -66,13 +59,6 @@ const asymmetricRows = [
         1,
       );
     },
-    ref: () =>
-      vec4(
-        screenCoordinate.x,
-        screenCoordinate.y,
-        screenCoordinate.y.mul(2),
-        1,
-      ),
   },
   {
     op: "screenSize",
@@ -80,7 +66,6 @@ const asymmetricRows = [
       const size = shaderScreenSize(b);
       return b.vec4(size.swizzle("x"), size.swizzle("y"), 0, 1);
     },
-    ref: () => vec4(screenSize.x, screenSize.y, 0, 1),
   },
   {
     op: "screenUV",
@@ -88,12 +73,10 @@ const asymmetricRows = [
       const uv = shaderScreenUv(b);
       return b.vec4(uv.swizzle("x"), uv.swizzle("y"), 0, 1);
     },
-    ref: () => vec4(screenUV.x, screenUV.y, 0, 1),
   },
   {
     op: "viewport",
     native: (b) => shaderViewport(b),
-    ref: () => viewport,
   },
   {
     // r187's documented composition, (screenCoordinate - viewport.xy) /
@@ -104,7 +87,6 @@ const asymmetricRows = [
       const uv = b.viewportUV();
       return b.vec4(uv.swizzle("x"), uv.swizzle("y"), 0, 1);
     },
-    ref: () => vec4(viewportUV.x, viewportUV.y, 0, 1),
   },
   {
     op: "viewportCoordinate",
@@ -112,7 +94,6 @@ const asymmetricRows = [
       const coord = b.viewportCoordinate();
       return b.vec4(coord.swizzle("x"), coord.swizzle("y"), 0, 1);
     },
-    ref: () => vec4(viewportCoordinate.x, viewportCoordinate.y, 0, 1),
   },
 ];
 
@@ -137,40 +118,25 @@ function quadGeometry() {
   });
 }
 
-async function runAsymmetricRows(native, ref, gpu) {
+async function runAsymmetricRows(native, reference) {
   const source = new RenderTarget({ width: 2, height: 2 });
   const blank = new Scene();
   const view = createFullscreenViewport(new OrthographicCamera());
   native.render(blank, [view], undefined, source);
 
-  const scene = new T.Scene();
-  const cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
-  cam.position.z = 2;
-  const quad = new T.PlaneGeometry(2, 2);
-  const mesh = new T.Mesh(quad, new T.MeshBasicNodeMaterial());
-  scene.add(mesh);
-
   const rows = [];
   try {
     for (const pass of asymmetricPasses) {
       native.resize(8, 8, pass.dpr);
-      ref.setPixelRatio(pass.dpr);
       for (const row of asymmetricRows) {
         const b = new ShaderGraphBuilder("screen");
         b.output.color = row.native(b);
         const graph = b.graph();
-        const mat = new T.MeshBasicNodeMaterial();
-        mat.fragmentNode = row.ref();
-        mesh.material = mat;
         const target = new RenderTarget({
           width: pass.w,
           height: pass.h,
           format: "rgba16float",
         });
-        const rt = new T.RenderTarget(pass.w, pass.h, {
-          type: T.HalfFloatType,
-        });
-        rt.texture.colorSpace = T.NoColorSpace;
         try {
           native.render(
             blank,
@@ -185,34 +151,7 @@ async function runAsymmetricRows(native, ref, gpu) {
             rect: pass.rect,
             effect: { kind: "graph", graph },
           });
-          rt.viewport.set(
-            pass.rect.x,
-            pass.h - pass.rect.y - pass.rect.height,
-            pass.rect.width,
-            pass.rect.height,
-          );
-          ref.setRenderTarget(rt);
-          ref.render(scene, cam);
-          ref.setRenderTarget(null);
           const actual = [...new Float32Array(await native.readPixels(target))];
-          const words = await ref.readRenderTargetPixelsAsync(
-            rt,
-            0,
-            0,
-            pass.w,
-            pass.h,
-          );
-          const reference = [];
-          for (let by = 0; by < pass.h; by++) {
-            const rawRow = gpu ? pass.h - 1 - by : by;
-            for (let bx = 0; bx < pass.w; bx++)
-              for (let c = 0; c < 4; c++)
-                reference.push(
-                  T.DataUtils.fromHalfFloat(
-                    words[4 * (rawRow * pass.w + bx) + c],
-                  ),
-                );
-          }
           rows.push({
             op: row.op,
             dpr: pass.dpr,
@@ -220,19 +159,15 @@ async function runAsymmetricRows(native, ref, gpu) {
             h: pass.h,
             rect: pass.rect,
             actual,
-            reference,
+            reference: reference[rows.length],
           });
         } finally {
           target.dispose();
-          rt.dispose();
-          mat.dispose();
         }
       }
     }
   } finally {
     source.dispose();
-    quad.dispose();
-    mesh.material.dispose();
   }
   return rows;
 }
@@ -243,9 +178,7 @@ async function runAsymmetricRows(native, ref, gpu) {
  * `renderItemFace` exist for, and a single-sided material makes the flip
  * visible as *culling* rather than as a value.
  */
-const SIDES = { front: T.FrontSide, back: T.BackSide, double: T.DoubleSide };
-
-async function runFacingVariants(native, ref) {
+async function runFacingVariants(native, reference) {
   const width = 8;
   const height = 8;
   const camera = new OrthographicCamera({
@@ -258,9 +191,6 @@ async function runFacingVariants(native, ref) {
   });
   camera.position.set(0, 0, 2);
   const view = createFullscreenViewport(camera);
-  const cam = new T.OrthographicCamera(-2, 2, 2, -2, 0.1, 10);
-  cam.position.z = 2;
-  const quad = new T.PlaneGeometry(2, 2);
   const rows = [];
 
   for (const side of ["front", "back", "double"]) {
@@ -280,21 +210,11 @@ async function runFacingVariants(native, ref) {
         scene.add(mesh);
         resolveWorldTransforms(scene);
 
-        const refMat = new T.MeshBasicNodeMaterial({ side: SIDES[side] });
-        refMat.fragmentNode = vec4(float(frontFacing), 0.5, 0, 1);
-        const refMesh = new T.Mesh(quad, refMat);
-        if (flip) refMesh.rotation.y = Math.PI;
-        if (negX) refMesh.scale.set(-1, 1, 1);
-        const rs = new T.Scene();
-        rs.add(refMesh);
-
         const target = new RenderTarget({
           width,
           height,
           format: "rgba16float",
         });
-        const rt = new T.RenderTarget(width, height, { type: T.HalfFloatType });
-        rt.texture.colorSpace = T.NoColorSpace;
         try {
           native.render(
             scene,
@@ -302,20 +222,7 @@ async function runFacingVariants(native, ref) {
             undefined,
             target,
           );
-          ref.setRenderTarget(rt);
-          ref.render(rs, cam);
-          ref.setRenderTarget(null);
           const actual = new Float32Array(await native.readPixels(target));
-          const words = await ref.readRenderTargetPixelsAsync(
-            rt,
-            0,
-            0,
-            width,
-            height,
-          );
-          const reference = [];
-          for (let i = 0; i < width * height * 4; i++)
-            reference.push(T.DataUtils.fromHalfFloat(words[i]));
           rows.push({
             side,
             flip,
@@ -324,13 +231,11 @@ async function runFacingVariants(native, ref) {
             height,
             determinant: mesh.transform.worldMatrix.determinantAffine(),
             actual: [...actual],
-            reference,
+            reference: reference[rows.length],
           });
         } finally {
           target.dispose();
-          rt.dispose();
           nativeMat.dispose();
-          refMat.dispose();
         }
       }
     }
@@ -342,19 +247,11 @@ window.shaderScreenBindingsAsymmetricProbe = async (gpu) => {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
-  const ref = new T.WebGPURenderer({
-    canvas: document.createElement("canvas"),
-    forceWebGL: !gpu,
-  });
+  const reference = r187(gpu ? "webgpu" : "webgl");
   await native.initialize({ canvas: document.createElement("canvas") });
-  await ref.init();
-  ref.outputColorSpace = T.LinearSRGBColorSpace;
-  ref.toneMapping = T.NoToneMapping;
-  ref.setClearColor(new T.Color(0, 0, 0), 0);
-  const screen = await runAsymmetricRows(native, ref, gpu);
-  const facing = await runFacingVariants(native, ref);
+  const screen = await runAsymmetricRows(native, reference.screen);
+  const facing = await runFacingVariants(native, reference.facing);
   native.dispose();
-  await ref.dispose();
   return { screen, facing };
 };
 document.body.dataset.shaderScreenBindingsAsymmetric = "ready";

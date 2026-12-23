@@ -1,6 +1,4 @@
 import { expect, it } from "vitest";
-import { NodeBuilder, WebGLCoordinateSystem } from "three/webgpu";
-import { property } from "three/tsl";
 import {
   ShaderGraphBuilder,
   shaderBitcountNode,
@@ -38,18 +36,11 @@ it("uses r187's leading columns when narrowing matrices, and zero and one when e
   expect(
     nodes[nodes[extended.nodeId].source].parts.map((id) => nodes[id].value),
   ).toEqual([[0.25, 0.75], [0], [1]]);
-  for (const [width, expr] of [
-    [2, smaller],
-    [3, small],
+  // GLSL that three r187 emits for m.convert("mat2") and m.convert("mat3")
+  for (const [columns, expr] of [
+    ["mat2(m[0].xy,m[1].xy)", smaller],
+    ["mat3(m[0].xyz,m[1].xyz,m[2].xyz)", small],
   ]) {
-    const reference = new NodeBuilder(
-      null,
-      { debug: { diagnostics: {} }, coordinateSystem: WebGLCoordinateSystem },
-      null,
-    );
-    reference.setShaderStage("fragment");
-    const ref = property("mat" + (width + 1), "m").convert("mat" + width);
-    const columns = reference.flowStagesNode(ref).result.replace(/\s+/g, "");
     const actual = nodes[expr.nodeId].parts.map((id) => {
       const swizzle = nodes[id],
         product = nodes[swizzle.source],
@@ -58,7 +49,7 @@ it("uses r187's leading columns when narrowing matrices, and zero and one when e
       expect(basis.filter((x) => x === 1)).toHaveLength(1);
       return "m[" + basis.indexOf(1) + "]." + swizzle.pattern;
     });
-    expect("mat" + width + "(" + actual.join(",") + ")").toBe(columns);
+    expect("mat" + actual.length + "(" + actual.join(",") + ")").toBe(columns);
   }
 });
 

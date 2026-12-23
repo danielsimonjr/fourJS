@@ -1,11 +1,12 @@
-import * as T from "three";
-import { InteractionManager as ThreeManager } from "three/addons/interaction/InteractionManager.js";
-import { InteractiveGroup as ThreeGroup } from "three/addons/interactive/InteractiveGroup.js";
 import { InteractionManager, InteractiveGroup } from "fourJS";
 import { BufferGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
 import { Mesh, HTMLTexture } from "@fourjs/render";
 import { OrthographicCamera, Group } from "@fourjs/scene";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/mesh-interactions-page.json" with { type: "json" };
+
+const reference = recordedPage(recording);
 
 const host = document.createElement("div"),
   canvas = document.createElement("canvas");
@@ -19,14 +20,10 @@ Object.assign(host, {
   captureElementImage() {},
   getElementImageDefaultSize() {},
 });
-const button = document.createElement("button"),
-  compareButton = document.createElement("button");
-for (const el of [button, compareButton]) {
-  el.style.cssText = "width:60px;height:30px";
-  host.append(el);
-}
+const button = document.createElement("button");
+button.style.cssText = "width:60px;height:30px";
+host.append(button);
 button.textContent = "Native";
-compareButton.style.pointerEvents = "none";
 button.onclick = () => {
   document.body.dataset.clicked = "yes";
   button.style.pointerEvents = "none";
@@ -52,39 +49,13 @@ const group = new InteractiveGroup();
 group.add(mesh);
 const m = new InteractionManager().add(mesh).connect(canvas, camera);
 m.update();
-const refCamera = new T.OrthographicCamera(-2, 2, 2, -2, 1, 10);
-const refMesh = new T.Mesh(
-  new T.PlaneGeometry(2, 2),
-  new T.MeshBasicMaterial({ map: new T.HTMLTexture(compareButton) }),
-);
-refMesh.position.z = -3;
-refMesh.updateMatrixWorld();
-const refGroup = new ThreeGroup();
-refGroup.add(refMesh);
-refGroup.updateMatrixWorld();
-const refManager = new ThreeManager();
-refManager.add(refMesh);
-refManager.connect({ domElement: canvas }, refCamera);
-refManager.update();
-const matrices = [button, compareButton].map((e) =>
-  Array.from(new DOMMatrix(e.style.transform).toFloat64Array()),
+const matrices = [button.style.transform, reference("transform")].map(
+  (transform) => Array.from(new DOMMatrix(transform).toFloat64Array()),
 );
 document.body.dataset.delta = String(
   Math.max(...matrices[0].map((n, i) => Math.abs(n - matrices[1][i]))),
 );
-const recorded = [[], []];
-for (const type of [
-  "click",
-  "mousemove",
-  "mousedown",
-  "mouseup",
-  "pointermove",
-  "pointerdown",
-  "pointerup",
-])
-  refMesh.addEventListener(type, (e) =>
-    recorded[1].push([e.type, e.data.x, e.data.y]),
-  );
+const events = [];
 mesh.on("surfaceinteraction", (e) => {
   if (
     [
@@ -97,20 +68,14 @@ mesh.on("surfaceinteraction", (e) => {
       "pointerup",
     ].includes(e.type)
   )
-    recorded[0].push([e.type, e.data.x, e.data.y]);
+    events.push([e.type, e.data.x, e.data.y]);
 });
 group.listenToPointerEvents(canvas, camera);
-refGroup.listenToPointerEvents({ domElement: canvas }, refCamera);
 const ray = new Group();
 ray.transform.position.set(0.5, 0.5, 0);
-const refRay = new T.Group();
-refRay.position.set(0.5, 0.5, 0);
-refRay.updateMatrixWorld();
-refGroup.listenToXRControllerEvents(refRay);
 window.runHits = () => {
   for (const type of ["move", "selectstart", "selectend", "select"]) {
     group.onXRControllerEvent(type, ray);
-    refRay.dispatchEvent({ type });
   }
-  return recorded;
+  return [events, reference("events")];
 };

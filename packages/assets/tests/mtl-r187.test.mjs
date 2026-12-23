@@ -1,36 +1,13 @@
-import { expect, it, vi } from "vitest";
-import {
-  ClampToEdgeWrapping,
-  RepeatWrapping,
-  SRGBColorSpace,
-  Texture,
-  TextureLoader,
-} from "three";
-import { MTLLoader } from "three/addons/loaders/MTLLoader.js";
+import { expect, it } from "vitest";
 import { srgbToLinear } from "@fourjs/math";
 import { createMtlLoader } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 
-/**
- * r187 `MTLLoader` builds its Map through `TextureLoader`, which needs a DOM
- * image. The comparison reads only the parsed mapping, so `load` records the
- * requested URL and returns a bare `Texture` instead of touching the network.
- */
-function stubTextures() {
-  const urls = [];
-  const load = vi
-    .spyOn(TextureLoader.prototype, "load")
-    .mockImplementation((url) => {
-      urls.push(url);
-      const texture = new Texture();
-      texture.name = url;
-      return texture;
-    });
-  return { urls, restore: () => load.mockRestore() };
-}
+const recording = recorded(import.meta.url);
 
 /**
  * r187 `ColorManagement.SRGBToLinear`, quoted from
- * `node_modules/three/src/math/ColorManagement.js`. Its seven-significant-digit
+ * `three/src/math/ColorManagement.js`. Its seven-significant-digit
  * constants are what `MTLLoader` applies to `Kd`/`Ks`/`Ke`, so this is the
  * function the comparison must reproduce, not the exact IEC transfer curve.
  */
@@ -49,27 +26,24 @@ function exactSrgbToLinear(component) {
       : Math.pow((magnitude + 0.055) / 1.055, 2.4);
   return component < 0 ? -decoded : decoded;
 }
+
+/**
+ * Reads one library natively. The matching r187 `MTLLoader` record holds the
+ * parsed `materialsInfo`, the created `MeshPhongMaterial`'s fields and the
+ * texture URLs it requested.
+ */
 async function compare(text, options = {}) {
-  const stub = stubTextures();
-  try {
-    const parser = new MTLLoader();
-    if (Object.keys(options).length > 0) parser.setMaterialOptions(options);
-    const creator = parser.parse(text, "m/");
-    const material = creator.create("paint");
-    const library = await createMtlLoader(options).load(
-      new Response(text),
-      "m/paint.mtl",
-    );
-    return {
-      info: creator.materialsInfo.paint,
-      material,
-      four: library.get("paint"),
-      urls: stub.urls.slice(),
-    };
-  } finally {
-    stub.restore();
-  }
+  const reference = recording(`${text}${JSON.stringify(options)}`);
+  const library = await createMtlLoader(options).load(
+    new Response(text),
+    "m/paint.mtl",
+  );
+  return { ...reference, four: library.get("paint") };
 }
+
+// three r187 constants.
+const RepeatWrapping = 1000;
+const SRGBColorSpace = "srgb";
 
 const packet = `newmtl paint
 Kd 0.9 0.2 0.1
@@ -92,18 +66,16 @@ it("decodes diffuse and specular exactly as r187's MeshPhongMaterial does", asyn
   // exact IEC sRGB decode on the way to a linear-light `StandardMaterial`
   // (`srgbToLinear` in `@fourjs/math`). r187 decodes inside `Color` through
   // `ColorManagement.colorSpaceToWorking(new Color().fromArray(value), SRGB)`.
-  expect(material.color.toArray()).toEqual(info.kd.map(r187SrgbToLinear));
-  expect(material.specular.toArray()).toEqual(info.ks.map(r187SrgbToLinear));
+  expect(material.color).toEqual(info.kd.map(r187SrgbToLinear));
+  expect(material.specular).toEqual(info.ks.map(r187SrgbToLinear));
   // Away from 0.04045 the decoders differ only by r187's seven-significant-digit
   // constants (a few parts in 10^11). At exactly 0.04045, r187 uses `<` and the
   // IEC curve uses `<=`, which leaves a ~2.3e-9 gap; see the dedicated row below.
   four.diffuse.forEach((channel, index) => {
     expect(
-      Math.abs(exactSrgbToLinear(channel) - material.color.toArray()[index]),
+      Math.abs(exactSrgbToLinear(channel) - material.color[index]),
     ).toBeLessThan(1e-10);
-    expect(Math.abs(material.color.toArray()[index] - channel)).toBeGreaterThan(
-      0.05,
-    );
+    expect(Math.abs(material.color[index] - channel)).toBeGreaterThan(0.05);
   });
 });
 
@@ -124,10 +96,8 @@ it("matches r187 specular and Ns, including the raw string r187 stores", async (
 
 it("matches r187 diffuse map scale and colour space on the packet line", async () => {
   const { info, material, four } = await compare(packet);
-  expect(material.map.repeat.toArray()).toEqual([2, 3]);
-  expect(four.maps.diffuse.scale.slice(0, 2)).toEqual(
-    material.map.repeat.toArray(),
-  );
+  expect(material.map.repeat).toEqual([2, 3]);
+  expect(four.maps.diffuse.scale.slice(0, 2)).toEqual(material.map.repeat);
   expect(four.maps.diffuse.scale).toEqual([2, 3, 1]);
   expect(material.map.wrapS).toBe(RepeatWrapping);
   expect(material.map.wrapT).toBe(RepeatWrapping);
@@ -158,7 +128,7 @@ it("keeps the filename on the packet's two-value offset, where r187 loses it", a
   // the leftover numbers. fourJS reads the two written values and keeps
   // `red.png`. The same defect applies to a two-value `-s`.
   expect(four.maps.diffuse.offset).toEqual([-0.5, 1, 0]);
-  expect(material.map.offset.toArray()).toEqual([0, 0]);
+  expect(material.map.offset).toEqual([0, 0]);
   expect(urls).toEqual(["m/-0.5 1 red.png"]);
   expect(four.maps.diffuse.uri).toBe("red.png");
 
@@ -176,17 +146,17 @@ map_Ks -o 0.25 -0.75 0 -s 4 5 1 spec.png
 norm -s 1.5 0.5 1 normal.png
 `;
   const { material, four, urls } = await compare(text);
-  expect(material.map.repeat.toArray()).toEqual([2, 3]);
-  expect(material.map.offset.toArray()).toEqual([-0.5, 1]);
+  expect(material.map.repeat).toEqual([2, 3]);
+  expect(material.map.offset).toEqual([-0.5, 1]);
   expect(four.maps.diffuse.scale).toEqual([2, 3, 1]);
   expect(four.maps.diffuse.offset).toEqual([-0.5, 1, 0]);
   expect(four.maps.diffuse.uri).toBe("red.png");
-  expect(material.specularMap.repeat.toArray()).toEqual([4, 5]);
-  expect(material.specularMap.offset.toArray()).toEqual([0.25, -0.75]);
+  expect(material.specularMap.repeat).toEqual([4, 5]);
+  expect(material.specularMap.offset).toEqual([0.25, -0.75]);
   expect(four.maps.specular.scale).toEqual([4, 5, 1]);
   expect(four.maps.specular.offset).toEqual([0.25, -0.75, 0]);
   expect(four.maps.specular.uri).toBe("spec.png");
-  expect(material.normalMap.repeat.toArray()).toEqual([1.5, 0.5]);
+  expect(material.normalMap.repeat).toEqual([1.5, 0.5]);
   expect(four.maps.normal.scale).toEqual([1.5, 0.5, 1]);
   expect(four.maps.normal.uri).toBe("normal.png");
   expect(urls).toEqual(["m/red.png", "m/spec.png", "m/normal.png"]);
@@ -207,7 +177,6 @@ it("keeps r187's RepeatWrapping and its -clamp misread as recorded divergences",
   expect(urls).toEqual(["m/-clamp on red.png"]);
   expect(four.maps.diffuse.uri).toBe("red.png");
   expect(four.maps.diffuse.clamp).toBe(true);
-  expect(ClampToEdgeWrapping).not.toBe(RepeatWrapping);
 });
 
 it("tags only the diffuse and emissive maps sRGB, as r187 does", async () => {
@@ -253,7 +222,7 @@ it("pins the ~2.3e-9 gap at the 0.04045 sRGB breakpoint", async () => {
   const gap = Math.abs(r187Decoded - iecDecoded);
   expect(gap).toBeGreaterThan(2e-9);
   expect(gap).toBeLessThan(3e-9);
-  expect(material.color.toArray()[0]).toBe(r187Decoded);
+  expect(material.color[0]).toBe(r187Decoded);
   expect(srgbToLinear(channel)).toBe(iecDecoded);
 });
 
@@ -271,7 +240,7 @@ it("decodes through @fourjs/math's own srgbToLinear, including the linear segmen
   // the exact IEC curve the comment above relies on, not an approximation.
   four.diffuse.forEach((channel, index) => {
     expect(srgbToLinear(channel)).toBe(exactSrgbToLinear(channel));
-    const decoded = material.color.toArray()[index];
+    const decoded = material.color[index];
     expect(Math.abs(exactSrgbToLinear(channel) - decoded)).toBeLessThan(1e-10);
     // Dark channels still move by far more than the decoder disagreement.
     expect(Math.abs(decoded - channel)).toBeGreaterThan(0.001);
@@ -284,11 +253,11 @@ it("matches r187's emissive decode and its raw Ke record", async () => {
   );
   expect(info.ke).toEqual([0.8, 0.6, 0.4]);
   expect(four.emissive).toEqual(info.ke);
-  expect(material.emissive.toArray()).toEqual(info.ke.map(r187SrgbToLinear));
+  expect(material.emissive).toEqual(info.ke.map(r187SrgbToLinear));
   // r187 decodes Ke with the same colour management as Kd/Ks; fourJS's stored
   // channel, decoded exactly, must land inside the same tight window.
   four.emissive.forEach((channel, index) => {
-    const decoded = material.emissive.toArray()[index];
+    const decoded = material.emissive[index];
     expect(srgbToLinear(channel)).toBe(exactSrgbToLinear(channel));
     expect(Math.abs(exactSrgbToLinear(channel) - decoded)).toBeLessThan(1e-10);
     expect(Math.abs(decoded - channel)).toBeGreaterThan(0.05);

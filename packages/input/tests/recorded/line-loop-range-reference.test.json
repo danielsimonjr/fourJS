@@ -1,0 +1,8 @@
+{"source":"three 0.187.0","values":{
+"indexed=false threshold=0":[],
+"indexed=false threshold=0.25":[[1,3,[0.25,0,-3]]],
+"indexed=false threshold=1":[[1,3,[0.25,0,-3]]],
+"indexed=true threshold=0":[],
+"indexed=true threshold=0.25":[[1,4,[-0.125,0,-4]]],
+"indexed=true threshold=1":[[1,4,[-0.125,0,-4]]]
+}}

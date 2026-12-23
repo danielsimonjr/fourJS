@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest";
-import * as Three from "three";
-import { TransformControls as Reference } from "three/addons/controls/TransformControls.js";
 import {
   PointerInput,
   TransformControls,
@@ -15,6 +13,10 @@ import {
   resolveWorldTransform,
 } from "@fourjs/scene";
 import { TransformGizmo } from "../src/transform-gizmo.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
+
 function fixture(perspective = false) {
   const camera = perspective
     ? new PerspectiveCamera({
@@ -121,71 +123,28 @@ it("matches r187 handle visibility for individual axis, plane and rotation filte
   const { camera, controls, gizmo, input } = fixture();
   camera.position.set(3, 4, 5);
   camera.lookAt(new Vector3());
-  const rc = new Three.OrthographicCamera(-1, 1, 1, -1, 0.1, 30),
-    target = new Three.Group(),
-    scene = new Three.Scene();
-  rc.position.copy(camera.position);
-  rc.lookAt(0, 0, 0);
-  const ref = new Reference(rc);
-  ref.attach(target);
-  scene.add(rc, target, ref.getHelper());
   const parts = ["X", "Y", "Z", "XY", "YZ", "XZ", "E", "XYZE"] as const;
   try {
     for (const mode of ["translate", "scale", "rotate"] as const) {
       controls.options.mode = mode;
-      ref.setMode(mode);
       for (const disable of [null, ...parts]) {
         controls.options.hiddenAxes = disable ? new Set([disable]) : new Set();
-        for (const part of parts) ref[`show${part}`] = part !== disable;
         gizmo.update();
-        scene.updateMatrixWorld(true);
-        const picker = (
-          ref as unknown as { _gizmo: { picker: Record<string, Three.Group> } }
-        )._gizmo.picker[mode];
-        const visible = [
-          ...new Set(
-            picker.children
-              .filter((node) => node.visible)
-              .map((node) => node.name),
-          ),
-        ].sort();
         expect(
           [...new Set(gizmo.pickables.map((p) => p.node.name))].sort(),
           mode + "/" + disable,
-        ).toEqual(visible);
+        ).toEqual(reference(`handles: ${mode}/${disable ?? "all"}`));
       }
     }
   } finally {
     gizmo.dispose();
     input.dispose();
-    ref.getHelper().dispose();
   }
 });
 
 it("reports the r187 hover, press, move and release event order", () => {
-  const { controls, gizmo, input, fire } = fixture(),
-    rc = new Three.OrthographicCamera(-1, 1, 1, -1, 0.1, 30),
-    target = new Three.Group(),
-    scene = new Three.Scene(),
-    ref = new Reference(rc);
-  rc.position.z = 4;
-  ref.attach(target);
-  scene.add(target, rc, ref.getHelper());
-  scene.updateMatrixWorld(true);
-  const pointer = (x: number, y: number, button: number) =>
-    ({ x, y, button }) as Parameters<Reference["pointerHover"]>[0];
-  let rx = 0;
-  for (let x = 0.02; x < 1; x += 0.02) {
-    ref.pointerHover(pointer(x, 0, -1));
-    if (ref.axis === "X") {
-      rx = x;
-      break;
-    }
-  }
-  expect(rx).toBeGreaterThan(0);
-  ref.axis = null;
-  const native: string[] = [],
-    reference: string[] = [];
+  const { controls, gizmo, input, fire } = fixture();
+  const native: string[] = [];
   for (const name of [
     "axis-changed",
     "dragging-changed",
@@ -197,25 +156,21 @@ it("reports the r187 hover, press, move and release event order", () => {
     controls.on(name, () =>
       native.push([name, controls.axis, controls.dragging].join("/")),
     );
-    ref.addEventListener(name, () =>
-      reference.push([name, ref.axis, ref.dragging].join("/")),
-    );
   }
   try {
     fire("pointermove", 0.58, 0);
-    ref.pointerHover(pointer(rx, 0, -1));
+
     fire("pointerdown", 0.58, 0);
-    ref.pointerDown(pointer(rx, 0, 0));
+
     fire("pointermove", 0.77, 0);
-    ref.pointerMove(pointer(rx + 0.19, 0, -1));
+
     fire("pointerup", 0.77, 0);
-    ref.pointerUp(pointer(rx + 0.19, 0, 0));
-    expect(native).toEqual(reference);
+
+    expect(native).toEqual(reference("gesture events"));
     expect(native.filter((v) => v.startsWith("objectChange"))).toHaveLength(1);
   } finally {
     gizmo.dispose();
     input.dispose();
-    ref.getHelper().dispose();
   }
 });
 

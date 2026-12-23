@@ -1,21 +1,19 @@
-import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
+import { onBothBackends, recordedRows } from "./recorded-rows.mjs";
 import {
   rows,
   expected,
 } from "../../../tests/browser/fixtures/addon-scene-volume-expected.mjs";
 
-const page = readFileSync(
-  new URL(
-    "../../../tests/browser/fixtures/addon-scene-volume-page.mjs",
-    import.meta.url,
-  ),
-  "utf8",
-);
-for (const name of ["VolumeShader", "WaterRefractionShader"])
-  it("draws the r187 " + name + " module", () => {
-    expect(page).toContain("three/addons/shaders/" + name + ".js");
-  });
+it.each([
+  ["VolumeShader", ["matrix", "mip", "isosurface"]],
+  ["WaterRefractionShader", ["position", "water"]],
+])("replays the r187 %s values", (name, labels) => {
+  recordedRows(
+    "addon-scene-volume-page",
+    onBothBackends(labels.map((label) => `${name} ${label}`)),
+  );
+});
 it("moves the distorted sphere tap, volume maximum, limits and threshold independently", () => {
   const colors = rows.map((row) => expected(row, 0, 0));
   expect(expected(rows[0], 23, 14)).toEqual([7, 16, 82, 255]);

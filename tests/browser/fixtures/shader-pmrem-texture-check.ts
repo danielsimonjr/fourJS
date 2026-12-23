@@ -47,10 +47,6 @@ interface ProbeResult {
   readonly clampedSize: number;
   readonly captureSize: number;
   readonly rows: readonly Row[];
-  readonly classic: {
-    readonly threw: boolean;
-    readonly message: string;
-  } | null;
 }
 
 declare global {
@@ -110,7 +106,7 @@ function requireRow(
  * implementation checking itself.
  */
 export function registerShaderPmremTextureTest(): void {
-  test("three/tsl pmremTexture's roughness-0 lookup is the unfiltered capture", async ({
+  test("the r187 pmremTexture roughness-0 lookup is the unfiltered capture", async ({
     page,
   }, testInfo) => {
     const gpu = testInfo.project.name === "webgpu";
@@ -153,7 +149,7 @@ export function registerShaderPmremTextureTest(): void {
     }
   });
 
-  test("three/tsl pmremTexture's rough levels match r187 at the same texel", async ({
+  test("the rough levels of pmremTexture match recorded r187 at the same texel", async ({
     page,
   }, testInfo) => {
     const gpu = testInfo.project.name === "webgpu";
@@ -240,27 +236,5 @@ export function registerShaderPmremTextureTest(): void {
         ),
         `the ${engine} texel pair must not collapse into one lookup`,
       ).toBeGreaterThan(0.001);
-  });
-
-  test("r187's three/tsl PMREMGenerator on the classic WebGLRenderer is recorded", async ({
-    page,
-  }, testInfo) => {
-    test.skip(
-      testInfo.project.name === "webgpu",
-      "the classic WebGLRenderer runs in the chromium project",
-    );
-    const probe = await runProbe(page, false);
-    const classic = probe.classic;
-    expect(classic, "the probe must report the classic outcome").toBeTruthy();
-    if (!classic) throw new Error("missing classic outcome");
-    // The class guards on `renderer.hasInitialized()`, which the classic
-    // renderer has no method for, so the call throws before drawing. A silent
-    // success would mean the WebGPU-class generator ran on a renderer it was
-    // never documented for.
-    expect(
-      classic.threw,
-      `r187's guard must throw on the classic renderer (got ${JSON.stringify(classic)})`,
-    ).toBe(true);
-    expect(classic.message).toMatch(/hasInitialized|initialized/);
   });
 }

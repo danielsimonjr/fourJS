@@ -2,6 +2,9 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
+/** The last fourJS commit whose tests ran the original three 0.187.0 package. */
+export const comparisonRevision = "53d5c7b42cff978994f8d763bad9331b85f93bf0";
+
 const repo = fileURLToPath(new URL("../..", import.meta.url));
 function git(...args) {
   return execFileSync("git", ["-C", repo, ...args], {
@@ -11,12 +14,19 @@ function git(...args) {
 }
 /** Resolve a local branch, tag or commit without changing the working tree. */
 export function testRevision(ref) {
-  return git(
-    "rev-parse",
-    "--verify",
-    "--end-of-options",
-    ref + "^{commit}",
-  ).trim();
+  try {
+    return git(
+      "rev-parse",
+      "--verify",
+      "--quiet",
+      "--end-of-options",
+      ref + "^{commit}",
+    ).trim();
+  } catch {
+    throw new Error(
+      `Commit ${ref} is not in this checkout. In a shallow clone, first run: git fetch --depth=1 origin ${ref}`,
+    );
+  }
 }
 
 /** Load committed test sources matching an extended Git grep expression with lexical JS/TS bindings. */

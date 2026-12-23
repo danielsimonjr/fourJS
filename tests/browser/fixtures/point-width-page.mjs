@@ -29,21 +29,17 @@ import {
   registerWebgpuNodeMaterialPipeline,
   WebgpuRenderer,
 } from "@fourjs/render-webgpu";
-import * as T from "three/webgpu";
-import { Fn, instancedBufferAttribute, pointWidth, vec4 } from "three/tsl";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/point-width-page.json" with { type: "json" };
 
 window.particleWidthProbe = async (gpu) => {
+  const r187 = recordedPage(recording).inOrder(gpu ? "webgpu" : "webgl");
   const width = 64,
     height = 32;
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
-  const native = gpu ? new WebgpuRenderer() : new WebglRenderer(),
-    reference = new T.WebGPURenderer({
-      canvas: document.createElement("canvas"),
-      forceWebGL: !gpu,
-    });
-  const target = new RenderTarget({ width, height }),
-    rt = new T.RenderTarget(width, height);
+  const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
+  const target = new RenderTarget({ width, height });
   const geo = planeGeometry({ width: 1, height: 1 }),
     b = new NodeMaterialBuilder(),
     cameraBinding = new ShaderCameraBindings(b);
@@ -65,42 +61,15 @@ window.particleWidthProbe = async (gpu) => {
     cameraBinding.read("viewport").swizzle("zw"),
   );
   b.output.color = b.vec4(1, 1, 1, 1);
-  const material = b.build(),
-    refMaterial = new T.PointsNodeMaterial({
-      sizeAttenuation: false,
-      alphaToCoverage: false,
-    });
+  const material = b.build();
   setShaderDrawHooks(material, { material: cameraBinding.update });
-  const gain = new T.UniformNode(1, "float");
-  const refSize = new T.AttributeNode("particleSize", "float");
-  const refStream = new T.InstancedBufferAttribute(sizes.slice(), 1);
-  refMaterial.positionNode = instancedBufferAttribute(
-    new T.InstancedBufferAttribute(centers, 3),
-    "vec3",
-  );
-  refMaterial.sizeNode = Fn(() => {
-    pointWidth.assign(refSize.mul(gain));
-    return pointWidth;
-  })();
-  refMaterial.fragmentNode = vec4(1, 1, 1, 1);
-  const sprite = new T.Sprite(refMaterial);
-  sprite.geometry = sprite.geometry.clone();
-  sprite.geometry.setAttribute("particleSize", refStream);
-  sprite.count = sizes.length;
-  sprite.frustumCulled = false;
   const mesh = new Mesh(geo, material);
-  mesh.position.z = sprite.position.z = -2;
-  const scene = new Scene(),
-    refScene = new T.Scene();
+  mesh.position.z = -2;
+  const scene = new Scene();
   scene.add(mesh);
-  refScene.add(sprite);
   try {
     await native.initialize({ canvas: document.createElement("canvas") });
-    await reference.init();
     native.resize(width, height);
-    reference.setSize(width, height);
-    reference.setClearColor(0, 1);
-    reference.setRenderTarget(rt);
     const rows = [];
     for (const perspective of [false, true]) {
       const camera = perspective
@@ -118,19 +87,13 @@ window.particleWidthProbe = async (gpu) => {
             near: 0.1,
             far: 10,
           });
-      const rc = perspective
-        ? new T.PerspectiveCamera(90, width / height, 0.1, 10)
-        : new T.OrthographicCamera(-2, 2, 1, -1, 0.1, 10);
       camera.updateProjectionMatrix();
       if (perspective) {
         sizes.set([6, 4, 2]);
         sizeStream.markDirty();
-        refStream.array.set(sizes);
-        refStream.needsUpdate = true;
       }
       for (const scale of [0.5, 1, 1.5]) {
         material.setUniform("gain", scale);
-        gain.value = scale;
         resolveWorldTransforms(scene);
         native.render(
           scene,
@@ -138,15 +101,8 @@ window.particleWidthProbe = async (gpu) => {
           undefined,
           target,
         );
-        reference.render(refScene, rc);
         const actual = new Uint8Array(await native.readPixels(target)),
-          expected = await reference.readRenderTargetPixelsAsync(
-            rt,
-            0,
-            0,
-            width,
-            height,
-          );
+          expected = r187("expected");
         let marked = 0,
           mismatches = 0,
           first = null;
@@ -174,12 +130,8 @@ window.particleWidthProbe = async (gpu) => {
   } finally {
     geo.dispose();
     material.dispose();
-    refMaterial.dispose();
-    sprite.geometry.dispose();
     target.dispose();
-    rt.dispose();
     native.dispose();
-    await reference.dispose();
   }
 };
 document.body.dataset.pointWidth = "ready";

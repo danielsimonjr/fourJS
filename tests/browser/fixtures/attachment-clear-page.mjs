@@ -1,9 +1,12 @@
-import * as T from "three";
 import { RenderTarget } from "@fourjs/render";
 import { WebglRenderer, clearWebglTarget } from "@fourjs/render-webgl";
 import { WebgpuRenderer, clearWebgpuTarget } from "@fourjs/render-webgpu";
 import { webglTargetResources } from "../../../packages/render-webgl/dist/target-resources.js";
 import { webgpuTargetResources } from "../../../packages/render-webgpu/dist/target-resources.js";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/attachment-clear-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 // Probe at window depth .5, stencil ref 3, preserving both attachments.
 function glProbe(gl) {
@@ -104,11 +107,6 @@ window.probeAttachmentClear = async (gpu) => {
   const renderer = gpu ? new WebgpuRenderer() : new WebglRenderer(),
     canvas = document.createElement("canvas");
   await renderer.initialize({ canvas });
-  const r = new T.WebGLRenderer({ stencil: true }),
-    gl = r.getContext(),
-    refProbe = glProbe(gl);
-  const refTarget = new T.WebGLRenderTarget(2, 2, { stencilBuffer: true });
-  r.setRenderTarget(refTarget);
   const result = [];
   const events = [
     [{ color: [1, 0, 0, 1], depth: 0.25, stencil: 3 }, true],
@@ -118,21 +116,15 @@ window.probeAttachmentClear = async (gpu) => {
     [{ stencil: 3 }, true],
     [{ depth: 0.25, color: [1, 0, 0, 1] }, true],
   ];
+  const cleared = recorded("clears");
   for (const samples of [1, 4]) {
     const t = new RenderTarget({ width: 2, height: 2, stencil: true, samples });
     const nativeGl = gpu ? null : canvas.getContext("webgl2"),
       nativeProbe = gpu ? null : glProbe(nativeGl),
       probeGpu = gpu ? gpuProbe(renderer, t) : null;
     try {
-      for (const [v, draw] of events) {
-        if (v.color) gl.clearColor(...v.color);
-        if (v.depth !== undefined) gl.clearDepth(v.depth);
-        if (v.stencil !== undefined) gl.clearStencil(v.stencil);
-        gl.depthMask(true);
-        r.clear(!!v.color, v.depth !== undefined, v.stencil !== undefined);
-        if (draw) refProbe.draw();
-        const expected = new Uint8Array(16);
-        r.readRenderTargetPixels(refTarget, 0, 0, 2, 2, expected);
+      for (const [i, [v, draw]] of events.entries()) {
+        const expected = cleared[i];
         if (gpu) {
           clearWebgpuTarget(renderer, t, v);
           if (draw) probeGpu();
@@ -168,9 +160,6 @@ window.probeAttachmentClear = async (gpu) => {
       t.dispose();
     }
   }
-  refProbe.dispose();
-  refTarget.dispose();
-  r.dispose();
   renderer.dispose();
   return result;
 };

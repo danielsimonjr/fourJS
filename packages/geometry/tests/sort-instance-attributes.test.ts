@@ -1,14 +1,14 @@
-import {
-  BufferGeometry,
-  Color,
-  InstancedBufferAttribute,
-  InstancedMesh,
-  Matrix4,
-  MeshBasicMaterial,
-} from "three";
-import { sortInstancedMesh } from "three/addons/utils/SceneUtils.js";
 import { expect, it } from "vitest";
 import { sortInstanceAttributes, type VertexArray } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
+
+interface InstanceStreams {
+  matrix: Float32Array;
+  color: Float32Array;
+  id: Uint16Array;
+}
 it("sorts full transform, tint and custom ID tuples stably and preserves source bits", () => {
   const transforms = Float32Array.from({ length: 64 }, (_, i) => i);
   const ids = Uint32Array.of(0xffffffff, 17, 305, 4);
@@ -57,33 +57,19 @@ it("supports empty instance sets and rejects mismatched records before sorting",
 it.each([0, 1, 3, 5])(
   "matches r187 instance sorting with %i active slots in preallocated streams",
   (count) => {
-    const geometry = new BufferGeometry();
-    const mesh = new InstancedMesh(geometry, new MeshBasicMaterial(), 5);
-    mesh.count = count;
     const ranks = [2, 0, 0, -4, 1];
-    const ids = Uint16Array.from([10, 11, 20, 21, 30, 31, 40, 41, 50, 51]);
-    geometry.setAttribute("id", new InstancedBufferAttribute(ids, 2));
-    for (let i = 0; i < 5; i++) {
-      mesh.setMatrixAt(i, new Matrix4().makeTranslation(i, -i, i * 2));
-      mesh.setColorAt(i, new Color(i / 5, 0.2, 1));
-    }
-    const attrs = new Map<string, VertexArray>([
-      ["matrix", mesh.instanceMatrix.array.slice()],
-      ["color", mesh.instanceColor!.array.slice()],
-      ["id", ids.slice()],
-    ]);
     const compare = (a: number, b: number) => ranks[a] - ranks[b];
-    sortInstancedMesh(mesh, compare);
+    const source = reference<InstanceStreams>("unsorted instances");
+    const attrs = new Map<string, VertexArray>(Object.entries(source));
+    const expected = reference<InstanceStreams>(`${count} sorted instances`);
     const result = sortInstanceAttributes(
       { count, capacity: 5, attributes: attrs },
       compare,
     );
-    expect(result.attributes.get("matrix")).toEqual(mesh.instanceMatrix.array);
-    expect(result.attributes.get("color")).toEqual(mesh.instanceColor!.array);
-    expect(result.attributes.get("id")).toEqual(ids);
+    expect(result.attributes.get("matrix")).toEqual(expected.matrix);
+    expect(result.attributes.get("color")).toEqual(expected.color);
+    expect(result.attributes.get("id")).toEqual(expected.id);
     expect(result.order.length).toBe(count);
-    mesh.material.dispose();
-    geometry.dispose();
   },
 );
 it("rejects capacities smaller than the draw or incompatible with the streams", () => {

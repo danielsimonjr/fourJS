@@ -1,0 +1,5 @@
+{"source":"three 0.187.0","values":{
+"copies the projector lens by value":{"expected.aspect 2":[4,1]},
+"serializes ground tint and rectangular":{"groundColor":[1122867],"object":[{"uuid":"94b2147d-ca46-4098-8444-d8a7023dd6be","type":"RectAreaLight","name":"","castShadow":false,"receiveShadow":false,"visible":true,"frustumCulled":true,"renderOrder":0,"static":false,"matrixAutoUpdate":true,"layers":1,"matrix":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],"up":[0,1,0],"color":11189196,"intensity":3,"width":4,"height":5}]},
+"shadow targets":{"events":[[],["map"],["mapPass"],["map","mapPass"]]}
+}}

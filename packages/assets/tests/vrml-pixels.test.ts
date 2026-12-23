@@ -1,9 +1,10 @@
 import { expect, it } from "vitest";
 import { createVrmlLoader } from "../src/index.js";
-import { VRMLLoader } from "three/addons/loaders/VRMLLoader.js";
 import { ModelBudget } from "../src/model-package.js";
 import { readVrmlPixelImage } from "../src/vrml-pixels.js";
-import type { DataTexture, Mesh, MeshPhongMaterial } from "three";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 const source = (image: string) =>
   "#VRML V2.0 utf8\nShape { appearance Appearance { material Material { diffuseColor 0.5 0.6 0.7 transparency 0.4 } texture PixelTexture { " +
@@ -12,6 +13,8 @@ const source = (image: string) =>
 const load = (text: string) =>
   createVrmlLoader().load(new Response(text), "scene.wrl");
 it("reads r187 SFImage texels for all four component counts in bottom-row-first order", async () => {
+  const r187 = recording.inOrder("reads SFImage texels for all four component");
+
   for (const [n, hex] of [
     [1, "0x80"],
     [2, "0x8040"],
@@ -19,12 +22,9 @@ it("reads r187 SFImage texels for all four component counts in bottom-row-first 
     [4, "0xff800040"],
   ] as const) {
     const text = source("image 2 1 " + n + " " + hex + " " + hex);
-    const ref = new VRMLLoader().parse(text, "").children[0] as Mesh;
-    const mat = ref.material as MeshPhongMaterial,
-      oracle = mat.map as DataTexture;
     const app = (await load(text)).nodes[0].appearance!,
       img = app.pixelImage!;
-    const expected = Uint8Array.from(oracle.image.data as Uint8Array);
+    const expected = Uint8Array.from(r187("data"));
     // RGB and intensity carry no alpha. VRML specifies fully opaque input for both.
     if (n % 2) {
       expected[3] = expected[7] = 255;
@@ -33,9 +33,6 @@ it("reads r187 SFImage texels for all four component counts in bottom-row-first 
     expect(img.components).toBe(n);
     expect(app.repeatS).toBe(false);
     expect(app.repeatT).toBe(true);
-    mat.dispose();
-    ref.geometry.dispose();
-    oracle.dispose();
   }
   const image = (
     await load(source("image 2 2 4 4278190335 16711935 65535 0xffFF0080"))

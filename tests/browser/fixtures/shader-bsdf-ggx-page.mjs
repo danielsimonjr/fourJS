@@ -35,32 +35,6 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
-import * as T from "three/webgpu";
-import {
-  BRDF_GGX,
-  BRDF_Lambert,
-  BRDF_Sheen,
-  DFGLUT,
-  D_GGX,
-  D_GGX_Anisotropic,
-  F_Schlick,
-  Fn,
-  Schlick_to_F0,
-  V_GGX_SmithCorrelated,
-  V_GGX_SmithCorrelated_Anisotropic,
-  alphaT,
-  anisotropy,
-  anisotropyB,
-  anisotropyT,
-  float,
-  getGeometryRoughness,
-  getRoughness,
-  sheen,
-  sheenRoughness,
-  uv,
-  vec3,
-  vec4,
-} from "three/tsl";
 import {
   ARGS,
   SIZE,
@@ -81,6 +55,10 @@ import {
   expectedVSmithAnisotropic,
   rowInputs,
 } from "./shader-bsdf-ggx-expected.mjs";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/shader-bsdf-ggx-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 const size = SIZE;
 
@@ -105,20 +83,6 @@ const NATIVE = {
   dfg: shaderDFGLUT,
   geomRough: shaderGetGeometryRoughness,
   roughness: shaderGetRoughness,
-};
-const REFERENCE = {
-  lambert: BRDF_Lambert,
-  dggx: D_GGX,
-  schlick: F_Schlick,
-  smith: V_GGX_SmithCorrelated,
-  schlickToF0: Schlick_to_F0,
-  dggxAniso: D_GGX_Anisotropic,
-  smithAniso: V_GGX_SmithCorrelated_Anisotropic,
-  ggx: BRDF_GGX,
-  sheen: BRDF_Sheen,
-  dfg: DFGLUT,
-  geomRough: () => getGeometryRoughness(),
-  roughness: (a) => getRoughness({ roughness: a.roughness }),
 };
 
 /**
@@ -396,43 +360,6 @@ function nativeMaterial(row, textures) {
   return builder.build(row.texture ? { textures } : {});
 }
 
-function referenceMaterial(row) {
-  const o = buildOps({
-    u: uv().x,
-    v: uv().y,
-    vec3,
-    mul: (value, k) => value.mul(k),
-    add: (value, k) => value.add(k),
-    num: (value) => float(value),
-  });
-  const args = row.args(o);
-  const material = new T.MeshBasicNodeMaterial({
-    depthTest: false,
-    depthWrite: false,
-  });
-  material.fragmentNode = row.anisotropic
-    ? Fn(() => {
-        anisotropyT.assign(args.tangent);
-        anisotropyB.assign(args.bitangent);
-        alphaT.assign(args.alphaT);
-        return vec4(
-          BRDF_GGX({ ...args, USE_ANISOTROPY: anisotropy }),
-          ...PADDING[row.width],
-        );
-      })()
-    : row.sheen
-      ? Fn(() => {
-          sheen.assign(vec3(...SHEEN));
-          sheenRoughness.assign(args.sheenRoughness);
-          return vec4(
-            BRDF_Sheen({ lightDirection: args.lightDirection }),
-            ...PADDING[row.width],
-          );
-        })()
-      : vec4(REFERENCE[row.helper](args), ...PADDING[row.width]);
-  return material;
-}
-
 /** A quad filling the view, with corner normals `bentNormal(u)` when `bent`. */
 function quadArrays(bent) {
   const normals = [];
@@ -443,18 +370,6 @@ function quadArrays(bent) {
     normals: new Float32Array(normals),
     uvs: new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]),
     indices: new Uint16Array([0, 1, 2, 1, 3, 2]),
-  };
-}
-
-/** The quad geometry for a row, in both the fourJS and r187 flavours. */
-function geometriesFor(arrays) {
-  return {
-    native: new BufferGeometry(arrays),
-    reference: new T.BufferGeometry()
-      .setAttribute("position", new T.BufferAttribute(arrays.positions, 3))
-      .setAttribute("normal", new T.BufferAttribute(arrays.normals, 3))
-      .setAttribute("uv", new T.BufferAttribute(arrays.uvs, 2))
-      .setIndex(new T.BufferAttribute(arrays.indices, 1)),
   };
 }
 
@@ -469,18 +384,12 @@ window.bsdfGgxProbe = async (gpu) => {
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await native.initialize({ canvas: document.createElement("canvas") });
-  const ref = new T.WebGPURenderer({
-    forceWebGL: !gpu,
-    canvas: document.createElement("canvas"),
-  });
-  await ref.init();
 
   const target = new RenderTarget({
     width: size,
     height: size,
     format: "rgba16float",
   });
-  const rt = new T.RenderTarget(size, size, { type: T.HalfFloatType });
   const camera = new OrthographicCamera({
     left: -1,
     right: 1,
@@ -490,13 +399,11 @@ window.bsdfGgxProbe = async (gpu) => {
     far: 10,
   });
   camera.position.z = 2;
-  const tc = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
-  tc.position.z = 2;
   const view = createFullscreenViewport(camera);
 
-  const sets = {
-    flat: geometriesFor(quadArrays(false)),
-    bent: geometriesFor(quadArrays(true)),
+  const geometries = {
+    flat: new BufferGeometry(quadArrays(false)),
+    bent: new BufferGeometry(quadArrays(true)),
   };
   const lut = new Texture({
     width: 16,
@@ -505,64 +412,34 @@ window.bsdfGgxProbe = async (gpu) => {
     format: "rgba16float",
     filter: "linear",
   });
-  const refLut = new T.DataTexture(
-    new Uint16Array(GGX_DFG_LUT_HALVES),
-    16,
-    16,
-    T.RGFormat,
-    T.HalfFloatType,
-  );
-  refLut.minFilter = refLut.magFilter = T.LinearFilter;
-  refLut.generateMipmaps = false;
-  refLut.needsUpdate = true;
 
-  const scene = new Scene(),
-    rs = new T.Scene();
+  const scene = new Scene();
   const mesh = new Mesh(
-    sets.flat.native,
+    geometries.flat,
     nativeMaterial(ROWS[0], { dfgLut: lut }),
   );
   scene.add(mesh);
   resolveWorldTransforms(scene);
-  const refMesh = new T.Mesh(sets.flat.reference, referenceMaterial(ROWS[0]));
-  rs.add(refMesh);
-  ref.setSize(size, size);
-  ref.setRenderTarget(rt);
 
   const rows = [];
   try {
     for (const row of ROWS) {
       const mode = row.bent ? "bent" : "flat";
       const material = nativeMaterial(row, { dfgLut: lut });
-      const reference = referenceMaterial(row);
-      mesh.geometry = sets[mode].native;
+      mesh.geometry = geometries[mode];
       mesh.material = material;
-      refMesh.geometry = sets[mode].reference;
-      refMesh.material = reference;
       try {
         native.render(scene, [view], undefined, target);
-        ref.render(rs, tc);
         const actual = new Float32Array(await native.readPixels(target));
-        const bytes = await ref.readRenderTargetPixelsAsync(
-          rt,
-          0,
-          0,
-          size,
-          size,
+        const referencePixels = recorded(
+          `${gpu ? "webgpu" : "webgl"} ${row.op}`,
         );
         const pixels = [],
-          referencePixels = [],
           expectedPixels = [];
         for (let j = 0; j < size; j++)
           for (let i = 0; i < size; i++) {
             const offset = 4 * (j * size + i);
-            const refOffset = 4 * ((gpu ? size - 1 - j : j) * size + i);
             pixels.push(Array.from(actual.slice(offset, offset + 4)));
-            referencePixels.push(
-              Array.from(bytes.slice(refOffset, refOffset + 4), (half) =>
-                T.DataUtils.fromHalfFloat(half),
-              ),
-            );
             const u = (i + 0.5) / size,
               v = (j + 0.5) / size;
             expectedPixels.push(
@@ -577,24 +454,15 @@ window.bsdfGgxProbe = async (gpu) => {
         });
       } finally {
         material.dispose();
-        reference.dispose();
       }
     }
   } finally {
     mesh.material.dispose();
-    refMesh.material.dispose();
-    mesh.geometry = sets.flat.native;
-    refMesh.geometry = sets.flat.reference;
-    for (const set of Object.values(sets)) {
-      set.native.dispose();
-      set.reference.dispose();
-    }
+    mesh.geometry = geometries.flat;
+    for (const geometry of Object.values(geometries)) geometry.dispose();
     lut.dispose();
-    refLut.dispose();
     target.dispose();
-    rt.dispose();
     native.dispose();
-    await ref.dispose();
   }
   return { ops: ROWS.map(({ op }) => op), rows };
 };

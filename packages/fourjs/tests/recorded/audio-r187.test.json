@@ -1,0 +1,6 @@
+{"source":"three 0.187.0","values":{
+"decoded tone":{"samples":[1,2,3]},
+"rotated listener and positive-Z panner":{"value":[2,-1,3,-0.6442176872376911,0,-0.7648421872844884,0,1,0,3.932653061713073,-1,5.294526561853465,0.5933637833613874,-0.3894183423086505,0.704466305275592]},
+"routes a positive-Z emitter with the same":{"key":[30,60,0.2]},
+"starts delayed clips on two audio contexts":{"getFrequencyData":[{"$array":"Uint8Array","base64":"AAcOFRwjKjE4P0ZNVFtiaQ=="}]}
+}}

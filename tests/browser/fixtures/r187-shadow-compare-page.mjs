@@ -1,38 +1,17 @@
 import { SHADOW_GLSL } from "@fourjs/render-webgl";
-import {
-  WebGLBackend,
-  Renderer,
-  Compatibility,
-  GLSLNodeBuilder,
-  DepthTexture,
-  LessEqualCompare,
-} from "three/webgpu";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/r187-shadow-compare-page.json" with { type: "json" };
 
-// Exercise the native manual PCF loop and the actual r187 comparison-sampler
+const reference = recordedPage(recording);
+
+// Exercise the native manual PCF loop and the recorded r187 comparison-sampler
 // expression against identical depth samples, including ties.
 window.shadowCompareProbe = async () => {
-  const backend = new WebGLBackend();
-  const renderer = new Renderer(backend);
-  const depth = new DepthTexture(3, 3);
-  depth.compareFunction = LessEqualCompare;
-  await renderer.init();
-  const gl = backend.getContext();
+  const gl = document.createElement("canvas").getContext("webgl2");
   const program = gl.createProgram(),
     textures = [];
   try {
-    if (
-      !renderer.hasCompatibility(Compatibility.TEXTURE_COMPARE) ||
-      !backend.hasCompatibility(Compatibility.TEXTURE_COMPARE)
-    )
-      throw Error("Missing comparison sampling");
-    const builder = new GLSLNodeBuilder(null, renderer);
-    builder.setShaderStage("fragment");
-    const tap = builder.generateTextureCompare(
-      depth,
-      "referenceMap",
-      "uv",
-      "receiver",
-    );
+    const tap = reference("comparison sampler GLSL");
     function attach(stage, source) {
       const shader = gl.createShader(stage);
       gl.shaderSource(shader, source);
@@ -123,8 +102,6 @@ void main(){
   } finally {
     for (const texture of textures) gl.deleteTexture(texture);
     gl.deleteProgram(program);
-    depth.dispose();
-    renderer.dispose();
   }
 };
 document.body.dataset.shadowCompare = "ready";

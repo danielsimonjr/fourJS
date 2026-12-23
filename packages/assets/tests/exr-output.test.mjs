@@ -1,24 +1,19 @@
 import { readFileSync } from "node:fs";
-import {
-  FloatType,
-  HalfFloatType,
-  RedFormat,
-  RGFormat,
-  RGBAFormat,
-} from "three";
-import { EXRLoader } from "three/addons/loaders/EXRLoader.js";
 import { encodeFloat16 } from "@fourjs/core";
 import { expect, it } from "vitest";
 import { createExrLoader, exportExr } from "../src/exr.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 const fixtures = (name) =>
   Uint8Array.from(
     readFileSync(new URL("./fixtures/exr/" + name + ".exr", import.meta.url)),
   ).buffer;
 const layouts = [
-  ["r", RedFormat, 1],
-  ["rg", RGFormat, 2],
-  ["rgba", RGBAFormat, 4],
+  ["r", 1],
+  ["rg", 2],
+  ["rgba", 4],
 ];
 it("matches every r187 channel in all six EXR output layouts from float32 and binary16 ZIP files", async () => {
   const width = 5,
@@ -32,15 +27,11 @@ it("matches every r187 channel in all six EXR output layouts from float32 and bi
       { width, height, data },
       { sampleType: encoded, compression: "zip" },
     );
-    for (const [outputFormat, format, count] of layouts) {
-      for (const [sampleType, type] of [
-        ["float", FloatType],
-        ["half", HalfFloatType],
-      ]) {
-        const reference = new EXRLoader()
-          .setDataType(type)
-          .setOutputFormat(format)
-          .parse(buffer);
+    for (const [outputFormat, count] of layouts) {
+      for (const sampleType of ["float", "half"]) {
+        const reference = recording(
+          `${encoded} file as ${sampleType} ${outputFormat}`,
+        );
         const native = await createExrLoader({
           sampleType,
           outputFormat,
@@ -66,7 +57,7 @@ it("preserves channel sampling and deep compositing when choosing compact output
   ]) {
     const bytes = fixtures(name);
     const full = await createExrLoader({ layer }).parse(bytes);
-    for (const [outputFormat, , size] of layouts) {
+    for (const [outputFormat, size] of layouts) {
       const count = name === "yca-raw" || name === "deep-chroma" ? 4 : size;
       for (const sampleType of ["float", "half"]) {
         const compact = await createExrLoader({

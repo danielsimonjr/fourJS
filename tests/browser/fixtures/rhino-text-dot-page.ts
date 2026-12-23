@@ -70,4 +70,42 @@ export function inspectRhinoLabels(
     app.dispose();
   }
 }
-Object.assign(globalThis, { inspectRhinoLabels });
+
+/**
+ * Draws one text dot like the r187 3DMLoader of Three.js. Adapted from
+ * examples/jsm/loaders/3DMLoader.js, copyright 2010-2026 three.js authors, MIT
+ * License. Pixels depend on installed fonts, so tests draw them instead of
+ * comparing with a recording.
+ */
+export function drawR187TextDot(dot: {
+  text: string;
+  fontHeight: number;
+  fontFace: string;
+  drawColor: { r: number; g: number; b: number; a: number };
+}) {
+  const ctx = document.createElement("canvas").getContext("2d")!;
+  const font = `${dot.fontHeight}px ${dot.fontFace}`;
+  ctx.font = font;
+  const width = ctx.measureText(dot.text).width + 10;
+  const height = dot.fontHeight + 10;
+  const ratio = window.devicePixelRatio;
+  ctx.canvas.width = width * ratio;
+  ctx.canvas.height = height * ratio;
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ctx.font = font;
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "center";
+  const { r, g, b, a } = dot.drawColor;
+  ctx.fillStyle = `rgba(${r},${g},${b},${a})`;
+  ctx.fillRect(0, 0, width, height);
+  ctx.fillStyle = "white";
+  ctx.fillText(dot.text, width / 2, height / 2);
+  const { data } = ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height);
+  return {
+    // Scale and depth test that the loader gives to its sprite.
+    size: [width / 10, height / 10],
+    depthTest: false,
+    pixels: Array.from(data),
+  };
+}
+Object.assign(globalThis, { inspectRhinoLabels, drawR187TextDot });

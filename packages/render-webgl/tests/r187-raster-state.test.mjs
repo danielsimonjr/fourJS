@@ -1,15 +1,5 @@
 import { Matrix4 } from "@fourjs/math";
 import { materialFace } from "@fourjs/render";
-import {
-  CullFaceBack,
-  CullFaceFront,
-  CullFaceNone,
-  GLSL3,
-  LinearSRGBColorSpace,
-  NoToneMapping,
-} from "three";
-import WebGLState from "three/src/renderers/webgl-fallback/utils/WebGLState.js";
-import { WebGLProgram } from "three/src/renderers/webgl/WebGLProgram.js";
 import { expect, it } from "vitest";
 import { applyGlFace } from "../src/gl-material-face.js";
 import { GL, UnlitProgram } from "../src/gl-program.js";
@@ -38,23 +28,21 @@ function rasterContext() {
 }
 
 it("matches r187 cull and winding state across consecutive mirrored and ordinary draws", () => {
-  const gl = rasterContext(),
-    reference = rasterContext();
-  const state = new WebGLState({ gl: reference });
+  const gl = rasterContext();
   let previous = 0;
   for (const scale of [1, -1, 1]) {
     const world = new Matrix4().makeScale(scale, 1, 1);
-    state.setFlipSided(scale < 0);
+    // r187 sets this winding, and one culled face for each side.
+    const winding = scale < 0 ? GL.CW : GL.CCW;
     for (const [side, cull] of [
-      ["front", CullFaceBack],
-      ["back", CullFaceFront],
-      ["double", CullFaceNone],
-      ["back", CullFaceFront],
-      ["front", CullFaceBack],
+      ["front", GL.BACK],
+      ["back", GL.FRONT],
+      ["double", null],
+      ["back", GL.FRONT],
+      ["front", GL.BACK],
     ]) {
-      state.setCullFace(cull);
       previous = applyGlFace(gl, previous, materialFace({ side }, world));
-      expect(gl.state()).toEqual(reference.state());
+      expect(gl.state()).toEqual([winding, cull]);
     }
   }
 });
@@ -90,21 +78,12 @@ function outputContract({ sources }) {
 }
 
 it("uses r187 GLSL3 stage versions and an explicit fragment output without the legacy alias", () => {
-  const native = shaderContext(),
-    reference = shaderContext();
+  const native = shaderContext();
   UnlitProgram.create(native);
-  new WebGLProgram({ getContext: () => reference }, "explicit", {
-    glslVersion: GLSL3,
-    precision: "highp",
-    outputColorSpace: LinearSRGBColorSpace,
-    toneMapping: NoToneMapping,
-    vertexShader: "void main() { gl_Position = vec4(position, 1.0); }",
-    fragmentShader: "out vec4 color; void main() { color = vec4(1.0); }",
-  });
-  expect(outputContract(reference)).toEqual({
+  // WebGLProgram in r187, with GLSL3 and an explicit `out vec4 color`
+  expect(outputContract(native)).toEqual({
     versions: ["#version 300 es", "#version 300 es"],
     outputs: 1,
     legacyAlias: false,
   });
-  expect(outputContract(native)).toEqual(outputContract(reference));
 });

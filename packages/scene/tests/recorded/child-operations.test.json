@@ -1,0 +1,4 @@
+{"source":"three 0.187.0","values":{
+"layer membership through bit 31":{"mask":[1,512,2147483648],"isEnabled":[true,true,true],"test":[false,false,false],"leaf.mask":[17,528,-2147483632]},
+"moves an existing sibling to the end event":{"expected":[["removed","childremoved","added","childadded","childremoved","removed","childremoved"]]}
+}}

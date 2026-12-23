@@ -1,0 +1,4 @@
+{"page":"shader-reflector-page","source":"three 0.187.0","values":{
+"webgl":{"reference":[[1,0,0,1],[0,0.5,0.25,1]]},
+"webgpu":{"reference":[[1,0,0,1],[0,0.5,0.25,1]]}
+}}

@@ -1,14 +1,15 @@
 import { expect, it } from "vitest";
 import { Matrix4 } from "@fourjs/math";
 import { createWoodSampler, woodPresets } from "../src/index.js";
-import {
-  GetWoodPreset,
-  WoodGenuses,
-} from "three/addons/materials/WoodNodeMaterial.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+// GetWoodPreset(genus, "raw") for each entry of WoodGenuses in r187
+const presets = recorded(import.meta.url)("raw presets");
+
 it("matches all r187 grain presets and samples linear color across and along the grain", () => {
-  expect(Object.keys(woodPresets)).toEqual(WoodGenuses);
-  for (const species of WoodGenuses) {
-    expect(GetWoodPreset(species, "raw")).toMatchObject(woodPresets[species]);
+  expect(Object.keys(woodPresets)).toEqual(Object.keys(presets));
+  for (const species of Object.keys(presets)) {
+    expect(presets[species]).toMatchObject(woodPresets[species]);
     const sample = createWoodSampler(species);
     const a = sample(0.125, -0.315, 0.7, 12, [0, 0, 0]),
       b = sample(-0.44, 0.206, -0.1, 1, [0, 0, 0]);

@@ -1,22 +1,18 @@
 import { createUltraHdrLoader } from "@fourjs/assets";
-import { FloatType } from "three";
-import { UltraHDRLoader } from "three/addons/loaders/UltraHDRLoader.js";
 import { decodeUltraHdrJpeg } from "./ultra-hdr-jpeg.js";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/ultra-hdr-float-page.json" with { type: "json" };
+
+const r187 = recordedPage(recording).inOrder("samples");
 
 /** Compares the decoded linear sample arrays in bottom-row-first order. */
-async function compareUltraHdrFloat(bytes: number[]) {
+async function compareUltraHdrFloat(bytes: number[], image: string) {
   const buffer = Uint8Array.from(bytes).buffer;
   const native = await createUltraHdrLoader({
     decodeJpeg: decodeUltraHdrJpeg,
     sampleType: "float",
   }).parse(buffer);
-  const reference = await new Promise<Float32Array>((resolve, reject) => {
-    new UltraHDRLoader().setDataType(FloatType).parse(buffer, (image) => {
-      if ("data" in image && image.data instanceof Float32Array)
-        resolve(image.data);
-      else reject(new Error("Expected r187 float32 output"));
-    });
-  });
+  const reference: Float32Array = r187(image);
   const actual = native.data;
   const patches: number[][] = [];
   let max = 0;

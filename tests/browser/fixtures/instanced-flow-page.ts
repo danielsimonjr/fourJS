@@ -20,10 +20,13 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
-import * as THREE from "three";
-import { InstancedFlow } from "three/addons/modifiers/CurveModifier.js";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/instanced-flow-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 async function probe(gpu: boolean) {
+  const r187 = recorded.inOrder(gpu ? "webgpu" : "webgl");
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const r = gpu ? new WebgpuRenderer() : new WebglRenderer();
@@ -46,16 +49,6 @@ async function probe(gpu: boolean) {
   const g = boxGeometry({ width: 0.33, height: 0.2, depth: 0.3 }),
     flow = new InstancedCurveFlow(2, 2, g, { spineOffset: 0 });
   scene.add(flow.object3D);
-  const tr = new THREE.WebGLRenderer(),
-    ts = new THREE.Scene(),
-    tc = new THREE.OrthographicCamera(-2, 2, 1.5, -1.5, 0.1, 10);
-  tc.position.z = 3;
-  const tg = new THREE.BoxGeometry(0.33, 0.2, 0.3),
-    tm = new THREE.MeshBasicMaterial(),
-    rf = new InstancedFlow(2, 2, tg, tm),
-    rt = new THREE.WebGLRenderTarget(w, h);
-  ts.add(rf.object3D);
-  rf.uniforms.spineOffset.value = 0;
   const path = (slot: number, y: number, length: number) => {
     flow.updateCurve(slot, {
       length,
@@ -63,21 +56,12 @@ async function probe(gpu: boolean) {
         out.set(-1.3 + length * t, y, 0),
       getTangentAt: (_t: number, out = new Vector3()) => out.set(1, 0, 0),
     });
-    rf.updateCurve(
-      slot,
-      new THREE.LineCurve3(
-        new THREE.Vector3(-1.3, y, 0),
-        new THREE.Vector3(-1.3 + length, y, 0),
-      ),
-    );
   };
   const assign = (i: number, slot: number) => {
     flow.setCurve(i, slot);
-    rf.setCurve(i, slot);
   };
   const move = (i: number, delta: number) => {
     flow.moveIndividualAlongCurve(i, delta);
-    rf.moveIndividualAlongCurve(i, delta);
   };
   const draw = async () => {
     resolveWorldTransforms(scene);
@@ -88,11 +72,9 @@ async function probe(gpu: boolean) {
       undefined,
       target,
     );
-    tr.setRenderTarget(rt);
-    tr.render(ts, tc);
     const a = new Uint8Array(await r.readPixels(target)),
       b = new Uint8Array(w * h * 4);
-    tr.readRenderTargetPixels(rt, 0, 0, w, h, b);
+    b.set(r187("b"));
     let mismatch = 0,
       count = 0,
       sum = 0;
@@ -118,11 +100,8 @@ async function probe(gpu: boolean) {
     assign(0, 1);
     const switched = await draw();
     path(1, 0.15, 1.76);
-    rf.setCurve(0, 1);
-    rf.setCurve(1, 1);
     const reloaded = await draw();
     flow.moveAlongCurve(1.19);
-    rf.moveAlongCurve(1.19);
     const wrapped = await draw();
     const tau = 2 * Math.PI;
     flow.updateCurve(1, {
@@ -132,20 +111,6 @@ async function probe(gpu: boolean) {
       getTangentAt: (t, out = new Vector3()) =>
         out.set(-Math.sin(t * tau), Math.cos(t * tau), 0),
     });
-    class Circle extends THREE.Curve<THREE.Vector3> {
-      constructor() {
-        super();
-      }
-      getPoint(t: number, out = new THREE.Vector3()) {
-        return out.set(Math.cos(t * tau), Math.sin(t * tau), 0);
-      }
-      override getTangentAt(t: number, out = new THREE.Vector3()) {
-        return out.set(-Math.sin(t * tau), Math.cos(t * tau), 0);
-      }
-    }
-    rf.updateCurve(1, new Circle());
-    rf.setCurve(0, 1);
-    rf.setCurve(1, 1);
     const bent = await draw();
     return [initial, moved, switched, reloaded, wrapped, bent];
   } finally {
@@ -153,11 +118,6 @@ async function probe(gpu: boolean) {
     g.dispose();
     target.dispose();
     r.dispose();
-    tm.dispose();
-    tg.dispose();
-    rf.splineTexture.dispose();
-    rt.dispose();
-    tr.dispose();
   }
 }
 declare global {

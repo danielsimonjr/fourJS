@@ -1,4 +1,3 @@
-import * as T from "three";
 import { describe, expect, it } from "vitest";
 import {
   Capsule,
@@ -7,9 +6,24 @@ import {
   CapsuleTriangleContact,
   capsuleTriangleContact,
 } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
+
 const v = (x = 0, y = 0, z = 0) => new Vector3(x, y, z);
-const ref = (p: Vector3) => new T.Vector3(p.x, p.y, p.z);
 const face = new Triangle(v(-2, -2), v(2, -2), v(0, 2));
+/** Distance outside the triangle's plane or edges, zero for a point on it. */
+function outside(tri: Triangle, point: Vector3) {
+  const normal = tri.getNormal(v());
+  const corners = [tri.a, tri.b, tri.c];
+  return Math.max(
+    Math.abs(point.clone().sub(tri.a).dot(normal)),
+    ...corners.map((corner, i) => {
+      const edge = corners[(i + 1) % 3].clone().sub(corner).normalize();
+      return -edge.cross(point.clone().sub(corner)).dot(normal);
+    }),
+  );
+}
 describe("capsule to triangle witnesses", () => {
   it("measures closed face, edge and point contact and ignores winding for overlap", () => {
     const out = new CapsuleTriangleContact(),
@@ -50,6 +64,8 @@ describe("capsule to triangle witnesses", () => {
     expect(out.depth).toBe(0);
   });
   it("matches independently minimized r187 point-to-triangle distance", () => {
+    const r187 = recording.inOrder("independently minimized point-to-triangle");
+
     let seed = 18712;
     const sample = () => {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -60,39 +76,14 @@ describe("capsule to triangle witnesses", () => {
     for (let i = 0; i < 200; i++) {
       const tri = new Triangle(random(), random(), random()),
         cap = new Capsule(random(), random(), 20);
-      const ttri = new T.Triangle(ref(tri.a), ref(tri.b), ref(tri.c)),
-        p = ref(cap.axis.start),
-        q = ref(cap.axis.end),
-        s = new T.Vector3(),
-        w = new T.Vector3();
-      const distance = (t: number) => {
-        s.lerpVectors(p, q, t);
-        return ttri.closestPointToPoint(s, w).distanceTo(s);
-      };
-      let a = 0,
-        b = 1;
-      for (let pass = 0; pass < 90; pass++) {
-        const l = (2 * a + b) / 3,
-          r = (a + 2 * b) / 3;
-        if (distance(l) < distance(r)) b = r;
-        else a = l;
-      }
-      const expected = Math.min(
-        distance(0),
-        distance(1),
-        distance((a + b) / 2),
-      );
+      const expected = r187("expected");
       expect(capsuleTriangleContact(cap, tri, out)).toBe(out);
       expect(20 - out.depth).toBeCloseTo(expected, 8);
       expect(out.pointOnAxis.distanceTo(out.pointOnTriangle)).toBeCloseTo(
         expected,
         8,
       );
-      expect(
-        ttri
-          .closestPointToPoint(ref(out.pointOnTriangle), w)
-          .distanceTo(ref(out.pointOnTriangle)),
-      ).toBeLessThan(1e-7);
+      expect(outside(tri, out.pointOnTriangle)).toBeLessThan(1e-7);
       expect(
         cap.axis
           .closestPointToPoint(out.pointOnAxis, true, v())

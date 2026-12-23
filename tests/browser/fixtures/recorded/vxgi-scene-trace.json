@@ -1,0 +1,8 @@
+{"page":"vxgi-scene-trace","source":"three 0.187.0","values":{
+"false false 0 false":{"pixel":[{"$array":"Uint8Array","base64":"gED//w=="},{"$array":"Uint8Array","base64":"aDTR0Q=="},{"$array":"Uint8Array","base64":"AAAAAA=="}]},
+"false false 1 false":{"pixel":[{"$array":"Uint8Array","base64":"Gwdr/w=="},{"$array":"Uint8Array","base64":"KQ999w=="},{"$array":"Uint8Array","base64":"AAAAAA=="}]},
+"false false 2 false":{"pixel":[{"$array":"Uint8Array","base64":"HAdz/w=="},{"$array":"Uint8Array","base64":"Kg+E9w=="},{"$array":"Uint8Array","base64":"AAAAAA=="}]},
+"false false 2 true":{"pixel":[{"$array":"Uint8Array","base64":"BQET/w=="},{"$array":"Uint8Array","base64":"AAAA+Q=="},{"$array":"Uint8Array","base64":"AAAAAA=="}]},
+"false true 0 false":{"pixel":[{"$array":"Uint8Array","base64":"Jw5u/w=="},{"$array":"Uint8Array","base64":"IAta0Q=="},{"$array":"Uint8Array","base64":"AAAAAA=="}]},
+"true false 0 false":{"pixel":[{"$array":"Uint8Array","base64":"gED//w=="},{"$array":"Uint8Array","base64":"gED//w=="},{"$array":"Uint8Array","base64":"AAAAAA=="}]}
+}}

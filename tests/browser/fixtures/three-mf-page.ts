@@ -5,16 +5,8 @@ import {
 } from "@fourjs/assets";
 import { instantiateTexturedThreeMf, instantiateThreeMf } from "fourJS";
 import { RenderTarget, Texture as NativeTexture } from "@fourjs/render";
-import { ThreeMFLoader } from "three/examples/jsm/loaders/3MFLoader.js";
-import {
-  ClampToEdgeWrapping,
-  MirroredRepeatWrapping,
-  NearestFilter,
-  LinearFilter,
-  LoadingManager,
-  type Mesh as ReferenceMesh,
-  type MeshPhongMaterial,
-} from "three";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/three-mf-page.json" with { type: "json" };
 import { WebglRenderer, registerStandardPipeline } from "@fourjs/render-webgl";
 import { WebgpuRenderer } from "@fourjs/render-webgpu";
 import {
@@ -23,6 +15,11 @@ import {
   OrthographicCamera,
   createFullscreenViewport,
 } from "@fourjs/scene";
+
+const recorded = recordedPage(recording);
+// These probes run once per archive, in the order of the test.
+const lattices = recorded.inOrder("lattices");
+const textures = recorded.inOrder("textures");
 
 /** Draws the Consortium's vertex-colored pyramid from its zipped build and returns real target pixels. */
 async function renderPyramid(file: string, backend: "webgl" | "webgpu") {
@@ -56,27 +53,11 @@ async function renderPyramid(file: string, backend: "webgl" | "webgpu") {
   camera.position.z = 0.1;
   camera.updateProjectionMatrix();
   try {
-    const reference = new ThreeMFLoader().parse(
-      Uint8Array.from(atob(file), (c) => c.charCodeAt(0)).buffer,
+    // Position in model units and color of every corner.
+    const corners = recorded<number[][]>("pyramid corners");
+    const referenceCorners = corners.map((corner) =>
+      corner.map((v, i) => (i < 3 ? v * asset.metersPerUnit : v)),
     );
-    const referenceCorners: number[][] = [];
-    reference.traverse((node) => {
-      const mesh = node as ReferenceMesh;
-      if (!mesh.isMesh) return;
-      const pos = mesh.geometry.getAttribute("position"),
-        color = mesh.geometry.getAttribute("color");
-      for (let i = 0; i < (mesh.geometry.index?.count ?? pos.count); i++) {
-        const j = mesh.geometry.index?.getX(i) ?? i;
-        referenceCorners.push([
-          pos.getX(j) * asset.metersPerUnit,
-          pos.getY(j) * asset.metersPerUnit,
-          pos.getZ(j) * asset.metersPerUnit,
-          color.getX(j),
-          color.getY(j),
-          color.getZ(j),
-        ]);
-      }
-    });
     const nativeCorners = build.meshes.flatMap(({ geometry }) =>
       Array.from(geometry.indices ?? [], (j) => [
         ...geometry.positions.subarray(j * 3, j * 3 + 3),
@@ -116,19 +97,11 @@ declare global {
 }
 window.fourThreeMfProbe = renderPyramid;
 
-/** Compares r187's material lookup and measures the corresponding native direct and ambient lighting. */
+/** Compares the material values that r187 loaded and measures the corresponding native direct and ambient lighting. */
 async function metallicDisplay(file: string, backend: "webgl" | "webgpu") {
   registerStandardPipeline();
   const bytes = Uint8Array.from(atob(file), (c) => c.charCodeAt(0));
-  const original = new ThreeMFLoader().parse(bytes.buffer);
-  const oracle: number[][] = [];
-  original.traverse((node) => {
-    const mesh = node as ReferenceMesh;
-    if (mesh.isMesh) {
-      const material = mesh.material as import("three").MeshStandardMaterial;
-      oracle.push([material.metalness, material.roughness]);
-    }
-  });
+  const oracle = recorded<number[][]>("metallic display");
   const model = instantiateThreeMf(
     await createThreeMfLoader().load(new Response(bytes), "material.3mf"),
   );
@@ -191,14 +164,8 @@ async function productionBuild(file: string) {
     "parts.3mf",
   );
   const build = instantiateThreeMf(asset);
-  const reference = new ThreeMFLoader().parse(bytes.buffer);
   try {
-    reference.updateMatrixWorld(true);
-    const placements: number[][] = [];
-    reference.traverse((node) => {
-      if ((node as ReferenceMesh).isMesh)
-        placements.push(node.matrixWorld.elements.slice(12, 15));
-    });
+    const placements = recorded<number[][]>("placements");
     return {
       placements,
       native: build.meshes.map((mesh) =>
@@ -220,26 +187,10 @@ window.fourThreeMfParts = productionBuild;
 async function extensionMeshes(encoded: string) {
   const data = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
   const ns = "urn:sample:mesh-height";
-  const reference = new ThreeMFLoader();
-  const referenceCalls: string[] = [];
-  reference.addExtension({
-    ns,
-    apply: (xml: Element, prefix: string, mesh: { vertices: Float32Array }) => {
-      referenceCalls.push(prefix);
-      const step = Number(
-        xml.getElementsByTagNameNS(ns, "lift")[0].getAttribute("value"),
-      );
-      for (let i = 2; i < mesh.vertices.length; i += 3)
-        mesh.vertices[i] += step;
-    },
-  });
-  const original = reference.parse(data.buffer);
-  const upstream: number[][] = [];
-  original.traverse((node) => {
-    const mesh = node as ReferenceMesh;
-    if (mesh.isMesh)
-      upstream.push(Array.from(mesh.geometry.getAttribute("position").array));
-  });
+  const { upstream, referenceCalls } = recorded<{
+    upstream: number[][];
+    referenceCalls: string[];
+  }>("extension meshes");
   const loader = createThreeMfLoader(),
     nativeCalls: string[] = [];
   loader.addExtension({
@@ -289,23 +240,11 @@ async function latticeMeshes(encoded: string) {
     }
     return { triangles, points: [...points].sort() };
   }
-  const upstream = new ThreeMFLoader().parse(bytes.buffer);
-  const pieces: {
-    positions: ArrayLike<number>;
-    indices: ArrayLike<number> | undefined;
-  }[] = [];
-  upstream.traverse((node) => {
-    const m = node as ReferenceMesh;
-    if (m.isMesh)
-      pieces.push({
-        positions: m.geometry.getAttribute("position").array,
-        indices: m.geometry.index?.array,
-      });
-  });
+  const reference = lattices<ReturnType<typeof snapshot>>("surface");
   const instance = instantiateThreeMf(await createThreeMfLoader().parse(bytes));
   const native = snapshot(instance.meshes.map((m) => m.geometry));
   instance.dispose();
-  return { reference: snapshot(pieces), native };
+  return { reference, native };
 }
 declare global {
   interface Window {
@@ -337,28 +276,7 @@ async function textureParameters(encoded: string) {
     },
   });
   try {
-    const manager = new LoadingManager();
-    const ready = new Promise<void>((ok, fail) => {
-      manager.onLoad = ok;
-      manager.onError = fail;
-    });
-    const ref = new ThreeMFLoader(manager).parse(bytes.buffer);
-    await ready;
     const native = [];
-    function wrapping(v: number) {
-      return v === ClampToEdgeWrapping
-        ? "clamp-to-edge"
-        : v === MirroredRepeatWrapping
-          ? "mirrored-repeat"
-          : "repeat";
-    }
-    function filtering(v: number) {
-      return v === LinearFilter
-        ? "linear"
-        : v === NearestFilter
-          ? "nearest"
-          : "linear-mipmap-linear";
-    }
     for (const mesh of build.meshes)
       for (const material of mesh.material) {
         const source = (material.map as NativeTexture).source;
@@ -372,7 +290,7 @@ async function textureParameters(encoded: string) {
           pixels: Array.from(source.data as Uint8Array),
         });
       }
-    const reference: {
+    type Sampled = {
       wrapS: string;
       wrapT: string;
       filter: string;
@@ -380,32 +298,8 @@ async function textureParameters(encoded: string) {
       mipmaps: boolean;
       colorSpace: string;
       pixels: number[];
-    }[] = [];
-    ref.traverse((object) => {
-      const mesh = object as ReferenceMesh;
-      if (!mesh.isMesh) return;
-      const material = mesh.material as MeshPhongMaterial;
-      const map = material.map!;
-      const img = map.image as HTMLImageElement;
-      const ctx = new OffscreenCanvas(img.width, img.height).getContext("2d")!;
-      if (map.flipY) {
-        ctx.translate(0, img.height);
-        ctx.scale(1, -1);
-      }
-      ctx.drawImage(img, 0, 0);
-      reference.push({
-        wrapS: wrapping(map.wrapS),
-        wrapT: wrapping(map.wrapT),
-        filter: filtering(map.magFilter),
-        minFilter: filtering(map.minFilter),
-        mipmaps: map.generateMipmaps,
-        colorSpace: map.colorSpace,
-        pixels: Array.from(ctx.getImageData(0, 0, img.width, img.height).data),
-      });
-      map.dispose();
-      material.dispose();
-      mesh.geometry.dispose();
-    });
+    };
+    const reference = textures<Sampled[]>("maps");
     return { native, reference };
   } finally {
     build.dispose();
@@ -421,17 +315,7 @@ window.fourThreeMfTextures = textureParameters;
 async function implicitGraphs(encoded: string) {
   const data = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0)),
     build = await createThreeMfLoader().parse(data);
-  let reference: unknown;
-  const warn = console.warn;
-  try {
-    console.warn = (message: unknown, value: unknown) => {
-      if (typeof message === "string" && message.includes("Implicit Functions"))
-        reference = value;
-    };
-    new ThreeMFLoader().parse(data.buffer);
-  } finally {
-    console.warn = warn;
-  }
+  const reference = recorded("implicit functions");
   const ports = (group: ThreeMfFunctionElement) =>
     Object.fromEntries(
       group.children.map((p) => [

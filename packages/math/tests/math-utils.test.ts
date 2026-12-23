@@ -1,9 +1,9 @@
-import { MathUtils as reference } from "three";
-import { calcKoverI } from "three/addons/curves/NURBSUtils.js";
-import { getNormalizationScale } from "three/src/math/MathUtils.js";
 import { describe, expect, it } from "vitest";
 
 import { MathUtils } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 const values = [
   -Infinity,
@@ -23,10 +23,12 @@ const values = [
 
 describe("MathUtils r187 scalar operations", () => {
   it("matches the r187 NURBS binomial helper and avoids intermediate factorial overflow", () => {
+    const r187 = recording.inOrder("NURBS binomial helper and avoids");
+
     for (let n = 0; n <= 30; n++)
       for (let k = 0; k <= n; k++)
         expect(MathUtils.binomialCoefficient(n, k)).toBe(
-          Math.round(calcKoverI(n, k)),
+          Math.round(r187("calcKoverI")),
         );
     expect(MathUtils.binomialCoefficient(200, 198)).toBe(19900);
     expect(MathUtils.binomialCoefficient(2, 3)).toBe(0);
@@ -40,36 +42,38 @@ describe("MathUtils r187 scalar operations", () => {
       expect(() => MathUtils.binomialCoefficient(n, k)).toThrow(RangeError);
   });
   it("matches angle conversions and power-of-two operations", () => {
-    expect(MathUtils.DEG2RAD).toBe(reference.DEG2RAD);
-    expect(MathUtils.RAD2DEG).toBe(reference.RAD2DEG);
+    const r187 = recording.inOrder("angle conversions and power-of-two");
+
+    expect(MathUtils.DEG2RAD).toBe(r187("DEG2RAD"));
+    expect(MathUtils.RAD2DEG).toBe(r187("RAD2DEG"));
     for (const value of values) {
-      expect(MathUtils.degToRad(value)).toBe(reference.degToRad(value));
-      expect(MathUtils.radToDeg(value)).toBe(reference.radToDeg(value));
-      expect(MathUtils.isPowerOfTwo(value)).toBe(reference.isPowerOfTwo(value));
-      expect(MathUtils.ceilPowerOfTwo(value)).toBe(
-        reference.ceilPowerOfTwo(value),
-      );
-      expect(MathUtils.floorPowerOfTwo(value)).toBe(
-        reference.floorPowerOfTwo(value),
-      );
+      expect(MathUtils.degToRad(value)).toBe(r187("degToRad"));
+      expect(MathUtils.radToDeg(value)).toBe(r187("radToDeg"));
+      expect(MathUtils.isPowerOfTwo(value)).toBe(r187("isPowerOfTwo"));
+      expect(MathUtils.ceilPowerOfTwo(value)).toBe(r187("ceilPowerOfTwo"));
+      expect(MathUtils.floorPowerOfTwo(value)).toBe(r187("floorPowerOfTwo"));
     }
   });
 
   it("matches wrapping and triangle waves at both ends of each period", () => {
+    const r187 = recording.inOrder("wrapping and triangle waves at both ends");
+
     for (const value of values) {
-      expect(MathUtils.pingpong(value)).toBe(reference.pingpong(value));
+      expect(MathUtils.pingpong(value)).toBe(r187("pingpong"));
       for (const length of [-2, 0, 0.5, 4]) {
         expect(MathUtils.euclideanModulo(value, length)).toBe(
-          reference.euclideanModulo(value, length),
+          r187("euclideanModulo"),
         );
         expect(MathUtils.pingpong(value, length)).toBe(
-          reference.pingpong(value, length),
+          r187("reference.pingpong"),
         );
       }
     }
   });
 
   it("matches interval operations with ascending, descending and equal endpoints", () => {
+    const r187 = recording.inOrder("interval operations with ascending");
+
     for (const [start, end] of [
       [0, 1],
       [-2, 3],
@@ -77,32 +81,28 @@ describe("MathUtils r187 scalar operations", () => {
       [1, 1],
     ] as const) {
       for (const value of values) {
-        expect(MathUtils.clamp(value, start, end)).toBe(
-          reference.clamp(value, start, end),
-        );
+        expect(MathUtils.clamp(value, start, end)).toBe(r187("clamp"));
         expect(MathUtils.smoothstep(value, start, end)).toBe(
-          reference.smoothstep(value, start, end),
+          r187("smoothstep"),
         );
         expect(MathUtils.smootherstep(value, start, end)).toBe(
-          reference.smootherstep(value, start, end),
+          r187("smootherstep"),
         );
         expect(MathUtils.inverseLerp(start, end, value)).toBe(
-          reference.inverseLerp(start, end, value),
+          r187("inverseLerp"),
         );
-        expect(MathUtils.lerp(start, end, value)).toBe(
-          reference.lerp(start, end, value),
-        );
+        expect(MathUtils.lerp(start, end, value)).toBe(r187("lerp"));
         expect(MathUtils.mapLinear(value, start, end, 13, -9)).toBe(
-          reference.mapLinear(value, start, end, 13, -9),
+          r187("mapLinear"),
         );
-        expect(MathUtils.damp(start, end, value, 0.25)).toBe(
-          reference.damp(start, end, value, 0.25),
-        );
+        expect(MathUtils.damp(start, end, value, 0.25)).toBe(r187("damp"));
       }
     }
   });
 
   it("encodes and decodes each normalized attribute storage type", () => {
+    const r187 = recording.inOrder("encodes and decodes each normalized");
+
     for (const ArrayType of [
       Float32Array,
       Uint32Array,
@@ -115,15 +115,11 @@ describe("MathUtils r187 scalar operations", () => {
     ]) {
       const array = new ArrayType(0);
       expect(MathUtils.getNormalizationScale(array)).toBe(
-        getNormalizationScale(array),
+        r187("getNormalizationScale"),
       );
       for (const value of [...values, -128, -32768, -2147483648]) {
-        expect(MathUtils.normalize(value, array)).toBe(
-          reference.normalize(value, array),
-        );
-        expect(MathUtils.denormalize(value, array)).toBe(
-          reference.denormalize(value, array),
-        );
+        expect(MathUtils.normalize(value, array)).toBe(r187("normalize"));
+        expect(MathUtils.denormalize(value, array)).toBe(r187("denormalize"));
       }
     }
     // These inputs are possible at the JavaScript API boundary.

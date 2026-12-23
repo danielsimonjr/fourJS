@@ -1,111 +1,91 @@
-import * as THREE from "three";
 import * as F from "../src/compat/three.js";
 import { expect, it } from "vitest";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 
-function matches(a, b) {
-  a.toArray().forEach((v, i) => expect(v).toBeCloseTo(b.toArray()[i], 11));
+const recording = recorded(import.meta.url);
+
+function matches(actual, expected) {
+  actual.toArray().forEach((v, i) => expect(v).toBeCloseTo(expected[i], 11));
 }
 
 it("copies base Camera matrices and updates scaled view transforms including the ancestor chain", () => {
-  const ref = new THREE.Camera(),
-    camera = new F.Camera();
-  const parent = new F.Group(),
-    group = new THREE.Group();
+  const r187 = recording.inOrder("base camera");
+  const camera = new F.Camera();
+  const parent = new F.Group();
   parent.add(camera);
-  group.add(ref);
-  for (const n of [parent, group]) n.rotateY(-0.2).translateX(4);
-  for (const n of [ref, camera]) {
+  parent.rotateY(-0.2).translateX(4);
+  function place(n) {
     n.position.set(1, -2, 3);
     n.scale.set(2, 3, 5);
     n.lookAt(-1, 3, 2);
     n.projectionMatrix.makeTranslation(1, 2, 3);
     n.projectionMatrixInverse.copy(n.projectionMatrix).invert();
   }
-  ref.updateWorldMatrix(true, true);
+  place(camera);
   camera.updateWorldMatrix(true, true);
-  matches(camera.matrixWorld, ref.matrixWorld);
-  matches(camera.matrixWorldInverse, ref.matrixWorldInverse);
-  matches(
-    camera.getWorldDirection(new F.Vector3()),
-    ref.getWorldDirection(new THREE.Vector3()),
-  );
-  const target = new THREE.Camera(),
-    copy = new F.Camera();
-  target.copy(ref);
+  matches(camera.matrixWorld, r187("matrixWorld"));
+  matches(camera.matrixWorldInverse, r187("matrixWorldInverse"));
+  matches(camera.getWorldDirection(new F.Vector3()), r187("Vector3"));
+  const copy = new F.Camera();
   copy.copy(camera);
-  matches(copy.matrixWorldInverse, target.matrixWorldInverse);
-  matches(copy.projectionMatrix, target.projectionMatrix);
-  matches(copy.projectionMatrixInverse, target.projectionMatrixInverse);
-  matches(copy.clone().matrixWorld, target.clone().matrixWorld);
+  matches(copy.matrixWorldInverse, r187("matrixWorldInverse"));
+  matches(copy.projectionMatrix, r187("projectionMatrix"));
+  matches(copy.projectionMatrixInverse, r187("projectionMatrixInverse"));
+  matches(copy.clone().matrixWorld, r187("matrixWorld"));
 });
 
 it.each([0.7, 1.8])(
   "compares PerspectiveCamera lens, offset and frustum at aspect %s",
   (aspect) => {
-    const ref = new THREE.PerspectiveCamera(62, aspect, 0.2, 30),
-      camera = new F.PerspectiveCamera(62, aspect, 0.2, 30);
-    ref.filmGauge = camera.filmGauge = 29;
-    ref.zoom = camera.zoom = 1.5;
-    ref.filmOffset = camera.filmOffset = 1.75;
-    expect(camera.getFilmWidth()).toBeCloseTo(ref.getFilmWidth(), 12);
-    expect(camera.getFilmHeight()).toBeCloseTo(ref.getFilmHeight(), 12);
-    expect(camera.getFocalLength()).toBeCloseTo(ref.getFocalLength(), 12);
-    ref.setFocalLength(42);
+    const r187 = recording.inOrder(`perspective ${aspect}`);
+    const camera = new F.PerspectiveCamera(62, aspect, 0.2, 30);
+    camera.filmGauge = 29;
+    camera.zoom = 1.5;
+    camera.filmOffset = 1.75;
+    expect(camera.getFilmWidth()).toBeCloseTo(r187("getFilmWidth"), 12);
+    expect(camera.getFilmHeight()).toBeCloseTo(r187("getFilmHeight"), 12);
+    expect(camera.getFocalLength()).toBeCloseTo(r187("getFocalLength"), 12);
     camera.setFocalLength(42);
-    expect(camera.fov).toBeCloseTo(ref.fov, 11);
-    expect(camera.getEffectiveFOV()).toBeCloseTo(ref.getEffectiveFOV(), 11);
-    matches(camera.projectionMatrix, ref.projectionMatrix);
-    ref.setViewOffset(800, 600, 100, 200, 400, 250);
+    expect(camera.fov).toBeCloseTo(r187("fov"), 11);
+    expect(camera.getEffectiveFOV()).toBeCloseTo(r187("getEffectiveFOV"), 11);
+    matches(camera.projectionMatrix, r187("projectionMatrix"));
     camera.setViewOffset(800, 600, 100, 200, 400, 250);
     const a = new F.Vector2(),
-      b = new F.Vector2(),
-      min = new THREE.Vector2(),
-      max = new THREE.Vector2();
-    ref.getViewBounds(4, min, max);
+      b = new F.Vector2();
     camera.getViewBounds(4, a, b);
-    matches(a, min);
-    matches(b, max);
-    matches(camera.getViewSize(3, a), ref.getViewSize(3, min));
-    const copy = new F.PerspectiveCamera(),
-      target = new THREE.PerspectiveCamera();
-    target.copy(ref);
+    matches(a, r187("min"));
+    matches(b, r187("max"));
+    matches(camera.getViewSize(3, a), r187("getViewSize"));
+    const copy = new F.PerspectiveCamera();
     copy.copy(camera);
-    expect(copy.view).toEqual(target.view);
+    expect(copy.view).toEqual(r187("view"));
     expect(copy.view).not.toBe(camera.view);
-    matches(copy.projectionMatrixInverse, target.projectionMatrixInverse);
-    copy.uuid = target.uuid;
+    matches(copy.projectionMatrixInverse, r187("projectionMatrixInverse"));
+    copy.uuid = r187("uuid");
     const data = copy.toJSON();
-    expect(data.object.fov).toBeCloseTo(target.fov, 11);
-    data.object.fov = target.fov;
-    expect(data).toEqual(target.toJSON());
-    ref.clearViewOffset();
+    expect(data.object.fov).toBeCloseTo(r187("target.fov"), 11);
+    data.object.fov = r187("target.fov 2");
+    expect(data).toEqual(r187("toJSON"));
     camera.clearViewOffset();
-    ref.coordinateSystem = THREE.WebGPUCoordinateSystem;
     camera.coordinateSystem = F.WebGPUCoordinateSystem;
-    ref.updateProjectionMatrix();
     camera.updateProjectionMatrix();
-    matches(camera.projectionMatrix, ref.projectionMatrix);
+    matches(camera.projectionMatrix, r187("projectionMatrix"));
   },
 );
 
 it("copies shifted OrthographicCamera bounds, tile and projection independently", () => {
-  const ref = new THREE.OrthographicCamera(-4, 6, 7, -2, 0, 100),
-    camera = new F.OrthographicCamera(-4, 6, 7, -2, 0, 100);
-  ref.zoom = camera.zoom = 1.3;
-  ref.setViewOffset(150, 300, 7, 11, 80, 125);
+  const r187 = recording.inOrder("orthographic camera");
+  const camera = new F.OrthographicCamera(-4, 6, 7, -2, 0, 100);
+  camera.zoom = 1.3;
   camera.setViewOffset(150, 300, 7, 11, 80, 125);
-  const target = new THREE.OrthographicCamera(),
-    copy = new F.OrthographicCamera();
-  target.copy(ref);
+  const copy = new F.OrthographicCamera();
   copy.copy(camera);
   camera.clearViewOffset();
-  ref.clearViewOffset();
-  copy.uuid = target.uuid;
-  expect(copy.toJSON()).toEqual(target.toJSON());
-  matches(copy.projectionMatrix, target.projectionMatrix);
-  matches(camera.projectionMatrix, ref.projectionMatrix);
-  const p = new F.Vector3(3, 4, -9),
-    q = new THREE.Vector3(3, 4, -9);
-  matches(p.project(copy), q.project(target));
-  matches(p.unproject(copy), q.unproject(target));
+  copy.uuid = "2cbdf94b-4f1f-4ac1-a889-d35e5b663bb1";
+  expect(copy.toJSON()).toEqual(r187("toJSON"));
+  matches(copy.projectionMatrix, r187("projectionMatrix"));
+  matches(camera.projectionMatrix, r187("projectionMatrix"));
+  const p = new F.Vector3(3, 4, -9);
+  matches(p.project(copy), r187("project"));
+  matches(p.unproject(copy), r187("unproject"));
 });

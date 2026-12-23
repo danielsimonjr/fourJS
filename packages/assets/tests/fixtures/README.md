@@ -33,3 +33,17 @@ The reference digest in the test comes from Three.js r187 `HDRLoader.setDataType
 `rhino/cached.3dm` is an original 3DM archive authored with OpenNURBS through rhino3dm 8.32.1. It contains a colored UV quad, a colored point cloud, a box Brep with one cached face, an extrusion with a cached render mesh, one point and one line.
 
 `rhino/subd_creases.3dm` is the unmodified creased cube from Robert McNeel & Associates' rhino3dm test suite. Its six quad faces use crease-dependent vertex normals. [Source fixture](https://github.com/mcneel/rhino3dm/blob/ae6555d7b11389b453c31d5087ee5f8519eae808/tests/models/subd_creases.3dm) · [MIT license](rhino/LICENSE-rhino3dm.txt)
+
+The remaining `rhino/*.3dm` files are original archives, written with rhino3dm 9.2.0 for these tests:
+
+- `scene.3dm`, `scene_lights.3dm` and `scene_text.3dm` contain layers with curves, block placements, world lights and text dots.
+- `uncached.3dm` contains a point cloud without colors and an extrusion without display meshes, and `point_light.3dm` a single light.
+- `variants_v2.3dm`, `variants_v4.3dm`, `variants_v5.3dm` and `variants_v8.3dm` contain the same objects, attributes, layers and materials in the archive layouts of Rhino 2, 4, 5 and 8.
+- `subd_v5.3dm` contains a creased SubD cylinder in the layout of Rhino 5, which stores a mesh with the SubD as its user data.
+- `subd_cases.3dm`, `subd_mixed.3dm`, `subd_v6.3dm`, `subd_mixed_v6.3dm` and `subd_v7.3dm` contain generated SubD cages with creases, corners, darts, sharpness and boundaries.
+
+`tests/recorded/rhino-*.json` holds the results of rhino3dm 9.2.0 for these files.
+
+## Google Draco decoder
+
+`draco/draco_wasm_wrapper.js.txt` and `draco/draco_decoder.wasm` are unmodified copies of the default Google Draco decoder build shipped with Three.js r187 in `examples/jsm/libs/draco`. The wrapper has a `.txt` suffix so formatters and linters leave it alone. SHA-256: `e8049906ef3f8f75d3456c22a3f31bfdfe5b5b5bd09ccdec613b9e9a49d554d8` and `c55a594e8ffd18426d36b27fea9618af3df5e173640a3e56d46f09d76f0574f2`. [Source files](https://github.com/mrdoob/three.js/tree/r187/examples/jsm/libs/draco) · [Draco](https://github.com/google/draco) · [Apache-2.0 license](draco/LICENSE)

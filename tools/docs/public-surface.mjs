@@ -1,12 +1,12 @@
-// Count names once across the pinned bundles. A class comparison covers only
-// the behavior exercised by its fixture, never all of its methods.
+// Count names once across the recorded r187 entry points. A class comparison
+// covers only the behavior exercised by its fixture, never all of its methods.
 import { createHash } from "node:crypto";
-import * as three from "three";
-import * as tsl from "three/tsl";
-import * as webgpu from "three/webgpu";
+import { routes } from "./r187-surface.mjs";
 
-const routes = { three, "three/webgpu": webgpu, "three/tsl": tsl };
-const names = new Set(Object.values(routes).flatMap(Object.keys));
+const tsl = routes["three/tsl"];
+const names = new Set(
+  Object.values(routes).flatMap((bindings) => [...bindings.keys()]),
+);
 // Keep each reviewed fixture together. A shared test may exercise several
 // constructors independently. The public index describes each assertion.
 const fixtures = [
@@ -705,8 +705,8 @@ for (const [file, bindings] of fixtures) {
 /** Pin the actual spelling and membership of each route, including overlaps. */
 export function publicSurface() {
   const bundles = {};
-  for (const [route, api] of Object.entries(routes)) {
-    const keys = Object.keys(api).sort();
+  for (const [route, bindings] of Object.entries(routes)) {
+    const keys = [...bindings.keys()];
     bundles[route] = {
       names: keys.length,
       sha256: createHash("sha256").update(JSON.stringify(keys)).digest("hex"),
@@ -715,12 +715,16 @@ export function publicSurface() {
   return {
     bundles,
     distinctNames: names.size,
-    outsideTsl: names.size - Object.keys(tsl).length,
+    outsideTsl: names.size - tsl.size,
     comparedOutsideTsl: { ...evidence },
   };
 }
 
-/** Report invalid credits even when a spelling belongs to more than one route. */
+/**
+ * Report invalid credits even when a spelling belongs to more than one route.
+ * The evidence callback learns whether the citation is one of the reviewed
+ * comparisons above or was added elsewhere.
+ */
 export function publicSurfaceErrors(surface, credited, hasEvidence) {
   const errors = [];
   const expected = publicSurface();
@@ -732,15 +736,17 @@ export function publicSurfaceErrors(surface, credited, hasEvidence) {
   )
     errors.push("Public bundle inventory disagrees with r187");
   for (const name of Object.keys(credited))
-    if (!Object.hasOwn(tsl, name))
-      errors.push("Unknown three/tsl credit: " + name);
+    if (!tsl.has(name)) errors.push("Unknown three/tsl credit: " + name);
   if (!surface?.comparedOutsideTsl) errors.push("Missing non-TSL evidence map");
   for (const [name, path] of Object.entries(
     surface?.comparedOutsideTsl ?? {},
   )) {
-    if (!names.has(name) || Object.hasOwn(tsl, name))
+    if (!names.has(name) || tsl.has(name))
       errors.push("Invalid non-TSL credit: " + name);
-    if (typeof path !== "string" || !hasEvidence(path, name))
+    if (
+      typeof path !== "string" ||
+      !hasEvidence(path, name, path === evidence[name])
+    )
       errors.push("Missing comparison evidence for " + name);
   }
   return errors;

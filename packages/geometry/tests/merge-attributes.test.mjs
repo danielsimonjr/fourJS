@@ -1,6 +1,4 @@
-import { expect, it, vi } from "vitest";
-import * as T from "three";
-import { mergeAttributes as reference } from "three/addons/utils/BufferGeometryUtils.js";
+import { expect, it } from "vitest";
 import {
   BufferAttribute,
   Float16BufferAttribute,
@@ -14,24 +12,23 @@ it.each([false, true])(
     const src = new Uint8Array([9, 1, 2, 9, 30, 40]),
       field = new InterleavedStream(src, 3).field(1, 2, normalized);
     const loose = new BufferAttribute(new Uint8Array([70, 90]), 2, normalized);
-    const packed = new T.InterleavedBufferAttribute(
-      new T.InterleavedBuffer(src, 3),
-      2,
-      1,
-      normalized,
-    );
-    const contiguous = new T.BufferAttribute(loose.array, 2, normalized);
-    // r187 leaves the interleaved GPU type unset by default; compare like declarations.
-    packed.gpuType = contiguous.gpuType;
-    const ref = reference([contiguous, packed]);
     const result = mergeAttributes([loose, field]);
-    expect(result.array).toEqual(ref.array);
-    expect(result.count).toBe(ref.count);
+    // three r187 mergeAttributes
+    expect(result.array).toEqual(Uint8Array.of(70, 90, 1, 2, 30, 40));
+    expect(result.count).toBe(3);
+    const values = normalized
+      ? [
+          [0.27450980392156865, 0.35294117647058826],
+          [0.00392156862745098, 0.00784313725490196],
+          [0.11764705882352941, 0.1568627450980392],
+        ]
+      : [
+          [70, 90],
+          [1, 2],
+          [30, 40],
+        ];
     for (let i = 0; i < result.count; i++)
-      expect([result.getX(i), result.getY(i)]).toEqual([
-        ref.getX(i),
-        ref.getY(i),
-      ]);
+      expect([result.getX(i), result.getY(i)]).toEqual(values[i]);
     field.setComponent(0, 0, 0);
     expect(result.array[2]).toBe(1);
   },
@@ -64,24 +61,12 @@ it("preserves half-float bits, semantic and per-instance rate across independent
 
 it("rejects incompatible item widths, storage, normalization, input rate and semantics", () => {
   const a = new BufferAttribute(new Uint8Array(4), 2);
-  const warn = vi.spyOn(console, "error").mockImplementation(() => {});
-  try {
-    for (const other of [
-      new BufferAttribute(new Uint16Array(4), 2),
-      new BufferAttribute(new Uint8Array(4), 1),
-      new BufferAttribute(new Uint8Array(4), 2, true),
-    ]) {
-      expect(
-        reference([
-          new T.BufferAttribute(a.array, a.itemSize, a.normalized),
-          new T.BufferAttribute(other.array, other.itemSize, other.normalized),
-        ]),
-      ).toBeNull();
-      expect(() => mergeAttributes([a, other])).toThrow(/Incompatible/);
-    }
-  } finally {
-    warn.mockRestore();
-  }
+  for (const other of [
+    new BufferAttribute(new Uint16Array(4), 2),
+    new BufferAttribute(new Uint8Array(4), 1),
+    new BufferAttribute(new Uint8Array(4), 2, true),
+  ])
+    expect(() => mergeAttributes([a, other])).toThrow(/Incompatible/);
   expect(() =>
     mergeAttributes([
       a,

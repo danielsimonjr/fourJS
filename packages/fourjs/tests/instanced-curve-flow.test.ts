@@ -3,9 +3,10 @@ import { decodeFloat16 } from "@fourjs/core";
 import { BufferAttribute, boxGeometry } from "@fourjs/geometry";
 import { Group } from "@fourjs/scene";
 import { Vector3 } from "@fourjs/math";
-import * as THREE from "three";
-import { InstancedFlow } from "three/addons/modifiers/CurveModifier.js";
 import { InstancedCurveFlow } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 const circle = {
   length: Math.PI * 2,
@@ -16,17 +17,6 @@ const circle = {
     return out.set(-Math.sin(2 * Math.PI * t), Math.cos(2 * Math.PI * t), 0);
   },
 };
-class Circle extends THREE.Curve<THREE.Vector3> {
-  constructor() {
-    super();
-  }
-  getPoint(t: number, out = new THREE.Vector3()) {
-    return out.set(Math.cos(2 * Math.PI * t), Math.sin(2 * Math.PI * t), 0);
-  }
-  override getTangentAt(t: number, out = new THREE.Vector3()) {
-    return out.set(-Math.sin(2 * Math.PI * t), Math.cos(2 * Math.PI * t), 0);
-  }
-}
 it("stores r187 curve frames in four half-float rows per slot and updates only the selected region", () => {
   const g = boxGeometry();
   new BufferAttribute(new Float32Array(g.vertexCount), 1).attach(
@@ -34,25 +24,25 @@ it("stores r187 curve frames in four half-float rows per slot and updates only t
     "curveInstance",
   );
   const flow = new InstancedCurveFlow(2, 2, g, {
-      bend: false,
-      shade: (b, n) => b.vec4(n, 1),
-    }),
-    tg = new THREE.BoxGeometry(),
-    tm = new THREE.MeshBasicMaterial(),
-    reference = new InstancedFlow(2, 2, tg, tm);
+    bend: false,
+    shade: (b, n) => b.vec4(n, 1),
+  });
   const version = flow.splineTexture.version;
   flow.updateCurve(1, circle);
-  reference.updateCurve(1, new Circle());
   expect(flow.splineTexture.getDirtyRegion(version)).toMatchObject({
     x: 0,
     y: 4,
     width: 1024,
     height: 4,
   });
-  const words = new Uint16Array(flow.splineTexture.data!.buffer),
-    ref = reference.splineTexture.image.data as Uint16Array;
+  const words = new Uint16Array(flow.splineTexture.data!.buffer).subarray(
+    1024 * 16,
+  );
+  // Half-float rows of slot 1 in the r187 InstancedFlow texture.
+  const ref = reference<Uint16Array>("slot 1");
+  expect(ref).toHaveLength(words.length);
   let max = 0;
-  for (let i = 1024 * 16; i < words.length; i++)
+  for (let i = 0; i < words.length; i++)
     max = Math.max(
       max,
       Math.abs(decodeFloat16(words[i]) - decodeFloat16(ref[i])),
@@ -86,9 +76,6 @@ it("stores r187 curve frames in four half-float rows per slot and updates only t
   expect(g.disposed).toBe(false);
   expect(flow.splineTexture.disposed).toBe(true);
   expect(() => flow.moveAlongCurve(0)).toThrow(/disposed/);
-  reference.splineTexture.dispose();
-  tm.dispose();
-  tg.dispose();
   g.dispose();
 });
 it("validates dimensions, slot assignments and finite updates", () => {

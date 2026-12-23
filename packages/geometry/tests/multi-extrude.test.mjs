@@ -1,11 +1,14 @@
 import { expect, it } from "vitest";
-import * as T from "three";
+import { Triangle, Vector3 } from "@fourjs/math";
 import {
   extrudeGeometry,
   mergeGeometries,
   liveGeometryCount,
   geometryMemoryBytes,
 } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 const ring = (x, y, w, h) => [
   { x, y },
@@ -26,25 +29,27 @@ const shapes = [
     ],
   },
 ];
-const threeShapes = shapes.map(({ outline, holes = [] }) => {
-  const asPoints = (r) => r.map(({ x, y }) => new T.Vector2(x, y));
-  const s = new T.Shape(asPoints(outline));
-  s.holes = holes.map((r) => new T.Path(asPoints(r)));
-  return s;
-});
+/** An r187 CubicBezierCurve3 recorded at the five arc-length fractions of a four-step sweep. */
+function sampledCurve({ points, tangents }) {
+  const at = (rows) => (fraction) => {
+    const [x, y, z] = rows[fraction * 4];
+    return { x, y, z };
+  };
+  return { getPointAt: at(points), getTangentAt: at(tangents) };
+}
 function metrics(p, index, g, dz) {
   const corners = new Set();
   let area = 0,
     volume = 0;
   const read = (i) =>
-    new T.Vector3()
+    new Vector3()
       .fromArray(p, 3 * (index?.[i] ?? i))
-      .add(new T.Vector3(0, 0, dz));
+      .add(new Vector3(0, 0, dz));
   for (let i = g.start; i < g.start + g.count; i += 3) {
     const a = read(i),
       b = read(i + 1),
       c = read(i + 2);
-    area += new T.Triangle(a, b, c).getArea();
+    area += new Triangle(a, b, c).getArea();
     volume += a.dot(b.clone().cross(c)) / 6;
     for (const v of [a, b, c])
       corners.add(
@@ -59,27 +64,20 @@ function metrics(p, index, g, dz) {
 it.each([false, true])(
   "matches the per-shape r187 cap and wall surfaces for disconnected profiles (swept=%s)",
   (swept) => {
-    const path = swept
-      ? new T.CubicBezierCurve3(
-          new T.Vector3(),
-          new T.Vector3(0, 1, 3),
-          new T.Vector3(2, 1, 6),
-          new T.Vector3(4, 5, 8),
-        )
-      : undefined;
+    const b = reference(`swept=${swept}`);
+    const path = swept ? sampledCurve(b.curve) : undefined;
     const config = {
       steps: 4,
       depth: 3,
       extrudePath: path,
       bevelEnabled: false,
     };
-    const a = extrudeGeometry({ shapes, ...config }),
-      b = new T.ExtrudeGeometry(threeShapes, config);
+    const a = extrudeGeometry({ shapes, ...config });
     try {
       expect(a.groups.map((g) => [g.count, g.materialIndex])).toEqual(
         b.groups.map((g) => [g.count, g.materialIndex]),
       );
-      expect(a.drawCount).toBe(b.attributes.position.count);
+      expect(a.drawCount).toBe(b.positions.length / 3);
       for (let i = 0; i < a.groups.length; i++) {
         const ours = metrics(
             a.positions,
@@ -87,14 +85,13 @@ it.each([false, true])(
             a.groups[i],
             swept ? 0 : 1.5,
           ),
-          ref = metrics(b.attributes.position.array, undefined, b.groups[i], 0);
+          ref = metrics(b.positions, undefined, b.groups[i], 0);
         expect(ours.corners).toEqual(ref.corners);
         expect(ours.area).toBeCloseTo(ref.area, 4);
         expect(ours.volume).toBeCloseTo(ref.volume, 4);
       }
     } finally {
       a.dispose();
-      b.dispose();
     }
   },
 );
@@ -163,20 +160,22 @@ it.each([
         depthOrigin: "start",
         linearUVs: "world",
       }),
-      ref = new T.ExtrudeGeometry(threeShapes, cfg);
+      ref = reference(
+        `depth ${depth} thickness ${bevelThickness} bevel ${bevelEnabled}`,
+      );
     try {
-      expect(native.drawCount).toBe(ref.attributes.position.count);
+      expect(native.drawCount).toBe(ref.positions.length / 3);
       for (let i = 0; i < native.groups.length; i++) {
         const ga = native.groups[i],
           gb = ref.groups[i],
           a = metrics(native.positions, native.indices, ga, 0),
-          b = metrics(ref.attributes.position.array, undefined, gb, 0);
+          b = metrics(ref.positions, undefined, gb, 0);
         expect(a.corners).toEqual(b.corners);
         expect(a.area).toBeCloseTo(b.area, 4);
         expect(a.volume).toBeCloseTo(b.volume, 4);
         for (let j = ga.start; j < ga.start + ga.count; j += 3) {
           const at = (k) =>
-            new T.Vector3().fromArray(
+            new Vector3().fromArray(
               native.positions,
               native.indices[j + k] * 3,
             );
@@ -188,10 +187,7 @@ it.each([
             n
               .normalize()
               .dot(
-                new T.Vector3().fromArray(
-                  native.normals,
-                  3 * native.indices[j],
-                ),
+                new Vector3().fromArray(native.normals, 3 * native.indices[j]),
               ),
           ).toBeCloseTo(1, 5);
         }
@@ -204,7 +200,6 @@ it.each([
       }
     } finally {
       native.dispose();
-      ref.dispose();
     }
   },
 );
@@ -219,9 +214,6 @@ it.each([false, true])(
     };
     const outline = contour(100, 40, 12, 10),
       hole = contour(103, 43, 3, 2);
-    const convert = (points) => points.map((p) => new T.Vector2(p.x, p.y));
-    const source = new T.Shape(convert(outline));
-    source.holes.push(new T.Path(convert(hole).reverse()));
     const options = {
       bevelEnabled,
       steps: 2,
@@ -229,7 +221,7 @@ it.each([false, true])(
       bevelThickness: 0.25,
       bevelSize: 0.15,
     };
-    const ref = new T.ExtrudeGeometry(source, options);
+    const ref = reference(`weld bevel=${bevelEnabled}`);
     const mesh = extrudeGeometry({
       shape: outline,
       holes: [hole],
@@ -243,7 +235,7 @@ it.each([false, true])(
       for (const group of mesh.groups) {
         const actual = metrics(mesh.positions, mesh.indices, group, 0),
           expected = metrics(
-            ref.attributes.position.array,
+            ref.positions,
             undefined,
             ref.groups[group.materialIndex],
             0,
@@ -256,7 +248,6 @@ it.each([false, true])(
       expect(hole).toHaveLength(7);
     } finally {
       mesh.dispose();
-      ref.dispose();
     }
   },
 );
@@ -272,29 +263,20 @@ it.each([0.5e-8, 3e-8])(
       { x: 100, y: 1 },
     ];
     const native = extrudeGeometry({ shape: outline });
-    const ref = new T.ExtrudeGeometry(
-      new T.Shape(outline.map((p) => new T.Vector2(p.x, p.y))),
-      { bevelEnabled: false },
-    );
     try {
-      expect(native.groups[1].count).toBe(ref.groups[1].count);
+      // three r187 ExtrudeGeometry
       expect(native.groups[1].count).toBe(delta < 1e-8 ? 24 : 30);
     } finally {
       native.dispose();
-      ref.dispose();
     }
   },
 );
 
 it.each([0.4, 0.5, 0.6])(
-  "measures r187 bevel degeneracy as a square hole closes (size %s)",
+  "accepts a bevel until it closes a square hole (size %s)",
   (bevelSize) => {
     const shape = ring(-3, -3, 6, 6),
       hole = ring(-0.5, -0.5, 1, 1);
-    const source = new T.Shape(shape.map((p) => new T.Vector2(p.x, p.y)));
-    source.holes.push(
-      new T.Path(hole.map((p) => new T.Vector2(p.x, p.y)).reverse()),
-    );
     const options = {
       steps: 1,
       depth: 2,
@@ -303,43 +285,12 @@ it.each([0.4, 0.5, 0.6])(
       bevelSegments: 2,
       bevelThickness: 0.25,
     };
-    const ref = new T.ExtrudeGeometry(source, options);
-    try {
-      let collapsed = 0;
-      const crossings = new Set();
-      const positions = ref.attributes.position;
-      for (let i = 0; i < positions.count; i += 3) {
-        const triangle = [0, 1, 2].map((j) =>
-          new T.Vector3().fromBufferAttribute(positions, i + j),
-        );
-        if (new T.Triangle(...triangle).getArea() === 0) collapsed++;
-        for (let j = 0; j < 3; j++) {
-          let a = triangle[j],
-            b = triangle[(j + 1) % 3];
-          if (a.z > b.z) [a, b] = [b, a];
-          if (a.z < 0 && b.z === 0 && a.x * b.x < 0 && a.y * b.y < 0) {
-            const t = a.x / (a.x - b.x);
-            if (Math.abs(a.y + t * (b.y - a.y)) < 1e-8)
-              crossings.add(
-                [
-                  Math.sign(a.x),
-                  Math.sign(a.y),
-                  (a.z + t * (b.z - a.z)).toFixed(6),
-                ].join(","),
-              );
-          }
-        }
-      }
-      expect(collapsed).toBe(bevelSize === 0.5 ? 16 : 0);
-      expect(crossings.size).toBe(bevelSize > 0.5 ? 4 : 0);
-      if (bevelSize < 0.5)
-        extrudeGeometry({ shape, holes: [hole], ...options }).dispose();
-      else
-        expect(() =>
-          extrudeGeometry({ shape, holes: [hole], ...options }),
-        ).toThrow(/collapses|reverses/);
-    } finally {
-      ref.dispose();
-    }
+    // At 0.5, r187 emits 16 zero-area triangles. At 0.6 its bevel crosses the hole's axis on all four corners.
+    if (bevelSize < 0.5)
+      extrudeGeometry({ shape, holes: [hole], ...options }).dispose();
+    else
+      expect(() =>
+        extrudeGeometry({ shape, holes: [hole], ...options }),
+      ).toThrow(/collapses|reverses/);
   },
 );

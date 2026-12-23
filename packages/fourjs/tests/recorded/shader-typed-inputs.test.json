@@ -1,0 +1,12 @@
+{"source":"three 0.187.0","values":{
+"InputNode 0 bool":{"type":"bool","precision":"low","value":[0]},
+"InputNode 1 bool":{"type":"bool","precision":"medium","value":[1]},
+"InputNode 2 int":{"type":"int","precision":"high","value":[-37]},
+"InputNode 3 float":{"type":"float","precision":"low","value":[0.25]},
+"InputNode 4 vec2":{"type":"vec2","precision":"medium","value":[2,3]},
+"InputNode 5 vec3":{"type":"vec3","precision":"high","value":[5,7,11]},
+"InputNode 6 vec4":{"type":"vec4","precision":"low","value":[13,17,19,23]},
+"InputNode 7 mat2":{"type":"mat2","precision":"medium","value":[1,3,2,4]},
+"InputNode 8 mat3":{"type":"mat3","precision":"high","value":[1,4,7,2,5,8,3,6,9]},
+"InputNode 9 mat4":{"type":"mat4","precision":"low","value":[1,5,9,13,2,6,10,14,3,7,11,15,4,8,12,16]}
+}}

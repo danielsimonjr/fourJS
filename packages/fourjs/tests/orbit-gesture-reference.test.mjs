@@ -1,9 +1,10 @@
 import { expect, it } from "vitest";
-import * as Three from "three";
-import { OrbitControls as ThreeOrbit } from "three/addons/controls/OrbitControls.js";
-import { MapControls as ThreeMap } from "three/addons/controls/MapControls.js";
 import { PerspectiveCamera, OrthographicCamera } from "@fourjs/scene";
 import { OrbitControls, MapControls } from "../src/map-controls.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
+
 function surface() {
   const doc = new EventTarget();
   return Object.assign(new EventTarget(), {
@@ -20,14 +21,11 @@ function surface() {
 it.each([false, true])(
   "matches r187 default and remapped drag, pinch and touch transitions (orbit=%s)",
   (orbit) => {
-    const c = new PerspectiveCamera({ fieldOfView: Math.PI / 3, aspect: 2 }),
-      r = new Three.PerspectiveCamera(60, 2);
+    const r187 = recording.inOrder(`drag and touch orbit=${orbit}`);
+    const c = new PerspectiveCamera({ fieldOfView: Math.PI / 3, aspect: 2 });
     c.position.set(2, 5, 8);
-    r.position.set(2, 5, 8);
-    const s = surface(),
-      rs = surface();
-    const controls = new (orbit ? OrbitControls : MapControls)(c, undefined, s),
-      ref = new (orbit ? ThreeOrbit : ThreeMap)(r, rs);
+    const s = surface();
+    const controls = new (orbit ? OrbitControls : MapControls)(c, undefined, s);
     function send(
       type,
       x,
@@ -37,7 +35,6 @@ it.each([false, true])(
       touch = false,
       shiftKey = false,
     ) {
-      r.updateMatrixWorld();
       const event = () =>
         Object.assign(new Event(type), {
           clientX: x,
@@ -50,10 +47,10 @@ it.each([false, true])(
           shiftKey,
         });
       s.dispatchEvent(event());
-      (type === "pointerdown" ? rs : rs.ownerDocument).dispatchEvent(event());
-      for (const k of ["x", "y", "z"]) {
-        expect(c.position[k]).toBeCloseTo(r.position[k], 7);
-        expect(controls.target[k]).toBeCloseTo(ref.target[k], 7);
+      const { position, target } = r187("view");
+      for (const [i, k] of ["x", "y", "z"].entries()) {
+        expect(c.position[k]).toBeCloseTo(position[i], 7);
+        expect(controls.target[k]).toBeCloseTo(target[i], 7);
       }
     }
     function drag(button, shift = false) {
@@ -75,36 +72,26 @@ it.each([false, true])(
     }
     touch();
     controls.mouseButtons = ["zoom", null, "rotate"];
-    ref.mouseButtons = {
-      LEFT: Three.MOUSE.DOLLY,
-      MIDDLE: -1,
-      RIGHT: Three.MOUSE.ROTATE,
-    };
     controls.touches = { one: "pan", two: "zoom-pan" };
-    ref.touches = { ONE: Three.TOUCH.PAN, TWO: Three.TOUCH.DOLLY_PAN };
     for (const b of [0, 1, 2]) drag(b);
     touch();
   },
 );
 
 it("matches idle orbit speed and target limits through input and variable frame intervals", () => {
-  const c = new PerspectiveCamera({ fieldOfView: Math.PI / 3, aspect: 2 }),
-    r = new Three.PerspectiveCamera(60, 2);
+  const r187 = recording.inOrder("idle orbit and target limits");
+  const c = new PerspectiveCamera({ fieldOfView: Math.PI / 3, aspect: 2 });
   c.position.set(2, 5, 8);
-  r.position.set(2, 5, 8);
   const s = surface(),
-    rs = surface(),
-    n = new OrbitControls(c, undefined, s),
-    ref = new ThreeOrbit(r, rs);
-  n.autoRotate = ref.autoRotate = true;
-  n.autoRotateSpeed = ref.autoRotateSpeed = -1.5;
+    n = new OrbitControls(c, undefined, s);
+  n.autoRotate = true;
+  n.autoRotateSpeed = -1.5;
   function check(dt) {
     n.update(dt);
-    ref.update(dt);
-    r.updateMatrixWorld();
-    for (const k of ["x", "y", "z"]) {
-      expect(c.position[k]).toBeCloseTo(r.position[k], 9);
-      expect(n.target[k]).toBeCloseTo(ref.target[k], 9);
+    const { position, target } = r187("view");
+    for (const [i, k] of ["x", "y", "z"].entries()) {
+      expect(c.position[k]).toBeCloseTo(position[i], 9);
+      expect(n.target[k]).toBeCloseTo(target[i], 9);
     }
   }
   for (const dt of [undefined, 0, 0.016, 0.1, 0.25]) check(dt);
@@ -120,7 +107,6 @@ it("matches idle orbit speed and target limits through input and variable frame 
         button: 0,
       });
     s.dispatchEvent(e());
-    (type === "pointerdown" ? rs : rs.ownerDocument).dispatchEvent(e());
   }
   pointer("pointerdown");
   const yaw = n.rig.yaw;
@@ -129,43 +115,37 @@ it("matches idle orbit speed and target limits through input and variable frame 
   pointer("pointerup");
   check(1);
   n.cursor.set(2, 1, -3);
-  ref.cursor.set(2, 1, -3);
-  n.maxTargetRadius = ref.maxTargetRadius = 1.5;
+  n.maxTargetRadius = 1.5;
   check(0);
-  n.minTargetRadius = ref.minTargetRadius = 2.5;
-  n.maxTargetRadius = ref.maxTargetRadius = 4;
+  n.minTargetRadius = 2.5;
+  n.maxTargetRadius = 4;
   check(0.02);
-  n.autoRotate = ref.autoRotate = false;
+  n.autoRotate = false;
   check(1);
 });
 
 it.each([false, true])(
   "matches damped pan, rotation and coasting with idle motion (map=%s)",
   (map) => {
-    const c = new PerspectiveCamera({ fieldOfView: Math.PI / 3, aspect: 2 }),
-      r = new Three.PerspectiveCamera(60, 2);
+    const r187 = recording.inOrder(`damping map=${map}`);
+    const c = new PerspectiveCamera({ fieldOfView: Math.PI / 3, aspect: 2 });
     c.position.set(1, 4, 7);
-    r.position.set(1, 4, 7);
     const s = surface(),
-      rs = surface(),
-      n = new (map ? MapControls : OrbitControls)(c, undefined, s),
-      ref = new (map ? ThreeMap : ThreeOrbit)(r, rs);
-    n.enableDamping = ref.enableDamping = true;
-    n.dampingFactor = ref.dampingFactor = 0.2;
+      n = new (map ? MapControls : OrbitControls)(c, undefined, s);
+    n.enableDamping = true;
+    n.dampingFactor = 0.2;
     const compare = () => {
-      for (const k of ["x", "y", "z"]) {
-        expect(c.position[k]).toBeCloseTo(r.position[k], 8);
-        expect(n.target[k]).toBeCloseTo(ref.target[k], 8);
+      const { position, target } = r187("view");
+      for (const [i, k] of ["x", "y", "z"].entries()) {
+        expect(c.position[k]).toBeCloseTo(position[i], 8);
+        expect(n.target[k]).toBeCloseTo(target[i], 8);
       }
     };
     const update = (dt) => {
       n.update(dt);
-      ref.update(dt);
-      r.updateMatrixWorld();
       compare();
     };
     const pointer = (type, x, y, button) => {
-      r.updateMatrixWorld();
       const e = () =>
         Object.assign(new Event(type), {
           clientX: x,
@@ -177,7 +157,6 @@ it.each([false, true])(
           button,
         });
       s.dispatchEvent(e());
-      (type === "pointerdown" ? rs : rs.ownerDocument).dispatchEvent(e());
       compare();
     };
     for (const button of [0, 2]) {
@@ -188,10 +167,10 @@ it.each([false, true])(
       pointer("pointerup", 211, 106, button);
       for (const dt of [0, 0.001, 0.033, 0.25]) update(dt);
     }
-    n.autoRotate = ref.autoRotate = true;
+    n.autoRotate = true;
     update(0.2);
     update(0.1);
-    n.enableDamping = ref.enableDamping = false;
+    n.enableDamping = false;
     update(0.01);
     update(0.02);
   },
@@ -206,6 +185,9 @@ it.each(
 )(
   "matches r187 cursor-centered wheel, drag and pinch (map=$map, orthographic=$ortho, horizon=$horizon)",
   ({ map, ortho, horizon }) => {
+    const r187 = recording.inOrder(
+      `cursor map=${map} orthographic=${ortho} horizon=${horizon}`,
+    );
     const c = ortho
       ? new OrthographicCamera({
           left: -3,
@@ -216,39 +198,30 @@ it.each(
           far: 200,
         })
       : new PerspectiveCamera({ fieldOfView: Math.PI / 3, aspect: 2 });
-    const r = ortho
-      ? new Three.OrthographicCamera(-3, 3, 1.5, -1.5, 0.1, 200)
-      : new Three.PerspectiveCamera(60, 2);
     c.position.set(1, horizon ? 0.8 : 6, 8);
-    r.position.copy(c.position);
-    const s = surface(),
-      rs = surface();
-    s.getBoundingClientRect = rs.getBoundingClientRect = () => ({
+    const s = surface();
+    s.getBoundingClientRect = () => ({
       left: 27,
       top: 13,
       width: 400,
       height: 200,
     });
     const n = new (map ? MapControls : OrbitControls)(c, undefined, s);
-    const ref = new (map ? ThreeMap : ThreeOrbit)(r, rs);
-    n.zoomToCursor = ref.zoomToCursor = true;
-    n.minZoom = ref.minZoom = 0.86;
-    n.maxZoom = ref.maxZoom = 1.18;
+    n.zoomToCursor = true;
+    n.minZoom = 0.86;
+    n.maxZoom = 1.18;
     const compare = (step) => {
-      for (const k of ["x", "y", "z"]) {
+      const { position, target, zoom } = r187("view");
+      for (const [i, k] of ["x", "y", "z"].entries()) {
         expect(c.position[k], step + "/position/" + k).toBeCloseTo(
-          r.position[k],
+          position[i],
           7,
         );
-        expect(n.target[k], step + "/target/" + k).toBeCloseTo(
-          ref.target[k],
-          7,
-        );
+        expect(n.target[k], step + "/target/" + k).toBeCloseTo(target[i], 7);
       }
-      expect(c.zoom, step + "/zoom").toBeCloseTo(r.zoom, 10);
+      expect(c.zoom, step + "/zoom").toBeCloseTo(zoom, 10);
     };
     const send = (type, x, y, id = 1, deltaY = 0, touch = false) => {
-      r.updateMatrixWorld();
       const event = () =>
         Object.assign(new Event(type), {
           clientX: x,
@@ -263,10 +236,6 @@ it.each(
           ctrlKey: false,
         });
       s.dispatchEvent(event());
-      (type === "wheel" || type === "pointerdown"
-        ? rs
-        : rs.ownerDocument
-      ).dispatchEvent(event());
       compare(type + "/" + x + "/" + deltaY);
     };
     try {
@@ -287,12 +256,10 @@ it.each(
       send("pointermove", 150, 86, 1, 0, true);
       send("pointerup", 275, 148, 2, 0, true);
       send("pointerup", 150, 86, 1, 0, true);
-      ref.update();
       n.update();
       compare("idle");
     } finally {
       n.dispose();
-      ref.dispose();
     }
   },
 );

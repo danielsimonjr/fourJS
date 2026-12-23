@@ -21,89 +21,13 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
-import * as THREE from "three";
-import { WebGPURenderer } from "three/webgpu";
-import { ShadowMapViewer as ThreeGpuViewer } from "three/addons/utils/ShadowMapViewerGPU.js";
-import { ShadowMapViewer as ThreeViewer } from "three/addons/utils/ShadowMapViewer.js";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/shadow-map-viewer-page.json" with { type: "json" };
 
-/** Renders a real orthographic r187 shadow into the reference HUD. BasicShadowMap
- * stores depth on depthTexture; the GL viewer reads its supplied map.texture. */
-async function reference(gpu: boolean, focus?: number) {
-  const r = gpu ? new WebGPURenderer() : new THREE.WebGLRenderer();
-  if ("init" in r) await r.init();
-  r.shadowMap.enabled = true;
-  r.shadowMap.type = THREE.BasicShadowMap;
-  const target = new THREE.WebGLRenderTarget(16, 16);
-  r.setSize(16, 16);
-  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 5);
-  camera.position.z = 2;
-  const sun =
-    focus === undefined
-      ? new THREE.DirectionalLight()
-      : new THREE.SpotLight(0xffffff, 1, 2.6, 0.5);
-  if (sun instanceof THREE.SpotLight) {
-    sun.shadow.focus = focus!;
-    sun.shadow.aspect = 1.5;
-  }
-  sun.position.z = 2;
-  sun.position.y = 0;
-  sun.castShadow = true;
-  Object.assign(sun.shadow.camera, {
-    left: -1,
-    right: 1,
-    bottom: -1,
-    top: 1,
-    near: 0.1,
-    far: 2.6,
-  });
-  sun.shadow.camera.updateProjectionMatrix();
-  sun.shadow.mapSize.set(16, 16);
-  const geometry = new THREE.PlaneGeometry(1, 1),
-    material = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
-  const blocker = new THREE.Mesh(geometry, material);
-  blocker.position.set(-0.5, 0.5, 1.5);
-  if (focus !== undefined) {
-    blocker.position.set(0.18, 0.1, 1);
-    blocker.scale.set(0.31, 0.26, 1);
-  }
-  blocker.castShadow = true;
-  const scene = new THREE.Scene();
-  const receiving = new THREE.MeshLambertMaterial();
-  const receiver = new THREE.Mesh(geometry, receiving);
-  receiver.receiveShadow = true;
-  scene.add(sun, sun.target, blocker, receiver);
-  r.setRenderTarget(target);
-  r.render(scene, camera);
-  const proxy = new THREE.DirectionalLight();
-  const map = new THREE.WebGLRenderTarget(16, 16);
-  const previous = map.texture;
-  if (!gpu) map.texture = sun.shadow.map!.depthTexture!;
-  proxy.shadow.map = map;
-  const viewer = gpu ? new ThreeGpuViewer(sun) : new ThreeViewer(proxy);
-  viewer.position.set(0, 0);
-  viewer.size.set(window.innerWidth, window.innerHeight);
-  if (r instanceof THREE.WebGLRenderer) (viewer as ThreeViewer).render(r);
-  else (viewer as ThreeGpuViewer).render(r);
-  const bytes = new Uint8Array(16 * 16 * 4);
-  if (r instanceof THREE.WebGLRenderer)
-    r.readRenderTargetPixels(target, 0, 0, 16, 16, bytes);
-  else {
-    const pixels = await r.readRenderTargetPixelsAsync(target, 0, 0, 16, 16);
-    const stride = pixels.length / 16;
-    for (let y = 0; y < 16; y++)
-      bytes.set(pixels.subarray(y * stride, y * stride + 64), (15 - y) * 64);
-  }
-  map.texture = previous;
-  map.dispose();
-  receiving.dispose();
-  geometry.dispose();
-  material.dispose();
-  sun.shadow.dispose();
-  target.dispose();
-  await r.dispose();
-  return Array.from(bytes.filter((_, i) => i % 4 === 0));
-}
+const recorded = recordedPage(recording);
+
 async function probe(backend: "webgl" | "webgpu") {
+  const r187 = recorded.inOrder(`${backend}`);
   registerGlShadowAtlas();
   registerShadowPipeline();
   registerNodeMaterialPipeline();
@@ -199,7 +123,7 @@ async function probe(backend: "webgl" | "webgpu") {
       viewer.render(spot, rect, target);
       focused.push({
         native: (await read()).tile,
-        upstream: await reference(backend === "webgpu", focus),
+        upstream: r187<number[]>("reference"),
       });
     }
     sun.castShadow = false;
@@ -215,7 +139,7 @@ async function probe(backend: "webgl" | "webgpu") {
       ok,
       spotOk,
       stale,
-      reference: await reference(backend === "webgpu"),
+      reference: r187<number[]>("reference"),
     };
   } finally {
     viewer.dispose();

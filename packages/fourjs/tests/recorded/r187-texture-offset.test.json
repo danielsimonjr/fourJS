@@ -1,0 +1,3 @@
+{"source":"three 0.187.0","values":{
+"offset calls":{"glsl":["textureOffset(s_map,UV,ivec2(-2,3))","textureLodOffset(s_map,UV,MIP,ivec2(-2,3))","textureOffset(s_map,UV,ivec2(-2,3),MIP)","textureGradOffset(s_map,UV,DX,DY,ivec2(-2,3))","texelFetchOffset(s_map,ivec2(UV),int(MIP),ivec2(-2,3))"],"wgsl":["textureSample(t_map,t_map_sampler,UV,vec2<i32>(-2,3))","textureSampleLevel(t_map,t_map_sampler,UV,MIP,vec2<i32>(-2,3))","textureSampleBias(t_map,t_map_sampler,UV,MIP,vec2<i32>(-2,3))","textureSampleGrad(t_map,t_map_sampler,UV,DX,DY,vec2<i32>(-2,3))","textureLoad(t_map,vec2<i32>(UV)+vec2<i32>(-2,3),u32(MIP))"]}
+}}

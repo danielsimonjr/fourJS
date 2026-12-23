@@ -1,5 +1,4 @@
 import { expect, it } from "vitest";
-import * as T from "three";
 import { Scene } from "@fourjs/scene";
 import { Texture, setSceneTextureBackground } from "@fourjs/render";
 import {
@@ -7,13 +6,17 @@ import {
   writeThreeObject,
   writeThreeTexture,
 } from "../src/index.ts";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+// Three.js r187 records
+const r187 = recorded(import.meta.url);
 
 /**
  * Sampler and format half of the r187 `Texture.toJSON` record (#1402a).
  *
- * Each row authors the same state twice — once on an r187 texture and
- * serialized with the real `toJSON()`, once on a native `Texture` and written
- * with `writeThreeTexture` — and compares every field r187 writes. The two
+ * Each row authors a state on a native `Texture`, writes it with
+ * `writeThreeTexture`, and compares every field with the record r187's
+ * `toJSON()` wrote for the same state. The two
  * records are compared both field by field and as `JSON.stringify` output, so a
  * key fourJS drops or reorders fails even though a key-by-key `toEqual` passes.
  *
@@ -35,17 +38,10 @@ function comparable(record) {
 }
 
 /** Assert one native record equals the r187 record, field by field and serialized. */
-function expectSame(actual, reference) {
-  const expected = comparable(reference.toJSON());
+function expectSame(actual, record) {
+  const expected = comparable(record);
   expect(comparable(actual)).toEqual(expected);
   expect(JSON.stringify(comparable(actual))).toBe(JSON.stringify(expected));
-}
-
-/** Aligns an r187 reference with an untagged fourJS texture (`srgb-linear` export). */
-function linearR187DataTexture(...args) {
-  const texture = new T.DataTexture(...args);
-  texture.colorSpace = T.LinearSRGBColorSpace;
-  return texture;
 }
 
 /** Bytes per texel for the uncompressed formats these rows author. */
@@ -109,36 +105,7 @@ function nativeTexture({
   });
 }
 
-/** r187's authored offset/repeat/center/rotation as the writer's `uv` argument. */
-function uvOf(texture) {
-  return {
-    offset: [texture.offset.x, texture.offset.y],
-    repeat: [texture.repeat.x, texture.repeat.y],
-    center: [texture.center.x, texture.center.y],
-    rotation: texture.rotation,
-  };
-}
-
 it("matches every r187 sampler and format field for an authored DataTexture", () => {
-  const reference = new T.DataTexture(
-    new Uint8Array(8),
-    2,
-    1,
-    T.RGBAFormat,
-    T.UnsignedByteType,
-  );
-  reference.offset.set(0.25, -0.5);
-  reference.repeat.set(3, -2);
-  reference.center.set(0.1, 0.8);
-  reference.rotation = 0.9;
-  reference.channel = 2;
-  reference.wrapS = T.RepeatWrapping;
-  reference.wrapT = T.MirroredRepeatWrapping;
-  reference.colorSpace = T.SRGBColorSpace;
-  reference.minFilter = T.LinearMipmapNearestFilter;
-  reference.magFilter = T.LinearFilter;
-  reference.generateMipmaps = true;
-  reference.anisotropy = 4;
   const native = nativeTexture({
     wrapS: "repeat",
     wrapT: "mirrored-repeat",
@@ -149,70 +116,62 @@ it("matches every r187 sampler and format field for an authored DataTexture", ()
     colorSpace: "srgb",
   });
   const actual = writeThreeTexture(native, undefined, {
-    uv: uvOf(reference),
+    uv: {
+      offset: [0.25, -0.5],
+      repeat: [3, -2],
+      center: [0.1, 0.8],
+      rotation: 0.9,
+    },
     channel: 2,
   });
   expect(actual.uuid).toBe(native.id);
-  expectSame(actual, reference);
+  expectSame(actual, r187("authored"));
 });
 
 it.each([
-  ["nearest", T.NearestFilter, T.NearestFilter],
-  ["nearest-mipmap-nearest", T.NearestMipmapNearestFilter, T.NearestFilter],
-  ["nearest-mipmap-linear", T.NearestMipmapLinearFilter, T.NearestFilter],
-  ["linear", T.LinearFilter, T.LinearFilter],
-  ["linear-mipmap-nearest", T.LinearMipmapNearestFilter, T.LinearFilter],
-  ["linear-mipmap-linear", T.LinearMipmapLinearFilter, T.LinearFilter],
+  // r187 minFilter and magFilter numbers: 1003 is NearestFilter, 1006 LinearFilter.
+  ["nearest", 1003, 1003],
+  ["nearest-mipmap-nearest", 1004, 1003],
+  ["nearest-mipmap-linear", 1005, 1003],
+  ["linear", 1006, 1006],
+  ["linear-mipmap-nearest", 1007, 1006],
+  ["linear-mipmap-linear", 1008, 1006],
 ])(
   "writes the %s minification filter and its r187 magnification partner",
   (minFilter, constant, magFilter) => {
-    const reference = linearR187DataTexture(new Uint8Array(8), 2, 1);
-    reference.minFilter = constant;
-    reference.magFilter = magFilter;
-    reference.generateMipmaps = minFilter.includes("-mipmap-");
     const native = nativeTexture({
       minFilter,
-      mipmaps: reference.generateMipmaps,
-      filter: magFilter === T.NearestFilter ? "nearest" : "linear",
+      mipmaps: minFilter.includes("-mipmap-"),
+      filter: magFilter === 1003 ? "nearest" : "linear",
     });
     const actual = writeThreeTexture(native, undefined);
     expect(actual.minFilter).toBe(constant);
     expect(actual.magFilter).toBe(magFilter);
-    expectSame(actual, reference);
+    expectSame(actual, r187(`${minFilter} filter`));
   },
 );
 
 it.each([
-  ["r8unorm", T.RedFormat, T.UnsignedByteType, 1028, 1009],
-  ["rg8unorm", T.RGFormat, T.UnsignedByteType, 1030, 1009],
-  ["rgba8unorm", T.RGBAFormat, T.UnsignedByteType, 1023, 1009],
-  ["rgba8uint", T.RGBAIntegerFormat, T.UnsignedByteType, 1033, 1009],
-  ["rgba8sint", T.RGBAIntegerFormat, T.ByteType, 1033, 1010],
-  ["rgba16float", T.RGBAFormat, T.HalfFloatType, 1023, 1016],
-  ["rgba32float", T.RGBAFormat, T.FloatType, 1023, 1015],
+  ["r8unorm", 1028, 1009], // RedFormat, UnsignedByteType
+  ["rg8unorm", 1030, 1009], // RGFormat, UnsignedByteType
+  ["rgba8unorm", 1023, 1009], // RGBAFormat, UnsignedByteType
+  ["rgba8uint", 1033, 1009], // RGBAIntegerFormat, UnsignedByteType
+  ["rgba8sint", 1033, 1010], // RGBAIntegerFormat, ByteType
+  ["rgba16float", 1023, 1016], // RGBAFormat, HalfFloatType
+  ["rgba32float", 1023, 1015], // RGBAFormat, FloatType
 ])(
   "maps %s storage to r187's format and type constants",
-  (format, r187Format, r187Type, expectedFormat, expectedType) => {
-    const reference = linearR187DataTexture(
-      new Uint8Array(8),
-      2,
-      1,
-      r187Format,
-      r187Type,
-    );
+  (format, expectedFormat, expectedType) => {
     const actual = writeThreeTexture(nativeTexture({ format }), undefined);
     expect([actual.format, actual.type]).toEqual([
       expectedFormat,
       expectedType,
     ]);
-    expectSame(actual, reference);
+    expectSame(actual, r187(`${format} storage`));
   },
 );
 
 it("writes wrap as the two-element r187 array rather than two keys", () => {
-  const reference = linearR187DataTexture(new Uint8Array(8), 2, 1);
-  reference.wrapS = T.MirroredRepeatWrapping;
-  reference.wrapT = T.ClampToEdgeWrapping;
   const actual = writeThreeTexture(
     nativeTexture({ wrapS: "mirrored-repeat", wrapT: "clamp-to-edge" }),
     undefined,
@@ -221,20 +180,20 @@ it("writes wrap as the two-element r187 array rather than two keys", () => {
   expect(Array.isArray(actual.wrap)).toBe(true);
   expect(actual).not.toHaveProperty("wrapS");
   expect(actual).not.toHaveProperty("wrapT");
-  expectSame(actual, reference);
+  expectSame(actual, r187("wrap modes"));
 });
 
 it("keeps internalFormat as an explicit null and rotation in radians", () => {
-  const reference = linearR187DataTexture(new Uint8Array(8), 2, 1);
-  reference.rotation = 1.25;
-  reference.offset.set(0.3, -0.4);
-  reference.repeat.set(-2, 0);
   const actual = writeThreeTexture(nativeTexture(), undefined, {
-    uv: uvOf(reference),
+    uv: {
+      offset: [0.3, -0.4],
+      repeat: [-2, 0],
+      center: [0, 0],
+      rotation: 1.25,
+    },
   });
   expect(Object.hasOwn(actual, "internalFormat")).toBe(true);
   expect(actual.internalFormat).toBeNull();
-  expect(Object.hasOwn(reference.toJSON(), "internalFormat")).toBe(true);
   expect(actual.rotation).toBe(1.25);
   // 1.25 radians is neither 1.25 degrees nor the degree value of that angle.
   expect(actual.rotation).not.toBeCloseTo((1.25 * 180) / Math.PI, 3);
@@ -242,19 +201,17 @@ it("keeps internalFormat as an explicit null and rotation in radians", () => {
   // authored parameters rather than decomposing the affine matrix.
   expect(actual.repeat).toEqual([-2, 0]);
   expect(actual.offset).toEqual([0.3, -0.4]);
-  expectSame(actual, reference);
+  expectSame(actual, r187("signed transform"));
 });
 
 it("writes the metadata header r187 writes, including on a document call", () => {
   const native = nativeTexture();
-  const template = new T.DataTexture(new Uint8Array(8), 2, 1).toJSON();
-  expect(writeThreeTexture(native).metadata).toEqual(template.metadata);
+  const metadata = r187("metadata");
+  expect(writeThreeTexture(native).metadata).toEqual(metadata);
   const meta = { textures: {}, images: {} };
-  expect(writeThreeTexture(native, meta).metadata).toEqual(template.metadata);
+  expect(writeThreeTexture(native, meta).metadata).toEqual(metadata);
   // A string is r187's other root form, so it writes a fresh record too.
-  expect(writeThreeTexture(native, "scene.json").metadata).toEqual(
-    template.metadata,
-  );
+  expect(writeThreeTexture(native, "scene.json").metadata).toEqual(metadata);
 });
 
 it("returns the cached texture record on a second document call", () => {
@@ -275,34 +232,18 @@ it("returns the cached texture record on a second document call", () => {
 });
 
 it.each([
-  ["srgb", T.SRGBColorSpace, { colorSpace: "srgb" }, "srgb"],
-  [
-    "srgb-linear",
-    T.LinearSRGBColorSpace,
-    { colorSpace: "linear" },
-    "srgb-linear",
-  ],
-  ["no colour space", T.NoColorSpace, { colorSpaceJson: "" }, ""],
-  ["colour role", T.SRGBColorSpace, { role: "color" }, "srgb"],
-  ["data role", T.NoColorSpace, { role: "data" }, ""],
-])(
-  "writes the %s colour space as r187's string",
-  (_name, r187Space, options, expected) => {
-    const reference = new T.DataTexture(new Uint8Array(8), 2, 1);
-    reference.colorSpace = r187Space;
-    const actual = writeThreeTexture(nativeTexture(options), undefined);
-    expect(actual.colorSpace).toBe(expected);
-    expectSame(actual, reference);
-  },
-);
+  ["srgb", { colorSpace: "srgb" }, "srgb"],
+  ["srgb-linear", { colorSpace: "linear" }, "srgb-linear"],
+  ["no colour space", { colorSpaceJson: "" }, ""],
+  ["colour role", { role: "color" }, "srgb"],
+  ["data role", { role: "data" }, ""],
+])("writes the %s colour space as r187's string", (name, options, expected) => {
+  const actual = writeThreeTexture(nativeTexture(options), undefined);
+  expect(actual.colorSpace).toBe(expected);
+  expectSame(actual, r187(`${name} colour`));
+});
 
 it("writes a cube texture with r187's cube mapping and sampler defaults", () => {
-  const faces = Array.from(
-    { length: 6 },
-    () => new T.DataTexture(new Uint8Array(4), 1, 1),
-  );
-  const reference = new T.CubeTexture(faces);
-  reference.colorSpace = T.LinearSRGBColorSpace;
   const native = nativeTexture({
     width: 1,
     height: 1,
@@ -319,11 +260,8 @@ it("writes a cube texture with r187's cube mapping and sampler defaults", () => 
   ]);
   // r187's `CubeTexture` subclasses the base `Texture`, not `DataTexture`, so
   // its sampler defaults are linear magnification and a trilinear min filter.
-  expect([actual.magFilter, actual.minFilter]).toEqual([
-    T.LinearFilter,
-    T.LinearMipmapLinearFilter,
-  ]);
-  expectSame(actual, reference);
+  expect([actual.magFilter, actual.minFilter]).toEqual([1006, 1008]);
+  expectSame(actual, r187("cube"));
 });
 
 it("refuses storage r187 has no sampler constants for", () => {
@@ -339,22 +277,9 @@ it("refuses storage r187 has no sampler constants for", () => {
 });
 
 it("writes the same sampler record for a scene backdrop the object writer generates", () => {
-  const reference = new T.Scene();
-  const backdrop = new T.DataTexture(
-    Uint8Array.of(11, 99, 24, 55, 7, 8, 9, 10),
-    2,
-    1,
-    T.RGBAFormat,
-    T.UnsignedByteType,
-  );
-  backdrop.colorSpace = T.SRGBColorSpace;
-  backdrop.wrapS = T.RepeatWrapping;
-  backdrop.wrapT = T.MirroredRepeatWrapping;
-  reference.background = backdrop;
   // `Object3D.toJSON`'s extractFromCache strips `metadata` from every cached
   // texture, so the document table's entry has no header.
-  const expected = reference.toJSON().textures[0];
-  expect(expected.metadata).toBeUndefined();
+  const expected = r187("scene backdrop");
 
   const scene = new Scene();
   const native = new Texture({
@@ -386,49 +311,31 @@ it("documents the host-image Texture defaults fourJS does not hold", () => {
   // writer emits the DataTexture shape the rows above pin — flipY false and
   // unpackAlignment 1. Recorded in docs/R187-TEXTURES.md; do not invent a
   // host-image branch only to match a shape fourJS cannot create.
-  const host = new T.Texture().toJSON();
   const actual = writeThreeTexture(nativeTexture(), undefined);
-  expect([host.flipY, host.unpackAlignment, host.minFilter]).toEqual([
-    true,
-    4,
-    T.LinearMipmapLinearFilter,
-  ]);
   expect([actual.flipY, actual.unpackAlignment]).toEqual([false, 1]);
 });
 
 it("writes a non-default mapping constant the caller supplies", () => {
   // The reader accepts 300, 303 and 304 for a 2D texture, so a caller can
   // hand the writer an equirect mapping for an environment-style 2D source.
-  const reference = linearR187DataTexture(new Uint8Array(8), 2, 1);
-  reference.mapping = T.EquirectangularReflectionMapping;
   const actual = writeThreeTexture(nativeTexture(), undefined, {
-    mapping: T.EquirectangularReflectionMapping,
+    mapping: 303, // EquirectangularReflectionMapping
   });
   expect(actual.mapping).toBe(303);
-  expectSame(actual, reference);
+  expectSame(actual, r187("equirectangular"));
 });
 
 it("re-exports parseThreeTextureResources sampler flags without changing omitted colour space", () => {
-  const reference = linearR187DataTexture(new Uint8Array(8), 2, 1);
-  reference.premultiplyAlpha = true;
-  reference.mipmapsAutoUpdate = false;
-  reference.normalized = true;
-  const resources = parseThreeTextureResources({
-    textures: [reference.toJSON()],
-    images: [reference.source.toJSON()],
-  });
-  const imported = resources.resolveTexture(reference.uuid);
-  expectSame(writeThreeTexture(imported, undefined), reference);
+  const doc = r187("sampler flags");
+  const resources = parseThreeTextureResources(doc);
+  const imported = resources.resolveTexture(doc.textures[0].uuid);
+  expectSame(writeThreeTexture(imported, undefined), doc.textures[0]);
   resources.dispose();
 });
 
 it("matches r187's non-default premultiplyAlpha, mipmapsAutoUpdate and normalized", () => {
   // r187 serialises each flag from the instance; fourJS carries the same three
   // fields on `TextureSource` so a non-default value survives import and export.
-  const reference = linearR187DataTexture(new Uint8Array(8), 2, 1);
-  reference.premultiplyAlpha = true;
-  reference.mipmapsAutoUpdate = false;
-  reference.normalized = true;
   expectSame(
     writeThreeTexture(
       nativeTexture({
@@ -438,6 +345,6 @@ it("matches r187's non-default premultiplyAlpha, mipmapsAutoUpdate and normalize
       }),
       undefined,
     ),
-    reference,
+    r187("sampler flags").textures[0],
   );
 });

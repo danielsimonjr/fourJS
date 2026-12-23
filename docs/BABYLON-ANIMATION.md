@@ -47,15 +47,16 @@ The fourJS group shares one clock and samples each track once. Resumed members r
 
 ## Playback evidence for [#1760](https://github.com/danielsimonjr/fourJS/issues/1760)
 
-After building workspace dependencies, run `node --test tools/babylon-playback.test.mjs`.
-The [six comparisons](../tools/babylon-playback.test.mjs) drive Babylon 9.40.0
-with a NullEngine and explicit scene deltas in milliseconds. Frame 12 at 24 fps
-is 0.5 seconds in fourJS. A zero-duration tick establishes Babylon's clock
+After building workspace dependencies, run `node --test tools/reference/babylon/playback.test.mjs`.
+The [six comparisons](../tools/reference/babylon/playback.test.mjs) replay fourJS against
+targets and events recorded after every step from Babylon 9.40.0 with a NullEngine
+and explicit scene deltas in milliseconds. Frame 12 at 24 fps
+is 0.5 seconds in fourJS. A zero-duration tick established Babylon's clock
 at startup and at pause and restart boundaries.
 
 - Both engines select the same targets for inclusion, exclusion and disabled masks, including two distinct objects named hand. Reassigning the same mask reference has no effect. Call `syncWithMask()` after edits.
 - Pause freezes the pose and event list. Babylon `restart()` corresponds to fourJS `resume()`. The arm stays active and carries the event sequence at frames 3, 12, 12 and 18. The two frame-12 events fire in authored order. This comparison does not cover independent events on masked members.
-- Ordinary stop freezes both poses. Pruning the two hands mid-playback leaves one authored target. In this fixture Babylon 9.40.0 advances the surviving arm from frame 18 to 24 after a subsequent group stop. fourJS stops at 18 and releases the writer. The test records that difference explicitly.
+- Ordinary stop freezes both poses. Pruning the two hands mid-playback leaves one authored target. In the recorded run Babylon 9.40.0 advanced the surviving arm from frame 18 to 24 after a subsequent group stop. fourJS stops at 18 and releases the writer. The test notes that difference.
 - Re-enabling the hands after a quarter-second gap produces frame 12 on Babylon's hand clocks while the arm reaches frame 18. All three fourJS members receive the frame-18 pose.
 - The [native scene test](../packages/animation/tests/group-mask.test.ts) transfers a pruned hand to another mixer, completes the arm clip, stops the hand clip and acquires both positions again without an ownership warning. The nodes retain their declared animation authority throughout.
 

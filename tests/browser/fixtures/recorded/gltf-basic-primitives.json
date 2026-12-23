@@ -1,0 +1,4 @@
+{"page":"gltf-basic-primitives","source":"three 0.187.0","values":{
+"missing normals":{"node":[{"$array":"Uint8Array","zlib":"eNqty7kNADAIBLDt2JNJkwoJIZ7jksKlVfUoSUSeLvvtMt/f7Y9387OL/uoiv7vTn273kVt99GZ/c+PfXv+Za5+9P1zhZlEX"},{"$array":"Uint8Array","zlib":"eNpbuHDh/4WjeBSP4hGJAT6L4h8="}]},
+"points and lines":{"node":[{"$array":"Uint8Array","zlib":"eNpjYGD4zzCKRzEU/6dQfqSFx1DHAL5vAg0="},{"$array":"Uint8Array","zlib":"eNpjYGD4zzCKRzEU/yeAR8NoeGEAJKQHCA=="},{"$array":"Uint8Array","zlib":"eNpjYGD4zzCKR/EoHpEYACLT/wE="}]}
+}}

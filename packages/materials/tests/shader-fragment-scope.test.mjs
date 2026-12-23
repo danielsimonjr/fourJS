@@ -1,8 +1,4 @@
 import { expect, it } from "vitest";
-import { Node, NodeBuilder } from "three/webgpu";
-import { cache, isolate } from "three/tsl";
-import IsolateNode from "three/src/nodes/core/IsolateNode.js";
-import NodeCache from "three/src/nodes/core/NodeCache.js";
 import { ShaderFragmentScope } from "../src/shader-fragment-scope.js";
 import { ShaderGraphBuilder } from "../src/node-material-builder.js";
 
@@ -23,24 +19,9 @@ it("matches r187 isolate wrappers for cached graph values and fresh construction
     (expression) => built.nodes[expression.nodeId].value[0],
   );
 
-  let referenceCount = 0;
-  class Sample extends Node {
-    build(builder) {
-      const data = builder.getDataFromNode(this);
-      return (data.sample ??= ++referenceCount);
-    }
-  }
-  const builder = new NodeBuilder(null, null, null);
-  const sample = new Sample("float");
-  const first = isolate(sample);
-  const second = new IsolateNode(sample);
-  const separate = cache(sample, false);
-  const nodes = [first, first, sample, second, separate, sample, separate];
-  const expected = nodes.map((node) => node.build(builder));
-
-  expect(expected).toEqual([1, 1, 2, 2, 3, 2, 3]);
-  expect(values).toEqual(expected);
-  expect(nativeCount).toBe(referenceCount);
+  // Values from the matching isolate(), IsolateNode and cache() calls in r187
+  expect(values).toEqual([1, 1, 2, 2, 3, 2, 3]);
+  expect(nativeCount).toBe(3);
   expect(built.nodes[built.color].parts.slice(0, 3)).toEqual([
     native[0].nodeId,
     native[2].nodeId,
@@ -60,24 +41,8 @@ it("inherits graph fragments through multiple cache layers without leaking bindi
   graph.output.color = expressions[0].add(expressions[2]).add(expressions[3]);
   const built = graph.graph();
 
-  const reference = new NodeCache();
-  const left = new NodeCache(reference);
-  const key = {};
-  let bindings = 0;
-  const referenceScopes = [
-    left,
-    new NodeCache(left),
-    new NodeCache(reference),
-    reference,
-    new NodeCache(left),
-    new NodeCache(reference),
-  ];
-  const expected = referenceScopes.map((scope) => {
-    if (scope.getData(key) === undefined)
-      scope.setData(key, "texture" + String(bindings++));
-    return scope.getData(key);
-  });
-  expect(expected).toEqual([
+  // Bindings from the same NodeCache tree in r187
+  expect(expressions.map(({ nodeId }) => built.nodes[nodeId].name)).toEqual([
     "texture0",
     "texture0",
     "texture1",
@@ -85,12 +50,7 @@ it("inherits graph fragments through multiple cache layers without leaking bindi
     "texture0",
     "texture2",
   ]);
-  expect(expressions.map(({ nodeId }) => built.nodes[nodeId].name)).toEqual(
-    expected,
-  );
-  expect(built.nodes.filter((node) => node.kind === "texture")).toHaveLength(
-    bindings,
-  );
+  expect(built.nodes.filter((node) => node.kind === "texture")).toHaveLength(3);
 });
 
 it("composes factories per builder and recovers after cycles and rejected expressions", () => {

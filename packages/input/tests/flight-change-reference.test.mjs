@@ -1,27 +1,21 @@
 import { expect, it } from "vitest";
-import { Object3D } from "three";
-import { FlyControls as Reference } from "three/addons/controls/FlyControls.js";
 import { Group } from "@fourjs/scene";
 import { FlyControls } from "../src/fly-controls.js";
 it("reports flight movement and rotation on the same frames as r187", () => {
+  // Frames on which three r187 FlyControls dispatches change for this script.
+  const expected = [5, 9, 12];
   const n = new Group(),
-    r = new Object3D(),
-    controls = new FlyControls(n),
-    oracle = new Reference(r);
-  const observed = [],
-    expected = [];
+    controls = new FlyControls(n);
+  const observed = [];
   let frame = 0;
   controls.on("change", () => observed.push(frame));
-  oracle.addEventListener("change", () => expected.push(frame));
   function step(dt) {
     frame++;
     controls.update(dt);
-    oracle.update(dt);
-    expect(observed).toEqual(expected);
+    expect(observed).toEqual(expected.filter((at) => at <= frame));
   }
   function key(code, pressed) {
     controls.key(code, pressed);
-    oracle[pressed ? "_onKeyDown" : "_onKeyUp"]({ code });
   }
   step(0);
   key("KeyW", true);
@@ -32,13 +26,12 @@ it("reports flight movement and rotation on the same frames as r187", () => {
   step(1);
   key("KeyQ", false);
   step(1);
-  controls.enabled = oracle.enabled = false;
+  controls.enabled = false;
   n.position.set(7, 0, 0);
-  r.position.set(7, 0, 0);
   step(0);
-  controls.enabled = oracle.enabled = true;
+  controls.enabled = true;
   step(0);
-  expect(expected).toEqual([5, 9, 12]);
+  expect(observed).toEqual(expected);
   controls.dispose();
   n.position.x++;
   controls.update(0);

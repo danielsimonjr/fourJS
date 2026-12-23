@@ -1,12 +1,12 @@
 import { Ray, Vector3 } from "@fourjs/math";
-import { Ray as ThreeRay, Vector3 as ThreeVector } from "three";
-import { ConvexHull as ThreeHull } from "three/addons/math/ConvexHull.js";
-import { ConvexGeometry as ThreeGeometry } from "three/addons/geometries/ConvexGeometry.js";
 import { expect, describe, it } from "vitest";
 import { ConvexHull, convexGeometry, type Point3D } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 const point = (x = 0, y = 0, z = 0): Point3D => ({ x, y, z });
-const ref = (p: Point3D) => new ThreeVector(p.x, p.y, p.z);
+const vector = (p: Point3D) => new Vector3(p.x, p.y, p.z);
 const cube: Point3D[] = [];
 for (const x of [-1, 1])
   for (const y of [-1, 1]) for (const z of [-1, 1]) cube.push(point(x, y, z));
@@ -15,7 +15,7 @@ function metrics(values: ArrayLike<number>) {
     volume = 0;
   for (let i = 0; i < values.length; i += 9) {
     const vertex = (k: number) =>
-      new ThreeVector(values[i + k], values[i + k + 1], values[i + k + 2]);
+      new Vector3(values[i + k], values[i + k + 1], values[i + k + 2]);
     const a = vertex(0),
       b = vertex(3),
       c = vertex(6);
@@ -42,12 +42,12 @@ describe("native 3D convex hull construction", () => {
     expect(metrics(mesh.positions).volume).toBeCloseTo(8);
     for (let i = 0; i < mesh.positions.length; i += 9) {
       const read = (offset: number) =>
-        new ThreeVector().fromArray(mesh.positions, i + offset);
+        new Vector3().fromArray(mesh.positions, i + offset);
       const a = read(0),
         expected = read(3).sub(a).cross(read(6).sub(a)).normalize();
       for (const delta of [0, 3, 6])
         expect(
-          new ThreeVector()
+          new Vector3()
             .fromArray(mesh.normals!, i + delta)
             .distanceTo(expected),
         ).toBeLessThan(1e-6);
@@ -69,29 +69,31 @@ describe("native 3D convex hull construction", () => {
       const cloud = Array.from({ length: 90 }, () =>
         point(2 * value(), value() + 0.15, 0.6 * value()),
       );
-      const vs = cloud.map(ref),
-        expected = new ThreeHull().setFromPoints(vs),
-        referenceMesh = new ThreeGeometry(vs);
+      // Hull vertices and enclosed samples are recorded as indices into the seeded points.
+      const expected = reference<{
+        area: number;
+        volume: number;
+        vertices: number[];
+        inside: number[];
+      }>(`cloud ${trial}`);
+      const inside = new Set(expected.inside);
       const hull = new ConvexHull(cloud),
         mesh = convexGeometry(cloud);
-      const actual = metrics(mesh.positions),
-        expectedMetrics = metrics(referenceMesh.getAttribute("position").array);
-      expect(actual.volume).toBeCloseTo(expectedMetrics.volume, 6);
-      expect(actual.area).toBeCloseTo(expectedMetrics.area, 6);
+      const actual = metrics(mesh.positions);
+      expect(actual.volume).toBeCloseTo(expected.volume, 6);
+      expect(actual.area).toBeCloseTo(expected.area, 6);
       const vertices = new Set(
         hull.faces
           .flatMap((f) => [f.a, f.b, f.c])
-          .map((p) => ref(p).toArray().join(",")),
+          .map((p) => vector(p).toArray().join(",")),
       );
       const expectedVertices = new Set(
-        expected.faces.flatMap((f) =>
-          [0, 1, 2].map((i) => f.getEdge(i).head().point.toArray().join(",")),
-        ),
+        expected.vertices.map((i) => vector(cloud[i]).toArray().join(",")),
       );
       expect(vertices).toEqual(expectedVertices);
       const edges = new Map<string, number>();
       for (const f of hull.faces) {
-        const ids = [f.a, f.b, f.c].map((v) => ref(v).toArray().join(","));
+        const ids = [f.a, f.b, f.c].map((v) => vector(v).toArray().join(","));
         for (let i = 0; i < 3; i++) {
           const key = [ids[i], ids[(i + 1) % 3]].sort().join("/");
           edges.set(key, (edges.get(key) ?? 0) + 1);
@@ -101,9 +103,8 @@ describe("native 3D convex hull construction", () => {
       for (const p of cloud) expect(hull.containsPoint(p)).toBe(true);
       for (let i = 0; i < 200; i++) {
         const p = point(2 * value(), value(), value());
-        expect(hull.containsPoint(p)).toBe(expected.containsPoint(ref(p)));
+        expect(hull.containsPoint(p)).toBe(inside.has(i));
       }
-      referenceMesh.dispose();
     }
   });
 
@@ -225,7 +226,7 @@ it("preserves exact face membership for subnormal coordinates and mixed exponent
 
 it("clips rays against the hull and matches r187 for inside and outside origins", () => {
   const hull = new ConvexHull(cube);
-  const reference = new ThreeHull().setFromPoints(cube.map(ref));
+  const exits = reference<([number, number, number] | null)[]>("ray exits");
   const target = new Vector3();
   for (let i = 0; i < 160; i++) {
     const origin = new Vector3(
@@ -239,13 +240,11 @@ it("clips rays against the hull and matches r187 for inside and outside origins"
       Math.cos(i * 5),
     );
     const ray = new Ray(origin, direction);
-    const expected = reference.intersectRay(
-      new ThreeRay(ref(origin), ref(direction)),
-      new ThreeVector(),
-    );
+    const expected = exits[i];
     expect(hull.intersectsRay(ray)).toBe(expected !== null);
     const actual = hull.intersectRay(ray, target);
-    if (expected) expect(ref(actual!).distanceTo(expected)).toBeLessThan(1e-10);
+    if (expected)
+      expect(actual!.distanceTo(new Vector3(...expected))).toBeLessThan(1e-10);
     else expect(actual).toBeNull();
   }
   for (const d of [

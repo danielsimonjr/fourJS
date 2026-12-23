@@ -1,0 +1,9 @@
+{"source":"three 0.187.0","values":{
+"Fog 7886386":{"source":{"type":"Fog","name":"valley","color":7886386,"near":1,"far":1000},"copy":{"type":"Fog","name":"","color":15750706,"near":1,"far":1000}},
+"Fog rgb(12, 64, 230)":{"source":{"type":"Fog","name":"valley","color":803046,"near":1,"far":1000},"copy":{"type":"Fog","name":"","color":15745254,"near":1,"far":1000}},
+"Fog undefined":{"source":{"type":"Fog","name":"valley","color":16777215,"near":1,"far":1000},"copy":{"type":"Fog","name":"","color":15794175,"near":1,"far":1000}},
+"FogExp2 7886386":{"source":{"type":"FogExp2","name":"valley","color":7886386,"density":0.00025},"copy":{"type":"FogExp2","name":"","color":15750706,"density":0.00025}},
+"FogExp2 rgb(12, 64, 230)":{"source":{"type":"FogExp2","name":"valley","color":803046,"density":0.00025},"copy":{"type":"FogExp2","name":"","color":15745254,"density":0.00025}},
+"FogExp2 undefined":{"source":{"type":"FogExp2","name":"valley","color":16777215,"density":0.00025},"copy":{"type":"FogExp2","name":"","color":15794175,"density":0.00025}},
+"edited fog and its clone":{"linear":{"type":"Fog","name":"","color":3237796,"near":4,"far":70},"copy":{"type":"Fog","name":"","color":3237796,"near":2.75,"far":93},"haze":{"type":"FogExp2","name":"","color":9343400,"density":0},"layer":{"type":"FogExp2","name":"","color":9343400,"density":0.055}}
+}}

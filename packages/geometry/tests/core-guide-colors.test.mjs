@@ -1,21 +1,20 @@
 import { expect, it } from "vitest";
-import { AxesHelper, GridHelper, PolarGridHelper } from "three";
 import { axesGeometry, gridGeometry, polarGridGeometry } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 it("matches the default axis gradients and even and odd Cartesian grid palettes in r187", () => {
   for (const [native, ref] of [
-    [axesGeometry(3), new AxesHelper(3)],
+    [axesGeometry(3), reference("axes")],
     ...[3, 4].map((divisions) => [
       gridGeometry({ size: 6, divisions }),
-      new GridHelper(6, divisions),
+      reference(`grid ${divisions}`),
     ]),
   ]) {
-    expect(native.positions).toEqual(ref.geometry.attributes.position.array);
-    expect(native.colors.filter((_, i) => i % 4 !== 3)).toEqual(
-      ref.geometry.attributes.color.array,
-    );
+    expect(native.positions).toEqual(ref.positions);
+    expect(native.colors.filter((_, i) => i % 4 !== 3)).toEqual(ref.colors);
     native.dispose();
-    ref.dispose();
   }
 });
 it.each([2, 3])(
@@ -24,8 +23,7 @@ it.each([2, 3])(
     const spokes = 4,
       segments = 8;
     const native = polarGridGeometry({ rings, spokes, segments });
-    const ref = new PolarGridHelper(10, spokes, rings, segments);
-    const attr = ref.geometry.attributes.color;
+    const colors = reference(`polar ${rings}`);
     for (let i = 0; i < native.vertexCount; i++) {
       const offset = i - spokes * 2;
       const refIndex =
@@ -35,10 +33,9 @@ it.each([2, 3])(
             (rings - 1 - Math.floor(offset / (2 * segments))) * 2 * segments +
             (offset % (2 * segments));
       expect(Array.from(native.colors.slice(i * 4, i * 4 + 3))).toEqual(
-        Array.from(attr.array.slice(refIndex * 3, refIndex * 3 + 3)),
+        Array.from(colors.slice(refIndex * 3, refIndex * 3 + 3)),
       );
     }
     native.dispose();
-    ref.dispose();
   },
 );

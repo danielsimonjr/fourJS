@@ -1,8 +1,12 @@
-import { SRGBToLinear } from "three/src/math/ColorManagement.js";
 import { expect, it } from "vitest";
 import { ColorManagement, convertRgbaPixels } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 it("decodes every sRGB byte to float and keeps straight alpha", () => {
+  const r187 = recording.inOrder("decodes every sRGB byte to float and keeps");
+
   const colors = new ColorManagement();
   const source = Uint8ClampedArray.from(
     { length: 256 * 4 },
@@ -13,7 +17,7 @@ it("decodes every sRGB byte to float and keeps straight alpha", () => {
   const normalized = Float32Array.from(source, (x) => x / 255);
   for (let i = 0; i < source.length; i++)
     expect(out[i]).toBeCloseTo(
-      i % 4 === 3 ? normalized[i] : SRGBToLinear(normalized[i]),
+      i % 4 === 3 ? normalized[i] : r187("SRGBToLinear"),
       6,
     );
   expect(

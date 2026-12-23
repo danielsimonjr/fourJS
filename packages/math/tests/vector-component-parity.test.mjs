@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import * as three from "three";
 
 import {
+  Euler,
   Matrix3,
   Matrix4,
   Quaternion,
@@ -9,14 +9,18 @@ import {
   Vector3,
   Vector4,
 } from "../src/index.js";
+import { attribute } from "./r187-components.mjs";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 const dimensions = [
-  [2, Vector2, three.Vector2],
-  [3, Vector3, three.Vector3],
-  [4, Vector4, three.Vector4],
+  [2, Vector2],
+  [3, Vector3],
+  [4, Vector4],
 ];
 
-for (const [dimension, Vector, Reference] of dimensions) {
+for (const [dimension, Vector] of dimensions) {
   describe(`Vector${dimension} component operations`, () => {
     const make = (Type) => new Type(-1.8, 2.5, -3.25, 4.1);
     const components = (v) =>
@@ -46,9 +50,9 @@ for (const [dimension, Vector, Reference] of dimensions) {
         ["multiplyVectors", (Type, v) => [new Type(0, 2, -3), v]],
         ["crossVectors", (Type, v) => [new Type(5, 6, 2), v]],
         ["projectOnVector", (Type) => [new Type(1, -5, 8)]],
-        ["projectOnVector", (Type) => [new Type()]],
+        ["projectOnVector", (Type) => [new Type()], "zero length"],
         ["projectOnPlane", (Type) => [new Type(-1, 2, 3)]],
-        ["projectOnPlane", (Type) => [new Type()]],
+        ["projectOnPlane", (Type) => [new Type()], "zero length"],
         ["reflect", (Type) => [new Type(0, -1, 0)]],
         ["setFromSpherical", () => [{ radius: 3, phi: -0.4, theta: 2.1 }]],
         ["setFromSphericalCoords", () => [3, 1.5, -0.3]],
@@ -65,9 +69,8 @@ for (const [dimension, Vector, Reference] of dimensions) {
         ["negate", () => []],
         [
           "applyMatrix4",
-          (Type) => {
-            const matrix =
-              Type === Vector ? new Matrix4() : new three.Matrix4();
+          () => {
+            const matrix = new Matrix4();
             for (let i = 0; i < 16; i++) matrix.elements[i] = i - 3;
             return [matrix];
           },
@@ -76,28 +79,31 @@ for (const [dimension, Vector, Reference] of dimensions) {
     }
     it.each(cases)(
       "matches Three.js for %s and notifies once after writing",
-      (name, args) => {
+      (name, args, variant = "") => {
+        const r187 = recording.inOrder(
+          `Vector${dimension}.${name} ${variant}`.trim(),
+        );
+
         const actual = make(Vector);
-        const reference = make(Reference);
-        reference[name](...args(Reference, reference));
         const snapshots = [];
         actual.onChanged = () => snapshots.push(components(actual));
         expect(actual[name](...args(Vector, actual))).toBe(actual);
-        expect(snapshots).toEqual([components(reference)]);
+        expect(snapshots).toEqual(r187("components"));
       },
     );
 
     it("reads and writes every supported index and rejects invalid indices before writing", () => {
+      const r187 = recording.inOrder(
+        `Vector${dimension} component operations reads and writes every supported index`,
+      );
+
       const actual = make(Vector);
-      const reference = make(Reference);
       expect(actual[`isVector${dimension}`]).toBe(true);
       let changes = 0;
       actual.onChanged = () => changes++;
       for (let i = 0; i < dimension; i++) {
         expect(actual.setComponent(i, -10 * i)).toBe(actual);
-        expect(actual.getComponent(i)).toBe(
-          reference.setComponent(i, -10 * i).getComponent(i),
-        );
+        expect(actual.getComponent(i)).toBe(r187("getComponent"));
       }
       for (const index of [-1, dimension, 0.5, NaN]) {
         expect(() => actual.setComponent(index, 5)).toThrow(
@@ -108,29 +114,30 @@ for (const [dimension, Vector, Reference] of dimensions) {
         );
       }
       expect(changes).toBe(dimension);
-      expect(components(actual)).toEqual(components(reference));
+      expect(components(actual)).toEqual(r187("components"));
     });
 
     it("matches read-only magnitude, angle and equality queries", () => {
+      const r187 = recording.inOrder(
+        `Vector${dimension} component operations read-only magnitude, angle and equality`,
+      );
+
       const a = make(Vector);
-      const b = make(Reference);
       a.onChanged = () => {
         throw new Error("query mutated its receiver");
       };
-      expect(a.manhattanLength()).toBe(b.manhattanLength());
+      expect(a.manhattanLength()).toBe(r187("manhattanLength"));
       expect(a.equals(make(Vector))).toBe(true);
       expect(a.equals(new Vector(0, 0, 0, 0))).toBe(false);
-      if (dimension === 2) expect(a.angle()).toBe(b.angle());
+      if (dimension === 2) expect(a.angle()).toBe(r187("angle"));
       if (dimension < 4) {
         for (const values of [
           [1, 2, 3],
           [0, 0, 0],
         ]) {
-          expect(a.angleTo(new Vector(...values))).toBe(
-            b.angleTo(new Reference(...values)),
-          );
+          expect(a.angleTo(new Vector(...values))).toBe(r187("angleTo"));
           expect(a.manhattanDistanceTo(new Vector(...values))).toBe(
-            b.manhattanDistanceTo(new Reference(...values)),
+            r187("manhattanDistanceTo"),
           );
         }
       }
@@ -138,42 +145,45 @@ for (const [dimension, Vector, Reference] of dimensions) {
   });
 }
 
-for (const [dimension, Vector, Reference] of dimensions) {
+for (const [dimension, Vector] of dimensions) {
   describe(`Vector${dimension} interop`, () => {
     it("round-trips typed arrays, positive offsets, attribute getters and iteration", () => {
+      const r187 = recording.inOrder(
+        `Vector${dimension} interop round-trips typed arrays, positive offsets`,
+      );
+
       const data = Float32Array.from([0.5, 1, 2, 3, 4, 5.25, 6, 7, 8, 9]);
       const actual = new Vector();
-      const reference = new Reference();
       let changes = 0;
       actual.onChanged = () => changes++;
-      const attribute = new three.BufferAttribute(data, dimension);
+      const packed = attribute(data, dimension);
       for (const [name, source, offset] of [
         ["fromArray", data, 1],
-        ["fromBufferAttribute", attribute, 1],
+        ["fromBufferAttribute", packed, 1],
       ]) {
         expect(actual[name](source, offset)).toBe(actual);
-        reference[name](source, offset);
-        expect([...actual]).toEqual([...reference]);
-        expect(actual.toArray()).toEqual(reference.toArray());
-        expect(actual.toArray(undefined, 2)).toEqual(
-          reference.toArray(undefined, 2),
-        );
+        expect([...actual]).toEqual(r187("value"));
+        expect(actual.toArray()).toEqual(r187("reference"));
+        expect(actual.toArray(undefined, 2)).toEqual(r187("reference 2"));
         const target = new Float64Array(8);
         expect(actual.toArray(target, 2)).toBe(target);
-        expect(target).toEqual(reference.toArray(new Float64Array(8), 2));
+        expect(target).toEqual(r187("reference 3"));
       }
       expect(changes).toBe(2);
     });
     if (dimension !== 3) {
       it("maps width and height to the Three.js components", () => {
+        const r187 = recording.inOrder(
+          `Vector${dimension} interop maps width and height to the Three.js`,
+        );
+
         const actual = new Vector(1, 2, 3, 4);
-        const reference = new Reference(1, 2, 3, 4);
         let changes = 0;
         actual.onChanged = () => changes++;
         for (const key of ["width", "height"]) {
-          expect(actual[key]).toBe(reference[key]);
-          actual[key] = reference[key] = -9;
-          expect([...actual]).toEqual([...reference]);
+          expect(actual[key]).toBe(r187("key"));
+          actual[key] = -9;
+          expect([...actual]).toEqual(r187("value"));
         }
         expect(changes).toBe(2);
       });
@@ -186,75 +196,61 @@ describe("matrix, color, Euler and quaternion conversions", () => {
   const m3 = new Matrix3();
   m3.elements.set(values.slice(0, 9));
   const m4 = new Matrix4().fromArray(values);
-  const m3ref = new three.Matrix3().fromArray(values);
-  const m4ref = new three.Matrix4().fromArray(values);
   const quaternion = new Quaternion(0, 0.5, 0, Math.sqrt(0.75));
-  const qref = new three.Quaternion(0, 0.5, 0, Math.sqrt(0.75));
-  const color = new three.Color(0.12, 0.34, 0.56);
-  const euler = new three.Euler(-1.2, 3.5, -0.1, "YZX");
-  /** @type {Array<[number, string, unknown[], unknown[]]>} */
+  /** @type {Array<[number, string, string, unknown[]]>} */
   const cases = [
-    [2, "applyMatrix3", [m3], [m3ref]],
-    [3, "applyMatrix3", [m3], [m3ref]],
-    [3, "applyNormalMatrix", [m3], [m3ref]],
+    [2, "applyMatrix3", "", [m3]],
+    [3, "applyMatrix3", "", [m3]],
+    [3, "applyNormalMatrix", "", [m3]],
     [
       3,
       "applyNormalMatrix",
+      " with a zero matrix",
       [new Matrix3().fromArray(Array(9).fill(0))],
-      [new three.Matrix3().fromArray(Array(9).fill(0))],
     ],
-    [3, "applyQuaternion", [quaternion], [qref]],
-    [3, "setFromMatrixScale", [m4], [m4ref]],
-    [3, "setFromMatrixPosition", [m4], [m4ref]],
-    [3, "setFromMatrixColumn", [m4, 2], [m4ref, 2]],
-    [3, "setFromMatrix3Column", [m3, 1], [m3ref, 1]],
-    [3, "setFromColor", [color], [color]],
-    [3, "setFromEuler", [euler], [euler]],
-    [4, "setFromMatrixPosition", [m4], [m4ref]],
-    [4, "setAxisAngleFromQuaternion", [quaternion], [qref]],
-    [
-      4,
-      "setAxisAngleFromQuaternion",
-      [new Quaternion()],
-      [new three.Quaternion()],
-    ],
+    [3, "applyQuaternion", "", [quaternion]],
+    [3, "setFromMatrixScale", "", [m4]],
+    [3, "setFromMatrixPosition", "", [m4]],
+    [3, "setFromMatrixColumn", "", [m4, 2]],
+    [3, "setFromMatrix3Column", "", [m3, 1]],
+    [3, "setFromColor", "", [{ r: 0.12, g: 0.34, b: 0.56 }]],
+    [3, "setFromEuler", "", [new Euler(-1.2, 3.5, -0.1, "YZX")]],
+    [4, "setFromMatrixPosition", "", [m4]],
+    [4, "setAxisAngleFromQuaternion", "", [quaternion]],
+    [4, "setAxisAngleFromQuaternion", " at the identity", [new Quaternion()]],
   ];
   it.each(cases)(
-    "Vector%i.%s reports a single final value",
-    (dim, name, args, referenceArgs) => {
-      const [, Vector, Reference] = dimensions[dim - 2];
+    "Vector%i.%s%s reports a single final value",
+    (dim, name, variant, args) => {
+      const r187 = recording.inOrder(`Vector ${dim} ${name} ${variant}`);
+
+      const Vector = [Vector2, Vector3, Vector4][dim - 2];
       const actual = new Vector(2, -3, 4, 1);
-      const expected = new Reference(2, -3, 4, 1)[name](...referenceArgs);
       const snapshots = [];
       actual.onChanged = () => snapshots.push([...actual]);
       expect(actual[name](...args)).toBe(actual);
       expect(snapshots).toHaveLength(1);
       for (let i = 0; i < dim; i++)
-        expect(snapshots[0][i]).toBeCloseTo(expected.getComponent(i), 14);
+        expect(snapshots[0][i]).toBeCloseTo(r187("getComponent"), 14);
     },
   );
 });
 
 it("rotates around a distant center before adding back its translation", () => {
+  const r187 = recording.inOrder("rotates around a distant center before");
+
   const center = 1e16;
   const angle = Math.PI / 3;
   const actual = new Vector2(center + 2, 7).rotateAround(
     new Vector2(center, 0),
     angle,
   );
-  const expected = new three.Vector2(center + 2, 7).rotateAround(
-    new three.Vector2(center, 0),
-    angle,
-  );
-  expect([...actual]).toEqual([...expected]);
+  expect([...actual]).toEqual(r187("value"));
 });
 
 it("keeps signed zero when projecting onto a plane with a zero normal", () => {
   const actual = new Vector3(-0, 0, -0).projectOnPlane(new Vector3());
-  const expected = new three.Vector3(-0, 0, -0).projectOnPlane(
-    new three.Vector3(),
-  );
-  expect([...actual]).toEqual([...expected]);
+  expect([...actual]).toEqual([-0, 0, -0]);
 });
 
 it("reads representable basis lengths even when squaring would overflow or underflow", () => {

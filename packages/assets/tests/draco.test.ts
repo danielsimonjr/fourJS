@@ -1,5 +1,4 @@
 import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { runInNewContext } from "node:vm";
 import { beforeAll, expect, it } from "vitest";
 import {
@@ -9,17 +8,14 @@ import {
 
 let module: DracoFileDecoderModule;
 beforeAll(async () => {
-  const require = createRequire(import.meta.url);
-  const base = require.resolve("three/addons/libs/draco/draco_wasm_wrapper.js");
+  const asset = (name: string) =>
+    readFileSync(new URL("./fixtures/draco/" + name, import.meta.url));
   const factory = runInNewContext(
-    readFileSync(base, "utf8") + "\nDracoDecoderModule",
+    asset("draco_wasm_wrapper.js.txt").toString("utf8") +
+      "\nDracoDecoderModule",
     { WebAssembly, Int8Array, Uint8Array, console },
   ) as (options: { wasmBinary: Uint8Array }) => Promise<DracoFileDecoderModule>;
-  module = await factory({
-    wasmBinary: readFileSync(
-      require.resolve("three/addons/libs/draco/draco_decoder.wasm"),
-    ),
-  });
+  module = await factory({ wasmBinary: asset("draco_decoder.wasm") });
 });
 function fixture(name: string) {
   return new Uint8Array(

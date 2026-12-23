@@ -1,5 +1,4 @@
 import { expect, it } from "vitest";
-import * as three from "three";
 import {
   Group,
   resetLayers,
@@ -8,8 +7,13 @@ import {
   layersMatch,
   layerMaskNames,
 } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 it("matches r187 layer membership through the unsigned high bit", () => {
+  const r187 = recording.inOrder("layer membership through the unsigned high");
+
   resetLayers();
   try {
     const names = ["default"];
@@ -17,17 +21,12 @@ it("matches r187 layer membership through the unsigned high bit", () => {
       names.push("channel-" + i);
       expect(defineLayer(names[i])).toBe(i);
     }
-    const ref = new three.Layers();
-    ref.disableAll();
     const selected = [0, 5, 16, 31];
-    for (const i of selected) ref.enable(i);
     const mask = layerMask(...selected.map((i) => names[i]));
-    expect(mask).toBe(ref.mask >>> 0);
+    expect(mask).toBe(r187("mask") >>> 0);
     expect(layerMaskNames(mask)).toEqual(selected.map((i) => names[i]));
     for (const [i, name] of names.entries()) {
-      const other = new three.Layers();
-      other.set(i);
-      expect(layersMatch(mask, layerMask(name))).toBe(ref.test(other));
+      expect(layersMatch(mask, layerMask(name))).toBe(r187("test"));
     }
   } finally {
     resetLayers();
@@ -35,6 +34,8 @@ it("matches r187 layer membership through the unsigned high bit", () => {
 });
 
 it("preserves Object3D traversal order when moving an existing subtree", () => {
+  const r187 = recording.inOrder("preserves Object3D traversal order when");
+
   const exercise = (Type) => {
     const [a, b, c, d, e] = ["a", "b", "c", "d", "e"].map((name) =>
       Object.assign(new Type(), { name }),
@@ -55,5 +56,5 @@ it("preserves Object3D traversal order when moving an existing subtree", () => {
     read();
     return orders;
   };
-  expect(exercise(Group)).toEqual(exercise(three.Object3D));
+  expect(exercise(Group)).toEqual(r187("exercise"));
 });

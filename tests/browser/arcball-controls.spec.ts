@@ -59,7 +59,7 @@ test("arcball picks a new scene focus and follows r187 sphere and hyperboloid or
       await page.keyboard.down("Shift");
       await page.mouse.wheel(0, -125);
       await page.waitForFunction(
-        (f) => window.arcPose()[0][11] !== f,
+        (f) => window.arcFieldOfView() !== f,
         focus[11],
       );
       await page.keyboard.up("Shift");

@@ -5,37 +5,13 @@ import {
   shaderVSMShadowFilter,
 } from "@fourjs/materials";
 import { emitShaderGraphGlsl } from "@fourjs/render-webgl";
-import { uniform } from "three/tsl";
-import * as T from "three/webgpu";
 import { expect, it } from "vitest";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 
-// Disable hardware texture compares to exercise r187's explicit GLSL depth
-// tests against the same individual samples as the typed fourJS filters.
-function referenceFilter(type, reversedDepthBuffer) {
-  const builder = new T.GLSLNodeBuilder(null, {
-    backend: {},
-    debug: { diagnostics: {} },
-    hasFeature: () => false,
-    hasCompatibility: () => false,
-    reversedDepthBuffer,
-  });
-  builder.setShaderStage("fragment");
-  const light = new T.DirectionalLight();
-  const filter = new T.ShadowNode(light).getShadowFilterFn(type);
-  const depthTexture =
-    type === T.VSMShadowMap ? new T.Texture() : new T.DepthTexture(8, 8);
-  if (depthTexture.isDepthTexture)
-    depthTexture.compareFunction = reversedDepthBuffer
-      ? T.GreaterEqualCompare
-      : T.LessEqualCompare;
-  const node = filter({
-    depthTexture,
-    shadowCoord: uniform(new T.Vector3()).setName("shadowCoord"),
-    shadow: light.shadow,
-  });
-  return builder.flowStagesNode(node, "float");
-}
+const reference = recorded(import.meta.url);
 
+// The recorded r187 GLSL was built without hardware texture compares, so its
+// explicit depth tests read the same samples as the typed fourJS filters.
 function nativeFilter(filter, reversedDepth) {
   const b = new ShaderGraphBuilder("screen");
   const shadowCoord = b.uniform("shadowCoord", "vec3");
@@ -73,26 +49,25 @@ function receiverOnLeft(source) {
 }
 
 it.each([
-  ["basic", T.BasicShadowMap, shaderBasicShadowFilter, 1],
-  ["PCF", T.PCFShadowMap, shaderPcfShadowFilter, 5],
-  ["VSM", T.VSMShadowMap, shaderVSMShadowFilter, 1],
+  ["basic", shaderBasicShadowFilter, 1],
+  ["PCF", shaderPcfShadowFilter, 5],
+  ["VSM", shaderVSMShadowFilter, 1],
 ])(
   "matches r187 %s shader selection for both depth conventions",
-  (_, type, filter, taps) => {
+  (name, filter, taps) => {
+    const filters = reference(name);
     for (const reversed of [false, true]) {
-      const { code, result } = referenceFilter(type, reversed);
+      const code = filters[Number(reversed)];
       const native = nativeFilter(filter, reversed);
-      expect(code.match(/\btexture\(/g)).toHaveLength(taps);
       expect(native.match(/\btexture\(/g)).toHaveLength(taps);
-      expect(receiverOnLeft(code)).toEqual(Array(taps).fill(reversed));
+      expect(receiverOnLeft(native)).toEqual(Array(taps).fill(reversed));
       expect(receiverOnLeft(native)).toEqual(receiverOnLeft(code));
-      if (type === T.PCFShadowMap) {
-        expect(result).toContain("* 0.2");
+      if (name === "PCF") {
         expect(native).toContain("= 0.2;");
-        expect(code).toContain("gl_FragCoord");
+        // r187 also averages five taps with weight 0.2 and reads gl_FragCoord.
         expect(native).toContain("gl_FragCoord");
       }
-      if (type === T.VSMShadowMap) {
+      if (name === "VSM") {
         for (const token of ["1e-7", "0.3", "0.65", "clamp(", "max("]) {
           expect(native.split(token).length).toBe(code.split(token).length);
         }

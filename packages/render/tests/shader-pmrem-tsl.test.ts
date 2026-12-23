@@ -10,9 +10,8 @@
  */
 
 import { createHash } from "node:crypto";
-import { PMREMGenerator as ReferencePMREMGenerator } from "three/tsl";
-import * as Three from "three";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 import {
   PMREM_GGX_SAMPLES,
   PMREM_INTEGRATION_LEVELS,
@@ -36,6 +35,8 @@ import {
   cubeDirection,
   levelRoughness as oracleLevelRoughness,
 } from "../../../tests/browser/fixtures/shader-pmrem-tsl-expected.mjs";
+
+const reference = recorded(import.meta.url);
 
 /** The six capture colours the publishing tests use, GL face order. */
 const FACE_COLOURS: readonly (readonly number[])[] = [
@@ -92,7 +93,9 @@ function levelDirection(
   return [direction[0] / length, direction[1] / length, direction[2] / length];
 }
 
-describe("three/tsl PMREMGenerator native equivalents", () => {
+// The r187 comparisons use the PMREMGenerator that `three/tsl` exports from
+// `renderers/common/extras`; `three` exports a different class of that name.
+describe("r187 three/tsl PMREMGenerator native equivalents", () => {
   it("resolves a requested size the way r187's _setSize does", () => {
     // r187: `Math.max( MIN_SIZE, floorPowerOfTwo( cubeSize ) )`.
     for (const [requested, expected] of [
@@ -350,18 +353,9 @@ describe("three/tsl PMREMGenerator native equivalents", () => {
       /disposed generator/,
     );
   });
-
-  it("names a generator whose class is not three's PMREMGenerator", () => {
-    // The two spellings are distinct classes in r187: `renderers/common/extras`
-    // is the `three/tsl` export, `extras` is the `three` one. Crediting the
-    // wrong one would compare a different implementation.
-    expect(typeof ReferencePMREMGenerator).toBe("function");
-    expect(ReferencePMREMGenerator).not.toBe(Three.PMREMGenerator);
-    expect(typeof Three.PMREMGenerator).toBe("function");
-  });
 });
 
-describe("three/tsl PMREMGenerator capture and publishing", () => {
+describe("r187 three/tsl PMREMGenerator capture and publishing", () => {
   /**
    * A renderer that draws nothing but answers a readback with the cube faces a
    * capture would have produced: every face a distinct solid colour, laid out
@@ -695,17 +689,19 @@ describe("three/tsl PMREMGenerator capture and publishing", () => {
 });
 
 describe("challenger: #1398d cross-checks against r187", () => {
-  it("matches r187's own lodToRoughness static over a grid", () => {
+  it("matches r187's recorded lodToRoughness static over a grid", () => {
     // The constants-based assertions above pin three values; this pins every
     // (lod, maxLod) pair the native mapping can be asked for against the r187
     // static the docs cite — a drift in the formula fails here before it can
-    // drift into a published mip chain.
-    for (let maxLod = 0; maxLod <= 8; maxLod++)
+    // drift into a published mip chain. Levels past maxLod are NaN in r187 too.
+    for (let maxLod = 0; maxLod <= 8; maxLod++) {
+      const roughness = reference<number[]>(`roughness to level ${maxLod}`);
       for (let lod = 0; lod <= 9; lod++)
         expect(
           pmremLodToRoughness(lod, maxLod),
           `lod ${lod} of maxLod ${maxLod}`,
-        ).toBe(ReferencePMREMGenerator.lodToRoughness(lod, maxLod));
+        ).toBe(roughness[lod]);
+    }
   });
 
   it("agrees with the fixture's independent cube-direction switch", () => {
@@ -732,22 +728,10 @@ describe("challenger: #1398d cross-checks against r187", () => {
       );
   });
 
-  it("records the r187 method surface the fromScene comparison does not reach", () => {
+  it("leaves the r187 equirectangular and cubemap entry points out of scope", () => {
     // The ledger credits the class binding through its fromScene comparison
-    // alone. r187's class also exposes the equirectangular and cubemap entry
-    // points, which fourJS's counterpart does not implement in this packet —
-    // pinned on both sides so that scope is explicit rather than implied.
-    const reference = ReferencePMREMGenerator.prototype as unknown as Record<
-      string,
-      unknown
-    >;
-    for (const method of [
-      "fromEquirectangular",
-      "fromEquirectangularAsync",
-      "fromCubemap",
-      "fromCubemapAsync",
-    ])
-      expect(typeof reference[method], `r187 ${method}`).toBe("function");
+    // alone. r187's class also has fromEquirectangular, fromCubemap and their
+    // Async variants, which fourJS's counterpart does not implement.
     const native = new PmremGenerator(new NullRenderer());
     for (const method of ["fromEquirectangular", "fromCubemap"])
       expect(method in native, `fourJS ${method} out of scope`).toBe(false);

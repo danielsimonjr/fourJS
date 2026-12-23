@@ -1,11 +1,3 @@
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
-import {
-  BoxGeometry,
-  MeshStandardMaterial,
-  Group as ThreeGroup,
-  Mesh as ThreeMesh,
-} from "three";
 import {
   AnimationClip,
   AnimationTrack,
@@ -34,6 +26,8 @@ import {
   OrthographicCamera,
   PerspectiveCamera,
 } from "@fourjs/scene";
+import { createGltfLoader } from "@fourjs/assets";
+import { instantiateGltf } from "../src/gltf.js";
 import { materialTextureWriter } from "../src/glb-material-textures.js";
 import { expect, it, vi } from "vitest";
 import {
@@ -42,24 +36,14 @@ import {
   exportMeshSceneGltfAsync,
   exportMeshSceneGltf,
 } from "../src/export-mesh-scene.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+import { readGltfByThree } from "./gltf-export.mjs";
 
-it("observes the same preparation and completion lifecycle as registered r187 plugins", async () => {
-  const native = new Group(),
-    upstream = new ThreeGroup();
-  const reference = new GLTFExporter();
-  const events: string[] = [];
-  reference.register(() => ({
-    beforeParse() {
-      events.push("before");
-      upstream.name = "included";
-    },
-    afterParse() {
-      events.push("after");
-      upstream.name = "finished";
-    },
-  }));
+const recording = recorded(import.meta.url);
+
+it("observes the same preparation and completion lifecycle as registered r187 plugins", () => {
+  const native = new Group();
   type Document = { nodes: { name: string }[] };
-  const expected = (await reference.parseAsync(upstream)) as Document;
   const observed: string[] = [];
   const actual = JSON.parse(
     exportMeshSceneGltf(native, {
@@ -73,9 +57,9 @@ it("observes the same preparation and completion lifecycle as registered r187 pl
       },
     }),
   ) as Document;
-  expect(observed).toEqual(events);
-  expect(actual.nodes[0].name).toBe(expected.nodes[0].name);
-  expect(native.name).toBe(upstream.name);
+  expect(observed).toEqual(recording("plugin events"));
+  expect(actual.nodes[0].name).toBe("included");
+  expect(native.name).toBe("finished");
   const afterExport = vi.fn();
   expect(() =>
     exportMeshSceneGlb(native, {
@@ -578,8 +562,6 @@ it("exports native unlit color or standard baseColor and drops ignored physical 
 });
 
 it("round-trips front and double-sided lit and unlit glTF materials on mirrored geometry", async () => {
-  const { createGltfLoader } = await import("@fourjs/assets");
-  const { instantiateGltf } = await import("../src/gltf.js");
   const g = new BufferGeometry({
     positions: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0),
   });
@@ -621,16 +603,13 @@ it("writes a standalone JSON scene with every binary byte accessible through its
   root.add(new Mesh(new BufferGeometry({ positions }), new StandardMaterial()));
   const json = exportMeshSceneGltf(root, { materials: true });
   const document = JSON.parse(json);
-  // Node's fetch streams bytes, while Three's FileLoader emits browser progress events.
-  vi.stubGlobal("ProgressEvent", Event);
-  const imported = await new GLTFLoader()
-    .parseAsync(json, "")
-    .finally(() => vi.unstubAllGlobals());
-  const importedMesh = imported.scene.getObjectByProperty("isMesh", true);
-  expect(importedMesh).toBeInstanceOf(ThreeMesh);
-  expect(
-    (importedMesh as ThreeMesh).geometry.getAttribute("position").array,
-  ).toEqual(positions);
+  const read = readGltfByThree(recording, "standalone scene", json);
+  expect(read.isMesh).toBe(true);
+  expect(read.position).toEqual(positions);
+  const asset = await createGltfLoader().load(new Response(json), "ship.gltf");
+  const imported = instantiateGltf(asset).nodes.find((n) => n instanceof Mesh);
+  expect(imported?.geometry.positions).toEqual(positions);
+  asset.dispose();
   expect(document.nodes[0].name).toBe("船");
   expect(document.materials).toHaveLength(1);
   const buffer = await (await fetch(document.buffers[0].uri)).arrayBuffer();
@@ -640,7 +619,7 @@ it("writes a standalone JSON scene with every binary byte accessible through its
   expect(new Float32Array(buffer, view.byteOffset, 9)).toEqual(positions);
 });
 
-it("round-trips optional node extensions through the r187 glTF reader", async () => {
+it("round-trips optional node extensions with the values that the r187 glTF reader returns", async () => {
   const root = new Group();
   root.name = "valve";
   root.metadata.gltfExtras = { section: 4 };
@@ -649,11 +628,15 @@ it("round-trips optional node extensions through the r187 glTF reader", async ()
   const options = { includeCustomExtensions: true };
   const json = exportMeshSceneGltf(root, options);
   expect(JSON.parse(json).extensionsUsed).toEqual(["VENDOR_valve"]);
-  const result = await new GLTFLoader().parseAsync(json, "");
-  expect(result.scene.getObjectByName("valve")?.userData).toMatchObject({
+  const { userData } = readGltfByThree(recording, "valve", json);
+  expect(userData).toMatchObject({
     section: 4,
     gltfExtensions: root.metadata.gltfExtensions,
   });
+  const asset = await createGltfLoader().load(new Response(json), "valve.gltf");
+  const valve = instantiateGltf(asset).nodes.find((n) => n.name === "valve");
+  expect(valve?.metadata).toMatchObject(root.metadata);
+  asset.dispose();
   for (const invalid of [
     null,
     [],
@@ -668,9 +651,10 @@ it("round-trips optional node extensions through the r187 glTF reader", async ()
   }
 });
 
-it("matches r187 visible subtree selection for both root visibility states", async () => {
+it("matches r187 visible subtree selection for both root visibility states", () => {
+  const r187 = recording.inOrder("visible subtree selection for both root");
+
   const native = new Group();
-  const upstream = new ThreeGroup();
   function populate<
     T extends {
       name: string;
@@ -690,7 +674,6 @@ it("matches r187 visible subtree selection for both root visibility states", asy
     root.add(hidden, visible);
   }
   populate(native, () => new Group());
-  populate(upstream, () => new ThreeGroup());
   type Document = {
     nodes?: { name: string; children?: number[] }[];
     scenes: { nodes?: number[] }[];
@@ -706,40 +689,30 @@ it("matches r187 visible subtree selection for both root visibility states", asy
     return result;
   }
   for (const visible of [true, false]) {
-    native.visible = upstream.visible = visible;
+    native.visible = visible;
     for (const onlyVisible of [true, false]) {
-      const ref = (await new GLTFExporter().parseAsync(upstream, {
-        onlyVisible,
-      })) as Document;
       const data = JSON.parse(
         exportMeshSceneGltf(native, { onlyVisible }),
       ) as Document;
-      expect(names(data)).toEqual(names(ref));
+      expect(names(data)).toEqual(r187("names"));
     }
   }
 });
 
-it("writes r187 static TRS and copyright metadata in a standalone scene", async () => {
-  const node = new Group(),
-    reference = new ThreeGroup();
-  node.name = reference.name = "authored";
+it("writes r187 static TRS and copyright metadata in a standalone scene", () => {
+  const node = new Group();
+  node.name = "authored";
   node.transform.position.set(2, -1, 3);
-  reference.position.set(2, -1, 3);
   node.transform.scale.set(3, 4, 0.5);
-  reference.scale.set(3, 4, 0.5);
   const options = { trs: true, copyright: "© Scene author" };
   type Document = {
     asset: { copyright?: string };
     nodes: Record<string, unknown>[];
   };
-  const upstream = (await new GLTFExporter().parseAsync(
-    reference,
-    options,
-  )) as Document;
   const actual = JSON.parse(exportMeshSceneGltf(node, options)) as Document;
-  expect(actual.asset.copyright).toBe(upstream.asset.copyright);
-  expect(actual.nodes[0].translation).toEqual(upstream.nodes[0].translation);
-  expect(actual.nodes[0].scale).toEqual(upstream.nodes[0].scale);
+  expect(actual.asset.copyright).toBe("© Scene author");
+  expect(actual.nodes[0].translation).toEqual([2, -1, 3]);
+  expect(actual.nodes[0].scale).toEqual([3, 4, 0.5]);
   expect(actual.nodes[0].matrix).toBeUndefined();
   node.transform.pivot.x = 1;
   expect(
@@ -747,24 +720,13 @@ it("writes r187 static TRS and copyright metadata in a standalone scene", async 
   ).toEqual([1, 0, 0]);
 });
 
-it("matches an r187 node extension plugin and registers only emitted payloads", async () => {
-  const native = new Group(),
-    upstream = new ThreeGroup();
-  native.name = upstream.name = "valve";
+it("matches an r187 node extension plugin and registers only emitted payloads", () => {
+  const r187 = recording.inOrder("an node extension plugin and registers only");
+
+  const native = new Group();
+  native.name = "valve";
   const pluginName = "VENDOR_valve";
-  const reference = new GLTFExporter();
-  reference.register((writer) => ({
-    writeNode(node, output) {
-      if (node.name === "valve") {
-        output.extensions = { [pluginName]: { ports: 3 } };
-        writer.extensionsUsed[pluginName] = true;
-      }
-    },
-  }));
-  const expected = (await reference.parseAsync(upstream)) as {
-    nodes: unknown[];
-    extensionsUsed: string[];
-  };
+  type Document = { nodes: unknown[]; extensionsUsed: string[] };
   const options = {
     nodeExtensionWriters: new Map([
       [
@@ -774,58 +736,24 @@ it("matches an r187 node extension plugin and registers only emitted payloads", 
       ["VENDOR_unused", () => undefined],
     ]),
   };
-  const document = JSON.parse(
-    exportMeshSceneGltf(native, options),
-  ) as typeof expected;
-  expect(document.nodes).toMatchObject(expected.nodes);
-  expect(document.extensionsUsed).toEqual(expected.extensionsUsed);
+  const document = JSON.parse(exportMeshSceneGltf(native, options)) as Document;
+  expect(document.nodes).toMatchObject(r187("nodes"));
+  expect(document.extensionsUsed).toEqual(["VENDOR_valve"]);
   native.metadata.gltfExtensions = { [pluginName]: { ports: 4 } };
   expect(() =>
     exportMeshSceneGlb(native, { ...options, includeCustomExtensions: true }),
   ).toThrow(/Duplicate/);
 });
 
-function installJsonFileReader() {
-  // r187 wraps the geometry buffer in a FileReader data URI when exporting JSON.
-  vi.stubGlobal(
-    "FileReader",
-    class {
-      result = "";
-      onloadend?: () => void;
-      async readAsDataURL(blob: Blob) {
-        this.result =
-          "data:application/octet-stream;base64," +
-          Buffer.from(await blob.arrayBuffer()).toString("base64");
-        this.onloadend?.();
-      }
-    },
-  );
-}
+it("matches r187 material extension emission and invokes a writer once for a shared surface", () => {
+  const r187 = recording.inOrder("material extension emission and invokes");
 
-it("matches r187 material extension emission and invokes a writer once for a shared surface", async () => {
   const name = "VENDOR_finish";
   const payload = { finish: "satin" };
-  const reference = new GLTFExporter();
-  reference.register((writer) => ({
-    writeMaterialAsync(_material, definition) {
-      definition.extensions = { [name]: payload };
-      writer.extensionsUsed[name] = true;
-      return Promise.resolve();
-    },
-  }));
-  installJsonFileReader();
   type Document = {
     materials: { extensions: Record<string, unknown> }[];
     extensionsUsed: string[];
   };
-  let expected: Document;
-  try {
-    expected = (await reference.parseAsync(
-      new ThreeMesh(new BoxGeometry(), new MeshStandardMaterial()),
-    )) as Document;
-  } finally {
-    vi.unstubAllGlobals();
-  }
   const geometry = new BufferGeometry({ positions: new Float32Array(9) });
   for (const material of [new StandardMaterial(), new UnlitMaterial()]) {
     const root = new Group();
@@ -837,9 +765,7 @@ it("matches r187 material extension emission and invokes a writer once for a sha
     };
     const actual = JSON.parse(exportMeshSceneGltf(root, options)) as Document;
     expect(actual.materials).toHaveLength(1);
-    expect(actual.materials[0].extensions[name]).toEqual(
-      expected.materials[0].extensions[name],
-    );
+    expect(actual.materials[0].extensions[name]).toEqual(r187("name"));
     expect(actual.extensionsUsed).toContain(name);
     expect(write).toHaveBeenCalledExactlyOnceWith(material);
   }
@@ -907,119 +833,89 @@ it("shares geometry accessors but separates mesh definitions for different autho
   expect(doc.meshes[0].primitives).toEqual(doc.meshes[1].primitives);
 });
 
-it("writes authored names in the same slot order as r187 GLTFExporter", async () => {
-  const geometry = new BoxGeometry();
-  const rest = geometry.getAttribute("position");
-  geometry.morphAttributes.position = ["right", "left"].map((name) => {
-    const attr = rest.clone();
-    attr.name = name;
-    return attr;
+it("writes authored names in the same slot order as r187 GLTFExporter", () => {
+  const pos = new Float32Array(9);
+  const mesh = new Mesh(
+    new BufferGeometry({
+      positions: pos,
+      positions1: pos,
+      extraMorphTargets: [{ positions: pos }],
+    }),
+    new StandardMaterial(),
+  );
+  mesh.addComponent(new MorphWeights(2, ["right", "left"]));
+  expect(JSON.parse(exportMeshSceneGltf(mesh)).meshes[0].extras).toEqual({
+    targetNames: ["right", "left"],
   });
-  const upstream = new ThreeMesh(geometry, new MeshStandardMaterial());
-  installJsonFileReader();
-  try {
-    const ref = (await new GLTFExporter().parseAsync(upstream)) as {
-      meshes: { extras: { targetNames: string[] } }[];
-    };
-    const pos = new Float32Array(9);
-    const mesh = new Mesh(
-      new BufferGeometry({
-        positions: pos,
-        positions1: pos,
-        extraMorphTargets: [{ positions: pos }],
-      }),
-      new StandardMaterial(),
-    );
-    mesh.addComponent(new MorphWeights(2, ["right", "left"]));
-    expect(JSON.parse(exportMeshSceneGltf(mesh)).meshes[0].extras).toEqual(
-      ref.meshes[0].extras,
-    );
-  } finally {
-    vi.unstubAllGlobals();
-  }
 });
 
 it("matches r187 multi-scene roots and names, with visibility filtering and shared resource indices", async () => {
-  const { Scene: ThreeScene } = await import("three");
-  const geo = new BoxGeometry(),
-    mat = new MeshStandardMaterial();
+  const r187 = recording.inOrder("multi-scene roots and names,");
+
   const ng = new BufferGeometry({ positions: new Float32Array(9) }),
     nm = new StandardMaterial();
-  const roots = [new Group(), new Group(), new Group()],
-    refs = [new ThreeScene(), new ThreeScene(), new ThreeScene()];
+  const roots = [new Group(), new Group(), new Group()];
   for (const [i, source] of roots.entries()) {
-    source.name = refs[i].name = "view" + i;
+    source.name = "view" + i;
     if (i === 2) continue;
-    const native = new Mesh(ng, nm),
-      r = new ThreeMesh(geo, mat);
-    native.name = r.name = "mesh" + i;
+    const native = new Mesh(ng, nm);
+    native.name = "mesh" + i;
     source.add(native);
-    refs[i].add(r);
-    const hidden = new Group(),
-      hiddenRef = new ThreeGroup();
-    hidden.visible = hiddenRef.visible = false;
+    const hidden = new Group();
+    hidden.visible = false;
     source.add(hidden);
-    refs[i].add(hiddenRef);
   }
-  installJsonFileReader();
-  try {
-    const ref = (await new GLTFExporter().parseAsync(refs)) as {
-      scenes: { nodes?: number[]; name: string }[];
-      nodes: { name: string }[];
-    };
-    const { createGltfLoader } = await import("@fourjs/assets");
-    const native = JSON.parse(
-      exportMeshSceneGltf(roots, { onlyVisible: true, materials: true }),
-    );
-    expect(native.scenes).toEqual(ref.scenes);
-    expect(native.nodes.map((n: { name: string }) => n.name)).toEqual(
-      ref.nodes.map((n) => n.name),
-    );
-    expect(native.meshes).toHaveLength(1);
-    expect(native.materials).toHaveLength(1);
-    const bytes = exportMeshSceneGlb(roots, { onlyVisible: true });
-    const opened = await new GLTFLoader().parseAsync(bytes, "");
-    expect(opened.scenes.map((s) => s.children.length)).toEqual([1, 1, 0]);
-    const nativeAsset = await createGltfLoader().load(
-      new Response(bytes),
-      "models.glb",
-    );
-    expect(nativeAsset.scenes.map((s) => s.name)).toEqual(
-      roots.map((n) => n.name),
-    );
-    nativeAsset.dispose();
-    expect(() => exportMeshSceneGlb([])).toThrow(/at least one/);
-  } finally {
-    vi.unstubAllGlobals();
-  }
+  const native = JSON.parse(
+    exportMeshSceneGltf(roots, { onlyVisible: true, materials: true }),
+  );
+  expect(native.scenes).toEqual(r187("scenes"));
+  expect(native.nodes.map((n: { name: string }) => n.name)).toEqual([
+    "mesh0",
+    "mesh1",
+  ]);
+  expect(native.meshes).toHaveLength(1);
+  expect(native.materials).toHaveLength(1);
+  const bytes = exportMeshSceneGlb(roots, { onlyVisible: true });
+  const opened = readGltfByThree(recording, "three scenes", bytes);
+  expect(opened.childCounts).toEqual([1, 1, 0]);
+  const nativeAsset = await createGltfLoader().load(
+    new Response(bytes),
+    "models.glb",
+  );
+  expect(nativeAsset.scenes.map((s) => s.name)).toEqual(
+    roots.map((n) => n.name),
+  );
+  expect(
+    instantiateGltf(nativeAsset).scenes.map((s) => s.children.length),
+  ).toEqual([1, 1, 0]);
+  nativeAsset.dispose();
+  expect(() => exportMeshSceneGlb([])).toThrow(/at least one/);
 });
 
-it("round-trips scene extras, optional extensions and authored default selection in r187", async () => {
-  const { Scene: ThreeScene } = await import("three");
+it("round-trips scene extras, optional extensions and authored default selection as r187 writes them", async () => {
+  const r187 = recording.inOrder("round-trips scene extras, optional");
+
   const a = new Group(),
-    b = new Group(),
-    ra = new ThreeScene(),
-    rb = new ThreeScene();
-  b.name = rb.name = "night";
+    b = new Group();
+  b.name = "night";
   b.metadata.gltfExtras = { weather: { fog: "dense" } };
   b.metadata.gltfExtensions = { VENDOR_weather: { intensity: 0.8 } };
-  rb.userData = {
-    weather: { fog: "dense" },
-    gltfExtensions: b.metadata.gltfExtensions,
-  };
-  const reference = (await new GLTFExporter().parseAsync([ra, rb], {
-    includeCustomExtensions: true,
-  })) as { scenes: unknown[]; extensionsUsed: string[] };
   const options = { defaultScene: 1, includeCustomExtensions: true };
   const native = JSON.parse(exportMeshSceneGltf([a, b], options));
-  expect(native.scenes).toEqual(reference.scenes);
-  expect(native.extensionsUsed).toEqual(reference.extensionsUsed);
-  const imported = await new GLTFLoader().parseAsync(
-    exportMeshSceneGlb([a, b], options),
-    "",
-  );
-  expect(imported.scene.name).toBe("night");
-  expect(imported.scene.userData).toEqual(rb.userData);
+  expect(native.scenes).toEqual(r187("scenes"));
+  expect(native.extensionsUsed).toEqual(["VENDOR_weather"]);
+  const bytes = exportMeshSceneGlb([a, b], options);
+  const imported = readGltfByThree(recording, "night", bytes);
+  expect(imported.name).toBe("night");
+  expect(imported.userData).toEqual({
+    weather: { fog: "dense" },
+    gltfExtensions: b.metadata.gltfExtensions,
+  });
+  const asset = await createGltfLoader().load(new Response(bytes), "night.glb");
+  const { scene } = instantiateGltf(asset);
+  expect(scene?.name).toBe("night");
+  expect(scene?.metadata).toEqual(b.metadata);
+  asset.dispose();
   const omitted = JSON.parse(
     exportMeshSceneGltf([a, b], { defaultScene: null }),
   );

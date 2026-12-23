@@ -1,0 +1,8 @@
+{"source":"three 0.187.0","values":{
+"6e58b1f26ae6b630 file":{"clip":{"duration":1,"times":{"$array":"Float32Array","base64":"AAAAAAAAgD8="}},"morphTargets":[{"count":1,"array":{"$array":"Float32Array","base64":"AAAAAAAAAAAAAAAA"}},{"count":1,"array":{"$array":"Float32Array","base64":"AAAAQAAAAAAAAAAA"}}]},
+"6e58b1f26ae6b630 influences at 0":[1,0],
+"6e58b1f26ae6b630 influences at 0.5":[0.5,0.5],
+"6e58b1f26ae6b630 influences at 1":[0,1],
+"e10bb74c2b576cb4 file":{"clip":{"duration":1,"times":{"$array":"Float32Array","base64":"AAAAAAAAgD4AAIA/"}},"morphTargets":[{"count":2,"array":{"$array":"Float32Array","base64":"AAAAAAAAAAAAAAAAAAAgQQAAAAAAAAAA"}},{"count":2,"array":{"$array":"Float32Array","base64":"AACAPwAAAAAAAAAAAAAwQQAAAAAAAAAA"}},{"count":2,"array":{"$array":"Float32Array","base64":"AABAQAAAAAAAAAAAAABQQQAAAAAAAAAA"}}]},
+"e10bb74c2b576cb4 influences at 0.5":[0,0.6666666666666667,0.3333333333333333]
+}}

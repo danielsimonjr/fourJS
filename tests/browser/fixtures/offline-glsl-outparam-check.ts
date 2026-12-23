@@ -1,18 +1,19 @@
 import { execFileSync } from "node:child_process";
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, type Page } from "@playwright/test";
 import type { ShaderGraph } from "@fourjs/materials";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const r187 = recorded(import.meta.url);
 
 /**
  * Compares an offline GLSL helper with output parameters across the native
- * graph, the fourJS-emitted TSL module and the r187 GLSL transpiler output.
+ * graph and the fourJS-emitted TSL module as three r187 drew it.
  *
- * The r187 transpiler lowers out and inout parameters to by-value Fn
- * parameters, so its emitted module keeps the caller's variables untouched
- * (verified against three@0.187.0 on both backends). The fixture draws that
- * module anyway and pins the divergence instead of asserting agreement.
+ * The pixels were recorded from r187 on both backends, so they only hold for
+ * the module text recorded with them. The r187 GLSL transpiler cannot serve as
+ * a reference here: it lowers out and inout parameters to by-value Fn
+ * parameters and drops every write the helpers make.
  */
 export async function checkOfflineGlslOutparam(
   page: Page,
@@ -34,51 +35,14 @@ export async function checkOfflineGlslOutparam(
       encoding: "utf8",
     },
   );
-  const upstream = execFileSync(
-    process.execPath,
-    [
-      fileURLToPath(new URL("./reference-glsl-tsl.mjs", import.meta.url)),
-      input,
-    ],
-    { encoding: "utf8" },
+  expect(emitted, "module r187 compiled for the recorded pixels").toBe(
+    r187("module r187 compiled"),
   );
-  const upstreamRoot = dirname(createRequire(import.meta.url).resolve("three"));
-  const prefix = "/__offline_outparam__/";
-  await page.route("**/__offline_outparam__/*", async (route) => {
-    const name = new URL(route.request().url()).pathname.slice(prefix.length);
-    const contentType = "application/javascript";
-    if (name === "emitted.mjs")
-      return route.fulfill({ body: emitted, contentType });
-    if (name === "upstream.mjs")
-      return route.fulfill({ body: upstream, contentType });
-    if (name === "reference.mjs")
-      return route.fulfill({
-        path: fileURLToPath(
-          new URL("./offline-glsl-outparam-reference.mjs", import.meta.url),
-        ),
-        contentType,
-      });
-    if (["three.tsl.js", "three.webgpu.js", "three.core.js"].includes(name))
-      return route.fulfill({ path: join(upstreamRoot, name), contentType });
-    await route.abort();
-  });
-  await page.addScriptTag({
-    type: "importmap",
-    content: JSON.stringify({
-      imports: {
-        "three/tsl": prefix + "three.tsl.js",
-        "three/webgpu": prefix + "three.webgpu.js",
-      },
-    }),
-  });
-  const actual = await page.evaluate(
-    async ({ gpu, graph, url }) => {
-      const { referenceOfflineOutparam } = (await import(url)) as {
-        referenceOfflineOutparam: (gpu: boolean) => Promise<{
-          emitted: number[];
-          upstream: number[];
-        }>;
-      };
+  const rows = r187<number[]>(
+    `${gpu ? "webgpu" : "webgl"} pixels r187 drew from the module`,
+  );
+  const native = await page.evaluate(
+    async ({ gpu, graph }) => {
       const { nativeOfflineTsl } = window as unknown as {
         nativeOfflineTsl: (
           gpu: boolean,
@@ -87,22 +51,17 @@ export async function checkOfflineGlslOutparam(
           frames: [number, number][],
         ) => Promise<number[][]>;
       };
-      return {
-        native: await nativeOfflineTsl(
-          gpu,
-          graph,
-          Array.from({ length: 64 }, () => 0),
-          [[0, 0]],
-        ),
-        reference: await referenceOfflineOutparam(gpu),
-      };
+      const frames = await nativeOfflineTsl(
+        gpu,
+        graph,
+        Array.from({ length: 64 }, () => 0),
+        [[0, 0]],
+      );
+      return frames[0];
     },
-    { gpu, graph, url: prefix + "reference.mjs" },
+    { gpu, graph },
   );
-  const { emitted: rows, upstream: reference } = actual.reference;
-  const native = actual.native[0];
   expect(rows).toHaveLength(64);
-  expect(reference).toHaveLength(64);
   expect(native).toHaveLength(64);
   for (const [index, value] of rows.entries()) {
     const pixel = Math.floor(index / 4),
@@ -122,11 +81,5 @@ export async function checkOfflineGlslOutparam(
       Math.abs(value - Math.round(255 * expected)),
       label + " emitted / analytic",
     ).toBeLessThanOrEqual(1);
-    // The r187 module drops every helper write: plant's out stays unwritten,
-    // grow leaves the caller's inout at 0.5 and split never reaches halves.
-    expect(
-      reference[index],
-      label + " r187 transpiler by-value limitation",
-    ).toBe([0, Math.round(255 * 0.5), 0, 255][index % 4]);
   }
 }

@@ -1,4 +1,3 @@
-import * as THREE from "three";
 import { expect, it, vi } from "vitest";
 import {
   StandardMaterial,
@@ -7,34 +6,21 @@ import {
   ToonMaterial,
 } from "@fourjs/materials";
 import { Texture } from "@fourjs/render";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 import { parseThreeMaterial, createThreeMaterialLoader } from "../src/index.js";
+
+const reference = recorded(import.meta.url);
 it("loads real basic JSON with identifiers, linear color, depth, stencil and borrowed UUID storage", async () => {
-  const map = new THREE.DataTexture(new Uint8Array(4), 1, 1);
-  const original = new THREE.MeshBasicMaterial({
-    color: 0x804020,
-    map,
-    side: THREE.DoubleSide,
-    opacity: 0.75,
-    transparent: true,
-    depthFunc: THREE.GreaterDepth,
-    stencilWrite: true,
-    stencilFunc: THREE.EqualStencilFunc,
-    stencilRef: 3,
-    stencilZPass: THREE.ReplaceStencilOp,
-    polygonOffset: true,
-    polygonOffsetFactor: 2,
-    polygonOffsetUnits: -1,
-  });
-  original.name = "Paint";
-  original.userData = { lot: 3 };
+  // An r187 basic material document, and what MaterialLoader reads from it.
+  const { document, map, opacity, color } = reference("basic");
   const tex = new Texture({ width: 1, height: 1 }),
     resolveTexture = vi.fn(() => tex);
   const asset = await createThreeMaterialLoader({ resolveTexture }).load(
-    new Response(JSON.stringify(original.toJSON())),
+    new Response(JSON.stringify(document)),
     "paint.json",
   );
   expect(asset).toMatchObject({
-    uuid: original.uuid,
+    uuid: document.uuid,
     name: "Paint",
     userData: { lot: 3 },
   });
@@ -48,56 +34,26 @@ it("loads real basic JSON with identifiers, linear color, depth, stencil and bor
     polygonOffset: { factor: 2, units: -1 },
   });
   expect(resolveTexture).toHaveBeenCalledWith(
-    map.uuid,
-    expect.objectContaining({ uuid: map.uuid }),
+    map,
+    expect.objectContaining({ uuid: map }),
   );
   const rgba = (asset.material as UnlitMaterial).color;
-  const loaded = new THREE.MaterialLoader()
-    .setTextures({ [map.uuid]: map })
-    .parse(original.toJSON()) as THREE.MeshBasicMaterial;
-  expect(asset.material.opacity).toBe(loaded.opacity);
-  expect(loaded.map).toBe(map);
-  loaded.color
-    .toArray()
-    .forEach((value, i) => expect(rgba[i]).toBeCloseTo(value, 9));
-  loaded.dispose();
+  expect(asset.material.opacity).toBe(opacity);
+  (color as number[]).forEach((value, i) =>
+    expect(rgba[i]).toBeCloseTo(value, 9),
+  );
   asset.material.dispose();
   expect(tex.disposed).toBe(false);
   tex.dispose();
 });
 it("reconstructs r187 physical parameters, packed maps, normal handedness and transformed UVs", () => {
-  const map = new THREE.DataTexture(new Uint8Array(4), 1, 1);
-  map.repeat.set(-2, 0.5);
-  map.center.set(0.25, 0.75);
-  map.offset.set(0.1, -0.3);
-  map.rotation = 0.31;
-  map.channel = 1;
-  const original = new THREE.MeshPhysicalMaterial({
-    roughness: 0.7,
-    metalness: 0.25,
-    roughnessMap: map,
-    metalnessMap: map,
-    clearcoat: 0.8,
-    clearcoatRoughness: 0.25,
-    transmission: 0.4,
-    thickness: 0.9,
-    attenuationColor: 0x804020,
-    sheen: 0.3,
-    sheenColor: 0xff8000,
-    sheenRoughness: 0.6,
-    ior: 1.7,
-    iridescence: 0.4,
-    anisotropy: 0.3,
-    emissive: 0x008000,
-    emissiveIntensity: 2,
-    normalMap: map,
-    normalScale: new THREE.Vector2(0.4, -0.4),
-    alphaTest: 0.2,
-  });
-  const json = JSON.parse(JSON.stringify(original.toJSON()));
+  // An r187 physical material whose maps share a texture with repeat (-2, 0.5),
+  // center (0.25, 0.75), offset (0.1, -0.3), rotation 0.31 and channel 1.
+  // `uv` is (0.2, 0.7) after that texture's matrix.
+  const { document, original, uv } = reference("physical");
   const nativeTexture = new Texture({ width: 1, height: 1 }),
     resolveTexture = vi.fn(() => nativeTexture);
-  const mat = parseThreeMaterial(json, { resolveTexture })
+  const mat = parseThreeMaterial(document, { resolveTexture })
     .material as StandardMaterial;
   expect(mat).toBeInstanceOf(StandardMaterial);
   expect(mat.ior).toBeCloseTo(original.ior, 12);
@@ -118,34 +74,22 @@ it("reconstructs r187 physical parameters, packed maps, normal handedness and tr
     normalScale: 0.4,
     normalMapFlipY: true,
   });
-  expect(mat.sheenColor[1]).toBeCloseTo(original.sheenColor.g * 0.3, 9);
-  expect(mat.emissive[1]).toBeCloseTo(original.emissive.g * 2, 9);
+  expect(mat.sheenColor[1]).toBeCloseTo(original.sheenGreen * 0.3, 9);
+  expect(mat.emissive[1]).toBeCloseTo(original.emissiveGreen * 2, 9);
   expect(resolveTexture).toHaveBeenCalledTimes(1);
   const rows = mat.textureTransformRows!.subarray(8, 16);
-  map.updateMatrix();
-  const expected = new THREE.Vector2(0.2, 0.7).applyMatrix3(map.matrix);
-  expect(0.2 * (1 + rows[0]) + 0.7 * rows[1] + rows[2]).toBeCloseTo(
-    expected.x,
-    6,
-  );
-  expect(0.2 * rows[4] + 0.7 * (1 + rows[5]) + rows[6]).toBeCloseTo(
-    expected.y,
-    6,
-  );
+  expect(0.2 * (1 + rows[0]) + 0.7 * rows[1] + rows[2]).toBeCloseTo(uv[0], 6);
+  expect(0.2 * rows[4] + 0.7 * (1 + rows[5]) + rows[6]).toBeCloseTo(uv[1], 6);
   expect(rows[3]).toBe(1);
   mat.dispose();
   nativeTexture.dispose();
 });
 it("preserves independent signed normal scales from r187 material JSON and updates them live", () => {
-  const map = new THREE.Texture(),
-    texture = new Texture({ width: 1, height: 1 });
-  const source = new THREE.MeshPhysicalMaterial({
-    normalMap: map,
-    clearcoatNormalMap: map,
-    normalScale: new THREE.Vector2(0, -0.75),
-    clearcoatNormalScale: new THREE.Vector2(-1.5, 0),
-  });
-  const material = parseThreeMaterial(source.toJSON(), {
+  const texture = new Texture({ width: 1, height: 1 });
+  // An r187 physical material with normalScale (0, -0.75) and
+  // clearcoatNormalScale (-1.5, 0).
+  const source = reference("normal scales");
+  const material = parseThreeMaterial(source, {
     resolveTexture: () => texture,
   }).material as StandardMaterial;
   expect(material).toMatchObject({
@@ -165,32 +109,27 @@ it("preserves independent signed normal scales from r187 material JSON and updat
     material.clearcoatNormalScaleY = Infinity;
   }).toThrow(/clearcoatNormalScaleY/);
   material.dispose();
-  map.dispose();
-  source.dispose();
   texture.dispose();
 });
 it("keeps masked basic surfaces unlit and rejects unsupported authored behavior", () => {
-  const m = parseThreeMaterial(
-    new THREE.MeshBasicMaterial({ alphaTest: 0.4 }).toJSON(),
-  ).material;
+  const m = parseThreeMaterial(reference("masked")).material;
   expect(m).toBeInstanceOf(StandardMaterial);
   expect(m).toMatchObject({ unlit: true, alphaCutoff: 0.4 });
   m.dispose();
-  const t = new THREE.Texture();
-  for (const material of [
-    new THREE.ShaderMaterial(),
-    new THREE.MeshBasicMaterial({ wireframe: true }),
-    new THREE.MeshBasicMaterial({ alphaMap: t }),
+  for (const document of [
+    reference("shader"),
+    reference("wireframe"),
+    reference("alpha map"),
   ]) {
     const texture = new Texture({ width: 1, height: 1 });
     expect(() =>
-      parseThreeMaterial(material.toJSON(), { resolveTexture: () => texture }),
+      parseThreeMaterial(document, { resolveTexture: () => texture }),
     ).toThrow(RangeError);
     texture.dispose();
   }
-  expect(() =>
-    parseThreeMaterial(new THREE.MeshBasicMaterial({ map: t }).toJSON()),
-  ).toThrow(/Unresolved/);
+  expect(() => parseThreeMaterial(reference("unresolved map"))).toThrow(
+    /Unresolved/,
+  );
 });
 
 it("checks externally supplied material JSON and reports the offending field", () => {
@@ -315,35 +254,16 @@ it("resolves external Object JSON textures with channel selection and valid sing
 });
 
 it("imports r187 Phong colors, shininess and borrowed diffuse, emission and specular maps", () => {
-  const texture = new THREE.DataTexture(new Uint8Array(4), 1, 1);
-  const source = new THREE.MeshPhongMaterial({
-    color: 0x2685ad,
-    emissive: 0x381832,
-    emissiveIntensity: 2,
-    specular: 0xa91a33,
-    shininess: 64,
-    map: texture,
-    emissiveMap: texture,
-    specularMap: texture,
-    lightMap: texture,
-    aoMap: texture,
-    lightMapIntensity: 1.75,
-    aoMapIntensity: 0.25,
-    vertexColors: true,
-  });
+  // An r187 Phong material, with its linear colors and scaled emission.
+  const { document, colors } = reference("phong");
   const native = new Texture({ width: 1, height: 1 }),
     resolveTexture = vi.fn(() => native);
-  const { material } = parseThreeMaterial(source.toJSON(), { resolveTexture });
+  const { material } = parseThreeMaterial(document, { resolveTexture });
   if (material.kind !== "node") throw new Error("Expected a shader graph");
-  for (const [key, value] of [
-    ["color", source.color],
-    ["emissive", source.emissive.clone().multiplyScalar(2)],
-    ["specular", source.specular],
-  ] as const) {
-    value
-      .toArray()
-      .forEach((v, i) => expect(material.getUniform(key)[i]).toBeCloseTo(v, 6));
-  }
+  for (const [key, value] of Object.entries<number[]>(colors))
+    value.forEach((v, i) =>
+      expect(material.getUniform(key)[i]).toBeCloseTo(v, 6),
+    );
   expect(material.getUniform("shininess")[0]).toBe(64);
   expect(material.getUniform("aoMapIntensity")[0]).toBe(0.25);
   expect(material.getUniform("lightMapIntensity")[0]).toBe(1.75);
@@ -354,7 +274,7 @@ it("imports r187 Phong colors, shininess and borrowed diffuse, emission and spec
   expect(native.disposed).toBe(false);
 });
 it("imports diffuse-only Lambert and rejects unsupported authored shading fields", () => {
-  const source = new THREE.MeshLambertMaterial().toJSON();
+  const source = reference("lambert");
   const m = parseThreeMaterial(source).material;
   if (m.kind !== "node") throw new Error("Expected a shader graph");
   expect(m.reflection.uniforms.map((u) => u.name).sort()).toEqual([
@@ -427,12 +347,14 @@ it("restores cube and panoramic environment modes, masks, combine and material r
 });
 
 it("preserves r187 Standard and Physical material flat shading from producer JSON", () => {
-  for (const Type of [THREE.MeshStandardMaterial, THREE.MeshPhysicalMaterial]) {
-    const source = new Type({ flatShading: true });
-    expect(parseThreeMaterial(source.toJSON()).material).toMatchObject({
+  for (const type of [
+    "MeshStandardMaterial",
+    "MeshPhysicalMaterial",
+  ] as const) {
+    const source = reference(`${type} flat shading`);
+    expect(parseThreeMaterial(source).material).toMatchObject({
       flatShading: true,
     });
-    source.dispose();
   }
   expect(() =>
     parseThreeMaterial({ type: "MeshBasicMaterial", flatShading: true }),
@@ -440,8 +362,8 @@ it("preserves r187 Standard and Physical material flat shading from producer JSO
 });
 
 it("reads retroreflectivity from a physical material emitted by r187", () => {
-  const source = new THREE.MeshPhysicalMaterial({ retroreflectivity: 0.65 });
-  expect(parseThreeMaterial(source.toJSON()).material).toMatchObject({
+  const source = reference("retroreflectivity");
+  expect(parseThreeMaterial(source).material).toMatchObject({
     retroreflectivity: 0.65,
   });
   expect(() =>
@@ -453,31 +375,16 @@ it("reads retroreflectivity from a physical material emitted by r187", () => {
 });
 
 it("retains material visibility from r187 physical and basic JSON", () => {
-  for (const source of [
-    new THREE.MeshPhysicalMaterial(),
-    new THREE.MeshBasicMaterial(),
-  ]) {
-    source.visible = false;
-    expect(parseThreeMaterial(source.toJSON()).material.visible).toBe(false);
-    source.dispose();
+  for (const type of ["MeshPhysicalMaterial", "MeshBasicMaterial"] as const) {
+    const source = reference(`hidden ${type}`);
+    expect(parseThreeMaterial(source).material.visible).toBe(false);
   }
 });
 
 it("imports r187 authored matcaps, albedo UV state and default capture without adopting texture ownership", () => {
-  const capture = new THREE.DataTexture(new Uint8Array(4), 1, 1),
-    albedo = capture.clone();
-  albedo.offset.set(0.25, 0.125);
-  albedo.channel = 1;
-  const source = new THREE.MeshMatcapMaterial({
-    matcap: capture,
-    displacementMap: albedo,
-    displacementScale: 1.5,
-    displacementBias: -0.25,
-    map: albedo,
-    vertexColors: true,
-  });
+  const source = reference("matcap");
   const tex = new Texture({ width: 1, height: 1, data: new Uint8Array(4) });
-  const imported = parseThreeMaterial(source.toJSON(), {
+  const imported = parseThreeMaterial(source, {
     resolveTexture: () => tex,
   }).material;
   expect(imported.kind).toBe("node");
@@ -487,9 +394,9 @@ it("imports r187 authored matcaps, albedo UV state and default capture without a
   expect(imported.reflection.attributes).toContain("uv1");
   imported.dispose();
   expect(tex.disposed).toBe(false);
-  expect(
-    parseThreeMaterial(new THREE.MeshMatcapMaterial().toJSON()).material.kind,
-  ).toBe("node");
+  expect(parseThreeMaterial(reference("default matcap")).material.kind).toBe(
+    "node",
+  );
   for (const data of [
     { matcap: "missing" },
     { matcap: 3 },
@@ -499,14 +406,11 @@ it("imports r187 authored matcaps, albedo UV state and default capture without a
       parseThreeMaterial({ type: "MeshMatcapMaterial", ...data }),
     ).toThrow();
   tex.dispose();
-  capture.dispose();
-  albedo.dispose();
-  source.dispose();
 });
 
 it("imports a point-light reference supplied separately from Three distance JSON", () => {
-  const source = new THREE.MeshDistanceMaterial();
-  const imported = parseThreeMaterial(source.toJSON(), {
+  const source = reference("distance");
+  const imported = parseThreeMaterial(source, {
     distanceReference: {
       referencePosition: [1, 2, -3],
       nearDistance: 1,
@@ -519,25 +423,23 @@ it("imports a point-light reference supplied separately from Three distance JSON
   ]);
   expect(Array.from(imported.getUniform("distanceRange"))).toEqual([1, 7]);
   expect(() =>
-    parseThreeMaterial({ ...source.toJSON(), displacementMap: "missing" }),
+    parseThreeMaterial({ ...source, displacementMap: "missing" }),
   ).toThrow(/Unresolved/);
 });
 
 it("imports smooth and faceted Three normal materials with independent opacity", () => {
-  for (const side of [THREE.FrontSide, THREE.BackSide, THREE.DoubleSide]) {
-    const source = new THREE.MeshNormalMaterial({ side, opacity: 0.3 });
-    const smooth = parseThreeMaterial(source.toJSON()).material;
+  for (const side of ["FrontSide", "BackSide", "DoubleSide"] as const) {
+    const smooth = parseThreeMaterial(reference(`normal ${side}`)).material;
     if (smooth.kind !== "node") throw Error("Expected normal graph");
     expect(smooth.reflection.attributes).toContain("normal");
     expect(smooth.opacity).toBe(0.3);
     expect(smooth.graph.alphaDiscard?.opaque).toBe(true);
-    source.flatShading = true;
-    source.transparent = true;
-    const flat = parseThreeMaterial(source.toJSON()).material;
+    const flat = parseThreeMaterial(
+      reference(`flat transparent normal ${side}`),
+    ).material;
     if (flat.kind !== "node") throw Error("Expected normal graph");
     expect(flat.reflection.attributes).not.toContain("normal");
     expect(flat.graph.alphaDiscard).toBeUndefined();
-    source.dispose();
     flat.dispose();
     smooth.dispose();
   }
@@ -547,18 +449,15 @@ it("imports smooth and faceted Three normal materials with independent opacity",
 });
 
 it("imports all authored Three depth packing modes and rejects unknown modes or unsupported fields", () => {
-  for (const depthPacking of [
-    THREE.BasicDepthPacking,
-    THREE.RGDepthPacking,
-    THREE.RGBDepthPacking,
-    THREE.RGBADepthPacking,
+  for (const packing of [
+    "BasicDepthPacking",
+    "RGDepthPacking",
+    "RGBDepthPacking",
+    "RGBADepthPacking",
   ] as const) {
-    const source = new THREE.MeshDepthMaterial({ depthPacking, opacity: 0.75 });
-    const material = parseThreeMaterial(source.toJSON()).material;
-    expect(material.opacity).toBe(
-      depthPacking === THREE.BasicDepthPacking ? 0.75 : 1,
-    );
-    source.dispose();
+    const source = reference(packing);
+    const material = parseThreeMaterial(source).material;
+    expect(material.opacity).toBe(packing === "BasicDepthPacking" ? 0.75 : 1);
     material.dispose();
   }
   expect(() =>
@@ -576,51 +475,38 @@ it("imports the r187 shadow catcher defaults and authored receiver state", () =>
   expect(minimal.color).toEqual([0, 0, 0, 1]);
   expect(minimal.transparent).toBe(true);
   expect(minimal.depthWrite).toBe(true);
-  const source = new THREE.ShadowMaterial({
-    color: 0x804020,
-    opacity: 0.3,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-  });
-  const result = parseThreeMaterial(source.toJSON()).material;
+  const { document, color } = reference("shadow catcher");
+  const result = parseThreeMaterial(document).material;
   if (!(result instanceof ShadowMaterial))
     throw Error("Expected shadow receiver");
-  for (const [i, component] of source.color.toArray().entries())
+  for (const [i, component] of color.entries())
     expect(result.color[i]).toBeCloseTo(component, 6);
   expect(result.opacity).toBe(0.3);
   expect(result.side).toBe("double");
   expect(result.depthWrite).toBe(false);
-  expect(() =>
-    parseThreeMaterial({ ...source.toJSON(), map: "unsupported" }),
-  ).toThrow(/shadow material/);
+  expect(() => parseThreeMaterial({ ...document, map: "unsupported" })).toThrow(
+    /shadow material/,
+  );
   minimal.dispose();
-  source.dispose();
   result.dispose();
 });
 
 it("recovers r187 toon ramp and emissive state and retains the caller's texture", () => {
-  const ramp = new THREE.DataTexture(new Uint8Array(8), 2, 1);
-  const source = new THREE.MeshToonMaterial({
-    gradientMap: ramp,
-    emissive: 0x804020,
-    emissiveIntensity: 0.5,
-  });
+  const { source, emissiveRed } = reference("toon");
   const texture = new Texture({ width: 2, height: 1, data: new Uint8Array(8) });
-  const result = parseThreeMaterial(source.toJSON(), {
+  const result = parseThreeMaterial(source, {
     resolveTexture: () => texture,
   }).material;
   if (!(result instanceof ToonMaterial)) throw Error("Expected toon material");
   expect(result.gradientMap).toBe(texture);
-  expect(result.emissive[0]).toBeCloseTo(source.emissive.r * 0.5);
+  expect(result.emissive[0]).toBeCloseTo(emissiveRed * 0.5);
   result.dispose();
   expect(texture.disposed).toBe(false);
   texture.dispose();
   expect(() =>
-    parseThreeMaterial(source.toJSON(), { resolveTexture: () => texture }),
+    parseThreeMaterial(source, { resolveTexture: () => texture }),
   ).toThrow(/gradientMap texture/);
   expect(() =>
     parseThreeMaterial({ type: "MeshToonMaterial", gradientMap: 1 }),
   ).toThrow(/gradientMap/);
-  ramp.dispose();
-  source.dispose();
 });

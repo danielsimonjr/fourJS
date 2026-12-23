@@ -1,12 +1,13 @@
 import { expect, it } from "vitest";
-import { Vector3 } from "three";
-import { NRRDLoader } from "three/addons/loaders/NRRDLoader.js";
 import {
   createNrrdLoader,
   sliceNrrdAnatomical,
   nrrdVoxelCoordinates,
   nrrdWorldPoint,
 } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 const sizes = [2, 3, 4],
   labels = Uint8Array.from({ length: 24 }, (_, i) => i + 1);
 async function read(directions, space = "right-anterior-superior") {
@@ -30,7 +31,6 @@ async function read(directions, space = "right-anterior-superior") {
   buffer.set(labels, head.length);
   return {
     volume: await createNrrdLoader().load(new Response(buffer), "test.nrrd"),
-    ref: new NRRDLoader().parse(buffer.buffer),
   };
 }
 it.each([
@@ -61,25 +61,16 @@ it.each([
 ])(
   "matches every pixel of every r187 anatomical plane under signed axis permutation",
   async (directions, space) => {
-    const { volume, ref } = await read(directions, space);
+    const { volume } = await read(directions, space);
     for (const [axis, plane] of ["sagittal", "coronal", "axial"].entries()) {
-      const input = directions.findIndex((row) => row[axis] !== 0),
-        spacing = Math.abs(directions[input][axis]);
+      const input = directions.findIndex((row) => row[axis] !== 0);
       for (let index = 0; index < sizes[input]; index++) {
         const native = sliceNrrdAnatomical(volume, plane, index);
-        const oracle = ref.extractPerpendicularPlane(
-          ["x", "y", "z"][axis],
-          index * spacing,
+        const oracle = recording(
+          `${space} ${JSON.stringify(directions)} ${plane} ${index}`,
         );
-        expect([native.width, native.height]).toEqual([
-          oracle.iLength,
-          oracle.jLength,
-        ]);
-        const values = [];
-        for (let y = 0; y < native.height; y++)
-          for (let x = 0; x < native.width; x++)
-            values.push(ref.data[oracle.sliceAccess(x, y)]);
-        expect([...native.data]).toEqual(values);
+        expect([native.width, native.height]).toEqual(oracle.size);
+        expect([...native.data]).toEqual(oracle.values);
         for (let y = 0; y < native.height; y++)
           for (let x = 0; x < native.width; x++) {
             const offset = native.data[x + y * native.width] - 1;
@@ -157,7 +148,9 @@ it.each([
 ])(
   "resamples cardinal planes of a rotated or sheared file against the r187 physical matrix",
   async (a, b, c) => {
-    const { volume, ref } = await read([a, b, c], "right-anterior-superior");
+    const { volume } = await read([a, b, c], "right-anterior-superior");
+    // Column-major world to voxel matrix of the r187 volume.
+    const inverse = recording(`inverse matrix of ${JSON.stringify([a, b, c])}`);
     for (const [axis, plane] of ["sagittal", "coronal", "axial"].entries()) {
       let measurements = 0;
       for (let index = 0; ; index++) {
@@ -174,21 +167,27 @@ it.each([
         expect(data).toBeInstanceOf(Uint8Array);
         for (let y = 0; y < height; y++)
           for (let x = 0; x < width; x++) {
-            const ijk = new Vector3()
-              .fromArray(origin)
-              .addScaledVector(new Vector3().fromArray(columnStep), x)
-              .addScaledVector(new Vector3().fromArray(rowStep), y)
-              .sub(new Vector3().fromArray(volume.origin))
-              .applyMatrix4(ref.inverseMatrix)
-              .addScalar(1e-12)
-              .round();
-            const inside = ijk
-              .toArray()
-              .every((value, d) => value >= 0 && value < volume.sizes[d]);
+            const world = origin.map(
+              (v, d) =>
+                v + columnStep[d] * x + rowStep[d] * y - volume.origin[d],
+            );
+            const ijk = [0, 1, 2].map((d) =>
+              Math.round(
+                inverse[d] * world[0] +
+                  inverse[4 + d] * world[1] +
+                  inverse[8 + d] * world[2] +
+                  inverse[12 + d] +
+                  1e-12,
+              ),
+            );
+            const inside = ijk.every(
+              (value, d) => value >= 0 && value < volume.sizes[d],
+            );
+            const [i, j, k] = ijk;
             expect(
               data[y * width + x],
               plane + " pixel " + [index, x, y].join(","),
-            ).toBe(inside ? ref.data[ref.access(ijk.x, ijk.y, ijk.z)] : 0);
+            ).toBe(inside ? labels[i + sizes[0] * (j + sizes[1] * k)] : 0);
             measurements++;
           }
       }

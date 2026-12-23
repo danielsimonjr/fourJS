@@ -1,0 +1,9 @@
+{"source":"three 0.187.0","values":{
+"axis 0 slice 0":{"$array":"Uint8ClampedArray","base64":"AAAAACoqKv9VVVX/////AAAAAAAvLy//"},
+"axis 0 slice 1":{"$array":"Uint8ClampedArray","base64":"AAAAAD8/P///////AAAAAP///wA1NTX/"},
+"axis 1 slice 0":{"$array":"Uint8ClampedArray","base64":"AAAAAAAAAAD///8AAAAAAA=="},
+"axis 1 slice 1":{"$array":"Uint8ClampedArray","base64":"Kioq/z8/P/8AAAAA////AA=="},
+"axis 1 slice 2":{"$array":"Uint8ClampedArray","base64":"VVVV//////8vLy//NTU1/w=="},
+"axis 2 slice 0":{"$array":"Uint8ClampedArray","base64":"AAAAAAAAAAAqKir/Pz8//1VVVf//////"},
+"axis 2 slice 1":{"$array":"Uint8ClampedArray","base64":"////AAAAAAAAAAAA////AC8vL/81NTX/"}
+}}

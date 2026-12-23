@@ -1,12 +1,12 @@
 import { expect, it, vi } from "vitest";
-import { STLLoader as ThreeSTL } from "three/addons/loaders/STLLoader.js";
-import { XYZLoader as ThreeXYZ } from "three/addons/loaders/XYZLoader.js";
-import { PLYLoader as ThreePLY } from "three/addons/loaders/PLYLoader.js";
-import { LoadingManager } from "three";
+import { LoadingManager } from "./fixtures/loading-manager.mjs";
 import { STLLoader } from "../src/compat/addons/loaders/STLLoader.js";
 import { XYZLoader } from "../src/compat/addons/loaders/XYZLoader.js";
 import { PLYLoader } from "../src/compat/addons/loaders/PLYLoader.js";
 import { BufferGeometry } from "../src/compat/geometry.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 const solid = `solid piece
 facet normal 0 0 1
@@ -39,7 +39,7 @@ function compare(result, ref, names) {
   expect(result).toBeInstanceOf(BufferGeometry);
   for (const name of names) {
     const a = result.getAttribute(name),
-      b = ref.getAttribute(name);
+      b = ref[name];
     expect(a.itemSize).toBe(b.itemSize);
     expect(a.count).toBe(b.count);
     expect(a.array.length).toBe(b.array.length);
@@ -48,60 +48,54 @@ function compare(result, ref, names) {
   }
 }
 it("matches r187 solid groups and binary STL colors", () => {
-  const loader = new STLLoader(),
-    reference = new ThreeSTL();
+  const r187 = recording.inOrder("STL");
+  const loader = new STLLoader();
   const text = solid + "\n" + solid.replaceAll("piece", "second");
-  const ascii = loader.parse(text),
-    ref = reference.parse(text);
-  compare(ascii, ref, ["position", "normal"]);
-  expect(ascii.groups).toEqual(ref.groups);
-  expect(ascii.userData.groupNames).toEqual(ref.userData.groupNames);
+  const ascii = loader.parse(text);
+  compare(ascii, r187("ascii"), ["position", "normal"]);
+  expect(ascii.groups).toEqual(r187("groups"));
+  expect(ascii.userData.groupNames).toEqual(["piece", "second"]);
   ascii.dispose();
-  ref.dispose();
   const bytes = new Uint8Array(134);
   bytes.set(new TextEncoder().encode("COLOR="));
   bytes.set([128, 0, 255, 128], 6);
   const dv = new DataView(bytes.buffer);
   dv.setUint32(80, 1, true);
   dv.setUint16(132, 0x8000, true);
-  const native = loader.parse(bytes.buffer),
-    expected = reference.parse(bytes.buffer);
-  compare(native, expected, ["color"]);
-  expect(native.hasColors).toBe(expected.hasColors);
-  expect(native.alpha).toBeCloseTo(expected.alpha, 6);
+  const native = loader.parse(bytes.buffer);
+  compare(native, r187("binary"), ["color"]);
+  expect(native.hasColors).toBe(true);
+  expect(native.alpha).toBeCloseTo(r187("alpha"), 6);
   expect(native.native.colors.length).toBe(12);
   native.dispose();
-  expected.dispose();
 });
 
 it("maps PLY names, retains paired custom properties and indices, and accepts encoded bytes", () => {
-  const loader = new PLYLoader(),
-    ref = new ThreePLY();
-  for (const reader of [loader, ref]) {
+  const r187 = recording.inOrder("PLY");
+  const loader = new PLYLoader();
+  function configure(reader) {
     reader.setPropertyNameMapping({ foo: "first" });
     reader.setCustomPropertyNameMapping({ sample: ["first", "bar"] });
   }
+  configure(loader);
   const data = new TextEncoder().encode(ply).buffer;
-  const native = loader.parse(data),
-    expected = ref.parse(data);
-  compare(native, expected, ["position", "sample"]);
-  expect([...native.index.array]).toEqual([...expected.index.array]);
+  const native = loader.parse(data);
+  compare(native, r187("ply"), ["position", "sample"]);
+  expect([...native.index.array]).toEqual([2, 0, 1]);
   expect(native.native.getAttribute("sample").getY(2)).toBe(6);
   native.dispose();
-  expected.dispose();
 });
 
 it("keeps XYZ RGB editable alongside native point geometry", () => {
-  const result = new XYZLoader().parse(xyz),
-    ref = new ThreeXYZ().parse(xyz);
-  compare(result, ref, ["position", "color"]);
+  const r187 = recording.inOrder("XYZ");
+  const result = new XYZLoader().parse(xyz);
+  compare(result, r187("xyz"), ["position", "color"]);
   expect(result.native.mode).toBe("points");
   const color = result.getAttribute("color");
   color.setXYZ(1, 0, 1, 0);
   color.needsUpdate = true;
   expect([...result.native.colors.slice(4)]).toEqual([0, 1, 0, 1]);
   result.dispose();
-  ref.dispose();
 });
 
 it.each([

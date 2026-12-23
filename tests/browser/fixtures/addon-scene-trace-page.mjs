@@ -1,8 +1,3 @@
-import * as THREE from "three";
-import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
-import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
-import { FXAAShader } from "three/addons/shaders/FXAAShader.js";
-import { SSRBlurShader, SSRShader } from "three/addons/shaders/SSRShader.js";
 import { ShaderGraphBuilder } from "@fourjs/materials";
 import { RenderTarget, createScreenSpaceReflectionPass } from "@fourjs/render";
 import { registerEffectPipeline } from "@fourjs/render-webgl";
@@ -23,6 +18,10 @@ import {
   REFLECTIVE_TARGET,
   reflectiveCameraPose,
 } from "./addon-scene-trace-reflective-expected.mjs";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/addon-scene-trace-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 /**
  * The #1409e-5 trace comparison over the shared #1409e scene-input harness:
@@ -31,6 +30,11 @@ import {
  * (`createScreenSpaceReflectionPass({ kernel: "r187" })` and
  * `{kind: "fxaa", variant: "r187"}`) and
  * the renderer-free CPU ports in `addon-scene-trace-expected.mjs`.
+ *
+ * ## Recorded r187 values
+ *
+ * No r187 code runs here. `recorded/addon-scene-trace-page.json` holds what three 0.187.0
+ * drew with the setup described below.
  *
  * ## Inputs
  *
@@ -63,8 +67,8 @@ import {
  * The module assigns `gl_FragColor` **only where the ray hits** and leaves
  * the output unassigned elsewhere — undefined GLSL, transparent black on the
  * pinned SwiftShader runner (measured). Parity readback compares the
- * **unblurred scratch buffer**, which is r187 `SSRPass` `OUTPUT.SSR`, not
- * `OUTPUT.Default`. Default (`this.blur = true`) composites `blurRenderTarget2`
+ * **unblurred scratch buffer**, which is r187 `SSRPass` `OUTPUT.SSR`,
+ * not `OUTPUT.Default`. Default (`this.blur = true`) composites `blurRenderTarget2`
  * after two `SSRBlurShader` passes; blurring transparent miss texels bleeds
  * non-zero alpha and is a different image. The page still builds that blur
  * chain so wiring matches `SSRPass`, then composites the scratch over a
@@ -105,144 +109,15 @@ import {
  * that read the session's own r187 targets back.
  */
 
-/** The harness textures as r187 `DataTexture`s for the add-on passes. */
-function referenceTextures(colourBytes, depthWords, normalWords) {
-  const colour = new THREE.DataTexture(colourBytes, SIZE, SIZE);
-  colour.minFilter = THREE.LinearFilter;
-  colour.magFilter = THREE.LinearFilter;
-  colour.needsUpdate = true;
-  // `readPixels` returns RGBA-interleaved words; the depth lives in the red
-  // channel, and the RedFormat DataTexture wants one component per texel.
-  // Nearest filtering keeps the float texture filterable without the
-  // float-linear extension and matches fourJS's unfilterable attachment.
-  const depth = new THREE.DataTexture(
-    Float32Array.from(
-      { length: SIZE * SIZE },
-      (_, texel) => depthWords[4 * texel],
-    ),
-    SIZE,
-    SIZE,
-    THREE.RedFormat,
-    THREE.FloatType,
-  );
-  depth.minFilter = THREE.NearestFilter;
-  depth.magFilter = THREE.NearestFilter;
-  depth.needsUpdate = true;
-  const normal = new THREE.DataTexture(
-    Uint16Array.from(normalWords, (word) => THREE.DataUtils.toHalfFloat(word)),
-    SIZE,
-    SIZE,
-    THREE.RGBAFormat,
-    THREE.HalfFloatType,
-  );
-  normal.minFilter = THREE.LinearFilter;
-  normal.magFilter = THREE.LinearFilter;
-  normal.needsUpdate = true;
-  // The packet's constant metalness: 1×1 white, so SELECTIVE excludes nothing.
-  const metalness = new THREE.DataTexture(
-    Uint8Array.of(255, 255, 255, 255),
-    1,
-    1,
-  );
-  metalness.needsUpdate = true;
-  return { colour, depth, normal, metalness };
-}
-
-/** The r187 `SSRShader` pass with this packet's defines and harness inputs. */
-function ssrPass(textures, projectionCamera) {
-  const pass = new ShaderPass({
-    ...SSRShader,
-    defines: {
-      ...SSRShader.defines,
-      MAX_STEP: SSR_MAX_STEP,
-      DISTANCE_ATTENUATION: false,
-      FRESNEL: false,
-      SELECTIVE: true,
-    },
-  });
-  pass.uniforms.tNormal.value = textures.normal;
-  pass.uniforms.tMetalness.value = textures.metalness;
-  pass.uniforms.tDepth.value = textures.depth;
-  pass.uniforms.cameraNear.value = NEAR;
-  pass.uniforms.cameraFar.value = FAR;
-  pass.uniforms.resolution.value.set(SIZE, SIZE);
-  pass.uniforms.cameraProjectionMatrix.value =
-    projectionCamera.projectionMatrix;
-  pass.uniforms.cameraInverseProjectionMatrix.value =
-    projectionCamera.projectionMatrixInverse;
-  pass.uniforms.opacity.value = SSR_OPACITY;
-  return pass;
-}
-
-/** The r187 `FXAAShader` pass: harness colour and texel-size resolution. */
-function fxaaPass() {
-  const pass = new ShaderPass(FXAAShader);
-  pass.uniforms.resolution.value.set(1 / SIZE, 1 / SIZE);
-  return pass;
-}
-
-/** A straight copy of the colour image, drawn as the SSR destination's prefill. */
-function prefillQuad(colourTexture) {
-  const material = new THREE.ShaderMaterial({
-    uniforms: { tDiffuse: { value: colourTexture } },
-    vertexShader: `varying vec2 vUv;
-void main() {
-  vUv = uv;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
-}`,
-    fragmentShader: `uniform sampler2D tDiffuse;
-varying vec2 vUv;
-void main() {
-  gl_FragColor = texture2D( tDiffuse, vUv );
-}`,
-  });
-  return new FullScreenQuad(material);
-}
-
-/**
- * Straight-alpha copy of the unblurred SSR scratch (`OUTPUT.SSR`) over the
- * beauty prefill. `OUTPUT.Default` would sample `blurRenderTarget2` instead;
- * this packet does not claim Default parity.
- */
-function compositeQuad() {
-  const material = new THREE.ShaderMaterial({
-    uniforms: { tDiffuse: { value: null } },
-    vertexShader: `varying vec2 vUv;
-void main() {
-  vUv = uv;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
-}`,
-    fragmentShader: `uniform sampler2D tDiffuse;
-varying vec2 vUv;
-void main() {
-  gl_FragColor = texture2D( tDiffuse, vUv );
-}`,
-    transparent: true,
-    depthTest: false,
-    depthWrite: false,
-    blendSrc: THREE.SrcAlphaFactor,
-    blendDst: THREE.OneMinusSrcAlphaFactor,
-    blendEquation: THREE.AddEquation,
-    blendSrcAlpha: THREE.SrcAlphaFactor,
-    blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
-    blendEquationAlpha: THREE.AddEquation,
-  });
-  return new FullScreenQuad(material);
-}
-
 async function probe(gpu) {
   // The `{kind: "fxaa"}` fixed effect compiles lazily under WebGL only after
   // this registration; the harness session's graph effects need the node
   // pipeline instead, which `createAddonSceneInputs` registers itself.
   registerEffectPipeline();
+  const r187 = recorded.inOrder(gpu ? "webgpu" : "webgl");
   const session = await createAddonSceneInputs(gpu);
   const native = session.native.renderer;
   session.native.camera.updateProjectionMatrix();
-  // three's WebGPURenderer rewrites the camera's projectionMatrix in place to
-  // the [0, 1] depth convention while rendering, so the session camera's
-  // The dedicated r187 scene camera (WebGL depth convention), kept in sync
-  // with the harness and reflective poses by `createAddonSceneInputs`.
-  const projectionCamera = session.reference.camera;
   const colourBytes = new Uint8Array(
     await native.readPixels(session.native.color),
   );
@@ -293,54 +168,6 @@ async function probe(gpu) {
       16777215,
   );
 
-  const textures = referenceTextures(colourBytes, depthWords, normalWords);
-  const reference = new THREE.WebGLRenderer({
-    antialias: false,
-    premultipliedAlpha: false,
-  });
-  reference.setSize(SIZE, SIZE, false);
-  // The SSR destination is prefilled with the module's own tDiffuse and the
-  // module's scratch output is composited over it with SSRPass's own blend —
-  // see the module header for the convention.
-  reference.autoClear = false;
-  const halfFloatTarget = () =>
-    new THREE.WebGLRenderTarget(SIZE, SIZE, {
-      type: THREE.HalfFloatType,
-      minFilter: THREE.NearestFilter,
-      magFilter: THREE.NearestFilter,
-      depthBuffer: false,
-    });
-  const writeTarget = halfFloatTarget();
-  const scratchTarget = halfFloatTarget();
-  const readTarget = halfFloatTarget();
-  readTarget.texture.dispose();
-  readTarget.texture = textures.colour;
-  const ssr = ssrPass(textures, projectionCamera);
-  const fxaa = fxaaPass();
-  const prefill = prefillQuad(textures.colour);
-  const composite = compositeQuad();
-  const blurRenderTarget = halfFloatTarget();
-  const blurRenderTarget2 = halfFloatTarget();
-  const blurPass1 = new ShaderPass({
-    ...SSRBlurShader,
-    uniforms: {
-      ...SSRBlurShader.uniforms,
-      resolution: { value: new THREE.Vector2(SIZE, SIZE) },
-    },
-  });
-  blurPass1.uniforms.tDiffuse.value = scratchTarget.texture;
-  const blurPass2 = new ShaderPass({
-    ...SSRBlurShader,
-    uniforms: {
-      ...SSRBlurShader.uniforms,
-      resolution: { value: new THREE.Vector2(SIZE, SIZE) },
-    },
-  });
-  blurPass2.uniforms.tDiffuse.value = blurRenderTarget.texture;
-  // Compared image is OUTPUT.SSR (unblurred scratch). OUTPUT.Default would
-  // bind blurRenderTarget2; that blurred composite is not compared.
-  composite.material.uniforms.tDiffuse.value = scratchTarget.texture;
-
   const ssrDestination = new RenderTarget({
     width: SIZE,
     height: SIZE,
@@ -360,30 +187,7 @@ async function probe(gpu) {
     depthWords,
     normalWords,
     depth24,
-    texturePack,
-    projCamera,
   ) => {
-    ssr.uniforms.tDiffuse.value = texturePack.colour;
-    ssr.uniforms.tDepth.value = texturePack.depth;
-    ssr.uniforms.tNormal.value = texturePack.normal;
-    ssr.uniforms.maxDistance.value = row.settings.maxDistance;
-    ssr.uniforms.thickness.value = row.settings.thickness;
-    ssr.uniforms.cameraProjectionMatrix.value.copy(projCamera.projectionMatrix);
-    ssr.uniforms.cameraInverseProjectionMatrix.value.copy(
-      projCamera.projectionMatrixInverse,
-    );
-    readTarget.texture = texturePack.colour;
-    prefill.material.uniforms.tDiffuse.value = texturePack.colour;
-    reference.setRenderTarget(writeTarget);
-    prefill.render(reference);
-    reference.setRenderTarget(scratchTarget);
-    reference.setClearColor(new THREE.Color(0, 0, 0), 0);
-    reference.clear();
-    ssr.render(reference, scratchTarget, readTarget, 0, false);
-    blurPass1.render(reference, blurRenderTarget, scratchTarget, 0, false);
-    blurPass2.render(reference, blurRenderTarget2, blurRenderTarget, 0, false);
-    reference.setRenderTarget(writeTarget);
-    composite.render(reference);
     native.renderEffect(
       createScreenSpaceReflectionPass({
         source: session.native.color,
@@ -398,18 +202,7 @@ async function probe(gpu) {
         maxStep: SSR_MAX_STEP,
       }),
     );
-    const words = new Uint16Array(SIZE * SIZE * 4);
-    await reference.readRenderTargetPixelsAsync(
-      writeTarget,
-      0,
-      0,
-      SIZE,
-      SIZE,
-      words,
-    );
-    const drawn = Array.from(words, (word) =>
-      THREE.DataUtils.fromHalfFloat(word),
-    );
+    const drawn = r187(row.id);
     const actual = Array.from(
       new Float32Array(await native.readPixels(ssrDestination)),
     );
@@ -471,28 +264,14 @@ async function probe(gpu) {
   let reflectiveDepthImage = null;
   let reflectiveNormalImage = null;
   try {
-    readTarget.texture = textures.colour;
     for (const row of FXAA_ROWS) {
-      fxaa.uniforms.tDiffuse.value = textures.colour;
-      fxaa.render(reference, writeTarget, readTarget, 0, false);
       native.renderEffect({
         kind: "effect",
         source: session.native.color.colorTexture,
         target: fxaaDestination,
         effect: { kind: "fxaa", variant: "r187" },
       });
-      const words = new Uint16Array(SIZE * SIZE * 4);
-      await reference.readRenderTargetPixelsAsync(
-        writeTarget,
-        0,
-        0,
-        SIZE,
-        SIZE,
-        words,
-      );
-      const drawn = Array.from(words, (word) =>
-        THREE.DataUtils.fromHalfFloat(word),
-      );
+      const drawn = r187(row.id);
       const actual = Array.from(
         new Float32Array(await native.readPixels(fxaaDestination)),
       );
@@ -514,14 +293,6 @@ async function probe(gpu) {
         }),
       });
     }
-    let harnessTextures = referenceTextures(
-      colourBytes,
-      depthWords,
-      normalWords,
-    );
-    ssr.uniforms.tDiffuse.value = harnessTextures.colour;
-    ssr.uniforms.tDepth.value = harnessTextures.depth;
-    ssr.uniforms.tNormal.value = harnessTextures.normal;
     for (const row of SSR_ROWS) {
       if (row.scene === "reflective") {
         const pose = reflectiveCameraPose(REFLECTIVE_EYE, REFLECTIVE_TARGET);
@@ -539,14 +310,6 @@ async function probe(gpu) {
           captured.depthWords.filter((_, i) => i % 4 === 0),
         );
         reflectiveNormalImage = Array.from(captured.normalWords);
-        harnessTextures = referenceTextures(
-          captured.colourBytes,
-          captured.depthWords,
-          captured.normalWords,
-        );
-        ssr.uniforms.tDiffuse.value = harnessTextures.colour;
-        ssr.uniforms.tDepth.value = harnessTextures.depth;
-        ssr.uniforms.tNormal.value = harnessTextures.normal;
         rows.push(
           await runSsrRow(
             row,
@@ -554,44 +317,18 @@ async function probe(gpu) {
             captured.depthWords,
             captured.normalWords,
             captured.depth24,
-            harnessTextures,
-            projectionCamera,
           ),
         );
         continue;
       }
       rows.push(
-        await runSsrRow(
-          row,
-          colourBytes,
-          depthWords,
-          normalWords,
-          depth24,
-          harnessTextures,
-          projectionCamera,
-        ),
+        await runSsrRow(row, colourBytes, depthWords, normalWords, depth24),
       );
     }
     rows.push(...fxaaResults);
   } finally {
-    ssr.dispose();
-    fxaa.dispose();
-    blurPass1.dispose();
-    blurPass2.dispose();
-    prefill.dispose();
-    composite.dispose();
-    writeTarget.dispose();
-    scratchTarget.dispose();
-    blurRenderTarget.dispose();
-    blurRenderTarget2.dispose();
-    readTarget.dispose();
-    textures.colour.dispose();
-    textures.depth.dispose();
-    textures.normal.dispose();
-    textures.metalness.dispose();
     ssrDestination.dispose();
     fxaaDestination.dispose();
-    reference.dispose();
     // The harness textures outlive every pass above; dispose the session last.
     await session.dispose();
   }

@@ -1,19 +1,54 @@
 import { it, expect } from "vitest";
-import * as T from "three";
 import {
   parseThreeTextureResources,
   writeThreeTexture,
 } from "../src/three-texture.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 
-function documentFor(texture) {
-  const meta = { textures: {}, images: {} };
-  const record = texture.toJSON(meta);
-  return { textures: [record], images: Object.values(meta.images) };
+const reference = recorded(import.meta.url);
+
+// three r187 texture constants
+const UnsignedByteType = 1009;
+const UnsignedIntType = 1014;
+const HalfFloatType = 1016;
+const AlphaFormat = 1021;
+const RGBFormat = 1022;
+const RGBAFormat = 1023;
+const UnsignedInt101111Type = 35899;
+const UnsignedInt5999Type = 35902;
+
+/** The document r187 writes for new DataTexture(data, width, height) with these fields. */
+function dataTexture(data, width, height, fields) {
+  const texture = { ...reference("DataTexture record"), ...fields };
+  return {
+    textures: [texture],
+    images: [
+      {
+        uuid: texture.image,
+        url: {
+          data: Array.from(data),
+          width,
+          height,
+          type: data.constructor.name,
+        },
+      },
+    ],
+  };
+}
+
+/** Decode finite binary16 bits. */
+function fromHalfFloat(bits) {
+  const exponent = (bits >> 10) & 31,
+    mantissa = bits & 1023,
+    sign = bits & 0x8000 ? -1 : 1;
+  return exponent
+    ? sign * (1 + mantissa / 1024) * 2 ** (exponent - 15)
+    : sign * mantissa * 2 ** -24;
 }
 
 it.each([
   [
-    T.UnsignedInt5999Type,
+    UnsignedInt5999Type,
     [
       1 + 2 * 2 ** 9 + 3 * 2 ** 18,
       16 * 2 ** 27 + 256 + 128 * 2 ** 9 + 64 * 2 ** 18,
@@ -26,7 +61,7 @@ it.each([
     ],
   ],
   [
-    T.UnsignedInt101111Type,
+    UnsignedInt101111Type,
     [
       1 + 2 ** 11 + 2 ** 22,
       15 * 64 + 32 + 14 * 64 * 2 ** 11 + 16 * 32 * 2 ** 22,
@@ -42,97 +77,78 @@ it.each([
   "expands r187 packed RGB type %i exactly across zero, subnormal, normal and maximum components",
   (type, words, expected) => {
     const data = Uint32Array.of(0, ...words);
-    const texture = new T.DataTexture(data, 1, 4, T.RGBFormat, type);
-    expect(data.byteLength).toBe(
-      T.TextureUtils.getByteLength(1, 4, texture.format, type),
-    );
     for (const flip of [false, true]) {
-      texture.flipY = flip;
-      const loaded = parseThreeTextureResources(documentFor(texture));
+      const doc = dataTexture(data, 1, 4, {
+        format: RGBFormat,
+        type,
+        flipY: flip,
+      });
+      const loaded = parseThreeTextureResources(doc);
       try {
-        const native = loaded.resolveTexture(texture.uuid);
+        const native = loaded.resolveTexture(doc.textures[0].uuid);
         expect(native.format).toBe("rgba16float");
         const rows = [[0, 0, 0, 1], ...expected];
         if (flip) rows.reverse();
         const samples = new Uint16Array(native.source.data.buffer);
-        expect(Array.from(samples, T.DataUtils.fromHalfFloat)).toEqual(
-          rows.flat(),
-        );
+        expect(Array.from(samples, fromHalfFloat)).toEqual(rows.flat());
         expect(writeThreeTexture(native)).toMatchObject({
-          format: T.RGBAFormat,
-          type: T.HalfFloatType,
+          format: RGBAFormat,
+          type: HalfFloatType,
         });
       } finally {
         loaded.dispose();
       }
     }
-    texture.dispose();
   },
 );
 
 it("keeps the packed interpretation local to each texture sharing the same image", () => {
-  const texture = new T.DataTexture(
-    Uint32Array.of(1),
-    1,
-    1,
-    T.RGBFormat,
-    T.UnsignedInt5999Type,
-  );
-  const doc = documentFor(texture);
+  const doc = dataTexture(Uint32Array.of(1), 1, 1, {
+    format: RGBFormat,
+    type: UnsignedInt5999Type,
+  });
   doc.textures.push({
     ...doc.textures[0],
     uuid: "second",
-    type: T.UnsignedInt101111Type,
+    type: UnsignedInt101111Type,
   });
   const resources = parseThreeTextureResources(doc);
   try {
     const red = (id) =>
-      T.DataUtils.fromHalfFloat(
+      fromHalfFloat(
         new Uint16Array(resources.resolveTexture(id).source.data.buffer)[0],
       );
-    expect(red(texture.uuid)).toBe(2 ** -24);
+    expect(red(doc.textures[0].uuid)).toBe(2 ** -24);
     expect(red("second")).toBe(2 ** -20);
   } finally {
     resources.dispose();
-    texture.dispose();
   }
 });
 
 it("preserves alpha byte samples in the alpha channel with zero RGB", () => {
   const bytes = Uint8Array.of(0, 127, 200, 255);
-  const texture = new T.DataTexture(
-    bytes,
-    2,
-    2,
-    T.AlphaFormat,
-    T.UnsignedByteType,
-  );
-  expect(
-    T.TextureUtils.getByteLength(2, 2, T.AlphaFormat, T.UnsignedByteType),
-  ).toBe(bytes.byteLength);
-  texture.flipY = true;
-  const loaded = parseThreeTextureResources(documentFor(texture));
+  const doc = dataTexture(bytes, 2, 2, {
+    format: AlphaFormat,
+    type: UnsignedByteType,
+    flipY: true,
+  });
+  const loaded = parseThreeTextureResources(doc);
   try {
-    const native = loaded.resolveTexture(texture.uuid);
+    const native = loaded.resolveTexture(doc.textures[0].uuid);
     expect(native.format).toBe("rgba8unorm");
     expect([...native.source.data]).toEqual([
       0, 0, 0, 200, 0, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 127,
     ]);
   } finally {
     loaded.dispose();
-    texture.dispose();
   }
 });
 
 it("rejects nonfinite packed channels and mismatched formats, types and lengths", () => {
-  const image = new T.DataTexture(
-    Uint32Array.of(0),
-    1,
-    1,
-    T.RGBFormat,
-    T.UnsignedInt101111Type,
-  );
-  const doc = documentFor(image),
+  const doc = dataTexture(Uint32Array.of(0), 1, 1, {
+      format: RGBFormat,
+      type: UnsignedInt101111Type,
+    }),
     pixels = doc.images[0].url;
   for (const values of [
     [1984],
@@ -147,21 +163,14 @@ it("rejects nonfinite packed channels and mismatched formats, types and lengths"
     expect(() => parseThreeTextureResources(doc)).toThrow(/packed RGB/);
   }
   pixels.data = [0];
-  doc.textures[0].type = T.UnsignedIntType;
+  doc.textures[0].type = UnsignedIntType;
   expect(() => parseThreeTextureResources(doc)).toThrow(/packed RGB/);
-  doc.textures[0].type = T.UnsignedInt5999Type;
-  doc.textures[0].format = T.RGBAFormat;
+  doc.textures[0].type = UnsignedInt5999Type;
+  doc.textures[0].format = RGBAFormat;
   expect(() => parseThreeTextureResources(doc)).toThrow(/packed RGB/);
-  image.dispose();
-  const alpha = new T.DataTexture(
-    new Uint8Array(2),
-    1,
-    1,
-    T.AlphaFormat,
-    T.UnsignedByteType,
-  );
-  expect(() => parseThreeTextureResources(documentFor(alpha))).toThrow(
-    /alpha storage/,
-  );
-  alpha.dispose();
+  const alpha = dataTexture(new Uint8Array(2), 1, 1, {
+    format: AlphaFormat,
+    type: UnsignedByteType,
+  });
+  expect(() => parseThreeTextureResources(alpha)).toThrow(/alpha storage/);
 });

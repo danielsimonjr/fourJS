@@ -1,8 +1,10 @@
 import { expect, it } from "vitest";
-import * as three from "three";
 import * as animation from "../src/compat/animation.js";
 import { Object3D } from "../src/compat/object3d.js";
 import { AnimationActionMixer } from "@fourjs/animation";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 const four = { ...animation, Object3D };
 
@@ -49,41 +51,45 @@ function pose({ root, joint, mixer, action }) {
     action.time,
   ];
 }
-function compare(a, b) {
-  const expected = pose(b);
-  pose(a).forEach((v, i) => expect(v).toBeCloseTo(expected[i], 5));
-  expect(a.action.isRunning()).toBe(b.action.isRunning());
-  expect(a.action.isScheduled()).toBe(b.action.isScheduled());
+function state(rig) {
+  const { action } = rig;
+  return {
+    pose: pose(rig),
+    running: action.isRunning(),
+    scheduled: action.isScheduled(),
+  };
+}
+function compare(rig, expected) {
+  const actual = state(rig);
+  actual.pose.forEach((v, i) => expect(v).toBeCloseTo(expected.pose[i], 5));
+  expect(actual.running).toBe(expected.running);
+  expect(actual.scheduled).toBe(expected.scheduled);
 }
 
 it("plays r187 transform keys on live native nodes and restores the original pose", () => {
-  const a = transforms(four),
-    b = transforms(three);
+  const r187 = recording.inOrder("transform keys");
+  const a = transforms(four);
   expect(a.mixer.native).toBeInstanceOf(AnimationActionMixer);
   a.action.play();
-  b.action.play();
   for (const dt of [0.25, 0.5, 0.25, 0.5, 0.75]) {
     a.mixer.update(dt);
-    b.mixer.update(dt);
-    compare(a, b);
-    expect(a.root.native.position.x).toBeCloseTo(b.root.position.x);
-    expect(a.joint.native.rotation.z).toBeCloseTo(b.joint.quaternion.z);
+    compare(a, r187("state"));
+    expect(a.root.native.position.x).toBeCloseTo(r187("position.x"));
+    expect(a.joint.native.rotation.z).toBeCloseTo(r187("quaternion.z"));
   }
   a.mixer.setTime(0.25);
-  b.mixer.setTime(0.25);
-  compare(a, b);
+  compare(a, r187("state"));
   a.action.stop();
-  b.action.stop();
-  compare(a, b);
+  compare(a, r187("state"));
   a.mixer.uncacheClip(a.clip);
   expect(a.mixer.existingAction(a.clip)).toBeNull();
 });
 
-it.each([three.LoopOnce, three.LoopPingPong, three.LoopRepeat])(
+it.each([four.LoopOnce, four.LoopPingPong, four.LoopRepeat])(
   "matches loop and finish events for mode %i",
   (mode) => {
-    const a = transforms(four),
-      b = transforms(three);
+    const r187 = recording.inOrder(`loop mode ${mode}`);
+    const a = transforms(four);
     function play({ mixer, action }) {
       const log = [];
       for (const type of ["finished", "loop"])
@@ -93,19 +99,16 @@ it.each([three.LoopOnce, three.LoopPingPong, three.LoopRepeat])(
           log.push([event.type, event.direction, event.loopDelta]);
         });
       action.clampWhenFinished = true;
-      action.setLoop(mode, mode === three.LoopOnce ? 0 : 2).play();
+      action.setLoop(mode, mode === four.LoopOnce ? 0 : 2).play();
       return log;
     }
-    const actual = play(a),
-      expected = play(b);
+    const actual = play(a);
     for (const dt of [0.5, 1.75, 0.5, 1.5, 0, 0.25]) {
       a.mixer.update(dt);
-      b.mixer.update(dt);
-      compare(a, b);
-      expect(actual).toEqual(expected);
+      compare(a, r187("state"));
+      expect(actual).toEqual(r187("log"));
     }
     a.mixer.stopAllAction();
-    b.mixer.stopAllAction();
   },
 );
 
@@ -141,7 +144,7 @@ it("schedules both directions of a crossfade without implicitly starting the des
     mixer.stopAllAction();
     return values;
   }
-  const expected = run(three);
+  const expected = recording("crossfade");
   run(four).forEach((v, i) => expect(v).toBeCloseTo(expected[i], 5));
 });
 
@@ -187,67 +190,58 @@ it("rejects missing nodes, unsupported properties and invalid layouts before cha
 });
 
 it("preserves signed deltas, explicit zero-step evaluation, pause and disabled state", () => {
-  const a = transforms(four),
-    b = transforms(three);
+  const r187 = recording.inOrder("signed deltas");
+  const a = transforms(four);
   function step(dt) {
     a.mixer.update(dt);
-    b.mixer.update(dt);
-    compare(a, b);
+    compare(a, r187("state"));
     expect(a.action.getEffectiveWeight()).toBeCloseTo(
-      b.action.getEffectiveWeight(),
+      r187("getEffectiveWeight"),
     );
     expect(a.action.getEffectiveTimeScale()).toBeCloseTo(
-      b.action.getEffectiveTimeScale(),
+      r187("getEffectiveTimeScale"),
     );
   }
   step(0.25);
-  for (const { action } of [a, b]) {
+  function seek({ action }) {
     action.time = 1.25;
     action.play();
   }
+  seek(a);
   step(0);
   step(-0.5);
   step(-1);
-  a.action.paused = b.action.paused = true;
+  a.action.paused = true;
   step(0.5);
-  a.action.paused = b.action.paused = false;
-  a.action.enabled = b.action.enabled = false;
+  a.action.paused = false;
+  a.action.enabled = false;
   step(0.5);
-  a.action.enabled = b.action.enabled = true;
-  a.mixer.timeScale = b.mixer.timeScale = -1;
+  a.action.enabled = true;
+  a.mixer.timeScale = -1;
   step(0.25);
   a.mixer.stopAllAction();
-  b.mixer.stopAllAction();
 });
 
 it("samples a multi-loop final crossing at the r187 phase then holds the prior phase", () => {
-  const a = transforms(four),
-    b = transforms(three);
-  for (const { action } of [a, b]) {
-    action.clampWhenFinished = true;
-    action.setLoop(three.LoopPingPong, 3).play();
-  }
+  const r187 = recording.inOrder("multi-loop");
+  const a = transforms(four);
+  a.action.clampWhenFinished = true;
+  a.action.setLoop(four.LoopPingPong, 3).play();
   for (const dt of [0.25, 6, 0]) {
     a.mixer.update(dt);
-    b.mixer.update(dt);
-    compare(a, b);
+    compare(a, r187("state"));
   }
   a.action.stop();
-  b.action.stop();
 });
 
 it("uses the same reverse ping-pong phase on a signed finishing update and a paused zero step", () => {
-  const a = transforms(four),
-    b = transforms(three);
-  for (const { action } of [a, b]) {
-    action.clampWhenFinished = true;
-    action.setLoop(three.LoopPingPong, 2).play();
-  }
+  const r187 = recording.inOrder("reverse ping-pong");
+  const a = transforms(four);
+  a.action.clampWhenFinished = true;
+  a.action.setLoop(four.LoopPingPong, 2).play();
   for (const dt of [-6.25, 0]) {
     a.mixer.update(dt);
-    b.mixer.update(dt);
-    compare(a, b);
+    compare(a, r187("state"));
   }
   a.action.stop();
-  b.action.stop();
 });

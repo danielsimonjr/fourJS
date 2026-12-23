@@ -1,6 +1,4 @@
 import { expect, it } from "vitest";
-import * as TSL from "three/tsl";
-import * as THREE from "three/webgpu";
 import { BufferGeometry, planeGeometry } from "@fourjs/geometry";
 import {
   ToonMaterial,
@@ -26,20 +24,17 @@ import {
 it("mirrors the r187 pass scopes, target defaults and factory scopes", () => {
   const scene = new Scene();
   const camera = new PerspectiveCamera();
-  expect(PassNode.COLOR).toBe(TSL.PassNode.COLOR);
-  expect(PassNode.DEPTH).toBe(TSL.PassNode.DEPTH);
-  const reference = new TSL.PassNode(
-    TSL.PassNode.COLOR,
-    new THREE.Scene(),
-    new THREE.Camera(),
-  );
+  // Scopes and the 1x1 default target of three r187 PassNode.
+  expect(PassNode.COLOR).toBe("color");
+  expect(PassNode.DEPTH).toBe("depth");
+
   const native = pass(scene, camera);
-  expect(native.scope).toBe(reference.scope);
-  expect(native.renderTarget.width).toBe(reference.renderTarget.width);
-  expect(native.renderTarget.height).toBe(reference.renderTarget.height);
+  expect(native.scope).toBe("color");
+  expect(native.renderTarget.width).toBe(1);
+  expect(native.renderTarget.height).toBe(1);
   expect(native.renderTarget.depth).toBe(true);
   const deep = depthPass(scene, camera);
-  expect(deep.scope).toBe(TSL.PassNode.DEPTH);
+  expect(deep.scope).toBe("depth");
   expect(deep.renderTarget.depth).toBe(true);
   expect(deep.renderTarget.depthTexture).toBe(true);
   expect(
@@ -51,7 +46,6 @@ it("mirrors the r187 pass scopes, target defaults and factory scopes", () => {
       .renderTarget.depthTexture,
   ).toBe(true);
   expect(() => new PassNode("stencil", scene, camera)).toThrow(RangeError);
-  reference.dispose();
   native.dispose();
   deep.dispose();
 });
@@ -89,23 +83,13 @@ it("selects a pass texture with the r187 (pass, texture) argument order", () => 
 });
 
 it("matches the r187 toon outline factory defaults and validates its arguments", () => {
-  const reference = TSL.toonOutlinePass(new THREE.Scene(), new THREE.Camera());
-  // The r187 build converts the default colour to component form or keeps the
-  // Color instance depending on the resolved module; read both shapes.
-  const value = reference.colorNode.value;
-  const channels = Array.isArray(value)
-    ? value
-    : [value?.r ?? 0, value?.g ?? 0, value?.b ?? 0];
-  expect(channels).toEqual([0, 0, 0]);
-  expect(reference.thicknessNode.value).toBe(0.003);
-  expect(reference.alphaNode.value).toBe(1);
-
   const scene = new Scene();
   const camera = new PerspectiveCamera();
   const native = toonOutlinePass(scene, camera);
+  // three r187 toonOutlinePass defaults: black, thickness 0.003, alpha 1.
   expect(native.colorNode).toEqual([0, 0, 0]);
-  expect(native.thicknessNode).toBe(reference.thicknessNode.value);
-  expect(native.alphaNode).toBe(reference.alphaNode.value);
+  expect(native.thicknessNode).toBe(0.003);
+  expect(native.alphaNode).toBe(1);
   expect(native.scope).toBe(PassNode.COLOR);
 
   const tinted = toonOutlinePass(scene, camera, [0.1, 0.2, 0.3], 0.05, 0.5);

@@ -8,6 +8,24 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-23 — Three.js dependency removal
+
+- Removed `three`, `@types/three` and the `three-r187-opentype` alias. Tests and browser pages compare fourJS with [values recorded from Three.js r187](tools/reference/README.md). `fourJS/compat/three` is unchanged.
+- CI now fails if code, a manifest or the lockfile uses Three.js, Babylon.js or rhino3dm. Run the check with `bun run check-removed-packages`.
+- The parity inventories read a recorded copy of the r187 public surface.
+
+### 2026-12-23 — Native Rhino 3DM decoding
+
+- **Breaking:** `createRhinoLoader(options?)` decodes 3DM files in TypeScript and no longer takes a rhino3dm codec. Remove the first argument and the rhino3dm JavaScript and WebAssembly files. [Loader guide](packages/assets/README.md#rhino-3dm)
+- The loader reads Rhino 2 to Rhino 8 archives, including SubD refinement. Tests compare its results with values recorded from rhino3dm 9.2.0 and the Three.js r187 worker.
+- Objects without an id get the same generated id on every load. Text outside the Basic Multilingual Plane is kept. Some damaged records that rhino3dm skipped are now refused.
+- Removed the `rhino3dm` and `rhino3dm-r187` development packages.
+
+### 2026-12-23 — Babylon.js dependency removal
+
+- Removed the four `@babylonjs` development packages. The [comparison suite](tools/reference/babylon) checks fourJS against values recorded from Babylon.js 9.40.0. Run it with `bun run check-reference` after a build.
+- Removed the live export inventory. GLB files exported by fourJS are now checked with its own importer and the Khronos validator, without a second engine.
+
 - Record the [maintainer-approved device deferrals](docs/BABYLON-HOSTS.md) so sprint closure cannot imply verified headset, multitouch or live audio behavior.
 
 - Add a [device capture page](docs/BABYLON-HOSTS.md#capture-page) for WebXR, touch and live audio checks.

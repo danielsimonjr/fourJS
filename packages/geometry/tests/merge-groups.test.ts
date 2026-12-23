@@ -1,5 +1,3 @@
-import * as ref from "three";
-import { mergeGroups as reference } from "three/addons/utils/BufferGeometryUtils.js";
 import { expect, it } from "vitest";
 import {
   BufferGeometry,
@@ -15,25 +13,23 @@ it.each([true, false])(
       ? new Uint16Array([8, 9, 10, 7, 1, 2, 0, 2, 4, 5, 1, 3])
       : undefined;
     const mesh = new BufferGeometry({ positions, indices });
-    const oracle = new ref.BufferGeometry().setAttribute(
-      "position",
-      new ref.BufferAttribute(positions, 3),
-    );
-    if (indices) oracle.setIndex(new ref.BufferAttribute(indices, 1));
     for (const [start, count, material] of [
       [9, Infinity, 1],
       [0, 3, 2],
       [3, 3, 1],
       [3, 3, 2],
-    ]) {
+    ])
       mesh.addGroup(start, count, material);
-      oracle.addGroup(start, count, material);
-    }
-    reference(oracle);
     expect(mergeGroups(mesh)).toBe(mesh);
-    expect(mesh.groups).toEqual(oracle.groups);
+    // three r187 mergeGroups
+    expect(mesh.groups).toEqual([
+      { start: 0, count: 6, materialIndex: 1 },
+      { start: 6, count: 6, materialIndex: 2 },
+    ]);
     expect(Array.from(mesh.indices!)).toEqual(
-      Array.from(oracle.getIndex()!.array),
+      indexed
+        ? [7, 1, 2, 5, 1, 3, 8, 9, 10, 7, 1, 2]
+        : [3, 4, 5, 9, 10, 11, 0, 1, 2, 3, 4, 5],
     );
     expect(mesh.positions).toBe(positions);
   },

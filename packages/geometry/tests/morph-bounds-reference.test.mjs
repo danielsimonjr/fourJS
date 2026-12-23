@@ -1,5 +1,4 @@
 import { it, expect } from "vitest";
-import * as three from "three";
 import { Box3, Sphere } from "@fourjs/math";
 import {
   BufferGeometry,
@@ -18,26 +17,21 @@ it("encloses all absolute targets around the same center and radius as r187", ()
     positions1: poses[0],
     extraMorphTargets: [{ positions: poses[1] }],
   });
-  const ref = new three.BufferGeometry();
-  ref.setAttribute("position", new three.BufferAttribute(positions, 3));
-  ref.morphAttributes.position = poses.map(
-    (p) => new three.BufferAttribute(p, 3),
-  );
   const box = new Box3(),
     sphere = new Sphere();
-  for (const max of [9, 13]) {
+  // three r187 bounding box and sphere
+  for (const [max, center, radius] of [
+    [9, [1.5, -0.5, 2], 8.803408430829505],
+    [13, [3.5, -0.5, 2], 10.559356040971437],
+  ]) {
     poses[1][3] = max;
     g.markDirty();
-    ref.computeBoundingBox();
-    ref.computeBoundingSphere();
     expect(computeMorphBoundingBox(g, box)).toBe(box);
-    expect(box.min.toArray()).toEqual(ref.boundingBox.min.toArray());
-    expect(box.max.toArray()).toEqual(ref.boundingBox.max.toArray());
+    expect(box.min.toArray()).toEqual([-6, -4, -1]);
+    expect(box.max.toArray()).toEqual([max, 3, 5]);
     expect(computeMorphBoundingSphere(g, sphere)).toBe(sphere);
-    expect(sphere.center.toArray()).toEqual(
-      ref.boundingSphere.center.toArray(),
-    );
-    expect(sphere.radius).toBeCloseTo(ref.boundingSphere.radius, 12);
+    expect(sphere.center.toArray()).toEqual(center);
+    expect(sphere.radius).toBeCloseTo(radius, 12);
     expect(g.computeBounds().max.x).toBe(1);
   }
 });

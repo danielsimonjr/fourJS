@@ -1,0 +1,9 @@
+{"source":"three 0.187.0","values":{
+"scalar interpolants -2":{"CatmullRom":[86,5,51,-11.849999999999996],"CubicBezier":[229,5,111,-36.64999999999999],"QuadraticBezier":[53,5,15,-8.549999999999999]},
+"scalar interpolants 0":{"CatmullRom":[-3,5,-1,0.7],"CubicBezier":[1,5,-1,0.25],"QuadraticBezier":[1,5,-1,0.25]},
+"scalar interpolants 0.1":{"CatmullRom":[-2.851,5,-0.744,0.6413249999999999],"CubicBezier":[0.05800000000000001,5,-0.888,0.33415000000000006],"QuadraticBezier":[0.29000000000000004,5.000000000000001,-0.9600000000000001,0.3225]},
+"scalar interpolants 0.38":{"CatmullRom":[-1.623032,5,0.40691200000000016,0.3382894000000001],"CubicBezier":[-0.31966399999999995,5,0.293824,0.09543880000000002],"QuadraticBezier":[-0.7404,5,-0.4224,0.3393]},
+"scalar interpolants 0.5":{"CatmullRom":[-0.875,5,1,0.16562500000000013],"CubicBezier":[0.25,5,1,-0.18125000000000002],"QuadraticBezier":[-0.75,5,0,0.26249999999999996]},
+"scalar interpolants 1":{"CatmullRom":[2,5,3,-0.5999999999999996],"CubicBezier":[4,5,3,-2],"QuadraticBezier":[2,5,3,-0.6]},
+"scalar interpolants 1.75":{"CatmullRom":[-2.125,5,-0.5625,-0.8285156249999994],"CubicBezier":[-1.625,5,-7.125,-4.62265625],"QuadraticBezier":[14.5625,5,11.25,-3.534375]}
+}}

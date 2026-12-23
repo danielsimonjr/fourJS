@@ -1,15 +1,3 @@
-import { Engine } from "@babylonjs/core/Engines/engine.js";
-import { WebGPUEngine } from "@babylonjs/core/Engines/webgpuEngine.js";
-import { Scene as BScene } from "@babylonjs/core/scene.js";
-import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera.js";
-import { Vector3 } from "@babylonjs/core/Maths/math.vector.js";
-import { Color4, Color3 } from "@babylonjs/core/Maths/math.color.js";
-import { Mesh } from "@babylonjs/core/Meshes/mesh.js";
-import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData.js";
-import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial.js";
-import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture.js";
-import { RenderTargetTexture } from "@babylonjs/core/Materials/Textures/renderTargetTexture.js";
-import { PointLight as BLight } from "@babylonjs/core/Lights/pointLight.js";
 import { BufferGeometry } from "@fourjs/geometry";
 import { srgbToLinear } from "@fourjs/math";
 import { StandardMaterial } from "@fourjs/materials";
@@ -23,7 +11,7 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
-import { fixture } from "../../../tools/babylon-scene.mjs";
+import { fixture } from "../../../tools/reference/babylon/scene.mjs";
 
 const size = 64;
 // Fold exposure into a linear emission tint. No display transform in either draw.
@@ -50,136 +38,7 @@ const samples = (pixels) =>
     const p = (y * size + x) * 4;
     return Array.from(pixels.slice(p, p + 4));
   });
-async function reference(gpu) {
-  const engine = gpu
-    ? new WebGPUEngine(canvas(), {
-        antialias: false,
-        enableAllFeatures: false,
-        setMaximumLimits: false,
-        doNotHandleContextLost: true,
-      })
-    : new Engine(canvas(), false, { preserveDrawingBuffer: true });
-  try {
-    if (gpu) await engine.initAsync();
-    else if (engine.webGLVersion !== 2) throw new Error("WebGL 2 required");
-    const scene = new BScene(engine);
-    scene.useRightHandedSystem = true;
-    scene.clearColor = new Color4(0, 0, 0, 1);
-    scene.imageProcessingConfiguration.applyByPostProcess = true;
-    const camera = new ArcRotateCamera(
-      "orbit",
-      Math.PI / 2,
-      Math.PI / 2,
-      4,
-      new Vector3(...translation),
-      scene,
-    );
-    camera.fov = Math.PI / 2;
-    camera.minZ = 0.1;
-    camera.maxZ = 50;
-    const mesh = new Mesh(fixture.targets[0], scene);
-    const data = new VertexData();
-    Object.assign(data, {
-      positions: fixture.positions.slice(),
-      normals: normals.slice(),
-      uvs: uvs.slice(),
-      indices: [0, 1, 2],
-    });
-    data.applyToMesh(mesh);
-    mesh.position.set(...translation);
-    mesh.scaling.set(...scale);
-    const mat = new PBRMaterial(fixture.materials[0], scene);
-    mesh.material = mat;
-    mat.backFaceCulling = false;
-    mat.emissiveColor = Color3.White();
-    const tex = RawTexture.CreateRGBATexture(
-      labels,
-      2,
-      1,
-      scene,
-      false,
-      false,
-      1,
-    );
-    tex.gammaSpace = false;
-    mat.emissiveTexture = tex;
-    mat.metallic = 0;
-    mat.roughness = 1;
-    const light = new BLight("point", new Vector3(1, 2, -1), scene);
-    light.falloffType = BLight.FALLOFF_GLTF;
-    light.range = 5;
-    light.intensity = 0;
-    const target = new RenderTargetTexture("linear", size, scene, false);
-    target.renderList = [mesh];
-    target.activeCamera = camera;
-    async function draw() {
-      await scene.whenReadyAsync();
-      scene.updateTransformMatrix(true);
-      target.render();
-      const pixels = await target.readPixels();
-      return samples(pixels);
-    }
-    const emission = await draw();
-    mat.emissiveColor = new Color3(...tint).toLinearSpace(true).scale(exposure);
-    const exposed = await draw();
-    mat.emissiveColor = Color3.Black();
-    light.intensity = 6;
-    const lit = await draw();
-    mat.metallic = 1;
-    const packedMap = RawTexture.CreateRGBATexture(
-      orm,
-      2,
-      1,
-      scene,
-      false,
-      false,
-      1,
-    );
-    packedMap.gammaSpace = false;
-    mat.metallicTexture = packedMap;
-    mat.useMetallnessFromMetallicTextureBlue = true;
-    mat.useRoughnessFromMetallicTextureAlpha = false;
-    mat.useRoughnessFromMetallicTextureGreen = true;
-    mat.useAmbientOcclusionFromMetallicTextureRed = false;
-
-    const packed = await draw();
-    light.intensity = 0;
-    // Babylon packed AO also affects direct lighting. Isolate indirect light here.
-    mat.useAmbientOcclusionFromMetallicTextureRed = true;
-    scene.ambientColor = Color3.White();
-    mat.ambientColor = Color3.White();
-    const ao = await draw();
-    mat.useAmbientOcclusionFromMetallicTextureRed = false;
-    scene.ambientColor = Color3.Black();
-    light.intensity = 6;
-    mat.bumpTexture = RawTexture.CreateRGBATexture(
-      bump,
-      2,
-      1,
-      scene,
-      false,
-      false,
-      1,
-    );
-    const normal = await draw();
-    mat.invertNormalMapY = true;
-    const inverted = await draw();
-    return {
-      exposed,
-      packed,
-      ao,
-      normal,
-      inverted,
-      view: Array.from(camera.getViewMatrix().m),
-      projection: Array.from(camera.getProjectionMatrix().m),
-      emission,
-      lit,
-    };
-  } finally {
-    engine.dispose();
-  }
-}
-async function native(gpu) {
+window.renderReadings = async (gpu) => {
   registerStandardPipeline();
   const renderer = gpu ? new WebgpuRenderer() : new WebglRenderer();
   const target = new RenderTarget({ width: size, height: size });
@@ -288,8 +147,4 @@ async function native(gpu) {
     target.dispose();
     renderer.dispose();
   }
-}
-window.babylonRender = async (gpu) => ({
-  reference: await reference(gpu),
-  native: await native(gpu),
-});
+};

@@ -1,7 +1,9 @@
-import { Path as RefPath, Shape, ExtrudeGeometry, Vector2 } from "three";
 import { expect, it } from "vitest";
 import { extrudeGeometry } from "../src/index.js";
-const points = (coords) => coords.map(([x, y]) => new Vector2(x, y));
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
+const points = (coords) => coords.map(([x, y]) => ({ x, y }));
 const profiles = [
   {
     outline: points([
@@ -28,11 +30,6 @@ const profiles = [
     ]),
   },
 ];
-const refs = profiles.map(({ outline, holes }) => {
-  const s = new Shape(outline);
-  s.holes = (holes ?? []).map((h) => new RefPath(h));
-  return s;
-});
 // Cap triangulators may choose different diagonals. Compare complete position/UV associations per material.
 function values(pos, uv, index, group) {
   const result = new Set();
@@ -63,18 +60,13 @@ it.each([false, true])(
       depthOrigin: "start",
       linearUVs: "world",
     });
-    const ref = new ExtrudeGeometry(refs, options);
+    const ref = reference(`bevel=${bevelEnabled}`);
     expect(native.groups.map((g) => [g.count, g.materialIndex])).toEqual(
       ref.groups.map((g) => [g.count, g.materialIndex]),
     );
     native.groups.forEach((g, i) => {
       expect(values(native.positions, native.uvs, native.indices, g)).toEqual(
-        values(
-          ref.attributes.position.array,
-          ref.attributes.uv.array,
-          undefined,
-          ref.groups[i],
-        ),
+        values(ref.positions, ref.uvs, undefined, ref.groups[i]),
       );
     });
   },

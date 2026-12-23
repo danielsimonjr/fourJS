@@ -1,0 +1,11 @@
+{"source":"three 0.187.0","values":{
+"bounds with precise false":{"min":{"x":-3,"y":0,"z":-4},"max":{"x":4.764842187284488,"y":5.173902061806668,"z":2}},
+"bounds with precise true":{"min":{"x":-3,"y":0,"z":-4},"max":{"x":4.764842187284488,"y":4.529684374568976,"z":2}},
+"position -2.25":{"point":false,"eyes":[false,false],"sphere":true,"box":true,"leftMesh":true,"leftSprite":false,"mesh":true,"sprite":false,"line":false,"points":false},
+"position -4":{"point":true,"eyes":[true,false],"sphere":true,"box":true,"leftMesh":true,"leftSprite":true,"mesh":true,"sprite":true,"line":true,"points":true},
+"position -8":{"point":false,"eyes":[false,false],"sphere":false,"box":false,"leftMesh":false,"leftSprite":false,"mesh":false,"sprite":false,"line":false,"points":false},
+"position 0":{"point":false,"eyes":[false,false],"sphere":false,"box":false,"leftMesh":false,"leftSprite":false,"mesh":false,"sprite":false,"line":false,"points":false},
+"position 3.5":{"point":true,"eyes":[false,true],"sphere":true,"box":true,"leftMesh":false,"leftSprite":false,"mesh":true,"sprite":true,"line":true,"points":true},
+"position 4":{"point":true,"eyes":[false,true],"sphere":true,"box":true,"leftMesh":false,"leftSprite":false,"mesh":true,"sprite":true,"line":true,"points":true},
+"position 9":{"point":false,"eyes":[false,false],"sphere":false,"box":false,"leftMesh":false,"leftSprite":false,"mesh":false,"sprite":false,"line":false,"points":false}
+}}

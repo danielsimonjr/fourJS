@@ -1,6 +1,4 @@
 import { expect, it } from "vitest";
-import * as T from "three";
-import { deinterleaveGeometry as reference } from "three/addons/utils/BufferGeometryUtils.js";
 import {
   BufferAttribute,
   BufferGeometry,
@@ -24,23 +22,17 @@ it("detaches interleaved fields in place, preserving shared fields and contiguou
       .setAttribute("face", id)
       .setAttribute("temperature", loose);
   const other = new BufferGeometry({ positions }).setAttribute("mapA", uv);
-  const bytes = geom.byteLength,
-    refStream = new T.InterleavedBuffer(data.slice(), 4),
-    rUV = new T.InterleavedBufferAttribute(refStream, 2, 1, true),
-    rId = new T.InterleavedBufferAttribute(refStream, 1, 3);
-  const ref = new T.BufferGeometry()
-    .setAttribute("mapA", rUV)
-    .setAttribute("mapB", rUV)
-    .setAttribute("face", rId);
-  reference(ref);
+  const bytes = geom.byteLength;
   expect(deinterleaveGeometry(geom)).toBe(geom);
   expect(geom.getAttribute("mapA")).toBe(geom.getAttribute("mapB"));
-  expect(ref.getAttribute("mapA")).toBe(ref.getAttribute("mapB"));
-  for (const name of ["mapA", "face"]) {
-    const a = geom.getAttribute(name),
-      b = ref.getAttribute(name);
-    expect(a.array).toEqual(b.array);
-    expect(a.normalized).toBe(b.normalized);
+  // three r187 deinterleaveGeometry
+  for (const [name, array, normalized] of [
+    ["mapA", Int16Array.of(20, 1000, 60, -450, 140, 250), true],
+    ["face", Int16Array.of(1, 2, 3), false],
+  ]) {
+    const a = geom.getAttribute(name);
+    expect(a.array).toEqual(array);
+    expect(a.normalized).toBe(normalized);
   }
   expect(geom.getAttribute("temperature")).toBe(loose);
   expect(geom.getAttribute("mapA").semantic).toBe("LIGHTMAP");

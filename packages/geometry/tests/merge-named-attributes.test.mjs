@@ -1,6 +1,4 @@
 import { expect, it } from "vitest";
-import * as T from "three";
-import { mergeGeometries as reference } from "three/addons/utils/BufferGeometryUtils.js";
 import {
   BufferGeometry,
   BufferAttribute,
@@ -17,28 +15,14 @@ it("merges packed and interleaved normalized integer fields like r187", () => {
     new BufferAttribute(packed, 2, true),
     new InterleavedStream(records, 3).field(1, 2, true),
   ];
-  const refs = [
-    new T.BufferAttribute(packed, 2, true),
-    new T.InterleavedBufferAttribute(
-      new T.InterleavedBuffer(records, 3),
-      2,
-      1,
-      true,
-    ),
-  ];
-  refs[1].gpuType = refs[0].gpuType;
   const result = mergeGeometries(
     fields.map((a) => mesh().setAttribute("custom", a)),
   ).getAttribute("custom");
-  const oracle = reference(
-    refs.map((a) =>
-      new T.BufferGeometry()
-        .setAttribute("position", new T.BufferAttribute(new Float32Array(9), 3))
-        .setAttribute("custom", a),
-    ),
-  ).attributes.custom;
-  expect(result.array).toEqual(oracle.array);
-  expect(result.normalized).toBe(oracle.normalized);
+  // three r187 mergeGeometries
+  expect(result.array).toEqual(
+    Uint8Array.of(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12),
+  );
+  expect(result.normalized).toBe(true);
   packed.fill(0);
   expect(result.array[0]).toBe(1);
 });

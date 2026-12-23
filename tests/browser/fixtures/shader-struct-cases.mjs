@@ -1,27 +1,3 @@
-import {
-  ArrayNode,
-  AssignNode,
-  ConstNode,
-  StructNode,
-  StructTypeNode,
-  VarNode,
-} from "three/webgpu";
-import {
-  array,
-  assign,
-  attributeArray,
-  Const,
-  float,
-  Fn,
-  int,
-  mat3,
-  struct,
-  uint,
-  uv,
-  Var,
-  vec3,
-  vec4,
-} from "three/tsl";
 import { NodeMaterialBuilder, ShaderStructType } from "@fourjs/materials";
 
 const fields = { tint: "vec3", weight: "float", id: "uint" };
@@ -32,7 +8,7 @@ const colors = [
   [0.5, 0.25, 0.125],
 ];
 
-export function structGraphs(explicit, phase) {
+export function structGraph() {
   const b = new NodeMaterialBuilder();
   const type = new ShaderStructType(fields);
   const records = colors.map((tint, i) => {
@@ -57,58 +33,12 @@ export function structGraphs(explicit, phase) {
     next.swizzle("z"),
     b.packed("uintToFloat", value.get("id")).divide(8),
   );
-  const material = b.build();
-
-  const reference = Fn(() => {
-    const Shape = struct(fields, "SampleRecord");
-    const directType = explicit
-      ? new StructTypeNode(fields, "ExplicitRecord")
-      : null;
-    const rows = colors.map((rgb, i) => {
-      const tint = vec3(...rgb),
-        weight = float((i + 1) / 16),
-        id = uint(3 + i);
-      return explicit
-        ? new StructNode(directType, { tint, weight, id })
-        : i % 2
-          ? Shape(tint, weight, id)
-          : Shape({ tint, weight, id });
-    });
-    const table = explicit
-      ? new ArrayNode(null, rows.length, rows)
-      : array(rows);
-    const index = uint(uv().x.mul(4).floor().add(phase).mod(4));
-    const record = table.element(index);
-    const original = Const(record.get("tint"), "originalTint");
-    const copied = explicit
-      ? new VarNode(original, "copiedTint").toStack()
-      : Var(original, "copiedTint");
-    // Materialize the indexed record before assigning a field of that local copy.
-    const init = {
-      tint: copied,
-      weight: record.get("weight"),
-      id: record.get("id"),
-    };
-    const local = explicit ? new StructNode(directType, init) : Shape(init);
-    const target = local.get("tint");
-    const updated = copied.add(local.get("weight"));
-    const write = explicit
-      ? new AssignNode(target, updated)
-      : assign(target, updated);
-    write.toStack();
-    const divisor = explicit ? new ConstNode(8, "float") : float(8);
-    return vec4(
-      original.x,
-      target.y,
-      target.z,
-      float(local.get("id")).div(divisor),
-    );
-  })();
-  return { material, reference };
+  return b.build();
 }
 
-// Compare independently initialized device storage, including every mat3 padding word.
-export async function compareStructPacking(reference) {
+// Compare with recorded r187 device storage, including every mat3 padding word.
+export async function compareStructPacking(recorded) {
+  const r187 = recorded.inOrder("packed records");
   const fields = {
     prefix: "int",
     basis: "mat3",
@@ -117,8 +47,6 @@ export async function compareStructPacking(reference) {
     key: "uint",
   };
   const layout = new ShaderStructType(fields);
-  const type = struct(fields, "PackedRecord");
-  const output = attributeArray(3, type);
   const records = [0, 1, 2].map((i) => ({
     prefix: -2147483648 + i,
     basis: Array.from({ length: 9 }, (_, k) => (k + 1 + i * 8) / 16),
@@ -126,35 +54,11 @@ export async function compareStructPacking(reference) {
     scale: -i - 0.125,
     key: 4294967295 - i,
   }));
-  const kernel = Fn(() => {
-    for (const [i, r] of records.entries()) {
-      const value = output.element(i);
-      value.get("prefix").assign(int(r.prefix));
-      value
-        .get("basis")
-        .assign(
-          mat3(
-            vec3(...r.basis.slice(0, 3)),
-            vec3(...r.basis.slice(3, 6)),
-            vec3(...r.basis.slice(6)),
-          ),
-        );
-      value.get("axis").assign(vec3(...r.axis));
-      value.get("scale").assign(float(r.scale));
-      value.get("key").assign(uint(r.key));
-    }
-  })().compute(1, [1]);
-  try {
-    reference.compute(kernel);
-    return {
-      actual: [...new Uint32Array(layout.pack(records))],
-      expected: [
-        ...new Uint32Array(await reference.getArrayBufferAsync(output.value)),
-      ],
-      stride: layout.byteStride,
-      referenceStride: type.getLength() * 4,
-    };
-  } finally {
-    kernel.dispose();
-  }
+  const expected = r187("storage");
+  return {
+    actual: [...new Uint32Array(layout.pack(records))],
+    expected: expected.words,
+    stride: layout.byteStride,
+    referenceStride: expected.stride,
+  };
 }

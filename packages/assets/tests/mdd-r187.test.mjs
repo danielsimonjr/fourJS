@@ -1,11 +1,13 @@
+import { createHash } from "node:crypto";
 import { expect, it } from "vitest";
-import { AnimationMixer, LoopOnce, Object3D } from "three";
-import { MDDLoader } from "three/addons/loaders/MDDLoader.js";
 import { createMddLoader, parseMdd } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 /**
  * Encodes the big-endian LightWave MDD layout r187 `MDDLoader.parse` reads
- * (`node_modules/three/examples/jsm/loaders/MDDLoader.js`): one `uint32` frame
+ * (`three/examples/jsm/loaders/MDDLoader.js`): one `uint32` frame
  * count, one `uint32` point count, `frames` `float32` times, then
  * `frames * points * 3` `float32` XYZ coordinates per frame.
  */
@@ -32,7 +34,8 @@ function buildMdd(times, frames, points = 1) {
 }
 
 /**
- * Samples the r187 morph-target clip with its own `AnimationMixer`.
+ * Mixes r187's morph targets with the influences its own `AnimationMixer`
+ * wrote at `time`, both recorded from three r187.
  *
  * r187 `MDDLoader.parse` encodes each authored frame as one morph target and
  * builds a `.morphTargetInfluences` `NumberKeyframeTrack` whose value array is
@@ -64,16 +67,8 @@ function buildMdd(times, frames, points = 1) {
  *   changing fourJS to round through float32.
  */
 function sampleR187(bytes, time) {
-  const { clip, morphTargets } = new MDDLoader().parse(bytes);
-  const root = new Object3D();
-  root.morphTargetInfluences = new Array(morphTargets.length).fill(0);
-  const mixer = new AnimationMixer(root);
-  const action = mixer.clipAction(clip);
-  action.setLoop(LoopOnce, 1);
-  action.clampWhenFinished = true;
-  action.play();
-  mixer.setTime(time);
-  const influences = [...root.morphTargetInfluences];
+  const { clip, morphTargets } = parseR187(bytes);
+  const influences = recording(`${digest(bytes)} influences at ${time}`);
   const stride = morphTargets[0].count * 3;
   const position = Array.from({ length: stride }, () => 0);
   const positionFloat32 = new Float32Array(stride);
@@ -93,6 +88,12 @@ function sampleR187(bytes, time) {
     positionFloat32: [...positionFloat32],
   };
 }
+
+const digest = (bytes) =>
+  createHash("sha256").update(new Uint8Array(bytes)).digest("hex").slice(0, 16);
+
+/** The clip and morph targets r187's `MDDLoader` reads from this file. */
+const parseR187 = (bytes) => recording(`${digest(bytes)} file`);
 
 /** Relative ~1.2e-7: one IEEE-754 binary32 ulp of a unit-scale value. */
 const FLOAT32_RELATIVE = 1.2e-7;
@@ -128,7 +129,7 @@ const bytes = buildMdd(
 
 it("matches r187's clip duration, morph-target count and point count", async () => {
   const cache = parseMdd(bytes);
-  const { clip, morphTargets } = new MDDLoader().parse(bytes);
+  const { clip, morphTargets } = parseR187(bytes);
   // r187 `MDDLoader.parse` ends the clip at `times[times.length - 1]`;
   // fourJS carries the same duration as the last parsed timestamp.
   const fourDuration = cache.times[cache.times.length - 1];
@@ -141,7 +142,7 @@ it("matches r187's clip duration, morph-target count and point count", async () 
 
 it("matches r187's stored morph positions frame by frame", async () => {
   const cache = parseMdd(bytes);
-  const { morphTargets } = new MDDLoader().parse(bytes);
+  const { morphTargets } = parseR187(bytes);
   // Both readers keep the absolute XYZ coordinates; fourJS `copyFrame` and
   // the r187 `morph_i` `BufferAttribute` array must be the same numbers.
   expect([...cache.copyFrame(0)]).toEqual([...morphTargets[0].array]);
@@ -175,7 +176,7 @@ it("matches r187's sampled position at t = 0, 0.5 and 1", async () => {
 
 it("matches r187 when loaded through createMddLoader", async () => {
   const cache = await createMddLoader().load(new Response(bytes), "pose.mdd");
-  const { clip, morphTargets } = new MDDLoader().parse(bytes);
+  const { clip, morphTargets } = parseR187(bytes);
   expect(cache.times[cache.times.length - 1]).toBe(clip.duration);
   expect(morphTargets[0].count).toBe(cache.pointCount);
   const out = new Float32Array(3);
@@ -205,7 +206,7 @@ const nonUniformBytes = buildMdd(
 
 it("matches r187 on duration for non-uniform frame times (not frame count)", () => {
   const cache = parseMdd(nonUniformBytes);
-  const { clip } = new MDDLoader().parse(nonUniformBytes);
+  const { clip } = parseR187(nonUniformBytes);
   expect(cache.times.length).toBe(3);
   expect(clip.duration).toBe(1);
   expect(cache.times[cache.times.length - 1]).toBe(clip.duration);
@@ -249,8 +250,8 @@ it("matches r187 header layout byte-for-byte on the counts and times", () => {
   expect(view.getFloat32(8, false)).toBe(0);
   expect(view.getFloat32(12, false)).toBe(0.25);
   expect(view.getFloat32(16, false)).toBe(1);
-  const { morphTargets, clip } = new MDDLoader().parse(nonUniformBytes);
-  expect(clip.tracks[0].times).toEqual(new Float32Array([0, 0.25, 1]));
+  const { morphTargets, clip } = parseR187(nonUniformBytes);
+  expect(clip.times).toEqual(new Float32Array([0, 0.25, 1]));
   expect(morphTargets.length).toBe(3);
   expect(morphTargets[1].array).toEqual(new Float32Array([1, 0, 0, 11, 0, 0]));
 });

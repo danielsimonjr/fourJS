@@ -1,5 +1,4 @@
 import { expect, it } from "vitest";
-import * as T from "three";
 import { ObjectLoader } from "../src/compat/loaders.js";
 import {
   ShapeGeometry,
@@ -7,44 +6,28 @@ import {
   Shape,
   Path,
 } from "../src/compat/shapes.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+import { readByThree } from "./three-export.mjs";
 
-function fixture() {
-  const panel = new T.Shape();
-  panel.moveTo(0, 0).lineTo(0, 4).lineTo(4, 4).lineTo(4, 0);
-  panel.closePath();
-  const opening = new T.Path();
-  opening.moveTo(1, 1).lineTo(2, 1).lineTo(2, 2).lineTo(1, 2);
-  opening.closePath();
-  panel.holes.push(opening);
-  const mark = new T.Shape();
-  mark.moveTo(5, 0).lineTo(5, 1).lineTo(6, 0);
-  mark.closePath();
-  const flat = new T.ShapeGeometry([panel, mark], 5);
-  flat.name = "profile";
-  flat.userData = { type: "cut" };
-  const solid = new T.ExtrudeGeometry(panel, {
-    depth: 2,
-    steps: 2,
-    bevelEnabled: false,
-  });
-  const root = new T.Group(),
-    material = new T.MeshBasicMaterial();
-  root.add(
-    new T.Mesh(flat, material),
-    new T.Mesh(solid, material),
-    new T.Mesh(flat, material),
-  );
-  return JSON.parse(JSON.stringify(root.toJSON()));
-}
+const recording = recorded(import.meta.url);
+
+/** Serialized r187 group: two flat meshes and an extrusion of one contour. */
+const fixture = () => recording("cut profile");
 
 // The native tessellator can choose a different diagonal for the same face.
 function area(g) {
   const p = g.getAttribute("position");
-  const vertex = (i) =>
-    new T.Vector3().fromBufferAttribute(p, g.index ? g.index.getX(i) : i);
+  const vertex = (i) => {
+    const k = g.index ? g.index.getX(i) : i;
+    return [p.getX(k), p.getY(k), p.getZ(k)];
+  };
   let total = 0;
   for (let i = 0; i < (g.index?.count ?? p.count); i += 3) {
-    total += new T.Triangle(vertex(i), vertex(i + 1), vertex(i + 2)).getArea();
+    const [a, b, c] = [vertex(i), vertex(i + 1), vertex(i + 2)];
+    const [ux, uy, uz] = b.map((v, axis) => v - a[axis]);
+    const [vx, vy, vz] = c.map((v, axis) => v - a[axis]);
+    total +=
+      Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2;
   }
   return total;
 }
@@ -56,11 +39,10 @@ function release(root) {
 }
 
 it("links a shared, editable contour across r187 flat and extruded geometries with holes", () => {
+  const r187 = recording.inOrder("cut profile meshes");
   const source = fixture(),
-    loader = new ObjectLoader(),
-    reference = new T.ObjectLoader();
-  const result = loader.parse(source),
-    expected = reference.parse(source);
+    loader = new ObjectLoader();
+  const result = loader.parse(source);
   const [flat, solid, copy] = result.children.map((node) => node.geometry);
   expect(flat).toBeInstanceOf(ShapeGeometry);
   expect(solid).toBeInstanceOf(ExtrudeGeometry);
@@ -75,12 +57,9 @@ it("links a shared, editable contour across r187 flat and extruded geometries wi
   expect(area(flat)).toBeCloseTo(15.5);
   expect(area(solid)).toBeCloseTo(70);
   for (const [i, g] of [flat, solid].entries()) {
-    const ref = expected.children[i].geometry;
-    expect(area(g)).toBeCloseTo(area(ref));
-    expect(g.groups).toEqual(ref.groups);
-    expect(g.parameters.shapes.map((s) => s.uuid)).toEqual(
-      ref.parameters.shapes.map((s) => s.uuid),
-    );
+    expect(area(g)).toBeCloseTo(r187("area"));
+    expect(g.groups).toEqual(r187("groups"));
+    expect(g.parameters.shapes.map((s) => s.uuid)).toEqual(r187("shapes"));
   }
   const output = result.toJSON();
   expect(output.shapes).toEqual(source.shapes);
@@ -91,42 +70,28 @@ it("links a shared, editable contour across r187 flat and extruded geometries wi
   panel.holes.length = 0;
   const edited = result.toJSON();
   expect(edited.shapes).toHaveLength(2);
-  const reload = reference.parse(edited);
+  const { areas } = readByThree(recording, "contour without its hole", edited);
+  expect(areas[0]).toBeCloseTo(16.5);
+  expect(areas[1]).toBeCloseTo(64);
+  const reload = loader.parse(edited);
   expect(area(reload.children[0].geometry)).toBeCloseTo(16.5);
   expect(area(reload.children[1].geometry)).toBeCloseTo(64);
   release(result);
-  release(expected);
   release(reload);
 });
 
 it("keeps curved path records, an elliptical opening and table object identity through parseShapes and parseGeometries", () => {
-  const contour = new T.Shape();
-  contour
-    .moveTo(0, 0)
-    .lineTo(0, 4)
-    .quadraticCurveTo(2, 5, 4, 4)
-    .bezierCurveTo(4.5, 3, 4.5, 1, 4, 0);
-  contour.closePath();
-  contour.autoClose = true;
-  const hole = new T.Path();
-  hole.absellipse(2, 2, 0.6, 0.5, 0, 2 * Math.PI, false, 0.3);
-  contour.holes.push(hole);
-  const geometry = new T.ShapeGeometry(contour, 8);
-  const json = new T.Mesh(geometry, new T.MeshBasicMaterial()).toJSON();
-  const loader = new ObjectLoader(),
-    ref = new T.ObjectLoader();
-  const table = loader.parseShapes(json.shapes),
-    baseline = ref.parseShapes(json.shapes);
-  const key = contour.uuid;
-  expect(table[key].toJSON()).toEqual(baseline[key].toJSON());
-  const surface = loader.parseGeometries(json.geometries, table)[geometry.uuid];
-  const expected = ref.parseGeometries(json.geometries, baseline)[
-    geometry.uuid
-  ];
+  const r187 = recording.inOrder("curved contour");
+  const json = r187("curved contour");
+  const loader = new ObjectLoader();
+  const table = loader.parseShapes(json.shapes);
+  const [{ uuid: key }] = json.shapes,
+    [{ uuid }] = json.geometries;
+  expect(table[key].toJSON()).toEqual(r187("toJSON"));
+  const surface = loader.parseGeometries(json.geometries, table)[uuid];
   expect(surface.parameters.shapes[0]).toBe(table[key]);
-  expect(area(surface)).toBeCloseTo(area(expected), 4);
+  expect(area(surface)).toBeCloseTo(r187("area"), 4);
   surface.dispose();
-  expected.dispose();
 });
 
 it("rejects ambiguous, missing or invalid contours and keeps UUID lookup independent from inherited keys", () => {
@@ -162,12 +127,8 @@ it("uses default path closure and extrusion settings when optional fields are om
     [{ uuid: "solid", type: "ExtrudeGeometry", shapes: [contour.uuid] }],
     shapes,
   );
-  const expected = new T.ExtrudeGeometry(
-    new T.Shape().fromJSON({ ...contour, autoClose: false }),
-  );
   expect(shapes[contour.uuid].autoClose).toBe(false);
   expect(solid.parameters.options).toEqual({});
-  expect(area(solid)).toBeCloseTo(area(expected), 4);
+  expect(area(solid)).toBeCloseTo(recording("default extrusion area"), 4);
   solid.dispose();
-  expected.dispose();
 });

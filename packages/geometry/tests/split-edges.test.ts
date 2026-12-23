@@ -1,15 +1,14 @@
-import { BufferAttribute, BufferGeometry as ThreeGeometry } from "three";
-import { EdgeSplitModifier } from "three/addons/modifiers/EdgeSplitModifier.js";
 import { expect, it } from "vitest";
 import { BufferGeometry, splitMeshEdges } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 
-function reference(mesh: BufferGeometry, angle: number) {
-  const three = new ThreeGeometry();
-  three.setAttribute("position", new BufferAttribute(mesh.positions, 3));
-  if (mesh.normals)
-    three.setAttribute("normal", new BufferAttribute(mesh.normals, 3));
-  three.setIndex(new BufferAttribute(mesh.indices!, 1));
-  return new EdgeSplitModifier().modify(three, angle, false);
+const reference = recorded(import.meta.url);
+
+interface SplitMesh {
+  index: number[];
+  position: Float32Array;
+  normal?: Float32Array;
+  uv?: Float32Array;
 }
 function topology(indices: ArrayLike<number>) {
   const ids = new Map<number, number>();
@@ -35,21 +34,20 @@ function cube() {
 it("matches r187's split corner partitions and recomputed normals on a smooth indexed cube", () => {
   const mesh = cube();
   for (const angle of [0, Math.PI / 4, Math.PI / 2, Math.PI]) {
-    const output = splitMeshEdges(mesh, angle, false),
-      oracle = reference(mesh, angle);
-    const expected = oracle.getIndex()!,
-      norm = oracle.getAttribute("normal");
-    expect(topology(output.indices!)).toEqual(topology(expected.array));
+    const output = splitMeshEdges(mesh, angle, false);
+    const { index: expected, normal } = reference<Required<SplitMesh>>(
+      `cube split at ${angle}`,
+    );
+    expect(topology(output.indices!)).toEqual(topology(expected));
     expect(output.vertexCount).toBe(angle < Math.PI / 2 ? 24 : 8);
     for (let i = 0; i < output.drawCount; i++) {
       const actual = output.indices![i] * 3,
-        ref = expected.getX(i);
-      expect(output.normals![actual]).toBeCloseTo(norm.getX(ref), 6);
-      expect(output.normals![actual + 1]).toBeCloseTo(norm.getY(ref), 6);
-      expect(output.normals![actual + 2]).toBeCloseTo(norm.getZ(ref), 6);
+        ref = expected[i] * 3;
+      expect(output.normals![actual]).toBeCloseTo(normal[ref], 6);
+      expect(output.normals![actual + 1]).toBeCloseTo(normal[ref + 1], 6);
+      expect(output.normals![actual + 2]).toBeCloseTo(normal[ref + 2], 6);
     }
     output.dispose();
-    oracle.dispose();
   }
 });
 it("recomputes only split base normals, including when draw offsets differ from vertex IDs", () => {
@@ -178,10 +176,8 @@ it("uses the largest angular group on a multiway fan with overlapping angle neig
   });
   for (const angle of [0.6, 0.85, 1.2, 2]) {
     const actual = splitMeshEdges(source, angle),
-      oracle = reference(source, angle);
-    expect(topology(actual.indices!)).toEqual(
-      topology(oracle.getIndex()!.array),
-    );
+      oracle = reference<SplitMesh>(`fan split at ${angle}`);
+    expect(topology(actual.indices!)).toEqual(topology(oracle.index));
   }
 });
 
@@ -192,13 +188,8 @@ it("welds nonindexed normal seams when rebuilding all base normals", () => {
   const rebuilt = splitMeshEdges(source, Math.PI, false);
   expect(kept.vertexCount).toBe(24);
   expect(rebuilt.vertexCount).toBe(8);
-  const three = new ThreeGeometry();
-  three.setAttribute("position", new BufferAttribute(source.positions, 3));
-  three.setAttribute("normal", new BufferAttribute(source.normals!, 3));
-  const oracle = new EdgeSplitModifier().modify(three, Math.PI, false);
-  expect(topology(rebuilt.indices!)).toEqual(
-    topology(oracle.getIndex()!.array),
-  );
+  const oracle = reference<SplitMesh>("rebuilt normal seams");
+  expect(topology(rebuilt.indices!)).toEqual(topology(oracle.index));
 });
 
 it.each([0.00002, 0.00008])(
@@ -227,24 +218,19 @@ it.each([0.00002, 0.00008])(
       ]),
       uvs: new Float32Array([0, 0, 1, 0, 0, 1, 1, 0, 1, 1, 0, 1]),
     });
-    const three = new ThreeGeometry()
-      .setAttribute("position", new BufferAttribute(source.positions, 3))
-      .setAttribute("uv", new BufferAttribute(source.uvs!, 2));
     for (const seam of [false, true]) {
       if (seam) source.uvs![6] = 0.7;
-      const actual = splitMeshEdges(source, Math.PI),
-        ref = new EdgeSplitModifier().modify(three, Math.PI, false);
-      expect(topology(actual.indices!)).toEqual(
-        topology(ref.getIndex()!.array),
+      const actual = splitMeshEdges(source, Math.PI);
+      const ref = reference<Required<SplitMesh>>(
+        `weld at ${offset}, UV seam ${seam}`,
       );
+      expect(topology(actual.indices!)).toEqual(topology(ref.index));
       expect(actual.vertexCount).toBe(offset < 0.00005 ? (seam ? 5 : 4) : 6);
       for (let i = 0; i < actual.drawCount; i++) {
         const k = actual.indices![i],
-          j = ref.getIndex()!.getX(i);
-        expect(actual.positions[k * 3]).toBe(
-          ref.getAttribute("position").getX(j),
-        );
-        expect(actual.uvs![k * 2]).toBe(ref.getAttribute("uv").getX(j));
+          j = ref.index[i];
+        expect(actual.positions[k * 3]).toBe(ref.position[j * 3]);
+        expect(actual.uvs![k * 2]).toBe(ref.uv[j * 2]);
       }
       expect(splitMeshEdges(source, Math.PI, true, 0).vertexCount).toBe(6);
     }

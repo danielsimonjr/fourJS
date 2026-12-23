@@ -1,61 +1,18 @@
 import { expect, it } from "vitest";
-import * as T from "three/webgpu";
-import { uniform, vec4 } from "three/tsl";
-import WebGLState from "three/src/renderers/webgl-fallback/utils/WebGLState.js";
-import WebGPUPipelineUtils from "three/src/renderers/webgpu/utils/WebGPUPipelineUtils.js";
 import { Texture } from "@fourjs/render";
 import { emitShaderGraphGlsl } from "@fourjs/render-webgl";
 import { emitShaderGraphWgsl } from "@fourjs/render-webgpu";
-import * as GL from "../../render-webgl/src/gl-constants.js";
 import {
   blendStateFor,
   materialBlend,
 } from "../../render-webgpu/src/wgpu-pipeline-cache.js";
 import { evaluateScreenGraph } from "../../render/tests/support/evaluate-screen-graph.mjs";
 import { parseThreeMaterial } from "../src/three-material.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 
-const presets = [T.MultiplyBlending, T.SubtractiveBlending];
-const pipeline = new WebGPUPipelineUtils({ parameters: {} });
-const library = new T.StandardNodeLibrary();
-
-function glDescriptor(m) {
-  const captured = {};
-  const gl = {
-    ...GL,
-    FUNC_ADD: 0x8006,
-    getParameter: () => [0, 0, 8, 8],
-    enable() {},
-    blendEquation(eq) {
-      captured.equations = [eq, eq];
-    },
-    blendFuncSeparate(...factors) {
-      captured.factors = factors;
-    },
-  };
-  new WebGLState({ gl }).setBlending(
-    m.blending,
-    m.blendEquation,
-    m.blendSrc,
-    m.blendDst,
-    m.blendEquationAlpha,
-    m.blendSrcAlpha,
-    m.blendDstAlpha,
-    m.blendColor,
-    m.blendAlpha,
-    m.premultipliedAlpha,
-  );
-  return captured;
-}
-
-// Expand the actual r187 output function, then read its swizzles and product.
-function referenceFragment(m, rgba) {
-  const call = m.setupOutput({}, vec4(...rgba));
-  const [rgb, alpha] = call.shaderNode.jsFunc(call.rawInputs).nodes;
-  expect(rgb.op).toBe("*");
-  const read = (split) => [...split.components].map((c) => split.node.value[c]);
-  const [factor] = read(rgb.bNode);
-  return [...read(rgb.aNode).map((c) => c * factor), ...read(alpha)];
-}
+const reference = recorded(import.meta.url);
+/** r187's MultiplyBlending and SubtractiveBlending */
+const presets = [4, 3];
 
 function fragment(m, sample, color) {
   const uniforms = Object.fromEntries(
@@ -89,19 +46,21 @@ function composite(src, dst, state) {
   });
 }
 
-function check(m, ref, actual, expected) {
-  const native = blendStateFor(materialBlend(m)),
-    oracle = pipeline._getBlending(ref);
-  expect(native).toEqual(oracle);
-  const gl = glDescriptor(ref);
+/**
+ * Compare a material with r187's WebGPU blend state, WebGL factors and
+ * equations, and fragment output for the same color.
+ */
+function check(m, actual, { state, gl, transparent, fragment: expected }) {
+  const native = blendStateFor(materialBlend(m));
+  expect(native).toEqual(state);
   expect(m.blendMode.glFactors).toEqual(gl.factors);
   expect(m.blendMode.glEquations).toEqual(gl.equations);
-  expect(m.transparent).toBe(ref.transparent);
+  expect(m.transparent).toBe(transparent);
   actual.forEach((n, i) => expect(n).toBeCloseTo(expected[i], 6));
   const dst = [0.8, 0.3, 0.5, 0.375];
   const result = composite(actual, dst, native);
-  const reference = composite(expected, dst, oracle);
-  result.forEach((n, i) => expect(n).toBeCloseTo(reference[i], 6));
+  const blended = composite(expected, dst, state);
+  result.forEach((n, i) => expect(n).toBeCloseTo(blended[i], 6));
   expect(result[3]).toBe(dst[3]);
 }
 
@@ -109,15 +68,8 @@ it.each(presets)(
   "matches r187 premultiplied preset %i for both draw lists and live opacity",
   (blending) => {
     for (const transparent of [true, false]) {
-      const source = new T.MeshBasicMaterial({
-        blending,
-        transparent,
-        premultipliedAlpha: true,
-        color: 0x8060ee,
-        opacity: 0.3,
-      });
-      const ref = library.fromMaterial(source);
-      const { material } = parseThreeMaterial(source.toJSON());
+      const label = `basic ${blending}, transparent ${transparent}`;
+      const { material } = parseThreeMaterial(reference(label));
       try {
         // Verify the post-graph alpha multiplier used by fragment() on both paths.
         const glsl = emitShaderGraphGlsl(material.graph);
@@ -130,17 +82,14 @@ it.each(presets)(
           type: "float",
         });
         for (const opacity of [0.3, 0, 0.75, 1]) {
-          ref.opacity = material.opacity = opacity;
+          material.opacity = opacity;
           check(
             material,
-            ref,
             fragment(material),
-            referenceFragment(ref, [...ref.color.toArray(), ref.opacity]),
+            reference(`${label}, opacity ${opacity}`),
           );
         }
       } finally {
-        source.dispose();
-        ref.dispose();
         material.dispose();
       }
     }
@@ -150,18 +99,12 @@ it.each(presets)(
 it.each(presets)(
   "premultiplies the final alpha once for preset %i with sampled albedo and green-channel opacity",
   (blending) => {
-    const source = new T.MeshBasicNodeMaterial({
-      blending,
-      premultipliedAlpha: true,
-      transparent: true,
-      opacity: 0.625,
-      map: new T.Texture(),
-      alphaMap: new T.Texture(),
-    });
     const map = new Texture({ width: 1, height: 1 }),
       mask = new Texture({ width: 1, height: 1 });
-    const { material } = parseThreeMaterial(source.toJSON(), {
-      resolveTexture: (uuid) => (uuid === source.map.uuid ? map : mask),
+    // A material with a map and an alpha map
+    const doc = reference(`mapped ${blending}`);
+    const { material } = parseThreeMaterial(doc, {
+      resolveTexture: (uuid) => (uuid === doc.map ? map : mask),
     });
     try {
       const rgba = fragment(material, (name) =>
@@ -169,22 +112,9 @@ it.each(presets)(
           ? [0.5, 1, 0.8, 0.4]
           : [0, 0.75, 0, 0],
       );
-      check(
-        material,
-        source,
-        rgba,
-        referenceFragment(source, [0.5, 1, 0.8, 0.4 * 0.75 * source.opacity]),
-      );
+      check(material, rgba, reference(`mapped ${blending} sample`));
     } finally {
-      for (const item of [
-        material,
-        source,
-        source.map,
-        source.alphaMap,
-        map,
-        mask,
-      ])
-        item.dispose();
+      for (const item of [material, map, mask]) item.dispose();
     }
   },
 );
@@ -192,35 +122,27 @@ it.each(presets)(
 it.each(presets)(
   "follows dynamic color and opacity nodes for preset %i",
   (blending) => {
-    const source = new T.MeshBasicNodeMaterial({
-      blending,
-      premultipliedAlpha: true,
-      opacity: 0.2,
-    });
-    source.colorNode = uniform(new T.Vector4(0.25, 0.5, 0.875, 0.5));
-    source.opacityNode = uniform(0.625);
-    const { material, nodeUniforms } = parseThreeMaterial(source.toJSON());
+    // A material whose color and opacity nodes are uniforms
+    const doc = reference(`uniforms ${blending}`);
+    const { colorNode, opacityNode } = doc.inputNodes;
+    const { material, nodeUniforms } = parseThreeMaterial(doc);
     try {
       for (const value of [0.625, 0.125, 0, 1]) {
-        source.colorNode.value.x = value;
-        source.colorNode.value.w = 1 - value * 0.5;
-        material.setUniform(
-          nodeUniforms.get(source.colorNode.uuid),
-          source.colorNode.value.toArray(),
-        );
-        source.opacityNode.value = value;
-        material.setUniform(nodeUniforms.get(source.opacityNode.uuid), value);
-        const rgba = source.colorNode.value.toArray();
-        rgba[3] *= source.opacityNode.value;
+        const alpha = 1 - value * 0.5;
+        material.setUniform(nodeUniforms.get(colorNode), [
+          value,
+          0.5,
+          0.875,
+          alpha,
+        ]);
+        material.setUniform(nodeUniforms.get(opacityNode), value);
         check(
           material,
-          source,
           fragment(material),
-          referenceFragment(source, rgba),
+          reference(`uniforms ${blending} at ${value}`),
         );
       }
     } finally {
-      source.dispose();
       material.dispose();
     }
   },
@@ -256,12 +178,9 @@ it("rejects straight-alpha multiply/subtractive and unsupported premultiplied co
       }),
     ).toThrow(/inputNodes/);
   }
-  for (const blending of [
-    T.NoBlending,
-    T.NormalBlending,
-    T.AdditiveBlending,
-    T.CustomBlending,
-  ])
+  // NoBlending, NormalBlending, AdditiveBlending and CustomBlending
+
+  for (const blending of [0, 1, 2, 5])
     expect(() =>
       parseThreeMaterial({
         type: "MeshBasicNodeMaterial",
@@ -274,29 +193,20 @@ it("rejects straight-alpha multiply/subtractive and unsupported premultiplied co
 it.each(presets)(
   "multiplies vertex alpha before premultiplying preset %i",
   (blending) => {
-    const source = new T.MeshBasicMaterial({
-      blending,
-      transparent: true,
-      premultipliedAlpha: true,
-      vertexColors: true,
-      opacity: 0.5,
-    });
-    const ref = library.fromMaterial(source);
-    const { material } = parseThreeMaterial(source.toJSON());
+    const { material } = parseThreeMaterial(
+      reference(`vertex colors ${blending}`),
+    );
     try {
       for (const alpha of [0, 0.25, 1]) {
         const rgb = [0.25, 0.5, 0.75];
         check(
           material,
-          ref,
           fragment(material, undefined, [...rgb, alpha]),
-          referenceFragment(ref, [...rgb, alpha * source.opacity]),
+          reference(`vertex colors ${blending}, alpha ${alpha}`),
         );
       }
     } finally {
       material.dispose();
-      ref.dispose();
-      source.dispose();
     }
   },
 );

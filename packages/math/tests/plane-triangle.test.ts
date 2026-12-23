@@ -1,23 +1,18 @@
-import * as reference from "three";
 import { expect, it } from "vitest";
 import { Line3, Matrix4, Plane, Triangle, Vector3 } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 it("matches the oriented plane of a triangle and keeps non-unit normals meaningful", () => {
+  const r187 = recording.inOrder("the oriented plane of a triangle and keeps");
+
   const a = new Vector3(1, 2, 3),
     b = new Vector3(2, 3, 5),
     c = new Vector3(4, 0, 4);
   const p = new Plane().setFromCoplanarPoints(a, b, c);
-  const toRef = (v: Vector3) => new reference.Vector3(v.x, v.y, v.z);
-  const ref = new reference.Plane().setFromCoplanarPoints(
-    toRef(a),
-    toRef(b),
-    toRef(c),
-  );
   const sample = new Vector3(0, 4, 1);
-  expect(p.distanceToPoint(sample)).toBeCloseTo(
-    ref.distanceToPoint(toRef(sample)),
-    12,
-  );
+  expect(p.distanceToPoint(sample)).toBeCloseTo(r187("distanceToPoint"), 12);
   const q = p.projectPoint(sample, new Vector3());
   expect(p.distanceToPoint(q)).toBeCloseTo(0);
   expect(p.clone().negate().negate().equals(p)).toBe(true);
@@ -56,21 +51,16 @@ it("matches the oriented plane of a triangle and keeps non-unit normals meaningf
 });
 
 it("matches native 3D triangle projection and closest points across face, edge and vertex regions", () => {
+  const r187 = recording.inOrder("native 3D triangle projection and closest");
+
   const tri = new Triangle(
     new Vector3(0, 0, 2),
     new Vector3(3, 0, 2),
     new Vector3(0, 2, 2),
   );
-  const ref = new reference.Triangle(
-    ...([tri.a, tri.b, tri.c].map(
-      (v) => new reference.Vector3(v.x, v.y, v.z),
-    ) as [reference.Vector3, reference.Vector3, reference.Vector3]),
-  );
   const out = new Vector3();
-  expect(tri.getArea()).toBe(ref.getArea());
-  expect(tri.getMidpoint(out).toArray()).toEqual(
-    ref.getMidpoint(new reference.Vector3()).toArray(),
-  );
+  expect(tri.getArea()).toBe(3);
+  expect(tri.getMidpoint(out).toArray()).toEqual(r187("getMidpoint"));
   expect(tri.getPlane(new Plane()).normal.z).toBe(1);
   expect(tri.isFrontFacing(new Vector3(0, 0, -1))).toBe(true);
   expect(new Triangle().copy(tri).equals(tri.clone())).toBe(true);
@@ -81,13 +71,12 @@ it("matches native 3D triangle projection and closest points across face, edge a
     new Vector3(5, 2, 1),
     tri.a,
   ]) {
-    const q = new reference.Vector3(p.x, p.y, p.z);
-    const want = ref.closestPointToPoint(q, new reference.Vector3());
+    const want = r187("want");
     const got = tri.closestPointToPoint(p, out);
     expect(got.x).toBeCloseTo(want.x);
     expect(got.y).toBeCloseTo(want.y);
     expect(got.z).toBeCloseTo(want.z);
-    expect(tri.containsPoint(p)).toBe(ref.containsPoint(q));
+    expect(tri.containsPoint(p)).toBe(r187("containsPoint"));
     expect(tri.getInterpolation(p, tri.a, tri.b, tri.c, out)?.x).toBeCloseTo(
       p.x,
     );
@@ -114,11 +103,15 @@ it("intersects unbounded slabs with zero normal components", () => {
 });
 
 it("reads interleaved positions and interpolates a reordered triangle", () => {
-  const data = new reference.InterleavedBuffer(
-    new Float32Array([99, 1, 2, 3, 99, 4, 5, 6, 99, 7, 8, 9]),
-    4,
-  );
-  const positions = new reference.InterleavedBufferAttribute(data, 3, 1);
+  // Four values per vertex, with the position after one leading value.
+  const data = new Float32Array([99, 1, 2, 3, 99, 4, 5, 6, 99, 7, 8, 9]);
+  const positions = {
+    itemSize: 3,
+    getX: (i: number) => data[4 * i + 1],
+    getY: (i: number) => data[4 * i + 2],
+    getZ: (i: number) => data[4 * i + 3],
+    getComponent: (i: number, component: number) => data[4 * i + 1 + component],
+  };
   const triangle = new Triangle().setFromAttributeAndIndices(
     positions,
     2,

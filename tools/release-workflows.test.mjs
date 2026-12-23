@@ -1071,7 +1071,7 @@ test("class-method evidence permits prose within the audited command and syntax 
       "node tools/docs/three-method-sites",
       "bun tools/docs/three-method-sites",
     ),
-    prose.replace("Both commands use", "These commands might use"),
+    prose.replace("The class catalog comes", "The class catalog may come"),
     prose.replace("In the JSON", "In another source"),
     prose + "\n`new CircleGeometry(123)`",
     prose + "\n~~~sh\nnode sample.mjs\n~~~",

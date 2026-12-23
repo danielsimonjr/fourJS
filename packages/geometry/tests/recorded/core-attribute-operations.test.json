@@ -1,0 +1,12 @@
+{"source":"three 0.187.0","values":{
+"direction transform":{"$array":"Float32Array","base64":"BTqYPQdX5D4IV2Q/zcxMP8NODr7UCXk/Wb49PgAAgD8="},
+"normal transform":{"$array":"Float32Array","base64":"tbQ0P/Hw8D6Ihwc/zcxMP2+jSb9y1Bw/9GyGPQAAgD8="},
+"normalized Float32Array":{"$array":"Float32Array","base64":"zczMPc3MTD+amZk+AACAP2ZmZj+PwvU9PQpXPmZm5j5mZmY/j8L1PT0KVz5mZuY+"},
+"normalized Int16Array":{"$array":"Int16Array","base64":"zQxmZmYm/38yc1wP4RqZOTJzXA/hGpk5"},
+"normalized Int32Array":{"$array":"Int32Array","base64":"zczMDGZmZmZmZmYm////fzIzM3P2KFwPrkfhGpmZmTkyMzNz9ihcD65H4RqZmZk5"},
+"normalized Int8Array":{"$array":"Int8Array","base64":"DWYmf3IPGzlyDxs5"},
+"normalized Uint16Array":{"$array":"Uint16Array","base64":"mhnMzM1M//9m5rgewjUzc2bmuB7CNTNz"},
+"normalized Uint32Array":{"$array":"Uint32Array","base64":"mpmZGczMzMzNzMxM/////2ZmZubrUbgeXI/CNTMzM3NmZmbm61G4HlyPwjUzMzNz"},
+"normalized Uint8Array":{"$array":"Uint8Array","base64":"GsxN/+YfNnPmHzZz"},
+"point transform":{"$array":"Float32Array","base64":"zczMPZqZGT+amZk/zcxMP5qZGb5mZoY/zcxMPgAAgD8="}
+}}

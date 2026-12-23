@@ -5,6 +5,7 @@ import {
   PmremGenerator,
   RenderTarget,
   Renderable,
+  decodeFloat16,
   pmremCaptureSize,
 } from "@fourjs/render";
 import {
@@ -21,14 +22,6 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
-import { PMREMGenerator as ThreePMREMGenerator, WebGLRenderer } from "three";
-import * as T from "three/webgpu";
-import {
-  PMREMGenerator as RefPMREMGenerator,
-  cubeTexture,
-  vec3,
-  vec4,
-} from "three/tsl";
 import {
   CAPTURE_SIZE,
   FACE_COLORS,
@@ -36,16 +29,20 @@ import {
   SAMPLE_TEXELS,
   sampledDirection,
 } from "./shader-pmrem-tsl-expected.mjs";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/shader-pmrem-tsl-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 const WALL = 2,
   EDGE = 10;
 
 /**
- * The box interior both engines capture: six planes two units from the origin,
- * each carrying its GL face colour, so the camera sits inside a closed box and
- * no clear colour can leak into any direction. A 90-degree camera two units
- * from a ten-unit plane fills the frame exactly, which is what makes the
- * capture independent of the clear colour on both engines.
+ * The box interior that fourJS captures, and that the recorded r187 texels
+ * captured: six planes two units from the origin, each carrying its GL face
+ * colour, so the camera sits inside a closed box and no clear colour can leak
+ * into any direction. A 90-degree camera two units from a ten-unit plane fills the frame exactly, which is what makes the
+ * capture independent of the clear colour.
  */
 function nativeBox() {
   const scene = new Scene(),
@@ -69,31 +66,6 @@ function nativeBox() {
       new Vector3(...placement.axis),
       placement.angle,
     );
-    scene.add(plane);
-  }
-  return scene;
-}
-
-/** The r187 twin of {@link nativeBox}: same planes, same colours, same order. */
-function referenceBox() {
-  const scene = new T.Scene(),
-    geometry = new T.PlaneGeometry(EDGE, EDGE);
-  const placements = [
-    { rot: [0, Math.PI / 2, 0], position: [WALL, 0, 0] },
-    { rot: [0, -Math.PI / 2, 0], position: [-WALL, 0, 0] },
-    { rot: [-Math.PI / 2, 0, 0], position: [0, WALL, 0] },
-    { rot: [Math.PI / 2, 0, 0], position: [0, -WALL, 0] },
-    { rot: [0, Math.PI, 0], position: [0, 0, WALL] },
-    { rot: [0, 0, 0], position: [0, 0, -WALL] },
-  ];
-  for (const [i, placement] of placements.entries()) {
-    const material = new T.MeshBasicNodeMaterial({
-      color: new T.Color(...FACE_COLORS[i].slice(0, 3)),
-      side: T.DoubleSide,
-    });
-    const plane = new T.Mesh(geometry, material);
-    plane.rotation.set(...placement.rot);
-    plane.position.set(...placement.position);
     scene.add(plane);
   }
   return scene;
@@ -149,42 +121,6 @@ async function drawNativeSample(renderer, texture, direction, lod) {
   }
 }
 
-/** The r187 half of the same lookup, through the same `three/tsl` cube node. */
-async function drawReferenceSample(renderer, texture, direction, lod) {
-  const target = new T.RenderTarget(1, 1, { type: T.HalfFloatType });
-  const material = new T.MeshBasicNodeMaterial({
-    depthTest: false,
-    depthWrite: false,
-  });
-  material.fragmentNode = vec4(
-    cubeTexture(texture)
-      .sample(vec3(...direction))
-      .level(lod),
-    1,
-  );
-  const scene = new T.Scene();
-  const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 5);
-  camera.position.z = 2;
-  scene.add(new T.Mesh(new T.PlaneGeometry(2, 2), material));
-  try {
-    renderer.setRenderTarget(target);
-    renderer.render(scene, camera);
-    const bytes = await renderer.readRenderTargetPixelsAsync(
-      target,
-      0,
-      0,
-      1,
-      1,
-    );
-    return [0, 1, 2, 3].map((channel) =>
-      T.DataUtils.fromHalfFloat(bytes[channel]),
-    );
-  } finally {
-    target.dispose();
-    material.dispose();
-  }
-}
-
 /** The nearest texel level `lod` publishes at `(column, row)`, straight from fourJS's bytes. */
 function publishedTexel(texture, lod, column, row) {
   const size = Math.max(1, texture.width >> lod);
@@ -197,55 +133,18 @@ function publishedTexel(texture, lod, column, row) {
   );
   const index =
     (Math.min(row, size - 1) * size + Math.min(column, size - 1)) * 4;
-  return [0, 1, 2, 3].map((channel) =>
-    T.DataUtils.fromHalfFloat(words[index + channel]),
-  );
-}
-
-/**
- * What r187's own classic `WebGLRenderer` does with `three/tsl`'s
- * `PMREMGenerator`. The class is documented for `WebGPURenderer` and guards on
- * `renderer.hasInitialized()`, which the classic renderer has no method for, so
- * the plan requires the outcome to be recorded instead of the WebGPU-class
- * renderer silently standing in for it.
- */
-function classicWebgl() {
-  const renderer = new WebGLRenderer({
-    canvas: document.createElement("canvas"),
-  });
-  const generator = new RefPMREMGenerator(renderer);
-  try {
-    generator.fromScene(referenceBox(), 0);
-    return { threw: false, message: "" };
-  } catch (error) {
-    return {
-      threw: true,
-      message: String(error && error.message ? error.message : error),
-    };
-  } finally {
-    generator.dispose();
-    renderer.dispose();
-  }
+  return [0, 1, 2, 3].map((channel) => decodeFloat16(words[index + channel]));
 }
 
 window.pmremTslProbe = async (gpu) => {
+  const r187 = recorded.inOrder(gpu ? "webgpu" : "webgl");
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
-  const ref = new T.WebGPURenderer({
-    canvas: document.createElement("canvas"),
-    forceWebGL: !gpu,
-  });
   await native.initialize({ canvas: document.createElement("canvas") });
-  await ref.init();
-  ref.outputColorSpace = T.LinearSRGBColorSpace;
   const generator = new PmremGenerator(native);
-  if (T.PMREMGenerator !== RefPMREMGenerator)
-    throw Error("r187 entry points disagree on the PMREM implementation");
-  const referenceGenerator = new T.PMREMGenerator(ref);
   try {
     const result = await generator.fromScene(nativeBox(), 0);
-    const target = referenceGenerator.fromScene(referenceBox(), 0);
     const rows = [];
     for (const [texelIndex, texel] of SAMPLE_TEXELS.entries())
       for (let lod = 0; lod <= MAX_LOD; lod++) {
@@ -270,50 +169,17 @@ window.pmremTslProbe = async (gpu) => {
             sample.direction,
             lod,
           ),
-          reference: await drawReferenceSample(
-            ref,
-            target.texture,
-            sample.direction,
-            lod,
-          ),
+          reference: r187("samples"),
         });
       }
 
-    // r187's own guard for an uninitialized renderer — the same state the
-    // native generator's package test pins: fromScene before init throws, on
-    // both backends, before drawing anything.
-    let uninitialized;
-    try {
-      const uninitializedRenderer = new T.WebGPURenderer({
-        canvas: document.createElement("canvas"),
-        forceWebGL: !gpu,
-      });
-      new RefPMREMGenerator(uninitializedRenderer).fromScene(referenceBox(), 0);
-      uninitialized = { threw: false, message: "" };
-    } catch (error) {
-      uninitialized = {
-        threw: true,
-        message: String(error && error.message ? error.message : error),
-      };
-    }
-
     // The two fromScene arguments the sharp capture never exercises: a sigma
-    // above zero must blur on both engines, and a far plane below the box
-    // walls (two units away) must clip them to the background on both engines.
+    // above zero must blur, and a far plane below the box walls (two units
+    // away) must clip them to the background.
     const blurredNative = await generator.fromScene(nativeBox(), 0.35);
-    const blurredReference = await referenceGenerator.fromSceneAsync(
-      referenceBox(),
-      0.35,
-    );
     const clippedNative = await generator.fromScene(nativeBox(), 0, 0.1, 1.5);
-    const clippedReference = referenceGenerator.fromScene(
-      referenceBox(),
-      0,
-      0.1,
-      1.5,
-    );
     const firstTexel = SAMPLE_TEXELS[0];
-    const extraRow = async (lod, nativeTexture, referenceTexture) => {
+    const extraRow = async (lod, nativeTexture) => {
       const sample = sampledDirection(lod, firstTexel);
       return {
         column: sample.column,
@@ -324,38 +190,17 @@ window.pmremTslProbe = async (gpu) => {
           sample.direction,
           lod,
         ),
-        reference: await drawReferenceSample(
-          ref,
-          referenceTexture,
-          sample.direction,
-          lod,
-        ),
+        reference: r187("extra"),
       };
     };
     const extra = {
       blurred: {
-        mip0: await extraRow(
-          0,
-          blurredNative.texture,
-          blurredReference.texture,
-        ),
-        last: await extraRow(
-          MAX_LOD,
-          blurredNative.texture,
-          blurredReference.texture,
-        ),
+        mip0: await extraRow(0, blurredNative.texture),
+        last: await extraRow(MAX_LOD, blurredNative.texture),
       },
       clipped: {
-        mip0: await extraRow(
-          0,
-          clippedNative.texture,
-          clippedReference.texture,
-        ),
-        last: await extraRow(
-          MAX_LOD,
-          clippedNative.texture,
-          clippedReference.texture,
-        ),
+        mip0: await extraRow(0, clippedNative.texture),
+        last: await extraRow(MAX_LOD, clippedNative.texture),
       },
     };
 
@@ -369,16 +214,10 @@ window.pmremTslProbe = async (gpu) => {
       captureSize: CAPTURE_SIZE,
       rows,
       extra,
-      uninitialized,
-      /** `three/tsl` and `three` export different PMREMGenerator classes. */
-      sameClassAsThree: RefPMREMGenerator === ThreePMREMGenerator,
-      classic: gpu ? null : classicWebgl(),
     };
   } finally {
     generator.dispose();
-    referenceGenerator.dispose();
     native.dispose();
-    ref.dispose();
   }
 };
 document.body.dataset.pmremTsl = "ready";

@@ -1,0 +1,11 @@
+{"source":"three 0.187.0","values":{
+"roughness to level 0":[0,0,0,0,0,0,0,0,0,0],
+"roughness to level 1":[0,1,{"$number":"NaN"},{"$number":"NaN"},{"$number":"NaN"},{"$number":"NaN"},{"$number":"NaN"},{"$number":"NaN"},{"$number":"NaN"},{"$number":"NaN"}],
+"roughness to level 2":[0,0.2928932188134524,1,{"$number":"NaN"},{"$number":"NaN"},{"$number":"NaN"},{"$number":"NaN"},{"$number":"NaN"},{"$number":"NaN"},{"$number":"NaN"}],
+"roughness to level 3":[0,0.18350341907227397,0.42264973081037416,1,{"$number":"NaN"},{"$number":"NaN"},{"$number":"NaN"},{"$number":"NaN"},{"$number":"NaN"},{"$number":"NaN"}],
+"roughness to level 4":[0,0.1339745962155614,0.2928932188134524,0.5,1,{"$number":"NaN"},{"$number":"NaN"},{"$number":"NaN"},{"$number":"NaN"},{"$number":"NaN"}],
+"roughness to level 5":[0,0.10557280900008414,0.2254033307585166,0.3675444679663241,0.5527864045000421,1,{"$number":"NaN"},{"$number":"NaN"},{"$number":"NaN"},{"$number":"NaN"}],
+"roughness to level 6":[0,0.0871290708247231,0.18350341907227397,0.2928932188134524,0.42264973081037416,0.5917517095361371,1,{"$number":"NaN"},{"$number":"NaN"},{"$number":"NaN"}],
+"roughness to level 7":[0,0.07417990022744847,0.15484574527148343,0.2440710539815456,0.3453463292920228,0.4654775161751512,0.6220355269907727,1,{"$number":"NaN"},{"$number":"NaN"}],
+"roughness to level 8":[0,0.06458565330651467,0.1339745962155614,0.20943058495790512,0.2928932188134524,0.38762756430420553,0.5,0.6464466094067263,1,{"$number":"NaN"}]
+}}

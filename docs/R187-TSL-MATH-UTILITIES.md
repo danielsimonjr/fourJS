@@ -2,7 +2,7 @@
 
 This inventory counts named functions exported both by a module in `src/nodes/math` or `src/nodes/utils` and by the public `three/tsl` entry point. It counts aliases by exported name. Default node classes, node objects such as `time` and `matcapUV`, and chain-only helpers fall outside this count.
 
-The pinned release has **178 named callable exports across 42 modules**. The linked differential tests exercise **all 178** in the scopes described below. The count measures documented reference coverage.
+Three.js r187 has **178 named callable exports across 42 modules**. The linked differential tests exercise **all 178** in the scopes described below. The count measures documented reference coverage.
 
 The GPU fixture compares runtime pixels for scalar selection, vector predicates, scalar/vector comparisons, 2×2 matrix transpose and determinant, four shaping curves, coordinate transforms, waveforms, normal encoding and range mapping. Loop coverage is scoped to bounded accumulation, break and continue. The storage fixture compares bounded fragment reads and writes preceding a bare compute return on WebGPU. The discard fixture checks fragment coverage on both backends. [GPU] · [Storage] · [Discard]
 
@@ -67,7 +67,7 @@ The packed-word fixture compares every byte of the 32-bit result against r187 an
 
 ## Reproduce the denominator
 
-Run this snippet with `node --input-type=module` from the checkout with its pinned dependencies installed. It inspects the exported runtime values from each source module and the public entry point.
+First run `bun add --no-save three@0.187.0`, because the repository does not install the package. Then run this snippet with `node --input-type=module` from the checkout. It inspects the exported runtime values from each source module and the public entry point.
 
 ```js
 import { readdirSync } from "node:fs";

@@ -1,6 +1,8 @@
-import { BoxGeometry } from "three";
 import { expect, it } from "vitest";
 import { segmentedBoxGeometry } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 // Material and winding matter. Normalize only the starting corner of each triangle.
 function triangles(group, indices, positions, normals, uvs) {
@@ -43,8 +45,9 @@ it.each([
       heightSegments: y,
       depthSegments: z,
     });
-    const reference = new BoxGeometry(3, 5, 7, x, y, z);
-    for (const group of reference.groups) {
+    const box = reference(`${x} by ${y} by ${z}`);
+    expect(native.groups).toHaveLength(box.groups.length);
+    for (const group of box.groups) {
       const actual = native.groups[group.materialIndex];
       expect(actual.materialIndex).toBe(group.materialIndex);
       expect(
@@ -55,15 +58,7 @@ it.each([
           native.normals,
           native.uvs,
         ),
-      ).toEqual(
-        triangles(
-          group,
-          reference.index.array,
-          reference.attributes.position.array,
-          reference.attributes.normal.array,
-          reference.attributes.uv.array,
-        ),
-      );
+      ).toEqual(triangles(group, box.index, box.position, box.normal, box.uv));
     }
   },
 );

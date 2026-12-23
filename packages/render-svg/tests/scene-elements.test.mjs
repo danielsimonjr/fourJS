@@ -1,34 +1,18 @@
-import { afterEach, expect, it, vi } from "vitest";
-import * as T from "three";
-import { SVGObject, SVGRenderer } from "three/addons/renderers/SVGRenderer.js";
+import { expect, it } from "vitest";
 import { SvgRenderer } from "../src/index.js";
 import { FakeSurface, sceneOf, views, triangle } from "./helpers.js";
-import { referenceDocument } from "./reference-document.mjs";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 
-afterEach(() => vi.unstubAllGlobals());
+const reference = recorded(import.meta.url);
 
 it.each([true, false])(
-  "projects and orders authored SVG elements like r187 with sorting %s",
+  "projects and orders authored SVG elements like recorded r187 with sorting %s",
   async (sort) => {
-    const doc = referenceDocument();
-    vi.stubGlobal("document", doc);
-    const ref = new SVGRenderer();
-    ref.sortElements = sort;
-    ref.setSize(100, 100);
-    const camera = new T.OrthographicCamera(-1, 1, 1, -1, 1, 10);
-    const scene = new T.Scene();
-    const geo = new T.BufferGeometry().setAttribute(
-      "position",
-      new T.Float32BufferAttribute([-1, -1, -4, 1, -1, -4, 0, 1, -4], 3),
-    );
-    scene.add(new T.Mesh(geo, new T.MeshBasicMaterial()));
     const mesh = triangle();
     mesh.transform.worldMatrix.elements[14] = -4;
     const root = sceneOf(mesh);
     const view = views();
-    view[0].camera.projectionMatrix.elements.set(
-      camera.projectionMatrix.elements,
-    );
+    view[0].camera.projectionMatrix.makeOrthographic(-1, 1, 1, -1, 1, 10);
     const surface = new FakeSurface();
     const renderer = new SvgRenderer(surface);
     await renderer.initialize();
@@ -40,10 +24,6 @@ it.each([true, false])(
       ["marker", -9, 1],
       ["hidden", -12, 0],
     ]) {
-      const refNode = new SVGObject(doc.createElementNS("", tag));
-      refNode.position.set(0.5, -0.25, z);
-      refNode.renderOrder = order;
-      scene.add(refNode);
       const node = sceneOf();
       root.add(node);
       node.transform.worldMatrix.elements.set([
@@ -69,18 +49,13 @@ it.each([true, false])(
       });
       nodes.push(node);
     }
-    ref.render(scene, camera);
     renderer.render(root, view);
     const group = surface.children[1];
     expect(
       group.children.map((el) => (el.tag === "polygon" ? "path" : el.tag)),
-    ).toEqual(ref.domElement.children.map((el) => el.tag));
+    ).toEqual(reference(`tags with sorting ${sort}`));
     const text = group.children.find((el) => el.tag === "text");
-    expect(
-      ref.domElement.children
-        .find((el) => el.tag === "text")
-        .attrs.get("transform"),
-    ).toBe("translate(25,12.5)");
+    // r187 writes translate(25,12.5) in its centered viewBox.
     expect(text.attrs.get("transform")).toBe("translate(75,62.5)");
     const writes = text.writes;
     renderer.render(root, view);

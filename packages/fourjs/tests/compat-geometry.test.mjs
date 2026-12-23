@@ -1,6 +1,9 @@
-import * as T from "three";
 import * as F from "../src/compat/three.js";
 import { expect, it } from "vitest";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+import { readByThree } from "./three-export.mjs";
+
+const recording = recorded(import.meta.url);
 
 function checkStreams(geometry, reference) {
   expect(geometry.type).toBe(reference.type);
@@ -27,117 +30,30 @@ function checkCopy(g, ref) {
   clone.dispose();
   g.dispose();
 }
-const solids = [
-  [
-    new T.BoxGeometry(1, 2, 4, 2, 1, 3),
-    (data) => T.BoxGeometry.fromJSON(data),
-    (g) => new T.BoxGeometry().copy(g),
-  ],
-  [
-    new T.PlaneGeometry(2, 3, 3, 2),
-    (data) => T.PlaneGeometry.fromJSON(data),
-    (g) => new T.PlaneGeometry().copy(g),
-  ],
-  [
-    new T.CircleGeometry(2, 8, 0.5, 3),
-    (data) => T.CircleGeometry.fromJSON(data),
-    (g) => new T.CircleGeometry().copy(g),
-  ],
-  [
-    new T.SphereGeometry(1, 6, 4, 0, 4, 0.1, 2),
-    (data) => T.SphereGeometry.fromJSON(data),
-    (g) => new T.SphereGeometry().copy(g),
-  ],
-  [
-    new T.RingGeometry(0.3, 1, 5, 2),
-    (data) => T.RingGeometry.fromJSON(data),
-    (g) => new T.RingGeometry().copy(g),
-  ],
-  [
-    new T.CapsuleGeometry(1, 2, 3, 6, 2),
-    (data) => T.CapsuleGeometry.fromJSON(data),
-    (g) => new T.CapsuleGeometry().copy(g),
-  ],
-  [
-    new T.CylinderGeometry(0.3, 1, 2, 8, 2, true),
-    (data) => T.CylinderGeometry.fromJSON(data),
-    (g) => new T.CylinderGeometry().copy(g),
-  ],
-  [
-    new T.ConeGeometry(1, 2, 8, 2),
-    (data) => T.ConeGeometry.fromJSON(data),
-    (g) => new T.ConeGeometry().copy(g),
-  ],
-  [
-    new T.LatheGeometry([new T.Vector2(1, -1), new T.Vector2(2, 1)], 8),
-    (data) => T.LatheGeometry.fromJSON(data),
-    (g) => new T.LatheGeometry().copy(g),
-  ],
-  [
-    new T.TorusGeometry(1, 0.3, 6, 9, 3),
-    (data) => T.TorusGeometry.fromJSON(data),
-    (g) => new T.TorusGeometry().copy(g),
-  ],
-  [
-    new T.TorusKnotGeometry(1, 0.3, 12, 7),
-    (data) => T.TorusKnotGeometry.fromJSON(data),
-    (g) => new T.TorusKnotGeometry().copy(g),
-  ],
-  [
-    new T.PolyhedronGeometry([1, 0, 0, 0, 1, 0, 0, 0, 1], [0, 1, 2], 2, 1),
-    (data) => T.PolyhedronGeometry.fromJSON(data),
-    (g) => new T.PolyhedronGeometry().copy(g),
-  ],
-  [
-    new T.TetrahedronGeometry(2, 1),
-    (data) => T.TetrahedronGeometry.fromJSON(data),
-    (g) => new T.TetrahedronGeometry().copy(g),
-  ],
-  [
-    new T.IcosahedronGeometry(2, 1),
-    (data) => T.IcosahedronGeometry.fromJSON(data),
-    (g) => new T.IcosahedronGeometry().copy(g),
-  ],
-  [
-    new T.OctahedronGeometry(2, 1),
-    (data) => T.OctahedronGeometry.fromJSON(data),
-    (g) => new T.OctahedronGeometry().copy(g),
-  ],
-  [
-    new T.DodecahedronGeometry(2, 1),
-    (data) => T.DodecahedronGeometry.fromJSON(data),
-    (g) => new T.DodecahedronGeometry().copy(g),
-  ],
-];
+/** The JSON written for a restored geometry, under the identifier it came from. */
+const rewritten = (geometry, { uuid }) =>
+  JSON.parse(JSON.stringify({ ...geometry.toJSON(), uuid }));
+const solids = recording("solids");
 const constructors = { ...F };
-for (const [initial, read, copy] of solids) {
+for (const initial of solids) {
   it("restores parameters and copies streams for " + initial.type, () => {
-    const data = JSON.parse(JSON.stringify(initial.toJSON()));
-    const actual = constructors[data.type].fromJSON(data);
-    const reference = copy(read(actual.toJSON()));
-    expect(JSON.parse(JSON.stringify(actual.parameters))).toEqual(
-      JSON.parse(JSON.stringify(initial.parameters)),
-    );
-    checkStreams(actual, initial);
-    checkCopy(actual, reference);
+    const actual = constructors[initial.type].fromJSON(initial.json);
+    expect(rewritten(actual, initial.json)).toEqual(initial.json);
+    checkCopy(actual, initial);
   });
 }
 
 it("copies both line constructions without sharing the triangle input", () => {
-  const a = new F.BoxGeometry(),
-    b = new T.BoxGeometry();
-  const edges = new T.EdgesGeometry(b, 20);
-  const wire = new T.WireframeGeometry(b);
-  checkCopy(new F.EdgesGeometry(a, 20), new T.EdgesGeometry().copy(edges));
-  checkCopy(new F.WireframeGeometry(a), new T.WireframeGeometry().copy(wire));
+  const a = new F.BoxGeometry();
+  checkCopy(new F.EdgesGeometry(a, 20), recording("edges"));
+  checkCopy(new F.WireframeGeometry(a), recording("wireframe"));
   a.dispose();
 });
 it("round trips a swept 3D path", () => {
-  const path = new T.LineCurve3(new T.Vector3(1, 0, 1), new T.Vector3(2, 3, 1));
-  const reference = new T.TubeGeometry(path, 6, 0.4, 7);
-  const actual = F.TubeGeometry.fromJSON(reference.toJSON());
-  const restored = T.TubeGeometry.fromJSON(actual.toJSON());
-  checkCopy(actual, new T.TubeGeometry().copy(restored));
+  const reference = recording("tube");
+  const actual = F.TubeGeometry.fromJSON(reference.json);
+  expect(rewritten(actual, reference.json)).toEqual(reference.json);
+  checkCopy(actual, reference);
 });
 it("round trips flat and extruded shape tables", () => {
   const points = [
@@ -146,33 +62,27 @@ it("round trips flat and extruded shape tables", () => {
     { x: 1, y: 0 },
   ];
   const shape = new F.Shape(points);
-  const refShape = new T.Shape(points.map((p) => new T.Vector2(p.x, p.y)));
-  shape.uuid = refShape.uuid;
-  const table = { [shape.uuid]: shape },
-    refs = { [shape.uuid]: refShape };
-  const ref = new T.ShapeGeometry(refShape, 4);
-  const flat = F.ShapeGeometry.fromJSON(ref.toJSON(), table);
-  const again = T.ShapeGeometry.fromJSON(flat.toJSON(), refs);
-  checkCopy(flat, new T.ShapeGeometry().copy(again));
-  const solid = new T.ExtrudeGeometry(refShape, {
-    bevelEnabled: false,
-    depth: 1.5,
-  });
-  const raised = F.ExtrudeGeometry.fromJSON(solid.toJSON(), table);
-  const result = T.ExtrudeGeometry.fromJSON(raised.toJSON(), refs);
-  const copy = new T.ExtrudeGeometry().copy(result);
+  const ref = recording("shape");
+  [shape.uuid] = ref.json.shapes;
+  const table = { [shape.uuid]: shape };
+  const flat = F.ShapeGeometry.fromJSON(ref.json, table);
+  expect(rewritten(flat, ref.json)).toEqual(ref.json);
+  checkCopy(flat, ref);
+  const solid = recording("extrusion");
+  const raised = F.ExtrudeGeometry.fromJSON(solid.json, table);
+  expect(rewritten(raised, solid.json)).toEqual(solid.json);
   // Cap triangulation may choose another starting corner.
-  expect(raised.native.vertexCount).toBe(copy.attributes.position.count);
-  expect(raised.groups).toEqual(copy.groups);
-  const xyz = (p) =>
-    Array.from({ length: p.count }, (_, i) =>
-      [p.getX(i), p.getY(i), p.getZ(i)].join(","),
-    ).sort();
+  expect(raised.native.vertexCount).toBe(solid.attributes.position.count);
+  expect(raised.groups).toEqual(solid.groups);
+  const xyz = ({ array, count }) =>
+    Array.from({ length: count }, (_, i) =>
+      array.slice(i * 3, i * 3 + 3).join(","),
+    ).sort((a, b) => a.localeCompare(b));
   expect(xyz(raised.attributes.position)).toEqual(
-    xyz(copy.attributes.position),
+    xyz(solid.attributes.position),
   );
   raised.dispose();
-  expect(() => F.ShapeGeometry.fromJSON(ref.toJSON(), {})).toThrow();
+  expect(() => F.ShapeGeometry.fromJSON(ref.json, {})).toThrow();
   expect(() => F.ShapeGeometry.fromJSON({}, table)).toThrow();
 });
 it("tracks edited positions, attributes, wireframe storage, groups and disposal", () => {
@@ -210,8 +120,14 @@ it("tracks edited positions, attributes, wireframe storage, groups and disposal"
   expect(g.native.getAttribute("extra")).toBeUndefined();
   g.computeVertexNormals();
   g.normalizeNormals();
-  const ref = new T.BufferGeometryLoader().parse(g.toJSON());
-  expect(ref.attributes.normal.getZ(1)).toBe(1);
+  const { normal } = g.toJSON().data.attributes;
+  expect(normal).toMatchObject({ itemSize: 3, type: "Float32Array" });
+  expect(normal.array[5]).toBe(1);
+  const read = readByThree(recording, "computed normals", {
+    ...g.toJSON(),
+    uuid: "panel",
+  });
+  expect(read.normal[5]).toBe(1);
   const flat = g.toNonIndexed();
   expect(flat.toNonIndexed()).toBe(flat);
   expect(flat.toJSON().data.index).toBeUndefined();
@@ -234,16 +150,16 @@ it("tracks edited positions, attributes, wireframe storage, groups and disposal"
 });
 
 it("retains path commands, holes and the drawing cursor when closing curved contours", () => {
+  const r187 = recording.inOrder("retains path commands, holes and");
+
   for (const draw of [
     (p) => p.moveTo(0, 0).quadraticCurveTo(1, 0, 2, 1).lineTo(3, 5),
     (p) => p.moveTo(0, 0).bezierCurveTo(1, 0, 2, 0, 3, 1),
     (p) => p.moveTo(0, 0).lineTo(0, 1).lineTo(0, 0),
   ]) {
-    const p = draw(new F.Path()),
-      q = draw(new T.Path());
+    const p = draw(new F.Path());
     p.closePath();
-    q.closePath();
-    expect(p.toJSON()).toEqual(q.toJSON());
+    expect(p.toJSON()).toEqual(r187("toJSON"));
   }
   const p = new F.Path();
   expect(p.closePath()).toBe(p);

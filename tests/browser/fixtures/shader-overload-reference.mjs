@@ -1,57 +1,4 @@
 import { ShaderFunction, ShaderGraphBuilder } from "@fourjs/materials";
-import {
-  countOneBits,
-  countTrailingZeros,
-  float,
-  Fn,
-  int,
-  ivec2,
-  overloadingFn,
-  uint,
-  unpack4xU8,
-  uv,
-  vec2,
-  vec4,
-} from "three/tsl";
-
-function referenceFunctions() {
-  const scalar = Fn(([x]) => x.mul(0.5), { x: "float", return: "float" });
-  const vector = Fn(([v]) => v.yx, { v: "vec2", return: "vec2" });
-  const first = Fn(([v, t]) => v.y.mul(0.25).add(t.mul(0.125)), {
-    v: "vec2",
-    t: "float",
-    return: "float",
-  });
-  const second = Fn(([t, v]) => v.x.mul(0.75).add(t.mul(0.125)), {
-    t: "float",
-    v: "vec2",
-    return: "float",
-  });
-  return overloadingFn([scalar, vector, first, second]);
-}
-
-export function referenceOverloadColor(gate, conversions) {
-  const call = referenceFunctions();
-  const x = uv().x,
-    y = gate.mul(0.125).add(0.5),
-    v = vec2(x, y);
-  if (conversions) {
-    const as3 = overloadingFn([
-      Fn(([q]) => q.x.mul(0.25).add(q.z.mul(0.5)), {
-        q: "vec3",
-        return: "float",
-      }),
-    ]);
-    const as4 = overloadingFn([
-      Fn(([q]) => q.y.mul(0.25).add(q.w.mul(0.5)), {
-        q: "vec4",
-        return: "float",
-      }),
-    ]);
-    return vec4(as3(v), as4(v), call(vec4(x, y, 0, 1)), as3(x));
-  }
-  return vec4(call(x), call(v).x, call(x, y), call(x, v));
-}
 
 function declaration(name, types, body) {
   const b = new ShaderGraphBuilder();
@@ -104,27 +51,6 @@ export function nativeOverloadColor(builder, conversions) {
     call(builder, v).swizzle("x"),
     call(builder, x, y),
     call(builder, x, v),
-  );
-}
-
-export function referenceIntegerOverload(gate) {
-  const call = overloadingFn([
-    Fn(([x]) => x.mul(0.125).add(0.5), { x: "float", return: "float" }),
-    Fn(([x]) => float(countOneBits(x)).div(32), { x: "int", return: "float" }),
-    Fn(([x]) => float(unpack4xU8(x).w).div(255), {
-      x: "uint",
-      return: "float",
-    }),
-    Fn(([x]) => float(countTrailingZeros(x).x).div(32), {
-      x: "ivec2",
-      return: "float",
-    }),
-  ]);
-  return vec4(
-    call(gate.add(uv().x)),
-    call(int(-2147483647)),
-    call(uint(0x80000001)),
-    call(ivec2(-256, 7)),
   );
 }
 

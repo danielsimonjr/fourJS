@@ -26,38 +26,15 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
-import * as T from "three/webgpu";
-import {
-  BitcastNode,
-  BitcountNode,
-  ConditionalNode,
-  EPSILON,
-  HALF_PI,
-  INFINITY,
-  MathNode,
-  OperatorNode,
-  PackFloatNode,
-  Packed4x8IntegerNode,
-  PI,
-  PI2,
-  TWO_PI,
-  UnpackFloatNode,
-  bitcast,
-  float,
-  uint,
-  vec2,
-  vec3,
-  vec4,
-  unpack4xU8,
-} from "three/tsl";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/shader-math-nodes-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
+let r187;
 
 function nativePackedRgba(builder, word) {
   const lanes = builder.packed("unpack4xU8", word);
   return builder.packed("uvec4ToFloat", lanes).divide(255);
-}
-
-function refPackedRgba(word) {
-  return vec4(unpack4xU8(word)).div(255);
 }
 
 function bytesFromUint(word) {
@@ -204,9 +181,8 @@ const cases = [
   { binding: "TWO_PI", uniforms: {}, inputs: [] },
 ];
 
-function buildGraphs(binding, inputs) {
+function buildGraph(binding, inputs) {
   const builder = new NodeMaterialBuilder();
-  let reference;
   switch (binding) {
     case "MathNode": {
       const angle = builder.uniform("angle", "float");
@@ -224,15 +200,6 @@ function buildGraphs(binding, inputs) {
         dot.divide(10).add(1).multiply(0.5),
         1,
       );
-      reference = vec4(
-        new MathNode(MathNode.SIN, float(inputs[0])).add(1).mul(0.5),
-        new MathNode(MathNode.COS, float(inputs[0])).add(1).mul(0.5),
-        new MathNode(MathNode.DOT, vec2(...inputs[1]), vec2(...inputs[2]))
-          .div(10)
-          .add(1)
-          .mul(0.5),
-        1,
-      );
       break;
     }
     case "OperatorNode": {
@@ -244,12 +211,6 @@ function buildGraphs(binding, inputs) {
       );
       const scaled = sum.divide(6);
       builder.output.color = builder.vec4(scaled, scaled, scaled, 1);
-      const added = new OperatorNode(
-        "+",
-        float(inputs[0]),
-        float(inputs[1]),
-      ).div(6);
-      reference = vec4(added, added, added, 1);
       break;
     }
     case "ConditionalNode": {
@@ -262,14 +223,6 @@ function buildGraphs(binding, inputs) {
         builder.vec3(48 / 255, 212 / 255, 64 / 255),
       );
       builder.output.color = builder.vec4(picked, 1);
-      reference = vec4(
-        new ConditionalNode(
-          float(inputs[0]).greaterThan(float(inputs[1])),
-          vec3(212 / 255, 48 / 255, 64 / 255),
-          vec3(48 / 255, 212 / 255, 64 / 255),
-        ),
-        1,
-      );
       break;
     }
     case "BitcastNode": {
@@ -280,8 +233,6 @@ function buildGraphs(binding, inputs) {
       );
       const scaled = value.multiply(255);
       builder.output.color = builder.vec4(scaled, scaled, scaled, 1);
-      const cast = new BitcastNode(uint(inputs[0]), "float").mul(255);
-      reference = vec4(cast, cast, cast, 1);
       break;
     }
     case "BitcountNode": {
@@ -296,13 +247,6 @@ function buildGraphs(binding, inputs) {
         )
         .divide(32);
       builder.output.color = builder.vec4(ones, ones, ones, 1);
-      const counted = new BitcountNode(
-        BitcountNode.COUNT_ONE_BITS,
-        uint(inputs[0]),
-      )
-        .toFloat()
-        .div(32);
-      reference = vec4(counted, counted, counted, 1);
       break;
     }
     case "PackFloatNode": {
@@ -312,9 +256,6 @@ function buildGraphs(binding, inputs) {
         builder.constant(inputs[1]),
       );
       builder.output.color = nativePackedRgba(builder, packed);
-      reference = refPackedRgba(
-        new PackFloatNode("float16", vec2(...inputs[1])),
-      );
       break;
     }
     case "UnpackFloatNode": {
@@ -329,12 +270,6 @@ function buildGraphs(binding, inputs) {
         0,
         1,
       );
-      reference = vec4(
-        new UnpackFloatNode("float16", uint(inputs[0])).x.add(1).mul(0.5),
-        new UnpackFloatNode("float16", uint(inputs[0])).y.add(1).mul(0.5),
-        0,
-        1,
-      );
       break;
     }
     case "Packed4x8IntegerNode": {
@@ -345,16 +280,6 @@ function buildGraphs(binding, inputs) {
         builder.integer("uint", inputs[1]),
       );
       builder.output.color = nativePackedRgba(builder, dot);
-      reference = refPackedRgba(
-        bitcast(
-          new Packed4x8IntegerNode(
-            Packed4x8IntegerNode.DOT4_U8_PACKED,
-            uint(inputs[0]),
-            uint(inputs[1]),
-          ),
-          "uint",
-        ),
-      );
       break;
     }
     case "EPSILON":
@@ -368,27 +293,21 @@ function buildGraphs(binding, inputs) {
         builder,
         builder.bitcast(nativeConst, "uint"),
       );
-      const refConst = { EPSILON, HALF_PI, INFINITY, PI, PI2, TWO_PI }[binding];
-      reference = refPackedRgba(bitcast(refConst, "uint"));
       break;
     }
     default:
-      reference = vec4(0);
   }
-  return { material: builder.build(), reference };
+  return builder.build();
 }
 
-async function drawPair(native, reference, item) {
+async function drawPair(native, item) {
   const target = new RenderTarget({
-      width: 1,
-      height: 1,
-      format: "rgba8",
-    }),
-    rt = new T.RenderTarget(1, 1);
-  const geo = planeGeometry({ width: 2, height: 2 }),
-    rg = new T.PlaneGeometry(2, 2);
+    width: 1,
+    height: 1,
+    format: "rgba8",
+  });
+  const geo = planeGeometry({ width: 2, height: 2 });
   const scene = new Scene(),
-    rs = new T.Scene(),
     camera = new OrthographicCamera({
       left: -1,
       right: 1,
@@ -396,32 +315,19 @@ async function drawPair(native, reference, item) {
       bottom: -1,
       near: 0.1,
       far: 10,
-    }),
-    rc = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
-  camera.position.z = rc.position.z = 2;
-  const { material, reference: fragment } = buildGraphs(
-    item.binding,
-    item.inputs,
-  );
+    });
+  camera.position.z = 2;
+  const material = buildGraph(item.binding, item.inputs);
   const mesh = new Mesh(geo, material);
-  const rm = new T.MeshBasicNodeMaterial();
-  rm.fragmentNode = fragment;
   scene.add(mesh, camera);
-  rs.add(new T.Mesh(rg, rm), rc);
   try {
     for (const [name, value] of Object.entries(item.uniforms)) {
       material.setUniform(name, value);
     }
     native.render(scene, [createFullscreenViewport(camera)], undefined, target);
     resolveWorldTransforms(scene);
-    reference.setRenderTarget(rt);
-    reference.render(rs, rc);
     const actual = [...new Uint8Array(await native.readPixels(target))],
-      other = [
-        ...new Uint8Array(
-          await reference.readRenderTargetPixelsAsync(rt, 0, 0, 1, 1),
-        ),
-      ];
+      other = r187(item.binding);
     return {
       binding: item.binding,
       actual,
@@ -430,34 +336,25 @@ async function drawPair(native, reference, item) {
     };
   } finally {
     target.dispose();
-    rt.dispose();
     material.dispose();
-    rm.dispose();
     geo.dispose();
-    rg.dispose();
   }
 }
 
 window.shaderMathNodesProbe = async (gpu) => {
+  r187 = recorded.inOrder(gpu ? "webgpu" : "webgl");
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
-  const reference = new T.WebGPURenderer({
-    forceWebGL: !gpu,
-    canvas: document.createElement("canvas"),
-  });
   try {
     await native.initialize({ canvas: document.createElement("canvas") });
-    await reference.init();
-    reference.setSize(1, 1);
     const rows = [];
     for (const item of cases) {
-      rows.push(await drawPair(native, reference, item));
+      rows.push(await drawPair(native, item));
     }
     return rows;
   } finally {
     native.dispose();
-    reference.dispose();
   }
 };
 

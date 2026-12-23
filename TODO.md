@@ -2,6 +2,13 @@
 
 Use this list for active work. Keep the supporting tests and scope limits with each change. The [roadmap](ROADMAP.md) records shipped features.
 
+## [Reference engine dependencies](https://github.com/danielsimonjr/fourJS/issues/1781)
+
+- [x] Replace the live Babylon.js comparisons with [recorded values](tools/reference/README.md) and remove its packages (#1778).
+- [x] [Decode 3DM files natively](packages/assets/README.md#rhino-3dm) and remove rhino3dm (#1779).
+- [x] Compare with [recorded Three.js r187 values](tools/reference/README.md) and remove its packages (#1780).
+- [ ] Keep an attribute's optional `name` when the compatibility `ObjectLoader` or `BufferGeometryLoader` reads it.
+
 ## [Babylon.js parity](https://github.com/danielsimonjr/fourJS/issues/1756)
 
 - [x] Inventory the 9.40.0 core surface and add comparisons for geodesy, Halton offsets, tiled ground, target masks and orbit poses.

@@ -1,6 +1,3 @@
-import * as T from "three/webgpu";
-import { texture } from "three/tsl";
-import { vxgi } from "three/addons/lighting/vxgi/VXGINode.js";
 import {
   decodeFloat16,
   gatherVoxelScreen,
@@ -14,19 +11,22 @@ import {
 } from "@fourjs/scene";
 import { registerNodeMaterialPipeline } from "@fourjs/render-webgl";
 import { registerWebgpuNodeMaterialPipeline } from "@fourjs/render-webgpu";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/voxel-screen-reference.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 // Hold the field constant to compare r187's production fullscreen VXGI material
 // independently of the WebGPU-only reference voxelizer.
 export async function compareVoxelScreen(
   renderer,
-  ref,
   field,
   scene,
-  rs,
   camera,
-  rc,
   gpu,
+  mode,
 ) {
+  const r187 = recorded.inOrder(`${gpu ? "webgpu" : "webgl"} ${mode}`);
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const size = 16;
@@ -35,22 +35,8 @@ export async function compareVoxelScreen(
     height: size,
     depthTexture: true,
   });
-  const rt = new T.RenderTarget(size, size, {
-    depthTexture: new T.DepthTexture(size, size),
-  });
-  ref.setRenderTarget(rt);
-  ref.render(rs, rc);
   resolveWorldTransforms(scene);
   renderer.render(scene, [createFullscreenViewport(camera)], undefined, source);
-  const oracle = vxgi(texture(rt.depthTexture), null, rs, rc, 8);
-  const original = oracle.volume;
-  oracle.volume = { ...field.volume, directionalRadiance: false };
-  oracle.coneCount.value = 4;
-  oracle.setSize(size, size);
-  oracle._sharedContext = {};
-  oracle._setupMaterial();
-  // RGBA makes the visibility attachment readable on GL as well as GPU.
-  if (!gpu) oracle._renderTarget.textures[0].format = T.RGBAFormat;
   const final = new RenderTarget({ width: size, height: size });
   const albedo = new Texture({
     width: 1,
@@ -60,7 +46,6 @@ export async function compareVoxelScreen(
     data: new Uint8Array([168, 64, 93, 255]),
   });
   const direct = new Uint8Array(await renderer.readPixels(source));
-  const quad = new T.QuadMesh(oracle._material);
   try {
     const frames = [];
     for (const [frame, debug] of [
@@ -79,29 +64,8 @@ export async function compareVoxelScreen(
               aoIntensity: 1.25,
               aoMinVisibility: 0.08,
             };
-      for (const [name, value] of Object.entries(controls))
-        oracle[name].value = value;
-      oracle.debug.value =
-        debug === "radiance" ? 1 : debug === "opacity" ? 2 : 0;
-      oracle._frame.value = frame;
-      ref.setRenderTarget(oracle._renderTarget);
-      quad.render(ref);
-      const gi = await ref.readRenderTargetPixelsAsync(
-        oracle._renderTarget,
-        0,
-        0,
-        size,
-        size,
-        1,
-      );
-      const ao = await ref.readRenderTargetPixelsAsync(
-        oracle._renderTarget,
-        0,
-        0,
-        size,
-        size,
-        0,
-      );
+      const gi = r187("irradiance");
+      const ao = r187("visibility");
       const tex = await gatherVoxelScreen(
         renderer,
         source,
@@ -164,12 +128,8 @@ export async function compareVoxelScreen(
     }
     return frames;
   } finally {
-    oracle.volume = original;
-    oracle.dispose();
     final.dispose();
     albedo.dispose();
     source.dispose();
-    rt.dispose();
-    ref.setRenderTarget(null);
   }
 }

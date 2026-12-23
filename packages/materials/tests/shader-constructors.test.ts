@@ -1,6 +1,5 @@
 import { Matrix3, Matrix4 } from "@fourjs/math";
 import { expect, it } from "vitest";
-import { defined as referenceDefined, float } from "three/tsl";
 import {
   ShaderGraphBuilder,
   shaderBool,
@@ -34,14 +33,21 @@ function screenBuilder(): ShaderGraphBuilder {
 }
 
 it("matches r187 defined() on host values and embedded constant nodes", () => {
-  for (const value of [0, 0.25, false, true, ""]) {
-    expect(shaderDefined(value)).toBe(referenceDefined(value));
+  // Answers from three r187's defined()
+  for (const [value, answer] of [
+    [0, false],
+    [0.25, true],
+    [false, false],
+    [true, true],
+    ["", false],
+  ] as const) {
+    expect(shaderDefined(value)).toBe(answer);
   }
   const builder = screenBuilder();
   const live = shaderFloat(builder, 0);
-  expect(shaderDefined(live, builder)).toBe(referenceDefined(float(0)));
+  expect(shaderDefined(live, builder)).toBe(false);
   const nonzero = shaderFloat(builder, 0.125);
-  expect(shaderDefined(nonzero, builder)).toBe(referenceDefined(float(0.125)));
+  expect(shaderDefined(nonzero, builder)).toBe(true);
   expect(shaderDefined({ isNode: true })).toBe(true);
   const zeroConst = shaderFloat(builder, 0);
   expect(shaderDefined(zeroConst, builder)).toBe(false);

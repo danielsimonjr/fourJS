@@ -1,16 +1,14 @@
 import { expect, it } from "vitest";
 import { BufferAttribute as NativeAttribute } from "../src/index.js";
 import { Vector3 } from "@fourjs/math";
-import * as T from "three";
-// @ts-expect-error r187 does not publish declarations for the sculptor internals.
-import { SculptorMesh } from "three/addons/misc/SculptorMesh.js";
-// @ts-expect-error r187 does not publish declarations for the sculptor internals.
-import * as sculptTools from "three/addons/misc/SculptorTools.js";
 import {
   BufferGeometry,
   subdivideSculptGeometry,
   decimateSculptGeometry,
 } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 function faceKeys(
   indices: ArrayLike<number>,
@@ -24,34 +22,11 @@ function faceKeys(
     return [ids[i], ids[(i + 1) % 3], ids[(i + 2) % 3]].join(",");
   }).sort((a, b) => a.localeCompare(b));
 }
-function reference(
-  source: BufferGeometry,
-  center: Vector3,
-  radius: number,
-  edge: number,
-  subdivide: boolean,
-) {
-  const geometry = new T.BufferGeometry();
-  geometry.setAttribute("position", new T.BufferAttribute(source.positions, 3));
-  geometry.setIndex(new T.BufferAttribute(source.indices!, 1));
-  const mesh = new SculptorMesh();
-  mesh.initFromGeometry(geometry);
-  const faces = Uint32Array.from({ length: source.drawCount / 3 }, (_, i) => i);
-  (subdivide ? sculptTools.subdivisionPass : sculptTools.decimationPass)(
-    mesh,
-    faces,
-    [center.x, center.y, center.z],
-    radius ** 2,
-    edge ** 2,
-  );
-  return {
-    faces: mesh.getNbTriangles(),
-    faceKeys: faceKeys(mesh.getFaces(), 4, mesh.getNbTriangles()),
-    vertices: mesh.getNbVertices(),
-    positions: Array.from(
-      mesh.getVertices().subarray(0, mesh.getNbVertices() * 3),
-    ),
-  };
+interface SculptResult {
+  faces: number;
+  faceKeys: string[];
+  vertices: number;
+  positions: number[];
 }
 function square() {
   return new BufferGeometry({
@@ -67,7 +42,7 @@ it("matches r187 on a shared planar edge and closes the neighboring face outside
   source.addGroup(0, 3, 5);
   source.addGroup(3, 3, 2);
   const output = subdivideSculptGeometry(source, center, 0.1, 2.2);
-  const oracle = reference(source, center, 0.1, 2.2, true);
+  const oracle = reference<SculptResult>("shared planar edge");
   expect([output.drawCount / 3, output.vertexCount]).toEqual([
     oracle.faces,
     oracle.vertices,
@@ -113,7 +88,7 @@ it("collapses the same isolated short interior edge as r187 and retains the oute
   });
   const center = new Vector3(2.1, 2, 0);
   const result = decimateSculptGeometry(source, center, 2, 0.1),
-    oracle = reference(source, center, 2, 0.1, false);
+    oracle = reference<SculptResult>("collapsed interior edge");
   expect([result.drawCount / 3, result.vertexCount]).toEqual([
     oracle.faces,
     oracle.vertices,
@@ -124,7 +99,7 @@ it("collapses the same isolated short interior edge as r187 and retains the oute
       [p[i * 3], p[i * 3 + 1], p[i * 3 + 2]].join(","),
     ).sort((a, b) => a.localeCompare(b));
   expect(sortedPositions(result.positions)).toEqual(
-    sortedPositions(oracle.positions as number[]),
+    sortedPositions(oracle.positions),
   );
   const fringe = new Vector3(2.0033, 1.1, 0);
   for (const [length, expected] of [
@@ -132,9 +107,7 @@ it("collapses the same isolated short interior edge as r187 and retains the oute
     [0.0101, 32],
   ]) {
     const atFringe = decimateSculptGeometry(source, fringe, 0.5, length);
-    expect(atFringe.drawCount / 3).toEqual(
-      reference(source, fringe, 0.5, length, false).faces,
-    );
+    // Three r187 keeps the same number of faces.
     expect(atFringe.drawCount / 3).toBe(expected);
   }
   expect(
@@ -196,12 +169,12 @@ it("matches r187 signed midpoint curvature and snapshot relaxation on a folded s
     });
     const center = new Vector3(1, 0.05, 0);
     const native = subdivideSculptGeometry(source, center, 0.08, 1.8),
-      oracle = reference(source, center, 0.08, 1.8, true);
+      oracle = reference<SculptResult>(`folded surface ${sign}`);
     expect(native.vertexCount).toBe(5);
     expect(Math.abs(native.positions[14])).toBeGreaterThan(0.01);
     expect(native.positions.length).toBe(oracle.positions.length);
     Array.from(native.positions).forEach((x, i) =>
-      expect(x).toBeCloseTo(oracle.positions[i] as number, 6),
+      expect(x).toBeCloseTo(oracle.positions[i], 6),
     );
   }
 });

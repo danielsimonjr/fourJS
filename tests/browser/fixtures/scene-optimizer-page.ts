@@ -16,9 +16,12 @@ import {
 } from "@fourjs/scene";
 import { WebglRenderer } from "@fourjs/render-webgl";
 import { WebgpuRenderer } from "@fourjs/render-webgpu";
-import * as THREE from "three";
-import { SceneOptimizer as ThreeOptimizer } from "three/addons/utils/SceneOptimizer.js";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/scene-optimizer-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 async function probe(gpu: boolean) {
+  const r187 = recorded.inOrder(gpu ? "webgpu" : "webgl");
   const r = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await r.initialize({ canvas: document.createElement("canvas") });
   const stats = createRenderStatistics();
@@ -37,32 +40,14 @@ async function probe(gpu: boolean) {
   const g = planeGeometry({ width: 0.7, height: 1 }),
     m = new UnlitMaterial({ color: [1, 0.25, 0.5, 1] }),
     alt = new UnlitMaterial({ color: [0.25, 1, 0.5, 1] });
-  const tr = new THREE.WebGLRenderer(),
-    ts = new THREE.Scene(),
-    tc = new THREE.OrthographicCamera(-2, 2, 1, -1, 0.1, 10),
-    rt = new THREE.WebGLRenderTarget(64, 32);
-  tc.position.z = 3;
-  const tg = new THREE.PlaneGeometry(0.7, 1),
-    tm = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.25, 0.5) });
   for (let i = 0; i < 4; i++) {
     const a = new Group(),
-      b = new Mesh(g, i % 2 ? m : alt),
-      ra = new THREE.Group(),
-      rb = new THREE.Mesh(
-        tg,
-        i % 2
-          ? tm
-          : new THREE.MeshBasicMaterial({
-              color: new THREE.Color(0.25, 1, 0.5),
-            }),
-      );
-    a.position.x = ra.position.x = -1.5 + i;
-    b.position.y = rb.position.y = i % 2 ? 0.1 : -0.1;
-    b.scale.x = rb.scale.x = i === 2 ? 0.75 : 1;
+      b = new Mesh(g, i % 2 ? m : alt);
+    a.position.x = -1.5 + i;
+    b.position.y = i % 2 ? 0.1 : -0.1;
+    b.scale.x = i === 2 ? 0.75 : 1;
     a.add(b);
     s.add(a);
-    ra.add(rb);
-    ts.add(ra);
   }
   const view = {
     ...createFullscreenViewport(c),
@@ -78,28 +63,20 @@ async function probe(gpu: boolean) {
       triangles: stats.triangles,
     };
   };
-  const refDraw = () => {
-    tr.setRenderTarget(rt);
-    tr.render(ts, tc);
-    const bytes = new Uint8Array(64 * 32 * 4);
-    tr.readRenderTargetPixels(rt, 0, 0, 64, 32, bytes);
-    return bytes;
-  };
   const opt = new SceneOptimizer(s);
   try {
     const src = await draw(),
-      ref = refDraw();
+      ref = r187("ref");
     opt.toBatchedMesh();
     const live = await draw();
     opt.dispose();
     opt.toBatchedMesh({ groupOrder: "static" });
     const batch = await draw();
-    new ThreeOptimizer(ts).toBatchedMesh();
-    const refOptimized = refDraw();
+    const refOptimized = r187("refOptimized");
     const count = (a: Uint8Array, b: Uint8Array) =>
       a.reduce((n, v, i) => n + Number(v !== b[i]), 0);
     const nativeDiff = count(src.pixels, batch.pixels),
-      referenceDiff = count(ref, refOptimized),
+      referenceDiff = count(batch.pixels, refOptimized),
       matches = count(ref, src.pixels),
       instances = opt.batches[0].instanceCount;
     opt.dispose();
@@ -143,11 +120,6 @@ async function probe(gpu: boolean) {
     g.dispose();
     m.dispose();
     alt.dispose();
-    ts.traverse((obj) => {
-      if (obj instanceof THREE.BatchedMesh) obj.dispose();
-    });
-    tr.dispose();
-    rt.dispose();
   }
 }
 declare global {

@@ -1,9 +1,3 @@
-import {
-  BufferGeometry as ThreeGeometry,
-  BufferAttribute,
-  Mesh as ThreeMesh,
-} from "three";
-import { unwrapUVs as referenceUnwrap } from "three/addons/utils/unwrapUVs.js";
 import { Matrix4 } from "@fourjs/math";
 import { expect, it } from "vitest";
 import {
@@ -13,6 +7,15 @@ import {
   type UvAtlas,
   liveGeometryCount,
 } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
+
+interface Unwrapped {
+  faceCharts: Int32Array;
+  sourceVertices: Uint32Array;
+  texelsPerUnit: number;
+}
 
 function square() {
   return new BufferGeometry({
@@ -20,13 +23,6 @@ function square() {
     indices: new Uint16Array([0, 1, 2, 0, 2, 3]),
     uvs: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]),
   });
-}
-function three(mesh: BufferGeometry) {
-  const g = new ThreeGeometry();
-  g.setAttribute("position", new BufferAttribute(mesh.positions, 3));
-  if (mesh.indices) g.setIndex(new BufferAttribute(mesh.indices, 1));
-  if (mesh.uvs) g.setAttribute("uv", new BufferAttribute(mesh.uvs, 2));
-  return new ThreeMesh(g);
 }
 // Rasterize strict triangle interiors to simulate writing a square lightmap.
 function occupancy(atlas: UvAtlas) {
@@ -81,11 +77,9 @@ it("matches r187 chart topology and density on planes and provides a rasterizabl
   const mesh = square();
   const opts = { resolution: 64, padding: 3 };
   const atlas = unwrapUVs(mesh, opts)!,
-    oracle = referenceUnwrap(three(mesh), opts)!;
-  expect(atlas.meshes[0].faceCharts).toEqual(oracle.meshes[0].faceCharts);
-  expect(atlas.meshes[0].sourceVertices).toEqual(
-    oracle.meshes[0].sourceVertices,
-  );
+    oracle = reference<Unwrapped>("plane");
+  expect(atlas.meshes[0].faceCharts).toEqual(oracle.faceCharts);
+  expect(atlas.meshes[0].sourceVertices).toEqual(oracle.sourceVertices);
   expect(atlas.texelsPerUnit).toBeCloseTo(oracle.texelsPerUnit, 4);
   expect(occupancy(atlas)).toBeGreaterThan(0.7);
   expect(mesh.uvs1).toBeUndefined();
@@ -165,9 +159,9 @@ it("parameterizes curved normal charts and handles overlapping or collapsed auth
   });
   const settings = { resolution: 192, padding: 1, mode: "normal" as const };
   const a = unwrapUVs(torus, settings)!,
-    ref = referenceUnwrap(three(torus), settings)!;
+    ref = reference<Unwrapped>("curved torus");
   expect(a.warnings.excludedFaces).toBe(0);
-  expect(a.meshes[0].faceCharts).toEqual(ref.meshes[0].faceCharts);
+  expect(a.meshes[0].faceCharts).toEqual(ref.faceCharts);
   expect(occupancy(a)).toBeGreaterThan(0.2);
   const sq = square();
   sq.uvs!.fill(0);

@@ -1,10 +1,12 @@
 import { expect, it } from "vitest";
-import { ExtrudeGeometry } from "three";
 import { extrudeGeometry } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 
 it("builds the r187 default beveled square around the native depth origin", () => {
   const native = extrudeGeometry();
-  const reference = new ExtrudeGeometry();
+  const r187 = reference("default");
   const points = (positions, offset) => {
     const result = new Set();
     for (let i = 0; i < positions.length; i += 3) {
@@ -16,12 +18,9 @@ it("builds the r187 default beveled square around the native depth origin", () =
     }
     return result;
   };
-  expect(points(native.positions, 0.5)).toEqual(
-    points(reference.attributes.position.array, 0),
-  );
+  expect(points(native.positions, 0.5)).toEqual(points(r187.positions, 0));
   expect(native.groups.map((g) => [g.materialIndex, g.count])).toEqual(
-    reference.groups.map((g) => [g.materialIndex, g.count]),
+    r187.groups,
   );
   native.dispose();
-  reference.dispose();
 });

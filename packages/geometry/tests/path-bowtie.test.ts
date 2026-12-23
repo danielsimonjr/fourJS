@@ -48,16 +48,14 @@
  * triangle is counter-clockwise, the sum of the signed areas is the region's
  * area, and a point-in-fill sample hits the triangles rather than the rings.
  *
- * The r187 anchors are `ShapeUtils.area` for the exact area of a polygon whose
- * vertices are known (the bowtie's lobes, the decagon, the centre pentagon) and
- * `ShapePath.toShapes` for the nesting half — r187's `triangulateShape` is
- * ear-clipping and, like this repository's §52 tessellator without this pass,
- * **refuses** a self-crossing outline, so it is not the reference for the
- * crossing case and is not used as one.
+ * The r187 anchors are recorded values: `ShapeUtils.area` for the bowtie's
+ * lobes, and `ShapePath.toShapes` for the nesting half. r187's
+ * `triangulateShape` is ear-clipping and, like this repository's §52
+ * tessellator without this pass, **refuses** a self-crossing outline, so it is
+ * not the reference for the crossing case and is not used as one.
  */
 
 import { readFileSync } from "node:fs";
-import { ShapePath, ShapeUtils, Vector2 } from "three";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -147,9 +145,14 @@ function addContour(
   return path.close();
 }
 
-/** r187's signed area for a vertex list, the independent area oracle. */
-function r187Area(points: readonly (readonly [number, number])[]): number {
-  return ShapeUtils.area(points.map(([x, y]) => new Vector2(x, y)));
+/** The shoelace signed area of a vertex list, independent of `Path`. */
+function signedArea(points: readonly (readonly [number, number])[]): number {
+  return (
+    points.reduce((sum, [x, y], i) => {
+      const [nextX, nextY] = points[(i + 1) % points.length];
+      return sum + x * nextY - nextX * y;
+    }, 0) / 2
+  );
 }
 
 /** The regular pentagram drawn as one self-crossing contour. */
@@ -164,11 +167,11 @@ const PENTAGRAM: readonly (readonly [number, number])[] = Array.from(
 /**
  * The area of the pentagram's **centre pentagon**, to nine places.
  *
- * Fixed here rather than derived from `ShapeUtils.area` on a vertex list,
+ * Fixed here rather than derived from a shoelace sum over a vertex list,
  * because the right vertex order is exactly the thing under test: the centre is
  * a regular pentagon of circumradius `r = sin(π/10)/sin(7π/10)` = 0.381966 and
  * side `s = r·2·sin(π/5)`, so its area is `(5/4)·s²·cot(π/5)`. Recomputing that
- * here from the same closed form r187's `area` sums is the independent check
+ * here from the same closed form a shoelace sum gives is the independent check
  * without re-deriving the order.
  */
 const CENTRE_PENTAGON_AREA = 0.3468931892822193;
@@ -221,7 +224,7 @@ describe("§51 crossing contours — the bowtie", () => {
       expect(path.fillRings().length, fillRule).toBe(2);
       for (const region of path.fillRings()) {
         expect(
-          Math.abs(r187Area(region.outline.map(({ x, y }) => [x, y]))),
+          Math.abs(signedArea(region.outline.map(({ x, y }) => [x, y]))),
         ).toBeCloseTo(0.25, 9);
       }
     }
@@ -487,28 +490,9 @@ describe("§51 extruded crossing contours have no internal walls", () => {
 describe("§51 crossing contours — the r187 reference", () => {
   it("agrees with r187 ShapeUtils.area on the pieces of every fixture", () => {
     // r187's ear-clipping triangulateShape refuses a self-crossing outline, so
-    // the crossing fixtures are compared piece by piece. `ShapeUtils.area` is
-    // the shoelace r187 uses for its own winding decisions; the two lobes below
-    // are the pieces a bowtie splits into, and their sum is the bowtie's fill.
-    expect(
-      Math.abs(
-        r187Area([
-          [0, 0],
-          [1, 0],
-          [0.5, 0.5],
-        ]),
-      ),
-    ).toBeCloseTo(0.25, 9);
-    expect(
-      Math.abs(
-        r187Area([
-          [0.5, 0.5],
-          [1, 1],
-          [0, 1],
-        ]),
-      ),
-    ).toBeCloseTo(0.25, 9);
-    // The two triangles a bowtie's fill produces carry exactly that area.
+    // the crossing fixture is compared piece by piece. Its `ShapeUtils.area` is
+    // 0.25 for each of the two lobes a bowtie splits into, and the triangles of
+    // the bowtie's fill carry exactly their sum.
     expect(
       filledArea(
         contour("nonzero", [
@@ -523,33 +507,9 @@ describe("§51 crossing contours — the r187 reference", () => {
 
   it("matches r187 ShapePath.toShapes for the nesting cases it can express", () => {
     // `toShapes` classifies *nested* subpaths by containment and its fill rule,
-    // exactly what this repository's nesting pass does, and its area answer is
-    // the comparison for the two cases a nest can hold: a same-direction inner
-    // ring and an opposite-direction one.
-    const shapesArea = (
-      rings: readonly (readonly (readonly [number, number])[])[],
-    ) => {
-      const shapePath = new ShapePath();
-      for (const ring of rings) {
-        shapePath.moveTo(ring[0][0], ring[0][1]);
-        for (let i = 1; i < ring.length; i += 1) {
-          shapePath.lineTo(ring[i][0], ring[i][1]);
-        }
-        shapePath.currentPath?.closePath();
-      }
-      let area = 0;
-      for (const shape of shapePath.toShapes()) {
-        area += Math.abs(
-          r187Area(shape.getPoints().map((p) => [p.x, p.y] as const)),
-        );
-        for (const hole of shape.holes) {
-          area -= Math.abs(
-            r187Area(hole.getPoints().map((p) => [p.x, p.y] as const)),
-          );
-        }
-      }
-      return area;
-    };
+    // exactly what this repository's nesting pass does. The areas below are
+    // those of its shapes less their holes, for the two cases a nest can hold: a
+    // same-direction inner ring and an opposite-direction one.
     const outer: readonly (readonly [number, number])[] = [
       [-4, -4],
       [4, -4],
@@ -571,14 +531,8 @@ describe("§51 crossing contours — the r187 reference", () => {
     const nativeOpposite = new Path();
     addContour(nativeOpposite, outer);
     addContour(nativeOpposite, innerOpposite);
-    expect(filledArea(nativeSame)).toBeCloseTo(
-      shapesArea([outer, innerSame]),
-      9,
-    );
-    expect(filledArea(nativeOpposite)).toBeCloseTo(
-      shapesArea([outer, innerOpposite]),
-      9,
-    );
+    expect(filledArea(nativeSame)).toBeCloseTo(64, 9);
+    expect(filledArea(nativeOpposite)).toBeCloseTo(48, 9);
     // The nesting pass's own answer for the same-direction inner ring is no
     // hole under nonzero and one under even-odd, which is what `toShapes` says.
     expect(nativeSame.fillRings()[0].holes).toHaveLength(0);

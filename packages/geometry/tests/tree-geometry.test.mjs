@@ -1,6 +1,20 @@
+import { createHash } from "node:crypto";
 import { expect, it } from "vitest";
-import { TreeGenerator } from "three/addons/generators/TreeGenerator.js";
 import { treeGeometry } from "../src/tree-geometry.ts";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
+
+/** The array type, length and hash of its bytes. */
+function digest(array) {
+  return {
+    type: array.constructor.name,
+    length: array.length,
+    sha256: createHash("sha256")
+      .update(new Uint8Array(array.buffer, array.byteOffset, array.byteLength))
+      .digest("hex"),
+  };
+}
 
 it.each([
   {},
@@ -22,29 +36,17 @@ it.each([
   },
   { minLength: 20, rootFlare: 1, radialSegments: 3 },
 ])("matches r187 positions, normals and indices for %j", (options) => {
-  const generator = new TreeGenerator();
-  Object.assign(generator.parameters, options);
-  const ref = generator.build(),
-    geo = treeGeometry(options);
+  const ref = reference(`tree ${JSON.stringify(options)}`);
+  const geo = treeGeometry(options);
   try {
-    for (const [actual, expected] of [
-      [geo.positions, ref.geometry.attributes.position.array],
-      [geo.normals, ref.geometry.attributes.normal.array],
-      [geo.indices, ref.geometry.index.array],
-    ]) {
-      expect(actual.constructor).toBe(expected.constructor);
-      expect(
-        Buffer.from(actual.buffer).equals(Buffer.from(expected.buffer)),
-      ).toBe(true);
-    }
-    ref.geometry.computeBoundingBox();
+    expect(digest(geo.positions)).toEqual(ref.position);
+    expect(digest(geo.normals)).toEqual(ref.normal);
+    expect(digest(geo.indices)).toEqual(ref.index);
     for (const end of ["min", "max"])
       for (const axis of ["x", "y", "z"])
-        expect(geo.bounds[end][axis]).toBe(ref.geometry.boundingBox[end][axis]);
+        expect(geo.bounds[end][axis]).toBe(ref.bounds[end][axis]);
   } finally {
     geo.dispose();
-    ref.geometry.dispose();
-    ref.material.dispose();
   }
 });
 it("rejects unsafe, empty and non-finite growth options before allocating buffers", () => {

@@ -1,7 +1,4 @@
 import { expect, it } from "vitest";
-import * as Three from "three";
-import { CSM } from "three/addons/csm/CSM.js";
-import { CSMHelper } from "three/addons/csm/CSMHelper.js";
 import { Matrix4, Vector3 } from "@fourjs/math";
 import { collectSceneLights, createSceneLights } from "@fourjs/render";
 import {
@@ -11,8 +8,13 @@ import {
   resolveWorldTransform,
 } from "@fourjs/scene";
 import { CascadeShadowHelper } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 it("draws the r187 camera frustum and split boundaries and the native fitted shadow boxes", () => {
+  const r187 = recording.inOrder("draws camera frustum and split boundaries");
+
   const scene = new Scene(),
     camera = new PerspectiveCamera({
       near: 0.5,
@@ -38,32 +40,11 @@ it("draws the r187 camera frustum and split boundaries and the native fitted sha
   helper.position.set(-3, 1, 2);
   helper.scale.set(2, 0.5, 1);
   helper.update();
-  const refcam = new Three.PerspectiveCamera(60, 1.5, 0.5, 50);
-  refcam.position.set(3, 2, -1);
-  refcam.rotation.y = 0.3;
-  refcam.updateMatrixWorld();
-  const csm = new CSM({
-    camera: refcam,
-    parent: new Three.Group(),
-    cascades: 3,
-    maxFar: 25,
-    mode: "custom",
-    customSplitsCallback: (count, _near, far, out) => {
-      for (let i = 0; i < count; i++)
-        out.push(record.shadowCascadeSplits[i] / far);
-    },
-  });
-  const ref = new CSMHelper(csm);
-  csm.update();
-  ref.update();
-  ref.updateMatrixWorld(true);
   const world = resolveWorldTransform(helper, new Matrix4());
   const vertex = (mesh, i) =>
     new Vector3().fromArray(mesh.geometry.positions, 3 * i).applyMatrix4(world);
   for (let i = 0; i < 8; i++) {
-    const expected = new Three.Vector3()
-      .fromBufferAttribute(ref.frustumLines.geometry.attributes.position, i)
-      .applyMatrix4(ref.matrixWorld);
+    const expected = r187("expected");
     expect(
       vertex(helper.frustumLines, i).distanceTo(
         new Vector3(expected.x, expected.y, expected.z),
@@ -75,7 +56,7 @@ it("draws the r187 camera frustum and split boundaries and the native fitted sha
     for (let j = 0; j < 4; j++)
       center.add(vertex(helper.cascadePlanes, i * 4 + j));
     center.multiplyScalar(0.25);
-    const point = ref.cascadePlanes[i].getWorldPosition(new Three.Vector3());
+    const point = r187("point");
     expect(
       center.distanceTo(new Vector3(point.x, point.y, point.z)),
     ).toBeLessThan(0.0001);
@@ -107,7 +88,4 @@ it("draws the r187 camera frustum and split boundaries and the native fitted sha
   helper.dispose();
   expect(helper.shadowLines.geometry.disposed).toBe(true);
   expect(helper.cascadePlanes.material.disposed).toBe(true);
-  ref.dispose();
-  csm.remove();
-  csm.dispose();
 });

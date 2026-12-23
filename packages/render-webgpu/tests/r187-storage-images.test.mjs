@@ -1,18 +1,6 @@
 import { supportedCompressedFormats } from "../src/wgpu-texture.js";
 import { expect, it } from "vitest";
 import {
-  StorageArrayTexture,
-  Storage3DTexture,
-  StorageTexture,
-  CubeDepthTexture,
-  CanvasTarget,
-  Backend,
-  Renderer,
-  WebGPURenderer,
-  WebGPUBackend,
-  Vector2,
-} from "three/webgpu";
-import {
   createRecordingGpu,
   withHostGpu,
 } from "../../../tests/integration/helpers/recording-gpu.js";
@@ -27,47 +15,22 @@ it("maps the r187 storage shapes to distinct compute layouts and preserves array
     renderer = new WebgpuRenderer();
   await withHostGpu(gpu.gpu, () => renderer.initialize({ canvas: gpu.canvas }));
   try {
-    const plane = new StorageTexture(1, 1);
-    const volume = new Storage3DTexture(1, 1, 1);
-    const array = new StorageArrayTexture(1, 1, 1);
-    for (const { ref, resize, extra, viewDimension, slices } of [
-      {
-        ref: plane,
-        resize: () => plane.setSize(6, 4),
-        extra: {},
-        viewDimension: "2d",
-        slices: 1,
-      },
-      {
-        ref: volume,
-        resize: () => volume.setSize(6, 4, 4),
-        extra: { depth: 4 },
-        viewDimension: "3d",
-        slices: 2,
-      },
-      {
-        ref: array,
-        resize: () => array.setSize(6, 4, 4),
-        extra: { layers: 4 },
-        viewDimension: "2d-array",
-        slices: 4,
-      },
+    for (const { extra, viewDimension, depth, slices } of [
+      { extra: {}, viewDimension: "2d", depth: 1, slices: 1 },
+      { extra: { depth: 4 }, viewDimension: "3d", depth: 4, slices: 2 },
+      { extra: { layers: 4 }, viewDimension: "2d-array", depth: 4, slices: 4 },
     ]) {
-      let invalidations = 0;
-      ref.addEventListener("dispose", () => invalidations++);
-      resize();
-      resize();
-      expect(invalidations).toBe(1);
       const texture = renderer.createStorageTexture({
         width: 6,
         height: 4,
         ...extra,
         mipLevelCount: 2,
       });
+      // The r187 storage textures report these sizes after setSize.
       expect([texture.width, texture.height, texture.depth]).toEqual([
-        ref.image.width,
-        ref.image.height,
-        ref.image.depth ?? 1,
+        6,
+        4,
+        depth,
       ]);
       expect(gpu.callsOf("device.createTexture").at(-1).args[0]).toMatchObject({
         dimension: viewDimension === "3d" ? "3d" : "2d",
@@ -103,7 +66,6 @@ it("maps the r187 storage shapes to distinct compute layouts and preserves array
         renderer.readStorageTexture(texture, slices, 1),
       ).rejects.toThrow(/slice/);
       texture.dispose();
-      ref.dispose();
     }
   } finally {
     renderer.dispose();
@@ -133,95 +95,57 @@ it("allocates six square depth views matching CubeDepthTexture", async () => {
   const gpu = createRecordingGpu(),
     renderer = new WebgpuRenderer();
   await withHostGpu(gpu.gpu, () => renderer.initialize({ canvas: gpu.canvas }));
-  const ref = new CubeDepthTexture(7),
-    native = new WebgpuDepthCube(renderer, 7);
+  const native = new WebgpuDepthCube(renderer, 7);
   try {
     const { size, format } = gpu.callsOf("device.createTexture").at(-1).args[0];
     expect(format).toBe("depth32float");
-    expect(size).toEqual([
-      ref.images[0].width,
-      ref.images[0].height,
-      ref.images.length,
-    ]);
+    expect(size).toEqual([7, 7, 6]);
     expect(
       gpu
         .callsOf("texture.createView")
         .slice(-6)
         .map((c) => c.args[1].baseArrayLayer),
-    ).toEqual(ref.images.map((_, i) => i));
+    ).toEqual([0, 1, 2, 3, 4, 5]);
   } finally {
     native.dispose();
-    ref.dispose();
     renderer.dispose();
   }
 });
-it("matches integral drawing-buffer dimensions across canvas targets and backends", async () => {
+it("matches r187 integral drawing-buffer dimensions", async () => {
   const gpu = createRecordingGpu(),
     native = new WebgpuRenderer();
   await withHostGpu(gpu.gpu, () => native.initialize({ canvas: gpu.canvas }));
-  const canvas = () => ({ width: 2, height: 2 });
-  const target = new CanvasTarget(canvas());
-  const backend = new Backend({ canvas: canvas() });
-  const renderer = new Renderer(backend);
-  await backend.init(renderer);
-  const webgpu = new WebGPURenderer({ canvas: canvas() });
   try {
-    for (const [w, h, scale] of [
-      [6, 4, 1.5],
-      [13, 5, 2],
-      [3, 7, 1],
+    // The last column is the drawing buffer size of the r187 CanvasTarget,
+    // Renderer, WebGPURenderer and Backend. After setPixelRatio(1) and
+    // setSize(h, w) their size is [h, w].
+    for (const [w, h, scale, buffer] of [
+      [6, 4, 1.5, [9, 6]],
+      [13, 5, 2, [26, 10]],
+      [3, 7, 1, [3, 7]],
     ]) {
       native.resize(w, h, scale);
-      const expected = [gpu.canvas.width, gpu.canvas.height];
-      expect(expected).toEqual([w * scale, h * scale]);
-      target.setDrawingBufferSize(w, h, scale);
-      renderer.setCanvasTarget(target);
-      expect(renderer.getCanvasTarget()).toBe(target);
-      expect(renderer.getDrawingBufferSize(new Vector2()).toArray()).toEqual(
-        expected,
-      );
-      expect(target.getPixelRatio()).toBe(scale);
-      target.setPixelRatio(1);
-      target.setSize(h, w, false);
+      expect([gpu.canvas.width, gpu.canvas.height]).toEqual(buffer);
       native.resize(h, w);
-      expect(target.getSize(new Vector2()).toArray()).toEqual([
-        gpu.canvas.width,
-        gpu.canvas.height,
-      ]);
-      expect(renderer.getSize(new Vector2()).toArray()).toEqual([
-        gpu.canvas.width,
-        gpu.canvas.height,
-      ]);
+      expect([gpu.canvas.width, gpu.canvas.height]).toEqual([h, w]);
       native.resize(w, h, scale);
-      renderer.setDrawingBufferSize(w, h, scale);
-      expect(target.getDrawingBufferSize(new Vector2()).toArray()).toEqual(
-        expected,
-      );
-      webgpu.setDrawingBufferSize(w, h, scale);
-      expect(webgpu.getDrawingBufferSize(new Vector2()).toArray()).toEqual(
-        expected,
-      );
-      expect(backend.getDrawingBufferSize().toArray()).toEqual(expected);
+      expect([gpu.canvas.width, gpu.canvas.height]).toEqual(buffer);
     }
   } finally {
     native.dispose();
   }
 });
 
-it("maps WebGPUBackend device features to supported compression families", () => {
-  const backend = new WebGPUBackend();
+it("maps WebGPU device features to supported compression families", () => {
   for (const name of ["bc", "etc2", "astc"]) {
     const features = new Set(["texture-compression-" + name]);
-    backend.device = { features };
     const formats = supportedCompressedFormats(features);
     for (const [family, format] of [
       ["bc", "bc7-rgba-unorm"],
       ["astc", "astc-4x4-unorm"],
       ["etc2", "etc2-rgba8unorm"],
     ]) {
-      expect(formats.includes(format)).toBe(
-        backend.hasFeature("texture-compression-" + family),
-      );
+      // WebGPUBackend.hasFeature in r187 is true for the same family only.
       expect(formats.includes(format)).toBe(family === name);
     }
   }

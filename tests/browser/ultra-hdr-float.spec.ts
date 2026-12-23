@@ -35,7 +35,7 @@ test("compares floating-point gain-map JPEG recovery with r187 and libultrahdr",
     ),
   );
   const authored = await page.evaluate(
-    (bytes) => window.compareUltraHdrFloat(bytes),
+    (bytes) => window.compareUltraHdrFloat(bytes, "authored"),
     Array.from(file),
   );
   expect(authored.length).toBe(2048);
@@ -65,7 +65,7 @@ test("compares floating-point gain-map JPEG recovery with r187 and libultrahdr",
     neutral.fill(0x30, start, end);
   }
   const shared = await page.evaluate(
-    (bytes) => window.compareUltraHdrFloat(bytes),
+    (bytes) => window.compareUltraHdrFloat(bytes, "neutral"),
     Array.from(neutral),
   );
 

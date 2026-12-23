@@ -1,6 +1,9 @@
-import * as THREE from "three";
 import * as F from "../src/compat/three.js";
+import { ObjectLoader } from "../src/compat/loaders.js";
 import { expect, it } from "vitest";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
 
 // Pin resource identities so equality includes UUID references and library order.
 function fixture(m) {
@@ -78,9 +81,10 @@ function fixture(m) {
 }
 
 it("matches complete r187 resource tables for nested meshes with shared texture sources", () => {
-  const actual = fixture(F),
-    ref = fixture(THREE);
-  const expected = ref.scene.toJSON(),
+  const r187 = recording.inOrder("complete resource tables for nested meshes");
+
+  const actual = fixture(F);
+  const expected = r187("expected"),
     doc = actual.scene.toJSON();
   expect(doc).toEqual(expected);
   expect(doc.geometries).toHaveLength(2);
@@ -88,9 +92,9 @@ it("matches complete r187 resource tables for nested meshes with shared texture 
   expect(doc.textures).toHaveLength(2);
   expect(doc.images).toHaveLength(1);
   expect(JSON.parse(JSON.stringify(actual.scene))).toEqual(
-    JSON.parse(JSON.stringify(ref.scene)),
+    recording("stringified scene"),
   );
-  const restored = new THREE.ObjectLoader().parse(doc);
+  const restored = new ObjectLoader().parse(doc);
   const [group, orb, outer] = restored.children;
   const [first, second] = group.children;
   expect(first.geometry).toBe(second.geometry);
@@ -101,13 +105,14 @@ it("matches complete r187 resource tables for nested meshes with shared texture 
   expect(outer.material.map.offset.x).toBe(0.25);
   expect(outer.material.map.image.data).toEqual(actual.map.image.data);
   expect(first.geometry.boundingSphere.radius).toBe(1);
-  expect(first.geometry.getAttribute("position").name).toBe("corners");
+  expect(doc.geometries[0].data.attributes.position.name).toBe("corners");
   expect(second.position.x).toBe(2);
 });
 
 it("exports standalone material and mesh roots without retaining caches across edits", () => {
-  const a = fixture(F),
-    b = fixture(THREE);
+  const r187 = recording.inOrder("exports standalone material and mesh roots");
+
+  const a = fixture(F);
   for (const key of [
     "paint",
     "metal",
@@ -116,24 +121,22 @@ it("exports standalone material and mesh roots without retaining caches across e
     "surface",
     "group",
   ]) {
-    expect(a[key].toJSON()).toEqual(b[key].toJSON());
+    expect(a[key].toJSON()).toEqual(r187("toJSON"));
   }
   const before = a.surface.toJSON();
-  a.map.image.data[2] = b.map.image.data[2] = 42;
+  a.map.image.data[2] = 42;
   a.paint.color.setHex(0x334477);
-  b.paint.color.setHex(0x334477);
-  expect(a.surface.toJSON()).toEqual(b.surface.toJSON());
+  expect(a.surface.toJSON()).toEqual(r187("b.toJSON"));
   expect(before.images[0].url.data[2]).toBe(115);
-  expect(a.geometry.clone().toJSON().data).toEqual(
-    b.geometry.clone().toJSON().data,
-  );
-  const g = new F.BufferGeometry(),
-    ref = new THREE.BufferGeometry();
-  g.uuid = ref.uuid;
-  expect(g.toJSON()).toEqual(ref.toJSON());
+  expect(a.geometry.clone().toJSON().data).toEqual(r187("data"));
+  const g = new F.BufferGeometry();
+  g.uuid = "d60620dc-dd2b-4385-841b-b4bb1b067f33";
+  expect(g.toJSON()).toEqual(r187("ref.toJSON"));
 });
 
 it("deduplicates shape records across shape and extrusion meshes", () => {
+  const r187 = recording.inOrder("deduplicates shape records across shape");
+
   function scene(m) {
     const shape = new m.Shape();
     shape
@@ -159,12 +162,11 @@ it("deduplicates shape records across shape and extrusion meshes", () => {
     root.add(a, b);
     return root;
   }
-  const actual = scene(F),
-    ref = scene(THREE);
+  const actual = scene(F);
   const doc = actual.toJSON();
-  expect(doc).toEqual(ref.toJSON());
+  expect(doc).toEqual(r187("toJSON"));
   expect(doc.shapes).toHaveLength(1);
-  const loaded = new THREE.ObjectLoader().parse(doc);
+  const loaded = new ObjectLoader().parse(doc);
   expect(loaded.children.map((c) => c.geometry.type)).toEqual([
     "ShapeGeometry",
     "ExtrudeGeometry",

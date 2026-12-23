@@ -1,5 +1,4 @@
 import { expect, it, vi } from "vitest";
-import { LoadingManager } from "three";
 import { AssetManager, textLoader } from "../src/index.js";
 function gate() {
   let resolve;
@@ -9,11 +8,6 @@ function gate() {
   return { promise, resolve };
 }
 it("renews cancellation after abort like the r187 manager's controller", async () => {
-  const reference = new LoadingManager(),
-    old = reference.abortController.signal;
-  expect(reference.abort()).toBe(reference);
-  expect(old.aborted).toBe(true);
-  expect(reference.abortController.signal.aborted).toBe(false);
   const requests = [],
     wait = gate();
   const manager = new AssetManager({

@@ -1,0 +1,6 @@
+{"source":"three 0.187.0","values":{
+"selection from 0,0,-1":{"indices":{"$array":"Uint32Array","base64":"AAAAAAIAAAA="},"center":[0,0.25,0],"normal":[0.7071067811865475,0,0.7071067811865475]},
+"selection from 0,0,1":{"indices":{"$array":"Uint32Array","base64":"AQAAAAIAAAA="},"center":[0.25,0.25,0],"normal":[0.7071067811865475,0,-0.7071067811865475]},
+"selection from 1,0,0":{"indices":{"$array":"Uint32Array","base64":"AAAAAAEAAAA="},"center":[0.25,0,0],"normal":null},
+"selection from any direction":{"indices":{"$array":"Uint32Array","base64":"AAAAAAEAAAACAAAA"},"center":[0.16666666666666666,0.16666666666666666,0],"normal":[1,0,0]}
+}}

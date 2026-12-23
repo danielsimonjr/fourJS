@@ -23,29 +23,19 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
-import * as T from "three/webgpu";
-import {
-  linearToneMapping,
-  reinhardToneMapping,
-  cineonToneMapping,
-  acesFilmicToneMapping,
-  agxToneMapping,
-  neutralToneMapping,
-  toneMapping,
-  ToneMappingNode,
-  toneMappingExposure,
-  uniform,
-  vec4,
-} from "three/tsl";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/shader-tone-mapping-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 const modes = [
-  ["none", T.NoToneMapping],
-  ["linear", T.LinearToneMapping, linearToneMapping],
-  ["reinhard", T.ReinhardToneMapping, reinhardToneMapping],
-  ["cineon", T.CineonToneMapping, cineonToneMapping],
-  ["aces-filmic", T.ACESFilmicToneMapping, acesFilmicToneMapping],
-  ["agx", T.AgXToneMapping, agxToneMapping],
-  ["neutral", T.NeutralToneMapping, neutralToneMapping],
+  "none",
+  "linear",
+  "reinhard",
+  "cineon",
+  "aces-filmic",
+  "agx",
+  "neutral",
 ];
 const swatches = [
   [[0, 0, 0, 1], 1],
@@ -67,43 +57,29 @@ const anchors = {
 };
 
 window.toneMappingProbe = async (gpu) => {
+  const r187 = recorded.inOrder(gpu ? "webgpu" : "webgl");
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
-  const ref = new T.WebGPURenderer({
-    forceWebGL: !gpu,
-    canvas: document.createElement("canvas"),
-  });
   const target = new RenderTarget({
-      width: 1,
-      height: 1,
-      format: "rgba16float",
-    }),
-    rt = new T.RenderTarget(1, 1, { type: T.HalfFloatType });
-  const geo = planeGeometry({ width: 2, height: 2 }),
-    rg = new T.PlaneGeometry(2, 2);
-  const scene = new Scene(),
-    rs = new T.Scene();
-  const camera = new OrthographicCamera({ near: 0.1, far: 10 }),
-    rc = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
-  camera.position.z = rc.position.z = 2;
+    width: 1,
+    height: 1,
+    format: "rgba16float",
+  });
+  const geo = planeGeometry({ width: 2, height: 2 });
+  const scene = new Scene();
+  const camera = new OrthographicCamera({ near: 0.1, far: 10 });
+  camera.position.z = 2;
   const view = createFullscreenViewport(camera),
     rows = [];
   try {
     await native.initialize({ canvas: document.createElement("canvas") });
-    await ref.init();
-    ref.setSize(1, 1);
-    ref.setRenderTarget(rt);
-    for (const [mode, id, fn] of modes) {
+    for (const mode of modes) {
       const paths = ["factory", "constructor"];
-      if (fn) paths.push("function");
-      if (mode === "none") paths.push("exposure");
+      paths.push(mode === "none" ? "exposure" : "function");
       for (const path of paths) {
         const b = new NodeMaterialBuilder(),
-          rgba = b.uniform("rgba", "vec4"),
-          color = uniform(new T.Vector4()),
-          gain = uniform(1);
-        const rm = new T.MeshBasicNodeMaterial();
+          rgba = b.uniform("rgba", "vec4");
         if (path === "function") {
           b.output.color = b.vec4(
             shaderToneMapRgb(
@@ -114,16 +90,9 @@ window.toneMappingProbe = async (gpu) => {
             ),
             rgba.swizzle("w"),
           );
-          rm.fragmentNode = vec4(fn(color.rgb, gain), color.a);
         } else if (path === "exposure") {
           const e = shaderToneMappingExposure(b);
           b.output.color = b.vec4(e, e, e, rgba.swizzle("w"));
-          rm.fragmentNode = vec4(
-            toneMappingExposure,
-            toneMappingExposure,
-            toneMappingExposure,
-            color.a,
-          );
         } else {
           const explicit = path === "factory";
           b.output.color = shaderToneMapping(
@@ -134,24 +103,14 @@ window.toneMappingProbe = async (gpu) => {
               ? b.uniform("gain", "float")
               : undefined,
           );
-          const mapped = explicit
-            ? toneMapping(id, gain, color)
-            : new ToneMappingNode(
-                T.NoToneMapping,
-                undefined,
-                color,
-              ).setToneMapping(id);
-          rm.fragmentNode = mapped;
         }
         const mat = b.build(),
-          mesh = new Mesh(geo, mat),
-          other = new T.Mesh(rg, rm);
+          mesh = new Mesh(geo, mat);
         const drawExposure =
           path === "exposure" || (path === "constructor" && mode !== "none");
         if (drawExposure)
           setShaderDrawHooks(mat, { frame: updateShaderToneMappingExposure });
         scene.add(mesh);
-        rs.add(other);
         resolveWorldTransforms(scene);
         try {
           for (const [index, [input, exposure]] of swatches.entries()) {
@@ -160,21 +119,14 @@ window.toneMappingProbe = async (gpu) => {
                 ? undefined
                 : exposure
               : 3.25;
-            ref.toneMappingExposure = drawExposure ? exposure : 3.25;
             if (path === "function" || (path === "factory" && mode !== "none"))
               mat.setUniform("gain", exposure);
             mat.setUniform("rgba", input);
-            gain.value = exposure;
-            color.value.fromArray(input);
             native.render(scene, [view], undefined, target);
-            ref.render(rs, rc);
             const actual = Array.from(
               new Float32Array(await native.readPixels(target)),
             ).slice(0, 4);
-            const raw = await ref.readRenderTargetPixelsAsync(rt, 0, 0, 1, 1);
-            const reference = Array.from(raw.slice(0, 4), (v) =>
-              T.DataUtils.fromHalfFloat(v),
-            );
+            const reference = r187("pixel");
             let expected;
             if (path === "exposure")
               expected = [exposure, exposure, exposure, input[3]];
@@ -207,21 +159,16 @@ window.toneMappingProbe = async (gpu) => {
           }
         } finally {
           scene.remove(mesh);
-          rs.remove(other);
           setShaderDrawHooks(mat, null);
           mat.dispose();
-          rm.dispose();
         }
       }
     }
     return rows;
   } finally {
     geo.dispose();
-    rg.dispose();
     target.dispose();
-    rt.dispose();
     native.dispose();
-    ref.dispose();
   }
 };
 document.body.dataset.toneMapping = "ready";

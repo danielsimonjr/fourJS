@@ -1,52 +1,39 @@
-import * as T from "three";
 import { expect, it, vi } from "vitest";
 import { StandardMaterial } from "@fourjs/materials";
 import { Texture } from "@fourjs/render";
 import { parseThreeObject } from "../src/three-object.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 
-function fixture() {
-  const tex = new T.DataTexture(Uint8Array.of(12, 34, 56, 255), 1, 1);
-  tex.center.set(0.25, 0.75);
-  tex.offset.set(-0.1, 0.3);
-  tex.repeat.set(2, 2);
-  tex.rotation = 0.42;
-  tex.updateMatrix();
-  const a = new T.MeshBasicMaterial({ map: tex }),
-    b = new T.MeshStandardMaterial({ map: tex });
-  const geom = new T.BufferGeometry();
-  geom.setAttribute(
-    "position",
-    new T.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3),
-  );
-  geom.setAttribute("uv", new T.Float32BufferAttribute([0, 0, 1, 0, 0, 1], 2));
-  const scene = new T.Scene();
-  scene.add(new T.Mesh(geom, a), new T.Mesh(geom, b));
-  return { doc: scene.toJSON(), tex, a, b };
-}
+const reference = recorded(import.meta.url);
+/** An r187 scene whose basic and standard materials share one transformed DataTexture */
+const fixture = () => reference("textured scene");
 it("restores the same native map on basic and standard scene materials, with scene-owned lifetime", () => {
-  const { doc, tex, a, b } = fixture();
+  const doc = fixture();
+  const texture = doc.textures[0].uuid;
   const model = parseThreeObject(doc);
-  const map = model.textureResources.resolveTexture(tex.uuid)!;
-  for (const source of [a, b]) {
+  const map = model.textureResources.resolveTexture(texture)!;
+  for (const source of doc.materials) {
     const material = model.materials.get(source.uuid)!.material;
     expect("map" in material && material.map).toBe(map);
   }
-  const rows = (model.materials.get(b.uuid)!.material as StandardMaterial)
-    .textureTransformRows!;
+  const rows = (
+    model.materials.get(doc.materials[1].uuid)!.material as StandardMaterial
+  ).textureTransformRows!;
   const [u, v] = [0.13, 0.83];
-  const expected = new T.Vector2(u, v).applyMatrix3(tex.matrix);
-  expect((1 + rows[0]) * u + rows[1] * v + rows[2]).toBeCloseTo(expected.x, 6);
-  expect(rows[4] * u + (1 + rows[5]) * v + rows[6]).toBeCloseTo(expected.y, 6);
+  // Vector2(0.13, 0.83).applyMatrix3(texture.matrix)
+  const expected = reference("transformed uv");
+  expect((1 + rows[0]) * u + rows[1] * v + rows[2]).toBeCloseTo(expected[0], 6);
+  expect(rows[4] * u + (1 + rows[5]) * v + rows[6]).toBeCloseTo(expected[1], 6);
   expect(map.data).toEqual(Uint8Array.of(12, 34, 56, 255));
   model.dispose();
   model.dispose();
   expect(map.disposed).toBe(true);
 });
 it("decodes a URL-backed map once, and gives caller-provided overrides precedence", () => {
-  const { doc, tex } = fixture();
+  const doc = fixture();
   const source = {
     ...doc,
-    images: [{ uuid: tex.source.uuid, url: "paint.png" }],
+    images: [{ uuid: doc.images[0].uuid, url: "paint.png" }],
   };
   const resolveImage = vi.fn(() => ({
     width: 1,
@@ -55,9 +42,9 @@ it("decodes a URL-backed map once, and gives caller-provided overrides precedenc
   }));
   const model = parseThreeObject(source, { resolveImage });
   expect(resolveImage).toHaveBeenCalledTimes(1);
-  expect(model.textureResources.resolveTexture(tex.uuid)?.data).toEqual(
-    Uint8Array.of(120, 3, 45, 255),
-  );
+  expect(
+    model.textureResources.resolveTexture(doc.textures[0].uuid)?.data,
+  ).toEqual(Uint8Array.of(120, 3, 45, 255));
   model.dispose();
   const external = new Texture({ width: 1, height: 1 });
   const override = vi.fn(() => external);
@@ -72,7 +59,7 @@ it("decodes a URL-backed map once, and gives caller-provided overrides precedenc
   external.dispose();
 });
 it("releases textures allocated before a later scene parsing failure", () => {
-  const { doc } = fixture();
+  const doc = fixture();
   const cleanup = vi.spyOn(Texture.prototype, "dispose");
   try {
     expect(() =>

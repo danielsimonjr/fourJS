@@ -23,26 +23,10 @@ import {
   OrthographicCamera,
   createFullscreenViewport,
 } from "@fourjs/scene";
-import * as T from "three/webgpu";
-import {
-  ColorSpaceNode,
-  colorSpaceToWorking,
-  convertColorSpace,
-  luminance,
-  workingLuminanceCoefficients,
-  premultiplyAlpha,
-  sRGBTransferEOTF,
-  sRGBTransferOETF,
-  uniform,
-  unpremultiplyAlpha,
-  vec4,
-  workingToColorSpace,
-} from "three/tsl";
-import {
-  DisplayP3ColorSpaceImpl,
-  LinearDisplayP3ColorSpaceImpl,
-  LinearRec2020ColorSpaceImpl,
-} from "three/addons/math/ColorSpaces.js";
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/shader-display-colors-page.json" with { type: "json" };
+
+const recorded = recordedPage(recording);
 
 const inputs = [
   [0, 0.0031308, 0.04045, 0],
@@ -80,8 +64,6 @@ const cases = [
     target: "OutputColorSpace",
   },
 ];
-const referenceName = (name) =>
-  name === "linear" ? T.LinearSRGBColorSpace : name;
 const decode = (x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4);
 const encode = (x) =>
   x <= 0.0031308 ? 12.92 * x : 1.055 * x ** 0.41666 - 0.055;
@@ -129,40 +111,21 @@ function expected(op, input, source, target, enabled) {
 }
 
 window.displayColorsProbe = async (gpu) => {
+  const r187 = recorded.inOrder(gpu ? "webgpu" : "webgl");
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
-  const native = gpu ? new WebgpuRenderer() : new WebglRenderer(),
-    ref = new T.WebGPURenderer({ forceWebGL: !gpu });
+  const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
   const inputTarget = new RenderTarget({ width: 1, height: 1 }),
     target = new RenderTarget({ width: 1, height: 1, format: "rgba16float" });
-  const rt = new T.RenderTarget(1, 1, { type: T.HalfFloatType });
-  const scene = new T.Scene(),
-    camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 5);
-  camera.position.z = 2;
-  const geo = new T.PlaneGeometry(2, 2),
-    mesh = new T.Mesh(geo);
-  scene.add(mesh);
-  const originalMaterial = mesh.material;
-  const rc = T.ColorManagement,
-    prior = rc.workingColorSpace,
-    wasEnabled = rc.enabled,
-    rows = [];
-  rc.define({
-    "display-p3": DisplayP3ColorSpaceImpl,
-    "rec2020-linear": LinearRec2020ColorSpaceImpl,
-    "display-p3-linear": LinearDisplayP3ColorSpaceImpl,
-  });
+  const rows = [];
   try {
     await native.initialize({ canvas: document.createElement("canvas") });
-    await ref.init();
     native.render(
       new Scene(),
       [createFullscreenViewport(new OrthographicCamera())],
       undefined,
       inputTarget,
     );
-    ref.outputColorSpace = T.SRGBColorSpace;
-    ref.setRenderTarget(rt);
     for (const spec of cases) {
       const { op, working = "linear", enabled = true } = spec;
       const resolve = (id) =>
@@ -174,22 +137,14 @@ window.displayColorsProbe = async (gpu) => {
       const source = resolve(spec.source),
         dest = resolve(spec.target),
         management = new ColorManagement(working);
-      management.enabled = rc.enabled = enabled;
-      rc.workingColorSpace = referenceName(working);
+      management.enabled = enabled;
       const b = new ShaderGraphBuilder("screen"),
-        rgba = b.uniform("rgba", "vec4"),
-        color = uniform(new T.Vector4()),
-        mat = new T.MeshBasicNodeMaterial();
-      mesh.material = mat;
+        rgba = b.uniform("rgba", "vec4");
       if (op === "sRGBTransferEOTF" || op === "sRGBTransferOETF") {
         const eotf = op === "sRGBTransferEOTF";
         b.output.color = b.vec4(
           (eotf ? shaderSrgbToLinear : shaderLinearToSrgb)(rgba.swizzle("xyz")),
           rgba.swizzle("w"),
-        );
-        mat.fragmentNode = vec4(
-          (eotf ? sRGBTransferEOTF : sRGBTransferOETF)(color.rgb),
-          color.a,
         );
       } else if (op === "luminance") {
         const weights = shaderWorkingLuminanceCoefficients(b, management);
@@ -197,94 +152,47 @@ window.displayColorsProbe = async (gpu) => {
           weights,
           shaderLuminance(rgba.swizzle("xyz"), weights),
         );
-        mat.fragmentNode = vec4(
-          workingLuminanceCoefficients,
-          luminance(color.rgb),
-        );
       } else if (op === "premultiplyAlpha" || op === "unpremultiplyAlpha") {
         const premultiply = op === "premultiplyAlpha";
         b.output.color = (
           premultiply ? shaderPremultiplyAlpha : shaderUnpremultiplyAlpha
         )(b, rgba);
-        mat.fragmentNode = (
-          premultiply ? premultiplyAlpha : unpremultiplyAlpha
-        )(color);
       } else {
         b.output.color = shaderConvertColorSpace(b, rgba, {
           management,
           source: spec.source === undefined ? undefined : source,
           target: spec.target === undefined ? undefined : dest,
         });
-        switch (op) {
-          case "workingToColorSpace":
-            mat.fragmentNode = workingToColorSpace(color, referenceName(dest));
-            break;
-          case "colorSpaceToWorking":
-            mat.fragmentNode = colorSpaceToWorking(
-              color,
-              referenceName(source),
-            );
-            break;
-          case "convertColorSpace":
-            mat.fragmentNode = convertColorSpace(
-              color,
-              referenceName(source),
-              referenceName(dest),
-            );
-            break;
-          case "ColorSpaceNode":
-            mat.fragmentNode = new ColorSpaceNode(
-              color,
-              referenceName(spec.source),
-              referenceName(spec.target),
-            );
-            break;
-        }
       }
       const graph = b.graph();
-      try {
-        for (const input of inputs) {
-          color.value.fromArray(input);
-          native.renderEffect({
-            kind: "effect",
-            source: inputTarget.colorTexture,
-            target,
-            effect: { kind: "graph", graph, uniforms: { rgba: input } },
-          });
-          ref.render(scene, camera);
-          const actual = Array.from(
-            new Float32Array(await native.readPixels(target)),
-          ).slice(0, 4);
-          const bytes = await ref.readRenderTargetPixelsAsync(rt, 0, 0, 1, 1);
-          const reference = Array.from(bytes.slice(0, 4), (v) =>
-            T.DataUtils.fromHalfFloat(v),
-          );
-          rows.push({
-            op,
-            input,
-            source,
-            dest,
-            enabled,
-            actual,
-            reference,
-            expected: expected(op, input, source, dest, enabled),
-          });
-        }
-      } finally {
-        mat.dispose();
+      for (const input of inputs) {
+        native.renderEffect({
+          kind: "effect",
+          source: inputTarget.colorTexture,
+          target,
+          effect: { kind: "graph", graph, uniforms: { rgba: input } },
+        });
+        const actual = Array.from(
+          new Float32Array(await native.readPixels(target)),
+        ).slice(0, 4);
+        const reference = r187("reference");
+        rows.push({
+          op,
+          input,
+          source,
+          dest,
+          enabled,
+          actual,
+          reference,
+          expected: expected(op, input, source, dest, enabled),
+        });
       }
     }
     return rows;
   } finally {
-    rc.enabled = wasEnabled;
-    rc.workingColorSpace = prior;
-    geo.dispose();
-    originalMaterial.dispose();
-    rt.dispose();
     target.dispose();
     inputTarget.dispose();
     native.dispose();
-    ref.dispose();
   }
 };
 document.body.dataset.displayColors = "ready";

@@ -1,12 +1,3 @@
-import * as THREE from "three/webgpu";
-import {
-  morphColor,
-  normalLocal,
-  varying,
-  vec4,
-  vertexColor,
-  uniform,
-} from "three/tsl";
 import { BufferAttribute, parseThreeBufferGeometry } from "@fourjs/geometry";
 import { NodeMaterialBuilder } from "@fourjs/materials";
 import {
@@ -32,73 +23,17 @@ import {
   registerWebgpuNodeMaterialPipeline,
 } from "@fourjs/render-webgpu";
 
-function morphGeometry(relative, width, count) {
-  const plane = new THREE.PlaneGeometry(0.68, 1.6);
-  const geometry = new THREE.BufferGeometry().copy(plane);
-  plane.dispose();
-  const pos = geometry.getAttribute("position"),
-    normal = geometry.getAttribute("normal");
-  const color = new THREE.Float32BufferAttribute(
-    new Float32Array(pos.count * 4),
-    4,
-  );
-  for (let i = 0; i < pos.count; i++)
-    color.setXYZW(i, 0.23 + 0.035 * i, 0.56, 0.28, 0.71);
-  geometry.setAttribute("color", color);
-  geometry.morphTargetsRelative = relative;
-  geometry.morphAttributes.position = [];
-  geometry.morphAttributes.normal = [];
-  geometry.morphAttributes.color = [];
-  for (let k = 0; k < count; k++) {
-    const p = new THREE.Float32BufferAttribute(
-      new Float32Array(pos.count * 3),
-      3,
-    );
-    const n = p.clone();
-    const c = new THREE.Float32BufferAttribute(
-      new Float32Array(pos.count * width),
-      width,
-    );
-    for (let i = 0; i < pos.count; i++) {
-      for (let j = 0; j < 3; j++) {
-        p.setComponent(
-          i,
-          j,
-          (relative ? 0 : pos.getComponent(i, j)) +
-            (j === 0 ? (k % 2 ? -0.19 : 0.14) + 0.018 * k : 0),
-        );
-        n.setComponent(
-          i,
-          j,
-          (relative ? 0 : normal.getComponent(i, j)) +
-            (j === 0 ? (k + 1) * 0.09 : j === 1 ? 0.13 : -0.18),
-        );
-      }
-      for (let j = 0; j < width; j++)
-        c.setComponent(
-          i,
-          j,
-          (relative ? 0 : color.getComponent(i, j)) +
-            (((j + k) % 3) - 1) * 0.14 +
-            0.025 * i,
-        );
-    }
-    geometry.morphAttributes.position.push(p);
-    geometry.morphAttributes.normal.push(n);
-    geometry.morphAttributes.color.push(c);
-  }
-  return geometry;
-}
+import { recordedPage } from "../../../tools/reference/recorded-page.mjs";
+import recording from "./recorded/shader-morph-page.json" with { type: "json" };
+const recorded = recordedPage(recording);
 
 window.morphProbe = async (gpu) => {
+  const r187 = recorded.inOrder(gpu ? "webgpu" : "webgl");
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const renderer = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await renderer.initialize({ canvas: document.createElement("canvas") });
-  const reference = new THREE.WebGPURenderer({ forceWebGL: !gpu });
-  await reference.init();
-  const target = new RenderTarget({ width: 64, height: 1 }),
-    other = new THREE.RenderTarget(64, 1);
+  const target = new RenderTarget({ width: 64, height: 1 });
   const camera = new OrthographicCamera({
     left: -1,
     right: 1,
@@ -107,8 +42,7 @@ window.morphProbe = async (gpu) => {
     near: 0.1,
     far: 10,
   });
-  const refCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
-  camera.position.z = refCamera.position.z = 2;
+  camera.position.z = 2;
   const rows = [];
   try {
     for (const [name, relative, width, instanced, count] of [
@@ -117,11 +51,10 @@ window.morphProbe = async (gpu) => {
       ["absoluteRGBA", false, 4, false, 4],
       ["relativeRGBInstances", true, 3, true, 2],
     ]) {
-      const refGeometry = morphGeometry(relative, width, count),
-        geometry = parseThreeBufferGeometry(refGeometry.toJSON()).geometry;
+      // The document that r187 serialized.
+      const { geometry } = parseThreeBufferGeometry(r187(name + " geometry"));
       const b = new NodeMaterialBuilder(),
-        mode = b.uniform("morphMode", "float"),
-        refMode = uniform(0);
+        mode = b.uniform("morphMode", "float");
       const perInstance = new BufferAttribute(
         new Float32Array(8),
         4,
@@ -164,44 +97,18 @@ window.morphProbe = async (gpu) => {
           .compare("==", 1)
           .choose(bindings.color(b.constant(authored)), bindings.color()),
       );
-      const material = b.build(),
-        refMaterial = new THREE.MeshBasicNodeMaterial({ vertexColors: true });
-      refMaterial.fragmentNode = refMode
-        .equal(2)
-        .select(
-          vec4(varying(normalLocal).mul(0.35).add(0.37), 1),
-          refMode
-            .equal(1)
-            .select(morphColor(vec4(...authored)), morphColor(vertexColor())),
-        );
+      const material = b.build();
       setShaderDrawHooks(material, bindings.hooks);
-      const scene = new Scene(),
-        refScene = new THREE.Scene();
+      const scene = new Scene();
       const storage = [new MorphWeights(count), new MorphWeights(count)];
-      const refMeshes = [];
-      const refInstance = instanced
-        ? new THREE.InstancedMesh(refGeometry, refMaterial, 2)
-        : undefined;
-      if (refInstance) {
-        refScene.add(refInstance);
-        scene.add(new Mesh(geometry, material));
-      }
+      if (instanced) scene.add(new Mesh(geometry, material));
       for (let i = 0; i < 2; i++) {
-        const refMesh = new THREE.Mesh(refGeometry, refMaterial);
-        refMeshes.push(refMesh);
         const x = i - 0.5;
-        if (refInstance)
-          refInstance.setMatrixAt(
-            i,
-            new THREE.Matrix4().makeTranslation(x, 0, 0),
-          );
-        else {
+        if (!instanced) {
           const mesh = new Mesh(geometry, material);
           mesh.addComponent(storage[i]);
           scene.add(mesh);
-          refScene.add(refMesh);
           mesh.position.set(x, 0, 0);
-          refMesh.position.x = x;
         }
       }
       try {
@@ -216,21 +123,11 @@ window.morphProbe = async (gpu) => {
                     ? [-0.25, 0.65 - i * 0.29, 0.41, 0.08]
                     : [1.16 - i * 0.83, -0.12, 0.06, 0.29];
             storage[i].weights.set(values.slice(0, count));
-            refMeshes[i].morphTargetInfluences.splice(
-              0,
-              count,
-              ...values.slice(0, count),
-            );
-            if (refInstance) {
-              perInstance.array.set(values, i * 4);
-              refInstance.setMorphAt(i, refMeshes[i]);
-            }
+            if (instanced) perInstance.array.set(values, i * 4);
           }
           perInstance.markDirty();
-          if (refInstance) refInstance.morphTexture.needsUpdate = true;
           for (let channel = 0; channel < 3; channel++) {
             material.setUniform("morphMode", channel);
-            refMode.value = channel;
             resolveWorldTransforms(scene);
             renderer.render(
               scene,
@@ -243,16 +140,8 @@ window.morphProbe = async (gpu) => {
               undefined,
               target,
             );
-            reference.setRenderTarget(other);
-            reference.render(refScene, refCamera);
             const actual = new Uint8Array(await renderer.readPixels(target));
-            const expected = await reference.readRenderTargetPixelsAsync(
-              other,
-              0,
-              0,
-              64,
-              1,
-            );
+            const expected = r187(name);
             for (const x of [3, 9, 16, 25, 30, 35, 41, 48, 57, 62])
               rows.push({
                 name,
@@ -268,18 +157,13 @@ window.morphProbe = async (gpu) => {
         setShaderDrawHooks(material, null);
         bindings.dispose();
         geometry.dispose();
-        refGeometry.dispose();
         material.dispose();
-        refMaterial.dispose();
-        refInstance?.dispose();
       }
     }
     return rows;
   } finally {
     target.dispose();
-    other.dispose();
     renderer.dispose();
-    reference.dispose();
   }
 };
 document.body.dataset.morphReady = "yes";

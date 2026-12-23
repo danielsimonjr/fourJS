@@ -1,51 +1,50 @@
 import { runInNewContext } from "node:vm";
-import {
-  DataTexture,
-  FloatType,
-  HalfFloatType,
-  LinearSRGBColorSpace,
-  NoColorSpace,
-  RedFormat,
-  RGFormat,
-  RGBAFormat,
-  SRGBColorSpace,
-  UnsignedByteType,
-} from "three";
-import { KTX2Exporter } from "three/addons/exporters/KTX2Exporter.js";
-import { read } from "three/addons/libs/ktx-parse.module.js";
 import { expect, it } from "vitest";
 import { exportKtx2 } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const recording = recorded(import.meta.url);
+
+/** Read the KTX 2 header fields, format descriptor and level payloads. */
+function read(file) {
+  const bytes = Uint8Array.from(new Uint8Array(file)),
+    view = new DataView(bytes.buffer);
+  const word = (at) => view.getUint32(at, true);
+  expect([...bytes.subarray(0, 12)]).toEqual([
+    171, 75, 84, 88, 32, 50, 48, 187, 13, 10, 26, 10,
+  ]);
+  return {
+    vkFormat: word(12),
+    // Type size, dimensions, layers, faces, levels and supercompression.
+    layout: Array.from({ length: 8 }, (_, i) => word(16 + 4 * i)),
+    dataFormatDescriptor: bytes.slice(word(48), word(48) + word(52)),
+    levels: Array.from({ length: word(40) }, (_, i) => {
+      const [offset, length, uncompressed] = [0, 8, 16].map((at) =>
+        Number(view.getBigUint64(80 + 24 * i + at, true)),
+      );
+      return { uncompressed, data: bytes.slice(offset, offset + length) };
+    }),
+  };
+}
 
 it("matches r187 format descriptors and level bytes across supported 2D data textures", async () => {
-  for (const [channels, format] of [
-    [1, RedFormat],
-    [2, RGFormat],
-    [4, RGBAFormat],
-  ]) {
-    for (const [ArrayType, type] of [
-      [Uint8Array, UnsignedByteType],
-      [Uint16Array, HalfFloatType],
-      [Float32Array, FloatType],
-    ]) {
+  for (const channels of [1, 2, 4]) {
+    for (const ArrayType of [Uint8Array, Uint16Array, Float32Array]) {
       const data = ArrayType.from({ length: 4 * channels }, (_, i) => i);
-      for (const [colorSpace, transfer] of [
-        ["linear", LinearSRGBColorSpace],
-        ["none", NoColorSpace],
-        ["srgb", SRGBColorSpace],
-      ]) {
-        if (type !== UnsignedByteType && colorSpace === "srgb") continue;
-        const texture = new DataTexture(data, 2, 2, format, type);
-        texture.colorSpace = transfer;
+      for (const colorSpace of ["linear", "none", "srgb"]) {
+        if (ArrayType !== Uint8Array && colorSpace === "srgb") continue;
         const actual = read(
           exportKtx2({ width: 2, height: 2, channels, data, colorSpace }),
         );
-        const reference = read(await new KTX2Exporter().parse(texture));
+        const reference = read(
+          recording(`${channels} channel ${ArrayType.name} ${colorSpace} file`),
+        );
         expect(actual.vkFormat).toBe(reference.vkFormat);
+        expect(actual.layout).toEqual(reference.layout);
         expect(actual.dataFormatDescriptor).toEqual(
           reference.dataFormatDescriptor,
         );
         expect(actual.levels).toEqual(reference.levels);
-        texture.dispose();
       }
     }
   }

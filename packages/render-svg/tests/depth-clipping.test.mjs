@@ -1,6 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
-import * as T from "three";
-import { SVGRenderer } from "three/addons/renderers/SVGRenderer.js";
+import { expect, it } from "vitest";
 import { SvgRenderer } from "../src/index.js";
 import {
   FakeSurface,
@@ -9,10 +7,9 @@ import {
   triangle,
   views,
 } from "./helpers.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
 
-import { referenceDocument } from "./reference-document.mjs";
-
-afterEach(() => vi.unstubAllGlobals());
+const reference = recorded(import.meta.url);
 
 function uniquePoints(points) {
   return [
@@ -25,23 +22,16 @@ function uniquePoints(points) {
 }
 
 it.each(["perspective", "orthographic"])(
-  "clips %s faces at the near and far planes like r187 SVGRenderer",
+  "clips %s faces at the near and far planes like recorded r187 SVGRenderer output",
   async (kind) => {
-    vi.stubGlobal("document", referenceDocument());
-    const referenceCamera =
-      kind === "perspective"
-        ? new T.PerspectiveCamera(70, 1, 1, 5)
-        : new T.OrthographicCamera(-1, 1, 1, -1, 1, 5);
-    const reference = new SVGRenderer();
-    reference.setSize(100, 100);
-    reference.overdraw = 0;
     const surface = new FakeSurface(),
       renderer = new SvgRenderer(surface);
     await renderer.initialize();
     const view = views();
-    view[0].camera.projectionMatrix.elements.set(
-      referenceCamera.projectionMatrix.elements,
-    );
+    const { projectionMatrix } = view[0].camera;
+    if (kind === "perspective")
+      projectionMatrix.setPerspective((70 * Math.PI) / 180, 1, 1, 5);
+    else projectionMatrix.makeOrthographic(-1, 1, 1, -1, 1, 5);
     for (const depths of [
       [-2, -2, -2],
       [-2, -2, -0.5],
@@ -62,25 +52,11 @@ it.each(["perspective", "orthographic"])(
         0.4,
         depths[2],
       ]);
-      const scene = new T.Scene();
-      const geom = new T.BufferGeometry().setAttribute(
-        "position",
-        new T.BufferAttribute(positions, 3),
-      );
-      scene.add(
-        new T.Mesh(geom, new T.MeshBasicMaterial({ side: T.DoubleSide })),
-      );
-      reference.render(scene, referenceCamera);
       renderer.render(
         sceneOf(triangle(undefined, new TestGeometry(positions))),
         view,
       );
-      const expected = reference.domElement.children.flatMap((node) =>
-        [...node.attrs.get("d").matchAll(/[ML]([^,]+),([^MLz]+)/g)].map((m) => [
-          Number(m[1]) + 50,
-          Number(m[2]) + 50,
-        ]),
-      );
+      const expected = reference(`${kind} ${depths}`);
       const got = surface.children[1].children.flatMap((node) =>
         node.attrs
           .get("points")

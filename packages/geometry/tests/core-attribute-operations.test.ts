@@ -1,5 +1,4 @@
 import { expect, it } from "vitest";
-import * as T from "three";
 import { Matrix3, Matrix4 } from "@fourjs/math";
 import {
   BufferAttribute,
@@ -8,6 +7,9 @@ import {
   setAttributeElement,
   transformAttribute,
 } from "../src/index.js";
+import { recorded } from "../../../tools/reference/recorded.mjs";
+
+const reference = recorded(import.meta.url);
 it("matches normalized scalar writes and raw copies against r187", () => {
   for (const Type of [
     Float32Array,
@@ -18,37 +20,27 @@ it("matches normalized scalar writes and raw copies against r187", () => {
     Int32Array,
     Uint32Array,
   ]) {
-    const source = new BufferAttribute(new Type(12), 4, true),
-      ref = new T.BufferAttribute(new Type(12), 4, true);
+    const source = new BufferAttribute(new Type(12), 4, true);
     for (const [i, values] of [
       [0, [0.1, 0.8, 0.3, 1]],
       [1, [0.9, 0.12, 0.21, 0.45]],
-    ] as const) {
+    ] as const)
       setAttributeElement(source, i, ...values);
-      ref.setXYZW(i, values[0], values[1], values[2], values[3]);
-    }
     copyAttributeElement(source, 2, source, 1);
-    ref.copyAt(2, ref, 1);
-    expect(source.array).toEqual(ref.array);
+    expect(source.array).toEqual(reference(`normalized ${Type.name}`));
     expect(source.version).toBeGreaterThan(0);
   }
 });
 it("transforms points, directions, normals and UVs without changing trailing components", () => {
-  const m = new Matrix4().makeScale(0.5, 1.5, 2),
-    tm = new T.Matrix4().fromArray(m.elements);
-  const n = new Matrix3().getNormalMatrix(m),
-    tn = new T.Matrix3().getNormalMatrix(tm);
+  const m = new Matrix4().makeScale(0.5, 1.5, 2);
+  const n = new Matrix3().getNormalMatrix(m);
   for (const mode of ["point", "normal", "direction"] as const) {
     const src = new BufferAttribute(
-        new Float32Array([0.2, 0.4, 0.6, 0.8, -0.3, 0.7, 0.1, 1]),
-        4,
-      ),
-      ref = new T.BufferAttribute(src.array.slice(), 4);
+      new Float32Array([0.2, 0.4, 0.6, 0.8, -0.3, 0.7, 0.1, 1]),
+      4,
+    );
     transformAttribute(src, mode === "normal" ? n : m, mode);
-    if (mode === "point") ref.applyMatrix4(tm);
-    else if (mode === "normal") ref.applyNormalMatrix(tn);
-    else ref.transformDirection(tm);
-    expect(Array.from(src.array)).toEqual(Array.from(ref.array));
+    expect(src.array).toEqual(reference(`${mode} transform`));
   }
   const uv = new Float16BufferAttribute(new Uint16Array(2), 2);
   setAttributeElement(uv, 0, 0.5, 1);
