@@ -55,10 +55,11 @@ declare namespace WebAssembly {
      * `Promise<WebAssemblyInstantiatedSource>`, so callers reading `.instance`
      * off the result got "Property 'instance' does not exist on type
      * 'Instance'" - an error whose message points at the call site and whose
-     * cause is here. A `private` member makes the type nominal, so only a real
-     * Module satisfies it and overload resolution picks correctly.
+     * cause is here. A `protected` member makes the type nominal, so only a real
+     * Module satisfies it and overload resolution picks correctly. Lint reports
+     * an unused `private` member.
      */
-    private readonly __wasmModuleBrand: void;
+    protected readonly __wasmModuleBrand: void;
   }
 
   class Memory {

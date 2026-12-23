@@ -1522,7 +1522,9 @@ export class StandardProgram implements Disposable {
     return environment !== undefined;
   }
   /** The optical pass uses the albedo binding for its independently transformed thickness map. */
-  baseMap(material: StandardRenderItem["material"]) {
+  baseMap(
+    material: StandardRenderItem["material"],
+  ): StandardRenderItem["material"]["map"] {
     return (
       (this.capture?.directionPass || this.capture?.diffusePass
         ? null

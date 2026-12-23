@@ -334,7 +334,7 @@ describe("SoftBodySystem host loss and dispose", () => {
     const world = { gravity: { x: 0, y: -9.81, z: 0 }, raycast: () => null };
     const { body, system } = setup(
       { kind: "rope", segments: 3, length: 1 },
-      { world: world as never },
+      { world },
     );
     expect(body.solver.collider).not.toBeNull();
     system.dispose();
