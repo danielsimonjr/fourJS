@@ -16,11 +16,14 @@ import { Texture } from "@fourjs/render";
 import { instantiateUsd, type UsdInstance } from "./usd.js";
 import type { Node } from "@fourjs/scene";
 import { usdNumbers, usdUvPrimvars } from "./usd-geometry.js";
+import { requireRelativeReference } from "./resource-reference.js";
 
 /** Image decoding and optional standalone asset resolution for a USD scene. */
 export interface UsdImageOptions extends TextureLoaderOptions {
   /** Resolves a standalone layer's relative image reference. */
   readExternalImage?: (path: string, layer: string) => Promise<Uint8Array>;
+  /** Pass image paths that carry a scheme, host, root or drive to `readExternalImage`. Refused by default. */
+  allowAbsoluteUris?: boolean;
 }
 
 const input = (p: UsdPrim | undefined, k: string) =>
@@ -193,9 +196,12 @@ export async function instantiateTexturedUsd(
     const key = JSON.stringify([layer, file]);
     const cached = images.get(key);
     if (cached) return cached;
-    const bytes = asset.files.length
-      ? await asset.readFile(part(layer, file))
-      : await options.readExternalImage?.(file, layer);
+    let bytes: Uint8Array | undefined;
+    if (asset.files.length) bytes = await asset.readFile(part(layer, file));
+    else if (options.readExternalImage) {
+      requireRelativeReference(layer, file, options.allowAbsoluteUris, "image");
+      bytes = await options.readExternalImage(file, layer);
+    }
     if (!bytes)
       throw new Error("USD image requires an external image resolver: " + file);
     const decoded = await decode(Uint8Array.from(bytes).buffer, file);

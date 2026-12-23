@@ -15,6 +15,7 @@ import {
   type TextureWrap,
 } from "@fourjs/render";
 import { instantiateCollada, type ColladaInstance } from "./collada.js";
+import { requireRelativeReference } from "./resource-reference.js";
 
 /** Image decoder and resolver for the COLLADA document's authored image URIs. */
 export interface ColladaImageOptions extends TextureLoaderOptions {
@@ -152,6 +153,8 @@ export function createNativeColladaLoader(
     model?: Parameters<typeof createColladaSceneLoader>[0];
     images?: TextureLoaderOptions & {
       readImage: (uri: string, documentUrl: string) => Promise<Uint8Array>;
+      /** Pass image URIs that carry a scheme, host, root or drive to `readImage`. Refused by default. */
+      allowAbsoluteUris?: boolean;
     };
   } = {},
 ): AssetLoader<ColladaInstance> & {
@@ -164,7 +167,15 @@ export function createNativeColladaLoader(
     return images
       ? instantiateTexturedCollada(asset, {
           ...images,
-          readImage: (uri) => images.readImage(uri, url),
+          readImage: (uri) => {
+            requireRelativeReference(
+              url,
+              uri,
+              images.allowAbsoluteUris,
+              "image",
+            );
+            return images.readImage(uri, url);
+          },
         })
       : instantiateCollada(asset);
   }
