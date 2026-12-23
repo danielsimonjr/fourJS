@@ -120,7 +120,7 @@ function strokeGeometry(style: Pick<SvgLineStyle, "width" | "cap">): string {
 }
 
 function strokePaint(color: string, opacity: number, geometry: string): string {
-  return `fill:none;stroke:${color};stroke-opacity:${num(Math.min(1, Math.max(0, opacity)))};${geometry}`;
+  return `fill:none;stroke:${color};stroke-opacity:${num(unit(opacity))};${geometry}`;
 }
 
 type UnlitItem = Extract<RenderItem, { kind: "unlit" }>;
@@ -201,7 +201,12 @@ function num(value: number): string {
 
 /** Linear material/clear colour to an 8-bit sRGB channel (§60a), as render-canvas does. */
 function channel(value: number): number {
-  return Math.round(Math.min(1, Math.max(0, linearToSrgb(value))) * 255);
+  return Math.round(unit(linearToSrgb(value)) * 255);
+}
+
+/** Clamps to [0, 1]; NaN becomes 0 so no attribute ever carries a non-number. */
+function unit(value: number): number {
+  return value > 0 ? Math.min(1, value) : 0;
 }
 
 function rgb(color: ArrayLike<number>): string {
@@ -871,7 +876,7 @@ export class SvgRenderer implements Renderer {
       slot.fill = fill;
       element.setAttribute("fill", fill);
     }
-    const o = num(Math.min(1, Math.max(0, opacity)));
+    const o = num(unit(opacity));
     if (slot.fillOpacity !== o) {
       slot.fillOpacity = o;
       element.setAttribute("fill-opacity", o);
