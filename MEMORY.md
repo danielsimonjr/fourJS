@@ -6821,3 +6821,9 @@ The closed rows of `TODO.md` are in `docs/archive/TODO-DONE.md`. Move a row ther
 Read YAML in tools with `parseYaml` from [tools/yaml.mjs](tools/yaml.mjs). `Bun.YAML.parse` alone accepts repeated keys. `tools/create-dependency-graph` has its own `yaml.ts` because its standalone build runs in Node. This ends the js-yaml 5 block. The copy of that tool in `llm-wiki` needs the same change.
 
 [tools/workflow-expressions.mjs](tools/workflow-expressions.mjs) throws on syntax it does not support. Extend it, and record results of the real package, when a tested workflow needs more.
+
+## 2026-12-23 — Native mesh simplifier (#1790)
+
+[meshopt-simplifier.ts](packages/geometry/src/meshopt-simplifier.ts) gives the same indices as meshoptimizer 1.3 because it rounds every float operation to 32 bits. Do not merge, reorder or drop a `Math.fround`. Only the default options are ported.
+
+To record again, run `bun add --no-save meshoptimizer@1.3.0`, then `node tools/reference/record-meshoptimizer.mjs`.

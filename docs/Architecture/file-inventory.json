@@ -1,31 +1,31 @@
 {
   "generated": "2026-12-23",
-  "totalFiles": 3152,
+  "totalFiles": 3155,
   "byDisposition": {
-    "reachable": 1276,
+    "reachable": 1277,
     "build-entry": 68,
     "test-only": 3,
     "orphan": 0,
-    "test": 1710,
+    "test": 1711,
     "tool": 6,
-    "config": 19,
+    "config": 20,
     "example": 70
   },
   "byArea": {
     "tools": 6,
     "examples": 70,
-    "config": 19,
-    "src": 1347,
-    "tests": 1710
+    "config": 20,
+    "src": 1348,
+    "tests": 1711
   },
   "byPackage": {
-    "(root)": 766,
+    "(root)": 768,
     "@fourjs/animation": 66,
     "@fourjs/assets": 282,
     "@fourjs/core": 43,
     "@fourjs/diagnostics": 32,
     "fourJS": 464,
-    "@fourjs/geometry": 194,
+    "@fourjs/geometry": 195,
     "@fourjs/input": 49,
     "@fourjs/materials": 176,
     "@fourjs/math": 84,
@@ -2586,7 +2586,7 @@
       "package": "@fourjs/assets",
       "area": "tests",
       "disposition": "test",
-      "loc": 203
+      "loc": 205
     },
     {
       "file": "packages/assets/tests/gltf-quantization.test.ts",
@@ -7195,6 +7195,13 @@
       "loc": 165
     },
     {
+      "file": "packages/geometry/src/meshopt-simplifier.ts",
+      "package": "@fourjs/geometry",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 983
+    },
+    {
       "file": "packages/geometry/src/midpoint-streams.ts",
       "package": "@fourjs/geometry",
       "area": "src",
@@ -7409,7 +7416,7 @@
       "package": "@fourjs/geometry",
       "area": "src",
       "disposition": "reachable",
-      "loc": 75
+      "loc": 58
     },
     {
       "file": "packages/geometry/src/simplify.ts",
@@ -17387,6 +17394,13 @@
       "loc": 457
     },
     {
+      "file": "pw.local.config.ts",
+      "package": "(root)",
+      "area": "config",
+      "disposition": "config",
+      "loc": 14
+    },
+    {
       "file": "tests/browser/addon-blur.spec.ts",
       "package": "(root)",
       "area": "tests",
@@ -21354,6 +21368,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 243
+    },
+    {
+      "file": "tests/fixtures/gltf/meshopt/recorded-codec.ts",
+      "package": "(root)",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 75
     },
     {
       "file": "tests/integration/analytic-picking.test.ts",

@@ -1,4 +1,4 @@
-import { MeshoptDecoder } from "meshoptimizer/decoder";
+import { MeshoptDecoder } from "../../fixtures/gltf/meshopt/recorded-codec.js";
 import { createGltfLoader } from "@fourjs/assets";
 import { AnimationMixer } from "@fourjs/animation";
 import { RenderTarget, type Mesh } from "@fourjs/render";

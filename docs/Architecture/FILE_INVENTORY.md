@@ -10,42 +10,42 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 
 **Excluded by design (not source):** `node_modules/`, `dist/`, `*.d.ts` ambient declarations, and dot-directories (`.git/`, `.remember/`, `.changeset/`, …). The walk set equals the git-tracked `.ts` files, so there is no silent allowlist — every tracked `.ts` appears below with an explicit disposition.
 
-**Total files**: 3152
+**Total files**: 3155
 
 ## Disposition counts
 
 | Disposition   |    Count | Meaning                                                                                                      |
 | ------------- | -------: | ------------------------------------------------------------------------------------------------------------ |
-| `reachable`   |     1276 | A `src/` file in the module graph, reachable from a root.                                                    |
+| `reachable`   |     1277 | A `src/` file in the module graph, reachable from a root.                                                    |
 | `build-entry` |       68 | A detected build/subpath/`bin`/worker/`tsup.config` root (index, internal, cli, render-file, run-worker, …). |
 | `test-only`   |        3 | A `src/` file not reachable from src roots but imported by a test.                                           |
 | `orphan`      |        0 | A `src/` file reachable from nothing — a delete/wire candidate (hard-fails the gate).                        |
-| `test`        |     1710 | A test source file (under a `tests/` dir, or a `*.test.ts`/`*.spec.ts`).                                     |
+| `test`        |     1711 | A test source file (under a `tests/` dir, or a `*.test.ts`/`*.spec.ts`).                                     |
 | `tool`        |        6 | A file under `tools/` or `benchmarks/` — repository tooling and performance measurements.                    |
-| `config`      |       19 | A build/test config source (`*.config.ts`: vitest/tsup, per-package or root).                                |
+| `config`      |       20 | A build/test config source (`*.config.ts`: vitest/tsup, per-package or root).                                |
 | `example`     |       70 | An `examples/` or `docs/` reference/illustration source.                                                     |
-| **Total**     | **3152** |                                                                                                              |
+| **Total**     | **3155** |                                                                                                              |
 
 ## Per-area counts
 
 | Area       | Files |
 | ---------- | ----: |
-| `config`   |    19 |
+| `config`   |    20 |
 | `examples` |    70 |
-| `src`      |  1347 |
-| `tests`    |  1710 |
+| `src`      |  1348 |
+| `tests`    |  1711 |
 | `tools`    |     6 |
 
 ## Per-package counts
 
 | Package                  | Files |
 | ------------------------ | ----: |
-| `(root)`                 |   766 |
+| `(root)`                 |   768 |
 | `@fourjs/animation`      |    66 |
 | `@fourjs/assets`         |   282 |
 | `@fourjs/core`           |    43 |
 | `@fourjs/diagnostics`    |    32 |
-| `@fourjs/geometry`       |   194 |
+| `@fourjs/geometry`       |   195 |
 | `@fourjs/input`          |    49 |
 | `@fourjs/materials`      |   176 |
 | `@fourjs/math`           |    84 |
@@ -1092,6 +1092,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/geometry/src/mesh-export-ranges.ts`                          | @fourjs/geometry       | src      | reachable   |
 | `packages/geometry/src/meshlet-lods.ts`                                | @fourjs/geometry       | src      | reachable   |
 | `packages/geometry/src/meshlets.ts`                                    | @fourjs/geometry       | src      | reachable   |
+| `packages/geometry/src/meshopt-simplifier.ts`                          | @fourjs/geometry       | src      | reachable   |
 | `packages/geometry/src/midpoint-streams.ts`                            | @fourjs/geometry       | src      | reachable   |
 | `packages/geometry/src/mikk-tangents.ts`                               | @fourjs/geometry       | src      | reachable   |
 | `packages/geometry/src/morph-bounds.ts`                                | @fourjs/geometry       | src      | reachable   |
@@ -2548,6 +2549,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `packages/ui/tests/smoke.test.ts`                                      | @fourjs/ui             | tests    | test        |
 | `packages/ui/tests/widget.test.ts`                                     | @fourjs/ui             | tests    | test        |
 | `playwright.config.ts`                                                 | (root)                 | config   | config      |
+| `pw.local.config.ts`                                                   | (root)                 | config   | config      |
 | `tests/browser/addon-blur.spec.ts`                                     | (root)                 | tests    | test        |
 | `tests/browser/addon-color.spec.ts`                                    | (root)                 | tests    | test        |
 | `tests/browser/addon-film.spec.ts`                                     | (root)                 | tests    | test        |
@@ -3115,6 +3117,7 @@ Every tracked `.ts` file in the repo — package `src/` and `tests/`, the repo-r
 | `tests/determinism/svg-path.test.ts`                                   | (root)                 | tests    | test        |
 | `tests/determinism/swept-character.test.ts`                            | (root)                 | tests    | test        |
 | `tests/determinism/tessellation.test.ts`                               | (root)                 | tests    | test        |
+| `tests/fixtures/gltf/meshopt/recorded-codec.ts`                        | (root)                 | tests    | test        |
 | `tests/integration/analytic-picking.test.ts`                           | (root)                 | tests    | test        |
 | `tests/integration/application-physics.test.ts`                        | (root)                 | tests    | test        |
 | `tests/integration/asset-abort.test.ts`                                | (root)                 | tests    | test        |

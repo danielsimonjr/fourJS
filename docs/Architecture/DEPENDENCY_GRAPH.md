@@ -72,7 +72,7 @@ The codebase is organized into the following modules:
 - **packages/physics-rapier**: 9 files
 - **packages/render-webgl**: 69 files
 - **packages/physics**: 28 files
-- **packages/geometry**: 111 files
+- **packages/geometry**: 112 files
 - **packages/render**: 194 files
 - **packages/input**: 24 files
 - **packages/render-webgpu**: 70 files
@@ -109,7 +109,7 @@ The codebase is organized into the following modules:
 | `@fourjs/physics-rapier` (`packages/physics-rapier/`) | `@fourjs/physics`, `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                               | 9              | 0               |
 | `@fourjs/render-webgl` (`packages/render-webgl/`)     | `@fourjs/render`, `@fourjs/core`, `@fourjs/math`, `@fourjs/scene`, `@fourjs/geometry`                                                                                                                                                                                                                                                                                                                                                                                                                           | 69             | 0               |
 | `@fourjs/physics` (`packages/physics/`)               | `@fourjs/core`, `@fourjs/math`, `@fourjs/motion`, `@fourjs/scene`                                                                                                                                                                                                                                                                                                                                                                                                                                               | 28             | 0               |
-| `@fourjs/geometry` (`packages/geometry/`)             | `@fourjs/math`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 111            | 0               |
+| `@fourjs/geometry` (`packages/geometry/`)             | `@fourjs/math`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 112            | 0               |
 | `@fourjs/render` (`packages/render/`)                 | `@fourjs/materials`, `@fourjs/math`, `@fourjs/geometry`, `@fourjs/scene`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                        | 194            | 0               |
 | `@fourjs/input` (`packages/input/`)                   | `@fourjs/geometry`, `@fourjs/scene`, `@fourjs/math`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                             | 24             | 0               |
 | `@fourjs/render-webgpu` (`packages/render-webgpu/`)   | `@fourjs/render`, `@fourjs/core`, `@fourjs/math`, `@fourjs/scene`, `@fourjs/geometry`, `@fourjs/materials`                                                                                                                                                                                                                                                                                                                                                                                                      | 70             | 0               |
@@ -11457,6 +11457,14 @@ graph LR
 
 ---
 
+### `packages/geometry/src/meshopt-simplifier.ts` - Edge-collapse simplification ported from meshoptimizer 1.3
+
+**Exports:**
+
+- Functions: `simplifyIndices`, `compactIndices`
+
+---
+
 ### `packages/geometry/src/draco-export.ts` - draco-export module
 
 **Workspace Dependencies:**
@@ -12066,10 +12074,11 @@ graph LR
 
 **Internal Dependencies:**
 
-| File                   | Imports                               | Type   |
-| ---------------------- | ------------------------------------- | ------ |
-| `./buffer-geometry.js` | `BufferGeometry, copyGeometryStreams` | Import |
-| `./merge-vertices.js`  | `weldGeometryStreams`                 | Import |
+| File                      | Imports                               | Type   |
+| ------------------------- | ------------------------------------- | ------ |
+| `./buffer-geometry.js`    | `BufferGeometry, copyGeometryStreams` | Import |
+| `./merge-vertices.js`     | `weldGeometryStreams`                 | Import |
+| `./meshopt-simplifier.js` | `compactIndices, simplifyIndices`     | Import |
 
 **Exports:**
 
@@ -27580,7 +27589,7 @@ graph TD
         N133[guides]
         N134[creased-normals]
         N135[unsigned-normal]
-        N136[...101 more]
+        N136[...102 more]
     end
 
     subgraph Packages/render
@@ -27839,14 +27848,14 @@ graph TD
 
 | Category                | Count  |
 | ----------------------- | ------ |
-| Total TypeScript Files  | 1344   |
+| Total TypeScript Files  | 1345   |
 | Total Modules           | 30     |
-| Total Lines of Code     | 377466 |
-| Total Exports           | 8396   |
+| Total Lines of Code     | 378432 |
+| Total Exports           | 8398   |
 | Total Re-exports        | 4636   |
 | Total Classes           | 645    |
 | Total Interfaces        | 1402   |
-| Total Functions         | 2161   |
+| Total Functions         | 2163   |
 | Total Type Guards       | 52     |
 | Total Enums             | 1      |
 | Type-only Imports       | 1174   |
