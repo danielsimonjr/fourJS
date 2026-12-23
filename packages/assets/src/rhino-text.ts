@@ -35,6 +35,38 @@ export function rhinoComponentName(text: string, repair: boolean): string {
 }
 
 /**
+ * Returns a search for the first number from `start` on that is not taken. It
+ * remembers taken numbers, which must stay taken, so that a file full of equal
+ * names or identifiers does not repeat long searches.
+ */
+export function rhinoFreeNumbers(): (
+  start: number,
+  isTaken: (n: number) => boolean,
+) => number {
+  /** For each taken number, a later number where the search can continue. */
+  const next = new Map<number, number>();
+  return (start, isTaken) => {
+    const visited: number[] = [];
+    let n = start;
+    for (;;) {
+      const later = next.get(n);
+      if (later === undefined && !isTaken(n)) break;
+      visited.push(n);
+      n = later ?? n + 1;
+    }
+    for (const taken of visited) next.set(taken, n);
+    return n;
+  };
+}
+
+/** Removes the number at the end of a name together with its separators. */
+function withoutNumber(name: string): string {
+  let end = name.length;
+  while (end > 0 && "0123456789 _-".includes(name[end - 1])) end--;
+  return name.slice(0, end);
+}
+
+/**
  * Returns a function that makes sibling names unique, ignoring their case, like
  * ON_ComponentManifest::UnusedName(). Components without a name are called after
  * `kind`.
@@ -43,28 +75,26 @@ export function rhinoUniqueNames(
   kind: string,
 ): (name: string, parentId: string) => string {
   const used = new Set<string>(),
-    // Suffixes known to be taken for a base name, so that many equal names do
-    // not repeat the whole search.
-    taken = new Map<string, readonly [from: number, to: number]>();
+    searches = new Map<string, ReturnType<typeof rhinoFreeNumbers>>();
   let count = 0;
   const key = (name: string, parentId: string) =>
     `${parentId}/${name.toLowerCase()}`;
   // openNURBS only looks for a free name among components without a parent.
   const unused = (base: string, from: number) => {
-    const cached = taken.get(base);
-    const known = cached && from >= cached[0] && from <= cached[1];
-    let suffix = known ? cached[1] : from,
-      name: string;
-    do name = `${base} ${String(++suffix).padStart(2, "0")}`;
-    while (used.has(key(name, NIL_UUID)));
-    taken.set(base, [known ? cached[0] : from, suffix - 1]);
-    return name;
+    const numbered = (n: number) => `${base} ${String(n).padStart(2, "0")}`;
+    // Names that differ in case share their numbers.
+    const id = base.toLowerCase();
+    let search = searches.get(id);
+    if (!search) searches.set(id, (search = rhinoFreeNumbers()));
+    return numbered(
+      search(from + 1, (n) => used.has(key(numbered(n), NIL_UUID))),
+    );
   };
   return (name, parentId) => {
     if (!name) name = unused(kind, count);
     else if (used.has(key(name, parentId)))
       name = unused(
-        parentId === NIL_UUID ? name.replace(/[0-9 _-]+$/, "") || kind : name,
+        parentId === NIL_UUID ? withoutNumber(name) || kind : name,
         0,
       );
     // The free name can still belong to a sibling below the same parent.

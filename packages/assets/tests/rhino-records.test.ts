@@ -200,6 +200,7 @@ it("falls back to openNURBS text dot defaults and skips blocks without a definit
 });
 
 it("resolves layer, object and material colors of early archives", () => {
+  const LOOP = "33333333-3333-4333-8333-333333333333";
   const NIL = "00000000-0000-0000-0000-000000000000";
   const layer = (minor: number, index: number, name: string, rest: Part[]) =>
     chunk(
@@ -255,6 +256,7 @@ it("resolves layer, object and material colors of early archives", () => {
         layer(6, 13, "Child", extended(B, A)),
         layer(6, 14, "Child", extended(B, A)),
         layer(0, 15, "First", []),
+        layer(6, 16, "Loop", extended(LOOP, LOOP)),
       ],
       objects: attributes.map((a) => objectRecord(point, legacyAttributes(a))),
     }),
@@ -269,8 +271,11 @@ it("resolves layer, object and material colors of early archives", () => {
       // openNURBS keeps names unique.
       [4, "Child 01", true],
       [5, "First 01", true],
+      [6, "Loop", true],
     ]);
   expect(layers[3]).toMatchObject({ id: B, parentId: A });
+  // A layer cannot contain itself.
+  expect(layers[6]).toMatchObject({ id: LOOP, parentId: NIL });
   expect(objects.map((o) => o.layerIndex)).toEqual([0, 1, 0, 0, 0]);
   const reds = objects.map((o) => o.color[0]);
   expect(reds[0]).toBeCloseTo(0.00273, 5);

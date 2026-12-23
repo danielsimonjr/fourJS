@@ -214,9 +214,10 @@ function readExactVertices(
   return reader.anonymousChunk(({ major }) => {
     if (major !== 1) rhinoError("Unsupported 3DM mesh vertices.");
     const count = reader.u32();
-    return count > 0
-      ? doubles(reader.compressedBuffer(count * 24, count <= vertices))
-      : undefined;
+    // Only a buffer for the same vertices has a use. Any other size is claimed
+    // by the file alone, so it is skipped without being expanded.
+    if (count === 0 || count !== vertices) return;
+    return doubles(reader.compressedBuffer(count * 24, true));
   });
 }
 

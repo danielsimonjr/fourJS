@@ -12,7 +12,11 @@ import {
   type RhinoArchiveOptions,
 } from "./rhino-archive.js";
 import { rhinoError } from "./rhino-error.js";
-import { rhinoComponentName, rhinoUniqueNames } from "./rhino-text.js";
+import {
+  rhinoComponentName,
+  rhinoFreeNumbers,
+  rhinoUniqueNames,
+} from "./rhino-text.js";
 
 /** Color bytes as openNURBS stores them. */
 export type RhinoColor = readonly [
@@ -91,13 +95,24 @@ export interface RhinoAttributes {
   definitionMember: boolean;
 }
 
-/** Returns `id`, or a stable replacement when it is nil or already taken. */
-export function rhinoUniqueId(id: string, used: Set<string>): string {
-  let unique = id;
-  for (let n = used.size; unique === NIL_UUID || used.has(unique); n++)
-    unique = `00000000-0000-4000-8000-${n.toString(16).padStart(12, "0")}`;
-  used.add(unique);
-  return unique;
+/**
+ * Returns a function that keeps an identifier, or gives a stable replacement
+ * when it is nil or already taken. It adds every result to `used`.
+ */
+export function rhinoUniqueIds(
+  used = new Set<string>(),
+): (id: string) => string {
+  const search = rhinoFreeNumbers();
+  const numbered = (n: number) =>
+    `00000000-0000-4000-8000-${n.toString(16).padStart(12, "0")}`;
+  return (id) => {
+    const unique =
+      id === NIL_UUID || used.has(id)
+        ? numbered(search(used.size, (n) => used.has(numbered(n))))
+        : id;
+    used.add(unique);
+    return unique;
+  };
 }
 
 /** Returns the first byte of the 32-byte 3DM header and its version number. */
@@ -229,15 +244,17 @@ export function readRhinoTables(
     layerColors: RhinoColor[] = [],
     layerMaterials: number[] = [],
     layerIds = new Set<string>(),
+    uniqueLayerId = rhinoUniqueIds(layerIds),
     uniqueLayerName = rhinoUniqueNames("Layer");
   records(TCODE_LAYER_TABLE, TCODE_LAYER_RECORD, (reader) => {
     const layer = readRecord(reader, CLASS_LAYER, readLayer);
     if (!layer) return;
-    const id = rhinoUniqueId(layer.id, layerIds);
+    // References to a parent that the table has not defined yet are dropped, which
+    // includes the layer itself.
+    const parentId = layerIds.has(layer.parentId) ? layer.parentId : NIL_UUID;
     layers.push({
-      // References to a parent that the table has not defined yet are dropped.
-      parentId: layerIds.has(layer.parentId) ? layer.parentId : NIL_UUID,
-      id,
+      parentId,
+      id: uniqueLayerId(layer.id),
       index: layers.length,
       name: uniqueLayerName(layer.name, layer.parentId),
       visible: layer.visible,
@@ -247,7 +264,7 @@ export function readRhinoTables(
   });
 
   const definitions = new Map<string, readonly string[]>(),
-    definitionIds = new Set<string>();
+    uniqueDefinitionId = rhinoUniqueIds();
   records(
     TCODE_INSTANCE_DEFINITION_TABLE,
     TCODE_INSTANCE_DEFINITION_RECORD,
@@ -258,10 +275,7 @@ export function readRhinoTables(
         readDefinition,
       );
       if (definition)
-        definitions.set(
-          rhinoUniqueId(definition.id, definitionIds),
-          definition.members,
-        );
+        definitions.set(uniqueDefinitionId(definition.id), definition.members);
     },
   );
 

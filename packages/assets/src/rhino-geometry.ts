@@ -217,10 +217,9 @@ function readOldBrep(
 function readSubDProxy(
   reader: RhinoArchiveReader,
   mesh: RhinoMeshData,
+  fingerprints: () => readonly Uint8Array[],
   subdivisionLevel: number,
 ): { primitive?: RhinoPrimitive } | undefined {
-  const bytes = ({ buffer, byteOffset, byteLength }: ArrayBufferView) =>
-    new Uint8Array(buffer, byteOffset, byteLength);
   return reader.anonymousChunk(({ major }) => {
     if (major !== 1) rhinoError("Unsupported 3DM SubD proxy.");
     if (!reader.bool()) return;
@@ -234,15 +233,25 @@ function readSubDProxy(
         vertices !== mesh.positions.length / 3
       )
         return false;
-      return [mesh.faces, mesh.positions].every((array) => {
+      return fingerprints().every((digest) => {
         const expected = reader.anonymousChunk(() => reader.take(20));
-        return rhinoSha1(bytes(array)).every((b, i) => b === expected[i]);
+        return digest.every((b, i) => b === expected[i]);
       });
     });
     return matches
       ? { primitive: readSubD(reader, subdivisionLevel) }
       : undefined;
   });
+}
+
+/** Returns a function that hashes the faces and vertices of a mesh once. */
+function meshFingerprints(mesh: RhinoMeshData): () => readonly Uint8Array[] {
+  let digests: readonly Uint8Array[] | undefined;
+  return () =>
+    (digests ??= [mesh.faces, mesh.positions].map(
+      ({ buffer, byteOffset, byteLength }) =>
+        rhinoSha1(new Uint8Array(buffer, byteOffset, byteLength)),
+    ));
 }
 
 function readSubD(
@@ -307,10 +316,17 @@ function readInstance(
   return { definitionId, transform };
 }
 
+/** Converts points to single precision, which must keep them finite. */
+function finitePositions(...points: RhinoPoint3[]): Float32Array {
+  const positions = Float32Array.from(points.flat());
+  if (!positions.every(Number.isFinite)) rhinoError("Invalid 3DM point.");
+  return positions;
+}
+
 function readPoint(reader: RhinoArchiveReader): RhinoPrimitive {
   checkVersion(reader);
   reader.reserve(12);
-  return { mode: "points", positions: Float32Array.from(reader.point()) };
+  return { mode: "points", positions: finitePositions(reader.point()) };
 }
 
 /**
@@ -325,6 +341,7 @@ export function readRhinoGeometry(
   let mesh: RhinoMeshData | undefined,
     cached: CachedMesh | undefined,
     proxy: ReturnType<typeof readSubDProxy>,
+    fingerprints: ReturnType<typeof meshFingerprints> | undefined,
     extrusion = false;
   const add = (primitive: RhinoPrimitive | undefined) => {
     if (primitive) result.primitives.push(primitive);
@@ -366,10 +383,7 @@ export function readRhinoGeometry(
       } else if (classId === CLASS_V2_ANNOTATION_ARROW) {
         checkVersion(reader);
         reader.reserve(2 * 12 + 8);
-        const positions = Float32Array.from([
-          ...reader.point(),
-          ...reader.point(),
-        ]);
+        const positions = finitePositions(reader.point(), reader.point());
         add({ mode: "lines", positions, indices: Uint32Array.of(0, 1) });
       } else if (
         !readRhinoCurve(reader, classId, (positions, indices) =>
@@ -382,7 +396,13 @@ export function readRhinoGeometry(
       if (extrusion && header.classId === USER_DATA_EXTRUSION_MESHES)
         cached ??= readExtrusionMeshes(reader);
       else if (mesh && header.classId === USER_DATA_SUBD_PROXY)
-        proxy ??= readSubDProxy(reader, mesh, options.subdivisionLevel);
+        proxy ??= readSubDProxy(
+          reader,
+          mesh,
+          // One mesh can carry many proxies that do not match it.
+          (fingerprints ??= meshFingerprints(mesh)),
+          options.subdivisionLevel,
+        );
       else readRhinoMeshUserData(reader, mesh, header);
     },
   );

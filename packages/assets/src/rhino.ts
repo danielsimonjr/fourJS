@@ -16,7 +16,7 @@ import type { RhinoLight } from "./rhino-light.js";
 import type { RhinoPrimitive } from "./rhino-mesh.js";
 import {
   readRhinoTables,
-  rhinoUniqueId,
+  rhinoUniqueIds,
   TCODE_LIGHT_RECORD,
   TCODE_LIGHT_RECORD_ATTRIBUTES,
   TCODE_LIGHT_TABLE,
@@ -131,7 +131,7 @@ function parseRhino(
   const memberObjects = new Map<string, RhinoObject>();
   const objects: RhinoObject[] = [],
     skipped: string[] = [],
-    ids = new Set<string>();
+    uniqueId = rhinoUniqueIds();
 
   function addObject(attributes: RhinoAttributes, geometry: RhinoGeometry) {
     const { primitives, instance, light, textDot } = geometry;
@@ -193,7 +193,7 @@ function parseRhino(
       reader,
       TCODE_OBJECT_RECORD_ATTRIBUTES,
     );
-    attributes.id = rhinoUniqueId(attributes.id, ids);
+    attributes.id = uniqueId(attributes.id);
     addObject(attributes, geometry);
   });
   tables.records(TCODE_LIGHT_TABLE, TCODE_LIGHT_RECORD, (reader) => {
@@ -204,7 +204,7 @@ function parseRhino(
     // Records of this table are identified by the light they contain.
     const { lightId = NIL_UUID, lightName = "" } = geometry;
     if (lightId !== NIL_UUID) attributes.id = lightId;
-    attributes.id = rhinoUniqueId(attributes.id, ids);
+    attributes.id = uniqueId(attributes.id);
     attributes.name = rhinoComponentName(lightName, false);
     addObject(attributes, geometry);
   });
