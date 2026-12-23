@@ -7,7 +7,7 @@
  * the draws: how a blend state is described, how per-context caches are keyed,
  * what a four-component clear colour is, what an inspector's lifecycle looks
  * like, and how a nested pass saves and restores the state it borrowed. Each
- * comparison is therefore a package test against the pinned r187 export
+ * comparison is therefore a package test against recorded r187 results
  * (`packages/render/tests/renderer-common-host.test.ts`), not a browser
  * readback — the host-only route #1395b took for `js`.
  *

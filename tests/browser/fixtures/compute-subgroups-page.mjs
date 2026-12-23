@@ -135,7 +135,7 @@ window.computeSubgroupProbe = async () => {
             failures.push([i, expressions[j][0], row[j], v]);
         });
       }
-      return { has, refHas, words: a.length, failures };
+      return { has, refHas, words: a.length, sameWidth, failures };
     } finally {
       output.dispose();
     }

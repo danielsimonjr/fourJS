@@ -6805,3 +6805,11 @@ SubD refinement keeps the floating-point operation order of openNURBS, so its re
 Owner decision: no dependency on the `three` package. This supersedes entries that keep `three@0.187.0` installed as a development reference, read `node_modules/three`, or require browser fixtures to import it (#1486). `fourJS/compat/three` stays.
 
 Package tests read `tests/recorded/*.json`, and browser pages read `tests/browser/fixtures/recorded/*.json`. To extend a comparison, follow [tools/reference/README.md](tools/reference/README.md). Never record a value that fourJS produced. `tools/check-removed-packages.mjs` guards all three removed engines, and each allowlist entry needs a reason.
+
+## 2026-12-23 — Lockfile conflicts and recorded browser input
+
+Never run `bun install` on a `bun.lock` that has conflict markers. Bun cannot read it, resolves every package again and moves unrelated versions (about 25 in #1776, restored before the merge). Check out one side of `bun.lock` first, then install, and compare the resolved versions.
+
+Send touch input in browser tests with [touch-input.ts](tests/browser/fixtures/touch-input.ts). It waits until the page has handled the event, which a comparison with recorded poses needs.
+
+The closed rows of `TODO.md` are in `docs/archive/TODO-DONE.md`. Move a row there when you close it.

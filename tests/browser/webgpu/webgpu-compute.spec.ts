@@ -345,7 +345,7 @@ test("bounds counted invocations and flattens their global IDs like r187", async
 
 test("compares optional subgroup arithmetic, votes, shuffles and quad operations with r187", async ({
   page,
-}) => {
+}, testInfo) => {
   await loadProbe(
     page,
     "compute-subgroups-page.mjs",
@@ -358,6 +358,7 @@ test("compares optional subgroup arithmetic, votes, shuffles and quad operations
           has: boolean;
           refHas: boolean;
           words?: number;
+          sameWidth?: boolean;
           failures?: unknown[];
         }>;
       }
@@ -366,6 +367,12 @@ test("compares optional subgroup arithmetic, votes, shuffles and quad operations
   expect(result.has).toBe(result.refHas);
   test.skip(!result.has, "WebGPU adapter does not provide subgroups.");
   expect(result.words).toBe(256 * 30);
+  if (!result.sameWidth)
+    testInfo.annotations.push({
+      type: "r187 comparison not run",
+      description:
+        "The adapter's subgroup width differs from the recorded one. Only the CPU oracle checked these words.",
+    });
   expect(result.failures).toEqual([]);
 });
 

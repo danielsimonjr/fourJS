@@ -1,5 +1,7 @@
 # Three.js r187 public TSL inventory
 
+The comparisons below describe the pull requests that added them, when the tests imported `three/tsl` directly. The tests now compare with [values recorded from r187](../tools/reference/README.md).
+
 The published `three/tsl` entry point exposes **819 names**. The documented lower bound is **815 of 819** public bindings credited through direct comparisons. The four existing inventories contain **526** of them. The remaining **293** fall outside those inventories. Some of the 293 already have native behavior or rendering comparisons. This partition measures which names the inventories cover.
 
 | Existing inventory                                             | All names | Names on `three/tsl` |

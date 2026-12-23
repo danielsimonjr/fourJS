@@ -157,7 +157,7 @@ The CPU baker supports up to 256 Halton samples, coverage-weighted averaging and
 
 `SunLight` fits its second shadow cascade over the end of the first. Both GPU receivers start the first fade from the camera’s near plane, interpolate adjacent visibility with a smoothstep curve and fade the final cascade into daylight. Ordinary directional lights retain their linear fade setting.
 
-The WebGL2 and WebGPU reference fixture renders the pinned r187 `SunShadowNode` at five depths across each band. It gives the two reference tiles different visibility to isolate the first blend, then compares a real opaque caster across the far fade. The comparison covers an orthographic receiver and a two-cascade atlas. It does not establish identical PCF footprints, atlas padding or texel snapping between renderers. [GPU comparison](../../tests/browser/fixtures/cube-background-check.ts)
+The WebGL2 and WebGPU reference fixture compares with values recorded from the r187 `SunShadowNode` at five depths across each band. The recording gave the two reference tiles different visibility to isolate the first blend, then covered a real opaque caster across the far fade. The comparison covers an orthographic receiver and a two-cascade atlas. It does not establish identical PCF footprints, atlas padding or texel snapping between renderers. [GPU comparison](../../tests/browser/fixtures/cube-background-check.ts)
 
 ### Inspecting fitted cascade geometry
 

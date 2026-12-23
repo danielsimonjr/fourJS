@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { build } from "vite";
+import { touchscreen } from "./fixtures/touch-input.js";
 
 test("map navigation matches r187 under native mouse and touchscreen gestures", async ({
   page,
@@ -27,11 +28,7 @@ test("map navigation matches r187 under native mouse and touchscreen gestures", 
   for (const chunk of result.output)
     if (chunk.type === "chunk")
       await page.addScriptTag({ content: chunk.code });
-  const session = await page.context().newCDPSession(page);
-  await session.send("Emulation.setTouchEmulationEnabled", {
-    enabled: true,
-    maxTouchPoints: 2,
-  });
+  const input = await touchscreen(page);
   const compare = async (orthographic?: boolean) => {
     const [native, reference] = await page.evaluate(
       (o) => [window.mapFrame(o), window.mapReference()],
@@ -62,14 +59,8 @@ test("map navigation matches r187 under native mouse and touchscreen gestures", 
       return p[5] !== z || p[6] !== zoom;
     }, beforeWheel.slice(5));
     await compare();
-    const touch = async (
-      type: "touchStart" | "touchMove" | "touchEnd",
-      coords: number[][],
-    ) => {
-      await session.send("Input.dispatchTouchEvent", {
-        type,
-        touchPoints: coords.map(([x, y], id) => ({ x, y, id })),
-      });
+    const touch = async (...event: Parameters<typeof input.send>) => {
+      await input.send(...event);
       await compare();
     };
     await touch("touchStart", [[132, 125]]);
