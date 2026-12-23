@@ -1,22 +1,14 @@
-import { readFileSync } from "node:fs";
-import rhino3dm from "rhino3dm";
 import { createRhinoLoader } from "@fourjs/assets";
 import { StandardMaterial, UnlitMaterial } from "@fourjs/materials";
 import { Group, resolveWorldTransforms } from "@fourjs/scene";
-import { rhinoSceneFixture } from "../../assets/tests/rhino-scene-fixture.js";
+import { rhinoFixture } from "../../assets/tests/rhino-fixture.js";
 import type { Texture } from "@fourjs/render";
 import { expect, it, vi } from "vitest";
 import { instantiateRhino } from "../src/rhino.js";
 
-const codec = await rhino3dm();
-
 it("builds native point and surface draws from an actual 3DM and releases them", async () => {
-  const bytes = Uint8Array.from(
-    readFileSync(
-      new URL("../../assets/tests/fixtures/rhino/cached.3dm", import.meta.url),
-    ),
-  ).buffer;
-  const asset = await createRhinoLoader(codec).load(
+  const bytes = rhinoFixture("cached");
+  const asset = await createRhinoLoader().load(
     new Response(bytes),
     "scene.3dm",
   );
@@ -79,9 +71,9 @@ it("honors object and ancestor layer visibility and gives unlayered objects a ro
   instance.dispose();
 });
 
-it("retains native shear and nested block placements while sharing and releasing their draw resources", async () => {
-  const { bytes } = await rhinoSceneFixture(codec),
-    asset = createRhinoLoader(codec).parse(bytes);
+it("retains native shear and nested block placements while sharing and releasing their draw resources", () => {
+  const bytes = rhinoFixture("scene"),
+    asset = createRhinoLoader().parse(bytes);
   const [west, east] = asset.objects.slice(-2);
   const block = {
     ...west,
@@ -118,9 +110,9 @@ it("retains native shear and nested block placements while sharing and releasing
   expect(() => instantiateRhino(model)).toThrow(/Cyclic/);
 });
 
-it("preserves spot falloff and arbitrary rectangular axes inside a placed block", async () => {
-  const { bytes } = await rhinoSceneFixture(codec, true);
-  const asset = createRhinoLoader(codec).parse(bytes);
+it("preserves spot falloff and arbitrary rectangular axes inside a placed block", () => {
+  const bytes = rhinoFixture("scene_lights");
+  const asset = createRhinoLoader().parse(bytes);
   const spot = asset.objects.find((object) => object.light?.type === "spot")!;
   const area = asset.objects.find(
     (object) => object.light?.type === "rectangular",
@@ -169,16 +161,16 @@ it("preserves spot falloff and arbitrary rectangular axes inside a placed block"
   }
 });
 
-it("defers text rasterization until placement and rejects it without a canvas", async () => {
-  const { bytes } = await rhinoSceneFixture(codec, false, true);
-  const asset = createRhinoLoader(codec).parse(bytes);
+it("defers text rasterization until placement and rejects it without a canvas", () => {
+  const bytes = rhinoFixture("scene_text");
+  const asset = createRhinoLoader().parse(bytes);
   expect(() => instantiateRhino(asset)).toThrow(/2D canvas/);
   expect(instantiateRhino({ ...asset, objects: [] }).textDots).toEqual([]);
 });
 
-it("shares a bounded raster across placements, flips canvas rows and releases each resource", async () => {
-  const { bytes } = await rhinoSceneFixture(codec, false, true);
-  const asset = createRhinoLoader(codec).parse(bytes);
+it("shares a bounded raster across placements, flips canvas rows and releases each resource", () => {
+  const bytes = rhinoFixture("scene_text");
+  const asset = createRhinoLoader().parse(bytes);
   class Surface {
     getContext() {
       return {
