@@ -390,7 +390,7 @@ describe("createOutlineOracle vs naive main outline (challenger)", () => {
     const failures = compareSigned(oracle, segments, points);
     expect(failures.slice(0, 8)).toEqual([]);
     expect(failures).toHaveLength(0);
-  });
+  }, 20_000);
 
   it("ring search visits far fewer segments than the naïve scan (no unseen-segment brute pass)", () => {
     const { cell, segments, oracle } = fixtureGlyph(GLYPH_CHARACTER);

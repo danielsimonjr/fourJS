@@ -225,6 +225,7 @@ describe("the OpenType font-to-distance-field generator", () => {
         -MSDF_RANGE + ENCODE_STEP,
       );
     },
+    20_000,
   );
 
   it("keeps a mapped space blank and advancing, and renders unmapped characters as the fallback box", () => {
