@@ -6799,3 +6799,9 @@ Comparisons use values recorded from 9.40.0 with [tools/reference/recorded.mjs](
 Owner decision: no dependency on rhino3dm. This supersedes "2026-12-15 — Rhino codec versions (#1720)". `createRhinoLoader(options?)` decodes archives in `packages/assets/src/rhino*.ts`, following openNURBS 8. Robert McNeel & Associates grants free use, modification and redistribution on [its openNURBS page](https://www.rhino3d.com/features/developer/opennurbs/). Keep the notices in the file headers.
 
 SubD refinement keeps the floating-point operation order of openNURBS, so its results match rhino3dm 9.2.0 bit for bit. Do not reorder that arithmetic. The loader name in errors stays `rhino3dm` for compatibility.
+
+## 2026-12-23 — Recorded Three.js r187 comparisons (#1780)
+
+Owner decision: no dependency on the `three` package. This supersedes entries that keep `three@0.187.0` installed as a development reference, read `node_modules/three`, or require browser fixtures to import it (#1486). `fourJS/compat/three` stays.
+
+Package tests read `tests/recorded/*.json`, and browser pages read `tests/browser/fixtures/recorded/*.json`. To extend a comparison, follow [tools/reference/README.md](tools/reference/README.md). Never record a value that fourJS produced. `tools/check-removed-packages.mjs` guards all three removed engines, and each allowlist entry needs a reason.

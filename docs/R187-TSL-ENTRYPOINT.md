@@ -798,7 +798,7 @@ both mistakes were caught by this check during development before being fixed.
 | ----------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #1398b storage attributes (2) | `StorageBufferAttribute`, `StorageInstancedBufferAttribute` | [Storage-attribute fixture](../tests/browser/fixtures/storage-attribute-page.mjs) · [CPU oracle](../tests/browser/fixtures/storage-attribute-expected.mjs) · [Package checks](../packages/geometry/tests/storage-buffer-attribute.test.ts) · [Renderer option checks](../packages/render-webgpu/tests/wgpu-compute.test.ts) · [Challenger matrix](../tests/browser/webgpu/storage-attribute-matrix.spec.ts) |
 
-Issue #1385 credits no TSL binding. The offline GLSL transpiler gained helper out and inout parameters, which lower to caller-scope writes in the native graph; the r187 GLSL transpiler emits by-value TSL Fn parameters whose writes do not reach the caller, so the comparison pins that divergence instead of crediting a name. [Out-parameter comparison](../tests/browser/fixtures/offline-glsl-outparam-check.ts) · [Package checks](../packages/materials/tests/glsl-offline.test.mjs)
+Issue #1385 credits no TSL binding. The offline GLSL transpiler gained helper out and inout parameters, which lower to caller-scope writes in the native graph; the r187 GLSL transpiler emits by-value TSL Fn parameters whose writes do not reach the caller, so no name is credited. That divergence was last measured live at 53d5c7b. [Out-parameter comparison](../tests/browser/fixtures/offline-glsl-outparam-check.ts) · [Package checks](../packages/materials/tests/glsl-offline.test.mjs)
 
 ## Named comparisons through #1399 pmrem texture
 
@@ -963,10 +963,9 @@ rows build cleanly on both backends. The earlier black readback on
 screen-coordinate-page.ts came from a dual module graph in that harness, not from
 r187; the parity status note for this packet records the import-specifier root
 cause and the stack overflow symptom. r187 needed no change, and no divergence is
-recorded. #1486 removed the last two `three/src` imports from that page and added
-`packages/fourjs/tests/browser-fixture-three-graph.test.mjs`, which fails any
-fixture importing `three/src/` beside `three/tsl` or `three/webgpu`; the
-pixel-ratio-2 class row now runs instead of being skipped.
+recorded. #1486 removed the last two `three/src` imports from that page, so the
+pixel-ratio-2 class row now runs instead of being skipped. The page has compared
+with recorded r187 output since #1780.
 
 The comparison also carries a negative control: the same page draws a third row
 with the tone operator and the colour space swapped. r187 cannot build that

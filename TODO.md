@@ -6,7 +6,8 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 - [x] Replace the live Babylon.js comparisons with [recorded values](tools/reference/README.md) and remove its packages (#1778).
 - [x] [Decode 3DM files natively](packages/assets/README.md#rhino-3dm) and remove rhino3dm (#1779).
-- [ ] Record the Three.js r187 comparisons and remove its packages (#1780).
+- [x] Compare with [recorded Three.js r187 values](tools/reference/README.md) and remove its packages (#1780).
+- [ ] Keep an attribute's optional `name` when the compatibility `ObjectLoader` or `BufferGeometryLoader` reads it.
 
 ## [Babylon.js parity](https://github.com/danielsimonjr/fourJS/issues/1756)
 
