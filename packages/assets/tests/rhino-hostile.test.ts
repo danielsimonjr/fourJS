@@ -265,3 +265,25 @@ it("charges the triangles of a mesh before it makes room for their indices", () 
   }
   expect(made).not.toContain(6 * quads);
 });
+
+it("charges the member identifiers of a block definition", () => {
+  const members = 20000;
+  const definition = chunk(
+    0x20008076,
+    object(
+      "26f8bff6-2618-417f-a158-153d64a94989",
+      [0x10],
+      uuid("11111111-1111-4111-8111-111111111111"),
+      u32(members),
+      new Uint8Array(16 * members),
+    ),
+    false,
+    0,
+  );
+  const load = (maximumDecodedBytes: number) =>
+    createRhinoLoader({ maximumDecodedBytes }).parse(
+      archive({ definitions: [definition] }, "4"),
+    );
+  expect(() => load(1 << 16)).toThrow(/maximumDecodedBytes/);
+  expect(load(1 << 22).definitions!.size).toBe(1);
+});
