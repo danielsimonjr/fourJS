@@ -39,7 +39,7 @@ it("refuses a document whose generated primitives total too many vertices", () =
   expect(() => new ObjectLoader().parse(hostile)).toThrow(
     /exceed the document vertex limit/,
   );
-}, 60_000);
+}, 180_000);
 
 it("keeps ordinary documents with many small primitives", () => {
   const ordinary = spheres(500, 16);

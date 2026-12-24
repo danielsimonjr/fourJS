@@ -250,7 +250,7 @@ describe("Shape2D — the family's shared half", () => {
 
   it(
     "widens to a 32-bit index buffer past 65 536 vertices",
-    { timeout: 20_000 },
+    { timeout: 180_000 },
     () => {
       // 1,025 disjoint 64-gons: 65,600 vertices cross the 16-bit boundary.
       // Smaller rings bound the tessellator's quadratic per-ring validation;

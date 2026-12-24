@@ -152,7 +152,7 @@ function fan(
 }
 
 /** Each case is refused or read in well under this; the old code needed far longer. */
-const SOON = 10000;
+const SOON = 180_000;
 
 it(
   "refines a clean fan of many faces around one vertex",

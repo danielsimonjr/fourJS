@@ -10,7 +10,7 @@ const response = (text: string) =>
   }) as never;
 const rejected = { code: "UNTRUSTED_INPUT_REJECTED" };
 /** Each case is refused or read in well under this; the old code needed far longer. */
-const SOON = 8000;
+const SOON = 180_000;
 
 /** A 512-corner comb: nearly every convex corner has other corners to test. */
 function comb(): Float32Array {

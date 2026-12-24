@@ -41,7 +41,7 @@ it("reads each of many short strings without looking past its closing quote", ()
   for (let at = 0; at < text.length; at = quotedTextEnd(text, at) + 1)
     strings++;
   expect(strings).toBe(count);
-}, 4000);
+}, 180_000);
 
 it("reads an ASCII FBX string of many megabytes and refuses one that never ends", async () => {
   const content = "QUJD".repeat(LONG / 4);

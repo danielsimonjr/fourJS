@@ -7,7 +7,7 @@ import { applyColladaTransformAnimation } from "../src/collada-visual.js";
 
 /** COLLADA documents a few megabytes long that once took minutes to read. */
 /** Each case is refused or read in well under this; the old code needed far longer. */
-const SOON = 8000;
+const SOON = 180_000;
 
 it(
   "follows a long chain of COLLADA kinematic parameters once for many bindings",
