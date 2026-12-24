@@ -4,7 +4,7 @@
 
 # Unused Files and Exports Analysis
 
-**Generated**: 2026-12-23
+**Generated**: 2026-12-24
 
 ## Summary
 
@@ -12,9 +12,9 @@
 - **Dormant files** (runtime code on disk, unreachable from any entry/build root): 3
   - **Orphaned (reachable from nothing — delete/wire candidates)**: 0
   - **Test-only (exercised by a test, ships nothing)**: 3
-- **Potentially unused exports**: 73
+- **Potentially unused exports**: 79
   - **Unreferenced anywhere (deletion candidates)**: 6
-  - **Referenced in-module (type contracts / helpers backing live exports)**: 67
+  - **Referenced in-module (type contracts / helpers backing live exports)**: 73
 
 ## Dormant Files — Orphaned (delete/wire candidates)
 
@@ -168,13 +168,20 @@ interfaces typing live guards and per-package API completeness, not rot.
 - `INSTANCE_MODEL_LOCATION` (constant) — 3 in-file refs
 - `INSTANCE_NORMAL_LOCATION` (constant) — 3 in-file refs
 
+### `packages/geometry/src/tessellation.ts`
+
+- `MAXIMUM_TRIANGULATION_WORK` (constant) — 1 in-file ref
+- `MAXIMUM_STROKE_VERTICES` (constant) — 1 in-file ref
+
 ### `packages/geometry/src/fill-work.ts`
 
 - `FillRingsWork` (interface) — 3 in-file refs
+- `MAXIMUM_FILL_WORK` (constant) — 1 in-file ref
 
 ### `packages/geometry/src/path-boolean.ts`
 
 - `ringsContain` (function) — 2 in-file refs
+- `MAXIMUM_BOOLEAN_WORK` (constant) — 1 in-file ref
 
 ### `packages/geometry/src/svg-document.ts`
 
@@ -183,6 +190,10 @@ interfaces typing live guards and per-package API completeness, not rot.
 ### `packages/geometry/src/geometry.ts`
 
 - `nextGeometryIdentifier` (function) — 1 in-file ref
+
+### `packages/geometry/src/work-limit.ts`
+
+- `MAXIMUM_GROUPED_INDICES` (constant) — 2 in-file refs
 
 ### `packages/geometry/src/sculpt-relaxation.ts`
 
@@ -235,6 +246,10 @@ interfaces typing live guards and per-package API completeness, not rot.
 ### `packages/fourjs/src/inspector-texture-display.ts`
 
 - `PreviewImage` (interface) — 3 in-file refs
+
+### `packages/fourjs/src/three-primitive-surface.ts`
+
+- `MAXIMUM_DOCUMENT_PRIMITIVE_VERTICES` (constant) — 1 in-file ref
 
 ### `packages/fourjs/src/skyscraper-interior.ts`
 

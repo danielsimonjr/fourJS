@@ -2,10 +2,10 @@
   "metadata": {
     "name": "fourjs-monorepo",
     "version": "0.0.0",
-    "lastUpdated": "2026-12-23",
-    "totalFiles": 1360,
+    "lastUpdated": "2026-12-24",
+    "totalFiles": 1366,
     "totalModules": 31,
-    "totalExports": 8437
+    "totalExports": 8482
   },
   "entryPoints": [
     {
@@ -347,6 +347,7 @@
               "DEFAULT_TRAIL_MIN_DISTANCE",
               "DEFAULT_TRAIL_TAIL_WIDTH_FACTOR",
               "DEFAULT_TRAIL_WIDTH",
+              "MAXIMUM_TRAIL_LENGTH",
               "ParticleTrailStore",
               "TRAIL_VERTEX_FLOATS",
               "buildTrailRibbonMesh",
@@ -475,6 +476,7 @@
           "DEFAULT_TRAIL_MIN_DISTANCE",
           "DEFAULT_TRAIL_TAIL_WIDTH_FACTOR",
           "DEFAULT_TRAIL_WIDTH",
+          "MAXIMUM_TRAIL_LENGTH",
           "ParticleTrailStore",
           "TRAIL_VERTEX_FLOATS",
           "buildTrailRibbonMesh",
@@ -555,6 +557,7 @@
           "DEFAULT_TRAIL_MIN_DISTANCE",
           "DEFAULT_TRAIL_TAIL_WIDTH_FACTOR",
           "DEFAULT_TRAIL_WIDTH",
+          "MAXIMUM_TRAIL_LENGTH",
           "ParticleTrailStore",
           "TRAIL_VERTEX_FLOATS",
           "buildTrailRibbonMesh",
@@ -609,6 +612,7 @@
         "workspaceDependencies": [],
         "exports": [
           "TRAIL_VERTEX_FLOATS",
+          "MAXIMUM_TRAIL_LENGTH",
           "DEFAULT_TRAIL_LENGTH",
           "DEFAULT_TRAIL_WIDTH",
           "DEFAULT_TRAIL_MIN_DISTANCE",
@@ -622,6 +626,7 @@
         "functions": ["buildTrailRibbonMesh", "resolveTrailOptions"],
         "constants": [
           "TRAIL_VERTEX_FLOATS",
+          "MAXIMUM_TRAIL_LENGTH",
           "DEFAULT_TRAIL_LENGTH",
           "DEFAULT_TRAIL_WIDTH",
           "DEFAULT_TRAIL_MIN_DISTANCE",
@@ -7242,6 +7247,7 @@
           }
         ],
         "exports": [
+          "DEFAULT_MAXIMUM_ATLAS_FIELD_WORK",
           "curveSubdivisionsForPixelsPerEm",
           "parseOpenTypeTypeface",
           "edgeSubsets",
@@ -7262,7 +7268,8 @@
           "edgeSubsets",
           "openTypeGlyphOutline",
           "createOpenTypeMsdfAtlas"
-        ]
+        ],
+        "constants": ["DEFAULT_MAXIMUM_ATLAS_FIELD_WORK"]
       },
       "packages/text/src/typeface.ts": {
         "description": "typeface module",
@@ -9934,7 +9941,7 @@
         "constants": ["NODE_SPACE_SERIALIZER"]
       },
       "packages/scene/src/index.ts": {
-        "description": "Package entry point for @fourjs/scene (re-exports 151 symbols)",
+        "description": "Package entry point for @fourjs/scene (re-exports 153 symbols)",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -10066,6 +10073,7 @@
           {
             "file": "./light.js",
             "imports": [
+              "MAXIMUM_SHADOW_MAP_SIZE",
               "DirectionalLight",
               "DirectionalLightShadow",
               "HemisphereLight",
@@ -10089,7 +10097,7 @@
           },
           {
             "file": "./node.js",
-            "imports": ["Node", "restoreNodeId"],
+            "imports": ["MAXIMUM_SCENE_DEPTH", "Node", "restoreNodeId"],
             "reExport": true
           },
           {
@@ -10362,6 +10370,7 @@
           "layerNames",
           "layersMatch",
           "resetLayers",
+          "MAXIMUM_SHADOW_MAP_SIZE",
           "DirectionalLight",
           "DirectionalLightShadow",
           "HemisphereLight",
@@ -10374,6 +10383,7 @@
           "POSE_SNAPSHOT_PRIORITY",
           "PoseBuffer",
           "createSnapshotSystem",
+          "MAXIMUM_SCENE_DEPTH",
           "Node",
           "restoreNodeId",
           "PoseTarget",
@@ -10516,6 +10526,7 @@
           "layerNames",
           "layersMatch",
           "resetLayers",
+          "MAXIMUM_SHADOW_MAP_SIZE",
           "DirectionalLight",
           "DirectionalLightShadow",
           "HemisphereLight",
@@ -10528,6 +10539,7 @@
           "POSE_SNAPSHOT_PRIORITY",
           "PoseBuffer",
           "createSnapshotSystem",
+          "MAXIMUM_SCENE_DEPTH",
           "Node",
           "restoreNodeId",
           "PoseTarget",
@@ -10868,6 +10880,7 @@
           }
         ],
         "exports": [
+          "MAXIMUM_SHADOW_MAP_SIZE",
           "DirectionalLightShadow",
           "DirectionalLight",
           "HemisphereLight",
@@ -10898,7 +10911,8 @@
           "PunctualLightShadowOptions",
           "LightImageTexture",
           "SpotLightOptions"
-        ]
+        ],
+        "constants": ["MAXIMUM_SHADOW_MAP_SIZE"]
       },
       "packages/scene/src/trackball.ts": {
         "description": "§44/§47's **trackball** rig (R-37, 2026-08-21) — the last of the seven camera",
@@ -11517,9 +11531,10 @@
             "imports": ["Quaternion", "Vector3", "Matrix4"]
           }
         ],
-        "exports": ["restoreNodeId"],
+        "exports": ["MAXIMUM_SCENE_DEPTH", "restoreNodeId"],
         "interfaces": ["NodeHierarchyEvent", "NodeEventMap", "NodeOptions"],
-        "functions": ["restoreNodeId"]
+        "functions": ["restoreNodeId"],
+        "constants": ["MAXIMUM_SCENE_DEPTH"]
       },
       "packages/scene/src/stereo-camera.ts": {
         "description": "stereo-camera module",
@@ -11919,6 +11934,15 @@
         "interfaces": ["ThreeMfFunctionElement", "ThreeMfImplicitFunction"],
         "constants": ["implicitNamespace"]
       },
+      "packages/assets/src/latin1.ts": {
+        "description": "Reads bytes as the characters U+0000 to U+00FF.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [],
+        "exports": ["latin1"],
+        "functions": ["latin1"]
+      },
       "packages/assets/src/image-memory.ts": {
         "description": "Only decoder implementations that establish the runtime's memory ceiling",
         "externalDependencies": [],
@@ -12031,9 +12055,10 @@
             "imports": ["disposeAll", "FourError", "Disposable"]
           }
         ],
-        "exports": ["AssetDependencies"],
+        "exports": ["DEFAULT_MAXIMUM_GRAPH_ASSETS", "AssetDependencies"],
         "classes": ["AssetDependencies"],
-        "interfaces": ["AssetGraph"]
+        "interfaces": ["AssetGraph"],
+        "constants": ["DEFAULT_MAXIMUM_GRAPH_ASSETS"]
       },
       "packages/assets/src/rhino-error.ts": {
         "description": "rhino-error module",
@@ -12272,6 +12297,10 @@
             "imports": ["readBoundedBytes"]
           },
           {
+            "file": "./latin1.js",
+            "imports": ["latin1"]
+          },
+          {
             "file": "./asset-manager.js",
             "imports": ["AssetLoader"],
             "typeOnly": true
@@ -12315,7 +12344,13 @@
             "imports": ["meshLoaderSettings", "MeshLoaderOptions"]
           }
         ],
-        "workspaceDependencies": [],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/core",
+            "directory": "packages/core",
+            "imports": ["FourError"]
+          }
+        ],
         "exports": ["createSplatLoader", "writeGaussianCovariance"],
         "interfaces": ["GaussianSplatAsset"],
         "functions": ["createSplatLoader", "writeGaussianCovariance"]
@@ -12359,6 +12394,7 @@
             "imports": [
               "AssetManager",
               "DEFAULT_MAXIMUM_BYTES",
+              "DEFAULT_MAXIMUM_GRAPH_ASSETS",
               "DEFAULT_TIMEOUT_SECONDS"
             ],
             "reExport": true
@@ -13293,6 +13329,7 @@
           "AssetLoaderRegistry",
           "AssetManager",
           "DEFAULT_MAXIMUM_BYTES",
+          "DEFAULT_MAXIMUM_GRAPH_ASSETS",
           "DEFAULT_TIMEOUT_SECONDS",
           "CONTENT_HASH_ALGORITHM",
           "loadFromManifest",
@@ -13675,6 +13712,7 @@
           "AssetLoaderRegistry",
           "AssetManager",
           "DEFAULT_MAXIMUM_BYTES",
+          "DEFAULT_MAXIMUM_GRAPH_ASSETS",
           "DEFAULT_TIMEOUT_SECONDS",
           "CONTENT_HASH_ALGORITHM",
           "loadFromManifest",
@@ -14103,6 +14141,10 @@
           {
             "file": "./bounded-body.js",
             "imports": ["readBoundedBytes"]
+          },
+          {
+            "file": "./latin1.js",
+            "imports": ["latin1"]
           },
           {
             "file": "./asset-manager.js",
@@ -14600,7 +14642,11 @@
         "internalDependencies": [
           {
             "file": "./asset-dependencies.js",
-            "imports": ["AssetDependencies", "AssetGraph"]
+            "imports": [
+              "AssetDependencies",
+              "DEFAULT_MAXIMUM_GRAPH_ASSETS",
+              "AssetGraph"
+            ]
           },
           {
             "file": "./loading-lifecycle.js",
@@ -14617,6 +14663,7 @@
               "iterateBody",
               "PendingAsset",
               "progressingResponse",
+              "readResponse",
               "responseFromBytes",
               "AssetProgressEvent",
               "FetchResponse",
@@ -14671,6 +14718,7 @@
           }
         ],
         "exports": [
+          "DEFAULT_MAXIMUM_GRAPH_ASSETS",
           "DEFAULT_MAXIMUM_BYTES",
           "DEFAULT_TIMEOUT_SECONDS",
           "resolveGlobalFetch",
@@ -14838,6 +14886,7 @@
         ],
         "exports": [
           "fetchAssetResponse",
+          "readResponse",
           "responseFromBytes",
           "progressingResponse",
           "hashingResponse",
@@ -14855,6 +14904,7 @@
         ],
         "functions": [
           "fetchAssetResponse",
+          "readResponse",
           "responseFromBytes",
           "progressingResponse",
           "hashingResponse",
@@ -14951,7 +15001,7 @@
           {
             "package": "@fourjs/core",
             "directory": "packages/core",
-            "imports": ["decodeFloat16"]
+            "imports": ["decodeFloat16", "FourError"]
           }
         ],
         "exports": ["createKsplatLoader"],
@@ -15029,6 +15079,10 @@
             "file": "./content-hash.js",
             "imports": ["TextDecodeLike"],
             "typeOnly": true
+          },
+          {
+            "file": "./latin1.js",
+            "imports": ["latin1"]
           },
           {
             "file": "./mesh-loader-support.js",
@@ -15390,7 +15444,7 @@
         ]
       },
       "packages/assets/src/usd-compose.ts": {
-        "description": "Preserve the full operator sequence when already-merged sublayers are themselves",
+        "description": "Whether a standalone layer loaded from a URL may name another layer by an",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -15413,6 +15467,10 @@
           {
             "file": "./model-package.js",
             "imports": ["ModelBudget", "modelError", "partPath"]
+          },
+          {
+            "file": "./asset-uri.js",
+            "imports": ["isAbsoluteUri"]
           }
         ],
         "workspaceDependencies": [],
@@ -16016,6 +16074,10 @@
             "imports": ["applyUsdListEdit", "UsdListEdit"]
           },
           {
+            "file": "./usda-lexer.js",
+            "imports": ["UsdaLexer"]
+          },
+          {
             "file": "./model-package.js",
             "imports": ["ModelBudget", "modelError"]
           },
@@ -16077,6 +16139,15 @@
         "functions": ["parseAssetManifest", "loadFromManifest", "manifestUrl"],
         "constants": ["manifestLoader"]
       },
+      "packages/assets/src/quoted-text.ts": {
+        "description": "Finds the end of a double-quoted string that starts at `start`: the index",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [],
+        "exports": ["quotedTextEnd"],
+        "functions": ["quotedTextEnd"]
+      },
       "packages/assets/src/rhino-text.ts": {
         "description": "Names of 3DM components.",
         "externalDependencies": [],
@@ -16109,6 +16180,10 @@
           {
             "file": "./bounded-body.js",
             "imports": ["readBoundedBytes"]
+          },
+          {
+            "file": "./latin1.js",
+            "imports": ["latin1"]
           },
           {
             "file": "./asset-manager.js",
@@ -16458,6 +16533,10 @@
             "imports": ["readBoundedBytes"]
           },
           {
+            "file": "./latin1.js",
+            "imports": ["latin1"]
+          },
+          {
             "file": "./asset-manager.js",
             "imports": ["DEFAULT_MAXIMUM_BYTES", "AssetLoader"]
           }
@@ -16486,6 +16565,15 @@
         "workspaceDependencies": [],
         "exports": [],
         "interfaces": ["ColladaMeshDraw"]
+      },
+      "packages/assets/src/usda-lexer.ts": {
+        "description": "Finds where USDA tokens end.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [],
+        "exports": ["UsdaLexer"],
+        "classes": ["UsdaLexer"]
       },
       "packages/assets/src/bounded-png.ts": {
         "description": "Application-pinned `squoosh_png_bg.wasm` from `@jsquash/png@3.1.1`.",
@@ -16747,6 +16835,10 @@
           {
             "file": "./model-package.js",
             "imports": ["ModelBudget", "modelError"]
+          },
+          {
+            "file": "./quoted-text.js",
+            "imports": ["quotedTextEnd"]
           }
         ],
         "workspaceDependencies": [],
@@ -16907,7 +16999,7 @@
           {
             "package": "@fourjs/core",
             "directory": "packages/core",
-            "imports": ["decodeFloat16"]
+            "imports": ["decodeFloat16", "FourError"]
           }
         ],
         "exports": ["createSpzLoader"],
@@ -17857,6 +17949,10 @@
           {
             "file": "./mesh-polygon.js",
             "imports": ["splitMeshPolygon"]
+          },
+          {
+            "file": "./quoted-text.js",
+            "imports": ["quotedTextEnd"]
           },
           {
             "file": "./fbx-animation.js",
@@ -22578,6 +22674,7 @@
               "MAX_SHADOWED_PUNCTUAL_LIGHTS",
               "MAX_SHADOW_CASCADES",
               "collectUnshadowedSceneLights",
+              "limitShadowAtlasEdge",
               "unionViewLayerMask",
               "ShadowAtlasRefresh",
               "createSceneLights",
@@ -23412,6 +23509,7 @@
             "imports": [
               "DEFAULT_GROUND_SNAP_DISTANCE",
               "DEFAULT_MAX_SLIDES",
+              "MAXIMUM_MAX_SLIDES",
               "DEFAULT_PUSH_IMPULSE_SCALE",
               "DEFAULT_PUSH_MASS",
               "DEFAULT_SKIN_WIDTH",
@@ -23840,6 +23938,7 @@
           "validateSphericalJointLimits",
           "DEFAULT_GROUND_SNAP_DISTANCE",
           "DEFAULT_MAX_SLIDES",
+          "MAXIMUM_MAX_SLIDES",
           "DEFAULT_PUSH_IMPULSE_SCALE",
           "DEFAULT_PUSH_MASS",
           "DEFAULT_SKIN_WIDTH",
@@ -24104,6 +24203,7 @@
           "validateSphericalJointLimits",
           "DEFAULT_GROUND_SNAP_DISTANCE",
           "DEFAULT_MAX_SLIDES",
+          "MAXIMUM_MAX_SLIDES",
           "DEFAULT_PUSH_IMPULSE_SCALE",
           "DEFAULT_PUSH_MASS",
           "DEFAULT_SKIN_WIDTH",
@@ -25068,6 +25168,7 @@
           "DEFAULT_SKIN_WIDTH",
           "DEFAULT_GROUND_SNAP_DISTANCE",
           "DEFAULT_MAX_SLIDES",
+          "MAXIMUM_MAX_SLIDES",
           "DEFAULT_PUSH_MASS",
           "DEFAULT_PUSH_IMPULSE_SCALE",
           "SweptCharacterController",
@@ -25084,6 +25185,7 @@
           "DEFAULT_SKIN_WIDTH",
           "DEFAULT_GROUND_SNAP_DISTANCE",
           "DEFAULT_MAX_SLIDES",
+          "MAXIMUM_MAX_SLIDES",
           "DEFAULT_PUSH_MASS",
           "DEFAULT_PUSH_IMPULSE_SCALE"
         ]
@@ -26039,7 +26141,11 @@
           },
           {
             "file": "./primitive-support.js",
-            "imports": ["requirePositive", "requireSegments"]
+            "imports": [
+              "requirePositive",
+              "requireSegments",
+              "requireVertexCount"
+            ]
           }
         ],
         "workspaceDependencies": [
@@ -26895,6 +27001,11 @@
             "reExport": true
           },
           {
+            "file": "./work-limit.js",
+            "imports": ["GeometryWorkLimitError"],
+            "reExport": true
+          },
+          {
             "file": "./buffer-usage.js",
             "imports": ["WebglBufferUsage", "WebglGeometryUsage"],
             "reExport": true,
@@ -27271,6 +27382,7 @@
           "StorageTypeClass",
           "tiledGroundGeometry",
           "TiledGroundGeometryOptions",
+          "GeometryWorkLimitError",
           "PACKAGE_NAME",
           "WebglBufferUsage",
           "WebglGeometryUsage",
@@ -27578,6 +27690,7 @@
           "StorageTypeClass",
           "tiledGroundGeometry",
           "TiledGroundGeometryOptions",
+          "GeometryWorkLimitError",
           "WebglBufferUsage",
           "WebglGeometryUsage",
           "BufferGeometryOptions",
@@ -27750,10 +27863,16 @@
           {
             "file": "./primitive-support.js",
             "imports": ["createIndices", "requirePositive"]
+          },
+          {
+            "file": "./work-limit.js",
+            "imports": ["GeometryWorkLimitError"]
           }
         ],
         "workspaceDependencies": [],
         "exports": [
+          "MAXIMUM_TRIANGULATION_WORK",
+          "MAXIMUM_STROKE_VERTICES",
           "earClippingTessellator",
           "DEFAULT_MITER_LIMIT",
           "triangulatePolygon",
@@ -27774,7 +27893,12 @@
           "expandStroke",
           "triangulateFringe"
         ],
-        "constants": ["earClippingTessellator", "DEFAULT_MITER_LIMIT"]
+        "constants": [
+          "MAXIMUM_TRIANGULATION_WORK",
+          "MAXIMUM_STROKE_VERTICES",
+          "earClippingTessellator",
+          "DEFAULT_MITER_LIMIT"
+        ]
       },
       "packages/geometry/src/sculpt-topology.ts": {
         "description": "sculpt-topology module",
@@ -27846,9 +27970,16 @@
         "description": "Operation counting for {@link Path.fillRings} — internal test instrumentation",
         "externalDependencies": [],
         "nodeDependencies": [],
-        "internalDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./work-limit.js",
+            "imports": ["GeometryWorkLimitError"]
+          }
+        ],
         "workspaceDependencies": [],
         "exports": [
+          "MAXIMUM_FILL_WORK",
+          "resetFillWork",
           "countFillPoint",
           "countFillVertexPair",
           "countFillRetraceCheck",
@@ -27862,6 +27993,7 @@
         ],
         "interfaces": ["FillRingsWork"],
         "functions": [
+          "resetFillWork",
           "countFillPoint",
           "countFillVertexPair",
           "countFillRetraceCheck",
@@ -27872,7 +28004,8 @@
           "countFillBandEdge",
           "countFillTileOp",
           "measureFillRingsWork"
-        ]
+        ],
+        "constants": ["MAXIMUM_FILL_WORK"]
       },
       "packages/geometry/src/quantize-attribute.ts": {
         "description": "Packs an interleaved position, UV or other float attribute to 8 or 16 bits",
@@ -28039,10 +28172,15 @@
             "file": "./tessellation.js",
             "imports": ["Point2D"],
             "typeOnly": true
+          },
+          {
+            "file": "./work-limit.js",
+            "imports": ["GeometryWorkLimitError"]
           }
         ],
         "workspaceDependencies": [],
         "exports": [
+          "MAXIMUM_BOOLEAN_WORK",
           "booleanPolygons",
           "isConvex",
           "sutherlandHodgman",
@@ -28053,7 +28191,8 @@
           "isConvex",
           "sutherlandHodgman",
           "ringsContain"
-        ]
+        ],
+        "constants": ["MAXIMUM_BOOLEAN_WORK"]
       },
       "packages/geometry/src/morph-bounds.ts": {
         "description": "morph-bounds module",
@@ -28087,7 +28226,11 @@
           },
           {
             "file": "./primitive-support.js",
-            "imports": ["requirePositive", "requireSegments"]
+            "imports": [
+              "requirePositive",
+              "requireSegments",
+              "requireVertexCount"
+            ]
           },
           {
             "file": "./primitives-3d.js",
@@ -28377,7 +28520,11 @@
           },
           {
             "file": "./primitive-support.js",
-            "imports": ["requirePositive", "requireSegments"]
+            "imports": [
+              "requirePositive",
+              "requireSegments",
+              "requireVertexCount"
+            ]
           }
         ],
         "workspaceDependencies": [],
@@ -28417,7 +28564,12 @@
           },
           {
             "file": "./primitive-support.js",
-            "imports": ["createIndices", "requirePositive", "requireSegments"]
+            "imports": [
+              "createIndices",
+              "requirePositive",
+              "requireSegments",
+              "requireVertexCount"
+            ]
           }
         ],
         "workspaceDependencies": [],
@@ -28449,7 +28601,8 @@
               "countFillRetraceCheck",
               "countFillRingPairCheck",
               "countFillTileOp",
-              "countFillVertexPair"
+              "countFillVertexPair",
+              "resetFillWork"
             ]
           },
           {
@@ -28459,6 +28612,10 @@
           {
             "file": "./primitive-support.js",
             "imports": ["requirePositive"]
+          },
+          {
+            "file": "./work-limit.js",
+            "imports": ["GeometryWorkLimitError"]
           },
           {
             "file": "./tessellation.js",
@@ -28586,7 +28743,7 @@
         "constants": ["DEFAULT_MAXIMUM_SVG_DOCUMENT_LENGTH"]
       },
       "packages/geometry/src/mesh-export-ranges.ts": {
-        "description": "mesh-export-ranges module",
+        "description": "Resolves complete primitives for each submitted group, retaining overlaps and submission order.",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -28597,6 +28754,10 @@
               "BufferGeometry",
               "GeometryGroup"
             ]
+          },
+          {
+            "file": "./work-limit.js",
+            "imports": ["requireGroupedIndexTotal"]
           }
         ],
         "workspaceDependencies": [],
@@ -28616,6 +28777,10 @@
               "BufferGeometry",
               "GeometryGroup"
             ]
+          },
+          {
+            "file": "./work-limit.js",
+            "imports": ["requireGroupedIndexTotal"]
           }
         ],
         "workspaceDependencies": [],
@@ -28930,6 +29095,7 @@
               "requireNonNegative",
               "requirePositive",
               "requireSegments",
+              "requireVertexCount",
               "writeCap",
               "IndexArray"
             ]
@@ -29044,6 +29210,8 @@
         "internalDependencies": [],
         "workspaceDependencies": [],
         "exports": [
+          "MAXIMUM_PRIMITIVE_VERTICES",
+          "requireVertexCount",
           "createIndices",
           "requirePositive",
           "requireNonNegative",
@@ -29052,13 +29220,15 @@
           "writeCap"
         ],
         "functions": [
+          "requireVertexCount",
           "createIndices",
           "requirePositive",
           "requireNonNegative",
           "requireSegments",
           "gridIndices",
           "writeCap"
-        ]
+        ],
+        "constants": ["MAXIMUM_PRIMITIVE_VERTICES"]
       },
       "packages/geometry/src/ply-export.ts": {
         "description": "Writes native triangle and point geometries to a PLY 1.0 file. Triangle meshes",
@@ -29232,7 +29402,11 @@
           },
           {
             "file": "./primitive-support.js",
-            "imports": ["createIndices", "requireSegments"]
+            "imports": [
+              "createIndices",
+              "requireSegments",
+              "requireVertexCount"
+            ]
           }
         ],
         "workspaceDependencies": [
@@ -29256,7 +29430,12 @@
           },
           {
             "file": "./primitive-support.js",
-            "imports": ["createIndices", "requirePositive", "requireSegments"]
+            "imports": [
+              "createIndices",
+              "requirePositive",
+              "requireSegments",
+              "requireVertexCount"
+            ]
           },
           {
             "file": "./primitives.js",
@@ -29367,6 +29546,21 @@
         "exports": ["sampleSpacedPathPoints", "samplePathContours"],
         "functions": ["sampleSpacedPathPoints", "samplePathContours"]
       },
+      "packages/geometry/src/work-limit.ts": {
+        "description": "Thrown when one geometry operation would need more work than its limit",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [],
+        "exports": [
+          "MAXIMUM_GROUPED_INDICES",
+          "requireGroupedIndexTotal",
+          "GeometryWorkLimitError"
+        ],
+        "classes": ["GeometryWorkLimitError"],
+        "functions": ["requireGroupedIndexTotal"],
+        "constants": ["MAXIMUM_GROUPED_INDICES"]
+      },
       "packages/geometry/src/extrusion-uvs.ts": {
         "description": "extrusion-uvs module",
         "externalDependencies": [],
@@ -29431,7 +29625,11 @@
         "internalDependencies": [
           {
             "file": "./primitive-support.js",
-            "imports": ["requireNonNegative", "requireSegments"]
+            "imports": [
+              "requireNonNegative",
+              "requireSegments",
+              "requireVertexCount"
+            ]
           },
           {
             "file": "./tessellation.js",
@@ -29458,7 +29656,8 @@
               "createIndices",
               "gridIndices",
               "requirePositive",
-              "requireSegments"
+              "requireSegments",
+              "requireVertexCount"
             ]
           }
         ],
@@ -29666,7 +29865,8 @@
               "createIndices",
               "requirePositive",
               "requireSegments",
-              "requireNonNegative"
+              "requireNonNegative",
+              "requireVertexCount"
             ]
           },
           {
@@ -29871,7 +30071,12 @@
           },
           {
             "file": "./primitive-support.js",
-            "imports": ["createIndices", "requirePositive", "requireSegments"]
+            "imports": [
+              "createIndices",
+              "requirePositive",
+              "requireSegments",
+              "requireVertexCount"
+            ]
           },
           {
             "file": "./teapot-data.js",
@@ -29920,7 +30125,11 @@
           },
           {
             "file": "./primitive-support.js",
-            "imports": ["createIndices", "requireSegments"]
+            "imports": [
+              "createIndices",
+              "requireSegments",
+              "requireVertexCount"
+            ]
           },
           {
             "file": "./projected-extrusion.js",
@@ -29974,7 +30183,11 @@
           },
           {
             "file": "./primitive-support.js",
-            "imports": ["requirePositive", "requireSegments"]
+            "imports": [
+              "requirePositive",
+              "requireSegments",
+              "requireVertexCount"
+            ]
           }
         ],
         "workspaceDependencies": [
@@ -30131,7 +30344,8 @@
               "gridIndices",
               "requireNonNegative",
               "requirePositive",
-              "requireSegments"
+              "requireSegments",
+              "requireVertexCount"
             ]
           },
           {
@@ -31470,6 +31684,7 @@
               "SHADOW_KIND_SPOT",
               "computeAtlasGrid",
               "computeCascadeSplits",
+              "limitShadowAtlasEdge",
               "fitDirectionalCascades",
               "writeCubeFaceShadowMatrix",
               "writeSpotShadowMatrix"
@@ -31676,6 +31891,7 @@
               "Polygon",
               "Polyline",
               "Rectangle",
+              "MAXIMUM_SHAPE_COUNT",
               "RegularPolygon",
               "resolveShapePaintSupport",
               "Ring",
@@ -32496,7 +32712,11 @@
           },
           {
             "file": "./shadow-atlas.js",
-            "imports": ["ShadowCubeFace", "ShadowFitCamera"],
+            "imports": [
+              "ShadowAtlasExtent",
+              "ShadowCubeFace",
+              "ShadowFitCamera"
+            ],
             "reExport": true,
             "typeOnly": true
           },
@@ -33002,6 +33222,7 @@
           "SHADOW_KIND_SPOT",
           "computeAtlasGrid",
           "computeCascadeSplits",
+          "limitShadowAtlasEdge",
           "fitDirectionalCascades",
           "writeCubeFaceShadowMatrix",
           "writeSpotShadowMatrix",
@@ -33123,6 +33344,7 @@
           "Polygon",
           "Polyline",
           "Rectangle",
+          "MAXIMUM_SHAPE_COUNT",
           "RegularPolygon",
           "resolveShapePaintSupport",
           "Ring",
@@ -33453,6 +33675,7 @@
           "ShaderMaterialLighting",
           "ShaderReflectedLight",
           "ShaderShadowNodeOptions",
+          "ShadowAtlasExtent",
           "ShadowCubeFace",
           "ShadowFitCamera",
           "ParticleDrawable",
@@ -33762,6 +33985,7 @@
           "SHADOW_KIND_SPOT",
           "computeAtlasGrid",
           "computeCascadeSplits",
+          "limitShadowAtlasEdge",
           "fitDirectionalCascades",
           "writeCubeFaceShadowMatrix",
           "writeSpotShadowMatrix",
@@ -33883,6 +34107,7 @@
           "Polygon",
           "Polyline",
           "Rectangle",
+          "MAXIMUM_SHAPE_COUNT",
           "RegularPolygon",
           "resolveShapePaintSupport",
           "Ring",
@@ -34212,6 +34437,7 @@
           "ShaderMaterialLighting",
           "ShaderReflectedLight",
           "ShaderShadowNodeOptions",
+          "ShadowAtlasExtent",
           "ShadowCubeFace",
           "ShadowFitCamera",
           "ParticleDrawable",
@@ -39441,6 +39667,7 @@
           }
         ],
         "exports": [
+          "MAXIMUM_SHAPE_COUNT",
           "setShapePaintSupport",
           "resolveShapePaintSupport",
           "clearRegisteredShapePaints",
@@ -39506,7 +39733,8 @@
           "setShapePaintSupport",
           "resolveShapePaintSupport",
           "clearRegisteredShapePaints"
-        ]
+        ],
+        "constants": ["MAXIMUM_SHAPE_COUNT"]
       },
       "packages/render/src/texture-region-copy.ts": {
         "description": "texture-region-copy module",
@@ -40097,6 +40325,7 @@
               "MAX_SHADOW_CASCADES",
               "MAX_SHADOW_TILES",
               "SHADOW_ATLAS_MAX_EDGE",
+              "limitShadowAtlasEdge",
               "SHADOW_KIND_POINT",
               "SHADOW_KIND_SPOT",
               "computeAtlasGrid",
@@ -40315,16 +40544,22 @@
           "spotShadowFov",
           "writeSpotShadowMatrix",
           "writeCubeFaceShadowMatrix",
-          "computeAtlasGrid"
+          "computeAtlasGrid",
+          "limitShadowAtlasEdge"
         ],
-        "interfaces": ["ShadowCubeFace", "ShadowFitCamera"],
+        "interfaces": [
+          "ShadowCubeFace",
+          "ShadowFitCamera",
+          "ShadowAtlasExtent"
+        ],
         "functions": [
           "computeCascadeSplits",
           "fitDirectionalCascades",
           "spotShadowFov",
           "writeSpotShadowMatrix",
           "writeCubeFaceShadowMatrix",
-          "computeAtlasGrid"
+          "computeAtlasGrid",
+          "limitShadowAtlasEdge"
         ],
         "constants": [
           "MAX_SHADOW_CASCADES",
@@ -46917,6 +47152,7 @@
               "MAX_SHADOWED_PUNCTUAL_LIGHTS",
               "MAX_SHADOW_CASCADES",
               "collectSceneLights",
+              "limitShadowAtlasEdge",
               "unionViewLayerMask",
               "ShadowAtlasRefresh",
               "createSceneLights",
@@ -49712,6 +49948,7 @@
           {
             "file": "./three-track-path.js",
             "imports": [
+              "MAXIMUM_THREE_TRACK_PATH_LENGTH",
               "parseThreeTrackPath",
               "sanitizeAnimationNodeName",
               "ThreeTrackPath"
@@ -49980,6 +50217,7 @@
           "PackedSample",
           "PackedInterpolationOptions",
           "PropertySampleMixer",
+          "MAXIMUM_THREE_TRACK_PATH_LENGTH",
           "parseThreeTrackPath",
           "sanitizeAnimationNodeName",
           "ThreeTrackPath",
@@ -50160,6 +50398,7 @@
           "PackedSample",
           "PackedInterpolationOptions",
           "PropertySampleMixer",
+          "MAXIMUM_THREE_TRACK_PATH_LENGTH",
           "parseThreeTrackPath",
           "sanitizeAnimationNodeName",
           "ThreeTrackPath",
@@ -50612,14 +50851,19 @@
         "functions": ["isBlendTree", "locateBlend1D", "locateBlend2D"]
       },
       "packages/animation/src/three-track-path.ts": {
-        "description": "three-track-path module",
+        "description": "Longest channel name {@link parseThreeTrackPath} reads. The name comes from",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [],
         "workspaceDependencies": [],
-        "exports": ["parseThreeTrackPath", "sanitizeAnimationNodeName"],
+        "exports": [
+          "MAXIMUM_THREE_TRACK_PATH_LENGTH",
+          "parseThreeTrackPath",
+          "sanitizeAnimationNodeName"
+        ],
         "interfaces": ["ThreeTrackPath"],
-        "functions": ["parseThreeTrackPath", "sanitizeAnimationNodeName"]
+        "functions": ["parseThreeTrackPath", "sanitizeAnimationNodeName"],
+        "constants": ["MAXIMUM_THREE_TRACK_PATH_LENGTH"]
       },
       "packages/animation/src/values.ts": {
         "description": "Value adapters (§16 property bindings, §17 track value types).",
@@ -52969,6 +53213,7 @@
         "workspaceDependencies": [],
         "exports": [
           "DEV",
+          "MAXIMUM_REMEMBERED_WARNINGS",
           "DEV_WARNING_PREFIX",
           "getDevConsoleFunction",
           "setDevConsoleFunction",
@@ -52989,7 +53234,11 @@
           "resetDevWarnings",
           "devAssert"
         ],
-        "constants": ["DEV", "DEV_WARNING_PREFIX"]
+        "constants": [
+          "DEV",
+          "MAXIMUM_REMEMBERED_WARNINGS",
+          "DEV_WARNING_PREFIX"
+        ]
       },
       "packages/core/src/plugin.ts": {
         "description": "The §81 plugin system (RFC 0002, accepted 2026-08-21; gap `A-3`).",
@@ -53300,7 +53549,12 @@
         "description": "bvh module",
         "externalDependencies": [],
         "nodeDependencies": [],
-        "internalDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./hierarchy-limit.js",
+            "imports": ["requireHierarchyDepth"]
+          }
+        ],
         "workspaceDependencies": [
           {
             "package": "@fourjs/animation",
@@ -53597,6 +53851,10 @@
           {
             "file": "./usd-geometry.js",
             "imports": ["usdNumbers", "usdUvPrimvars"]
+          },
+          {
+            "file": "./resource-uri.js",
+            "imports": ["requireRelativeReference"]
           }
         ],
         "workspaceDependencies": [
@@ -53645,7 +53903,12 @@
         "description": "§78 glTF assembly — `instantiateGltf` (A-19's closing packet, 2026-08-29).",
         "externalDependencies": [],
         "nodeDependencies": [],
-        "internalDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./hierarchy-limit.js",
+            "imports": ["requireHierarchyDepth"]
+          }
+        ],
         "workspaceDependencies": [
           {
             "package": "@fourjs/assets",
@@ -53726,6 +53989,10 @@
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./hierarchy-limit.js",
+            "imports": ["requireHierarchyDepth"]
+          },
           {
             "file": "./usd-blend-shapes.js",
             "imports": ["usdImportShapes"]
@@ -54049,6 +54316,27 @@
         "workspaceDependencies": [],
         "exports": ["observeInspectorMethods"],
         "functions": ["observeInspectorMethods"]
+      },
+      "packages/fourjs/src/hierarchy-limit.ts": {
+        "description": "Levels of {@link MAXIMUM_SCENE_DEPTH} a loader leaves free: the instance's",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/core",
+            "directory": "packages/core",
+            "imports": ["FourError"]
+          },
+          {
+            "package": "@fourjs/scene",
+            "directory": "packages/scene",
+            "imports": ["MAXIMUM_SCENE_DEPTH"]
+          }
+        ],
+        "exports": ["MAXIMUM_HIERARCHY_DEPTH", "requireHierarchyDepth"],
+        "functions": ["requireHierarchyDepth"],
+        "constants": ["MAXIMUM_HIERARCHY_DEPTH"]
       },
       "packages/fourjs/src/sculptor.ts": {
         "description": "sculptor module",
@@ -55086,7 +55374,12 @@
         "description": "vox module",
         "externalDependencies": [],
         "nodeDependencies": [],
-        "internalDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./hierarchy-limit.js",
+            "imports": ["requireHierarchyDepth"]
+          }
+        ],
         "workspaceDependencies": [
           {
             "package": "@fourjs/assets",
@@ -55198,6 +55491,10 @@
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./hierarchy-limit.js",
+            "imports": ["requireHierarchyDepth"]
+          },
           {
             "file": "./rhino-text-dot.js",
             "imports": ["rasterRhinoTextDot"]
@@ -55548,6 +55845,7 @@
               "HemisphereLight",
               "Group",
               "LightProbe",
+              "MAXIMUM_SHADOW_MAP_SIZE",
               "OrthographicCamera",
               "PerspectiveCamera",
               "PointLight",
@@ -55769,7 +56067,7 @@
         "functions": ["bakeSvgFillTexture"]
       },
       "packages/fourjs/src/three-primitive-surface.ts": {
-        "description": "three-primitive-surface module",
+        "description": "Totals the vertices generated from one document's primitive records. A",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [],
@@ -55780,10 +56078,18 @@
             "imports": ["BufferGeometry"]
           }
         ],
-        "exports": ["turn", "scalar", "segments", "reserve", "Surface"],
-        "classes": ["Surface"],
+        "exports": [
+          "turn",
+          "MAXIMUM_DOCUMENT_PRIMITIVE_VERTICES",
+          "scalar",
+          "segments",
+          "reserve",
+          "PrimitiveBudget",
+          "Surface"
+        ],
+        "classes": ["PrimitiveBudget", "Surface"],
         "functions": ["scalar", "segments", "reserve"],
-        "constants": ["turn"]
+        "constants": ["turn", "MAXIMUM_DOCUMENT_PRIMITIVE_VERTICES"]
       },
       "packages/fourjs/src/obj-scene.ts": {
         "description": "obj-scene module",
@@ -56387,6 +56693,10 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./resource-uri.js",
+            "imports": ["resolveModelResource"]
+          },
+          {
             "file": "./tds.js",
             "imports": ["instantiateTds", "TdsInstance"]
           }
@@ -56888,6 +57198,10 @@
           {
             "file": "./obj-import.js",
             "imports": ["instantiateObj", "ObjTextureResolver"]
+          },
+          {
+            "file": "./resource-uri.js",
+            "imports": ["resolveModelResource"]
           }
         ],
         "workspaceDependencies": [
@@ -56897,7 +57211,6 @@
             "imports": [
               "createObjLoader",
               "createMtlLoader",
-              "resolveAssetUri",
               "AssetLoader",
               "FetchResponse",
               "AssetLoadContext",
@@ -57644,6 +57957,10 @@
           {
             "file": "./collada.js",
             "imports": ["instantiateCollada", "ColladaInstance"]
+          },
+          {
+            "file": "./resource-uri.js",
+            "imports": ["requireRelativeReference"]
           }
         ],
         "workspaceDependencies": [
@@ -59103,6 +59420,34 @@
           "exportMeshSceneGltfAsync"
         ]
       },
+      "packages/fourjs/src/resource-uri.ts": {
+        "description": "True when a reference written in a file leaves the file's own directory",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/core",
+            "directory": "packages/core",
+            "imports": ["FourError"]
+          },
+          {
+            "package": "@fourjs/assets",
+            "directory": "packages/assets",
+            "imports": ["resolveAssetUri"]
+          }
+        ],
+        "exports": [
+          "leavesDocument",
+          "requireRelativeReference",
+          "resolveModelResource"
+        ],
+        "functions": [
+          "leavesDocument",
+          "requireRelativeReference",
+          "resolveModelResource"
+        ]
+      },
       "packages/fourjs/src/water-material.ts": {
         "description": "water-material module",
         "externalDependencies": [],
@@ -59365,6 +59710,10 @@
           {
             "file": "./lwo-material.js",
             "imports": ["lwoMaterialFactory", "LwoMaterialOptions"]
+          },
+          {
+            "file": "./resource-uri.js",
+            "imports": ["resolveModelResource"]
           }
         ],
         "workspaceDependencies": [
@@ -59374,7 +59723,6 @@
             "imports": [
               "DEFAULT_MAXIMUM_BYTES",
               "createLwoLoader",
-              "resolveAssetUri",
               "AssetLoader",
               "AssetLoadContext",
               "DecodedTexels",
@@ -59982,6 +60330,10 @@
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./hierarchy-limit.js",
+            "imports": ["requireHierarchyDepth"]
+          },
           {
             "file": "./usd-geometry.js",
             "imports": ["usdNumbers"]
@@ -61434,6 +61786,10 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./hierarchy-limit.js",
+            "imports": ["requireHierarchyDepth"]
+          },
+          {
             "file": "./three-shader-node.js",
             "imports": ["indexThreeShaderNodes"]
           },
@@ -61476,6 +61832,10 @@
               "ThreeMaterialAsset",
               "ThreeMaterialImportOptions"
             ]
+          },
+          {
+            "file": "./three-primitive-surface.js",
+            "imports": ["PrimitiveBudget"]
           },
           {
             "file": "./three-sprite-material.js",
@@ -61843,6 +62203,10 @@
             "imports": ["bindFbxAnimations", "FbxAnimationTarget"]
           },
           {
+            "file": "./hierarchy-limit.js",
+            "imports": ["requireHierarchyDepth"]
+          },
+          {
             "file": "./fbx-cpu-morph.js",
             "imports": ["fbxCpuMorph"]
           }
@@ -61912,6 +62276,10 @@
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./hierarchy-limit.js",
+            "imports": ["requireHierarchyDepth"]
+          },
           {
             "file": "./collada-joints.js",
             "imports": ["bindColladaJoints", "ColladaJointControl"]
@@ -62453,7 +62821,12 @@
           {
             "package": "@fourjs/geometry",
             "directory": "packages/geometry",
-            "imports": ["Path", "BufferGeometry", "Point2D"]
+            "imports": [
+              "DEFAULT_FLATTEN_TOLERANCE",
+              "Path",
+              "BufferGeometry",
+              "Point2D"
+            ]
           },
           {
             "package": "@fourjs/materials",
@@ -62517,6 +62890,7 @@
               "Polygon",
               "Polyline",
               "Rectangle",
+              "MAXIMUM_SHAPE_COUNT",
               "RegularPolygon",
               "Renderable",
               "Ring",
@@ -62565,6 +62939,7 @@
               "HemisphereLight",
               "RectAreaLight",
               "LightProbe",
+              "MAXIMUM_SHADOW_MAP_SIZE",
               "MORPH_WEIGHTS_SERIALIZER",
               "MorphWeights",
               "NODE_SPACE_SERIALIZER",
@@ -66272,8 +66647,16 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "../hierarchy-limit.js",
+            "imports": ["requireHierarchyDepth"]
+          },
+          {
             "file": "../three-euler.js",
             "imports": ["parseThreeEuler"]
+          },
+          {
+            "file": "../three-primitive-surface.js",
+            "imports": ["PrimitiveBudget"]
           },
           {
             "file": "../three-object-data.js",
@@ -66510,7 +66893,7 @@
         "functions": ["linked"]
       },
       "packages/fourjs/src/compat/animation.ts": {
-        "description": "Transform mixer for position, scale, quaternion and indexed xyz Euler,",
+        "description": "Longest track name resolved against a hierarchy. The track grammar's pattern",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -66727,6 +67110,7 @@
           {
             "file": "./format.js",
             "imports": [
+              "SCENE_DOCUMENT_MAXIMUM_JSON_DEPTH",
               "SCENE_FORMAT_VERSION",
               "asJsonObject",
               "cloneJsonValue",
@@ -66851,6 +67235,7 @@
           "isFourBinarySectionId",
           "encodeFourBinaryPackage",
           "decodeFourBinaryPackage",
+          "SCENE_DOCUMENT_MAXIMUM_JSON_DEPTH",
           "SCENE_FORMAT_VERSION",
           "asJsonObject",
           "cloneJsonValue",
@@ -66920,6 +67305,7 @@
           "isFourBinarySectionId",
           "encodeFourBinaryPackage",
           "decodeFourBinaryPackage",
+          "SCENE_DOCUMENT_MAXIMUM_JSON_DEPTH",
           "SCENE_FORMAT_VERSION",
           "asJsonObject",
           "cloneJsonValue",
@@ -67049,6 +67435,7 @@
             "imports": [
               "DEFAULT_TRANSFORM_AUTHORITY",
               "LAYER_COUNT",
+              "MAXIMUM_SCENE_DEPTH",
               "TRANSFORM_AUTHORITIES",
               "TransformAuthority",
               "HitTestMode"
@@ -67073,11 +67460,13 @@
         "exports": [
           "cloneJsonValue",
           "SCENE_FORMAT_VERSION",
+          "SCENE_DOCUMENT_MAXIMUM_JSON_DEPTH",
           "validateVector3Document",
           "validateQuaternionDocument",
           "isJsonArray",
           "isJsonObject",
           "asJsonObject",
+          "sceneDepthExceeded",
           "validateSceneDocument",
           "encodeSceneDocument",
           "decodeSceneDocument",
@@ -67099,11 +67488,15 @@
           "isJsonArray",
           "isJsonObject",
           "asJsonObject",
+          "sceneDepthExceeded",
           "validateSceneDocument",
           "encodeSceneDocument",
           "decodeSceneDocument"
         ],
-        "constants": ["SCENE_FORMAT_VERSION"]
+        "constants": [
+          "SCENE_FORMAT_VERSION",
+          "SCENE_DOCUMENT_MAXIMUM_JSON_DEPTH"
+        ]
       },
       "packages/serialization/src/four-binary-reader.ts": {
         "description": "The §79 `.four` binary package's reader — bounded decoding of one scene",
@@ -67165,6 +67558,7 @@
             "imports": [
               "SCENE_FORMAT_VERSION",
               "asJsonObject",
+              "sceneDepthExceeded",
               "isJsonArray",
               "isJsonObject",
               "validateQuaternionDocument",
@@ -67204,6 +67598,7 @@
               "layerNames",
               "Group",
               "LOD",
+              "MAXIMUM_SCENE_DEPTH",
               "Node",
               "PoseTarget",
               "Scene",
@@ -67658,6 +68053,7 @@
           "packages/assets/src/collada-kinematics.ts",
           "packages/assets/src/usd.ts",
           "packages/assets/src/three-mf-implicit.ts",
+          "packages/assets/src/latin1.ts",
           "packages/assets/src/image-memory.ts",
           "packages/assets/src/capabilities.ts",
           "packages/assets/src/kmz.ts",
@@ -67739,6 +68135,7 @@
           "packages/assets/src/tga.ts",
           "packages/assets/src/usda.ts",
           "packages/assets/src/manifest.ts",
+          "packages/assets/src/quoted-text.ts",
           "packages/assets/src/rhino-text.ts",
           "packages/assets/src/ply.ts",
           "packages/assets/src/tiff-old-jpeg.ts",
@@ -67755,6 +68152,7 @@
           "packages/assets/src/obj.ts",
           "packages/assets/src/rgbe.ts",
           "packages/assets/src/collada-draw.ts",
+          "packages/assets/src/usda-lexer.ts",
           "packages/assets/src/bounded-png.ts",
           "packages/assets/src/lwo.ts",
           "packages/assets/src/tiff.ts",
@@ -68028,6 +68426,7 @@
           "packages/geometry/src/projected-extrusion.ts",
           "packages/geometry/src/marching-cubes-cases.ts",
           "packages/geometry/src/path-points.ts",
+          "packages/geometry/src/work-limit.ts",
           "packages/geometry/src/extrusion-uvs.ts",
           "packages/geometry/src/split-edges.ts",
           "packages/geometry/src/extrusion-layers.ts",
@@ -68531,6 +68930,7 @@
           "packages/fourjs/src/html-mesh-dom.ts",
           "packages/fourjs/src/map-controls.ts",
           "packages/fourjs/src/inspector-methods.ts",
+          "packages/fourjs/src/hierarchy-limit.ts",
           "packages/fourjs/src/sculptor.ts",
           "packages/fourjs/src/inspector-curve-canvas.ts",
           "packages/fourjs/src/inspector-parameters.ts",
@@ -68677,6 +69077,7 @@
           "packages/fourjs/src/three-object-data.ts",
           "packages/fourjs/src/city-paving.ts",
           "packages/fourjs/src/export-mesh-scene.ts",
+          "packages/fourjs/src/resource-uri.ts",
           "packages/fourjs/src/water-material.ts",
           "packages/fourjs/src/three-euler.ts",
           "packages/fourjs/src/skyscraper-palette.ts",
@@ -68853,21 +69254,21 @@
     ]
   },
   "statistics": {
-    "totalTypeScriptFiles": 1360,
+    "totalTypeScriptFiles": 1366,
     "totalModules": 31,
-    "totalLinesOfCode": 381420,
-    "totalExports": 8437,
-    "totalClasses": 652,
-    "totalInterfaces": 1410,
-    "totalFunctions": 2178,
+    "totalLinesOfCode": 383518,
+    "totalExports": 8482,
+    "totalClasses": 655,
+    "totalInterfaces": 1411,
+    "totalFunctions": 2190,
     "totalTypeGuards": 52,
     "totalEnums": 1,
-    "totalConstants": 1031,
-    "totalReExports": 4643,
+    "totalConstants": 1049,
+    "totalReExports": 4654,
     "totalTypeOnlyImports": 1185,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 16,
     "unusedFilesCount": 0,
-    "unusedExportsCount": 73
+    "unusedExportsCount": 79
   }
 }
