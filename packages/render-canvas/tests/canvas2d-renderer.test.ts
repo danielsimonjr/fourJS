@@ -183,6 +183,19 @@ describe("clear ordering and viewport confinement", () => {
     expect(ctx.named("rect(")).toEqual(["rect(0,0,100,80)"]);
   });
 
+  it("refuses non-finite sizes and bounds negative or enormous ones", async () => {
+    const { renderer, surface } = await make();
+    renderer.resize(50, 40, 2);
+    for (const bad of [Number.NaN, Number.NEGATIVE_INFINITY]) {
+      expect(() => renderer.resize(bad, 40)).toThrow(RangeError);
+      expect(() => renderer.resize(50, bad)).toThrow(RangeError);
+      expect(() => renderer.resize(50, 40, bad)).toThrow(RangeError);
+    }
+    expect([surface.width, surface.height]).toEqual([100, 80]);
+    renderer.resize(-5, 1e12, 2);
+    expect([surface.width, surface.height]).toEqual([0, 16384]);
+  });
+
   it("applies a resize issued before initialize to the surface", async () => {
     const renderer = new Canvas2dRenderer();
     expect(() => renderer.resize(40, 30, 2)).not.toThrow();
@@ -297,6 +310,8 @@ describe("colour", () => {
     expect(cssColor(0, 0, 0, 1)).toBe("rgba(0,0,0,1)");
     expect(cssColor(1, 1, 1, 0.5)).toBe("rgba(255,255,255,0.5)");
     expect(cssColor(2, -1, 0.5, 5)).toBe("rgba(255,0,188,1)");
+    // A non-finite channel from loaded data must still be a parsable colour.
+    expect(cssColor(NaN, Infinity, -Infinity, NaN)).toBe("rgba(0,255,0,0)");
   });
 
   it("folds material opacity into alpha and reads baseColor / white fallbacks", async () => {

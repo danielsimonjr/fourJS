@@ -148,6 +148,12 @@ const MAX_POLYGON_VERTICES = 8;
 
 const DEFAULT_VELOCITY_ITERATIONS = 8;
 const POSITION_ITERATIONS = 3;
+/**
+ * Most velocity iterations a snapshot may install, unless this adapter was
+ * itself configured with more. The count is a `u32` in the envelope and is
+ * spent on every step, so an unchecked value can stall the simulation.
+ */
+const MAXIMUM_SNAPSHOT_VELOCITY_ITERATIONS = 1024;
 
 /**
  * What this adapter can do, declared honestly for the W8.1 state.
@@ -2092,6 +2098,15 @@ export class Box2dAdapter
       colliders: [],
       joints: [],
     };
+    if (
+      data.velocityIterations < 1 ||
+      data.velocityIterations >
+        Math.max(this.#velocityIterations, MAXIMUM_SNAPSHOT_VELOCITY_ITERATIONS)
+    ) {
+      refuse(
+        `Snapshot asks for ${String(data.velocityIterations)} velocity iterations per step`,
+      );
+    }
     const bodyIds = new Set<number>();
     const nBodies = r.u32();
     for (let i = 0; i < nBodies; i += 1) {

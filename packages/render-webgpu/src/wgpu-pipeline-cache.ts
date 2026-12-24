@@ -540,6 +540,37 @@ export function pipelineKey(descriptor: WgpuPipelineDescriptor): string {
 }
 
 /**
+ * Most pipelines one keyed map retains. A pipeline key carries numbers read
+ * from materials (polygon offset, stencil masks), so content — or an
+ * animated offset — can name pipelines without end; past this count the
+ * oldest entry is dropped.
+ */
+export const MAXIMUM_CACHED_PIPELINES = 2048;
+
+/**
+ * Stores `pipeline` under `key`, dropping the oldest entries past
+ * {@link MAXIMUM_CACHED_PIPELINES}.
+ *
+ * Dropping is safe at any moment: a WebGPU pipeline has no `destroy()` and
+ * stays valid for whoever still holds it, so a dropped key only means its
+ * next lookup compiles again.
+ */
+export function rememberPipeline<Pipeline>(
+  pipelines: Map<string, Pipeline>,
+  key: string,
+  pipeline: Pipeline,
+  maximum = MAXIMUM_CACHED_PIPELINES,
+): void {
+  pipelines.set(key, pipeline);
+  for (const oldest of pipelines.keys()) {
+    if (pipelines.size <= maximum) {
+      break;
+    }
+    pipelines.delete(oldest);
+  }
+}
+
+/**
  * Per-device store of compiled pipelines, WGSL modules and the shared pipeline
  * layout.
  *
@@ -770,7 +801,7 @@ export class WgpuPipelineCache {
       return null;
     }
     const pipeline = this.#create(descriptor, key, layout);
-    this.#pipelines.set(key, pipeline);
+    rememberPipeline(this.#pipelines, key, pipeline);
     return pipeline;
   }
 

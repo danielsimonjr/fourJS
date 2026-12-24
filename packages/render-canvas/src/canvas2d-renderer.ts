@@ -40,6 +40,7 @@ import {
   buildRenderList,
   createRenderStatistics,
   buildUnculledViewRenderList,
+  resolveSurfaceSize,
   type RenderInterpolation,
   type RenderItem,
   type RenderStatistics,
@@ -203,9 +204,11 @@ function defaultImageOf(texture: object): Canvas2dImageLike | null {
 
 /** A linear-light RGBA tuple as a CSS colour, sRGB-encoded, deterministic. */
 export function cssColor(r: number, g: number, b: number, a: number): string {
+  // NaN becomes 0: an unparsable colour would leave the previous fillStyle in place.
+  const unit = (v: number): number => (v > 0 ? Math.min(1, v) : 0);
   const channel = (v: number): number =>
-    Math.round(Math.min(1, Math.max(0, linearToSrgb(v))) * 255);
-  const alpha = Math.round(Math.min(1, Math.max(0, a)) * 1000) / 1000;
+    Math.round(unit(linearToSrgb(v)) * 255);
+  const alpha = Math.round(unit(a) * 1000) / 1000;
   return `rgba(${String(channel(r))},${String(channel(g))},${String(channel(b))},${String(alpha)})`;
 }
 
@@ -295,9 +298,15 @@ export class Canvas2dRenderer implements Renderer {
   }
 
   resize(width: number, height: number, resolution = 1): void {
+    const size = resolveSurfaceSize(
+      width,
+      height,
+      resolution,
+      "Canvas2dRenderer.resize",
+    );
     const surface = this.#surface;
-    this.#bufferWidth = Math.round(width * resolution);
-    this.#bufferHeight = Math.round(height * resolution);
+    this.#bufferWidth = size.bufferWidth;
+    this.#bufferHeight = size.bufferHeight;
     if (surface !== null) {
       surface.width = this.#bufferWidth;
       surface.height = this.#bufferHeight;

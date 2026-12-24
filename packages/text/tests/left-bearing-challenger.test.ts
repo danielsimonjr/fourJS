@@ -446,7 +446,7 @@ describe("PR #1526 challenger: size-limit, exports, typing", () => {
       },
       {
         path: "examples/particles-demo/dist/assets/*.js",
-        limit: "60.5 kB",
+        limit: "60.8 kB",
         gzip: true,
       },
       {
@@ -471,7 +471,7 @@ describe("PR #1526 challenger: size-limit, exports, typing", () => {
       },
       {
         path: "examples/canvas-backend/dist/assets/*.js",
-        limit: "20.0 kB",
+        limit: "20.3 kB",
         gzip: true,
       },
       {

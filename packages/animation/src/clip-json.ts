@@ -1,3 +1,4 @@
+import { parseUntrustedJson } from "@fourjs/core";
 import { Quaternion, Vector2, Vector3, Vector4 } from "@fourjs/math";
 import { AnimationClip, type AnimationEvent } from "./clip.js";
 import { BezierKeyframeTrack } from "./bezier-track.js";
@@ -234,7 +235,7 @@ export function parseAnimationClip(
   source: string,
   codecs?: ReadonlyMap<string, AnimationTrackCodec>,
 ): AnimationClip {
-  const input: unknown = JSON.parse(source);
+  const input = parseUntrustedJson(source, "Animation clip JSON");
   const data = record(input);
   if (data.format !== "fourjs-animation" || data.version !== 1)
     invalid("unsupported clip format or version.");

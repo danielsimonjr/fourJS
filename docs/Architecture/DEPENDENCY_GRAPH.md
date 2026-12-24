@@ -59,7 +59,7 @@ This document provides a comprehensive dependency graph of all files, components
 The codebase is organized into the following modules:
 
 - **packages/particles**: 10 files
-- **packages/materials**: 91 files
+- **packages/materials**: 92 files
 - **packages/ui**: 20 files
 - **packages/text**: 20 files
 - **packages/text/harfbuzz**: 2 files
@@ -71,11 +71,11 @@ The codebase is organized into the following modules:
 - **packages/scene**: 37 files
 - **packages/assets**: 164 files
 - **packages/physics-soft**: 4 files
-- **packages/physics-rapier**: 9 files
+- **packages/physics-rapier**: 10 files
 - **packages/render-webgl**: 69 files
 - **packages/physics**: 28 files
 - **packages/geometry**: 112 files
-- **packages/render**: 194 files
+- **packages/render**: 196 files
 - **packages/input**: 24 files
 - **packages/render-webgpu**: 70 files
 - **packages/physics-physjs**: 3 files
@@ -99,7 +99,7 @@ The codebase is organized into the following modules:
 | Package                                               | Depends On                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Files (Active) | Files (Dormant) |
 | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- | --------------- |
 | `@fourjs/particles` (`packages/particles/`)           | `@fourjs/math`, `@fourjs/scene`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | 10             | 0               |
-| `@fourjs/materials` (`packages/materials/`)           | `@fourjs/math`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 91             | 0               |
+| `@fourjs/materials` (`packages/materials/`)           | `@fourjs/math`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 92             | 0               |
 | `@fourjs/ui` (`packages/ui/`)                         | `@fourjs/text`, `@fourjs/math`, `@fourjs/input`, `@fourjs/scene`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                | 20             | 0               |
 | `@fourjs/text` (`packages/text/`)                     | `@fourjs/geometry`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | 34             | 4               |
 | `@fourjs/math` (`packages/math/`)                     | (none)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 47             | 0               |
@@ -108,11 +108,11 @@ The codebase is organized into the following modules:
 | `@fourjs/scene` (`packages/scene/`)                   | `@fourjs/math`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 37             | 0               |
 | `@fourjs/assets` (`packages/assets/`)                 | `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 164            | 0               |
 | `@fourjs/physics-soft` (`packages/physics-soft/`)     | `@fourjs/core`, `@fourjs/geometry`, `@fourjs/math`, `@fourjs/scene`, `@fourjs/motion`                                                                                                                                                                                                                                                                                                                                                                                                                           | 4              | 0               |
-| `@fourjs/physics-rapier` (`packages/physics-rapier/`) | `@fourjs/physics`, `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                               | 9              | 0               |
+| `@fourjs/physics-rapier` (`packages/physics-rapier/`) | `@fourjs/physics`, `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                               | 10             | 0               |
 | `@fourjs/render-webgl` (`packages/render-webgl/`)     | `@fourjs/render`, `@fourjs/core`, `@fourjs/math`, `@fourjs/scene`, `@fourjs/geometry`                                                                                                                                                                                                                                                                                                                                                                                                                           | 69             | 0               |
 | `@fourjs/physics` (`packages/physics/`)               | `@fourjs/core`, `@fourjs/math`, `@fourjs/motion`, `@fourjs/scene`                                                                                                                                                                                                                                                                                                                                                                                                                                               | 28             | 0               |
 | `@fourjs/geometry` (`packages/geometry/`)             | `@fourjs/math`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 112            | 0               |
-| `@fourjs/render` (`packages/render/`)                 | `@fourjs/materials`, `@fourjs/math`, `@fourjs/geometry`, `@fourjs/scene`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                        | 194            | 0               |
+| `@fourjs/render` (`packages/render/`)                 | `@fourjs/materials`, `@fourjs/math`, `@fourjs/geometry`, `@fourjs/scene`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                        | 196            | 0               |
 | `@fourjs/input` (`packages/input/`)                   | `@fourjs/geometry`, `@fourjs/scene`, `@fourjs/math`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                             | 24             | 0               |
 | `@fourjs/render-webgpu` (`packages/render-webgpu/`)   | `@fourjs/render`, `@fourjs/core`, `@fourjs/math`, `@fourjs/scene`, `@fourjs/geometry`, `@fourjs/materials`                                                                                                                                                                                                                                                                                                                                                                                                      | 70             | 0               |
 | `@fourjs/physics-physjs` (`packages/physics-physjs/`) | `@fourjs/core`, `@fourjs/math`, `@fourjs/physics`                                                                                                                                                                                                                                                                                                                                                                                                                                                               | 3              | 0               |
@@ -624,6 +624,12 @@ graph LR
 ---
 
 ### `packages/materials/src/shader-js.ts` - r187 `js(src, includes)` — the host-only member of the `nodes/code` family
+
+**Internal Dependencies:**
+
+| File                         | Imports                                     | Type   |
+| ---------------------------- | ------------------------------------------- | ------ |
+| `./shader-snippet-limits.js` | `MAX_SNIPPET_NESTING, MAX_SNIPPET_OPERANDS` | Import |
 
 **Exports:**
 
@@ -1144,6 +1150,14 @@ graph LR
 
 ---
 
+### `packages/materials/src/shader-snippet-limits.ts` - Bounds shared by the authoring-time snippet parsers (`shader-code-nodes.ts`,
+
+**Exports:**
+
+- Constants: `MAX_SNIPPET_NESTING`, `MAX_SNIPPET_OPERANDS`
+
+---
+
 ### `packages/materials/src/matcap-material.ts` - r187 `matcapUV`: projects a view-space normal onto the captured sphere.
 
 **Internal Dependencies:**
@@ -1560,6 +1574,7 @@ graph LR
 | ---------------------------- | ----------------------------------------------------- | ------ |
 | `./node-material-builder.js` | `ShaderExpression, ShaderGraphBuilder, ShaderOperand` | Import |
 | `./shader-graph.js`          | `SHADER_VALUE_COMPONENTS, ShaderValueType`            | Import |
+| `./shader-snippet-limits.js` | `MAX_SNIPPET_NESTING, MAX_SNIPPET_OPERANDS`           | Import |
 
 **Exports:**
 
@@ -3899,11 +3914,11 @@ graph LR
 
 **Workspace Dependencies:**
 
-| Package          | Import                                                                                                                                                                                                                                                                                |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@fourjs/core`   | `DEV, EventEmitter, FourError, devWarnOnce`                                                                                                                                                                                                                                           |
-| `@fourjs/math`   | `Matrix4, linearToSrgb`                                                                                                                                                                                                                                                               |
-| `@fourjs/render` | `getSceneBackgroundColor, collectUnshadowedSceneLights, viewLayerMask, buildInterpolatedRenderList, buildRenderList, buildUnculledViewRenderList, RenderInterpolation, RenderItem, RenderStatistics, RenderTarget, Renderer, RendererCapabilities, RendererEventMap, RendererOptions` |
+| Package          | Import                                                                                                                                                                                                                                                                                                    |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@fourjs/core`   | `DEV, EventEmitter, FourError, devWarnOnce`                                                                                                                                                                                                                                                               |
+| `@fourjs/math`   | `Matrix4, linearToSrgb`                                                                                                                                                                                                                                                                                   |
+| `@fourjs/render` | `getSceneBackgroundColor, collectUnshadowedSceneLights, viewLayerMask, buildInterpolatedRenderList, buildRenderList, buildUnculledViewRenderList, resolveSurfaceSize, RenderInterpolation, RenderItem, RenderStatistics, RenderTarget, Renderer, RendererCapabilities, RendererEventMap, RendererOptions` |
 
 **Internal Dependencies:**
 
@@ -4934,11 +4949,11 @@ graph LR
 
 ---
 
-### `packages/assets/src/asset-uri.ts` - asset-uri module
+### `packages/assets/src/asset-uri.ts` - A reference as a browser's URL parser reads it: tab and line breaks deleted,
 
 **Exports:**
 
-- Functions: `isAbsoluteUri`, `resolveAssetUri`, `assetDirectory`
+- Functions: `isAbsoluteUri`, `namesOrigin`, `resolveAssetUri`, `assetDirectory`
 
 ---
 
@@ -5035,20 +5050,20 @@ graph LR
 
 **Internal Dependencies:**
 
-| File                  | Imports                                                                                                                         | Type               |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| `./bounded-body.js`   | `readBoundedBytes`                                                                                                              | Import             |
-| `./asset-uri.js`      | `isAbsoluteUri, resolveAssetUri`                                                                                                | Import             |
-| `./gltf-meshopt.js`   | `isMeshoptExtension, meshoptViews, GltfMeshoptDecoder`                                                                          | Import             |
-| `./gaussian-splat.js` | `GaussianSplatAsset`                                                                                                            | Import (type-only) |
-| `./bounded-draco.js`  | `DracoAttributeIds, DracoDecoder, DracoStreams`                                                                                 | Import (type-only) |
-| `./image-memory.js`   | `assertImageDecoderMemory`                                                                                                      | Import             |
-| `./image-probe.js`    | `probeWebp, probeAvif`                                                                                                          | Import             |
-| `./ktx2.js`           | `parseKtx2`                                                                                                                     | Import             |
-| `./asset-manager.js`  | `DEFAULT_MAXIMUM_BYTES, resolveGlobalFetch, AssetLoadContext, AssetLoader, FetchLike, FetchResponse`                            | Import             |
-| `./content-hash.js`   | `resolveGlobalTextDecoder, TextDecodeLike`                                                                                      | Import             |
-| `./bounded-basis.js`  | `BasisTextureSource, BasisTranscoder`                                                                                           | Import (type-only) |
-| `./texture.js`        | `createTextureDecoder, TexelDecodeLike, TexelProbeLike, TextureAsset, TextureFilterMode, TextureMinFilterMode, TextureWrapMode` | Import             |
+| File                  | Imports                                                                                                                                                        | Type               |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `./bounded-body.js`   | `readBoundedBytes`                                                                                                                                             | Import             |
+| `./asset-uri.js`      | `isAbsoluteUri, resolveAssetUri`                                                                                                                               | Import             |
+| `./gltf-meshopt.js`   | `isMeshoptExtension, meshoptViews, GltfMeshoptDecoder`                                                                                                         | Import             |
+| `./gaussian-splat.js` | `GaussianSplatAsset`                                                                                                                                           | Import (type-only) |
+| `./bounded-draco.js`  | `DracoAttributeIds, DracoDecoder, DracoStreams`                                                                                                                | Import (type-only) |
+| `./image-memory.js`   | `assertImageDecoderMemory`                                                                                                                                     | Import             |
+| `./image-probe.js`    | `probeWebp, probeAvif`                                                                                                                                         | Import             |
+| `./ktx2.js`           | `parseKtx2`                                                                                                                                                    | Import             |
+| `./asset-manager.js`  | `DEFAULT_MAXIMUM_BYTES, resolveGlobalFetch, AssetLoadContext, AssetLoader, FetchLike, FetchResponse`                                                           | Import             |
+| `./content-hash.js`   | `resolveGlobalTextDecoder, TextDecodeLike`                                                                                                                     | Import             |
+| `./bounded-basis.js`  | `BasisTextureSource, BasisTranscoder`                                                                                                                          | Import (type-only) |
+| `./texture.js`        | `createTextureDecoder, DEFAULT_MAXIMUM_DECODED_BYTES, TexelDecodeLike, TexelProbeLike, TextureAsset, TextureFilterMode, TextureMinFilterMode, TextureWrapMode` | Import             |
 
 **Exports:**
 
@@ -6641,6 +6656,7 @@ graph LR
 | -------------------- | ------------------------------- | ------------------ |
 | `./asset-manager.js` | `AssetLoader, AssetLoadOptions` | Import (type-only) |
 | `./asset-manager.js` | `AssetManager`                  | Import             |
+| `./asset-uri.js`     | `namesOrigin`                   | Import             |
 
 **Exports:**
 
@@ -7769,6 +7785,12 @@ graph LR
 
 ### `packages/assets/src/fbx-binary.ts` - fbx-binary module
 
+**Workspace Dependencies:**
+
+| Package        | Import        |
+| -------------- | ------------- |
+| `@fourjs/core` | `isFourError` |
+
 **Internal Dependencies:**
 
 | File                 | Imports                    | Type               |
@@ -8108,6 +8130,7 @@ graph LR
 | File                 | Imports                                                                                                                                                                                                                                        | Type               |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
 | `./sleep.js`         | `customSleep, restTime, validateRestTimes`                                                                                                                                                                                                     | Import             |
+| `./snapshot-meta.js` | `releaseSolverWorld, restoreSolverWorld, validateSnapshotTables`                                                                                                                                                                               | Import             |
 | `./ccd.js`           | `resolveCcdMode`                                                                                                                                                                                                                               | Import             |
 | `./conversions2d.js` | `createRapierColliderDesc, createRapierShape, createRapierVector2, fromRapierAngle, fromRapierVector2, packInteractionGroups, revoluteAxisSignZ, toRapierAngle, toRapierAngularScalar, toRapierBodyType, toRapierJointAxis2d, toRapierVector2` | Import             |
 | `./conversions2d.js` | `RapierVector2`                                                                                                                                                                                                                                | Import (type-only) |
@@ -8153,6 +8176,7 @@ graph LR
 | File                    | Imports                                                                                                                                                                                                                                                                                       | Type               |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
 | `./sleep.js`            | `customSleep, restTime, validateRestTimes`                                                                                                                                                                                                                                                    | Import             |
+| `./snapshot-meta.js`    | `releaseSolverWorld, restoreSolverWorld, validateSnapshotTables`                                                                                                                                                                                                                              | Import             |
 | `./ccd.js`              | `resolveCcdMode`                                                                                                                                                                                                                                                                              | Import             |
 | `./conversions3d.js`    | `createRapierColliderDesc3d, createRapierRotation3, createRapierShape3d, createRapierVector3, fromRapierRotation3, fromRapierVector3, packInteractionGroups3d, rotateVectorByRotation3, toPrincipalInertia3d, toRapierAngularVector3, toRapierBodyType3d, toRapierRotation3, toRapierVector3` | Import             |
 | `./init.js`             | `initializeRapier3d`                                                                                                                                                                                                                                                                          | Import             |
@@ -8183,6 +8207,21 @@ graph LR
 **Exports:**
 
 - Functions: `isRapierSupported`, `createRapierAdapter`, `registerRapierSolver`
+
+---
+
+### `packages/physics-rapier/src/snapshot-meta.ts` - Shape checks shared by the 2D and 3D snapshot envelopes (§34, §96).
+
+**Workspace Dependencies:**
+
+| Package        | Import      |
+| -------------- | ----------- |
+| `@fourjs/core` | `FourError` |
+
+**Exports:**
+
+- Interfaces: `SnapshotTableRules`, `RestoredSolverWorld`, `SnapshotTables`
+- Functions: `validateSnapshotTables`, `restoreSolverWorld`, `releaseSolverWorld`
 
 ---
 
@@ -9318,7 +9357,7 @@ graph LR
 
 | Package          | Import                                                                                                                                                                                                                                                                                                                                              |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@fourjs/render` | `materialXNoiseSource, materialXNoiseCall`                                                                                                                                                                                                                                                                                                          |
+| `@fourjs/render` | `CacheSweepSchedule, WeakOwners, materialXNoiseSource, materialXNoiseCall`                                                                                                                                                                                                                                                                          |
 | `@fourjs/render` | `isShaderComparison, isShaderIntegerType, shaderIntegerLiteral, shaderVaryingName, shaderPackingExpression, resolveNodeEnvironment, writeEffectViewport, EffectDestinationRect`                                                                                                                                                                     |
 | `@fourjs/render` | `effectColorAttachments, effectAttachmentFeedback, EffectRenderPass`                                                                                                                                                                                                                                                                                |
 | `@fourjs/scene`  | `Node`                                                                                                                                                                                                                                                                                                                                              |
@@ -9350,6 +9389,7 @@ graph LR
 - Classes: `GlNodeProgram`, `GlNodeProgramCache`
 - Interfaces: `EmittedNodeShader`
 - Functions: `emitShaderGraphGlsl`, `registerNodeMaterialPipeline`
+- Constants: `GL_NODE_PROGRAM_SLACK`
 
 ---
 
@@ -9429,7 +9469,7 @@ graph LR
 | Package          | Import                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@fourjs/render` | `woodShaders`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `@fourjs/render` | `getSceneBackgroundColor, countDraw`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `@fourjs/render` | `getSceneBackgroundColor, countDraw, resolveSurfaceSize`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `@fourjs/render` | `ShadowMapCapture`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `@fourjs/render` | `isViewMirrored, renderItemFace, orderedTransparentFaces`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `@fourjs/core`   | `DEV, devWarnOnce, EventEmitter, FourError`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
@@ -13223,6 +13263,8 @@ graph LR
 | `./skin-palette.js`                   | `MAX_TEXTURE_SKINNING_JOINTS, SKIN_PALETTE_FLOATS_PER_ROW, SKIN_PALETTE_JOINTS_PER_ROW, SKIN_PALETTE_TEXELS_PER_JOINT, SKIN_PALETTE_TEXTURE_FORMAT, SKIN_PALETTE_TEXTURE_WIDTH, skinPaletteRows, stageSkinPalette`                                                                                                                                                                                                                                                                                                                                                                                                                   | Re-export             |
 | `./renderer-registry.js`              | `AUTO_RENDERER_ORDER, RENDERER_CAPABILITY_NAMES, RendererRegistry, clearRegisteredRenderers, missingCapabilities, registerRenderer, registeredRenderers, resolveRenderer, validateCapabilityDeclaration`                                                                                                                                                                                                                                                                                                                                                                                                                             | Re-export             |
 | `./renderer.js`                       | `NullRenderer`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Re-export             |
+| `./weak-owners.js`                    | `CacheSweepSchedule, WeakOwners`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Re-export             |
+| `./surface-size.js`                   | `MAXIMUM_SURFACE_DIMENSION, resolveSurfaceSize`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Re-export             |
 | `./resource-memory.js`                | `liveRenderTargetCount, renderTargetMemoryBytes, liveTextureCount, textureMemoryBytes`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Re-export             |
 | `./resource-warnings.js`              | `warnDisposedInUse`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Re-export             |
 | `./statistics.js`                     | `createRenderStatistics, countDraw, resetRenderStatistics, supportsRenderStatistics`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Re-export             |
@@ -13348,6 +13390,7 @@ graph LR
 | `./renderable.js`                     | `RenderableOptions, SurfaceMaterial`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Re-export (type-only) |
 | `./renderer-registry.js`              | `RendererCapabilityDeclaration, RendererCapabilityName, RendererCapabilityShortfall, RendererFallbackReason, RendererFallbackReport, RendererRegistration, RendererResolveOptions, RendererSelection`                                                                                                                                                                                                                                                                                                                                                                                                                                | Re-export (type-only) |
 | `./renderer.js`                       | `RenderInterpolation, Renderer, RendererBackend, RendererCapabilities, RendererResourceAllocations, RendererEventMap, RendererOptions, ResizeRecord`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Re-export (type-only) |
+| `./surface-size.js`                   | `SurfaceSize`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Re-export (type-only) |
 | `./resource-warnings.js`              | `DisposedResourceKind`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Re-export (type-only) |
 | `./statistics.js`                     | `RenderStatistics, RenderStatisticsReporter`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Re-export (type-only) |
 | `./shape.js`                          | `ArcOptions, CircleOptions, EllipseOptions, ConicGradientPaint, GradientStop, LinearGradientPaint, LineOptions, ObjectPaint, Paint, PathShapeOptions, PatternPaint, PolygonOptions, PolylineOptions, RadialGradientPaint, RectangleOptions, RegularPolygonOptions, RingOptions, SectorOptions, ResolvedConicGradientPaint, ResolvedGradientStop, ResolvedLinearGradientPaint, ResolvedObjectPaint, ResolvedPaint, ResolvedPatternPaint, ResolvedRadialGradientPaint, ResolvedShapeFill, ResolvedSolidPaint, ResolvedStrokeStyle, Shape2DOptions, ShapeFill, ShapePaintPlan, ShapePaintSupport, SolidPaint, StarOptions, StrokeStyle` | Re-export (type-only) |
@@ -13362,7 +13405,7 @@ graph LR
 **Exports:**
 
 - Constants: `PACKAGE_NAME`
-- Re-exports: `ShaderMaterialProperties`, `ShaderMaterialMember`, `ShaderPhysicalTerm`, `ShaderMaterialDetails`, `GlitchPass`, `DigitalGlitchSettings`, `computeMorphedAttributes`, `MorphedAttributes`, `compileStaticBatch`, `StaticBatchScene`, `DEFAULT_MAX_BATCH_VERTICES`, `INSTANCE_FLOATS`, `RenderBatcher`, `ATLAS_PADDING`, `DEFAULT_ATLAS_MAX_PAGES`, `DEFAULT_ATLAS_PAGE_SIZE`, `MAX_ATLAS_PAGE_SIZE`, `TextureAtlas`, `rasterizeGaussianSplats`, `Lensflare`, `LensflareElement`, `createLensflarePasses`, `LensflareOptions`, `ShaderCameraBindings`, `ShaderCameraMember`, `isViewMirrored`, `materialFace`, `orderedTransparentFaces`, `renderItemFace`, `scheduleShaderUpdate`, `ShaderUpdateFrequency`, `ShaderUpdateTiming`, `shaderFrameNumber`, `withShaderFrame`, `ShaderUniformGroup`, `ShaderUniformFrequency`, `beginShaderDrawUpdates`, `setShaderDrawHooks`, `ShaderDrawContext`, `ShaderDrawHooks`, `createShaderPropertyUpdates`, `ShaderPropertyBindings`, `ShaderPropertyValue`, `createShaderTransformReader`, `serializeShaderObjectTransform`, `deserializeShaderObjectTransform`, `ShaderObjectTransformJSON`, `ShaderTransformMember`, `GaussianSplatMesh`, `computeWorldBoundingSphere`, `computeWorldBoundingSphereFromBox`, `COMPUTE_WORKLOADS`, `RENDERER_REGISTRY`, `RENDER_GRAPH`, `ComputeWorkloadRegistry`, `ClipPlaneAllocator`, `MAX_CLIP_PLANES`, `setMaterialClippingPlanes`, `MaterialClipping`, `createAmbientOcclusionPass`, `AmbientOcclusionOptions`, `createScreenSpaceReflectionPass`, `screenSpaceReflectionSteps`, `ScreenSpaceReflectionKernel`, `ScreenSpaceReflectionOptions`, `createGroundTruthAmbientOcclusionPasses`, `GroundTruthAmbientOcclusionOptions`, `createHemisphereAmbientOcclusionPass`, `HemisphereAmbientOcclusionOptions`, `createScalableObscurancePasses`, `ScalableObscuranceOptions`, `SmaaPass`, `SmaaOptions`, `createRgbHalftonePasses`, `RgbHalftoneOptions`, `HalftoneBlendMode`, `HalftoneShape`, `ColorLutEffect`, `ColorLutSource`, `createDepthOfFieldPass`, `createBokehPass`, `BokehOptions`, `DepthOfFieldOptions`, `createDepthLimitedBlurPass`, `DepthLimitedBlurOptions`, `sampleDepthCompare`, `DepthCompareOptions`, `createMipDepthOfFieldEffect`, `createOpticalBokehPass`, `createOpticalBokehPasses`, `createBokehDepthPass`, `OpticalBokehOptions`, `AfterimagePass`, `SelectiveOutlinePass`, `SceneOptimizer`, `MotionVectorPass`, `RenderPixelatedPass`, `TemporalAntialiasingPass`, `SSAARenderPass`, `createMotionBlurPass`, `MotionBlurOptions`, `createGaussianBloomPasses`, `createBloomPasses`, `BloomOptions`, `createAnaglyphPass`, `createParallaxBarrierPass`, `AnaglyphOptions`, `ParallaxBarrierOptions`, `StereoDisplayInputs`, `PixelRect`, `resolveViewRect`, `intersectScissor`, `scissorsEqual`, `COMPUTE_ENTRY_POINT`, `supportsCompute`, `COLOR_GRADE_DEFAULTS`, `COPY_EFFECT`, `OUTPUT_TRANSFORM_EFFECT`, `TONE_MAPPING_OPERATORS`, `supportsScreenEffects`, `validateEffectRenderPass`, `effectPassInclusionMask`, `effectPassIncludesContent`, `effectColorAttachments`, `effectAttachmentFeedback`, `writeEffectViewport`, `packLightProbeGrids`, `EXTRA_DIRECTIONAL_FLAG`, `MAX_DIRECTIONAL_LIGHTS`, `MAX_LIGHT_SLOTS`, `MAX_PUNCTUAL_LIGHTS`, `collectSceneLights`, `collectUnshadowedSceneLights`, `unionViewLayerMask`, `createSceneLights`, `isDirectionalLightSource`, `isHemisphereLightSource`, `isPunctualLightSource`, `LightsNode`, `ShaderAONode`, `ShaderIrradianceNode`, `ShaderLightingNode`, `lights`, `shaderLightingContext`, `shaderShadowNode`, `MeshOutline`, `PlanarShadow`, `MAX_SHADOWED_PUNCTUAL_LIGHTS`, `MAX_SHADOW_CASCADES`, `MAX_SHADOW_TILES`, `MAX_SPOT_SHADOW_FOV`, `SHADOW_ATLAS_MAX_EDGE`, `SHADOW_CUBE_FACES`, `SHADOW_KIND_POINT`, `SHADOW_KIND_SPOT`, `computeAtlasGrid`, `computeCascadeSplits`, `fitDirectionalCascades`, `writeCubeFaceShadowMatrix`, `writeSpotShadowMatrix`, `PARTICLE_COLOR_OFFSET`, `PARTICLE_INSTANCE_FLOATS`, `PARTICLE_POSITION_OFFSET`, `PARTICLE_ROTATION_OFFSET`, `PARTICLE_SIZE_OFFSET`, `PARTICLE_SOFTNESS_OFFSET`, `PARTICLE_WIDE_INSTANCE_FLOATS`, `TRAIL_COLOR_OFFSET`, `TRAIL_POSITION_OFFSET`, `TRAIL_VERTEX_FLOATS`, `isParticleDrawable`, `particleQuadGeometry`, `buildInterpolatedRenderList`, `buildRenderList`, `compareRenderItems`, `groupRenderListByPipeline`, `isLitItem`, `isNodeItem`, `isParticlesItem`, `isSkinnedLitItem`, `isSkinnedUnlitItem`, `isSpriteItem`, `isStandardItem`, `isUnlitItem`, `viewLayerMask`, `MAX_SHADER_GRAPH_NODES`, `MAX_SHADER_GRAPH_STORAGE`, `MAX_SHADER_GRAPH_TEXTURES`, `SHADER_ATTRIBUTE_TYPES`, `SHADER_LIGHT_ARRAY_TYPES`, `SHADER_LIGHT_SLOTS`, `SHADER_VALUE_COMPONENTS`, `shaderStorageStride`, `createShaderComponentArray`, `isShaderComparison`, `isShaderIntegerType`, `analyzeShaderGraph`, `graphForTangentStream`, `forEachShaderNodeReference`, `integerSampleType`, `resolveShaderSelect`, `RenderGraph`, `RenderTargetPool`, `planTransientSlots`, `resolveTransientSpec`, `transientKeyString`, `DecodedImageSource`, `CanvasTexture`, `supportsReadPixels`, `validateReadbackRegion`, `MAX_PICK_CANDIDATES`, `assertEncodableCandidateCount`, `collectPickCandidates`, `decodePickId`, `decodePickRegion`, `resolvePickRegion`, `resolvePickViewport`, `requirePickPass`, `encodePickId`, `supportsPicking`, `createRgbShiftEffect`, `createBleachBypassEffect`, `RenderTarget`, `isRenderTargetTexture`, `RENDER_TARGET_COLOR_BYTES`, `RENDER_TARGET_DEPTH_RENDERBUFFER_BYTES`, `RENDER_TARGET_DEPTH_STENCIL_BYTES`, `RENDER_TARGET_DEPTH_TEXTURE_BYTES`, `RENDER_TARGET_RGBA16F_BYTES`, `RENDER_TARGET_RGBA32F_BYTES`, `RENDER_TARGET_RGBA8_BYTES`, `colorAttachmentBytesPerTexel`, `depthAttachmentBytesPerTexel`, `renderTargetByteLength`, `Renderable`, `MAX_SKINNING_JOINTS`, `Mesh`, `restoreMeshSkeleton`, `MAX_TEXTURE_SKINNING_JOINTS`, `SKIN_PALETTE_FLOATS_PER_ROW`, `SKIN_PALETTE_JOINTS_PER_ROW`, `SKIN_PALETTE_TEXELS_PER_JOINT`, `SKIN_PALETTE_TEXTURE_FORMAT`, `SKIN_PALETTE_TEXTURE_WIDTH`, `skinPaletteRows`, `stageSkinPalette`, `AUTO_RENDERER_ORDER`, `RENDERER_CAPABILITY_NAMES`, `RendererRegistry`, `clearRegisteredRenderers`, `missingCapabilities`, `registerRenderer`, `registeredRenderers`, `resolveRenderer`, `validateCapabilityDeclaration`, `NullRenderer`, `liveRenderTargetCount`, `renderTargetMemoryBytes`, `liveTextureCount`, `textureMemoryBytes`, `warnDisposedInUse`, `createRenderStatistics`, `countDraw`, `resetRenderStatistics`, `supportsRenderStatistics`, `Arc`, `Circle`, `clearRegisteredShapePaints`, `Ellipse`, `Line`, `PathShape`, `Polygon`, `Polyline`, `Rectangle`, `RegularPolygon`, `resolveShapePaintSupport`, `Ring`, `Sector`, `setShapePaintSupport`, `Shape2D`, `Star`, `registerShapePaints`, `Sprite`, `groupSpritesByTexture`, `NineSliceSprite`, `NormalMappedSprite`, `NineSliceOptions`, `COMPRESSED_BLOCK_BYTES`, `COMPRESSED_TEXTURE_FORMATS`, `Texture`, `compressedLevelBytes`, `textureTexelBytes`, `expandNormalizedTexels`, `isNormalizedByteFormat`, `RenderListSorting`, `buildViewRenderList`, `buildUnculledViewRenderList`, `sortRenderListByDepth`, `HTMLTexture`, `HTMLTextureOptions`, `GpuReadbackSource`, `isGpuReadbackSource`, `DEFAULT_RASTER_MAXIMUM_BYTES`, `createShaderSourceMap`, `ImageBitmapTexture`, `VideoFrameTexture`, `VideoTexture`, `copyCameraProjection`, `CubeCamera`, `GL_CUBE_FACE_AIMS`, `CubeCameraOptions`, `bakeLightProbeGrid`, `LightProbeBakeOptions`, `getCubeBackground`, `getCubeBackgroundSettings`, `setCubeBackground`, `CubeBackgroundOptions`, `CubeBackground`, `getEnvironmentIntensity`, `getEnvironmentLight`, `setEnvironmentLight`, `EnvironmentLight`, `projectCubeToSH`, `bindNodeEnvironment`, `resolveNodeEnvironment`, `NodeEnvironmentBinding`, `createPrefilteredEnvironment`, `createIesTexture`, `AtmosphericSky`, `AtmosphericSkyParameters`, `createRadianceCube`, `encodeFloat16`, `decodeFloat16`, `float16Words`, `setSceneFog`, `getSceneFog`, `packViewFog`, `SceneFog`, `TransmissionCapture`, `projectVisibilityBounds`, `VisibilityRegion`, `ClippingGroup`, `IesProfileBank`, `validateColorAttachments`, `AttachmentShader`, `TextureSliceTarget`, `textureSliceSize`, `validateTextureSliceCopy`, `TextureSlice`, `setVarianceShadows`, `VarianceShadowOptions`, `BatchedMesh`, `shaderBatchInputs`, `BatchedMeshOptions`, `BatchSortMode`, `FrustumArray`, `FrustumView`, `createConvexHullFromObject`, `setBoxFromObject`, `expandBoxByObject`, `captureVoxelShadowMaps`, `VoxelShadowVisibility`, `ShadowMapViewer`, `ShadowMapCapture`, `PointCloud`, `createSceneTransitionPass`, `SceneTransitionOptions`, `createBrightnessContrastEffect`, `createExposureEffect`, `createHueSaturationEffect`, `createColorCorrectionEffect`, `createSepiaEffect`, `createColorifyEffect`, `createTechnicolorEffect`, `createTriangleBlurEffect`, `createContrastAdaptiveSharpenEffect`, `DotScreenPass`, `FilmPass`, `createImageEdgeEffect`, `createHeightNormalEffect`, `ImageEdgeFilter`, `registerExtendedTextureFormats`, `CameraFacingSprite`, `CameraFacingSpriteOptions`, `ArrayTexture`, `createVignetteEffect`, `createMirrorEffect`, `createKaleidoscopeEffect`, `MirrorSide`, `createTiltShiftEffect`, `createFocusEffect`, `createLuminosityHighPassEffect`, `createConvolutionEffect`, `createDirectionalBlurEffect`, `createGaussianKernel`, `ShaderBackgroundBindings`, `getSceneBackgroundDefaults`, `setSceneBackgroundDefaults`, `SceneBackgroundDefaults`, `ShaderLightBindings`, `ShaderBoundLight`, `ShaderLightProperty`, `setShaderAttributeReferences`, `resolveShaderAttributeReference`, `ShaderAttributeReference`, `bindShaderBufferAttribute`, `resolveShaderVertexColor`, `ShaderVelocityBindings`, `shaderToneMapRgb`, `shaderToneMapping`, `shaderToneMappingExposure`, `updateShaderToneMappingExposure`, `ShaderToneMappingOperator`, `shaderRenderOutput`, `ShaderRenderOutputOptions`, `filmicToneShader`, `ExternalTexture`, `createPoissonDenoisePass`, `PoissonDenoiseOptions`, `getSceneBackgroundColor`, `setSceneBackgroundColor`, `getSceneTextureBackground`, `setSceneTextureBackground`, `packStandardLightClusters`, `StandardLightClusterOptions`, `LightMapper`, `IrradianceSampler`, `LightMapperOptions`, `assignClusteredLights`, `ClusteredLambertMaterial`, `ClusteredLambertOptions`, `scalarVolumeParameters`, `ScalarVolume`, `createCopyEffect`, `createBlendEffect`, `createTextureOverlayEffect`, `createDepthVisualizationEffect`, `DepthVisualizationOptions`, `MaskedEffectSequence`, `MaskedEffectStep`, `ShaderRenderTexture`, `convertToShaderTexture`, `ShaderRenderTextureOptions`, `MultiscaleBloomPass`, `markTextureUpdateRanges`, `copyTextureSource`, `cloneDataTexture`, `cloneRenderTarget`, `createFlakeNormalMap`, `FlakeSurface`, `TextureComputation`, `TextureVariable`, `WoodMaterial`, `WoodMaterialOptions`, `WoodProjection`, `resolveTextureRegionCopy`, `TextureRegionCopy`, `LiveWoodMaterial`, `registerLiveWood`, `LiveWoodOptions`, `GGX_ENERGY_WORDS`, `GGX_DFG_LUT_HALVES`, `GGX_DFG_LUT_SIZE`, `ggxDfgLutBytes`, `woodShaders`, `resolveFramebufferCopy`, `FramebufferCopyRegion`, `validateAttachmentClear`, `AttachmentClear`, `Fog`, `FogExp2`, `ShadowAtlasRefresh`, `ShadowView`, `shaderIntegerLiteral`, `shaderVaryingName`, `shaderPackingExpression`, `VoxelConeTracer`, `VoxelConeOptions`, `VoxelConeSample`, `VoxelIrradianceVolume`, `VoxelMipLevel`, `gatherVoxelScreen`, `voxelDiffuseEffect`, `VoxelScreenOptions`, `ShaderMorphBindings`, `ShaderInstanceBindings`, `ShaderInstanceSource`, `materialXNoiseSource`, `materialXNoiseCall`, `PassNode`, `PassTexture`, `ToonOutlinePassNode`, `depthPass`, `pass`, `passTexture`, `toonOutlineMeshes`, `toonOutlinePass`, `PassNodeOptions`, `PassNodeScope`, `ToonOutlinePassOptions`, `SHADER_REFLECTOR_FLIP`, `SHADER_REFLECTOR_PROJECTION`, `ShaderReflector`, `shaderReflectorSample`, `ShaderReflectorOptions`, `ShaderReflectorOutput`, `ShaderReflectorRenderer`, `CubeRenderTarget`, `QuadMesh`, `CubeCaptureOptions`, `CubeRenderTargetOptions`, `ChainMap`, `Color4`, `InspectorBase`, `RendererBlendMode`, `rendererUtils`, `resetRendererAndSceneState`, `resetRendererState`, `resetSceneState`, `restoreRendererAndSceneState`, `restoreRendererState`, `restoreSceneState`, `saveRendererAndSceneState`, `saveRendererState`, `saveSceneState`, `InspectorEventMap`, `RendererAndSceneState`, `RendererBlendingMode`, `RendererState`, `RenderObjectFunction`, `RenderStateHost`, `SceneState`, `PMREM_BLUR_SAMPLES`, `PMREM_GGX_SAMPLES`, `PMREM_INTEGRATION_LEVELS`, `PMREM_INTEGRATION_SIZE`, `PMREM_LOD_MIN`, `PMREM_MIN_SIZE`, `PmremGenerator`, `createPmremCube`, `pmremCaptureSize`, `pmremCubeDirection`, `pmremLodToRoughness`, `PmremCube`, `PmremFromSceneOptions`, `PmremResult`, `contactShadowPass`, `weightedTransparencyPass`, `ContactShadowOptions`, `DepthImage`, `BatchableItem`, `BatchableMaterial`, `BatchAtlasStatistics`, `InstanceableItem`, `InstancedRun`, `RenderBatch`, `RenderBatchOptions`, `AtlasEntry`, `TextureAtlasOptions`, `TextureAtlasStatistics`, `GaussianRasterSource`, `BoundingSphere`, `ComputeWorkloadFactory`, `ClipScope`, `RenderItemClip`, `RenderItemStencil`, `ScissorRect`, `ComputeBinding`, `ComputeBindingAccess`, `ComputeStorageTexture`, `ComputeTextureBinding`, `ComputeBuffer`, `ComputeDispatcher`, `ComputePassDescriptor`, `ComputeWorkgroups`, `ColorGradeEffect`, `CopyEffect`, `FxaaEffect`, `EffectDestinationRect`, `EffectRenderPass`, `GraphEffect`, `OutputTransformEffect`, `ScreenEffect`, `ScreenEffectKind`, `ScreenEffectRenderer`, `AmbientLightSource`, `DirectionalLightSource`, `PunctualShadowSource`, `DirectionalShadowSource`, `HemisphereLightSource`, `PointLightSource`, `PunctualLightSource`, `PunctualLightSourceBase`, `SceneLights`, `SpotLightSource`, `ShaderDirectLightInput`, `ShaderLightingContext`, `ShaderLightingContextValues`, `ShaderLightingModel`, `ShaderLightTerm`, `ShaderMaterialLighting`, `ShaderReflectedLight`, `ShaderShadowNodeOptions`, `ShadowCubeFace`, `ShadowFitCamera`, `ParticleDrawable`, `LitRenderItem`, `NodeRenderItem`, `ParticleRenderItem`, `RenderItem`, `RenderItemKind`, `ShadowCutout`, `SkinnedLitRenderItem`, `SkinnedUnlitRenderItem`, `SpriteRenderItem`, `StandardRenderItem`, `UnlitRenderItem`, `ShaderAttributeName`, `ShaderCustomAttribute`, `ShaderBinaryOp`, `ShaderComparisonOp`, `ShaderDomain`, `ShaderGraph`, `ShaderGraphAnalysis`, `ShaderNode`, `ShaderLightArrayMember`, `ShaderLightMember`, `ShaderLightScalarMember`, `ShaderNodeId`, `ShaderReflection`, `ShaderStorageElementType`, `ShaderStorageReflection`, `ShaderTextureReflection`, `ShaderUnaryOp`, `ShaderIntegerType`, `ShaderPackedOp`, `ShaderFloatType`, `ShaderUniformReflection`, `ShaderValueType`, `ShaderStorageBuffer`, `AddPassOptions`, `CustomRenderPass`, `RenderGraphEvents`, `RenderGraphIssue`, `RenderGraphIssueCode`, `RenderGraphIssueSeverity`, `RenderGraphPass`, `RenderPass`, `RenderPassContext`, `SceneRenderPass`, `TransientPlan`, `PassUsageRecord`, `TransientRequest`, `TransientSlot`, `TransientTargetKey`, `TransientTargetPool`, `TransientTargetSpec`, `TransientTargetUsage`, `UsageTransition`, `CanvasTextureOptions`, `RasterOrigin`, `RasterSource`, `DecodedImagePixels`, `DecodedImageSourceOptions`, `PixelReader`, `PickRequest`, `PickResult`, `PickRegionRequest`, `PickRegionResult`, `PickingService`, `RenderTargetFormat`, `RenderTargetOptions`, `RenderTargetTexture`, `RenderableOptions`, `SurfaceMaterial`, `RendererCapabilityDeclaration`, `RendererCapabilityName`, `RendererCapabilityShortfall`, `RendererFallbackReason`, `RendererFallbackReport`, `RendererRegistration`, `RendererResolveOptions`, `RendererSelection`, `RenderInterpolation`, `Renderer`, `RendererBackend`, `RendererCapabilities`, `RendererResourceAllocations`, `RendererEventMap`, `RendererOptions`, `ResizeRecord`, `DisposedResourceKind`, `RenderStatistics`, `RenderStatisticsReporter`, `ArcOptions`, `CircleOptions`, `EllipseOptions`, `ConicGradientPaint`, `GradientStop`, `LinearGradientPaint`, `LineOptions`, `ObjectPaint`, `Paint`, `PathShapeOptions`, `PatternPaint`, `PolygonOptions`, `PolylineOptions`, `RadialGradientPaint`, `RectangleOptions`, `RegularPolygonOptions`, `RingOptions`, `SectorOptions`, `ResolvedConicGradientPaint`, `ResolvedGradientStop`, `ResolvedLinearGradientPaint`, `ResolvedObjectPaint`, `ResolvedPaint`, `ResolvedPatternPaint`, `ResolvedRadialGradientPaint`, `ResolvedShapeFill`, `ResolvedSolidPaint`, `ResolvedStrokeStyle`, `Shape2DOptions`, `ShapeFill`, `ShapePaintPlan`, `ShapePaintSupport`, `SolidPaint`, `StarOptions`, `StrokeStyle`, `SpriteFrame`, `SpriteOptions`, `SpriteTextureCarrier`, `SpriteTextureRun`, `TextureDimension`, `TextureFilter`, `TextureMapRole`, `TextureMinFilter`, `TextureSource`, `Float32TextureSource`, `TextureWrap`, `TextureFormat`, `RenderItemSort`, `RenderListViewport`, `ViewRenderListOptions`, `HtmlReadbackContext`, `GpuReadbackSourceOptions`, `ShaderSourceLocation`, `ShaderSourceMap`, `ImageReadSurface`, `HostTextureOptions`, `VideoTextureSource`, `BlendMode`
+- Re-exports: `ShaderMaterialProperties`, `ShaderMaterialMember`, `ShaderPhysicalTerm`, `ShaderMaterialDetails`, `GlitchPass`, `DigitalGlitchSettings`, `computeMorphedAttributes`, `MorphedAttributes`, `compileStaticBatch`, `StaticBatchScene`, `DEFAULT_MAX_BATCH_VERTICES`, `INSTANCE_FLOATS`, `RenderBatcher`, `ATLAS_PADDING`, `DEFAULT_ATLAS_MAX_PAGES`, `DEFAULT_ATLAS_PAGE_SIZE`, `MAX_ATLAS_PAGE_SIZE`, `TextureAtlas`, `rasterizeGaussianSplats`, `Lensflare`, `LensflareElement`, `createLensflarePasses`, `LensflareOptions`, `ShaderCameraBindings`, `ShaderCameraMember`, `isViewMirrored`, `materialFace`, `orderedTransparentFaces`, `renderItemFace`, `scheduleShaderUpdate`, `ShaderUpdateFrequency`, `ShaderUpdateTiming`, `shaderFrameNumber`, `withShaderFrame`, `ShaderUniformGroup`, `ShaderUniformFrequency`, `beginShaderDrawUpdates`, `setShaderDrawHooks`, `ShaderDrawContext`, `ShaderDrawHooks`, `createShaderPropertyUpdates`, `ShaderPropertyBindings`, `ShaderPropertyValue`, `createShaderTransformReader`, `serializeShaderObjectTransform`, `deserializeShaderObjectTransform`, `ShaderObjectTransformJSON`, `ShaderTransformMember`, `GaussianSplatMesh`, `computeWorldBoundingSphere`, `computeWorldBoundingSphereFromBox`, `COMPUTE_WORKLOADS`, `RENDERER_REGISTRY`, `RENDER_GRAPH`, `ComputeWorkloadRegistry`, `ClipPlaneAllocator`, `MAX_CLIP_PLANES`, `setMaterialClippingPlanes`, `MaterialClipping`, `createAmbientOcclusionPass`, `AmbientOcclusionOptions`, `createScreenSpaceReflectionPass`, `screenSpaceReflectionSteps`, `ScreenSpaceReflectionKernel`, `ScreenSpaceReflectionOptions`, `createGroundTruthAmbientOcclusionPasses`, `GroundTruthAmbientOcclusionOptions`, `createHemisphereAmbientOcclusionPass`, `HemisphereAmbientOcclusionOptions`, `createScalableObscurancePasses`, `ScalableObscuranceOptions`, `SmaaPass`, `SmaaOptions`, `createRgbHalftonePasses`, `RgbHalftoneOptions`, `HalftoneBlendMode`, `HalftoneShape`, `ColorLutEffect`, `ColorLutSource`, `createDepthOfFieldPass`, `createBokehPass`, `BokehOptions`, `DepthOfFieldOptions`, `createDepthLimitedBlurPass`, `DepthLimitedBlurOptions`, `sampleDepthCompare`, `DepthCompareOptions`, `createMipDepthOfFieldEffect`, `createOpticalBokehPass`, `createOpticalBokehPasses`, `createBokehDepthPass`, `OpticalBokehOptions`, `AfterimagePass`, `SelectiveOutlinePass`, `SceneOptimizer`, `MotionVectorPass`, `RenderPixelatedPass`, `TemporalAntialiasingPass`, `SSAARenderPass`, `createMotionBlurPass`, `MotionBlurOptions`, `createGaussianBloomPasses`, `createBloomPasses`, `BloomOptions`, `createAnaglyphPass`, `createParallaxBarrierPass`, `AnaglyphOptions`, `ParallaxBarrierOptions`, `StereoDisplayInputs`, `PixelRect`, `resolveViewRect`, `intersectScissor`, `scissorsEqual`, `COMPUTE_ENTRY_POINT`, `supportsCompute`, `COLOR_GRADE_DEFAULTS`, `COPY_EFFECT`, `OUTPUT_TRANSFORM_EFFECT`, `TONE_MAPPING_OPERATORS`, `supportsScreenEffects`, `validateEffectRenderPass`, `effectPassInclusionMask`, `effectPassIncludesContent`, `effectColorAttachments`, `effectAttachmentFeedback`, `writeEffectViewport`, `packLightProbeGrids`, `EXTRA_DIRECTIONAL_FLAG`, `MAX_DIRECTIONAL_LIGHTS`, `MAX_LIGHT_SLOTS`, `MAX_PUNCTUAL_LIGHTS`, `collectSceneLights`, `collectUnshadowedSceneLights`, `unionViewLayerMask`, `createSceneLights`, `isDirectionalLightSource`, `isHemisphereLightSource`, `isPunctualLightSource`, `LightsNode`, `ShaderAONode`, `ShaderIrradianceNode`, `ShaderLightingNode`, `lights`, `shaderLightingContext`, `shaderShadowNode`, `MeshOutline`, `PlanarShadow`, `MAX_SHADOWED_PUNCTUAL_LIGHTS`, `MAX_SHADOW_CASCADES`, `MAX_SHADOW_TILES`, `MAX_SPOT_SHADOW_FOV`, `SHADOW_ATLAS_MAX_EDGE`, `SHADOW_CUBE_FACES`, `SHADOW_KIND_POINT`, `SHADOW_KIND_SPOT`, `computeAtlasGrid`, `computeCascadeSplits`, `fitDirectionalCascades`, `writeCubeFaceShadowMatrix`, `writeSpotShadowMatrix`, `PARTICLE_COLOR_OFFSET`, `PARTICLE_INSTANCE_FLOATS`, `PARTICLE_POSITION_OFFSET`, `PARTICLE_ROTATION_OFFSET`, `PARTICLE_SIZE_OFFSET`, `PARTICLE_SOFTNESS_OFFSET`, `PARTICLE_WIDE_INSTANCE_FLOATS`, `TRAIL_COLOR_OFFSET`, `TRAIL_POSITION_OFFSET`, `TRAIL_VERTEX_FLOATS`, `isParticleDrawable`, `particleQuadGeometry`, `buildInterpolatedRenderList`, `buildRenderList`, `compareRenderItems`, `groupRenderListByPipeline`, `isLitItem`, `isNodeItem`, `isParticlesItem`, `isSkinnedLitItem`, `isSkinnedUnlitItem`, `isSpriteItem`, `isStandardItem`, `isUnlitItem`, `viewLayerMask`, `MAX_SHADER_GRAPH_NODES`, `MAX_SHADER_GRAPH_STORAGE`, `MAX_SHADER_GRAPH_TEXTURES`, `SHADER_ATTRIBUTE_TYPES`, `SHADER_LIGHT_ARRAY_TYPES`, `SHADER_LIGHT_SLOTS`, `SHADER_VALUE_COMPONENTS`, `shaderStorageStride`, `createShaderComponentArray`, `isShaderComparison`, `isShaderIntegerType`, `analyzeShaderGraph`, `graphForTangentStream`, `forEachShaderNodeReference`, `integerSampleType`, `resolveShaderSelect`, `RenderGraph`, `RenderTargetPool`, `planTransientSlots`, `resolveTransientSpec`, `transientKeyString`, `DecodedImageSource`, `CanvasTexture`, `supportsReadPixels`, `validateReadbackRegion`, `MAX_PICK_CANDIDATES`, `assertEncodableCandidateCount`, `collectPickCandidates`, `decodePickId`, `decodePickRegion`, `resolvePickRegion`, `resolvePickViewport`, `requirePickPass`, `encodePickId`, `supportsPicking`, `createRgbShiftEffect`, `createBleachBypassEffect`, `RenderTarget`, `isRenderTargetTexture`, `RENDER_TARGET_COLOR_BYTES`, `RENDER_TARGET_DEPTH_RENDERBUFFER_BYTES`, `RENDER_TARGET_DEPTH_STENCIL_BYTES`, `RENDER_TARGET_DEPTH_TEXTURE_BYTES`, `RENDER_TARGET_RGBA16F_BYTES`, `RENDER_TARGET_RGBA32F_BYTES`, `RENDER_TARGET_RGBA8_BYTES`, `colorAttachmentBytesPerTexel`, `depthAttachmentBytesPerTexel`, `renderTargetByteLength`, `Renderable`, `MAX_SKINNING_JOINTS`, `Mesh`, `restoreMeshSkeleton`, `MAX_TEXTURE_SKINNING_JOINTS`, `SKIN_PALETTE_FLOATS_PER_ROW`, `SKIN_PALETTE_JOINTS_PER_ROW`, `SKIN_PALETTE_TEXELS_PER_JOINT`, `SKIN_PALETTE_TEXTURE_FORMAT`, `SKIN_PALETTE_TEXTURE_WIDTH`, `skinPaletteRows`, `stageSkinPalette`, `AUTO_RENDERER_ORDER`, `RENDERER_CAPABILITY_NAMES`, `RendererRegistry`, `clearRegisteredRenderers`, `missingCapabilities`, `registerRenderer`, `registeredRenderers`, `resolveRenderer`, `validateCapabilityDeclaration`, `NullRenderer`, `CacheSweepSchedule`, `WeakOwners`, `MAXIMUM_SURFACE_DIMENSION`, `resolveSurfaceSize`, `liveRenderTargetCount`, `renderTargetMemoryBytes`, `liveTextureCount`, `textureMemoryBytes`, `warnDisposedInUse`, `createRenderStatistics`, `countDraw`, `resetRenderStatistics`, `supportsRenderStatistics`, `Arc`, `Circle`, `clearRegisteredShapePaints`, `Ellipse`, `Line`, `PathShape`, `Polygon`, `Polyline`, `Rectangle`, `RegularPolygon`, `resolveShapePaintSupport`, `Ring`, `Sector`, `setShapePaintSupport`, `Shape2D`, `Star`, `registerShapePaints`, `Sprite`, `groupSpritesByTexture`, `NineSliceSprite`, `NormalMappedSprite`, `NineSliceOptions`, `COMPRESSED_BLOCK_BYTES`, `COMPRESSED_TEXTURE_FORMATS`, `Texture`, `compressedLevelBytes`, `textureTexelBytes`, `expandNormalizedTexels`, `isNormalizedByteFormat`, `RenderListSorting`, `buildViewRenderList`, `buildUnculledViewRenderList`, `sortRenderListByDepth`, `HTMLTexture`, `HTMLTextureOptions`, `GpuReadbackSource`, `isGpuReadbackSource`, `DEFAULT_RASTER_MAXIMUM_BYTES`, `createShaderSourceMap`, `ImageBitmapTexture`, `VideoFrameTexture`, `VideoTexture`, `copyCameraProjection`, `CubeCamera`, `GL_CUBE_FACE_AIMS`, `CubeCameraOptions`, `bakeLightProbeGrid`, `LightProbeBakeOptions`, `getCubeBackground`, `getCubeBackgroundSettings`, `setCubeBackground`, `CubeBackgroundOptions`, `CubeBackground`, `getEnvironmentIntensity`, `getEnvironmentLight`, `setEnvironmentLight`, `EnvironmentLight`, `projectCubeToSH`, `bindNodeEnvironment`, `resolveNodeEnvironment`, `NodeEnvironmentBinding`, `createPrefilteredEnvironment`, `createIesTexture`, `AtmosphericSky`, `AtmosphericSkyParameters`, `createRadianceCube`, `encodeFloat16`, `decodeFloat16`, `float16Words`, `setSceneFog`, `getSceneFog`, `packViewFog`, `SceneFog`, `TransmissionCapture`, `projectVisibilityBounds`, `VisibilityRegion`, `ClippingGroup`, `IesProfileBank`, `validateColorAttachments`, `AttachmentShader`, `TextureSliceTarget`, `textureSliceSize`, `validateTextureSliceCopy`, `TextureSlice`, `setVarianceShadows`, `VarianceShadowOptions`, `BatchedMesh`, `shaderBatchInputs`, `BatchedMeshOptions`, `BatchSortMode`, `FrustumArray`, `FrustumView`, `createConvexHullFromObject`, `setBoxFromObject`, `expandBoxByObject`, `captureVoxelShadowMaps`, `VoxelShadowVisibility`, `ShadowMapViewer`, `ShadowMapCapture`, `PointCloud`, `createSceneTransitionPass`, `SceneTransitionOptions`, `createBrightnessContrastEffect`, `createExposureEffect`, `createHueSaturationEffect`, `createColorCorrectionEffect`, `createSepiaEffect`, `createColorifyEffect`, `createTechnicolorEffect`, `createTriangleBlurEffect`, `createContrastAdaptiveSharpenEffect`, `DotScreenPass`, `FilmPass`, `createImageEdgeEffect`, `createHeightNormalEffect`, `ImageEdgeFilter`, `registerExtendedTextureFormats`, `CameraFacingSprite`, `CameraFacingSpriteOptions`, `ArrayTexture`, `createVignetteEffect`, `createMirrorEffect`, `createKaleidoscopeEffect`, `MirrorSide`, `createTiltShiftEffect`, `createFocusEffect`, `createLuminosityHighPassEffect`, `createConvolutionEffect`, `createDirectionalBlurEffect`, `createGaussianKernel`, `ShaderBackgroundBindings`, `getSceneBackgroundDefaults`, `setSceneBackgroundDefaults`, `SceneBackgroundDefaults`, `ShaderLightBindings`, `ShaderBoundLight`, `ShaderLightProperty`, `setShaderAttributeReferences`, `resolveShaderAttributeReference`, `ShaderAttributeReference`, `bindShaderBufferAttribute`, `resolveShaderVertexColor`, `ShaderVelocityBindings`, `shaderToneMapRgb`, `shaderToneMapping`, `shaderToneMappingExposure`, `updateShaderToneMappingExposure`, `ShaderToneMappingOperator`, `shaderRenderOutput`, `ShaderRenderOutputOptions`, `filmicToneShader`, `ExternalTexture`, `createPoissonDenoisePass`, `PoissonDenoiseOptions`, `getSceneBackgroundColor`, `setSceneBackgroundColor`, `getSceneTextureBackground`, `setSceneTextureBackground`, `packStandardLightClusters`, `StandardLightClusterOptions`, `LightMapper`, `IrradianceSampler`, `LightMapperOptions`, `assignClusteredLights`, `ClusteredLambertMaterial`, `ClusteredLambertOptions`, `scalarVolumeParameters`, `ScalarVolume`, `createCopyEffect`, `createBlendEffect`, `createTextureOverlayEffect`, `createDepthVisualizationEffect`, `DepthVisualizationOptions`, `MaskedEffectSequence`, `MaskedEffectStep`, `ShaderRenderTexture`, `convertToShaderTexture`, `ShaderRenderTextureOptions`, `MultiscaleBloomPass`, `markTextureUpdateRanges`, `copyTextureSource`, `cloneDataTexture`, `cloneRenderTarget`, `createFlakeNormalMap`, `FlakeSurface`, `TextureComputation`, `TextureVariable`, `WoodMaterial`, `WoodMaterialOptions`, `WoodProjection`, `resolveTextureRegionCopy`, `TextureRegionCopy`, `LiveWoodMaterial`, `registerLiveWood`, `LiveWoodOptions`, `GGX_ENERGY_WORDS`, `GGX_DFG_LUT_HALVES`, `GGX_DFG_LUT_SIZE`, `ggxDfgLutBytes`, `woodShaders`, `resolveFramebufferCopy`, `FramebufferCopyRegion`, `validateAttachmentClear`, `AttachmentClear`, `Fog`, `FogExp2`, `ShadowAtlasRefresh`, `ShadowView`, `shaderIntegerLiteral`, `shaderVaryingName`, `shaderPackingExpression`, `VoxelConeTracer`, `VoxelConeOptions`, `VoxelConeSample`, `VoxelIrradianceVolume`, `VoxelMipLevel`, `gatherVoxelScreen`, `voxelDiffuseEffect`, `VoxelScreenOptions`, `ShaderMorphBindings`, `ShaderInstanceBindings`, `ShaderInstanceSource`, `materialXNoiseSource`, `materialXNoiseCall`, `PassNode`, `PassTexture`, `ToonOutlinePassNode`, `depthPass`, `pass`, `passTexture`, `toonOutlineMeshes`, `toonOutlinePass`, `PassNodeOptions`, `PassNodeScope`, `ToonOutlinePassOptions`, `SHADER_REFLECTOR_FLIP`, `SHADER_REFLECTOR_PROJECTION`, `ShaderReflector`, `shaderReflectorSample`, `ShaderReflectorOptions`, `ShaderReflectorOutput`, `ShaderReflectorRenderer`, `CubeRenderTarget`, `QuadMesh`, `CubeCaptureOptions`, `CubeRenderTargetOptions`, `ChainMap`, `Color4`, `InspectorBase`, `RendererBlendMode`, `rendererUtils`, `resetRendererAndSceneState`, `resetRendererState`, `resetSceneState`, `restoreRendererAndSceneState`, `restoreRendererState`, `restoreSceneState`, `saveRendererAndSceneState`, `saveRendererState`, `saveSceneState`, `InspectorEventMap`, `RendererAndSceneState`, `RendererBlendingMode`, `RendererState`, `RenderObjectFunction`, `RenderStateHost`, `SceneState`, `PMREM_BLUR_SAMPLES`, `PMREM_GGX_SAMPLES`, `PMREM_INTEGRATION_LEVELS`, `PMREM_INTEGRATION_SIZE`, `PMREM_LOD_MIN`, `PMREM_MIN_SIZE`, `PmremGenerator`, `createPmremCube`, `pmremCaptureSize`, `pmremCubeDirection`, `pmremLodToRoughness`, `PmremCube`, `PmremFromSceneOptions`, `PmremResult`, `contactShadowPass`, `weightedTransparencyPass`, `ContactShadowOptions`, `DepthImage`, `BatchableItem`, `BatchableMaterial`, `BatchAtlasStatistics`, `InstanceableItem`, `InstancedRun`, `RenderBatch`, `RenderBatchOptions`, `AtlasEntry`, `TextureAtlasOptions`, `TextureAtlasStatistics`, `GaussianRasterSource`, `BoundingSphere`, `ComputeWorkloadFactory`, `ClipScope`, `RenderItemClip`, `RenderItemStencil`, `ScissorRect`, `ComputeBinding`, `ComputeBindingAccess`, `ComputeStorageTexture`, `ComputeTextureBinding`, `ComputeBuffer`, `ComputeDispatcher`, `ComputePassDescriptor`, `ComputeWorkgroups`, `ColorGradeEffect`, `CopyEffect`, `FxaaEffect`, `EffectDestinationRect`, `EffectRenderPass`, `GraphEffect`, `OutputTransformEffect`, `ScreenEffect`, `ScreenEffectKind`, `ScreenEffectRenderer`, `AmbientLightSource`, `DirectionalLightSource`, `PunctualShadowSource`, `DirectionalShadowSource`, `HemisphereLightSource`, `PointLightSource`, `PunctualLightSource`, `PunctualLightSourceBase`, `SceneLights`, `SpotLightSource`, `ShaderDirectLightInput`, `ShaderLightingContext`, `ShaderLightingContextValues`, `ShaderLightingModel`, `ShaderLightTerm`, `ShaderMaterialLighting`, `ShaderReflectedLight`, `ShaderShadowNodeOptions`, `ShadowCubeFace`, `ShadowFitCamera`, `ParticleDrawable`, `LitRenderItem`, `NodeRenderItem`, `ParticleRenderItem`, `RenderItem`, `RenderItemKind`, `ShadowCutout`, `SkinnedLitRenderItem`, `SkinnedUnlitRenderItem`, `SpriteRenderItem`, `StandardRenderItem`, `UnlitRenderItem`, `ShaderAttributeName`, `ShaderCustomAttribute`, `ShaderBinaryOp`, `ShaderComparisonOp`, `ShaderDomain`, `ShaderGraph`, `ShaderGraphAnalysis`, `ShaderNode`, `ShaderLightArrayMember`, `ShaderLightMember`, `ShaderLightScalarMember`, `ShaderNodeId`, `ShaderReflection`, `ShaderStorageElementType`, `ShaderStorageReflection`, `ShaderTextureReflection`, `ShaderUnaryOp`, `ShaderIntegerType`, `ShaderPackedOp`, `ShaderFloatType`, `ShaderUniformReflection`, `ShaderValueType`, `ShaderStorageBuffer`, `AddPassOptions`, `CustomRenderPass`, `RenderGraphEvents`, `RenderGraphIssue`, `RenderGraphIssueCode`, `RenderGraphIssueSeverity`, `RenderGraphPass`, `RenderPass`, `RenderPassContext`, `SceneRenderPass`, `TransientPlan`, `PassUsageRecord`, `TransientRequest`, `TransientSlot`, `TransientTargetKey`, `TransientTargetPool`, `TransientTargetSpec`, `TransientTargetUsage`, `UsageTransition`, `CanvasTextureOptions`, `RasterOrigin`, `RasterSource`, `DecodedImagePixels`, `DecodedImageSourceOptions`, `PixelReader`, `PickRequest`, `PickResult`, `PickRegionRequest`, `PickRegionResult`, `PickingService`, `RenderTargetFormat`, `RenderTargetOptions`, `RenderTargetTexture`, `RenderableOptions`, `SurfaceMaterial`, `RendererCapabilityDeclaration`, `RendererCapabilityName`, `RendererCapabilityShortfall`, `RendererFallbackReason`, `RendererFallbackReport`, `RendererRegistration`, `RendererResolveOptions`, `RendererSelection`, `RenderInterpolation`, `Renderer`, `RendererBackend`, `RendererCapabilities`, `RendererResourceAllocations`, `RendererEventMap`, `RendererOptions`, `ResizeRecord`, `SurfaceSize`, `DisposedResourceKind`, `RenderStatistics`, `RenderStatisticsReporter`, `ArcOptions`, `CircleOptions`, `EllipseOptions`, `ConicGradientPaint`, `GradientStop`, `LinearGradientPaint`, `LineOptions`, `ObjectPaint`, `Paint`, `PathShapeOptions`, `PatternPaint`, `PolygonOptions`, `PolylineOptions`, `RadialGradientPaint`, `RectangleOptions`, `RegularPolygonOptions`, `RingOptions`, `SectorOptions`, `ResolvedConicGradientPaint`, `ResolvedGradientStop`, `ResolvedLinearGradientPaint`, `ResolvedObjectPaint`, `ResolvedPaint`, `ResolvedPatternPaint`, `ResolvedRadialGradientPaint`, `ResolvedShapeFill`, `ResolvedSolidPaint`, `ResolvedStrokeStyle`, `Shape2DOptions`, `ShapeFill`, `ShapePaintPlan`, `ShapePaintSupport`, `SolidPaint`, `StarOptions`, `StrokeStyle`, `SpriteFrame`, `SpriteOptions`, `SpriteTextureCarrier`, `SpriteTextureRun`, `TextureDimension`, `TextureFilter`, `TextureMapRole`, `TextureMinFilter`, `TextureSource`, `Float32TextureSource`, `TextureWrap`, `TextureFormat`, `RenderItemSort`, `RenderListViewport`, `ViewRenderListOptions`, `HtmlReadbackContext`, `GpuReadbackSourceOptions`, `ShaderSourceLocation`, `ShaderSourceMap`, `ImageReadSurface`, `HostTextureOptions`, `VideoTextureSource`, `BlendMode`
 
 ---
 
@@ -13922,6 +13965,16 @@ graph LR
 - Interfaces: `TransientTargetKey`, `TransientTargetUsage`, `PassUsageRecord`, `UsageTransition`, `TransientTargetPool`, `TransientRequest`, `TransientSlot`
 - Types: `TransientTargetSpec`
 - Functions: `transientKeyString`, `planTransientSlots`, `resolveTransientSpec`
+
+---
+
+### `packages/render/src/surface-size.ts` - Shared validation for `Renderer.resize(width, height, resolution)` (§61).
+
+**Exports:**
+
+- Interfaces: `SurfaceSize`
+- Functions: `resolveSurfaceSize`
+- Constants: `MAXIMUM_SURFACE_DIMENSION`
 
 ---
 
@@ -15261,6 +15314,7 @@ graph LR
 | `./picking.js`        | `PickingService`                        | Import (type-only) |
 | `./render-target.js`  | `RenderTarget`                          | Import (type-only) |
 | `./statistics.js`     | `RenderStatistics`                      | Import (type-only) |
+| `./surface-size.js`   | `resolveSurfaceSize`                    | Import             |
 | `./transient-pool.js` | `RenderTargetPool, TransientTargetPool` | Import             |
 
 **Exports:**
@@ -15899,6 +15953,14 @@ graph LR
 **Exports:**
 
 - Functions: `createPrefilteredEnvironment`
+
+---
+
+### `packages/render/src/weak-owners.ts` - Weak liveness tracking for cache entries that many short-lived objects share.
+
+**Exports:**
+
+- Classes: `WeakOwners`, `CacheSweepSchedule`
 
 ---
 
@@ -17672,7 +17734,7 @@ graph LR
 | `./wgpu-bindings.js`          | `DRAW_UNIFORM_WGSL, MAP_BINDING_WGSL`                                                                                                                                                                     | Import |
 | `./wgpu-lights.js`            | `HEMISPHERE_IRRADIANCE_WGSL, LIGHT_UNIFORM_WGSL, PUNCTUAL_LIGHT_WGSL, SHADED_MAP_BINDING_WGSL`                                                                                                            | Import |
 | `./wgpu-lit.js`               | `NORMAL_MATRIX_WGSL, litFragmentStageWgsl, shadedVertexBufferLayouts`                                                                                                                                     | Import |
-| `./wgpu-pipeline-cache.js`    | `blendStateFor, blendKey, stencilStateFor, depthKey, depthCompareFor`                                                                                                                                     | Import |
+| `./wgpu-pipeline-cache.js`    | `blendStateFor, blendKey, stencilStateFor, depthKey, depthCompareFor, rememberPipeline`                                                                                                                   | Import |
 | `./wgpu-shadow.js`            | `SHADOW_FACTOR_WGSL, SHADOW_LIGHT_UNIFORM_WGSL`                                                                                                                                                           | Import |
 | `./wgpu-skinning-registry.js` | `setSkinningPipelineFactory, SkinnedLitPipeline, SkinnedPrograms, SkinnedUnlitPipeline, SkinningPipelineHost, WgpuSkinnedDrawDescriptor, WgpuSkinnedShadowDescriptor`                                     | Import |
 | `./wgpu-unlit.js`             | `FRAGMENT_ENTRY_POINT, POSITION_BUFFER_LAYOUT, POSITION_SHADER_LOCATION, VERTEX_ENTRY_POINT, unlitFragmentStageWgsl, unlitVertexBufferLayouts, MORPH_DRAW_UNIFORM_WGSL`                                   | Import |
@@ -17688,17 +17750,17 @@ graph LR
 
 **Workspace Dependencies:**
 
-| Package          | Import                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@fourjs/render` | `materialXNoiseSource, materialXNoiseCall`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `@fourjs/render` | `isShaderComparison, isShaderIntegerType, shaderIntegerLiteral, shaderVaryingName, shaderPackingExpression, resolveNodeEnvironment, writeEffectViewport`                                                                                                                                                                                                                                                                                                                                                                         |
-| `@fourjs/render` | `effectColorAttachments, effectAttachmentFeedback, EffectRenderPass`                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `@fourjs/scene`  | `Node`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `@fourjs/render` | `countDraw, resolveShaderVertexColor, resolveShaderAttributeReference`                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `@fourjs/render` | `EffectDestinationRect`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `@fourjs/render` | `renderItemFace`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `@fourjs/core`   | `DEV, FourError, devWarnOnce, Disposable`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `@fourjs/render` | `SHADER_VALUE_COMPONENTS, shaderStorageStride, createShaderComponentArray, analyzeShaderGraph, createShaderSourceMap, resolveShaderSelect, graphForTangentStream, SHADER_LIGHT_ARRAY_TYPES, MAX_LIGHT_SLOTS, ShaderStorageReflection, ShaderStorageBuffer, ShaderSourceMap, isRenderTargetTexture, GraphEffect, NodeRenderItem, RenderItem, RenderStatistics, ShaderAttributeName, ShaderCustomAttribute, ShaderDomain, ShaderGraph, ShaderGraphAnalysis, ShaderNode, ShaderUniformReflection, ShaderValueType, ShaderFloatType` |
+| Package          | Import                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@fourjs/render` | `materialXNoiseSource, materialXNoiseCall`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `@fourjs/render` | `isShaderComparison, isShaderIntegerType, shaderIntegerLiteral, shaderVaryingName, shaderPackingExpression, resolveNodeEnvironment, writeEffectViewport`                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `@fourjs/render` | `effectColorAttachments, effectAttachmentFeedback, EffectRenderPass`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `@fourjs/scene`  | `Node`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `@fourjs/render` | `countDraw, resolveShaderVertexColor, resolveShaderAttributeReference`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `@fourjs/render` | `EffectDestinationRect`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `@fourjs/render` | `renderItemFace`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `@fourjs/core`   | `DEV, FourError, devWarnOnce, Disposable`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `@fourjs/render` | `CacheSweepSchedule, WeakOwners, SHADER_VALUE_COMPONENTS, shaderStorageStride, createShaderComponentArray, analyzeShaderGraph, createShaderSourceMap, resolveShaderSelect, graphForTangentStream, SHADER_LIGHT_ARRAY_TYPES, MAX_LIGHT_SLOTS, ShaderStorageReflection, ShaderStorageBuffer, ShaderSourceMap, isRenderTargetTexture, GraphEffect, NodeRenderItem, RenderItem, RenderStatistics, ShaderAttributeName, ShaderCustomAttribute, ShaderDomain, ShaderGraph, ShaderGraphAnalysis, ShaderNode, ShaderUniformReflection, ShaderValueType, ShaderFloatType` |
 
 **Internal Dependencies:**
 
@@ -17716,7 +17778,7 @@ graph LR
 | `./wgpu-shadow.js`          | `createShadowLightsBindGroupLayout, SHADOW_FACTOR_WGSL, SHADOW_LIGHT_UNIFORM_WGSL`                                                                                                                                       | Import             |
 | `./wgpu-effect.js`          | `EFFECT_PASS_VERTEX_COUNT`                                                                                                                                                                                               | Import             |
 | `./wgpu-lit.js`             | `NORMAL_BUFFER_LAYOUT`                                                                                                                                                                                                   | Import             |
-| `./wgpu-pipeline-cache.js`  | `blendStateFor, blendKey, materialBlend, depthCompareFor, depthKey, materialDepthTest, WgpuDepthTest, stencilStateFor, WgpuPipelineDescriptor, WgpuStencilDescriptor`                                                    | Import             |
+| `./wgpu-pipeline-cache.js`  | `blendStateFor, blendKey, materialBlend, depthCompareFor, depthKey, materialDepthTest, WgpuDepthTest, stencilStateFor, rememberPipeline, WgpuPipelineDescriptor, WgpuStencilDescriptor`                                  | Import             |
 | `./wgpu-node-registry.js`   | `setWebgpuNodeMaterialPipelineFactory, WgpuNodeFrameState, WgpuNodeItemMaterial, WgpuNodeMaterialPipelines, WgpuNodePipelineHost`                                                                                        | Import             |
 | `./wgpu-render-target.js`   | `WgpuCacheableRenderTarget, WgpuRenderTargetRecord, WgpuRenderTargetCache`                                                                                                                                               | Import (type-only) |
 | `./wgpu-lights.js`          | `LIGHT_UNIFORM_BYTES, LIGHT_UNIFORM_FLOATS, LIGHT_UNIFORM_MEMBERS_WGSL, LIGHT_UNIFORM_STRIDE_FLOATS, writeLightUniforms, PUNCTUAL_PROFILE_WGSL`                                                                          | Import             |
@@ -17729,7 +17791,7 @@ graph LR
 - Classes: `WgpuNodePipelineStore`
 - Interfaces: `EmittedWgslNodeShader`
 - Functions: `emitShaderGraphWgsl`, `registerWebgpuNodeMaterialPipeline`
-- Constants: `NODE_SURFACE_BLOCK_BASE_BYTES`, `NODE_SCREEN_BLOCK_BASE_BYTES`, `NODE_SURFACE_BLOCK_GROUP`, `NODE_SURFACE_TEXTURE_GROUP`, `NODE_SCREEN_TEXTURE_GROUP`
+- Constants: `NODE_SURFACE_BLOCK_BASE_BYTES`, `NODE_SCREEN_BLOCK_BASE_BYTES`, `NODE_SURFACE_BLOCK_GROUP`, `NODE_SURFACE_TEXTURE_GROUP`, `NODE_SCREEN_TEXTURE_GROUP`, `WGPU_NODE_PROGRAM_SLACK`, `MAXIMUM_RETAINED_COMPILATION_ERRORS`
 
 ---
 
@@ -17858,7 +17920,7 @@ graph LR
 | `./wgpu-material-face.js`    | `wgpuPrimitive`                                                                                                                                                                                           | Import |
 | `./wgpu-depth-bias.js`       | `biasKey, biasState, polygonBias`                                                                                                                                                                         | Import |
 | `./camera-depth.js`          | `forwardClipZ, cameraDepthShader`                                                                                                                                                                         | Import |
-| `./wgpu-pipeline-cache.js`   | `depthCompareFor, materialDepthTest`                                                                                                                                                                      | Import |
+| `./wgpu-pipeline-cache.js`   | `depthCompareFor, materialDepthTest, rememberPipeline`                                                                                                                                                    | Import |
 | `./webgpu-device.js`         | `GPU_BUFFER_USAGE, GPU_SHADER_STAGE, UNIFORM_STRIDE_BYTES, GpuBindGroup, GpuBindGroupLayout, GpuBuffer, GpuDevice, GpuRenderPipeline, GpuRenderPipelineDescriptor, GpuTextureView, GpuVertexBufferLayout` | Import |
 | `./wgpu-cutout.js`           | `writeCutoutUvRows, cutoutVertexLayouts, cutoutShaderSource`                                                                                                                                              | Import |
 | `./wgpu-geometry.js`         | `submitMeshDraw, WgpuGeometryCache, WgpuGeometryRecord`                                                                                                                                                   | Import |
@@ -18766,7 +18828,8 @@ graph LR
 - Classes: `WgpuPipelineCache`
 - Interfaces: `WgpuStencilDescriptor`, `WgpuBatchStream`, `WgpuPipelineDescriptor`
 - Types: `WgpuDepthTest`, `WgpuPipelineKind`
-- Functions: `blendStateFor`, `blendKey`, `materialBlend`, `materialDepthTest`, `depthKey`, `depthCompareFor`, `pipelineKey`, `stencilStateFor`
+- Functions: `blendStateFor`, `blendKey`, `materialBlend`, `materialDepthTest`, `depthKey`, `depthCompareFor`, `pipelineKey`, `rememberPipeline`, `stencilStateFor`
+- Constants: `MAXIMUM_CACHED_PIPELINES`
 
 ---
 
@@ -18900,7 +18963,7 @@ graph LR
 
 | Package          | Import                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@fourjs/render` | `getSceneBackgroundColor, countDraw, PARTICLE_WIDE_INSTANCE_FLOATS`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `@fourjs/render` | `getSceneBackgroundColor, countDraw, PARTICLE_WIDE_INSTANCE_FLOATS, resolveSurfaceSize`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `@fourjs/render` | `ShadowMapCapture`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `@fourjs/render` | `isViewMirrored, renderItemFace, orderedTransparentFaces`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `@fourjs/core`   | `DEV, EventEmitter, FourError, devWarnOnce`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -19069,12 +19132,12 @@ graph LR
 
 **Workspace Dependencies:**
 
-| Package          | Import                                                                                                                                                                                                                                                           |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@fourjs/core`   | `DEV, EventEmitter, FourError, devWarnOnce`                                                                                                                                                                                                                      |
-| `@fourjs/math`   | `Matrix4, linearToSrgb`                                                                                                                                                                                                                                          |
-| `@fourjs/render` | `getSceneBackgroundColor, buildInterpolatedRenderList, buildRenderList, createRenderStatistics, buildUnculledViewRenderList, RenderInterpolation, RenderItem, RenderStatistics, RenderTarget, Renderer, RendererCapabilities, RendererEventMap, RendererOptions` |
-| `@fourjs/scene`  | `Node, Viewport`                                                                                                                                                                                                                                                 |
+| Package          | Import                                                                                                                                                                                                                                                                               |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@fourjs/core`   | `DEV, EventEmitter, FourError, devWarnOnce`                                                                                                                                                                                                                                          |
+| `@fourjs/math`   | `Matrix4, linearToSrgb`                                                                                                                                                                                                                                                              |
+| `@fourjs/render` | `getSceneBackgroundColor, buildInterpolatedRenderList, buildRenderList, createRenderStatistics, buildUnculledViewRenderList, resolveSurfaceSize, RenderInterpolation, RenderItem, RenderStatistics, RenderTarget, Renderer, RendererCapabilities, RendererEventMap, RendererOptions` |
+| `@fourjs/scene`  | `Node, Viewport`                                                                                                                                                                                                                                                                     |
 
 **Internal Dependencies:**
 
@@ -19868,6 +19931,7 @@ graph LR
 
 | File         | Imports                                                                     | Type   |
 | ------------ | --------------------------------------------------------------------------- | ------ |
+| `./clip.js`  | `MAXIMUM_ITERATIONS_PER_ADVANCE`                                            | Import |
 | `./tween.js` | `claimProperty, playSequence, Tween, TweenEntry, requireNonNegativeSeconds` | Import |
 
 **Exports:**
@@ -20168,7 +20232,7 @@ graph LR
 | File           | Imports                                                                                      | Type               |
 | -------------- | -------------------------------------------------------------------------------------------- | ------------------ |
 | `./binding.js` | `bindClipTrack, PropertyBinding`                                                             | Import             |
-| `./clip.js`    | `AnimationClip, AnimationEvent, TrackSampleSink`                                             | Import (type-only) |
+| `./clip.js`    | `MAXIMUM_ITERATIONS_PER_ADVANCE, AnimationClip, AnimationEvent, TrackSampleSink`             | Import             |
 | `./track.js`   | `AnimationTrackLike`                                                                         | Import (type-only) |
 | `./tween.js`   | `claimProperty, isTransformOwner, releaseProperty, requireNonNegativeSeconds, PropertyClaim` | Import             |
 
@@ -20267,7 +20331,7 @@ graph LR
 | `./animation-system.js` | `Advanceable`                                                                                | Import (type-only)    |
 | `./blend-tree.js`       | `isBlendTree, locateBlend1D, locateBlend2D, Blend2DRank, BlendTree`                          | Import                |
 | `./binding.js`          | `createBinding, PropertyBinding`                                                             | Import                |
-| `./clip.js`             | `AnimationClip`                                                                              | Import                |
+| `./clip.js`             | `AnimationClip, MAXIMUM_ITERATIONS_PER_ADVANCE`                                              | Import                |
 | `./mixer.js`            | `AnimationEventListener`                                                                     | Import (type-only)    |
 | `./track.js`            | `AnimationTrackLike`                                                                         | Import (type-only)    |
 | `./tween.js`            | `claimProperty, isTransformOwner, releaseProperty, requireNonNegativeSeconds, PropertyClaim` | Import                |
@@ -20306,6 +20370,7 @@ graph LR
 
 | Package        | Import                                  |
 | -------------- | --------------------------------------- |
+| `@fourjs/core` | `parseUntrustedJson`                    |
 | `@fourjs/math` | `Quaternion, Vector2, Vector3, Vector4` |
 
 **Internal Dependencies:**
@@ -20366,6 +20431,7 @@ graph LR
 - Interfaces: `AnimationEvent`, `TrackSampleSink`, `AnimationClipOptions`
 - Types: `AnimationEventVisitor`
 - Functions: `subclip`
+- Constants: `MAXIMUM_ITERATIONS_PER_ADVANCE`
 
 ---
 
@@ -20445,6 +20511,7 @@ graph LR
 
 | Package        | Import                                  |
 | -------------- | --------------------------------------- |
+| `@fourjs/core` | `parseUntrustedJson`                    |
 | `@fourjs/math` | `Quaternion, Vector2, Vector3, Vector4` |
 
 **Internal Dependencies:**
@@ -20568,7 +20635,7 @@ graph LR
 | `./checksum.js`                 | `createChecksum, hashFloats, hashText`                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Re-export             |
 | `./recorder.js`                 | `ReplayRecorder`                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Re-export             |
 | `./rollback.js`                 | `RollbackBuffer`                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Re-export             |
-| `./replay-format.js`            | `LATEST_REPLAY_FORMAT_VERSION, MINIMUM_REPLAY_FORMAT_VERSION, REPLAY_FORMAT_VERSION, SUPPORTED_REPLAY_FORMAT_VERSIONS, assertReplayCompatible, cloneJsonValue, decodeBase64, decodeReplayRecording, encodeBase64, encodeReplayRecording, isReplayCompatible, validateReplayRecording`                                                                                                                                                                                                  | Re-export             |
+| `./replay-format.js`            | `LATEST_REPLAY_FORMAT_VERSION, MAXIMUM_REPLAY_STEPS, MINIMUM_REPLAY_FORMAT_VERSION, REPLAY_FORMAT_VERSION, SUPPORTED_REPLAY_FORMAT_VERSIONS, assertReplayCompatible, cloneJsonValue, decodeBase64, decodeReplayRecording, encodeBase64, encodeReplayRecording, isReplayCompatible, validateReplayRecording`                                                                                                                                                                            | Re-export             |
 | `./replay-player.js`            | `DEFAULT_REPLAY_MAXIMUM_SUB_STEPS, ReplayPlayer`                                                                                                                                                                                                                                                                                                                                                                                                                                       | Re-export             |
 | `./debug-draw.js`               | `DEBUG_COLOR_FLOATS_PER_SEGMENT, DEBUG_DRAW_DEFAULT_COLORS, DEBUG_DRAW_STAGED, DEBUG_POSITION_FLOATS_PER_SEGMENT, DEBUG_SEGMENT_FLOATS, DEBUG_VERTEX_FLOATS, DEFAULT_DEBUG_BUFFER_CAPACITY, DebugDrawBuffer, applyDebugDrawStreams, collectAppliedForces, collectJointAnchors, collectBodyOrigins, collectBodyVelocities, collectCentersOfMass, collectContactImpulses, collectContactPoints, debugDrawStreams, solverJointStatistics`                                                 | Re-export             |
 | `./resource-audit.js`           | `NO_RESOURCE_LEAKS, auditResourceLeaks`                                                                                                                                                                                                                                                                                                                                                                                                                                                | Re-export             |
@@ -20593,7 +20660,7 @@ graph LR
 **Exports:**
 
 - Constants: `PACKAGE_NAME`
-- Re-exports: `createChecksum`, `hashFloats`, `hashText`, `ReplayRecorder`, `RollbackBuffer`, `LATEST_REPLAY_FORMAT_VERSION`, `MINIMUM_REPLAY_FORMAT_VERSION`, `REPLAY_FORMAT_VERSION`, `SUPPORTED_REPLAY_FORMAT_VERSIONS`, `assertReplayCompatible`, `cloneJsonValue`, `decodeBase64`, `decodeReplayRecording`, `encodeBase64`, `encodeReplayRecording`, `isReplayCompatible`, `validateReplayRecording`, `DEFAULT_REPLAY_MAXIMUM_SUB_STEPS`, `ReplayPlayer`, `DEBUG_COLOR_FLOATS_PER_SEGMENT`, `DEBUG_DRAW_DEFAULT_COLORS`, `DEBUG_DRAW_STAGED`, `DEBUG_POSITION_FLOATS_PER_SEGMENT`, `DEBUG_SEGMENT_FLOATS`, `DEBUG_VERTEX_FLOATS`, `DEFAULT_DEBUG_BUFFER_CAPACITY`, `DebugDrawBuffer`, `applyDebugDrawStreams`, `collectAppliedForces`, `collectJointAnchors`, `collectBodyOrigins`, `collectBodyVelocities`, `collectCentersOfMass`, `collectContactImpulses`, `collectContactPoints`, `debugDrawStreams`, `solverJointStatistics`, `NO_RESOURCE_LEAKS`, `auditResourceLeaks`, `auditFinalizedLeaks`, `disposeTracked`, `reportFinalized`, `resetLeakRegistry`, `trackDisposable`, `trackedDisposableId`, `COORDINATE_ENVELOPE`, `NEAR_ZERO_SCALE`, `UNSTABLE_SCALE_RATIO`, `assertFinite`, `assertFiniteVec3`, `assertNoSceneGraphCycle`, `validateSceneNode`, `validateSceneSubtree`, `warnCoordinateEnvelope`, `warnImpossibleInertia`, `warnImpossibleMass`, `warnSingularScale`, `warnUnstableScale`, `warnVersionMismatch`, `NO_FRAME_ALLOCATIONS`, `auditFrameAllocations`, `copyFrameStats`, `createFrameStats`, `createMonotonicClock`, `monotonicNowSeconds`, `recordRenderStatistics`, `recordResourceMemory`, `recordSolverStatistics`, `resetFrameStats`, `solverStatistics`, `countProgramVariants`, `summarizeBackendMemory`, `DIAGNOSTIC_PROVIDERS`, `DiagnosticProviders`, `PixelOverlay`, `drawOverlayBoxes`, `drawRenderGraph`, `collectPivot`, `collectLinearLimits`, `OverlaySurface`, `OverlayBox`, `Checksum`, `ReplayRecorderOptions`, `ReplaySnapshot`, `ReplayTarget`, `RollbackBufferOptions`, `RollbackTarget`, `JsonValue`, `ReplayAdapterIdentity`, `ReplayFrameRecord`, `ReplayInputRecord`, `ReplayRecording`, `ReplaySnapshotRecord`, `UntrustedJsonLimits`, `ReplayPlayerOptions`, `ReplayStepEvent`, `ReplayStepListener`, `CollectBodyOriginsOptions`, `CollectBodyVelocitiesOptions`, `CollectCentersOfMassOptions`, `CollectContactImpulsesOptions`, `CollectContactPointsOptions`, `DebugAppliedForceAccess`, `DebugJointAnchorAccess`, `DebugBodyAccess`, `DebugCenterOfMassAccess`, `DebugCollisionEventLike`, `DebugColor`, `DebugContactPoint`, `DebugDrawBufferOptions`, `DebugDrawStreams`, `DebugGeometrySink`, `DebugJointAccess`, `DebugPhysicsEventLike`, `SolverJointStatistics`, `SolverStatistics`, `StagedVisualization`, `Vector3Like`, `AuditResourceLeaksOptions`, `LiveResourceCounts`, `ResourceLeakReport`, `ValidationCatalogueOptions`, `ValidationCheckOptions`, `ValidationNodeLike`, `ValidationTransformLike`, `AuditFrameAllocationsOptions`, `FrameAllocationReport`, `ClockSource`, `FrameStats`, `RenderStatisticsLike`, `InspectorBackendMemory`, `InspectorBackendMemoryDescription`, `InspectorBufferDescription`, `InspectorRenderTargetDescription`, `InspectorTextureDescription`, `InspectorTextureMipmapDescription`
+- Re-exports: `createChecksum`, `hashFloats`, `hashText`, `ReplayRecorder`, `RollbackBuffer`, `LATEST_REPLAY_FORMAT_VERSION`, `MAXIMUM_REPLAY_STEPS`, `MINIMUM_REPLAY_FORMAT_VERSION`, `REPLAY_FORMAT_VERSION`, `SUPPORTED_REPLAY_FORMAT_VERSIONS`, `assertReplayCompatible`, `cloneJsonValue`, `decodeBase64`, `decodeReplayRecording`, `encodeBase64`, `encodeReplayRecording`, `isReplayCompatible`, `validateReplayRecording`, `DEFAULT_REPLAY_MAXIMUM_SUB_STEPS`, `ReplayPlayer`, `DEBUG_COLOR_FLOATS_PER_SEGMENT`, `DEBUG_DRAW_DEFAULT_COLORS`, `DEBUG_DRAW_STAGED`, `DEBUG_POSITION_FLOATS_PER_SEGMENT`, `DEBUG_SEGMENT_FLOATS`, `DEBUG_VERTEX_FLOATS`, `DEFAULT_DEBUG_BUFFER_CAPACITY`, `DebugDrawBuffer`, `applyDebugDrawStreams`, `collectAppliedForces`, `collectJointAnchors`, `collectBodyOrigins`, `collectBodyVelocities`, `collectCentersOfMass`, `collectContactImpulses`, `collectContactPoints`, `debugDrawStreams`, `solverJointStatistics`, `NO_RESOURCE_LEAKS`, `auditResourceLeaks`, `auditFinalizedLeaks`, `disposeTracked`, `reportFinalized`, `resetLeakRegistry`, `trackDisposable`, `trackedDisposableId`, `COORDINATE_ENVELOPE`, `NEAR_ZERO_SCALE`, `UNSTABLE_SCALE_RATIO`, `assertFinite`, `assertFiniteVec3`, `assertNoSceneGraphCycle`, `validateSceneNode`, `validateSceneSubtree`, `warnCoordinateEnvelope`, `warnImpossibleInertia`, `warnImpossibleMass`, `warnSingularScale`, `warnUnstableScale`, `warnVersionMismatch`, `NO_FRAME_ALLOCATIONS`, `auditFrameAllocations`, `copyFrameStats`, `createFrameStats`, `createMonotonicClock`, `monotonicNowSeconds`, `recordRenderStatistics`, `recordResourceMemory`, `recordSolverStatistics`, `resetFrameStats`, `solverStatistics`, `countProgramVariants`, `summarizeBackendMemory`, `DIAGNOSTIC_PROVIDERS`, `DiagnosticProviders`, `PixelOverlay`, `drawOverlayBoxes`, `drawRenderGraph`, `collectPivot`, `collectLinearLimits`, `OverlaySurface`, `OverlayBox`, `Checksum`, `ReplayRecorderOptions`, `ReplaySnapshot`, `ReplayTarget`, `RollbackBufferOptions`, `RollbackTarget`, `JsonValue`, `ReplayAdapterIdentity`, `ReplayFrameRecord`, `ReplayInputRecord`, `ReplayRecording`, `ReplaySnapshotRecord`, `UntrustedJsonLimits`, `ReplayPlayerOptions`, `ReplayStepEvent`, `ReplayStepListener`, `CollectBodyOriginsOptions`, `CollectBodyVelocitiesOptions`, `CollectCentersOfMassOptions`, `CollectContactImpulsesOptions`, `CollectContactPointsOptions`, `DebugAppliedForceAccess`, `DebugJointAnchorAccess`, `DebugBodyAccess`, `DebugCenterOfMassAccess`, `DebugCollisionEventLike`, `DebugColor`, `DebugContactPoint`, `DebugDrawBufferOptions`, `DebugDrawStreams`, `DebugGeometrySink`, `DebugJointAccess`, `DebugPhysicsEventLike`, `SolverJointStatistics`, `SolverStatistics`, `StagedVisualization`, `Vector3Like`, `AuditResourceLeaksOptions`, `LiveResourceCounts`, `ResourceLeakReport`, `ValidationCatalogueOptions`, `ValidationCheckOptions`, `ValidationNodeLike`, `ValidationTransformLike`, `AuditFrameAllocationsOptions`, `FrameAllocationReport`, `ClockSource`, `FrameStats`, `RenderStatisticsLike`, `InspectorBackendMemory`, `InspectorBackendMemoryDescription`, `InspectorBufferDescription`, `InspectorRenderTargetDescription`, `InspectorTextureDescription`, `InspectorTextureMipmapDescription`
 
 ---
 
@@ -20660,7 +20727,7 @@ graph LR
 
 - Interfaces: `ReplayInputRecord`, `ReplayFrameRecord`, `ReplaySnapshotRecord`, `ReplayAdapterIdentity`, `ReplayRecording`
 - Functions: `encodeBase64`, `decodeBase64`, `validateReplayRecording`, `encodeReplayRecording`, `decodeReplayRecording`, `assertReplayCompatible`, `isReplayCompatible`
-- Constants: `LATEST_REPLAY_FORMAT_VERSION`, `MINIMUM_REPLAY_FORMAT_VERSION`, `REPLAY_FORMAT_VERSION`, `SUPPORTED_REPLAY_FORMAT_VERSIONS`
+- Constants: `LATEST_REPLAY_FORMAT_VERSION`, `MINIMUM_REPLAY_FORMAT_VERSION`, `REPLAY_FORMAT_VERSION`, `SUPPORTED_REPLAY_FORMAT_VERSIONS`, `MAXIMUM_REPLAY_STEPS`
 - Re-exports: `cloneJsonValue`, `JsonValue`, `UntrustedJsonLimits`
 
 ---
@@ -27487,7 +27554,7 @@ graph LR
 
 | File                                             | Imports From | Exports To |
 | ------------------------------------------------ | ------------ | ---------- |
-| `packages/render/src/index`                      | 173 files    | 0 files    |
+| `packages/render/src/index`                      | 175 files    | 0 files    |
 | `packages/assets/src/index`                      | 99 files     | 0 files    |
 | `packages/geometry/src/index`                    | 96 files     | 0 files    |
 | `packages/materials/src/index`                   | 85 files     | 0 files    |
@@ -27508,8 +27575,8 @@ graph LR
 | `packages/assets/src/mesh-loader-support`        | 2 files      | 37 files   |
 | `packages/render-webgl/src/webgl-renderer`       | 27 files     | 11 files   |
 | `packages/scene/src/index`                       | 36 files     | 0 files    |
+| `packages/render/src/renderer`                   | 7 files      | 26 files   |
 | `packages/animation/src/index`                   | 33 files     | 0 files    |
-| `packages/render/src/renderer`                   | 6 files      | 26 files   |
 | `packages/math/src/vector3`                      | 5 files      | 24 files   |
 | `packages/geometry/src/primitive-support`        | 0 files      | 29 files   |
 | `packages/motion/src/index`                      | 29 files     | 0 files    |
@@ -27587,7 +27654,7 @@ graph TD
         N17[shader-color-space]
         N18[shader-uv]
         N19[shader-js]
-        N20[...81 more]
+        N20[...82 more]
     end
 
     subgraph Packages/ui
@@ -27716,221 +27783,222 @@ graph TD
         N110[sleep]
         N111[rapier3d-adapter]
         N112[register]
-        N113[conversions3d]
-        N114[init]
+        N113[snapshot-meta]
+        N114[conversions3d]
+        N115[init]
     end
 
     subgraph Packages/render-webgl
-        N115[gl-render-target]
-        N116[gl-cluster-registry]
-        N117[gl-probe-grid-registry]
-        N118[gl-picking]
-        N119[external-texture]
-        N120[gl-effect]
-        N121[gl-variance-registry]
-        N122[gl-shadow-registry]
-        N123[bounds-visibility]
-        N124[index]
-        N125[...59 more]
+        N116[gl-render-target]
+        N117[gl-cluster-registry]
+        N118[gl-probe-grid-registry]
+        N119[gl-picking]
+        N120[external-texture]
+        N121[gl-effect]
+        N122[gl-variance-registry]
+        N123[gl-shadow-registry]
+        N124[bounds-visibility]
+        N125[index]
+        N126[...59 more]
     end
 
     subgraph Packages/physics
-        N126[solver-registry]
-        N127[capabilities]
-        N128[index]
-        N129[world]
-        N130[rigid-body]
-        N131[validation]
-        N132[joints]
-        N133[descriptors]
-        N134[applied-force-frame]
-        N135[swept-character-controller]
-        N136[...18 more]
+        N127[solver-registry]
+        N128[capabilities]
+        N129[index]
+        N130[world]
+        N131[rigid-body]
+        N132[validation]
+        N133[joints]
+        N134[descriptors]
+        N135[applied-force-frame]
+        N136[swept-character-controller]
+        N137[...18 more]
     end
 
     subgraph Packages/geometry
-        N137[path-spline]
-        N138[svg-gradient]
-        N139[sculpt-smooth]
-        N140[oct-normal]
-        N141[tree-geometry]
-        N142[mikk-tangents]
-        N143[stl-export]
-        N144[guides]
-        N145[creased-normals]
-        N146[unsigned-normal]
-        N147[...102 more]
+        N138[path-spline]
+        N139[svg-gradient]
+        N140[sculpt-smooth]
+        N141[oct-normal]
+        N142[tree-geometry]
+        N143[mikk-tangents]
+        N144[stl-export]
+        N145[guides]
+        N146[creased-normals]
+        N147[unsigned-normal]
+        N148[...102 more]
     end
 
     subgraph Packages/render
-        N148[scene-transition]
-        N149[texture-component-ranges]
-        N150[motion-vector-pass]
-        N151[smaa-lookups]
-        N152[external-texture]
-        N153[luminosity-high-pass]
-        N154[read-pixels]
-        N155[shape-paint]
-        N156[gaussian-raster]
-        N157[shader-packing]
-        N158[...184 more]
+        N149[scene-transition]
+        N150[texture-component-ranges]
+        N151[motion-vector-pass]
+        N152[smaa-lookups]
+        N153[external-texture]
+        N154[luminosity-high-pass]
+        N155[read-pixels]
+        N156[shape-paint]
+        N157[gaussian-raster]
+        N158[shader-packing]
+        N159[...186 more]
     end
 
     subgraph Packages/input
-        N159[mesh-pick]
-        N160[primitive-pick]
-        N161[pick]
-        N162[index]
-        N163[keyboard-input]
-        N164[static-box-query]
-        N165[worker-canvas-input]
-        N166[transform-controls]
-        N167[key-events]
-        N168[first-person-controls]
-        N169[...14 more]
+        N160[mesh-pick]
+        N161[primitive-pick]
+        N162[pick]
+        N163[index]
+        N164[keyboard-input]
+        N165[static-box-query]
+        N166[worker-canvas-input]
+        N167[transform-controls]
+        N168[key-events]
+        N169[first-person-controls]
+        N170[...14 more]
     end
 
     subgraph Packages/render-webgpu
-        N170[wgpu-particle-trails]
-        N171[wgpu-cube-background]
-        N172[wgpu-geometry]
-        N173[webgpu-device]
-        N174[external-texture]
-        N175[wgpu-effect]
-        N176[bounds-visibility]
-        N177[index]
-        N178[wgpu-bindings]
-        N179[wgpu-skinning]
-        N180[...60 more]
+        N171[wgpu-particle-trails]
+        N172[wgpu-cube-background]
+        N173[wgpu-geometry]
+        N174[webgpu-device]
+        N175[external-texture]
+        N176[wgpu-effect]
+        N177[bounds-visibility]
+        N178[index]
+        N179[wgpu-bindings]
+        N180[wgpu-skinning]
+        N181[...60 more]
     end
 
     subgraph Packages/physics-physjs
-        N181[index]
-        N182[physjs-adapter]
-        N183[register]
+        N182[index]
+        N183[physjs-adapter]
+        N184[register]
     end
 
     subgraph Packages/render-canvas
-        N184[index]
-        N185[project]
-        N186[canvas2d-renderer]
-        N187[register]
-        N188[linear-image]
-        N189[image-data-url]
+        N185[index]
+        N186[project]
+        N187[canvas2d-renderer]
+        N188[register]
+        N189[linear-image]
+        N190[image-data-url]
     end
 
     subgraph Packages/motion
-        N190[systems]
-        N191[ik]
-        N192[capabilities]
-        N193[character-controller]
-        N194[clock]
-        N195[index]
-        N196[waypoint-graph-planner]
-        N197[arc-length-path]
-        N198[ccd-joint-rotation]
-        N199[kinematic-controller]
-        N200[...20 more]
+        N191[systems]
+        N192[ik]
+        N193[capabilities]
+        N194[character-controller]
+        N195[clock]
+        N196[index]
+        N197[waypoint-graph-planner]
+        N198[arc-length-path]
+        N199[ccd-joint-rotation]
+        N200[kinematic-controller]
+        N201[...20 more]
     end
 
     subgraph Packages/animation
-        N201[property-sample-mixer]
-        N202[smooth-track]
-        N203[tween]
-        N204[optimize-clip]
-        N205[timeline]
-        N206[animation-system]
-        N207[target-group]
-        N208[index]
-        N209[when]
-        N210[three-clip-writer]
-        N211[...24 more]
+        N202[property-sample-mixer]
+        N203[smooth-track]
+        N204[tween]
+        N205[optimize-clip]
+        N206[timeline]
+        N207[animation-system]
+        N208[target-group]
+        N209[index]
+        N210[when]
+        N211[three-clip-writer]
+        N212[...24 more]
     end
 
     subgraph Packages/diagnostics
-        N212[checksum]
-        N213[leak-registry]
-        N214[index]
-        N215[inspector-backend-memory]
-        N216[validation]
-        N217[debug-overlay]
-        N218[replay-format]
-        N219[recorder]
-        N220[stats]
-        N221[rollback]
-        N222[...4 more]
+        N213[checksum]
+        N214[leak-registry]
+        N215[index]
+        N216[inspector-backend-memory]
+        N217[validation]
+        N218[debug-overlay]
+        N219[replay-format]
+        N220[recorder]
+        N221[stats]
+        N222[rollback]
+        N223[...4 more]
     end
 
     subgraph Packages/core
-        N223[split-simulation]
-        N224[units]
-        N225[checksum]
-        N226[leak-registry]
-        N227[index]
-        N228[radix-sort]
-        N229[disposable]
-        N230[conventions]
-        N231[worker-pool]
-        N232[dev]
-        N233[...12 more]
+        N224[split-simulation]
+        N225[units]
+        N226[checksum]
+        N227[leak-registry]
+        N228[index]
+        N229[radix-sort]
+        N230[disposable]
+        N231[conventions]
+        N232[worker-pool]
+        N233[dev]
+        N234[...12 more]
     end
 
     subgraph Packages/fourjs
-        N234[meshlet-draw]
-        N235[physics-physjs]
-        N236[canvas-element]
-        N237[arrow-guide]
-        N238[usd-surface]
-        N239[bvh]
-        N240[export-draw-groups]
-        N241[skyscraper-weather]
-        N242[physics-box2d]
-        N243[voxel-scene]
-        N244[...256 more]
+        N235[meshlet-draw]
+        N236[physics-physjs]
+        N237[canvas-element]
+        N238[arrow-guide]
+        N239[usd-surface]
+        N240[bvh]
+        N241[export-draw-groups]
+        N242[skyscraper-weather]
+        N243[physics-box2d]
+        N244[voxel-scene]
+        N245[...256 more]
     end
 
     subgraph Packages/fourjs/text
-        N245[opentype]
+        N246[opentype]
     end
 
     subgraph Packages/fourjs/exports
-        N246[application]
-        N247[guides]
-        N248[exporters]
-        N249[three-io]
-        N250[city]
-        N251[serialization]
-        N252[interaction]
-        N253[city-geometry]
-        N254[webxr]
-        N255[rendering]
-        N256[...3 more]
+        N247[application]
+        N248[guides]
+        N249[exporters]
+        N250[three-io]
+        N251[city]
+        N252[serialization]
+        N253[interaction]
+        N254[city-geometry]
+        N255[webxr]
+        N256[rendering]
+        N257[...3 more]
     end
 
     subgraph Packages/fourjs/compat
-        N257[three]
-        N258[texture]
-        N259[shadows]
-        N260[webgpu]
-        N261[webgpu-lights]
-        N262[basic]
-        N263[material-id]
-        N264[tsl]
-        N265[SimplexNoise]
-        N266[ImprovedNoise]
-        N267[...23 more]
+        N258[three]
+        N259[texture]
+        N260[shadows]
+        N261[webgpu]
+        N262[webgpu-lights]
+        N263[basic]
+        N264[material-id]
+        N265[tsl]
+        N266[SimplexNoise]
+        N267[ImprovedNoise]
+        N268[...23 more]
     end
 
     subgraph Packages/serialization
-        N268[four-binary-writer]
-        N269[capabilities]
-        N270[migration]
-        N271[index]
-        N272[binary]
-        N273[four-binary-manifest-payload]
-        N274[format]
-        N275[four-binary-reader]
-        N276[serializer]
+        N269[four-binary-writer]
+        N270[capabilities]
+        N271[migration]
+        N272[index]
+        N273[binary]
+        N274[four-binary-manifest-payload]
+        N275[format]
+        N276[four-binary-reader]
+        N277[serializer]
     end
 
     N0 --> N1
@@ -28018,14 +28086,14 @@ graph TD
 
 | Category                | Count  |
 | ----------------------- | ------ |
-| Total TypeScript Files  | 1356   |
+| Total TypeScript Files  | 1360   |
 | Total Modules           | 31     |
-| Total Lines of Code     | 380130 |
-| Total Exports           | 8414   |
-| Total Re-exports        | 4637   |
-| Total Classes           | 650    |
-| Total Interfaces        | 1406   |
-| Total Functions         | 2172   |
+| Total Lines of Code     | 381420 |
+| Total Exports           | 8437   |
+| Total Re-exports        | 4643   |
+| Total Classes           | 652    |
+| Total Interfaces        | 1410   |
+| Total Functions         | 2178   |
 | Total Type Guards       | 52     |
 | Total Enums             | 1      |
 | Type-only Imports       | 1185   |

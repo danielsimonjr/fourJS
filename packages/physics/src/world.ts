@@ -2703,13 +2703,30 @@ export class PhysicsWorld {
       );
     };
     // Pre-scale recordings are only safe to interpret in the original SI world.
-    const scale = configuration?.unitScale;
+    const scale =
+      typeof configuration === "object" && configuration !== null
+        ? configuration.unitScale
+        : undefined;
     for (const key of ["lengthToMeters", "massToKilograms"] as const) {
       const expected = this.#units?.scale[key] ?? 1;
       const found = scale === undefined ? 1 : scale?.[key];
       if (expected !== found) mismatch("unitScale." + key, expected, found);
     }
     if (configuration === undefined) return;
+    // A configuration read from a replay file is whatever JSON the file held.
+    const candidate = configuration as {
+      readonly gravity?: unknown;
+      readonly sleeping?: unknown;
+    } | null;
+    if (
+      typeof candidate !== "object" ||
+      candidate === null ||
+      !Array.isArray(candidate.gravity) ||
+      typeof candidate.sleeping !== "object" ||
+      candidate.sleeping === null
+    ) {
+      mismatch("configuration", "a world configuration record", configuration);
+    }
     if (configuration.dimension !== this.#dimension) {
       mismatch("dimension", this.#dimension, configuration.dimension);
     }

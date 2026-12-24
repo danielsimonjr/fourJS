@@ -12,6 +12,7 @@
 import { Texture } from "@fourjs/render";
 import { resetDevWarnings } from "@fourjs/core";
 import { describe, expect, it, vi } from "vitest";
+import { MAXIMUM_CACHED_PIPELINES } from "../src/wgpu-pipeline-cache.js";
 
 import { createRecordingGpu } from "../../../tests/integration/helpers/recording-gpu.js";
 import {
@@ -203,6 +204,31 @@ describe("WgpuPipelineCache", () => {
     expect(cache.acquire(BASE)).toBe(first);
     expect(gpu.countOf("device.createRenderPipeline")).toBe(1);
     expect(cache.size).toBe(1);
+  });
+
+  it("bounds the pipelines content can name through polygon offset", () => {
+    const { device: gpuDevice, gpu } = device();
+    const cache = new WgpuPipelineCache(
+      gpuDevice,
+      createDrawBindGroupLayout(gpuDevice),
+    );
+    gpu.reset();
+
+    const total = MAXIMUM_CACHED_PIPELINES + 50;
+    for (let index = 0; index < total; index += 1) {
+      cache.acquire({ ...BASE, polygonOffset: { factor: index, units: 1 } });
+    }
+    expect(cache.size).toBe(MAXIMUM_CACHED_PIPELINES);
+    // The newest keys are retained; the oldest compile again on demand.
+    const created = gpu.countOf("device.createRenderPipeline");
+    const newest = { ...BASE, polygonOffset: { factor: total - 1, units: 1 } };
+    cache.acquire(newest);
+    expect(gpu.countOf("device.createRenderPipeline")).toBe(created);
+    expect(
+      cache.acquire({ ...BASE, polygonOffset: { factor: 0, units: 1 } }),
+    ).not.toBeNull();
+    expect(gpu.countOf("device.createRenderPipeline")).toBe(created + 1);
+    expect(cache.size).toBe(MAXIMUM_CACHED_PIPELINES);
   });
 
   it("shares one WGSL module across a variant's pipelines", () => {

@@ -76,9 +76,14 @@ export function decodeExrHuffman(bytes: Uint8Array, output: Uint16Array): void {
   const edges = new Int32Array(2 * lengths.length);
   let nodes = 1;
   canonical(lengths, (symbol, code, n) => {
+    // Split the code once: a table of long codes would otherwise spend one
+    // arbitrary-precision shift on every bit of every symbol.
+    const high = Number(code >> 29n),
+      low = Number(code & 0x1fffffffn);
     let node = 0;
     for (let bit = n - 1; bit >= 0; bit--) {
-      const edge = 2 * node + Number((code >> BigInt(bit)) & 1n);
+      const edge =
+        2 * node + ((bit >= 29 ? high >>> (bit - 29) : low >>> bit) & 1);
       if (bit === 0) edges[edge] = ~symbol;
       else {
         if (!edges[edge]) edges[edge] = nodes++;

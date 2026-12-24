@@ -22,6 +22,13 @@ import { SoftBody, type SoftBodyDescriptor } from "./soft-body.js";
 /** Upper bound on pressure-mesh array length accepted from a document. */
 export const MAXIMUM_SOFT_BODY_ARRAY_LENGTH = 1_048_576;
 
+/**
+ * Most constraint passes one fixed step may run for a deserialized body:
+ * `substeps × iterations`. The product is spent on every step, so a scene file
+ * may not set it without bound.
+ */
+const MAXIMUM_SOFT_BODY_SOLVER_PASSES = 1024;
+
 type Json = { readonly [key: string]: JsonValue };
 
 function reject(message: string): never {
@@ -103,9 +110,27 @@ function readDescriptor(data: JsonValue): SoftBodyDescriptor {
   const kind = record.kind;
   const out: Record<string, unknown> = {};
   copyNumbers(record, TUNING, out, false);
+  const passes =
+    ((out.substeps as number | undefined) ?? 1) *
+    ((out.iterations as number | undefined) ?? 1);
+  if (!(passes <= MAXIMUM_SOFT_BODY_SOLVER_PASSES)) {
+    reject(
+      `substeps × iterations is ${passes}, over the ${MAXIMUM_SOFT_BODY_SOLVER_PASSES} limit`,
+    );
+  }
   if (kind === "rope" || kind === "cloth") {
     out.kind = kind;
     copyNumbers(record, kind === "rope" ? ROPE : CLOTH, out, true);
+    // The particle count drives every allocation the body makes.
+    const particles =
+      kind === "rope"
+        ? (out.segments as number)
+        : (out.columns as number) * (out.rows as number);
+    if (!(particles <= MAXIMUM_SOFT_BODY_ARRAY_LENGTH)) {
+      reject(
+        `${particles} particles is over the ${MAXIMUM_SOFT_BODY_ARRAY_LENGTH} limit`,
+      );
+    }
     if (record.pinned !== undefined) {
       out.pinned = numberArray("pinned", record.pinned);
     }

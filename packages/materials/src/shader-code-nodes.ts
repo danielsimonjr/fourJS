@@ -34,6 +34,10 @@ import {
   SHADER_VALUE_COMPONENTS,
   type ShaderValueType,
 } from "./shader-graph.js";
+import {
+  MAX_SNIPPET_NESTING,
+  MAX_SNIPPET_OPERANDS,
+} from "./shader-snippet-limits.js";
 
 /** Scalar and vector types the snippet compiler understands. */
 export type ShaderSnippetType = Extract<
@@ -349,6 +353,8 @@ class SnippetParser {
   readonly #types: Readonly<Record<string, ShaderSnippetType>>;
   readonly #known: ReadonlyMap<string, ShaderSnippetFunction>;
   #index = 0;
+  #depth = 0;
+  #operands = 0;
   #scope = new Map<string, ShaderSnippetType>();
   #signatures = new Map<string, ShaderSnippetFunction>();
 
@@ -447,7 +453,7 @@ class SnippetParser {
 
   /** Parses one expression and requires the whole input to be consumed. */
   parseExpression(): { type: ShaderSnippetType; ast: SnippetExpression } {
-    const value = this.#parseBinary(0);
+    const value = this.#parseRoot();
     if (this.#peek() !== undefined)
       refuse(this.#at(), "trailing text after the expression");
     return value;
@@ -600,7 +606,7 @@ class SnippetParser {
       const token = this.#next();
       if (token.kind !== "name") refuse(token.at, "expected a statement");
       if (token.value === "return") {
-        const value = this.#parseBinary(0);
+        const value = this.#parseRoot();
         this.#expectOperator(";");
         this.#expectOperator("}");
         if (value.type !== header.returnType)
@@ -642,7 +648,7 @@ class SnippetParser {
       name = this.#expectName();
     }
     this.#expectOperator("=");
-    const value = this.#parseBinary(0);
+    const value = this.#parseRoot();
     this.#expectOperator(";");
     if (value.type !== type)
       refuse(
@@ -696,7 +702,36 @@ class SnippetParser {
     refuse(this.#at(), `cannot combine ${left} and ${right} with ${op}`);
   }
 
+  /** Parses one statement-level expression with a fresh operand budget. */
+  #parseRoot(): { type: ShaderSnippetType; ast: SnippetExpression } {
+    this.#operands = 0;
+    return this.#parseBinary(0);
+  }
+
+  #countOperand(): void {
+    this.#operands += 1;
+    if (this.#operands > MAX_SNIPPET_OPERANDS)
+      refuse(
+        this.#at(),
+        `expression exceeds ${String(MAX_SNIPPET_OPERANDS)} operands`,
+      );
+  }
+
+  /** Parses one operand inside the nesting and size bounds of an expression. */
   #parseUnary(): { type: ShaderSnippetType; ast: SnippetExpression } {
+    this.#countOperand();
+    this.#depth += 1;
+    if (this.#depth > MAX_SNIPPET_NESTING)
+      refuse(
+        this.#at(),
+        `expression nests deeper than ${String(MAX_SNIPPET_NESTING)} levels`,
+      );
+    const value = this.#parseSigned();
+    this.#depth -= 1;
+    return value;
+  }
+
+  #parseSigned(): { type: ShaderSnippetType; ast: SnippetExpression } {
     if (this.#isOperator("-")) {
       this.#index += 1;
       const value = this.#parseUnary();
@@ -712,6 +747,7 @@ class SnippetParser {
   #parsePostfix(): { type: ShaderSnippetType; ast: SnippetExpression } {
     let value = this.#parsePrimary();
     while (this.#isOperator(".")) {
+      this.#countOperand();
       this.#index += 1;
       const token = this.#next();
       if (token.kind !== "name")

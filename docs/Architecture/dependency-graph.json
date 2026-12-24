@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "version": "0.0.0",
     "lastUpdated": "2026-12-23",
-    "totalFiles": 1356,
+    "totalFiles": 1360,
     "totalModules": 31,
-    "totalExports": 8414
+    "totalExports": 8437
   },
   "entryPoints": [
     {
@@ -1107,7 +1107,12 @@
         "description": "r187 `js(src, includes)` — the host-only member of the `nodes/code` family",
         "externalDependencies": [],
         "nodeDependencies": [],
-        "internalDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./shader-snippet-limits.js",
+            "imports": ["MAX_SNIPPET_NESTING", "MAX_SNIPPET_OPERANDS"]
+          }
+        ],
         "workspaceDependencies": [],
         "exports": ["SHADER_JS_LANGUAGE", "shaderJs", "ShaderJsNode"],
         "classes": ["ShaderJsNode"],
@@ -3746,6 +3751,15 @@
         "classes": ["StandardMaterial"],
         "interfaces": ["StandardMaterialOptions"]
       },
+      "packages/materials/src/shader-snippet-limits.ts": {
+        "description": "Bounds shared by the authoring-time snippet parsers (`shader-code-nodes.ts`,",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [],
+        "exports": ["MAX_SNIPPET_NESTING", "MAX_SNIPPET_OPERANDS"],
+        "constants": ["MAX_SNIPPET_NESTING", "MAX_SNIPPET_OPERANDS"]
+      },
       "packages/materials/src/matcap-material.ts": {
         "description": "r187 `matcapUV`: projects a view-space normal onto the captured sphere.",
         "externalDependencies": [],
@@ -4595,6 +4609,10 @@
           {
             "file": "./shader-graph.js",
             "imports": ["SHADER_VALUE_COMPONENTS", "ShaderValueType"]
+          },
+          {
+            "file": "./shader-snippet-limits.js",
+            "imports": ["MAX_SNIPPET_NESTING", "MAX_SNIPPET_OPERANDS"]
           }
         ],
         "workspaceDependencies": [
@@ -9413,6 +9431,7 @@
               "buildInterpolatedRenderList",
               "buildRenderList",
               "buildUnculledViewRenderList",
+              "resolveSurfaceSize",
               "RenderInterpolation",
               "RenderItem",
               "RenderStatistics",
@@ -11557,13 +11576,23 @@
         "functions": ["decodeExrDwa"]
       },
       "packages/assets/src/asset-uri.ts": {
-        "description": "asset-uri module",
+        "description": "A reference as a browser's URL parser reads it: tab and line breaks deleted,",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [],
         "workspaceDependencies": [],
-        "exports": ["isAbsoluteUri", "resolveAssetUri", "assetDirectory"],
-        "functions": ["isAbsoluteUri", "resolveAssetUri", "assetDirectory"]
+        "exports": [
+          "isAbsoluteUri",
+          "namesOrigin",
+          "resolveAssetUri",
+          "assetDirectory"
+        ],
+        "functions": [
+          "isAbsoluteUri",
+          "namesOrigin",
+          "resolveAssetUri",
+          "assetDirectory"
+        ]
       },
       "packages/assets/src/gltf-gaussian-splats.ts": {
         "description": "gltf-gaussian-splats module",
@@ -11760,6 +11789,7 @@
             "file": "./texture.js",
             "imports": [
               "createTextureDecoder",
+              "DEFAULT_MAXIMUM_DECODED_BYTES",
               "TexelDecodeLike",
               "TexelProbeLike",
               "TextureAsset",
@@ -16020,6 +16050,10 @@
           {
             "file": "./asset-manager.js",
             "imports": ["AssetManager"]
+          },
+          {
+            "file": "./asset-uri.js",
+            "imports": ["namesOrigin"]
           }
         ],
         "workspaceDependencies": [
@@ -17761,7 +17795,13 @@
             "imports": ["ModelBudget", "modelError"]
           }
         ],
-        "workspaceDependencies": [],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/core",
+            "directory": "packages/core",
+            "imports": ["isFourError"]
+          }
+        ],
         "exports": ["isBinaryFbx", "binaryFbxMeshes"],
         "functions": ["isBinaryFbx", "binaryFbxMeshes"]
       },
@@ -18509,6 +18549,14 @@
             "imports": ["customSleep", "restTime", "validateRestTimes"]
           },
           {
+            "file": "./snapshot-meta.js",
+            "imports": [
+              "releaseSolverWorld",
+              "restoreSolverWorld",
+              "validateSnapshotTables"
+            ]
+          },
+          {
             "file": "./ccd.js",
             "imports": ["resolveCcdMode"]
           },
@@ -18665,6 +18713,14 @@
           {
             "file": "./sleep.js",
             "imports": ["customSleep", "restTime", "validateRestTimes"]
+          },
+          {
+            "file": "./snapshot-meta.js",
+            "imports": [
+              "releaseSolverWorld",
+              "restoreSolverWorld",
+              "validateSnapshotTables"
+            ]
           },
           {
             "file": "./ccd.js",
@@ -18829,6 +18885,34 @@
           "isRapierSupported",
           "createRapierAdapter",
           "registerRapierSolver"
+        ]
+      },
+      "packages/physics-rapier/src/snapshot-meta.ts": {
+        "description": "Shape checks shared by the 2D and 3D snapshot envelopes (§34, §96).",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/core",
+            "directory": "packages/core",
+            "imports": ["FourError"]
+          }
+        ],
+        "exports": [
+          "validateSnapshotTables",
+          "restoreSolverWorld",
+          "releaseSolverWorld"
+        ],
+        "interfaces": [
+          "SnapshotTableRules",
+          "RestoredSolverWorld",
+          "SnapshotTables"
+        ],
+        "functions": [
+          "validateSnapshotTables",
+          "restoreSolverWorld",
+          "releaseSolverWorld"
         ]
       },
       "packages/physics-rapier/src/conversions3d.ts": {
@@ -21969,7 +22053,12 @@
           {
             "package": "@fourjs/render",
             "directory": "packages/render",
-            "imports": ["materialXNoiseSource", "materialXNoiseCall"]
+            "imports": [
+              "CacheSweepSchedule",
+              "WeakOwners",
+              "materialXNoiseSource",
+              "materialXNoiseCall"
+            ]
           },
           {
             "package": "@fourjs/render",
@@ -22045,6 +22134,7 @@
           }
         ],
         "exports": [
+          "GL_NODE_PROGRAM_SLACK",
           "emitShaderGraphGlsl",
           "registerNodeMaterialPipeline",
           "GlNodeProgram",
@@ -22052,7 +22142,8 @@
         ],
         "classes": ["GlNodeProgram", "GlNodeProgramCache"],
         "interfaces": ["EmittedNodeShader"],
-        "functions": ["emitShaderGraphGlsl", "registerNodeMaterialPipeline"]
+        "functions": ["emitShaderGraphGlsl", "registerNodeMaterialPipeline"],
+        "constants": ["GL_NODE_PROGRAM_SLACK"]
       },
       "packages/render-webgl/src/gl-variance-shadows.ts": {
         "description": "gl-variance-shadows module",
@@ -22439,7 +22530,11 @@
           {
             "package": "@fourjs/render",
             "directory": "packages/render",
-            "imports": ["getSceneBackgroundColor", "countDraw"]
+            "imports": [
+              "getSceneBackgroundColor",
+              "countDraw",
+              "resolveSurfaceSize"
+            ]
           },
           {
             "package": "@fourjs/render",
@@ -31535,6 +31630,16 @@
             "reExport": true
           },
           {
+            "file": "./weak-owners.js",
+            "imports": ["CacheSweepSchedule", "WeakOwners"],
+            "reExport": true
+          },
+          {
+            "file": "./surface-size.js",
+            "imports": ["MAXIMUM_SURFACE_DIMENSION", "resolveSurfaceSize"],
+            "reExport": true
+          },
+          {
             "file": "./resource-memory.js",
             "imports": [
               "liveRenderTargetCount",
@@ -32534,6 +32639,12 @@
             "typeOnly": true
           },
           {
+            "file": "./surface-size.js",
+            "imports": ["SurfaceSize"],
+            "reExport": true,
+            "typeOnly": true
+          },
+          {
             "file": "./resource-warnings.js",
             "imports": ["DisposedResourceKind"],
             "reExport": true,
@@ -32990,6 +33101,10 @@
           "resolveRenderer",
           "validateCapabilityDeclaration",
           "NullRenderer",
+          "CacheSweepSchedule",
+          "WeakOwners",
+          "MAXIMUM_SURFACE_DIMENSION",
+          "resolveSurfaceSize",
           "liveRenderTargetCount",
           "renderTargetMemoryBytes",
           "liveTextureCount",
@@ -33426,6 +33541,7 @@
           "RendererEventMap",
           "RendererOptions",
           "ResizeRecord",
+          "SurfaceSize",
           "DisposedResourceKind",
           "RenderStatistics",
           "RenderStatisticsReporter",
@@ -33745,6 +33861,10 @@
           "resolveRenderer",
           "validateCapabilityDeclaration",
           "NullRenderer",
+          "CacheSweepSchedule",
+          "WeakOwners",
+          "MAXIMUM_SURFACE_DIMENSION",
+          "resolveSurfaceSize",
           "liveRenderTargetCount",
           "renderTargetMemoryBytes",
           "liveTextureCount",
@@ -34180,6 +34300,7 @@
           "RendererEventMap",
           "RendererOptions",
           "ResizeRecord",
+          "SurfaceSize",
           "DisposedResourceKind",
           "RenderStatistics",
           "RenderStatisticsReporter",
@@ -35237,6 +35358,17 @@
           "planTransientSlots",
           "resolveTransientSpec"
         ]
+      },
+      "packages/render/src/surface-size.ts": {
+        "description": "Shared validation for `Renderer.resize(width, height, resolution)` (§61).",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [],
+        "exports": ["MAXIMUM_SURFACE_DIMENSION", "resolveSurfaceSize"],
+        "interfaces": ["SurfaceSize"],
+        "functions": ["resolveSurfaceSize"],
+        "constants": ["MAXIMUM_SURFACE_DIMENSION"]
       },
       "packages/render/src/voxel-irradiance.ts": {
         "description": "voxel-irradiance module",
@@ -37407,6 +37539,10 @@
             "typeOnly": true
           },
           {
+            "file": "./surface-size.js",
+            "imports": ["resolveSurfaceSize"]
+          },
+          {
             "file": "./transient-pool.js",
             "imports": ["RenderTargetPool", "TransientTargetPool"]
           }
@@ -38539,6 +38675,15 @@
         ],
         "exports": ["createPrefilteredEnvironment"],
         "functions": ["createPrefilteredEnvironment"]
+      },
+      "packages/render/src/weak-owners.ts": {
+        "description": "Weak liveness tracking for cache entries that many short-lived objects share.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [],
+        "exports": ["WeakOwners", "CacheSweepSchedule"],
+        "classes": ["WeakOwners", "CacheSweepSchedule"]
       },
       "packages/render/src/static-batch.ts": {
         "description": "Pack a flat, ordered group of compatible rigid draws once for repeated submission.",
@@ -43411,7 +43556,8 @@
               "blendKey",
               "stencilStateFor",
               "depthKey",
-              "depthCompareFor"
+              "depthCompareFor",
+              "rememberPipeline"
             ]
           },
           {
@@ -43591,6 +43737,7 @@
               "materialDepthTest",
               "WgpuDepthTest",
               "stencilStateFor",
+              "rememberPipeline",
               "WgpuPipelineDescriptor",
               "WgpuStencilDescriptor"
             ]
@@ -43705,6 +43852,8 @@
             "package": "@fourjs/render",
             "directory": "packages/render",
             "imports": [
+              "CacheSweepSchedule",
+              "WeakOwners",
               "SHADER_VALUE_COMPONENTS",
               "shaderStorageStride",
               "createShaderComponentArray",
@@ -43740,6 +43889,8 @@
           "NODE_SURFACE_BLOCK_GROUP",
           "NODE_SURFACE_TEXTURE_GROUP",
           "NODE_SCREEN_TEXTURE_GROUP",
+          "WGPU_NODE_PROGRAM_SLACK",
+          "MAXIMUM_RETAINED_COMPILATION_ERRORS",
           "emitShaderGraphWgsl",
           "registerWebgpuNodeMaterialPipeline",
           "WgpuNodePipelineStore"
@@ -43755,7 +43906,9 @@
           "NODE_SCREEN_BLOCK_BASE_BYTES",
           "NODE_SURFACE_BLOCK_GROUP",
           "NODE_SURFACE_TEXTURE_GROUP",
-          "NODE_SCREEN_TEXTURE_GROUP"
+          "NODE_SCREEN_TEXTURE_GROUP",
+          "WGPU_NODE_PROGRAM_SLACK",
+          "MAXIMUM_RETAINED_COMPILATION_ERRORS"
         ]
       },
       "packages/render-webgpu/src/wgpu-shadow.ts": {
@@ -44016,7 +44169,11 @@
           },
           {
             "file": "./wgpu-pipeline-cache.js",
-            "imports": ["depthCompareFor", "materialDepthTest"]
+            "imports": [
+              "depthCompareFor",
+              "materialDepthTest",
+              "rememberPipeline"
+            ]
           },
           {
             "file": "./webgpu-device.js",
@@ -46145,6 +46302,7 @@
           }
         ],
         "exports": [
+          "MAXIMUM_CACHED_PIPELINES",
           "blendStateFor",
           "blendKey",
           "materialBlend",
@@ -46152,6 +46310,7 @@
           "depthKey",
           "depthCompareFor",
           "pipelineKey",
+          "rememberPipeline",
           "stencilStateFor",
           "WgpuPipelineCache"
         ],
@@ -46169,8 +46328,10 @@
           "depthKey",
           "depthCompareFor",
           "pipelineKey",
+          "rememberPipeline",
           "stencilStateFor"
-        ]
+        ],
+        "constants": ["MAXIMUM_CACHED_PIPELINES"]
       },
       "packages/render-webgpu/src/wgpu-probe-grid.ts": {
         "description": "wgpu-probe-grid module",
@@ -46700,7 +46861,8 @@
             "imports": [
               "getSceneBackgroundColor",
               "countDraw",
-              "PARTICLE_WIDE_INSTANCE_FLOATS"
+              "PARTICLE_WIDE_INSTANCE_FLOATS",
+              "resolveSurfaceSize"
             ]
           },
           {
@@ -47137,6 +47299,7 @@
               "buildRenderList",
               "createRenderStatistics",
               "buildUnculledViewRenderList",
+              "resolveSurfaceSize",
               "RenderInterpolation",
               "RenderItem",
               "RenderStatistics",
@@ -49203,6 +49366,10 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./clip.js",
+            "imports": ["MAXIMUM_ITERATIONS_PER_ADVANCE"]
+          },
+          {
             "file": "./tween.js",
             "imports": [
               "claimProperty",
@@ -50335,8 +50502,12 @@
           },
           {
             "file": "./clip.js",
-            "imports": ["AnimationClip", "AnimationEvent", "TrackSampleSink"],
-            "typeOnly": true
+            "imports": [
+              "MAXIMUM_ITERATIONS_PER_ADVANCE",
+              "AnimationClip",
+              "AnimationEvent",
+              "TrackSampleSink"
+            ]
           },
           {
             "file": "./track.js",
@@ -50531,7 +50702,7 @@
           },
           {
             "file": "./clip.js",
-            "imports": ["AnimationClip"]
+            "imports": ["AnimationClip", "MAXIMUM_ITERATIONS_PER_ADVANCE"]
           },
           {
             "file": "./mixer.js",
@@ -50695,6 +50866,11 @@
         ],
         "workspaceDependencies": [
           {
+            "package": "@fourjs/core",
+            "directory": "packages/core",
+            "imports": ["parseUntrustedJson"]
+          },
+          {
             "package": "@fourjs/math",
             "directory": "packages/math",
             "imports": ["Quaternion", "Vector2", "Vector3", "Vector4"]
@@ -50770,14 +50946,19 @@
             "imports": ["FourError"]
           }
         ],
-        "exports": ["subclip", "AnimationClip"],
+        "exports": [
+          "MAXIMUM_ITERATIONS_PER_ADVANCE",
+          "subclip",
+          "AnimationClip"
+        ],
         "classes": ["AnimationClip"],
         "interfaces": [
           "AnimationEvent",
           "TrackSampleSink",
           "AnimationClipOptions"
         ],
-        "functions": ["subclip"]
+        "functions": ["subclip"],
+        "constants": ["MAXIMUM_ITERATIONS_PER_ADVANCE"]
       },
       "packages/animation/src/layer-stack.ts": {
         "description": "Layered / additive animation (PH-9, §18, §100).",
@@ -51054,6 +51235,11 @@
         ],
         "workspaceDependencies": [
           {
+            "package": "@fourjs/core",
+            "directory": "packages/core",
+            "imports": ["parseUntrustedJson"]
+          },
+          {
             "package": "@fourjs/math",
             "directory": "packages/math",
             "imports": ["Quaternion", "Vector2", "Vector3", "Vector4"]
@@ -51214,6 +51400,7 @@
             "file": "./replay-format.js",
             "imports": [
               "LATEST_REPLAY_FORMAT_VERSION",
+              "MAXIMUM_REPLAY_STEPS",
               "MINIMUM_REPLAY_FORMAT_VERSION",
               "REPLAY_FORMAT_VERSION",
               "SUPPORTED_REPLAY_FORMAT_VERSIONS",
@@ -51466,6 +51653,7 @@
           "ReplayRecorder",
           "RollbackBuffer",
           "LATEST_REPLAY_FORMAT_VERSION",
+          "MAXIMUM_REPLAY_STEPS",
           "MINIMUM_REPLAY_FORMAT_VERSION",
           "REPLAY_FORMAT_VERSION",
           "SUPPORTED_REPLAY_FORMAT_VERSIONS",
@@ -51605,6 +51793,7 @@
           "ReplayRecorder",
           "RollbackBuffer",
           "LATEST_REPLAY_FORMAT_VERSION",
+          "MAXIMUM_REPLAY_STEPS",
           "MINIMUM_REPLAY_FORMAT_VERSION",
           "REPLAY_FORMAT_VERSION",
           "SUPPORTED_REPLAY_FORMAT_VERSIONS",
@@ -51884,6 +52073,7 @@
           "MINIMUM_REPLAY_FORMAT_VERSION",
           "REPLAY_FORMAT_VERSION",
           "SUPPORTED_REPLAY_FORMAT_VERSIONS",
+          "MAXIMUM_REPLAY_STEPS",
           "encodeBase64",
           "decodeBase64",
           "validateReplayRecording",
@@ -51915,7 +52105,8 @@
           "LATEST_REPLAY_FORMAT_VERSION",
           "MINIMUM_REPLAY_FORMAT_VERSION",
           "REPLAY_FORMAT_VERSION",
-          "SUPPORTED_REPLAY_FORMAT_VERSIONS"
+          "SUPPORTED_REPLAY_FORMAT_VERSIONS",
+          "MAXIMUM_REPLAY_STEPS"
         ]
       },
       "packages/diagnostics/src/recorder.ts": {
@@ -67201,6 +67392,7 @@
           "packages/materials/src/depth-material.ts",
           "packages/materials/src/shader-source-map.ts",
           "packages/materials/src/standard-material.ts",
+          "packages/materials/src/shader-snippet-limits.ts",
           "packages/materials/src/matcap-material.ts",
           "packages/materials/src/shader-pmrem.ts",
           "packages/materials/src/shader-operators.ts",
@@ -67640,6 +67832,7 @@
           "packages/physics-rapier/src/sleep.ts",
           "packages/physics-rapier/src/rapier3d-adapter.ts",
           "packages/physics-rapier/src/register.ts",
+          "packages/physics-rapier/src/snapshot-meta.ts",
           "packages/physics-rapier/src/conversions3d.ts",
           "packages/physics-rapier/src/init.ts"
         ]
@@ -67925,6 +68118,7 @@
           "packages/render/src/color-adjustments.ts",
           "packages/render/src/stereo-display.ts",
           "packages/render/src/transient-pool.ts",
+          "packages/render/src/surface-size.ts",
           "packages/render/src/voxel-irradiance.ts",
           "packages/render/src/subtree-hull.ts",
           "packages/render/src/shader-draw-hooks.ts",
@@ -68019,6 +68213,7 @@
           "packages/render/src/optical-bokeh.ts",
           "packages/render/src/shader-material-properties.ts",
           "packages/render/src/prefilter-environment.ts",
+          "packages/render/src/weak-owners.ts",
           "packages/render/src/static-batch.ts",
           "packages/render/src/supersampling.ts",
           "packages/render/src/clip.ts",
@@ -68658,21 +68853,21 @@
     ]
   },
   "statistics": {
-    "totalTypeScriptFiles": 1356,
+    "totalTypeScriptFiles": 1360,
     "totalModules": 31,
-    "totalLinesOfCode": 380130,
-    "totalExports": 8414,
-    "totalClasses": 650,
-    "totalInterfaces": 1406,
-    "totalFunctions": 2172,
+    "totalLinesOfCode": 381420,
+    "totalExports": 8437,
+    "totalClasses": 652,
+    "totalInterfaces": 1410,
+    "totalFunctions": 2178,
     "totalTypeGuards": 52,
     "totalEnums": 1,
-    "totalConstants": 1022,
-    "totalReExports": 4637,
+    "totalConstants": 1031,
+    "totalReExports": 4643,
     "totalTypeOnlyImports": 1185,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 16,
     "unusedFilesCount": 0,
-    "unusedExportsCount": 70
+    "unusedExportsCount": 73
   }
 }

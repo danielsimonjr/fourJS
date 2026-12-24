@@ -49,3 +49,20 @@ it("bounds encoded bytes and handles sparse tables, long repeats and the maximum
     expect(encodeExrHuffman(words, limit)).toBeNull();
   expect(encodeExrHuffman(new Uint16Array(), 80)).toBeNull();
 });
+it("decodes a table of thousands of 57-bit codes", () => {
+  // 2^15 symbols share a 42-bit zero prefix. The other 42 lengths complete the tree.
+  const lengths = Array<number>(32768)
+    .fill(57)
+    .concat(Array.from({ length: 42 }, (_, i) => 42 - i));
+  const deep = (symbol: number) =>
+    "0".repeat(42) + symbol.toString(2).padStart(15, "0");
+  const out = new Uint16Array(6);
+  decodeExrHuffman(
+    stream(
+      lengths,
+      deep(5) + deep(32767) + "0".repeat(41) + "1" + "1" + "00000011",
+    ),
+    out,
+  );
+  expect([...out]).toEqual([5, 32767, 32768, 32768, 32768, 32768]);
+});

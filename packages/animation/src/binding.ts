@@ -219,6 +219,22 @@ export function bindPropertySegments(
 ): PropertyBinding {
   let owner: Record<string, unknown> = target as Record<string, unknown>;
 
+  // Clip and timeline paths come from files. A path through the prototype
+  // chain (`constructor.prototype.x`, `__proto__.x`) would let a discrete
+  // track overwrite members shared by every object, so no segment may name it.
+  for (const segment of segments) {
+    if (
+      segment === "__proto__" ||
+      segment === "constructor" ||
+      segment === "prototype"
+    ) {
+      invalidBinding(
+        `Property path "${path}" names "${segment}", which no animation binding may traverse.`,
+        { path, segment },
+      );
+    }
+  }
+
   for (let index = 0; index < segments.length - 1; index += 1) {
     const segment = segments[index];
     if (segment.length === 0) {

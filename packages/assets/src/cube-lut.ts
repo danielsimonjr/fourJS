@@ -26,7 +26,9 @@ function triple(fields: string[]): [number, number, number] {
     fields.length !== 3 ||
     !fields.every(
       (s) =>
-        /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(s) &&
+        // The fraction is grouped behind its point so that a long digit run
+        // has one way to match and a mismatch is found in linear time.
+        /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(s) &&
         Number.isFinite(Math.fround(Number(s))),
     )
   )

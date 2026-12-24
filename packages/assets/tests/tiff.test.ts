@@ -147,3 +147,72 @@ it("propagates invalid Deflate streams and refuses expansion beyond a block's de
   );
   await expect(unpackTiffStrip(compressed, 8, 5)).rejects.toThrow(/Incomplete/);
 });
+
+it("bounds the storage of all tiles together when they share one compressed block", async () => {
+  // 64 tiles of one column by 2.5 MiB rows cover a 64 by 64 image, and every
+  // tile points at the same few kilobytes of deflated zeros.
+  const limit = 1 << 20,
+    side = 64,
+    tileRows = 2.5 * limit;
+  const body = new Response(new Uint8Array(tileRows)).body!.pipeThrough(
+    new CompressionStream("deflate"),
+  );
+  const tile = new Uint8Array(await new Response(body).arrayBuffer());
+  const tags: [number, number, number, number][] = [
+    [256, 3, 1, side],
+    [257, 3, 1, side],
+    [258, 3, 1, 8],
+    [259, 3, 1, 8],
+    [262, 3, 1, 1],
+    [277, 3, 1, 1],
+    [322, 4, 1, 1],
+    [323, 4, 1, tileRows],
+    [324, 4, side, 0],
+    [325, 4, side, 0],
+  ];
+  const lists = 8 + 2 + 12 * tags.length + 4,
+    data = lists + 8 * side;
+  const file = new Uint8Array(data + tile.length),
+    view = new DataView(file.buffer);
+  file.set([0x49, 0x49, 42, 0, 8, 0, 0, 0]);
+  view.setUint16(8, tags.length, true);
+  tags.forEach(([tag, type, count, value], i) => {
+    const at = 10 + 12 * i;
+    view.setUint16(at, tag, true);
+    view.setUint16(at + 2, type, true);
+    view.setUint32(at + 4, count, true);
+    if (tag === 324) view.setUint32(at + 8, lists, true);
+    else if (tag === 325) view.setUint32(at + 8, lists + 4 * side, true);
+    else if (type === 3) view.setUint16(at + 8, value, true);
+    else view.setUint32(at + 8, value, true);
+  });
+  for (let i = 0; i < side; i++) {
+    view.setUint32(lists + 4 * i, data, true);
+    view.setUint32(lists + 4 * (side + i), tile.length, true);
+  }
+  file.set(tile, data);
+  await expect(
+    createTiffTextureLoader({ maximumDecodedBytes: limit }).parse(file.buffer),
+  ).rejects.toThrow(/storage limit/);
+});
+
+it("reports a corrupt Deflate strip as a range error", async () => {
+  await expect(
+    unpackTiffStrip(Uint8Array.of(0x78, 0x9c, 0xff, 0xff, 0xff), 8, 5),
+  ).rejects.toThrow(RangeError);
+});
+
+it("names a short header and a directory offset past the end of the file", async () => {
+  const loader = createTiffTextureLoader();
+  await expect(
+    loader.parse(Uint8Array.of(0x49, 0x49, 42).buffer),
+  ).rejects.toThrow(/Invalid classic TIFF header/);
+  for (const offset of [8, 0xffffffff]) {
+    const file = new Uint8Array(8);
+    file.set([0x49, 0x49, 42, 0]);
+    new DataView(file.buffer).setUint32(4, offset, true);
+    await expect(loader.parse(file.buffer)).rejects.toThrow(
+      /Truncated TIFF directory/,
+    );
+  }
+});

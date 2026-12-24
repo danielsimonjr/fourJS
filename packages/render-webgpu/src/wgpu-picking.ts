@@ -3,7 +3,11 @@ import { wgpuPrimitive } from "./wgpu-material-face.js";
 import { biasKey, biasState, polygonBias } from "./wgpu-depth-bias.js";
 import { copyCameraProjection } from "@fourjs/render";
 import { forwardClipZ, cameraDepthShader } from "./camera-depth.js";
-import { depthCompareFor, materialDepthTest } from "./wgpu-pipeline-cache.js";
+import {
+  depthCompareFor,
+  materialDepthTest,
+  rememberPipeline,
+} from "./wgpu-pipeline-cache.js";
 /**
  * The WebGPU picking service (§71, §62; RFC 0005) — the id-buffer pass and
  * its asynchronous `mapAsync` read-back, reached only through
@@ -403,10 +407,10 @@ function createMeshIdPipelines(
           depthWriteEnabled: write,
         },
       });
-      variants.set(key, pipeline);
+      rememberPipeline(variants, key, pipeline);
       return pipeline;
     } catch (error: unknown) {
-      variants.set(key, null);
+      rememberPipeline(variants, key, null);
       if (DEV)
         devWarnOnce(
           `webgpu-picking-${descriptor.label}-${topology}`,

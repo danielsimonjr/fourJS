@@ -36,6 +36,7 @@ import {
   type NodeItemMaterial,
   type WebglContext,
 } from "../src/index.js";
+import { GL_NODE_PROGRAM_SLACK } from "../src/gl-node-program.js";
 
 // ---------------------------------------------------------------------------
 // A fake WebglContext reduced to the compile/upload surface this module uses.
@@ -798,6 +799,59 @@ describe("GlNodeProgramCache", () => {
       expect(warn).toHaveBeenCalledTimes(2);
     } finally {
       warn.mockRestore();
+    }
+  });
+
+  it("releases programs whose graphs were collected, and only those", () => {
+    const collected = new WeakSet<object>();
+    class ControlledWeakRef {
+      readonly #target: object;
+      constructor(target: object) {
+        this.#target = target;
+      }
+      deref(): object | undefined {
+        return collected.has(this.#target) ? undefined : this.#target;
+      }
+    }
+    vi.stubGlobal("WeakRef", ControlledWeakRef);
+    try {
+      const gl = createFakeGl();
+      const cache = new GlNodeProgramCache(gl);
+      const distinct = (index: number): ShaderGraph => ({
+        domain: "surface",
+        nodes: [{ kind: "constant", type: "vec4", value: [index, 0, 0, 1] }],
+        color: 0,
+      });
+      const kept = distinct(-1);
+      const keptProgram = cache.acquire(kept);
+      const shared = distinct(-2);
+      const sharedTwin = distinct(-2);
+      const sharedProgram = cache.acquire(shared);
+      expect(cache.acquire(sharedTwin)).toBe(sharedProgram);
+      // Content keeps arriving and being dropped: far more graphs than slack.
+      const total = GL_NODE_PROGRAM_SLACK * 4;
+      for (let index = 0; index < total; index += 1) {
+        const graph = distinct(index);
+        expect(cache.acquire(graph)).not.toBeNull();
+        collected.add(graph);
+        // One of two graphs sharing a program goes; the program must stay.
+        if (index === 0) collected.add(shared);
+      }
+      expect(cache.programCount).toBeLessThanOrEqual(GL_NODE_PROGRAM_SLACK + 3);
+      expect(gl.countOf("deleteProgram")).toBeGreaterThanOrEqual(
+        total - GL_NODE_PROGRAM_SLACK - 1,
+      );
+      // Live graphs keep the very programs they compiled.
+      const links = gl.countOf("linkProgram");
+      expect(cache.acquire(kept)).toBe(keptProgram);
+      expect(cache.acquire(sharedTwin)).toBe(sharedProgram);
+      expect(cache.acquire(distinct(-2))).toBe(sharedProgram);
+      expect(gl.countOf("linkProgram")).toBe(links);
+      // A released source compiles again on demand.
+      expect(cache.acquire(distinct(0))).not.toBeNull();
+      expect(gl.countOf("linkProgram")).toBe(links + 1);
+    } finally {
+      vi.unstubAllGlobals();
     }
   });
 

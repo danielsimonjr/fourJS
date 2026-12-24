@@ -255,6 +255,11 @@ import type {
 } from "@fourjs/physics";
 
 import { customSleep, restTime, validateRestTimes } from "./sleep.js";
+import {
+  releaseSolverWorld,
+  restoreSolverWorld,
+  validateSnapshotTables,
+} from "./snapshot-meta.js";
 import { resolveCcdMode } from "./ccd.js";
 import {
   createRapierColliderDesc3d,
@@ -614,6 +619,11 @@ function parseSnapshotMeta(bytes: Uint8Array): SnapshotMeta {
       "Snapshot envelope meta is missing a string adapter/version or a non-negative integer id counter (§34, §96).",
     );
   }
+  validateSnapshotTables(meta, {
+    adapter: ADAPTER_NAME,
+    jointTypes: RAPIER_3D_CAPABILITIES.jointTypes,
+    jointAxisSign: false,
+  });
   validateRestTimes(meta);
   return meta as unknown as SnapshotMeta;
 }
@@ -1959,17 +1969,31 @@ export class Rapier3dAdapter
       );
     }
 
-    const restored = rapier.World.restoreSnapshot(
-      bytes.slice(
-        SNAPSHOT_HEADER_BYTES + metaLength,
-        SNAPSHOT_HEADER_BYTES + metaLength + rapierLength,
-      ),
+    // Built and checked in full before the live world is released, so a
+    // refused snapshot leaves this adapter exactly as it was.
+    const restored = restoreSolverWorld(
+      () =>
+        rapier.World.restoreSnapshot(
+          bytes.slice(
+            SNAPSHOT_HEADER_BYTES + metaLength,
+            SNAPSHOT_HEADER_BYTES + metaLength + rapierLength,
+          ),
+        ),
+      meta,
+      ADAPTER_NAME,
+      world,
     );
-    world.free();
+    releaseSolverWorld(world);
     this.#world = restored;
 
     this.#rebuildRegistries(restored, meta);
-    this.#eventQueue?.clear();
+    try {
+      this.#eventQueue?.clear();
+    } catch {
+      // A step that trapped left the queue borrowed for good; the restored
+      // world gets a new one and the old one stays with the module.
+      this.#eventQueue = new rapier.EventQueue(true);
+    }
     this.#pendingEvents = [];
     this.#rebuildActivePairs(restored);
   }

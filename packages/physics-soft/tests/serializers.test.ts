@@ -68,6 +68,30 @@ describe("SOFT_BODY_SERIALIZER", () => {
       { kind: "rope", segments: 4, length: 1, pinned: ["a"] },
     ],
     ["a pressure mesh without arrays", { kind: "pressure" }],
+    [
+      "a rope with more segments than a body may allocate",
+      { kind: "rope", segments: 1e9, length: 1 },
+    ],
+    [
+      "a cloth whose grid is more particles than a body may allocate",
+      { kind: "cloth", columns: 30_000, rows: 30_000, width: 1, height: 1 },
+    ],
+    [
+      "a cloth whose grid overflows to Infinity",
+      { kind: "cloth", columns: 1e200, rows: 1e200, width: 1, height: 1 },
+    ],
+    [
+      "a substep count that would stall every step",
+      { kind: "rope", segments: 4, length: 1, substeps: 1e9 },
+    ],
+    [
+      "an iteration count that would stall every step",
+      { kind: "rope", segments: 4, length: 1, iterations: 4_000_000_000 },
+    ],
+    [
+      "substeps and iterations whose product is over the limit",
+      { kind: "rope", segments: 4, length: 1, substeps: 64, iterations: 64 },
+    ],
     ["an out-of-range value", { kind: "rope", segments: 1, length: 1 }],
     [
       "an out-of-range pin",
@@ -93,4 +117,21 @@ describe("SOFT_BODY_SERIALIZER", () => {
       }
     });
   }
+});
+
+describe("SOFT_BODY_SERIALIZER limits leave ordinary bodies alone", () => {
+  it("accepts tuning at the solver-pass limit and a large cloth", () => {
+    expect(
+      SOFT_BODY_SERIALIZER.deserialize(
+        { kind: "rope", segments: 8, length: 1, substeps: 32, iterations: 32 },
+        null,
+      ).descriptor,
+    ).toMatchObject({ substeps: 32, iterations: 32 });
+    expect(
+      SOFT_BODY_SERIALIZER.deserialize(
+        { kind: "cloth", columns: 64, rows: 64, width: 1, height: 1 },
+        null,
+      ).particleCount,
+    ).toBe(4096);
+  });
 });

@@ -2095,6 +2095,22 @@ describe("WebglRenderer — initialization (§61, §62)", () => {
     expect(gl.callsOf("scissor")[0].args).toEqual([0, 0, 640, 480]);
   });
 
+  it("refuses non-finite sizes and bounds negative or enormous ones", async () => {
+    const gl = createFakeGl();
+    const canvas = new TestCanvas(gl);
+    const renderer = new WebglRenderer();
+    await renderer.initialize({ canvas });
+    renderer.resize(200, 100, 2);
+    for (const bad of [Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() => renderer.resize(bad, 100)).toThrow(RangeError);
+      expect(() => renderer.resize(200, bad)).toThrow(RangeError);
+      expect(() => renderer.resize(200, 100, bad)).toThrow(RangeError);
+    }
+    expect([canvas.width, canvas.height]).toEqual([400, 200]);
+    renderer.resize(-5, 1e12, 2);
+    expect([canvas.width, canvas.height]).toEqual([0, 16384]);
+  });
+
   it("lets a resize issued before initialize win over the canvas attributes", async () => {
     const gl = createFakeGl();
     const canvas = new TestCanvas(gl);

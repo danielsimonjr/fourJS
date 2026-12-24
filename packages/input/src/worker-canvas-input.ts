@@ -42,6 +42,7 @@ const fields = [
 type Fields = Partial<
   Record<(typeof fields)[number], string | number | boolean>
 >;
+const boundsKeys = ["left", "top", "width", "height"] as const;
 interface Packet {
   protocol: "fourjs/canvas-input";
   bounds: SurfaceRect;
@@ -212,16 +213,38 @@ export class WorkerCanvasInput extends EventTarget {
 
   #bounds: SurfaceRect = { left: 0, top: 0, width: 0, height: 0 };
   readonly #receive = (message: Event) => {
-    const packet = (message as Event & { data?: Packet }).data;
+    // The packet is whatever the other end of the port posted. Only the shape
+    // `forwardCanvasInput` writes is acted on: finite bounds, a listed event
+    // type, and listed fields holding primitives.
+    const packet = (message as Event & { data?: Partial<Packet> | null }).data;
     if (packet?.protocol !== "fourjs/canvas-input") return;
-    this.#bounds = packet.bounds;
-    if (packet.type)
-      this.dispatchEvent(
-        Object.assign(
-          new Event(packet.type, { cancelable: true }),
-          packet.fields,
-        ),
-      );
+    const bounds = packet.bounds as Partial<SurfaceRect> | null | undefined;
+    if (
+      typeof bounds !== "object" ||
+      bounds === null ||
+      !boundsKeys.every((key) => Number.isFinite(bounds[key]))
+    )
+      return;
+    const { left, top, width, height } = bounds as SurfaceRect;
+    this.#bounds = { left, top, width, height };
+    const type = packet.type;
+    if (type === undefined) return;
+    if (!(eventTypes as readonly unknown[]).includes(type)) return;
+    const source: unknown = packet.fields;
+    const data: Fields = {};
+    if (typeof source === "object" && source !== null)
+      for (const field of fields) {
+        const value = (source as Fields)[field];
+        if (
+          typeof value === "number" ||
+          typeof value === "string" ||
+          typeof value === "boolean"
+        )
+          data[field] = value;
+      }
+    this.dispatchEvent(
+      Object.assign(new Event(type, { cancelable: true }), data),
+    );
   };
 
   constructor(

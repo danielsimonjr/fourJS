@@ -8,6 +8,7 @@ import { FourError } from "@fourjs/core";
 import { describe, expect, it } from "vitest";
 
 import {
+  MAXIMUM_REPLAY_STEPS,
   REPLAY_FORMAT_VERSION,
   decodeReplayRecording,
   encodeBase64,
@@ -112,5 +113,52 @@ describe("decodeReplayRecording treats its text as untrusted (§96)", () => {
 
   it("still reports a SyntaxError for text that is not JSON", () => {
     expect(() => decodeReplayRecording("{not json")).toThrow(SyntaxError);
+  });
+});
+
+describe("a recording cannot declare more steps than a player could run (§96)", () => {
+  const withFrames = (frames: unknown[]): unknown => ({
+    formatVersion: 1,
+    adapterName: "rapier2d",
+    adapterVersion: "0.1.0",
+    fixedDeltaTime: 1 / 60,
+    initialSnapshot: "AQID",
+    inputs: [],
+    frames,
+    finalChecksum: 2166136261,
+  });
+
+  it.each([
+    ["one frame of 2^53 - 1 steps", [Number.MAX_SAFE_INTEGER]],
+    [
+      "two frames whose sum is not a safe integer",
+      [Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER],
+    ],
+    ["one step over the ceiling", [MAXIMUM_REPLAY_STEPS, 1]],
+  ])("refuses %s", (_label, counts) => {
+    const document = withFrames(
+      counts.map((stepCount) => ({ stepCount, droppedTime: 0 })),
+    );
+    for (const run of [
+      () => validateReplayRecording(document),
+      () => decodeReplayRecording(JSON.stringify(document)),
+    ]) {
+      let caught: unknown;
+      try {
+        run();
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught).toBeInstanceOf(FourError);
+      expect((caught as FourError).code).toBe("UNTRUSTED_INPUT_REJECTED");
+    }
+  });
+
+  it("accepts a recording exactly at the ceiling", () => {
+    const document = withFrames([
+      { stepCount: MAXIMUM_REPLAY_STEPS - 3, droppedTime: 0 },
+      { stepCount: 3, droppedTime: 0 },
+    ]);
+    expect(validateReplayRecording(document).frames).toHaveLength(2);
   });
 });

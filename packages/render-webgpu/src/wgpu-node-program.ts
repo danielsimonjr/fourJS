@@ -131,6 +131,8 @@ import { fogFragmentEntry } from "./wgpu-fog.js";
 
 import { DEV, FourError, devWarnOnce, type Disposable } from "@fourjs/core";
 import {
+  CacheSweepSchedule,
+  WeakOwners,
   SHADER_VALUE_COMPONENTS,
   shaderStorageStride,
   createShaderComponentArray,
@@ -189,6 +191,7 @@ import {
   materialDepthTest,
   type WgpuDepthTest,
   stencilStateFor,
+  rememberPipeline,
   type WgpuPipelineDescriptor,
   type WgpuStencilDescriptor,
 } from "./wgpu-pipeline-cache.js";
@@ -1536,6 +1539,8 @@ interface NodeProgramRecord {
   readonly vertexLayouts: readonly GpuVertexBufferLayout[];
   /** Pipelines by {@link nodePipelineKey}. */
   readonly pipelines: Map<string, GpuRenderPipeline>;
+  /** Which graphs still point at this record, held weakly. */
+  readonly owners: WeakOwners;
   /** Surface: the group over the shared buffer; dropped on regrowth. */
   drawBindGroup: GpuBindGroup | null;
   profileBuffer?: GpuBuffer;
@@ -1570,6 +1575,17 @@ function nodePipelineKey(state: NodePipelineState): string {
 }
 
 /**
+ * How many program records with no surviving graph the store keeps before it
+ * looks for them. Content that keeps arriving with distinct graphs would
+ * otherwise grow the device's module and pipeline count for the life of the
+ * renderer.
+ */
+export const WGPU_NODE_PROGRAM_SLACK = 64;
+
+/** Most asynchronous compiler diagnostics a store retains; older ones drop. */
+export const MAXIMUM_RETAINED_COMPILATION_ERRORS = 32;
+
+/**
  * One renderer's node pipeline store — the registry interface implemented
  * (`wgpu-node-registry.ts` owns each member's contract). Created per device
  * by the registered factory; forgotten on device loss, disposed with the
@@ -1595,6 +1611,8 @@ export class WgpuNodePipelineStore
 
   /** The structural cache: emitted WGSL → the one program record. */
   readonly #bySource = new Map<string, NodeProgramRecord>();
+
+  readonly #sweep = new CacheSweepSchedule(WGPU_NODE_PROGRAM_SLACK);
 
   /** Block layouts by `${"d"|"s"}:${bytes}` (dynamic draw / static screen). */
   readonly #blockLayouts = new Map<string, GpuBindGroupLayout>();
@@ -2330,12 +2348,33 @@ export class WgpuNodePipelineStore
     const existing = this.#bySource.get(emitted.code);
     if (existing !== undefined) {
       cache.set(graph, existing);
+      existing.owners.add(graph);
       return existing;
     }
     const record = this.#createRecord(emitted, depthInput);
     this.#bySource.set(emitted.code, record);
     cache.set(graph, record);
+    record.owners.add(graph);
+    if (this.#sweep.due(this.#bySource.size)) {
+      this.#releaseUnowned();
+    }
     return record;
+  }
+
+  /**
+   * Drops the records no surviving graph points at. Only a collected graph
+   * loses its record, so nothing a live material or effect draws with is
+   * touched; a later graph emitting the same WGSL compiles it again. Modules,
+   * layouts and pipelines have no `destroy()` and go with the record.
+   */
+  #releaseUnowned(): void {
+    for (const [code, record] of this.#bySource) {
+      if (!record.owners.live) {
+        this.#bySource.delete(code);
+        record.screenBuffer?.destroy();
+      }
+    }
+    this.#sweep.swept(this.#bySource.size);
   }
 
   /** Builds one program record: module, layouts, empty pipeline map. */
@@ -2428,6 +2467,7 @@ export class WgpuNodePipelineStore
         ),
       ],
       pipelines: new Map<string, GpuRenderPipeline>(),
+      owners: new WeakOwners(),
       drawBindGroup: null,
       screenBuffer: null,
       screenStaging: null,
@@ -2692,7 +2732,7 @@ export class WgpuNodePipelineStore
             },
           },
         );
-        this.#compilationErrors.push(error);
+        this.#retainCompilationError(error);
         if (DEV) {
           this.#failureSerial += 1;
           devWarnOnce(
@@ -2703,7 +2743,7 @@ export class WgpuNodePipelineStore
       })
       .catch((cause: unknown) => {
         if (!this.#disposed)
-          this.#compilationErrors.push(
+          this.#retainCompilationError(
             new FourError(
               "SHADER_COMPILATION_FAILED",
               "Unable to retrieve WebGPU node shader diagnostics.",
@@ -2714,6 +2754,18 @@ export class WgpuNodePipelineStore
             ),
           );
       });
+  }
+
+  /**
+   * Keeps the newest {@link MAXIMUM_RETAINED_COMPILATION_ERRORS} diagnostics.
+   * Each carries a whole shader source, and content decides how many fail.
+   */
+  #retainCompilationError(error: FourError): void {
+    const errors = this.#compilationErrors;
+    errors.push(error);
+    if (errors.length > MAXIMUM_RETAINED_COMPILATION_ERRORS) {
+      errors.splice(0, errors.length - MAXIMUM_RETAINED_COMPILATION_ERRORS);
+    }
   }
 
   /** The pipeline for one (program × state), created on first use. */
@@ -2766,7 +2818,7 @@ export class WgpuNodePipelineStore
             },
           }),
     });
-    record.pipelines.set(key, pipeline);
+    rememberPipeline(record.pipelines, key, pipeline);
     return pipeline;
   }
 
