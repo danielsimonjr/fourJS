@@ -17,7 +17,7 @@ const io = registerSceneNodeTypes({
 function build(type: string, data: Record<string, unknown>) {
   return io.read.nodeFactory({
     type,
-    data: { material: "m", ...data } as never,
+    data: { material: "m", ...data },
   }) as Shape2D<Material>;
 }
 function refused(type: string, data: Record<string, unknown>, field: string) {

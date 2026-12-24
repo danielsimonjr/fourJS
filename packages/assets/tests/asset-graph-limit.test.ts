@@ -5,15 +5,15 @@ it("stops a dependency graph whose documents keep naming new children", async ()
   let fetched = 0;
   const released: string[] = [];
   const manager = new AssetManager({
-    fetch: async (url) => {
+    fetch: (url) => {
       fetched++;
-      return {
+      return Promise.resolve({
         ok: true,
         status: 200,
-        arrayBuffer: async () => new ArrayBuffer(0),
-        text: async () => JSON.stringify([url + "0", url + "1"]),
-        json: async () => [url + "0", url + "1"],
-      };
+        arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)),
+        text: () => Promise.resolve(JSON.stringify([url + "0", url + "1"])),
+        json: () => Promise.resolve([url + "0", url + "1"]),
+      });
     },
   });
   const loader: AssetLoader<{ dependencies: string[]; dispose(): void }> = {

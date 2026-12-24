@@ -6,7 +6,7 @@ const response = (text: string) =>
   ({
     ok: true,
     status: 200,
-    arrayBuffer: async () => new TextEncoder().encode(text).buffer,
+    arrayBuffer: () => Promise.resolve(new TextEncoder().encode(text).buffer),
   }) as never;
 const rejected = { code: "UNTRUSTED_INPUT_REJECTED" };
 /** Each case is refused or read in well under this; the old code needed far longer. */

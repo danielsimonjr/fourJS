@@ -295,7 +295,11 @@ const converted = new WeakMap<
 /** Texture definitions that store one image the same way share its converted pixels. */
 function storage(image: ImagePixels, doc: RecordData) {
   let variants = converted.get(image);
-  if (!variants) converted.set(image, (variants = new Map()));
+  if (!variants)
+    converted.set(
+      image,
+      (variants = new Map<string, ReturnType<typeof convert>>()),
+    );
   const key = storageKey(doc);
   let result = variants.get(key);
   if (!result) variants.set(key, (result = convert(image, doc)));
@@ -477,7 +481,8 @@ function createResource(
   };
   const faces = image.map((face) => textureSource(face, cubeOptions));
   let variants = packedCubes.get(image);
-  if (!variants) packedCubes.set(image, (variants = new Map()));
+  if (!variants)
+    packedCubes.set(image, (variants = new Map<string, Uint8Array>()));
   const key = storageKey(cubeOptions);
   let data = variants.get(key);
   if (!data) variants.set(key, (data = packThreeCubeFaces(faces)));

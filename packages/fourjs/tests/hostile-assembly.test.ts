@@ -279,7 +279,7 @@ function voxChain(length: number): VoxAsset {
       models: [],
     })),
     roots: [0],
-  } as unknown as VoxAsset;
+  };
 }
 
 it("builds a VOX node chain at the depth limit and refuses one level more", () => {
@@ -288,7 +288,7 @@ it("builds a VOX node chain at the depth limit and refuses one level more", () =
   new Group().add(new Group().add(built.scene));
   let depth = 0;
   for (let node = built.scene; node.children.length; depth++)
-    node = node.children[0] as typeof built.scene;
+    node = node.children[0];
   expect(depth).toBe(MAXIMUM_HIERARCHY_DEPTH);
   built.dispose();
   expect(() => instantiateVox(voxChain(tooDeep))).toThrow(refusal);

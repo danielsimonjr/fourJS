@@ -313,19 +313,14 @@ export function applyColladaTransformAnimation(
     throw new RangeError("Animation time must be finite.");
   // Node ID, then transform SID: a node may carry many transforms and many
   // channels, and each transform only needs the channels that name it.
-  const channels = new Map<
-    string,
-    Map<
-      string,
-      {
-        sid: string;
-        member?: string;
-        row?: string;
-        column?: string;
-        value: Float32Array;
-      }[]
-    >
-  >();
+  interface Channel {
+    sid: string;
+    member?: string;
+    row?: string;
+    column?: string;
+    value: Float32Array;
+  }
+  const channels = new Map<string, Map<string, Channel[]>>();
   for (const track of clip.tracks) {
     const match =
       /^([^/]+)\/([^/(.]+)(?:\.(X|Y|Z|ANGLE)|\((\d+)\)(?:\((\d+)\))?)?$/.exec(
@@ -333,7 +328,7 @@ export function applyColladaTransformAnimation(
       );
     if (!match) continue;
     let bySid = channels.get(match[1]);
-    if (!bySid) channels.set(match[1], (bySid = new Map()));
+    if (!bySid) channels.set(match[1], (bySid = new Map<string, Channel[]>()));
     let entries = bySid.get(match[2]);
     if (!entries) bySid.set(match[2], (entries = []));
     entries.push({

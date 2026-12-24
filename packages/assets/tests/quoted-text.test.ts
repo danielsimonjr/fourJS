@@ -7,7 +7,7 @@ const response = (text: string) =>
   ({
     ok: true,
     status: 200,
-    arrayBuffer: async () => new TextEncoder().encode(text).buffer,
+    arrayBuffer: () => Promise.resolve(new TextEncoder().encode(text).buffer),
   }) as never;
 const rejected = { code: "UNTRUSTED_INPUT_REJECTED" };
 const fbxHead = "FBXHeaderExtension:  {\nFBXVersion: 7400\n}\n";
