@@ -5,6 +5,7 @@ import {
   gridIndices,
   requirePositive,
   requireSegments,
+  requireVertexCount,
 } from "./primitive-support.js";
 
 /** Options for {@link torusKnotGeometry}. Coprime winding counts trace one knot. */
@@ -61,7 +62,7 @@ export function torusKnotGeometry(
       "Knot windings must be integers and p must be nonzero.",
     );
 
-  const count = (rows + 1) * (columns + 1);
+  const count = requireVertexCount((rows + 1) * (columns + 1));
   const positions = new Float32Array(count * 3);
   const normals = new Float32Array(count * 3);
   const uvs = new Float32Array(count * 2);

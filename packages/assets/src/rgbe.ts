@@ -1,4 +1,5 @@
 import { readBoundedBytes } from "./bounded-body.js";
+import { latin1 } from "./latin1.js";
 import { encodeFloat16, FourError } from "@fourjs/core";
 import { DEFAULT_MAXIMUM_BYTES, type AssetLoader } from "./asset-manager.js";
 
@@ -38,7 +39,7 @@ function readHeader(bytes: Uint8Array) {
     const end = header.indexOf(10, cursor);
     if (end < 0 || end - cursor > 4096)
       reject("Unterminated or oversized Radiance header.");
-    const value = String.fromCharCode(...header.subarray(cursor, end)).trim();
+    const value = latin1(header.subarray(cursor, end)).trim();
     cursor = end + 1;
     return value;
   }

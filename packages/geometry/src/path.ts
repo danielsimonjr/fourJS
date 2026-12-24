@@ -184,9 +184,11 @@ import {
   countFillRingPairCheck,
   countFillTileOp,
   countFillVertexPair,
+  resetFillWork,
 } from "./fill-work.js";
 import { booleanPolygons, type BooleanOp } from "./path-boolean.js";
 import { requirePositive } from "./primitive-support.js";
+import { GeometryWorkLimitError } from "./work-limit.js";
 import {
   DEFAULT_MITER_LIMIT,
   expandStroke,
@@ -224,6 +226,25 @@ export const DEFAULT_FLATTEN_TOLERANCE = 0.01;
  * error or a hang.
  */
 export const MAX_SUBDIVISION_DEPTH = 16;
+
+/**
+ * Hard ceiling on the chords of one flattened arc, the same 2^16 that
+ * {@link MAX_SUBDIVISION_DEPTH} allows one curve.
+ *
+ * The angular step reaches zero when `tolerance / radius` is below what a
+ * double can subtract from one. Without the cap the chord count would then be
+ * infinite and the arc would never end.
+ */
+const MAX_ARC_SEGMENTS = 1 << MAX_SUBDIVISION_DEPTH;
+
+/**
+ * The most points one flattening may emit, over all subpaths (§85).
+ *
+ * A curve or arc can ask for 2^16 points, so a short command list with huge
+ * coordinates could otherwise ask for billions. Past this count the flattening
+ * throws a `RangeError` and the caller should pass a larger tolerance.
+ */
+const MAXIMUM_FLATTENED_POINTS = 1 << 22;
 
 /**
  * Highest {@link Path.subdivide} count: each curve becomes 2^16 curves of the
@@ -998,6 +1019,7 @@ export class Path {
       );
     }
     const result = new Path({ fillRule: this.fillRule });
+    offsetWork = 0;
     for (const polyline of this.polylines(tolerance)) {
       const ring = offsetPolyline(
         polyline,
@@ -1584,6 +1606,34 @@ function closedFillRings(path: Path, tolerance: number): Point2D[][] {
 const MAX_OFFSET_FAN_STEPS = 4096;
 
 /**
+ * The most work one {@link Path.offset} call may do before it is refused
+ * (§85). A miter join measures its tip against every segment of its subpath,
+ * so a subpath of about 11,000 points with a join at each stays below it.
+ */
+const MAXIMUM_OFFSET_WORK = 2 ** 29;
+
+/** What one segment distance costs. */
+const OFFSET_DISTANCE_WORK = 4;
+
+/**
+ * What one point of a round join or cap costs: the limit then also holds an
+ * offset to {@link MAXIMUM_FLATTENED_POINTS} such points.
+ */
+const OFFSET_FAN_POINT_WORK = MAXIMUM_OFFSET_WORK / MAXIMUM_FLATTENED_POINTS;
+
+let offsetWork = 0;
+
+function spendOffsetWork(amount: number): void {
+  offsetWork += amount;
+  if (offsetWork > MAXIMUM_OFFSET_WORK) {
+    throw new GeometryWorkLimitError(
+      "The path has too many points or round joins to offset within the work limit; " +
+        "pass a larger tolerance (§85).",
+    );
+  }
+}
+
+/**
  * Largest angular step whose chord's sagitta stays within `tolerance` on a
  * circle of `radius` — the bound §52's round joins and caps use, restated here
  * because the offset builds its fans beside the flattening rather than inside
@@ -1619,6 +1669,7 @@ function offsetArcFan(
     MAX_OFFSET_FAN_STEPS,
     Math.max(1, Math.ceil(Math.abs(sweep) / offsetArcStep(radius, tolerance))),
   );
+  spendOffsetWork(steps * OFFSET_FAN_POINT_WORK);
   const cosStep = Math.cos(sweep / steps);
   const sinStep = Math.sin(sweep / steps);
   const points: Point2D[] = [];
@@ -1665,6 +1716,7 @@ function distanceToPolyline(
 ): number {
   const count = points.length;
   const segments = closed ? count : count - 1;
+  spendOffsetWork(segments * OFFSET_DISTANCE_WORK);
   let best = Number.POSITIVE_INFINITY;
   for (let s = 0; s < segments; s += 1) {
     best = Math.min(
@@ -2844,6 +2896,7 @@ export function groupPathRings(
   subpaths: readonly { points: Point2D[] }[],
   fillRule: FillRule,
 ): PathFillRings[] {
+  resetFillWork();
   const prepared = prepareFillRings(subpaths);
   if (prepared.rings.length === 0) {
     return [];
@@ -3565,7 +3618,8 @@ function regionsAreClean(regions: readonly PathFillRings[]): boolean {
       }
     }
     return true;
-  } catch {
+  } catch (error) {
+    if (error instanceof GeometryWorkLimitError) throw error;
     return false;
   }
 }
@@ -3991,18 +4045,28 @@ function emitSpanBoundary(
       other: [number, number][],
       leftToRight: boolean,
     ) => {
+      if (mine.length === 0) return;
+      const cuts = indexRanges(other);
       for (const [start, end] of mine) {
-        let pieces: [number, number][] = [[start, end]];
-        for (const [cutLo, cutHi] of other) {
-          const next: [number, number][] = [];
-          for (const [lo, hi] of pieces) {
-            if (cutHi <= lo + snap || cutLo >= hi - snap) next.push([lo, hi]);
-            else {
-              if (cutLo > lo + snap) next.push([lo, cutLo]);
-              if (cutHi < hi - snap) next.push([cutHi, hi]);
-            }
+        // The pieces stay in ascending order and apart, so one cut changes a
+        // run of neighbours that a binary search finds.
+        const pieces: [number, number][] = [[start, end]];
+        for (const [cutLo, cutHi] of cuts.meeting(start, end, snap)) {
+          let first = 0;
+          for (let high = pieces.length; first < high;) {
+            const middle = (first + high) >> 1;
+            if (cutLo >= pieces[middle][1] - snap) first = middle + 1;
+            else high = middle;
           }
-          pieces = next;
+          let last = first;
+          const next: [number, number][] = [];
+          for (; last < pieces.length; last += 1) {
+            const [lo, hi] = pieces[last];
+            if (cutHi <= lo + snap) break;
+            if (cutLo > lo + snap) next.push([lo, cutLo]);
+            if (cutHi < hi - snap) next.push([cutHi, hi]);
+          }
+          if (last > first) pieces.splice(first, last - first, ...next);
         }
         for (const [lo, hi] of pieces) {
           out.push(
@@ -4017,6 +4081,47 @@ function emitSpanBoundary(
     emit(below, above, false);
     emit(above, below, true);
   }
+}
+
+/**
+ * Finds the ranges that reach into a span, so that a band with many spans does
+ * not compare every span with every range.
+ */
+function indexRanges(ranges: readonly [number, number][]): {
+  /** The ranges that overlap `start`…`end` by more than `snap`, in their given order. */
+  meeting(start: number, end: number, snap: number): [number, number][];
+} {
+  const order = ranges.map((_, index) => index);
+  order.sort((a, b) => ranges[a][0] - ranges[b][0] || a - b);
+  // The highest end among the ranges up to each position.
+  const reach: number[] = [];
+  let highest = -Infinity;
+  for (const index of order) {
+    highest = Math.max(highest, ranges[index][1]);
+    reach.push(highest);
+  }
+  return {
+    meeting(start, end, snap) {
+      let stop = 0;
+      for (let high = order.length; stop < high;) {
+        const middle = (stop + high) >> 1;
+        if (ranges[order[middle]][0] < end - snap) stop = middle + 1;
+        else high = middle;
+      }
+      let from = 0;
+      for (let high = stop; from < high;) {
+        const middle = (from + high) >> 1;
+        if (reach[middle] > start + snap) high = middle;
+        else from = middle + 1;
+      }
+      const found: number[] = [];
+      for (let at = from; at < stop; at += 1) {
+        if (ranges[order[at]][1] > start + snap) found.push(order[at]);
+      }
+      found.sort((a, b) => a - b);
+      return found.map((index) => ranges[index]);
+    },
+  };
 }
 
 /** CCW boundary of a triangle or quad. Degenerate corners are skipped. */
@@ -4485,10 +4590,18 @@ function flattenSubpaths(
   let startX = 0;
   let startY = 0;
 
+  let remaining = MAXIMUM_FLATTENED_POINTS;
   const emit = (x: number, y: number): void => {
     const last = points[points.length - 1];
     if (last !== undefined && last.x === x && last.y === y) {
       return;
+    }
+    remaining -= 1;
+    if (remaining < 0) {
+      throw new RangeError(
+        `Path flattening emits more than ${String(MAXIMUM_FLATTENED_POINTS)} points ` +
+          `at tolerance ${String(tolerance)}; pass a larger tolerance (§85).`,
+      );
     }
     points.push({ x, y });
   };
@@ -4745,7 +4858,10 @@ function flattenArc(
     ratio <= -1
       ? TAU / 3
       : Math.min(TAU / 3, 2 * Math.acos(Math.min(ratio, 1)));
-  const count = Math.max(1, Math.ceil(Math.abs(command.deltaAngle) / step));
+  const count = Math.min(
+    MAX_ARC_SEGMENTS,
+    Math.max(1, Math.ceil(Math.abs(command.deltaAngle) / step)),
+  );
   const first = arcPoint(command, command.startAngle);
   const fullTurn = Math.abs(command.deltaAngle) === TAU;
   emit(first.x, first.y);

@@ -72,6 +72,7 @@ export type {
 export {
   AssetManager,
   DEFAULT_MAXIMUM_BYTES,
+  DEFAULT_MAXIMUM_GRAPH_ASSETS,
   DEFAULT_TIMEOUT_SECONDS,
 } from "./asset-manager.js";
 export type { DigestLike, TextDecodeLike } from "./content-hash.js";

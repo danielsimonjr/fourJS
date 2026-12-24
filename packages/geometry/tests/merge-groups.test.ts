@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
 import {
   BufferGeometry,
+  exportPly,
+  GeometryWorkLimitError,
   mergeGroups,
   splitGeometryByMaterial,
 } from "../src/index.js";
@@ -77,4 +79,39 @@ it("extracts overlapping material intervals without changing the source, omittin
   );
   src.dispose();
   expect(() => splitGeometryByMaterial(src)).toThrow(/disposed/);
+});
+
+it("refuses very many overlapping groups instead of allocating groups × indices", () => {
+  const build = (groups: number) => {
+    const mesh = new BufferGeometry({
+      positions: new Float32Array(90_000),
+      indices: Uint16Array.from({ length: 30_000 }, (_, i) => i),
+    });
+    for (let i = 0; i < groups; i++) mesh.addGroup(0, 30_000, i % 4);
+    return mesh;
+  };
+  expect(() => mergeGroups(build(100_000))).toThrow(GeometryWorkLimitError);
+  expect(() => splitGeometryByMaterial(build(100_000))).toThrow(RangeError);
+  // Overlap stays legal below the limit.
+  const merged = mergeGroups(build(8));
+  expect(merged.indices).toHaveLength(240_000);
+  expect(merged.groups).toHaveLength(4);
+});
+
+it("refuses to export very many overlapping groups", () => {
+  const mesh = new BufferGeometry({
+    positions: new Float32Array(90_000),
+    indices: Uint16Array.from({ length: 30_000 }, (_, i) => i),
+  });
+  const groups = Array.from({ length: 100_000 }, () => ({
+    start: 0,
+    count: 30_000,
+    materialIndex: 0,
+  }));
+  expect(() => exportPly([{ geometry: mesh, groups }])).toThrow(
+    GeometryWorkLimitError,
+  );
+  expect(exportPly([{ geometry: mesh, groups: groups.slice(0, 2) }])).toContain(
+    "element face 20000",
+  );
 });

@@ -1,6 +1,8 @@
 import { AssetManager, jsonLoader } from "@fourjs/assets";
 import { parseThreeBufferGeometry } from "@fourjs/geometry";
+import { requireHierarchyDepth } from "../hierarchy-limit.js";
 import { parseThreeEuler } from "../three-euler.js";
+import { PrimitiveBudget } from "../three-primitive-surface.js";
 import {
   byId,
   doc,
@@ -550,6 +552,7 @@ export class ObjectLoader extends JsonLoader<Object3D> {
   }
   parseGeometries(input?: unknown, shapes: Record<string, Shape> = {}) {
     const geometries = new Map<string, G.BufferGeometry>();
+    const budget = new PrimitiveBudget();
     try {
       for (const record of records(input)) {
         const d = doc(record),
@@ -558,6 +561,9 @@ export class ObjectLoader extends JsonLoader<Object3D> {
         const geometry = geometryFrom(d, shapes);
         geometry.uuid = key;
         geometries.set(key, geometry);
+        // Explicit vertex data is as large as its file. Generated data is not.
+        if (d.type !== "BufferGeometry")
+          budget.take(geometry.attributes.position?.count ?? 0);
       }
       return Object.fromEntries(geometries);
     } catch (error) {
@@ -642,7 +648,8 @@ export class ObjectLoader extends JsonLoader<Object3D> {
           throw new TypeError("Unsupported object: " + String(d.type));
       }
     }
-    function read(d: Doc) {
+    function read(d: Doc, depth = 1) {
+      requireHierarchyDepth(depth, "Object JSON");
       const uuid = d.uuid === undefined ? undefined : id(d.uuid);
       if (uuid) unique(nodes, uuid);
       const node = create(d);
@@ -685,7 +692,8 @@ export class ObjectLoader extends JsonLoader<Object3D> {
           cameraSettings(shadow.camera, camera);
         }
       }
-      for (const child of records(d.children)) node.add(read(doc(child)));
+      for (const child of records(d.children))
+        node.add(read(doc(child), depth + 1));
       return node;
     }
     let root: Object3D;

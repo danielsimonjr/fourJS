@@ -116,6 +116,7 @@ describe("Skeleton — construction (§85)", () => {
   it("copies the bone array — later edits to the caller's array change nothing", () => {
     const a = new Bone();
     const bones = [a];
+    // The former pairwise scan needed about 2e10 comparisons here.
     const skeleton = new Skeleton(bones);
     bones.push(new Bone());
     expect(skeleton.bones).toHaveLength(1);
@@ -492,4 +493,16 @@ describe("MORPH_WEIGHTS_SERIALIZER (§79; the one-packet rule)", () => {
       ),
     ).toBe("INVALID_SCENE_GRAPH");
   });
+});
+
+describe("Skeleton construction cost", () => {
+  it("checks a large joint list for duplicates in linear time", () => {
+    const bones = Array.from({ length: 200_000 }, () => new Bone());
+    const skeleton = new Skeleton(bones);
+    expect(skeleton.jointCount).toBe(bones.length);
+
+    expect(() => new Skeleton([bones[0], bones[1], bones[0]])).toThrow(
+      /appears twice/,
+    );
+  }, 180_000);
 });

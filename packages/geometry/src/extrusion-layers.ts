@@ -1,4 +1,8 @@
-import { requireNonNegative, requireSegments } from "./primitive-support.js";
+import {
+  requireNonNegative,
+  requireSegments,
+  requireVertexCount,
+} from "./primitive-support.js";
 import {
   openPolygonRing,
   triangulatePolygon,
@@ -95,6 +99,9 @@ export function extrusionLayers(
   const segments = options.bevelEnabled
     ? requireSegments("bevelSegments", options.bevelSegments ?? 3, 0)
     : 0;
+  const ringPoints = rings.reduce((sum, ring) => sum + ring.length, 0);
+  // Each wall between two layers has at least four vertices a ring point.
+  requireVertexCount(4 * ringPoints * (steps + 2 * segments));
   const layers: Layer[] = [];
   let body = rings;
   if (options.bevelEnabled) {

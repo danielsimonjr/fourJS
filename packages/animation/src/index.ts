@@ -222,6 +222,7 @@ export {
 export { PropertySampleMixer } from "./property-sample-mixer.js";
 
 export {
+  MAXIMUM_THREE_TRACK_PATH_LENGTH,
   parseThreeTrackPath,
   sanitizeAnimationNodeName,
   type ThreeTrackPath,

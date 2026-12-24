@@ -1,10 +1,10 @@
 metadata:
   name: fourjs-monorepo
   version: 0.0.0
-  lastUpdated: "2026-12-23"
-  totalFiles: 1360
+  lastUpdated: "2026-12-24"
+  totalFiles: 1366
   totalModules: 31
-  totalExports: 8437
+  totalExports: 8482
 entryPoints:
   - file: packages/particles/src/index.ts
     type: main
@@ -263,6 +263,7 @@ modules:
             - DEFAULT_TRAIL_MIN_DISTANCE
             - DEFAULT_TRAIL_TAIL_WIDTH_FACTOR
             - DEFAULT_TRAIL_WIDTH
+            - MAXIMUM_TRAIL_LENGTH
             - ParticleTrailStore
             - TRAIL_VERTEX_FLOATS
             - buildTrailRibbonMesh
@@ -373,6 +374,7 @@ modules:
         - DEFAULT_TRAIL_MIN_DISTANCE
         - DEFAULT_TRAIL_TAIL_WIDTH_FACTOR
         - DEFAULT_TRAIL_WIDTH
+        - MAXIMUM_TRAIL_LENGTH
         - ParticleTrailStore
         - TRAIL_VERTEX_FLOATS
         - buildTrailRibbonMesh
@@ -452,6 +454,7 @@ modules:
         - DEFAULT_TRAIL_MIN_DISTANCE
         - DEFAULT_TRAIL_TAIL_WIDTH_FACTOR
         - DEFAULT_TRAIL_WIDTH
+        - MAXIMUM_TRAIL_LENGTH
         - ParticleTrailStore
         - TRAIL_VERTEX_FLOATS
         - buildTrailRibbonMesh
@@ -505,6 +508,7 @@ modules:
       workspaceDependencies: []
       exports:
         - TRAIL_VERTEX_FLOATS
+        - MAXIMUM_TRAIL_LENGTH
         - DEFAULT_TRAIL_LENGTH
         - DEFAULT_TRAIL_WIDTH
         - DEFAULT_TRAIL_MIN_DISTANCE
@@ -521,6 +525,7 @@ modules:
         - resolveTrailOptions
       constants:
         - TRAIL_VERTEX_FLOATS
+        - MAXIMUM_TRAIL_LENGTH
         - DEFAULT_TRAIL_LENGTH
         - DEFAULT_TRAIL_WIDTH
         - DEFAULT_TRAIL_MIN_DISTANCE
@@ -6504,6 +6509,7 @@ modules:
             - FourError
             - isFourError
       exports:
+        - DEFAULT_MAXIMUM_ATLAS_FIELD_WORK
         - curveSubdivisionsForPixelsPerEm
         - parseOpenTypeTypeface
         - edgeSubsets
@@ -6523,6 +6529,8 @@ modules:
         - edgeSubsets
         - openTypeGlyphOutline
         - createOpenTypeMsdfAtlas
+      constants:
+        - DEFAULT_MAXIMUM_ATLAS_FIELD_WORK
     packages/text/src/typeface.ts:
       description: typeface module
       externalDependencies: []
@@ -8988,7 +8996,7 @@ modules:
       constants:
         - NODE_SPACE_SERIALIZER
     packages/scene/src/index.ts:
-      description: Package entry point for @fourjs/scene (re-exports 151 symbols)
+      description: Package entry point for @fourjs/scene (re-exports 153 symbols)
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
@@ -9103,6 +9111,7 @@ modules:
           reExport: true
         - file: ./light.js
           imports:
+            - MAXIMUM_SHADOW_MAP_SIZE
             - DirectionalLight
             - DirectionalLightShadow
             - HemisphereLight
@@ -9121,6 +9130,7 @@ modules:
           reExport: true
         - file: ./node.js
           imports:
+            - MAXIMUM_SCENE_DEPTH
             - Node
             - restoreNodeId
           reExport: true
@@ -9362,6 +9372,7 @@ modules:
         - layerNames
         - layersMatch
         - resetLayers
+        - MAXIMUM_SHADOW_MAP_SIZE
         - DirectionalLight
         - DirectionalLightShadow
         - HemisphereLight
@@ -9374,6 +9385,7 @@ modules:
         - POSE_SNAPSHOT_PRIORITY
         - PoseBuffer
         - createSnapshotSystem
+        - MAXIMUM_SCENE_DEPTH
         - Node
         - restoreNodeId
         - PoseTarget
@@ -9515,6 +9527,7 @@ modules:
         - layerNames
         - layersMatch
         - resetLayers
+        - MAXIMUM_SHADOW_MAP_SIZE
         - DirectionalLight
         - DirectionalLightShadow
         - HemisphereLight
@@ -9527,6 +9540,7 @@ modules:
         - POSE_SNAPSHOT_PRIORITY
         - PoseBuffer
         - createSnapshotSystem
+        - MAXIMUM_SCENE_DEPTH
         - Node
         - restoreNodeId
         - PoseTarget
@@ -9852,6 +9866,7 @@ modules:
           imports:
             - ColorRGB
       exports:
+        - MAXIMUM_SHADOW_MAP_SIZE
         - DirectionalLightShadow
         - DirectionalLight
         - HemisphereLight
@@ -9881,6 +9896,8 @@ modules:
         - PunctualLightShadowOptions
         - LightImageTexture
         - SpotLightOptions
+      constants:
+        - MAXIMUM_SHADOW_MAP_SIZE
     packages/scene/src/trackball.ts:
       description: §44/§47's **trackball** rig (R-37, 2026-08-21) — the last of the seven camera
       externalDependencies: []
@@ -10472,6 +10489,7 @@ modules:
             - Vector3
             - Matrix4
       exports:
+        - MAXIMUM_SCENE_DEPTH
         - restoreNodeId
       interfaces:
         - NodeHierarchyEvent
@@ -10479,6 +10497,8 @@ modules:
         - NodeOptions
       functions:
         - restoreNodeId
+      constants:
+        - MAXIMUM_SCENE_DEPTH
     packages/scene/src/stereo-camera.ts:
       description: stereo-camera module
       externalDependencies: []
@@ -10849,6 +10869,16 @@ modules:
         - ThreeMfImplicitFunction
       constants:
         - implicitNamespace
+    packages/assets/src/latin1.ts:
+      description: Reads bytes as the characters U+0000 to U+00FF.
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      workspaceDependencies: []
+      exports:
+        - latin1
+      functions:
+        - latin1
     packages/assets/src/image-memory.ts:
       description: Only decoder implementations that establish the runtime's memory ceiling
       externalDependencies: []
@@ -10955,11 +10985,14 @@ modules:
             - FourError
             - Disposable
       exports:
+        - DEFAULT_MAXIMUM_GRAPH_ASSETS
         - AssetDependencies
       classes:
         - AssetDependencies
       interfaces:
         - AssetGraph
+      constants:
+        - DEFAULT_MAXIMUM_GRAPH_ASSETS
     packages/assets/src/rhino-error.ts:
       description: rhino-error module
       externalDependencies: []
@@ -11202,6 +11235,9 @@ modules:
         - file: ./bounded-body.js
           imports:
             - readBoundedBytes
+        - file: ./latin1.js
+          imports:
+            - latin1
         - file: ./asset-manager.js
           imports:
             - AssetLoader
@@ -11239,7 +11275,11 @@ modules:
           imports:
             - meshLoaderSettings
             - MeshLoaderOptions
-      workspaceDependencies: []
+      workspaceDependencies:
+        - package: "@fourjs/core"
+          directory: packages/core
+          imports:
+            - FourError
       exports:
         - createSplatLoader
         - writeGaussianCovariance
@@ -11281,6 +11321,7 @@ modules:
           imports:
             - AssetManager
             - DEFAULT_MAXIMUM_BYTES
+            - DEFAULT_MAXIMUM_GRAPH_ASSETS
             - DEFAULT_TIMEOUT_SECONDS
           reExport: true
         - file: ./content-hash.js
@@ -12056,6 +12097,7 @@ modules:
         - AssetLoaderRegistry
         - AssetManager
         - DEFAULT_MAXIMUM_BYTES
+        - DEFAULT_MAXIMUM_GRAPH_ASSETS
         - DEFAULT_TIMEOUT_SECONDS
         - CONTENT_HASH_ALGORITHM
         - loadFromManifest
@@ -12437,6 +12479,7 @@ modules:
         - AssetLoaderRegistry
         - AssetManager
         - DEFAULT_MAXIMUM_BYTES
+        - DEFAULT_MAXIMUM_GRAPH_ASSETS
         - DEFAULT_TIMEOUT_SECONDS
         - CONTENT_HASH_ALGORITHM
         - loadFromManifest
@@ -12865,6 +12908,9 @@ modules:
         - file: ./bounded-body.js
           imports:
             - readBoundedBytes
+        - file: ./latin1.js
+          imports:
+            - latin1
         - file: ./asset-manager.js
           imports:
             - AssetLoader
@@ -13306,6 +13352,7 @@ modules:
         - file: ./asset-dependencies.js
           imports:
             - AssetDependencies
+            - DEFAULT_MAXIMUM_GRAPH_ASSETS
             - AssetGraph
         - file: ./loading-lifecycle.js
           imports:
@@ -13320,6 +13367,7 @@ modules:
             - iterateBody
             - PendingAsset
             - progressingResponse
+            - readResponse
             - responseFromBytes
             - AssetProgressEvent
             - FetchResponse
@@ -13360,6 +13408,7 @@ modules:
             - disposeAll
             - Disposable
       exports:
+        - DEFAULT_MAXIMUM_GRAPH_ASSETS
         - DEFAULT_MAXIMUM_BYTES
         - DEFAULT_TIMEOUT_SECONDS
         - resolveGlobalFetch
@@ -13523,6 +13572,7 @@ modules:
             - isFourError
       exports:
         - fetchAssetResponse
+        - readResponse
         - responseFromBytes
         - progressingResponse
         - hashingResponse
@@ -13539,6 +13589,7 @@ modules:
         - HashSink
       functions:
         - fetchAssetResponse
+        - readResponse
         - responseFromBytes
         - progressingResponse
         - hashingResponse
@@ -13625,6 +13676,7 @@ modules:
           directory: packages/core
           imports:
             - decodeFloat16
+            - FourError
       exports:
         - createKsplatLoader
       interfaces:
@@ -13693,6 +13745,9 @@ modules:
           imports:
             - TextDecodeLike
           typeOnly: true
+        - file: ./latin1.js
+          imports:
+            - latin1
         - file: ./mesh-loader-support.js
           imports:
             - linearMeshChannel
@@ -14035,7 +14090,7 @@ modules:
         - rhinoMeshPrimitive
         - readRhinoPointCloud
     packages/assets/src/usd-compose.ts:
-      description: Preserve the full operator sequence when already-merged sublayers are themselves
+      description: Whether a standalone layer loaded from a URL may name another layer by an
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
@@ -14062,6 +14117,9 @@ modules:
             - ModelBudget
             - modelError
             - partPath
+        - file: ./asset-uri.js
+          imports:
+            - isAbsoluteUri
       workspaceDependencies: []
       exports:
         - composeUsd
@@ -14627,6 +14685,9 @@ modules:
           imports:
             - applyUsdListEdit
             - UsdListEdit
+        - file: ./usda-lexer.js
+          imports:
+            - UsdaLexer
         - file: ./model-package.js
           imports:
             - ModelBudget
@@ -14688,6 +14749,16 @@ modules:
         - manifestUrl
       constants:
         - manifestLoader
+    packages/assets/src/quoted-text.ts:
+      description: "Finds the end of a double-quoted string that starts at `start`: the index"
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      workspaceDependencies: []
+      exports:
+        - quotedTextEnd
+      functions:
+        - quotedTextEnd
     packages/assets/src/rhino-text.ts:
       description: Names of 3DM components.
       externalDependencies: []
@@ -14715,6 +14786,9 @@ modules:
         - file: ./bounded-body.js
           imports:
             - readBoundedBytes
+        - file: ./latin1.js
+          imports:
+            - latin1
         - file: ./asset-manager.js
           imports:
             - AssetLoader
@@ -15042,6 +15116,9 @@ modules:
         - file: ./bounded-body.js
           imports:
             - readBoundedBytes
+        - file: ./latin1.js
+          imports:
+            - latin1
         - file: ./asset-manager.js
           imports:
             - DEFAULT_MAXIMUM_BYTES
@@ -15072,6 +15149,16 @@ modules:
       exports: []
       interfaces:
         - ColladaMeshDraw
+    packages/assets/src/usda-lexer.ts:
+      description: Finds where USDA tokens end.
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      workspaceDependencies: []
+      exports:
+        - UsdaLexer
+      classes:
+        - UsdaLexer
     packages/assets/src/bounded-png.ts:
       description: Application-pinned `squoosh_png_bg.wasm` from `@jsquash/png@3.1.1`.
       externalDependencies: []
@@ -15314,6 +15401,9 @@ modules:
           imports:
             - ModelBudget
             - modelError
+        - file: ./quoted-text.js
+          imports:
+            - quotedTextEnd
       workspaceDependencies: []
       exports:
         - invalidVrml
@@ -15451,6 +15541,7 @@ modules:
           directory: packages/core
           imports:
             - decodeFloat16
+            - FourError
       exports:
         - createSpzLoader
       interfaces:
@@ -16350,6 +16441,9 @@ modules:
         - file: ./mesh-polygon.js
           imports:
             - splitMeshPolygon
+        - file: ./quoted-text.js
+          imports:
+            - quotedTextEnd
         - file: ./fbx-animation.js
           imports: []
           typeOnly: true
@@ -20500,6 +20594,7 @@ modules:
             - MAX_SHADOWED_PUNCTUAL_LIGHTS
             - MAX_SHADOW_CASCADES
             - collectUnshadowedSceneLights
+            - limitShadowAtlasEdge
             - unionViewLayerMask
             - ShadowAtlasRefresh
             - createSceneLights
@@ -21213,6 +21308,7 @@ modules:
           imports:
             - DEFAULT_GROUND_SNAP_DISTANCE
             - DEFAULT_MAX_SLIDES
+            - MAXIMUM_MAX_SLIDES
             - DEFAULT_PUSH_IMPULSE_SCALE
             - DEFAULT_PUSH_MASS
             - DEFAULT_SKIN_WIDTH
@@ -21576,6 +21672,7 @@ modules:
         - validateSphericalJointLimits
         - DEFAULT_GROUND_SNAP_DISTANCE
         - DEFAULT_MAX_SLIDES
+        - MAXIMUM_MAX_SLIDES
         - DEFAULT_PUSH_IMPULSE_SCALE
         - DEFAULT_PUSH_MASS
         - DEFAULT_SKIN_WIDTH
@@ -21839,6 +21936,7 @@ modules:
         - validateSphericalJointLimits
         - DEFAULT_GROUND_SNAP_DISTANCE
         - DEFAULT_MAX_SLIDES
+        - MAXIMUM_MAX_SLIDES
         - DEFAULT_PUSH_IMPULSE_SCALE
         - DEFAULT_PUSH_MASS
         - DEFAULT_SKIN_WIDTH
@@ -22668,6 +22766,7 @@ modules:
         - DEFAULT_SKIN_WIDTH
         - DEFAULT_GROUND_SNAP_DISTANCE
         - DEFAULT_MAX_SLIDES
+        - MAXIMUM_MAX_SLIDES
         - DEFAULT_PUSH_MASS
         - DEFAULT_PUSH_IMPULSE_SCALE
         - SweptCharacterController
@@ -22684,6 +22783,7 @@ modules:
         - DEFAULT_SKIN_WIDTH
         - DEFAULT_GROUND_SNAP_DISTANCE
         - DEFAULT_MAX_SLIDES
+        - MAXIMUM_MAX_SLIDES
         - DEFAULT_PUSH_MASS
         - DEFAULT_PUSH_IMPULSE_SCALE
     packages/physics/src/physics-event-system.ts:
@@ -23535,6 +23635,7 @@ modules:
           imports:
             - requirePositive
             - requireSegments
+            - requireVertexCount
       workspaceDependencies:
         - package: "@fourjs/math"
           directory: packages/math
@@ -24268,6 +24369,10 @@ modules:
             - tiledGroundGeometry
             - TiledGroundGeometryOptions
           reExport: true
+        - file: ./work-limit.js
+          imports:
+            - GeometryWorkLimitError
+          reExport: true
         - file: ./buffer-usage.js
           imports:
             - WebglBufferUsage
@@ -24623,6 +24728,7 @@ modules:
         - StorageTypeClass
         - tiledGroundGeometry
         - TiledGroundGeometryOptions
+        - GeometryWorkLimitError
         - PACKAGE_NAME
         - WebglBufferUsage
         - WebglGeometryUsage
@@ -24929,6 +25035,7 @@ modules:
         - StorageTypeClass
         - tiledGroundGeometry
         - TiledGroundGeometryOptions
+        - GeometryWorkLimitError
         - WebglBufferUsage
         - WebglGeometryUsage
         - BufferGeometryOptions
@@ -25096,8 +25203,13 @@ modules:
           imports:
             - createIndices
             - requirePositive
+        - file: ./work-limit.js
+          imports:
+            - GeometryWorkLimitError
       workspaceDependencies: []
       exports:
+        - MAXIMUM_TRIANGULATION_WORK
+        - MAXIMUM_STROKE_VERTICES
         - earClippingTessellator
         - DEFAULT_MITER_LIMIT
         - triangulatePolygon
@@ -25116,6 +25228,8 @@ modules:
         - expandStroke
         - triangulateFringe
       constants:
+        - MAXIMUM_TRIANGULATION_WORK
+        - MAXIMUM_STROKE_VERTICES
         - earClippingTessellator
         - DEFAULT_MITER_LIMIT
     packages/geometry/src/sculpt-topology.ts:
@@ -25179,9 +25293,14 @@ modules:
       description: Operation counting for {@link Path.fillRings} — internal test instrumentation
       externalDependencies: []
       nodeDependencies: []
-      internalDependencies: []
+      internalDependencies:
+        - file: ./work-limit.js
+          imports:
+            - GeometryWorkLimitError
       workspaceDependencies: []
       exports:
+        - MAXIMUM_FILL_WORK
+        - resetFillWork
         - countFillPoint
         - countFillVertexPair
         - countFillRetraceCheck
@@ -25195,6 +25314,7 @@ modules:
       interfaces:
         - FillRingsWork
       functions:
+        - resetFillWork
         - countFillPoint
         - countFillVertexPair
         - countFillRetraceCheck
@@ -25205,6 +25325,8 @@ modules:
         - countFillBandEdge
         - countFillTileOp
         - measureFillRingsWork
+      constants:
+        - MAXIMUM_FILL_WORK
     packages/geometry/src/quantize-attribute.ts:
       description: Packs an interleaved position, UV or other float attribute to 8 or 16 bits
       externalDependencies: []
@@ -25367,8 +25489,12 @@ modules:
           imports:
             - Point2D
           typeOnly: true
+        - file: ./work-limit.js
+          imports:
+            - GeometryWorkLimitError
       workspaceDependencies: []
       exports:
+        - MAXIMUM_BOOLEAN_WORK
         - booleanPolygons
         - isConvex
         - sutherlandHodgman
@@ -25378,6 +25504,8 @@ modules:
         - isConvex
         - sutherlandHodgman
         - ringsContain
+      constants:
+        - MAXIMUM_BOOLEAN_WORK
     packages/geometry/src/morph-bounds.ts:
       description: morph-bounds module
       externalDependencies: []
@@ -25411,6 +25539,7 @@ modules:
           imports:
             - requirePositive
             - requireSegments
+            - requireVertexCount
         - file: ./primitives-3d.js
           imports:
             - Point3D
@@ -25673,6 +25802,7 @@ modules:
           imports:
             - requirePositive
             - requireSegments
+            - requireVertexCount
       workspaceDependencies: []
       exports:
         - boxLineGeometry
@@ -25713,6 +25843,7 @@ modules:
             - createIndices
             - requirePositive
             - requireSegments
+            - requireVertexCount
       workspaceDependencies: []
       exports:
         - spherePatchGeometry
@@ -25742,6 +25873,7 @@ modules:
             - countFillRingPairCheck
             - countFillTileOp
             - countFillVertexPair
+            - resetFillWork
         - file: ./path-boolean.js
           imports:
             - booleanPolygons
@@ -25749,6 +25881,9 @@ modules:
         - file: ./primitive-support.js
           imports:
             - requirePositive
+        - file: ./work-limit.js
+          imports:
+            - GeometryWorkLimitError
         - file: ./tessellation.js
           imports:
             - DEFAULT_MITER_LIMIT
@@ -25859,7 +25994,7 @@ modules:
       constants:
         - DEFAULT_MAXIMUM_SVG_DOCUMENT_LENGTH
     packages/geometry/src/mesh-export-ranges.ts:
-      description: mesh-export-ranges module
+      description: Resolves complete primitives for each submitted group, retaining overlaps and submission order.
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
@@ -25868,6 +26003,9 @@ modules:
             - geometryPrimitiveRange
             - BufferGeometry
             - GeometryGroup
+        - file: ./work-limit.js
+          imports:
+            - requireGroupedIndexTotal
       workspaceDependencies: []
       exports:
         - meshExportRanges
@@ -25884,6 +26022,9 @@ modules:
             - copyGeometryStreams
             - BufferGeometry
             - GeometryGroup
+        - file: ./work-limit.js
+          imports:
+            - requireGroupedIndexTotal
       workspaceDependencies: []
       exports:
         - mergeGroups
@@ -26175,6 +26316,7 @@ modules:
             - requireNonNegative
             - requirePositive
             - requireSegments
+            - requireVertexCount
             - writeCap
             - IndexArray
         - file: ./tessellation.js
@@ -26271,6 +26413,8 @@ modules:
       internalDependencies: []
       workspaceDependencies: []
       exports:
+        - MAXIMUM_PRIMITIVE_VERTICES
+        - requireVertexCount
         - createIndices
         - requirePositive
         - requireNonNegative
@@ -26278,12 +26422,15 @@ modules:
         - gridIndices
         - writeCap
       functions:
+        - requireVertexCount
         - createIndices
         - requirePositive
         - requireNonNegative
         - requireSegments
         - gridIndices
         - writeCap
+      constants:
+        - MAXIMUM_PRIMITIVE_VERTICES
     packages/geometry/src/ply-export.ts:
       description: Writes native triangle and point geometries to a PLY 1.0 file. Triangle meshes
       externalDependencies: []
@@ -26453,6 +26600,7 @@ modules:
           imports:
             - createIndices
             - requireSegments
+            - requireVertexCount
       workspaceDependencies:
         - package: "@fourjs/math"
           directory: packages/math
@@ -26475,6 +26623,7 @@ modules:
             - createIndices
             - requirePositive
             - requireSegments
+            - requireVertexCount
         - file: ./primitives.js
           imports:
             - boxGeometry
@@ -26585,6 +26734,22 @@ modules:
       functions:
         - sampleSpacedPathPoints
         - samplePathContours
+    packages/geometry/src/work-limit.ts:
+      description: Thrown when one geometry operation would need more work than its limit
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      workspaceDependencies: []
+      exports:
+        - MAXIMUM_GROUPED_INDICES
+        - requireGroupedIndexTotal
+        - GeometryWorkLimitError
+      classes:
+        - GeometryWorkLimitError
+      functions:
+        - requireGroupedIndexTotal
+      constants:
+        - MAXIMUM_GROUPED_INDICES
     packages/geometry/src/extrusion-uvs.ts:
       description: extrusion-uvs module
       externalDependencies: []
@@ -26641,6 +26806,7 @@ modules:
           imports:
             - requireNonNegative
             - requireSegments
+            - requireVertexCount
         - file: ./tessellation.js
           imports:
             - openPolygonRing
@@ -26669,6 +26835,7 @@ modules:
             - gridIndices
             - requirePositive
             - requireSegments
+            - requireVertexCount
       workspaceDependencies:
         - package: "@fourjs/math"
           directory: packages/math
@@ -26852,6 +27019,7 @@ modules:
             - requirePositive
             - requireSegments
             - requireNonNegative
+            - requireVertexCount
         - file: ./primitives.js
           imports:
             - boxGeometry
@@ -27051,6 +27219,7 @@ modules:
             - createIndices
             - requirePositive
             - requireSegments
+            - requireVertexCount
         - file: ./teapot-data.js
           imports:
             - controlPoints
@@ -27103,6 +27272,7 @@ modules:
           imports:
             - createIndices
             - requireSegments
+            - requireVertexCount
         - file: ./projected-extrusion.js
           imports:
             - ExtrusionPath
@@ -27156,6 +27326,7 @@ modules:
           imports:
             - requirePositive
             - requireSegments
+            - requireVertexCount
       workspaceDependencies:
         - package: "@fourjs/math"
           directory: packages/math
@@ -27305,6 +27476,7 @@ modules:
             - requireNonNegative
             - requirePositive
             - requireSegments
+            - requireVertexCount
         - file: ./tessellation.js
           imports:
             - triangulatePolygon
@@ -28441,6 +28613,7 @@ modules:
             - SHADOW_KIND_SPOT
             - computeAtlasGrid
             - computeCascadeSplits
+            - limitShadowAtlasEdge
             - fitDirectionalCascades
             - writeCubeFaceShadowMatrix
             - writeSpotShadowMatrix
@@ -28612,6 +28785,7 @@ modules:
             - Polygon
             - Polyline
             - Rectangle
+            - MAXIMUM_SHAPE_COUNT
             - RegularPolygon
             - resolveShapePaintSupport
             - Ring
@@ -29273,6 +29447,7 @@ modules:
           typeOnly: true
         - file: ./shadow-atlas.js
           imports:
+            - ShadowAtlasExtent
             - ShadowCubeFace
             - ShadowFitCamera
           reExport: true
@@ -29723,6 +29898,7 @@ modules:
         - SHADOW_KIND_SPOT
         - computeAtlasGrid
         - computeCascadeSplits
+        - limitShadowAtlasEdge
         - fitDirectionalCascades
         - writeCubeFaceShadowMatrix
         - writeSpotShadowMatrix
@@ -29844,6 +30020,7 @@ modules:
         - Polygon
         - Polyline
         - Rectangle
+        - MAXIMUM_SHAPE_COUNT
         - RegularPolygon
         - resolveShapePaintSupport
         - Ring
@@ -30174,6 +30351,7 @@ modules:
         - ShaderMaterialLighting
         - ShaderReflectedLight
         - ShaderShadowNodeOptions
+        - ShadowAtlasExtent
         - ShadowCubeFace
         - ShadowFitCamera
         - ParticleDrawable
@@ -30482,6 +30660,7 @@ modules:
         - SHADOW_KIND_SPOT
         - computeAtlasGrid
         - computeCascadeSplits
+        - limitShadowAtlasEdge
         - fitDirectionalCascades
         - writeCubeFaceShadowMatrix
         - writeSpotShadowMatrix
@@ -30603,6 +30782,7 @@ modules:
         - Polygon
         - Polyline
         - Rectangle
+        - MAXIMUM_SHAPE_COUNT
         - RegularPolygon
         - resolveShapePaintSupport
         - Ring
@@ -30932,6 +31112,7 @@ modules:
         - ShaderMaterialLighting
         - ShaderReflectedLight
         - ShaderShadowNodeOptions
+        - ShadowAtlasExtent
         - ShadowCubeFace
         - ShadowFitCamera
         - ParticleDrawable
@@ -35679,6 +35860,7 @@ modules:
           imports:
             - ColorRGBA
       exports:
+        - MAXIMUM_SHAPE_COUNT
         - setShapePaintSupport
         - resolveShapePaintSupport
         - clearRegisteredShapePaints
@@ -35741,6 +35923,8 @@ modules:
         - setShapePaintSupport
         - resolveShapePaintSupport
         - clearRegisteredShapePaints
+      constants:
+        - MAXIMUM_SHAPE_COUNT
     packages/render/src/texture-region-copy.ts:
       description: texture-region-copy module
       externalDependencies: []
@@ -36279,6 +36463,7 @@ modules:
             - MAX_SHADOW_CASCADES
             - MAX_SHADOW_TILES
             - SHADOW_ATLAS_MAX_EDGE
+            - limitShadowAtlasEdge
             - SHADOW_KIND_POINT
             - SHADOW_KIND_SPOT
             - computeAtlasGrid
@@ -36476,9 +36661,11 @@ modules:
         - writeSpotShadowMatrix
         - writeCubeFaceShadowMatrix
         - computeAtlasGrid
+        - limitShadowAtlasEdge
       interfaces:
         - ShadowCubeFace
         - ShadowFitCamera
+        - ShadowAtlasExtent
       functions:
         - computeCascadeSplits
         - fitDirectionalCascades
@@ -36486,6 +36673,7 @@ modules:
         - writeSpotShadowMatrix
         - writeCubeFaceShadowMatrix
         - computeAtlasGrid
+        - limitShadowAtlasEdge
       constants:
         - MAX_SHADOW_CASCADES
         - MAX_SHADOWED_PUNCTUAL_LIGHTS
@@ -42256,6 +42444,7 @@ modules:
             - MAX_SHADOWED_PUNCTUAL_LIGHTS
             - MAX_SHADOW_CASCADES
             - collectSceneLights
+            - limitShadowAtlasEdge
             - unionViewLayerMask
             - ShadowAtlasRefresh
             - createSceneLights
@@ -44789,6 +44978,7 @@ modules:
           reExport: true
         - file: ./three-track-path.js
           imports:
+            - MAXIMUM_THREE_TRACK_PATH_LENGTH
             - parseThreeTrackPath
             - sanitizeAnimationNodeName
             - ThreeTrackPath
@@ -45027,6 +45217,7 @@ modules:
         - PackedSample
         - PackedInterpolationOptions
         - PropertySampleMixer
+        - MAXIMUM_THREE_TRACK_PATH_LENGTH
         - parseThreeTrackPath
         - sanitizeAnimationNodeName
         - ThreeTrackPath
@@ -45206,6 +45397,7 @@ modules:
         - PackedSample
         - PackedInterpolationOptions
         - PropertySampleMixer
+        - MAXIMUM_THREE_TRACK_PATH_LENGTH
         - parseThreeTrackPath
         - sanitizeAnimationNodeName
         - ThreeTrackPath
@@ -45633,12 +45825,13 @@ modules:
         - locateBlend1D
         - locateBlend2D
     packages/animation/src/three-track-path.ts:
-      description: three-track-path module
+      description: Longest channel name {@link parseThreeTrackPath} reads. The name comes from
       externalDependencies: []
       nodeDependencies: []
       internalDependencies: []
       workspaceDependencies: []
       exports:
+        - MAXIMUM_THREE_TRACK_PATH_LENGTH
         - parseThreeTrackPath
         - sanitizeAnimationNodeName
       interfaces:
@@ -45646,6 +45839,8 @@ modules:
       functions:
         - parseThreeTrackPath
         - sanitizeAnimationNodeName
+      constants:
+        - MAXIMUM_THREE_TRACK_PATH_LENGTH
     packages/animation/src/values.ts:
       description: Value adapters (§16 property bindings, §17 track value types).
       externalDependencies: []
@@ -47802,6 +47997,7 @@ modules:
       workspaceDependencies: []
       exports:
         - DEV
+        - MAXIMUM_REMEMBERED_WARNINGS
         - DEV_WARNING_PREFIX
         - getDevConsoleFunction
         - setDevConsoleFunction
@@ -47822,6 +48018,7 @@ modules:
         - devAssert
       constants:
         - DEV
+        - MAXIMUM_REMEMBERED_WARNINGS
         - DEV_WARNING_PREFIX
     packages/core/src/plugin.ts:
       description: The §81 plugin system (RFC 0002, accepted 2026-08-21; gap `A-3`).
@@ -48128,7 +48325,10 @@ modules:
       description: bvh module
       externalDependencies: []
       nodeDependencies: []
-      internalDependencies: []
+      internalDependencies:
+        - file: ./hierarchy-limit.js
+          imports:
+            - requireHierarchyDepth
       workspaceDependencies:
         - package: "@fourjs/animation"
           directory: packages/animation
@@ -48402,6 +48602,9 @@ modules:
           imports:
             - usdNumbers
             - usdUvPrimvars
+        - file: ./resource-uri.js
+          imports:
+            - requireRelativeReference
       workspaceDependencies:
         - package: "@fourjs/assets"
           directory: packages/assets
@@ -48441,7 +48644,10 @@ modules:
       description: §78 glTF assembly — `instantiateGltf` (A-19's closing packet, 2026-08-29).
       externalDependencies: []
       nodeDependencies: []
-      internalDependencies: []
+      internalDependencies:
+        - file: ./hierarchy-limit.js
+          imports:
+            - requireHierarchyDepth
       workspaceDependencies:
         - package: "@fourjs/assets"
           directory: packages/assets
@@ -48513,6 +48719,9 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
+        - file: ./hierarchy-limit.js
+          imports:
+            - requireHierarchyDepth
         - file: ./usd-blend-shapes.js
           imports:
             - usdImportShapes
@@ -48806,6 +49015,27 @@ modules:
         - observeInspectorMethods
       functions:
         - observeInspectorMethods
+    packages/fourjs/src/hierarchy-limit.ts:
+      description: "Levels of {@link MAXIMUM_SCENE_DEPTH} a loader leaves free: the instance's"
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      workspaceDependencies:
+        - package: "@fourjs/core"
+          directory: packages/core
+          imports:
+            - FourError
+        - package: "@fourjs/scene"
+          directory: packages/scene
+          imports:
+            - MAXIMUM_SCENE_DEPTH
+      exports:
+        - MAXIMUM_HIERARCHY_DEPTH
+        - requireHierarchyDepth
+      functions:
+        - requireHierarchyDepth
+      constants:
+        - MAXIMUM_HIERARCHY_DEPTH
     packages/fourjs/src/sculptor.ts:
       description: sculptor module
       externalDependencies: []
@@ -49727,7 +49957,10 @@ modules:
       description: vox module
       externalDependencies: []
       nodeDependencies: []
-      internalDependencies: []
+      internalDependencies:
+        - file: ./hierarchy-limit.js
+          imports:
+            - requireHierarchyDepth
       workspaceDependencies:
         - package: "@fourjs/assets"
           directory: packages/assets
@@ -49828,6 +50061,9 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
+        - file: ./hierarchy-limit.js
+          imports:
+            - requireHierarchyDepth
         - file: ./rhino-text-dot.js
           imports:
             - rasterRhinoTextDot
@@ -50144,6 +50380,7 @@ modules:
             - HemisphereLight
             - Group
             - LightProbe
+            - MAXIMUM_SHADOW_MAP_SIZE
             - OrthographicCamera
             - PerspectiveCamera
             - PointLight
@@ -50358,7 +50595,7 @@ modules:
       functions:
         - bakeSvgFillTexture
     packages/fourjs/src/three-primitive-surface.ts:
-      description: three-primitive-surface module
+      description: Totals the vertices generated from one document's primitive records. A
       externalDependencies: []
       nodeDependencies: []
       internalDependencies: []
@@ -50369,11 +50606,14 @@ modules:
             - BufferGeometry
       exports:
         - turn
+        - MAXIMUM_DOCUMENT_PRIMITIVE_VERTICES
         - scalar
         - segments
         - reserve
+        - PrimitiveBudget
         - Surface
       classes:
+        - PrimitiveBudget
         - Surface
       functions:
         - scalar
@@ -50381,6 +50621,7 @@ modules:
         - reserve
       constants:
         - turn
+        - MAXIMUM_DOCUMENT_PRIMITIVE_VERTICES
     packages/fourjs/src/obj-scene.ts:
       description: obj-scene module
       externalDependencies: []
@@ -50916,6 +51157,9 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
+        - file: ./resource-uri.js
+          imports:
+            - resolveModelResource
         - file: ./tds.js
           imports:
             - instantiateTds
@@ -51382,13 +51626,15 @@ modules:
           imports:
             - instantiateObj
             - ObjTextureResolver
+        - file: ./resource-uri.js
+          imports:
+            - resolveModelResource
       workspaceDependencies:
         - package: "@fourjs/assets"
           directory: packages/assets
           imports:
             - createObjLoader
             - createMtlLoader
-            - resolveAssetUri
             - AssetLoader
             - FetchResponse
             - AssetLoadContext
@@ -52070,6 +52316,9 @@ modules:
           imports:
             - instantiateCollada
             - ColladaInstance
+        - file: ./resource-uri.js
+          imports:
+            - requireRelativeReference
       workspaceDependencies:
         - package: "@fourjs/assets"
           directory: packages/assets
@@ -53349,6 +53598,28 @@ modules:
         - exportMeshSceneGlbAsync
         - exportMeshSceneGltf
         - exportMeshSceneGltfAsync
+    packages/fourjs/src/resource-uri.ts:
+      description: True when a reference written in a file leaves the file's own directory
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      workspaceDependencies:
+        - package: "@fourjs/core"
+          directory: packages/core
+          imports:
+            - FourError
+        - package: "@fourjs/assets"
+          directory: packages/assets
+          imports:
+            - resolveAssetUri
+      exports:
+        - leavesDocument
+        - requireRelativeReference
+        - resolveModelResource
+      functions:
+        - leavesDocument
+        - requireRelativeReference
+        - resolveModelResource
     packages/fourjs/src/water-material.ts:
       description: water-material module
       externalDependencies: []
@@ -53591,13 +53862,15 @@ modules:
           imports:
             - lwoMaterialFactory
             - LwoMaterialOptions
+        - file: ./resource-uri.js
+          imports:
+            - resolveModelResource
       workspaceDependencies:
         - package: "@fourjs/assets"
           directory: packages/assets
           imports:
             - DEFAULT_MAXIMUM_BYTES
             - createLwoLoader
-            - resolveAssetUri
             - AssetLoader
             - AssetLoadContext
             - DecodedTexels
@@ -54149,6 +54422,9 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
+        - file: ./hierarchy-limit.js
+          imports:
+            - requireHierarchyDepth
         - file: ./usd-geometry.js
           imports:
             - usdNumbers
@@ -55465,6 +55741,9 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
+        - file: ./hierarchy-limit.js
+          imports:
+            - requireHierarchyDepth
         - file: ./three-shader-node.js
           imports:
             - indexThreeShaderNodes
@@ -55498,6 +55777,9 @@ modules:
             - parseThreeMaterial
             - ThreeMaterialAsset
             - ThreeMaterialImportOptions
+        - file: ./three-primitive-surface.js
+          imports:
+            - PrimitiveBudget
         - file: ./three-sprite-material.js
           imports:
             - ThreeSpriteMaterial
@@ -55835,6 +56117,9 @@ modules:
           imports:
             - bindFbxAnimations
             - FbxAnimationTarget
+        - file: ./hierarchy-limit.js
+          imports:
+            - requireHierarchyDepth
         - file: ./fbx-cpu-morph.js
           imports:
             - fbxCpuMorph
@@ -55894,6 +56179,9 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
+        - file: ./hierarchy-limit.js
+          imports:
+            - requireHierarchyDepth
         - file: ./collada-joints.js
           imports:
             - bindColladaJoints
@@ -56379,6 +56667,7 @@ modules:
         - package: "@fourjs/geometry"
           directory: packages/geometry
           imports:
+            - DEFAULT_FLATTEN_TOLERANCE
             - Path
             - BufferGeometry
             - Point2D
@@ -56434,6 +56723,7 @@ modules:
             - Polygon
             - Polyline
             - Rectangle
+            - MAXIMUM_SHAPE_COUNT
             - RegularPolygon
             - Renderable
             - Ring
@@ -56476,6 +56766,7 @@ modules:
             - HemisphereLight
             - RectAreaLight
             - LightProbe
+            - MAXIMUM_SHADOW_MAP_SIZE
             - MORPH_WEIGHTS_SERIALIZER
             - MorphWeights
             - NODE_SPACE_SERIALIZER
@@ -59839,9 +60130,15 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
+        - file: ../hierarchy-limit.js
+          imports:
+            - requireHierarchyDepth
         - file: ../three-euler.js
           imports:
             - parseThreeEuler
+        - file: ../three-primitive-surface.js
+          imports:
+            - PrimitiveBudget
         - file: ../three-object-data.js
           imports:
             - byId
@@ -60061,7 +60358,7 @@ modules:
       functions:
         - linked
     packages/fourjs/src/compat/animation.ts:
-      description: Transform mixer for position, scale, quaternion and indexed xyz Euler,
+      description: Longest track name resolved against a hierarchy. The track grammar's pattern
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
@@ -60243,6 +60540,7 @@ modules:
           reExport: true
         - file: ./format.js
           imports:
+            - SCENE_DOCUMENT_MAXIMUM_JSON_DEPTH
             - SCENE_FORMAT_VERSION
             - asJsonObject
             - cloneJsonValue
@@ -60342,6 +60640,7 @@ modules:
         - isFourBinarySectionId
         - encodeFourBinaryPackage
         - decodeFourBinaryPackage
+        - SCENE_DOCUMENT_MAXIMUM_JSON_DEPTH
         - SCENE_FORMAT_VERSION
         - asJsonObject
         - cloneJsonValue
@@ -60410,6 +60709,7 @@ modules:
         - isFourBinarySectionId
         - encodeFourBinaryPackage
         - decodeFourBinaryPackage
+        - SCENE_DOCUMENT_MAXIMUM_JSON_DEPTH
         - SCENE_FORMAT_VERSION
         - asJsonObject
         - cloneJsonValue
@@ -60533,6 +60833,7 @@ modules:
           imports:
             - DEFAULT_TRANSFORM_AUTHORITY
             - LAYER_COUNT
+            - MAXIMUM_SCENE_DEPTH
             - TRANSFORM_AUTHORITIES
             - TransformAuthority
             - HitTestMode
@@ -60551,11 +60852,13 @@ modules:
       exports:
         - cloneJsonValue
         - SCENE_FORMAT_VERSION
+        - SCENE_DOCUMENT_MAXIMUM_JSON_DEPTH
         - validateVector3Document
         - validateQuaternionDocument
         - isJsonArray
         - isJsonObject
         - asJsonObject
+        - sceneDepthExceeded
         - validateSceneDocument
         - encodeSceneDocument
         - decodeSceneDocument
@@ -60578,11 +60881,13 @@ modules:
         - isJsonArray
         - isJsonObject
         - asJsonObject
+        - sceneDepthExceeded
         - validateSceneDocument
         - encodeSceneDocument
         - decodeSceneDocument
       constants:
         - SCENE_FORMAT_VERSION
+        - SCENE_DOCUMENT_MAXIMUM_JSON_DEPTH
     packages/serialization/src/four-binary-reader.ts:
       description: The §79 `.four` binary package's reader — bounded decoding of one scene
       externalDependencies: []
@@ -60635,6 +60940,7 @@ modules:
           imports:
             - SCENE_FORMAT_VERSION
             - asJsonObject
+            - sceneDepthExceeded
             - isJsonArray
             - isJsonObject
             - validateQuaternionDocument
@@ -60671,6 +60977,7 @@ modules:
             - layerNames
             - Group
             - LOD
+            - MAXIMUM_SCENE_DEPTH
             - Node
             - PoseTarget
             - Scene
@@ -61050,6 +61357,7 @@ dependencyGraph:
         - packages/assets/src/collada-kinematics.ts
         - packages/assets/src/usd.ts
         - packages/assets/src/three-mf-implicit.ts
+        - packages/assets/src/latin1.ts
         - packages/assets/src/image-memory.ts
         - packages/assets/src/capabilities.ts
         - packages/assets/src/kmz.ts
@@ -61131,6 +61439,7 @@ dependencyGraph:
         - packages/assets/src/tga.ts
         - packages/assets/src/usda.ts
         - packages/assets/src/manifest.ts
+        - packages/assets/src/quoted-text.ts
         - packages/assets/src/rhino-text.ts
         - packages/assets/src/ply.ts
         - packages/assets/src/tiff-old-jpeg.ts
@@ -61147,6 +61456,7 @@ dependencyGraph:
         - packages/assets/src/obj.ts
         - packages/assets/src/rgbe.ts
         - packages/assets/src/collada-draw.ts
+        - packages/assets/src/usda-lexer.ts
         - packages/assets/src/bounded-png.ts
         - packages/assets/src/lwo.ts
         - packages/assets/src/tiff.ts
@@ -61405,6 +61715,7 @@ dependencyGraph:
         - packages/geometry/src/projected-extrusion.ts
         - packages/geometry/src/marching-cubes-cases.ts
         - packages/geometry/src/path-points.ts
+        - packages/geometry/src/work-limit.ts
         - packages/geometry/src/extrusion-uvs.ts
         - packages/geometry/src/split-edges.ts
         - packages/geometry/src/extrusion-layers.ts
@@ -61878,6 +62189,7 @@ dependencyGraph:
         - packages/fourjs/src/html-mesh-dom.ts
         - packages/fourjs/src/map-controls.ts
         - packages/fourjs/src/inspector-methods.ts
+        - packages/fourjs/src/hierarchy-limit.ts
         - packages/fourjs/src/sculptor.ts
         - packages/fourjs/src/inspector-curve-canvas.ts
         - packages/fourjs/src/inspector-parameters.ts
@@ -62024,6 +62336,7 @@ dependencyGraph:
         - packages/fourjs/src/three-object-data.ts
         - packages/fourjs/src/city-paving.ts
         - packages/fourjs/src/export-mesh-scene.ts
+        - packages/fourjs/src/resource-uri.ts
         - packages/fourjs/src/water-material.ts
         - packages/fourjs/src/three-euler.ts
         - packages/fourjs/src/skyscraper-palette.ts
@@ -62186,19 +62499,19 @@ dependencyGraph:
         - packages/serialization/src/four-binary-reader.ts
         - packages/serialization/src/serializer.ts
 statistics:
-  totalTypeScriptFiles: 1360
+  totalTypeScriptFiles: 1366
   totalModules: 31
-  totalLinesOfCode: 381420
-  totalExports: 8437
-  totalClasses: 652
-  totalInterfaces: 1410
-  totalFunctions: 2178
+  totalLinesOfCode: 383518
+  totalExports: 8482
+  totalClasses: 655
+  totalInterfaces: 1411
+  totalFunctions: 2190
   totalTypeGuards: 52
   totalEnums: 1
-  totalConstants: 1031
-  totalReExports: 4643
+  totalConstants: 1049
+  totalReExports: 4654
   totalTypeOnlyImports: 1185
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 16
   unusedFilesCount: 0
-  unusedExportsCount: 73
+  unusedExportsCount: 79

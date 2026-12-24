@@ -1,6 +1,10 @@
 import { Vector3 } from "@fourjs/math";
 import { BufferGeometry } from "./buffer-geometry.js";
-import { requirePositive, requireSegments } from "./primitive-support.js";
+import {
+  requirePositive,
+  requireSegments,
+  requireVertexCount,
+} from "./primitive-support.js";
 
 /** Options shared by the regular solid builders. */
 export interface SolidGeometryOptions {
@@ -54,7 +58,7 @@ export function polyhedronGeometry(
       throw new RangeError("indices must refer to vertices.");
 
   const divisions = detail + 1;
-  const count = indices.length * divisions * divisions;
+  const count = requireVertexCount(indices.length * divisions * divisions);
   const positions = new Float32Array(count * 3);
   const normals = new Float32Array(count * 3);
   const uvs = new Float32Array(count * 2);

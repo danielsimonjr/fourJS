@@ -3,6 +3,7 @@ import {
   createIndices,
   requirePositive,
   requireSegments,
+  requireVertexCount,
 } from "./primitive-support.js";
 import { boxGeometry, type BoxGeometryOptions } from "./primitives.js";
 
@@ -29,7 +30,7 @@ export function segmentedBoxGeometry(
   const [x, y, z] = steps;
   if (x === 1 && y === 1 && z === 1) return boxGeometry(options);
   const cells = 2 * (x * y + y * z + z * x);
-  const vertices = cells + 4 * (x + y + z) + 6;
+  const vertices = requireVertexCount(cells + 4 * (x + y + z) + 6);
   const positions = new Float32Array(vertices * 3);
   const normals = new Float32Array(vertices * 3);
   const uvs = new Float32Array(vertices * 2);

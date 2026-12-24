@@ -64,3 +64,58 @@ it("reports an authored frozen level until the requested camera has a selection"
   expect(lod.getCurrentLevel(camera)).toBe(0);
   expect(lod.getCurrentLevel(new Group())).toBe(1);
 });
+
+describe("LOD.addLevels", () => {
+  it("matches addLevel called once per entry", () => {
+    const make = () => [new Group(), new Group(), new Group()];
+    const one = new LOD();
+    const many = new LOD();
+    const a = make();
+    const b = make();
+    one.addLevel(a[0], 20, 0.1).addLevel(a[1]).addLevel(a[2], 5);
+    one.addLevel(a[0], 7);
+    many.addLevels([
+      { node: b[0], distance: 20, hysteresis: 0.1 },
+      { node: b[1] },
+      { node: b[2], distance: 5 },
+      { node: b[0], distance: 7 },
+    ]);
+
+    const shape = (lod: LOD, nodes: Group[]) =>
+      lod.levels.map((level) => [
+        nodes.indexOf(level.node as Group),
+        level.distance,
+        level.hysteresis,
+      ]);
+    expect(shape(many, b)).toEqual(shape(one, a));
+    expect(shape(many, b)).toEqual([
+      [1, 0, 0],
+      [2, 5, 0],
+      [0, 7, 0],
+    ]);
+
+    // A level still leaves with its node, and its distance is free again.
+    many.remove(b[2]);
+    expect(many.levels.map((level) => level.node)).toEqual([b[1], b[0]]);
+    many.addLevels([{ node: new Group(), distance: 5 }]);
+    expect(many.levels).toHaveLength(3);
+  });
+
+  it("refuses what addLevel refuses and keeps the entries before it", () => {
+    const lod = new LOD();
+    const first = new Group();
+    expect(() =>
+      lod.addLevels([
+        { node: first, distance: 1 },
+        { node: new Group(), distance: 1 },
+      ]),
+    ).toThrow(/unique within the group/);
+    expect(lod.levels.map((level) => level.node)).toEqual([first]);
+    expect(() => lod.addLevels([{ node: new Group(), distance: -1 }])).toThrow(
+      /nonnegative/,
+    );
+    expect(() =>
+      lod.addLevels([{ node: new Group(), distance: 2, hysteresis: 2 }]),
+    ).toThrow(/Hysteresis/);
+  });
+});

@@ -65,6 +65,19 @@ export function applySvgInlineStyle(
 
 type Sheet = Map<string, Map<string, string>>;
 
+/** Removes every closed comment in one pass. An opener with no closer stays. */
+function withoutComments(text: string): string {
+  let result = "";
+  let at = 0;
+  for (;;) {
+    const open = text.indexOf("/*", at);
+    const close = open < 0 ? -1 : text.indexOf("*/", open + 2);
+    if (close < 0) return result + text.slice(at);
+    result += text.slice(at, open);
+    at = close + 2;
+  }
+}
+
 /** Records top-level class and ID rules as SVGLoader encounters their style element. */
 export function readSvgStylesheet(css: string, sheet: Sheet): void {
   let start = 0,
@@ -83,7 +96,7 @@ export function readSvgStylesheet(css: string, sheet: Sheet): void {
       i = end + 1;
     } else if (c === "{") {
       if (!depth) {
-        selector = css.slice(start, i).replace(/\/\*[\s\S]*?\*\//g, "");
+        selector = withoutComments(css.slice(start, i));
         start = i + 1;
       }
       depth++;

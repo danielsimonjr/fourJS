@@ -33,6 +33,7 @@
 
 import type { FillRule } from "./path.js";
 import type { Point2D } from "./tessellation.js";
+import { GeometryWorkLimitError } from "./work-limit.js";
 
 /** The four §51 Boolean combinations. */
 export type BooleanOp = "union" | "intersect" | "subtract" | "xor";
@@ -51,10 +52,51 @@ const INTERIOR_NUDGE = 1e-8;
 const SNAP = 1e-10;
 
 /**
+ * The most edge pairs, point probes and snap comparisons one
+ * {@link booleanPolygons} call may make before it is refused (§85). Two
+ * operands of about 10,000 points each stay below it when they cross a few
+ * thousand times. Every edge of one operand is tested against every edge of
+ * the other, and every crossing is compared with the crossings before it, so
+ * operands with more points or crossings would run for minutes.
+ */
+export const MAXIMUM_BOOLEAN_WORK = 2 ** 29;
+
+/** `SNAP` with room for the rounding of an edge length. */
+const SNAP_SLACK = SNAP * (1 + 2 ** -40);
+
+/** What one split point costs: it is filed and looked up under nine grid cells. */
+const SPLIT_POINT_WORK = 512;
+
+/** What one edge fragment costs to split off, classify and stitch. */
+const FRAGMENT_WORK = 64;
+
+let booleanWork = 0;
+
+function spendBooleanWork(amount: number): void {
+  booleanWork += amount;
+  if (booleanWork > MAXIMUM_BOOLEAN_WORK) {
+    throw new GeometryWorkLimitError(
+      "The paths have too many points or crossings to combine within the work limit (§85).",
+    );
+  }
+}
+
+function pointCount(rings: readonly (readonly Point2D[])[]): number {
+  let count = 0;
+  for (const ring of rings) {
+    count += ring.length;
+  }
+  return count;
+}
+
+/**
  * Boolean-combines two sets of flattened closed rings.
  *
  * Rings are closed (last point not repeated). Degenerate rings (fewer than
  * three vertices, or zero signed area) are ignored.
+ *
+ * @throws GeometryWorkLimitError when the operands have too many points or
+ *   crossings for {@link MAXIMUM_BOOLEAN_WORK}.
  */
 export function booleanPolygons(
   subject: readonly (readonly Point2D[])[],
@@ -66,6 +108,7 @@ export function booleanPolygons(
   if (!BOOLEAN_OPS.includes(op)) {
     throw new RangeError(`booleanOp: unknown operation ${String(op)} (§85).`);
   }
+  booleanWork = 0;
   const subjectRings = usableRings(subject);
   const clipRings = usableRings(clip);
   if (subjectRings.length === 0) {
@@ -171,6 +214,7 @@ export function sutherlandHodgman(
     const c1 = clip[(c + 1) % clip.length];
     const input = output;
     output = [];
+    spendBooleanWork(input.length);
     if (input.length === 0) {
       break;
     }
@@ -341,7 +385,11 @@ function ringOnOrIn(
   other: readonly Point2D[][],
   fill: FillRule,
 ): boolean {
-  return ring.every((point) => onOrIn(point, other, fill));
+  const probeWork = 2 * pointCount(other);
+  return ring.every((point) => {
+    spendBooleanWork(probeWork);
+    return onOrIn(point, other, fill);
+  });
 }
 
 function onOrIn(
@@ -369,10 +417,12 @@ function keepFragments(
   side: "subject" | "clip",
   out: DirectedEdge[],
 ): void {
+  const probeWork = pointCount(otherRings);
   for (const fragment of fragments) {
     if (samePoint(fragment.a, fragment.b)) {
       continue;
     }
+    spendBooleanWork(FRAGMENT_WORK + probeWork);
     const inside = probeInside(
       fragment,
       ownRings[fragment.ring],
@@ -515,7 +565,8 @@ function collectIntersections(
 ): EdgeSplits {
   const subjectSplits = new Map<string, Point2D[]>();
   const clipSplits = new Map<string, Point2D[]>();
-  const pool: Point2D[] = [];
+  const pool = new SnapPool();
+  const members = new Map<string, Set<Point2D>>();
   let count = 0;
 
   const add = (
@@ -526,10 +577,21 @@ function collectIntersections(
   ): void => {
     const key = edgeKey(ring, edge);
     const list = map.get(key);
-    const snapped = snapPoint(point, pool);
+    spendBooleanWork(SPLIT_POINT_WORK);
+    // Pooled points are distinct objects exactly when they differ, so identity
+    // decides whether this edge already has the split.
+    const snapped = pool.snap(point);
     if (list === undefined) {
       map.set(key, [snapped]);
-    } else if (!list.some((existing) => samePoint(existing, snapped))) {
+      members.set(
+        `${map === subjectSplits ? "s" : "c"}${key}`,
+        new Set([snapped]),
+      );
+      return;
+    }
+    const seen = members.get(`${map === subjectSplits ? "s" : "c"}${key}`);
+    if (seen !== undefined && !seen.has(snapped)) {
+      seen.add(snapped);
       list.push(snapped);
     }
   };
@@ -541,6 +603,7 @@ function collectIntersections(
       const s1 = sRing[(se + 1) % sRing.length];
       for (let ci = 0; ci < clip.length; ci += 1) {
         const cRing = clip[ci];
+        spendBooleanWork(2 * cRing.length);
         for (let ce = 0; ce < cRing.length; ce += 1) {
           const c0 = cRing[ce];
           const c1 = cRing[(ce + 1) % cRing.length];
@@ -579,6 +642,7 @@ function collectIntersections(
       const c0 = cRing[ce];
       const c1 = cRing[(ce + 1) % cRing.length];
       for (const sRing of subject) {
+        spendBooleanWork(sRing.length);
         for (const vertex of sRing) {
           const t = parameterOnSegment(vertex, c0, c1);
           if (t !== undefined && t > 0 && t < 1) {
@@ -662,8 +726,13 @@ function parameterOnSegment(
   if (lengthSquared === 0) {
     return samePoint(point, a) ? 0 : undefined;
   }
-  const cross = (point.x - a.x) * dy - (point.y - a.y) * dx;
-  if (Math.abs(cross) > SNAP * Math.hypot(dx, dy)) {
+  const cross = Math.abs((point.x - a.x) * dy - (point.y - a.y) * dx);
+  // The edge is no longer than |dx| + |dy|, so a point this far off it fails
+  // the test below as well, without the cost of the exact length.
+  if (cross > SNAP_SLACK * (Math.abs(dx) + Math.abs(dy))) {
+    return undefined;
+  }
+  if (cross > SNAP * Math.hypot(dx, dy)) {
     return undefined;
   }
   const t = ((point.x - a.x) * dx + (point.y - a.y) * dy) / lengthSquared;
@@ -683,50 +752,107 @@ function pointOnRing(point: Point2D, ring: readonly Point2D[]): boolean {
   return false;
 }
 
-function snapPoint(point: Point2D, pool: Point2D[]): Point2D {
-  for (const existing of pool) {
-    if (
-      Math.abs(existing.x - point.x) <= SNAP &&
-      Math.abs(existing.y - point.y) <= SNAP
-    ) {
-      return existing;
-    }
-  }
-  const fresh = { x: point.x, y: point.y };
-  pool.push(fresh);
-  return fresh;
-}
+/** Side of the grid cells {@link SnapPool} files points under: above `SNAP`. */
+const SNAP_CELL_SCALE = 2 ** 30;
 
-function stitch(edges: readonly DirectedEdge[]): Point2D[][] {
-  const unused = edges.map((edge) => ({ a: edge.a, b: edge.b }));
-  const contours: Point2D[][] = [];
+/**
+ * The split points found so far. {@link SnapPool.snap} returns the earliest
+ * of them within `SNAP` of a point on both axes, or adds the point.
+ *
+ * Points are filed by grid cell. A cell is wider than `SNAP` and its side is
+ * a power of two, so the cell of a coordinate is exact and two points within
+ * `SNAP` are in the same cell or in neighbours: the nine cells around a point
+ * hold every candidate.
+ */
+class SnapPool {
+  private readonly points: Point2D[] = [];
+  private readonly cells = new Map<string, number[]>();
 
-  const takeStarting = (): DirectedEdge | undefined => {
-    let best: number = -1;
-    for (let i = 0; i < unused.length; i += 1) {
-      if (
-        best < 0 ||
-        comparePoints(unused[i].a, unused[best].a) < 0 ||
-        (comparePoints(unused[i].a, unused[best].a) === 0 &&
-          comparePoints(unused[i].b, unused[best].b) < 0)
-      ) {
-        best = i;
+  snap(point: Point2D): Point2D {
+    const cellX = Math.floor(point.x * SNAP_CELL_SCALE);
+    const cellY = Math.floor(point.y * SNAP_CELL_SCALE);
+    let best = -1;
+    for (let dx = -1; dx <= 1; dx += 1) {
+      for (let dy = -1; dy <= 1; dy += 1) {
+        const cell = this.cells.get(
+          `${String(cellX + dx)},${String(cellY + dy)}`,
+        );
+        if (cell === undefined) {
+          continue;
+        }
+        for (const index of cell) {
+          if (best >= 0 && index >= best) {
+            break;
+          }
+          const existing = this.points[index];
+          if (
+            Math.abs(existing.x - point.x) <= SNAP &&
+            Math.abs(existing.y - point.y) <= SNAP
+          ) {
+            best = index;
+            break;
+          }
+        }
       }
     }
-    if (best < 0) {
-      return undefined;
+    if (best >= 0) {
+      return this.points[best];
     }
-    return unused.splice(best, 1)[0];
-  };
+    const fresh = { x: point.x, y: point.y };
+    const key = `${String(cellX)},${String(cellY)}`;
+    const cell = this.cells.get(key);
+    if (cell === undefined) {
+      this.cells.set(key, [this.points.length]);
+    } else {
+      cell.push(this.points.length);
+    }
+    this.points.push(fresh);
+    return fresh;
+  }
+}
 
-  while (unused.length > 0) {
-    const start = takeStarting();
-    if (start === undefined) {
-      break;
+/**
+ * Walks the kept fragments into closed contours. Each contour starts at the
+ * unused fragment that is smallest by start point, then end point, and turns
+ * leftmost at every vertex; among equal choices the earliest fragment wins.
+ * Fragments are indexed by their start point, so a walk looks only at the
+ * fragments that leave the vertex it stands on.
+ */
+function stitch(edges: readonly DirectedEdge[]): Point2D[][] {
+  const count = edges.length;
+  const used = new Uint8Array(count);
+  const leaving = new Map<string, number[]>();
+  for (let i = 0; i < count; i += 1) {
+    const key = pointKey(edges[i].a);
+    const list = leaving.get(key);
+    if (list === undefined) {
+      leaving.set(key, [i]);
+    } else {
+      list.push(i);
     }
+  }
+  const order = edges.map((_, index) => index);
+  order.sort((p, q) => {
+    const byStart = comparePoints(edges[p].a, edges[q].a);
+    if (byStart !== 0) {
+      return byStart;
+    }
+    const byEnd = comparePoints(edges[p].b, edges[q].b);
+    return byEnd !== 0 ? byEnd : p - q;
+  });
+  const contours: Point2D[][] = [];
+  let remaining = count;
+
+  for (const startIndex of order) {
+    if (used[startIndex] === 1) {
+      continue;
+    }
+    used[startIndex] = 1;
+    remaining -= 1;
+    const start = edges[startIndex];
     const contour: Point2D[] = [{ x: start.a.x, y: start.a.y }];
     let current = start;
-    let guard = unused.length + 2;
+    let guard = remaining + 2;
     for (;;) {
       contour.push({ x: current.b.x, y: current.b.y });
       if (samePoint(current.b, start.a) && contour.length > 2) {
@@ -735,11 +861,17 @@ function stitch(edges: readonly DirectedEdge[]): Point2D[][] {
       }
       const incomingX = current.b.x - current.a.x;
       const incomingY = current.b.y - current.a.y;
-      const nextIndex = pickLeftmost(unused, current.b, incomingX, incomingY);
+      const candidates = leaving.get(pointKey(current.b));
+      const nextIndex =
+        candidates === undefined
+          ? -1
+          : pickLeftmost(edges, used, candidates, incomingX, incomingY);
       if (nextIndex < 0) {
         break;
       }
-      current = unused.splice(nextIndex, 1)[0];
+      used[nextIndex] = 1;
+      remaining -= 1;
+      current = edges[nextIndex];
       guard -= 1;
       if (guard < 0) {
         break;
@@ -752,20 +884,27 @@ function stitch(edges: readonly DirectedEdge[]): Point2D[][] {
   return contours;
 }
 
+/** A map key equal for exactly the points {@link samePoint} calls the same. */
+function pointKey(point: Point2D): string {
+  return `${String(point.x + 0)},${String(point.y + 0)}`;
+}
+
 function pickLeftmost(
-  unused: readonly DirectedEdge[],
-  at: Point2D,
+  edges: readonly DirectedEdge[],
+  used: Uint8Array,
+  candidates: readonly number[],
   incomingX: number,
   incomingY: number,
 ): number {
   let best = -1;
   let bestAngle = -Infinity;
-  for (let i = 0; i < unused.length; i += 1) {
-    if (!samePoint(unused[i].a, at)) {
+  for (const i of candidates) {
+    spendBooleanWork(1);
+    if (used[i] === 1) {
       continue;
     }
-    const ox = unused[i].b.x - unused[i].a.x;
-    const oy = unused[i].b.y - unused[i].a.y;
+    const ox = edges[i].b.x - edges[i].a.x;
+    const oy = edges[i].b.y - edges[i].a.y;
     const angle = Math.atan2(
       incomingX * oy - incomingY * ox,
       incomingX * ox + incomingY * oy,

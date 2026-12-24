@@ -263,8 +263,14 @@ export class DirectionalLightShadow {
       options.cascadeDistance ?? DEFAULT_CASCADE_DISTANCE,
     );
     this.#radius = requireNonNegative("shadow radius", options.radius ?? 1);
-    this.#blurSamples = requireMapSize(options.blurSamples ?? 8);
-    this.#mapType = requireMapSize(options.mapType ?? THREE_UNSIGNED_BYTE_TYPE);
+    this.#blurSamples = requirePositiveInteger(
+      "shadow blurSamples",
+      options.blurSamples ?? 8,
+    );
+    this.#mapType = requirePositiveInteger(
+      "shadow mapType",
+      options.mapType ?? THREE_UNSIGNED_BYTE_TYPE,
+    );
   }
 
   /** r187 `LightShadow.radius` — PCF/VSM filter radius in shadow-map texels. */
@@ -282,7 +288,7 @@ export class DirectionalLightShadow {
   }
 
   set blurSamples(value: number) {
-    this.#blurSamples = requireMapSize(value);
+    this.#blurSamples = requirePositiveInteger("shadow blurSamples", value);
   }
 
   /** r187 `LightShadow.mapType` — depth texture type (`UnsignedByteType` = 1009). */
@@ -291,7 +297,7 @@ export class DirectionalLightShadow {
   }
 
   set mapType(value: number) {
-    this.#mapType = requireMapSize(value);
+    this.#mapType = requirePositiveInteger("shadow mapType", value);
   }
 
   /**
@@ -559,11 +565,40 @@ function requirePositive(name: string, value: number): number {
   return value;
 }
 
-/** Rejects a shadow-map size that is not a positive integer (§85). */
+/**
+ * Largest {@link DirectionalLightShadow.mapSize} and
+ * {@link PunctualLightShadow.mapSize}, in texels. A renderer allocates a depth
+ * attachment of `mapSize²` texels per tile, so the edge a light (or the file
+ * it was loaded from) may ask for is bounded. 16384 is the largest drawing
+ * surface edge `@fourjs/render` accepts (`MAXIMUM_SURFACE_DIMENSION`) and the
+ * largest 2D texture common WebGL 2 and WebGPU devices allocate.
+ */
+export const MAXIMUM_SHADOW_MAP_SIZE = 16384;
+
+/**
+ * Rejects a shadow-map size that is not an integer in
+ * `1…`{@link MAXIMUM_SHADOW_MAP_SIZE} (§85).
+ */
 function requireMapSize(value: number): number {
+  if (
+    !Number.isInteger(value) ||
+    value < 1 ||
+    value > MAXIMUM_SHADOW_MAP_SIZE
+  ) {
+    throw new RangeError(
+      "Light shadow mapSize must be a finite integer of at least 1 and at " +
+        `most ${String(MAXIMUM_SHADOW_MAP_SIZE)}; got ${String(value)} ` +
+        "(§69, §85).",
+    );
+  }
+  return value;
+}
+
+/** Rejects a shadow parameter that is not a positive integer (§85). */
+function requirePositiveInteger(name: string, value: number): number {
   if (!Number.isInteger(value) || value < 1) {
     throw new RangeError(
-      "Light shadow mapSize must be a finite integer of at least 1; got " +
+      `Light ${name} must be a finite integer of at least 1; got ` +
         `${String(value)} (§69, §85).`,
     );
   }
@@ -1153,8 +1188,14 @@ export class PunctualLightShadow {
     );
     requireOrderedPlanes(this.#near, this.#far);
     this.#radius = requireNonNegative("shadow radius", options.radius ?? 1);
-    this.#blurSamples = requireMapSize(options.blurSamples ?? 8);
-    this.#mapType = requireMapSize(options.mapType ?? THREE_UNSIGNED_BYTE_TYPE);
+    this.#blurSamples = requirePositiveInteger(
+      "shadow blurSamples",
+      options.blurSamples ?? 8,
+    );
+    this.#mapType = requirePositiveInteger(
+      "shadow mapType",
+      options.mapType ?? THREE_UNSIGNED_BYTE_TYPE,
+    );
   }
 
   /** Edge of each square map (per cube face) in texels; a positive integer. */
@@ -1199,7 +1240,7 @@ export class PunctualLightShadow {
   }
 
   set blurSamples(value: number) {
-    this.#blurSamples = requireMapSize(value);
+    this.#blurSamples = requirePositiveInteger("shadow blurSamples", value);
   }
 
   /** r187 `LightShadow.mapType` — depth texture type (`UnsignedByteType` = 1009). */
@@ -1208,7 +1249,7 @@ export class PunctualLightShadow {
   }
 
   set mapType(value: number) {
-    this.#mapType = requireMapSize(value);
+    this.#mapType = requirePositiveInteger("shadow mapType", value);
   }
 
   /** Near plane of the perspective map(s), metres; positive and below `far`. */

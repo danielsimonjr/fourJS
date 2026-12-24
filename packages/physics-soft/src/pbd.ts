@@ -79,7 +79,10 @@ export function pressureTopology(
       const i = indices[t + e];
       const j = indices[t + ((e + 1) % 3)];
       const o = indices[t + ((e + 2) % 3)];
-      if (!(i < n && j < n && o < n)) {
+      if (
+        !(Number.isInteger(i) && Number.isInteger(j) && Number.isInteger(o)) ||
+        !(i >= 0 && j >= 0 && o >= 0 && i < n && j < n && o < n)
+      ) {
         throw new Error(`index out of range 0..${n - 1}`);
       }
       if (i === j || j === o || i === o) throw new Error("degenerate triangle");

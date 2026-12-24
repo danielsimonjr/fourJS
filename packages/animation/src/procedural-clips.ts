@@ -16,12 +16,19 @@ function validateDuration(duration: number): void {
     );
 }
 
+/** Most keys a sampled procedural clip may hold: 10 keys per second for about 27 hours. */
+const MAXIMUM_SAMPLED_KEYS = 1_000_000;
+
 function sampledClip(
   duration: number,
   path: string,
   sample: () => Vector3,
 ): AnimationClip {
   validateDuration(duration);
+  if (duration * 10 > MAXIMUM_SAMPLED_KEYS)
+    throw new RangeError(
+      `Procedural clip duration must be at most ${String(MAXIMUM_SAMPLED_KEYS / 10)} seconds.`,
+    );
   const times: number[] = [];
   const values: Vector3[] = [];
   for (let i = 0; i < duration * 10; i++) {

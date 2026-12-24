@@ -238,3 +238,22 @@ it("resolves r187 serialized spotlight images and shares their exported texture 
     asset.dispose();
   }
 });
+
+it("caps an imported shadow map at the scene's largest size", () => {
+  const asset = parseThreeObject({
+    metadata: { type: "Object", version: 4.7 },
+    object: {
+      uuid: "sun",
+      type: "DirectionalLight",
+      color: 0xffffff,
+      intensity: 1,
+      castShadow: true,
+      shadow: {
+        mapSize: [1073741824, 4096],
+        camera: { type: "OrthographicCamera", near: 0.5, far: 500 },
+      },
+    },
+  });
+  const sun = asset.nodes.get("sun") as DirectionalLight;
+  expect(sun.shadow.mapSize).toBe(16384);
+});

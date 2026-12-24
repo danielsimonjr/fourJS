@@ -277,7 +277,36 @@ function unpackRgb32(words: Uint32Array, type: 35902 | 35899): Uint16Array {
   return data;
 }
 
+/** The definition fields that decide how an image's pixels are stored. */
+function storageKey(doc: RecordData): string {
+  return JSON.stringify([
+    doc.format ?? null,
+    doc.type ?? null,
+    doc.flipY ?? null,
+    doc.internalFormat ?? null,
+    doc.compareFunction ?? null,
+  ]);
+}
+
+const converted = new WeakMap<
+  ImagePixels,
+  Map<string, ReturnType<typeof convert>>
+>();
+/** Texture definitions that store one image the same way share its converted pixels. */
 function storage(image: ImagePixels, doc: RecordData) {
+  let variants = converted.get(image);
+  if (!variants)
+    converted.set(
+      image,
+      (variants = new Map<string, ReturnType<typeof convert>>()),
+    );
+  const key = storageKey(doc);
+  let result = variants.get(key);
+  if (!result) variants.set(key, (result = convert(image, doc)));
+  return result;
+}
+
+function convert(image: ImagePixels, doc: RecordData) {
   let format = doc.format ?? 1023;
   if (image.data instanceof Uint32Array) {
     if (format !== 1022 || (doc.type !== 35902 && doc.type !== 35899))
@@ -428,6 +457,8 @@ export function textureSource(
   return options;
 }
 
+const packedCubes = new WeakMap<ImagePixels[], Map<string, Uint8Array>>();
+
 /** Three samples serialized cube images in a left-handed frame. Convert faces to native cube coordinates once. */
 function createResource(
   image: ImagePixels | ImagePixels[],
@@ -449,11 +480,13 @@ function createResource(
     ...doc,
   };
   const faces = image.map((face) => textureSource(face, cubeOptions));
-  return new Texture({
-    ...faces[0],
-    dimension: "cube",
-    data: packThreeCubeFaces(faces),
-  });
+  let variants = packedCubes.get(image);
+  if (!variants)
+    packedCubes.set(image, (variants = new Map<string, Uint8Array>()));
+  const key = storageKey(cubeOptions);
+  let data = variants.get(key);
+  if (!data) variants.set(key, (data = packThreeCubeFaces(faces)));
+  return new Texture({ ...faces[0], dimension: "cube", data });
 }
 
 type Fields = Record<string, unknown>;

@@ -37,8 +37,98 @@ export class LOD extends Group {
     return this.#levels;
   }
 
+  /**
+   * The levels {@link LOD.addLevels} is assembling, keyed by node, and the
+   * node that last claimed each distance. Null outside that call.
+   */
+  #staged: { levels: Map<Node, LODLevel>; holders: Map<number, Node> } | null =
+    null;
+
+  /**
+   * Registers several levels with the result {@link LOD.addLevel} would give
+   * called once per entry in order, but sorts once: restoring *n* levels this
+   * way costs O(n log n), where *n* separate calls cost O(n²). A level list
+   * read from a file should come through here.
+   *
+   * @throws FourError `INVALID_SCENE_GRAPH` exactly as {@link LOD.addLevel};
+   * the entries before the refused one stay registered
+   */
+  addLevels(
+    levels: Iterable<{
+      readonly node: Node;
+      readonly distance?: number;
+      readonly hysteresis?: number;
+    }>,
+  ): this {
+    if (this.#staged !== null) {
+      // Re-entered from a listener: join the call already in progress.
+      for (const level of levels)
+        this.#stage(level.node, level.distance ?? 0, level.hysteresis ?? 0);
+      return this;
+    }
+    const staged = {
+      levels: new Map<Node, LODLevel>(),
+      holders: new Map<number, Node>(),
+    };
+    for (const level of this.#levels) {
+      staged.levels.set(level.node, level);
+      staged.holders.set(level.distance, level.node);
+    }
+    this.#staged = staged;
+    try {
+      for (const level of levels)
+        this.#stage(level.node, level.distance ?? 0, level.hysteresis ?? 0);
+    } finally {
+      this.#staged = null;
+      this.#levels = Object.freeze(
+        [...staged.levels.values()].sort((a, b) => a.distance - b.distance),
+      );
+    }
+    return this;
+  }
+
+  /** {@link LOD.addLevel} against the staged maps instead of the sorted list. */
+  #stage(node: Node, distance: number, hysteresis: number): void {
+    const staged = this.#staged!;
+    const holder = staged.holders.get(distance);
+    if (
+      !Number.isFinite(distance) ||
+      distance < 0 ||
+      !Number.isFinite(hysteresis) ||
+      hysteresis < 0 ||
+      hysteresis > 1 ||
+      (holder !== undefined &&
+        holder !== node &&
+        staged.levels.get(holder)?.distance === distance)
+    ) {
+      throw new FourError(
+        "INVALID_SCENE_GRAPH",
+        "LOD distances must be finite, nonnegative, and unique within the group. Hysteresis must be in [0, 1].",
+      );
+    }
+    this.add(node);
+    if (node.parent !== this) return;
+    if (!staged.levels.has(node)) this.#forgetWhenRemoved(node);
+    staged.levels.set(node, Object.freeze({ node, distance, hysteresis }));
+    staged.holders.set(distance, node);
+  }
+
+  /** Drops `node`'s level when it leaves this group. */
+  #forgetWhenRemoved(node: Node): void {
+    node.once("removed", () => {
+      this.#staged?.levels.delete(node);
+      this.#levels = Object.freeze(
+        this.#levels.filter((level) => level.node !== node),
+      );
+    });
+  }
+
   /** Attaches a subtree and registers or updates its distance threshold. */
   addLevel(node: Node, distance = 0, hysteresis = 0): this {
+    if (this.#staged !== null) {
+      this.#stage(node, distance, hysteresis);
+      return this;
+    }
     if (
       !Number.isFinite(distance) ||
       distance < 0 ||
@@ -57,11 +147,7 @@ export class LOD extends Group {
     this.add(node);
     if (node.parent !== this) return this;
     if (!this.#levels.some((level) => level.node === node)) {
-      node.once("removed", () => {
-        this.#levels = Object.freeze(
-          this.#levels.filter((level) => level.node !== node),
-        );
-      });
+      this.#forgetWhenRemoved(node);
     }
     const next = this.#levels.filter((level) => level.node !== node);
     next.push(Object.freeze({ node, distance, hysteresis }));

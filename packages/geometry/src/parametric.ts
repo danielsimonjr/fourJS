@@ -1,6 +1,10 @@
 import { Vector3 } from "@fourjs/math";
 import { BufferGeometry } from "./buffer-geometry.js";
-import { createIndices, requireSegments } from "./primitive-support.js";
+import {
+  createIndices,
+  requireSegments,
+  requireVertexCount,
+} from "./primitive-support.js";
 
 /** Builds an indexed mesh from positions sampled on the unit UV square.
  * The callback writes its result to the supplied vector. Increasing U then V
@@ -16,7 +20,7 @@ export function parametricGeometry(
   requireSegments("slices", slices, 1);
   requireSegments("stacks", stacks, 1);
   const stride = slices + 1;
-  const count = stride * (stacks + 1);
+  const count = requireVertexCount(stride * (stacks + 1));
   const positions = new Float32Array(3 * count);
   const normals = new Float32Array(3 * count);
   const uvs = new Float32Array(2 * count);

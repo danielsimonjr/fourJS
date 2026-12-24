@@ -420,3 +420,50 @@ export function computeAtlasGrid(
   out[2] = columns * tileSize;
   out[3] = rows * tileSize;
 }
+
+/** The atlas fields of a frame's lights that {@link limitShadowAtlasEdge} rewrites. */
+export interface ShadowAtlasExtent {
+  shadowMapSize: number;
+  shadowAtlasColumns: number;
+  shadowAtlasRows: number;
+  shadowAtlasWidth: number;
+  shadowAtlasHeight: number;
+}
+
+/**
+ * Shrinks a collected shadow atlas until neither edge exceeds `maximumEdge`,
+ * the device's largest 2D texture. The tile grid is kept and every tile takes
+ * the largest whole size that fits, so the tile matrices stay valid and the
+ * maps are only coarser. Returns whether the atlas was shrunk. A
+ * `maximumEdge` that is not a positive number (a device that has not reported
+ * its limit) leaves the atlas as collected.
+ *
+ * A backend calls this after collecting lights and before it allocates the
+ * atlas, since a light's `mapSize` may be larger than the device can allocate.
+ */
+export function limitShadowAtlasEdge(
+  lights: ShadowAtlasExtent,
+  maximumEdge: number,
+): boolean {
+  if (!(maximumEdge >= 1)) return false;
+  const columns = Math.max(1, lights.shadowAtlasColumns);
+  const rows = Math.max(1, lights.shadowAtlasRows);
+  if (
+    !(lights.shadowMapSize > 0) ||
+    (lights.shadowAtlasWidth <= maximumEdge &&
+      lights.shadowAtlasHeight <= maximumEdge)
+  ) {
+    return false;
+  }
+  const tileSize = Math.max(
+    1,
+    Math.min(
+      Math.floor(lights.shadowMapSize),
+      Math.floor(maximumEdge / Math.max(columns, rows)),
+    ),
+  );
+  lights.shadowMapSize = tileSize;
+  lights.shadowAtlasWidth = columns * tileSize;
+  lights.shadowAtlasHeight = rows * tileSize;
+  return true;
+}

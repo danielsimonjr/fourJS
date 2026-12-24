@@ -90,3 +90,12 @@ it("samples full turns, axis scaling, visibility and material color over their a
   ).toBe("tint");
   expect(() => createMaterialColorClip(period, [])).toThrow();
 });
+
+it("refuses a sampled clip whose duration would generate over a million keys", () => {
+  const scale = { x: 1, y: 1, z: 1 };
+  expect(() => createShakeClip(1e12, scale, () => 0.5)).toThrow(RangeError);
+  expect(() => createPulsationClip(100_001, 1, () => 0.5)).toThrow(
+    /at most 100000 seconds/,
+  );
+  expect(createShakeClip(2, scale, () => 0.5).tracks[0].keyframeCount).toBe(20);
+});

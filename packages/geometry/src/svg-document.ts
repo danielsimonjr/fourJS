@@ -248,7 +248,8 @@ export function parseSvgDocument(
       if (SKIP_TREE.has(name)) {
         continue;
       }
-      if (stack.length > 1) {
+      // A used element may close more tags than it opened. Its own frame stays.
+      if (stack.length > (instance ? instance.depth + 1 : 1)) {
         stack.pop();
       }
       continue;
@@ -782,7 +783,8 @@ function svgLengthConverter(options: SvgDocumentParseOptions): LengthReader {
   return (raw, fallback) => {
     if (!raw) return fallback;
     const match =
-      /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(px|in|cm|mm|pt|pc)?$/i.exec(
+      // Each digit can match in one place only, so a long number fails in linear time.
+      /^([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)(px|in|cm|mm|pt|pc)?$/i.exec(
         raw.trim(),
       );
     if (!match) return fallback;

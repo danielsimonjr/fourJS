@@ -16,6 +16,7 @@ import {
 } from "./mesh-loader-support.js";
 import { ModelBudget, modelError } from "./model-package.js";
 import { splitMeshPolygon } from "./mesh-polygon.js";
+import { quotedTextEnd } from "./quoted-text.js";
 
 /** Indexed control-point geometry from an FBX mesh definition in object space. */
 export interface FbxMesh {
@@ -62,13 +63,20 @@ function records(text: string, budget: ModelBudget): RecordNode[] {
   const roots: RecordNode[] = [];
   const stack = [roots];
   const pattern =
-    /;[^\r\n]*|[ \t\uFEFF]+|\r\n|[\r\n]|"(?:[^"\\]|\\.)*"|[{}:,]|[^\s;{}:,"\uFEFF]+/gy;
+    /;[^\r\n]*|[ \t\uFEFF]+|\r\n|[\r\n]|[{}:,]|[^\s;{}:,"\uFEFF]+/gy;
   const delimiter = /[ \t]*:/y;
   let node: RecordNode | undefined;
   let continued = false;
   let offset = 0;
   while (offset < text.length) {
-    const token = pattern.exec(text)?.[0] ?? reject("Invalid FBX token.");
+    let token: string;
+    if (text.charCodeAt(offset) === 34) {
+      // Embedded files are quoted strings of many megabytes.
+      const end = quotedTextEnd(text, offset);
+      if (end < 0) reject("Invalid FBX token.");
+      token = text.slice(offset, end);
+      pattern.lastIndex = end;
+    } else token = pattern.exec(text)?.[0] ?? reject("Invalid FBX token.");
     offset = pattern.lastIndex;
     if (token.startsWith(";") || /^[ \t\uFEFF]/.test(token)) continue;
     if (token === "\n" || token === "\r" || token === "\r\n") {
@@ -281,9 +289,11 @@ export function createFbxLoader(
           ["Skin", "Cluster"].includes(node.values[2])
         ) {
           const fields = new Map<string, string[]>();
-          for (const field of node.children)
-            if (["Indexes", "Weights", "TransformLink"].includes(field.key))
-              fields.set(field.key, array(node, field.key));
+          // One pass per field name: resolving the array once for every child
+          // record would rescan the whole deformer for each of them.
+          for (const key of ["Indexes", "Weights", "TransformLink"])
+            if (node.children.some((field) => field.key === key))
+              fields.set(key, array(node, key));
           table.deformations.deformer(node.values[0], node.values[2], fields);
         }
         if (node.key === "Texture" || node.key === "Video") {

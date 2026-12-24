@@ -8,6 +8,7 @@ import {
   type TextureLoaderOptions,
 } from "@fourjs/assets";
 import { Texture } from "@fourjs/render";
+import { resolveModelResource } from "./resource-uri.js";
 import { instantiateTds, type TdsInstance } from "./tds.js";
 
 /** Model decoding, external image transport and platform texel decoding for a renderable 3DS scene. */
@@ -16,6 +17,8 @@ export interface TdsSceneLoaderOptions {
   images: TextureLoaderOptions;
   /** Override the containing model directory for relative texture filenames. */
   resourcePath?: string;
+  /** Follow texture filenames that carry a scheme, host, root or drive. Refused by default. */
+  allowAbsoluteUris?: boolean;
   /** Optional shared manager for URL rewriting, cache, credentials and transport limits. */
   imageManager?: Pick<AssetManager, "load" | "release">;
 }
@@ -62,9 +65,11 @@ export function createTdsSceneLoader(
       }
       try {
         instance = instantiateTds(data, (map, slot) => {
-          const uri = resolveAssetUri(
+          const uri = resolveModelResource(
             directory,
             map.name.replaceAll("\\", "/"),
+            options.allowAbsoluteUris,
+            "texture",
           );
           let variants = images.get(uri);
           if (!variants) {

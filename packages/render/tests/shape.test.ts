@@ -26,6 +26,7 @@ import {
   Polygon,
   Polyline,
   Rectangle,
+  MAXIMUM_SHAPE_COUNT,
   RegularPolygon,
   Ring,
   Sector,
@@ -249,7 +250,7 @@ describe("Shape2D — the family's shared half", () => {
 
   it(
     "widens to a 32-bit index buffer past 65 536 vertices",
-    { timeout: 20_000 },
+    { timeout: 180_000 },
     () => {
       // 1,025 disjoint 64-gons: 65,600 vertices cross the 16-bit boundary.
       // Smaller rings bound the tessellator's quadratic per-ring validation;
@@ -403,7 +404,8 @@ describe("§50 circle, ellipse, sector, ring — the arc-bearing shapes", () => 
       () => new Ring({ innerRadius: 2, outerRadius: 1, material: material() }),
     ).toThrow(RangeError);
     expect(
-      new Ring({ innerRadius: 0.5, material: material() }).outerRadius,
+      new Ring({ innerRadius: 0.5, outerRadius: 1, material: material() })
+        .outerRadius,
     ).toBe(1);
   });
 });
@@ -493,6 +495,35 @@ describe("§50 regular polygon, star, arbitrary polygon", () => {
     expect(filledArea(hexagon)).toBeCloseTo(8, 6);
 
     expect(() => (hexagon.sides = 2)).toThrow(RangeError);
+    // Tessellation cost grows with the count, so it has a documented ceiling.
+    expect(MAXIMUM_SHAPE_COUNT).toBe(4096);
+    expect(() => (hexagon.sides = MAXIMUM_SHAPE_COUNT + 1)).toThrow(
+      /at most 4096/,
+    );
+    expect(
+      () => new RegularPolygon({ sides: 2 ** 31, material: material() }),
+    ).toThrow(RangeError);
+    expect(
+      () =>
+        new Star({
+          points: 4097,
+          innerRadius: 0.5,
+          outerRadius: 1,
+          material: material(),
+        }),
+    ).toThrow(/at most 4096/);
+    const star = new Star({
+      points: 5,
+      innerRadius: 0.5,
+      outerRadius: 1,
+      material: material(),
+    });
+    expect(() => (star.points = 1e9)).toThrow(RangeError);
+    expect(star.points).toBe(5);
+    expect(
+      new RegularPolygon({ sides: MAXIMUM_SHAPE_COUNT, material: material() })
+        .sides,
+    ).toBe(4096);
     expect(() => (hexagon.sides = 5.5)).toThrow(RangeError);
     expect(() => (hexagon.radius = 0)).toThrow(RangeError);
     expect(() => (hexagon.startAngle = Number.NaN)).toThrow(RangeError);

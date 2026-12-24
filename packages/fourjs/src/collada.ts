@@ -1,3 +1,4 @@
+import { requireHierarchyDepth } from "./hierarchy-limit.js";
 import {
   bindColladaJoints,
   type ColladaJointControl,
@@ -195,7 +196,8 @@ export function instantiateCollada(
       new Vector3(0, 0, 1),
       Math.PI / 2,
     );
-  function visit(source: ColladaSceneNode, parent: Group) {
+  function visit(source: ColladaSceneNode, parent: Group, depth: number) {
+    requireHierarchyDepth(depth, "COLLADA node");
     const group = new Group();
     group.name = source.name ?? source.id ?? "";
     group.transform.matrixAutoUpdate = false;
@@ -297,7 +299,7 @@ export function instantiateCollada(
         morphs.push({ controller, node: group, setWeights });
       }
     }
-    for (const child of source.children) visit(child, group);
+    for (const child of source.children) visit(child, group, depth + 1);
   }
   function dispose() {
     scene.parent?.remove(scene);
@@ -311,7 +313,7 @@ export function instantiateCollada(
   }
   let kinematics: ReturnType<typeof bindColladaJoints>;
   try {
-    for (const n of asset.nodes) visit(n, scene);
+    for (const n of asset.nodes) visit(n, scene, 1);
     kinematics = bindColladaJoints(asset, nodes);
   } catch (error) {
     dispose();

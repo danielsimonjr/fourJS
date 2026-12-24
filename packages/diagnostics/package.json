@@ -3,6 +3,11 @@
   "version": "0.2.1",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/danielsimonjr/fourJS.git",
+    "directory": "packages/diagnostics"
+  },
   "sideEffects": false,
   "exports": {
     ".": {

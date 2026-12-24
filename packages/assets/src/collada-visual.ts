@@ -311,23 +311,26 @@ export function applyColladaTransformAnimation(
 ): number {
   if (!Number.isFinite(time))
     throw new RangeError("Animation time must be finite.");
-  const channels = new Map<
-    string,
-    {
-      sid: string;
-      member?: string;
-      row?: string;
-      column?: string;
-      value: Float32Array;
-    }[]
-  >();
+  // Node ID, then transform SID: a node may carry many transforms and many
+  // channels, and each transform only needs the channels that name it.
+  interface Channel {
+    sid: string;
+    member?: string;
+    row?: string;
+    column?: string;
+    value: Float32Array;
+  }
+  const channels = new Map<string, Map<string, Channel[]>>();
   for (const track of clip.tracks) {
     const match =
       /^([^/]+)\/([^/(.]+)(?:\.(X|Y|Z|ANGLE)|\((\d+)\)(?:\((\d+)\))?)?$/.exec(
         track.target,
       );
     if (!match) continue;
-    const entries = channels.get(match[1]) ?? [];
+    let bySid = channels.get(match[1]);
+    if (!bySid) channels.set(match[1], (bySid = new Map<string, Channel[]>()));
+    let entries = bySid.get(match[2]);
+    if (!entries) bySid.set(match[2], (entries = []));
     entries.push({
       sid: match[2],
       member: match[3],
@@ -335,20 +338,18 @@ export function applyColladaTransformAnimation(
       column: match[5],
       value: sampleColladaTrack(track, time),
     });
-    channels.set(match[1], entries);
   }
   const matrices = new Map<ColladaSceneNode, Float32Array>();
   function visit(node: ColladaSceneNode) {
-    const tracks = node.id && channels.get(node.id);
+    const tracks = node.id ? channels.get(node.id) : undefined;
     if (
       tracks &&
-      tracks.some((t) => node.transforms.some((op) => op.sid === t.sid))
+      node.transforms.some((op) => op.sid !== undefined && tracks.has(op.sid))
     ) {
       let local: Float32Array = identity();
       for (const op of node.transforms) {
         const v = op.values.slice();
-        for (const t of tracks) {
-          if (t.sid !== op.sid) continue;
+        for (const t of (op.sid !== undefined && tracks.get(op.sid)) || []) {
           let component: number | undefined;
           if (t.member)
             component =

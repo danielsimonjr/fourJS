@@ -26,6 +26,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Component, ComponentHost } from "../src/component.js";
 import {
   DEV,
+  MAXIMUM_REMEMBERED_WARNINGS,
   devAssert,
   devWarn,
   devWarnOnce,
@@ -104,6 +105,20 @@ describe("devWarnOnce", () => {
     devWarnOnce("k", "first");
     expect(devWarnOnce("k", "a different message, same mistake")).toBe(false);
     expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("remembers a bounded number of keys, forgetting the oldest first", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    for (let i = 0; i < MAXIMUM_REMEMBERED_WARNINGS; i += 1) {
+      expect(devWarnOnce(`node:${String(i)}`, "conflict")).toBe(true);
+    }
+    // At capacity every key is still remembered …
+    expect(devWarnOnce("node:0", "conflict")).toBe(false);
+    // … and one more distinct key displaces only the oldest.
+    expect(devWarnOnce("one-more", "conflict")).toBe(true);
+    expect(devWarnOnce("node:1", "conflict")).toBe(false);
+    expect(devWarnOnce("one-more", "conflict")).toBe(false);
+    expect(devWarnOnce("node:0", "conflict")).toBe(true);
   });
 
   it("treats distinct keys as distinct mistakes", () => {

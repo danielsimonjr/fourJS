@@ -64,6 +64,7 @@ export class FbxLayerBuilder {
     private readonly coords: Float32Array,
     private readonly budget: ModelBudget,
   ) {
+    const kinds = new Set<string>();
     for (const layer of layers.sort((a, b) => a.number - b.number)) {
       const mat = layer.kind === "LayerElementMaterial";
       if (!Number.isSafeInteger(layer.number) || layer.number < 0)
@@ -107,11 +108,10 @@ export class FbxLayerBuilder {
         (layer.reference !== "Direct" && !layer.indices)
       )
         fail("Invalid FBX attribute data.");
-      if (
-        layer.kind === "LayerElementUV" ||
-        !this.channels.some((c) => c.layer.kind === layer.kind)
-      )
+      if (layer.kind === "LayerElementUV" || !kinds.has(layer.kind)) {
+        kinds.add(layer.kind);
         this.channels.push({ layer, stride, out: [] });
+      }
     }
   }
   corner(point: number, poly: number, corner: number) {

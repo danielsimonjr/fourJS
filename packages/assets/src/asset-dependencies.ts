@@ -12,6 +12,12 @@ export interface AssetGraph<T> {
   readonly loaded: ReadonlyMap<string, unknown>;
 }
 
+/**
+ * The default {@link AssetGraphLoadOptions.maximumAssets}: how many assets one
+ * dependency graph may load, the root included.
+ */
+export const DEFAULT_MAXIMUM_GRAPH_ASSETS = 4096;
+
 /** `{ dependencies: string[] }` on a loader result, or an empty list. */
 function declaredDependencies(value: unknown): readonly string[] {
   if (typeof value !== "object" || value === null) {
@@ -88,11 +94,19 @@ export class AssetDependencies {
     acquireRoot: () => Promise<Disposable & { value: T }>,
     acquireChild: (url: string) => Promise<Disposable & { value: unknown }>,
     checkActive: () => void,
+    maximumAssets = DEFAULT_MAXIMUM_GRAPH_ASSETS,
   ): Promise<AssetGraph<T>> {
+    if (!(maximumAssets >= 1))
+      throw new FourError(
+        "INVALID_APPLICATION_STATE",
+        `maximumAssets must be at least one; got ${String(maximumAssets)}.`,
+        { context: { limitName: "maximumAssets", found: maximumAssets } },
+      );
     const active = new Set<string>();
     const loaded = new Map<string, unknown>();
     const refs: Disposable[] = [];
     const discovered: [string, string][] = [];
+    let visited = 0;
 
     const visit = async (url: string): Promise<void> => {
       // A parent already has a value while walking its declared children.
@@ -105,6 +119,21 @@ export class AssetDependencies {
         );
       }
       if (loaded.has(url)) return;
+      // Loaded documents name their own children, so the walk is bounded here
+      // and not by the content.
+      if (++visited > maximumAssets)
+        throw new FourError(
+          "ASSET_LOAD_FAILED",
+          `Dependency graph of "${rootUrl}" exceeds ${String(maximumAssets)} assets.`,
+          {
+            context: {
+              url: rootUrl,
+              reason: "dependency-limit",
+              limitName: "maximumAssets",
+              limit: maximumAssets,
+            },
+          },
+        );
       active.add(url);
       for (const child of this.children(url)) await visit(child);
 

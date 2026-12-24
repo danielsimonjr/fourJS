@@ -4,6 +4,7 @@ import {
   type BufferGeometry,
   type GeometryGroup,
 } from "./buffer-geometry.js";
+import { requireGroupedIndexTotal } from "./work-limit.js";
 
 function groupedIndices(geometry: BufferGeometry) {
   const spans = geometry.groups
@@ -14,7 +15,10 @@ function groupedIndices(geometry: BufferGeometry) {
     .sort((a, b) => a.materialIndex - b.materialIndex || a.start - b.start);
   const source = geometry.indices;
   const Index = geometry.vertexCount > 65535 ? Uint32Array : Uint16Array;
-  const indices = new Index(spans.reduce((sum, span) => sum + span.count, 0));
+  const total = requireGroupedIndexTotal(
+    spans.reduce((sum, span) => sum + span.count, 0),
+  );
+  const indices = new Index(total);
   const groups: GeometryGroup[] = [];
   let offset = 0;
   for (const span of spans) {
@@ -37,6 +41,9 @@ function groupedIndices(geometry: BufferGeometry) {
  * Reorders visible primitives into one indexed draw group per material.
  * Overlapping groups retain each draw. Gaps and incomplete primitives are omitted.
  * Vertex streams stay in place and the resulting draw range covers the rebuilt index.
+ *
+ * @throws GeometryWorkLimitError when the groups draw more than
+ *   2^26 indices in all.
  */
 export function mergeGroups(geometry: BufferGeometry): BufferGeometry {
   if (!geometry.groups.length) return geometry;

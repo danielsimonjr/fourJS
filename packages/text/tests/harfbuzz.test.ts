@@ -114,3 +114,32 @@ it("draws cubic OpenType outlines and places Arabic glyphs in visual order", asy
     engine.dispose();
   }
 });
+it("refuses script and language tags that are not ASCII before HarfBuzz copies them", async () => {
+  const engine = await HarfBuzzShapingEngine.create({ wasm });
+  try {
+    const fontId = engine.addFont(
+      readFileSync(
+        new URL(
+          "../../../tests/fixtures/fonts/NotoSans-Regular.ttf",
+          import.meta.url,
+        ),
+      ),
+    );
+    for (const tags of [{ language: "en\u00e9" }, { script: "Lat\u00f1" }]) {
+      expect(() => engine.shape({ text: "a", fontId, ...tags })).toThrow(
+        expect.objectContaining({
+          code: "INVALID_APPLICATION_STATE",
+          cause: expect.objectContaining({
+            message: "Script and language tags must be ASCII",
+          }),
+        }),
+      );
+    }
+    expect(
+      engine.shape({ text: "a", fontId, script: "Latn", language: "en" })[0]
+        .glyphs,
+    ).toHaveLength(1);
+  } finally {
+    engine.dispose();
+  }
+});

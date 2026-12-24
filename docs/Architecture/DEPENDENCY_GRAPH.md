@@ -4,7 +4,7 @@
 
 # fourjs-monorepo - Dependency Graph
 
-**Version**: 0.0.0 | **Last Updated**: 2026-12-23
+**Version**: 0.0.0 | **Last Updated**: 2026-12-24
 
 This document provides a comprehensive dependency graph of all files, components, imports, functions, and variables in the codebase.
 
@@ -69,12 +69,12 @@ The codebase is organized into the following modules:
 - **packages/render-svg**: 8 files
 - **packages/physics-box2d**: 4 files
 - **packages/scene**: 37 files
-- **packages/assets**: 164 files
+- **packages/assets**: 167 files
 - **packages/physics-soft**: 4 files
 - **packages/physics-rapier**: 10 files
 - **packages/render-webgl**: 69 files
 - **packages/physics**: 28 files
-- **packages/geometry**: 112 files
+- **packages/geometry**: 113 files
 - **packages/render**: 196 files
 - **packages/input**: 24 files
 - **packages/render-webgpu**: 70 files
@@ -84,7 +84,7 @@ The codebase is organized into the following modules:
 - **packages/animation**: 34 files
 - **packages/diagnostics**: 14 files
 - **packages/core**: 22 files
-- **packages/fourjs**: 266 files
+- **packages/fourjs**: 268 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/compat**: 33 files
@@ -106,12 +106,12 @@ The codebase is organized into the following modules:
 | `@fourjs/render-svg` (`packages/render-svg/`)         | `@fourjs/core`, `@fourjs/math`, `@fourjs/render`                                                                                                                                                                                                                                                                                                                                                                                                                                                                | 8              | 0               |
 | `@fourjs/physics-box2d` (`packages/physics-box2d/`)   | `@fourjs/core`, `@fourjs/math`, `@fourjs/physics`                                                                                                                                                                                                                                                                                                                                                                                                                                                               | 4              | 0               |
 | `@fourjs/scene` (`packages/scene/`)                   | `@fourjs/math`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 37             | 0               |
-| `@fourjs/assets` (`packages/assets/`)                 | `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 164            | 0               |
+| `@fourjs/assets` (`packages/assets/`)                 | `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 167            | 0               |
 | `@fourjs/physics-soft` (`packages/physics-soft/`)     | `@fourjs/core`, `@fourjs/geometry`, `@fourjs/math`, `@fourjs/scene`, `@fourjs/motion`                                                                                                                                                                                                                                                                                                                                                                                                                           | 4              | 0               |
 | `@fourjs/physics-rapier` (`packages/physics-rapier/`) | `@fourjs/physics`, `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                               | 10             | 0               |
 | `@fourjs/render-webgl` (`packages/render-webgl/`)     | `@fourjs/render`, `@fourjs/core`, `@fourjs/math`, `@fourjs/scene`, `@fourjs/geometry`                                                                                                                                                                                                                                                                                                                                                                                                                           | 69             | 0               |
 | `@fourjs/physics` (`packages/physics/`)               | `@fourjs/core`, `@fourjs/math`, `@fourjs/motion`, `@fourjs/scene`                                                                                                                                                                                                                                                                                                                                                                                                                                               | 28             | 0               |
-| `@fourjs/geometry` (`packages/geometry/`)             | `@fourjs/math`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 112            | 0               |
+| `@fourjs/geometry` (`packages/geometry/`)             | `@fourjs/math`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 113            | 0               |
 | `@fourjs/render` (`packages/render/`)                 | `@fourjs/materials`, `@fourjs/math`, `@fourjs/geometry`, `@fourjs/scene`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                        | 196            | 0               |
 | `@fourjs/input` (`packages/input/`)                   | `@fourjs/geometry`, `@fourjs/scene`, `@fourjs/math`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                             | 24             | 0               |
 | `@fourjs/render-webgpu` (`packages/render-webgpu/`)   | `@fourjs/render`, `@fourjs/core`, `@fourjs/math`, `@fourjs/scene`, `@fourjs/geometry`, `@fourjs/materials`                                                                                                                                                                                                                                                                                                                                                                                                      | 70             | 0               |
@@ -121,7 +121,7 @@ The codebase is organized into the following modules:
 | `@fourjs/animation` (`packages/animation/`)           | `@fourjs/core`, `@fourjs/math`, `@fourjs/scene`, `@fourjs/motion`                                                                                                                                                                                                                                                                                                                                                                                                                                               | 34             | 0               |
 | `@fourjs/diagnostics` (`packages/diagnostics/`)       | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 14             | 1               |
 | `@fourjs/core` (`packages/core/`)                     | (none)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 22             | 0               |
-| `fourJS` (`packages/fourjs/`)                         | `@fourjs/geometry`, `@fourjs/math`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/physics-physjs`, `@fourjs/assets`, `@fourjs/animation`, `@fourjs/physics-box2d`, `@fourjs/core`, `@fourjs/motion`, `@fourjs/diagnostics`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-webgpu`, `@fourjs/text`, `@fourjs/render-svg`, `@fourjs/particles`, `@fourjs/physics-soft`, `@fourjs/render-canvas`, `@fourjs/render-webgl`, `@fourjs/physics-rapier` | 313            | 0               |
+| `fourJS` (`packages/fourjs/`)                         | `@fourjs/geometry`, `@fourjs/math`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/physics-physjs`, `@fourjs/assets`, `@fourjs/animation`, `@fourjs/physics-box2d`, `@fourjs/core`, `@fourjs/motion`, `@fourjs/diagnostics`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-webgpu`, `@fourjs/text`, `@fourjs/render-svg`, `@fourjs/particles`, `@fourjs/physics-soft`, `@fourjs/render-canvas`, `@fourjs/render-webgl`, `@fourjs/physics-rapier` | 315            | 0               |
 | `@fourjs/serialization` (`packages/serialization/`)   | `@fourjs/core`, `@fourjs/scene`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | 9              | 0               |
 | `@fourjs-tools/docs` (`tools/docs/`)                  | (none)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 0              | 0               |
 
@@ -334,7 +334,7 @@ graph LR
 | `./particle-renderable.js` | `PARTICLE_INSTANCE_FLOATS, PARTICLE_ROTATION_OFFSET, PARTICLE_SOFTNESS_OFFSET, PARTICLE_TRAIL_VERTEX_FLOATS, PARTICLE_WIDE_INSTANCE_FLOATS, ParticleRenderable`                                                                                                                                                                                                                                                                              | Re-export             |
 | `./particle-system.js`     | `PRIORITY_PARTICLES, ParticleSystem`                                                                                                                                                                                                                                                                                                                                                                                                         | Re-export             |
 | `./random.js`              | `SeededRandom`                                                                                                                                                                                                                                                                                                                                                                                                                               | Re-export             |
-| `./trail.js`               | `DEFAULT_TRAIL_LENGTH, DEFAULT_TRAIL_MIN_DISTANCE, DEFAULT_TRAIL_TAIL_WIDTH_FACTOR, DEFAULT_TRAIL_WIDTH, ParticleTrailStore, TRAIL_VERTEX_FLOATS, buildTrailRibbonMesh, resolveTrailOptions`                                                                                                                                                                                                                                                 | Re-export             |
+| `./trail.js`               | `DEFAULT_TRAIL_LENGTH, DEFAULT_TRAIL_MIN_DISTANCE, DEFAULT_TRAIL_TAIL_WIDTH_FACTOR, DEFAULT_TRAIL_WIDTH, MAXIMUM_TRAIL_LENGTH, ParticleTrailStore, TRAIL_VERTEX_FLOATS, buildTrailRibbonMesh, resolveTrailOptions`                                                                                                                                                                                                                           | Re-export             |
 | `./types.js`               | `MAX_GPU_FIELDS, evaluateLifetimeRampColor, evaluateLifetimeRampColorInto, evaluateLifetimeRampNumber`                                                                                                                                                                                                                                                                                                                                       | Re-export             |
 | `./sprite-cell.js`         | `particleSpriteCell, ParticleSpriteSheet`                                                                                                                                                                                                                                                                                                                                                                                                    | Re-export             |
 | `./emitter.js`             | `ParticleEmitterOptions`                                                                                                                                                                                                                                                                                                                                                                                                                     | Re-export (type-only) |
@@ -347,7 +347,7 @@ graph LR
 **Exports:**
 
 - Constants: `PACKAGE_NAME`
-- Re-exports: `DEFAULT_PARTICLE_LIFETIME_SECONDS`, `DEFAULT_PARTICLE_RESTITUTION`, `DEFAULT_PARTICLE_SEED`, `DEFAULT_PARTICLE_SIZE`, `PARTICLE_DRAWS_PER_SPAWN`, `ParticleEmitter`, `ParticlePool`, `DEFAULT_GRAVITY_Y`, `DEFAULT_RADIAL_MIN_DISTANCE`, `DEFAULT_TURBULENCE_AMPLITUDE`, `DEFAULT_TURBULENCE_FREQUENCY`, `DEFAULT_VORTEX_MIN_DISTANCE`, `TURBULENCE_DIFFERENCE_CELLS`, `dragField`, `radialField`, `springField`, `turbulenceField`, `uniformGravityField`, `volumeField`, `vortexField`, `windField`, `PARTICLE_INSTANCE_FLOATS`, `PARTICLE_ROTATION_OFFSET`, `PARTICLE_SOFTNESS_OFFSET`, `PARTICLE_TRAIL_VERTEX_FLOATS`, `PARTICLE_WIDE_INSTANCE_FLOATS`, `ParticleRenderable`, `PRIORITY_PARTICLES`, `ParticleSystem`, `SeededRandom`, `DEFAULT_TRAIL_LENGTH`, `DEFAULT_TRAIL_MIN_DISTANCE`, `DEFAULT_TRAIL_TAIL_WIDTH_FACTOR`, `DEFAULT_TRAIL_WIDTH`, `ParticleTrailStore`, `TRAIL_VERTEX_FLOATS`, `buildTrailRibbonMesh`, `resolveTrailOptions`, `MAX_GPU_FIELDS`, `evaluateLifetimeRampColor`, `evaluateLifetimeRampColorInto`, `evaluateLifetimeRampNumber`, `particleSpriteCell`, `ParticleSpriteSheet`, `ParticleEmitterOptions`, `BoxFieldVolume`, `FieldVolume`, `RadialFieldOptions`, `SphereFieldVolume`, `TurbulenceFieldOptions`, `VortexFieldOptions`, `ParticleRenderableOptions`, `ParticleFixedUpdateContext`, `ParticleStepTime`, `ParticleSystemOptions`, `SteppableEmitter`, `ParticleTrailOptions`, `ParticleBurst`, `ParticleCollisionMode`, `ParticleColor`, `ParticleForceField`, `ParticleGpuIntegrateExtras`, `ParticleGpuDragField`, `ParticleGpuField`, `ParticleGpuRadialField`, `ParticleGpuTurbulenceField`, `ParticleGpuUniformField`, `ParticleGpuVolume`, `ParticleGpuVortexField`, `ParticleGpuWindField`, `ParticleGpuSimulation`, `MutableParticleColor`, `ParticleLifetimeRamp`, `ParticleLifetimeStop`, `ParticleRange`, `ParticleSimulationMode`, `ParticleTexture`
+- Re-exports: `DEFAULT_PARTICLE_LIFETIME_SECONDS`, `DEFAULT_PARTICLE_RESTITUTION`, `DEFAULT_PARTICLE_SEED`, `DEFAULT_PARTICLE_SIZE`, `PARTICLE_DRAWS_PER_SPAWN`, `ParticleEmitter`, `ParticlePool`, `DEFAULT_GRAVITY_Y`, `DEFAULT_RADIAL_MIN_DISTANCE`, `DEFAULT_TURBULENCE_AMPLITUDE`, `DEFAULT_TURBULENCE_FREQUENCY`, `DEFAULT_VORTEX_MIN_DISTANCE`, `TURBULENCE_DIFFERENCE_CELLS`, `dragField`, `radialField`, `springField`, `turbulenceField`, `uniformGravityField`, `volumeField`, `vortexField`, `windField`, `PARTICLE_INSTANCE_FLOATS`, `PARTICLE_ROTATION_OFFSET`, `PARTICLE_SOFTNESS_OFFSET`, `PARTICLE_TRAIL_VERTEX_FLOATS`, `PARTICLE_WIDE_INSTANCE_FLOATS`, `ParticleRenderable`, `PRIORITY_PARTICLES`, `ParticleSystem`, `SeededRandom`, `DEFAULT_TRAIL_LENGTH`, `DEFAULT_TRAIL_MIN_DISTANCE`, `DEFAULT_TRAIL_TAIL_WIDTH_FACTOR`, `DEFAULT_TRAIL_WIDTH`, `MAXIMUM_TRAIL_LENGTH`, `ParticleTrailStore`, `TRAIL_VERTEX_FLOATS`, `buildTrailRibbonMesh`, `resolveTrailOptions`, `MAX_GPU_FIELDS`, `evaluateLifetimeRampColor`, `evaluateLifetimeRampColorInto`, `evaluateLifetimeRampNumber`, `particleSpriteCell`, `ParticleSpriteSheet`, `ParticleEmitterOptions`, `BoxFieldVolume`, `FieldVolume`, `RadialFieldOptions`, `SphereFieldVolume`, `TurbulenceFieldOptions`, `VortexFieldOptions`, `ParticleRenderableOptions`, `ParticleFixedUpdateContext`, `ParticleStepTime`, `ParticleSystemOptions`, `SteppableEmitter`, `ParticleTrailOptions`, `ParticleBurst`, `ParticleCollisionMode`, `ParticleColor`, `ParticleForceField`, `ParticleGpuIntegrateExtras`, `ParticleGpuDragField`, `ParticleGpuField`, `ParticleGpuRadialField`, `ParticleGpuTurbulenceField`, `ParticleGpuUniformField`, `ParticleGpuVolume`, `ParticleGpuVortexField`, `ParticleGpuWindField`, `ParticleGpuSimulation`, `MutableParticleColor`, `ParticleLifetimeRamp`, `ParticleLifetimeStop`, `ParticleRange`, `ParticleSimulationMode`, `ParticleTexture`
 
 ---
 
@@ -358,7 +358,7 @@ graph LR
 - Classes: `ParticleTrailStore`
 - Interfaces: `ParticleTrailOptions`
 - Functions: `buildTrailRibbonMesh`, `resolveTrailOptions`
-- Constants: `TRAIL_VERTEX_FLOATS`, `DEFAULT_TRAIL_LENGTH`, `DEFAULT_TRAIL_WIDTH`, `DEFAULT_TRAIL_MIN_DISTANCE`, `DEFAULT_TRAIL_TAIL_WIDTH_FACTOR`
+- Constants: `TRAIL_VERTEX_FLOATS`, `MAXIMUM_TRAIL_LENGTH`, `DEFAULT_TRAIL_LENGTH`, `DEFAULT_TRAIL_WIDTH`, `DEFAULT_TRAIL_MIN_DISTANCE`, `DEFAULT_TRAIL_TAIL_WIDTH_FACTOR`
 
 ---
 
@@ -2783,6 +2783,7 @@ graph LR
 
 - Interfaces: `OpenTypeTypefaceOptions`, `OpenTypeMsdfAtlasOptions`, `TexelSegment`, `OpenTypeGlyphOutline`
 - Functions: `curveSubdivisionsForPixelsPerEm`, `parseOpenTypeTypeface`, `edgeSubsets`, `openTypeGlyphOutline`, `createOpenTypeMsdfAtlas`
+- Constants: `DEFAULT_MAXIMUM_ATLAS_FIELD_WORK`
 - Re-exports: `OpenTypePathCommand`
 
 ---
@@ -4185,7 +4186,7 @@ graph LR
 
 ---
 
-### `packages/scene/src/index.ts` - Package entry point for @fourjs/scene (re-exports 151 symbols)
+### `packages/scene/src/index.ts` - Package entry point for @fourjs/scene (re-exports 153 symbols)
 
 **Internal Dependencies:**
 
@@ -4207,9 +4208,9 @@ graph LR
 | `./lod.js`                       | `LOD, isLODGroup, isLODVisible, LODLevel`                                                                                                                                                                                                   | Re-export             |
 | `./node-space.js`                | `NODE_SPACE_SERIALIZER, NodeSpace`                                                                                                                                                                                                          | Re-export             |
 | `./layers.js`                    | `ALL_LAYERS, DEFAULT_LAYER, DEFAULT_LAYER_MASK, DEFAULT_LAYER_NAME, LAYER_COUNT, NO_LAYERS, applyLayers, assertLayerMask, defineLayer, isLayerMask, layerIndex, layerMask, layerMaskNames, layerName, layerNames, layersMatch, resetLayers` | Re-export             |
-| `./light.js`                     | `DirectionalLight, DirectionalLightShadow, HemisphereLight, RectAreaLight, LightProbe, PointLight, PunctualLight, PunctualLightShadow, SpotLight`                                                                                           | Re-export             |
+| `./light.js`                     | `MAXIMUM_SHADOW_MAP_SIZE, DirectionalLight, DirectionalLightShadow, HemisphereLight, RectAreaLight, LightProbe, PointLight, PunctualLight, PunctualLightShadow, SpotLight`                                                                  | Re-export             |
 | `./interpolation.js`             | `POSE_SNAPSHOT_PRIORITY, PoseBuffer, createSnapshotSystem`                                                                                                                                                                                  | Re-export             |
-| `./node.js`                      | `Node, restoreNodeId`                                                                                                                                                                                                                       | Re-export             |
+| `./node.js`                      | `MAXIMUM_SCENE_DEPTH, Node, restoreNodeId`                                                                                                                                                                                                  | Re-export             |
 | `./pose-target.js`               | `PoseTarget`                                                                                                                                                                                                                                | Re-export             |
 | `./retarget.js`                  | `SkeletonRetarget, RetargetOptions`                                                                                                                                                                                                         | Re-export             |
 | `./bind-pose.js`                 | `captureSkeletonBindPose, restoreSkeletonBindPose`                                                                                                                                                                                          | Re-export             |
@@ -4243,7 +4244,7 @@ graph LR
 **Exports:**
 
 - Constants: `PACKAGE_NAME`
-- Re-exports: `SunLight`, `setSpotShadowProjection`, `getLightPower`, `setLightPower`, `LightProbeGrid`, `DEFAULT_TRANSFORM_AUTHORITY`, `TRANSFORM_AUTHORITIES`, `beginOwnedTransformWrite`, `endOwnedTransformWrite`, `isOwnedTransformWrite`, `runOwnedTransformWrite`, `warnApplicationTransformWrite`, `warnAuthorityConflict`, `estimateCameraWindowFieldOfView`, `frameCameraWindow`, `getCameraViewBounds`, `projectWorldToNdc`, `unprojectNdcToWorld`, `getCameraViewSize`, `Camera`, `copyCameraProjection`, `OrthographicCamera`, `PerspectiveCamera`, `ObliqueCamera`, `ObliqueCameraOptions`, `DEFAULT_SCREEN_FAR`, `DEFAULT_SCREEN_NEAR`, `DEFAULT_SCREEN_ORIGIN`, `DEFAULT_SCREEN_UNITS`, `SCREEN_ORIGINS`, `SCREEN_UNITS`, `ScreenCamera`, `DEFAULT_TRACKBALL_RADIUS`, `TrackballRig`, `Gyroscope`, `Group`, `BundleGroup`, `getGroupRenderOrder`, `LOD`, `isLODGroup`, `isLODVisible`, `LODLevel`, `NODE_SPACE_SERIALIZER`, `NodeSpace`, `ALL_LAYERS`, `DEFAULT_LAYER`, `DEFAULT_LAYER_MASK`, `DEFAULT_LAYER_NAME`, `LAYER_COUNT`, `NO_LAYERS`, `applyLayers`, `assertLayerMask`, `defineLayer`, `isLayerMask`, `layerIndex`, `layerMask`, `layerMaskNames`, `layerName`, `layerNames`, `layersMatch`, `resetLayers`, `DirectionalLight`, `DirectionalLightShadow`, `HemisphereLight`, `RectAreaLight`, `LightProbe`, `PointLight`, `PunctualLight`, `PunctualLightShadow`, `SpotLight`, `POSE_SNAPSHOT_PRIORITY`, `PoseBuffer`, `createSnapshotSystem`, `Node`, `restoreNodeId`, `PoseTarget`, `SkeletonRetarget`, `RetargetOptions`, `captureSkeletonBindPose`, `restoreSkeletonBindPose`, `Bone`, `MORPH_WEIGHTS_SERIALIZER`, `MorphWeights`, `Skeleton`, `Scene`, `QueryableScene`, `SceneMaterial`, `SceneIndex`, `Transform`, `createFullscreenViewport`, `createStereoViewports`, `resolveWorldTransform`, `resolveWorldTransforms`, `PlanarReflectionCamera`, `PlanarRefractionCamera`, `StereoCamera`, `StereoCameraOptions`, `findNodeByProperty`, `findNodesByProperty`, `walkAncestors`, `walkSubtree`, `localToWorld`, `worldToLocal`, `reparentPreservingWorld`, `copyCamera`, `applyNodeMatrix4`, `rotateNodeOnAxis`, `translateNodeOnAxis`, `setNodeWorldMatrix`, `getNodeWorldPosition`, `getNodeWorldQuaternion`, `getNodeWorldScale`, `appendNodeChild`, `clearNodeChildren`, `NodeSpaceView`, `NodeSpaceFrame`, `AuthorityNode`, `TransformAuthority`, `CameraViewOffset`, `OrthographicCameraOptions`, `PerspectiveCameraOptions`, `ScreenCameraOptions`, `ScreenOrigin`, `ScreenUnits`, `SurfaceSizedCamera`, `TrackballRigOptions`, `NodeSpaceOptions`, `NodeSpaceSerializerShape`, `LayerMask`, `LayeredNode`, `ColorRGB`, `DirectionalLightOptions`, `HemisphereLightOptions`, `RectAreaLightOptions`, `LightColorInput`, `DirectionalLightShadowOptions`, `PunctualLightOptions`, `PunctualLightShadowOptions`, `SpotLightOptions`, `IesAngularTexture`, `LightImageTexture`, `PoseSnapshotSystem`, `SnapshotSystemOptions`, `HitTestMode`, `NodeEventMap`, `NodeHierarchyEvent`, `NodeOptions`, `NodeType`, `MorphWeightsSerializerShape`, `Viewport`, `WorldTransformStats`
+- Re-exports: `SunLight`, `setSpotShadowProjection`, `getLightPower`, `setLightPower`, `LightProbeGrid`, `DEFAULT_TRANSFORM_AUTHORITY`, `TRANSFORM_AUTHORITIES`, `beginOwnedTransformWrite`, `endOwnedTransformWrite`, `isOwnedTransformWrite`, `runOwnedTransformWrite`, `warnApplicationTransformWrite`, `warnAuthorityConflict`, `estimateCameraWindowFieldOfView`, `frameCameraWindow`, `getCameraViewBounds`, `projectWorldToNdc`, `unprojectNdcToWorld`, `getCameraViewSize`, `Camera`, `copyCameraProjection`, `OrthographicCamera`, `PerspectiveCamera`, `ObliqueCamera`, `ObliqueCameraOptions`, `DEFAULT_SCREEN_FAR`, `DEFAULT_SCREEN_NEAR`, `DEFAULT_SCREEN_ORIGIN`, `DEFAULT_SCREEN_UNITS`, `SCREEN_ORIGINS`, `SCREEN_UNITS`, `ScreenCamera`, `DEFAULT_TRACKBALL_RADIUS`, `TrackballRig`, `Gyroscope`, `Group`, `BundleGroup`, `getGroupRenderOrder`, `LOD`, `isLODGroup`, `isLODVisible`, `LODLevel`, `NODE_SPACE_SERIALIZER`, `NodeSpace`, `ALL_LAYERS`, `DEFAULT_LAYER`, `DEFAULT_LAYER_MASK`, `DEFAULT_LAYER_NAME`, `LAYER_COUNT`, `NO_LAYERS`, `applyLayers`, `assertLayerMask`, `defineLayer`, `isLayerMask`, `layerIndex`, `layerMask`, `layerMaskNames`, `layerName`, `layerNames`, `layersMatch`, `resetLayers`, `MAXIMUM_SHADOW_MAP_SIZE`, `DirectionalLight`, `DirectionalLightShadow`, `HemisphereLight`, `RectAreaLight`, `LightProbe`, `PointLight`, `PunctualLight`, `PunctualLightShadow`, `SpotLight`, `POSE_SNAPSHOT_PRIORITY`, `PoseBuffer`, `createSnapshotSystem`, `MAXIMUM_SCENE_DEPTH`, `Node`, `restoreNodeId`, `PoseTarget`, `SkeletonRetarget`, `RetargetOptions`, `captureSkeletonBindPose`, `restoreSkeletonBindPose`, `Bone`, `MORPH_WEIGHTS_SERIALIZER`, `MorphWeights`, `Skeleton`, `Scene`, `QueryableScene`, `SceneMaterial`, `SceneIndex`, `Transform`, `createFullscreenViewport`, `createStereoViewports`, `resolveWorldTransform`, `resolveWorldTransforms`, `PlanarReflectionCamera`, `PlanarRefractionCamera`, `StereoCamera`, `StereoCameraOptions`, `findNodeByProperty`, `findNodesByProperty`, `walkAncestors`, `walkSubtree`, `localToWorld`, `worldToLocal`, `reparentPreservingWorld`, `copyCamera`, `applyNodeMatrix4`, `rotateNodeOnAxis`, `translateNodeOnAxis`, `setNodeWorldMatrix`, `getNodeWorldPosition`, `getNodeWorldQuaternion`, `getNodeWorldScale`, `appendNodeChild`, `clearNodeChildren`, `NodeSpaceView`, `NodeSpaceFrame`, `AuthorityNode`, `TransformAuthority`, `CameraViewOffset`, `OrthographicCameraOptions`, `PerspectiveCameraOptions`, `ScreenCameraOptions`, `ScreenOrigin`, `ScreenUnits`, `SurfaceSizedCamera`, `TrackballRigOptions`, `NodeSpaceOptions`, `NodeSpaceSerializerShape`, `LayerMask`, `LayeredNode`, `ColorRGB`, `DirectionalLightOptions`, `HemisphereLightOptions`, `RectAreaLightOptions`, `LightColorInput`, `DirectionalLightShadowOptions`, `PunctualLightOptions`, `PunctualLightShadowOptions`, `SpotLightOptions`, `IesAngularTexture`, `LightImageTexture`, `PoseSnapshotSystem`, `SnapshotSystemOptions`, `HitTestMode`, `NodeEventMap`, `NodeHierarchyEvent`, `NodeOptions`, `NodeType`, `MorphWeightsSerializerShape`, `Viewport`, `WorldTransformStats`
 
 ---
 
@@ -4441,6 +4442,7 @@ graph LR
 - Classes: `DirectionalLightShadow`, `DirectionalLight`, `HemisphereLight`, `RectAreaLight`, `LightProbe`, `PunctualLightShadow`, `PointLight`, `SpotLight`
 - Interfaces: `DirectionalLightShadowOptions`, `DirectionalLightOptions`, `HemisphereLightOptions`, `RectAreaLightOptions`, `PunctualLightOptions`, `PunctualLightShadowOptions`, `LightImageTexture`, `SpotLightOptions`
 - Types: `LightColorInput`, `IesAngularTexture`
+- Constants: `MAXIMUM_SHADOW_MAP_SIZE`
 - Re-exports: `ColorRGB`
 
 ---
@@ -4904,6 +4906,7 @@ graph LR
 - Interfaces: `NodeHierarchyEvent`, `NodeEventMap`, `NodeOptions`
 - Types: `NodeType`, `HitTestMode`
 - Functions: `restoreNodeId`
+- Constants: `MAXIMUM_SCENE_DEPTH`
 
 ---
 
@@ -5120,6 +5123,14 @@ graph LR
 
 ---
 
+### `packages/assets/src/latin1.ts` - Reads bytes as the characters U+0000 to U+00FF.
+
+**Exports:**
+
+- Functions: `latin1`
+
+---
+
 ### `packages/assets/src/image-memory.ts` - Only decoder implementations that establish the runtime's memory ceiling
 
 **Workspace Dependencies:**
@@ -5202,6 +5213,7 @@ graph LR
 
 - Classes: `AssetDependencies`
 - Interfaces: `AssetGraph`
+- Constants: `DEFAULT_MAXIMUM_GRAPH_ASSETS`
 
 ---
 
@@ -5374,6 +5386,7 @@ graph LR
 | File                       | Imports                                                    | Type               |
 | -------------------------- | ---------------------------------------------------------- | ------------------ |
 | `./bounded-body.js`        | `readBoundedBytes`                                         | Import             |
+| `./latin1.js`              | `latin1`                                                   | Import             |
 | `./asset-manager.js`       | `AssetLoader`                                              | Import (type-only) |
 | `./mesh-loader-support.js` | `meshLoaderSettings, linearMeshChannel, MeshLoaderOptions` | Import             |
 
@@ -5385,6 +5398,12 @@ graph LR
 ---
 
 ### `packages/assets/src/gaussian-splat.ts` - gaussian-splat module
+
+**Workspace Dependencies:**
+
+| Package        | Import      |
+| -------------- | ----------- |
+| `@fourjs/core` | `FourError` |
 
 **Internal Dependencies:**
 
@@ -5412,7 +5431,7 @@ graph LR
 | `./capabilities.js`         | `ASSET_LOADERS`                                                                                                                                                                                                                                                                                                                                                  | Re-export             |
 | `./loading-lifecycle.js`    | `AssetLoadingLifecycle, AssetLoadingCallbacks`                                                                                                                                                                                                                                                                                                                   | Re-export             |
 | `./loader-registry.js`      | `AssetLoaderRegistry`                                                                                                                                                                                                                                                                                                                                            | Re-export             |
-| `./asset-manager.js`        | `AssetManager, DEFAULT_MAXIMUM_BYTES, DEFAULT_TIMEOUT_SECONDS`                                                                                                                                                                                                                                                                                                   | Re-export             |
+| `./asset-manager.js`        | `AssetManager, DEFAULT_MAXIMUM_BYTES, DEFAULT_MAXIMUM_GRAPH_ASSETS, DEFAULT_TIMEOUT_SECONDS`                                                                                                                                                                                                                                                                     | Re-export             |
 | `./content-hash.js`         | `CONTENT_HASH_ALGORITHM`                                                                                                                                                                                                                                                                                                                                         | Re-export             |
 | `./manifest.js`             | `loadFromManifest, manifestLoader, manifestUrl, parseAssetManifest`                                                                                                                                                                                                                                                                                              | Re-export             |
 | `./texture.js`              | `DEFAULT_MAXIMUM_DECODED_BYTES, DEFAULT_MAXIMUM_EXPANSION_RATIO, TextureAsset, createTextureDecoder, createTextureLoader`                                                                                                                                                                                                                                        | Re-export             |
@@ -5533,7 +5552,7 @@ graph LR
 **Exports:**
 
 - Constants: `PACKAGE_NAME`
-- Re-exports: `createMaterialXLoader`, `MaterialXImage`, `MaterialXSurface`, `SpriteAtlas`, `AtlasFrame`, `ASSET_LOADERS`, `AssetLoadingLifecycle`, `AssetLoadingCallbacks`, `AssetLoaderRegistry`, `AssetManager`, `DEFAULT_MAXIMUM_BYTES`, `DEFAULT_TIMEOUT_SECONDS`, `CONTENT_HASH_ALGORITHM`, `loadFromManifest`, `manifestLoader`, `manifestUrl`, `parseAssetManifest`, `DEFAULT_MAXIMUM_DECODED_BYTES`, `DEFAULT_MAXIMUM_EXPANSION_RATIO`, `TextureAsset`, `createTextureDecoder`, `createTextureLoader`, `GltfAsset`, `createGltfLoader`, `decodeGltfGaussianSplats`, `ImageAsset`, `binaryLoader`, `createImageLoader`, `jsonLoader`, `textLoader`, `createTextLoader`, `createGzipLoader`, `createBoundedPngDecoder`, `DEFAULT_IMAGE_WORKING_BYTES`, `createBoundedJpegDecoder`, `createBoundedWebpDecoder`, `createBoundedAvifDecoder`, `BASIS_TARGET_CODES`, `createBoundedBasisTranscoder`, `DRACO_COMPONENT_CODES`, `DRACO_INFO_BYTES`, `DRACO_MAX_ATTRIBUTES`, `createBoundedDracoDecoder`, `KTX2_HEADER_BYTES`, `KTX2_IDENTIFIER`, `parseKtx2`, `probeAvif`, `probeImage`, `probeJpeg`, `probePng`, `probeWebp`, `createRhinoLoader`, `RhinoAsset`, `RhinoLight`, `RhinoLoaderOptions`, `RhinoObject`, `RhinoPrimitive`, `createPcdLoader`, `PcdAsset`, `PcdLoaderOptions`, `createIesLoader`, `IesProfile`, `createPdbLoader`, `PdbAsset`, `PdbLoaderOptions`, `createXyzLoader`, `parseXyz`, `XyzAsset`, `XyzLoaderOptions`, `createImageLutLoader`, `parseImageLut`, `ImageLutSource`, `ImageLutOptions`, `createVtkLoader`, `VtkAsset`, `VtkPrimitive`, `VtkLoaderOptions`, `createDracoLoader`, `DracoFileAsset`, `DracoFileDecoderModule`, `createStlLoader`, `createThreeMfLoader`, `ThreeMfAsset`, `ThreeMfGeometry`, `ThreeMfLoaderOptions`, `ThreeMfObject`, `ThreeMfProperties`, `ThreeMfMetallicDisplay`, `ThreeMfRange`, `ThreeMfReference`, `ThreeMfTexture`, `createAmfLoader`, `AmfAsset`, `AmfColor`, `AmfLoaderOptions`, `AmfMaterial`, `AmfObject`, `AmfVolume`, `createVoxLoader`, `createVoxVolumeLoader`, `createMtlLoader`, `MtlLoaderOptions`, `MtlMaterial`, `MtlTexture`, `assetDirectory`, `resolveAssetUri`, `createObjLoader`, `createExrLoader`, `exportExr`, `exportKtx2`, `Ktx2Image`, `createKtx2BlockLoader`, `Ktx2BlockOptions`, `Ktx2BlockAsset`, `createKtx2ImageLoader`, `Ktx2ImageAsset`, `Ktx2ImageOptions`, `exportRgbe`, `createSplatLoader`, `GaussianSplatAsset`, `createSpzLoader`, `SpzAsset`, `SpzOptions`, `createPvrLoader`, `PvrMip`, `PvrTexture`, `createKtx1BlockLoader`, `Ktx1BlockAsset`, `createKtx1TextureLoader`, `Ktx1TextureOptions`, `createDdsBlockLoader`, `createDdsTextureLoader`, `DdsTextureOptions`, `createTiffTextureLoader`, `TiffTextureOptions`, `createTgaTextureLoader`, `TgaTextureOptions`, `createGaussianSplatPlyLoader`, `GaussianSplatPlyAsset`, `createPlyLoader`, `createRgbeLoader`, `RgbeAsset`, `RgbeLoader`, `RgbeLoaderOptions`, `equirectangularToCube`, `EquirectangularCubeOptions`, `LinearCubeSource`, `LinearPanorama`, `createCubeLutLoader`, `parseCubeLut`, `parse3dlLut`, `create3dlLutLoader`, `sampleCubeLut`, `cubeLutTextureSource`, `CubeLut`, `createMddLoader`, `parseMdd`, `MddAsset`, `MddLoaderOptions`, `createBvhLoader`, `parseBvh`, `BvhAsset`, `BvhChannel`, `BvhJoint`, `createNrrdLoader`, `sliceNrrd`, `renderNrrdSlice`, `nrrdSlicePlane`, `nrrdVoxelIndex`, `nrrdVoxelCoordinates`, `nrrdValueRange`, `nrrdWorldPoint`, `NrrdVolume`, `sliceNrrdAnatomical`, `sliceNrrdDisplay`, `NrrdAnatomicalPlane`, `createTdsLoader`, `TdsAsset`, `TdsMesh`, `TdsMap`, `TdsMaterial`, `createGcodeLoader`, `GcodeAsset`, `createMd2Loader`, `Md2Asset`, `composeUsd`, `UsdComposeOptions`, `createLwoLoader`, `LwoAsset`, `LwoLoaderOptions`, `LwoLayer`, `LwoPrimitive`, `createLdrawLoader`, `LdrawAsset`, `LdrawBatch`, `LdrawColor`, `LdrawOptions`, `LdrawPart`, `createUsdLoader`, `UsdAsset`, `createKsplatLoader`, `KsplatAsset`, `createColladaMeshLoader`, `createColladaSceneLoader`, `ColladaDocumentLoader`, `ColladaMeshDraw`, `sampleColladaMorph`, `ColladaMorph`, `ColladaSkin`, `ColladaSkinInstance`, `sampleColladaSkin`, `sampleColladaSkinGeometry`, `sampleColladaTrack`, `ColladaAnimationTrack`, `ColladaAnimationClip`, `applyColladaTransformAnimation`, `createUltraHdrLoader`, `UltraHdrImage`, `UltraHdrFloatImage`, `UltraHdrLoader`, `UltraHdrLoaderOptions`, `composeColladaJointMatrix`, `createFbxLoader`, `FbxMesh`, `FbxAsset`, `setFbxMorphWeights`, `FbxMorphChannel`, `FbxShapeTarget`, `createVrmlLoader`, `VrmlAsset`, `VrmlSceneNode`, `VrmlTransform`, `VrmlCamera`, `VrmlWorldInfo`, `VrmlAppearance`, `createKmzLoader`, `KmzAsset`, `RegisteredAssetLoader`, `AbortHandle`, `AbortSignalLike`, `AssetGraph`, `AssetGraphLoadOptions`, `AssetLoadOptions`, `AssetLoadContext`, `AssetLoader`, `AssetManagerOptions`, `AssetProgressEvent`, `AssetRequestOptions`, `AssetWatchLike`, `AssetWithDependencies`, `ByteReaderLike`, `FetchInit`, `FetchLike`, `FetchResponse`, `ReadableBodyLike`, `ResponseHeadersLike`, `TimerLike`, `WorkerLike`, `DigestLike`, `TextDecodeLike`, `AssetManifest`, `AssetManifestEntry`, `ManifestLoadOptions`, `ManifestParseOptions`, `DecodedTexels`, `TexelDecodeLike`, `TexelProbeLike`, `TextureColorSpace`, `TextureFilterMode`, `TextureMinFilterMode`, `TextureLoaderOptions`, `TextureWrapMode`, `GltfAnimationRecord`, `GltfChannelPath`, `GltfCompressedTexture`, `GltfTexture`, `GltfChannelRecord`, `GltfLoaderOptions`, `GltfMaterialRecord`, `GltfTextureTransform`, `GltfTextureSlot`, `GltfMeshRecord`, `GltfLightRecord`, `GltfNodeRecord`, `GltfCameraRecord`, `GltfPrimitiveMode`, `GltfGaussianSplats`, `GltfPrimitiveRecord`, `GltfCustomAttribute`, `GltfSceneRecord`, `GltfSkinRecord`, `GltfMeshoptDecoder`, `ImageBitmapLike`, `ImageDecodeLike`, `ImageLoaderOptions`, `GzipDecodeLike`, `GzipLoaderOptions`, `GzipReader`, `BoundedPngDecoderOptions`, `BoundedJpegDecoderOptions`, `BoundedWebpDecoderOptions`, `BoundedAvifDecoderOptions`, `BasisTextureFormat`, `BasisTextureSource`, `BasisTranscodeRequest`, `BasisTranscoder`, `BoundedBasisTranscoderOptions`, `BoundedDracoDecoderOptions`, `DracoAttributeIds`, `DracoDecoder`, `DracoStreams`, `Ktx2BasisCodec`, `Ktx2Dfd`, `Ktx2Info`, `Ktx2Level`, `Ktx2ParseOptions`, `Ktx2Supercompression`, `ImageDimensions`, `StlAsset`, `StlLoaderOptions`, `StlSolid`, `ThreeMfFunctionElement`, `ThreeMfImplicitFunction`, `ThreeMfLattice`, `ThreeMfExtension`, `ThreeMfExtensionContext`, `VoxAsset`, `VoxModel`, `VoxNode`, `VoxLoaderOptions`, `VoxVolume`, `ObjAsset`, `ObjLineData`, `ObjLoaderOptions`, `ObjPointData`, `ObjRange`, `ExrImage`, `ExrLoader`, `ExrLoaderOptions`, `ExrExportOptions`, `ExrWindow`, `ExrCompression`, `BlockTextureAsset`, `BlockTextureFileOptions`, `PlyAsset`, `PlyLoaderOptions`, `PlyPropertyArray`, `UsdListEdit`, `UsdValue`, `UsdProperty`, `UsdPrim`, `UsdLayer`, `ColladaScene`, `ColladaSceneNode`, `ColladaGeometryInstance`, `ColladaLight`, `ColladaCamera`, `ColladaMaterial`, `ColladaTextureBinding`, `ColladaJoint`, `ColladaJointBinding`, `FbxTexture`, `FbxTextureSlot`, `FbxMaterial`, `FbxRenderGeometry`, `FbxModel`, `FbxTransform`, `VrmlBackgroundLayer`, `VrmlPixelImage`, `VrmlGeometry`, `VrmlPrimitive`, `FbxCurve`, `FbxAnimationTrack`, `FbxAnimationStack`, `FbxSkin`, `LwoSurface`, `LwoImageMap`, `MaterialXExpression`, `MaterialXNumericOperator`
+- Re-exports: `createMaterialXLoader`, `MaterialXImage`, `MaterialXSurface`, `SpriteAtlas`, `AtlasFrame`, `ASSET_LOADERS`, `AssetLoadingLifecycle`, `AssetLoadingCallbacks`, `AssetLoaderRegistry`, `AssetManager`, `DEFAULT_MAXIMUM_BYTES`, `DEFAULT_MAXIMUM_GRAPH_ASSETS`, `DEFAULT_TIMEOUT_SECONDS`, `CONTENT_HASH_ALGORITHM`, `loadFromManifest`, `manifestLoader`, `manifestUrl`, `parseAssetManifest`, `DEFAULT_MAXIMUM_DECODED_BYTES`, `DEFAULT_MAXIMUM_EXPANSION_RATIO`, `TextureAsset`, `createTextureDecoder`, `createTextureLoader`, `GltfAsset`, `createGltfLoader`, `decodeGltfGaussianSplats`, `ImageAsset`, `binaryLoader`, `createImageLoader`, `jsonLoader`, `textLoader`, `createTextLoader`, `createGzipLoader`, `createBoundedPngDecoder`, `DEFAULT_IMAGE_WORKING_BYTES`, `createBoundedJpegDecoder`, `createBoundedWebpDecoder`, `createBoundedAvifDecoder`, `BASIS_TARGET_CODES`, `createBoundedBasisTranscoder`, `DRACO_COMPONENT_CODES`, `DRACO_INFO_BYTES`, `DRACO_MAX_ATTRIBUTES`, `createBoundedDracoDecoder`, `KTX2_HEADER_BYTES`, `KTX2_IDENTIFIER`, `parseKtx2`, `probeAvif`, `probeImage`, `probeJpeg`, `probePng`, `probeWebp`, `createRhinoLoader`, `RhinoAsset`, `RhinoLight`, `RhinoLoaderOptions`, `RhinoObject`, `RhinoPrimitive`, `createPcdLoader`, `PcdAsset`, `PcdLoaderOptions`, `createIesLoader`, `IesProfile`, `createPdbLoader`, `PdbAsset`, `PdbLoaderOptions`, `createXyzLoader`, `parseXyz`, `XyzAsset`, `XyzLoaderOptions`, `createImageLutLoader`, `parseImageLut`, `ImageLutSource`, `ImageLutOptions`, `createVtkLoader`, `VtkAsset`, `VtkPrimitive`, `VtkLoaderOptions`, `createDracoLoader`, `DracoFileAsset`, `DracoFileDecoderModule`, `createStlLoader`, `createThreeMfLoader`, `ThreeMfAsset`, `ThreeMfGeometry`, `ThreeMfLoaderOptions`, `ThreeMfObject`, `ThreeMfProperties`, `ThreeMfMetallicDisplay`, `ThreeMfRange`, `ThreeMfReference`, `ThreeMfTexture`, `createAmfLoader`, `AmfAsset`, `AmfColor`, `AmfLoaderOptions`, `AmfMaterial`, `AmfObject`, `AmfVolume`, `createVoxLoader`, `createVoxVolumeLoader`, `createMtlLoader`, `MtlLoaderOptions`, `MtlMaterial`, `MtlTexture`, `assetDirectory`, `resolveAssetUri`, `createObjLoader`, `createExrLoader`, `exportExr`, `exportKtx2`, `Ktx2Image`, `createKtx2BlockLoader`, `Ktx2BlockOptions`, `Ktx2BlockAsset`, `createKtx2ImageLoader`, `Ktx2ImageAsset`, `Ktx2ImageOptions`, `exportRgbe`, `createSplatLoader`, `GaussianSplatAsset`, `createSpzLoader`, `SpzAsset`, `SpzOptions`, `createPvrLoader`, `PvrMip`, `PvrTexture`, `createKtx1BlockLoader`, `Ktx1BlockAsset`, `createKtx1TextureLoader`, `Ktx1TextureOptions`, `createDdsBlockLoader`, `createDdsTextureLoader`, `DdsTextureOptions`, `createTiffTextureLoader`, `TiffTextureOptions`, `createTgaTextureLoader`, `TgaTextureOptions`, `createGaussianSplatPlyLoader`, `GaussianSplatPlyAsset`, `createPlyLoader`, `createRgbeLoader`, `RgbeAsset`, `RgbeLoader`, `RgbeLoaderOptions`, `equirectangularToCube`, `EquirectangularCubeOptions`, `LinearCubeSource`, `LinearPanorama`, `createCubeLutLoader`, `parseCubeLut`, `parse3dlLut`, `create3dlLutLoader`, `sampleCubeLut`, `cubeLutTextureSource`, `CubeLut`, `createMddLoader`, `parseMdd`, `MddAsset`, `MddLoaderOptions`, `createBvhLoader`, `parseBvh`, `BvhAsset`, `BvhChannel`, `BvhJoint`, `createNrrdLoader`, `sliceNrrd`, `renderNrrdSlice`, `nrrdSlicePlane`, `nrrdVoxelIndex`, `nrrdVoxelCoordinates`, `nrrdValueRange`, `nrrdWorldPoint`, `NrrdVolume`, `sliceNrrdAnatomical`, `sliceNrrdDisplay`, `NrrdAnatomicalPlane`, `createTdsLoader`, `TdsAsset`, `TdsMesh`, `TdsMap`, `TdsMaterial`, `createGcodeLoader`, `GcodeAsset`, `createMd2Loader`, `Md2Asset`, `composeUsd`, `UsdComposeOptions`, `createLwoLoader`, `LwoAsset`, `LwoLoaderOptions`, `LwoLayer`, `LwoPrimitive`, `createLdrawLoader`, `LdrawAsset`, `LdrawBatch`, `LdrawColor`, `LdrawOptions`, `LdrawPart`, `createUsdLoader`, `UsdAsset`, `createKsplatLoader`, `KsplatAsset`, `createColladaMeshLoader`, `createColladaSceneLoader`, `ColladaDocumentLoader`, `ColladaMeshDraw`, `sampleColladaMorph`, `ColladaMorph`, `ColladaSkin`, `ColladaSkinInstance`, `sampleColladaSkin`, `sampleColladaSkinGeometry`, `sampleColladaTrack`, `ColladaAnimationTrack`, `ColladaAnimationClip`, `applyColladaTransformAnimation`, `createUltraHdrLoader`, `UltraHdrImage`, `UltraHdrFloatImage`, `UltraHdrLoader`, `UltraHdrLoaderOptions`, `composeColladaJointMatrix`, `createFbxLoader`, `FbxMesh`, `FbxAsset`, `setFbxMorphWeights`, `FbxMorphChannel`, `FbxShapeTarget`, `createVrmlLoader`, `VrmlAsset`, `VrmlSceneNode`, `VrmlTransform`, `VrmlCamera`, `VrmlWorldInfo`, `VrmlAppearance`, `createKmzLoader`, `KmzAsset`, `RegisteredAssetLoader`, `AbortHandle`, `AbortSignalLike`, `AssetGraph`, `AssetGraphLoadOptions`, `AssetLoadOptions`, `AssetLoadContext`, `AssetLoader`, `AssetManagerOptions`, `AssetProgressEvent`, `AssetRequestOptions`, `AssetWatchLike`, `AssetWithDependencies`, `ByteReaderLike`, `FetchInit`, `FetchLike`, `FetchResponse`, `ReadableBodyLike`, `ResponseHeadersLike`, `TimerLike`, `WorkerLike`, `DigestLike`, `TextDecodeLike`, `AssetManifest`, `AssetManifestEntry`, `ManifestLoadOptions`, `ManifestParseOptions`, `DecodedTexels`, `TexelDecodeLike`, `TexelProbeLike`, `TextureColorSpace`, `TextureFilterMode`, `TextureMinFilterMode`, `TextureLoaderOptions`, `TextureWrapMode`, `GltfAnimationRecord`, `GltfChannelPath`, `GltfCompressedTexture`, `GltfTexture`, `GltfChannelRecord`, `GltfLoaderOptions`, `GltfMaterialRecord`, `GltfTextureTransform`, `GltfTextureSlot`, `GltfMeshRecord`, `GltfLightRecord`, `GltfNodeRecord`, `GltfCameraRecord`, `GltfPrimitiveMode`, `GltfGaussianSplats`, `GltfPrimitiveRecord`, `GltfCustomAttribute`, `GltfSceneRecord`, `GltfSkinRecord`, `GltfMeshoptDecoder`, `ImageBitmapLike`, `ImageDecodeLike`, `ImageLoaderOptions`, `GzipDecodeLike`, `GzipLoaderOptions`, `GzipReader`, `BoundedPngDecoderOptions`, `BoundedJpegDecoderOptions`, `BoundedWebpDecoderOptions`, `BoundedAvifDecoderOptions`, `BasisTextureFormat`, `BasisTextureSource`, `BasisTranscodeRequest`, `BasisTranscoder`, `BoundedBasisTranscoderOptions`, `BoundedDracoDecoderOptions`, `DracoAttributeIds`, `DracoDecoder`, `DracoStreams`, `Ktx2BasisCodec`, `Ktx2Dfd`, `Ktx2Info`, `Ktx2Level`, `Ktx2ParseOptions`, `Ktx2Supercompression`, `ImageDimensions`, `StlAsset`, `StlLoaderOptions`, `StlSolid`, `ThreeMfFunctionElement`, `ThreeMfImplicitFunction`, `ThreeMfLattice`, `ThreeMfExtension`, `ThreeMfExtensionContext`, `VoxAsset`, `VoxModel`, `VoxNode`, `VoxLoaderOptions`, `VoxVolume`, `ObjAsset`, `ObjLineData`, `ObjLoaderOptions`, `ObjPointData`, `ObjRange`, `ExrImage`, `ExrLoader`, `ExrLoaderOptions`, `ExrExportOptions`, `ExrWindow`, `ExrCompression`, `BlockTextureAsset`, `BlockTextureFileOptions`, `PlyAsset`, `PlyLoaderOptions`, `PlyPropertyArray`, `UsdListEdit`, `UsdValue`, `UsdProperty`, `UsdPrim`, `UsdLayer`, `ColladaScene`, `ColladaSceneNode`, `ColladaGeometryInstance`, `ColladaLight`, `ColladaCamera`, `ColladaMaterial`, `ColladaTextureBinding`, `ColladaJoint`, `ColladaJointBinding`, `FbxTexture`, `FbxTextureSlot`, `FbxMaterial`, `FbxRenderGeometry`, `FbxModel`, `FbxTransform`, `VrmlBackgroundLayer`, `VrmlPixelImage`, `VrmlGeometry`, `VrmlPrimitive`, `FbxCurve`, `FbxAnimationTrack`, `FbxAnimationStack`, `FbxSkin`, `LwoSurface`, `LwoImageMap`, `MaterialXExpression`, `MaterialXNumericOperator`
 
 ---
 
@@ -5582,6 +5601,7 @@ graph LR
 | File                       | Imports                                                                     | Type                  |
 | -------------------------- | --------------------------------------------------------------------------- | --------------------- |
 | `./bounded-body.js`        | `readBoundedBytes`                                                          | Import                |
+| `./latin1.js`              | `latin1`                                                                    | Import                |
 | `./asset-manager.js`       | `AssetLoader`                                                               | Import (type-only)    |
 | `./mesh-loader-support.js` | `linearMeshChannel, meshLoaderSettings, MeshLoaderOptions`                  | Import                |
 | `./vtk-data.js`            | `invalidVtk, VtkBudget, vtkCount, vtkFloat, vtkSurface, VtkAsset, VtkPiece` | Import                |
@@ -5792,15 +5812,15 @@ graph LR
 
 **Internal Dependencies:**
 
-| File                      | Imports                                                                                                                                                                                          | Type                  |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------- |
-| `./asset-dependencies.js` | `AssetDependencies, AssetGraph`                                                                                                                                                                  | Import                |
-| `./loading-lifecycle.js`  | `AssetLoadingLifecycle`                                                                                                                                                                          | Import (type-only)    |
-| `./asset-transport.js`    | `abortFailure, assetLoadFailure, fetchAssetResponse, hashingResponse, iterateBody, PendingAsset, progressingResponse, responseFromBytes, AssetProgressEvent, FetchResponse, HashSink, TimerLike` | Import                |
-| `./content-hash.js`       | `resolveGlobalDigest, resolveGlobalTextDecoder, DigestLike, TextDecodeLike`                                                                                                                      | Import                |
-| `./asset-dependencies.js` | `AssetGraph`                                                                                                                                                                                     | Re-export (type-only) |
-| `./bounded-body.js`       | `ReadableBodyLike, ByteReaderLike`                                                                                                                                                               | Re-export (type-only) |
-| `./asset-transport.js`    | `AssetProgressEvent, FetchResponse, ResponseHeadersLike, TimerLike`                                                                                                                              | Re-export (type-only) |
+| File                      | Imports                                                                                                                                                                                                        | Type                  |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| `./asset-dependencies.js` | `AssetDependencies, DEFAULT_MAXIMUM_GRAPH_ASSETS, AssetGraph`                                                                                                                                                  | Import                |
+| `./loading-lifecycle.js`  | `AssetLoadingLifecycle`                                                                                                                                                                                        | Import (type-only)    |
+| `./asset-transport.js`    | `abortFailure, assetLoadFailure, fetchAssetResponse, hashingResponse, iterateBody, PendingAsset, progressingResponse, readResponse, responseFromBytes, AssetProgressEvent, FetchResponse, HashSink, TimerLike` | Import                |
+| `./content-hash.js`       | `resolveGlobalDigest, resolveGlobalTextDecoder, DigestLike, TextDecodeLike`                                                                                                                                    | Import                |
+| `./asset-dependencies.js` | `AssetGraph`                                                                                                                                                                                                   | Re-export (type-only) |
+| `./bounded-body.js`       | `ReadableBodyLike, ByteReaderLike`                                                                                                                                                                             | Re-export (type-only) |
+| `./asset-transport.js`    | `AssetProgressEvent, FetchResponse, ResponseHeadersLike, TimerLike`                                                                                                                                            | Re-export (type-only) |
 
 **Exports:**
 
@@ -5915,7 +5935,7 @@ graph LR
 
 - Classes: `PendingAsset`
 - Interfaces: `FetchResponse`, `AssetProgressEvent`, `ResponseHeadersLike`, `TimerLike`, `HashSink`
-- Functions: `fetchAssetResponse`, `responseFromBytes`, `progressingResponse`, `hashingResponse`, `assetLoadFailure`, `abortFailure`
+- Functions: `fetchAssetResponse`, `readResponse`, `responseFromBytes`, `progressingResponse`, `hashingResponse`, `assetLoadFailure`, `abortFailure`
 
 ---
 
@@ -5956,9 +5976,9 @@ graph LR
 
 **Workspace Dependencies:**
 
-| Package        | Import          |
-| -------------- | --------------- |
-| `@fourjs/core` | `decodeFloat16` |
+| Package        | Import                     |
+| -------------- | -------------------------- |
+| `@fourjs/core` | `decodeFloat16, FourError` |
 
 **Internal Dependencies:**
 
@@ -6025,6 +6045,7 @@ graph LR
 | File                       | Imports                                                                     | Type               |
 | -------------------------- | --------------------------------------------------------------------------- | ------------------ |
 | `./content-hash.js`        | `TextDecodeLike`                                                            | Import (type-only) |
+| `./latin1.js`              | `latin1`                                                                    | Import             |
 | `./mesh-loader-support.js` | `linearMeshChannel`                                                         | Import             |
 | `./vtk-grid.js`            | `vtkGrid`                                                                   | Import             |
 | `./vtk-data.js`            | `invalidVtk, VtkBudget, vtkCount, vtkFloat, vtkSurface, VtkAsset, VtkPiece` | Import             |
@@ -6233,7 +6254,7 @@ graph LR
 
 ---
 
-### `packages/assets/src/usd-compose.ts` - Preserve the full operator sequence when already-merged sublayers are themselves
+### `packages/assets/src/usd-compose.ts` - Whether a standalone layer loaded from a URL may name another layer by an
 
 **Internal Dependencies:**
 
@@ -6244,6 +6265,7 @@ graph LR
 | `./usda.js`                | `UsdLayer, UsdPrim, UsdProperty, UsdValue` | Import |
 | `./mesh-loader-support.js` | `meshLoaderSettings, MeshLoaderOptions`    | Import |
 | `./model-package.js`       | `ModelBudget, modelError, partPath`        | Import |
+| `./asset-uri.js`           | `isAbsoluteUri`                            | Import |
 
 **Exports:**
 
@@ -6630,6 +6652,7 @@ graph LR
 | File                 | Imports                         | Type                  |
 | -------------------- | ------------------------------- | --------------------- |
 | `./usd-list.js`      | `applyUsdListEdit, UsdListEdit` | Import                |
+| `./usda-lexer.js`    | `UsdaLexer`                     | Import                |
 | `./model-package.js` | `ModelBudget, modelError`       | Import                |
 | `./usd-value.js`     | `UsdValue`                      | Import (type-only)    |
 | `./usd-value.js`     | `UsdValue`                      | Re-export (type-only) |
@@ -6667,6 +6690,14 @@ graph LR
 
 ---
 
+### `packages/assets/src/quoted-text.ts` - Finds the end of a double-quoted string that starts at `start`: the index
+
+**Exports:**
+
+- Functions: `quotedTextEnd`
+
+---
+
 ### `packages/assets/src/rhino-text.ts` - Names of 3DM components.
 
 **Internal Dependencies:**
@@ -6694,6 +6725,7 @@ graph LR
 | File                       | Imports                                                    | Type               |
 | -------------------------- | ---------------------------------------------------------- | ------------------ |
 | `./bounded-body.js`        | `readBoundedBytes`                                         | Import             |
+| `./latin1.js`              | `latin1`                                                   | Import             |
 | `./asset-manager.js`       | `AssetLoader`                                              | Import (type-only) |
 | `./mesh-loader-support.js` | `linearMeshChannel, meshLoaderSettings, MeshLoaderOptions` | Import             |
 
@@ -6912,6 +6944,7 @@ graph LR
 | File                 | Imports                              | Type   |
 | -------------------- | ------------------------------------ | ------ |
 | `./bounded-body.js`  | `readBoundedBytes`                   | Import |
+| `./latin1.js`        | `latin1`                             | Import |
 | `./asset-manager.js` | `DEFAULT_MAXIMUM_BYTES, AssetLoader` | Import |
 
 **Exports:**
@@ -6926,6 +6959,14 @@ graph LR
 **Exports:**
 
 - Interfaces: `ColladaMeshDraw`
+
+---
+
+### `packages/assets/src/usda-lexer.ts` - Finds where USDA tokens end.
+
+**Exports:**
+
+- Classes: `UsdaLexer`
 
 ---
 
@@ -7090,6 +7131,7 @@ graph LR
 | File                 | Imports                   | Type   |
 | -------------------- | ------------------------- | ------ |
 | `./model-package.js` | `ModelBudget, modelError` | Import |
+| `./quoted-text.js`   | `quotedTextEnd`           | Import |
 
 **Exports:**
 
@@ -7163,9 +7205,9 @@ graph LR
 
 **Workspace Dependencies:**
 
-| Package        | Import          |
-| -------------- | --------------- |
-| `@fourjs/core` | `decodeFloat16` |
+| Package        | Import                     |
+| -------------- | -------------------------- |
+| `@fourjs/core` | `decodeFloat16, FourError` |
 
 **Internal Dependencies:**
 
@@ -7822,6 +7864,7 @@ graph LR
 | `./mesh-loader-support.js` | `meshLoaderSettings, MeshLoaderOptions`                        | Import             |
 | `./model-package.js`       | `ModelBudget, modelError`                                      | Import             |
 | `./mesh-polygon.js`        | `splitMeshPolygon`                                             | Import             |
+| `./quoted-text.js`         | `quotedTextEnd`                                                | Import             |
 | `./fbx-animation.js`       | ``                                                             | Import (type-only) |
 | `./fbx-skin.js`            | ``                                                             | Import (type-only) |
 | `./fbx-material.js`        | ``                                                             | Import (type-only) |
@@ -9466,15 +9509,15 @@ graph LR
 
 **Workspace Dependencies:**
 
-| Package          | Import                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@fourjs/render` | `woodShaders`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `@fourjs/render` | `getSceneBackgroundColor, countDraw, resolveSurfaceSize`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `@fourjs/render` | `ShadowMapCapture`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `@fourjs/render` | `isViewMirrored, renderItemFace, orderedTransparentFaces`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `@fourjs/core`   | `DEV, devWarnOnce, EventEmitter, FourError`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `@fourjs/math`   | `Frustum, Matrix4, Rectangle2`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `@fourjs/render` | `MAX_SKINNING_JOINTS, MAX_TEXTURE_SKINNING_JOINTS, RenderTarget, TransmissionCapture, buildInterpolatedRenderList, buildRenderList, getCubeBackgroundSettings, getSceneTextureBackground, getSceneFog, packViewFog, buildViewRenderList, MAX_SHADOWED_PUNCTUAL_LIGHTS, MAX_SHADOW_CASCADES, collectUnshadowedSceneLights, unionViewLayerMask, ShadowAtlasRefresh, createSceneLights, isRenderTargetTexture, intersectScissor, resolveViewRect, validateReadbackRegion, COLOR_GRADE_DEFAULTS, EffectRenderPass, StaticBatchScene, InstancedRun, GraphEffect, PickingService, RenderItem, RenderItemKind, RenderStatistics, Renderer, beginShaderDrawUpdates, RendererCapabilities, RendererResourceAllocations, ScissorRect, SceneLights, RendererEventMap, RendererOptions, ScreenEffectRenderer` |
+| Package          | Import                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@fourjs/render` | `woodShaders`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `@fourjs/render` | `getSceneBackgroundColor, countDraw, resolveSurfaceSize`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `@fourjs/render` | `ShadowMapCapture`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `@fourjs/render` | `isViewMirrored, renderItemFace, orderedTransparentFaces`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `@fourjs/core`   | `DEV, devWarnOnce, EventEmitter, FourError`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `@fourjs/math`   | `Frustum, Matrix4, Rectangle2`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `@fourjs/render` | `MAX_SKINNING_JOINTS, MAX_TEXTURE_SKINNING_JOINTS, RenderTarget, TransmissionCapture, buildInterpolatedRenderList, buildRenderList, getCubeBackgroundSettings, getSceneTextureBackground, getSceneFog, packViewFog, buildViewRenderList, MAX_SHADOWED_PUNCTUAL_LIGHTS, MAX_SHADOW_CASCADES, collectUnshadowedSceneLights, limitShadowAtlasEdge, unionViewLayerMask, ShadowAtlasRefresh, createSceneLights, isRenderTargetTexture, intersectScissor, resolveViewRect, validateReadbackRegion, COLOR_GRADE_DEFAULTS, EffectRenderPass, StaticBatchScene, InstancedRun, GraphEffect, PickingService, RenderItem, RenderItemKind, RenderStatistics, Renderer, beginShaderDrawUpdates, RendererCapabilities, RendererResourceAllocations, ScissorRect, SceneLights, RendererEventMap, RendererOptions, ScreenEffectRenderer` |
 
 **Internal Dependencies:**
 
@@ -9873,7 +9916,7 @@ graph LR
 | `./shapes.js`                     | `COLLISION_SHAPE_TYPES_2D, COLLISION_SHAPE_TYPES_3D, COMPOSITE_COLLISION_SHAPE_TYPES, shapeIsConvex, shapeMaximumExtent, shapeSupportsDimension, validateCollisionShape, validateQueryShape`                                                                                                                                                                                          | Re-export             |
 | `./types.js`                      | `BODY_TYPES, CCD_MODES, COMBINE_MODES, DEFAULT_CCD_MODE, DEFAULT_DETERMINISM_LEVEL, DEFAULT_ENABLED_CCD_MODE, DEFAULT_SLEEPING_CONFIG, DETERMINISM_LEVELS, PHYSICS_DIMENSIONS`                                                                                                                                                                                                        | Re-export             |
 | `./validation.js`                 | `validateAngularJointMotor, validateColliderDescriptor, validateInertiaTensor, validateJointBreakThreshold, validateJointDescriptor, validateJointLimits, validateLinearJointMotor, validateMass, validatePhysicsWorldOptions, validateRigidBodyDescriptor, validateSphericalJointLimits`                                                                                             | Re-export             |
-| `./swept-character-controller.js` | `DEFAULT_GROUND_SNAP_DISTANCE, DEFAULT_MAX_SLIDES, DEFAULT_PUSH_IMPULSE_SCALE, DEFAULT_PUSH_MASS, DEFAULT_SKIN_WIDTH, DEFAULT_SLOPE_LIMIT, DEFAULT_STEP_HEIGHT, SweptCharacterController, SweptCharacterSystem`                                                                                                                                                                       | Re-export             |
+| `./swept-character-controller.js` | `DEFAULT_GROUND_SNAP_DISTANCE, DEFAULT_MAX_SLIDES, MAXIMUM_MAX_SLIDES, DEFAULT_PUSH_IMPULSE_SCALE, DEFAULT_PUSH_MASS, DEFAULT_SKIN_WIDTH, DEFAULT_SLOPE_LIMIT, DEFAULT_STEP_HEIGHT, SweptCharacterController, SweptCharacterSystem`                                                                                                                                                   | Re-export             |
 | `./local-plane.js`                | `DEFAULT_LOCAL_PLANE, isDefaultLocalPlane, planeToWorld, planeToWorldVec, resolveLocalPlane, worldToPlane, worldToPlaneVec`                                                                                                                                                                                                                                                           | Re-export             |
 | `./world-units.js`                | `fromSiLength, fromSiMass, resolvePhysicsWorldUnits, toSiLength, toSiMass`                                                                                                                                                                                                                                                                                                            | Re-export             |
 | `./world.js`                      | `POSE_TARGET_CAPTURE_PRIORITY, PhysicsWorld, createPoseTargetCaptureSystem`                                                                                                                                                                                                                                                                                                           | Re-export             |
@@ -9904,7 +9947,7 @@ graph LR
 **Exports:**
 
 - Constants: `PACKAGE_NAME`
-- Re-exports: `SOLVER_REGISTRY`, `NO_TUNING_CAPABILITIES`, `resolveTuningCapabilities`, `missingSolverBodyTuning`, `missingSolverJointAccess`, `supportsSolverBodyTuning`, `supportsSolverJointAccess`, `Collider`, `DEFAULT_GRAVITY_Y`, `JOINT_TYPES`, `SHIPPED_JOINT_TYPES`, `SHIPPED_JOINT_TYPES_2D`, `SHIPPED_JOINT_TYPES_3D`, `STAGED_JOINT_TYPES`, `jointTypeSupportsDimension`, `resolveAngularVelocity`, `resolveGravity`, `resolveRotation`, `resolveSleepingConfig`, `widenToVector3`, `ForceFieldSystem`, `BallJoint`, `FixedJoint`, `HingeJoint`, `Joint`, `PrismaticJoint`, `RevoluteJoint`, `RopeJoint`, `SliderJoint`, `SphericalJoint`, `SpringJoint`, `worldAnchorToLocal`, `worldAxisToLocal`, `PhysicsEventSystem`, `PhysicsSystem`, `rejectStalePhysicsHandle`, `resetStaleHandleWarnings`, `DEFAULT_DENSITY`, `DEFAULT_FRICTION`, `DEFAULT_FRICTION_COMBINE_MODE`, `DEFAULT_RESTITUTION`, `DEFAULT_RESTITUTION_COMBINE_MODE`, `PhysicsMaterial`, `combineFriction`, `combineRestitution`, `combineValues`, `resolveDensity`, `ALL_COLLISION_GROUPS`, `passesQueryFilter`, `resolveQueryOptions`, `sortHitsByDistance`, `COLLIDER_SERIALIZER`, `RIGID_BODY_SERIALIZER`, `SWEPT_CHARACTER_CONTROLLER_SERIALIZER`, `deserializeCollisionShape`, `serializeCollisionShape`, `JointBodyReferences`, `RigidBody`, `SolverRegistry`, `clearRegisteredSolvers`, `registerSolver`, `registeredSolvers`, `resolveSolver`, `COLLISION_SHAPE_TYPES_2D`, `COLLISION_SHAPE_TYPES_3D`, `COMPOSITE_COLLISION_SHAPE_TYPES`, `shapeIsConvex`, `shapeMaximumExtent`, `shapeSupportsDimension`, `validateCollisionShape`, `validateQueryShape`, `BODY_TYPES`, `CCD_MODES`, `COMBINE_MODES`, `DEFAULT_CCD_MODE`, `DEFAULT_DETERMINISM_LEVEL`, `DEFAULT_ENABLED_CCD_MODE`, `DEFAULT_SLEEPING_CONFIG`, `DETERMINISM_LEVELS`, `PHYSICS_DIMENSIONS`, `validateAngularJointMotor`, `validateColliderDescriptor`, `validateInertiaTensor`, `validateJointBreakThreshold`, `validateJointDescriptor`, `validateJointLimits`, `validateLinearJointMotor`, `validateMass`, `validatePhysicsWorldOptions`, `validateRigidBodyDescriptor`, `validateSphericalJointLimits`, `DEFAULT_GROUND_SNAP_DISTANCE`, `DEFAULT_MAX_SLIDES`, `DEFAULT_PUSH_IMPULSE_SCALE`, `DEFAULT_PUSH_MASS`, `DEFAULT_SKIN_WIDTH`, `DEFAULT_SLOPE_LIMIT`, `DEFAULT_STEP_HEIGHT`, `SweptCharacterController`, `SweptCharacterSystem`, `DEFAULT_LOCAL_PLANE`, `isDefaultLocalPlane`, `planeToWorld`, `planeToWorldVec`, `resolveLocalPlane`, `worldToPlane`, `worldToPlaneVec`, `fromSiLength`, `fromSiMass`, `resolvePhysicsWorldUnits`, `toSiLength`, `toSiMass`, `POSE_TARGET_CAPTURE_PRIORITY`, `PhysicsWorld`, `createPoseTargetCaptureSystem`, `liveSolverBodyCount`, `liveSolverColliderCount`, `liveSolverHandleCount`, `liveSolverJointCount`, `DistanceJoint`, `GearJoint`, `ProjectedJoint`, `PhysicsCapabilities`, `PhysicsQueryCapabilities`, `PhysicsEventInterest`, `PhysicsSolverAdapter`, `PhysicsTuningCapabilities`, `SolverBodyAccess`, `SolverBodyTuningAccess`, `SolverJointAccess`, `SolverJointMotor`, `ColliderEventMap`, `ColliderOptions`, `ColliderTriggerEvent`, `RigidBodyCollisionEvent`, `AngularJointMotor`, `ColliderDescriptor`, `FixedJointDescriptor`, `JointDescriptor`, `JointDescriptorBase`, `JointLimits`, `JointType`, `LinearJointMotor`, `LocalPlane`, `PhysicsWorldOptions`, `PrismaticJointDescriptor`, `RevoluteJointDescriptor`, `RigidBodyDescriptor`, `RopeJointDescriptor`, `ShippedJointType`, `SphericalJointDescriptor`, `SphericalJointLimits`, `SpringJointDescriptor`, `StagedJointType`, `CollisionEvent`, `CollisionPhase`, `ContactPoint`, `JointBreakEvent`, `JointPhase`, `PhysicsEvent`, `PhysicsEventType`, `SleepEvent`, `SleepPhase`, `TriggerEvent`, `TriggerPhase`, `ForceField`, `ForceFieldAddOptions`, `ForceFieldEntry`, `ForceFieldSystemOptions`, `ForceFieldUnits`, `HingeJointOptions`, `JointBinding`, `JointBreakPayload`, `JointCommands`, `JointEventMap`, `JointOptions`, `RopeJointOptions`, `SliderJointOptions`, `SphericalJointOptions`, `SpringJointOptions`, `PhysicsMaterialOptions`, `PhysicsEventSystemOptions`, `PhysicsSystemOptions`, `StalePhysicsHandleKind`, `OverlapHit`, `OverlapQuery`, `PointHit`, `PointQuery`, `QueryCandidate`, `QueryFilter`, `QueryHit`, `QueryHitMode`, `QueryOptions`, `RaycastHit`, `RaycastQuery`, `ResolvedQueryOptions`, `ShapeCastHit`, `ShapeCastQuery`, `ColliderDocument`, `PhysicsMaterialDocument`, `RigidBodyDocument`, `BlendWeights`, `PointLoad`, `RigidBodyCommands`, `RigidBodyEventMap`, `RigidBodySleepEvent`, `SleepCommand`, `TorqueInput`, `SolverName`, `SolverRegistration`, `SolverRejectionReason`, `SolverRejectionReport`, `SolverResolveOptions`, `SolverSelection`, `BoxShape`, `CapsuleShape`, `ChainShape`, `CircleShape`, `CollisionShape`, `CollisionShape2D`, `CollisionShape3D`, `CollisionShapeType`, `ConeShape`, `ConvexHullShape`, `CylinderShape`, `HeightFieldShape`, `PolygonShape`, `PolylineShape`, `RectangleShape`, `SphereShape`, `TriangleMeshShape`, `AngularVelocityInput`, `BodyType`, `CCDMode`, `CombineMode`, `DeterminismLevel`, `PhysicsBodyHandle`, `PhysicsColliderHandle`, `PhysicsDimension`, `PhysicsHandle`, `PhysicsJointHandle`, `RotationInput`, `SleepingConfig`, `Vector3Input`, `SweptCharacterControllerOptions`, `SweptCharacterSystemOptions`, `ResolvedLocalPlane`, `PhysicsWorldUnits`, `ActiveBodyVisitor`, `BodyControlModeOptions`, `PhysicsSnapshot`, `PhysicsSnapshotConfiguration`, `PhysicsWorldAdapter`, `PhysicsWorldInit`, `PoseTargetCaptureSystemOptions`, `WorldOverlapHit`, `WorldPhysicsEvent`, `WorldPointHit`, `WorldQueryHit`, `WorldRaycastHit`, `WorldShapeCastHit`
+- Re-exports: `SOLVER_REGISTRY`, `NO_TUNING_CAPABILITIES`, `resolveTuningCapabilities`, `missingSolverBodyTuning`, `missingSolverJointAccess`, `supportsSolverBodyTuning`, `supportsSolverJointAccess`, `Collider`, `DEFAULT_GRAVITY_Y`, `JOINT_TYPES`, `SHIPPED_JOINT_TYPES`, `SHIPPED_JOINT_TYPES_2D`, `SHIPPED_JOINT_TYPES_3D`, `STAGED_JOINT_TYPES`, `jointTypeSupportsDimension`, `resolveAngularVelocity`, `resolveGravity`, `resolveRotation`, `resolveSleepingConfig`, `widenToVector3`, `ForceFieldSystem`, `BallJoint`, `FixedJoint`, `HingeJoint`, `Joint`, `PrismaticJoint`, `RevoluteJoint`, `RopeJoint`, `SliderJoint`, `SphericalJoint`, `SpringJoint`, `worldAnchorToLocal`, `worldAxisToLocal`, `PhysicsEventSystem`, `PhysicsSystem`, `rejectStalePhysicsHandle`, `resetStaleHandleWarnings`, `DEFAULT_DENSITY`, `DEFAULT_FRICTION`, `DEFAULT_FRICTION_COMBINE_MODE`, `DEFAULT_RESTITUTION`, `DEFAULT_RESTITUTION_COMBINE_MODE`, `PhysicsMaterial`, `combineFriction`, `combineRestitution`, `combineValues`, `resolveDensity`, `ALL_COLLISION_GROUPS`, `passesQueryFilter`, `resolveQueryOptions`, `sortHitsByDistance`, `COLLIDER_SERIALIZER`, `RIGID_BODY_SERIALIZER`, `SWEPT_CHARACTER_CONTROLLER_SERIALIZER`, `deserializeCollisionShape`, `serializeCollisionShape`, `JointBodyReferences`, `RigidBody`, `SolverRegistry`, `clearRegisteredSolvers`, `registerSolver`, `registeredSolvers`, `resolveSolver`, `COLLISION_SHAPE_TYPES_2D`, `COLLISION_SHAPE_TYPES_3D`, `COMPOSITE_COLLISION_SHAPE_TYPES`, `shapeIsConvex`, `shapeMaximumExtent`, `shapeSupportsDimension`, `validateCollisionShape`, `validateQueryShape`, `BODY_TYPES`, `CCD_MODES`, `COMBINE_MODES`, `DEFAULT_CCD_MODE`, `DEFAULT_DETERMINISM_LEVEL`, `DEFAULT_ENABLED_CCD_MODE`, `DEFAULT_SLEEPING_CONFIG`, `DETERMINISM_LEVELS`, `PHYSICS_DIMENSIONS`, `validateAngularJointMotor`, `validateColliderDescriptor`, `validateInertiaTensor`, `validateJointBreakThreshold`, `validateJointDescriptor`, `validateJointLimits`, `validateLinearJointMotor`, `validateMass`, `validatePhysicsWorldOptions`, `validateRigidBodyDescriptor`, `validateSphericalJointLimits`, `DEFAULT_GROUND_SNAP_DISTANCE`, `DEFAULT_MAX_SLIDES`, `MAXIMUM_MAX_SLIDES`, `DEFAULT_PUSH_IMPULSE_SCALE`, `DEFAULT_PUSH_MASS`, `DEFAULT_SKIN_WIDTH`, `DEFAULT_SLOPE_LIMIT`, `DEFAULT_STEP_HEIGHT`, `SweptCharacterController`, `SweptCharacterSystem`, `DEFAULT_LOCAL_PLANE`, `isDefaultLocalPlane`, `planeToWorld`, `planeToWorldVec`, `resolveLocalPlane`, `worldToPlane`, `worldToPlaneVec`, `fromSiLength`, `fromSiMass`, `resolvePhysicsWorldUnits`, `toSiLength`, `toSiMass`, `POSE_TARGET_CAPTURE_PRIORITY`, `PhysicsWorld`, `createPoseTargetCaptureSystem`, `liveSolverBodyCount`, `liveSolverColliderCount`, `liveSolverHandleCount`, `liveSolverJointCount`, `DistanceJoint`, `GearJoint`, `ProjectedJoint`, `PhysicsCapabilities`, `PhysicsQueryCapabilities`, `PhysicsEventInterest`, `PhysicsSolverAdapter`, `PhysicsTuningCapabilities`, `SolverBodyAccess`, `SolverBodyTuningAccess`, `SolverJointAccess`, `SolverJointMotor`, `ColliderEventMap`, `ColliderOptions`, `ColliderTriggerEvent`, `RigidBodyCollisionEvent`, `AngularJointMotor`, `ColliderDescriptor`, `FixedJointDescriptor`, `JointDescriptor`, `JointDescriptorBase`, `JointLimits`, `JointType`, `LinearJointMotor`, `LocalPlane`, `PhysicsWorldOptions`, `PrismaticJointDescriptor`, `RevoluteJointDescriptor`, `RigidBodyDescriptor`, `RopeJointDescriptor`, `ShippedJointType`, `SphericalJointDescriptor`, `SphericalJointLimits`, `SpringJointDescriptor`, `StagedJointType`, `CollisionEvent`, `CollisionPhase`, `ContactPoint`, `JointBreakEvent`, `JointPhase`, `PhysicsEvent`, `PhysicsEventType`, `SleepEvent`, `SleepPhase`, `TriggerEvent`, `TriggerPhase`, `ForceField`, `ForceFieldAddOptions`, `ForceFieldEntry`, `ForceFieldSystemOptions`, `ForceFieldUnits`, `HingeJointOptions`, `JointBinding`, `JointBreakPayload`, `JointCommands`, `JointEventMap`, `JointOptions`, `RopeJointOptions`, `SliderJointOptions`, `SphericalJointOptions`, `SpringJointOptions`, `PhysicsMaterialOptions`, `PhysicsEventSystemOptions`, `PhysicsSystemOptions`, `StalePhysicsHandleKind`, `OverlapHit`, `OverlapQuery`, `PointHit`, `PointQuery`, `QueryCandidate`, `QueryFilter`, `QueryHit`, `QueryHitMode`, `QueryOptions`, `RaycastHit`, `RaycastQuery`, `ResolvedQueryOptions`, `ShapeCastHit`, `ShapeCastQuery`, `ColliderDocument`, `PhysicsMaterialDocument`, `RigidBodyDocument`, `BlendWeights`, `PointLoad`, `RigidBodyCommands`, `RigidBodyEventMap`, `RigidBodySleepEvent`, `SleepCommand`, `TorqueInput`, `SolverName`, `SolverRegistration`, `SolverRejectionReason`, `SolverRejectionReport`, `SolverResolveOptions`, `SolverSelection`, `BoxShape`, `CapsuleShape`, `ChainShape`, `CircleShape`, `CollisionShape`, `CollisionShape2D`, `CollisionShape3D`, `CollisionShapeType`, `ConeShape`, `ConvexHullShape`, `CylinderShape`, `HeightFieldShape`, `PolygonShape`, `PolylineShape`, `RectangleShape`, `SphereShape`, `TriangleMeshShape`, `AngularVelocityInput`, `BodyType`, `CCDMode`, `CombineMode`, `DeterminismLevel`, `PhysicsBodyHandle`, `PhysicsColliderHandle`, `PhysicsDimension`, `PhysicsHandle`, `PhysicsJointHandle`, `RotationInput`, `SleepingConfig`, `Vector3Input`, `SweptCharacterControllerOptions`, `SweptCharacterSystemOptions`, `ResolvedLocalPlane`, `PhysicsWorldUnits`, `ActiveBodyVisitor`, `BodyControlModeOptions`, `PhysicsSnapshot`, `PhysicsSnapshotConfiguration`, `PhysicsWorldAdapter`, `PhysicsWorldInit`, `PoseTargetCaptureSystemOptions`, `WorldOverlapHit`, `WorldPhysicsEvent`, `WorldPointHit`, `WorldQueryHit`, `WorldRaycastHit`, `WorldShapeCastHit`
 
 ---
 
@@ -10126,7 +10169,7 @@ graph LR
 
 - Classes: `SweptCharacterController`, `SweptCharacterSystem`
 - Interfaces: `SweptCharacterControllerOptions`, `SweptCharacterSystemOptions`
-- Constants: `DEFAULT_SLOPE_LIMIT`, `DEFAULT_STEP_HEIGHT`, `DEFAULT_SKIN_WIDTH`, `DEFAULT_GROUND_SNAP_DISTANCE`, `DEFAULT_MAX_SLIDES`, `DEFAULT_PUSH_MASS`, `DEFAULT_PUSH_IMPULSE_SCALE`
+- Constants: `DEFAULT_SLOPE_LIMIT`, `DEFAULT_STEP_HEIGHT`, `DEFAULT_SKIN_WIDTH`, `DEFAULT_GROUND_SNAP_DISTANCE`, `DEFAULT_MAX_SLIDES`, `MAXIMUM_MAX_SLIDES`, `DEFAULT_PUSH_MASS`, `DEFAULT_PUSH_IMPULSE_SCALE`
 
 ---
 
@@ -10653,10 +10696,10 @@ graph LR
 
 **Internal Dependencies:**
 
-| File                     | Imports                            | Type   |
-| ------------------------ | ---------------------------------- | ------ |
-| `./buffer-geometry.js`   | `BufferGeometry`                   | Import |
-| `./primitive-support.js` | `requirePositive, requireSegments` | Import |
+| File                     | Imports                                                | Type   |
+| ------------------------ | ------------------------------------------------------ | ------ |
+| `./buffer-geometry.js`   | `BufferGeometry`                                       | Import |
+| `./primitive-support.js` | `requirePositive, requireSegments, requireVertexCount` | Import |
 
 **Exports:**
 
@@ -10913,6 +10956,7 @@ graph LR
 | `./morph-colors.js`             | `setMorphColorTargets`                                                                                                                                                                                                                                                                        | Re-export             |
 | `./storage-buffer-attribute.js` | `StorageBufferAttribute, StorageInstancedBufferAttribute, StorageTypeClass`                                                                                                                                                                                                                   | Re-export             |
 | `./tiled-ground.js`             | `tiledGroundGeometry, TiledGroundGeometryOptions`                                                                                                                                                                                                                                             | Re-export             |
+| `./work-limit.js`               | `GeometryWorkLimitError`                                                                                                                                                                                                                                                                      | Re-export             |
 | `./buffer-usage.js`             | `WebglBufferUsage, WebglGeometryUsage`                                                                                                                                                                                                                                                        | Re-export (type-only) |
 | `./buffer-geometry.js`          | `BufferGeometryOptions, GeometryDrawRange, GeometryGroup, GeometryBounds, GeometryDrawMode, GeometryIndexArray, MorphTargetStreams`                                                                                                                                                           | Re-export (type-only) |
 | `./geometry.js`                 | `BoundingVolume`                                                                                                                                                                                                                                                                              | Re-export (type-only) |
@@ -10928,7 +10972,7 @@ graph LR
 **Exports:**
 
 - Constants: `PACKAGE_NAME`
-- Re-exports: `normalizeSkinWeights`, `computeLineDistances`, `extrusionLayers`, `mergeGroups`, `splitGeometryByMaterial`, `packUnsignedNormals`, `unpackUnsignedNormals`, `UnsignedNormalEncoding`, `quantizeAttribute`, `quantizeUvs`, `dequantizeAttribute`, `QuantizedAttribute`, `BufferGeometry`, `geometryPrimitiveRange`, `setGeometryInstanceCount`, `setWebglGeometryUsage`, `MAX_MORPH_TARGETS`, `sortInstanceAttributes`, `Geometry`, `uvLayoutSvg`, `UvLayoutOptions`, `exportDraco`, `DracoEncoderModule`, `exportAsciiStl`, `exportBinaryStl`, `StlMesh`, `raycastGaussianSplats`, `GaussianRayHit`, `gosperGeometry`, `hilbertGeometry`, `buildMeshletLODs`, `MeshletLevel`, `MeshletLODs`, `decalGeometry`, `DecalGeometryOptions`, `dashedLineGeometry`, `DashedLineOptions`, `buildMeshlets`, `MeshletRange`, `MeshletSet`, `boxLineGeometry`, `BoxLineOptions`, `edgesGeometry`, `wireframeGeometry`, `encodeRgbaPng`, `exportGeometryGlb`, `exportMeshHierarchyGlb`, `prepareMeshHierarchyGlb`, `GlbPunctualLight`, `GlbCamera`, `GlbMeshNode`, `GlbExportScene`, `GlbSurface`, `GlbSkin`, `GlbAnimation`, `GlbAnimationChannel`, `tetrahedronGeometry`, `octahedronGeometry`, `icosahedronGeometry`, `dodecahedronGeometry`, `polyhedronGeometry`, `spherePatchGeometry`, `SpherePatchGeometryOptions`, `torusKnotGeometry`, `capsuleGeometry`, `coneGeometry`, `cylinderGeometry`, `extrudeGeometry`, `heightFieldGeometry`, `latheGeometry`, `sphereGeometry`, `torusGeometry`, `tubeGeometry`, `DEFAULT_FLATTEN_TOLERANCE`, `MAX_SUBDIVISION_DEPTH`, `Path`, `PathStrokeSegments`, `booleanOp`, `appendPathSpline`, `samplePathContours`, `sampleSpacedPathPoints`, `DEFAULT_MAXIMUM_SVG_DOCUMENT_LENGTH`, `parseSvgDocument`, `DEFAULT_MAXIMUM_PATH_DATA_LENGTH`, `formatSvgPathData`, `parseSvgPathData`, `boxGeometry`, `circleGeometry2D`, `circleSectorGeometry2D`, `planeGeometry`, `polygonGeometry2D`, `ringGeometry`, `segmentedBoxGeometry`, `SegmentedBoxGeometryOptions`, `geometryMemoryBytes`, `liveGeometryCount`, `DEFAULT_MITER_LIMIT`, `earClippingTessellator`, `expandStroke`, `triangulatePolygon`, `triangulateFringe`, `MeshSurfaceSampler`, `SurfaceSampleAttributes`, `CpuSkinning`, `CpuMorphing`, `SkinDirections`, `axesGeometry`, `setAxesColors`, `gridGeometry`, `polarGridGeometry`, `GridGuideOptions`, `PolarGridGuideOptions`, `CameraFrustumGeometry`, `CameraFrustumGuideOptions`, `exportObj`, `ObjMesh`, `wideLineGeometry`, `WideLineOptions`, `WIDE_LINE_ROUND_CAP_SEGMENTS`, `defaultWideLineCap`, `WideLineCap`, `exportPly`, `PlyExportOptions`, `PlyFormat`, `PlyMesh`, `roundedBoxGeometry`, `RoundedBoxGeometryOptions`, `unwrapUVs`, `UvAtlasInput`, `UvAtlasOptions`, `UvAtlas`, `UvAtlasMesh`, `splitMeshEdges`, `creasedNormalsGeometry`, `computeTangents`, `transformGeometry`, `centerGeometry`, `orientGeometry`, `computeMorphBoundingBox`, `computeMorphBoundingSphere`, `simplifyGeometryByVertexCount`, `simplifyGeometry`, `MarchingCubesField`, `parametricGeometry`, `planeSurface`, `kleinSurface`, `mobiusSurface`, `mobiusTubeSurface`, `ConvexHull`, `convexGeometry`, `ConvexHullFace`, `applyExtrusionUVs`, `ExtrusionUVMapper`, `mergeAttributes`, `mergeGeometries`, `shapeGeometry`, `tessellateMesh`, `mergeVertices`, `rollerCoasterShadowGeometry`, `rollerCoasterSkyGeometry`, `rollerCoasterTreesGeometry`, `rollerCoasterTrackGeometry`, `rollerCoasterSupportsGeometry`, `selectSculptSurface`, `TubeBrush`, `WaveDeformer`, `WaveOptions`, `sculptGeometry`, `SculptDeformation`, `fractureConvexHull`, `splitConvexHull`, `measureConvexHull`, `ConvexCut`, `ConvexSolid`, `teapotGeometry`, `TeapotGeometryOptions`, `loftGeometry`, `LoftOptions`, `packOctNormals`, `unpackOctNormals`, `interleaveAttributes`, `deinterleaveAttribute`, `remapVertexStream`, `InterleavedVertices`, `VertexArray`, `VertexField`, `VertexStream`, `withMikkTangents`, `MikkTSpaceGenerator`, `expandDrawIndices`, `ConnectedTopology`, `Float16BufferAttribute`, `BufferAttribute`, `GeometryAttributes`, `AttributeArray`, `AttributeRate`, `AttributeSize`, `worldWideLineGeometry`, `WorldWideLineOptions`, `parseThreeBufferGeometry`, `ThreeGeometryAsset`, `markAttributeRangesDirty`, `setAttributeElement`, `copyAttributeElement`, `transformAttribute`, `InterleavedStream`, `deinterleaveGeometry`, `skyscraperGeometry`, `SkyscraperOptions`, `treeGeometry`, `TreeGeometryOptions`, `placeForest`, `ForestTerrain`, `ForestPlacement`, `ForestPlacementOptions`, `forestCanopyGeometry`, `generateTerrain`, `TerrainOptions`, `GeneratedTerrain`, `generateCity`, `CityOptions`, `subdivideSculptGeometry`, `decimateSculptGeometry`, `projectedExtrusionGeometry`, `ExtrusionPath`, `extractPathShapes`, `appendRelativePathEllipse`, `RelativePathEllipseOptions`, `serializeThreePath`, `serializeThreeShape`, `signedContourArea`, `isContourClockwise`, `svgGradientPaint`, `SvgGradient`, `SvgGradientStop`, `curveTubeGeometry`, `setMorphColorTargets`, `StorageBufferAttribute`, `StorageInstancedBufferAttribute`, `StorageTypeClass`, `tiledGroundGeometry`, `TiledGroundGeometryOptions`, `WebglBufferUsage`, `WebglGeometryUsage`, `BufferGeometryOptions`, `GeometryDrawRange`, `GeometryGroup`, `GeometryBounds`, `GeometryDrawMode`, `GeometryIndexArray`, `MorphTargetStreams`, `BoundingVolume`, `PolyhedronGeometryOptions`, `SolidGeometryOptions`, `TorusKnotGeometryOptions`, `CapsuleGeometryOptions`, `ExtrudeGeometryOptions`, `MultiShapeExtrudeGeometryOptions`, `HeightFieldGeometryOptions`, `LatheGeometryOptions`, `Point3D`, `SphereGeometryOptions`, `TaperedGeometryOptions`, `CylinderGeometryOptions`, `TorusGeometryOptions`, `TubeGeometryOptions`, `BooleanOp`, `FillRule`, `PathArcCommand`, `PathClosestPoint`, `PathCloseCommand`, `PathCommand`, `PathCubicCommand`, `PathFillRings`, `PathLineCommand`, `PathMoveCommand`, `PathOffsetLineCap`, `PathOffsetLineJoin`, `PathOffsetOptions`, `PathOptions`, `PathQuadraticCommand`, `PathSegmentCommand`, `PathStrokeSegment`, `SvgDocument`, `SvgDocumentParseOptions`, `SvgDocumentPath`, `SvgStrokeStyle`, `SvgViewBox`, `SvgPathFormatOptions`, `SvgPathParseOptions`, `BoxGeometryOptions`, `CircleGeometry2DOptions`, `CircleSectorGeometry2DOptions`, `PlaneGeometryOptions`, `RingGeometryOptions`, `PolygonGeometry2DOptions`, `Point2D`, `PolygonTessellator`, `Polyline2D`, `StrokeAlignment`, `StrokeGeometryOptions`, `StrokeLineCap`, `StrokeLineJoin`, `StrokeMesh`
+- Re-exports: `normalizeSkinWeights`, `computeLineDistances`, `extrusionLayers`, `mergeGroups`, `splitGeometryByMaterial`, `packUnsignedNormals`, `unpackUnsignedNormals`, `UnsignedNormalEncoding`, `quantizeAttribute`, `quantizeUvs`, `dequantizeAttribute`, `QuantizedAttribute`, `BufferGeometry`, `geometryPrimitiveRange`, `setGeometryInstanceCount`, `setWebglGeometryUsage`, `MAX_MORPH_TARGETS`, `sortInstanceAttributes`, `Geometry`, `uvLayoutSvg`, `UvLayoutOptions`, `exportDraco`, `DracoEncoderModule`, `exportAsciiStl`, `exportBinaryStl`, `StlMesh`, `raycastGaussianSplats`, `GaussianRayHit`, `gosperGeometry`, `hilbertGeometry`, `buildMeshletLODs`, `MeshletLevel`, `MeshletLODs`, `decalGeometry`, `DecalGeometryOptions`, `dashedLineGeometry`, `DashedLineOptions`, `buildMeshlets`, `MeshletRange`, `MeshletSet`, `boxLineGeometry`, `BoxLineOptions`, `edgesGeometry`, `wireframeGeometry`, `encodeRgbaPng`, `exportGeometryGlb`, `exportMeshHierarchyGlb`, `prepareMeshHierarchyGlb`, `GlbPunctualLight`, `GlbCamera`, `GlbMeshNode`, `GlbExportScene`, `GlbSurface`, `GlbSkin`, `GlbAnimation`, `GlbAnimationChannel`, `tetrahedronGeometry`, `octahedronGeometry`, `icosahedronGeometry`, `dodecahedronGeometry`, `polyhedronGeometry`, `spherePatchGeometry`, `SpherePatchGeometryOptions`, `torusKnotGeometry`, `capsuleGeometry`, `coneGeometry`, `cylinderGeometry`, `extrudeGeometry`, `heightFieldGeometry`, `latheGeometry`, `sphereGeometry`, `torusGeometry`, `tubeGeometry`, `DEFAULT_FLATTEN_TOLERANCE`, `MAX_SUBDIVISION_DEPTH`, `Path`, `PathStrokeSegments`, `booleanOp`, `appendPathSpline`, `samplePathContours`, `sampleSpacedPathPoints`, `DEFAULT_MAXIMUM_SVG_DOCUMENT_LENGTH`, `parseSvgDocument`, `DEFAULT_MAXIMUM_PATH_DATA_LENGTH`, `formatSvgPathData`, `parseSvgPathData`, `boxGeometry`, `circleGeometry2D`, `circleSectorGeometry2D`, `planeGeometry`, `polygonGeometry2D`, `ringGeometry`, `segmentedBoxGeometry`, `SegmentedBoxGeometryOptions`, `geometryMemoryBytes`, `liveGeometryCount`, `DEFAULT_MITER_LIMIT`, `earClippingTessellator`, `expandStroke`, `triangulatePolygon`, `triangulateFringe`, `MeshSurfaceSampler`, `SurfaceSampleAttributes`, `CpuSkinning`, `CpuMorphing`, `SkinDirections`, `axesGeometry`, `setAxesColors`, `gridGeometry`, `polarGridGeometry`, `GridGuideOptions`, `PolarGridGuideOptions`, `CameraFrustumGeometry`, `CameraFrustumGuideOptions`, `exportObj`, `ObjMesh`, `wideLineGeometry`, `WideLineOptions`, `WIDE_LINE_ROUND_CAP_SEGMENTS`, `defaultWideLineCap`, `WideLineCap`, `exportPly`, `PlyExportOptions`, `PlyFormat`, `PlyMesh`, `roundedBoxGeometry`, `RoundedBoxGeometryOptions`, `unwrapUVs`, `UvAtlasInput`, `UvAtlasOptions`, `UvAtlas`, `UvAtlasMesh`, `splitMeshEdges`, `creasedNormalsGeometry`, `computeTangents`, `transformGeometry`, `centerGeometry`, `orientGeometry`, `computeMorphBoundingBox`, `computeMorphBoundingSphere`, `simplifyGeometryByVertexCount`, `simplifyGeometry`, `MarchingCubesField`, `parametricGeometry`, `planeSurface`, `kleinSurface`, `mobiusSurface`, `mobiusTubeSurface`, `ConvexHull`, `convexGeometry`, `ConvexHullFace`, `applyExtrusionUVs`, `ExtrusionUVMapper`, `mergeAttributes`, `mergeGeometries`, `shapeGeometry`, `tessellateMesh`, `mergeVertices`, `rollerCoasterShadowGeometry`, `rollerCoasterSkyGeometry`, `rollerCoasterTreesGeometry`, `rollerCoasterTrackGeometry`, `rollerCoasterSupportsGeometry`, `selectSculptSurface`, `TubeBrush`, `WaveDeformer`, `WaveOptions`, `sculptGeometry`, `SculptDeformation`, `fractureConvexHull`, `splitConvexHull`, `measureConvexHull`, `ConvexCut`, `ConvexSolid`, `teapotGeometry`, `TeapotGeometryOptions`, `loftGeometry`, `LoftOptions`, `packOctNormals`, `unpackOctNormals`, `interleaveAttributes`, `deinterleaveAttribute`, `remapVertexStream`, `InterleavedVertices`, `VertexArray`, `VertexField`, `VertexStream`, `withMikkTangents`, `MikkTSpaceGenerator`, `expandDrawIndices`, `ConnectedTopology`, `Float16BufferAttribute`, `BufferAttribute`, `GeometryAttributes`, `AttributeArray`, `AttributeRate`, `AttributeSize`, `worldWideLineGeometry`, `WorldWideLineOptions`, `parseThreeBufferGeometry`, `ThreeGeometryAsset`, `markAttributeRangesDirty`, `setAttributeElement`, `copyAttributeElement`, `transformAttribute`, `InterleavedStream`, `deinterleaveGeometry`, `skyscraperGeometry`, `SkyscraperOptions`, `treeGeometry`, `TreeGeometryOptions`, `placeForest`, `ForestTerrain`, `ForestPlacement`, `ForestPlacementOptions`, `forestCanopyGeometry`, `generateTerrain`, `TerrainOptions`, `GeneratedTerrain`, `generateCity`, `CityOptions`, `subdivideSculptGeometry`, `decimateSculptGeometry`, `projectedExtrusionGeometry`, `ExtrusionPath`, `extractPathShapes`, `appendRelativePathEllipse`, `RelativePathEllipseOptions`, `serializeThreePath`, `serializeThreeShape`, `signedContourArea`, `isContourClockwise`, `svgGradientPaint`, `SvgGradient`, `SvgGradientStop`, `curveTubeGeometry`, `setMorphColorTargets`, `StorageBufferAttribute`, `StorageInstancedBufferAttribute`, `StorageTypeClass`, `tiledGroundGeometry`, `TiledGroundGeometryOptions`, `GeometryWorkLimitError`, `WebglBufferUsage`, `WebglGeometryUsage`, `BufferGeometryOptions`, `GeometryDrawRange`, `GeometryGroup`, `GeometryBounds`, `GeometryDrawMode`, `GeometryIndexArray`, `MorphTargetStreams`, `BoundingVolume`, `PolyhedronGeometryOptions`, `SolidGeometryOptions`, `TorusKnotGeometryOptions`, `CapsuleGeometryOptions`, `ExtrudeGeometryOptions`, `MultiShapeExtrudeGeometryOptions`, `HeightFieldGeometryOptions`, `LatheGeometryOptions`, `Point3D`, `SphereGeometryOptions`, `TaperedGeometryOptions`, `CylinderGeometryOptions`, `TorusGeometryOptions`, `TubeGeometryOptions`, `BooleanOp`, `FillRule`, `PathArcCommand`, `PathClosestPoint`, `PathCloseCommand`, `PathCommand`, `PathCubicCommand`, `PathFillRings`, `PathLineCommand`, `PathMoveCommand`, `PathOffsetLineCap`, `PathOffsetLineJoin`, `PathOffsetOptions`, `PathOptions`, `PathQuadraticCommand`, `PathSegmentCommand`, `PathStrokeSegment`, `SvgDocument`, `SvgDocumentParseOptions`, `SvgDocumentPath`, `SvgStrokeStyle`, `SvgViewBox`, `SvgPathFormatOptions`, `SvgPathParseOptions`, `BoxGeometryOptions`, `CircleGeometry2DOptions`, `CircleSectorGeometry2DOptions`, `PlaneGeometryOptions`, `RingGeometryOptions`, `PolygonGeometry2DOptions`, `Point2D`, `PolygonTessellator`, `Polyline2D`, `StrokeAlignment`, `StrokeGeometryOptions`, `StrokeLineCap`, `StrokeLineJoin`, `StrokeMesh`
 
 ---
 
@@ -11016,13 +11060,14 @@ graph LR
 | ------------------------ | -------------------------------- | ------------------ |
 | `./buffer-geometry.js`   | `GeometryIndexArray`             | Import (type-only) |
 | `./primitive-support.js` | `createIndices, requirePositive` | Import             |
+| `./work-limit.js`        | `GeometryWorkLimitError`         | Import             |
 
 **Exports:**
 
 - Interfaces: `Point2D`, `PolygonTessellator`, `Polyline2D`, `StrokeGeometryOptions`, `StrokeMesh`
 - Types: `StrokeAlignment`, `StrokeLineCap`, `StrokeLineJoin`
 - Functions: `triangulatePolygon`, `openPolygonRing`, `expandStroke`, `triangulateFringe`
-- Constants: `earClippingTessellator`, `DEFAULT_MITER_LIMIT`
+- Constants: `MAXIMUM_TRIANGULATION_WORK`, `MAXIMUM_STROKE_VERTICES`, `earClippingTessellator`, `DEFAULT_MITER_LIMIT`
 
 ---
 
@@ -11072,10 +11117,17 @@ graph LR
 
 ### `packages/geometry/src/fill-work.ts` - Operation counting for {@link Path.fillRings} — internal test instrumentation
 
+**Internal Dependencies:**
+
+| File              | Imports                  | Type   |
+| ----------------- | ------------------------ | ------ |
+| `./work-limit.js` | `GeometryWorkLimitError` | Import |
+
 **Exports:**
 
 - Interfaces: `FillRingsWork`
-- Functions: `countFillPoint`, `countFillVertexPair`, `countFillRetraceCheck`, `countFillRingPairCheck`, `countFillCorner`, `countFillPairCheck`, `countFillPredicate`, `countFillBandEdge`, `countFillTileOp`, `measureFillRingsWork`
+- Functions: `resetFillWork`, `countFillPoint`, `countFillVertexPair`, `countFillRetraceCheck`, `countFillRingPairCheck`, `countFillCorner`, `countFillPairCheck`, `countFillPredicate`, `countFillBandEdge`, `countFillTileOp`, `measureFillRingsWork`
+- Constants: `MAXIMUM_FILL_WORK`
 
 ---
 
@@ -11188,15 +11240,17 @@ graph LR
 
 **Internal Dependencies:**
 
-| File                | Imports    | Type               |
-| ------------------- | ---------- | ------------------ |
-| `./path.js`         | `FillRule` | Import (type-only) |
-| `./tessellation.js` | `Point2D`  | Import (type-only) |
+| File                | Imports                  | Type               |
+| ------------------- | ------------------------ | ------------------ |
+| `./path.js`         | `FillRule`               | Import (type-only) |
+| `./tessellation.js` | `Point2D`                | Import (type-only) |
+| `./work-limit.js`   | `GeometryWorkLimitError` | Import             |
 
 **Exports:**
 
 - Types: `BooleanOp`
 - Functions: `booleanPolygons`, `isConvex`, `sutherlandHodgman`, `ringsContain`
+- Constants: `MAXIMUM_BOOLEAN_WORK`
 
 ---
 
@@ -11230,11 +11284,11 @@ graph LR
 
 **Internal Dependencies:**
 
-| File                     | Imports                            | Type               |
-| ------------------------ | ---------------------------------- | ------------------ |
-| `./buffer-geometry.js`   | `BufferGeometry`                   | Import             |
-| `./primitive-support.js` | `requirePositive, requireSegments` | Import             |
-| `./primitives-3d.js`     | `Point3D`                          | Import (type-only) |
+| File                     | Imports                                                | Type               |
+| ------------------------ | ------------------------------------------------------ | ------------------ |
+| `./buffer-geometry.js`   | `BufferGeometry`                                       | Import             |
+| `./primitive-support.js` | `requirePositive, requireSegments, requireVertexCount` | Import             |
+| `./primitives-3d.js`     | `Point3D`                                              | Import (type-only) |
 
 **Exports:**
 
@@ -11425,11 +11479,11 @@ graph LR
 
 **Internal Dependencies:**
 
-| File                     | Imports                            | Type               |
-| ------------------------ | ---------------------------------- | ------------------ |
-| `./buffer-geometry.js`   | `BufferGeometry`                   | Import             |
-| `./primitives.js`        | `BoxGeometryOptions`               | Import (type-only) |
-| `./primitive-support.js` | `requirePositive, requireSegments` | Import             |
+| File                     | Imports                                                | Type               |
+| ------------------------ | ------------------------------------------------------ | ------------------ |
+| `./buffer-geometry.js`   | `BufferGeometry`                                       | Import             |
+| `./primitives.js`        | `BoxGeometryOptions`                                   | Import (type-only) |
+| `./primitive-support.js` | `requirePositive, requireSegments, requireVertexCount` | Import             |
 
 **Exports:**
 
@@ -11457,11 +11511,11 @@ graph LR
 
 **Internal Dependencies:**
 
-| File                     | Imports                                           | Type               |
-| ------------------------ | ------------------------------------------------- | ------------------ |
-| `./buffer-geometry.js`   | `BufferGeometry`                                  | Import             |
-| `./primitives-3d.js`     | `SphereGeometryOptions`                           | Import (type-only) |
-| `./primitive-support.js` | `createIndices, requirePositive, requireSegments` | Import             |
+| File                     | Imports                                                               | Type               |
+| ------------------------ | --------------------------------------------------------------------- | ------------------ |
+| `./buffer-geometry.js`   | `BufferGeometry`                                                      | Import             |
+| `./primitives-3d.js`     | `SphereGeometryOptions`                                               | Import (type-only) |
+| `./primitive-support.js` | `createIndices, requirePositive, requireSegments, requireVertexCount` | Import             |
 
 **Exports:**
 
@@ -11480,15 +11534,16 @@ graph LR
 
 **Internal Dependencies:**
 
-| File                     | Imports                                                                                                                                                                           | Type                  |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `./buffer-geometry.js`   | `BufferGeometry`                                                                                                                                                                  | Import                |
-| `./contour-area.js`      | `doubleSignedArea`                                                                                                                                                                | Import                |
-| `./fill-work.js`         | `countFillBandEdge, countFillCorner, countFillPairCheck, countFillPoint, countFillPredicate, countFillRetraceCheck, countFillRingPairCheck, countFillTileOp, countFillVertexPair` | Import                |
-| `./path-boolean.js`      | `booleanPolygons, BooleanOp`                                                                                                                                                      | Import                |
-| `./primitive-support.js` | `requirePositive`                                                                                                                                                                 | Import                |
-| `./tessellation.js`      | `DEFAULT_MITER_LIMIT, expandStroke, triangulatePolygon, Point2D, Polyline2D`                                                                                                      | Import                |
-| `./path-boolean.js`      | `BooleanOp`                                                                                                                                                                       | Re-export (type-only) |
+| File                     | Imports                                                                                                                                                                                          | Type                  |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------- |
+| `./buffer-geometry.js`   | `BufferGeometry`                                                                                                                                                                                 | Import                |
+| `./contour-area.js`      | `doubleSignedArea`                                                                                                                                                                               | Import                |
+| `./fill-work.js`         | `countFillBandEdge, countFillCorner, countFillPairCheck, countFillPoint, countFillPredicate, countFillRetraceCheck, countFillRingPairCheck, countFillTileOp, countFillVertexPair, resetFillWork` | Import                |
+| `./path-boolean.js`      | `booleanPolygons, BooleanOp`                                                                                                                                                                     | Import                |
+| `./primitive-support.js` | `requirePositive`                                                                                                                                                                                | Import                |
+| `./work-limit.js`        | `GeometryWorkLimitError`                                                                                                                                                                         | Import                |
+| `./tessellation.js`      | `DEFAULT_MITER_LIMIT, expandStroke, triangulatePolygon, Point2D, Polyline2D`                                                                                                                     | Import                |
+| `./path-boolean.js`      | `BooleanOp`                                                                                                                                                                                      | Re-export (type-only) |
 
 **Exports:**
 
@@ -11528,13 +11583,14 @@ graph LR
 
 ---
 
-### `packages/geometry/src/mesh-export-ranges.ts` - mesh-export-ranges module
+### `packages/geometry/src/mesh-export-ranges.ts` - Resolves complete primitives for each submitted group, retaining overlaps and submission order.
 
 **Internal Dependencies:**
 
 | File                   | Imports                                                 | Type   |
 | ---------------------- | ------------------------------------------------------- | ------ |
 | `./buffer-geometry.js` | `geometryPrimitiveRange, BufferGeometry, GeometryGroup` | Import |
+| `./work-limit.js`      | `requireGroupedIndexTotal`                              | Import |
 
 **Exports:**
 
@@ -11549,6 +11605,7 @@ graph LR
 | File                   | Imports                                                                      | Type   |
 | ---------------------- | ---------------------------------------------------------------------------- | ------ |
 | `./buffer-geometry.js` | `geometryPrimitiveRange, copyGeometryStreams, BufferGeometry, GeometryGroup` | Import |
+| `./work-limit.js`      | `requireGroupedIndexTotal`                                                   | Import |
 
 **Exports:**
 
@@ -11760,16 +11817,16 @@ graph LR
 
 **Internal Dependencies:**
 
-| File                       | Imports                                                                                                  | Type               |
-| -------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------ |
-| `./contour-area.js`        | `doubleSignedArea`                                                                                       | Import             |
-| `./extrusion-layers.js`    | `extrusionLayers, extrusionRing, ExtrusionProfileOptions`                                                | Import             |
-| `./projected-extrusion.js` | `projectedExtrusionGeometry, ExtrusionPath`                                                              | Import             |
-| `./merge-geometries.js`    | `mergeGeometries`                                                                                        | Import             |
-| `./primitives.js`          | `PolygonGeometry2DOptions`                                                                               | Import (type-only) |
-| `./buffer-geometry.js`     | `BufferGeometry`                                                                                         | Import             |
-| `./primitive-support.js`   | `createIndices, gridIndices, requireNonNegative, requirePositive, requireSegments, writeCap, IndexArray` | Import             |
-| `./tessellation.js`        | `triangulatePolygon, Point2D`                                                                            | Import             |
+| File                       | Imports                                                                                                                      | Type               |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `./contour-area.js`        | `doubleSignedArea`                                                                                                           | Import             |
+| `./extrusion-layers.js`    | `extrusionLayers, extrusionRing, ExtrusionProfileOptions`                                                                    | Import             |
+| `./projected-extrusion.js` | `projectedExtrusionGeometry, ExtrusionPath`                                                                                  | Import             |
+| `./merge-geometries.js`    | `mergeGeometries`                                                                                                            | Import             |
+| `./primitives.js`          | `PolygonGeometry2DOptions`                                                                                                   | Import (type-only) |
+| `./buffer-geometry.js`     | `BufferGeometry`                                                                                                             | Import             |
+| `./primitive-support.js`   | `createIndices, gridIndices, requireNonNegative, requirePositive, requireSegments, requireVertexCount, writeCap, IndexArray` | Import             |
+| `./tessellation.js`        | `triangulatePolygon, Point2D`                                                                                                | Import             |
 
 **Exports:**
 
@@ -11820,7 +11877,8 @@ graph LR
 **Exports:**
 
 - Types: `IndexArray`
-- Functions: `createIndices`, `requirePositive`, `requireNonNegative`, `requireSegments`, `gridIndices`, `writeCap`
+- Functions: `requireVertexCount`, `createIndices`, `requirePositive`, `requireNonNegative`, `requireSegments`, `gridIndices`, `writeCap`
+- Constants: `MAXIMUM_PRIMITIVE_VERTICES`
 
 ---
 
@@ -11947,10 +12005,10 @@ graph LR
 
 **Internal Dependencies:**
 
-| File                     | Imports                          | Type   |
-| ------------------------ | -------------------------------- | ------ |
-| `./buffer-geometry.js`   | `BufferGeometry`                 | Import |
-| `./primitive-support.js` | `createIndices, requireSegments` | Import |
+| File                     | Imports                                              | Type   |
+| ------------------------ | ---------------------------------------------------- | ------ |
+| `./buffer-geometry.js`   | `BufferGeometry`                                     | Import |
+| `./primitive-support.js` | `createIndices, requireSegments, requireVertexCount` | Import |
 
 **Exports:**
 
@@ -11962,11 +12020,11 @@ graph LR
 
 **Internal Dependencies:**
 
-| File                     | Imports                                           | Type   |
-| ------------------------ | ------------------------------------------------- | ------ |
-| `./buffer-geometry.js`   | `BufferGeometry`                                  | Import |
-| `./primitive-support.js` | `createIndices, requirePositive, requireSegments` | Import |
-| `./primitives.js`        | `boxGeometry, BoxGeometryOptions`                 | Import |
+| File                     | Imports                                                               | Type   |
+| ------------------------ | --------------------------------------------------------------------- | ------ |
+| `./buffer-geometry.js`   | `BufferGeometry`                                                      | Import |
+| `./primitive-support.js` | `createIndices, requirePositive, requireSegments, requireVertexCount` | Import |
+| `./primitives.js`        | `boxGeometry, BoxGeometryOptions`                                     | Import |
 
 **Exports:**
 
@@ -12057,6 +12115,16 @@ graph LR
 
 ---
 
+### `packages/geometry/src/work-limit.ts` - Thrown when one geometry operation would need more work than its limit
+
+**Exports:**
+
+- Classes: `GeometryWorkLimitError`
+- Functions: `requireGroupedIndexTotal`
+- Constants: `MAXIMUM_GROUPED_INDICES`
+
+---
+
 ### `packages/geometry/src/extrusion-uvs.ts` - extrusion-uvs module
 
 **Internal Dependencies:**
@@ -12100,10 +12168,10 @@ graph LR
 
 **Internal Dependencies:**
 
-| File                     | Imports                                        | Type   |
-| ------------------------ | ---------------------------------------------- | ------ |
-| `./primitive-support.js` | `requireNonNegative, requireSegments`          | Import |
-| `./tessellation.js`      | `openPolygonRing, triangulatePolygon, Point2D` | Import |
+| File                     | Imports                                                   | Type   |
+| ------------------------ | --------------------------------------------------------- | ------ |
+| `./primitive-support.js` | `requireNonNegative, requireSegments, requireVertexCount` | Import |
+| `./tessellation.js`      | `openPolygonRing, triangulatePolygon, Point2D`            | Import |
 
 **Exports:**
 
@@ -12122,10 +12190,10 @@ graph LR
 
 **Internal Dependencies:**
 
-| File                     | Imports                                                        | Type   |
-| ------------------------ | -------------------------------------------------------------- | ------ |
-| `./buffer-geometry.js`   | `BufferGeometry`                                               | Import |
-| `./primitive-support.js` | `createIndices, gridIndices, requirePositive, requireSegments` | Import |
+| File                     | Imports                                                                            | Type   |
+| ------------------------ | ---------------------------------------------------------------------------------- | ------ |
+| `./buffer-geometry.js`   | `BufferGeometry`                                                                   | Import |
+| `./primitive-support.js` | `createIndices, gridIndices, requirePositive, requireSegments, requireVertexCount` | Import |
 
 **Exports:**
 
@@ -12253,11 +12321,11 @@ graph LR
 
 **Internal Dependencies:**
 
-| File                     | Imports                                                               | Type   |
-| ------------------------ | --------------------------------------------------------------------- | ------ |
-| `./buffer-geometry.js`   | `BufferGeometry`                                                      | Import |
-| `./primitive-support.js` | `createIndices, requirePositive, requireSegments, requireNonNegative` | Import |
-| `./primitives.js`        | `boxGeometry, BoxGeometryOptions`                                     | Import |
+| File                     | Imports                                                                                   | Type   |
+| ------------------------ | ----------------------------------------------------------------------------------------- | ------ |
+| `./buffer-geometry.js`   | `BufferGeometry`                                                                          | Import |
+| `./primitive-support.js` | `createIndices, requirePositive, requireSegments, requireNonNegative, requireVertexCount` | Import |
+| `./primitives.js`        | `boxGeometry, BoxGeometryOptions`                                                         | Import |
 
 **Exports:**
 
@@ -12392,11 +12460,11 @@ graph LR
 
 **Internal Dependencies:**
 
-| File                     | Imports                                           | Type   |
-| ------------------------ | ------------------------------------------------- | ------ |
-| `./buffer-geometry.js`   | `BufferGeometry`                                  | Import |
-| `./primitive-support.js` | `createIndices, requirePositive, requireSegments` | Import |
-| `./teapot-data.js`       | `controlPoints, patches`                          | Import |
+| File                     | Imports                                                               | Type   |
+| ------------------------ | --------------------------------------------------------------------- | ------ |
+| `./buffer-geometry.js`   | `BufferGeometry`                                                      | Import |
+| `./primitive-support.js` | `createIndices, requirePositive, requireSegments, requireVertexCount` | Import |
+| `./teapot-data.js`       | `controlPoints, patches`                                              | Import |
 
 **Exports:**
 
@@ -12437,11 +12505,11 @@ graph LR
 
 **Internal Dependencies:**
 
-| File                       | Imports                          | Type               |
-| -------------------------- | -------------------------------- | ------------------ |
-| `./buffer-geometry.js`     | `BufferGeometry`                 | Import             |
-| `./primitive-support.js`   | `createIndices, requireSegments` | Import             |
-| `./projected-extrusion.js` | `ExtrusionPath`                  | Import (type-only) |
+| File                       | Imports                                              | Type               |
+| -------------------------- | ---------------------------------------------------- | ------------------ |
+| `./buffer-geometry.js`     | `BufferGeometry`                                     | Import             |
+| `./primitive-support.js`   | `createIndices, requireSegments, requireVertexCount` | Import             |
+| `./projected-extrusion.js` | `ExtrusionPath`                                      | Import (type-only) |
 
 **Exports:**
 
@@ -12480,10 +12548,10 @@ graph LR
 
 **Internal Dependencies:**
 
-| File                     | Imports                            | Type   |
-| ------------------------ | ---------------------------------- | ------ |
-| `./buffer-geometry.js`   | `BufferGeometry`                   | Import |
-| `./primitive-support.js` | `requirePositive, requireSegments` | Import |
+| File                     | Imports                                                | Type   |
+| ------------------------ | ------------------------------------------------------ | ------ |
+| `./buffer-geometry.js`   | `BufferGeometry`                                       | Import |
+| `./primitive-support.js` | `requirePositive, requireSegments, requireVertexCount` | Import |
 
 **Exports:**
 
@@ -12583,11 +12651,11 @@ graph LR
 
 **Internal Dependencies:**
 
-| File                     | Imports                                                                            | Type   |
-| ------------------------ | ---------------------------------------------------------------------------------- | ------ |
-| `./buffer-geometry.js`   | `BufferGeometry`                                                                   | Import |
-| `./primitive-support.js` | `createIndices, gridIndices, requireNonNegative, requirePositive, requireSegments` | Import |
-| `./tessellation.js`      | `triangulatePolygon, Point2D`                                                      | Import |
+| File                     | Imports                                                                                                | Type   |
+| ------------------------ | ------------------------------------------------------------------------------------------------------ | ------ |
+| `./buffer-geometry.js`   | `BufferGeometry`                                                                                       | Import |
+| `./primitive-support.js` | `createIndices, gridIndices, requireNonNegative, requirePositive, requireSegments, requireVertexCount` | Import |
+| `./tessellation.js`      | `triangulatePolygon, Point2D`                                                                          | Import |
 
 **Exports:**
 
@@ -13246,7 +13314,7 @@ graph LR
 | `./shader-lighting.js`                | `LightsNode, ShaderAONode, ShaderIrradianceNode, ShaderLightingNode, lights, shaderLightingContext, shaderShadowNode`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Re-export             |
 | `./mesh-outline.js`                   | `MeshOutline`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Re-export             |
 | `./planar-shadow.js`                  | `PlanarShadow`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Re-export             |
-| `./shadow-atlas.js`                   | `MAX_SHADOWED_PUNCTUAL_LIGHTS, MAX_SHADOW_CASCADES, MAX_SHADOW_TILES, MAX_SPOT_SHADOW_FOV, SHADOW_ATLAS_MAX_EDGE, SHADOW_CUBE_FACES, SHADOW_KIND_POINT, SHADOW_KIND_SPOT, computeAtlasGrid, computeCascadeSplits, fitDirectionalCascades, writeCubeFaceShadowMatrix, writeSpotShadowMatrix`                                                                                                                                                                                                                                                                                                                                          | Re-export             |
+| `./shadow-atlas.js`                   | `MAX_SHADOWED_PUNCTUAL_LIGHTS, MAX_SHADOW_CASCADES, MAX_SHADOW_TILES, MAX_SPOT_SHADOW_FOV, SHADOW_ATLAS_MAX_EDGE, SHADOW_CUBE_FACES, SHADOW_KIND_POINT, SHADOW_KIND_SPOT, computeAtlasGrid, computeCascadeSplits, limitShadowAtlasEdge, fitDirectionalCascades, writeCubeFaceShadowMatrix, writeSpotShadowMatrix`                                                                                                                                                                                                                                                                                                                    | Re-export             |
 | `./particles.js`                      | `PARTICLE_COLOR_OFFSET, PARTICLE_INSTANCE_FLOATS, PARTICLE_POSITION_OFFSET, PARTICLE_ROTATION_OFFSET, PARTICLE_SIZE_OFFSET, PARTICLE_SOFTNESS_OFFSET, PARTICLE_WIDE_INSTANCE_FLOATS, TRAIL_COLOR_OFFSET, TRAIL_POSITION_OFFSET, TRAIL_VERTEX_FLOATS, isParticleDrawable, particleQuadGeometry`                                                                                                                                                                                                                                                                                                                                       | Re-export             |
 | `./render-list.js`                    | `buildInterpolatedRenderList, buildRenderList, compareRenderItems, groupRenderListByPipeline, isLitItem, isNodeItem, isParticlesItem, isSkinnedLitItem, isSkinnedUnlitItem, isSpriteItem, isStandardItem, isUnlitItem, viewLayerMask`                                                                                                                                                                                                                                                                                                                                                                                                | Re-export             |
 | `./render-graph.js`                   | `RenderGraph`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Re-export             |
@@ -13268,7 +13336,7 @@ graph LR
 | `./resource-memory.js`                | `liveRenderTargetCount, renderTargetMemoryBytes, liveTextureCount, textureMemoryBytes`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Re-export             |
 | `./resource-warnings.js`              | `warnDisposedInUse`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Re-export             |
 | `./statistics.js`                     | `createRenderStatistics, countDraw, resetRenderStatistics, supportsRenderStatistics`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Re-export             |
-| `./shape.js`                          | `Arc, Circle, clearRegisteredShapePaints, Ellipse, Line, PathShape, Polygon, Polyline, Rectangle, RegularPolygon, resolveShapePaintSupport, Ring, Sector, setShapePaintSupport, Shape2D, Star`                                                                                                                                                                                                                                                                                                                                                                                                                                       | Re-export             |
+| `./shape.js`                          | `Arc, Circle, clearRegisteredShapePaints, Ellipse, Line, PathShape, Polygon, Polyline, Rectangle, MAXIMUM_SHAPE_COUNT, RegularPolygon, resolveShapePaintSupport, Ring, Sector, setShapePaintSupport, Shape2D, Star`                                                                                                                                                                                                                                                                                                                                                                                                                  | Re-export             |
 | `./shape-paint.js`                    | `registerShapePaints`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Re-export             |
 | `./sprite.js`                         | `Sprite, groupSpritesByTexture`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Re-export             |
 | `./sprite-extensions.js`              | `NineSliceSprite, NormalMappedSprite, NineSliceOptions`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Re-export             |
@@ -13376,7 +13444,7 @@ graph LR
 | `./effect-pass.js`                    | `ColorGradeEffect, CopyEffect, FxaaEffect, EffectDestinationRect, EffectRenderPass, GraphEffect, OutputTransformEffect, ScreenEffect, ScreenEffectKind, ScreenEffectRenderer`                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Re-export (type-only) |
 | `./lights.js`                         | `AmbientLightSource, DirectionalLightSource, PunctualShadowSource, DirectionalShadowSource, HemisphereLightSource, PointLightSource, PunctualLightSource, PunctualLightSourceBase, SceneLights, SpotLightSource`                                                                                                                                                                                                                                                                                                                                                                                                                     | Re-export (type-only) |
 | `./shader-lighting.js`                | `ShaderDirectLightInput, ShaderLightingContext, ShaderLightingContextValues, ShaderLightingModel, ShaderLightTerm, ShaderMaterialLighting, ShaderReflectedLight, ShaderShadowNodeOptions`                                                                                                                                                                                                                                                                                                                                                                                                                                            | Re-export (type-only) |
-| `./shadow-atlas.js`                   | `ShadowCubeFace, ShadowFitCamera`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Re-export (type-only) |
+| `./shadow-atlas.js`                   | `ShadowAtlasExtent, ShadowCubeFace, ShadowFitCamera`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Re-export (type-only) |
 | `./particles.js`                      | `ParticleDrawable`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Re-export (type-only) |
 | `./render-list.js`                    | `LitRenderItem, NodeRenderItem, ParticleRenderItem, RenderItem, RenderItemKind, ShadowCutout, SkinnedLitRenderItem, SkinnedUnlitRenderItem, SpriteRenderItem, StandardRenderItem, UnlitRenderItem`                                                                                                                                                                                                                                                                                                                                                                                                                                   | Re-export (type-only) |
 | `./render-graph.js`                   | `AddPassOptions, CustomRenderPass, RenderGraphEvents, RenderGraphIssue, RenderGraphIssueCode, RenderGraphIssueSeverity, RenderGraphPass, RenderPass, RenderPassContext, SceneRenderPass`                                                                                                                                                                                                                                                                                                                                                                                                                                             | Re-export (type-only) |
@@ -13405,7 +13473,7 @@ graph LR
 **Exports:**
 
 - Constants: `PACKAGE_NAME`
-- Re-exports: `ShaderMaterialProperties`, `ShaderMaterialMember`, `ShaderPhysicalTerm`, `ShaderMaterialDetails`, `GlitchPass`, `DigitalGlitchSettings`, `computeMorphedAttributes`, `MorphedAttributes`, `compileStaticBatch`, `StaticBatchScene`, `DEFAULT_MAX_BATCH_VERTICES`, `INSTANCE_FLOATS`, `RenderBatcher`, `ATLAS_PADDING`, `DEFAULT_ATLAS_MAX_PAGES`, `DEFAULT_ATLAS_PAGE_SIZE`, `MAX_ATLAS_PAGE_SIZE`, `TextureAtlas`, `rasterizeGaussianSplats`, `Lensflare`, `LensflareElement`, `createLensflarePasses`, `LensflareOptions`, `ShaderCameraBindings`, `ShaderCameraMember`, `isViewMirrored`, `materialFace`, `orderedTransparentFaces`, `renderItemFace`, `scheduleShaderUpdate`, `ShaderUpdateFrequency`, `ShaderUpdateTiming`, `shaderFrameNumber`, `withShaderFrame`, `ShaderUniformGroup`, `ShaderUniformFrequency`, `beginShaderDrawUpdates`, `setShaderDrawHooks`, `ShaderDrawContext`, `ShaderDrawHooks`, `createShaderPropertyUpdates`, `ShaderPropertyBindings`, `ShaderPropertyValue`, `createShaderTransformReader`, `serializeShaderObjectTransform`, `deserializeShaderObjectTransform`, `ShaderObjectTransformJSON`, `ShaderTransformMember`, `GaussianSplatMesh`, `computeWorldBoundingSphere`, `computeWorldBoundingSphereFromBox`, `COMPUTE_WORKLOADS`, `RENDERER_REGISTRY`, `RENDER_GRAPH`, `ComputeWorkloadRegistry`, `ClipPlaneAllocator`, `MAX_CLIP_PLANES`, `setMaterialClippingPlanes`, `MaterialClipping`, `createAmbientOcclusionPass`, `AmbientOcclusionOptions`, `createScreenSpaceReflectionPass`, `screenSpaceReflectionSteps`, `ScreenSpaceReflectionKernel`, `ScreenSpaceReflectionOptions`, `createGroundTruthAmbientOcclusionPasses`, `GroundTruthAmbientOcclusionOptions`, `createHemisphereAmbientOcclusionPass`, `HemisphereAmbientOcclusionOptions`, `createScalableObscurancePasses`, `ScalableObscuranceOptions`, `SmaaPass`, `SmaaOptions`, `createRgbHalftonePasses`, `RgbHalftoneOptions`, `HalftoneBlendMode`, `HalftoneShape`, `ColorLutEffect`, `ColorLutSource`, `createDepthOfFieldPass`, `createBokehPass`, `BokehOptions`, `DepthOfFieldOptions`, `createDepthLimitedBlurPass`, `DepthLimitedBlurOptions`, `sampleDepthCompare`, `DepthCompareOptions`, `createMipDepthOfFieldEffect`, `createOpticalBokehPass`, `createOpticalBokehPasses`, `createBokehDepthPass`, `OpticalBokehOptions`, `AfterimagePass`, `SelectiveOutlinePass`, `SceneOptimizer`, `MotionVectorPass`, `RenderPixelatedPass`, `TemporalAntialiasingPass`, `SSAARenderPass`, `createMotionBlurPass`, `MotionBlurOptions`, `createGaussianBloomPasses`, `createBloomPasses`, `BloomOptions`, `createAnaglyphPass`, `createParallaxBarrierPass`, `AnaglyphOptions`, `ParallaxBarrierOptions`, `StereoDisplayInputs`, `PixelRect`, `resolveViewRect`, `intersectScissor`, `scissorsEqual`, `COMPUTE_ENTRY_POINT`, `supportsCompute`, `COLOR_GRADE_DEFAULTS`, `COPY_EFFECT`, `OUTPUT_TRANSFORM_EFFECT`, `TONE_MAPPING_OPERATORS`, `supportsScreenEffects`, `validateEffectRenderPass`, `effectPassInclusionMask`, `effectPassIncludesContent`, `effectColorAttachments`, `effectAttachmentFeedback`, `writeEffectViewport`, `packLightProbeGrids`, `EXTRA_DIRECTIONAL_FLAG`, `MAX_DIRECTIONAL_LIGHTS`, `MAX_LIGHT_SLOTS`, `MAX_PUNCTUAL_LIGHTS`, `collectSceneLights`, `collectUnshadowedSceneLights`, `unionViewLayerMask`, `createSceneLights`, `isDirectionalLightSource`, `isHemisphereLightSource`, `isPunctualLightSource`, `LightsNode`, `ShaderAONode`, `ShaderIrradianceNode`, `ShaderLightingNode`, `lights`, `shaderLightingContext`, `shaderShadowNode`, `MeshOutline`, `PlanarShadow`, `MAX_SHADOWED_PUNCTUAL_LIGHTS`, `MAX_SHADOW_CASCADES`, `MAX_SHADOW_TILES`, `MAX_SPOT_SHADOW_FOV`, `SHADOW_ATLAS_MAX_EDGE`, `SHADOW_CUBE_FACES`, `SHADOW_KIND_POINT`, `SHADOW_KIND_SPOT`, `computeAtlasGrid`, `computeCascadeSplits`, `fitDirectionalCascades`, `writeCubeFaceShadowMatrix`, `writeSpotShadowMatrix`, `PARTICLE_COLOR_OFFSET`, `PARTICLE_INSTANCE_FLOATS`, `PARTICLE_POSITION_OFFSET`, `PARTICLE_ROTATION_OFFSET`, `PARTICLE_SIZE_OFFSET`, `PARTICLE_SOFTNESS_OFFSET`, `PARTICLE_WIDE_INSTANCE_FLOATS`, `TRAIL_COLOR_OFFSET`, `TRAIL_POSITION_OFFSET`, `TRAIL_VERTEX_FLOATS`, `isParticleDrawable`, `particleQuadGeometry`, `buildInterpolatedRenderList`, `buildRenderList`, `compareRenderItems`, `groupRenderListByPipeline`, `isLitItem`, `isNodeItem`, `isParticlesItem`, `isSkinnedLitItem`, `isSkinnedUnlitItem`, `isSpriteItem`, `isStandardItem`, `isUnlitItem`, `viewLayerMask`, `MAX_SHADER_GRAPH_NODES`, `MAX_SHADER_GRAPH_STORAGE`, `MAX_SHADER_GRAPH_TEXTURES`, `SHADER_ATTRIBUTE_TYPES`, `SHADER_LIGHT_ARRAY_TYPES`, `SHADER_LIGHT_SLOTS`, `SHADER_VALUE_COMPONENTS`, `shaderStorageStride`, `createShaderComponentArray`, `isShaderComparison`, `isShaderIntegerType`, `analyzeShaderGraph`, `graphForTangentStream`, `forEachShaderNodeReference`, `integerSampleType`, `resolveShaderSelect`, `RenderGraph`, `RenderTargetPool`, `planTransientSlots`, `resolveTransientSpec`, `transientKeyString`, `DecodedImageSource`, `CanvasTexture`, `supportsReadPixels`, `validateReadbackRegion`, `MAX_PICK_CANDIDATES`, `assertEncodableCandidateCount`, `collectPickCandidates`, `decodePickId`, `decodePickRegion`, `resolvePickRegion`, `resolvePickViewport`, `requirePickPass`, `encodePickId`, `supportsPicking`, `createRgbShiftEffect`, `createBleachBypassEffect`, `RenderTarget`, `isRenderTargetTexture`, `RENDER_TARGET_COLOR_BYTES`, `RENDER_TARGET_DEPTH_RENDERBUFFER_BYTES`, `RENDER_TARGET_DEPTH_STENCIL_BYTES`, `RENDER_TARGET_DEPTH_TEXTURE_BYTES`, `RENDER_TARGET_RGBA16F_BYTES`, `RENDER_TARGET_RGBA32F_BYTES`, `RENDER_TARGET_RGBA8_BYTES`, `colorAttachmentBytesPerTexel`, `depthAttachmentBytesPerTexel`, `renderTargetByteLength`, `Renderable`, `MAX_SKINNING_JOINTS`, `Mesh`, `restoreMeshSkeleton`, `MAX_TEXTURE_SKINNING_JOINTS`, `SKIN_PALETTE_FLOATS_PER_ROW`, `SKIN_PALETTE_JOINTS_PER_ROW`, `SKIN_PALETTE_TEXELS_PER_JOINT`, `SKIN_PALETTE_TEXTURE_FORMAT`, `SKIN_PALETTE_TEXTURE_WIDTH`, `skinPaletteRows`, `stageSkinPalette`, `AUTO_RENDERER_ORDER`, `RENDERER_CAPABILITY_NAMES`, `RendererRegistry`, `clearRegisteredRenderers`, `missingCapabilities`, `registerRenderer`, `registeredRenderers`, `resolveRenderer`, `validateCapabilityDeclaration`, `NullRenderer`, `CacheSweepSchedule`, `WeakOwners`, `MAXIMUM_SURFACE_DIMENSION`, `resolveSurfaceSize`, `liveRenderTargetCount`, `renderTargetMemoryBytes`, `liveTextureCount`, `textureMemoryBytes`, `warnDisposedInUse`, `createRenderStatistics`, `countDraw`, `resetRenderStatistics`, `supportsRenderStatistics`, `Arc`, `Circle`, `clearRegisteredShapePaints`, `Ellipse`, `Line`, `PathShape`, `Polygon`, `Polyline`, `Rectangle`, `RegularPolygon`, `resolveShapePaintSupport`, `Ring`, `Sector`, `setShapePaintSupport`, `Shape2D`, `Star`, `registerShapePaints`, `Sprite`, `groupSpritesByTexture`, `NineSliceSprite`, `NormalMappedSprite`, `NineSliceOptions`, `COMPRESSED_BLOCK_BYTES`, `COMPRESSED_TEXTURE_FORMATS`, `Texture`, `compressedLevelBytes`, `textureTexelBytes`, `expandNormalizedTexels`, `isNormalizedByteFormat`, `RenderListSorting`, `buildViewRenderList`, `buildUnculledViewRenderList`, `sortRenderListByDepth`, `HTMLTexture`, `HTMLTextureOptions`, `GpuReadbackSource`, `isGpuReadbackSource`, `DEFAULT_RASTER_MAXIMUM_BYTES`, `createShaderSourceMap`, `ImageBitmapTexture`, `VideoFrameTexture`, `VideoTexture`, `copyCameraProjection`, `CubeCamera`, `GL_CUBE_FACE_AIMS`, `CubeCameraOptions`, `bakeLightProbeGrid`, `LightProbeBakeOptions`, `getCubeBackground`, `getCubeBackgroundSettings`, `setCubeBackground`, `CubeBackgroundOptions`, `CubeBackground`, `getEnvironmentIntensity`, `getEnvironmentLight`, `setEnvironmentLight`, `EnvironmentLight`, `projectCubeToSH`, `bindNodeEnvironment`, `resolveNodeEnvironment`, `NodeEnvironmentBinding`, `createPrefilteredEnvironment`, `createIesTexture`, `AtmosphericSky`, `AtmosphericSkyParameters`, `createRadianceCube`, `encodeFloat16`, `decodeFloat16`, `float16Words`, `setSceneFog`, `getSceneFog`, `packViewFog`, `SceneFog`, `TransmissionCapture`, `projectVisibilityBounds`, `VisibilityRegion`, `ClippingGroup`, `IesProfileBank`, `validateColorAttachments`, `AttachmentShader`, `TextureSliceTarget`, `textureSliceSize`, `validateTextureSliceCopy`, `TextureSlice`, `setVarianceShadows`, `VarianceShadowOptions`, `BatchedMesh`, `shaderBatchInputs`, `BatchedMeshOptions`, `BatchSortMode`, `FrustumArray`, `FrustumView`, `createConvexHullFromObject`, `setBoxFromObject`, `expandBoxByObject`, `captureVoxelShadowMaps`, `VoxelShadowVisibility`, `ShadowMapViewer`, `ShadowMapCapture`, `PointCloud`, `createSceneTransitionPass`, `SceneTransitionOptions`, `createBrightnessContrastEffect`, `createExposureEffect`, `createHueSaturationEffect`, `createColorCorrectionEffect`, `createSepiaEffect`, `createColorifyEffect`, `createTechnicolorEffect`, `createTriangleBlurEffect`, `createContrastAdaptiveSharpenEffect`, `DotScreenPass`, `FilmPass`, `createImageEdgeEffect`, `createHeightNormalEffect`, `ImageEdgeFilter`, `registerExtendedTextureFormats`, `CameraFacingSprite`, `CameraFacingSpriteOptions`, `ArrayTexture`, `createVignetteEffect`, `createMirrorEffect`, `createKaleidoscopeEffect`, `MirrorSide`, `createTiltShiftEffect`, `createFocusEffect`, `createLuminosityHighPassEffect`, `createConvolutionEffect`, `createDirectionalBlurEffect`, `createGaussianKernel`, `ShaderBackgroundBindings`, `getSceneBackgroundDefaults`, `setSceneBackgroundDefaults`, `SceneBackgroundDefaults`, `ShaderLightBindings`, `ShaderBoundLight`, `ShaderLightProperty`, `setShaderAttributeReferences`, `resolveShaderAttributeReference`, `ShaderAttributeReference`, `bindShaderBufferAttribute`, `resolveShaderVertexColor`, `ShaderVelocityBindings`, `shaderToneMapRgb`, `shaderToneMapping`, `shaderToneMappingExposure`, `updateShaderToneMappingExposure`, `ShaderToneMappingOperator`, `shaderRenderOutput`, `ShaderRenderOutputOptions`, `filmicToneShader`, `ExternalTexture`, `createPoissonDenoisePass`, `PoissonDenoiseOptions`, `getSceneBackgroundColor`, `setSceneBackgroundColor`, `getSceneTextureBackground`, `setSceneTextureBackground`, `packStandardLightClusters`, `StandardLightClusterOptions`, `LightMapper`, `IrradianceSampler`, `LightMapperOptions`, `assignClusteredLights`, `ClusteredLambertMaterial`, `ClusteredLambertOptions`, `scalarVolumeParameters`, `ScalarVolume`, `createCopyEffect`, `createBlendEffect`, `createTextureOverlayEffect`, `createDepthVisualizationEffect`, `DepthVisualizationOptions`, `MaskedEffectSequence`, `MaskedEffectStep`, `ShaderRenderTexture`, `convertToShaderTexture`, `ShaderRenderTextureOptions`, `MultiscaleBloomPass`, `markTextureUpdateRanges`, `copyTextureSource`, `cloneDataTexture`, `cloneRenderTarget`, `createFlakeNormalMap`, `FlakeSurface`, `TextureComputation`, `TextureVariable`, `WoodMaterial`, `WoodMaterialOptions`, `WoodProjection`, `resolveTextureRegionCopy`, `TextureRegionCopy`, `LiveWoodMaterial`, `registerLiveWood`, `LiveWoodOptions`, `GGX_ENERGY_WORDS`, `GGX_DFG_LUT_HALVES`, `GGX_DFG_LUT_SIZE`, `ggxDfgLutBytes`, `woodShaders`, `resolveFramebufferCopy`, `FramebufferCopyRegion`, `validateAttachmentClear`, `AttachmentClear`, `Fog`, `FogExp2`, `ShadowAtlasRefresh`, `ShadowView`, `shaderIntegerLiteral`, `shaderVaryingName`, `shaderPackingExpression`, `VoxelConeTracer`, `VoxelConeOptions`, `VoxelConeSample`, `VoxelIrradianceVolume`, `VoxelMipLevel`, `gatherVoxelScreen`, `voxelDiffuseEffect`, `VoxelScreenOptions`, `ShaderMorphBindings`, `ShaderInstanceBindings`, `ShaderInstanceSource`, `materialXNoiseSource`, `materialXNoiseCall`, `PassNode`, `PassTexture`, `ToonOutlinePassNode`, `depthPass`, `pass`, `passTexture`, `toonOutlineMeshes`, `toonOutlinePass`, `PassNodeOptions`, `PassNodeScope`, `ToonOutlinePassOptions`, `SHADER_REFLECTOR_FLIP`, `SHADER_REFLECTOR_PROJECTION`, `ShaderReflector`, `shaderReflectorSample`, `ShaderReflectorOptions`, `ShaderReflectorOutput`, `ShaderReflectorRenderer`, `CubeRenderTarget`, `QuadMesh`, `CubeCaptureOptions`, `CubeRenderTargetOptions`, `ChainMap`, `Color4`, `InspectorBase`, `RendererBlendMode`, `rendererUtils`, `resetRendererAndSceneState`, `resetRendererState`, `resetSceneState`, `restoreRendererAndSceneState`, `restoreRendererState`, `restoreSceneState`, `saveRendererAndSceneState`, `saveRendererState`, `saveSceneState`, `InspectorEventMap`, `RendererAndSceneState`, `RendererBlendingMode`, `RendererState`, `RenderObjectFunction`, `RenderStateHost`, `SceneState`, `PMREM_BLUR_SAMPLES`, `PMREM_GGX_SAMPLES`, `PMREM_INTEGRATION_LEVELS`, `PMREM_INTEGRATION_SIZE`, `PMREM_LOD_MIN`, `PMREM_MIN_SIZE`, `PmremGenerator`, `createPmremCube`, `pmremCaptureSize`, `pmremCubeDirection`, `pmremLodToRoughness`, `PmremCube`, `PmremFromSceneOptions`, `PmremResult`, `contactShadowPass`, `weightedTransparencyPass`, `ContactShadowOptions`, `DepthImage`, `BatchableItem`, `BatchableMaterial`, `BatchAtlasStatistics`, `InstanceableItem`, `InstancedRun`, `RenderBatch`, `RenderBatchOptions`, `AtlasEntry`, `TextureAtlasOptions`, `TextureAtlasStatistics`, `GaussianRasterSource`, `BoundingSphere`, `ComputeWorkloadFactory`, `ClipScope`, `RenderItemClip`, `RenderItemStencil`, `ScissorRect`, `ComputeBinding`, `ComputeBindingAccess`, `ComputeStorageTexture`, `ComputeTextureBinding`, `ComputeBuffer`, `ComputeDispatcher`, `ComputePassDescriptor`, `ComputeWorkgroups`, `ColorGradeEffect`, `CopyEffect`, `FxaaEffect`, `EffectDestinationRect`, `EffectRenderPass`, `GraphEffect`, `OutputTransformEffect`, `ScreenEffect`, `ScreenEffectKind`, `ScreenEffectRenderer`, `AmbientLightSource`, `DirectionalLightSource`, `PunctualShadowSource`, `DirectionalShadowSource`, `HemisphereLightSource`, `PointLightSource`, `PunctualLightSource`, `PunctualLightSourceBase`, `SceneLights`, `SpotLightSource`, `ShaderDirectLightInput`, `ShaderLightingContext`, `ShaderLightingContextValues`, `ShaderLightingModel`, `ShaderLightTerm`, `ShaderMaterialLighting`, `ShaderReflectedLight`, `ShaderShadowNodeOptions`, `ShadowCubeFace`, `ShadowFitCamera`, `ParticleDrawable`, `LitRenderItem`, `NodeRenderItem`, `ParticleRenderItem`, `RenderItem`, `RenderItemKind`, `ShadowCutout`, `SkinnedLitRenderItem`, `SkinnedUnlitRenderItem`, `SpriteRenderItem`, `StandardRenderItem`, `UnlitRenderItem`, `ShaderAttributeName`, `ShaderCustomAttribute`, `ShaderBinaryOp`, `ShaderComparisonOp`, `ShaderDomain`, `ShaderGraph`, `ShaderGraphAnalysis`, `ShaderNode`, `ShaderLightArrayMember`, `ShaderLightMember`, `ShaderLightScalarMember`, `ShaderNodeId`, `ShaderReflection`, `ShaderStorageElementType`, `ShaderStorageReflection`, `ShaderTextureReflection`, `ShaderUnaryOp`, `ShaderIntegerType`, `ShaderPackedOp`, `ShaderFloatType`, `ShaderUniformReflection`, `ShaderValueType`, `ShaderStorageBuffer`, `AddPassOptions`, `CustomRenderPass`, `RenderGraphEvents`, `RenderGraphIssue`, `RenderGraphIssueCode`, `RenderGraphIssueSeverity`, `RenderGraphPass`, `RenderPass`, `RenderPassContext`, `SceneRenderPass`, `TransientPlan`, `PassUsageRecord`, `TransientRequest`, `TransientSlot`, `TransientTargetKey`, `TransientTargetPool`, `TransientTargetSpec`, `TransientTargetUsage`, `UsageTransition`, `CanvasTextureOptions`, `RasterOrigin`, `RasterSource`, `DecodedImagePixels`, `DecodedImageSourceOptions`, `PixelReader`, `PickRequest`, `PickResult`, `PickRegionRequest`, `PickRegionResult`, `PickingService`, `RenderTargetFormat`, `RenderTargetOptions`, `RenderTargetTexture`, `RenderableOptions`, `SurfaceMaterial`, `RendererCapabilityDeclaration`, `RendererCapabilityName`, `RendererCapabilityShortfall`, `RendererFallbackReason`, `RendererFallbackReport`, `RendererRegistration`, `RendererResolveOptions`, `RendererSelection`, `RenderInterpolation`, `Renderer`, `RendererBackend`, `RendererCapabilities`, `RendererResourceAllocations`, `RendererEventMap`, `RendererOptions`, `ResizeRecord`, `SurfaceSize`, `DisposedResourceKind`, `RenderStatistics`, `RenderStatisticsReporter`, `ArcOptions`, `CircleOptions`, `EllipseOptions`, `ConicGradientPaint`, `GradientStop`, `LinearGradientPaint`, `LineOptions`, `ObjectPaint`, `Paint`, `PathShapeOptions`, `PatternPaint`, `PolygonOptions`, `PolylineOptions`, `RadialGradientPaint`, `RectangleOptions`, `RegularPolygonOptions`, `RingOptions`, `SectorOptions`, `ResolvedConicGradientPaint`, `ResolvedGradientStop`, `ResolvedLinearGradientPaint`, `ResolvedObjectPaint`, `ResolvedPaint`, `ResolvedPatternPaint`, `ResolvedRadialGradientPaint`, `ResolvedShapeFill`, `ResolvedSolidPaint`, `ResolvedStrokeStyle`, `Shape2DOptions`, `ShapeFill`, `ShapePaintPlan`, `ShapePaintSupport`, `SolidPaint`, `StarOptions`, `StrokeStyle`, `SpriteFrame`, `SpriteOptions`, `SpriteTextureCarrier`, `SpriteTextureRun`, `TextureDimension`, `TextureFilter`, `TextureMapRole`, `TextureMinFilter`, `TextureSource`, `Float32TextureSource`, `TextureWrap`, `TextureFormat`, `RenderItemSort`, `RenderListViewport`, `ViewRenderListOptions`, `HtmlReadbackContext`, `GpuReadbackSourceOptions`, `ShaderSourceLocation`, `ShaderSourceMap`, `ImageReadSurface`, `HostTextureOptions`, `VideoTextureSource`, `BlendMode`
+- Re-exports: `ShaderMaterialProperties`, `ShaderMaterialMember`, `ShaderPhysicalTerm`, `ShaderMaterialDetails`, `GlitchPass`, `DigitalGlitchSettings`, `computeMorphedAttributes`, `MorphedAttributes`, `compileStaticBatch`, `StaticBatchScene`, `DEFAULT_MAX_BATCH_VERTICES`, `INSTANCE_FLOATS`, `RenderBatcher`, `ATLAS_PADDING`, `DEFAULT_ATLAS_MAX_PAGES`, `DEFAULT_ATLAS_PAGE_SIZE`, `MAX_ATLAS_PAGE_SIZE`, `TextureAtlas`, `rasterizeGaussianSplats`, `Lensflare`, `LensflareElement`, `createLensflarePasses`, `LensflareOptions`, `ShaderCameraBindings`, `ShaderCameraMember`, `isViewMirrored`, `materialFace`, `orderedTransparentFaces`, `renderItemFace`, `scheduleShaderUpdate`, `ShaderUpdateFrequency`, `ShaderUpdateTiming`, `shaderFrameNumber`, `withShaderFrame`, `ShaderUniformGroup`, `ShaderUniformFrequency`, `beginShaderDrawUpdates`, `setShaderDrawHooks`, `ShaderDrawContext`, `ShaderDrawHooks`, `createShaderPropertyUpdates`, `ShaderPropertyBindings`, `ShaderPropertyValue`, `createShaderTransformReader`, `serializeShaderObjectTransform`, `deserializeShaderObjectTransform`, `ShaderObjectTransformJSON`, `ShaderTransformMember`, `GaussianSplatMesh`, `computeWorldBoundingSphere`, `computeWorldBoundingSphereFromBox`, `COMPUTE_WORKLOADS`, `RENDERER_REGISTRY`, `RENDER_GRAPH`, `ComputeWorkloadRegistry`, `ClipPlaneAllocator`, `MAX_CLIP_PLANES`, `setMaterialClippingPlanes`, `MaterialClipping`, `createAmbientOcclusionPass`, `AmbientOcclusionOptions`, `createScreenSpaceReflectionPass`, `screenSpaceReflectionSteps`, `ScreenSpaceReflectionKernel`, `ScreenSpaceReflectionOptions`, `createGroundTruthAmbientOcclusionPasses`, `GroundTruthAmbientOcclusionOptions`, `createHemisphereAmbientOcclusionPass`, `HemisphereAmbientOcclusionOptions`, `createScalableObscurancePasses`, `ScalableObscuranceOptions`, `SmaaPass`, `SmaaOptions`, `createRgbHalftonePasses`, `RgbHalftoneOptions`, `HalftoneBlendMode`, `HalftoneShape`, `ColorLutEffect`, `ColorLutSource`, `createDepthOfFieldPass`, `createBokehPass`, `BokehOptions`, `DepthOfFieldOptions`, `createDepthLimitedBlurPass`, `DepthLimitedBlurOptions`, `sampleDepthCompare`, `DepthCompareOptions`, `createMipDepthOfFieldEffect`, `createOpticalBokehPass`, `createOpticalBokehPasses`, `createBokehDepthPass`, `OpticalBokehOptions`, `AfterimagePass`, `SelectiveOutlinePass`, `SceneOptimizer`, `MotionVectorPass`, `RenderPixelatedPass`, `TemporalAntialiasingPass`, `SSAARenderPass`, `createMotionBlurPass`, `MotionBlurOptions`, `createGaussianBloomPasses`, `createBloomPasses`, `BloomOptions`, `createAnaglyphPass`, `createParallaxBarrierPass`, `AnaglyphOptions`, `ParallaxBarrierOptions`, `StereoDisplayInputs`, `PixelRect`, `resolveViewRect`, `intersectScissor`, `scissorsEqual`, `COMPUTE_ENTRY_POINT`, `supportsCompute`, `COLOR_GRADE_DEFAULTS`, `COPY_EFFECT`, `OUTPUT_TRANSFORM_EFFECT`, `TONE_MAPPING_OPERATORS`, `supportsScreenEffects`, `validateEffectRenderPass`, `effectPassInclusionMask`, `effectPassIncludesContent`, `effectColorAttachments`, `effectAttachmentFeedback`, `writeEffectViewport`, `packLightProbeGrids`, `EXTRA_DIRECTIONAL_FLAG`, `MAX_DIRECTIONAL_LIGHTS`, `MAX_LIGHT_SLOTS`, `MAX_PUNCTUAL_LIGHTS`, `collectSceneLights`, `collectUnshadowedSceneLights`, `unionViewLayerMask`, `createSceneLights`, `isDirectionalLightSource`, `isHemisphereLightSource`, `isPunctualLightSource`, `LightsNode`, `ShaderAONode`, `ShaderIrradianceNode`, `ShaderLightingNode`, `lights`, `shaderLightingContext`, `shaderShadowNode`, `MeshOutline`, `PlanarShadow`, `MAX_SHADOWED_PUNCTUAL_LIGHTS`, `MAX_SHADOW_CASCADES`, `MAX_SHADOW_TILES`, `MAX_SPOT_SHADOW_FOV`, `SHADOW_ATLAS_MAX_EDGE`, `SHADOW_CUBE_FACES`, `SHADOW_KIND_POINT`, `SHADOW_KIND_SPOT`, `computeAtlasGrid`, `computeCascadeSplits`, `limitShadowAtlasEdge`, `fitDirectionalCascades`, `writeCubeFaceShadowMatrix`, `writeSpotShadowMatrix`, `PARTICLE_COLOR_OFFSET`, `PARTICLE_INSTANCE_FLOATS`, `PARTICLE_POSITION_OFFSET`, `PARTICLE_ROTATION_OFFSET`, `PARTICLE_SIZE_OFFSET`, `PARTICLE_SOFTNESS_OFFSET`, `PARTICLE_WIDE_INSTANCE_FLOATS`, `TRAIL_COLOR_OFFSET`, `TRAIL_POSITION_OFFSET`, `TRAIL_VERTEX_FLOATS`, `isParticleDrawable`, `particleQuadGeometry`, `buildInterpolatedRenderList`, `buildRenderList`, `compareRenderItems`, `groupRenderListByPipeline`, `isLitItem`, `isNodeItem`, `isParticlesItem`, `isSkinnedLitItem`, `isSkinnedUnlitItem`, `isSpriteItem`, `isStandardItem`, `isUnlitItem`, `viewLayerMask`, `MAX_SHADER_GRAPH_NODES`, `MAX_SHADER_GRAPH_STORAGE`, `MAX_SHADER_GRAPH_TEXTURES`, `SHADER_ATTRIBUTE_TYPES`, `SHADER_LIGHT_ARRAY_TYPES`, `SHADER_LIGHT_SLOTS`, `SHADER_VALUE_COMPONENTS`, `shaderStorageStride`, `createShaderComponentArray`, `isShaderComparison`, `isShaderIntegerType`, `analyzeShaderGraph`, `graphForTangentStream`, `forEachShaderNodeReference`, `integerSampleType`, `resolveShaderSelect`, `RenderGraph`, `RenderTargetPool`, `planTransientSlots`, `resolveTransientSpec`, `transientKeyString`, `DecodedImageSource`, `CanvasTexture`, `supportsReadPixels`, `validateReadbackRegion`, `MAX_PICK_CANDIDATES`, `assertEncodableCandidateCount`, `collectPickCandidates`, `decodePickId`, `decodePickRegion`, `resolvePickRegion`, `resolvePickViewport`, `requirePickPass`, `encodePickId`, `supportsPicking`, `createRgbShiftEffect`, `createBleachBypassEffect`, `RenderTarget`, `isRenderTargetTexture`, `RENDER_TARGET_COLOR_BYTES`, `RENDER_TARGET_DEPTH_RENDERBUFFER_BYTES`, `RENDER_TARGET_DEPTH_STENCIL_BYTES`, `RENDER_TARGET_DEPTH_TEXTURE_BYTES`, `RENDER_TARGET_RGBA16F_BYTES`, `RENDER_TARGET_RGBA32F_BYTES`, `RENDER_TARGET_RGBA8_BYTES`, `colorAttachmentBytesPerTexel`, `depthAttachmentBytesPerTexel`, `renderTargetByteLength`, `Renderable`, `MAX_SKINNING_JOINTS`, `Mesh`, `restoreMeshSkeleton`, `MAX_TEXTURE_SKINNING_JOINTS`, `SKIN_PALETTE_FLOATS_PER_ROW`, `SKIN_PALETTE_JOINTS_PER_ROW`, `SKIN_PALETTE_TEXELS_PER_JOINT`, `SKIN_PALETTE_TEXTURE_FORMAT`, `SKIN_PALETTE_TEXTURE_WIDTH`, `skinPaletteRows`, `stageSkinPalette`, `AUTO_RENDERER_ORDER`, `RENDERER_CAPABILITY_NAMES`, `RendererRegistry`, `clearRegisteredRenderers`, `missingCapabilities`, `registerRenderer`, `registeredRenderers`, `resolveRenderer`, `validateCapabilityDeclaration`, `NullRenderer`, `CacheSweepSchedule`, `WeakOwners`, `MAXIMUM_SURFACE_DIMENSION`, `resolveSurfaceSize`, `liveRenderTargetCount`, `renderTargetMemoryBytes`, `liveTextureCount`, `textureMemoryBytes`, `warnDisposedInUse`, `createRenderStatistics`, `countDraw`, `resetRenderStatistics`, `supportsRenderStatistics`, `Arc`, `Circle`, `clearRegisteredShapePaints`, `Ellipse`, `Line`, `PathShape`, `Polygon`, `Polyline`, `Rectangle`, `MAXIMUM_SHAPE_COUNT`, `RegularPolygon`, `resolveShapePaintSupport`, `Ring`, `Sector`, `setShapePaintSupport`, `Shape2D`, `Star`, `registerShapePaints`, `Sprite`, `groupSpritesByTexture`, `NineSliceSprite`, `NormalMappedSprite`, `NineSliceOptions`, `COMPRESSED_BLOCK_BYTES`, `COMPRESSED_TEXTURE_FORMATS`, `Texture`, `compressedLevelBytes`, `textureTexelBytes`, `expandNormalizedTexels`, `isNormalizedByteFormat`, `RenderListSorting`, `buildViewRenderList`, `buildUnculledViewRenderList`, `sortRenderListByDepth`, `HTMLTexture`, `HTMLTextureOptions`, `GpuReadbackSource`, `isGpuReadbackSource`, `DEFAULT_RASTER_MAXIMUM_BYTES`, `createShaderSourceMap`, `ImageBitmapTexture`, `VideoFrameTexture`, `VideoTexture`, `copyCameraProjection`, `CubeCamera`, `GL_CUBE_FACE_AIMS`, `CubeCameraOptions`, `bakeLightProbeGrid`, `LightProbeBakeOptions`, `getCubeBackground`, `getCubeBackgroundSettings`, `setCubeBackground`, `CubeBackgroundOptions`, `CubeBackground`, `getEnvironmentIntensity`, `getEnvironmentLight`, `setEnvironmentLight`, `EnvironmentLight`, `projectCubeToSH`, `bindNodeEnvironment`, `resolveNodeEnvironment`, `NodeEnvironmentBinding`, `createPrefilteredEnvironment`, `createIesTexture`, `AtmosphericSky`, `AtmosphericSkyParameters`, `createRadianceCube`, `encodeFloat16`, `decodeFloat16`, `float16Words`, `setSceneFog`, `getSceneFog`, `packViewFog`, `SceneFog`, `TransmissionCapture`, `projectVisibilityBounds`, `VisibilityRegion`, `ClippingGroup`, `IesProfileBank`, `validateColorAttachments`, `AttachmentShader`, `TextureSliceTarget`, `textureSliceSize`, `validateTextureSliceCopy`, `TextureSlice`, `setVarianceShadows`, `VarianceShadowOptions`, `BatchedMesh`, `shaderBatchInputs`, `BatchedMeshOptions`, `BatchSortMode`, `FrustumArray`, `FrustumView`, `createConvexHullFromObject`, `setBoxFromObject`, `expandBoxByObject`, `captureVoxelShadowMaps`, `VoxelShadowVisibility`, `ShadowMapViewer`, `ShadowMapCapture`, `PointCloud`, `createSceneTransitionPass`, `SceneTransitionOptions`, `createBrightnessContrastEffect`, `createExposureEffect`, `createHueSaturationEffect`, `createColorCorrectionEffect`, `createSepiaEffect`, `createColorifyEffect`, `createTechnicolorEffect`, `createTriangleBlurEffect`, `createContrastAdaptiveSharpenEffect`, `DotScreenPass`, `FilmPass`, `createImageEdgeEffect`, `createHeightNormalEffect`, `ImageEdgeFilter`, `registerExtendedTextureFormats`, `CameraFacingSprite`, `CameraFacingSpriteOptions`, `ArrayTexture`, `createVignetteEffect`, `createMirrorEffect`, `createKaleidoscopeEffect`, `MirrorSide`, `createTiltShiftEffect`, `createFocusEffect`, `createLuminosityHighPassEffect`, `createConvolutionEffect`, `createDirectionalBlurEffect`, `createGaussianKernel`, `ShaderBackgroundBindings`, `getSceneBackgroundDefaults`, `setSceneBackgroundDefaults`, `SceneBackgroundDefaults`, `ShaderLightBindings`, `ShaderBoundLight`, `ShaderLightProperty`, `setShaderAttributeReferences`, `resolveShaderAttributeReference`, `ShaderAttributeReference`, `bindShaderBufferAttribute`, `resolveShaderVertexColor`, `ShaderVelocityBindings`, `shaderToneMapRgb`, `shaderToneMapping`, `shaderToneMappingExposure`, `updateShaderToneMappingExposure`, `ShaderToneMappingOperator`, `shaderRenderOutput`, `ShaderRenderOutputOptions`, `filmicToneShader`, `ExternalTexture`, `createPoissonDenoisePass`, `PoissonDenoiseOptions`, `getSceneBackgroundColor`, `setSceneBackgroundColor`, `getSceneTextureBackground`, `setSceneTextureBackground`, `packStandardLightClusters`, `StandardLightClusterOptions`, `LightMapper`, `IrradianceSampler`, `LightMapperOptions`, `assignClusteredLights`, `ClusteredLambertMaterial`, `ClusteredLambertOptions`, `scalarVolumeParameters`, `ScalarVolume`, `createCopyEffect`, `createBlendEffect`, `createTextureOverlayEffect`, `createDepthVisualizationEffect`, `DepthVisualizationOptions`, `MaskedEffectSequence`, `MaskedEffectStep`, `ShaderRenderTexture`, `convertToShaderTexture`, `ShaderRenderTextureOptions`, `MultiscaleBloomPass`, `markTextureUpdateRanges`, `copyTextureSource`, `cloneDataTexture`, `cloneRenderTarget`, `createFlakeNormalMap`, `FlakeSurface`, `TextureComputation`, `TextureVariable`, `WoodMaterial`, `WoodMaterialOptions`, `WoodProjection`, `resolveTextureRegionCopy`, `TextureRegionCopy`, `LiveWoodMaterial`, `registerLiveWood`, `LiveWoodOptions`, `GGX_ENERGY_WORDS`, `GGX_DFG_LUT_HALVES`, `GGX_DFG_LUT_SIZE`, `ggxDfgLutBytes`, `woodShaders`, `resolveFramebufferCopy`, `FramebufferCopyRegion`, `validateAttachmentClear`, `AttachmentClear`, `Fog`, `FogExp2`, `ShadowAtlasRefresh`, `ShadowView`, `shaderIntegerLiteral`, `shaderVaryingName`, `shaderPackingExpression`, `VoxelConeTracer`, `VoxelConeOptions`, `VoxelConeSample`, `VoxelIrradianceVolume`, `VoxelMipLevel`, `gatherVoxelScreen`, `voxelDiffuseEffect`, `VoxelScreenOptions`, `ShaderMorphBindings`, `ShaderInstanceBindings`, `ShaderInstanceSource`, `materialXNoiseSource`, `materialXNoiseCall`, `PassNode`, `PassTexture`, `ToonOutlinePassNode`, `depthPass`, `pass`, `passTexture`, `toonOutlineMeshes`, `toonOutlinePass`, `PassNodeOptions`, `PassNodeScope`, `ToonOutlinePassOptions`, `SHADER_REFLECTOR_FLIP`, `SHADER_REFLECTOR_PROJECTION`, `ShaderReflector`, `shaderReflectorSample`, `ShaderReflectorOptions`, `ShaderReflectorOutput`, `ShaderReflectorRenderer`, `CubeRenderTarget`, `QuadMesh`, `CubeCaptureOptions`, `CubeRenderTargetOptions`, `ChainMap`, `Color4`, `InspectorBase`, `RendererBlendMode`, `rendererUtils`, `resetRendererAndSceneState`, `resetRendererState`, `resetSceneState`, `restoreRendererAndSceneState`, `restoreRendererState`, `restoreSceneState`, `saveRendererAndSceneState`, `saveRendererState`, `saveSceneState`, `InspectorEventMap`, `RendererAndSceneState`, `RendererBlendingMode`, `RendererState`, `RenderObjectFunction`, `RenderStateHost`, `SceneState`, `PMREM_BLUR_SAMPLES`, `PMREM_GGX_SAMPLES`, `PMREM_INTEGRATION_LEVELS`, `PMREM_INTEGRATION_SIZE`, `PMREM_LOD_MIN`, `PMREM_MIN_SIZE`, `PmremGenerator`, `createPmremCube`, `pmremCaptureSize`, `pmremCubeDirection`, `pmremLodToRoughness`, `PmremCube`, `PmremFromSceneOptions`, `PmremResult`, `contactShadowPass`, `weightedTransparencyPass`, `ContactShadowOptions`, `DepthImage`, `BatchableItem`, `BatchableMaterial`, `BatchAtlasStatistics`, `InstanceableItem`, `InstancedRun`, `RenderBatch`, `RenderBatchOptions`, `AtlasEntry`, `TextureAtlasOptions`, `TextureAtlasStatistics`, `GaussianRasterSource`, `BoundingSphere`, `ComputeWorkloadFactory`, `ClipScope`, `RenderItemClip`, `RenderItemStencil`, `ScissorRect`, `ComputeBinding`, `ComputeBindingAccess`, `ComputeStorageTexture`, `ComputeTextureBinding`, `ComputeBuffer`, `ComputeDispatcher`, `ComputePassDescriptor`, `ComputeWorkgroups`, `ColorGradeEffect`, `CopyEffect`, `FxaaEffect`, `EffectDestinationRect`, `EffectRenderPass`, `GraphEffect`, `OutputTransformEffect`, `ScreenEffect`, `ScreenEffectKind`, `ScreenEffectRenderer`, `AmbientLightSource`, `DirectionalLightSource`, `PunctualShadowSource`, `DirectionalShadowSource`, `HemisphereLightSource`, `PointLightSource`, `PunctualLightSource`, `PunctualLightSourceBase`, `SceneLights`, `SpotLightSource`, `ShaderDirectLightInput`, `ShaderLightingContext`, `ShaderLightingContextValues`, `ShaderLightingModel`, `ShaderLightTerm`, `ShaderMaterialLighting`, `ShaderReflectedLight`, `ShaderShadowNodeOptions`, `ShadowAtlasExtent`, `ShadowCubeFace`, `ShadowFitCamera`, `ParticleDrawable`, `LitRenderItem`, `NodeRenderItem`, `ParticleRenderItem`, `RenderItem`, `RenderItemKind`, `ShadowCutout`, `SkinnedLitRenderItem`, `SkinnedUnlitRenderItem`, `SpriteRenderItem`, `StandardRenderItem`, `UnlitRenderItem`, `ShaderAttributeName`, `ShaderCustomAttribute`, `ShaderBinaryOp`, `ShaderComparisonOp`, `ShaderDomain`, `ShaderGraph`, `ShaderGraphAnalysis`, `ShaderNode`, `ShaderLightArrayMember`, `ShaderLightMember`, `ShaderLightScalarMember`, `ShaderNodeId`, `ShaderReflection`, `ShaderStorageElementType`, `ShaderStorageReflection`, `ShaderTextureReflection`, `ShaderUnaryOp`, `ShaderIntegerType`, `ShaderPackedOp`, `ShaderFloatType`, `ShaderUniformReflection`, `ShaderValueType`, `ShaderStorageBuffer`, `AddPassOptions`, `CustomRenderPass`, `RenderGraphEvents`, `RenderGraphIssue`, `RenderGraphIssueCode`, `RenderGraphIssueSeverity`, `RenderGraphPass`, `RenderPass`, `RenderPassContext`, `SceneRenderPass`, `TransientPlan`, `PassUsageRecord`, `TransientRequest`, `TransientSlot`, `TransientTargetKey`, `TransientTargetPool`, `TransientTargetSpec`, `TransientTargetUsage`, `UsageTransition`, `CanvasTextureOptions`, `RasterOrigin`, `RasterSource`, `DecodedImagePixels`, `DecodedImageSourceOptions`, `PixelReader`, `PickRequest`, `PickResult`, `PickRegionRequest`, `PickRegionResult`, `PickingService`, `RenderTargetFormat`, `RenderTargetOptions`, `RenderTargetTexture`, `RenderableOptions`, `SurfaceMaterial`, `RendererCapabilityDeclaration`, `RendererCapabilityName`, `RendererCapabilityShortfall`, `RendererFallbackReason`, `RendererFallbackReport`, `RendererRegistration`, `RendererResolveOptions`, `RendererSelection`, `RenderInterpolation`, `Renderer`, `RendererBackend`, `RendererCapabilities`, `RendererResourceAllocations`, `RendererEventMap`, `RendererOptions`, `ResizeRecord`, `SurfaceSize`, `DisposedResourceKind`, `RenderStatistics`, `RenderStatisticsReporter`, `ArcOptions`, `CircleOptions`, `EllipseOptions`, `ConicGradientPaint`, `GradientStop`, `LinearGradientPaint`, `LineOptions`, `ObjectPaint`, `Paint`, `PathShapeOptions`, `PatternPaint`, `PolygonOptions`, `PolylineOptions`, `RadialGradientPaint`, `RectangleOptions`, `RegularPolygonOptions`, `RingOptions`, `SectorOptions`, `ResolvedConicGradientPaint`, `ResolvedGradientStop`, `ResolvedLinearGradientPaint`, `ResolvedObjectPaint`, `ResolvedPaint`, `ResolvedPatternPaint`, `ResolvedRadialGradientPaint`, `ResolvedShapeFill`, `ResolvedSolidPaint`, `ResolvedStrokeStyle`, `Shape2DOptions`, `ShapeFill`, `ShapePaintPlan`, `ShapePaintSupport`, `SolidPaint`, `StarOptions`, `StrokeStyle`, `SpriteFrame`, `SpriteOptions`, `SpriteTextureCarrier`, `SpriteTextureRun`, `TextureDimension`, `TextureFilter`, `TextureMapRole`, `TextureMinFilter`, `TextureSource`, `Float32TextureSource`, `TextureWrap`, `TextureFormat`, `RenderItemSort`, `RenderListViewport`, `ViewRenderListOptions`, `HtmlReadbackContext`, `GpuReadbackSourceOptions`, `ShaderSourceLocation`, `ShaderSourceMap`, `ImageReadSurface`, `HostTextureOptions`, `VideoTextureSource`, `BlendMode`
 
 ---
 
@@ -16421,6 +16489,7 @@ graph LR
 - Interfaces: `SolidPaint`, `GradientStop`, `LinearGradientPaint`, `RadialGradientPaint`, `ConicGradientPaint`, `PatternPaint`, `ResolvedSolidPaint`, `ResolvedGradientStop`, `ResolvedLinearGradientPaint`, `ResolvedRadialGradientPaint`, `ResolvedConicGradientPaint`, `ResolvedPatternPaint`, `StrokeStyle`, `ResolvedStrokeStyle`, `ShapePaintPlan`, `ShapePaintSupport`, `Shape2DOptions`, `CircleOptions`, `EllipseOptions`, `RectangleOptions`, `RegularPolygonOptions`, `StarOptions`, `SectorOptions`, `RingOptions`, `PolygonOptions`, `PathShapeOptions`, `LineOptions`, `PolylineOptions`, `ArcOptions`
 - Types: `ObjectPaint`, `Paint`, `ResolvedObjectPaint`, `ResolvedPaint`, `ShapeFill`, `ResolvedShapeFill`
 - Functions: `setShapePaintSupport`, `resolveShapePaintSupport`, `clearRegisteredShapePaints`
+- Constants: `MAXIMUM_SHAPE_COUNT`
 
 ---
 
@@ -16815,11 +16884,11 @@ graph LR
 
 **Internal Dependencies:**
 
-| File                    | Imports                                                                                                                                                                                                                                                       | Type   |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| `./variance-shadows.js` | `varianceShadowParams`                                                                                                                                                                                                                                        | Import |
-| `./render-list.js`      | `viewLayerMask`                                                                                                                                                                                                                                               | Import |
-| `./shadow-atlas.js`     | `MAX_SHADOWED_PUNCTUAL_LIGHTS, MAX_SHADOW_CASCADES, MAX_SHADOW_TILES, SHADOW_ATLAS_MAX_EDGE, SHADOW_KIND_POINT, SHADOW_KIND_SPOT, computeAtlasGrid, fitDirectionalCascades, writeCubeFaceShadowMatrix, spotShadowFov, writeSpotShadowMatrix, ShadowFitCamera` | Import |
+| File                    | Imports                                                                                                                                                                                                                                                                             | Type   |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| `./variance-shadows.js` | `varianceShadowParams`                                                                                                                                                                                                                                                              | Import |
+| `./render-list.js`      | `viewLayerMask`                                                                                                                                                                                                                                                                     | Import |
+| `./shadow-atlas.js`     | `MAX_SHADOWED_PUNCTUAL_LIGHTS, MAX_SHADOW_CASCADES, MAX_SHADOW_TILES, SHADOW_ATLAS_MAX_EDGE, limitShadowAtlasEdge, SHADOW_KIND_POINT, SHADOW_KIND_SPOT, computeAtlasGrid, fitDirectionalCascades, writeCubeFaceShadowMatrix, spotShadowFov, writeSpotShadowMatrix, ShadowFitCamera` | Import |
 
 **Exports:**
 
@@ -16919,8 +16988,8 @@ graph LR
 
 **Exports:**
 
-- Interfaces: `ShadowCubeFace`, `ShadowFitCamera`
-- Functions: `computeCascadeSplits`, `fitDirectionalCascades`, `spotShadowFov`, `writeSpotShadowMatrix`, `writeCubeFaceShadowMatrix`, `computeAtlasGrid`
+- Interfaces: `ShadowCubeFace`, `ShadowFitCamera`, `ShadowAtlasExtent`
+- Functions: `computeCascadeSplits`, `fitDirectionalCascades`, `spotShadowFov`, `writeSpotShadowMatrix`, `writeCubeFaceShadowMatrix`, `computeAtlasGrid`, `limitShadowAtlasEdge`
 - Constants: `MAX_SHADOW_CASCADES`, `MAX_SHADOWED_PUNCTUAL_LIGHTS`, `MAX_SHADOW_TILES`, `SHADOW_ATLAS_MAX_EDGE`, `SHADOW_KIND_SPOT`, `SHADOW_KIND_POINT`, `MAX_SPOT_SHADOW_FOV`, `SHADOW_CUBE_FACES`
 
 ---
@@ -18961,15 +19030,15 @@ graph LR
 
 **Workspace Dependencies:**
 
-| Package          | Import                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@fourjs/render` | `getSceneBackgroundColor, countDraw, PARTICLE_WIDE_INSTANCE_FLOATS, resolveSurfaceSize`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `@fourjs/render` | `ShadowMapCapture`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `@fourjs/render` | `isViewMirrored, renderItemFace, orderedTransparentFaces`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `@fourjs/core`   | `DEV, EventEmitter, FourError, devWarnOnce`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `@fourjs/math`   | `Frustum, writeNormalMatrixOrIdentity, Matrix4, Rectangle2`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `@fourjs/render` | `COLOR_GRADE_DEFAULTS, RenderTarget, TransmissionCapture, buildInterpolatedRenderList, buildRenderList, getCubeBackgroundSettings, getSceneTextureBackground, getSceneFog, packViewFog, copyCameraProjection, getEnvironmentLight, buildViewRenderList, MAX_SKINNING_JOINTS, MAX_TEXTURE_SKINNING_JOINTS, SKIN_PALETTE_TEXELS_PER_JOINT, SKIN_PALETTE_TEXTURE_WIDTH, MAX_SHADOWED_PUNCTUAL_LIGHTS, MAX_SHADOW_CASCADES, collectSceneLights, unionViewLayerMask, ShadowAtlasRefresh, createSceneLights, isRenderTargetTexture, isSkinnedLitItem, isSkinnedUnlitItem, intersectScissor, resolveViewRect, PixelRect, validateReadbackRegion, EffectRenderPass, StaticBatchScene, InstancedRun, RenderBatch, PickingService, RenderInterpolation, RenderItem, RenderStatistics, Renderer, beginShaderDrawUpdates, RendererCapabilities, RendererResourceAllocations, RendererEventMap, RendererOptions, ScissorRect, TONE_MAPPING_OPERATORS` |
-| `@fourjs/scene`  | `Node, Viewport`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Package          | Import                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@fourjs/render` | `getSceneBackgroundColor, countDraw, PARTICLE_WIDE_INSTANCE_FLOATS, resolveSurfaceSize`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `@fourjs/render` | `ShadowMapCapture`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `@fourjs/render` | `isViewMirrored, renderItemFace, orderedTransparentFaces`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `@fourjs/core`   | `DEV, EventEmitter, FourError, devWarnOnce`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `@fourjs/math`   | `Frustum, writeNormalMatrixOrIdentity, Matrix4, Rectangle2`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `@fourjs/render` | `COLOR_GRADE_DEFAULTS, RenderTarget, TransmissionCapture, buildInterpolatedRenderList, buildRenderList, getCubeBackgroundSettings, getSceneTextureBackground, getSceneFog, packViewFog, copyCameraProjection, getEnvironmentLight, buildViewRenderList, MAX_SKINNING_JOINTS, MAX_TEXTURE_SKINNING_JOINTS, SKIN_PALETTE_TEXELS_PER_JOINT, SKIN_PALETTE_TEXTURE_WIDTH, MAX_SHADOWED_PUNCTUAL_LIGHTS, MAX_SHADOW_CASCADES, collectSceneLights, limitShadowAtlasEdge, unionViewLayerMask, ShadowAtlasRefresh, createSceneLights, isRenderTargetTexture, isSkinnedLitItem, isSkinnedUnlitItem, intersectScissor, resolveViewRect, PixelRect, validateReadbackRegion, EffectRenderPass, StaticBatchScene, InstancedRun, RenderBatch, PickingService, RenderInterpolation, RenderItem, RenderStatistics, Renderer, beginShaderDrawUpdates, RendererCapabilities, RendererResourceAllocations, RendererEventMap, RendererOptions, ScissorRect, TONE_MAPPING_OPERATORS` |
+| `@fourjs/scene`  | `Node, Viewport`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
 **Internal Dependencies:**
 
@@ -20019,7 +20088,7 @@ graph LR
 | `./euler-binding.js`         | `setAnimationEulerRotation`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Re-export             |
 | `./packed-interpolant.js`    | `PackedInterpolant, PackedKeyframeInterpolant, PackedSample, PackedInterpolationOptions`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export             |
 | `./property-sample-mixer.js` | `PropertySampleMixer`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Re-export             |
-| `./three-track-path.js`      | `parseThreeTrackPath, sanitizeAnimationNodeName, ThreeTrackPath`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Re-export             |
+| `./three-track-path.js`      | `MAXIMUM_THREE_TRACK_PATH_LENGTH, parseThreeTrackPath, sanitizeAnimationNodeName, ThreeTrackPath`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Re-export             |
 | `./three-clip-writer.js`     | `writeThreeAnimationClip, writeThreeAnimationTrack, ThreeClipWriteOptions, ThreeTrackRecord`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Re-export             |
 | `./procedural-clips.js`      | `createRotationClip, createScaleAxisClip, createVisibilityClip, createMaterialColorClip, createShakeClip, createPulsationClip`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Re-export             |
 | `./animation-system.js`      | `Advanceable, AnimationPlaybackState, AnimationSystemOptions`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Re-export (type-only) |
@@ -20039,7 +20108,7 @@ graph LR
 **Exports:**
 
 - Constants: `PACKAGE_NAME`
-- Re-exports: `AnimationSystem`, `createArrayElementBinding`, `createBinding`, `AnimationClip`, `subclip`, `AnimationClipGroup`, `isBlendTree`, `ANY_STATE`, `AnimationController`, `AnimationLayerStack`, `BACK_OVERSHOOT`, `BACK_OVERSHOOT_IN_OUT`, `BOUNCE_AMPLITUDE`, `BOUNCE_SEGMENT_DIVISOR`, `EASINGS`, `EASING_NAMES`, `ELASTIC_AMPLITUDE`, `ELASTIC_PERIOD`, `ELASTIC_PERIOD_IN_OUT`, `SPRING_DAMPING_RATIO`, `SPRING_OSCILLATIONS`, `backIn`, `backInOut`, `backOut`, `bounceIn`, `bounceInOut`, `bounceOut`, `circularIn`, `circularInOut`, `circularOut`, `cubicIn`, `cubicInOut`, `cubicOut`, `elasticIn`, `elasticInOut`, `elasticOut`, `exponentialIn`, `exponentialInOut`, `exponentialOut`, `linear`, `quadraticIn`, `quadraticInOut`, `quadraticOut`, `quarticIn`, `quarticInOut`, `quarticOut`, `quinticIn`, `quinticInOut`, `quinticOut`, `resolveEasing`, `sineIn`, `sineInOut`, `sineOut`, `springIn`, `springInOut`, `springOut`, `AnimationMixer`, `Timeline`, `AnimationTrack`, `Tween`, `animate`, `tween`, `compileWhenExpression`, `booleanAdapter`, `colorAdapter`, `detectAdapter`, `discreteAdapter`, `discreteAdapterFor`, `numberAdapter`, `quaternionAdapter`, `vector2Adapter`, `vector3Adapter`, `vector4Adapter`, `optimizeClip`, `makeAdditiveClip`, `createMorphSequenceClip`, `createNamedMorphClips`, `MorphSequenceOptions`, `BezierKeyframeTrack`, `BezierKeyframeOptions`, `AnimationActionMixer`, `AnimationAction`, `ActionLoop`, `AnimationActionEvent`, `createSmoothTrack`, `SmoothTrackEnding`, `serializeAnimationClip`, `parseAnimationClip`, `AnimationTrackCodec`, `animationBinding`, `AnimationBindingTarget`, `SceneAnimationTarget`, `findAnimationNode`, `AnimationGroupMask`, `AnimationGroupMaskMode`, `AnimationTargetGroup`, `findClipByName`, `cloneClip`, `fitClipDuration`, `trimClipToDuration`, `clipFromFrameRange`, `keyframeOrder`, `reorderKeyframeValues`, `trackFromFrames`, `parseThreeAnimationClip`, `flattenThreeKeyframes`, `ThreeAnimationOptions`, `ThreeAnimationClip`, `setAnimationEulerRotation`, `PackedInterpolant`, `PackedKeyframeInterpolant`, `PackedSample`, `PackedInterpolationOptions`, `PropertySampleMixer`, `parseThreeTrackPath`, `sanitizeAnimationNodeName`, `ThreeTrackPath`, `writeThreeAnimationClip`, `writeThreeAnimationTrack`, `ThreeClipWriteOptions`, `ThreeTrackRecord`, `createRotationClip`, `createScaleAxisClip`, `createVisibilityClip`, `createMaterialColorClip`, `createShakeClip`, `createPulsationClip`, `Advanceable`, `AnimationPlaybackState`, `AnimationSystemOptions`, `PropertyBinding`, `AnimationClipOptions`, `AnimationEvent`, `AnimationEventVisitor`, `TrackSampleSink`, `BlendTree`, `BlendTree1D`, `BlendTree1DPoint`, `BlendTree2D`, `BlendTree2DPoint`, `AnimationControllerOptions`, `AnimationControllerParameters`, `AnimationStateInput`, `AnimationStateOptions`, `AnimationTransition`, `BooleanCondition`, `ControllerAdvanceOptions`, `ControllerPlaybackState`, `NumericComparison`, `NumericCondition`, `StateChangeListener`, `TransitionCondition`, `TransitionWhen`, `TriggerCondition`, `AnimationLayer`, `AnimationLayerStackOptions`, `EasingFunction`, `EasingName`, `AnimationEventListener`, `MixerPlayOptions`, `MixerRootMotionOptions`, `MixerState`, `TimelineChild`, `TimelineEntry`, `TimelineMarkerCallback`, `TimelineMarkerOptions`, `TimelineState`, `AnimationTrackLike`, `AnimationTrackOptions`, `InterpolationMode`, `TweenProperties`, `TweenState`, `TweenValue`, `WhenParameterLookup`, `ColorRGBA`, `ValueAdapter`, `ValueKind`
+- Re-exports: `AnimationSystem`, `createArrayElementBinding`, `createBinding`, `AnimationClip`, `subclip`, `AnimationClipGroup`, `isBlendTree`, `ANY_STATE`, `AnimationController`, `AnimationLayerStack`, `BACK_OVERSHOOT`, `BACK_OVERSHOOT_IN_OUT`, `BOUNCE_AMPLITUDE`, `BOUNCE_SEGMENT_DIVISOR`, `EASINGS`, `EASING_NAMES`, `ELASTIC_AMPLITUDE`, `ELASTIC_PERIOD`, `ELASTIC_PERIOD_IN_OUT`, `SPRING_DAMPING_RATIO`, `SPRING_OSCILLATIONS`, `backIn`, `backInOut`, `backOut`, `bounceIn`, `bounceInOut`, `bounceOut`, `circularIn`, `circularInOut`, `circularOut`, `cubicIn`, `cubicInOut`, `cubicOut`, `elasticIn`, `elasticInOut`, `elasticOut`, `exponentialIn`, `exponentialInOut`, `exponentialOut`, `linear`, `quadraticIn`, `quadraticInOut`, `quadraticOut`, `quarticIn`, `quarticInOut`, `quarticOut`, `quinticIn`, `quinticInOut`, `quinticOut`, `resolveEasing`, `sineIn`, `sineInOut`, `sineOut`, `springIn`, `springInOut`, `springOut`, `AnimationMixer`, `Timeline`, `AnimationTrack`, `Tween`, `animate`, `tween`, `compileWhenExpression`, `booleanAdapter`, `colorAdapter`, `detectAdapter`, `discreteAdapter`, `discreteAdapterFor`, `numberAdapter`, `quaternionAdapter`, `vector2Adapter`, `vector3Adapter`, `vector4Adapter`, `optimizeClip`, `makeAdditiveClip`, `createMorphSequenceClip`, `createNamedMorphClips`, `MorphSequenceOptions`, `BezierKeyframeTrack`, `BezierKeyframeOptions`, `AnimationActionMixer`, `AnimationAction`, `ActionLoop`, `AnimationActionEvent`, `createSmoothTrack`, `SmoothTrackEnding`, `serializeAnimationClip`, `parseAnimationClip`, `AnimationTrackCodec`, `animationBinding`, `AnimationBindingTarget`, `SceneAnimationTarget`, `findAnimationNode`, `AnimationGroupMask`, `AnimationGroupMaskMode`, `AnimationTargetGroup`, `findClipByName`, `cloneClip`, `fitClipDuration`, `trimClipToDuration`, `clipFromFrameRange`, `keyframeOrder`, `reorderKeyframeValues`, `trackFromFrames`, `parseThreeAnimationClip`, `flattenThreeKeyframes`, `ThreeAnimationOptions`, `ThreeAnimationClip`, `setAnimationEulerRotation`, `PackedInterpolant`, `PackedKeyframeInterpolant`, `PackedSample`, `PackedInterpolationOptions`, `PropertySampleMixer`, `MAXIMUM_THREE_TRACK_PATH_LENGTH`, `parseThreeTrackPath`, `sanitizeAnimationNodeName`, `ThreeTrackPath`, `writeThreeAnimationClip`, `writeThreeAnimationTrack`, `ThreeClipWriteOptions`, `ThreeTrackRecord`, `createRotationClip`, `createScaleAxisClip`, `createVisibilityClip`, `createMaterialColorClip`, `createShakeClip`, `createPulsationClip`, `Advanceable`, `AnimationPlaybackState`, `AnimationSystemOptions`, `PropertyBinding`, `AnimationClipOptions`, `AnimationEvent`, `AnimationEventVisitor`, `TrackSampleSink`, `BlendTree`, `BlendTree1D`, `BlendTree1DPoint`, `BlendTree2D`, `BlendTree2DPoint`, `AnimationControllerOptions`, `AnimationControllerParameters`, `AnimationStateInput`, `AnimationStateOptions`, `AnimationTransition`, `BooleanCondition`, `ControllerAdvanceOptions`, `ControllerPlaybackState`, `NumericComparison`, `NumericCondition`, `StateChangeListener`, `TransitionCondition`, `TransitionWhen`, `TriggerCondition`, `AnimationLayer`, `AnimationLayerStackOptions`, `EasingFunction`, `EasingName`, `AnimationEventListener`, `MixerPlayOptions`, `MixerRootMotionOptions`, `MixerState`, `TimelineChild`, `TimelineEntry`, `TimelineMarkerCallback`, `TimelineMarkerOptions`, `TimelineState`, `AnimationTrackLike`, `AnimationTrackOptions`, `InterpolationMode`, `TweenProperties`, `TweenState`, `TweenValue`, `WhenParameterLookup`, `ColorRGBA`, `ValueAdapter`, `ValueKind`
 
 ---
 
@@ -20286,12 +20355,13 @@ graph LR
 
 ---
 
-### `packages/animation/src/three-track-path.ts` - three-track-path module
+### `packages/animation/src/three-track-path.ts` - Longest channel name {@link parseThreeTrackPath} reads. The name comes from
 
 **Exports:**
 
 - Interfaces: `ThreeTrackPath`
 - Functions: `parseThreeTrackPath`, `sanitizeAnimationNodeName`
+- Constants: `MAXIMUM_THREE_TRACK_PATH_LENGTH`
 
 ---
 
@@ -21015,7 +21085,7 @@ graph LR
 
 - Types: `DevConsoleFunction`
 - Functions: `getDevConsoleFunction`, `setDevConsoleFunction`, `devLog`, `devError`, `devWarn`, `devWarnOnce`, `resetDevWarnings`, `devAssert`
-- Constants: `DEV`, `DEV_WARNING_PREFIX`
+- Constants: `DEV`, `MAXIMUM_REMEMBERED_WARNINGS`, `DEV_WARNING_PREFIX`
 
 ---
 
@@ -21264,6 +21334,12 @@ graph LR
 | `@fourjs/math`      | `Matrix4, Quaternion, Vector3`                                                         |
 | `@fourjs/scene`     | `Bone, Skeleton`                                                                       |
 
+**Internal Dependencies:**
+
+| File                   | Imports                 | Type   |
+| ---------------------- | ----------------------- | ------ |
+| `./hierarchy-limit.js` | `requireHierarchyDepth` | Import |
+
 **Exports:**
 
 - Interfaces: `BvhInstance`
@@ -21420,6 +21496,7 @@ graph LR
 | ------------------- | ----------------------------- | ------ |
 | `./usd.js`          | `instantiateUsd, UsdInstance` | Import |
 | `./usd-geometry.js` | `usdNumbers, usdUvPrimvars`   | Import |
+| `./resource-uri.js` | `requireRelativeReference`    | Import |
 
 **Exports:**
 
@@ -21442,6 +21519,12 @@ graph LR
 | `@fourjs/math`      | `Matrix4, Quaternion, Vector3`                                                                                                      |
 | `@fourjs/render`    | `GaussianSplatMesh, Mesh, Texture`                                                                                                  |
 | `@fourjs/scene`     | `Bone, Group, MorphWeights, Skeleton, PerspectiveCamera, OrthographicCamera, Camera, DirectionalLight, PointLight, SpotLight, Node` |
+
+**Internal Dependencies:**
+
+| File                   | Imports                 | Type   |
+| ---------------------- | ----------------------- | ------ |
+| `./hierarchy-limit.js` | `requireHierarchyDepth` | Import |
 
 **Exports:**
 
@@ -21466,6 +21549,7 @@ graph LR
 
 | File                       | Imports                                 | Type   |
 | -------------------------- | --------------------------------------- | ------ |
+| `./hierarchy-limit.js`     | `requireHierarchyDepth`                 | Import |
 | `./usd-blend-shapes.js`    | `usdImportShapes`                       | Import |
 | `./usd-time.js`            | `usdTransform, usdSamples, UsdTimeline` | Import |
 | `./usd-skeleton.js`        | `usdSkeletons`                          | Import |
@@ -21614,6 +21698,22 @@ graph LR
 **Exports:**
 
 - Functions: `observeInspectorMethods`
+
+---
+
+### `packages/fourjs/src/hierarchy-limit.ts` - Levels of {@link MAXIMUM_SCENE_DEPTH} a loader leaves free: the instance's
+
+**Workspace Dependencies:**
+
+| Package         | Import                |
+| --------------- | --------------------- |
+| `@fourjs/core`  | `FourError`           |
+| `@fourjs/scene` | `MAXIMUM_SCENE_DEPTH` |
+
+**Exports:**
+
+- Functions: `requireHierarchyDepth`
+- Constants: `MAXIMUM_HIERARCHY_DEPTH`
 
 ---
 
@@ -22149,6 +22249,12 @@ graph LR
 | `@fourjs/render`    | `Mesh`             |
 | `@fourjs/scene`     | `Group`            |
 
+**Internal Dependencies:**
+
+| File                   | Imports                 | Type   |
+| ---------------------- | ----------------------- | ------ |
+| `./hierarchy-limit.js` | `requireHierarchyDepth` | Import |
+
 **Exports:**
 
 - Interfaces: `VoxInstance`
@@ -22224,10 +22330,11 @@ graph LR
 
 **Internal Dependencies:**
 
-| File                  | Imports                 | Type   |
-| --------------------- | ----------------------- | ------ |
-| `./rhino-text-dot.js` | `rasterRhinoTextDot`    | Import |
-| `./rhino-light.js`    | `instantiateRhinoLight` | Import |
+| File                   | Imports                 | Type   |
+| ---------------------- | ----------------------- | ------ |
+| `./hierarchy-limit.js` | `requireHierarchyDepth` | Import |
+| `./rhino-text-dot.js`  | `rasterRhinoTextDot`    | Import |
+| `./rhino-light.js`     | `instantiateRhinoLight` | Import |
 
 **Exports:**
 
@@ -22405,10 +22512,10 @@ graph LR
 
 **Workspace Dependencies:**
 
-| Package         | Import                                                                                                                                                                                                                         |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `@fourjs/math`  | `Matrix4, SphericalHarmonics3, Vector3`                                                                                                                                                                                        |
-| `@fourjs/scene` | `DirectionalLight, HemisphereLight, Group, LightProbe, OrthographicCamera, PerspectiveCamera, PointLight, RectAreaLight, SpotLight, setSpotShadowProjection, resolveWorldTransform, CameraViewOffset, Node, IesAngularTexture` |
+| Package         | Import                                                                                                                                                                                                                                                  |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@fourjs/math`  | `Matrix4, SphericalHarmonics3, Vector3`                                                                                                                                                                                                                 |
+| `@fourjs/scene` | `DirectionalLight, HemisphereLight, Group, LightProbe, MAXIMUM_SHADOW_MAP_SIZE, OrthographicCamera, PerspectiveCamera, PointLight, RectAreaLight, SpotLight, setSpotShadowProjection, resolveWorldTransform, CameraViewOffset, Node, IesAngularTexture` |
 
 **Internal Dependencies:**
 
@@ -22550,7 +22657,7 @@ graph LR
 
 ---
 
-### `packages/fourjs/src/three-primitive-surface.ts` - three-primitive-surface module
+### `packages/fourjs/src/three-primitive-surface.ts` - Totals the vertices generated from one document's primitive records. A
 
 **Workspace Dependencies:**
 
@@ -22560,10 +22667,10 @@ graph LR
 
 **Exports:**
 
-- Classes: `Surface`
+- Classes: `PrimitiveBudget`, `Surface`
 - Types: `RecordData`
 - Functions: `scalar`, `segments`, `reserve`
-- Constants: `turn`
+- Constants: `turn`, `MAXIMUM_DOCUMENT_PRIMITIVE_VERTICES`
 
 ---
 
@@ -22908,9 +23015,10 @@ graph LR
 
 **Internal Dependencies:**
 
-| File       | Imports                       | Type   |
-| ---------- | ----------------------------- | ------ |
-| `./tds.js` | `instantiateTds, TdsInstance` | Import |
+| File                | Imports                       | Type   |
+| ------------------- | ----------------------------- | ------ |
+| `./resource-uri.js` | `resolveModelResource`        | Import |
+| `./tds.js`          | `instantiateTds, TdsInstance` | Import |
 
 **Exports:**
 
@@ -23175,15 +23283,16 @@ graph LR
 
 **Workspace Dependencies:**
 
-| Package          | Import                                                                                                                           |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `@fourjs/assets` | `createObjLoader, createMtlLoader, resolveAssetUri, AssetLoader, FetchResponse, AssetLoadContext, MtlLoaderOptions, MtlMaterial` |
+| Package          | Import                                                                                                          |
+| ---------------- | --------------------------------------------------------------------------------------------------------------- |
+| `@fourjs/assets` | `createObjLoader, createMtlLoader, AssetLoader, FetchResponse, AssetLoadContext, MtlLoaderOptions, MtlMaterial` |
 
 **Internal Dependencies:**
 
-| File              | Imports                              | Type   |
-| ----------------- | ------------------------------------ | ------ |
-| `./obj-import.js` | `instantiateObj, ObjTextureResolver` | Import |
+| File                | Imports                              | Type   |
+| ------------------- | ------------------------------------ | ------ |
+| `./obj-import.js`   | `instantiateObj, ObjTextureResolver` | Import |
+| `./resource-uri.js` | `resolveModelResource`               | Import |
 
 **Exports:**
 
@@ -23619,9 +23728,10 @@ graph LR
 
 **Internal Dependencies:**
 
-| File           | Imports                               | Type   |
-| -------------- | ------------------------------------- | ------ |
-| `./collada.js` | `instantiateCollada, ColladaInstance` | Import |
+| File                | Imports                               | Type   |
+| ------------------- | ------------------------------------- | ------ |
+| `./collada.js`      | `instantiateCollada, ColladaInstance` | Import |
+| `./resource-uri.js` | `requireRelativeReference`            | Import |
 
 **Exports:**
 
@@ -24389,6 +24499,21 @@ graph LR
 
 ---
 
+### `packages/fourjs/src/resource-uri.ts` - True when a reference written in a file leaves the file's own directory
+
+**Workspace Dependencies:**
+
+| Package          | Import            |
+| ---------------- | ----------------- |
+| `@fourjs/core`   | `FourError`       |
+| `@fourjs/assets` | `resolveAssetUri` |
+
+**Exports:**
+
+- Functions: `leavesDocument`, `requireRelativeReference`, `resolveModelResource`
+
+---
+
 ### `packages/fourjs/src/water-material.ts` - water-material module
 
 **Workspace Dependencies:**
@@ -24545,19 +24670,20 @@ graph LR
 
 **Workspace Dependencies:**
 
-| Package             | Import                                                                                                                              |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `@fourjs/assets`    | `DEFAULT_MAXIMUM_BYTES, createLwoLoader, resolveAssetUri, AssetLoader, AssetLoadContext, DecodedTexels, LwoAsset, LwoLoaderOptions` |
-| `@fourjs/geometry`  | `BufferGeometry`                                                                                                                    |
-| `@fourjs/materials` | `StandardMaterial`                                                                                                                  |
-| `@fourjs/render`    | `Mesh, Texture`                                                                                                                     |
-| `@fourjs/scene`     | `Group`                                                                                                                             |
+| Package             | Import                                                                                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `@fourjs/assets`    | `DEFAULT_MAXIMUM_BYTES, createLwoLoader, AssetLoader, AssetLoadContext, DecodedTexels, LwoAsset, LwoLoaderOptions` |
+| `@fourjs/geometry`  | `BufferGeometry`                                                                                                   |
+| `@fourjs/materials` | `StandardMaterial`                                                                                                 |
+| `@fourjs/render`    | `Mesh, Texture`                                                                                                    |
+| `@fourjs/scene`     | `Group`                                                                                                            |
 
 **Internal Dependencies:**
 
 | File                | Imports                                  | Type   |
 | ------------------- | ---------------------------------------- | ------ |
 | `./lwo-material.js` | `lwoMaterialFactory, LwoMaterialOptions` | Import |
+| `./resource-uri.js` | `resolveModelResource`                   | Import |
 
 **Exports:**
 
@@ -24836,10 +24962,11 @@ graph LR
 
 **Internal Dependencies:**
 
-| File                | Imports      | Type   |
-| ------------------- | ------------ | ------ |
-| `./usd-geometry.js` | `usdNumbers` | Import |
-| `./usd-time.js`     | `usdSamples` | Import |
+| File                   | Imports                 | Type   |
+| ---------------------- | ----------------------- | ------ |
+| `./hierarchy-limit.js` | `requireHierarchyDepth` | Import |
+| `./usd-geometry.js`    | `usdNumbers`            | Import |
+| `./usd-time.js`        | `usdSamples`            | Import |
 
 **Exports:**
 
@@ -25684,23 +25811,25 @@ graph LR
 
 **Internal Dependencies:**
 
-| File                          | Imports                                                                        | Type   |
-| ----------------------------- | ------------------------------------------------------------------------------ | ------ |
-| `./three-shader-node.js`      | `indexThreeShaderNodes`                                                        | Import |
-| `./three-instance-sources.js` | `threePrimitiveSources, threeLineDashPatterns`                                 | Import |
-| `./three-object-optics.js`    | `threeObjectOptics`                                                            | Import |
-| `./three-primitive.js`        | `parseObjectGeometry, ThreeGeometryReader`                                     | Import |
-| `./three-morph-weights.js`    | `readThreeMorphWeights, readThreeGeometryMorphNames, importedMorphIndices`     | Import |
-| `./three-euler.js`            | `parseThreeEuler`                                                              | Import |
-| `./three-environment.js`      | `bindThreeEnvironment`                                                         | Import |
-| `./three-color.js`            | `readThreeColor`                                                               | Import |
-| `./three-material.js`         | `parseThreeMaterial, ThreeMaterialAsset, ThreeMaterialImportOptions`           | Import |
-| `./three-sprite-material.js`  | `ThreeSpriteMaterial`                                                          | Import |
-| `./three-batch.js`            | `importThreeBatch, rememberThreeBatch`                                         | Import |
-| `./three-line-dashes.js`      | `threeLineDashes`                                                              | Import |
-| `./three-object-data.js`      | `Doc, importedNodeAnimations, doc, records, id, unique, byId, finite, vector`  | Import |
-| `./three-object-rigs.js`      | `ThreeObjectRigs, instantiateThreeInstances`                                   | Import |
-| `./three-texture.js`          | `parseThreeTextureResources, ThreeTextureImportOptions, ThreeTextureResources` | Import |
+| File                           | Imports                                                                        | Type   |
+| ------------------------------ | ------------------------------------------------------------------------------ | ------ |
+| `./hierarchy-limit.js`         | `requireHierarchyDepth`                                                        | Import |
+| `./three-shader-node.js`       | `indexThreeShaderNodes`                                                        | Import |
+| `./three-instance-sources.js`  | `threePrimitiveSources, threeLineDashPatterns`                                 | Import |
+| `./three-object-optics.js`     | `threeObjectOptics`                                                            | Import |
+| `./three-primitive.js`         | `parseObjectGeometry, ThreeGeometryReader`                                     | Import |
+| `./three-morph-weights.js`     | `readThreeMorphWeights, readThreeGeometryMorphNames, importedMorphIndices`     | Import |
+| `./three-euler.js`             | `parseThreeEuler`                                                              | Import |
+| `./three-environment.js`       | `bindThreeEnvironment`                                                         | Import |
+| `./three-color.js`             | `readThreeColor`                                                               | Import |
+| `./three-material.js`          | `parseThreeMaterial, ThreeMaterialAsset, ThreeMaterialImportOptions`           | Import |
+| `./three-primitive-surface.js` | `PrimitiveBudget`                                                              | Import |
+| `./three-sprite-material.js`   | `ThreeSpriteMaterial`                                                          | Import |
+| `./three-batch.js`             | `importThreeBatch, rememberThreeBatch`                                         | Import |
+| `./three-line-dashes.js`       | `threeLineDashes`                                                              | Import |
+| `./three-object-data.js`       | `Doc, importedNodeAnimations, doc, records, id, unique, byId, finite, vector`  | Import |
+| `./three-object-rigs.js`       | `ThreeObjectRigs, instantiateThreeInstances`                                   | Import |
+| `./three-texture.js`           | `parseThreeTextureResources, ThreeTextureImportOptions, ThreeTextureResources` | Import |
 
 **Exports:**
 
@@ -25874,10 +26003,11 @@ graph LR
 
 **Internal Dependencies:**
 
-| File                 | Imports                                 | Type   |
-| -------------------- | --------------------------------------- | ------ |
-| `./fbx-animation.js` | `bindFbxAnimations, FbxAnimationTarget` | Import |
-| `./fbx-cpu-morph.js` | `fbxCpuMorph`                           | Import |
+| File                   | Imports                                 | Type   |
+| ---------------------- | --------------------------------------- | ------ |
+| `./fbx-animation.js`   | `bindFbxAnimations, FbxAnimationTarget` | Import |
+| `./hierarchy-limit.js` | `requireHierarchyDepth`                 | Import |
+| `./fbx-cpu-morph.js`   | `fbxCpuMorph`                           | Import |
 
 **Exports:**
 
@@ -25902,10 +26032,11 @@ graph LR
 
 **Internal Dependencies:**
 
-| File                  | Imports                                  | Type   |
-| --------------------- | ---------------------------------------- | ------ |
-| `./collada-joints.js` | `bindColladaJoints, ColladaJointControl` | Import |
-| `./collada-optics.js` | `colladaCamera, colladaLight`            | Import |
+| File                   | Imports                                  | Type   |
+| ---------------------- | ---------------------------------------- | ------ |
+| `./hierarchy-limit.js` | `requireHierarchyDepth`                  | Import |
+| `./collada-joints.js`  | `bindColladaJoints, ColladaJointControl` | Import |
+| `./collada-optics.js`  | `colladaCamera, colladaLight`            | Import |
 
 **Exports:**
 
@@ -26132,21 +26263,21 @@ graph LR
 
 **Workspace Dependencies:**
 
-| Package                 | Import                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@fourjs/math`          | `Matrix3, Vector3, EulerOrder`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `@fourjs/core`          | `FourError, JsonValue`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `@fourjs/geometry`      | `Path, BufferGeometry, Point2D`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `@fourjs/materials`     | `Material, MaterialTexture, SpriteMaterial, UnlitMaterial`                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `@fourjs/motion`        | `CAMERA_SHAKE_SERIALIZER, CHARACTER_CONTROLLER_SERIALIZER, CameraShake, CharacterController, FIRST_PERSON_LOOK_SERIALIZER, FOLLOW_RIG_SERIALIZER, FirstPersonLook, FollowRig, KINEMATIC_CONTROLLER_SERIALIZER, KinematicController, LOOK_AT_CONSTRAINT_SERIALIZER, LookAtConstraint, MOTION_COMPONENT_SERIALIZER, MotionComponent, ORBIT_RIG_SERIALIZER, OrbitRig`                                                                                                                                              |
-| `@fourjs/physics`       | `COLLIDER_SERIALIZER, Collider, RIGID_BODY_SERIALIZER, RigidBody, SWEPT_CHARACTER_CONTROLLER_SERIALIZER, SweptCharacterController`                                                                                                                                                                                                                                                                                                                                                                              |
-| `@fourjs/physics-soft`  | `SOFT_BODY_SERIALIZER, SoftBody`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `@fourjs/render`        | `Arc, Circle, Ellipse, Line, Mesh, PathShape, Polygon, Polyline, Rectangle, RegularPolygon, Renderable, Ring, Sector, Shape2D, Sprite, Star, getCubeBackgroundSettings, getEnvironmentIntensity, getEnvironmentLight, getSceneTextureBackground, setCubeBackground, setEnvironmentLight, setSceneTextureBackground, Texture, getSceneFog, setSceneFog, getSceneBackgroundColor, getSceneBackgroundDefaults, setSceneBackgroundDefaults, setSceneBackgroundColor, resolveShapePaintSupport, restoreMeshSkeleton` |
-| `@fourjs/render`        | `GradientStop, Paint, ResolvedPaint, ResolvedShapeFill, ResolvedStrokeStyle, ScissorRect`                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `@fourjs/scene`         | `Bone, BundleGroup, DirectionalLight, SunLight, HemisphereLight, RectAreaLight, LightProbe, MORPH_WEIGHTS_SERIALIZER, MorphWeights, NODE_SPACE_SERIALIZER, NodeSpace, ObliqueCamera, OrthographicCamera, PerspectiveCamera, PointLight, SCREEN_ORIGINS, SCREEN_UNITS, ScreenCamera, Scene, SpotLight, setSpotShadowProjection, restoreNodeId, HitTestMode, Node`                                                                                                                                                |
-| `@fourjs/serialization` | `ComponentSerializerRegistry, createDefaultComponentSerializers, InstantiateSceneOptions, SceneNodeDocument, SerializeSceneOptions`                                                                                                                                                                                                                                                                                                                                                                             |
-| `@fourjs/text`          | `GlyphAtlas, TextAlign`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `@fourjs/ui`            | `Button, CanvasViewWidget, Checkbox, ImageWidget, Label, Panel, ProgressIndicator, RadioButton, Slider, Toggle, UIWidget, CheckableWidget, UIWidgetOptions, WidgetAccessibility`                                                                                                                                                                                                                                                                                                                                |
+| Package                 | Import                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@fourjs/math`          | `Matrix3, Vector3, EulerOrder`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `@fourjs/core`          | `FourError, JsonValue`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `@fourjs/geometry`      | `DEFAULT_FLATTEN_TOLERANCE, Path, BufferGeometry, Point2D`                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `@fourjs/materials`     | `Material, MaterialTexture, SpriteMaterial, UnlitMaterial`                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `@fourjs/motion`        | `CAMERA_SHAKE_SERIALIZER, CHARACTER_CONTROLLER_SERIALIZER, CameraShake, CharacterController, FIRST_PERSON_LOOK_SERIALIZER, FOLLOW_RIG_SERIALIZER, FirstPersonLook, FollowRig, KINEMATIC_CONTROLLER_SERIALIZER, KinematicController, LOOK_AT_CONSTRAINT_SERIALIZER, LookAtConstraint, MOTION_COMPONENT_SERIALIZER, MotionComponent, ORBIT_RIG_SERIALIZER, OrbitRig`                                                                                                                                                                   |
+| `@fourjs/physics`       | `COLLIDER_SERIALIZER, Collider, RIGID_BODY_SERIALIZER, RigidBody, SWEPT_CHARACTER_CONTROLLER_SERIALIZER, SweptCharacterController`                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `@fourjs/physics-soft`  | `SOFT_BODY_SERIALIZER, SoftBody`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `@fourjs/render`        | `Arc, Circle, Ellipse, Line, Mesh, PathShape, Polygon, Polyline, Rectangle, MAXIMUM_SHAPE_COUNT, RegularPolygon, Renderable, Ring, Sector, Shape2D, Sprite, Star, getCubeBackgroundSettings, getEnvironmentIntensity, getEnvironmentLight, getSceneTextureBackground, setCubeBackground, setEnvironmentLight, setSceneTextureBackground, Texture, getSceneFog, setSceneFog, getSceneBackgroundColor, getSceneBackgroundDefaults, setSceneBackgroundDefaults, setSceneBackgroundColor, resolveShapePaintSupport, restoreMeshSkeleton` |
+| `@fourjs/render`        | `GradientStop, Paint, ResolvedPaint, ResolvedShapeFill, ResolvedStrokeStyle, ScissorRect`                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `@fourjs/scene`         | `Bone, BundleGroup, DirectionalLight, SunLight, HemisphereLight, RectAreaLight, LightProbe, MAXIMUM_SHADOW_MAP_SIZE, MORPH_WEIGHTS_SERIALIZER, MorphWeights, NODE_SPACE_SERIALIZER, NodeSpace, ObliqueCamera, OrthographicCamera, PerspectiveCamera, PointLight, SCREEN_ORIGINS, SCREEN_UNITS, ScreenCamera, Scene, SpotLight, setSpotShadowProjection, restoreNodeId, HitTestMode, Node`                                                                                                                                            |
+| `@fourjs/serialization` | `ComponentSerializerRegistry, createDefaultComponentSerializers, InstantiateSceneOptions, SceneNodeDocument, SerializeSceneOptions`                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `@fourjs/text`          | `GlyphAtlas, TextAlign`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `@fourjs/ui`            | `Button, CanvasViewWidget, Checkbox, ImageWidget, Label, Panel, ProgressIndicator, RadioButton, Slider, Toggle, UIWidget, CheckableWidget, UIWidgetOptions, WidgetAccessibility`                                                                                                                                                                                                                                                                                                                                                     |
 
 **Internal Dependencies:**
 
@@ -27235,7 +27366,9 @@ graph LR
 
 | File                                  | Imports                                                                                               | Type   |
 | ------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------ |
+| `../hierarchy-limit.js`               | `requireHierarchyDepth`                                                                               | Import |
 | `../three-euler.js`                   | `parseThreeEuler`                                                                                     | Import |
+| `../three-primitive-surface.js`       | `PrimitiveBudget`                                                                                     | Import |
 | `../three-object-data.js`             | `byId, doc, finite, id, records, unique, vector, Doc`                                                 | Import |
 | `./addons/loaders/geometry-loader.js` | `geometryWithRgb, GeometryLoadingManager`                                                             | Import |
 | `./animation.js`                      | `AnimationClip`                                                                                       | Import |
@@ -27327,7 +27460,7 @@ graph LR
 
 ---
 
-### `packages/fourjs/src/compat/animation.ts` - Transform mixer for position, scale, quaternion and indexed xyz Euler,
+### `packages/fourjs/src/compat/animation.ts` - Longest track name resolved against a hierarchy. The track grammar's pattern
 
 **Workspace Dependencies:**
 
@@ -27432,7 +27565,7 @@ graph LR
 | `./binary.js`             | `FOUR_BINARY_CHUNK_HEADER_BYTES, FOUR_BINARY_FORMAT_VERSION, FOUR_BINARY_HEADER_BYTES, FOUR_BINARY_MAGIC, FOUR_BINARY_MAGIC_BYTES, FOUR_BINARY_MAXIMUM_BLOB_KEY_BYTES, FOUR_BINARY_MAXIMUM_BYTES, FOUR_BINARY_MAXIMUM_CHUNKS, FOUR_BINARY_RESERVED_SECTION_IDS, FOUR_BINARY_RULES, FOUR_BINARY_SECTION_IDS, FOUR_BINARY_SECTION_ORDER, FOUR_BINARY_STATUS, isFourBinarySectionId` | Re-export             |
 | `./four-binary-writer.js` | `encodeFourBinaryPackage`                                                                                                                                                                                                                                                                                                                                                         | Re-export             |
 | `./four-binary-reader.js` | `decodeFourBinaryPackage`                                                                                                                                                                                                                                                                                                                                                         | Re-export             |
-| `./format.js`             | `SCENE_FORMAT_VERSION, asJsonObject, cloneJsonValue, decodeSceneDocument, encodeSceneDocument, isJsonArray, isJsonObject, validateQuaternionDocument, validateSceneDocument, validateVector3Document`                                                                                                                                                                             | Re-export             |
+| `./format.js`             | `SCENE_DOCUMENT_MAXIMUM_JSON_DEPTH, SCENE_FORMAT_VERSION, asJsonObject, cloneJsonValue, decodeSceneDocument, encodeSceneDocument, isJsonArray, isJsonObject, validateQuaternionDocument, validateSceneDocument, validateVector3Document`                                                                                                                                          | Re-export             |
 | `./migration.js`          | `SceneMigrationRegistry, migrateSceneDocument, runSceneMigrations`                                                                                                                                                                                                                                                                                                                | Re-export             |
 | `./serializer.js`         | `ComponentSerializerRegistry, GROUP_NODE_TYPE, LOD_NODE_TYPE, POSE_TARGET_SERIALIZER, SCENE_NODE_TYPE, applyTransformDocument, createDefaultComponentSerializers, instantiateScene, instantiateSceneNodes, serializeScene`                                                                                                                                                        | Re-export             |
 | `./binary.js`             | `FourBinaryFormatStatus, FourBinaryPreservedChunk, FourBinarySectionId`                                                                                                                                                                                                                                                                                                           | Re-export (type-only) |
@@ -27445,7 +27578,7 @@ graph LR
 **Exports:**
 
 - Constants: `PACKAGE_NAME`
-- Re-exports: `COMPONENT_SERIALIZERS`, `SCENE_MIGRATIONS`, `FOUR_BINARY_CHUNK_HEADER_BYTES`, `FOUR_BINARY_FORMAT_VERSION`, `FOUR_BINARY_HEADER_BYTES`, `FOUR_BINARY_MAGIC`, `FOUR_BINARY_MAGIC_BYTES`, `FOUR_BINARY_MAXIMUM_BLOB_KEY_BYTES`, `FOUR_BINARY_MAXIMUM_BYTES`, `FOUR_BINARY_MAXIMUM_CHUNKS`, `FOUR_BINARY_RESERVED_SECTION_IDS`, `FOUR_BINARY_RULES`, `FOUR_BINARY_SECTION_IDS`, `FOUR_BINARY_SECTION_ORDER`, `FOUR_BINARY_STATUS`, `isFourBinarySectionId`, `encodeFourBinaryPackage`, `decodeFourBinaryPackage`, `SCENE_FORMAT_VERSION`, `asJsonObject`, `cloneJsonValue`, `decodeSceneDocument`, `encodeSceneDocument`, `isJsonArray`, `isJsonObject`, `validateQuaternionDocument`, `validateSceneDocument`, `validateVector3Document`, `SceneMigrationRegistry`, `migrateSceneDocument`, `runSceneMigrations`, `ComponentSerializerRegistry`, `GROUP_NODE_TYPE`, `LOD_NODE_TYPE`, `POSE_TARGET_SERIALIZER`, `SCENE_NODE_TYPE`, `applyTransformDocument`, `createDefaultComponentSerializers`, `instantiateScene`, `instantiateSceneNodes`, `serializeScene`, `FourBinaryFormatStatus`, `FourBinaryPreservedChunk`, `FourBinarySectionId`, `FourBinaryAssetEntry`, `FourBinaryAssetManifest`, `FourBinaryBlob`, `FourBinaryPackageInput`, `FourBinaryDecodedPackage`, `ComponentDocument`, `JsonObject`, `JsonValue`, `QuaternionDocument`, `SceneDocument`, `SceneNodeDocument`, `TransformDocument`, `UntrustedJsonLimits`, `Vector3Document`, `MigrateSceneDocumentOptions`, `SceneMigration`, `SceneMigrationContext`, `SceneMigrationWarning`, `ComponentSerializer`, `InstantiateSceneOptions`, `SerializeSceneOptions`, `UnknownComponentPolicy`
+- Re-exports: `COMPONENT_SERIALIZERS`, `SCENE_MIGRATIONS`, `FOUR_BINARY_CHUNK_HEADER_BYTES`, `FOUR_BINARY_FORMAT_VERSION`, `FOUR_BINARY_HEADER_BYTES`, `FOUR_BINARY_MAGIC`, `FOUR_BINARY_MAGIC_BYTES`, `FOUR_BINARY_MAXIMUM_BLOB_KEY_BYTES`, `FOUR_BINARY_MAXIMUM_BYTES`, `FOUR_BINARY_MAXIMUM_CHUNKS`, `FOUR_BINARY_RESERVED_SECTION_IDS`, `FOUR_BINARY_RULES`, `FOUR_BINARY_SECTION_IDS`, `FOUR_BINARY_SECTION_ORDER`, `FOUR_BINARY_STATUS`, `isFourBinarySectionId`, `encodeFourBinaryPackage`, `decodeFourBinaryPackage`, `SCENE_DOCUMENT_MAXIMUM_JSON_DEPTH`, `SCENE_FORMAT_VERSION`, `asJsonObject`, `cloneJsonValue`, `decodeSceneDocument`, `encodeSceneDocument`, `isJsonArray`, `isJsonObject`, `validateQuaternionDocument`, `validateSceneDocument`, `validateVector3Document`, `SceneMigrationRegistry`, `migrateSceneDocument`, `runSceneMigrations`, `ComponentSerializerRegistry`, `GROUP_NODE_TYPE`, `LOD_NODE_TYPE`, `POSE_TARGET_SERIALIZER`, `SCENE_NODE_TYPE`, `applyTransformDocument`, `createDefaultComponentSerializers`, `instantiateScene`, `instantiateSceneNodes`, `serializeScene`, `FourBinaryFormatStatus`, `FourBinaryPreservedChunk`, `FourBinarySectionId`, `FourBinaryAssetEntry`, `FourBinaryAssetManifest`, `FourBinaryBlob`, `FourBinaryPackageInput`, `FourBinaryDecodedPackage`, `ComponentDocument`, `JsonObject`, `JsonValue`, `QuaternionDocument`, `SceneDocument`, `SceneNodeDocument`, `TransformDocument`, `UntrustedJsonLimits`, `Vector3Document`, `MigrateSceneDocumentOptions`, `SceneMigration`, `SceneMigrationContext`, `SceneMigrationWarning`, `ComponentSerializer`, `InstantiateSceneOptions`, `SerializeSceneOptions`, `UnknownComponentPolicy`
 
 ---
 
@@ -27478,20 +27611,20 @@ graph LR
 
 **Workspace Dependencies:**
 
-| Package         | Import                                                                                             |
-| --------------- | -------------------------------------------------------------------------------------------------- |
-| `@fourjs/core`  | `FourError, cloneJsonValue, parseUntrustedJson, JsonValue, UntrustedJsonLimits`                    |
-| `@fourjs/scene` | `DEFAULT_TRANSFORM_AUTHORITY, LAYER_COUNT, TRANSFORM_AUTHORITIES, TransformAuthority, HitTestMode` |
-| `@fourjs/core`  | `cloneJsonValue`                                                                                   |
-| `@fourjs/core`  | `JsonValue`                                                                                        |
-| `@fourjs/core`  | `UntrustedJsonLimits`                                                                              |
+| Package         | Import                                                                                                                  |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `@fourjs/core`  | `FourError, cloneJsonValue, parseUntrustedJson, JsonValue, UntrustedJsonLimits`                                         |
+| `@fourjs/scene` | `DEFAULT_TRANSFORM_AUTHORITY, LAYER_COUNT, MAXIMUM_SCENE_DEPTH, TRANSFORM_AUTHORITIES, TransformAuthority, HitTestMode` |
+| `@fourjs/core`  | `cloneJsonValue`                                                                                                        |
+| `@fourjs/core`  | `JsonValue`                                                                                                             |
+| `@fourjs/core`  | `UntrustedJsonLimits`                                                                                                   |
 
 **Exports:**
 
 - Interfaces: `Vector3Document`, `QuaternionDocument`, `TransformDocument`, `ComponentDocument`, `SceneNodeDocument`, `SceneDocument`
 - Types: `JsonObject`
-- Functions: `validateVector3Document`, `validateQuaternionDocument`, `isJsonArray`, `isJsonObject`, `asJsonObject`, `validateSceneDocument`, `encodeSceneDocument`, `decodeSceneDocument`
-- Constants: `SCENE_FORMAT_VERSION`
+- Functions: `validateVector3Document`, `validateQuaternionDocument`, `isJsonArray`, `isJsonObject`, `asJsonObject`, `sceneDepthExceeded`, `validateSceneDocument`, `encodeSceneDocument`, `decodeSceneDocument`
+- Constants: `SCENE_FORMAT_VERSION`, `SCENE_DOCUMENT_MAXIMUM_JSON_DEPTH`
 - Re-exports: `cloneJsonValue`, `JsonValue`, `UntrustedJsonLimits`
 
 ---
@@ -27524,17 +27657,17 @@ graph LR
 
 **Workspace Dependencies:**
 
-| Package         | Import                                                                                                                                                                   |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `@fourjs/core`  | `FourError, Component, ComponentType`                                                                                                                                    |
-| `@fourjs/math`  | `Quaternion, Vector3`                                                                                                                                                    |
-| `@fourjs/scene` | `ALL_LAYERS, Camera, DEFAULT_LAYER_MASK, LAYER_COUNT, defineLayer, layerMask, layerMaskNames, layerNames, Group, LOD, Node, PoseTarget, Scene, restoreNodeId, Transform` |
+| Package         | Import                                                                                                                                                                                        |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@fourjs/core`  | `FourError, Component, ComponentType`                                                                                                                                                         |
+| `@fourjs/math`  | `Quaternion, Vector3`                                                                                                                                                                         |
+| `@fourjs/scene` | `ALL_LAYERS, Camera, DEFAULT_LAYER_MASK, LAYER_COUNT, defineLayer, layerMask, layerMaskNames, layerNames, Group, LOD, MAXIMUM_SCENE_DEPTH, Node, PoseTarget, Scene, restoreNodeId, Transform` |
 
 **Internal Dependencies:**
 
-| File          | Imports                                                                                                                                                                                                                                    | Type   |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
-| `./format.js` | `SCENE_FORMAT_VERSION, asJsonObject, isJsonArray, isJsonObject, validateQuaternionDocument, validateSceneDocument, validateVector3Document, ComponentDocument, JsonObject, JsonValue, SceneDocument, SceneNodeDocument, TransformDocument` | Import |
+| File          | Imports                                                                                                                                                                                                                                                        | Type   |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| `./format.js` | `SCENE_FORMAT_VERSION, asJsonObject, sceneDepthExceeded, isJsonArray, isJsonObject, validateQuaternionDocument, validateSceneDocument, validateVector3Document, ComponentDocument, JsonObject, JsonValue, SceneDocument, SceneNodeDocument, TransformDocument` | Import |
 
 **Exports:**
 
@@ -27556,7 +27689,7 @@ graph LR
 | ------------------------------------------------ | ------------ | ---------- |
 | `packages/render/src/index`                      | 175 files    | 0 files    |
 | `packages/assets/src/index`                      | 99 files     | 0 files    |
-| `packages/geometry/src/index`                    | 96 files     | 0 files    |
+| `packages/geometry/src/index`                    | 97 files     | 0 files    |
 | `packages/materials/src/index`                   | 85 files     | 0 files    |
 | `packages/geometry/src/buffer-geometry`          | 4 files      | 70 files   |
 | `packages/materials/src/node-material-builder`   | 5 files      | 59 files   |
@@ -27765,7 +27898,7 @@ graph TD
         N98[gltf]
         N99[collada-kinematics]
         N100[usd]
-        N101[...154 more]
+        N101[...157 more]
     end
 
     subgraph Packages/physics-soft
@@ -27827,7 +27960,7 @@ graph TD
         N145[guides]
         N146[creased-normals]
         N147[unsigned-normal]
-        N148[...102 more]
+        N148[...103 more]
     end
 
     subgraph Packages/render
@@ -27954,7 +28087,7 @@ graph TD
         N242[skyscraper-weather]
         N243[physics-box2d]
         N244[voxel-scene]
-        N245[...256 more]
+        N245[...258 more]
     end
 
     subgraph Packages/fourjs/text
@@ -28086,14 +28219,14 @@ graph TD
 
 | Category                | Count  |
 | ----------------------- | ------ |
-| Total TypeScript Files  | 1360   |
+| Total TypeScript Files  | 1366   |
 | Total Modules           | 31     |
-| Total Lines of Code     | 381420 |
-| Total Exports           | 8437   |
-| Total Re-exports        | 4643   |
-| Total Classes           | 652    |
-| Total Interfaces        | 1410   |
-| Total Functions         | 2178   |
+| Total Lines of Code     | 383518 |
+| Total Exports           | 8482   |
+| Total Re-exports        | 4654   |
+| Total Classes           | 655    |
+| Total Interfaces        | 1411   |
+| Total Functions         | 2190   |
 | Total Type Guards       | 52     |
 | Total Enums             | 1      |
 | Type-only Imports       | 1185   |
@@ -28102,5 +28235,5 @@ graph TD
 
 ---
 
-_Last Updated_: 2026-12-23
+_Last Updated_: 2026-12-24
 _Version_: 0.0.0

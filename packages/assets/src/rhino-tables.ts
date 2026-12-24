@@ -400,8 +400,11 @@ function readLayer(reader: RhinoArchiveReader): Omit<
   return { id, parentId, name, visible, color, materialIndex };
 }
 
+/** Reads a counted list of identifiers, charged as the text they are kept as. */
 function readUuids(reader: RhinoArchiveReader): string[] {
-  return Array.from({ length: reader.count(16) }, () => reader.uuid());
+  const count = reader.count(16);
+  reader.reserve(count * 2 * NIL_UUID.length);
+  return Array.from({ length: count }, () => reader.uuid());
 }
 
 /** ON_InstanceDefinition::Read() */

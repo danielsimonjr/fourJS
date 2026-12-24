@@ -21,6 +21,7 @@ import {
   computeCascadeSplits,
   createSceneLights,
   fitDirectionalCascades,
+  limitShadowAtlasEdge,
   writeCubeFaceShadowMatrix,
   writeSpotShadowMatrix,
   type ShadowFitCamera,
@@ -86,6 +87,88 @@ describe("computeAtlasGrid", () => {
     expect(out).toEqual([3, 3, 300, 300]);
     computeAtlasGrid(0, 100, out);
     expect(out).toEqual([1, 1, 100, 100]);
+  });
+});
+
+describe("limitShadowAtlasEdge", () => {
+  it("leaves an atlas the device can allocate untouched", () => {
+    const lights = createSceneLights();
+    const scene = new Scene();
+    const light = new DirectionalLight({ castShadow: true });
+    light.shadow.mapSize = 2048;
+    scene.add(light);
+    collectSceneLights(scene, lights);
+    expect(limitShadowAtlasEdge(lights, 4096)).toBe(false);
+    expect([lights.shadowMapSize, lights.shadowAtlasWidth]).toEqual([
+      2048, 2048,
+    ]);
+  });
+
+  it("shrinks a single map larger than the device's texture limit", () => {
+    const lights = createSceneLights();
+    const scene = new Scene();
+    const light = new DirectionalLight({ castShadow: true });
+    light.shadow.mapSize = 16384;
+    scene.add(light);
+    collectSceneLights(scene, lights);
+    expect(lights.shadowAtlasWidth).toBe(16384);
+    expect(limitShadowAtlasEdge(lights, 4096)).toBe(true);
+    expect([
+      lights.shadowMapSize,
+      lights.shadowAtlasWidth,
+      lights.shadowAtlasHeight,
+    ]).toEqual([4096, 4096, 4096]);
+  });
+
+  it("keeps the tile grid and shrinks every tile to fit", () => {
+    const lights = {
+      shadowMapSize: 4096,
+      shadowAtlasColumns: 3,
+      shadowAtlasRows: 2,
+      shadowAtlasWidth: 12288,
+      shadowAtlasHeight: 8192,
+    };
+    expect(limitShadowAtlasEdge(lights, 8192)).toBe(true);
+    expect(lights).toEqual({
+      shadowMapSize: 2730,
+      shadowAtlasColumns: 3,
+      shadowAtlasRows: 2,
+      shadowAtlasWidth: 8190,
+      shadowAtlasHeight: 5460,
+    });
+  });
+
+  it("keeps a grid of large cascade tiles within the atlas edge", () => {
+    const lights = createSceneLights();
+    const scene = new Scene();
+    const light = new DirectionalLight({
+      castShadow: true,
+      shadow: { cascades: 4, mapSize: 8192 },
+    });
+    scene.add(light);
+    collectSceneLights(scene, lights, undefined, camera());
+    expect(lights.shadowCascadeCount).toBe(4);
+    expect([
+      lights.shadowAtlasColumns,
+      lights.shadowAtlasRows,
+      lights.shadowMapSize,
+      lights.shadowAtlasWidth,
+      lights.shadowAtlasHeight,
+    ]).toEqual([2, 2, 4096, 8192, 8192]);
+  });
+
+  it("ignores an unreported limit and a frame without shadows", () => {
+    const lights = {
+      shadowMapSize: 16384,
+      shadowAtlasColumns: 1,
+      shadowAtlasRows: 1,
+      shadowAtlasWidth: 16384,
+      shadowAtlasHeight: 16384,
+    };
+    expect(limitShadowAtlasEdge(lights, 0)).toBe(false);
+    expect(limitShadowAtlasEdge(lights, Number.NaN)).toBe(false);
+    expect(lights.shadowMapSize).toBe(16384);
+    expect(limitShadowAtlasEdge(createSceneLights(), 4096)).toBe(false);
   });
 });
 

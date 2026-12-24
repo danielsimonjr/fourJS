@@ -397,3 +397,4 @@ export {
   tiledGroundGeometry,
   type TiledGroundGeometryOptions,
 } from "./tiled-ground.js";
+export { GeometryWorkLimitError } from "./work-limit.js";

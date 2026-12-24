@@ -3,6 +3,7 @@ import {
   createIndices,
   requirePositive,
   requireSegments,
+  requireVertexCount,
 } from "./primitive-support.js";
 import { controlPoints, patches } from "./teapot-data.js";
 
@@ -49,7 +50,7 @@ export function teapotGeometry(
         ? options.lid !== false
         : options.bottom !== false,
   );
-  const count = active.length * row * row;
+  const count = requireVertexCount(active.length * row * row);
   if (!Number.isSafeInteger(count) || count > 0xffffffff / 3)
     throw new RangeError("Teapot vertex count exceeds array limits.");
   const positions = new Float32Array(3 * count),

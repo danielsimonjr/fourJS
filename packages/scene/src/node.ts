@@ -102,6 +102,20 @@ export type NodeType<T extends Node> = abstract new (...args: never[]) => T;
  */
 let nextNodeId = 1;
 
+/**
+ * The most levels a node tree may have, counting the root: a root alone is
+ * one level, a root with children is two.
+ *
+ * {@link Node.add} refuses an attachment that would make a tree taller, so no
+ * tree deeper than this exists and code that walks a tree by recursion —
+ * traversal, world-matrix resolution, render-list collection, serialization —
+ * cannot exhaust the call stack on a hierarchy an external file dictated
+ * (§96). The weakest of those walks, render-list collection, overflows a
+ * default 984 KiB V8 stack near 1,750 levels; 512 leaves it more than three
+ * times that headroom and is several times deeper than authored content goes.
+ */
+export const MAXIMUM_SCENE_DEPTH = 512;
+
 /** The shape of an engine-assigned id: `node-` and a decimal counter value. */
 const ENGINE_NODE_ID = /^node-(\d+)$/;
 
@@ -447,6 +461,14 @@ export abstract class Node
   readonly #children: Node[] = [];
 
   /**
+   * An upper bound on this subtree's level count, this node included. Exact
+   * after an attachment below it; a removal leaves it stale (too high) rather
+   * than paying a subtree walk, and {@link Node.add} measures again only when
+   * the stale figure would refuse an attachment.
+   */
+  #heightBound = 1;
+
+  /**
    * Components attached to this node (§6a). The registry receives `this` as its
    * host, so `component.host` — §6a's `Component.node` — is this node.
    */
@@ -742,21 +764,37 @@ export abstract class Node
    *   alternative, move-to-end, would make `add` silently reorder siblings and
    *   emit a spurious `removed`/`added` pair; callers that want a new index can
    *   `remove` then `add`.)
+   * - **Depth.** An attachment that would make the tree taller than
+   *   {@link MAXIMUM_SCENE_DEPTH} levels — this node's own level plus the
+   *   height of the subtree being attached — throws
+   *   `FourError("INVALID_SCENE_GRAPH")` and leaves both trees as they were.
    * - **Partial application.** Arguments are validated and attached one at a
    *   time, so a throw on the third argument leaves the first two attached.
    *   The graph is always left consistent; it is not rolled back.
    */
   add(...nodes: Node[]): this {
     for (const node of nodes) {
-      if (node.#isAncestorOf(this)) {
-        throw new FourError(
-          "INVALID_SCENE_GRAPH",
-          "A node cannot be parented to itself or its descendants (§85).",
-          { context: { node: node.id, parent: this.id } },
-        );
-      }
+      const level = Node.#levelBelow(this, node);
       if (node.#parent === this) {
         continue;
+      }
+      if (
+        level + node.#heightBound > MAXIMUM_SCENE_DEPTH &&
+        level + node.#measureHeight(MAXIMUM_SCENE_DEPTH - level) >
+          MAXIMUM_SCENE_DEPTH
+      ) {
+        throw new FourError(
+          "INVALID_SCENE_GRAPH",
+          `Attaching node ${node.id} under ${this.id} would make the tree deeper than ${String(MAXIMUM_SCENE_DEPTH)} levels (§85, §96).`,
+          {
+            context: {
+              node: node.id,
+              parent: this.id,
+              parentLevel: level,
+              maximumDepth: MAXIMUM_SCENE_DEPTH,
+            },
+          },
+        );
       }
       const previousParent = node.#parent;
       if (previousParent !== null) {
@@ -767,6 +805,7 @@ export abstract class Node
       }
       this.#children.push(node);
       node.#parent = this;
+      Node.#raiseHeightBounds(this, node.#heightBound + 1);
       const event = { node, parent: this };
       node.emit("added", event);
       this.emit("childadded", event);
@@ -861,17 +900,66 @@ export abstract class Node
   // --- internals ------------------------------------------------------------
 
   /**
-   * True when this node is `candidate` or one of its ancestors — the cycle
-   * test of {@link Node.add}, walking up from `candidate` so the cost is the
-   * candidate's depth rather than the subtree size.
+   * The level `parent` is on, its root being level one. One walk to the root
+   * also answers the cycle question: it throws when `child` is `parent` or
+   * one of its ancestors.
    */
-  #isAncestorOf(candidate: Node): boolean {
-    for (let n: Node | null = candidate; n !== null; n = n.#parent) {
-      if (n === this) {
-        return true;
+  static #levelBelow(parent: Node, child: Node): number {
+    let level = 0;
+    for (let n: Node | null = parent; n !== null; n = n.#parent) {
+      if (n === child) {
+        throw new FourError(
+          "INVALID_SCENE_GRAPH",
+          "A node cannot be parented to itself or its descendants (§85).",
+          { context: { node: child.id, parent: parent.id } },
+        );
       }
+      level += 1;
     }
-    return false;
+    return level;
+  }
+
+  /**
+   * Raises the height bound of `start` and of each ancestor a new subtree of
+   * `height` levels (counted from `start`) made taller; the walk stops at the
+   * first one that was already tall enough.
+   */
+  static #raiseHeightBounds(start: Node, height: number): void {
+    let h = height;
+    for (
+      let n: Node | null = start;
+      n !== null && n.#heightBound < h;
+      n = n.#parent
+    ) {
+      n.#heightBound = h;
+      h += 1;
+    }
+  }
+
+  /**
+   * Counts this subtree's levels exactly, level by level, and records the
+   * result as the new bound. Stops early, returning a figure above `allowed`
+   * and recording nothing, once the subtree is known to be taller than that.
+   */
+  #measureHeight(allowed: number): number {
+    let height = 0;
+    let level: readonly Node[] = [this];
+    while (level.length > 0) {
+      height += 1;
+      if (height > allowed) {
+        return height;
+      }
+      const next: Node[] = [];
+      for (const node of level) {
+        const children = node.#children;
+        for (let i = 0; i < children.length; i += 1) {
+          next.push(children[i]);
+        }
+      }
+      level = next;
+    }
+    this.#heightBound = height;
+    return height;
   }
 
   /**

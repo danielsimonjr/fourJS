@@ -1,3 +1,4 @@
+import { FourError } from "@fourjs/core";
 import { readBoundedBytes } from "./bounded-body.js";
 import type { AssetLoader } from "./asset-manager.js";
 import {
@@ -12,6 +13,12 @@ export interface GaussianSplatAsset {
   readonly colors: Uint8Array;
 }
 
+function invalid(message: string): never {
+  throw new FourError("UNTRUSTED_INPUT_REJECTED", message, {
+    context: { loader: "splat" },
+  });
+}
+
 /** Loads 32-byte standard .splat records into independent center, shape and color streams. */
 export function createSplatLoader(
   options: Pick<MeshLoaderOptions, "maximumBytes" | "maximumDecodedBytes"> = {},
@@ -24,11 +31,11 @@ export function createSplatLoader(
     name: "splat",
     async load(response) {
       const buffer = await readBoundedBytes(response, maximumBytes, () => {
-          throw new RangeError("Invalid or oversized Gaussian splat payload.");
+          invalid("Invalid or oversized Gaussian splat payload.");
         }),
         count = buffer.byteLength / 32;
       if (!Number.isInteger(count) || count * 40 > maximumDecodedBytes)
-        throw new RangeError("Invalid or oversized Gaussian splat payload.");
+        invalid("Invalid or oversized Gaussian splat payload.");
       const positions = new Float32Array(count * 3),
         covariances = new Float32Array(count * 6),
         colors = new Uint8Array(count * 4);
@@ -64,7 +71,7 @@ export function createSplatLoader(
         !positions.every(Number.isFinite) ||
         !covariances.every(Number.isFinite)
       )
-        throw new RangeError("Gaussian centers and covariance must be finite.");
+        invalid("Gaussian centers and covariance must be finite.");
       return { positions, covariances, colors };
     },
   };

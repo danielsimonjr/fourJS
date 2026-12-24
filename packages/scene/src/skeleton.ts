@@ -186,6 +186,7 @@ export class Skeleton {
         bones: 0,
       });
     }
+    const seen = new Set<Bone>();
     for (let i = 0; i < bones.length; i += 1) {
       if (!(bones[i] instanceof Bone)) {
         invalidSkeleton(
@@ -194,7 +195,7 @@ export class Skeleton {
           { index: i },
         );
       }
-      if (bones.indexOf(bones[i]) !== i) {
+      if (seen.has(bones[i])) {
         invalidSkeleton(
           `Skeleton bone ${String(i)} appears twice; the joint index is the ` +
             "position in the bones array, so a duplicate is two names for " +
@@ -202,6 +203,7 @@ export class Skeleton {
           { index: i, bone: bones[i].id },
         );
       }
+      seen.add(bones[i]);
     }
 
     const expected = bones.length * FLOATS_PER_JOINT;

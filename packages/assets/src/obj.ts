@@ -269,6 +269,9 @@ function decodeObj(text: string, budget: number): ObjAsset {
     material = "",
     smoothing = "1";
   let groups: string[] = [];
+  // Scratch space is returned after each face, so the corner tests of concave
+  // polygons draw on one allowance for the whole file.
+  let triangulationWork = budget;
 
   /** Closes the prior nonempty range before changing its metadata. */
   function finishRange(): void {
@@ -404,6 +407,12 @@ function decodeObj(text: string, budget: number): ObjAsset {
         reserve,
         (reason) => {
           throw objError(reason, line);
+        },
+        ids,
+        (corners) => {
+          if (corners > triangulationWork)
+            throw objError("OBJ polygons exceed maximumDecodedBytes.", line);
+          triangulationWork -= corners;
         },
       );
     } else if (op === "l") {

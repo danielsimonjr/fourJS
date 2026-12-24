@@ -1,3 +1,4 @@
+import { requireHierarchyDepth } from "./hierarchy-limit.js";
 import { indexThreeShaderNodes } from "./three-shader-node.js";
 import {
   threePrimitiveSources,
@@ -54,6 +55,7 @@ import {
   type ThreeMaterialImportOptions,
 } from "./three-material.js";
 
+import { PrimitiveBudget } from "./three-primitive-surface.js";
 import { ThreeSpriteMaterial } from "./three-sprite-material.js";
 import { importThreeBatch, rememberThreeBatch } from "./three-batch.js";
 import { threeLineDashes } from "./three-line-dashes.js";
@@ -302,6 +304,7 @@ export function parseThreeObject(
       unique(shapeDefinitions, key);
       shapeDefinitions.set(key, shape);
     }
+    const primitiveBudget = new PrimitiveBudget();
     for (const value of records(source.geometries)) {
       const geometryRecord = doc(value),
         key = id(geometryRecord.uuid);
@@ -325,6 +328,9 @@ export function parseThreeObject(
         options.geometryReaders,
       );
       geometries.set(key, asset);
+      // Explicit vertex data is as large as its file. Generated data is not.
+      if (geometryRecord.type !== "BufferGeometry")
+        primitiveBudget.take(asset.geometry.vertexCount);
       readThreeGeometryMorphNames(asset.geometry, geometryRecord.data);
     }
     const shaderUniforms = new Map<string, Float32Array>();
@@ -360,13 +366,14 @@ export function parseThreeObject(
       unique(animations, key);
       animations.set(key, parseThreeAnimationClip(value));
     }
-    const todo: { value: unknown; parent?: Node }[] = [
-      { value: source.object },
+    const todo: { value: unknown; parent?: Node; depth: number }[] = [
+      { value: source.object, depth: 1 },
     ];
     while (todo.length) {
-      const { value, parent } = todo.pop()!,
+      const { value, parent, depth } = todo.pop()!,
         d = doc(value),
         key = id(d.uuid);
+      requireHierarchyDepth(depth, "Three Object");
       unique(nodes, key);
       let node: Node;
       switch (d.type) {
@@ -608,7 +615,7 @@ export function parseThreeObject(
       }
       const children = records(d.children);
       for (let i = children.length - 1; i >= 0; i--)
-        todo.push({ value: children[i], parent: node });
+        todo.push({ value: children[i], parent: node, depth: depth + 1 });
     }
     for (const [lod, levels] of lodLevels) {
       for (const entry of levels) {

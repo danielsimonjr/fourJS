@@ -156,6 +156,7 @@ import {
   MAX_SHADOWED_PUNCTUAL_LIGHTS,
   MAX_SHADOW_CASCADES,
   collectSceneLights,
+  limitShadowAtlasEdge,
   unionViewLayerMask,
   ShadowAtlasRefresh,
   createSceneLights,
@@ -1704,6 +1705,8 @@ export class WebgpuRenderer implements Renderer {
         views[0]?.camera ?? null,
         this.#shadowRefresh.owners,
       );
+      // A light's `mapSize` may exceed what this device can allocate.
+      limitShadowAtlasEdge(sceneLights, this.#capabilities.maxTextureSize);
     }
     if (
       (hasLitItems || hasNodeProfiles) &&

@@ -54,7 +54,9 @@ The package tests include [entry point checks](./tests/barrels.test.ts) and [a N
 
 ## Loading assets
 
-`instantiateCollada(asset, textures)` builds native mesh nodes in metres with Y up. Geometry and material instances share resources. Supply image textures by authored URI and call `syncTransforms()` after sampling a COLLADA node animation. Each entry in `instance.morphs` accepts per-instance weights through `setWeights(weights)`. Dispose the instance when unloading the model. `createKmzSceneLoader({ images })` accepts a response or `parse(buffer)` and decodes the active scene’s image resources from its archive, and `createNativeColladaLoader({ images })` also accepts decoded DAE through `parse(xml, documentUrl)` and takes a document-relative image resolver for standalone DAE files. Both return scene instances that own their loaded textures.
+`instantiateCollada(asset, textures)` builds native mesh nodes in metres with Y up. Geometry and material instances share resources. Supply image textures by authored URI and call `syncTransforms()` after sampling a COLLADA node animation. Each entry in `instance.morphs` accepts per-instance weights through `setWeights(weights)`. Dispose the instance when unloading the model. `createKmzSceneLoader({ images })` accepts a response or `parse(buffer)` and decodes the active scene’s image resources from its archive, and `createNativeColladaLoader({ images })` also accepts decoded DAE through `parse(xml, documentUrl)` and takes a document-relative image resolver for standalone DAE files. Both return scene instances that own their loaded textures. An image URI with a scheme, host, root or drive is refused before `readImage` is called unless `images.allowAbsoluteUris` is true.
+
+A model file is untrusted data, so the loaders that fetch a second file named by the model resolve only references relative to it. `createNativeObjLoader` (MTL libraries named by the OBJ and texture maps named by the MTL), `createTdsSceneLoader` (3DS map filenames), `createNativeLwoLoader` (LWO image paths), `createNativeColladaLoader` and `instantiateTexturedCollada` (COLLADA image URIs) and `instantiateTexturedUsd` (USD image paths outside a USDZ archive) refuse a reference that names a scheme (`https:`, `file:`, `data:`), a `//host`, a root-relative path or a Windows drive path, and throw `FourError` `ASSET_LOAD_FAILED` before any transport or callback is called. References are read as a URL parser reads them, so `\\host\share`, a leading space or an embedded tab does not get around the rule. Set `allowAbsoluteUris: true` on the loader's options (inside `images` for `createNativeColladaLoader`) only for files you trust. A KMZ archive resolves every image inside itself and needs no option.
 
 `instance.cameras` and `instance.lights` list optics in visual-scene traversal order. Each occurrence of a shared node has a distinct camera or emitter. Perspective lenses retain the authored aspect ratio and orthographic lenses use the parsed half extents. Clip distances and light ranges are in metres. Ambient emitters add constant lighting through native diffuse probes. The native punctual model uses inverse-square attenuation and hard spot cones. The quadratic coefficient sets the range to its reciprocal square root in document units. All source attenuation coefficients and the spot falloff exponent remain in light metadata.
 
@@ -456,7 +458,9 @@ stage units to metres, preserves face-varying seams, and exposes prims by path. 
 `instantiateTexturedUsd(asset, { decode, readExternalImage })` also follows
 UsdUVTexture, UsdPrimvarReader_float2 and UsdTransform2d connections. Pass
 the image decoder used by the asset pipeline. Packaged images resolve inside
-the USDZ archive. Standalone layers can resolve images via the optional callback.
+the USDZ archive. Standalone layers can resolve images via the optional callback. An image
+path with a scheme, host, root or drive is refused before the callback is called
+unless `allowAbsoluteUris` is true.
 
 Use `instance.timeline.setTime(seconds)` to sample animated affine transforms and visibility at the stage frame rate. Quaternion operations use spherical interpolation. Reset stacks continue to hold world placement when an ancestor animates.
 

@@ -270,7 +270,11 @@ export type {
   ShaderShadowNodeOptions,
 } from "./shader-lighting.js";
 export { MeshOutline } from "./mesh-outline.js";
-export type { ShadowCubeFace, ShadowFitCamera } from "./shadow-atlas.js";
+export type {
+  ShadowAtlasExtent,
+  ShadowCubeFace,
+  ShadowFitCamera,
+} from "./shadow-atlas.js";
 export { PlanarShadow } from "./planar-shadow.js";
 export {
   MAX_SHADOWED_PUNCTUAL_LIGHTS,
@@ -283,6 +287,7 @@ export {
   SHADOW_KIND_SPOT,
   computeAtlasGrid,
   computeCascadeSplits,
+  limitShadowAtlasEdge,
   fitDirectionalCascades,
   writeCubeFaceShadowMatrix,
   writeSpotShadowMatrix,
@@ -584,6 +589,7 @@ export {
   Polygon,
   Polyline,
   Rectangle,
+  MAXIMUM_SHAPE_COUNT,
   RegularPolygon,
   resolveShapePaintSupport,
   Ring,

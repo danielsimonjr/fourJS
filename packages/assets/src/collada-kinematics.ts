@@ -85,16 +85,25 @@ export function readColladaKinematics(root: Element, budget: ModelBudget) {
       ].includes(lib.name)
     )
       visit(lib, "", "");
+  const settled = new Map<string, string | number>();
   function resolve(el: Element, scope: string) {
     if (el.name === "float") return scalar(el);
     const path = el.attrs.ref || el.text.trim();
     let value: string | number = path.includes("/") ? path : scope + "/" + path;
     const visited = new Set<string>();
     while (typeof value === "string" && refs.has(value)) {
+      const known = settled.get(value);
+      if (known !== undefined) {
+        value = known;
+        break;
+      }
       if (visited.has(value)) reject("Cyclic COLLADA kinematic parameter.");
       visited.add(value);
       value = refs.get(value)!;
     }
+    // Every parameter on the chain ends at the same value, so later bindings
+    // that reach any of them stop there instead of walking the chain again.
+    for (const key of visited) settled.set(key, value);
     if (typeof value === "string") {
       const parts = value.split("/");
       const model = models.get(parts.slice(0, 2).join("/"));

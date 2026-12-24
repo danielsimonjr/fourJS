@@ -96,6 +96,7 @@ export type {
   LightImageTexture,
 } from "./light.js";
 export {
+  MAXIMUM_SHADOW_MAP_SIZE,
   DirectionalLight,
   DirectionalLightShadow,
   HemisphereLight,
@@ -122,7 +123,7 @@ export type {
   NodeOptions,
   NodeType,
 } from "./node.js";
-export { Node, restoreNodeId } from "./node.js";
+export { MAXIMUM_SCENE_DEPTH, Node, restoreNodeId } from "./node.js";
 export { PoseTarget } from "./pose-target.js";
 export { SkeletonRetarget, type RetargetOptions } from "./retarget.js";
 export {

@@ -323,6 +323,16 @@ export const DEFAULT_GROUND_SNAP_DISTANCE = 0.1;
 export const DEFAULT_MAX_SLIDES = 4;
 
 /**
+ * Upper limit on {@link SweptCharacterController.maxSlides}: `64`.
+ *
+ * Each slide is one solver shape cast per character per fixed step, and the
+ * value reaches the constructor from a scene document (§79). Sixteen times the
+ * default is past any corner a capsule can meet, and it keeps a document from
+ * asking for millions of casts in one step.
+ */
+export const MAXIMUM_MAX_SLIDES = 64;
+
+/**
  * Default {@link SweptCharacterController.pushMass}, in kilograms: `80`.
  *
  * The controller is kinematic and is not a solver body; this is the mass used
@@ -436,8 +446,8 @@ export interface SweptCharacterControllerOptions {
   groundSnapDistance?: number;
 
   /**
-   * Collide-and-slide iteration budget for one step. An integer `>= 1`.
-   * Default {@link DEFAULT_MAX_SLIDES}.
+   * Collide-and-slide iteration budget for one step. An integer in
+   * `[1, {@link MAXIMUM_MAX_SLIDES}]`. Default {@link DEFAULT_MAX_SLIDES}.
    */
   maxSlides?: number;
 
@@ -671,9 +681,13 @@ export class SweptCharacterController implements Component {
         `SweptCharacterControllerOptions.slopeLimit must be less than π/2 radians (§85): at π/2 a vertical wall counts as walkable ground; received ${String(slopeLimit)}`,
       );
     }
-    if (!Number.isInteger(maxSlides) || maxSlides < 1) {
+    if (
+      !Number.isInteger(maxSlides) ||
+      maxSlides < 1 ||
+      maxSlides > MAXIMUM_MAX_SLIDES
+    ) {
       throw new RangeError(
-        `SweptCharacterControllerOptions.maxSlides must be an integer >= 1 (§85); received ${String(maxSlides)}`,
+        `SweptCharacterControllerOptions.maxSlides must be an integer in [1, ${String(MAXIMUM_MAX_SLIDES)}] (§85); received ${String(maxSlides)}`,
       );
     }
     assertPositive(pushMass, "SweptCharacterControllerOptions.pushMass");

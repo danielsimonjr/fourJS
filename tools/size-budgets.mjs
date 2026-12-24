@@ -13,6 +13,15 @@
  * Particles rises from 60.5 to 60.8 kB and canvas from 20.0 to 20.3 kB. The
  * other limits hold.
  *
+ * Security review limits, second part (2026-12-24): CI on the same toolchain,
+ * main 8dbf01c4 against the branch, measured first-2d 82.31 → 82.66 kB,
+ * first-3d 60.51 → 60.98, particles 60.55 → 60.90, UI 69.26 → 69.68,
+ * canvas 20.07 → 20.37 and soft-body 58.44 → 59.02. Every bundle now carries
+ * the scene depth check in `Node.add`, the shape count and shadow map maxima,
+ * the shadow atlas clamp to the device limit and the work budgets of fills and
+ * strokes. New limits: first-3d 61.2 kB, particles 61.1, UI 69.9, canvas 20.5
+ * and soft-body 59.2, each 0.13–0.22 kB above the measurement.
+ *
  * WebGL reversed depth: the selectable framebuffer format, clip convention,
  * projection and comparison state stay reachable through renderer initialization.
  * Against the shared depth foundation, first-3d measured 59.36 → 59.94 kB,

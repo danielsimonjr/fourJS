@@ -1,4 +1,5 @@
 import { applyUsdListEdit, type UsdListEdit } from "./usd-list.js";
+import { UsdaLexer } from "./usda-lexer.js";
 import { ModelBudget, modelError } from "./model-package.js";
 
 import type { UsdValue } from "./usd-value.js";
@@ -42,26 +43,28 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
   }
   if (!/^\uFEFF?#usda 1\.0(?:\s|$)/.test(text))
     fail("Expected a USDA 1.0 header.");
-  const lexer =
-    /\s+|#[^\n]*|\/\/[^\n]*|\/\*[\s\S]*?\*\/|"""(?:\\[\s\S]|(?!""")[^\\])*"""|'''(?:\\[\s\S]|(?!''')[^\\])*'''|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|@@@(?:\\@@@|(?!@@@)[\s\S])*@@@|@[^@]*@|<[^>]*>|[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?:|[{}()[\]=,;]|[^\s{}()[\]=,;#"'@<>]+/giy;
+  const lexer = new UsdaLexer(text);
   let cursor = 0,
     token = "";
   function next(): string {
     const previous = token;
     token = "";
     while (cursor < text.length) {
-      lexer.lastIndex = cursor;
-      const match = lexer.exec(text);
-      if (!match) fail("Invalid USDA token at " + cursor);
-      cursor = lexer.lastIndex;
+      const end = lexer.end(cursor);
+      if (end < 0) fail("Invalid USDA token at " + cursor);
+      const code = text.charCodeAt(cursor);
+      const second = text.charCodeAt(cursor + 1);
+      const start = cursor;
+      cursor = end;
+      // White space, comments and semicolons separate tokens.
       if (
-        /^[\s#]/.test(match[0]) ||
-        match[0].startsWith("//") ||
-        match[0].startsWith("/*") ||
-        match[0] === ";"
+        code === 35 ||
+        code === 59 ||
+        (code === 47 && (second === 47 || second === 42)) ||
+        /\s/.test(text[start])
       )
         continue;
-      token = match[0];
+      token = text.slice(start, end);
       break;
     }
     return previous;
@@ -183,13 +186,13 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
       ? Number(t)
       : literal(t);
   }
-  const operators: Readonly<Record<string, keyof UsdListEdit>> = {
-    prepend: "prepended",
-    append: "appended",
-    delete: "deleted",
-    add: "added",
-    reorder: "ordered",
-  };
+  const operators: ReadonlyMap<string, keyof UsdListEdit> = new Map([
+    ["prepend", "prepended"],
+    ["append", "appended"],
+    ["delete", "deleted"],
+    ["add", "added"],
+    ["reorder", "ordered"],
+  ]);
   function opinion(
     previous: UsdListEdit | undefined,
     operator: keyof UsdListEdit,
@@ -211,7 +214,7 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
     while (String(token) !== end) {
       const declared = wideType(token);
       let key = "";
-      const operator = operators[token];
+      const operator = operators.get(token);
       while (token && token !== "=" && token !== end && !key.endsWith(":"))
         key = literal(next());
       if (!key || !token) fail("Incomplete USDA metadata.");
@@ -320,7 +323,7 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
           "add",
         ].includes(token)
       ) {
-        operator = operators[token] ?? operator;
+        operator = operators.get(token) ?? operator;
         next();
       }
       let type = next();

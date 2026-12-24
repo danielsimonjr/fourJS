@@ -11,6 +11,7 @@ import {
   type MeshLoaderOptions,
 } from "./mesh-loader-support.js";
 import { ModelBudget, modelError, partPath } from "./model-package.js";
+import { isAbsoluteUri } from "./asset-uri.js";
 
 /** Resolution and working limits for USD composition arcs. */
 export interface UsdComposeOptions extends MeshLoaderOptions {
@@ -18,7 +19,18 @@ export interface UsdComposeOptions extends MeshLoaderOptions {
   variantSelections?: ReadonlyMap<string, ReadonlyMap<string, string>>;
   /** Reads a referenced standalone layer by its resolved identifier. */
   readExternalLayer?: (identifier: string) => Promise<Uint8Array>;
+  /**
+   * Whether a standalone layer loaded from a URL may name another layer by an
+   * absolute or root-relative URI (`https://…`, `//host/…`, `/path`, any
+   * `scheme:`). Defaults to `false`: a layer is untrusted content, and one
+   * that can pick the origin its references come from can direct
+   * `readExternalLayer` anywhere. Relative references resolve against the
+   * layer's own URL and stay on its origin. Set `true` for a trusted layout.
+   */
+  allowAbsoluteUris?: boolean;
 }
+/** Deepest prim a composed stage may hold, counted in path segments. */
+const MAXIMUM_COMPOSED_DEPTH = 256;
 const fail = (message: string): never => modelError("usd", message);
 function list(value: UsdValue | undefined): readonly UsdValue[] {
   return value == null ? [] : Array.isArray(value) ? value : [value];
@@ -226,8 +238,21 @@ export async function composeUsd(
     };
   }
   function resolve(file: string, base: string) {
-    if (!asset.files.length && /^[a-z]+:\/\//i.test(base))
-      return new URL(file, base).href;
+    if (!asset.files.length && /^[a-z]+:\/\//i.test(base)) {
+      if (options.allowAbsoluteUris) return new URL(file, base).href;
+      if (isAbsoluteUri(file))
+        return fail(
+          "USD layer names another layer by an absolute or root-relative URI; " +
+            "only references relative to the layer are read unless composeUsd " +
+            "is given { allowAbsoluteUris: true }: " +
+            file,
+        );
+      const from = new URL(base),
+        to = new URL(file, from);
+      if (to.protocol !== from.protocol || to.host !== from.host)
+        return fail("USD layer reference leaves the origin of its layer.");
+      return to.href;
+    }
     return partPath(file, base, fail);
   }
   async function stackLayers(
@@ -337,10 +362,15 @@ export async function composeUsd(
   ): Promise<UsdLayer> {
     if (stack.includes(file) || stack.length >= 128)
       return fail("Cyclic or deeply nested USD layer reference.");
+    // Only a string selects a variant, so no other choice can change the result.
     const cacheKey = JSON.stringify([
       file,
       over?.path,
-      over ? Array.from(over.choices) : null,
+      over
+        ? Array.from(over.choices).filter(
+            (choice) => typeof choice[1] === "string",
+          )
+        : null,
     ]);
     const cached = resolved.get(cacheKey);
     if (cached) return cached;
@@ -348,7 +378,16 @@ export async function composeUsd(
     const def = input.metadata.get("defaultPrim");
     const overridePath =
       over?.path ?? (typeof def === "string" ? "/" + def : undefined);
-    function relocate(p: UsdPrim, from: string, to: string): UsdPrim {
+    function relocate(
+      p: UsdPrim,
+      from: string,
+      to: string,
+      depth = to.split("/").length - 1,
+    ): UsdPrim {
+      // Each referenced layer can graft its deepest prim under another's, and
+      // every later pass over the stage recurses once per level.
+      if (depth > MAXIMUM_COMPOSED_DEPTH)
+        return fail("Composed USD prims are nested too deeply.");
       budget.take(128 + p.properties.size * 48);
       function replace(v: UsdValue | undefined): UsdValue | undefined {
         if (Array.isArray(v)) return v.map((x) => replace(x) ?? null);
@@ -373,7 +412,9 @@ export async function composeUsd(
         path,
         name: path.split("/").at(-1)!,
         properties,
-        children: p.children.map((child) => relocate(child, from, to)),
+        children: p.children.map((child) =>
+          relocate(child, from, to, depth + 1),
+        ),
       };
     }
     async function expand(

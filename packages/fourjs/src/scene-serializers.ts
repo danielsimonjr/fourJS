@@ -148,7 +148,12 @@
 import type { SdfTextMaterial } from "./sdf-text-material.js";
 import { Matrix3, Vector3, type EulerOrder } from "@fourjs/math";
 import { FourError, type JsonValue } from "@fourjs/core";
-import { Path, type BufferGeometry, type Point2D } from "@fourjs/geometry";
+import {
+  DEFAULT_FLATTEN_TOLERANCE,
+  Path,
+  type BufferGeometry,
+  type Point2D,
+} from "@fourjs/geometry";
 import type {
   Material,
   MaterialTexture,
@@ -192,6 +197,7 @@ import {
   Polygon,
   Polyline,
   Rectangle,
+  MAXIMUM_SHAPE_COUNT,
   RegularPolygon,
   Renderable,
   Ring,
@@ -232,6 +238,7 @@ import {
   HemisphereLight,
   RectAreaLight,
   LightProbe,
+  MAXIMUM_SHADOW_MAP_SIZE,
   MORPH_WEIGHTS_SERIALIZER,
   MorphWeights,
   NODE_SPACE_SERIALIZER,
@@ -890,7 +897,13 @@ function commonShadowOptions(
   const options: Record<string, number> = {};
   for (const key of ["mapSize", "mapType", "blurSamples"]) {
     const value = readFinite(data[key]);
-    if (value !== undefined && Number.isInteger(value) && value >= 1)
+    if (
+      value !== undefined &&
+      Number.isInteger(value) &&
+      value >= 1 &&
+      // A renderer allocates `mapSize²` texels per tile.
+      (key !== "mapSize" || value <= MAXIMUM_SHADOW_MAP_SIZE)
+    )
       options[key] = value;
   }
   const radius = readFinite(data.radius);
@@ -2616,10 +2629,106 @@ function anyFinite(): boolean {
   return true;
 }
 
-/** An integer of at least `minimum` — a side or point count (§85). */
+/**
+ * The finest flattening tolerance a document shape is built with, as a
+ * fraction of its largest extent. A full circle at this ratio is about 2 200
+ * segments. A finer tolerance is raised to this floor.
+ */
+const MINIMUM_TOLERANCE_RATIO = 1e-6;
+
+/**
+ * The shortest dash period a document stroke may carry, as a fraction of the
+ * shape's largest extent. Dashing emits geometry per period.
+ */
+const MINIMUM_DASH_RATIO = 1e-5;
+
+/**
+ * An integer from `minimum` to {@link MAXIMUM_SHAPE_COUNT}, the limit the shape
+ * classes themselves apply — a side or point count (§85, §96).
+ */
 function isCountAtLeast(minimum: number): (value: number) => boolean {
   return (value: number): boolean =>
-    Number.isInteger(value) && value >= minimum;
+    Number.isInteger(value) && value >= minimum && value <= MAXIMUM_SHAPE_COUNT;
+}
+
+/**
+ * The largest coordinate or radius magnitude a shape payload carries, or 1
+ * when it names none and the class defaults apply.
+ */
+function shapeExtent(data: { readonly [key: string]: JsonValue }): number {
+  let extent = 0;
+  const pending: (JsonValue | undefined)[] = [
+    data.radius,
+    data.radiusX,
+    data.radiusY,
+    data.width,
+    data.height,
+    data.innerRadius,
+    data.outerRadius,
+    data.start,
+    data.end,
+    data.points,
+    data.path,
+  ];
+  while (pending.length > 0) {
+    const value = pending.pop();
+    if (typeof value === "number") {
+      if (Number.isFinite(value)) extent = Math.max(extent, Math.abs(value));
+    } else if (Array.isArray(value)) {
+      for (const entry of value as readonly JsonValue[]) pending.push(entry);
+    } else if (typeof value === "object" && value !== null) {
+      for (const entry of Object.values(value)) pending.push(entry);
+    }
+  }
+  return extent > 0 ? extent : 1;
+}
+
+/**
+ * The flattening tolerance a document shape is built with: the authored value
+ * (or the class default), raised to {@link MINIMUM_TOLERANCE_RATIO} of the
+ * shape's extent so one small record cannot demand an unbounded outline.
+ */
+function boundedTolerance(
+  data: { readonly [key: string]: JsonValue },
+  extent: number,
+): { tolerance?: number } {
+  const authored = readFinite(data.tolerance);
+  const tolerance =
+    authored !== undefined && authored > 0 ? authored : undefined;
+  const floor = extent * MINIMUM_TOLERANCE_RATIO;
+  if ((tolerance ?? DEFAULT_FLATTEN_TOLERANCE) < floor) {
+    return { tolerance: floor };
+  }
+  return tolerance === undefined ? {} : { tolerance };
+}
+
+/**
+ * Refuses a dash pattern whose period is below {@link MINIMUM_DASH_RATIO} of
+ * the shape's extent.
+ *
+ * @throws FourError `INVALID_APPLICATION_STATE`
+ */
+function requireBoundedDash(
+  document: SceneNodeDocument,
+  stroke: ResolvedStrokeStyle | null,
+  extent: number,
+): void {
+  if (stroke?.dash === undefined) return;
+  let period = 0;
+  for (const length of stroke.dash) period += length;
+  if (period < extent * MINIMUM_DASH_RATIO) {
+    throw new FourError(
+      "INVALID_APPLICATION_STATE",
+      `Scene document node ${JSON.stringify(document.id ?? null)} of type ${JSON.stringify(document.type)} carries a stroke dash period of ${String(period)} on a shape of extent ${String(extent)}; a period below ${String(MINIMUM_DASH_RATIO)} of the extent is refused (§79, §96).`,
+      {
+        context: {
+          node: document.id ?? null,
+          type: document.type,
+          field: "stroke.dash",
+        },
+      },
+    );
+  }
 }
 
 /**
@@ -3577,6 +3686,8 @@ export function registerShapeSerializers(
           objectPaints: materialKey === undefined,
         };
         const stroke = readStroke(document, data.stroke, paintContext);
+        const extent = shapeExtent(data);
+        requireBoundedDash(document, stroke, extent);
         const fill = readFill(
           data.fill,
           STROKE_ONLY_NODE_TYPES.has(document.type) ? "none" : "inherit",
@@ -3612,7 +3723,8 @@ export function registerShapeSerializers(
                   materials,
                 ),
               }),
-          ...positiveOptions(data, ["tolerance", "fringeWidth"]),
+          ...boundedTolerance(data, extent),
+          ...positiveOptions(data, ["fringeWidth"]),
           ...finiteOptions(data, ["renderLayer", "renderOrder"]),
           ...readRenderableFlags(data),
           ...readScissor(data),
@@ -3620,145 +3732,158 @@ export function registerShapeSerializers(
           stroke,
         };
         const strokeOnly = { ...shared, stroke: stroke as ResolvedStrokeStyle };
-        switch (document.type) {
-          case CIRCLE_NODE_TYPE:
-            return new Circle({
-              ...shared,
-              ...positiveOptions(data, ["radius"]),
-            });
-          case ELLIPSE_NODE_TYPE:
-            return new Ellipse({
-              ...shared,
-              ...positiveOptions(data, ["radiusX", "radiusY"]),
-              ...finiteOptions(data, ["startAngle"]),
-            });
-          case RECTANGLE_NODE_TYPE: {
-            const width = positiveOr(data.width, 1);
-            const height = positiveOr(data.height, 1);
-            const radius = readFinite(data.radius) ?? 0;
-            return new Rectangle({
-              ...shared,
-              width,
-              height,
-              // The one cross-checked field with a default: a corner radius the
-              // extents cannot hold restores square corners, which every
-              // rectangle can be, rather than refusing the node.
-              radius:
-                radius >= 0 && radius <= Math.min(width, height) / 2
-                  ? radius
-                  : 0,
-            });
+        // The shape classes and the tessellator refuse an unusable
+        // combination, or one past their work budget, with a RangeError;
+        // from a document that is this reader's refusal.
+        try {
+          switch (document.type) {
+            case CIRCLE_NODE_TYPE:
+              return new Circle({
+                ...shared,
+                ...positiveOptions(data, ["radius"]),
+              });
+            case ELLIPSE_NODE_TYPE:
+              return new Ellipse({
+                ...shared,
+                ...positiveOptions(data, ["radiusX", "radiusY"]),
+                ...finiteOptions(data, ["startAngle"]),
+              });
+            case RECTANGLE_NODE_TYPE: {
+              const width = positiveOr(data.width, 1);
+              const height = positiveOr(data.height, 1);
+              const radius = readFinite(data.radius) ?? 0;
+              return new Rectangle({
+                ...shared,
+                width,
+                height,
+                // The one cross-checked field with a default: a corner radius the
+                // extents cannot hold restores square corners, which every
+                // rectangle can be, rather than refusing the node.
+                radius:
+                  radius >= 0 && radius <= Math.min(width, height) / 2
+                    ? radius
+                    : 0,
+              });
+            }
+            case REGULAR_POLYGON_NODE_TYPE:
+              return new RegularPolygon({
+                ...shared,
+                sides: requireShapeNumber(
+                  document,
+                  "sides",
+                  data.sides,
+                  isCountAtLeast(3),
+                ),
+                ...positiveOptions(data, ["radius"]),
+                ...finiteOptions(data, ["startAngle"]),
+              });
+            case POLYGON_NODE_TYPE:
+              return new Polygon({
+                ...shared,
+                points: requireShapePoints(document, data.points),
+              });
+            case STAR_NODE_TYPE: {
+              const innerRadius = requireShapeNumber(
+                document,
+                "innerRadius",
+                data.innerRadius,
+                isPositive,
+              );
+              return new Star({
+                ...shared,
+                points: requireShapeNumber(
+                  document,
+                  "points",
+                  data.points,
+                  isCountAtLeast(2),
+                ),
+                innerRadius,
+                outerRadius: requireShapeNumber(
+                  document,
+                  "outerRadius",
+                  data.outerRadius,
+                  (value) => value > innerRadius,
+                ),
+                ...finiteOptions(data, ["startAngle"]),
+              });
+            }
+            case SECTOR_NODE_TYPE:
+              return new Sector({
+                ...shared,
+                ...positiveOptions(data, ["radius"]),
+                startAngle: requireShapeNumber(
+                  document,
+                  "startAngle",
+                  data.startAngle,
+                  anyFinite,
+                ),
+                endAngle: requireShapeNumber(
+                  document,
+                  "endAngle",
+                  data.endAngle,
+                  anyFinite,
+                ),
+              });
+            case RING_NODE_TYPE: {
+              const innerRadius = requireShapeNumber(
+                document,
+                "innerRadius",
+                data.innerRadius,
+                isPositive,
+              );
+              return new Ring({
+                ...shared,
+                innerRadius,
+                outerRadius: requireShapeNumber(
+                  document,
+                  "outerRadius",
+                  data.outerRadius,
+                  (value) => value > innerRadius,
+                ),
+              });
+            }
+            case LINE_NODE_TYPE:
+              return new Line({
+                ...strokeOnly,
+                start: requireShapePoint(document, "start", data.start),
+                end: requireShapePoint(document, "end", data.end),
+              });
+            case POLYLINE_NODE_TYPE:
+              return new Polyline({
+                ...strokeOnly,
+                points: requireChainPoints(document, data.points),
+              });
+            case ARC_NODE_TYPE:
+              return new Arc({
+                ...strokeOnly,
+                ...positiveOptions(data, ["radius"]),
+                startAngle: requireShapeNumber(
+                  document,
+                  "startAngle",
+                  data.startAngle,
+                  anyFinite,
+                ),
+                endAngle: requireShapeNumber(
+                  document,
+                  "endAngle",
+                  data.endAngle,
+                  anyFinite,
+                ),
+              });
+            default:
+              return new PathShape({
+                ...shared,
+                path: readPath(document, data.path),
+              });
           }
-          case REGULAR_POLYGON_NODE_TYPE:
-            return new RegularPolygon({
-              ...shared,
-              sides: requireShapeNumber(
-                document,
-                "sides",
-                data.sides,
-                isCountAtLeast(3),
-              ),
-              ...positiveOptions(data, ["radius"]),
-              ...finiteOptions(data, ["startAngle"]),
-            });
-          case POLYGON_NODE_TYPE:
-            return new Polygon({
-              ...shared,
-              points: requireShapePoints(document, data.points),
-            });
-          case STAR_NODE_TYPE: {
-            const innerRadius = requireShapeNumber(
-              document,
-              "innerRadius",
-              data.innerRadius,
-              isPositive,
-            );
-            return new Star({
-              ...shared,
-              points: requireShapeNumber(
-                document,
-                "points",
-                data.points,
-                isCountAtLeast(2),
-              ),
-              innerRadius,
-              outerRadius: requireShapeNumber(
-                document,
-                "outerRadius",
-                data.outerRadius,
-                (value) => value > innerRadius,
-              ),
-              ...finiteOptions(data, ["startAngle"]),
-            });
-          }
-          case SECTOR_NODE_TYPE:
-            return new Sector({
-              ...shared,
-              ...positiveOptions(data, ["radius"]),
-              startAngle: requireShapeNumber(
-                document,
-                "startAngle",
-                data.startAngle,
-                anyFinite,
-              ),
-              endAngle: requireShapeNumber(
-                document,
-                "endAngle",
-                data.endAngle,
-                anyFinite,
-              ),
-            });
-          case RING_NODE_TYPE: {
-            const innerRadius = requireShapeNumber(
-              document,
-              "innerRadius",
-              data.innerRadius,
-              isPositive,
-            );
-            return new Ring({
-              ...shared,
-              innerRadius,
-              outerRadius: requireShapeNumber(
-                document,
-                "outerRadius",
-                data.outerRadius,
-                (value) => value > innerRadius,
-              ),
-            });
-          }
-          case LINE_NODE_TYPE:
-            return new Line({
-              ...strokeOnly,
-              start: requireShapePoint(document, "start", data.start),
-              end: requireShapePoint(document, "end", data.end),
-            });
-          case POLYLINE_NODE_TYPE:
-            return new Polyline({
-              ...strokeOnly,
-              points: requireChainPoints(document, data.points),
-            });
-          case ARC_NODE_TYPE:
-            return new Arc({
-              ...strokeOnly,
-              ...positiveOptions(data, ["radius"]),
-              startAngle: requireShapeNumber(
-                document,
-                "startAngle",
-                data.startAngle,
-                anyFinite,
-              ),
-              endAngle: requireShapeNumber(
-                document,
-                "endAngle",
-                data.endAngle,
-                anyFinite,
-              ),
-            });
-          default:
-            return new PathShape({
-              ...shared,
-              path: readPath(document, data.path),
-            });
+        } catch (error) {
+          if (!(error instanceof RangeError)) throw error;
+          const node = document.id ?? null;
+          throw new FourError(
+            "INVALID_APPLICATION_STATE",
+            `Scene document node ${JSON.stringify(node)} of type ${JSON.stringify(document.type)} cannot be built as a shape: ${error.message} (§50, §79).`,
+            { context: { node, type: document.type }, cause: error },
+          );
         }
       },
     },

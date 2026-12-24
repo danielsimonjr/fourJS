@@ -103,6 +103,8 @@ export class SubDSectorWalk {
   face = -1;
   /** Edges beside the current face, as edge * 2 + end at the center, or -1. */
   readonly sides: [number, number] = [-1, -1];
+  /** How many times the walk has been asked to cross an edge. */
+  steps = 0;
   readonly #level: SubDLevel;
   readonly #corners: Uint32Array;
   #center = 0;
@@ -145,6 +147,7 @@ export class SubDSectorWalk {
   /** Crosses the edge on side 1 (next) or 0 (previous). Returns false at a crease or damaged edge. */
   step(side: 0 | 1): boolean {
     const { edgeTags, edgeFaces, faceEdges } = this.#level;
+    this.steps++;
     if (this.sides[side] < 0) return this.#stop();
     const edge = this.sides[side] >>> 1;
     if (

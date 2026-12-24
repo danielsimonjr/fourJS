@@ -314,6 +314,20 @@ function isClosed(curve: NurbsCurve): boolean {
   );
 }
 
+/** Keeps the first three coordinates of each control vertex, and its weight. */
+function withoutHigherDimensions(curve: NurbsCurve): NurbsCurve {
+  const { dimension, rational, count, vertices } = curve;
+  const size = dimension + (rational ? 1 : 0),
+    kept = rational ? 4 : 3;
+  const compact: number[] = [];
+  for (let i = 0; i < count; i++) {
+    for (let k = 0; k < 3; k++) compact.push(vertices[i * size + k]);
+    if (rational) compact.push(vertices[i * size + dimension]);
+  }
+  if (compact.length !== count * kept) rhinoError("Invalid 3DM NURBS curve.");
+  return { ...curve, dimension: 3, vertices: compact };
+}
+
 /** ON_NurbsCurve::Read() */
 function readNurbs(reader: RhinoArchiveReader, visit: RhinoSegmentVisitor) {
   const dimension = reader.i32(),
@@ -336,7 +350,10 @@ function readNurbs(reader: RhinoArchiveReader, visit: RhinoSegmentVisitor) {
     if (!knots.every((k, i) => i === 0 || k >= knots[i - 1]))
       rhinoError("Invalid 3DM NURBS knots.");
     const domain = [knots[order - 2], knots[count - 1]] as const;
-    const evaluate = (t: number) => evaluateNurbs(curve, t);
+    // A sample only reads three coordinates and the weight, and each is
+    // evaluated on its own, so the others are left out of the work.
+    const sampled = dimension > 3 ? withoutHigherDimensions(curve) : curve;
+    const evaluate = (t: number) => evaluateNurbs(sampled, t);
     appendSamples(reader, CURVE_SAMPLES, domain, evaluate, visit);
     return;
   }

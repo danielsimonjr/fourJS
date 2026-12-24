@@ -102,7 +102,10 @@ the font reader refuses inside a table surfaces as the same code. Application-si
 options (`pixelsPerEm`, `distanceRange`, `padding`, character count, atlas side
 and area) are validated and refused with `RangeError` before any allocation.
 Outlines that would flatten into more than 2^23 segments, or need more than 2^34
-distance measurements, are refused with `RangeError` too.
+distance measurements, are refused with `RangeError` too. A small hostile font
+can ask for that many measurements, which take minutes, so an application that
+builds atlases from fonts it does not trust should pass a lower
+`maximumFieldWork` (2^28 is a few seconds).
 TTC, WOFF and WOFF2 need application-side conversion, as in the shaping entry
 point. `openTypeGlyphOutline(bytes, char)` reads one character's raw outline
 commands back for oracles and diagnostics.

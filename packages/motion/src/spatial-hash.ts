@@ -278,52 +278,7 @@ export class SpatialHash<T> {
       return out;
     }
 
-    const radiusSq = radius * radius;
-    const cellSize = this.cellSize;
-    const centerIx = cellIndex(cx, cellSize);
-    const centerIy = cellIndex(cy, cellSize);
-    const centerIz = cellIndex(cz, cellSize);
-    const cellRadius = radius === 0 ? 0 : Math.ceil(radius / cellSize);
-
-    const matches = this.#matches;
-    matches.length = 0;
-    for (let iz = centerIz - cellRadius; iz <= centerIz + cellRadius; iz += 1) {
-      for (
-        let iy = centerIy - cellRadius;
-        iy <= centerIy + cellRadius;
-        iy += 1
-      ) {
-        for (
-          let ix = centerIx - cellRadius;
-          ix <= centerIx + cellRadius;
-          ix += 1
-        ) {
-          const bucket = this.#buckets.get(cellKey(ix, iy, iz));
-          if (bucket === undefined) {
-            continue;
-          }
-          for (let i = 0; i < bucket.length; i += 1) {
-            const key = bucket[i];
-            if (key === excludeKey) {
-              continue;
-            }
-            const entry = this.#entries.get(key);
-            if (entry === undefined) {
-              continue;
-            }
-            const dx = entry.x - cx;
-            const dy = entry.y - cy;
-            const dz = entry.z - cz;
-            const distSq = dx * dx + dy * dy + dz * dz;
-            if (distSq <= radiusSq) {
-              matches.push(entry);
-            }
-          }
-        }
-      }
-    }
-
-    matches.sort(byOrder);
+    const matches = this.#collect(cx, cy, cz, radius, excludeKey);
     for (let i = 0; i < matches.length; i += 1) {
       out.push(matches[i].data);
     }
@@ -350,15 +305,57 @@ export class SpatialHash<T> {
       return out;
     }
 
+    const matches = this.#collect(cx, cy, cz, radius, excludeKey);
+    for (let i = 0; i < matches.length; i += 1) {
+      out.push(matches[i].key);
+    }
+    matches.length = 0;
+    return out;
+  }
+
+  /**
+   * Fills the match scratch with every entry within `radius` of the centre, in
+   * insertion order, and returns it.
+   *
+   * The cell walk costs `(2 * cellRadius + 1)^3` bucket lookups whatever the
+   * grid holds. When that is more than the entry count, or is not finite (an
+   * infinite radius or centre never ends the walk), every entry is tested
+   * instead. Both paths apply the same distance test, so they agree.
+   */
+  #collect(
+    cx: number,
+    cy: number,
+    cz: number,
+    radius: number,
+    excludeKey: number | undefined,
+  ): StoredEntry<T>[] {
     const radiusSq = radius * radius;
     const cellSize = this.cellSize;
     const centerIx = cellIndex(cx, cellSize);
     const centerIy = cellIndex(cy, cellSize);
     const centerIz = cellIndex(cz, cellSize);
     const cellRadius = radius === 0 ? 0 : Math.ceil(radius / cellSize);
+    const span = 2 * cellRadius + 1;
 
     const matches = this.#matches;
     matches.length = 0;
+    if (
+      !Number.isFinite(centerIx + centerIy + centerIz) ||
+      !(span * span * span <= this.#entries.size)
+    ) {
+      for (const entry of this.#entries.values()) {
+        if (entry.key === excludeKey) {
+          continue;
+        }
+        const dx = entry.x - cx;
+        const dy = entry.y - cy;
+        const dz = entry.z - cz;
+        if (dx * dx + dy * dy + dz * dz <= radiusSq) {
+          matches.push(entry);
+        }
+      }
+      return matches.sort(byOrder);
+    }
     for (let iz = centerIz - cellRadius; iz <= centerIz + cellRadius; iz += 1) {
       for (
         let iy = centerIy - cellRadius;
@@ -395,12 +392,7 @@ export class SpatialHash<T> {
       }
     }
 
-    matches.sort(byOrder);
-    for (let i = 0; i < matches.length; i += 1) {
-      out.push(matches[i].key);
-    }
-    matches.length = 0;
-    return out;
+    return matches.sort(byOrder);
   }
 
   #bucketFor(entry: StoredEntry<T>): number[] {

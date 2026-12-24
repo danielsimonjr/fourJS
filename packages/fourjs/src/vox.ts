@@ -1,3 +1,4 @@
+import { requireHierarchyDepth } from "./hierarchy-limit.js";
 import type { VoxAsset } from "@fourjs/assets";
 import { BufferGeometry } from "@fourjs/geometry";
 import { StandardMaterial } from "@fourjs/materials";
@@ -50,6 +51,18 @@ export function instantiateVox(asset: VoxAsset): VoxInstance {
       for (let i = 0; i < asset.models.length; i++) attach(scene, i);
     } else {
       const groups = new Map<number, Group>();
+      // Measured before linking, since each attachment walks to the root.
+      const records = new Map(asset.nodes.map((node) => [node.id, node]));
+      const pending = asset.roots.map((id) => ({ id, depth: 1 }));
+      let measured = 0;
+      while (pending.length) {
+        const { id, depth } = pending.pop()!;
+        requireHierarchyDepth(depth, "VOX node");
+        if (++measured > asset.nodes.length)
+          throw new RangeError("VOX scene graph is not a tree.");
+        for (const child of records.get(id)?.children ?? [])
+          pending.push({ id: child, depth: depth + 1 });
+      }
       for (const node of asset.nodes) {
         const group = new Group();
         group.name = node.name;

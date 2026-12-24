@@ -33,6 +33,17 @@ export function bindColladaJoints(
     string,
     { node: ColladaSceneNode; sid: string; initial: number }[]
   >();
+  // Nodes by ID and by SID, in scene order, so each binding reads only its own.
+  const keyed = new Map<string | undefined, ColladaSceneNode[]>();
+  for (const node of nodes.keys())
+    for (const key of node.id === node.sid ? [node.id] : [node.id, node.sid]) {
+      const list = keyed.get(key);
+      if (list) list.push(node);
+      else keyed.set(key, [node]);
+    }
+  // Every instance of a node takes each binding once; a document that repeats
+  // bindings over a heavily instanced node is refused past this many controls.
+  let controls = 16 * nodes.size + 1024;
   for (const binding of asset.kinematics?.bindings ?? []) {
     const path = binding.target.split("/");
     const sid = path.pop()!;
@@ -40,23 +51,26 @@ export function bindColladaJoints(
     const kind = binding.joint.kind === "revolute" ? "rotate" : "translate";
     // Robot exporters also emit paths relative to a link, with intermediate SIDs
     // from the kinematic tree. Resolve an unambiguous terminal visual link in that case.
-    let candidates = [...nodes.keys()].filter(
-      (n) =>
-        (n.id === parent || n.sid === parent) &&
-        n.transforms.some((op) => op.sid === sid && op.kind === kind),
+    let candidates = (keyed.get(parent) ?? []).filter((n) =>
+      n.transforms.some((op) => op.sid === sid && op.kind === kind),
     );
     if (candidates.length > 1 && path.length) {
       const match = (n: ColladaSceneNode, key: string) =>
         n.id === key || n.sid === key;
-      let scoped = [...nodes.keys()].filter((n) => match(n, path[0]));
+      let scoped = keyed.get(path[0]) ?? [];
       for (const key of [...path.slice(1), parent!])
         scoped = scoped.flatMap((n) => n.children.filter((c) => match(c, key)));
-      candidates = candidates.filter((n) => scoped.includes(n));
+      const within = new Set(scoped);
+      candidates = candidates.filter((n) => within.has(n));
     }
     if (!candidates.length)
       throw new Error("Unknown COLLADA joint transform: " + binding.target);
     if (new Set(candidates.map((n) => n.id ?? n)).size > 1)
       throw new Error("Ambiguous COLLADA joint transform: " + binding.target);
+    if ((controls -= candidates.length) < 0)
+      throw new RangeError(
+        "COLLADA joint bindings exceed the scene's node instances.",
+      );
     const entries = targets.get(binding.joint.id) ?? [];
     for (const node of candidates) {
       const op = node.transforms.find((o) => o.sid === sid && o.kind === kind)!;

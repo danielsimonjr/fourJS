@@ -92,3 +92,42 @@ it("rejects invalid targets, sources, accessors, controller methods and weights"
   ])
     await expect(load(xml.replace(a, b))).rejects.toThrow();
 });
+
+it("charges every repeated mention of a morph target against the decoded byte budget", async () => {
+  const vertices = 30_000;
+  const points = "1 2 3 ".repeat(vertices).trim();
+  const big = (id: string, faces: string) =>
+    geometry(id, points, faces).replace(
+      'stride="3" count="3"',
+      'stride="3" count="' + vertices + '"',
+    );
+  const document = (mentions: number) =>
+    "<COLLADA><library_geometries>" +
+    big("base", face) +
+    big("target", "") +
+    '</library_geometries><library_controllers><controller id="controller"><morph source="#base">' +
+    source(
+      "ids",
+      "IDREF_array",
+      "target ".repeat(mentions).trim(),
+      mentions,
+      1,
+      ["MORPH_TARGET"],
+    ) +
+    source(
+      "weights",
+      "float_array",
+      "0 ".repeat(mentions).trim(),
+      mentions,
+      1,
+      ["MORPH_WEIGHT"],
+    ) +
+    '<targets><input semantic="MORPH_TARGET" source="#ids"/><input semantic="MORPH_WEIGHT" source="#weights"/></targets></morph></controller>' +
+    '</library_controllers><library_visual_scenes><visual_scene id="s"><node><instance_controller url="#controller"/></node></visual_scene></library_visual_scenes><scene><instance_visual_scene url="#s"/></scene></COLLADA>';
+  const few = await load(document(3));
+  expect(few.morphs.get("controller")!.targets).toHaveLength(3);
+  await expect(load(document(20_000))).rejects.toMatchObject({
+    code: "UNTRUSTED_INPUT_REJECTED",
+    message: expect.stringContaining("maximumDecodedBytes"),
+  });
+});

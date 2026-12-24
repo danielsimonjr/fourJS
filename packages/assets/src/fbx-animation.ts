@@ -94,6 +94,26 @@ export class FbxAnimationTable {
       membership.set(parent, items);
     }
     const tracks = new Map<string, FbxAnimationTrack[]>();
+    // A curve node's axes depend only on the node, so they are resolved once
+    // however many properties the node drives.
+    const resolved = new Map<string, (FbxCurve | undefined)[]>();
+    const axesOf = (from: string, morph: boolean) => {
+      const key = (morph ? "m" : "v") + from;
+      let axes = resolved.get(key);
+      if (axes) return axes;
+      axes = [];
+      for (const link of this.properties.get(from) ?? []) {
+        const index = morph
+          ? link.property === "d|DeformPercent"
+            ? 0
+            : -1
+          : ["d|X", "d|Y", "d|Z"].indexOf(link.property);
+        const curve = this.curves.get(link.from);
+        if (index >= 0 && curve?.times.length) axes[index] = curve;
+      }
+      resolved.set(key, axes);
+      return axes;
+    };
     for (const [target, connections] of this.properties) {
       for (const { from, property } of connections) {
         if (!this.nodes.has(from)) continue;
@@ -108,17 +128,7 @@ export class FbxAnimationTable {
                   ? "morph"
                   : undefined;
         if (!kind) continue;
-        const axes: (FbxCurve | undefined)[] = [];
-        for (const link of this.properties.get(from) ?? []) {
-          const index =
-            kind === "morph"
-              ? link.property === "d|DeformPercent"
-                ? 0
-                : -1
-              : ["d|X", "d|Y", "d|Z"].indexOf(link.property);
-          const curve = this.curves.get(link.from);
-          if (index >= 0 && curve?.times.length) axes[index] = curve;
-        }
+        const axes = axesOf(from, kind === "morph");
         if (!axes.length) continue;
         const entries = tracks.get(from) ?? [];
         entries.push({ target, kind, axes });
@@ -127,13 +137,16 @@ export class FbxAnimationTable {
     }
     return [...this.stacks].map(([id, name]) => {
       const layer = membership.get(id)?.find((child) => this.layers.has(child));
-      return {
-        id,
-        name,
-        tracks: (layer ? (membership.get(layer) ?? []) : []).flatMap(
-          (node) => tracks.get(node) ?? [],
-        ),
-      };
+      // Stacks may share a layer and a layer may list a node repeatedly, so
+      // every listed track is charged rather than only each track once.
+      const listed: FbxAnimationTrack[] = [];
+      for (const node of layer ? (membership.get(layer) ?? []) : []) {
+        const entries = tracks.get(node);
+        if (!entries) continue;
+        this.budget.take(8 * entries.length);
+        for (const track of entries) listed.push(track);
+      }
+      return { id, name, tracks: listed };
     });
   }
 }

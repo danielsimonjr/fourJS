@@ -1,5 +1,5 @@
 import { readBoundedBytes } from "./bounded-body.js";
-import { decodeFloat16 } from "@fourjs/core";
+import { decodeFloat16, FourError } from "@fourjs/core";
 import type { AssetLoader } from "./asset-manager.js";
 import { createGzipLoader } from "./gzip.js";
 import {
@@ -27,6 +27,12 @@ export interface SpzOptions extends Pick<
   ) => Uint8Array | Promise<Uint8Array>;
 }
 
+function invalid(message: string): never {
+  throw new FourError("UNTRUSTED_INPUT_REJECTED", message, {
+    context: { loader: "spz" },
+  });
+}
+
 async function decodeNativeZstd(encoded: Uint8Array, expectedBytes: number) {
   let decoder: DecompressionStream;
   try {
@@ -50,7 +56,7 @@ async function decodeNativeZstd(encoded: Uint8Array, expectedBytes: number) {
     if (done) break;
     if (value.length > expectedBytes - offset) {
       await reader.cancel();
-      throw new RangeError("Unexpected SPZ stream output length.");
+      invalid("Unexpected SPZ stream output length.");
     }
     result.set(value, offset);
     offset += value.length;
@@ -79,7 +85,7 @@ export function createSpzLoader(
     name: "spz",
     async load(response, url) {
       let buffer = await readBoundedBytes(response, maximumBytes, () => {
-        throw new RangeError("Oversized SPZ file.");
+        invalid("Oversized SPZ file.");
       });
 
       const encoded = new Uint8Array(buffer);
@@ -88,13 +94,13 @@ export function createSpzLoader(
       const view = new DataView(buffer),
         bytes = new Uint8Array(buffer);
       if (bytes.length < 16 || view.getUint32(0, true) !== 0x5053474e)
-        throw new RangeError("Invalid SPZ header.");
+        invalid("Invalid SPZ header.");
       const version = view.getUint32(4, true),
         count = view.getUint32(8, true),
         degree = bytes[12],
         fraction = bytes[13];
       if (version < 1 || version > 4 || degree > 4 || fraction > 30)
-        throw new RangeError("Unsupported SPZ layout.");
+        invalid("Unsupported SPZ layout.");
       const sizes = [
         (version === 1 ? 6 : 9) * count,
         count,
@@ -104,48 +110,46 @@ export function createSpzLoader(
         3 * degree * (degree + 2) * count,
       ];
       if (count * 40 + sizes.reduce((a, b) => a + b, 0) > maximumDecodedBytes)
-        throw new RangeError("SPZ streams exceed the decoded size limit.");
+        invalid("SPZ streams exceed the decoded size limit.");
       const streams: Uint8Array[] = [];
       if (version === 4) {
-        if (bytes.length < 20)
-          throw new RangeError("SPZ v4 requires a stream table.");
+        if (bytes.length < 20) invalid("SPZ v4 requires a stream table.");
         const entries = bytes[15],
           toc = view.getUint32(16, true);
         let cursor = toc + 16 * entries,
           slot = 0;
         if (toc < 20 || cursor > bytes.length)
-          throw new RangeError("Invalid SPZ stream table.");
+          invalid("Invalid SPZ stream table.");
         for (const size of sizes) {
           if (!size) {
             streams.push(new Uint8Array());
             continue;
           }
-          if (slot >= entries) throw new RangeError("Missing SPZ stream.");
+          if (slot >= entries) invalid("Missing SPZ stream.");
           const entry = toc + 16 * slot++,
             length = Number(view.getBigUint64(entry, true));
           if (
             length > bytes.length - cursor ||
             view.getBigUint64(entry + 8, true) !== BigInt(size)
           )
-            throw new RangeError("Invalid SPZ stream extent.");
+            invalid("Invalid SPZ stream extent.");
           const decoded = await zstd(
             bytes.subarray(cursor, cursor + length),
             size,
           );
           cursor += length;
           if (decoded.length !== size)
-            throw new RangeError("Unexpected SPZ stream output length.");
+            invalid("Unexpected SPZ stream output length.");
           streams.push(decoded);
         }
         // Validate extents even for auxiliary streams the asset does not expose.
         for (; slot < entries; slot++) {
           const length = Number(view.getBigUint64(toc + slot * 16, true));
           if (length > bytes.length - cursor)
-            throw new RangeError("Invalid auxiliary SPZ stream.");
+            invalid("Invalid auxiliary SPZ stream.");
           cursor += length;
         }
-        if (cursor !== bytes.length)
-          throw new RangeError("Unexpected trailing SPZ bytes.");
+        if (cursor !== bytes.length) invalid("Unexpected trailing SPZ bytes.");
       } else {
         let cursor = 16;
         for (const size of sizes) {
@@ -153,7 +157,7 @@ export function createSpzLoader(
           cursor += size;
         }
         if (cursor + (bytes[14] & 128 ? 6 * count : 0) !== bytes.length)
-          throw new RangeError("Invalid SPZ payload length.");
+          invalid("Invalid SPZ payload length.");
       }
       const [pos, alpha, rgb, scale, rot, harmonics] = streams;
       const positions = new Float32Array(3 * count),
@@ -209,8 +213,7 @@ export function createSpzLoader(
           q[3],
         );
       }
-      if (!positions.every(Number.isFinite))
-        throw new RangeError("Nonfinite SPZ position.");
+      if (!positions.every(Number.isFinite)) invalid("Nonfinite SPZ position.");
       return {
         positions,
         covariances,

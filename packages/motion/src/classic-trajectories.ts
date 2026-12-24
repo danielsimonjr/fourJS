@@ -125,6 +125,8 @@ export function classicTrajectory(
   name: ClassicTrajectoryName,
   options: { duration?: number; scale?: number } = {},
 ): ParametricTrajectory {
+  if (!Object.hasOwn(paths, name))
+    throw new RangeError(`Unknown classic trajectory "${String(name)}".`);
   const duration = options.duration ?? 1,
     scale = options.scale ?? scales[name];
   if (!Number.isFinite(scale))

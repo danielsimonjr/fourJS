@@ -260,12 +260,27 @@ function requirePositive(name: string, value: number): number {
   return value;
 }
 
-/** Rejects a count that is not an integer of at least `minimum` (§85). */
+/**
+ * The most sides a {@link RegularPolygon} and the most points a {@link Star}
+ * may have. Fill tessellation is quadratic in the outline, so the count is
+ * bounded where the shape takes it; a scene-document reader applies the same
+ * limit before it builds a shape.
+ */
+export const MAXIMUM_SHAPE_COUNT = 4096;
+
+/**
+ * Rejects a count that is not an integer from `minimum` to
+ * {@link MAXIMUM_SHAPE_COUNT} (§85).
+ */
 function requireCount(name: string, value: number, minimum: number): number {
-  if (!Number.isInteger(value) || value < minimum) {
+  if (
+    !Number.isInteger(value) ||
+    value < minimum ||
+    value > MAXIMUM_SHAPE_COUNT
+  ) {
     throw new RangeError(
-      `${name} must be an integer of at least ${String(minimum)}; got ` +
-        `${String(value)} (§85).`,
+      `${name} must be an integer of at least ${String(minimum)} and at ` +
+        `most ${String(MAXIMUM_SHAPE_COUNT)}; got ${String(value)} (§85).`,
     );
   }
   return value;
@@ -1995,7 +2010,7 @@ export class RegularPolygon<
     );
   }
 
-  /** Number of sides; an integer of at least 3 (§85). */
+  /** Number of sides; an integer in `3…`{@link MAXIMUM_SHAPE_COUNT} (§85). */
   get sides(): number {
     return this.#sides;
   }

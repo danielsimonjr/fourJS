@@ -8,6 +8,7 @@ import {
 import type { BvhAsset } from "@fourjs/assets";
 import { Matrix4, Quaternion, Vector3 } from "@fourjs/math";
 import { Bone, Skeleton } from "@fourjs/scene";
+import { requireHierarchyDepth } from "./hierarchy-limit.js";
 
 /** Independent native rig. Play the clip on an AnimationMixer targeting the skeleton. */
 export interface BvhInstance {
@@ -29,6 +30,12 @@ export function instantiateBvh(
     readonly animateBoneRotations?: boolean;
   } = {},
 ): BvhInstance {
+  // Joints are listed parents first, so one pass measures every chain.
+  const depths = new Uint32Array(asset.joints.length);
+  for (const [index, joint] of asset.joints.entries()) {
+    depths[index] = joint.parent === null ? 1 : depths[joint.parent] + 1;
+    requireHierarchyDepth(depths[index], "BVH joint");
+  }
   const bones: Bone[] = [];
   const restPositions: Vector3[] = [];
   const inverses = new Float32Array(asset.joints.length * 16);

@@ -191,3 +191,97 @@ it("refuses points that single precision cannot hold", () => {
     ])
       expect(() => parse([objectRecord(record)])).toThrow(FourError);
 });
+
+/** ON_NurbsCurve with clamped knots, which is evaluated as one Bezier span. */
+function bezier(dimension: number, order: number, vertices: Float64Array) {
+  const knots = Float64Array.from({ length: 2 * order - 2 }, (_, i) =>
+    i < order - 1 ? 0 : 1,
+  );
+  return objectRecord(
+    object(
+      "4ed7d4dd-e947-11d3-bfe5-0010830122f0",
+      [0x10],
+      u32(dimension, 0, order, order, 0, 0),
+      new Uint8Array(48),
+      u32(knots.length),
+      new Uint8Array(knots.buffer),
+      u32(order),
+      new Uint8Array(vertices.buffer),
+    ),
+  );
+}
+
+it("samples a curve of many dimensions through its three coordinates alone", () => {
+  const order = 6;
+  const wide = Float64Array.from({ length: order * 7 }, (_, i) =>
+    Math.sin(i * 1.7),
+  );
+  const narrow = Float64Array.from(
+    { length: order * 3 },
+    (_, i) => wide[Math.floor(i / 3) * 7 + (i % 3)],
+  );
+  const sampled = (record: Uint8Array) =>
+    parse([record]).objects[0].primitives[0].positions;
+  expect(sampled(bezier(7, order, wide))).toEqual(
+    sampled(bezier(3, order, narrow)),
+  );
+  // Evaluation once cost the order squared for every coordinate of each sample.
+  const dimension = 4096;
+  const record = [
+    bezier(dimension, 128, new Float64Array(128 * dimension).fill(1)),
+  ];
+  const file = archive(
+    { properties: [u32(0xa0000026, TOOLKIT)], objects: record },
+    "4",
+  );
+  const curve =
+    createRhinoLoader().parse(file).objects[0].primitives[0].positions;
+  expect(curve.length).toBe(300);
+}, 180_000);
+
+it("charges the triangles of a mesh before it makes room for their indices", () => {
+  const quads = 50000;
+  const faces = new Uint8Array(4 * quads);
+  for (let i = 0; i < faces.length; i++) faces[i] = i % 4;
+  const record = objectRecord(
+    object(MESH, [0x35], u32(4, quads), new Uint8Array(148 + 5), u32(1), faces),
+  );
+  const made: number[] = [];
+  const original = globalThis.Uint32Array;
+  globalThis.Uint32Array = new Proxy(original, {
+    construct(target, parameters: unknown[], self) {
+      if (typeof parameters[0] === "number") made.push(parameters[0]);
+      return Reflect.construct(target, parameters, self) as object;
+    },
+  });
+  try {
+    expect(() => parse([record], { maximumDecodedBytes: 4096 })).toThrow(
+      /maximumDecodedBytes/,
+    );
+  } finally {
+    globalThis.Uint32Array = original;
+  }
+  expect(made).not.toContain(6 * quads);
+});
+
+it("charges the member identifiers of a block definition", () => {
+  const members = 20000;
+  const definition = chunk(
+    0x20008076,
+    object(
+      "26f8bff6-2618-417f-a158-153d64a94989",
+      [0x10],
+      uuid("11111111-1111-4111-8111-111111111111"),
+      u32(members),
+      new Uint8Array(16 * members),
+    ),
+    false,
+    0,
+  );
+  const load = (maximumDecodedBytes: number) =>
+    createRhinoLoader({ maximumDecodedBytes }).parse(
+      archive({ definitions: [definition] }, "4"),
+    );
+  expect(() => load(1 << 16)).toThrow(/maximumDecodedBytes/);
+  expect(load(1 << 22).definitions!.size).toBe(1);
+});

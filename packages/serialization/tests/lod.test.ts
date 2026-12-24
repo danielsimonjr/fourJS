@@ -1,9 +1,10 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { Group, LOD } from "@fourjs/scene";
 import {
   createDefaultComponentSerializers,
   decodeSceneDocument,
   encodeSceneDocument,
+  instantiateScene,
   instantiateSceneNodes,
   serializeScene,
   validateSceneDocument,
@@ -76,4 +77,31 @@ it("restores empty and defaulted levels and rejects unresolved or malformed refe
     { levels: [{ ...entry, hysteresis: 2 }] },
   ])
     expect(() => load(data)).toThrow();
+});
+
+describe("LOD level lists from a file (§96)", () => {
+  it("restores a long level list in time that does not grow quadratically", () => {
+    const count = 20_000;
+    const children = [];
+    const levels = [];
+    for (let i = 0; i < count; i += 1) {
+      children.push({ type: "group", id: `c${String(i)}` });
+      // Descending, so the restored list has to be sorted.
+      levels.push({ node: `c${String(i)}`, distance: count - i });
+    }
+    const text = JSON.stringify({
+      formatVersion: 1,
+      nodes: [{ type: "lod", id: "l", data: { levels }, children }],
+    });
+
+    // One addLevel per entry took over 30 s for this document.
+    const lod = instantiateScene(
+      decodeSceneDocument(text),
+      createDefaultComponentSerializers(),
+    ) as LOD;
+
+    expect(lod.levels).toHaveLength(count);
+    expect(lod.levels[0].node.id).toBe(`c${String(count - 1)}`);
+    expect(lod.levels[count - 1].distance).toBe(count);
+  }, 180_000);
 });

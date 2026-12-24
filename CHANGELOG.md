@@ -8,6 +8,21 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-24 — Security review: scene depth, model formats, geometry and text
+
+New limits mean that input beyond them now throws where it used to run for a long time or exhaust memory.
+
+- **Scene depth.** A scene tree may be at most `MAXIMUM_SCENE_DEPTH` (512) levels deep; `Node.add` refuses a deeper attach with `INVALID_SCENE_GRAPH`. Recursive walks overflowed the stack from about 1,700 levels. Model loaders refuse files deeper than 504 levels before building nodes, and a scene document deeper than the limit is refused with a typed error.
+- **Other-origin references.** OBJ, MTL, 3DS, LWO, COLLADA and USD loaders refuse references that name another origin or an absolute path unless `allowAbsoluteUris: true` is set. `composeUsd` has the same option for sublayers, references and payloads.
+- **Content hashes.** A declared `expectedHash` is compared before the loader is given the bytes. On such a load the response has no `body` stream.
+- **Model formats.** Quadratic work on crafted FBX, COLLADA, VTK, USD, 3DS and Rhino files is linear or budgeted. USDA, FBX and VRML strings of several MB no longer overflow the stack. `loadGraph` loads at most `maximumAssets` (4096) assets. A decode worker is stopped when its load times out.
+- **Geometry.** Path fills, triangulation, Booleans, offsets and strokes stop at a work budget (`GeometryWorkLimitError`). A simple ring fills up to about 32,000 points. An SVG arc of huge radius no longer hangs the parser. Primitive builders refuse more than 2^24 vertices. `RegularPolygon` sides and `Star` points are at most 4096.
+- **Text.** Bidi levels are resolved in linear time and pass the Unicode 15.1 conformance files. A paragraph no longer takes levels from the one before it. `createOpenTypeMsdfAtlas` accepts `maximumFieldWork`.
+- **Shadows.** A shadow map is at most 16384 texels on an edge, the atlas is held to the device's largest texture, and a grid of cascade tiles is held to 8192. Two to four cascades above 4096 now get smaller tiles.
+- **Values from files.** Limits on swept character `maxSlides` (64), particle trail length (255), soft body substeps (64) and iterations (256), Three track names (1024 characters), repeated Three JSON primitives, textures and batch records. A scene document with 16,000 LOD levels loads in 0.3 s instead of 22 s.
+- Every package manifest has a `repository` field. npm refused the first publish with provenance because it was missing.
+- The `chain-2k` scene-propagation benchmark is now `chain-511`; its recorded results need a new run on a quiet host.
+
 ### 2026-12-23 — Security review: loaders, renderers, animation and physics
 
 - **Other-origin fetches.** glTF and manifest references such as `\\host/x`, `" https://host/x"` or `ht<newline>tps://host/x` passed as relative and were fetched from another origin. They are now read the way a URL parser reads them. A backslash in a relative glTF URI resolves as `/`.

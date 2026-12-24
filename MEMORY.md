@@ -6861,3 +6861,21 @@ A number pattern of the form `\d+\.?\d*` followed by something required backtrac
 Rapier's deserializer does not check its own invariants, and PhysJS 0.5.0 `restore` assigns decoded bytes over the world. The adapters refuse what they can and stay recoverable, but a snapshot from an untrusted party must be authenticated first. The PhysJS adapter restores twice and runs one trial step per restore; the cost was not measured.
 
 Shader program and pipeline caches release entries by weak reference to the shader graph, checked only inside `acquire` after a compile. Materials have no dispose hook the caches can see.
+
+## 2026-12-24 — Security review: scene depth, model formats, geometry and text
+
+The scene depth limit is 512, enforced in `Node.add` ([node.ts](packages/scene/src/node.ts)), because about 90 walks recurse per level. Measured on Node 22 with the default stack: the render-list walk survives about 1,759 levels and `serializeScene` about 3,338, so 1024 leaves no margin for save, load and render together. Raising the limit needs an explicit stack in `collect` and a different JSON save path. Model loaders measure depth before building nodes and stop at 504, which leaves eight levels for the nodes a loader adds and for attaching the result.
+
+Loaders in the `fourJS` package check resource references with [resource-uri.ts](packages/fourjs/src/resource-uri.ts) and hierarchy depth with [hierarchy-limit.ts](packages/fourjs/src/hierarchy-limit.ts). A new loader uses both.
+
+Fill and Boolean budgets in `@fourjs/geometry` bound the work; they do not make the quadratic steps faster. A hostile crossing shape under the budget can still take seconds.
+
+A regular expression that matches a quoted string with an alternation inside a repetition overflows the stack on strings of a few MB. Scan with `quotedTextEnd` in [quoted-text.ts](packages/assets/src/quoted-text.ts).
+
+A new export or a size limit change needs four follow-ups before CI passes: `bun run graph` then Prettier on `docs/Architecture`, the two tests in `packages/text/tests` that pin `.size-limit.json`, an entry in `tools/size-budgets.mjs`, and per-file function coverage of 80% (an unused inline callback counts as an uncovered function).
+
+Left open for the owner: emptying a node with very many children is quadratic under V8, and every fix changes the order or timing of `removed` events. A scene document has no node-count limit. One corrupt image disables a shared bounded PNG, JPEG or Basis decoder instance. About 180 `RangeError` throws in the texture loaders are untyped when a loader is called directly. A single shadow map of 16384 is still allowed. The `devWarnOnce` and program caches are bounded, but resource caches keyed by geometry or texture rely on the application's dispose calls.
+
+## 2026-12-24 — Publishing needs the repository field
+
+With `NPM_TOKEN` set, the Release workflow publishes when no changeset is pending. Its first publish, after #1800, failed on the first package: npm provenance requires `repository.url` in each manifest to match the GitHub repository. All 25 manifests now carry it, and `tools/release-workflows.test.mjs` checks them. The owner approved this on 2026-12-24, knowing the next eligible run publishes all packages. While a changeset is pending the workflow only maintains the version PR, so publishing happens when that PR merges.

@@ -80,6 +80,7 @@ export type {
   Vector3Document,
 } from "./format.js";
 export {
+  SCENE_DOCUMENT_MAXIMUM_JSON_DEPTH,
   SCENE_FORMAT_VERSION,
   asJsonObject,
   cloneJsonValue,
