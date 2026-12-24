@@ -29,10 +29,10 @@ New limits mean that input beyond them now throws where it used to run for a lon
 - **glTF limits.** New options `maximumAccessorBytes` (default 16 × `maximumBytes`, 1 GiB) and `maximumTextureBytes` (default 32 × `maximumDecodedBytes`, 2 GiB) bound repeated accessor reads and texture decodes in one document. The node cycle check is linear.
 - **Decoders.** A TIFF's size budget covers all tiles together. LUT, USDA and XML entity text is read in linear time. A ZIP entry cannot declare more than deflate can produce. KTX2, TIFF, FBX and USD crate errors are typed.
 - **Animation.** A track path cannot name `__proto__`, `constructor` or `prototype`. One `advance` walks at most 10,000 loop wraps.
-- **Physics snapshots.** The Rapier, Box2D and PhysJS adapters check a snapshot before replacing the live world and cap its per-step iteration counts. A Rapier adapter restores a good snapshot after a trapped solver call.
+- **Physics snapshots.** The Rapier, Box2D and PhysJS adapters check a snapshot before replacing the live world and cap its per-step iteration counts. A Rapier adapter can restore a good snapshot after a failed solver call.
 - **Replay and soft bodies.** A replay may declare at most `MAXIMUM_REPLAY_STEPS` (100,000,000) steps. A soft body from a file is limited in particles and to 1024 solver passes per step.
 - **Renderers.** `resize` throws a `RangeError` for a non-finite size and clamps the buffer edge to `MAXIMUM_SURFACE_DIMENSION` (16384). Programs and pipelines that no live shader graph uses are released. Non-finite colours no longer reach SVG or Canvas output. Shader snippet expressions are limited to 256 nesting levels and 1024 operands.
-- Rapier and PhysJS snapshots must still come from a trusted source: altered bytes that deserialize can make a later solver call trap or loop.
+- Restore physics snapshots only from a source you trust.
 
 ### 2026-12-23 — Security review: workflows and tools
 

@@ -6858,7 +6858,7 @@ A size budget covers a whole file, not each block. The TIFF tile budget was per 
 
 A number pattern of the form `\d+\.?\d*` followed by something required backtracks quadratically. Write `\d+(?:\.\d*)?`.
 
-Rapier's deserializer does not check its own invariants, and PhysJS 0.5.0 `restore` assigns decoded bytes over the world. The adapters refuse what they can and stay recoverable, but a snapshot from an untrusted party must be authenticated first. The PhysJS adapter restores twice and runs one trial step per restore; the cost was not measured.
+Restore physics snapshots only from a source you trust. The details are in a private security advisory (#1805). The PhysJS adapter restores twice and runs one trial step per restore; the cost was not measured.
 
 Shader program and pipeline caches release entries by weak reference to the shader graph, checked only inside `acquire` after a compile. Materials have no dispose hook the caches can see.
 
