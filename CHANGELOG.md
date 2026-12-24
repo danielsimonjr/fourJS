@@ -20,6 +20,7 @@ New limits mean that input beyond them now throws where it used to run for a lon
 - **Text.** Bidi levels are resolved in linear time and pass the Unicode 15.1 conformance files. A paragraph no longer takes levels from the one before it. `createOpenTypeMsdfAtlas` accepts `maximumFieldWork`.
 - **Shadows.** A shadow map is at most 16384 texels on an edge, the atlas is held to the device's largest texture, and a grid of cascade tiles is held to 8192. Two to four cascades above 4096 now get smaller tiles.
 - **Values from files.** Limits on swept character `maxSlides` (64), particle trail length (255), soft body substeps (64) and iterations (256), Three track names (1024 characters), repeated Three JSON primitives, textures and batch records. A scene document with 16,000 LOD levels loads in 0.3 s instead of 22 s.
+- Every package manifest has a `repository` field. npm refused the first publish with provenance because it was missing.
 - The `chain-2k` scene-propagation benchmark is now `chain-511`; its recorded results need a new run on a quiet host.
 
 ### 2026-12-23 — Security review: loaders, renderers, animation and physics

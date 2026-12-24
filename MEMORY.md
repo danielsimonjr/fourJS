@@ -6875,3 +6875,7 @@ A regular expression that matches a quoted string with an alternation inside a r
 A new export or a size limit change needs four follow-ups before CI passes: `bun run graph` then Prettier on `docs/Architecture`, the two tests in `packages/text/tests` that pin `.size-limit.json`, an entry in `tools/size-budgets.mjs`, and per-file function coverage of 80% (an unused inline callback counts as an uncovered function).
 
 Left open for the owner: emptying a node with very many children is quadratic under V8, and every fix changes the order or timing of `removed` events. A scene document has no node-count limit. One corrupt image disables a shared bounded PNG, JPEG or Basis decoder instance. About 180 `RangeError` throws in the texture loaders are untyped when a loader is called directly. A single shadow map of 16384 is still allowed. The `devWarnOnce` and program caches are bounded, but resource caches keyed by geometry or texture rely on the application's dispose calls.
+
+## 2026-12-24 — Publishing needs the repository field
+
+With `NPM_TOKEN` set, the Release workflow publishes when no changeset is pending. Its first publish, after #1800, failed on the first package: npm provenance requires `repository.url` in each manifest to match the GitHub repository. All 25 manifests now carry it, and `tools/release-workflows.test.mjs` checks them. The owner approved this on 2026-12-24, knowing the next eligible run publishes all packages. While a changeset is pending the workflow only maintains the version PR, so publishing happens when that PR merges.

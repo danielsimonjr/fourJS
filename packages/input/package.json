@@ -3,6 +3,11 @@
   "version": "0.3.1",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/danielsimonjr/fourJS.git",
+    "directory": "packages/input"
+  },
   "sideEffects": false,
   "exports": {
     ".": {

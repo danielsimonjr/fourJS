@@ -2176,3 +2176,22 @@ test("the release job installs dependencies without lifecycle scripts", () => {
   );
   assert.match(changesets.uses, /^changesets\/action@[0-9a-f]{40}$/);
 });
+
+test("every package names this repository, which npm provenance requires", async () => {
+  const { readdirSync, readFileSync } = await import("node:fs");
+  const packages = new URL("../packages/", import.meta.url);
+  for (const name of readdirSync(packages)) {
+    const manifest = JSON.parse(
+      readFileSync(new URL(`${name}/package.json`, packages), "utf8"),
+    );
+    assert.deepEqual(
+      manifest.repository,
+      {
+        type: "git",
+        url: "git+https://github.com/danielsimonjr/fourJS.git",
+        directory: `packages/${name}`,
+      },
+      `packages/${name}/package.json`,
+    );
+  }
+});
