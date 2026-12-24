@@ -138,6 +138,25 @@ describe("limitShadowAtlasEdge", () => {
     });
   });
 
+  it("keeps a grid of large cascade tiles within the atlas edge", () => {
+    const lights = createSceneLights();
+    const scene = new Scene();
+    const light = new DirectionalLight({
+      castShadow: true,
+      shadow: { cascades: 4, mapSize: 8192 },
+    });
+    scene.add(light);
+    collectSceneLights(scene, lights, undefined, camera());
+    expect(lights.shadowCascadeCount).toBe(4);
+    expect([
+      lights.shadowAtlasColumns,
+      lights.shadowAtlasRows,
+      lights.shadowMapSize,
+      lights.shadowAtlasWidth,
+      lights.shadowAtlasHeight,
+    ]).toEqual([2, 2, 4096, 8192, 8192]);
+  });
+
   it("ignores an unreported limit and a frame without shadows", () => {
     const lights = {
       shadowMapSize: 16384,

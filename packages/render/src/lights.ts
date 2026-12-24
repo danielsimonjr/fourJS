@@ -73,6 +73,7 @@ import {
   MAX_SHADOW_CASCADES,
   MAX_SHADOW_TILES,
   SHADOW_ATLAS_MAX_EDGE,
+  limitShadowAtlasEdge,
   SHADOW_KIND_POINT,
   SHADOW_KIND_SPOT,
   computeAtlasGrid,
@@ -1258,6 +1259,10 @@ function allocateShadowAtlas(
   out.shadowAtlasRows = grid[1];
   out.shadowAtlasWidth = grid[2];
   out.shadowAtlasHeight = grid[3];
+  // Cascades are not counted against the tile budget above, so a grid of
+  // large cascade tiles is brought back under the atlas edge here. One tile
+  // on its own keeps the size its light asked for.
+  if (tiles > 1) limitShadowAtlasEdge(out, SHADOW_ATLAS_MAX_EDGE);
 }
 
 const extraSplits = new Float32Array(MAX_SHADOW_CASCADES);
