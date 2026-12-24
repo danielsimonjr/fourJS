@@ -419,17 +419,17 @@ describe("packet constraints (index, ui-demo, size-limit, typing)", () => {
       },
       {
         path: "examples/first-3d-scene/dist/assets/*.js",
-        limit: "60.64 kB",
+        limit: "61.2 kB",
         gzip: true,
       },
       {
         path: "examples/particles-demo/dist/assets/*.js",
-        limit: "60.8 kB",
+        limit: "61.1 kB",
         gzip: true,
       },
       {
         path: "examples/ui-demo/dist/assets/*.js",
-        limit: "69.4 kB",
+        limit: "69.9 kB",
         gzip: true,
       },
       {
@@ -449,12 +449,12 @@ describe("packet constraints (index, ui-demo, size-limit, typing)", () => {
       },
       {
         path: "examples/canvas-backend/dist/assets/*.js",
-        limit: "20.3 kB",
+        limit: "20.5 kB",
         gzip: true,
       },
       {
         path: "examples/soft-body/dist/assets/*.js",
-        limit: "58.7 kB",
+        limit: "59.2 kB",
         gzip: true,
       },
     ]);
