@@ -589,6 +589,7 @@ export {
   Polygon,
   Polyline,
   Rectangle,
+  MAXIMUM_SHAPE_COUNT,
   RegularPolygon,
   resolveShapePaintSupport,
   Ring,

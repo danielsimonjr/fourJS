@@ -197,6 +197,7 @@ import {
   Polygon,
   Polyline,
   Rectangle,
+  MAXIMUM_SHAPE_COUNT,
   RegularPolygon,
   Renderable,
   Ring,
@@ -2629,13 +2630,6 @@ function anyFinite(): boolean {
 }
 
 /**
- * The most sides or points a document may ask of one regular polygon or star.
- * Fill tessellation is quadratic in the outline, so the count a document names
- * is bounded before a shape is built from it (§96).
- */
-const MAXIMUM_SHAPE_COUNT = 4096;
-
-/**
  * The finest flattening tolerance a document shape is built with, as a
  * fraction of its largest extent. A full circle at this ratio is about 2 200
  * segments. A finer tolerance is raised to this floor.
@@ -2648,7 +2642,10 @@ const MINIMUM_TOLERANCE_RATIO = 1e-6;
  */
 const MINIMUM_DASH_RATIO = 1e-5;
 
-/** An integer from `minimum` to {@link MAXIMUM_SHAPE_COUNT} — a side or point count (§85). */
+/**
+ * An integer from `minimum` to {@link MAXIMUM_SHAPE_COUNT}, the limit the shape
+ * classes themselves apply — a side or point count (§85, §96).
+ */
 function isCountAtLeast(minimum: number): (value: number) => boolean {
   return (value: number): boolean =>
     Number.isInteger(value) && value >= minimum && value <= MAXIMUM_SHAPE_COUNT;
