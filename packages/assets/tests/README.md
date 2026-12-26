@@ -17,3 +17,21 @@ bun run test tests/large-asset-acceptance.test.ts
 The glTF samples exercise the default 1 GiB accessor and 2 GiB texture budgets at modest memory use. For boundary checks they reduce the per-resource limits, preserving the default multipliers of 16 and 32. The reported byte counts describe payloads and decoded arrays. They exclude parser overhead and do not measure peak memory.
 
 See also the [Rhino SubD measurements](../README.md#rhino-3dm).
+
+## Image working limits
+
+[Issue #1808](https://github.com/danielsimonjr/fourJS/issues/1808) records independent 1920 × 1080 file comparisons on Node and Bun. OpenEXR 3.5.5 and tifffile 2026.12.12 wrote and read back the reference files. Both runtimes matched every output byte at the default and exact limits.
+
+- A ZIP EXR with four RGBA layers of half samples uses 1920 × 1080 × 16 × 2 = 66,355,200 channel bytes. Selecting only beauty or emission still requires the full amount. Setting `maximumChannelBytes` one byte lower refused both decodes.
+- A Deflate float32 TIFF with associated alpha in separate planes and 64-row strips uses 1920 × 64 × 4 = 491,520 bytes of alpha scratch. Setting `maximumFloatScratchBytes` one byte lower refused it. The same samples interleaved without prediction decoded with zero float scratch.
+
+## Ordered SubD sums
+
+The [ordered reference](rhino-subd-sums.test.ts) checks both windings, including an odd ring with repeated corners and a rotated closing edge. The reader checks that every directed edge ends at the next corner. Refinement can therefore visit each start vertex in sequence and skip all occurrences of either endpoint. Independent x, y and z accumulators preserve the addition order for each coordinate. Work across all edges of a face remains quadratic when the exact-total shortcut cannot apply.
+
+Local medians in milliseconds for a pair of opposite 1,024-sided rings, alternating the previous and current implementation over 25 measured refinements after five warmups per implementation, were as follows. Each pair of outputs matched. Timings depend on the host.
+
+| Runtime      | Inexact coordinates | Repeated corner |
+| ------------ | ------------------: | --------------: |
+| Node 24.22.3 |        16.22 → 9.82 |   15.65 → 10.02 |
+| Bun 1.4.2    |        12.92 → 4.89 |    12.90 → 4.89 |

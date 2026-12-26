@@ -385,18 +385,23 @@ function oppositePoints(
       return count;
     }
   }
-  out.fill(0);
-  const add = (vertex: number) => {
-    if (vertex === start0 || vertex === end0) return;
-    for (let i = 0; i < 3; i++) out[i] += points[3 * vertex + i];
-  };
-  for (let at = 0; at < count; at++) {
-    const item = items[first + at];
-    if (item >>> 1 === edge) continue;
-    add(edgeVertices[item]);
-    // The end of this edge is the start of the next one.
-    if (++at < count) add(edgeVertices[item ^ 1]);
+  // Every directed edge ends at the next corner (checked by the reader).
+  // Visit each start once in face order, skipping every occurrence of either
+  // endpoint. Keep the three ordered sums local until the last addition.
+  let x = 0,
+    y = 0,
+    z = 0;
+  for (let at = first; at < first + count; at++) {
+    const vertex = edgeVertices[items[at]];
+    if (vertex === start0 || vertex === end0) continue;
+    const offset = 3 * vertex;
+    x += points[offset];
+    y += points[offset + 1];
+    z += points[offset + 2];
   }
+  out[0] = x;
+  out[1] = y;
+  out[2] = z;
   return count;
 }
 
