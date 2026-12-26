@@ -1,5 +1,8 @@
 import {
+  AssetLoaderRegistry,
   AssetManager,
+  binaryLoader,
+  textLoader,
   createObjLoader,
   createPcdLoader,
   createPlyLoader,
@@ -137,6 +140,62 @@ it.each([
     b.dispose();
   },
 );
+
+it("round-trips named STL solids through registry rules, aliases and release", async () => {
+  const geometry = new BufferGeometry({
+    positions: new Float32Array([0, 0, 0, 2, 0, 0, 0, 1, 0]),
+  });
+  const parts = [
+    { geometry },
+    { geometry, transform: new Matrix4().makeTranslation(0, 0, 3) },
+  ];
+  const ascii =
+    exportAsciiStl([parts[0]], "front") + exportAsciiStl([parts[1]], "back");
+  const binary = exportBinaryStl(parts);
+  const stl = createStlLoader();
+  const pattern = /plate\.bin$/g;
+  const loaders = new AssetLoaderRegistry()
+    .register("stl", stl)
+    .register("bin", binaryLoader)
+    .addHandler(pattern, stl);
+  const textUrl = "plate.STL?source=plate.bin#mesh";
+  const binaryUrl = "plate.bin";
+  const manager = new AssetManager({
+    loaders,
+    fetch: (url) =>
+      Promise.resolve(new Response(url === textUrl ? ascii : binary)),
+  });
+  try {
+    const result = await manager.load({
+      ascii: textUrl,
+      binary: binaryUrl,
+      alias: binaryUrl,
+    });
+    expect(result.binary).toBe(result.alias);
+    expect(result.binary).toEqual(stl.parse(binary));
+    expect(result.ascii).toEqual({
+      ...stl.parse(binary),
+      solids: [
+        { name: "front", firstVertex: 0, vertexCount: 3 },
+        { name: "back", firstVertex: 3, vertexCount: 3 },
+      ],
+    });
+    expect(manager.refCount(binaryUrl, stl)).toBe(2);
+    loaders.removeHandler(pattern);
+    const raw = await manager.load({ bytes: binaryUrl });
+    expect(raw.bytes).toEqual(binary);
+    expect(manager.releaseRecord(result)).toBe(true);
+    expect(manager.refCount(binaryUrl, stl)).toBe(0);
+    expect(manager.refCount(textUrl, stl)).toBe(0);
+    expect(manager.refCount(binaryUrl, binaryLoader)).toBe(1);
+    expect(manager.releaseRecord(raw)).toBe(true);
+    expect(await manager.load(textUrl, textLoader)).toBe(ascii);
+    manager.release(textUrl, textLoader);
+  } finally {
+    manager.dispose();
+    geometry.dispose();
+  }
+});
 
 it("loads an OBJ mesh into native geometry without fetching its external material declarations", async () => {
   const urls: string[] = [];

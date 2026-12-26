@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
 import { deflateSync } from "node:zlib";
 import { decodeFloat16, encodeFloat16 } from "@fourjs/core";
 import { expect, it } from "vitest";
@@ -545,6 +546,17 @@ it("exports native binary16 source texels to both OpenEXR sample types", async (
   );
   const view = new DataView(file);
   expect(view.getUint16(file.byteLength - 2, true)).toBe(0x7d01);
+});
+
+it("preserves binary16 samples from another realm in both EXR encodings", async () => {
+  const data = runInNewContext(
+    "Uint16Array.of(0x8000, 1, 0xc100, 0x3c00)",
+  ) as Uint16Array;
+  for (const sampleType of ["half", "float"] as const) {
+    const file = await exportExr({ width: 1, height: 1, data }, { sampleType });
+    const image = await createExrLoader().parse(file);
+    expect(Array.from(image.data)).toEqual([-0, 2 ** -24, -2.5, 1]);
+  }
 });
 
 it("charges all channels across ZIP blocks even for single-channel output", async () => {
