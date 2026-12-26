@@ -55,12 +55,13 @@ if (process.argv[2] === "--first-init") {
   const scenarios = [];
   const engine = new NativeShapingEngine();
   try {
-    for (const [language, file, text, direction] of [
+    const samples = /** @type {const} */ ([
       ["en", "NotoSans-Regular.ttf", "The quick brown fox", "ltr"],
       ["el", "NotoSans-Regular.ttf", "Καλημέρα κόσμε", "ltr"],
       ["ru", "NotoSans-Regular.ttf", "Привет, мир", "ltr"],
       ["ar", "NotoSansArabic-Regular.ttf", "مرحبا بالعالم", "rtl"],
-    ]) {
+    ]);
+    for (const [language, file, text, direction] of samples) {
       const font = readFileSync(
         new URL("../tests/fixtures/fonts/" + file, import.meta.url),
       );

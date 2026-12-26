@@ -28,7 +28,10 @@ export function sfnt(version, tables) {
   return Uint8Array.from([header, ...body].flat());
 }
 
-/** The tables both outline formats share. Glyph `i` has the advance `advances[i]`. */
+/**
+ * The tables both outline formats share. Glyph `i` has the advance `advances[i]`.
+ * @param {{glyphCount:number, advances?:number[], unitsPerEm?:number, cmap:number[]}} options
+ */
 function commonTables({ glyphCount, advances, unitsPerEm = 1000, cmap }) {
   const widths = advances ?? Array.from({ length: glyphCount }, () => 500);
   return {
