@@ -24,45 +24,25 @@ import {
   sampleCount,
   metaApplyTransform,
   readTransform,
-  type TransformInfo,
+  type ModularChannel,
+  type ModularChannelInfo,
+  type ModularImage,
 } from "./jxl-modular-transforms.js";
 import {
   clampedGradient,
   defaultWpHeader,
   predictOne,
   readWpHeader,
-  type WpHeader,
   WpState,
 } from "./jxl-predictors.js";
 
 export { applyInverseTransforms } from "./jxl-modular-transforms.js";
-export type { TransformInfo } from "./jxl-modular-transforms.js";
-
-/** Channel dimensions and relative resolution shifts. */
-export interface ModularChannelInfo {
-  width: number;
-  height: number;
-  hshift: number;
-  vshift: number;
-}
-
-/** Integer samples and layout of one modular channel. */
-export interface ModularChannel extends ModularChannelInfo {
-  /** Row-major samples, `width * height`. */
-  data: Int32Array;
-}
-
-/** Channel planes and transforms pending reconstruction. */
-export interface ModularImage {
-  /** Channel list after the header's transforms were applied (meta channels first). */
-  channels: ModularChannel[];
-  nbMetaChannels: number;
-  /** Transforms still to undo (in bitstream order; undone in reverse). */
-  transforms: TransformInfo[];
-  wpHeader: WpHeader;
-  /** Image bit depth, used by the palette's implicit colours. */
-  bitDepth: number;
-}
+export type {
+  TransformInfo,
+  ModularChannel,
+  ModularChannelInfo,
+  ModularImage,
+} from "./jxl-modular-transforms.js";
 
 // Cap cumulative tree filtering, reference-property evaluation and branch visits
 // even when repeated constant entropy symbols consume no further input bits.
