@@ -22,10 +22,10 @@ function copy(t) {
   for (const f of ["lib", "harness.mjs", "run-all.mjs"])
     cpSync(join(source, f), join(dir, f), { recursive: true });
   const output = join(root, "measurements");
-  function run(selection, env = {}, runner = dir) {
+  function run(selection, env = {}, runner = dir, flags = []) {
     const child = spawnSync(
       process.execPath,
-      [join(runner, "run-all.mjs"), ...selection],
+      [...flags, join(runner, "run-all.mjs"), ...selection],
       {
         cwd: root,
         encoding: "utf8",
@@ -96,6 +96,30 @@ test("only fresh valid records are published and failures do not stop the suite"
   assert.deepEqual(read("asset-loading"), valid);
   assert.match(failed.scripts[3].failure, /SyntaxError/);
 });
+
+test(
+  "suite flags describe the workload process",
+  { skip: !!process.versions.bun },
+  (t) => {
+    const { dir, run, read } = copy(t);
+    writeFileSync(
+      join(dir, "asset-loading.mjs"),
+      good.replace(
+        "timing:",
+        "forcedCollection: typeof globalThis.gc === 'function', flags: process.execArgv, timing:",
+      ),
+    );
+    const child = run(["asset-loading"], {}, dir, [
+      "--expose-gc",
+      "--trace-warnings",
+    ]);
+    assert.equal(child.status, 0, child.stdout + child.stderr);
+    const result = read("asset-loading");
+    assert.equal(result.forcedCollection, true);
+    assert.deepEqual(result.flags, ["--expose-gc"]);
+    assert.deepEqual(read("suite").flags, result.flags);
+  },
+);
 
 test("timed out children leave a useful manifest", (t) => {
   const { dir, run, read } = copy(t);

@@ -750,3 +750,13 @@ it("retains ordered implicit graphs by model-part resource ID and checks allocat
     load(zip(entries(file("i"))), { maximumDecodedBytes: 8000 }),
   ).rejects.toThrow(/maximumDecodedBytes/);
 });
+
+it("flattens 128 levels of components in parent-first resource order", async () => {
+  const parents = Array.from(
+    { length: 127 },
+    (_, i) =>
+      `<object id="${128 - i}"><components><component objectid="${127 - i}"/></components></object>`,
+  ).join("");
+  const mesh = await parse(model(parents + object, '<item objectid="128"/>'));
+  expect(mesh.instances.map((instance) => instance.objectId)).toEqual([1]);
+});

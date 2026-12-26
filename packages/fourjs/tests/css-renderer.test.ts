@@ -1,5 +1,10 @@
 import { expect, it, vi } from "vitest";
-import { Group, PerspectiveCamera, OrthographicCamera } from "@fourjs/scene";
+import {
+  Group,
+  PerspectiveCamera,
+  OrthographicCamera,
+  MAXIMUM_SCENE_DEPTH,
+} from "@fourjs/scene";
 import {
   CSS2DObject,
   CSS2DRenderer,
@@ -181,4 +186,26 @@ it("disposes only the most recent renderer's labels in a shared CSS2D host", () 
   expect(exclusive.element.parentNode).toBeNull();
   b.dispose();
   expect(shared.element.parentNode).toBeNull();
+});
+
+it("updates label visibility at the supported scene depth", () => {
+  const host = new HostElement();
+  const renderer = new CSS2DRenderer({ element: host });
+  const camera = new PerspectiveCamera({ near: 1, far: 10 });
+  const root = new Group();
+  let parent = root;
+  for (let level = 2; level < MAXIMUM_SCENE_DEPTH; level++) {
+    const child = new Group();
+    parent.add(child);
+    parent = child;
+  }
+  const label = new CSS2DObject(new HostElement());
+  label.position.z = -5;
+  parent.add(label);
+  renderer.setSize(240, 160);
+  renderer.render(root, camera);
+  expect(host.children.has(label.element)).toBe(true);
+  parent.visible = false;
+  renderer.render(root, camera);
+  expect(label.element.style.display).toBe("none");
 });

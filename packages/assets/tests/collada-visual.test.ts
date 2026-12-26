@@ -95,3 +95,20 @@ it("animates the skew angle independently of its two axes", async () => {
   );
   expect(scene.nodes[0].matrix[1]).toBeCloseTo(1);
 });
+
+it("resolves 128 levels of local node instances", async () => {
+  const definitions = Array.from(
+    { length: 126 },
+    (_, i) => `<node id="n${i}"><instance_node url="#n${i + 1}"/></node>`,
+  ).join("");
+  const { nodes } = await load(
+    `<COLLADA><library_nodes>${definitions}<node id="n126" type="JOINT"/></library_nodes>
+     <library_visual_scenes><visual_scene id="active">
+     <node><instance_node url="#n0"/></node></visual_scene></library_visual_scenes>
+     <scene><instance_visual_scene url="#active"/></scene></COLLADA>`,
+  );
+  let node = nodes[0];
+  for (let i = 1; i < 128; i++) node = node.children[0];
+  expect(node.id).toBe("n126");
+  expect(node.joint).toBe(true);
+});

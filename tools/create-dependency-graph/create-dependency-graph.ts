@@ -936,39 +936,16 @@ function analyzeTestCoverage(
   for (const testFile of testFiles) {
     const importedSources: string[] = [];
 
-    for (const dep of testFile.internalDependencies) {
-      // Resolve the import path relative to the test file
-      const resolvedPath = resolvePath(testFile.path, dep.file);
-
-      // Check if it's a source file (in src/)
-      if (sourceFilePaths.has(resolvedPath)) {
-        // Add the directly imported file
-        addCoverage(resolvedPath, testFile.path, importedSources);
-
-        // Trace through barrel re-exports to find underlying source files
-        const reExportedSources = traceReExports(resolvedPath, reExportMap);
-        for (const reExportedPath of reExportedSources) {
-          if (sourceFilePaths.has(reExportedPath)) {
-            addCoverage(reExportedPath, testFile.path, importedSources);
-          }
-        }
+    const record = (path: string | undefined) => {
+      if (!path || !sourceFilePaths.has(path)) return;
+      for (const source of traceReExports(path, reExportMap)) {
+        addCoverage(source, testFile.path, importedSources);
       }
-
-      // Also check without .ts extension variations
-      const withoutTs = resolvedPath.replace(/\.ts$/, "");
-      const withTs = withoutTs + ".ts";
-      if (sourceFilePaths.has(withTs)) {
-        addCoverage(withTs, testFile.path, importedSources);
-
-        // Trace through barrel re-exports
-        const reExportedSources = traceReExports(withTs, reExportMap);
-        for (const reExportedPath of reExportedSources) {
-          if (sourceFilePaths.has(reExportedPath)) {
-            addCoverage(reExportedPath, testFile.path, importedSources);
-          }
-        }
-      }
-    }
+    };
+    for (const dep of testFile.internalDependencies)
+      record(resolvePath(testFile.path, dep.file));
+    for (const dep of testFile.workspaceDependencies)
+      record(workspaceEntryPath(dep.package, dep.subpath));
 
     testToSourceMap.set(testFile.path, importedSources);
   }
@@ -1100,16 +1077,16 @@ function parseFile(filePath: string): ParsedFile {
     const source = match[7];
 
     const imports: string[] = [];
-    let hasRuntimeImport = !isTypeOnlyImport;
+    let hasRuntimeImport = Boolean(defaultImport || namespaceImport);
 
     if (namedImports) {
       const importItems = namedImports.split(",").map((s) => s.trim());
       for (const item of importItems) {
         // Check for inline type imports: import { type Foo, Bar }
-        const isInlineType = item.startsWith("type ");
+        const isInlineType = /^type\s+(?!as\s)/.test(item);
         const name = item
-          .replace(/^type\s+/, "")
-          .split(" as ")[0]
+          .replace(/^type\s+(?!as\s)/, "")
+          .split(/\s+as\s+/)[0]
           .trim();
         if (name) {
           imports.push(name);
@@ -1166,7 +1143,9 @@ function parseFile(filePath: string): ParsedFile {
   const sideEffectImportRegex = /(?:^|\n)\s*import\s+['"](\.[^'"]+)['"]\s*;?/g;
   while ((match = sideEffectImportRegex.exec(code)) !== null) {
     const source = match[1];
-    if (!result.internalDependencies.some((d) => d.file === source)) {
+    if (
+      !result.internalDependencies.some((d) => d.file === source && !d.typeOnly)
+    ) {
       result.internalDependencies.push({
         file: source,
         imports: [],
@@ -1208,12 +1187,12 @@ function parseFile(filePath: string): ParsedFile {
   // Named exports: `export { foo, bar as baz }` — record the *exported* name
   // (the alias after `as`), not the local name, so the inventory reflects the
   // public surface (`export { mapSlices as apply }` exports `apply`, not `mapSlices`).
-  const namedExportRegex = /export\s*{\s*([^}]+)\s*}/g;
+  const namedExportRegex = /export(?:\s+type)?\s*{\s*([^}]+)\s*}/g;
   while ((match = namedExportRegex.exec(code)) !== null) {
     const exports = match[1]
       .split(",")
       .map((s) => {
-        const parts = s.split(" as ");
+        const parts = s.split(/\s+as\s+/);
         return cleanExportName(parts[parts.length - 1]);
       })
       .filter(Boolean);
@@ -1292,64 +1271,41 @@ function parseFile(filePath: string): ParsedFile {
     result.exports.reExported.push(`* from ${reSource}`);
   }
 
-  // Re-exports: export { foo } from
+  // Dependency edges carry source names. The barrel exposes only the names
+  // after "as", already collected by namedExportRegex above.
   const reExportNamedRegex =
-    /export\s*{\s*([^}]+)\s*}\s*from\s+['"]([^'"]+)['"]/g;
+    /export(\s+type)?\s*{\s*([^}]+)\s*}\s*from\s+['"]([^'"]+)['"]/g;
   while ((match = reExportNamedRegex.exec(code)) !== null) {
-    const exports = match[1]
+    const items = match[2]
       .split(",")
-      .map((s) => cleanExportName(s.split(" as ")[0]))
+      .map((s) => s.trim())
       .filter(Boolean);
-    const reSource = match[2];
+    const typeOnly =
+      Boolean(match[1]) || items.every((item) => /^type\s+(?!as\s)/.test(item));
+    const names = items.map((item) =>
+      cleanExportName(item.split(/\s+as\s+/)[0]),
+    );
+    const reSource = match[3];
     const reWs = resolveWorkspaceSource(reSource);
     if (reWs) {
       result.workspaceDependencies.push({
         package: reWs.ws.name,
         directory: reWs.ws.directory,
-        imports: exports,
+        imports: names,
         ...(reWs.subpath ? { subpath: reWs.subpath } : {}),
       });
     } else {
       result.internalDependencies.push({
         file: reSource,
-        imports: exports,
+        imports: names,
         reExport: true,
+        typeOnly,
       });
     }
-    result.exports.named.push(...exports);
-    result.exports.reExported.push(...exports);
-  }
-
-  // Re-exports: export type { foo } from (named type-only re-exports). The plain
-  // named regex above only matches `export {` (not `export type {`), so without
-  // this every re-exported type/interface looked unused — the bulk of the
-  // unused-analysis false positives.
-  const reExportTypeNamedRegex =
-    /export\s+type\s*{\s*([^}]+)\s*}\s*from\s+['"]([^'"]+)['"]/g;
-  while ((match = reExportTypeNamedRegex.exec(code)) !== null) {
-    const exports = match[1]
-      .split(",")
-      .map((s) => cleanExportName(s.split(" as ")[0]))
-      .filter(Boolean);
-    const reSource = match[2];
-    const reWs = resolveWorkspaceSource(reSource);
-    if (reWs) {
-      result.workspaceDependencies.push({
-        package: reWs.ws.name,
-        directory: reWs.ws.directory,
-        imports: exports,
-        ...(reWs.subpath ? { subpath: reWs.subpath } : {}),
-      });
-    } else {
-      result.internalDependencies.push({
-        file: reSource,
-        imports: exports,
-        reExport: true,
-        typeOnly: true,
-      });
+    for (const item of items) {
+      const parts = item.split(/\s+as\s+/);
+      result.exports.reExported.push(cleanExportName(parts[parts.length - 1]));
     }
-    result.exports.named.push(...exports);
-    result.exports.reExported.push(...exports);
   }
 
   // Re-exports: export type * from (type-only re-exports)
@@ -1941,7 +1897,8 @@ function detectUnused(
   // Find unused files (excluding entry point and index files which are re-export hubs)
   const unusedFiles: string[] = [];
   for (const file of files) {
-    if (file.path === "src/index.ts") continue; // Entry point is always "used"
+    if (file.path === "src/index.ts" || file.path.endsWith("/src/index.ts"))
+      continue;
     if (file.name === "index" && file.exports.reExported.length > 0) continue; // Re-export hubs
     // `exports` subpath / `bin` entry files are roots — nothing imports them by
     // design (e.g. workerpool's worker.ts, loaded at runtime via `new URL(...)`).
@@ -5263,24 +5220,18 @@ async function main(): Promise<void> {
   // surface against (a shipped name with no source origin here is real drift).
   // Internal helper exports that are reachable only by relative imports inside a
   // package must not appear here.
-  const pkgOf = (moduleKey: string): string =>
-    moduleKey.startsWith("packages/")
-      ? moduleKey.split("/").slice(0, 2).join("/")
-      : moduleKey.split("/")[0];
+  // Resolve wildcard barrels across module directories before grouping by package.
+  // Named forwards contribute their public aliases on the barrel itself, never
+  // the local implementation names used to resolve the dependency.
+  const publicSurface = computePublicSurface(activeParsedFiles);
   const surfaceSets: Record<string, Set<string>> = {};
   for (const [mkey, filesObj] of Object.entries(modules)) {
-    const pkg = pkgOf(mkey);
-    surfaceSets[pkg] ??= new Set<string>();
-    const files = Object.values(filesObj);
-    const publicSurface = computePublicSurface(files);
-    for (const f of files) {
-      for (const n of f.exports.named) {
-        if (
-          publicSurface.publicWildcardFiles.has(f.path) ||
-          publicSurface.publicNamed.has(`${f.path}::${n}`)
-        ) {
-          surfaceSets[pkg].add(n);
-        }
+    for (const f of Object.values(filesObj)) {
+      const pkg =
+        (f.packageName && workspaceMap.get(f.packageName)?.directory) || mkey;
+      surfaceSets[pkg] ??= new Set<string>();
+      if (publicSurface.publicWildcardFiles.has(f.path)) {
+        for (const n of f.exports.named) surfaceSets[pkg].add(n);
       }
     }
   }
@@ -5305,10 +5256,7 @@ async function main(): Promise<void> {
   // the flat package-export-surfaces.json above, which can't disambiguate two
   // same-package same-name definitions). See detectDuplicateSymbols doc comment
   // above for the full model.
-  const dup = detectDuplicateSymbols(
-    activeParsedFiles,
-    computePublicSurface(activeParsedFiles),
-  );
+  const dup = detectDuplicateSymbols(activeParsedFiles, publicSurface);
   const runtimeByTag = tallyByTag(dup.runtime);
   const typeByTag = tallyByTag(dup.types);
   const duplicateReport: DuplicateSymbolsReport = {

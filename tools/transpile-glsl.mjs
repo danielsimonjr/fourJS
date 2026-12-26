@@ -623,8 +623,10 @@ export function transpileGlsl(source) {
   function body(output, params = [], voidReturn = false) {
     const returns = [];
     const outputs = params.filter((param) => param.out);
+    // Keep a slot-keyed copy across blocks that shadow an output parameter.
+    for (const param of outputs) names.set(param, names.get(param.name));
     const snapshot = () =>
-      new Map(outputs.map((param) => [param.name, names.get(param.name)]));
+      new Map(outputs.map((param) => [param.name, names.get(param)]));
     let slots = new Map(params.map((param) => [param.name, param]));
     let writes = new Map();
     const outputValue = Symbol("function output");
@@ -685,6 +687,7 @@ export function transpileGlsl(source) {
       names.set(slot.name, value);
       writes.set(slot, value);
       if (slot === outputSlot) names.set(outputValue, value);
+      if (slot.out) names.set(slot, value);
     }
     function assign(slot, value) {
       if (!slot.mutable) fail("assignment to read-only variable " + slot.name);
@@ -770,16 +773,31 @@ export function transpileGlsl(source) {
         : take("&&")
           ? start
           : undefined;
+      const distance = (end - first) * (increasing ? 1 : -1);
+      const enters = distance > 0 || (distance === 0 && op.endsWith("="));
+      let boundWrites = false;
       function loopCondition(value) {
-        const outer = names;
+        const outer = names,
+          outerWrites = writes,
+          saved = effectMask;
         names = new Map(outer);
+        writes = new Map();
         names.set(counter, integer ? value : builder.constant(value));
         cursor = extraCondition;
         advance();
         let predicate = comparison(arithmetic());
-        while (take("&&"))
+        if (capped && writes.size) boundWrites = true;
+        while (take("&&")) {
+          effectMask = saved ? saved.multiply(predicate) : predicate;
           predicate = predicate.multiply(comparison(arithmetic()));
+        }
+        effectMask = saved;
+        const changes = writes;
+        writes = outerWrites;
         names = outer;
+        // A fixed bound short-circuits its trailing guards on a zero-trip loop.
+        if (capped || enters)
+          for (const [slot, result] of changes) store(slot, result);
         return predicate;
       }
       const initialCondition =
@@ -804,7 +822,6 @@ export function transpileGlsl(source) {
       const positiveStep = step > 0;
       if (!step || increasing !== positiveStep)
         fail("loop step must progress toward its bound");
-      const distance = (end - first) * Math.sign(step);
       const count = Math.max(
         0,
         op.endsWith("=")
@@ -850,6 +867,8 @@ export function transpileGlsl(source) {
         index++
       ) {
         const value = first + step * index;
+        // Continue skips the body but still evaluates the next condition.
+        names.set(loop.iteration.name, names.get(loop.active.name));
         if (initialCondition !== undefined) {
           const predicate =
             index === 0 ? initialCondition : loopCondition(value);
@@ -874,6 +893,19 @@ export function transpileGlsl(source) {
         for (const [slot, result] of iteration.writes)
           if (slots.get(slot.name) === slot) store(slot, result);
         continues = iteration.continues;
+      }
+      // The capped bound itself runs once more to terminate a full loop.
+      if (
+        boundWrites &&
+        count &&
+        continues &&
+        names.get(loop.active.name) !== disabled
+      ) {
+        const resume = start;
+        names.set(loop.iteration.name, names.get(loop.active.name));
+        loopCondition(after);
+        cursor = resume;
+        advance();
       }
       for (const slot of [loop.active, loop.iteration]) {
         slots.delete(slot.name);

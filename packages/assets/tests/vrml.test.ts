@@ -206,3 +206,12 @@ it("keeps static geometry when an authored scene also declares sensors, lights, 
   ])
     expect(() => loader.parse(header + route)).toThrow();
 });
+
+it("preserves geometry at VRML field depth 128", async () => {
+  const { nodes } = await load(
+    header + "Group {children ".repeat(126) + face + "}".repeat(126),
+  );
+  let node = nodes[0];
+  for (let i = 0; i < 126; i++) node = node.children[0];
+  expect(node.geometry!.positions.length).toBe(18);
+});

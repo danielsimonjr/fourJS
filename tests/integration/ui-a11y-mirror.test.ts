@@ -16,6 +16,7 @@ import {
   type ElementLike,
 } from "@fourjs/ui";
 import { describe, expect, it } from "vitest";
+import { uiDepthProbe } from "./helpers/scene-depth.js";
 
 class FakeElement implements ElementLike {
   readonly tagName: string;
@@ -156,4 +157,17 @@ describe("installAccessibilityMirror (public @fourjs/ui surface)", () => {
     expect(document.body.children).toHaveLength(0);
     expect(document.getElementById(accessibilityElementId(start))).toBeNull();
   });
+});
+
+it("lays out, picks, focuses and mirrors a radio at level 512", () => {
+  const document = new FakeDocument();
+  expect(uiDepthProbe(document)).toEqual({
+    levels: 512,
+    size: [32, 16],
+    pickable: true,
+    focused: true,
+    selected: true,
+    mirrored: [false, true, false],
+  });
+  expect(document.body.children).toHaveLength(0);
 });

@@ -1,5 +1,6 @@
 // Run after building with node benchmarks/text-atlas.mjs (#1809).
 import assert from "node:assert/strict";
+import { measurementFlags } from "./lib/invocation.mjs";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -134,7 +135,12 @@ function compareStorage() {
       Number(
         execFileSync(
           process.execPath,
-          [fileURLToPath(import.meta.url), "--storage", implementation],
+          [
+            ...measurementFlags,
+            fileURLToPath(import.meta.url),
+            "--storage",
+            implementation,
+          ],
           { encoding: "utf8", timeout: 30000 },
         ),
       ),

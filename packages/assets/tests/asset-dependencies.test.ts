@@ -1,3 +1,7 @@
+import {
+  AssetDependencies,
+  DEFAULT_MAXIMUM_GRAPH_ASSETS,
+} from "../src/asset-dependencies.js";
 import { expect, it, vi } from "vitest";
 import { AssetManager, type AssetLoader } from "../src/index.js";
 
@@ -145,4 +149,21 @@ it("rolls back when the last result aborts the graph before publication", async 
   ).rejects.toMatchObject({ context: { reason: "aborted" } });
   expect(manager.size).toBe(0);
   manager.dispose();
+});
+
+it("loads a registered chain at the default graph limit in prerequisite order", async () => {
+  const graph = new AssetDependencies();
+  const urls = Array.from({ length: DEFAULT_MAXIMUM_GRAPH_ASSETS }, (_, i) =>
+    String(i),
+  );
+  for (let i = 1; i < urls.length; i++) graph.register(urls[i - 1], urls[i]);
+  const acquire = (value: string) => Promise.resolve({ value, dispose() {} });
+  const result = await graph.load(
+    "0",
+    () => acquire("0"),
+    acquire,
+    () => {},
+  );
+  expect(result.root).toBe("0");
+  expect([...result.loaded.keys()]).toEqual(urls.reverse());
 });

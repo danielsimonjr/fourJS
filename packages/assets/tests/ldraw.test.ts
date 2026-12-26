@@ -141,3 +141,14 @@ it("smooths gently joined faces, preserves hard edges, and honors BFC culling an
   expect(inverted.root.children[0].step).toBe(1);
   expect(inverted.root.children[0].batches[0].normals![2]).toBe(-1);
 });
+
+it("keeps a mesh behind 128 embedded part references", async () => {
+  const parts = Array.from(
+    { length: 129 },
+    (_, i) =>
+      "0 FILE " + i + ".ldr\n" + (i === 128 ? quad : ref(i + 1 + ".ldr")),
+  );
+  let { root } = await read(parts.join("\n"));
+  for (let i = 0; i < 128; i++) root = root.children[0];
+  expect(root.batches.map((b) => b.mode)).toEqual(["triangles"]);
+});

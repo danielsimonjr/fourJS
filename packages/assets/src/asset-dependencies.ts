@@ -135,6 +135,9 @@ export class AssetDependencies {
           },
         );
       active.add(url);
+      // Registered prerequisites descend synchronously until the first load.
+      // Unwind long chains periodically without changing acquisition order.
+      if (active.size % 128 === 0) await Promise.resolve();
       for (const child of this.children(url)) await visit(child);
 
       const ref = await (url === rootUrl ? acquireRoot() : acquireChild(url));

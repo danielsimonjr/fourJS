@@ -56,9 +56,12 @@ target.on("rotate", (e) => {
   rotation += e.sample.radians;
   updates++;
 });
-const detach = bindGestures(target, canvas.clientWidth / canvas.clientHeight);
+let detach,
+  aspect,
+  detached = false;
 get("#detach").onclick = () => {
-  detach();
+  detached = true;
+  detach?.();
   record("detached");
 };
 for (const type of [
@@ -70,6 +73,13 @@ for (const type of [
   canvas.addEventListener(type, (e) => {
     if (e.pointerType !== "touch") return;
     const { width, height, left, top } = canvas.getBoundingClientRect();
+    // Use the same fractional CSS bounds as the normalized coordinates.
+    // A rotation invalidates any contacts sampled in the previous aspect.
+    if (!detached && aspect !== width / height) {
+      detach?.();
+      aspect = width / height;
+      detach = bindGestures(target, aspect);
+    }
     const ndcX = (2 * (e.clientX - left)) / width - 1,
       ndcY = 1 - (2 * (e.clientY - top)) / height;
     dispatchPointerEvent(

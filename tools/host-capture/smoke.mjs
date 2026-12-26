@@ -11,6 +11,8 @@ try {
   await page.goto("https://capture.invalid/");
   await page.click("#start");
   await page.locator("pre").filter({ hasText: "requestSession" }).waitFor();
+  // Rotate after startup so stale or rounded canvas dimensions skew the scale.
+  await page.setViewportSize({ width: 560, height: 821 });
   await page.evaluate(() => {
     const canvas = document.querySelector("canvas");
     const { left, top } = canvas.getBoundingClientRect();

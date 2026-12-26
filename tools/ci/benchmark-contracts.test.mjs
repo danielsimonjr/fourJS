@@ -41,3 +41,32 @@ test("missing streams, incomplete payloads and prohibited allocations invalidate
   );
   assert.throws(() => checkAllocation("compose", 1), /compose allocated/);
 });
+
+test("text draws split at the default vertex limit even with a shared atlas", async () => {
+  const { Text } = await import("fourJS");
+  const { buildGlyphAtlas } = await import("@fourjs/text");
+  const { Texture } = await import("@fourjs/render");
+  const { UnlitMaterial } = await import("@fourjs/materials");
+  const { textDraws } = await import("../../benchmarks/lib/text-draws.mjs");
+  const atlas = buildGlyphAtlas();
+  const map = new Texture({ ...atlas, filter: "nearest" });
+  const material = new UnlitMaterial({ map, transparent: true });
+  const nodes = Array.from(
+    { length: 800 },
+    () => new Text(atlas, material, { text: "A".repeat(25), size: 0.25 }),
+  );
+  try {
+    assert.deepEqual(textDraws(nodes.slice(0, 40)), {
+      drawCallsUnbatched: 40,
+      drawCallsBatched: 1,
+    });
+    assert.deepEqual(textDraws(nodes), {
+      drawCallsUnbatched: 800,
+      drawCallsBatched: 2,
+    });
+  } finally {
+    for (const node of nodes) node.dispose();
+    material.dispose();
+    map.dispose();
+  }
+});
