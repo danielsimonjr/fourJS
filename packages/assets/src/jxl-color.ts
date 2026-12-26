@@ -1,10 +1,7 @@
 // Adapted from hdrify packages/hdrify/src/{jxl/jxlColor,color/transfer}.ts at 1c26f195.
 // Copyright (c) 2025 Ben Houston. SPDX-License-Identifier: MIT
 import type { JxlColorEncoding, JxlImageHeader } from "./jxl-image-header.js";
-import {
-  srgbToLinear as sRGBToLinear,
-  linearToSrgb as linearTosRGB,
-} from "./jxl-xyb.js";
+import { srgbToLinear, linearToSrgb } from "@fourjs/math";
 /** SMPTE ST 2084 EOTF. Returns absolute luminance in nits; mirrors negative values like libjxl. */
 function pqToNits(value: number): number {
   const p = Math.abs(value) ** (1 / (2523 / 32));
@@ -55,7 +52,7 @@ function curves(
     case "linear":
       return [(x) => x, (x) => x];
     case "srgb":
-      return [sRGBToLinear, linearTosRGB];
+      return [srgbToLinear, linearToSrgb];
     case "pq":
       return [(x) => pqToNits(x) / intensity, (x) => nitsToPq(x * intensity)];
     case "hlg":

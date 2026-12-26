@@ -1,10 +1,9 @@
 // Adapted from hdrify packages/hdrify/src/jxl/jxlXyb.test.ts at 1c26f195.
 // Copyright (c) 2025 Ben Houston. SPDX-License-Identifier: MIT
+import { linearToSrgb, srgbToLinear } from "@fourjs/math";
 import { describe, expect, it } from "vitest";
 import {
   JXL_OPSIN_ABSORBANCE_MATRIX,
-  linearToSrgb,
-  srgbToLinear,
   xybToLinearSrgb,
   ycbcrToRgb,
 } from "../src/jxl-xyb.js";

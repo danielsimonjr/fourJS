@@ -161,10 +161,10 @@ code value per channel after linear half-float conversion.
 
 On one shared Linux host, Node 24.22.3 ran five warmups and 30 alternating
 timed loads per implementation with a fresh response prepared before each
-call. Median times changed from 110.7 to 115.4 ms for the VarDCT gradient
-and 65.5 to 65.6 ms for the 300×150 lossless multigroup image. Bun 1.4.2
+call. Median times changed from 113.1 to 122.2 ms for the VarDCT gradient
+and 64.7 to 66.0 ms for the 300×150 lossless multigroup image. Bun 1.4.2
 `build --minify --target browser` on `packages/assets/src/jxl.ts` followed
-by `gzip -nc` produced 45,883 bytes, down from 48,335. These are local
+by `gzip -nc` produced 46,004 bytes, down from 48,335. These are local
 measurements. The browser tests cover the native-first and portable paths.
 
 ## 3MF build packages

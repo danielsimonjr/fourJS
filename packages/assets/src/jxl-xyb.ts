@@ -113,17 +113,3 @@ export function ycbcrToRgb(
     cr[i] = vy + 1.772 * vcb;
   }
 }
-
-/** sRGB EOTF (encoded -> linear), sign-preserving for out-of-gamut values. */
-export function srgbToLinear(v: number): number {
-  const a = Math.abs(v);
-  const r = a <= 0.04045 ? a / 12.92 : Math.pow((a + 0.055) / 1.055, 2.4);
-  return v < 0 ? -r : r;
-}
-
-/** sRGB inverse EOTF (linear -> encoded), sign-preserving for out-of-gamut values. */
-export function linearToSrgb(v: number): number {
-  const a = Math.abs(v);
-  const r = a <= 0.0031308 ? a * 12.92 : 1.055 * Math.pow(a, 1 / 2.4) - 0.055;
-  return v < 0 ? -r : r;
-}

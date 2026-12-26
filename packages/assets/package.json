@@ -27,6 +27,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@fourjs/core": "workspace:*"
+    "@fourjs/core": "workspace:*",
+    "@fourjs/math": "workspace:*"
   }
 }
