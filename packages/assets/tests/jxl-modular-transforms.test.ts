@@ -541,16 +541,16 @@ describe("modular transform limits", () => {
   it("bounds geometry, aggregate samples and palette expansion before allocation", () => {
     const desc = { ...chan(1, 1), width: 1 << 20, height: 16 };
     expect(sampleCount([desc])).toBe(1 << 24);
-    expect(() => sampleCount([desc, chan(1, 1)])).toThrow(/samples/);
+    expect(sampleCount([desc, desc])).toBe(1 << 25);
+    expect(() => sampleCount([{ ...desc, height: 17 }])).toThrow(/plane/);
+    expect(() => sampleCount([desc, desc, chan(1, 1)])).toThrow(/samples/);
     for (const width of [-1, 0.5, (1 << 20) + 1])
       expect(() => sampleCount([{ ...desc, width }])).toThrow(/dimensions/);
     expect(() => sampleCount(Array.from({ length: 4097 }, () => desc))).toThrow(
       /channels/,
     );
     expect(() =>
-      applyInverseTransforms(
-        image([chan(1, 3), { ...desc, height: 8 }], [palette], 1),
-      ),
+      applyInverseTransforms(image([chan(1, 3), desc], [palette], 1)),
     ).toThrow(/expansion/);
     expect(() =>
       applyInverseTransforms(image([chan(1, 3)], [palette])),

@@ -98,9 +98,9 @@ it("skips absent channels and requires requested global codes only for populated
 
 it("validates aggregate storage before allocating any pixels", () => {
   const large = { ...plane, width: 4096, height: 4096 };
-  expect(() => decodeModularStream(bits(""), [large, plane], opts)).toThrow(
-    /samples/,
-  );
+  expect(() =>
+    decodeModularStream(bits(""), [large, large, plane], opts),
+  ).toThrow(/samples/);
   expect(() =>
     decodeModularStream(bits(""), [{ ...plane, height: -1 }], opts),
   ).toThrow(/dimensions/);

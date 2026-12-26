@@ -136,6 +136,37 @@ decoded limit counts eight output bytes per texel. Browser and JavaScript
 decoder intermediates can use more memory. Requesting a hard
 `maximumWorkingBytes` fails at loader creation.
 
+### Portable JPEG XL limits and comparison
+
+The TypeScript decoder handles Modular and VarDCT frames. It reads up to 256
+frames to find the first displayed image. A plane has at most 16,777,216
+samples and neither dimension may exceed 1,048,576. Frame reconstruction
+checks groups of planes against 33,554,432 samples. Modular streams support
+up to 4,096 channels. ICC data is limited to 16 MiB and 4,096 tags. Matrix
+and curve profiles and recognized full-range RGB cICP encodings are supported.
+
+Per frame the decoder allows 262,144 patch blending records, 67,108,864
+patch sample operations, 16,384 splines, 65,536 control points, 262,144
+interpolated spline samples, 67,108,864 visited spline pixels and 8,388,608
+noise pixels. Raising output limits leaves these internal limits in place.
+
+The migration compared 84 inputs against the previous hdrify 2.2.0 loader
+with identical bottom-up RGBA16F output across 1,473,484 components. These
+included the four local HDR fixtures, the two libjxl ramps, a 512×256 RGB
+gradient and the JPEG XL samples in hdrify's assets/jxl, color and features
+directories. The comparison allowed a higher expansion ratio for synthetic
+images. Tests retain 21 output digests and independent libjxl ramp values.
+The lossless ramp must be exact in 8-bit sRGB. The lossy ramp allows one
+code value per channel after linear half-float conversion.
+
+On one shared Linux host, Node 24.22.3 ran five warmups and 30 alternating
+timed loads per implementation with a fresh response prepared before each
+call. Median times changed from 113.1 to 122.2 ms for the VarDCT gradient
+and 64.7 to 66.0 ms for the 300×150 lossless multigroup image. Bun 1.4.2
+`build --minify --target browser` on `packages/assets/src/jxl.ts` followed
+by `gzip -nc` produced 46,004 bytes, down from 48,335. These are local
+measurements. The browser tests cover the native-first and portable paths.
+
 ## 3MF build packages
 
 `createThreeMfLoader()` resolves the package’s internal start relationship and reads indexed meshes, build items, nested component transforms, named base materials, per-corner color groups, and embedded PNG/JPEG texture files with their UV groups, U/V tile styles and filter declarations. Geometry coordinates and transform translations are in metres. The loader preserves model axes, the declared unit, mesh sharing, and contiguous material ranges. The texture records retain encoded bytes for a caller’s chosen texture decoder.
