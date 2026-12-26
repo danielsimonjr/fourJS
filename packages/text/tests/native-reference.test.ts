@@ -1,11 +1,12 @@
 import { shapeParagraphWithBidi } from "../src/bidi.js";
 import { NativeShapingEngine } from "../src/native.js";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { HarfBuzzShapingEngine } from "../src/harfbuzz/index.js";
 import type { ShapeQuery, ShapingEngine } from "../src/shaping-types.js";
 
-// Recorded with harfbuzzjs 0.4.13 and the WASM pinned in harfbuzz.test.ts.
+// Recorded with harfbuzzjs 0.4.13 (hb.wasm SHA-256
+// 508aa149f78663744e6ad3e513aaac1728688f77b53dad3c46160b150d2af102).
 // Preserve the expected values when testing another ShapingEngine (#1797).
 function checkReference(engine: ShapingEngine) {
   const add = (name: string) =>
@@ -32,14 +33,16 @@ function checkReference(engine: ShapingEngine) {
     ]);
   };
   // Compare the 2048-unit DejaVu subset in visual order after bidi resolution.
-  const second = engine.addFont(
-    readFileSync(
-      new URL(
-        "../../../tests/fixtures/fonts/dejavu-shaping.ttf",
-        import.meta.url,
-      ),
+  const dejavu = readFileSync(
+    new URL(
+      "../../../tests/fixtures/fonts/dejavu-shaping.ttf",
+      import.meta.url,
     ),
   );
+  expect(createHash("sha256").update(dejavu).digest("hex")).toBe(
+    "9a92a5bdeffab346a0eda785bd76759164729c9aa25e0c8501e1b30ecf111dce",
+  );
+  const second = engine.addFont(dejavu);
   const visual = (text: string, fontId = second, fontIds?: string[]) =>
     shapeParagraphWithBidi(engine, {
       fontId,
@@ -182,20 +185,7 @@ function checkReference(engine: ShapingEngine) {
     [609, 4, 0, 0, 139, 0],
   ]);
 }
-it("matches the reference glyphs, UTF-16 clusters and positioning for four scripts", async () => {
-  const engine = await HarfBuzzShapingEngine.create({
-    wasm: readFileSync(
-      new URL("../node_modules/harfbuzzjs/hb.wasm", import.meta.url),
-    ),
-  });
-  try {
-    checkReference(engine);
-  } finally {
-    engine.dispose();
-  }
-});
-
-it("matches the same four-script reference in TypeScript", () => {
+it("matches the reference glyphs, UTF-16 clusters and positioning for four scripts", () => {
   const engine = new NativeShapingEngine();
   try {
     checkReference(engine);

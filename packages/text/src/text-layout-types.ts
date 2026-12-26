@@ -102,7 +102,7 @@ export interface TextLayoutOptions {
    * When `direction` is omitted, shaped layout calls this hook (or the
    * registered default) instead of a single `shape` pass. With neither hook
    * present the query is passed to `engine.shape` unchanged so engines that
-   * guess direction keep the same input they had on main. HarfBuzz callers
+   * guess direction keep the same input they had on main. Native callers
    * import `shapeParagraphWithBidi` from `packages/text/src/bidi.js` (not
    * re-exported on the main barrel, to keep bitmap-only bundles small).
    */

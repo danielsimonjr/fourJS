@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { HarfBuzzShapingEngine } from "../src/harfbuzz/index.js";
+import { NativeShapingEngine } from "../src/native.js";
 import { buildGlyphAtlas, layoutText } from "../src/index.js";
 import type { GlyphAtlasEntry } from "../src/glyph-atlas.js";
 import { shapeParagraphWithBidi } from "../src/bidi.js";
@@ -9,10 +9,6 @@ import {
   resolveShapeFontIds,
   validateShapingDirection,
 } from "../src/shaping.js";
-
-const wasm = readFileSync(
-  new URL("../node_modules/harfbuzzjs/hb.wasm", import.meta.url),
-);
 
 const fontBytes = (name: string) =>
   readFileSync(
@@ -44,17 +40,18 @@ function atlasWithFontGlyphs(
   };
 }
 
-async function engineWithFonts(
-  names: readonly string[],
-): Promise<{ engine: HarfBuzzShapingEngine; fontIds: string[] }> {
-  const engine = await HarfBuzzShapingEngine.create({ wasm });
+function engineWithFonts(names: readonly string[]): {
+  engine: NativeShapingEngine;
+  fontIds: string[];
+} {
+  const engine = new NativeShapingEngine();
   const fontIds = names.map((name) => engine.addFont(fontBytes(name)));
   return { engine, fontIds };
 }
 
 function glyphIds(
-  engine: HarfBuzzShapingEngine,
-  query: Parameters<HarfBuzzShapingEngine["shape"]>[0],
+  engine: NativeShapingEngine,
+  query: Parameters<NativeShapingEngine["shape"]>[0],
 ): number[] {
   return engine.shape(query).flatMap((run) => run.glyphs.map((g) => g.glyphId));
 }
@@ -68,8 +65,8 @@ function x0Positions(
 }
 
 describe("ordered multi-font fallback (#1411b)", () => {
-  it("uses the secondary font only for code points the primary lacks", async () => {
-    const { engine, fontIds } = await engineWithFonts([
+  it("uses the secondary font only for code points the primary lacks", () => {
+    const { engine, fontIds } = engineWithFonts([
       "NotoSans-Regular.ttf",
       "NotoSansArabic-Regular.ttf",
     ]);
@@ -102,8 +99,8 @@ describe("ordered multi-font fallback (#1411b)", () => {
     }
   });
 
-  it("keeps the primary glyph id when both fonts cover a code point", async () => {
-    const { engine, fontIds } = await engineWithFonts([
+  it("keeps the primary glyph id when both fonts cover a code point", () => {
+    const { engine, fontIds } = engineWithFonts([
       "NotoSans-Regular.ttf",
       "NotoSansArabic-Regular.ttf",
     ]);
@@ -129,8 +126,8 @@ describe("ordered multi-font fallback (#1411b)", () => {
     }
   });
 
-  it("shapes missing code points as notdef on the primary font", async () => {
-    const { engine, fontIds } = await engineWithFonts([
+  it("shapes missing code points as notdef on the primary font", () => {
+    const { engine, fontIds } = engineWithFonts([
       "NotoSans-Regular.ttf",
       "NotoSansArabic-Regular.ttf",
     ]);
@@ -152,8 +149,8 @@ describe("ordered multi-font fallback (#1411b)", () => {
     }
   });
 
-  it("applies fallback inside a mixed-direction paragraph", async () => {
-    const { engine, fontIds } = await engineWithFonts([
+  it("applies fallback inside a mixed-direction paragraph", () => {
+    const { engine, fontIds } = engineWithFonts([
       "NotoSans-Regular.ttf",
       "NotoSansArabic-Regular.ttf",
     ]);
@@ -203,8 +200,8 @@ describe("ordered multi-font fallback (#1411b)", () => {
     }
   });
 
-  it("matches single-font shaping byte-for-byte when only one font is listed", async () => {
-    const { engine, fontIds } = await engineWithFonts(["NotoSans-Regular.ttf"]);
+  it("matches single-font shaping byte-for-byte when only one font is listed", () => {
+    const { engine, fontIds } = engineWithFonts(["NotoSans-Regular.ttf"]);
     try {
       const fontId = fontIds[0];
       if (!fontId) throw new Error("expected font id");

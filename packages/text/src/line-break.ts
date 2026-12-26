@@ -3,7 +3,7 @@
  * (RFC 0008 packet 2).
  *
  * This is **not** a complete UAX #14 implementation: it names a small, stable
- * set of opportunities so wrapping on the identity walk and on a HarfBuzz
+ * set of opportunities so wrapping on the identity walk and on a shaped
  * run share one rule. Mandatory breaks stay with the caller (`\n` already
  * ends a line). Pairwise classes this packet does not model — WJ, GL beyond
  * NBSP, dictionary hyphenation, hangul, emoji ZWJ — stay unbreakable.

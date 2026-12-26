@@ -1,32 +1,25 @@
 import { expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { HarfBuzzShapingEngine } from "../src/harfbuzz/index.js";
-const wasm = readFileSync(
-  new URL("../node_modules/harfbuzzjs/hb.wasm", import.meta.url),
+import { NativeShapingEngine } from "../src/native.js";
+const latin = readFileSync(
+  new URL(
+    "../../../tests/fixtures/fonts/NotoSans-Regular.ttf",
+    import.meta.url,
+  ),
 );
-it("pins wasm and wraps content/lifecycle errors", async () => {
-  expect(createHash("sha256").update(wasm).digest("hex")).toBe(
-    "508aa149f78663744e6ad3e513aaac1728688f77b53dad3c46160b150d2af102",
+it("pins the Latin fixture and checks content and lifecycle errors", () => {
+  expect(createHash("sha256").update(latin).digest("hex")).toBe(
+    "b85c38ecea8a7cfb39c24e395a4007474fa5a4fc864f6ee33309eb4948d232d5",
   );
-  await expect(
-    HarfBuzzShapingEngine.create({ wasm: new Uint8Array(1) }),
-  ).rejects.toMatchObject({ code: "UNTRUSTED_INPUT_REJECTED" });
-  const e = await HarfBuzzShapingEngine.create({ wasm });
+  const e = new NativeShapingEngine();
   expect(() => e.addFont(new Uint8Array(2), { maximumFontBytes: 1 })).toThrow(
     expect.objectContaining({ code: "UNTRUSTED_INPUT_REJECTED" }),
   );
   expect(() => e.addFont(new Uint8Array(16))).toThrow(
     expect.objectContaining({ code: "UNTRUSTED_INPUT_REJECTED" }),
   );
-  const fontId = e.addFont(
-    readFileSync(
-      new URL(
-        "../../../tests/fixtures/fonts/NotoSans-Regular.ttf",
-        import.meta.url,
-      ),
-    ),
-  );
+  const fontId = e.addFont(latin);
   expect(
     e.shape({ text: "fi", fontId, features: { liga: 1 } })[0].glyphs,
   ).toHaveLength(1);
@@ -42,17 +35,10 @@ it("pins wasm and wraps content/lifecycle errors", async () => {
     expect.objectContaining({ code: "INVALID_APPLICATION_STATE" }),
   );
 });
-it("draws real TrueType contours with holes, ligatures and whitespace advances", async () => {
-  const engine = await HarfBuzzShapingEngine.create({ wasm });
+it("draws real TrueType contours with holes, ligatures and whitespace advances", () => {
+  const engine = new NativeShapingEngine();
   try {
-    const fontId = engine.addFont(
-      readFileSync(
-        new URL(
-          "../../../tests/fixtures/fonts/NotoSans-Regular.ttf",
-          import.meta.url,
-        ),
-      ),
-    );
+    const fontId = engine.addFont(latin);
     const query = { fontId, text: "O" };
     const [outline] = engine.paths(query);
     expect(outline.fillRings(0.005)[0].holes.length).toBe(1);
@@ -82,8 +68,8 @@ it("draws real TrueType contours with holes, ligatures and whitespace advances",
     engine.dispose();
   }
 });
-it("draws cubic OpenType outlines and places Arabic glyphs in visual order", async () => {
-  const engine = await HarfBuzzShapingEngine.create({ wasm });
+it("draws cubic OpenType outlines and places Arabic glyphs in visual order", () => {
+  const engine = new NativeShapingEngine();
   try {
     const add = (name: string) =>
       engine.addFont(
@@ -114,25 +100,13 @@ it("draws cubic OpenType outlines and places Arabic glyphs in visual order", asy
     engine.dispose();
   }
 });
-it("refuses script and language tags that are not ASCII before HarfBuzz copies them", async () => {
-  const engine = await HarfBuzzShapingEngine.create({ wasm });
+it("refuses script and language tags that are not ASCII", () => {
+  const engine = new NativeShapingEngine();
   try {
-    const fontId = engine.addFont(
-      readFileSync(
-        new URL(
-          "../../../tests/fixtures/fonts/NotoSans-Regular.ttf",
-          import.meta.url,
-        ),
-      ),
-    );
+    const fontId = engine.addFont(latin);
     for (const tags of [{ language: "en\u00e9" }, { script: "Lat\u00f1" }]) {
       expect(() => engine.shape({ text: "a", fontId, ...tags })).toThrow(
-        expect.objectContaining({
-          code: "INVALID_APPLICATION_STATE",
-          cause: expect.objectContaining({
-            message: "Script and language tags must be ASCII",
-          }),
-        }),
+        new RangeError("Script and language tags must be ASCII"),
       );
     }
     expect(

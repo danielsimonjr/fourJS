@@ -47,7 +47,7 @@ test("native text matches four HarfBuzz scripts and bidi font fallback in Chromi
   });
   await page.goto(origin + "/");
   await page.addScriptTag({ content: script.code });
-  // Recorded in packages/text/tests/harfbuzz-reference.test.ts. Each tuple
+  // Recorded in packages/text/tests/native-reference.test.ts. Each tuple
   // carries glyph, UTF-16 cluster, X/Y advances and X/Y positioning offsets.
   expect(await page.evaluate(() => window.probeNativeShaping())).toEqual({
     latin: [[1654, 0, 946, 0, 0, 0]],

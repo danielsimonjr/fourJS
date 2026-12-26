@@ -113,7 +113,7 @@ export const SUITE = Object.freeze(
     {
       file: "text-shaping-init.mjs",
       record: "text-shaping-init",
-      what: "RFC 0008 wasm initialization and warm shaping",
+      what: "RFC 0008 native engine initialization and warm shaping",
     },
     {
       file: "text-atlas.mjs",

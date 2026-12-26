@@ -8,7 +8,7 @@ import {
   lineBreakOpportunity,
   type TextLayoutOptions,
 } from "../src/index.js";
-import { HarfBuzzShapingEngine } from "../src/harfbuzz/index.js";
+import { NativeShapingEngine } from "../src/native.js";
 const atlas = buildGlyphAtlas();
 const size = atlas.lineHeight;
 
@@ -102,11 +102,8 @@ it("preserves no-break classes and distinguishes separators from letters", () =>
       layoutText(text, atlas, { size }).width,
   ).toBe(4);
 });
-it("applies word spacing after mixed-script shaping", async () => {
-  const wasm = readFileSync(
-    new URL("../node_modules/harfbuzzjs/hb.wasm", import.meta.url),
-  );
-  const shaper = await HarfBuzzShapingEngine.create({ wasm });
+it("applies word spacing after mixed-script shaping", () => {
+  const shaper = new NativeShapingEngine();
   try {
     const fontIds = ["NotoSansArabic", "NotoSans"].map((name) =>
       shaper.addFont(

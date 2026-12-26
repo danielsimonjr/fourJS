@@ -229,7 +229,6 @@ test("the umbrella's subpath exports survive the rewrite intact (§91 tree-shaki
     "./physics-physjs",
     "./render-webgl",
     "./application",
-    "./text/harfbuzz",
     "./text/native",
     "./compat/three",
     "./compat/webgpu",
@@ -298,21 +297,21 @@ test("private documentation workspace is discovered but never staged for publica
 });
 
 test("code rewrite preserves nested shaping entry-point specifiers", () => {
-  const { text, count } = rewriteCode('export * from "@fourjs/text/harfbuzz";');
+  const { text, count } = rewriteCode('export * from "@fourjs/text/native";');
   assert.equal(count, 1);
-  assert.equal(text, 'export * from "@danielsimonjr/fourjs-text/harfbuzz";');
+  assert.equal(text, 'export * from "@danielsimonjr/fourjs-text/native";');
 });
 
 test("code rewrite preserves nested umbrella imports without matching other package names", () => {
   const source = [
-    'import { HarfBuzzShapingEngine } from "fourJS/text/harfbuzz";',
-    'const mod = await import("fourJS/text/harfbuzz");',
+    'import { NativeShapingEngine } from "fourJS/text/native";',
+    'const mod = await import("fourJS/text/native");',
     'import { value } from "fourJS-extra";',
   ].join("\n");
   const { text, count } = rewriteCode(source);
   assert.equal(count, 2);
-  assert.ok(text.includes('from "@danielsimonjr/fourjs/text/harfbuzz"'));
-  assert.ok(text.includes('import("@danielsimonjr/fourjs/text/harfbuzz")'));
+  assert.ok(text.includes('from "@danielsimonjr/fourjs/text/native"'));
+  assert.ok(text.includes('import("@danielsimonjr/fourjs/text/native")'));
   assert.ok(text.includes('from "fourJS-extra"'));
 });
 

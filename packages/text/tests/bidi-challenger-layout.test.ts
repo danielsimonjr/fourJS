@@ -1,5 +1,5 @@
 /**
- * Challenger tests for PR #1531 layout: HarfBuzz run shaping, bearing, wrap,
+ * Challenger tests for PR #1531 layout: native run shaping, bearing, wrap,
  * alignment, explicit direction, Latin-only identity, and automatic bidi.
  */
 import { createHash } from "node:crypto";
@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { HarfBuzzShapingEngine } from "../src/harfbuzz/index.js";
+import { NativeShapingEngine } from "../src/native.js";
 import {
   IdentityShapingEngine,
   buildGlyphAtlas,
@@ -18,10 +18,6 @@ import { bidiClassOf, shapeParagraphWithBidi } from "../src/bidi.js";
 import { bidiClassOf as lookup } from "../src/bidi-class-lookup.js";
 import { registerDefaultParagraphBidi } from "../src/text-layout.js";
 import type { ShapeQuery, ShapedRun, ShapingEngine } from "../src/shaping.js";
-
-const wasm = readFileSync(
-  new URL("../node_modules/harfbuzzjs/hb.wasm", import.meta.url),
-);
 
 const fontBytes = (name: string) =>
   readFileSync(
@@ -35,11 +31,11 @@ function withBearing(atlas: GlyphAtlas, leftBearing: number): GlyphAtlas {
 }
 
 describe("issue/plan automatic mixed-direction paragraphs", () => {
-  it("layoutText with a shaper and omitted direction reorders Arabic+Latin without an opt-in hook", async () => {
+  it("layoutText with a shaper and omitted direction reorders Arabic+Latin without an opt-in hook", () => {
     // Issue #1411 remaining requirement: "automatic mixed-direction paragraphs".
     // Plan #1411a: Arabic then Latin with a neutral space, UAX #9 LTR base,
     // asserted from layoutText — not from a caller-supplied hook.
-    const engine = await HarfBuzzShapingEngine.create({ wasm });
+    const engine = new NativeShapingEngine();
     try {
       const fontId = engine.addFont(fontBytes("NotoSansArabic-Regular.ttf"));
       const text = "\u0628\u0627 Hello";
@@ -163,9 +159,9 @@ describe("no-hook shaped layout is byte-identical to main (direction undefined)"
   });
 });
 
-describe("HarfBuzz visual-order layout", () => {
-  it("glyph ids match per-run HarfBuzz shaping and x advances are monotonic", async () => {
-    const engine = await HarfBuzzShapingEngine.create({ wasm });
+describe("visual-order layout with native shaping", () => {
+  it("glyph ids match per-run native shaping and x advances are monotonic", () => {
+    const engine = new NativeShapingEngine();
     try {
       const fontId = engine.addFont(fontBytes("NotoSansArabic-Regular.ttf"));
       const text = "\u0628\u0627 Hello";
@@ -206,8 +202,8 @@ describe("HarfBuzz visual-order layout", () => {
     }
   });
 
-  it("applies leftBearing exactly once on the bidi path", async () => {
-    const engine = await HarfBuzzShapingEngine.create({ wasm });
+  it("applies leftBearing exactly once on the bidi path", () => {
+    const engine = new NativeShapingEngine();
     try {
       const fontId = engine.addFont(fontBytes("NotoSans-Regular.ttf"));
       const atlas = withBearing(
@@ -245,8 +241,8 @@ describe("HarfBuzz visual-order layout", () => {
     }
   });
 
-  it("keeps explicit direction (#1372) identical with or without the hook", async () => {
-    const engine = await HarfBuzzShapingEngine.create({ wasm });
+  it("keeps explicit direction (#1372) identical with or without the hook", () => {
+    const engine = new NativeShapingEngine();
     try {
       const fontId = engine.addFont(fontBytes("NotoSansArabic-Regular.ttf"));
       const atlas = { ...buildGlyphAtlas(), glyphsById: new Map() };
@@ -270,8 +266,8 @@ describe("HarfBuzz visual-order layout", () => {
     }
   });
 
-  it("makes Latin-only bidi output byte-identical to explicit LTR (main path)", async () => {
-    const engine = await HarfBuzzShapingEngine.create({ wasm });
+  it("makes Latin-only bidi output byte-identical to explicit LTR (main path)", () => {
+    const engine = new NativeShapingEngine();
     try {
       const fontId = engine.addFont(fontBytes("NotoSans-Regular.ttf"));
       const atlas = { ...buildGlyphAtlas(), glyphsById: new Map() };
@@ -363,16 +359,11 @@ describe("wrapWidth and alignment with mixed runs", () => {
 });
 
 describe("packet constraints (index, ui-demo, size-limit, typing)", () => {
-  it("marks shaping entries as side-effect modules so registration survives tree-shaking", () => {
+  it("marks the native entry as a side-effect module so registration survives tree-shaking", () => {
     const pkg = JSON.parse(
       readFileSync(join(ROOT, "packages/text/package.json"), "utf8"),
     ) as { sideEffects: string[] };
-    expect(pkg.sideEffects).toEqual([
-      "./dist/harfbuzz/index.js",
-      "./src/harfbuzz/index.ts",
-      "./dist/native.js",
-      "./src/native.ts",
-    ]);
+    expect(pkg.sideEffects).toEqual(["./dist/native.js", "./src/native.ts"]);
     const notice = readFileSync(
       join(ROOT, "packages/text/src/bidi/NOTICE.md"),
       "utf8",
@@ -495,9 +486,11 @@ describe("packet constraints (index, ui-demo, size-limit, typing)", () => {
     expect(blob).not.toMatch(/\b(Closes|Fixes|Resolves)\s+#1411\b/);
   });
 
-  it("pins wasm the same way as harfbuzz.test.ts", () => {
-    expect(createHash("sha256").update(wasm).digest("hex")).toBe(
-      "508aa149f78663744e6ad3e513aaac1728688f77b53dad3c46160b150d2af102",
-    );
+  it("pins the Arabic fixture used for paragraph layout", () => {
+    expect(
+      createHash("sha256")
+        .update(fontBytes("NotoSansArabic-Regular.ttf"))
+        .digest("hex"),
+    ).toBe("ceea25b464a656dc3b26849bab9356740401af62aedf1bfa8b7f0d9b75925b1b");
   });
 });

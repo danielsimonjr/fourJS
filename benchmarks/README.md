@@ -32,7 +32,7 @@ The [runner](run-all.mjs) starts each workload in a separate process using the i
 | [soft-body-step.mjs](soft-body-step.mjs)             | Cloth steps at 100, 1,000 and 4,000 particles                                          | Compare replay checksums at each size.                                                                                |
 | [raster-upload.mjs](raster-upload.mjs)               | Full upload versus 5%, 50% and 100% regions                                            | Observed payload bytes on a counting WebGL context.                                                                   |
 | [shader-uniform-block.mjs](shader-uniform-block.mjs) | Individual uniforms and std140 blocks with stable and changed values                   | Inspect calls and payload together.                                                                                   |
-| [text-shaping-init.mjs](text-shaping-init.mjs)       | Fresh-process WASM startup, same-process instances, font registration and warm shaping | Compare each language separately. Same-process creation may benefit from caches.                                      |
+| [text-shaping-init.mjs](text-shaping-init.mjs)       | Fresh-process startup, timed native engine construction, font registration and shaping | Compare each language separately. Warm construction uses batches of 256 engines.                                      |
 | [text-atlas.mjs](text-atlas.mjs)                     | OpenType atlas work by font and resolution, format 13 peak RSS                         | Compare [field counts and limits](text-atlas.md) before selecting an application budget.                              |
 | [path-planning.mjs](path-planning.mjs)               | Open and serpentine grids of 65,536 nodes                                              | Verify path costs. Ten queries do not support p95.                                                                    |
 | [math-ops.mjs](math-ops.mjs)                         | Operation batches and construction counts                                              | The allocation contract covers math objects, not total heap activity.                                                 |
@@ -48,6 +48,14 @@ The [runner](run-all.mjs) starts each workload in a separate process using the i
 | [skinning-resolve.mjs](skinning-resolve.mjs)         | Controller, resolve and palette work on multiple rigs                                  | Use measured populations and p95. A one-rig extrapolation is only a search hint.                                      |
 | [pick-latency.mjs](pick-latency.mjs)                 | ID pass, dispatch and completed readback including delayed and queued fences           | The WebGL double validates returned IDs and frame identity. Browser measurements count displayed frame opportunities. |
 | [fill-rings.mjs](fill-rings.mjs)                     | Convex, concave and crossing paths by input size                                       | Verify regions and crossing checks. Use operation counts to investigate algorithmic scaling.                          |
+
+### Native text shaping
+
+Run `FOURJS_BENCH_DIR="$PWD/native" bun run bench text-shaping-init` after building. The [historical record](results/text-shaping-init.json) measured HarfBuzz WebAssembly initialization and five sequential instances. The current workload measures the TypeScript `NativeShapingEngine`. Keep the two series separate because they initialize different code and use different sampling methods.
+
+- `fresh` times one constructor in each of five new processes after imports. Process startup, file reads and disposal are outside the clock.
+- `sameProcess` warms up for 10 batches, then records 100 batches of 256 constructors. The summary and `milliseconds` divide each duration by 256 to reduce timer noise. Optional `rawSamplesMs` retains whole batch durations.
+- Each language uses a pinned Noto font. Registration times 30 calls to `addFont` after five warmups, removing each font outside the timer. A separate registration and initial correctness check populate the layout plan. Warm shaping repeats the same query 1,000 times after 100 warmups and checks the final glyphs and positions against the initial result. Compare Latin, Greek, Cyrillic and Arabic separately.
 
 ### Physics selections
 

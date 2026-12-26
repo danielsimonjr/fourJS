@@ -315,8 +315,8 @@ function tsupConfigEntries(rootDir: string, pkgDir: string): string[] {
 
 /**
  * Resolve package entry points once for both graph roots and imports.
- * A public path like "./text/harfbuzz" can target "./dist/text-harfbuzz.js"
- * and therefore come from "src/text-harfbuzz.ts".
+ * A public path like "./text/native" can target "./dist/text-native.js"
+ * and therefore come from "src/text-native.ts".
  */
 function exportsSubpathEntries(
   rootDir: string,

@@ -2,24 +2,12 @@
 import { expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { buildGlyphAtlas, layoutText } from "@fourjs/text";
-import { HarfBuzzShapingEngine } from "@fourjs/text/harfbuzz";
 import { NativeShapingEngine } from "fourJS/text/native";
 import { NativeShapingEngine as PackageEngine } from "@fourjs/text/native";
-it.each(["HarfBuzz", "TypeScript"])(
-  "%s shapes Latin and Arabic reproducibly and lays out font glyph IDs",
-  async (engine) => {
-    expect(NativeShapingEngine).toBe(PackageEngine);
-    const e =
-      engine === "TypeScript"
-        ? new NativeShapingEngine()
-        : await HarfBuzzShapingEngine.create({
-            wasm: readFileSync(
-              new URL(
-                "../../packages/text/node_modules/harfbuzzjs/hb.wasm",
-                import.meta.url,
-              ),
-            ),
-          });
+it("shapes Latin and Arabic reproducibly and lays out font glyph IDs", () => {
+  expect(NativeShapingEngine).toBe(PackageEngine);
+  const e = new NativeShapingEngine();
+  try {
     const latin = e.addFont(
       readFileSync(
         new URL("../fixtures/fonts/NotoSans-Regular.ttf", import.meta.url),
@@ -61,6 +49,7 @@ it.each(["HarfBuzz", "TypeScript"])(
       expect(layoutText(text, atlas, options)).toEqual(layout);
       expect(layout.quads.map((q) => q.x0)).toEqual(xs);
     }
+  } finally {
     e.dispose();
-  },
-);
+  }
+});

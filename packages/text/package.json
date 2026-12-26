@@ -9,8 +9,6 @@
     "directory": "packages/text"
   },
   "sideEffects": [
-    "./dist/harfbuzz/index.js",
-    "./src/harfbuzz/index.ts",
     "./dist/native.js",
     "./src/native.ts"
   ],
@@ -22,10 +20,6 @@
     "./native": {
       "types": "./dist/native.d.ts",
       "import": "./dist/native.js"
-    },
-    "./harfbuzz": {
-      "types": "./dist/harfbuzz/index.d.ts",
-      "import": "./dist/harfbuzz/index.js"
     },
     "./opentype": {
       "types": "./dist/opentype.d.ts",
@@ -44,7 +38,6 @@
   "dependencies": {
     "@fourjs/core": "workspace:*",
     "@fourjs/geometry": "workspace:*",
-    "@fourjs/math": "workspace:*",
-    "harfbuzzjs": "0.4.13"
+    "@fourjs/math": "workspace:*"
   }
 }
