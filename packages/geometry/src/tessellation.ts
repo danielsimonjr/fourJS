@@ -191,7 +191,8 @@ import { GeometryWorkLimitError } from "./work-limit.js";
  */
 export const MAXIMUM_TRIANGULATION_WORK = 2 ** 29;
 
-let triangulationWork = 0;
+/** @internal Logical work charged by the latest triangulation, for budget parity tests. */
+export let triangulationWork = 0;
 
 function spendTriangulationWork(amount: number): void {
   triangulationWork += amount;
@@ -1148,6 +1149,9 @@ function isEar(node: RingNode): boolean {
   let probes = 0;
   while (probe !== a) {
     probes += 1;
+    // Test the diagonal c → a first. Probes on the opposite side cannot
+    // block the ear. Keep the original ring walk and charge even rejected
+    // probes so the first blocker and the work limit stay unchanged.
     // A probe sitting exactly *on* one of this ear's three corners is a bridge
     // seam — the only way two nodes can share a position, since the §85 checks
     // proved every input vertex distinct. It must not block: the inclusive
@@ -1157,12 +1161,8 @@ function isEar(node: RingNode): boolean {
     // zero-area touch at a corner costs nothing — anything the other branch of
     // the seam actually encloses shows up as one of *its* reflex vertices,
     // which are tested normally.
-    const coincident =
-      (probe.x === a.x && probe.y === a.y) ||
-      (probe.x === node.x && probe.y === node.y) ||
-      (probe.x === c.x && probe.y === c.y);
     if (
-      !coincident &&
+      pointInTriangle(c.x, c.y, a.x, a.y, node.x, node.y, probe.x, probe.y) &&
       orient(
         probe.prev.x,
         probe.prev.y,
@@ -1171,7 +1171,11 @@ function isEar(node: RingNode): boolean {
         probe.next.x,
         probe.next.y,
       ) <= 0 &&
-      pointInTriangle(a.x, a.y, node.x, node.y, c.x, c.y, probe.x, probe.y)
+      !(
+        (probe.x === a.x && probe.y === a.y) ||
+        (probe.x === node.x && probe.y === node.y) ||
+        (probe.x === c.x && probe.y === c.y)
+      )
     ) {
       spendTriangulationWork(probes);
       return false;
