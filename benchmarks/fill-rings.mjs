@@ -42,9 +42,10 @@
  *
  * The vertexPairs column measures the logical budget. On simple rings of
  * 256 through 32,768 vertices a uniqueness index charges all pairs at once.
- * Crossing scans and the fallback for repeated vertices still visit pairs.
+ * The crossing scan charges disjoint candidate blocks in bulk as well.
+ * Overlapping blocks and repeated vertices still require individual checks.
  *
- * Nothing in CI runs this script and nothing asserts on any number below.
+ * The benchmark workflow records timings. Assertions check work counts.
  */
 import { Path } from "@fourjs/geometry";
 

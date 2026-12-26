@@ -27,7 +27,7 @@
  * | `retraceChecks` | every lap-size trial and point compare in `decomposeRetracedLaps`      | Θ(n²) per input ring |
  * | `ringPairChecks`| every ring–ring bounds overlap candidate in `overlappingRingPairs`     | Θ(r²) in ring count r |
  * | `corners`       | every corner `isRingConvex` examines                                  | Θ(n)   |
- * | `pairChecks`    | every candidate edge pair in `contoursCross` or `scanlineTiles`        | 0 on the convex fast path, Θ(n²) once the scan runs |
+ * | `pairChecks`    | logical candidate pairs in `contoursCross` or `scanlineTiles`        | 0 on the convex fast path, Θ(n²) once the scan runs |
  * | `predicates`    | every orientation/intersection predicate evaluated                    | Θ(n) when the fast path holds |
  * | `bandEdges`     | every active edge visited while a y-band's winding is recomputed       | 0 unless the arrangement runs |
  * | `tileOps`       | hot loops in `dissolvePaintedTiles` and `tileRingsFromSegments`        | 0 unless the arrangement runs |
@@ -76,7 +76,7 @@ export interface FillRingsWork {
   /** Corners examined by the convexity test. Linear in the ring size. */
   corners: number;
   /**
-   * Candidate edge pairs visited by the crossing scan (`contoursCross`) or the
+   * Logical candidate pairs charged by the crossing scan (`contoursCross`) or the
    * arrangement's crossing sweep (`scanlineTiles`). This is the Θ(n²) work the
    * convex fast path exists to skip.
    */
@@ -163,10 +163,17 @@ export function countFillCorner(): void {
   if (active !== undefined) active.corners += 1;
 }
 
-/** One candidate edge pair was visited by a crossing scan or sweep. */
-export function countFillPairCheck(): void {
-  spend(1);
-  if (active !== undefined) active.pairChecks += 1;
+/** Charge one candidate pair, or a disjoint block ruled out by its bounds. */
+export function countFillPairCheck(count = 1): void {
+  if (active !== undefined) {
+    // A probe that catches a work-limit error sees the same accepted prefix
+    // as if each pair had been charged separately.
+    active.pairChecks += Math.min(
+      count,
+      Math.max(0, MAXIMUM_FILL_WORK - spent),
+    );
+  }
+  spend(count);
 }
 
 /** One geometric predicate was evaluated. */

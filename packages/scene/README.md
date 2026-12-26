@@ -25,13 +25,18 @@ Listeners can still see later siblings, move them elsewhere or add new children.
 A nested clear inside `childremoved` detaches children immediately and queues
 further `childremoved` notifications until the current dispatch finishes.
 
-With at least 2,048 children, a plain `Group` of plain `Group` children
-can empty its live array once, avoiding repeated shifts. This requires
-zero listeners on the parent and every direct child, the original removal
-and event methods, and an unchanged snapshot. Each child still goes through
-the usual detach cleanup, diagnostics and event dispatch in order. Even a
-spent `once` listener may still be running and queue another event for a
-later subscriber. Subclasses and observable removals keep the snapshot loop.
+With at least 2,048 children remaining, a plain `Group` without listeners
+can remove a run of listener-free plain `Group` children at the front of its
+live array in one operation. The run must match the snapshot, with the original
+removal and event methods intact. Every child still goes through detach cleanup,
+diagnostics and event dispatch in order. Even a spent `once` listener may still
+be running and queue another event for a later subscriber.
+
+An observed child goes through ordinary removal. The next batch checks the
+live list, methods and listeners again in case a callback changed them.
+Consecutive individual removals switch the rest of the clear to the ordinary
+snapshot loop. A persistent parent listener therefore still sees every
+intermediate state.
 
 After `bun run build`, run `node packages/scene/benchmarks/clear-children.mjs`
 and `bun packages/scene/benchmarks/clear-children.mjs` from the repository root.

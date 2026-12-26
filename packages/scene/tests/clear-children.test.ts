@@ -234,3 +234,48 @@ it("calls replaced instance and prototype methods with the original sibling stat
   clearNodeChildren(parent);
   expect(count).toHaveBeenCalledTimes(children.length);
 });
+
+it("rechecks observers after a quiet prefix before removing the next siblings", () => {
+  const { parent, children } = largeGroup();
+  const live = parent.children;
+  const events: string[] = [];
+  const at = 1200;
+  const later = 3400;
+  children[at].once("removed", () => {
+    expect(live[0]).toBe(children[at + 1]);
+    events.push("removed");
+    parent.once("childremoved", ({ node }) => {
+      expect(node).toBe(children[at]);
+      events.push("childremoved");
+    });
+    children[later].once("removed", () => {
+      expect(live[0]).toBe(children[later + 1]);
+      events.push("later");
+    });
+  });
+  clearNodeChildren(parent);
+  expect(events).toEqual(["removed", "childremoved", "later"]);
+  expect(live).toHaveLength(0);
+});
+
+it("uses a replacement remove installed during a wide clear and preserves reparented siblings", () => {
+  const { parent, children } = largeGroup();
+  const other = new Group();
+  const at = 1000;
+  const tail = children.at(-1)!;
+  const replacement = new Group();
+  let calls = 0;
+  children[at].once("removed", () => {
+    const original = parent.remove.bind(parent);
+    parent.remove = (...nodes) => {
+      calls++;
+      return original(...nodes);
+    };
+    other.add(tail);
+    parent.add(replacement);
+  });
+  clearNodeChildren(parent);
+  expect(calls).toBe(children.length - at - 1);
+  expect(parent.children).toEqual([replacement]);
+  expect(tail.parent).toBe(other);
+});

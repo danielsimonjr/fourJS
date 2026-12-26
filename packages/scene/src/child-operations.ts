@@ -14,12 +14,16 @@ export function appendNodeChild<T extends Node>(parent: T, child: Node): T {
 /** Detaches the children present on entry in insertion order, preserving any new children attached by event handlers. */
 export function clearNodeChildren<T extends Node>(parent: T): T {
   const snapshot = [...parent.children];
-  // Short lists cost less to splice than to inspect for overrides.
-  if (
-    snapshot.length < 2048 ||
-    !tryClearGroups(parent, snapshot, Group.prototype)
-  ) {
-    for (const child of snapshot) parent.remove(child);
+  let start = 0;
+  while (snapshot.length - start >= 2048) {
+    const end = tryClearGroups(parent, snapshot, Group.prototype, start);
+    if (end === snapshot.length) return parent;
+    // Recheck after the first removal in case it consumed a once listener.
+    // Stop trying to batch if consecutive removals have to run individually.
+    if (end === start && start !== 0) break;
+    parent.remove(snapshot[end]);
+    start = end + 1;
   }
+  for (let i = start; i < snapshot.length; i++) parent.remove(snapshot[i]);
   return parent;
 }

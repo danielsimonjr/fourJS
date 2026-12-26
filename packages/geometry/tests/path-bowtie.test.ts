@@ -1188,6 +1188,58 @@ describe("challenger — complexity of the fill pipeline (#1413b target 5, #1516
     expect(large.work.points / flattenSmall).toBeLessThanOrEqual(4.5);
   });
 
+  it.each([64, 65])(
+    "keeps the closing crossing and pair order at %i vertices",
+    (n) => {
+      // The only crossing is between x = 6 and the closing edge (10,2)→(0,0).
+      // Its last block starts entirely on x = 10, so it must include vertex
+      // zero in its bounds even if only one edge remains in the block.
+      const path = new Path()
+        .moveTo(0, 0)
+        .lineTo(6, 0)
+        .lineTo(6, 4)
+        .lineTo(10, 4);
+      for (let i = 1; i <= n - 4; i++) path.lineTo(10, 4 - (2 * i) / (n - 4));
+      path.close();
+      const { result, work } = measureFillRingsWork(() => path.fillRings());
+      expect(
+        result.map(({ outline }) => outline.map(({ x, y }) => [x, y])),
+      ).toEqual([
+        [
+          [6, 1.2],
+          [10, 2],
+          [10, 4],
+          [6, 4],
+        ],
+        [
+          [6, 1.2],
+          [0, 0],
+          [6, 0],
+        ],
+      ]);
+      // n² vertex checks, then two edge rows up to the first hit. The
+      // arrangement compares the n−2 non-horizontal edges pairwise.
+      expect(work.pairChecks).toBe(
+        n * n + (n - 1) + (n - 2) + ((n - 2) * (n - 3)) / 2,
+      );
+      expect(work.predicates).toBe(8);
+    },
+  );
+
+  it("charges all pairs across differently sized nested contours", () => {
+    const outer = regularRing(257);
+    const inner = regularRing(67, () => 3);
+    const { result, work } = measureFillRingsWork(() =>
+      contours("even-odd", outer, inner).fillRings(),
+    );
+    expect(result).toHaveLength(1);
+    expect(result[0].outline).toHaveLength(outer.length);
+    expect(result[0].holes[0]).toHaveLength(inner.length);
+    // Both vertex and edge passes, in both directions. Convex rings skip themselves.
+    expect(work.pairChecks).toBe(4 * outer.length * inner.length);
+    expect(work.bandEdges).toBe(0);
+  });
+
   it("pays the quadratic crossing scan for a same-size concave ring", () => {
     // The complement of the test above, so the convex check cannot be vacuous:
     // the sawtooth is *not* convex, so `contoursCross` runs and compares the
@@ -1200,8 +1252,8 @@ describe("challenger — complexity of the fill pipeline (#1413b target 5, #1516
         regularRing(2000, (i) => (i % 2 === 0 ? 10 : 5)),
       ).fillRings(),
     );
-    // One ring's own edges, compared pairwise: n·(n−1)/2 ≈ 2·10⁶ at n = 2000.
-    expect(work.pairChecks).toBeGreaterThan(1_000_000);
+    // One ring pays for all n² point–edge pairs and n·(n−1)/2 edge pairs.
+    expect(work.pairChecks).toBe(2000 ** 2 + (2000 * 1999) / 2);
     // And its corner loop returns early on the first turn reversal, so the
     // convexity test itself is *not* what makes this input expensive.
     expect(work.corners).toBeLessThan(10);
