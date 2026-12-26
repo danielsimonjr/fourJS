@@ -67,6 +67,7 @@ import {
 } from "../src/index.js";
 import * as geometryPublicApi from "../src/index.js";
 import { GeometryWorkLimitError } from "../src/work-limit.js";
+import { scanlineCandidates } from "../src/scanline-candidates.js";
 import { measureFillRingsWork } from "../src/fill-work.js";
 
 /** Signed area of `ring` from its triangulation: every triangle, summed. */
@@ -1117,6 +1118,33 @@ describe("challenger — complexity of the fill pipeline (#1413b target 5, #1516
   // read from the internal `measureFillRingsWork` probe. Counts are integers,
   // identical on every host, with no timing in the assertion.
 
+  it("keeps endpoint contacts in input order when sweeping shuffled intervals", () => {
+    // A permutation of 128 consecutive unit intervals. Reverse alternate
+    // edges and include a long span so one row needs a full column sort.
+    const edges = Array.from({ length: 128 }, (_, i) => {
+      const y = (i * 37) % 128;
+      return i % 2 ? { ay: y + 1, by: y } : { ay: y, by: y + 1 };
+    });
+    edges.unshift({ ay: 125, by: 2 });
+    const low = (i: number) => Math.min(edges[i].ay, edges[i].by);
+    const high = (i: number) => Math.max(edges[i].ay, edges[i].by);
+    const indices = edges.map((_, i) => i);
+    const expected = indices.map((i) =>
+      indices.filter((j) => j > i && high(i) >= low(j) && high(j) >= low(i)),
+    );
+    const byLower = indices.slice().sort((i, j) => low(i) - low(j) || i - j);
+    expect(scanlineCandidates(edges, byLower)).toEqual(expected);
+  });
+
+  it("uses the direct scan for small or densely overlapping sets", () => {
+    const edges = Array.from({ length: 128 }, () => ({ ay: 0, by: 1 }));
+    const indices = edges.map((_, i) => i);
+    expect(
+      scanlineCandidates(edges.slice(0, 3), indices.slice(0, 3)),
+    ).toBeUndefined();
+    expect(scanlineCandidates(edges, indices)).toBeUndefined();
+  });
+
   it("fills a 200-vertex self-crossing star through the arrangement pass", () => {
     // A regular 200-gon visited in step-97 order: every edge crosses many
     // others, so the arrangement runs at full size rather than the nesting pass.
@@ -1188,7 +1216,7 @@ describe("challenger — complexity of the fill pipeline (#1413b target 5, #1516
     expect(large.work.points / flattenSmall).toBeLessThanOrEqual(4.5);
   });
 
-  it.each([64, 65])(
+  it.each([64, 65, 129, 130, 131])(
     "keeps the closing crossing and pair order at %i vertices",
     (n) => {
       // The only crossing is between x = 6 and the closing edge (10,2)→(0,0).

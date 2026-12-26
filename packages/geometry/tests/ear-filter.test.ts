@@ -77,3 +77,39 @@ it("charges all logical probes and retains the work refusal on oversized rings",
   );
   expect(triangulationWork).toBeGreaterThan(MAXIMUM_TRIANGULATION_WORK);
 });
+
+it("keeps the live probe order as blocks shrink and the comb walk wraps", () => {
+  // A partial last block and enough teeth to empty several full blocks.
+  const ring = comb(132);
+  const last = ring.length - 1;
+  const expected = [last, 0, 1, 1, 2, 3, 1, 3, 4, 1, 4, 5];
+  for (let i = 5; i < last; i += 4) {
+    expected.push(i, i + 1, i + 2, i, i + 2, i + 3);
+  }
+  expected.push(last - 1, last, 1);
+  for (let i = 5; i < last; i += 4) {
+    expected.push(1, i, i + 3);
+    if (i + 4 < last) expected.push(1, i + 3, i + 4);
+  }
+  expect([...triangulatePolygon(ring)]).toEqual(expected);
+  expect(triangulationWork).toBe(69964);
+  expect([...triangulatePolygon(ring.reverse())]).toEqual(
+    expected.map((i) => last - i),
+  );
+  expect(triangulationWork).toBe(69964);
+});
+
+it("charges the live span across a bridge in an indexed ring", () => {
+  const frame = [
+    { x: -2, y: -2 },
+    { x: 130, y: -2 },
+    { x: 130, y: 5 },
+    { x: -2, y: 5 },
+  ];
+  const hole = comb(128);
+  const indices = triangulatePolygon(frame, [hole]);
+  expect(indices).toHaveLength(3 * (frame.length + hole.length));
+  expect([...indices.slice(0, 9)]).toEqual([1, 2, 6, 1, 6, 5, 1, 5, 4]);
+  expect([...indices.slice(-6)]).toEqual([3, 14, 11, 3, 11, 10]);
+  expect(triangulationWork).toBe(69182);
+});
