@@ -15,7 +15,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { recorded } from "../../../tools/reference/recorded.mjs";
-import { HarfBuzzShapingEngine } from "../src/harfbuzz/index.js";
+import { NativeShapingEngine } from "../src/native.js";
 import {
   buildGlyphAtlas,
   layoutText,
@@ -29,10 +29,6 @@ import {
   resolveShapeFontIds,
   segmentTextByFontCoverage,
 } from "../src/shaping.js";
-
-const wasm = readFileSync(
-  new URL("../node_modules/harfbuzzjs/hb.wasm", import.meta.url),
-);
 
 const fontBytes = (name: string) =>
   readFileSync(
@@ -59,8 +55,8 @@ function cmapCodePoints(fontName: string): Set<number> {
   return new Set(reference<number[]>(`characters of ${fontName}`));
 }
 
-async function engineWithFonts(names: readonly string[]) {
-  const engine = await HarfBuzzShapingEngine.create({ wasm });
+function engineWithFonts(names: readonly string[]) {
+  const engine = new NativeShapingEngine();
   const fontIds = names.map((name) => engine.addFont(fontBytes(name)));
   return { engine, fontIds };
 }
@@ -87,9 +83,9 @@ const ink = (advance = 1000): GlyphAtlasEntry => ({
   height: 10,
 });
 
-describe("challenger #1411b (a) cmap-ordered fallback with real HarfBuzz", () => {
-  it("keeps every primary-cmap code point on the primary font and glyph id", async () => {
-    const { engine, fontIds } = await engineWithFonts([GEOMETRY, LATIN, CUBIC]);
+describe("challenger #1411b (a) cmap-ordered fallback with native shaping", () => {
+  it("keeps every primary-cmap code point on the primary font and glyph id", () => {
+    const { engine, fontIds } = engineWithFonts([GEOMETRY, LATIN, CUBIC]);
     try {
       const [geoId, latinId] = fontIds;
       expect(geoId).toBeDefined();
@@ -123,12 +119,12 @@ describe("challenger #1411b (a) cmap-ordered fallback with real HarfBuzz", () =>
     }
   });
 
-  it("uses font 2, not font 3, when only fonts 2 and 3 cover the code point", async () => {
+  it("uses font 2, not font 3, when only fonts 2 and 3 cover the code point", () => {
     // C (U+0043) is missing from noto-geometry, present in NotoSans and cubic-test.
     expect(cmapGlyphId(GEOMETRY, 0x43)).toBe(0);
     expect(cmapGlyphId(LATIN, 0x43)).not.toBe(0);
     expect(cmapGlyphId(CUBIC, 0x43)).not.toBe(0);
-    const { engine, fontIds } = await engineWithFonts([GEOMETRY, LATIN, CUBIC]);
+    const { engine, fontIds } = engineWithFonts([GEOMETRY, LATIN, CUBIC]);
     try {
       const [geoId, latinId, cubicId] = fontIds;
       const shaped = engine.shape({
@@ -149,8 +145,8 @@ describe("challenger #1411b (a) cmap-ordered fallback with real HarfBuzz", () =>
     }
   });
 
-  it("matches independent cmap coverage, not glyph-0-after-GSUB, for Latin ligatures", async () => {
-    const { engine, fontIds } = await engineWithFonts([LATIN, ARABIC]);
+  it("matches independent cmap coverage, not glyph-0-after-GSUB, for Latin ligatures", () => {
+    const { engine, fontIds } = engineWithFonts([LATIN, ARABIC]);
     try {
       const [latinId, arabicId] = fontIds;
       expect(cmapGlyphId(LATIN, 0x66)).not.toBe(0);
@@ -179,10 +175,10 @@ describe("challenger #1411b (a) cmap-ordered fallback with real HarfBuzz", () =>
     }
   });
 
-  it("does not treat a cmap hit as missing just because a later font also maps it", async () => {
+  it("does not treat a cmap hit as missing just because a later font also maps it", () => {
     expect(cmapGlyphId(GEOMETRY, 0x42)).not.toBe(0);
     expect(cmapGlyphId(LATIN, 0x42)).not.toBe(0);
-    const { engine, fontIds } = await engineWithFonts([GEOMETRY, LATIN]);
+    const { engine, fontIds } = engineWithFonts([GEOMETRY, LATIN]);
     try {
       const [geoId, latinId] = fontIds;
       const glyph = engine.shape({
@@ -303,22 +299,19 @@ describe("challenger #1411b (b) grapheme clusters vs NSM-only marks", () => {
 });
 
 describe("challenger #1411b (c) production atlas + single-font golden", () => {
-  it("fills glyphsByFontId from a public atlas builder for a two-font chain", async () => {
+  it("fills glyphsByFontId from a public atlas builder for a two-font chain", () => {
     const builders = [
       readFileSync(join(ROOT, "packages/text/src/opentype.ts"), "utf8"),
       readFileSync(join(ROOT, "packages/text/src/sdf-atlas.ts"), "utf8"),
       readFileSync(join(ROOT, "packages/text/src/msdf-atlas.ts"), "utf8"),
-      readFileSync(
-        join(ROOT, "packages/text/src/harfbuzz/harfbuzz-shaping-engine.ts"),
-        "utf8",
-      ),
+      readFileSync(join(ROOT, "packages/text/src/native-shaping.ts"), "utf8"),
     ].join("\n");
     expect(
       builders,
       "a production atlas builder must assign glyphsByFontId, not only declare the field",
     ).toMatch(/glyphsByFontId\s*:/);
 
-    const { engine, fontIds } = await engineWithFonts([GEOMETRY, LATIN]);
+    const { engine, fontIds } = engineWithFonts([GEOMETRY, LATIN]);
     try {
       const [geoId, latinId] = fontIds;
       const atlas = createOpenTypeMsdfAtlas(fontBytes(GEOMETRY), {
@@ -350,8 +343,8 @@ describe("challenger #1411b (c) production atlas + single-font golden", () => {
     }
   });
 
-  it("does not silently draw fallback when glyphsById has the glyph but glyphsByFontId omits the font", async () => {
-    const { engine, fontIds } = await engineWithFonts([LATIN, ARABIC]);
+  it("does not silently draw fallback when glyphsById has the glyph but glyphsByFontId omits the font", () => {
+    const { engine, fontIds } = engineWithFonts([LATIN, ARABIC]);
     try {
       const [latinId] = fontIds;
       const atlas = createOpenTypeMsdfAtlas(fontBytes(LATIN), {
@@ -381,8 +374,8 @@ describe("challenger #1411b (c) production atlas + single-font golden", () => {
     }
   });
 
-  it("matches omitted fontIds byte-for-byte when fontIds is length 1 or empty", async () => {
-    const { engine, fontIds } = await engineWithFonts([LATIN]);
+  it("matches omitted fontIds byte-for-byte when fontIds is length 1 or empty", () => {
+    const { engine, fontIds } = engineWithFonts([LATIN]);
     try {
       const fontId = defined(fontIds[0], "single font");
       const text = "Hello fi";
@@ -488,8 +481,8 @@ describe("challenger #1411b (d) DerivedBidiClass must stay off the bitmap bundle
 });
 
 describe("challenger #1411b (e) bidi + fallback + errors + bearing", () => {
-  it("shapes Arabic in a Latin-primary paragraph with monotonic x and one bearing per glyph", async () => {
-    const { engine, fontIds } = await engineWithFonts([LATIN, ARABIC]);
+  it("shapes Arabic in a Latin-primary paragraph with monotonic x and one bearing per glyph", () => {
+    const { engine, fontIds } = engineWithFonts([LATIN, ARABIC]);
     try {
       const [latinId, arabicId] = fontIds;
       const text = "Hi \u0628\u0627";
@@ -548,8 +541,8 @@ describe("challenger #1411b (e) bidi + fallback + errors + bearing", () => {
     }
   });
 
-  it("shapes Latin in an Arabic-primary paragraph without dropping Latin glyph ids", async () => {
-    const { engine, fontIds } = await engineWithFonts([ARABIC, LATIN]);
+  it("shapes Latin in an Arabic-primary paragraph without dropping Latin glyph ids", () => {
+    const { engine, fontIds } = engineWithFonts([ARABIC, LATIN]);
     try {
       const [arabicId, latinId] = fontIds;
       const text = "\u0628 Hi";
@@ -572,8 +565,8 @@ describe("challenger #1411b (e) bidi + fallback + errors + bearing", () => {
     }
   });
 
-  it("surfaces a clear layoutText error when fontIds[0] !== fontId", async () => {
-    const { engine, fontIds } = await engineWithFonts([LATIN, ARABIC]);
+  it("surfaces a clear layoutText error when fontIds[0] !== fontId", () => {
+    const { engine, fontIds } = engineWithFonts([LATIN, ARABIC]);
     try {
       const [latinId, arabicId] = fontIds;
       expect(() =>
@@ -648,20 +641,22 @@ describe("challenger #1411b (f) docs and hidden casts", () => {
     );
   });
 
-  it("does not look up coverage through a non-null font handle that skips a missing id", () => {
-    const engineSrc = readFileSync(
-      join(ROOT, "packages/text/src/harfbuzz/harfbuzz-shaping-engine.ts"),
-      "utf8",
-    );
-    expect(engineSrc).not.toMatch(
-      /#glyphIdForCodePoint[\s\S]{0,240}#fonts\.get\(fontId\)!/,
-    );
+  it("validates the full font chain before looking up primary coverage", () => {
+    const { engine, fontIds } = engineWithFonts([LATIN, ARABIC]);
+    try {
+      engine.removeFont(fontIds[1]);
+      expect(() =>
+        engine.shape({ fontId: fontIds[0], fontIds, text: "A" }),
+      ).toThrow(expect.objectContaining({ code: "INVALID_APPLICATION_STATE" }));
+    } finally {
+      engine.dispose();
+    }
   });
 });
 
 describe("challenger #1411b outline path uses the glyph's font", () => {
-  it("extracts the fallback font's outline, not the primary's glyph 0", async () => {
-    const { engine, fontIds } = await engineWithFonts([GEOMETRY, LATIN]);
+  it("extracts the fallback font's outline, not the primary's glyph 0", () => {
+    const { engine, fontIds } = engineWithFonts([GEOMETRY, LATIN]);
     try {
       const [geoId, latinId] = fontIds;
       const mixed = engine.paths({

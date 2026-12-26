@@ -23,7 +23,7 @@ describe("umbrella entry points", { timeout: 30_000 }, () => {
         "./scene/audio",
         "./text/node",
         "./text/sdf",
-        "./text/harfbuzz",
+        "./text/native",
         "./text/opentype",
         "./compat/aliases",
         ...Object.values(threeAliases(".")),

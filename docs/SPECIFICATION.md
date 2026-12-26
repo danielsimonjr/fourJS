@@ -2035,8 +2035,8 @@ Requirements:
 - selection and caret support in UI text inputs;
 - accessible semantic mirror.
   MVP tier: initial releases may ship bitmap/SDF text with basic Latin-script layout
-  only. The optional HarfBuzz entry point accepts application-supplied
-  WebAssembly and font bytes. The owner approved a TypeScript successor
+  only. The optional `fourJS/text/native` entry accepts application-supplied
+  font bytes. It implements the owner-approved TypeScript successor
   for Latin, Greek, Cyrillic and Arabic under [RFC 0008](rfcs/0008-text-shaping-engine.md).
   The initial replacement scope excludes Indic scripts, Khmer and Myanmar.
   Switching engines requires verification of the supported scripts and

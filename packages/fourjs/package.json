@@ -134,10 +134,6 @@
       "types": "./dist/text-native.d.ts",
       "import": "./dist/text-native.js"
     },
-    "./text/harfbuzz": {
-      "types": "./dist/text-harfbuzz.d.ts",
-      "import": "./dist/text-harfbuzz.js"
-    },
     "./scene/audio": {
       "types": "./dist/scene-audio.d.ts",
       "import": "./dist/scene-audio.js"

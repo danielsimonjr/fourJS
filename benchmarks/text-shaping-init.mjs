@@ -1,27 +1,42 @@
-// RFC0008. Measure WASM initialization after imports and I/O. A child never writes a record.
+// RFC0008. Measure native shaping after imports and I/O. A child never writes a record.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { HarfBuzzShapingEngine } from "../packages/text/dist/harfbuzz/index.js";
-import { hostRecord, measure, summarize, writeResult } from "./harness.mjs";
+import { NativeShapingEngine } from "../packages/text/dist/native.js";
+import {
+  MEASUREMENT_NOTE,
+  hostRecord,
+  measure,
+  summarize,
+  writeResult,
+} from "./harness.mjs";
 
-const wasm = readFileSync(
-  new URL("../packages/text/node_modules/harfbuzzjs/hb.wasm", import.meta.url),
-);
-async function initialize() {
-  const start = performance.now();
-  const engine = await HarfBuzzShapingEngine.create({ wasm });
-  const duration = performance.now() - start;
-  engine.dispose();
-  return duration;
+// Keep instances observable until the timer stops. Batch warm construction
+// because one native constructor can take less than a timer tick.
+function initialize(batchSize, warmupIterations, measuredIterations) {
+  const instances = new Array(batchSize);
+  function release() {
+    for (const instance of instances) instance?.dispose();
+  }
+  try {
+    const samples = measure(
+      () => {
+        for (let i = 0; i < batchSize; i++)
+          instances[i] = new NativeShapingEngine();
+      },
+      { prepare: release, warmupIterations, measuredIterations },
+    );
+    return Array.from(samples.measured, (duration) => duration / batchSize);
+  } finally {
+    release();
+  }
 }
 
 if (process.argv[2] === "--first-init") {
-  console.log(await initialize());
+  console.log(initialize(1, 0, 1)[0]);
 } else {
-  const fresh = [],
-    same = [];
+  const fresh = [];
   for (let i = 0; i < 5; i++) {
     const duration = Number(
       execFileSync(
@@ -33,33 +48,43 @@ if (process.argv[2] === "--first-init") {
     assert.ok(Number.isFinite(duration) && duration > 0);
     fresh.push(duration);
   }
-  for (let i = 0; i < 5; i++) same.push(await initialize());
+  const batchSize = 256,
+    warmupBatches = 10;
+  const same = initialize(batchSize, warmupBatches, 100);
 
   const scenarios = [];
-  const engine = await HarfBuzzShapingEngine.create({ wasm });
+  const engine = new NativeShapingEngine();
   try {
     for (const [language, file, text, direction] of [
       ["en", "NotoSans-Regular.ttf", "The quick brown fox", "ltr"],
       ["el", "NotoSans-Regular.ttf", "Καλημέρα κόσμε", "ltr"],
+      ["ru", "NotoSans-Regular.ttf", "Привет, мир", "ltr"],
       ["ar", "NotoSansArabic-Regular.ttf", "مرحبا بالعالم", "rtl"],
     ]) {
       const font = readFileSync(
         new URL("../tests/fixtures/fonts/" + file, import.meta.url),
       );
-      const registration = [];
-      for (let i = 0; i < 30; i++) {
-        const start = performance.now();
-        const id = engine.addFont(font);
-        registration.push(performance.now() - start);
-        engine.removeFont(id);
-      }
+      let id;
+      const registration = measure(
+        () => {
+          id = engine.addFont(font);
+        },
+        {
+          prepare: () => {
+            if (id !== undefined) engine.removeFont(id);
+          },
+          warmupIterations: 5,
+          measuredIterations: 30,
+        },
+      );
+      engine.removeFont(id);
       const fontId = engine.addFont(font);
       const shape = () =>
         engine.shape({
           text,
           fontId,
           language,
-          direction: direction === "rtl" ? "rtl" : "ltr",
+          direction,
         });
       const expected = shape();
       const glyphs = expected.flatMap((run) => run.glyphs);
@@ -73,14 +98,16 @@ if (process.argv[2] === "--first-init") {
       );
       assert.deepEqual(result, expected);
       scenarios.push({
-        scenario: language,
+        scenario: `native-${language}`,
         language,
         direction,
         text,
         font: file,
         payloadBytes: font.byteLength,
         glyphCount: glyphs.length,
-        registration: summarize(registration),
+        registrationWarmup: summarize(registration.warmup),
+        registration: summarize(registration.measured),
+        shapeWarmup: summarize(warm.warmup),
         warm: summarize(warm.measured),
       });
       engine.removeFont(fontId);
@@ -92,10 +119,18 @@ if (process.argv[2] === "--first-init") {
     benchmark: "text-shaping-init",
     recordedAt: new Date().toISOString(),
     ...hostRecord(),
+    engine: engine.name,
+    version: engine.version,
     _note:
-      "First initialization in each of five new processes vs five sequential instances in one process. Excludes startup, imports and file I/O. OS caches may persist. Registration measures addFont alone. Warm shaping excludes registration and 100 warmups.",
+      MEASUREMENT_NOTE +
+      " First constructor in five fresh processes and warm batches normalized per instance. Excludes imports, startup, I/O, disposal and font removal. Registration measures addFont. Warm shaping reuses the same font and layout plan.",
     fresh: { milliseconds: fresh, timing: summarize(fresh) },
-    sameProcess: { milliseconds: same, timing: summarize(same) },
+    sameProcess: {
+      batchSize,
+      warmupBatches,
+      milliseconds: same,
+      timing: summarize(same),
+    },
     scenarios,
   };
   writeResult(record.benchmark, record);

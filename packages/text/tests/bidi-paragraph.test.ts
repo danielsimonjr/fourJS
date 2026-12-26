@@ -1,16 +1,12 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { HarfBuzzShapingEngine } from "../src/harfbuzz/index.js";
+import { NativeShapingEngine } from "../src/native.js";
 import { buildGlyphAtlas, layoutText } from "../src/index.js";
 import {
   logicalIndicesInVisualOrder,
   resolveParagraphLevels,
   shapeParagraphWithBidi,
 } from "../src/bidi.js";
-
-const wasm = readFileSync(
-  new URL("../node_modules/harfbuzzjs/hb.wasm", import.meta.url),
-);
 
 const fontBytes = (name: string) =>
   readFileSync(
@@ -22,11 +18,11 @@ const withParagraphBidi = <T extends object>(options: T) => ({
   ...options,
 });
 
-async function createArabicEngine(): Promise<{
-  engine: HarfBuzzShapingEngine;
+function createArabicEngine(): {
+  engine: NativeShapingEngine;
   fontId: string;
-}> {
-  const engine = await HarfBuzzShapingEngine.create({ wasm });
+} {
+  const engine = new NativeShapingEngine();
   const fontId = engine.addFont(fontBytes("NotoSansArabic-Regular.ttf"));
   return { engine, fontId };
 }
@@ -41,9 +37,9 @@ describe("UAX #9 paragraph levels", () => {
   });
 });
 
-describe("layoutText paragraph bidi (HarfBuzz)", () => {
-  it("leaves Latin-only paragraphs unchanged from explicit LTR shaping", async () => {
-    const { engine, fontId } = await createArabicEngine();
+describe("layoutText paragraph bidi (native shaping)", () => {
+  it("leaves Latin-only paragraphs unchanged from explicit LTR shaping", () => {
+    const { engine, fontId } = createArabicEngine();
     try {
       const text = "Hello";
       const atlas = { ...buildGlyphAtlas(), glyphsById: new Map() };
@@ -69,8 +65,8 @@ describe("layoutText paragraph bidi (HarfBuzz)", () => {
     }
   });
 
-  it("lays out Arabic-only paragraphs in UAX visual letter order", async () => {
-    const { engine, fontId } = await createArabicEngine();
+  it("lays out Arabic-only paragraphs in UAX visual letter order", () => {
+    const { engine, fontId } = createArabicEngine();
     try {
       const text = "\u0628\u0627";
       const atlas = { ...buildGlyphAtlas(), glyphsById: new Map() };
@@ -91,8 +87,8 @@ describe("layoutText paragraph bidi (HarfBuzz)", () => {
     }
   });
 
-  it("reorders Arabic then Latin around a neutral space for LTR base", async () => {
-    const { engine, fontId } = await createArabicEngine();
+  it("reorders Arabic then Latin around a neutral space for LTR base", () => {
+    const { engine, fontId } = createArabicEngine();
     try {
       const text = "\u0628\u0627 Hello";
       const atlas = { ...buildGlyphAtlas(), glyphsById: new Map() };
@@ -150,8 +146,8 @@ describe("layoutText paragraph bidi (HarfBuzz)", () => {
     }
   });
 
-  it("shapes European digits after Arabic letters with RTL run placement", async () => {
-    const { engine, fontId } = await createArabicEngine();
+  it("shapes European digits after Arabic letters with RTL run placement", () => {
+    const { engine, fontId } = createArabicEngine();
     try {
       const text = "\u0628\u0627 42";
       const atlas = { ...buildGlyphAtlas(), glyphsById: new Map() };
@@ -175,8 +171,8 @@ describe("layoutText paragraph bidi (HarfBuzz)", () => {
     }
   });
 
-  it("keeps explicit direction shaping unchanged", async () => {
-    const { engine, fontId } = await createArabicEngine();
+  it("keeps explicit direction shaping unchanged", () => {
+    const { engine, fontId } = createArabicEngine();
     try {
       const text = "\u0628\u0627";
       const atlas = { ...buildGlyphAtlas(), glyphsById: new Map() };

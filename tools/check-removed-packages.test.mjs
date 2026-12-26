@@ -30,6 +30,9 @@ test("recognizes the removed packages, their subpaths and installed copies", () 
     "hdrify",
     "hdrify/dist/jxl/readJxl.js",
     "hdrify-icc",
+    "harfbuzzjs",
+    "harfbuzzjs/hb.wasm",
+    "npm:harfbuzzjs@0.4.13",
     "npm:hdrify@2.2.0",
     "opentype.js/dist/opentype.mjs",
     `../../${installed}/three/build/three.module.js`,
@@ -139,7 +142,7 @@ test("checks manifests, the lockfile, compiler types and pages", () => {
       [
         '    "three": ["three@0.187.0", "", {}, "sha512-x"],',
         '    "example/rhino3dm": ["rhino3dm@8.0.0", "", {}, "sha512-y"],',
-        '    "three-stdlib": ["harfbuzzjs@0.4.13", "", {}, "sha512-z"],',
+        '    "three-stdlib": ["typescript@7.1.2", "", {}, "sha512-z"],',
       ].join("\n"),
     ).map(({ specifier, line }) => [specifier, line]),
     [

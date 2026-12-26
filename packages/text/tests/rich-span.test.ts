@@ -7,16 +7,12 @@ import {
   type TextLayoutOptions,
   type TextSpan,
 } from "../src/index.js";
-import { HarfBuzzShapingEngine } from "../src/harfbuzz/index.js";
+import { NativeShapingEngine } from "../src/native.js";
 import { shapeParagraphWithBidi } from "../src/bidi.js";
 const atlas = buildGlyphAtlas();
 const identity = new IdentityShapingEngine();
 const id = identity.addFont(new Uint8Array());
-const shaper = await HarfBuzzShapingEngine.create({
-  wasm: readFileSync(
-    new URL("../node_modules/harfbuzzjs/hb.wasm", import.meta.url),
-  ),
-});
+const shaper = new NativeShapingEngine();
 const [latin, arabic] = ["NotoSans", "NotoSansArabic"].map((name) =>
   shaper.addFont(
     readFileSync(

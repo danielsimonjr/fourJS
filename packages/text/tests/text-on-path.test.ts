@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { Path } from "@fourjs/geometry";
 import { buildGlyphAtlas, layoutText, layoutTextOnPath } from "../src/index.js";
-import { HarfBuzzShapingEngine } from "../src/harfbuzz/index.js";
+import { NativeShapingEngine } from "../src/native.js";
 
 function square() {
   return new Path().moveTo(0, 0).lineTo(1, 0).lineTo(1, 1).lineTo(0, 1).close();
@@ -85,11 +85,8 @@ it("clips origins outside an open baseline, keeping both endpoints", () => {
     RangeError,
   );
 });
-it("retains automatic Arabic/Latin visual order on a curved baseline", async () => {
-  const wasm = readFileSync(
-    new URL("../node_modules/harfbuzzjs/hb.wasm", import.meta.url),
-  );
-  const shaper = await HarfBuzzShapingEngine.create({ wasm });
+it("retains automatic Arabic/Latin visual order on a curved baseline", () => {
+  const shaper = new NativeShapingEngine();
   try {
     const fontIds = ["NotoSansArabic", "NotoSans"].map((name) =>
       shaper.addFont(

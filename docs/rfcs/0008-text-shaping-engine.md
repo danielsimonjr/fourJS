@@ -398,7 +398,7 @@ None run. What the first packet must measure:
 The owner approved a TypeScript successor covering **Latin, Greek, Cyrillic and Arabic**
 for [#1797](https://github.com/danielsimonjr/fourJS/issues/1797). This amends the
 engine choice in decision 1 and the rejection of native shaping for that scope.
-The original decision above describes the HarfBuzz adapter that ships today.
+The original decision above describes the former HarfBuzz adapter.
 The existing shaping interface, UTF-16 cluster positions, direction handling
 and layout responsibilities still apply.
 
@@ -412,4 +412,7 @@ Indic scripts, Khmer and Myanmar are outside the approved initial replacement
 scope. Applications that depend on them should continue using a compatible
 shaper. Before removing the optional HarfBuzz entry point, publish migration
 instructions covering unsupported runs, application-provided engines and any
-entry point changes. The current adapter remains available during development.
+entry point changes. The [migration guide](../../packages/text/README.md#migrating-to-typescript-shaping)
+and the comparison results landed in #1825 before removal. The optional
+`@fourjs/text/native` and `fourJS/text/native` entries now expose
+`NativeShapingEngine`. The default bitmap path remains independent.

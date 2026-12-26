@@ -50,9 +50,8 @@ labels, and dispose them when their owner finishes. The default bitmap path
 continues to use `buildGlyphAtlas()` and an `UnlitMaterial`.
 
 Shaped `layoutText` with omitted `direction` runs UAX #9 paragraph bidi
-when `@fourjs/text/native` or `@fourjs/text/harfbuzz` is loaded or `paragraphBidi` is passed. With
-neither hook the `ShapeQuery` is given to the engine unchanged. Rich spans
-and layout along a baseline path remain open.
+when `@fourjs/text/native` is loaded or `paragraphBidi` is passed. With
+neither hook the `ShapeQuery` is given to the engine unchanged.
 
 ### Font-to-distance-field atlases
 
@@ -137,10 +136,10 @@ Other engines use 1000 font units/em: horizontal advances and offsets scale by
 `size / 1000`. Glyph quad dimensions still come from the application's atlas.
 
 ```ts
-import { HarfBuzzShapingEngine } from "fourJS/text/harfbuzz";
+import { NativeShapingEngine } from "fourJS/text/native";
 import { layoutText } from "fourJS/text";
 
-const shaper = await HarfBuzzShapingEngine.create({ wasm: wasmBytes });
+const shaper = new NativeShapingEngine();
 const fontId = shaper.addFont(fontBytes);
 const layout = layoutText("لا", fontSpecificAtlas, {
   size: 1,
@@ -154,8 +153,7 @@ const layout = layoutText("لا", fontSpecificAtlas, {
 shaper.dispose();
 ```
 
-Applications supply the pinned `harfbuzzjs@0.4.13/hb.wasm` bytes or a compiled
-WebAssembly.Module. The adapter does no network requests. Font input is SFNT TTF/OTF,
+The engine makes no network requests. Font input is SFNT TTF/OTF,
 with a 16 MiB default maximum and bounds-checked table ranges. TTC/WOFF/WOFF2 need
 application-side conversion. Font IDs are monotonic within each engine. Each font
 must have a matching `glyphsById` atlas: the built-in ASCII atlas does not rasterize
@@ -167,16 +165,14 @@ object cannot silently alter a cached layout. Change text/size through existing 
 to invalidate layout; construct another node to change its shaping configuration.
 
 Runs are logical-order records, placed from their right edge for RTL when `direction` is
-set. Omit `direction` and pass `paragraphBidi: shapeParagraphWithBidi` (from
-`packages/text/src/bidi.js`, not the main barrel) to resolve paragraph embedding with
-UAX #9, shape each level run with HarfBuzz, and lay glyphs out in visual order (rule L2).
-Omitting both falls back to a single LTR `shape` pass. Explicit `direction` keeps the
-previous single-run behaviour. Explicit newlines break lines. Set `wrapWidth` to wrap shaped runs. Vertical text, rich spans and font rasterization remain separate features. Vertical requests throw `NOT_IMPLEMENTED`. Clusters are UTF-16 indices
+set. With the native entry loaded, omit `direction` to resolve paragraph embedding
+with UAX #9 and lay out runs in visual order (rule L2). A custom `paragraphBidi`
+hook takes precedence. Explicit newlines break lines. Set `wrapWidth` to wrap shaped runs. Vertical text, rich spans and font rasterization remain separate features. Vertical requests throw `NOT_IMPLEMENTED`. Clusters are UTF-16 indices
 in the original source, including the offset of preceding explicit lines.
 
-The fixtures and wasm hash pin deterministic tests. `benchmarks/text-shaping-init.mjs`
-records startup and warm shaping cost with host metadata. Initial instances share one
-runtime and may benefit from its compilation cache; these are observations, not gates.
+The tests pin font hashes and recorded glyph results. The benchmark in
+`benchmarks/text-shaping-init.mjs` measures construction, registration and
+warm shaping separately.
 
 Load typeface.json through the native JSON asset loader and pass its decoded value to `new TypefaceFont(data)`. `font.paths(text, { size })` returns editable native glyph paths. `font.geometry(text, { size, depth, tolerance })` returns a single mesh with optional extrusion, including the interior openings of letters. Size and baseline advances use scene units. The layout supports newlines, fallback glyphs, and horizontal or vertical typeface drawing order.
 
@@ -196,7 +192,7 @@ The r187-compatible `textGeometry()` entry point accepts signed depth. A negativ
 
 ### OpenType outlines for text geometry
 
-`parseOpenTypeTypeface(bytes, options)` from `fourJS/text/opentype` maps Unicode glyphs in a TTF or OpenType/CFF file to a `TypefaceFont`. Pass that font to `textGeometry(text, {font, size, depth})`. Set `reversed: true` to reverse every contour, including Bézier controls. The default encoded font limit is 16 MiB and can be changed with `maximumFontBytes`. The adapter uses the r187 TTFLoader scale and unkerned advances. Its tests compare with values recorded from r187. The HarfBuzz entry point supports script shaping and ligatures.
+`parseOpenTypeTypeface(bytes, options)` from `fourJS/text/opentype` maps Unicode glyphs in a TTF or OpenType/CFF file to a `TypefaceFont`. Pass that font to `textGeometry(text, {font, size, depth})`. Set `reversed: true` to reverse every contour, including Bézier controls. The default encoded font limit is 16 MiB and can be changed with `maximumFontBytes`. The adapter uses the r187 TTFLoader scale and unkerned advances. Its tests compare with values recorded from r187. The native shaping entry point supports script shaping and ligatures.
 
 ### Migrating to TypeScript shaping
 
@@ -231,8 +227,8 @@ Use a compatible application-provided `ShapingEngine` for Indic scripts, Khmer,
 Myanmar and other scripts outside the four-script scope. Pass it as `shaper`
 to `layoutText`. Keep a compatible engine for applications relying on
 variation axes, device adjustments, higher alternate indices or unsupported
-language-specific features. The HarfBuzz entry remains available during
-migration. Compare your own fonts, including marks and fallback, before
+language-specific features. The old `fourJS/text/harfbuzz` and
+`@fourjs/text/harfbuzz` imports have been removed. Compare your own fonts, including marks and fallback, before
 changing a deployed application.
 
 The TypeScript engine reads horizontal OpenType layout, including contextual
@@ -244,7 +240,7 @@ Remove fonts or dispose the engine to release these caches.
 
 ### Four-script comparison (#1797)
 
-The two engines pass 22 reference cases on Noto Sans, Noto Sans Arabic
+Before removal both engines passed 22 reference cases on Noto Sans, Noto Sans Arabic
 and a DejaVu Sans subset, including mixed-direction fallback and two orders
 of shadda and vowel marks. The browser test exercises the native entry with
 WebAssembly disabled. Matching these fixtures does not establish parity

@@ -12,7 +12,7 @@ export function paragraphBidiHook(): ParagraphBidiShape | undefined {
 }
 
 /**
- * Installs the default UAX #9 hook for shaped layout (`@fourjs/text/harfbuzz`
+ * Installs the default UAX #9 hook for shaped layout (`@fourjs/text/native`
  * calls this on load so bitmap-only bundles stay free of `bidi-classes`).
  */
 export function registerDefaultParagraphBidi(

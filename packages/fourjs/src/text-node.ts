@@ -105,7 +105,7 @@ import type { TextLayoutOptions } from "@fourjs/text";
  * ({@link Text.layout}), word and letter spacing, and both alignment axes. §56's MVP
  * clause permits basic Latin-script layout. SdfTextMaterial reconstructs edges
  * from an application-supplied single-channel glyph distance field. Optional
- * HarfBuzz shaping supports ligatures and explicitly directed horizontal runs.
+ * Native shaping supports ligatures and explicitly directed horizontal runs.
  * MSDF rendering, rich spans and text laid along a path
  * remain outside the Text node's current surface.
  *
