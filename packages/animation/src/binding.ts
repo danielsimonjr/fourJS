@@ -210,15 +210,11 @@ export function createBinding(
   return bindPropertySegments(target, path, bindingSegments(path), adapter);
 }
 
-/** Resolves previously parsed keys while retaining the authored path for diagnostics and property claims. */
-export function bindPropertySegments(
-  target: object,
+/** Check authored keys before a selector or alias can consume them. */
+export function assertBindingSegments(
   path: string,
   segments: readonly string[],
-  adapter?: ValueAdapter<unknown>,
-): PropertyBinding {
-  let owner: Record<string, unknown> = target as Record<string, unknown>;
-
+): void {
   // Clip and timeline paths come from files. A path through the prototype
   // chain (`constructor.prototype.x`, `__proto__.x`) would let a discrete
   // track overwrite members shared by every object, so no segment may name it.
@@ -234,6 +230,18 @@ export function bindPropertySegments(
       );
     }
   }
+}
+
+/** Resolves previously parsed keys while retaining the authored path for diagnostics and property claims. */
+export function bindPropertySegments(
+  target: object,
+  path: string,
+  segments: readonly string[],
+  adapter?: ValueAdapter<unknown>,
+): PropertyBinding {
+  let owner: Record<string, unknown> = target as Record<string, unknown>;
+
+  assertBindingSegments(path, segments);
 
   for (let index = 0; index < segments.length - 1; index += 1) {
     const segment = segments[index];

@@ -7,6 +7,7 @@ import {
 } from "@fourjs/scene";
 import {
   animationBinding,
+  assertBindingSegments,
   bindingSegments,
   bindPropertySegments,
   type PropertyBinding,
@@ -14,6 +15,19 @@ import {
 import { eulerBinding } from "./euler-binding.js";
 import { isTransformOwner } from "./tween.js";
 import type { ValueAdapter } from "./values.js";
+
+// Inherited methods such as toString and traverse can also be node names.
+// Keep inherited getters (including position) without reading them here.
+function hasSceneProperty(node: Node, key: string): boolean {
+  if (Object.hasOwn(node, key)) return true;
+  let proto: object | null = Reflect.getPrototypeOf(node);
+  while (proto && proto !== Object.prototype) {
+    const descriptor = Object.getOwnPropertyDescriptor(proto, key);
+    if (descriptor) return descriptor.get !== undefined;
+    proto = Reflect.getPrototypeOf(proto);
+  }
+  return false;
+}
 
 function matches(node: Node, selector: string): boolean {
   return node.id === selector || node.name === selector;
@@ -67,11 +81,12 @@ export class SceneAnimationTarget {
   ): PropertyBinding {
     const rootRelative = path.startsWith(".");
     const segments = bindingSegments(rootRelative ? path.slice(1) : path);
+    assertBindingSegments(path, segments);
     let node = this.root;
     if (
       !rootRelative &&
       segments.length > 1 &&
-      !(segments[0] in node) &&
+      !hasSceneProperty(node, segments[0]) &&
       ![
         "quaternion",
         "bones",

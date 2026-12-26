@@ -158,7 +158,8 @@ export const SOFT_BODY_SERIALIZER: ComponentSerializerShape<SoftBody> = {
   },
   /**
    * Builds a {@link SoftBody} from a JSON record. A record that the body
-   * constructor refuses is rejected with the reason of the constructor.
+   * constructor refuses is rejected with a typed error. Preserve validation
+   * messages but keep unexpected constructor details private.
    */
   deserialize(data: JsonValue): SoftBody {
     const descriptor = readDescriptor(data);
@@ -166,7 +167,7 @@ export const SOFT_BODY_SERIALIZER: ComponentSerializerShape<SoftBody> = {
       return new SoftBody(descriptor);
     } catch (e) {
       if (e instanceof FourError) return reject(e.message);
-      throw e;
+      return reject("could not construct the body from the descriptor");
     }
   },
 };
