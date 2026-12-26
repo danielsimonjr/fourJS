@@ -1,5 +1,9 @@
 /** Counted arrays use 16-bit lengths. Check the whole array before searching. */
-export function countAt(table: DataView, offset: number, stride: number): number {
+export function countAt(
+  table: DataView,
+  offset: number,
+  stride: number,
+): number {
   const count = table.getUint16(offset);
   if (offset + 2 + count * stride > table.byteLength)
     throw new RangeError("Truncated OpenType layout array");
