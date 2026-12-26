@@ -323,50 +323,101 @@ function getBounds(points: number[][]): Box2 {
   return bounds;
 }
 
-function hasOverlap(uv: number[][], triangles: number[][]): boolean {
+/** Internal broad phase. Optional counters distinguish interval visits from SAT tests. */
+export function hasOverlap(
+  uv: number[][],
+  triangles: number[][],
+  counts?: { visits: number; candidates: number },
+): boolean {
+  if (triangles.length < 2) return false;
   const bounds = getBounds(uv);
   const extent = Math.max(
     bounds.max.x - bounds.min.x,
     bounds.max.y - bounds.min.y,
   );
-  const cellSize = extent / Math.max(1, Math.sqrt(triangles.length));
-  const epsilon = extent * 1e-10,
-    cells = new Map<string, number[]>();
-  for (let i = 0; i < triangles.length; i++) {
-    const points = triangles[i].map((v) => uv[v]),
-      box = getBounds(points),
-      seen = new Set();
-    for (
-      let x = Math.floor((box.min.x - bounds.min.x) / cellSize);
-      x <= Math.floor((box.max.x - bounds.min.x) / cellSize);
-      x++
-    ) {
-      for (
-        let y = Math.floor((box.min.y - bounds.min.y) / cellSize);
-        y <= Math.floor((box.max.y - bounds.min.y) / cellSize);
-        y++
-      ) {
-        const key = `${x},${y}`;
-        if (!cells.has(key)) cells.set(key, []);
-        const cell = cells.get(key)!;
-        for (const other of cell) {
-          if (seen.has(other)) continue;
-          seen.add(other);
-          if (
-            overlapSAT(
-              points,
-              triangles[other].map((v) => uv[v]),
-              epsilon,
-            )
-          )
-            return true;
-        }
-
-        cell.push(i);
+  const epsilon = extent * 1e-10;
+  // A long diagonal sliver spans both coordinate axes. Also try sweeping
+  // along a normal to the chart's longest edge, across those slivers.
+  let longest = 0,
+    nx = 0,
+    ny = 0;
+  for (const tri of triangles) {
+    for (let i = 0; i < 3; i++) {
+      const a = uv[tri[i]],
+        b = uv[tri[(i + 1) % 3]];
+      const dx = b[0] - a[0],
+        dy = b[1] - a[1],
+        length = dx * dx + dy * dy;
+      if (length > longest) {
+        longest = length;
+        nx = -dy;
+        ny = dx;
       }
     }
   }
-
+  // Bound rounding in both products and the addition before pruning. Keep
+  // touching intervals for SAT, including pairs on a shared chart edge.
+  const pad =
+    16 *
+    Number.EPSILON *
+    (Math.max(Math.abs(bounds.min.x), Math.abs(bounds.max.x)) * Math.abs(nx) +
+      Math.max(Math.abs(bounds.min.y), Math.abs(bounds.max.y)) * Math.abs(ny));
+  const widths = [0, 0, 0],
+    low = [Infinity, Infinity, Infinity],
+    high = [-Infinity, -Infinity, -Infinity];
+  const boxes = triangles.map((tri) => {
+    const points = tri.map((i) => uv[i]);
+    const [a, b, c] = points;
+    const pa = a[0] * nx + a[1] * ny,
+      pb = b[0] * nx + b[1] * ny,
+      pc = c[0] * nx + c[1] * ny;
+    const min = [
+      Math.min(a[0], b[0], c[0]),
+      Math.min(a[1], b[1], c[1]),
+      Math.min(pa, pb, pc) - pad,
+    ];
+    const max = [
+      Math.max(a[0], b[0], c[0]),
+      Math.max(a[1], b[1], c[1]),
+      Math.max(pa, pb, pc) + pad,
+    ];
+    for (let axis = 0; axis < 3; axis++) {
+      low[axis] = Math.min(low[axis], min[axis]);
+      high[axis] = Math.max(high[axis], max[axis]);
+      widths[axis] += max[axis] - min[axis];
+    }
+    return { points, min, max };
+  });
+  // Prefer the least total interval width relative to the projected span.
+  // Sort temporary boxes only. Chart faces and seam remaps retain their order.
+  let axis = 0;
+  for (let k = 1; k < 3; k++) {
+    if (
+      widths[k] / (high[k] - low[k]) <
+      widths[axis] / (high[axis] - low[axis])
+    )
+      axis = k;
+  }
+  boxes.sort((a, b) => a.min[axis] - b.min[axis]);
+  const u = (axis + 1) % 3,
+    v = (axis + 2) % 3;
+  for (let i = 0; i < boxes.length; i++) {
+    const a = boxes[i];
+    for (let j = i + 1; j < boxes.length; j++) {
+      const b = boxes[j];
+      if (b.min[axis] > a.max[axis]) break;
+      if (counts) counts.visits++;
+      if (
+        a.max[u] < b.min[u] ||
+        b.max[u] < a.min[u] ||
+        a.max[v] < b.min[v] ||
+        b.max[v] < a.min[v]
+      )
+        continue;
+      if (counts) counts.candidates++;
+      if (overlapSAT(a.points, b.points, epsilon)) return true;
+    }
+  }
   return false;
 }
 
