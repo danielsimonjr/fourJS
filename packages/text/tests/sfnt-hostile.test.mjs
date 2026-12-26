@@ -171,6 +171,29 @@ describe("small files that ask for much work", () => {
     180_000,
   );
 
+  it.each([
+    [16, 19, 240],
+    [32, 19, 800],
+    [64, 36, 2944],
+    [128, 70, 11264],
+  ])(
+    "charges the exact cubic field work at %i texels per em",
+    (pixelsPerEm, segments, cellTexels) => {
+      const bytes = fixtureFont("cubic-test.otf");
+      const build = (maximumFieldWork) =>
+        createOpenTypeMsdfAtlas(bytes, {
+          characters: "C",
+          pixelsPerEm,
+          maximumFieldWork,
+        });
+      const work = segments * cellTexels;
+      expect(() => build(work - 1)).toThrow(
+        `needs ${segments} segments × ${cellTexels} texels per cell`,
+      );
+      expect(build(work).glyphs.has("C")).toBe(true);
+    },
+  );
+
   it("refuses an atlas past a step limit the application lowered", () => {
     const bytes = trueTypeFont({ glyphs: [[], dense] });
     const build = (maximumFieldWork) =>

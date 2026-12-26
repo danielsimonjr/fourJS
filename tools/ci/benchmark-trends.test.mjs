@@ -61,6 +61,7 @@ test("all historical workloads retain a metric and the counters have units", () 
     "raster-upload",
     "shader-uniform-block",
     "text-shaping-init",
+    "text-atlas",
     "path-planning",
     "math-ops",
     "scene-propagation",
