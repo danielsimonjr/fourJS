@@ -1477,11 +1477,9 @@ const pairScratch: object[] = [];
 /** Scratch the light block is packed into before its prefix is copied. */
 const lightScratch = new Float32Array(LIGHT_UNIFORM_STRIDE_FLOATS);
 
-/** Scratch for storage-group resolution (at most `MAX_SHADER_GRAPH_STORAGE`). */
-const storageScratch: GpuBuffer[] = [];
-
 /** One uploaded storage buffer (§82): the GPU copy and the version it holds. */
 interface StorageRecord {
+  lastFrame: number;
   /** Cached padded CPU upload for vec3. Other element types already have native stride. */
   readonly padded?: ShaderStorageBuffer["data"];
   readonly gpu: GpuBuffer;
@@ -1634,9 +1632,11 @@ export class WgpuNodePipelineStore
     NamedStreamRecord[]
   >();
   readonly #retiredStreams = new Set<GpuBuffer>();
-  #attributeFrame = 0;
+  #resourceFrame = 0;
   /** GPU copies of storage buffers, keyed by the application's buffer. */
   readonly #storageBuffers = new Map<ShaderStorageBuffer, StorageRecord>();
+
+  readonly #storageScratch: GpuBuffer[] = [];
 
   /** Cached storage bind groups per material. */
   readonly #storageGroups = new WeakMap<object, NodeStorageGroup>();
@@ -1711,7 +1711,7 @@ export class WgpuNodePipelineStore
       entry.version = version;
       source.onUpload?.();
     }
-    entry.lastFrame = this.#attributeFrame;
+    entry.lastFrame = this.#resourceFrame;
     return entry;
   }
 
@@ -1724,12 +1724,23 @@ export class WgpuNodePipelineStore
     if (this.#disposed) {
       return false;
     }
-    this.#attributeFrame++;
+    // endFrame uploads uniforms before queue.submit. At the next beginFrame
+    // the prior submission is complete on the CPU, so destroy() is safe even
+    // if the GPU is still using a buffer. Keep the previous frame for reuse.
+    this.#resourceFrame++;
+    const previous = this.#resourceFrame - 1;
+    this.#storageScratch.length = 0;
+    for (const [source, entry] of this.#storageBuffers) {
+      if (source.disposed || entry.lastFrame < previous) {
+        entry.gpu.destroy();
+        this.#storageBuffers.delete(source);
+      }
+    }
     for (const gpu of this.#retiredStreams) gpu.destroy();
     this.#retiredStreams.clear();
     for (const [source, entries] of this.#referenceBuffers) {
       for (let i = entries.length - 1; i >= 0; i--) {
-        if (entries[i].lastFrame < this.#attributeFrame - 1) {
+        if (entries[i].lastFrame < previous) {
           entries[i].gpu.destroy();
           entries.splice(i, 1);
         }
@@ -1739,6 +1750,7 @@ export class WgpuNodePipelineStore
     for (const [owner, inputs] of this.#customBuffers) {
       for (const [name, entry] of inputs) {
         if (
+          entry.lastFrame < previous ||
           owner.disposed ||
           (entry.vertexColor
             ? resolveShaderVertexColor(owner, name)
@@ -1906,7 +1918,7 @@ export class WgpuNodePipelineStore
         }
         const found =
           versions.find((v) => v.version === source.version) ??
-          versions.find((v) => v.lastFrame !== this.#attributeFrame);
+          versions.find((v) => v.lastFrame !== this.#resourceFrame);
         entry = this.#uploadStream(input, source, found);
         if (!found) versions.push(entry);
       } else {
@@ -1919,10 +1931,10 @@ export class WgpuNodePipelineStore
         if (
           prior &&
           (prior.source !== source ||
-            (prior.lastFrame === this.#attributeFrame &&
+            (prior.lastFrame === this.#resourceFrame &&
               prior.version !== source.version))
         ) {
-          if (prior.lastFrame === this.#attributeFrame)
+          if (prior.lastFrame === this.#resourceFrame)
             this.#retiredStreams.add(prior.gpu);
           else prior.gpu.destroy();
           prior = undefined;
@@ -2221,6 +2233,7 @@ export class WgpuNodePipelineStore
     this.#referenceBuffers.clear();
     this.#retiredStreams.clear();
     this.#storageBuffers.clear();
+    this.#storageScratch.length = 0;
     this.#buffer = null;
     this.#staging = new Float32Array(0);
     this.#capacityBytes = 0;
@@ -2539,7 +2552,7 @@ export class WgpuNodePipelineStore
    * Resolves every storage buffer the program reads to its GPU copy —
    * allocating on first sight and re-uploading when the buffer's version
    * moved — and returns the material's bind group, or `null` when a buffer is
-   * unbound or disposed (a disposed buffer's GPU copy is released here).
+   * unbound or disposed. An earlier draw in this pass may still use the copy.
    */
   #materialStorageGroup(
     material: WgpuNodeItemMaterial,
@@ -2547,6 +2560,7 @@ export class WgpuNodePipelineStore
   ): GpuBindGroup | null {
     const device = this.#host.device;
     const names = record.emitted.storage;
+    const storageScratch = this.#storageScratch;
     for (let index = 0; index < names.length; index += 1) {
       const external = nodeStorage(device, material, names[index].name);
       if (external) {
@@ -2555,15 +2569,8 @@ export class WgpuNodePipelineStore
         continue;
       }
       const bound = material.getStorage(names[index].name);
-      if (bound === null) {
-        return null;
-      }
+      if (bound === null || bound.disposed) return null;
       let stored = this.#storageBuffers.get(bound);
-      if (bound.disposed) {
-        stored?.gpu.destroy();
-        this.#storageBuffers.delete(bound);
-        return null;
-      }
       if (stored === undefined) {
         const size = bound.count * shaderStorageStride(bound.type);
         stored = {
@@ -2576,6 +2583,7 @@ export class WgpuNodePipelineStore
             usage: GPU_BUFFER_USAGE.STORAGE | GPU_BUFFER_USAGE.COPY_DST,
           }),
           version: 0,
+          lastFrame: this.#resourceFrame,
         };
         this.#storageBuffers.set(bound, stored);
       }
@@ -2590,6 +2598,7 @@ export class WgpuNodePipelineStore
         device.queue.writeBuffer(stored.gpu, 0, stored.padded ?? bound.data);
         stored.version = bound.version;
       }
+      stored.lastFrame = this.#resourceFrame;
       storageScratch[index] = stored.gpu;
     }
     const cached = this.#storageGroups.get(material);

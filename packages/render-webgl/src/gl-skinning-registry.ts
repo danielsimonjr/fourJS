@@ -10,8 +10,8 @@
  * the class, at 0.75–1.9 kB gzip per compiled-at-init pipeline, because
  * nothing reachable from a class method tree-shakes. Two skinned programs plus
  * their GLSL are more than that, so they live in `gl-skinning.ts`, which the
- * renderer **never imports** — it imports this module, whose whole content is
- * one `let` and three functions. An application opts in with
+ * renderer **never imports**. This module holds the factory and the internal
+ * palette cleanup hook. An application opts in with
  *
  * ```ts
  * import { registerSkinningPipeline } from "@fourjs/render-webgl";
@@ -162,6 +162,13 @@ export interface SkinningPipelineFactory {
    */
   create(gl: WebglContext, palette?: "uniform" | "texture"): SkinnedPrograms;
 }
+
+/**
+ * Internal pass cleanup, keyed by the owning program pair or picking program.
+ * Weak keys let context loss drop a program and its store together. Keep the
+ * hook off the public pipeline interfaces and the GLSL out of the renderer.
+ */
+export const paletteStores = new WeakMap<object, { finishPass(): void }>();
 
 /** The slot. `null` until `registerSkinningPipeline()` fills it. */
 let skinningFactory: SkinningPipelineFactory | null = null;

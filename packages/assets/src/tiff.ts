@@ -18,6 +18,12 @@ export interface TiffTextureOptions extends Omit<
 > {
   /** JPEG decoder for grayscale and YCbCr strips or tiles (compression 6 or 7). */
   readonly decodeJpeg?: TexelDecodeLike;
+  /**
+   * Maximum combined bytes for a floating-point predictor row and a planar
+   * associated-alpha block. Defaults to 64 MiB. Decoded RGBA8 and raw block
+   * storage remain subject to the separate maximumDecodedBytes policy.
+   */
+  readonly maximumFloatScratchBytes?: number;
 }
 
 function directory(encoded: ArrayBuffer) {
@@ -94,6 +100,7 @@ function directory(encoded: ArrayBuffer) {
 async function decode(
   encoded: ArrayBuffer,
   limit: number,
+  floatScratch: number,
   jpegDecoder?: TexelDecodeLike,
   srgbOutput = false,
 ) {
@@ -210,22 +217,33 @@ async function decode(
     sizes.count !== offsets.count
   )
     throw new RangeError("Invalid TIFF strip directory.");
+  const stride = Math.ceil((columns * bits * channels) / 8),
+    max = 2 ** bits - 1;
+  // Read the alpha plane first for each block. Keep only its visible samples.
+  // Interleaved pixels can read alpha directly from the same source row.
+  const associated = floating && extra === 1 && samples > layout;
+  const blockWidth = Math.min(columns, w);
+  const alphaPixels =
+    associated && planar === 2 ? blockWidth * Math.min(rows, h) : 0;
+  const scratch = alphaPixels * 4 + (predictor === 3 ? stride : 0);
+  if (!Number.isSafeInteger(scratch) || scratch > floatScratch)
+    throw new RangeError("TIFF exceeds maximumFloatScratchBytes.");
   const data = new Uint8Array(w * h * 4).fill(255);
-  // Keep associated float colors at source precision until the alpha plane is available.
-  const associated =
-    floating && extra === 1 && samples > layout
-      ? new Float32Array(w * h * samples)
-      : undefined;
+  const alphaBlock = alphaPixels ? new Float32Array(alphaPixels) : undefined;
   const oldJpeg =
     compression === 6
       ? oldTiffJpegBlocks(bytes, field, samples, interchange)
       : undefined;
-  const stride = Math.ceil((columns * bits * channels) / 8),
-    max = 2 ** bits - 1;
   // Blocks can share file bytes, and a tile can be padded far beyond the
   // image, so the budget covers all blocks together, not each one alone.
   let storage = limit * (floating ? Math.max(2.5, samples) : 2.5);
-  for (let s = 0; s < offsets.count; s++) {
+  let rowBuffer: Uint8Array | undefined;
+  for (let i = 0; i < offsets.count; i++) {
+    // Planar blocks are stored plane-major. Visit A,R,G,B (or A,Y) for
+    // each block in turn so the same alpha scratch serves the whole image.
+    const s = alphaBlock
+      ? ((i + planes - 1) % planes) * strips + Math.floor(i / planes)
+      : i;
     const base = offsets.at(s),
       size = sizes.at(s);
     if (base + size > bytes.length)
@@ -261,7 +279,7 @@ async function decode(
         : thunder
           ? decodeTiffThunder(block, columns, blockRows)
           : await unpackTiffStrip(block, compression, rawLength);
-    const rowBuffer = predictor === 3 ? new Uint8Array(stride) : undefined;
+    if (predictor === 3) rowBuffer ??= new Uint8Array(stride);
     const decoded = rowBuffer ?? raw;
     const view = new DataView(
       decoded.buffer,
@@ -304,14 +322,26 @@ async function decode(
             channel = planar === 2 ? plane : k;
           if (floating) {
             const sample = view.getFloat32(off, little);
-            if (associated) associated[(dest / 4) * samples + channel] = sample;
-            else if (channel === layout)
+            const pixel = y * blockWidth + x;
+            if (channel === layout) {
+              if (alphaBlock) alphaBlock[pixel] = sample;
               data[dest + 3] = tiffFloatByte(sample, false);
-            else if (photometric === 2)
-              data[dest + channel] = tiffFloatByte(sample, srgbOutput);
+              continue;
+            }
+            const alpha = associated
+              ? alphaBlock
+                ? alphaBlock[pixel]
+                : view.getFloat32(off + (layout - channel) * 4, little)
+              : 1;
+            const straight = alpha > 0 ? sample / alpha : 0;
+            if (photometric === 2)
+              data[dest + channel] = tiffFloatByte(straight, srgbOutput);
             else
               data.fill(
-                tiffFloatByte(photometric === 0 ? 1 - sample : sample, false),
+                tiffFloatByte(
+                  photometric === 0 && alpha > 0 ? 1 - straight : straight,
+                  false,
+                ),
                 dest,
                 dest + 3,
               );
@@ -344,22 +374,7 @@ async function decode(
       }
     }
   }
-  if (associated) {
-    for (let pixel = 0; pixel < w * h; pixel++) {
-      const src = pixel * samples,
-        dst = pixel * 4;
-      const alpha = associated[src + layout];
-      for (let c = 0; c < 3; c++) {
-        const raw = associated[src + (layout === 1 ? 0 : c)];
-        const straight = alpha > 0 ? raw / alpha : 0;
-        data[dst + c] = tiffFloatByte(
-          photometric === 0 && alpha > 0 ? 1 - straight : straight,
-          photometric === 2 && srgbOutput,
-        );
-      }
-      data[dst + 3] = tiffFloatByte(alpha, false);
-    }
-  } else if (!floating && extra === 1) {
+  if (!floating && extra === 1) {
     for (let i = 0; i < data.length; i += 4) {
       const alpha = data[i + 3];
       for (let c = 0; c < 3; c++)
@@ -374,12 +389,17 @@ async function decode(
 /** Loads the first image in a tiled or stripped TIFF into top-left RGBA8 texels. */
 export function createTiffTextureLoader(options: TiffTextureOptions = {}) {
   const limit = options.maximumDecodedBytes ?? DEFAULT_MAXIMUM_DECODED_BYTES;
+  const floatScratch =
+    options.maximumFloatScratchBytes ?? DEFAULT_MAXIMUM_DECODED_BYTES;
+  if (!Number.isSafeInteger(floatScratch) || floatScratch < 0)
+    throw new RangeError("Invalid TIFF maximumFloatScratchBytes.");
   const { decodeJpeg, colorSpace } = options;
   return createTextureLoader({
     name: "tiff",
     ...options,
     probe: directory,
     requireProbe: true,
-    decode: (input) => decode(input, limit, decodeJpeg, colorSpace === "srgb"),
+    decode: (input) =>
+      decode(input, limit, floatScratch, decodeJpeg, colorSpace === "srgb"),
   });
 }

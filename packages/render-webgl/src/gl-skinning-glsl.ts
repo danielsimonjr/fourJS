@@ -86,6 +86,7 @@ interface PaletteTextureEntry {
   readonly texture: GlTexture;
   readonly staging: Float32Array;
   readonly rows: number;
+  used: boolean;
 }
 
 /**
@@ -95,7 +96,7 @@ interface PaletteTextureEntry {
  * `texSubImage2D` per draw** — in GL a draw reads the texture as it stands at
  * the call, so one texture serves every skinned draw of the same size and the
  * working set is bounded by the number of distinct rig sizes, not the number
- * of meshes. Nothing is allocated per frame after the first draw of a size.
+ * of meshes. Each completed pass releases sizes unused by all of its draws.
  * The texel stream is the skeleton's own `Float32Array` (§33: the same bytes
  * the uniform path uploads), zero-padded to whole rows.
  */
@@ -141,12 +142,14 @@ export class JointPaletteTextures implements Disposable {
       entry = {
         texture,
         rows,
+        used: false,
         staging: new Float32Array(rows * SKIN_PALETTE_FLOATS_PER_ROW),
       };
       this.#entries.set(rows, entry);
     } else {
       gl.bindTexture(GL.TEXTURE_2D, entry.texture);
     }
+    entry.used = true;
     stageSkinPalette(palette, entry.staging);
     // A single-row rig (up to 512 joints) uploads only the texels it fills
     // rather than the whole 32 KiB row; the unread tail keeps stale bytes.
@@ -168,6 +171,18 @@ export class JointPaletteTextures implements Disposable {
     );
     gl.activeTexture(GL.TEXTURE0);
     return true;
+  }
+
+  /** End a complete pass across all views, including any shadow draws. */
+  finishPass(): void {
+    for (const entry of this.#entries.values()) {
+      if (entry.used) {
+        entry.used = false;
+      } else {
+        this.#entries.delete(entry.rows);
+        this.#gl.deleteTexture(entry.texture);
+      }
+    }
   }
 
   /** Deletes every palette texture (§83). Idempotent; live context only. */

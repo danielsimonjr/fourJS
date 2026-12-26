@@ -239,7 +239,12 @@ it("resolves r187 serialized spotlight images and shares their exported texture 
   }
 });
 
-it("caps an imported shadow map at the scene's largest size", () => {
+it.each([
+  [8192, 8192],
+  [16384, 16384],
+  [16385, 16384],
+  [1073741824, 16384],
+])("imports a shadow map width of %i at %i texels", (width, expected) => {
   const asset = parseThreeObject({
     metadata: { type: "Object", version: 4.7 },
     object: {
@@ -249,11 +254,12 @@ it("caps an imported shadow map at the scene's largest size", () => {
       intensity: 1,
       castShadow: true,
       shadow: {
-        mapSize: [1073741824, 4096],
+        mapSize: [width, 4096],
         camera: { type: "OrthographicCamera", near: 0.5, far: 500 },
       },
     },
   });
   const sun = asset.nodes.get("sun") as DirectionalLight;
-  expect(sun.shadow.mapSize).toBe(16384);
+  expect(sun.shadow.mapSize).toBe(expected);
+  asset.dispose();
 });

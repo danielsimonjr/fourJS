@@ -33,6 +33,13 @@ export interface ExrLoaderOptions<S extends "float" | "half" = "float"> {
   readonly part?: number;
   readonly maximumBytes?: number;
   readonly maximumDecodedBytes?: number;
+  /**
+   * Total uncompressed source bytes processed across the selected part,
+   * including channels outside the requested layer or output format. Defaults
+   * to 256 MiB. Raise for large multi-AOV files independently of the peak
+   * working storage limit. Deep images also charge pixel sample counts.
+   */
+  readonly maximumChannelBytes?: number;
   readonly layer?: string;
 }
 /** Output storage type, compression, and independent limits for output and block working storage. */
@@ -438,6 +445,9 @@ export function createExrLoader(
   const outputChannels = format === "rgba" ? 4 : format === "rg" ? 2 : 1;
   const max = limit(options.maximumBytes),
     working = limit(options.maximumDecodedBytes),
+    channelLimit = limit(
+      options.maximumChannelBytes ?? 4 * DEFAULT_MAXIMUM_BYTES,
+    ),
     layer = options.layer ?? "",
     part = options.part ?? 0;
   if (!Number.isSafeInteger(part) || part < 0)
@@ -466,6 +476,21 @@ export function createExrLoader(
       const [x0, y0, x1, y1] = dataWindow,
         width = x1 - x0 + 1,
         height = y1 - y0 + 1;
+      // Working storage is reused between blocks. A small ZIP file can still
+      // expand to many gigabytes of mostly unused channels over those blocks.
+      let remaining = channelLimit;
+      const chargeChannels = (amount: number) => {
+        if (!Number.isSafeInteger(amount) || amount > remaining)
+          rejectExr("OpenEXR channel data exceeds maximumChannelBytes.");
+        remaining -= amount;
+      };
+      // Only level zero of a flat image is unpacked. Sampling factors divide
+      // the data window exactly. Deep sample counts vary per chunk.
+      if (!deep)
+        for (const c of channels)
+          chargeChannels(
+            (width / c.xSampling) * (height / c.ySampling) * c.size,
+          );
       const lines =
         tiles?.height ??
         (compression === 9
@@ -604,6 +629,7 @@ export function createExrLoader(
             ((height - 1 - y) * width + x0Block) * 4,
             width * 4,
             working - data.byteLength - offsets.byteLength - seen.byteLength,
+            chargeChannels,
           );
           continue;
         }

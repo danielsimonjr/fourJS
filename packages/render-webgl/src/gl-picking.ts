@@ -126,6 +126,7 @@ import {
   type GlUniformLocation,
   type WebglContext,
 } from "./gl-program.js";
+import { paletteStores } from "./gl-skinning-registry.js";
 import type { RenderTargetRecord } from "./gl-render-target.js";
 import {
   SKINNING_GLSL,
@@ -475,6 +476,7 @@ export class SkinnedIdProgram {
   ) {
     this.#gl = gl;
     this.#textures = texture ? new JointPaletteTextures(gl) : null;
+    if (this.#textures) paletteStores.set(this, this.#textures);
     this.#program = program;
     this.#viewProjectionLocation = viewProjectionLocation;
     this.#modelLocation = modelLocation;
@@ -812,6 +814,13 @@ export class WebglPickingService implements PickingService {
       viewItems,
       view,
     );
+
+    if (
+      this.#largeRigProgram &&
+      !host.contextLost() &&
+      host.geometries() === geometries
+    )
+      paletteStores.get(this.#largeRigProgram)?.finishPass();
 
     this.#pass = {
       viewport: view,

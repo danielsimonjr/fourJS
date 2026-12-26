@@ -228,6 +228,28 @@ describe("WgpuRenderTargetCache", () => {
     plain.dispose();
   });
 
+  it.each([8192, 16384])(
+    "records both shadow attachments at %i without allocating a real map",
+    (edge) => {
+      const { gpu, cache: targets } = cache();
+      const target = new RenderTarget({
+        width: edge,
+        height: edge,
+        depthTexture: true,
+      });
+      const record = targets.acquire(target);
+      expect(record?.colorBytes).toBe(edge * edge * 4);
+      expect(
+        gpu.callsOf("device.createTexture").map((call) => call.args[0]),
+      ).toMatchObject([
+        { size: [edge, edge], format: "rgba8unorm" },
+        { size: [edge, edge], format: "depth32float" },
+      ]);
+      target.dispose();
+      targets.dispose();
+    },
+  );
+
   it("gives a samplable depth target depth32float with TEXTURE_BINDING (§69)", () => {
     const { gpu, cache: targets } = cache();
     const shadowish = new RenderTarget({

@@ -134,3 +134,38 @@ it("decodes every ThunderScan code family against r187 and honors odd-width scan
   new DataView(invalidBits.buffer).setUint16(dir + 2 + 2 * 12 + 8, 8, true);
   await expect(load(invalidBits)).rejects.toThrow(/four-bit/);
 });
+
+it("bounds planar alpha scratch to one visible block and reuses the predictor row", async () => {
+  // Each strip is 3x1. A planar image retains 12 alpha bytes and one
+  // 12-byte row. Interleaved gray/alpha needs only its 24-byte row.
+  for (const name of ["float-rgba-planar", "float-gray-white"]) {
+    const bytes = file(name);
+    const expected = await load(bytes);
+    const opts = {
+      maximumFloatScratchBytes: 24,
+      maximumDecodedBytes: 24,
+      flipY: false,
+    };
+    const loader = createTiffTextureLoader(opts);
+    opts.maximumFloatScratchBytes = 0;
+    expect((await loader.parse(bytes.buffer)).data).toEqual(expected.data);
+    await expect(load(bytes, { maximumFloatScratchBytes: 23 })).rejects.toThrow(
+      /maximumFloatScratchBytes/,
+    );
+  }
+});
+
+it("bounds float prediction independently and permits zero scratch for raw RGB", async () => {
+  const plain = await load(file("float-rgb"), { maximumFloatScratchBytes: 0 });
+  expect(
+    (await load(file("float-rgb-predicted"), { maximumFloatScratchBytes: 36 }))
+      .data,
+  ).toEqual(plain.data);
+  await expect(
+    load(file("float-rgb-predicted"), { maximumFloatScratchBytes: 35 }),
+  ).rejects.toThrow(/maximumFloatScratchBytes/);
+  for (const value of [-1, 1.5, Infinity])
+    expect(() =>
+      createTiffTextureLoader({ maximumFloatScratchBytes: value }),
+    ).toThrow(/maximumFloatScratchBytes/);
+});
