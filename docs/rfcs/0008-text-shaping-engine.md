@@ -5,6 +5,8 @@
 - **Owner decision:** 2026-09-11: implement all RFCs and remaining TODO items.
 - **Spec sections affected:** §56 (primary), §33, §49, §73, §76, §79, §83, §85, §86, §89, §90, §91, §96, §98
 
+- **Amendment, 2026-12-26** — The owner approved a narrower TypeScript successor in #1797. See [Post-acceptance corrections](#post-acceptance-corrections).
+
 ## Context
 
 §56 stages full shaping, bidirectional layout, and ligatures behind a
@@ -388,3 +390,26 @@ None run. What the first packet must measure:
   Added §7's glyph-id → quad rule (`GlyphAtlas.glyphsById`, code point as
   the identity id) — the draft had no way for a shaped glyph to reach an
   atlas entry.
+
+## Post-acceptance corrections
+
+### 2026-12-26 — TypeScript replacement scope
+
+The owner approved a TypeScript successor covering **Latin, Greek, Cyrillic and Arabic**
+for [#1797](https://github.com/danielsimonjr/fourJS/issues/1797). This amends the
+engine choice in decision 1 and the rejection of native shaping for that scope.
+The original decision above describes the HarfBuzz adapter that ships today.
+The existing shaping interface, UTF-16 cluster positions, direction handling
+and layout responsibilities still apply.
+
+Before switching, compare glyph IDs, clusters, advances and offsets against
+the pinned HarfBuzz fixtures on multiple fonts. Include ligatures, combining
+marks, script-specific substitutions, Arabic joining, mixed-direction text
+and font fallback. Document expected differences, verify bounded processing
+of malformed fonts, and report download size and shaping speed.
+
+Indic scripts, Khmer and Myanmar are outside the approved initial replacement
+scope. Applications that depend on them should continue using a compatible
+shaper. Before removing the optional HarfBuzz entry point, publish migration
+instructions covering unsupported runs, application-provided engines and any
+entry point changes. The current adapter remains available during development.
