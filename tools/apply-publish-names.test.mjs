@@ -24,6 +24,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { compareVersions } from "./check-release-versions.mjs";
 import {
   PUBLISH_PREFIX,
   PUBLISH_UMBRELLA,
@@ -552,4 +553,59 @@ test("residueProblems ignores a quoted name in a comment but flags one in code",
     residueProblems("throw new Error(`install @fourjs/math`);").length,
     1,
   );
+});
+
+test("public npm preflight finds every collision, including versions behind latest", async () => {
+  const candidates = ["assets", "math", "text"].map((pkg) => ({
+    name: "@danielsimonjr/fourjs-" + pkg,
+    version: "0.2.0",
+  }));
+  const checked = [];
+  const result = await compareVersions(candidates, async (url, options) => {
+    const { name } = candidates[checked.length];
+    checked.push(url);
+    assert.equal(options.redirect, "error");
+    if (name.endsWith("-math")) return new Response(null, { status: 404 });
+    return Response.json({
+      name,
+      "dist-tags": { latest: "0.3.0" },
+      versions: name.endsWith("-assets")
+        ? { "0.2.0": {}, "0.3.0": {} }
+        : { "0.3.0": {} },
+    });
+  });
+  assert.deepEqual(
+    checked,
+    candidates.map(
+      ({ name }) => "https://registry.npmjs.org/" + name.replace("/", "%2f"),
+    ),
+  );
+  assert.deepEqual(
+    result.rows.map((r) => r.status),
+    ["already published", "no public listing", "version absent"],
+  );
+  assert.equal(result.clear, false);
+});
+
+test("only a complete negative comparison clears the version check", async () => {
+  const name = "@danielsimonjr/fourjs";
+  const check = async (request) =>
+    (await compareVersions([{ name, version: "1.0.0" }], request)).clear;
+  assert.equal(
+    await check(() => Response.json({ name, versions: { "0.1.0": {} } })),
+    true,
+  );
+  assert.equal((await compareVersions([])).clear, false);
+  for (const request of [
+    () => new Response(null, { status: 404 }),
+    () => new Response(null, { status: 429 }),
+    () => new Response("invalid json"),
+    () => Response.json({ name: "other", versions: { "0.1.0": {} } }),
+    () => Response.json({ name, versions: [] }),
+    () => Response.json({ name, versions: {} }),
+    () => {
+      throw new Error("network unavailable");
+    },
+  ])
+    assert.equal(await check(request), false);
 });
