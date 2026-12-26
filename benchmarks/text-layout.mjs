@@ -82,6 +82,7 @@ import { UnlitMaterial } from "@fourjs/materials";
 import { Texture } from "@fourjs/render";
 import { buildGlyphAtlas, layoutText } from "@fourjs/text";
 import { Text } from "fourJS";
+import { textDraws } from "./lib/text-draws.mjs";
 
 import {
   MEASUREMENT_NOTE,
@@ -378,6 +379,7 @@ function runGeometryScenario(glyphs, length) {
     );
   }
 
+  const draws = textDraws(nodes);
   for (const node of nodes) node.dispose();
   map.dispose();
   material.dispose();
@@ -389,10 +391,7 @@ function runGeometryScenario(glyphs, length) {
     nodes: nodes.length,
     verticesPerFrame: drawnGlyphs * 4,
     indicesPerFrame: drawnGlyphs * 6,
-    // The number that closed the blocker: one draw per `Text`, and one for the
-    // whole corpus once §65 batching is switched on (they share a material).
-    drawCallsUnbatched: nodes.length,
-    drawCallsBatched: 1,
+    ...draws,
     drawCallsBeforeR28: drawnGlyphs,
     measuredFrames: MEASURED_FRAMES,
     warmupMeanMsPerFrame: round(summarize(warmup).meanMs, MS_DIGITS),
@@ -493,7 +492,7 @@ const record = {
   iteration:
     "one iteration is one layoutText call per string in the corpus — a frame in which every string's content changed",
   rowNote:
-    "Both CPU halves of §86's animated-glyph row. The layout half (scenarios/attribution) is layoutText producing quads; the geometry half (geometryScenarios, R-28 2026-08-13) is §49's Text node turning those quads into one indexed vertex buffer over one atlas material. The row moved from feature-blocked to half-measured on 2026-08-13: what remains unmeasured is GPU submission, exactly as render-batching.mjs says of its own rows. Before R-28 the shipped path cut one Texture per glyph cell and issued a draw call each; it is now one drawElements per label, and one for a whole run of labels under §65 batching.",
+    "Both CPU halves of §86's animated-glyph row. The layout half (scenarios/attribution) is layoutText producing quads; the geometry half (geometryScenarios, R-28 2026-08-13) is §49's Text node turning those quads into one indexed vertex buffer over one atlas material. The row moved from feature-blocked to half-measured on 2026-08-13: what remains unmeasured is GPU submission, exactly as render-batching.mjs says of its own rows. Before R-28 the shipped path cut one Texture per glyph cell and issued a draw call each; it is now one drawElements per label, and one per batch under §65 batching.",
   animationNote:
     "A glyph that only moves is laid out once — animating a node's transform never re-enters layoutText. These numbers are the worst case for the row (content changing every frame), not its normal case.",
   targetNote:
@@ -509,7 +508,7 @@ const record = {
   scenarios: headline,
   geometryScenarios: geometry,
   geometryNote:
-    "One iteration assigns a new string to every Text node and reads its geometry back: one layoutText plus one positions/uv/index rebuild per node, which is the whole CPU cost of a frame whose text content changed. drawCallsBeforeR28 is what the same frame cost through the pre-R-28 workaround (one Texture and one draw per glyph cell); drawCallsBatched is what it costs today with §65 batching switched on, since every node shares one material.",
+    "One iteration assigns a new string to every Text node and reads its geometry back: one layoutText plus one positions/uv/index rebuild per node, which is the whole CPU cost of a frame whose text content changed. drawCallsBeforeR28 is what the same frame cost through the pre-R-28 workaround (one Texture and one draw per glyph cell); drawCallsBatched counts the default RenderBatcher output outside the timed interval, including splits at the vertex limit.",
   attributionNote: `The same ${ATTRIBUTION_GLYPHS} glyphs laid out as ${ATTRIBUTION_LENGTHS.map((n) => `${ATTRIBUTION_GLYPHS / n} × ${n}`).join(", ")} characters. The glyph term is identical across the rows, so their spread is the per-call cost.`,
   nanosecondsPerCall,
   nanosecondsPerGlyph,
@@ -578,7 +577,7 @@ printReport([
       String(row.drawCallsBeforeR28).padStart(17),
     ].join(""),
   ),
-  `  the closed blocker      ${ATTRIBUTION_GLYPHS.toLocaleString("en-US")} glyphs are ${geometryTarget.drawCallsUnbatched} draw calls (1 batched), not ${geometryTarget.drawCallsBeforeR28}`,
+  `  the closed blocker      ${ATTRIBUTION_GLYPHS.toLocaleString("en-US")} glyphs are ${geometryTarget.drawCallsUnbatched} draw calls (${geometryTarget.drawCallsBatched} batched), down from ${geometryTarget.drawCallsBeforeR28}`,
   `                          rebuild costs ${geometryTarget.medianMsPerFrame} ms — ${geometryTarget.insideFrameBudgetAtP95 ? "inside" : "OVER"} the 16.667 ms budget at p95; submission is GPU work, unmeasured`,
   "",
   `  atlas build             ${round(ATLAS_BUILD_MS, 3)} ms once, for ${ATLAS.width} × ${ATLAS.height} texels — setup, not in any number above`,

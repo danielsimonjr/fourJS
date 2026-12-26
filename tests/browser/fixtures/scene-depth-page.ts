@@ -1,8 +1,11 @@
-import { sceneDepthProbe } from "../../integration/helpers/scene-depth.js";
+import {
+  sceneDepthProbe,
+  uiDepthProbe,
+} from "../../integration/helpers/scene-depth.js";
 
 function run() {
   try {
-    return sceneDepthProbe();
+    return { ...sceneDepthProbe(), ui: uiDepthProbe() };
   } catch (error) {
     return { error: String(error) };
   }

@@ -17,8 +17,22 @@ const pages = [
 // Navigation pages use inline Markdown links and ATX headings. Code examples
 // must neither satisfy a catalog requirement nor introduce broken links.
 function prose(path) {
+  let fence;
   return readFileSync(path, "utf8")
-    .replace(/^ {0,3}(`{3,}|~{3,}).*\r?\n[\s\S]*?^ {0,3}\1[ \t]*\r?$/gm, "")
+    .split(/\r?\n/)
+    .filter((line) => {
+      const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+      if (!fence) {
+        if (!marker || (marker[1][0] === "`" && marker[2].includes("`")))
+          return true;
+        fence = marker[1];
+      } else if (marker?.[1].startsWith(fence) && !marker[2].trim()) {
+        // A closer may be longer than its opener, never shorter.
+        fence = undefined;
+      }
+      return false;
+    })
+    .join("\n")
     .replace(/<!--[\s\S]*?-->/g, "");
 }
 
@@ -66,7 +80,7 @@ export function navigationErrors(root, packages) {
       continue;
     }
     const targets = new Set();
-    const content = prose(file).replace(/`[^`\n]*`/g, "");
+    const content = prose(file).replace(/(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)/g, "");
     for (const [, href] of content.matchAll(/\]\(([^)\n]+)\)/g)) {
       if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(href)) continue;
       try {

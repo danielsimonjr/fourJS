@@ -1,4 +1,4 @@
-# Controller, particle and animation compatibility samples
+# Content limit compatibility samples
 
 Keep the existing limits. The samples below cover shipped examples and
 fixtures at `20fb7c6` for [#1810](https://github.com/danielsimonjr/fourJS/issues/1810).
@@ -74,3 +74,35 @@ bun run test:suites tests/determinism/swept-character.test.ts tests/integration/
 bun run examples:build
 bun run test:browser tests/browser/character-controller.spec.ts tests/browser/webgpu/particle-trail.spec.ts
 ```
+
+## Scene and asset traversal
+
+Count the root as level one for scene nodes. Asset formats have independent
+limits. For example, the LDraw loader counts references from the root,
+whereas a 3MF component path includes its terminal mesh.
+
+- [Window and worker](browser/scene-depth.spec.ts) and [Node](integration/scene-depth.test.ts)
+  cover 512 levels of transforms, render lists, and text and binary scene
+  round trips. The [UI probe](integration/helpers/scene-depth.ts) measures
+  a nested widget, collects pick targets and drives keyboard and radio
+  selection at that depth. The window uses the browser accessibility
+  mirror. The [Node mirror test](integration/ui-a11y-mirror.test.ts) uses a
+  DOM double. The worker exercises the DOM-free path.
+- [Scene traversal](../packages/fourjs/tests/scene-traversal-depth.test.mjs)
+  checks lookup, visibility, matrix updates, native and compatibility copies,
+  JSON writers, raycasts, vertex reduction, voxel selection, collider
+  overlays and USDZ export at 512 levels. [CSS labels](../packages/fourjs/tests/css-renderer.test.ts)
+  use a simulated host.
+- [Registered prerequisites](../packages/assets/tests/asset-dependencies.test.ts)
+  form a single chain of 4,096 distinct URLs. Every acquisition must appear
+  in reverse chain order. The default counts distinct assets across the
+  whole graph, including its root.
+- [COLLADA](../packages/assets/tests/collada-visual.test.ts) resolves 128
+  instanced nodes. [3MF](../packages/assets/tests/three-mf.test.ts) flattens
+  128 objects. [LDraw](../packages/assets/tests/ldraw.test.ts) follows 128
+  references. [VRML](../packages/assets/tests/vrml.test.ts) preserves a
+  coordinate field at depth 128.
+
+These checks exercise public behavior on particular hosts. Scene depth does
+not govern shader expressions, inspector callbacks, HTML trees, value
+decoding, image codecs or layer composition. They need separate fixtures.

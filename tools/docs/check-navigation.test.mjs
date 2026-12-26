@@ -84,3 +84,32 @@ test("identify broken headings, missing files, malformed URLs and escaped paths 
   assert.match(errors[3], /outside repository/);
   assert.match(errors[4], /bad%zz/);
 });
+
+test("ignore example links inside code spans and fences with longer closing runs", (t) => {
+  const { check, write } = fixture(t);
+  write(
+    "docs/guides/README.md",
+    [
+      "Example: ``[Sample `label`](intro.md)``",
+      "~~~md",
+      "[Start](intro.md)",
+      "~~~~",
+      "[Real](missing.md)",
+    ].join("\r\n"),
+  );
+  assert.deepEqual(check(), [
+    "docs/guides/README.md: missing target missing.md",
+    "docs/guides/README.md: missing link to docs/guides/intro.md",
+  ]);
+});
+
+test("a code fence inside a longer fence cannot introduce headings", (t) => {
+  const { check, write } = fixture(t);
+  write(
+    "docs/guides/intro.md",
+    ["# More", "````md", "```md", "```", "## More", "`````"].join("\n"),
+  );
+  assert.deepEqual(check(), [
+    "README.md: missing heading docs/guides/intro.md#more-1",
+  ]);
+});

@@ -10,6 +10,11 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+/** Forward only standalone measurement switches, excluding runner options and paths. */
+export const measurementFlags = process.execArgv.filter((arg) =>
+  ["--expose-gc", "--jitless", "--no-opt"].includes(arg),
+);
+
 function hashFiles(root, names) {
   const hash = createHash("sha256");
   for (const name of names.sort()) {
@@ -44,10 +49,7 @@ export function provenance(root) {
     commit: commit.status === 0 ? commit.stdout.trim() : null,
     lockHash: hashFiles(root, ["bun.lock"]),
     buildHash: outputs.length ? hashFiles(packages, outputs) : null,
-    // Record flag names only. Arguments may include credentials or local paths.
-    flags: process.execArgv
-      .filter((arg) => arg.startsWith("-"))
-      .map((arg) => arg.split("=")[0]),
+    flags: measurementFlags,
   };
 }
 
@@ -151,15 +153,19 @@ export async function execute(dir, entry, timeout, publish) {
   const start = new Date().getTime();
   let exitCode = null;
   try {
-    const child = spawn(process.execPath, [join(dir, entry.file)], {
-      stdio: "inherit",
-      env: {
-        ...process.env,
-        FOURJS_BENCH_DIR: output,
-        FOURJS_BENCH_RUN: entry.runId,
-        FOURJS_BENCH_WORKLOAD: entry.workload,
+    const child = spawn(
+      process.execPath,
+      [...measurementFlags, join(dir, entry.file)],
+      {
+        stdio: "inherit",
+        env: {
+          ...process.env,
+          FOURJS_BENCH_DIR: output,
+          FOURJS_BENCH_RUN: entry.runId,
+          FOURJS_BENCH_WORKLOAD: entry.workload,
+        },
       },
-    });
+    );
     let expired = false;
     const timer = setTimeout(() => {
       expired = true;

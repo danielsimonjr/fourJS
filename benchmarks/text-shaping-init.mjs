@@ -1,5 +1,6 @@
 // RFC0008. Measure native shaping after imports and I/O. A child never writes a record.
 import assert from "node:assert/strict";
+import { measurementFlags } from "./lib/invocation.mjs";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -41,7 +42,7 @@ if (process.argv[2] === "--first-init") {
     const duration = Number(
       execFileSync(
         process.execPath,
-        [fileURLToPath(import.meta.url), "--first-init"],
+        [...measurementFlags, fileURLToPath(import.meta.url), "--first-init"],
         { encoding: "utf8", timeout: 30000 },
       ).trim(),
     );

@@ -860,3 +860,53 @@ it("requires a proven fixed cap in the direction of a runtime-bounded loop", () 
   ).toThrow(/builtin/);
   expect(() => compile("i < min(count,64.0)")).not.toThrow();
 });
+
+it("returns the output slot even when a nested block shadows its name", () => {
+  const graph = transpileGlsl(`
+    void grow(inout float x, float u) {
+      x += 0.25;
+      if (u > 0.5) { float x = 1.; return; }
+      x += 0.25;
+    }
+    vec4 shade(vec2 uv) {
+      float v = 0.25;
+      grow(v, uv.x);
+      return vec4(v);
+    }
+  `);
+  expect(evaluateColor(graph, [1, 0])).toEqual([0.5, 0.5, 0.5, 0.5]);
+  expect(evaluateColor(graph)).toEqual([0.75, 0.75, 0.75, 0.75]);
+});
+
+it("commits helper writes only for evaluated loop guards, including the first false guard", () => {
+  const graph = transpileGlsl(`
+    float bump(inout float x) { x += 1.; return x; }
+    vec4 shade(vec2 uv) {
+      float n = 0.;
+      float sum = 0.;
+      for(int i=0; i<4 && uv.x>0. && bump(n)<3.; ++i) {
+        sum += n;
+      }
+      return vec4(n, sum, 0., 1.);
+    }
+  `);
+  expect(evaluateColor(graph, [1, 0])).toEqual([3, 3, 0, 1]);
+  expect(evaluateColor(graph)).toEqual([0, 0, 0, 1]);
+});
+
+it("evaluates a capped bound through continue and completion but stops at break", () => {
+  const graph = transpileGlsl(`
+    float count(inout float n) { n += 1.; return 8.; }
+    vec4 shade(vec2 uv) {
+      float n = 0.;
+      for (float i=0.; i<min(3.,count(n)); ++i) {
+        if (uv.x>0.) { break; }
+        continue;
+      }
+      for(int j=0;j<0 && count(n)>0.;++j) {}
+      return vec4(n);
+    }
+  `);
+  expect(evaluateColor(graph, [1, 0])).toEqual([1, 1, 1, 1]);
+  expect(evaluateColor(graph)).toEqual([4, 4, 4, 4]);
+});
