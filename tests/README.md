@@ -23,6 +23,8 @@ if needed.
 | [`browser/webgpu/`](browser/webgpu/) | `bun run test:browser` (project `webgpu`)   | WebGPU rendering                                             |
 | [`visual/`](visual/)                 | `bun run test:browser` (project `visual`)   | Pixel comparisons with committed PNG references              |
 
+See the [content limit samples](content-limits.md) for controller, particle and animation compatibility checks.
+
 Run `node tools/test-catalog.mjs` for the current file totals. Add `--list` to see the Git-tracked suites, browser specs and reference files in each group. Ignored local snapshots do not contribute to the totals.
 
 ## `determinism/` — §33, §92
