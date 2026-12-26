@@ -68,6 +68,15 @@ in `integration/helpers/`. The table lists examples.
 | `skinned-gpu-picking.test.ts`        | WebGL §71 skinned id pass: both registration seams, `SkinnedIdProgram` + live `jointMatrices`, unskinned control unchanged                         |
 | `render-graph-transient.test.ts`     | §63 transient targets through a real renderer: lifetimes, first-fit slot aliasing, usage transitions, byte-identical transcript without transients |
 
+The [scene depth test](integration/scene-depth.test.ts) and its
+[Chromium counterpart](browser/scene-depth.spec.ts) use the same chain of one
+scene, 510 groups and one drawable. On Node 24.22.3 and in both a Chromium
+156 window and a dedicated worker, transform resolution visited all 512 nodes.
+Direct and interpolated render lists each contained one item at world x = 511
+before saving and after independent JSON and binary round trips. This checks
+the supported depth through render-list collection. It does not measure GPU
+output or establish a stack limit for other runtimes.
+
 ## `browser/` — §92's browser tier
 
 The `chromium` project runs the browser specs outside the `webgpu/` subdirectory.
