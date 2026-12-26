@@ -213,3 +213,36 @@ it("outlines toon meshes for the duration of the render and restores the scene",
   for (const material of mixed.material) material.dispose();
   outlinePass.dispose();
 });
+
+it("applies outline options where the positional settings are omitted", () => {
+  const scene = new Scene();
+  const camera = new PerspectiveCamera();
+  const options = { color: [1, 0.5, 0], thickness: 0.04, alpha: 0.2 };
+  const fromOptions = toonOutlinePass(
+    scene,
+    camera,
+    undefined,
+    undefined,
+    undefined,
+    options,
+  );
+  const explicit = new ToonOutlinePassNode(
+    scene,
+    camera,
+    [0, 1, 0],
+    0,
+    0,
+    options,
+  );
+  try {
+    expect(fromOptions.colorNode).toEqual(options.color);
+    expect(fromOptions.thicknessNode).toBe(options.thickness);
+    expect(fromOptions.alphaNode).toBe(options.alpha);
+    expect(explicit.colorNode).toEqual([0, 1, 0]);
+    expect(explicit.thicknessNode).toBe(0);
+    expect(explicit.alphaNode).toBe(0);
+  } finally {
+    fromOptions.dispose();
+    explicit.dispose();
+  }
+});

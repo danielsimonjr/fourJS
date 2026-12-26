@@ -34,6 +34,15 @@ it("binds a standalone signal, depth and normal guides and follows camera and ta
     createPoissonDenoisePass({ ...options, signal, noise: signal, samples: 1 })
       .effect,
   ).toMatchObject({ textures: { signal, noise: signal, normals } });
+  const tile = new RenderTarget({ width: 4, height: 4 });
+  const guided = createPoissonDenoisePass({
+    ...options,
+    noise: tile.colorTexture,
+  });
+  if (guided.effect.kind !== "graph") throw Error("Expected graph");
+  tile.resize(2, 4);
+  expect(guided.effect.uniforms!.noiseTexel).toEqual([0.5, 0.25]);
+  tile.dispose();
   for (const invalid of [
     { source: target },
     { radius: -1 },

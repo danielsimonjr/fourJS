@@ -212,3 +212,12 @@ it("covers matrix constructors, convert, split, and element", () => {
   );
   expect(() => b.graph()).not.toThrow();
 });
+
+it("checks all lanes of vector constants without changing the output", () => {
+  const b = screenBuilder();
+  const output = b.constant([1, 1, 1, 1]);
+  b.output.color = output;
+  expect(shaderDefined(b.constant([0, 0, 0]), b)).toBe(false);
+  expect(shaderDefined(b.constant([0, 0, 0, 1]), b)).toBe(true);
+  expect(b.output.color).toBe(output);
+});

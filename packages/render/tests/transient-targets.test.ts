@@ -456,3 +456,72 @@ it("validates the substituting transient instead of an ignored feedback placehol
   target.dispose();
   graph.dispose();
 });
+
+it("returns the last transient to the pool when its pass is removed", () => {
+  const renderer = new NullRenderer();
+  const graph = new RenderGraph();
+  const pass = { root: new Scene(), views: [] };
+  graph.addPass("old", pass, { transient: spec });
+  graph.execute(renderer);
+  const old = graph.transientTarget("old");
+  expect(old).toBeDefined();
+  graph.removePass("old");
+  expect(graph.compile(renderer)).toBeNull();
+  expect(graph.transientTarget("old")).toBeUndefined();
+  expect(graph.transientByteLength).toBe(0);
+  const next = new RenderGraph().addPass("next", pass, { transient: spec });
+  next.execute(renderer);
+  expect(next.transientTarget("next")).toBe(old);
+  next.dispose();
+  graph.dispose();
+  renderer.dispose();
+});
+
+it("returns acquired slots when the pool cannot fulfill the whole plan", () => {
+  const renderer = new NullRenderer();
+  const pool = renderer.transientTargetPool() as RenderTargetPool;
+  const acquire = pool.acquire.bind(pool);
+  const { graph } = chain();
+  const spy = vi
+    .spyOn(pool, "acquire")
+    .mockImplementationOnce(acquire)
+    .mockImplementationOnce(() => {
+      throw new Error("pool unavailable");
+    });
+  expect(() => graph.compile(renderer)).toThrow("pool unavailable");
+  spy.mockRestore();
+  expect(graph.compile(renderer)?.slots).toHaveLength(2);
+  expect(pool.allocations).toBe(2);
+  graph.dispose();
+  renderer.dispose();
+});
+
+it("keeps the screen fallback alive across unrelated draws when an effect skips", () => {
+  const renderer = new NullRenderer();
+  const graph = new RenderGraph();
+  const scene = { root: new Scene(), views: [] };
+  const placeholder = new RenderTarget(spec);
+  const effect: EffectRenderPass = {
+    kind: "effect",
+    source: placeholder.colorTexture,
+    effect: COPY_EFFECT,
+  };
+  graph.addPass("picture", scene, { transient: spec });
+  graph.addPass(
+    "masked",
+    { ...effect, inclusionMask: 0 },
+    { inputs: ["picture"], sourceTransient: "picture", transient: spec },
+  );
+  graph.addPass("unrelated", scene, { transient: spec });
+  graph.addPass("screen", effect, {
+    inputs: ["masked"],
+    sourceTransient: "masked",
+  });
+  expect(graph.execute(renderer)).toBe(3);
+  const picture = graph.transientTarget("picture");
+  expect(renderer.lastEffectPass?.source).toBe(picture?.colorTexture);
+  expect(graph.transientTarget("unrelated")).not.toBe(picture);
+  graph.dispose();
+  placeholder.dispose();
+  renderer.dispose();
+});

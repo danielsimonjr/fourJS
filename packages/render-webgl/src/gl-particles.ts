@@ -616,7 +616,7 @@ export interface ParticleBatchRecord {
  * ## Eviction (decision, WP-9.3 — the policy `gl-geometry.ts` sets)
  *
  * Records are keyed by the emitting node's id and rebuilt lazily, on the next
- * `acquire`, whenever the instance array's capacity or the shared corner buffer
+ * `acquire`, whenever the instance stride, capacity or the shared corner buffer
  * has changed. There is no background sweep and no finalization hook, so a
  * particle system removed from the scene and never submitted again keeps its
  * vertex array until the renderer is disposed — the same documented leak window
@@ -627,7 +627,10 @@ export class ParticleBatchCache {
   readonly #gl: ParticleGlContext;
 
   /** Records by `ParticleRenderItem.id`. */
-  readonly #records = new Map<string, ParticleBatchRecord>();
+  readonly #records = new Map<
+    string,
+    ParticleBatchRecord & { instanceFloats: number }
+  >();
 
   #disposed = false;
 
@@ -664,6 +667,7 @@ export class ParticleBatchCache {
     if (existing !== undefined) {
       if (
         existing.capacityFloats === capacityFloats &&
+        existing.instanceFloats === particleItemFloats(item) &&
         existing.cornerBuffer === cornerBuffer
       ) {
         return existing;
@@ -751,7 +755,7 @@ export class ParticleBatchCache {
     instances: Float32Array,
     cornerBuffer: GlBuffer,
     instanceFloats: number,
-  ): ParticleBatchRecord | null {
+  ) {
     const gl = this.#gl;
     const vertexArray = gl.createVertexArray();
     if (vertexArray === null) {
@@ -839,6 +843,7 @@ export class ParticleBatchCache {
       instanceBuffer,
       cornerBuffer,
       capacityFloats: instances.length,
+      instanceFloats,
     };
   }
 

@@ -91,6 +91,7 @@ import {
   collectPickCandidates,
   decodePickId,
   decodePickRegion,
+  intersectScissor,
   type PixelRect,
   resolvePickRegion,
   resolvePickViewport,
@@ -1130,6 +1131,7 @@ export class WebglPickingService implements PickingService {
     let activeKind: "id" | "particles" | SkinnedIdProgram = "id";
 
     let sampledMask = false;
+    let scissored = false;
     const extension = this.#host.clipControl?.();
     try {
       setClipControl(extension, true);
@@ -1219,6 +1221,14 @@ export class WebglPickingService implements PickingService {
           }
         }
 
+        // Match the colour pass even when a mask or system has its own scissor.
+        if (item.scissor || scissored) {
+          const cut = item.scissor
+            ? intersectScissor(rect, item.scissor)
+            : rect;
+          gl.scissor(cut.x, cut.y, cut.width, cut.height);
+          scissored = !!item.scissor;
+        }
         // §67's stencil state, by record identity (R-23: every item under
         // one clip carries the identical pooled record, so this is one `!==`
         // per item). `record.stencil` is true whenever any clip exists — the
@@ -1409,6 +1419,7 @@ export class WebglPickingService implements PickingService {
         setClipControl(extension, false);
         gl.clearDepth(1);
       }
+      if (scissored) gl.scissor(rect.x, rect.y, rect.width, rect.height);
       applyGlFace(gl, face, 0);
       if (sampledMask) gl.bindTexture(GL.TEXTURE_2D, null);
       // Back to the baseline, issuing a call only for what moved.

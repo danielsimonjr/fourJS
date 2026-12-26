@@ -8,6 +8,12 @@ import type {
 export type ShaderBlendMode =
   "burn" | "dodge" | "screen" | "overlay" | "source-over";
 
+// Match the display reference at zero without clamping nonzero channels.
+function rgbDivisor(value: ShaderExpression): ShaderExpression {
+  const zeros = value.abs().step([0, 0, 0]);
+  return value.add(zeros.multiply(1e-10));
+}
+
 /** Blends two graph colors component-wise. Source-over takes vec4 colors; the other modes take vec3. */
 export function blendShaderColors(
   builder: ShaderGraphBuilder,
@@ -25,9 +31,9 @@ export function blendShaderColors(
   const one = builder.constant(1);
   switch (mode) {
     case "burn":
-      return one.subtract(one.subtract(base).divide(blend).min(1));
+      return one.subtract(one.subtract(base).divide(rgbDivisor(blend)).min(1));
     case "dodge":
-      return base.divide(one.subtract(blend)).min(1);
+      return base.divide(rgbDivisor(one.subtract(blend))).min(1);
     case "screen":
       return one.subtract(one.subtract(base).multiply(one.subtract(blend)));
     case "overlay": {
@@ -45,7 +51,8 @@ export function blendShaderColors(
         .swizzle("xyz")
         .multiply(alpha)
         .add(base.swizzle("xyz").multiply(remaining));
-      return builder.vec4(rgb.divide(outAlpha), outAlpha);
+      const divisor = outAlpha.compare("==", 0).choose(one, outAlpha);
+      return builder.vec4(rgb.divide(divisor), outAlpha);
     }
   }
 }

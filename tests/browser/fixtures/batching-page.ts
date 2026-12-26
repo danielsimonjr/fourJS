@@ -8,7 +8,7 @@
  * is also why it lives under `tests/browser/` — see the spec's header for the
  * whole argument.
  *
- * It publishes exactly one function on `window`:
+ * Its main probe on `window` is:
  *
  * ```ts
  * fourBatchingProbe(batched: boolean): { pixels: number[]; drawCalls: number }
@@ -110,6 +110,7 @@ function buildScene(): Scene {
 
 declare global {
   interface Window {
+    fourBatchSwap?: () => { red: number; calls: number }[];
     fourBatchingProbe?: (batched: boolean) => {
       pixels: number[];
       drawCalls: number;
@@ -168,6 +169,34 @@ const batching = createGlBatching();
 
 void renderer.initialize({ canvas }).then(() => {
   const gl = canvas.getContext("webgl2");
+  window.fourBatchSwap = () => {
+    renderer.batching = batching;
+    const material = new UnlitMaterial({ color: [1, 0, 0, 1] });
+    return [1, 3, 1].map((width) => {
+      const root = new Scene();
+      const geometry = planeGeometry({ width, height: 1 });
+      for (const x of [-1, 1]) {
+        const node = new Renderable(geometry, material);
+        node.transform.position.x = x;
+        root.add(node);
+      }
+      resolveWorldTransforms(root);
+      resetRenderStatistics(statistics);
+      renderer.render(root, views);
+      const pixel = new Uint8Array(4);
+      // The centre lies between the small quads and inside both large ones.
+      gl?.readPixels(
+        WIDTH / 2,
+        HEIGHT / 2,
+        1,
+        1,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        pixel,
+      );
+      return { red: pixel[0], calls: statistics.drawCalls };
+    });
+  };
   window.fourBatchingProbe = (batched: boolean) => {
     renderer.batching = batched ? batching : null;
     resetRenderStatistics(statistics);

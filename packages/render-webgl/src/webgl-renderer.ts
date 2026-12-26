@@ -2341,7 +2341,10 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
 
       // The unlit pipeline is the frame's starting state, so a scene with no
       // sprites issues exactly the GL sequence it issued before sprites existed.
-      program.use();
+      // Bind after packing the current view when fog is active or just cleared.
+      const fog = getSceneFog(root);
+      const refreshFog = !!fog || this.#fog[1] !== 0;
+      if (!refreshFog) program.use();
       let activeKind:
         | RenderItemKind
         | "particle-trail"
@@ -2354,7 +2357,6 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         | "standard-instanced"
         | "skinned-unlit-texture"
         | "skinned-lit-texture" = "unlit";
-      let particleTrailActive = false;
       // The 2..4-target morph program in use while `activeKind` is a
       // `*-morph-n` kind (counts share a kind, not a program).
       let activeMorphN: UnlitProgram | LitProgram | null = null;
@@ -2362,7 +2364,6 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         ? activeTarget.samples > 1
         : (this.#capabilities.canvasAntialias ?? this.#antialias);
 
-      const fog = getSceneFog(root);
       const background = getCubeBackgroundSettings(root);
       const reversed = this.reversedDepthBuffer;
       setClipControl(this.#clipControl, true);
@@ -2438,6 +2439,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         if (screen) {
           gl.activeTexture(GL.TEXTURE0);
           mapUnitActive = true;
+          boundMapTexture = null;
           const image = textures.acquireResource(screen.texture);
           if (image) {
             this.#screenBackground ??= new GlTextureBackground(gl);
@@ -2489,14 +2491,16 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         // pipeline has to be current before its view-projection is written — and
         // the sprite pipeline needs its own copy, uploaded the first time it draws
         // into this view and valid for the rest of it.
-        if (activeKind !== "unlit") {
+        if (activeKind !== "unlit" || refreshFog) {
           program.use();
           applyBlendState(gl, state, false, "normal");
           activeKind = "unlit";
         }
         program.setViewProjection(viewProjection);
         let spriteViewUploaded = false;
-        let particleViewUploaded = false;
+        let billboardViewUploaded = false;
+        let appearanceViewUploaded = false;
+        let trailViewUploaded = false;
         let litViewUploaded = false;
         let standardViewUploaded = false;
         let instLitViewUploaded = false;
@@ -2854,7 +2858,6 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 appearanceProgram.use();
                 appearanceProgram.setSceneDepth(false);
                 activeKind = "particle-appearance";
-                particleViewUploaded = false;
               }
               appearanceProgram.setUseMap(item.particleTexture !== undefined);
               if (
@@ -2874,7 +2877,6 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             } else if (activeKind !== "particles") {
               particleProgram.use();
               activeKind = "particles";
-              particleViewUploaded = false;
             }
             // Particles are transparent by construction (§36's colour ramp) and
             // carry no material to say otherwise, so they blend with the straight
@@ -2885,22 +2887,20 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             // batched item is one draw. `?? null` for a structurally-typed
             // item predating the field.
             applyMaterialState(gl, state, item, true);
-            if (!particleViewUploaded) {
-              // The billboard offset happens between the view and the projection,
-              // so this pipeline takes the two matrices separately rather than
-              // the premultiplied `viewProjection` the other two use.
-              if (appearanceProgram !== null) {
+            // Each program retains its own camera uniforms across draw switches.
+            if (appearanceProgram !== null) {
+              if (!appearanceViewUploaded) {
                 appearanceProgram.setProjection(projection);
                 appearanceProgram.setView(camera.viewMatrix);
-              } else {
-                particleProgram.setProjection(projection);
-                particleProgram.setView(camera.viewMatrix);
+                appearanceViewUploaded = true;
               }
-              particleViewUploaded = true;
-            }
-            if (appearanceProgram !== null) {
               appearanceProgram.setModel(item.worldMatrix);
             } else {
+              if (!billboardViewUploaded) {
+                particleProgram.setProjection(projection);
+                particleProgram.setView(camera.viewMatrix);
+                billboardViewUploaded = true;
+              }
               particleProgram.setModel(item.worldMatrix);
             }
             particleBatches.upload(batch, item);
@@ -2929,15 +2929,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                   ? null
                   : particlePrograms.trailBatches.acquire(item);
               if (particleTrailProgram !== null && trailBatch !== null) {
-                if (!particleTrailActive) {
-                  particleTrailProgram.use();
-                  particleTrailActive = true;
-                }
-                applyMaterialState(gl, state, item, true);
-                if (!particleViewUploaded) {
+                particleTrailProgram.use();
+                activeKind = "particle-trail";
+                if (!trailViewUploaded) {
                   particleTrailProgram.setProjection(projection);
                   particleTrailProgram.setView(camera.viewMatrix);
-                  particleViewUploaded = true;
+                  trailViewUploaded = true;
                 }
                 particleTrailProgram.setModel(item.worldMatrix);
                 particlePrograms.trailBatches.upload(trailBatch, item);

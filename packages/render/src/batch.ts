@@ -333,7 +333,7 @@ export interface RenderBatch {
   /**
    * Change-detection stamp for §65 / §86's idle batch cache (R-8 follow-up).
    *
-   * A non-zero value is an FNV-1a mix of each merged item's geometry version,
+   * A non-zero value is an FNV-1a mix of each merged item's geometry ID, version,
    * transform version, and world-matrix elements. The WebGL uploader skips
    * `bufferSubData` when this stamp and the vertex/index counts match the
    * last upload into the same layout slot.
@@ -470,6 +470,10 @@ function contentVersionOf(
     if (transformVersion === undefined) {
       return 0;
     }
+    // Geometry versions are local. Two quads of different sizes can both
+    // be at version zero, with identical transforms and upload counts.
+    const id = item.geometry.id;
+    for (let j = 0; j < id.length; j++) hash = fnvMix(hash, id.charCodeAt(j));
     hash = fnvMix(hash, item.geometry.version | 0);
     hash = fnvMix(hash, transformVersion | 0);
     if (entries !== null) {

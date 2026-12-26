@@ -144,6 +144,13 @@ test.describe("§65 batching draws the same picture (R-9)", () => {
       timeout: 30_000,
     });
 
+    const swap = await page.evaluate(() => window.fourBatchSwap?.());
+    expect(swap).toEqual([
+      { red: 0, calls: 1 },
+      { red: 255, calls: 1 },
+      { red: 0, calls: 1 },
+    ]);
+
     const unbatched = (await page.evaluate(() =>
       window.fourBatchingProbe?.(false),
     )) as Probe;

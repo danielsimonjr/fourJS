@@ -753,6 +753,26 @@ describe("WebglPickingService.update — the id pass", () => {
     expect(gl.countOf("drawElements")).toBe(2);
   });
 
+  it("clips a pick draw to its scissor then restores the viewport for its sibling", () => {
+    const { gl, service, view } = createRig();
+    const root = createRoot();
+    const child = drawable();
+    child.scissor = { x: 40, y: 12, width: 40, height: 25 };
+    root.add(child, drawable());
+    service.update(root, view);
+    expect(
+      gl.calls
+        .filter((c) => c.name === "scissor" || c.name === "drawArrays")
+        .map((c) => (c.name === "scissor" ? c.args : c.name)),
+    ).toEqual([
+      [0, 0, 64, 64],
+      [40, 12, 24, 25],
+      "drawArrays",
+      [0, 0, 64, 64],
+      "drawArrays",
+    ]);
+  });
+
   it("clears the id target to zero over the view rectangle, then unbinds", () => {
     const { gl, service, view } = createRig();
     const root = createRoot();

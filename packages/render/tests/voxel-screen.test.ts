@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { OrthographicCamera } from "@fourjs/scene";
+import { OrthographicCamera, PerspectiveCamera } from "@fourjs/scene";
 import { Vector3 } from "@fourjs/math";
 import {
   voxelDiffuseEffect,
@@ -172,6 +172,44 @@ it("uses the camera ray for debug output and preserves full ambient visibility",
       Array.from(new Uint16Array(tex.data!.buffer), decodeFloat16),
     ).toEqual([1, 1, 1, 1]);
     tex.dispose();
+  } finally {
+    source.dispose();
+  }
+});
+
+it("matches the r187 shared debug ray origin for both camera projections", async () => {
+  const source = new RenderTarget({ width: 2, height: 1, depthTexture: true });
+  const columns = new VoxelConeTracer({
+    boundsMin: [-1, -0.5, -0.5],
+    voxelSize: 1,
+    opacity: [
+      {
+        width: 2,
+        height: 1,
+        depth: 1,
+        data: new Float32Array([1, 0, 0, 1, 0, 0, 1, 1]),
+      },
+    ],
+  });
+  try {
+    const blue = [0, 0, 1, 1];
+    for (const view of [camera, new PerspectiveCamera({ near: 0.1, far: 4 })]) {
+      const tex = await gatherVoxelScreen(
+        renderer([0, 0, 0, 0.5, 0, 0, 0, 0.5]),
+        source,
+        view,
+        columns,
+        { debug: "opacity" },
+      );
+      try {
+        // Both eyes sit inside the blue voxel. The r187 debug march starts there.
+        expect(
+          Array.from(new Uint16Array(tex.data!.buffer), decodeFloat16),
+        ).toEqual([...blue, ...blue]);
+      } finally {
+        tex.dispose();
+      }
+    }
   } finally {
     source.dispose();
   }

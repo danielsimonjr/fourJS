@@ -920,6 +920,25 @@ describe("WebgpuRenderer.initialize", () => {
     renderer.dispose();
   });
 
+  it("rejects a second initialize while the first device is pending", async () => {
+    const gpu = createRecordingGpu();
+    const renderer = new WebgpuRenderer();
+    await withHostGpu(gpu.gpu, async () => {
+      const pending = renderer.initialize({ canvas: gpu.canvas });
+      const duplicate = renderer.initialize({
+        canvas: gpu.canvas,
+        reversedDepthBuffer: true,
+      });
+      await expect(duplicate).rejects.toMatchObject({
+        code: "INVALID_APPLICATION_STATE",
+      });
+      await pending;
+    });
+    expect(gpu.countOf("adapter.requestDevice")).toBe(1);
+    expect(renderer.reversedDepthBuffer).toBe(false);
+    renderer.dispose();
+  });
+
   it("rejects a second initialize with INVALID_APPLICATION_STATE", async () => {
     const { gpu, renderer } = await initialized();
     const error = await withHostGpu(gpu.gpu, () =>
@@ -5619,6 +5638,20 @@ describe("WebgpuRenderer standard surface maps (WP-W4.2)", () => {
       ),
     ).toBe(true);
   });
+  it("reserves extended uniform blocks for every light-mapped draw without UV transforms", () => {
+    const root = createRoot();
+    const material = Object.assign(new TestStandardMaterial(), {
+      lightMap: new TestTexture(),
+      lightMapIntensity: 2.375,
+    });
+    for (let i = 0; i < 5; i++)
+      root.add(new Renderable(uvTriangle().asGeometry, material.asMaterial));
+    harness.renderer.render(root, [createView()]);
+    expect(
+      drawUniformUpload(harness.gpu).filter((value) => value === 2.375),
+    ).toHaveLength(5);
+  });
+
   it("writes baked irradiance and UV state for direct, projected, masked and unlit draws", () => {
     const geometry = uvTriangle();
     geometry.uvs1 = new Float32Array(6);

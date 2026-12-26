@@ -806,3 +806,26 @@ it("requires finite in-range integer offsets and a noninteger surface binding", 
     }),
   ).toThrow(/offset/i);
 });
+
+it("freezes noise parameter references along with the graph", () => {
+  const parameters = [0, 0, 0];
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      FLOAT,
+      { kind: "compose", type: "vec2", parts: [0, 0] },
+      {
+        kind: "materialXNoise",
+        position: 1,
+        channels: 1,
+        field: "fractal",
+        parameters,
+      },
+      { kind: "compose", type: "vec4", parts: [2, 2, 2, 0] },
+    ],
+    color: 3,
+  };
+  analyzeShaderGraph(graph);
+  freezeShaderGraph(graph);
+  expect(Object.isFrozen(parameters)).toBe(true);
+});

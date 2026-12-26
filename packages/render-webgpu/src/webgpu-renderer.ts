@@ -1138,6 +1138,7 @@ export class WebgpuRenderer implements Renderer {
   #resolution = 1;
 
   #deviceLost = false;
+  #initializing = false;
   #restoring = false;
 
   #disposed = false;
@@ -1226,7 +1227,7 @@ export class WebgpuRenderer implements Renderer {
     },
   ): Promise<void> {
     this.#assertUsable("initialize");
-    if (this.#device !== null) {
+    if (this.#device !== null || this.#initializing) {
       throw new FourError(
         LIFECYCLE_ERROR_CODE,
         "WebgpuRenderer.initialize() was called twice; a renderer acquires " +
@@ -1237,7 +1238,12 @@ export class WebgpuRenderer implements Renderer {
 
     this.#alpha = options?.alpha !== false;
     this.#powerPreference = options?.powerPreference;
-    return this.#acquireDevice(options);
+    this.#initializing = true;
+    try {
+      await this.#acquireDevice(options);
+    } finally {
+      this.#initializing = false;
+    }
   }
 
   /**
@@ -1668,6 +1674,7 @@ export class WebgpuRenderer implements Renderer {
       if (
         item.kind === "standard" &&
         (item.material.textureTransformRows ||
+          (item.material.lightMap && !item.material.unlit) ||
           hasSpecularFactors(item.material))
       )
         standardUvBlocks += 3;

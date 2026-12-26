@@ -593,6 +593,47 @@ it("validates reflection attachments and updates projection and image-size unifo
   }
 });
 
+it("tracks r187 reflection viewport size and near-plane changes without rebuilding the pass", () => {
+  const source = new RenderTarget({
+    width: 20,
+    height: 12,
+    depthTexture: true,
+  });
+  const camera = new PerspectiveCamera();
+  const options = { source, camera, kernel: "r187" } as const;
+  const automatic = createScreenSpaceReflectionPass(options)
+    .effect as GraphEffect;
+  const fixed = createScreenSpaceReflectionPass({ ...options, maxStep: 8 })
+    .effect as GraphEffect;
+  source.resize(12, 16);
+  camera.near = 0.75;
+  camera.updateProjectionMatrix();
+  expect(automatic.uniforms!.maxStep).toBe(20);
+  expect(fixed.uniforms!.maxStep).toBe(8);
+  expect(fixed.uniforms!.near).toBe(0.75);
+  source.dispose();
+});
+
+it("uses reconstructed normals when r187 reflections have no normal guide", () => {
+  const source = new RenderTarget({
+    width: 32,
+    height: 32,
+    depthTexture: true,
+  });
+  const pass = createScreenSpaceReflectionPass({
+    source,
+    camera: new PerspectiveCamera(),
+    kernel: "r187",
+  });
+  validateEffectRenderPass(pass);
+  const graph = (pass.effect as GraphEffect).graph;
+  expect(graph.nodes.length).toBeLessThanOrEqual(MAX_SHADER_GRAPH_NODES);
+  expect(graph.nodes.some((node) => "op" in node && node.op === "dFdx")).toBe(
+    true,
+  );
+  source.dispose();
+});
+
 it("unrolls the reflection march as far as the shader graph node budget allows", () => {
   for (const mapped of [false, true]) {
     const steps = screenSpaceReflectionSteps(mapped);

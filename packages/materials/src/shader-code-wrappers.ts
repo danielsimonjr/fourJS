@@ -240,7 +240,7 @@ class FnArguments {
     this.#callArity = params.length;
     if (layout !== null && layout.inputs.length > 0) {
       this.#named = bindDeclared(params, layout, builder);
-      this.#recordArgument = false;
+      this.#recordArgument = params.length >= 1 && isPlainRecord(params[0]);
       this.#ordered = layout.inputs.flatMap((input) => {
         const value = this.#named.get(input.name);
         return value === undefined ? [] : [value];

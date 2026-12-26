@@ -441,7 +441,8 @@ export function shaderDefined(
   if (value instanceof ShaderExpression && builder) {
     const previous = builder.output.color;
     try {
-      builder.output.color = builder.vec4(value, 0, 0, 1);
+      builder.own(value);
+      builder.output.color ??= builder.constant([0, 0, 0, 1]);
       const node = builder.graph().nodes[value.nodeId];
       if (node?.kind === "constant")
         return node.value.some((lane) => lane !== 0);

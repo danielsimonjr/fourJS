@@ -479,12 +479,15 @@ export class ToonOutlinePassNode extends PassNode {
   constructor(
     scene: Node,
     camera: Camera,
-    colorNode: readonly [number, number, number] = [0, 0, 0],
-    thicknessNode = 0.003,
-    alphaNode = 1,
+    colorNode?: readonly [number, number, number],
+    thicknessNode?: number,
+    alphaNode?: number,
     options: ToonOutlinePassOptions = {},
   ) {
     super(PassNode.COLOR, scene, camera, options);
+    colorNode ??= options.color ?? [0, 0, 0];
+    thicknessNode ??= options.thickness ?? 0.003;
+    alphaNode ??= options.alpha ?? 1;
     if (!Number.isFinite(thicknessNode) || thicknessNode < 0)
       throw new RangeError("Outline thickness must be finite and nonnegative.");
     if (!Number.isFinite(alphaNode) || alphaNode < 0 || alphaNode > 1)
@@ -540,9 +543,9 @@ export class ToonOutlinePassNode extends PassNode {
 export function toonOutlinePass(
   scene: Node,
   camera: Camera,
-  color: readonly [number, number, number] = [0, 0, 0],
-  thickness = 0.003,
-  alpha = 1,
+  color?: readonly [number, number, number],
+  thickness?: number,
+  alpha?: number,
   options: ToonOutlinePassOptions = {},
 ): ToonOutlinePassNode {
   return new ToonOutlinePassNode(
