@@ -66,45 +66,15 @@ export function createJxlLoader(
           throw new Error(
             "Native JPEG XL with linear float16 HDR Canvas2D is unavailable.",
           );
-        const [{ readJxl }, { convertFloat32ToLinearColorSpace }] =
-          await Promise.all([
-            import("hdrify/dist/jxl/readJxl.js"),
-            import("hdrify/dist/color/convert.js"),
-          ]);
-        const source = readJxl(new Uint8Array(bytes), {
-          maxPixels: Math.floor(
-            Math.min(decoded, bytes.byteLength * ratio) / 8,
-          ),
-        });
-        const { width, height } = source;
-        const values = convertFloat32ToLinearColorSpace(
-          source.data,
-          width,
-          height,
-          source.linearColorSpace,
-          "linear-rec709",
+        const { decodeJxl } = await import("./jxl-decode.js");
+        const { width, height, data } = decodeJxl(
+          new Uint8Array(bytes),
+          Math.floor(Math.min(decoded, bytes.byteLength * ratio) / 8),
         );
-        const metadata = source.metadata;
-        let transfer = metadata?.transferFunction;
-        if (metadata?.iccProfile instanceof Uint8Array) {
-          const { interpretIccProfile } =
-            await import("hdrify/dist/color/iccPolicy.js");
-          transfer = interpretIccProfile(metadata.iccProfile, "JPEG XL").cicp
-            ?.transferFunction;
-        }
-        // Absolute PQ and display-referred HLG are expressed relative to the decoder's peak.
-        // Extended linear sRGB uses BT.2408 reference white (203 cd/m²).
-        const peak = metadata?.linearReferenceWhiteNits;
-        const scale =
-          (transfer === "pq" || transfer === "hlg") && typeof peak === "number"
-            ? peak / 203
-            : 1;
         image = {
           width,
           height,
-          pixels: Uint16Array.from(values, (v, i) =>
-            encodeFloat16(i % 4 === 3 ? v : v * scale),
-          ),
+          pixels: Uint16Array.from(data, encodeFloat16),
         };
       }
       const { width, height, pixels } = image;

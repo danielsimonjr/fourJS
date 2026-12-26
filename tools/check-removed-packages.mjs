@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Fail when tracked code, a manifest or bun.lock uses Three.js, Babylon.js,
-// rhino3dm, meshoptimizer or opentype.js. The repository keeps their recorded
+// rhino3dm, meshoptimizer, hdrify, hdrify-icc or opentype.js. The repository keeps their recorded
 // results, not the packages.
 //
 //   node tools/check-removed-packages.mjs             list every use and fail
@@ -69,13 +69,14 @@ const packages = [
   "babylonjs(?:-[^/]+)?",
   "rhino3dm(?:-[^/]+)?",
   "meshoptimizer",
+  "hdrify(?:-icc)?",
   "opentype\\.js",
 ].join("|");
 const bare = new RegExp(`^(?:npm:)?(?:${packages})(?:@[^/]*)?(?:/|$)`);
 const nested = new RegExp(
   `(?:^|/)(?:node_modules/(?:${packages})|(?:${packages})@[^/]+)(?:/|$)`,
 );
-const mention = /three|babylonjs|rhino3dm|meshoptimizer|opentype\.js/;
+const mention = /three|babylonjs|rhino3dm|meshoptimizer|hdrify|opentype\.js/;
 
 /** Whether a module specifier, dependency name or installed path is a removed package. */
 export function isRemovedPackage(specifier) {

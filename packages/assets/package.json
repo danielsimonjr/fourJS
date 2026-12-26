@@ -27,7 +27,6 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@fourjs/core": "workspace:*",
-    "hdrify": "2.2.0"
+    "@fourjs/core": "workspace:*"
   }
 }

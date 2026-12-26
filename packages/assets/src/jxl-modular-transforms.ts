@@ -42,7 +42,10 @@ export interface ModularImage {
 
 // Same limits apply before entropy decoding and during reconstruction.
 export const MAX_MODULAR_CHANNELS = 4096;
+/** Per-plane bound, allowing for block padding. */
 export const MAX_MODULAR_SAMPLES = 1 << 24;
+/** All four channels at the default 64 MiB RGBA16F output limit. */
+export const MAX_FRAME_SAMPLES = 1 << 25;
 export const MAX_MODULAR_DIMENSION = 1 << 20;
 
 function checkCount(count: number): void {
@@ -64,9 +67,11 @@ export function sampleCount(channels: readonly ModularChannelInfo[]): number {
       height > MAX_MODULAR_DIMENSION
     )
       throw new RangeError("JXL: invalid modular dimensions");
+    if (width * height > MAX_MODULAR_SAMPLES)
+      throw new RangeError("JXL: too many modular samples per plane");
     total += width * height;
   }
-  if (total > MAX_MODULAR_SAMPLES)
+  if (total > MAX_FRAME_SAMPLES)
     throw new RangeError("JXL: too many modular samples");
   return total;
 }
@@ -456,7 +461,7 @@ function inversePalette(
   const { width: w, height: h } = idxCh;
   checkCount(ch.length + nb - 2);
   const resultSamples = sampleCount(ch) - pal.width * nb + (nb - 1) * w * h;
-  if (resultSamples > MAX_MODULAR_SAMPLES)
+  if (resultSamples > MAX_FRAME_SAMPLES)
     throw new RangeError("JXL: palette expansion exceeds sample limit");
   charge(nb * w * h);
   for (let i = 1; i < nb; i++) {
