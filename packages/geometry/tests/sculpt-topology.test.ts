@@ -178,3 +178,23 @@ it("matches r187 signed midpoint curvature and snapshot relaxation on a folded s
     );
   }
 });
+
+it("clips triangle-aligned material intervals to the source before remapping split faces", () => {
+  const source = square();
+  source.addGroup(-3, 6, 1);
+  source.addGroup(-6, 3, 2);
+  source.addGroup(3, Infinity, 3);
+  const output = subdivideSculptGeometry(
+    source,
+    new Vector3(1.6, 0.4, 0),
+    0.1,
+    2.2,
+  );
+  expect(output.groups).toEqual([
+    { start: 0, count: 6, materialIndex: 1 },
+    { start: 0, count: 0, materialIndex: 2 },
+    { start: 6, count: 6, materialIndex: 3 },
+  ]);
+  output.dispose();
+  source.dispose();
+});

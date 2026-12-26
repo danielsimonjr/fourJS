@@ -323,6 +323,36 @@ describe("expandStroke — joins", () => {
     expect(allCounterClockwise(outside)).toBe(true);
   });
 
+  it("emits only segment quads for straight diagonal runs", () => {
+    for (const points of [
+      [
+        { x: 0, y: 0 },
+        { x: 1, y: 1 },
+        { x: 2, y: 2 },
+      ],
+      [
+        { x: 0, y: 0 },
+        { x: 1, y: 3 },
+        { x: 8, y: 24 },
+      ],
+    ]) {
+      for (const lineJoin of [
+        "miter",
+        "miter-clip",
+        "bevel",
+        "round",
+      ] as const) {
+        const mesh = expandStroke([{ points, closed: false }], {
+          width: 2,
+          tolerance: 0.01,
+          lineJoin,
+        });
+        expect(mesh.positions).toHaveLength(8);
+        expect(mesh.indices).toHaveLength(12);
+      }
+    }
+  });
+
   it("adds nothing at a straight-through vertex", () => {
     const straight: Polyline2D[] = [
       {

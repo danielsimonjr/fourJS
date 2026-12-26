@@ -61,6 +61,7 @@ import { describe, expect, it } from "vitest";
 import {
   Path,
   extrudeGeometry,
+  signedContourArea,
   triangulatePolygon,
   type Point2D,
 } from "../src/index.js";
@@ -1662,4 +1663,26 @@ describe("challenger — the fill-work probe itself (#1516)", () => {
       expect(total(concave) / total(convex), `n = ${n}`).toBeGreaterThan(3);
     }
   });
+});
+
+it("retains translated rings and holes through winding classification and triangulation", () => {
+  for (const x of [1e8, -1e8]) {
+    const square = (a: number, b: number): OracleRing => [
+      [x + a, x + a],
+      [x + b, x + a],
+      [x + b, x + b],
+      [x + a, x + b],
+    ];
+    const outer = square(0, 3);
+    const inner = square(1, 2);
+    const points = inner.map(([x, y]) => ({ x, y }));
+    expect(signedContourArea(points)).toBe(1);
+    expect(signedContourArea(points.reverse())).toBe(-1);
+    expect(filledArea(contours("nonzero", inner))).toBe(1);
+    expect(filledArea(contours("nonzero", outer, inner))).toBe(9);
+    expect(filledArea(contours("nonzero", outer, [...inner].reverse()))).toBe(
+      8,
+    );
+    expect(filledArea(contours("even-odd", outer, inner))).toBe(8);
+  }
 });

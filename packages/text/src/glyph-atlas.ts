@@ -71,11 +71,10 @@
  * The uv rectangle covers the cell only; the gutter is never addressed, it is
  * only sampled *into*.
  *
- * ## Deferred from §56 (named, not dropped)
+ * ## Distance fields
  *
- * The optional createSdfGlyphAtlas helper accepts a single-channel distance
- * field for this layout. MSDF fields, on-demand rasterization with eviction and
- * multi-page atlases remain separate features.
+ * `createSdfGlyphAtlas` accepts a single-channel field for this layout.
+ * `createOpenTypeMsdfAtlas` generates multi-channel fields from vector outlines.
  */
 
 import type { BitmapFont, BitmapGlyph } from "./bitmap-font.js";

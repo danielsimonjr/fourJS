@@ -1,23 +1,10 @@
 /**
  * A built-in, dependency-free monospace bitmap font (§56 MVP tier).
  *
- * §56 asks for Unicode, font fallback, bidirectional layout, ligatures,
- * kerning, shaping, line breaking, rich spans, text on paths, and bitmap /
- * SDF / MSDF rendering — and then states the tier this packet implements:
- *
- * > MVP tier: initial releases may ship bitmap/SDF text with basic Latin-script
- * > layout only. Full shaping, bidirectional layout, and ligatures are staged
- * > behind a shaping-engine decision […] to be recorded by amendment before
- * > that work begins.
- *
- * So this module ships **one bitmap font, in source, with no I/O**: printable
- * ASCII (U+0020…U+007E) as 5×7 pixel letterforms on a 6×12 monospace cell. That
- * is deliberately not a font *loader*. A loader needs a file format, an
- * asynchronous asset path (§76), and a rasterizer; a label in the §106a demo
- * needs none of those, and a test that asserts a glyph's pixels must not depend
- * on a font file being installed. When real fonts arrive, they arrive as
- * additional {@link BitmapFont} producers behind the same interface — the atlas
- * builder and the layout engine never learn where a font came from.
+ * The built-in face covers printable ASCII (U+0020…U+007E) with 5×7
+ * letterforms on a 6×12 monospace cell. All pixels are defined here, so
+ * labels and tests render consistently without an installed font.
+ * Use {@link createBitmapFont} for a custom face with the same row encoding.
  *
  * ## Why the pixels live in source (decision, WP-3a.4)
  *
@@ -83,10 +70,9 @@
  * occupies a cell and is visible, which is the behaviour that makes a missing
  * script obvious instead of mysterious.
  *
- * Non-ASCII coverage is a **font** problem, not a layout problem, and it is
- * staged with §56's shaping decision: a Latin-1 or Greek block is 96 more rows
- * of this table, while Arabic or Devanagari need the shaping engine that spec
- * §56 explicitly defers.
+ * For Latin, Greek, Cyrillic or Arabic shaping with OpenType fonts, see
+ * the optional native engine (§56, RFC 0008). Shaping does not extend the
+ * bitmap face's own coverage.
  */
 
 /** Base-32 digits used by the encoded glyph table, in value order. */
@@ -228,7 +214,8 @@ export interface BitmapGlyph {
   /**
    * Pixel rows, **top first**, one bitmask each, covering cell rows
    * {@link BitmapFont.glyphTop} onwards. Bit `glyphWidth - 1 - column` is column
-   * `column`, so the most significant of the five bits is the leftmost pixel.
+   * `column`. Bits above the declared width are ignored for both coverage
+   * and blank detection.
    *
    * Read pixels with {@link glyphPixel} rather than shifting by hand — it takes
    * cell coordinates, so it also answers correctly for the blank rows this array
@@ -403,8 +390,7 @@ function decodeRows(encoded: string, rowCount: number): readonly number[] {
  *
  * Every glyph is monospaced at `cellWidth`: {@link BitmapGlyph.advance} exists
  * so a proportional face can vary it later, but nothing here reads a per-glyph
- * width, and a proportional font arrives with the kerning table §56 also
- * defers.
+ * width. OpenType shaping handles kerning separately.
  *
  * Throws `RangeError` on any malformed metric or row string (§85). Validation
  * is at construction because a font is built once and read millions of times.
@@ -447,6 +433,7 @@ export function createBitmapFont(options: BitmapFontOptions): BitmapFont {
     );
   }
 
+  const visibleBits = (1 << glyphWidth) - 1;
   const makeGlyph = (
     char: string,
     codePoint: number,
@@ -458,7 +445,7 @@ export function createBitmapFont(options: BitmapFontOptions): BitmapFont {
       codePoint,
       rows,
       advance: cellWidth,
-      blank: rows.every((row) => row === 0),
+      blank: rows.every((row) => (row & visibleBits) === 0),
     });
   };
 

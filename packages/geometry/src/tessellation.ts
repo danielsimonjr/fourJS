@@ -635,12 +635,14 @@ function doubleSignedArea(
   ys: Float64Array,
   loop: readonly number[],
 ): number {
+  // Use the first vertex as the origin so large common offsets cancel
+  // before multiplication, preserving small areas far from the origin.
+  const first = loop[0];
   let sum = 0;
-  const n = loop.length;
-  for (let i = 0; i < n; i += 1) {
+  for (let i = 1; i + 1 < loop.length; i += 1) {
     const a = loop[i];
-    const b = loop[(i + 1) % n];
-    sum += xs[a] * ys[b] - xs[b] * ys[a];
+    const b = loop[i + 1];
+    sum += orient(xs[first], ys[first], xs[a], ys[a], xs[b], ys[b]);
   }
   return sum;
 }
@@ -1674,7 +1676,13 @@ class StrokeBuilder {
     const last = polyline.closed ? count - 1 : count - 2;
     for (let v = first; v <= last; v += 1) {
       const incoming = (v - 1 + segments) % segments;
-      this.#join(points[v], incoming, v % segments, directionX, directionY);
+      const a = points[incoming];
+      const b = points[v];
+      const c = points[(v + 1) % count];
+      // Normalization can round a straight run into a tiny turn. Testing
+      // the original chord also keeps reversals eligible for a join.
+      if (onSegment(a.x, a.y, c.x, c.y, b.x, b.y)) continue;
+      this.#join(b, incoming, v % segments, directionX, directionY);
     }
 
     if (!polyline.closed) {

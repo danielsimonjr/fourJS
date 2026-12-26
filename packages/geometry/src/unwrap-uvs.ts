@@ -1,6 +1,10 @@
 /*! Mesh chart topology and seam mapping adapted from Three.js r187. Copyright © 2010–2026 three.js authors. MIT license and permission notice in uv-charts.ts. */
 import { Vector3, type Matrix4 } from "@fourjs/math";
-import { BufferGeometry, copyGeometryStreams } from "./buffer-geometry.js";
+import {
+  BufferGeometry,
+  copyGeometryDrawState,
+  copyGeometryStreams,
+} from "./buffer-geometry.js";
 import { createIndices } from "./primitive-support.js";
 import {
   growCharts,
@@ -277,6 +281,8 @@ function rebuild(
     order = createIndices(indices.length, vertices.length);
   order.set(indices);
   const geometry = copyGeometryStreams(record.geometry, sourceVertices, order);
+  // Splitting vertices at chart seams leaves draw elements in their original order.
+  copyGeometryDrawState(record.geometry, geometry);
   geometry[attribute] = Float32Array.from(values);
   return { geometry, sourceVertices, faceCharts: record.faceCharts };
 }

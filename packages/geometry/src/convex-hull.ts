@@ -39,6 +39,40 @@ function distance(p: Point3D, a: Point3D, n: Point3D): number {
   return (p.x - a.x) * n.x + (p.y - a.y) * n.y + (p.z - a.z) * n.z;
 }
 
+/** Signed distance in scaled ray coordinates when the plane dot product cancels. */
+function preciseOffset(
+  { a, b, c, normal }: ConvexHullFace,
+  origin: Point3D,
+  scale: number,
+): number {
+  const point = exactHullPoints([a, b, c, origin, { x: scale, y: 0, z: 0 }]);
+  const anchor = point(0),
+    p = point(3);
+  const n = hullCross(anchor, point(1), point(2));
+  const dot =
+    n[0] * (p[0] - anchor[0]) +
+    n[1] * (p[1] - anchor[1]) +
+    n[2] * (p[2] - anchor[2]);
+  if (dot === 0n) return 0;
+  // Divide by the largest normal component and restore its unit-vector
+  // magnitude. The integer representing scale converts back to ray units.
+  const abs = (x: bigint) => (x < 0n ? -x : x);
+  const largest = n.map(abs).reduce((x, y) => (x > y ? x : y));
+  const denominator = largest * point(4)[0];
+  // Keep about 60 significant bits through the division. Either operand
+  // can be too large to convert directly to a finite double.
+  const shift = Math.min(
+    1074,
+    60 + denominator.toString(2).length - abs(dot).toString(2).length,
+  );
+  const scaled = Number((dot << BigInt(shift)) / denominator);
+  return (
+    scaled *
+    Math.max(Math.abs(normal.x), Math.abs(normal.y), Math.abs(normal.z)) *
+    2 ** -shift
+  );
+}
+
 /** Creates a unit normal without squaring tiny cross products. */
 function normalOf(a: Vector3, b: Vector3, c: Vector3): Vector3 {
   const normal = new Vector3()
@@ -311,11 +345,20 @@ export class ConvexHull {
     let enter = -Infinity;
     let exit = Infinity;
     let onBoundary = false;
-    for (const { a, normal } of this.faces) {
-      const offset =
-        (x - a.x / scale) * normal.x +
-        (y - a.y / scale) * normal.y +
-        (z - a.z / scale) * normal.z;
+    for (const face of this.faces) {
+      const { a, normal } = face;
+      const ox = (x - a.x / scale) * normal.x,
+        oy = (y - a.y / scale) * normal.y,
+        oz = (z - a.z / scale) * normal.z;
+      let offset = ox + oy + oz;
+      // Cancellation on a slanted face can round the offset to zero or
+      // change its sign. Exact zeros without cancellation need no fallback.
+      if (
+        Math.abs(offset) <= 4 * tolerance &&
+        Math.min(ox, oy, oz) < 0 &&
+        Math.max(ox, oy, oz) > 0
+      )
+        offset = preciseOffset(face, origin, scale);
       const slope = dx * normal.x + dy * normal.y + dz * normal.z;
       if (slope === 0) {
         if (offset > 0) return false;
