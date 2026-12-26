@@ -2206,6 +2206,19 @@ test("version pull requests refresh Bun workspace versions without lifecycle scr
   );
 });
 
+test("release build and publish use the same pinned toolchain", () => {
+  for (const action of [
+    "actions/checkout",
+    "oven-sh/setup-bun",
+    "actions/setup-node",
+  ]) {
+    const pin = (job) =>
+      job.steps.find((step) => step.uses?.startsWith(action + "@"))?.uses;
+    assert.match(pin(publish), /@[a-f0-9]{40}$/);
+    assert.equal(pin(release.jobs.build), pin(publish));
+  }
+});
+
 test("release builds without write permissions and restores only the checked archive", () => {
   const build = release.jobs.build;
   assert.equal(build.needs, "ci");
