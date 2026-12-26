@@ -58,9 +58,19 @@ representative at an online or offline event.
 
 ## Enforcement
 
-Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported to the community leaders responsible for enforcement at
-**[PROJECT CONTACT — to be filled in by the project owner]**.
+The project maintainer is [@danielsimonjr](https://github.com/danielsimonjr).
+GitHub assigns the maintainer the address
+`1813231+danielsimonjr@users.noreply.github.com` for commit attribution.
+It cannot receive reports.
+
+For abusive, harassing, or otherwise unacceptable behavior on GitHub, open
+the menu on the relevant content and choose **Report content**. Select the
+repository maintainers when that option is available. You can also
+[report abuse to GitHub](https://docs.github.com/en/communities/maintaining-your-safety-on-github/reporting-abuse-or-spam).
+Reports sent to GitHub go to GitHub's staff. To reach the maintainer about
+an incident outside GitHub, request a private contact channel without
+posting incident details or personal information in public.
+
 All complaints will be reviewed and investigated promptly and fairly.
 
 All community leaders are obligated to respect the privacy and security of the
