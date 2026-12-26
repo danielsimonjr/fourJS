@@ -51,16 +51,12 @@ function restoreGroups(
   const offsets = new Uint32Array(source.drawCount / 3 + 1);
   for (const face of faces) offsets[face + 1] += 3;
   for (let i = 1; i < offsets.length; i++) offsets[i] += offsets[i - 1];
+  // Aligned groups can extend past either end of the source draw.
+  const remap = (element: number) =>
+    offsets[Math.max(0, Math.min(element / 3, offsets.length - 1))];
   for (const group of source.groups) {
-    const start =
-      offsets[Math.min(Math.ceil(group.start / 3), offsets.length - 1)];
-    const end =
-      offsets[
-        Math.min(
-          Math.floor((group.start + group.count) / 3),
-          offsets.length - 1,
-        )
-      ];
+    const start = remap(group.start);
+    const end = remap(group.start + group.count);
     result.addGroup(start, Math.max(0, end - start), group.materialIndex);
   }
   result.drawRange.instanceCount = source.drawRange.instanceCount;

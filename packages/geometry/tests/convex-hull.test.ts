@@ -284,3 +284,48 @@ it("finds representable exit points even when the ray parameter exceeds double p
   expect(target.x / size).toBeCloseTo(-1, 14);
   expect([target.y, target.z]).toEqual([0, 0]);
 });
+
+it("returns the origin on a slanted face even when the unit normal rounds its plane offset", () => {
+  const hull = new ConvexHull([point(), point(1), point(0, 1), point(0, 0, 1)]);
+  // Exactly on x + y + z = 1. The normalized dot product can miss zero.
+  const origin = new Vector3(0.25, 0.25, 0.5);
+  const target = new Vector3();
+  for (const direction of [
+    new Vector3(-1, 0, 0),
+    new Vector3(1, 0, 0),
+    new Vector3(1, -1, 0),
+  ]) {
+    const ray = new Ray(origin, direction);
+    expect(hull.intersectsRay(ray)).toBe(true);
+    expect(hull.intersectRay(ray, target)?.toArray()).toEqual(origin.toArray());
+  }
+  // A small offset still matters when a parallel ray starts on either side.
+  const step = 4 * Number.EPSILON;
+  const parallel = (delta: number) =>
+    new Ray(new Vector3(0.25, 0.25, 0.5 + delta), new Vector3(1, -1, 0));
+  expect(hull.intersectsRay(parallel(step))).toBe(false);
+  expect(hull.intersectRay(parallel(-step), target)?.toArray()).toEqual([
+    0.5,
+    0,
+    0.5 - step,
+  ]);
+});
+
+it("distinguishes a rounded zero and a wrong-sign offset from an exact boundary", () => {
+  const hull = new ConvexHull([point(), point(1), point(0, 1), point(0, 0, 1)]);
+  const target = new Vector3();
+  for (const [x, y, z] of [
+    [0.125, 0.25, 0.625],
+    [0.25, 0.25, 0.5],
+  ]) {
+    const step = x * Number.EPSILON;
+    const outside = new Vector3(x + step, y, z);
+    const inside = new Vector3(x - step, y, z);
+    const tangent = new Vector3(1, -1, 0);
+    expect(hull.intersectsRay(new Ray(outside, tangent))).toBe(false);
+    expect(hull.intersectRay(new Ray(inside, tangent), target)?.y).toBe(0);
+    expect(
+      hull.intersectRay(new Ray(outside, new Vector3(-1, 0, 0)), target)?.x,
+    ).toBe(x);
+  }
+});

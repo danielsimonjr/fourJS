@@ -269,3 +269,18 @@ it("releases earlier output meshes when a later source contains an invalid edite
   expect(() => unwrapUVs([{ geometry: a }, { geometry: b }])).toThrow();
   expect(liveGeometryCount()).toBe(before);
 });
+
+it("preserves independent material groups, draw range and instance count through remapping", () => {
+  const source = square();
+  source.addGroup(0, 6, 2);
+  source.addGroup(3, 3, 0);
+  source.setDrawRange(3, 3);
+  source.drawRange.instanceCount = 2;
+  const output = unwrapUVs(source)!.meshes[0].geometry;
+  expect(output.groups).toEqual(source.groups);
+  expect(output.groups[0]).not.toBe(source.groups[0]);
+  expect(output.drawRange).toEqual(source.drawRange);
+  expect(output.drawRange).not.toBe(source.drawRange);
+  output.dispose();
+  source.dispose();
+});

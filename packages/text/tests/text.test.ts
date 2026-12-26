@@ -327,6 +327,51 @@ describe("createBitmapFont", () => {
     );
   });
 
+  it("ignores unused high bits for blank glyphs and fallback without losing advances", () => {
+    const font = createBitmapFont({
+      ...tiny(),
+      glyphs: ["88888", "99999"],
+      fallback: "ggggg",
+    });
+    const atlas = buildGlyphAtlas(font);
+    // Only the low three bits are drawn. Each 9 has its rightmost bit set.
+    expect(glyphFor(font, "A").blank).toBe(true);
+    expect(atlas.glyphsById?.get(0x41)?.blank).toBe(true);
+    expect(atlas.fallback.blank).toBe(true);
+    expect(atlas.glyphs.get("B")?.blank).toBe(false);
+    const layout = layoutText("A?B", atlas, { size: 5 });
+    expect(layout.quads.map((q) => q.x0)).toEqual([8]);
+    expect(layout.width).toBe(12);
+  });
+
+  it("matches the visible pixels for all five row widths and 32 bit patterns", () => {
+    for (let width = 1; width <= 5; width++) {
+      const font = createBitmapFont({
+        ...tiny(),
+        cellWidth: 6,
+        glyphWidth: width,
+        firstCodePoint: 0x1f600,
+        glyphs: Array.from({ length: 32 }, (_, i) => i.toString(32)),
+        fallback: "0",
+      });
+      const atlas = buildGlyphAtlas(font);
+      for (const glyph of font.glyphs.values()) {
+        const entry = atlas.glyphsById?.get(glyph.codePoint);
+        expect(entry).toBe(atlas.glyphs.get(glyph.char));
+        if (!entry) throw new Error("Missing astral glyph");
+        let ink = false;
+        for (let x = 0; x < font.cellWidth; x++) {
+          const offset =
+            (entry.y + entry.height - 1) * atlas.width + entry.x + x;
+          const covered = atlas.data[4 * offset + 3] === 255;
+          expect(covered).toBe(glyphPixel(font, glyph, x, 0));
+          ink ||= covered;
+        }
+        expect(entry.blank).toBe(!ink);
+      }
+    }
+  });
+
   it("marks an all-zero glyph blank whatever the face", () => {
     const font = createBitmapFont({ ...tiny(), glyphs: ["00000", "65656"] });
     expect(glyphFor(font, "A").blank).toBe(true);

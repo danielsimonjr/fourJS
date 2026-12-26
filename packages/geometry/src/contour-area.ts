@@ -3,10 +3,14 @@ import type { Point2D } from "./tessellation.js";
 /** Twice the signed area of a closed ring; positive when counter-clockwise. */
 export function doubleSignedArea(points: readonly Point2D[]): number {
   let sum = 0;
-  for (let i = 0; i < points.length; i += 1) {
+  // A fan about the first vertex keeps products in local coordinates.
+  // World-space products can round away the area of a translated ring.
+  const origin = points[0];
+  for (let i = 1; i + 1 < points.length; i += 1) {
     const a = points[i];
-    const b = points[(i + 1) % points.length];
-    sum += a.x * b.y - b.x * a.y;
+    const b = points[i + 1];
+    sum +=
+      (a.x - origin.x) * (b.y - origin.y) - (b.x - origin.x) * (a.y - origin.y);
   }
   return sum;
 }

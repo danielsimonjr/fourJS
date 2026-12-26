@@ -10,6 +10,7 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 - [ ] Compare the #1826 corpus against an independent SciengJS GLB report before replacing the Khronos validator under [#1795](https://github.com/danielsimonjr/fourJS/issues/1795).
 - [x] Review camera, lighting, control and pose behavior under [#1806](https://github.com/danielsimonjr/fourJS/issues/1806). Cover copy semantics, projection errors, shadow defaults and pose history.
 - [ ] Choose default scene count policies after testing representative documents under [#1806](https://github.com/danielsimonjr/fourJS/issues/1806) and [#1809](https://github.com/danielsimonjr/fourJS/issues/1809).
+- [x] Review bitmap coverage, atlas placement, mesh exports, UVs, tessellation, sculpting, hulls and simplification for [#1809](https://github.com/danielsimonjr/fourJS/issues/1809).
 - [ ] Reduce general crossing and triangulation costs after indexing distinct ring vertices under [#1809](https://github.com/danielsimonjr/fourJS/issues/1809).
 - [ ] Track remaining release, runtime and verification work in [#1811](https://github.com/danielsimonjr/fourJS/issues/1811).
 

@@ -110,6 +110,21 @@ describe("triangulatePolygon (§52)", () => {
     expect(assertTriangulates(ring(0, 0, 4, 0, 4, 3, 2, 5, 0, 3))).toBe(3);
   });
 
+  it("keeps small rings and their winding after a large translation", () => {
+    const translate = (points: Point2D[]) =>
+      points.map(({ x, y }) => ({ x: x + 100_000_000, y: y + 100_000_000 }));
+    const square = ring(1, 1, 2, 1, 2, 2, 1, 2);
+    const outer = ring(0, 0, 4, 0, 4, 4, 0, 4);
+    for (const small of [square, [...square].reverse()]) {
+      expect(triangulatePolygon(translate(small))).toEqual(
+        triangulatePolygon(small),
+      );
+      expect(triangulatePolygon(translate(outer), [translate(small)])).toEqual(
+        triangulatePolygon(outer, [small]),
+      );
+    }
+  });
+
   it("accepts either winding, and answers the same shape", () => {
     const clockwise = [...SQUARE].reverse();
     expect(doubleArea(clockwise)).toBeLessThan(0);
