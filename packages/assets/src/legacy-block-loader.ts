@@ -1,3 +1,4 @@
+import { checkedLoad, decodeFailure } from "./decode-failure.js";
 import {
   registerExtendedTextureFormats,
   type TextureBlockFormat,
@@ -53,9 +54,22 @@ export function blockTextureFileLoader<T extends BlockTextureAsset>(
   }
   return {
     name,
-    parse,
-    async load(response) {
-      return parse(await readBoundedBytes(response, maximumBytes, oversized));
+    parse(encoded) {
+      try {
+        return parse(encoded);
+      } catch (cause) {
+        decodeFailure(name, cause, {
+          maximumBytes,
+          encodedBytes: encoded.byteLength,
+        });
+      }
     },
+    load: checkedLoad(
+      name,
+      async (response) => {
+        return parse(await readBoundedBytes(response, maximumBytes, oversized));
+      },
+      { maximumBytes },
+    ),
   };
 }

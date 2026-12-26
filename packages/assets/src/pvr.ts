@@ -1,3 +1,4 @@
+import { checkedLoad } from "./decode-failure.js";
 import { readBoundedBytes } from "./bounded-body.js";
 import type { AssetLoader } from "./asset-manager.js";
 import { DEFAULT_MAXIMUM_BYTES } from "./asset-manager.js";
@@ -26,7 +27,7 @@ export function createPvrLoader(
   const maximum = options.maximumBytes ?? DEFAULT_MAXIMUM_BYTES;
   if (!Number.isSafeInteger(maximum) || maximum < 1)
     throw new RangeError("Invalid PVR file size limit.");
-  return {
+  const loader: AssetLoader<PvrTexture> = {
     name: "pvr",
     async load(response) {
       const buffer = await readBoundedBytes(response, maximum, () => {
@@ -108,4 +109,8 @@ export function createPvrLoader(
       };
     },
   };
+  loader.load = checkedLoad(loader.name, loader.load.bind(loader), {
+    maximumBytes: maximum,
+  });
+  return loader;
 }

@@ -571,3 +571,24 @@ Use `createPcdLoader(options).parse(bytes)` and `await createVtkLoader(options).
 `createDdsBlockLoader()` preserves DDS mip chains for GPU upload, including signed and unsigned BC6H from DX10 headers, BC1/2/3 and ETC1 RGB. Call `new Texture(asset)` on the result. Complete cubemaps retain all six faces at each mip. Pass `face` for a 2D face or `mipmaps: false` for the base level. Block data stays in file orientation. Standalone surfaces can share the supplied buffer when using `.parse(buffer)`. Use `supportedFormats` to check the renderer’s enabled formats and `colorSpace` to specify the authored transfer function. BC6H is linear. The direct GPU path requires a 4×4-aligned base level.
 
 Use `createKtx1BlockLoader()` to keep KTX 1.1 mip chains and complete cubes in the renderer’s registered BC, ETC2, EAC and ASTC block formats. Pass the returned `uvTransform` to the corresponding 2D material slot to account for KTX orientation. Both KTX and DDS block loaders accept renderer capability lists, single-face selection and base-level-only output.
+
+### Texture loader failures
+
+Direct calls to `load` on JPEG XL, PVR, KTX2 block and image loaders, and
+`parse` or `load` on the shared texture and legacy block loaders now preserve
+`FourError` and wrap other failures in `ASSET_LOAD_FAILED`. This includes DDS,
+KTX1, TGA, TIFF and custom texture decoders. As with `AssetManager.load`, catch
+by `isFourError(error)` and `error.code`. If you previously caught a
+`RangeError` directly, check `error.cause` on a wrapped failure. The wrapper
+retains the original message, loader name and, for responses, URL and status.
+Loader construction and standalone low-level decoders keep their existing errors.
+
+### Relative glTF resources on disk
+
+glTF models may share buffers or images in a parent directory. For example,
+`models/car.gltf` may reference `../textures/paint.png`. A same-origin URL
+check allows that reference. When supplying a file-backed fetch function, map
+requests to an authorized asset root, resolve each final path including symbolic
+links and enforce containment on path components before opening it. Apply the
+same policy to nested loads. A directory containing a single model only limits
+access if the transport enforces that boundary.

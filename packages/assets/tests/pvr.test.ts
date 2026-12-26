@@ -86,7 +86,11 @@ it("reads legacy RGBA 4bpp and rejects inconsistent v2 format and layout declara
   ]) {
     const invalid = words.slice();
     invalid[index] = value;
-    await expect(load(file(invalid, 84))).rejects.toThrow(RangeError);
+    await expect(load(file(invalid, 84))).rejects.toMatchObject({
+      code: "ASSET_LOAD_FAILED",
+      cause: expect.any(RangeError),
+      context: { loader: "pvr" },
+    });
   }
 });
 

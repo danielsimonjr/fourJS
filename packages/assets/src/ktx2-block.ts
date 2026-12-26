@@ -1,3 +1,4 @@
+import { checkedLoad } from "./decode-failure.js";
 import {
   registerExtendedTextureFormats,
   textureBlockLayouts,
@@ -51,7 +52,7 @@ export function createKtx2BlockLoader(
     )
   )
     throw new RangeError("Invalid KTX2 block image selection or limits.");
-  return {
+  const loader: AssetLoader<Ktx2BlockAsset> = {
     name: "ktx2-block",
     async load(response) {
       const encoded = await readBoundedBytes(response, maximumBytes, () => {
@@ -133,4 +134,9 @@ export function createKtx2BlockLoader(
       };
     },
   };
+  loader.load = checkedLoad(loader.name, loader.load.bind(loader), {
+    maximumBytes,
+    maximumWorkingBytes,
+  });
+  return loader;
 }
