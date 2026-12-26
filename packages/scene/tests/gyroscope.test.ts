@@ -33,3 +33,32 @@ it("rejects reparenting a root gyroscope when it would lose authored shear", () 
   expect(() => reparentPreservingWorld(gyro, new Group())).toThrow(/sheared/);
   expect(gyro.parent).toBeNull();
 });
+
+it("preserves a rotated gyroscope across nonuniform, reflected parents", () => {
+  for (const fromSign of [-1, 1]) {
+    for (const toSign of [-1, 1]) {
+      for (const localSign of [-1, 1]) {
+        const parent = new Group(),
+          next = new Group(),
+          gyro = new Gyroscope();
+        parent.scale.set(fromSign * 2, 1.3, 0.7);
+        next.scale.set(1.1, 2.3, toSign * 0.4);
+        parent.rotation.setFromAxisAngle(
+          new Vector3(1, 2, -1).normalize(),
+          1.2,
+        );
+        next.rotation.setFromAxisAngle(new Vector3(1, -1, 3).normalize(), 0.7);
+        gyro.rotation.setFromAxisAngle(new Vector3(1, 2, 3).normalize(), 0.4);
+        gyro.position.set(2, -4, 1);
+        gyro.scale.set(1, localSign * 2, 3);
+        parent.add(gyro);
+        const before = resolveWorldTransform(gyro).clone();
+        reparentPreservingWorld(gyro, next);
+        const after = resolveWorldTransform(gyro);
+        before.elements.forEach((v, i) =>
+          expect(after.elements[i]).toBeCloseTo(v, 9),
+        );
+      }
+    }
+  }
+});

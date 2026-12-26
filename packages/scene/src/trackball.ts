@@ -139,6 +139,21 @@ function assertFinite(value: number, what: string): void {
   }
 }
 
+/** Validate live vector or quaternion fields without allocating a components array. */
+function assertFiniteComponents(
+  value: Vector3 | Quaternion,
+  what: string,
+): void {
+  if (
+    !Number.isFinite(value.x) ||
+    !Number.isFinite(value.y) ||
+    !Number.isFinite(value.z) ||
+    ("w" in value && !Number.isFinite(value.w))
+  ) {
+    throw new RangeError(`${what} components must be finite (§85).`);
+  }
+}
+
 /** Throws unless `value` is finite and positive (§85). */
 function assertPositive(value: number, what: string): void {
   if (!Number.isFinite(value) || value <= 0) {
@@ -234,7 +249,7 @@ export class TrackballRig {
 
   /**
    * @throws RangeError if a size, the radius, or the distance is not a finite
-   * positive number (§85).
+   * positive number, or a target or rotation component is non-finite (§85).
    */
   constructor(options: TrackballRigOptions = {}) {
     const width = options.width ?? 1;
@@ -251,9 +266,11 @@ export class TrackballRig {
     this.distance = distance;
     this.origin = options.origin ?? DEFAULT_SCREEN_ORIGIN;
     if (options.target !== undefined) {
+      assertFiniteComponents(options.target, "TrackballRigOptions.target");
       this.target.copy(options.target);
     }
     if (options.rotation !== undefined) {
+      assertFiniteComponents(options.rotation, "TrackballRigOptions.rotation");
       this.rotation.copy(options.rotation).normalize();
     }
   }
@@ -328,10 +345,11 @@ export class TrackballRig {
    * {@link TrackballRig.degenerateDrags} — when the two points map to the same
    * sphere point (a drag of zero length, or two points diametrically related by
    * the sheet), which has no defined axis.
-   * @throws RangeError if any coordinate is not finite, or the viewport size is
+   * @throws RangeError if a coordinate or rotation component is non-finite, or the viewport size is
    * not positive (§85). Nothing is written when it throws.
    */
   drag(fromX: number, fromY: number, toX: number, toY: number): boolean {
+    assertFiniteComponents(this.rotation, "TrackballRig.rotation");
     const from = this.projectToSphere(fromX, fromY, this.#from);
     const to = this.projectToSphere(toX, toY, this.#to);
     const axis = this.#axis.copy(from).cross(to);
@@ -368,21 +386,26 @@ export class TrackballRig {
    * about once, like every other refused write in §42.
    *
    * @returns `true` when the node was written; `false` when §42 refused it.
+   * @throws RangeError before writing a manually owned node if the distance
+   * is not positive and finite or the target, rotation or resulting position
+   * contains a non-finite component.
    */
   applyTo(node: Node): boolean {
     if (node.transformAuthority !== "manual") {
       warnAuthorityConflict(node, "manual");
       return false;
     }
+    assertPositive(this.distance, "TrackballRig.distance");
+    assertFiniteComponents(this.target, "TrackballRig.target");
+    assertFiniteComponents(this.rotation, "TrackballRig.rotation");
+    const position = rotateZAxis(this.rotation, this.distance, this.#axis).add(
+      this.target,
+    );
+    assertFiniteComponents(position, "TrackballRig.position");
     beginOwnedTransformWrite();
     try {
       node.rotation.copy(this.rotation);
-      const offset = rotateZAxis(this.rotation, this.distance, this.#axis);
-      node.position.set(
-        this.target.x + offset.x,
-        this.target.y + offset.y,
-        this.target.z + offset.z,
-      );
+      node.position.copy(position);
     } finally {
       endOwnedTransformWrite();
     }

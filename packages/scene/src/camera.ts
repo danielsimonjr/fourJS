@@ -476,8 +476,8 @@ export class PerspectiveCamera extends TiledCamera {
   override updateProjectionMatrix(
     depthRange: DepthRange = this.projectionDepthRange,
   ): void {
-    this.projectionDepthRange = depthRange;
     this.#writeProjection(depthRange);
+    this.projectionDepthRange = depthRange;
   }
 
   /**
@@ -572,8 +572,8 @@ export class OrthographicCamera extends TiledCamera {
   override updateProjectionMatrix(
     depthRange: DepthRange = this.projectionDepthRange,
   ): void {
-    this.projectionDepthRange = depthRange;
     this.#writeProjection(depthRange);
+    this.projectionDepthRange = depthRange;
   }
 
   /** See {@link PerspectiveCamera}'s private writer. */

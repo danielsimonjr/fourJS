@@ -1,5 +1,6 @@
 import {
   constructionCount,
+  Matrix3,
   Matrix4,
   resetConstructionCount,
   Vector3,
@@ -9,6 +10,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   Camera,
+  copyCamera,
   copyCameraProjection,
   getCameraViewBounds,
   projectWorldToNdc,
@@ -17,6 +19,7 @@ import {
   createFullscreenViewport,
   Group,
   Node,
+  ObliqueCamera,
   OrthographicCamera,
   PerspectiveCamera,
   resolveWorldTransforms,
@@ -771,4 +774,63 @@ it("round-trips the active view when a camera inherits scale or ignores it", () 
     expect(out.distanceTo(point)).toBeLessThan(1e-10);
   }
   expect(samples[0]).not.toBeCloseTo(samples[1], 8);
+});
+
+it("copies the pivot, up vector and authored normal transform independently across view rebuilds", () => {
+  const source = new PerspectiveCamera();
+  source.transform.pivot.set(1, 0, 0);
+  source.rotation.setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2);
+  source.up.set(0, 0, 1);
+  source.normalMatrix = new Matrix3();
+  source.normalMatrix.elements[0] = 4;
+  source.updateViewMatrix();
+  const copy = copyCamera(source);
+  copy.updateViewMatrix();
+  expect(copy.viewMatrix.equals(source.viewMatrix)).toBe(true);
+  expect(copy.transform.pivot.toArray([])).toEqual([1, 0, 0]);
+  expect(copy.up.toArray([])).toEqual([0, 0, 1]);
+  expect(copy.normalMatrix?.elements[0]).toBe(4);
+  source.transform.pivot.set(3, 2, 1);
+  source.up.set(1, 0, 0);
+  source.normalMatrix.elements[0] = 9;
+  expect(copy.transform.pivot.x).toBe(1);
+  expect(copy.up.z).toBe(1);
+  expect(copy.normalMatrix?.elements[0]).toBe(4);
+});
+
+it("clears a reused camera's stale pivot, roll reference and normal transform", () => {
+  const destination = new OrthographicCamera();
+  destination.transform.pivot.set(1, 2, 3);
+  destination.up.set(1, 0, 0);
+  destination.normalMatrix = new Matrix3();
+  const source = new OrthographicCamera();
+  source.scale.set(2, 3, 4);
+  source.updateViewMatrix();
+  expect(copyCamera(source, destination)).toBe(destination);
+  destination.updateViewMatrix();
+  expect(destination.viewMatrix.equals(source.viewMatrix)).toBe(true);
+  expect(destination.hasCustomUp).toBe(false);
+  expect(destination.normalMatrix).toBeUndefined();
+});
+
+it("keeps the current depth range and matrices after a rejected lens update", () => {
+  for (const camera of [
+    new PerspectiveCamera(),
+    new OrthographicCamera(),
+    new ObliqueCamera(),
+  ]) {
+    camera.updateProjectionMatrix("reversed-zero-to-one");
+    const before = camera.projectionMatrix.clone();
+    const inverse = camera.inverseProjectionMatrix.clone();
+    camera.zoom = 0;
+    expect(() => camera.updateProjectionMatrix("zero-to-one")).toThrow(
+      RangeError,
+    );
+    expect(camera.projectionDepthRange).toBe("reversed-zero-to-one");
+    expect(camera.projectionMatrix.equals(before)).toBe(true);
+    expect(camera.inverseProjectionMatrix.equals(inverse)).toBe(true);
+    camera.zoom = 1;
+    camera.updateProjectionMatrix();
+    expect(camera.projectionMatrix.equals(before)).toBe(true);
+  }
 });

@@ -50,3 +50,11 @@ it("validates authored spot shadow lens parameters", async () => {
       RangeError,
     );
 });
+
+it("rejects unrepresentable emitter factors and intensities before changing the light", () => {
+  for (const side of [1e200, 1e-160]) {
+    const area = new RectAreaLight({ width: side, height: side, intensity: 2 });
+    expect(() => setLightPower(area, 19)).toThrow(RangeError);
+    expect(area.intensity).toBe(2);
+  }
+});

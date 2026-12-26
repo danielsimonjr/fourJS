@@ -32,6 +32,29 @@ describe("NodeSpaceView (§8)", () => {
       resolver.project(child, authored, { ...frame, width: 0 }, out),
     ).toThrow(RangeError);
   });
+  it("lets a nearer world declaration override a screen-space ancestor", () => {
+    const root = new Group(),
+      branch = new Group(),
+      child = new Group();
+    root.addComponent(new NodeSpace({ space: "screen" }));
+    const declaration = branch.addComponent(new NodeSpace({ space: "world" }));
+    root.add(branch);
+    branch.add(child);
+    const authored = new Matrix4().makeTranslation(120, 60, 0);
+    const out = new Matrix4();
+    resolver.project(child, authored, frame, out);
+    expect(
+      out.equalsApprox(frame.viewProjection.clone().multiply(authored)),
+    ).toBe(true);
+    declaration.space = "camera";
+    resolver.project(child, authored, frame, out);
+    expect(out.equals(authored)).toBe(true);
+    declaration.space = "screen";
+    resolver.project(child, authored, frame, out);
+    expect(out.elements[12]).toBeCloseTo(0);
+    expect(out.elements[13]).toBeCloseTo(0);
+  });
+
   it("distinguishes world, camera, local plane and billboard in two views", () => {
     const node = new Group(),
       matrix = new Matrix4(),

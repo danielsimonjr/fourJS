@@ -259,6 +259,28 @@ describe("PoseTarget.capturePrevious (WP-7.1)", () => {
     expect(target.previousRotation).not.toBe(target.rotation);
   });
 
+  it("keeps all three history channels at the last capture when a step is skipped", () => {
+    const target = new PoseTarget();
+    target.position.set(1, 0, 0);
+    target.scale.set(2, 3, 4);
+    target.capturePrevious();
+    const captured = target.version;
+
+    for (const step of [1, 2]) {
+      target.position.set(1 + step, 0, 0);
+      target.rotation.setFromAxisAngle(AXIS_Y, step * HALF_PI);
+      target.scale.set(2 + step, 3, 4);
+    }
+
+    expect(target.position.x - target.previousPosition.x).toBe(2);
+    expectQuaternion(target.previousRotation, new Quaternion(0, 0, 0, 1));
+    expectVector(target.previousScale, 2, 3, 4);
+    expect(target.version).toBe(captured + 6);
+    target.capturePrevious();
+    expectVector(target.previousScale, 4, 3, 4);
+    expect(target.version).toBe(captured + 6);
+  });
+
   it("collapses the difference to zero when called twice in one step", () => {
     // Documented consequence of a double call — asserted so the contract is
     // visible to whoever wires the call site (WP-7.3).

@@ -1,33 +1,15 @@
 /**
- * Lights (§68) — the multi-light tier: directional, point, and spot nodes.
+ * Scene lights (§68)
  *
- * §68's initial light set is ambient, hemisphere, directional, point, spot,
- * and rectangular area. The §120 MVP shipped the two cheapest members
- * (2026-08-04); **R-17 adds the two positional ones on 2026-08-09**;
- * hemisphere lands 2026-09-10. Rectangular area remains staged. What is
- * here, and what is not:
- *
- * - **directional** — {@link DirectionalLight}, this module. Exactly one
- *   illuminates a frame: it is the sun, it has dedicated shader uniforms, and
- *   further directional lights are still ignored (deterministically —
- *   scene-graph order decides which one wins, §33). Widening *that* one means
- *   retiring the dedicated uniforms in favour of a third entry kind in the
- *   light set, which is the clustered/forward-plus path's job (§68) and not
- *   this tier's;
- * - **point** — {@link PointLight}, new. A position, an inverse-square falloff,
- *   and an optional range window;
- * - **spot** — {@link SpotLight}, new. A point light with a cone: an axis (the
- *   node's −Z, as a directional light's) and two half-angles;
- * - **ambient** — still a *scene-wide constant term* on `Scene.ambientLight`
- *   rather than a node: with exactly one value per scene there is nothing
- *   positional about it, and a node would only add a traversal to find it;
- * - **hemisphere** — {@link HemisphereLight}, this module (2026-09-10). A
- *   two-colour directional *ambient* term (sky above, ground below) that
- *   belongs beside `Scene.ambientLight` rather than in the punctual set.
- *   Exactly one illuminates a frame: the first visible, enabled hemisphere
- *   in scene-graph order, the same first-match rule the directional light
- *   uses. It is not a lamp — there is no Lambert `n·L` and it does not
- *   cast. For a one-sided rectangular emitter use {@link RectAreaLight}.
+ * - {@link DirectionalLight} emits parallel rays. The first eligible light
+ *   uses dedicated uniforms. Up to three more occupy extra light slots.
+ * - {@link PointLight} emits in every direction from its world position.
+ *   {@link SpotLight} limits emission to a cone along local −Z.
+ * - {@link RectAreaLight} emits from one side of a rectangle in local XY.
+ * - `Scene.ambientLight` supplies a constant term. Each {@link HemisphereLight}
+ *   adds sky and ground colours based on the surface normal. The first uses
+ *   dedicated uniforms and additional hemispheres add diffuse coefficients.
+ * - {@link LightProbe} contributes world-space diffuse spherical harmonics.
  * - **shadows** (`castShadow` in §68's own example) ship at §69's
  *   shadow-map tier (R-18, 2026-08-09): {@link DirectionalLight.castShadow} and
  *   {@link DirectionalLightShadow}, which since W6.3 (2026-11-04) can be
@@ -40,10 +22,7 @@
  *   now accepts either a linear {@link ColorRGB} tuple or a CSS string
  *   (`#rgb`/`#rrggbb`, `rgb()`/`rgba()`); a string is parsed and decoded to
  *   linear-light before it is stored, so the uploaded uniforms stay the
- *   same numbers they have always been;
- * - physically coherent units, light layers, environment/image-based
- *   lighting, tone mapping, and exposure (§68's requirements list) are all
- *   staged with their owning designs.
+ *   same numbers they have always been.
  *
  * A light is a {@link Node} — the placement decision cameras made (§47,
  * spec rev 1.3 put cameras in `@fourjs/scene`): it sits in the scene graph,
@@ -704,14 +683,9 @@ function requireFinite(name: string, value: number): number {
  * scene.add(sun);
  * ```
  *
- * A frame shades with **at most one** directional light — the first one in
- * scene-graph order (see `@fourjs/render`'s `collectSceneLights`); further
- * directional lights are still ignored, for the reason the module header
- * gives. {@link PointLight} and {@link SpotLight} are how a scene gets more
- * than one lamp (R-17, 2026-08-09). Visibility
- * follows §6 exactly as it does for drawables: a light under a `visible =
- * false` or `enabled = false` ancestor (or itself hidden or disabled) does
- * not illuminate.
+ * `@fourjs/render` collects up to four directional lights in scene-graph
+ * order. The first eligible light is the primary. Collection respects the
+ * layer mask and skips hidden or disabled nodes and their descendants.
  *
  * There is no version counter, unlike materials and geometry: light uniforms
  * are a handful of floats uploaded per view per frame, so there is no backend
@@ -759,12 +733,9 @@ export class DirectionalLight extends Node {
    * call sequence it emitted before §69 existed (`multi-light`'s technique,
    * one packet on).
    *
-   * At most **one** light casts in a frame, and it is the same one that lights
-   * it: `@fourjs/render`'s `collectSceneLights` takes the first visible, enabled
-   * directional light in scene-graph order (§33 — authored order decides, not
-   * proximity or brightness) and reads this flag off *that* light. A second
-   * directional light with `castShadow` set is ignored exactly as its
-   * *lighting* is ignored; §69's shadow atlas is what changes that.
+   * The primary directional light has dedicated shadow settings. Additional
+   * directional lights share the frame's remaining shadow slots with point
+   * and spot lights in scene-graph order.
    *
    * A plain boolean, not an accessor: there is no invalid value, and R-12's
    * "render state is read per draw, never cached" makes a version bump

@@ -13,17 +13,29 @@ export class SunLight extends DirectionalLight {
   readonly isSunLight = true;
 
   constructor(options: DirectionalLightOptions = {}) {
+    // Read properties directly so shadow settings can come from prototype accessors.
+    const shadow = options.shadow;
     super({
-      ...options,
+      color: options.color,
+      intensity: options.intensity,
+      castShadow: options.castShadow,
       shadow: {
-        cascades: 2,
-        cascadeFade: 0.1,
-        cascadeLambda: 0.5,
-        cascadeDistance: 500,
-        near: 0.5,
-        far: 500,
-        mapSize: 1024,
-        ...options.shadow,
+        cascades: shadow?.cascades ?? 2,
+        cascadeFade: shadow?.cascadeFade ?? 0.1,
+        cascadeDistance: shadow?.cascadeDistance ?? 500,
+        near: shadow?.near ?? 0.5,
+        far: shadow?.far ?? 500,
+        cascadeLambda: shadow?.cascadeLambda,
+        cascadeBreaks: shadow?.cascadeBreaks,
+        mapSize: shadow?.mapSize,
+        bias: shadow?.bias,
+        normalBias: shadow?.normalBias,
+        autoUpdate: shadow?.autoUpdate,
+        intensity: shadow?.intensity,
+        extent: shadow?.extent,
+        radius: shadow?.radius,
+        blurSamples: shadow?.blurSamples,
+        mapType: shadow?.mapType,
       },
     });
     this.position.y = 1;

@@ -32,6 +32,7 @@ describe("StereoCamera", () => {
     expect(rig.left.transform.worldMatrix.elements[13]).toBeCloseTo(1);
     expect(rig.right.transform.worldMatrix.elements[13]).toBeCloseTo(3);
     for (const eye of [rig.left, rig.right]) {
+      expect(eye.parent).toBeNull();
       expect(project(eye, 1, 2, -1).x).toBeCloseTo(0);
       expect(project(eye, 1, 3, -1).x).toBeCloseTo(0.25);
     }
@@ -57,11 +58,15 @@ describe("StereoCamera", () => {
     rig.update(source);
     expect(rig.right.transform.worldMatrix.elements[12]).toBeCloseTo(1);
   });
-  it("inherits image tiles, masks and infinite clipping in both backend conventions", () => {
+  it("inherits image tiles, masks and infinite clipping in all depth conventions", () => {
     const source = new PerspectiveCamera({ near: 0.5, far: Infinity });
     source.setViewOffset(200, 100, 20, 0, 100, 100);
     const rig = new StereoCamera({ aspect: 1, convergence: Infinity });
-    for (const range of ["zero-to-one", "negative-one-to-one"] as const) {
+    for (const range of [
+      "zero-to-one",
+      "negative-one-to-one",
+      "reversed-zero-to-one",
+    ] as const) {
       rig.update(source, range);
       for (const eye of [rig.left, rig.right]) {
         expect(
@@ -69,6 +74,7 @@ describe("StereoCamera", () => {
             copyCameraProjection(source, new Matrix4(), range),
           ),
         ).toBe(true);
+        expect(eye.projectionDepthRange).toBe(range);
         expect(eye.layers).toBe(source.layers);
         expect(
           eye.projectionMatrix.clone().multiply(eye.inverseProjectionMatrix)
