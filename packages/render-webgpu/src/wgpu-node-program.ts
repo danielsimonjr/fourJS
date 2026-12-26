@@ -524,6 +524,8 @@ function builtinCall(
 /** Uploaded float data and the immutable source identity used to retire it. */
 interface NamedStreamRecord {
   lastFrame: number;
+  /** A zero-instance draw still owns the published data but binds no buffer. */
+  pausedFrame?: number;
   vertexColor?: true;
   source: NonNullable<ReturnType<NodeRenderItem["geometry"]["getAttribute"]>>;
   gpu: GpuBuffer;
@@ -1750,7 +1752,7 @@ export class WgpuNodePipelineStore
     for (const [owner, inputs] of this.#customBuffers) {
       for (const [name, entry] of inputs) {
         if (
-          entry.lastFrame < previous ||
+          (entry.lastFrame < previous && entry.pausedFrame !== previous) ||
           owner.disposed ||
           (entry.vertexColor
             ? resolveShaderVertexColor(owner, name)
@@ -1889,7 +1891,20 @@ export class WgpuNodePipelineStore
     const limit = item.geometry.drawRange?.instanceCount;
     let instances =
       limit !== undefined && Number.isFinite(limit) ? limit : undefined;
-    if (instances === 0) return frame.stencilReference;
+    if (instances === 0) {
+      // A temporary zero count does not detach these streams. Recreating a
+      // buffer from the entire backing array would expose unpublished edits
+      // outside the caller's dirty ranges. Preserve only existing inputs and
+      // leave lastFrame unchanged since no command will bind them.
+      const inputs = this.#customBuffers.get(item.geometry);
+      if (inputs) {
+        for (const input of customInputs) {
+          const entry = inputs.get(input.name);
+          if (entry) entry.pausedFrame = this.#resourceFrame;
+        }
+      }
+      return frame.stencilReference;
+    }
     const namedBuffers: GpuBuffer[] = [];
     for (const input of customInputs) {
       const reference = resolveShaderAttributeReference(item, input.name);

@@ -3452,6 +3452,48 @@ describe("node buffer lifetimes", () => {
     expect(copies.map((c) => c.destructions)).toEqual([1, 1, 1, 1]);
   });
 
+  it("keeps published ranges across zero-instance frames until the input leaves the scene", () => {
+    const { device, store, pass, gpu } = createStore();
+    const copies = track(device);
+    const { geometry, material } = resources();
+    const source = geometry.getAttribute();
+    const convert = vi.fn((start = 0, count = source.array.length) =>
+      source.array.slice(start, start + count),
+    );
+    Object.assign(source, {
+      toFloat32: convert,
+      uploadRangesSince: (version: number) =>
+        version === 0 ? [{ start: 0, count: 1 }] : undefined,
+    });
+    const drawRange = { start: 0, count: 3, instanceCount: 1 };
+    const item = nodeItem(Object.assign(geometry, { drawRange }), material());
+    const draw = (instances: number) => {
+      drawRange.instanceCount = instances;
+      store.beginFrame([item], 1);
+      store.draw(pass, item as never, frameState());
+      store.endFrame();
+    };
+    draw(0);
+    expect(convert).not.toHaveBeenCalled();
+    draw(1);
+    source.array.set([1, 2]); // Only the first component is published.
+    source.version++;
+    draw(1);
+    expect(convert.mock.calls).toEqual([[], [0, 1]]);
+    draw(0);
+    draw(0);
+    draw(1);
+    expect(gpu.countOf("pass.draw")).toBe(3);
+    expect(convert).toHaveBeenCalledTimes(2);
+    expect(copies.map((c) => c.destructions)).toEqual([0, 0]);
+    draw(0);
+    store.beginFrame([], 1);
+    expect(copies.map((c) => c.destructions)).toEqual([0, 0]);
+    store.beginFrame([], 1);
+    expect(copies.map((c) => c.destructions)).toEqual([1, 1]);
+    store.dispose();
+  });
+
   it("keeps recorded bindings alive through submission and releases disposed inputs on the next frame", () => {
     const { device, store, gpu } = createStore();
     const copies = track(device);
