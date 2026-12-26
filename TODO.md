@@ -9,7 +9,7 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 - [ ] Track remaining release, runtime and verification work in [#1811](https://github.com/danielsimonjr/fourJS/issues/1811). The first changes cover build and publish separation, workspace version refresh, iterative scene validation, target dimensions, worker text decoding, GLB transforms and arcball damping.
 - [ ] Verify Latin, Greek, Cyrillic and Arabic shaping and publish migration guidance before retiring HarfBuzz. The owner retained Box2D and Rapier pending a separate migration decision.
-- [ ] Follow the internal GDEF class reader with mark sets and lookup execution under [#1797](https://github.com/danielsimonjr/fourJS/issues/1797).
+- [ ] Extend the internal four-script engine with contextual lookups, geometry and browser performance checks under [#1797](https://github.com/danielsimonjr/fourJS/issues/1797).
 - [ ] Extend the single-group JPEG XL reference to multigroup frames, VarDCT and color processing under [#1795](https://github.com/danielsimonjr/fourJS/issues/1795).
 - [ ] Expand shaping and GLB reference cases before switching dependencies under [#1791](https://github.com/danielsimonjr/fourJS/issues/1791).
 

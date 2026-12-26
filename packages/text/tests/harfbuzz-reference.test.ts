@@ -1,3 +1,5 @@
+import { shapeParagraphWithBidi } from "../src/bidi.js";
+import { NativeShapingEngine } from "../src/native-shaping.js";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { HarfBuzzShapingEngine } from "../src/harfbuzz/index.js";
@@ -29,6 +31,90 @@ function checkReference(engine: ShapingEngine) {
       g.offsetY,
     ]);
   };
+  // Compare the 2048-unit DejaVu subset in visual order after bidi resolution.
+  const second = engine.addFont(
+    readFileSync(
+      new URL(
+        "../../../tests/fixtures/fonts/dejavu-shaping.ttf",
+        import.meta.url,
+      ),
+    ),
+  );
+  const visual = (text: string, fontId = second, fontIds?: string[]) =>
+    shapeParagraphWithBidi(engine, {
+      fontId,
+      text,
+      ...(fontIds ? { fontIds } : {}),
+    }).flatMap((run) =>
+      run.glyphs.map((g) => [
+        g.glyphId,
+        g.cluster,
+        g.advanceX,
+        g.offsetX,
+        g.offsetY,
+      ]),
+    );
+  expect(visual("AV")).toEqual([
+    [2, 0, 620, 0, 0],
+    [3, 1, 684, 0, 0],
+  ]);
+  expect(visual("ffi")).toEqual([[29, 0, 967, 0, 0]]);
+  expect(visual("αβ")).toEqual([
+    [12, 0, 659, 0, 0],
+    [13, 1, 638, 0, 0],
+  ]);
+  expect(visual("Жизнь")).toEqual([
+    [14, 0, 1077, 0, 0],
+    [16, 1, 650, 0, 0],
+    [15, 2, 532, 0, 0],
+    [17, 3, 654, 0, 0],
+    [18, 4, 589, 0, 0],
+  ]);
+  expect(visual("بِسْمِ")).toEqual([
+    [24, 4, 0, -133, -293],
+    [44, 4, 666, 0, 0],
+    [25, 2, 0, 67, -146],
+    [40, 2, 892, 0, 0],
+    [24, 0, 0, -104, -171],
+    [36, 0, 278, 0, 0],
+  ]);
+  expect(visual("x́")).toEqual([
+    [7, 0, 592, 0, 0],
+    [11, 0, 0, -44, 0],
+  ]);
+  expect(visual("ب\u200dب")).toEqual([
+    [35, 2, 982, 0, 0],
+    [1, 0, 0, 0, 0],
+    [36, 0, 278, 0, 0],
+  ]);
+  expect(visual("ب\u200cب")).toEqual([
+    [20, 2, 941, 0, 0],
+    [1, 1, 0, 0, 0],
+    [20, 0, 941, 0, 0],
+  ]);
+  expect(visual("A سلام V")).toEqual([
+    [2, 0, 684, 0, 0],
+    [1, 1, 318, 0, 0],
+    [23, 5, 619, 0, 0],
+    [48, 3, 597, 0, 0],
+    [39, 2, 838, 0, 0],
+    [1, 6, 318, 0, 0],
+    [3, 7, 684, 0, 0],
+  ]);
+  const fallback = shapeParagraphWithBidi(engine, {
+    fontId: sans,
+    fontIds: [sans, arabic],
+    text: "A سلام V",
+  }).flatMap((r) => r.glyphs);
+  expect(fallback.map((g) => [g.glyphId, g.cluster, g.fontId])).toEqual([
+    [36, 0, sans],
+    [3, 1, sans],
+    [770, 5, arabic],
+    [705, 3, arabic],
+    [1083, 2, arabic],
+    [3, 6, sans],
+    [57, 7, sans],
+  ]);
   const latin = { fontId: sans, script: "Latn" };
   expect(glyphs({ ...latin, text: "ffi" })).toEqual([[1654, 0, 946, 0, 0, 0]]);
   expect(glyphs({ ...latin, text: "ffi", features: { liga: 0 } })).toEqual([
@@ -86,6 +172,15 @@ it("matches the reference glyphs, UTF-16 clusters and positioning for four scrip
       new URL("../node_modules/harfbuzzjs/hb.wasm", import.meta.url),
     ),
   });
+  try {
+    checkReference(engine);
+  } finally {
+    engine.dispose();
+  }
+});
+
+it("matches the same four-script reference in TypeScript", () => {
+  const engine = new NativeShapingEngine();
   try {
     checkReference(engine);
   } finally {

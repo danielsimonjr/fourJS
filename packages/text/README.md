@@ -197,3 +197,41 @@ The r187-compatible `textGeometry()` entry point accepts signed depth. A negativ
 ### OpenType outlines for text geometry
 
 `parseOpenTypeTypeface(bytes, options)` from `fourJS/text/opentype` maps Unicode glyphs in a TTF or OpenType/CFF file to a `TypefaceFont`. Pass that font to `textGeometry(text, {font, size, depth})`. Set `reversed: true` to reverse every contour, including Bézier controls. The default encoded font limit is 16 MiB and can be changed with `maximumFontBytes`. The adapter uses the r187 TTFLoader scale and unkerned advances. Its tests compare with values recorded from r187. The HarfBuzz entry point supports script shaping and ligatures.
+
+### Four-script shaping comparison (#1797)
+
+Keep using `@fourjs/text/harfbuzz` and providing its WASM bytes. The TypeScript
+candidate is internal. It has no package export. Applications that need Indic,
+Khmer, Myanmar or other scripts outside Latin, Greek, Cyrillic and Arabic should
+retain a compatible engine and pass it through the existing `ShapingEngine` seam.
+Keep paragraph bidi resolution and fallback font ordering at the caller boundary.
+
+The comparison covers 20 cases shared with harfbuzzjs 0.4.13 on Noto Sans,
+Noto Sans Arabic and a DejaVu Sans subset. It includes joining controls, marks,
+kerning, ligatures, UTF-16 clusters and mixed-direction fallback. The candidate
+selects one script per font segment and recognizes a limited language list.
+It supports GSUB 1–4 (first alternate), GPOS 1, 2 and 4–6, extension lookups
+and horizontal Microsoft kern format 0. Contextual and reverse substitutions,
+cursive and contextual positioning, device adjustments and variations remain
+unverified or unsupported. The current cases do not establish general parity.
+Keep the existing adapter for outline paths and geometry.
+
+On this shared Linux host with Node 24.22.3, the benchmark harness measured these
+median microseconds per call after 100 warmups and 1,000 timed calls. Each query
+specified the script and used the registered Noto font, with RTL for Arabic.
+Registration and WASM initialization were outside the timed region.
+
+| Text   | HarfBuzz | TypeScript |
+| ------ | -------: | ---------: |
+| AV ffi |    12.14 |      38.84 |
+| άβ     |     4.53 |      25.53 |
+| Жизнь  |     4.01 |      24.70 |
+| بِسْمِ    |     8.53 |      33.66 |
+
+With Bun 1.4.2 `build --minify --target browser` and `gzip -nc`, standalone
+`src/native-shaping.ts` measured 14,934 bytes. The adapter implementation
+`src/harfbuzz/harfbuzz-shaping-engine.ts` measured 41,688 bytes plus 147,831
+bytes for hb.wasm. The adapter includes geometry helpers. Shared application
+imports affect incremental download sizes. These measurements describe one
+build and one host. Recheck speed, browser behavior and feature coverage before
+any change to the public entry point.
