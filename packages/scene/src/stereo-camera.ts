@@ -29,7 +29,6 @@ class StereoEye extends Camera {
   override updateProjectionMatrix(
     depthRange: DepthRange = this.projectionDepthRange,
   ): void {
-    this.projectionDepthRange = depthRange;
     this.projectionMatrix.makePerspective(
       this.left,
       this.right,
@@ -43,10 +42,16 @@ class StereoEye extends Camera {
       depthRange === "reversed-zero-to-one",
     );
     this.inverseProjectionMatrix.copy(this.projectionMatrix).invert();
+    this.projectionDepthRange = depthRange;
   }
 }
 
-/** Derives two persistent native cameras from an authored perspective camera. Call update after moving or editing the source, then render left and right in separate viewports. */
+/**
+ * Derives two persistent native cameras from an authored perspective camera.
+ * Keep both eyes unparented. Each update writes their world poses directly
+ * from the source camera and its ancestors. After moving or editing the source,
+ * call update and render the eyes in separate viewports.
+ */
 export class StereoCamera {
   /** Eye-to-eye distance in source-camera units. */
   eyeSeparation: number;

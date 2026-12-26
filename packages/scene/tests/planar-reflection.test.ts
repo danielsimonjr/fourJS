@@ -131,3 +131,34 @@ it("retains the original pose, asymmetric lens and opposite half-space with an i
   expect(c.update(camera, new Plane(new Vector3(0, 0, 1), 100))).toBe(false);
   expect(c.projectionMatrix.elements).toEqual(saved.elements);
 });
+
+it("keeps both captures intact for an edge-on orthographic clip plane", () => {
+  const source = new OrthographicCamera();
+  for (const capture of [
+    new PlanarReflectionCamera(),
+    new PlanarRefractionCamera(),
+  ]) {
+    source.position.set(0, 0, 4);
+    expect(
+      capture.update(source, new Plane(new Vector3(0, 0, 1), 0), "zero-to-one"),
+    ).toBe(true);
+    const view = capture.viewMatrix.clone();
+    const projection = capture.projectionMatrix.clone();
+    const inverse = capture.inverseProjectionMatrix.clone();
+    source.position.y = 3;
+    // The plane cuts the viewing box but runs parallel to every viewing ray.
+    expect(
+      capture.update(
+        source,
+        new Plane(new Vector3(1, 0, 0), -0.5),
+        "reversed-zero-to-one",
+      ),
+    ).toBe(false);
+    expect(capture.projectionDepthRange).toBe("zero-to-one");
+    expect(capture.viewMatrix.elements).toEqual(view.elements);
+    expect(capture.projectionMatrix.elements).toEqual(projection.elements);
+    expect(capture.inverseProjectionMatrix.elements).toEqual(inverse.elements);
+    capture.updateProjectionMatrix();
+    expect(capture.projectionMatrix.elements).toEqual(projection.elements);
+  }
+});

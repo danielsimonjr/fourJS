@@ -189,6 +189,23 @@ describe("ScreenCamera (§47)", () => {
     }
   });
 
+  it("keeps the previous depth convention when a resize prevents a projection update", () => {
+    const camera = new ScreenCamera();
+    camera.updateProjectionMatrix("reversed-zero-to-one");
+    const projection = camera.projectionMatrix.clone();
+    const inverse = camera.inverseProjectionMatrix.clone();
+    camera.width = 0;
+    expect(() => camera.updateProjectionMatrix("zero-to-one")).toThrow(
+      FourError,
+    );
+    expect(camera.projectionDepthRange).toBe("reversed-zero-to-one");
+    expect(camera.projectionMatrix.elements).toEqual(projection.elements);
+    expect(camera.inverseProjectionMatrix.elements).toEqual(inverse.elements);
+    camera.setSurfaceSize(640, 480).updateProjectionMatrix();
+    expect(project(camera, 0, 0, -camera.near).z).toBeCloseTo(1);
+    expect(project(camera, 0, 0, -camera.far).z).toBeCloseTo(0);
+  });
+
   it("is bit-identical on repeated writes (§33)", () => {
     const camera = new ScreenCamera({
       origin: "centered",

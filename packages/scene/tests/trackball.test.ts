@@ -215,3 +215,36 @@ describe("TrackballRig (§44, §47)", () => {
     expect(node.position.lengthSq()).toBe(0);
   });
 });
+
+it("rejects non-finite target and rotation components before initialization", () => {
+  expect(() => rig({ target: new Vector3(0, Infinity, 0) })).toThrow(/target/);
+  expect(() => rig({ rotation: new Quaternion(0, 0, 0, NaN) })).toThrow(
+    /rotation/,
+  );
+});
+
+it("validates mutable controls and the resulting position before writing either transform", () => {
+  const node = new Group();
+  node.position.set(4, 5, 6);
+  const version = node.transform.version;
+  const ball = rig({ rotation: new Quaternion(0, 1, 0, 0) });
+  for (const distance of [0, -1, NaN, Infinity]) {
+    ball.distance = distance;
+    expect(() => ball.applyTo(node)).toThrow(/distance/);
+  }
+  ball.distance = 1;
+  ball.target.z = NaN;
+  expect(() => ball.applyTo(node)).toThrow(/target/);
+  ball.target.z = 0;
+  ball.rotation.x = Infinity;
+  expect(() => ball.applyTo(node)).toThrow(/rotation/);
+  expect(() => ball.drag(10, 10, 30, 30)).toThrow(/rotation/);
+  expect(ball.dragCount).toBe(0);
+  ball.reset();
+  ball.target.z = Number.MAX_VALUE;
+  ball.distance = Number.MAX_VALUE;
+  expect(() => ball.applyTo(node)).toThrow(/position/);
+  expect(node.transform.version).toBe(version);
+  expect(node.position.toArray([])).toEqual([4, 5, 6]);
+  expect(node.rotation.w).toBe(1);
+});

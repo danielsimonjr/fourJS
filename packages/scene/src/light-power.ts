@@ -19,9 +19,17 @@ export function getLightPower(light: PowerLight): number {
 /** Sets luminous flux in lumens using the current emitter dimensions. */
 export function setLightPower(light: PowerLight, lumens: number): void {
   const factor = lumensPerIntensity(light);
-  if (!Number.isFinite(lumens) || lumens < 0 || !(factor > 0))
+  if (
+    !Number.isFinite(lumens) ||
+    lumens < 0 ||
+    !Number.isFinite(factor) ||
+    factor <= 0
+  )
     throw new RangeError(
-      "Light power requires nonnegative finite lumens and positive emitting area.",
+      "Light power requires nonnegative finite lumens and a positive finite conversion factor.",
     );
-  light.intensity = lumens / factor;
+  const intensity = lumens / factor;
+  if (!Number.isFinite(intensity))
+    throw new RangeError("Light power requires a finite resulting intensity.");
+  light.intensity = intensity;
 }

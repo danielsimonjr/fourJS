@@ -17,7 +17,8 @@ abstract class PlanarCaptureCamera extends Camera {
   }
 
   /** Updates the capture pose and oblique lens. Returns false with the previous capture intact when
-   * the eye is on the boundary or the retained half-space is outside the source viewing volume.
+   * the eye is on the boundary, the retained half-space is outside the source viewing volume,
+   * or replacing the near plane would make the projection singular.
    */
   update(
     source: Camera,
@@ -104,6 +105,9 @@ abstract class PlanarCaptureCamera extends Camera {
     p[6] = k * planeInView.y - p[7];
     p[10] = k * planeInView.z - p[11];
     p[14] = k * planeInView.w - p[15];
+    // An edge-on plane can intersect an orthographic frustum yet remove all
+    // depth information. Check the new lens before publishing the capture.
+    if (this.#lens.determinant() === 0) return false;
     if (this.parent) {
       const parent = resolveWorldTransform(this.parent, this.#mirror);
       if (parent.determinant() === 0)

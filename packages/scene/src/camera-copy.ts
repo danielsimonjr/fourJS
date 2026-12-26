@@ -67,6 +67,9 @@ export function copyCamera(
   out.opacity = source.opacity;
   out.tags = new Set(source.tags);
   out.metadata = structuredClone(source.metadata);
+  if (source.hasCustomUp || out.hasCustomUp) out.up.copy(source.up);
+  if (source.normalMatrix) out.normalMatrix = source.normalMatrix.clone();
+  else delete out.normalMatrix;
   out.ignoreViewScale = source.ignoreViewScale;
   out.projectionDepthRange = source.projectionDepthRange;
   out.projectionMatrix.copy(source.projectionMatrix);
@@ -77,6 +80,7 @@ export function copyCamera(
   to.position.copy(from.position);
   to.rotation.copy(from.rotation);
   to.scale.copy(from.scale);
+  to.pivot.copy(from.pivot);
   to.matrixAutoUpdate = from.matrixAutoUpdate;
   to.setLocalMatrix(from.localMatrix);
   to.worldMatrix.copy(from.worldMatrix);

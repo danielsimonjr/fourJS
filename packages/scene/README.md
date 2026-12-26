@@ -61,7 +61,7 @@ Add a `LightProbe` to a scene to illuminate matte surfaces with a world-space ra
 
 ### Desktop stereo views
 
-Pass the full display's perspective camera to `StereoCamera.update(source)` after moving it. Render `rig.left` and `rig.right` into the left and right halves of the display. The rig defaults to 0.064 units of eye separation and a convergence distance of 10 units. Points on that plane have equal eye-relative image positions. Set `aspect: 1` when each eye viewport has the source camera's full aspect ratio.
+Pass the full display's perspective camera to `StereoCamera.update(source)` after moving it. Keep the two eyes unparented because the rig writes their world poses directly. Render `rig.left` and `rig.right` into the left and right halves of the display. The rig defaults to 0.064 units of eye separation and a convergence distance of 10 units. Points on that plane have equal eye-relative image positions. Set `aspect: 1` when each eye viewport has the source camera's full aspect ratio.
 
 Perspective cameras accept physical film gauge and horizontal film offset in
 millimeters. Use `setFocalLength(mm)` to refresh the lens. Both perspective
@@ -71,7 +71,7 @@ after directly editing lens fields.
 
 ## Planar reflection captures
 
-Call `reflection.update(sourceCamera, worldPlane)` on a `PlanarReflectionCamera` before rendering it into a target. On a true result, draw the scene with the mirror surface excluded. The camera mirrors the eye and clips geometry across the plane for both GPU depth conventions. The projection preserves tiled or asymmetric source lenses. A false result leaves the last usable capture camera in place. For refraction, call `PlanarRefractionCamera.update(sourceCamera, worldPlane)` with the same inputs. It keeps the original viewpoint and winding and excludes geometry between the eye and the interface.
+Call `reflection.update(sourceCamera, worldPlane)` on a `PlanarReflectionCamera` before rendering it into a target. On a true result, draw the scene with the mirror surface excluded. The camera mirrors the eye and clips geometry across the plane for both GPU depth conventions. The projection preserves tiled or asymmetric source lenses. A false result leaves the last usable capture camera in place. This includes an edge-on clipping plane that would make an orthographic projection singular. For refraction, call `PlanarRefractionCamera.update(sourceCamera, worldPlane)` with the same inputs. It keeps the original viewpoint and winding and excludes geometry between the eye and the interface.
 
 ## Transferring motion between rigs
 

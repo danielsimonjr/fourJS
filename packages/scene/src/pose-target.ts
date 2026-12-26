@@ -50,10 +50,10 @@
  * deliberately two separate mechanisms:
  *
  * 1. **Cheap dirty detection.** {@link PoseTarget.version} works exactly like
- *    `Transform.version` (plan D3): the constructor installs an `onChanged`
- *    hook on `position` and `rotation`, so any math *method* call on them bumps
+ *    `Transform.version` (plan D3). The constructor hooks `position`,
+ *    `rotation`, and `scale`, so each mutating math method bumps
  *    the counter once, and a direct field write (`target.position.x = 1`) needs
- *    a following {@link PoseTarget.markDirty}. Both members are `readonly` for
+ *    a following {@link PoseTarget.markDirty}. All three members are `readonly` for
  *    the same reason `Transform`'s are — replacing one would drop the hook and
  *    freeze the version while the target kept moving. See `transform.ts`.
  *
@@ -178,7 +178,7 @@ export class PoseTarget implements Component {
 
     // Plan D3, as in `Transform`: one shared hook over the authored
     // members, so one math method call is one version bump. The `previous*`
-    // pair deliberately gets none.
+    // values deliberately get none.
     const markDirty = (): void => {
       this.markDirty();
     };
@@ -194,8 +194,8 @@ export class PoseTarget implements Component {
    *
    * Opaque and monotonic, exactly like `Transform.version`: compare two stamps
    * for inequality, never subtract them. A single call may bump it more than
-   * once when it writes both members — {@link PoseTarget.copyFrom} bumps twice
-   * — which is why only ordering is meaningful.
+   * once. {@link PoseTarget.copyFrom} bumps it three times, once for each
+   * of position, rotation and scale.
    */
   get version(): number {
     return this.#version;
@@ -220,9 +220,9 @@ export class PoseTarget implements Component {
    *
    * Call it **once per fixed step, before that step's animation writes** (see
    * the class documentation). Calling it twice in one step collapses the
-   * finite difference to zero and would report a moving target as stationary;
-   * never calling it leaves `previous === current`, which reports zero
-   * velocity — wrong for a moving target, but never a spurious spike.
+   * finite difference to zero if the second capture follows the animation
+   * write. Skipping a capture leaves the last sample in place. Dividing
+   * several steps of motion by one fixed delta can overstate the velocity.
    */
   capturePrevious(): void {
     this.previousPosition.copy(this.position);
