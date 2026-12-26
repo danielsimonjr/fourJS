@@ -1,5 +1,40 @@
 # @fourjs/text
 
+## 1.0.0
+
+### Major Changes
+
+- c174b6d: Replace the optional HarfBuzz adapter with TypeScript shaping for horizontal Latin, Greek, Cyrillic and Arabic. Change imports from `@fourjs/text/harfbuzz` or `fourJS/text/harfbuzz` to the corresponding `/native` entry and construct `new NativeShapingEngine()` without fetching WASM. For other scripts or unsupported features, supply a compatible `ShapingEngine` to layout. See the text package migration guide for font and feature limitations.
+
+### Minor Changes
+
+- e434ce0: Add the optional `@fourjs/text/native` and `fourJS/text/native` entry points for Latin, Greek, Cyrillic and Arabic. The TypeScript shaper accepts font bytes directly and supports fallback, bidi layout, positioned paths and glyph geometry. The HarfBuzz adapter remains available during migration.
+- cd754e0: Security review fixes, second part. Several limits are new, so input beyond them now throws.
+
+  - A scene tree may be at most `MAXIMUM_SCENE_DEPTH` (512) levels deep. `Node.add` refuses a deeper attach with `INVALID_SCENE_GRAPH`, and model loaders refuse files deeper than 504 levels before they build nodes.
+  - OBJ, MTL, 3DS, LWO, COLLADA and USD loaders refuse resource references that name another origin or an absolute path unless `allowAbsoluteUris: true` is set. `composeUsd` has the same option for layer references.
+  - A declared `expectedHash` is compared before the loader is given the bytes. On such a load the response has no `body` stream; read it with `arrayBuffer()`, `text()` or `json()`.
+  - Path fills, triangulation, Booleans, offsets and strokes stop at a work budget and throw `GeometryWorkLimitError`. Primitive builders refuse more than `MAXIMUM_PRIMITIVE_VERTICES` vertices. `RegularPolygon` sides and `Star` points are at most `MAXIMUM_SHAPE_COUNT` (4096).
+  - A light's shadow map is at most `MAXIMUM_SHADOW_MAP_SIZE` (16384) texels on an edge, the shadow atlas is held to the device's largest texture, and a grid of cascade tiles is held to 8192.
+  - Bidi levels are resolved in linear time, and a paragraph no longer takes levels from the one before it. `createOpenTypeMsdfAtlas` accepts `maximumFieldWork`.
+  - `loadGraph` loads at most `maximumAssets` (4096) assets. A decode worker is stopped when its load times out or is aborted, and its reply is held to `maximumBytes`.
+  - New limits on values read from files: swept character `maxSlides` (64), particle trail length (255), soft body substeps (64) and iterations (256), Three track names (1024 characters), LOD levels are restored with one sort.
+
+### Patch Changes
+
+- d07084d: Keep OpenType format 13 character ranges compact when reading fonts and building typefaces. Characters that share a glyph reuse its parsed outline and metrics.
+- 9868dad: Skip transparent quads when a custom bitmap glyph or fallback has bits set only outside its declared width. Blank cells keep their normal advance.
+- Updated dependencies [89e52d9]
+- Updated dependencies [d07084d]
+- Updated dependencies [4734b27]
+- Updated dependencies [654e54c]
+- Updated dependencies [9868dad]
+- Updated dependencies [fa21a21]
+- Updated dependencies [44b8847]
+- Updated dependencies [cd754e0]
+  - @fourjs/geometry@0.5.0
+  - @fourjs/core@0.2.1
+
 ## 0.3.0
 
 ### Minor Changes

@@ -1,5 +1,45 @@
 # @fourjs/assets
 
+## 0.5.0
+
+### Minor Changes
+
+- 3a9f8eb: Direct texture, legacy block, KTX2 image and block, PVR and JPEG XL loader calls now report untyped decode failures as `FourError` with code `ASSET_LOAD_FAILED`. Check `error.cause` for the original error. Existing typed failures retain their codes.
+- 8dbf01c: Security review fixes for content that an application loads.
+
+  - glTF and manifest references such as `\\host/x` or `" https://host/x"` no longer pass as relative. A backslash in a relative glTF URI resolves as `/`.
+  - The glTF loader has two new limits: `maximumAccessorBytes` (default 16 × `maximumBytes`) for all accessor reads of one document and `maximumTextureBytes` (default 32 × `maximumDecodedBytes`) for all decoded textures. `Infinity` turns either off.
+  - A TIFF's size budget covers all its tiles together. LUT, USDA and XML text is read in linear time. A ZIP entry cannot declare more than deflate can produce.
+  - An animation track path cannot name `__proto__`, `constructor` or `prototype`. One `advance` walks at most 10,000 loop wraps of a clip.
+  - Rapier, Box2D and PhysJS adapters check a snapshot before they replace the live world, and cap the per-step iteration counts a snapshot may set. A replay may declare at most `MAXIMUM_REPLAY_STEPS` steps. A soft body from a file is limited in particles and solver passes.
+  - Renderer `resize` throws a `RangeError` for a non-finite size and clamps the buffer edge to `MAXIMUM_SURFACE_DIMENSION`. Shader programs and pipelines that no live shader graph uses are released. Shader snippet expressions are limited to 256 nesting levels and 1024 operands.
+
+- cd754e0: Security review fixes, second part. Several limits are new, so input beyond them now throws.
+
+  - A scene tree may be at most `MAXIMUM_SCENE_DEPTH` (512) levels deep. `Node.add` refuses a deeper attach with `INVALID_SCENE_GRAPH`, and model loaders refuse files deeper than 504 levels before they build nodes.
+  - OBJ, MTL, 3DS, LWO, COLLADA and USD loaders refuse resource references that name another origin or an absolute path unless `allowAbsoluteUris: true` is set. `composeUsd` has the same option for layer references.
+  - A declared `expectedHash` is compared before the loader is given the bytes. On such a load the response has no `body` stream; read it with `arrayBuffer()`, `text()` or `json()`.
+  - Path fills, triangulation, Booleans, offsets and strokes stop at a work budget and throw `GeometryWorkLimitError`. Primitive builders refuse more than `MAXIMUM_PRIMITIVE_VERTICES` vertices. `RegularPolygon` sides and `Star` points are at most `MAXIMUM_SHAPE_COUNT` (4096).
+  - A light's shadow map is at most `MAXIMUM_SHADOW_MAP_SIZE` (16384) texels on an edge, the shadow atlas is held to the device's largest texture, and a grid of cascade tiles is held to 8192.
+  - Bidi levels are resolved in linear time, and a paragraph no longer takes levels from the one before it. `createOpenTypeMsdfAtlas` accepts `maximumFieldWork`.
+  - `loadGraph` loads at most `maximumAssets` (4096) assets. A decode worker is stopped when its load times out or is aborted, and its reply is held to `maximumBytes`.
+  - New limits on values read from files: swept character `maxSlides` (64), particle trail length (255), soft body substeps (64) and iterations (256), Three track names (1024 characters), LOD levels are restored with one sort.
+
+- a24195b: Set `AssetManagerOptions.maximumWorkerReplyBytes` to bound decoded worker replies independently of downloads. Omitting it retains the existing `maximumBytes` limit and error context.
+
+### Patch Changes
+
+- 3c82c3d: OpenEXR now limits aggregate uncompressed channel data to 256 MiB per selected part, including unused channels and deep sample counts. Raise `maximumChannelBytes` for larger multi-AOV files. TIFF now reads associated alpha one block at a time. Its `maximumFloatScratchBytes` limit defaults to 64 MiB for the combined predictor row and alpha buffer.
+- 9debcb6: JPEG XL dimension probing now rejects incomplete, mixed and out-of-order codestream boxes before decoding. The portable pixel decoder remains unchanged.
+- fd25ecf: Speed up Rhino SubD refinement for faces with repeated corners or inexact sums. Preserve the order of floating-point additions and skip every occurrence of either edge endpoint.
+- 6cce6b5: The portable JPEG XL loader now decodes Modular and VarDCT frames in TypeScript without the hdrify dependency. It keeps native browser decoding first, checks reconstruction and feature work, and returns the first displayed frame as straight linear RGBA16F. The assets README lists the portable limits.
+- 654e54c: The bounded PNG, JPEG, WebP, AVIF and Basis adapters now discard failed Wasm instances. A later valid image can load through the same adapter with a fresh heap and the original memory limits.
+- 1fa3fd2: Rhino meshes now charge expanded face indices and double-precision vertices to maximumDecodedBytes. Files close to a configured budget may need a higher limit.
+- b0f06bc: Reuse exact face sums during Rhino SubD refinement for large polygons on a binary grid. Preserve the previous coordinate rounding and loader limits.
+- 89e52d9: RenderTarget rejects dimensions above 16,384 texels on creation and resize. AssetManager uses the configured text decoder for worker responses.
+- Updated dependencies [cd754e0]
+  - @fourjs/core@0.2.1
+
 ## 0.4.0
 
 ### Minor Changes
