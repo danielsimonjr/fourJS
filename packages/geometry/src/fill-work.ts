@@ -23,7 +23,7 @@
  * | counter       | incremented at                                                       | growth |
  * | ------------- | -------------------------------------------------------------------- | ------ |
  * | `points`        | every flattened command and every ring point measured                 | Θ(n)   |
- * | `vertexPairs`   | every vertex pair compared by the repeated-vertex pre-pass            | Θ(n²) for **every** input |
+ * | `vertexPairs`   | logical vertex pairs charged by the repeated-vertex pre-pass            | Θ(n²) for simple rings |
  * | `retraceChecks` | every lap-size trial and point compare in `decomposeRetracedLaps`      | Θ(n²) per input ring |
  * | `ringPairChecks`| every ring–ring bounds overlap candidate in `overlappingRingPairs`     | Θ(r²) in ring count r |
  * | `corners`       | every corner `isRingConvex` examines                                  | Θ(n)   |
@@ -39,11 +39,8 @@
  * fast path moves `pairChecks` off zero, while a regression *inside* the work
  * that always runs moves `predicates`.
  *
- * `vertexPairs` is **not** part of that linear claim, and is counted precisely
- * to make that explicit: the repeated-vertex pre-pass runs before the
- * convexity question is asked, so it is Θ(n²) even for a convex ring. It is
- * the reason a duration around `fillRings` cannot stand in for "the crossing
- * scan was skipped" — see `benchmarks/fill-rings.mjs`, which records it.
+ * `vertexPairs` tracks the compatibility budget. A successful uniqueness
+ * index charges all pairs in one step and records its size in `indexedVertices`.
  *
  * ## Cost when nothing is measuring
  *
@@ -65,14 +62,10 @@ import { GeometryWorkLimitError } from "./work-limit.js";
 export interface FillRingsWork {
   /** Flattened commands plus ring points measured. Linear in the input size. */
   points: number;
-  /**
-   * Vertex pairs compared by the repeated-vertex pre-pass
-   * (`splitInputRingAtRepeatedVertices`). Θ(n²) for **every** input, convex or
-   * not: it decides where a contour revisits a vertex and so runs before the
-   * convexity question is asked. Counted so a test can show that the fast path
-   * changes the *crossing* scan and not this.
-   */
+  /** Original pair budget, including bulk charges for unique vertices. */
   vertexPairs: number;
+  /** Vertices proven distinct by an index instead of a pairwise scan. */
+  indexedVertices: number;
   /** Lap-size trials and point compares in `decomposeRetracedLaps`. Θ(n²) per ring. */
   retraceChecks: number;
   /**
@@ -134,6 +127,16 @@ function spend(amount: number): void {
 /** One command was flattened, or one ring point was measured. */
 export function countFillPoint(): void {
   if (active !== undefined) active.points += 1;
+}
+
+/** Preserve the existing work limit when a single index rules out all pairs. */
+export function countIndexedRing(size: number): void {
+  const pairs = (size * (size - 1)) / 2;
+  spend(pairs);
+  if (active !== undefined) {
+    active.vertexPairs += pairs;
+    active.indexedVertices += size;
+  }
 }
 
 /** One vertex pair was compared by the repeated-vertex pre-pass. */
@@ -206,6 +209,7 @@ export function measureFillRingsWork<T>(run: () => T): {
   const work: FillRingsWork = {
     points: 0,
     vertexPairs: 0,
+    indexedVertices: 0,
     retraceChecks: 0,
     ringPairChecks: 0,
     corners: 0,

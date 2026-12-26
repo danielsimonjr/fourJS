@@ -40,14 +40,9 @@
  *
  * ## What the timing says, and what it does not
  *
- * The `milliseconds` column is a real wall-clock measurement of this host, and
- * on this host the convex row is **quadratic in wall-clock** even though the
- * crossing scan is skipped — the repeated-vertex pre-pass
- * (`splitInputRingAtRepeatedVertices`) compares every vertex pair before the
- * convexity question is asked. That is recorded here as a finding, not fixed
- * here: it is a separate performance issue and changing it is out of scope for
- * a test-determinism fix. The `vertexPairs` column is the count that explains
- * it, and it is the same for a convex and a concave input of the same size.
+ * The vertexPairs column measures the logical budget. On simple rings of
+ * 256 through 32,768 vertices a uniqueness index charges all pairs at once.
+ * Crossing scans and the fallback for repeated vertices still visit pairs.
  *
  * Nothing in CI runs this script and nothing asserts on any number below.
  */
@@ -222,7 +217,7 @@ const record = {
   assertNote:
     "The convex row asserts pairChecks === 0 (the fast path, as a count); the concave and star rows assert pairChecks > 0 so that zero cannot pass vacuously. Nothing here asserts on a duration.",
   prePassNote:
-    "vertexPairs is the repeated-vertex pre-pass, Θ(n²) for every input including a convex ring. On this host it dominates the convex row's wall-clock, which is why that row is not linear in milliseconds even though its crossing scan is skipped.",
+    "vertexPairs counts logical pairs. Indexed simple rings pay the same budget in one step.",
   iterations: {
     warmup: WARMUP_ITERATIONS,
     measured: MEASURED_ITERATIONS,
@@ -266,8 +261,7 @@ printReport([
   "  asserted per row        convex: pairChecks === 0 (the fast path, as a count)",
   "                          concave, star: pairChecks > 0",
   "  not asserted            every millisecond above — recorded, never gated",
-  "  pre-pass note           vertexPairs is Θ(n²) for any input, convex included: it explains why",
-  "                          the convex row is not linear in wall-clock even though its scan is skipped",
+  "  pre-pass note           vertexPairs includes bulk charges for indexed simple rings",
   `  keep-alive fold         ${round(keepAliveTotal(), 6)} (proof the fills ran; not a checksum)`,
   "",
   ...hostLines(
