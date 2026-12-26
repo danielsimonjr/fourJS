@@ -134,15 +134,26 @@ export interface RecordingGl {
   reset(): void;
 }
 
-/** Builds a fresh recording context. */
-export function createRecordingGl(): RecordingGl {
+/** Retain array references for legacy sequence fixtures. Opt into copies to assert per-draw values. */
+export function createRecordingGl({
+  snapshotUploads = false,
+} = {}): RecordingGl {
   const calls: RecordedCall[] = [];
   let serial = 0;
   const context: Record<string, (...args: unknown[]) => unknown> = {};
 
   for (const name of CONTEXT_METHODS) {
     context[name] = (...args: unknown[]): unknown => {
-      calls.push({ name, args });
+      // The renderer reuses staging arrays between draws. Preserve the
+      // original typed array type, while keeping handle identity intact.
+      calls.push({
+        name,
+        args: snapshotUploads
+          ? args.map((value) =>
+              ArrayBuffer.isView(value) ? structuredClone(value) : value,
+            )
+          : args,
+      });
       if (name.startsWith("create") || name === "getUniformLocation") {
         serial += 1;
         return { kind: name, serial };

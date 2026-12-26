@@ -8,14 +8,9 @@
  * six, and every threshold tuned on an idle machine breaks on the second kind.
  * The waits here ask the question the sleep stood in for:
  *
- * - {@link waitForFrames} — *N more animation frames have been drawn*. The
- *   counter is a `requestAnimationFrame` tick installed on the page by the
- *   test (the same device `context-loss.spec.ts`'s probe uses), because the
- *   engine's own loop is rAF-driven (`packages/fourjs/src/application.ts`) and
- *   headless Chromium paces rAF at no more than 60 Hz: `ceil(t · 60)` frames
- *   is therefore *at least* `t` seconds of wall clock **and** at least that
- *   many render passes, which is what a sleep before a screenshot pair was
- *   relying on and could not guarantee.
+ * - {@link waitForFrames} counts animation callbacks installed by the test.
+ *   This gives the engine opportunities to draw. The callback rate varies
+ *   with the host and does not prove a frame was presented.
  * - {@link waitForSimulationTime} / {@link waitForSimulationSeconds} — *the
  *   page's own simulated clock has reached `t`*, for the examples that publish
  *   `data-sim` on `#status`. A sleep that existed so a real-time animation
@@ -31,17 +26,12 @@ import { expect, type Page } from "@playwright/test";
 
 declare global {
   interface Window {
-    /** Animation frames drawn since {@link installFrameCounter} ran on this document. */
+    /** Animation callbacks since {@link installFrameCounter} ran on this document. */
     __fourjsFrameCount?: number;
   }
 }
 
-/**
- * The rAF ceiling headless Chromium paces to. A wait of `ceil(t · 60)` frames
- * can never finish in less than `t` seconds of wall clock, and finishes later
- * only when the page is drawing more slowly — the direction a fixed sleep
- * gets wrong.
- */
+/** Reference rate for converting older waits into a callback count. */
 const NOMINAL_FRAMES_PER_SECOND = 60;
 
 /** Frames a fixed sleep of `seconds` stood in for: `ceil(seconds · 60)`, at least one. */
@@ -95,7 +85,7 @@ export async function waitUntilFrameCount(
 }
 
 /**
- * Blocks until `frames` more animation frames have been drawn, counted from
+ * Blocks until `frames` more animation callbacks have run, counted from
  * the moment of the call.
  */
 export async function waitForFrames(page: Page, frames: number): Promise<void> {

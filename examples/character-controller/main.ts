@@ -29,7 +29,7 @@
  *
  * ## The §39 ordering, spelled out
  *
- * Four registered systems, in priority order, all inside one fixed step:
+ * Five registered systems, in priority order, all inside one fixed step:
  *
  * ```text
  * 100  ControlSystem          keys → intent, turn, look        (§39 step 1)
@@ -669,7 +669,11 @@ async function main(): Promise<void> {
   // Decodes the one wasm image (§37 allows `initialize` to be async for this).
   await world.initialize();
 
+  world.addBody(player);
   buildArena();
+  status.dataset["playerRegistered"] = String(
+    [...world.nodes].includes(player),
+  );
 
   status.textContent = RUNNING_TEXT;
   status.dataset["state"] = "running";

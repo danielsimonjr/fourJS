@@ -127,7 +127,7 @@ function temporary(t) {
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
-function fixture(dir, env = {}, inputs = {}) {
+function fixture(dir, env = {}, inputs = {}, record = "physics-step") {
   mkdirSync(dir, { recursive: true });
   const suite = {
     hostCpuModel: "CPU",
@@ -142,12 +142,12 @@ function fixture(dir, env = {}, inputs = {}) {
     scriptsRequested: 1,
     scripts: [
       {
-        record: "physics-step",
+        record,
         status: "ok",
         workload: "source",
         wrote: {
           recordedAt: "2026-12-14T00:00:00Z",
-          benchmark: "physics-step",
+          benchmark: record,
         },
       },
     ],
@@ -155,9 +155,9 @@ function fixture(dir, env = {}, inputs = {}) {
   };
   writeFileSync(join(dir, "suite.json"), JSON.stringify(suite));
   writeFileSync(
-    join(dir, "physics-step.json"),
+    join(dir, record + ".json"),
     JSON.stringify({
-      benchmark: "physics-step",
+      benchmark: record,
       runId: suite.runId,
       recordedAt: "2026-12-14T00:00:00Z",
       workload: "source",
@@ -221,4 +221,29 @@ test("searches at most five pushes, skipping inaccessible and mismatched runs", 
   const unmatched = history({ ...current, identity: "other" }, dir, gh);
   assert.equal(attempted.length, 5);
   assert.match(unmatched, /No compatible baseline/);
+});
+
+test("atlas timings require matching font bytes and sample counts across runs", (t) => {
+  const dir = temporary(t);
+  const row = {
+    scenario: "demo.ttf@32",
+    glyphs: 128,
+    pixelsPerEm: 32,
+    fontHash: "original",
+    build: { samples: 3, medianMs: 1 },
+  };
+  const other = { ...row, glyphs: 256 };
+  const atlas = (rows) =>
+    load(fixture(dir, {}, { scenarios: [], rows }, "text-atlas"));
+  const current = atlas([row, other]);
+  assert.match(summary(current, atlas([other, row])), /0\.00%/);
+  for (const change of [
+    { fontHash: "new" },
+    { build: { samples: 5, medianMs: 1 } },
+  ]) {
+    assert.doesNotMatch(
+      summary(current, atlas([{ ...row, ...change }, other])),
+      /0\.00%/,
+    );
+  }
 });

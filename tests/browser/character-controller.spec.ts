@@ -547,6 +547,13 @@ test.describe("§12: the character-controller family in the browser", () => {
     await expect(canvas).toBeVisible();
     await waitForRunning(page);
 
+    // Sweeps also work without a registered player, but dynamic bodies
+    // need its kinematic capsule in the solver to collide with it.
+    await expect(page.locator("#status")).toHaveAttribute(
+      "data-player-registered",
+      "true",
+    );
+
     // The character spawned 0.1 above the floor, fell, and grounded: the
     // engine's own account of the swept vertical resolution.
     await expect(page.locator("#status")).toHaveAttribute(

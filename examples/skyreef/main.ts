@@ -166,7 +166,7 @@ async function start() {
   let audio: ReturnType<typeof windSound> | undefined;
   let mode: View = "orbit",
     seconds = 0,
-    flightStart = 0,
+    travel = 0,
     frame = 0,
     last = 0,
     sim = 0;
@@ -192,7 +192,6 @@ async function start() {
   const offset = new Vector3();
   function aim() {
     const aspect = camera.aspect;
-    const travel = (seconds - flightStart) % duration;
     if (mode === "glide") {
       course.samplePosition(travel, camera.position);
       const { x, y } = camera.position;
@@ -229,6 +228,8 @@ async function start() {
   }
   function draw(dt = 0) {
     seconds += dt;
+    // A paused seek can land on the endpoint. Loop only as playback advances.
+    if (mode === "glide" && dt > 0) travel = (travel + dt) % duration;
     transition = Math.max(0, Math.min(3, transition + (active ? dt : -dt)));
     weather.seek(transition);
     const charge = storm.value;
@@ -306,7 +307,7 @@ async function start() {
     pitch = next === "orbit" ? 0.106 : next === "city" ? 0.25 : 0.29;
     yaw = next === "orbit" ? -0.388 : next === "ray" ? 0.39 : -0.49;
     zoom = 1;
-    flightStart = seconds;
+    travel = 0;
     for (const id of views)
       el(id).setAttribute("aria-pressed", String(id === mode));
     el("ray").textContent = next === "ray" ? "Manta " + (index + 1) : "Manta";
@@ -325,7 +326,7 @@ async function start() {
   seek.oninput = () => {
     paused = true;
     playback();
-    flightStart = seconds - seek.valueAsNumber;
+    travel = seek.valueAsNumber;
     draw();
   };
   aurora.onclick = () => {

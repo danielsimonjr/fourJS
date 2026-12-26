@@ -20,6 +20,7 @@ The [runner](run-all.mjs) starts each workload in a separate process using the i
 
 - A child gets an isolated output directory. The parent checks the expected filename, run ID, workload, fresh timestamp and measurements before publishing. Read only records listed by the matching suite. Never combine results by globbing old output.
 - The manifest records the actual runtime, flags, host, revision, build and lockfile hashes, workload identities, selected scripts and failures. Wall seconds include startup, setup and warmup. Use the per-workload JSON for timing.
+- Child processes inherit the measurement switches `--expose-gc`, `--jitless` and `--no-opt` when supplied on the runtime command line. Text atlas comparisons also check the font bytes and per-row sample counts.
 - Set `FOURJS_BENCH_TIMEOUT_MS` to change the ten-minute limit per child. A failed measurement makes the suite exit nonzero. Check the partial manifest for diagnostics. Selection errors exit with code 2.
 - The [harness](harness.mjs) calls optional preparation before timing each synchronous iteration. Warmups and measurements are separate. Asynchronous loading and picking also time completion explicitly. Simulation time uses fixed steps. Timing never drives simulation.
 - Durations are in milliseconds. Nearest-rank p95 requires at least 20 observations and p99 requires 100. A missing tail is unavailable, never zero. Set `FOURJS_BENCH_SAMPLES=1` to keep synchronous `measure` samples in `rawSamplesMs` in invocation order. Inspect workload-specific fields for asynchronous timings.

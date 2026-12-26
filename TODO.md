@@ -17,7 +17,7 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 - [x] Review batching, transient lifetimes, GPU passes, shader builders and post-processing under [#1807](https://github.com/danielsimonjr/fourJS/issues/1807).
 - [x] Review runtime packages, solver registration, city generators and guide geometry under [#1810](https://github.com/danielsimonjr/fourJS/issues/1810).
 - [x] Test supported hierarchy depths and review dependency reports, documentation checks, shader translation, reference codecs, host capture and benchmarks under [#1810](https://github.com/danielsimonjr/fourJS/issues/1810).
-- [ ] Finish test helper and example reviews and record remaining measurement limits under [#1810](https://github.com/danielsimonjr/fourJS/issues/1810).
+- [x] Review example programs, shared test helpers, action inputs and timing comparisons under [#1810](https://github.com/danielsimonjr/fourJS/issues/1810). Keep individual traversal measurements and confidential verification separate.
 - [ ] Track remaining release, runtime and verification work in [#1811](https://github.com/danielsimonjr/fourJS/issues/1811).
 
 ## Frame performance
