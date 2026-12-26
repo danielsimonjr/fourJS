@@ -109,7 +109,11 @@ export function reorderKeyframeValues<
     throw new RangeError(
       "Keyframe stride and order must match the value buffer.",
     );
-  const result = values.slice(),
+  // Buffer.slice() aliases its input. The typed array intrinsic copies and
+  // constructs the result using the source view's species.
+  const result = ArrayBuffer.isView(values)
+      ? (Uint8Array.prototype.slice.call(values) as unknown as B)
+      : values.slice(),
     seen = new Uint8Array(order.length);
   for (let dst = 0; dst < order.length; dst++) {
     const src = order[dst];

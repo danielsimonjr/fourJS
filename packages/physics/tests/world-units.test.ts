@@ -3,8 +3,8 @@
  * solver and back out. Omitted units is today's identity path.
  */
 
-import { Vector2 } from "@fourjs/math";
-import { Group } from "@fourjs/scene";
+import { Vector2, Vector3 } from "@fourjs/math";
+import { Group, PoseTarget } from "@fourjs/scene";
 import { describe, expect, it } from "vitest";
 
 import { Collider } from "../src/collider.js";
@@ -93,6 +93,95 @@ describe("PhysicsWorldOptions.units (§40)", () => {
 
     world.dispose();
   });
+
+  async function mappedBody(angularVelocity = 0) {
+    const { adapter, world } = await ready({
+      dimension: "3d",
+      gravity: new Vector3(),
+      units: CM,
+      localPlane: {
+        origin: new Vector3(100, 200, 300),
+        normal: new Vector3(0, 1, 0),
+        xAxis: new Vector3(1, 0, 0),
+      },
+    });
+    const node = new Group();
+    node.transformAuthority = "physics";
+    node.addComponent(
+      new RigidBody({
+        type: "dynamic",
+        mass: 2,
+        space: "local-plane",
+        angularVelocity,
+      }),
+    );
+    node.addComponent(new Collider({ shape: { type: "sphere", radius: 0.5 } }));
+    const body = world.addBody(node);
+    return { world, node, body, solver: adapter.body(1) };
+  }
+
+  it("maps teleports through the authored plane and scale, retaining an omitted rotation", async () => {
+    const { world, node, solver } = await mappedBody();
+    const position = new Vector2(50, 100);
+    world.teleport(node, position, Math.PI / 2);
+    expect(position.x).toBe(50);
+    expect(solver.position.equalsApprox(new Vector3(1.5, 2, 2), 1e-12)).toBe(
+      true,
+    );
+    const rotation = solver.rotation.clone();
+    world.step(1 / 60);
+    expect(
+      node.transform.position.equalsApprox(new Vector3(50, 100, 0), 1e-9),
+    ).toBe(true);
+    expect(node.transform.rotation.z).toBeCloseTo(Math.SQRT1_2, 10);
+    world.teleport(node, new Vector3(-100, 200, 0), undefined, false);
+    expect(solver.position.equalsApprox(new Vector3(0, 2, 1), 1e-12)).toBe(
+      true,
+    );
+    expect(solver.rotation).toEqual(rotation);
+    world.dispose();
+  });
+
+  it("maps initial spin to the plane normal without scaling radians", async () => {
+    const { world, body, solver } = await mappedBody(2);
+    expect(
+      solver.angularVelocity.equalsApprox(new Vector3(0, 2, 0), 1e-12),
+    ).toBe(true);
+    world.step(1 / 60);
+    expect(body.angularVelocity.equalsApprox(new Vector3(0, 0, 2), 1e-12)).toBe(
+      true,
+    );
+    world.dispose();
+  });
+
+  it.each(["dynamic", "kinematic-velocity"] as const)(
+    "maps inherited motion to solver units for %s and back on publish",
+    async (type) => {
+      const { world, node, body, solver } = await mappedBody();
+      world.setBodyControlMode(node, "kinematic-position");
+      const target = new PoseTarget();
+      target.position.set(50, 100, 0);
+      target.rotation.setFromAxisAngle(new Vector3(0, 0, 1), 0.5);
+      world.setBodyControlMode(node, type, {
+        inheritVelocityFrom: target,
+        fixedDeltaSeconds: 0.5,
+      });
+      expect(
+        solver.linearVelocity.equalsApprox(new Vector3(1, 0, -2), 1e-12),
+      ).toBe(true);
+      expect(
+        solver.angularVelocity.equalsApprox(new Vector3(0, 1, 0), 1e-12),
+      ).toBe(true);
+      world.step(0.5);
+      expect(
+        body.linearVelocity.equalsApprox(new Vector3(100, 200, 0), 1e-10),
+      ).toBe(true);
+      expect(
+        body.angularVelocity.equalsApprox(new Vector3(0, 0, 1), 1e-10),
+      ).toBe(true);
+      world.dispose();
+    },
+  );
 
   it("converts authored mass when the mass scale is not 1", async () => {
     const { world } = await ready({

@@ -1095,7 +1095,7 @@ export class ParametricTrajectory implements Trajectory {
   }
 
   samplePosition(time: number, out?: Vector3): Vector3 {
-    return this.#position(time, resultVector(out));
+    return this.#evaluate(time, resultVector(out));
   }
 
   sampleVelocity(time: number, out?: Vector3): Vector3 {

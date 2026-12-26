@@ -435,7 +435,7 @@ export function solveCCD(
     throw new RangeError(
       "CCD angular steps require 0 <= minAngle <= maxAngle <= pi.",
     );
-  const n = positions.length;
+  const n = chain.length;
   const firstActiveJoint = options?.firstActiveJoint ?? 0;
   if (
     !Number.isInteger(firstActiveJoint) ||
@@ -455,6 +455,11 @@ export function solveCCD(
     iterations = iter;
     for (let j = n - 2; j >= firstActiveJoint; j -= 1) {
       rotateJointToward(positions, j, n, target, minAngle, maxAngle);
+      applyJointLimit(positions, j, n, limits[j], true);
+    }
+    // A parent rotation can move a previously clamped descendant out of
+    // its world-space limits. Restore them root-first before measuring error.
+    for (let j = firstActiveJoint + 1; j < n - 1 && j < limits.length; j++) {
       applyJointLimit(positions, j, n, limits[j], true);
     }
     error = tipError(positions[n - 1], target);
@@ -495,7 +500,7 @@ export function solveFABRIK(
 ): IKSolveResult {
   const positions = prepareChain(chain, out);
   const { tolerance, maxIterations, limits } = readSolveOptions(options);
-  const n = positions.length;
+  const n = chain.length;
   captureRestAndLengths(positions, n);
 
   const rootX = positions[0].x;
@@ -875,9 +880,25 @@ function applyJointLimit(
     const rpx = restProj.x;
     const rpy = restProj.y;
     const rpz = restProj.z;
-    const currProj = writeProjected(ox, oy, oz, ax, ay, az);
-    if (currProj === null) {
-      return;
+    // Bring the bone into the hinge plane before applying its angular
+    // limits. For a direction along the hinge axis use the rest bearing.
+    const currProj = writeProjected(ox, oy, oz, ax, ay, az) ?? restProj;
+    const px = oy * currProj.z - oz * currProj.y;
+    const py = oz * currProj.x - ox * currProj.z;
+    const pz = ox * currProj.y - oy * currProj.x;
+    const projectionSin = Math.sqrt(px * px + py * py + pz * pz);
+    if (projectionSin > DEGENERATE_LENGTH) {
+      rotateSuffix(
+        positions,
+        j,
+        rotateDescendants ? n : j + 2,
+        joint,
+        px / projectionSin,
+        py / projectionSin,
+        pz / projectionSin,
+        ox * currProj.x + oy * currProj.y + oz * currProj.z,
+        projectionSin,
+      );
     }
     const crossX = rpy * currProj.z - rpz * currProj.y;
     const crossY = rpz * currProj.x - rpx * currProj.z;
@@ -903,11 +924,17 @@ function applyJointLimit(
     const cz = restX * oy - restY * ox;
     const cLen = Math.sqrt(cx * cx + cy * cy + cz * cz);
     if (cLen <= DEGENERATE_LENGTH) {
-      return;
+      // Parallel and antiparallel directions still need a correction
+      // when the allowed cone excludes the current angle.
+      const perp = writePerpendicular(restX, restY, restZ);
+      rotX = perp.x;
+      rotY = perp.y;
+      rotZ = perp.z;
+    } else {
+      rotX = cx / cLen;
+      rotY = cy / cLen;
+      rotZ = cz / cLen;
     }
-    rotX = cx / cLen;
-    rotY = cy / cLen;
-    rotZ = cz / cLen;
   }
 
   if (delta === 0) {

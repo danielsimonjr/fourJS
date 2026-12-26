@@ -2,9 +2,10 @@
  * Layered / additive animation (PH-9, §18, §100).
  *
  * One {@link AnimationController} writes one pose. A stack evaluates several
- * controllers in declaration order onto the same target: the first layer
+ * controllers in declaration order onto the same target. The first layer
  * *replaces*, and each later layer either lerps over that pose or — when
- * `additive` — adds through {@link ValueAdapter.add}.
+ * `additive` — adds through {@link ValueAdapter.add}. Channels absent from
+ * the first layer start from the target pose captured at play time.
  *
  * ## Claims
  *
@@ -396,7 +397,6 @@ export class AnimationLayerStack implements Advanceable {
   }
 
   #compose(channel: StackChannel): unknown {
-    let have = false;
     let value: unknown = channel.baseline;
     for (let layer = 0; layer < this.#controllers.length; layer += 1) {
       const childIndex = channel.layerIndices[layer];
@@ -404,9 +404,8 @@ export class AnimationLayerStack implements Advanceable {
         continue;
       }
       const pose = this.#controllers[layer].evaluatedChannel(childIndex);
-      if (!have) {
+      if (layer === 0) {
         value = channel.adapter.copy(pose, channel.scratch);
-        have = true;
         continue;
       }
       if (this.#additive[layer]) {
@@ -425,6 +424,6 @@ export class AnimationLayerStack implements Advanceable {
         );
       }
     }
-    return have ? value : channel.baseline;
+    return value;
   }
 }

@@ -42,6 +42,14 @@ describe("RFC 0007 path planning", () => {
         validatePathQuery({ start: v(0), goal: v(1), maxExpansions }),
       ).toThrow(RangeError);
   });
+  it("keeps the original duration when the caller reuses the conversion options", () => {
+    const path = freezePlannedPath("x", 4, [v(0), v(4)]);
+    const options = { duration: 2, form: "linear" as const };
+    const linear = plannedPathToTrajectory(path, options);
+    options.duration = 4;
+    expect(linear.samplePosition(1).x).toBe(2);
+    expect(linear.samplePosition(linear.duration).x).toBe(4);
+  });
   it("converts to copied trajectories with arc-length timing", () => {
     const path = freezePlannedPath("x", 4, [v(0), v(1), v(4)]);
     const curve = plannedPathToTrajectory(path, { duration: 2 });

@@ -1,4 +1,5 @@
 import {
+  Matrix4,
   Vector3,
   constructionCount,
   resetConstructionCount,
@@ -249,6 +250,22 @@ describe("createPickRay (§71)", () => {
 });
 
 describe("pick — bounds tier (§71)", () => {
+  it("restores the model inverse after a view-specific transform", () => {
+    const camera = orthoCamera();
+    const box = boxAt(0, 0, -5);
+    const override = new Matrix4().makeTranslation(0, 0, -8);
+    Object.assign(box.node, {
+      worldMatrixForView(viewer: Camera, model: Matrix4) {
+        return viewer === camera ? override : model;
+      },
+    });
+    const hits: PickHit[] = [];
+    pick(camera, 0, 0, [box], hits);
+    expect(hits[0].distance).toBeCloseTo(6.5);
+    pick(orthoCamera(), 0, 0, [box], hits);
+    expect(hits[0].distance).toBeCloseTo(3.5);
+  });
+
   it("hits a unit box on the axis of an orthographic camera", () => {
     const camera = orthoCamera();
     const box = boxAt(0, 0, -5);

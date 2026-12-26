@@ -558,10 +558,8 @@ export class DebugDrawBuffer {
    * single-colour `UnlitMaterial` draws while the render path has no
    * vertex-colour attribute (module header).
    *
-   * The comparison is **exact float equality on all four components**, which is
-   * the right test precisely because colours here are constants copied out of a
-   * literal or {@link DEBUG_DRAW_DEFAULT_COLORS} — nothing computes a colour, so
-   * nothing needs a tolerance.
+   * Compares all four components exactly at the float32 precision used to
+   * store them, including fractional values from {@link DEBUG_DRAW_DEFAULT_COLORS}.
    *
    * Allocates nothing. Returns the number of floats written.
    *
@@ -579,14 +577,18 @@ export class DebugDrawBuffer {
       );
     }
     const data = this.#data;
+    const red = Math.fround(color[0]);
+    const green = Math.fround(color[1]);
+    const blue = Math.fround(color[2]);
+    const alpha = Math.fround(color[3]);
     let matches = 0;
     for (let line = 0; line < this.#lineCount; line += 1) {
       const read = line * DEBUG_SEGMENT_FLOATS;
       if (
-        data[read + 3] === color[0] &&
-        data[read + 4] === color[1] &&
-        data[read + 5] === color[2] &&
-        data[read + 6] === color[3]
+        data[read + 3] === red &&
+        data[read + 4] === green &&
+        data[read + 5] === blue &&
+        data[read + 6] === alpha
       ) {
         matches += 1;
       }
@@ -602,10 +604,10 @@ export class DebugDrawBuffer {
     for (let line = 0; line < this.#lineCount; line += 1) {
       const read = line * DEBUG_SEGMENT_FLOATS;
       if (
-        data[read + 3] !== color[0] ||
-        data[read + 4] !== color[1] ||
-        data[read + 5] !== color[2] ||
-        data[read + 6] !== color[3]
+        data[read + 3] !== red ||
+        data[read + 4] !== green ||
+        data[read + 5] !== blue ||
+        data[read + 6] !== alpha
       ) {
         continue;
       }

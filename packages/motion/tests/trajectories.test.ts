@@ -549,6 +549,12 @@ describe("ParametricTrajectory (§13 custom parametric)", () => {
       duration: 1,
       position: (time) => owned.set(time, time * time, 0),
     });
+    const out = new Vector3();
+    expect(path.samplePosition(0.5, out)).toBe(out);
+    const retained = path.samplePosition(0.5);
+    path.samplePosition(1);
+    expectVector(out, 0.5, 0.25, 0);
+    expectVector(retained, 0.5, 0.25, 0);
     expectVector(path.samplePosition(0.5), 0.5, 0.25, 0);
     expectVector(path.sampleVelocity(0.5), 1, 1, 0, 6);
     expectVector(path.sampleAcceleration(0.5), 0, 2, 0, 4);

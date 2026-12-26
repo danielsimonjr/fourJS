@@ -3,6 +3,7 @@
  */
 
 import { Quaternion, Vector3 } from "@fourjs/math";
+import { validatePhysicsWorldOptions } from "../src/validation.js";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -32,6 +33,34 @@ describe("resolveLocalPlane (§21)", () => {
     expect(crossed.x).toBeCloseTo(plane.normal.x, 12);
     expect(crossed.y).toBeCloseTo(plane.normal.y, 12);
     expect(crossed.z).toBeCloseTo(plane.normal.z, 12);
+  });
+
+  it.each([1e-200, 1e200])(
+    "preserves the plane when both directions scale by %s",
+    (scale) => {
+      const localPlane = {
+        origin: new Vector3(),
+        normal: new Vector3(0, scale, scale),
+        xAxis: new Vector3(scale, scale, scale),
+      };
+      validatePhysicsWorldOptions({ dimension: "3d", localPlane });
+      const { normal, xAxis, yAxis } = resolveLocalPlane(localPlane);
+      expect(normal.y).toBeCloseTo(Math.SQRT1_2, 12);
+      expect(normal.z).toBeCloseTo(Math.SQRT1_2, 12);
+      expect(xAxis.x).toBeCloseTo(1, 12);
+      expect(yAxis.y).toBeCloseTo(Math.SQRT1_2, 12);
+      expect(yAxis.z).toBeCloseTo(-Math.SQRT1_2, 12);
+    },
+  );
+
+  it("rejects a parallel diagonal before normalizing the basis", () => {
+    expect(() =>
+      resolveLocalPlane({
+        origin: new Vector3(),
+        normal: new Vector3(1, 1, 1),
+        xAxis: new Vector3(3, 3, 3),
+      }),
+    ).toThrow(/parallel/);
   });
 
   it("round-trips a plane-frame pose through world", () => {

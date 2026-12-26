@@ -544,6 +544,10 @@ export class PointerInput {
     const state = this.#stateFor(event.pointerId);
     const resolved = this.#resolve(event, state);
 
+    this.#dispatchMove(state, resolved);
+  }
+
+  #trackMovement(state: PointerState, resolved: Resolution): void {
     if (state.downTarget !== null && !state.moved) {
       const dx = resolved.ndcX - state.downNdcX;
       const dy = resolved.ndcY - state.downNdcY;
@@ -551,7 +555,10 @@ export class PointerInput {
         state.moved = true;
       }
     }
+  }
 
+  #dispatchMove(state: PointerState, resolved: Resolution): void {
+    this.#trackMovement(state, resolved);
     // Boundary events precede the move, as in the DOM: a listener handling the
     // move already knows whether it has just been entered.
     this.#updateHover(state, resolved);
@@ -561,6 +568,12 @@ export class PointerInput {
   #handleUp(event: SurfacePointerEvent): void {
     const state = this.#stateFor(event.pointerId);
     const resolved = this.#resolve(event, state);
+    this.#dispatchUp(state, resolved);
+  }
+
+  #dispatchUp(state: PointerState, resolved: Resolution): void {
+    // The platform may deliver a new position only on release.
+    this.#trackMovement(state, resolved);
     const pressed = state.downTarget;
     const clicked =
       pressed !== null && resolved.target === pressed && !state.moved;
@@ -651,16 +664,7 @@ export class PointerInput {
       return;
     }
 
-    if (state.downTarget !== null && !state.moved) {
-      const dx = resolved.ndcX - state.downNdcX;
-      const dy = resolved.ndcY - state.downNdcY;
-      if (dx * dx + dy * dy > this.#clickMoveThresholdSq) {
-        state.moved = true;
-      }
-    }
-
-    this.#updateHover(state, resolved);
-    this.#dispatch("pointermove", resolved);
+    this.#dispatchMove(state, resolved);
   }
 
   async #handleUpAsync(event: SurfacePointerEvent): Promise<void> {
@@ -672,18 +676,7 @@ export class PointerInput {
     if (this.#disposed || resolved === null) {
       return;
     }
-    const pressed = state.downTarget;
-    const clicked =
-      pressed !== null && resolved.target === pressed && !state.moved;
-
-    this.#updateHover(state, resolved);
-    this.#dispatch("pointerup", resolved);
-
-    if (clicked) {
-      this.#dispatch("click", resolved);
-    }
-
-    this.#endPointer(state, resolved, resolved.pointerType === "mouse");
+    this.#dispatchUp(state, resolved);
   }
 
   async #handleCancelAsync(event: SurfacePointerEvent): Promise<void> {

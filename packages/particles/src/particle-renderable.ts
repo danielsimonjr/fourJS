@@ -51,21 +51,10 @@
  *
  * {@link ParticleRenderable.updateParticleInstances} and
  * {@link ParticleRenderable.computeBounds} allocate **nothing** — no typed
- * arrays, no math objects, no iterators. Both read the pool's channel arrays
- * directly rather than through `ParticlePool`'s accessors, which is the pattern
- * `pool.ts` documents for hot loops (the accessors validate every index; at
- * 100 000 particles that is 100 000 range checks per frame for an invariant the
- * loop bound already guarantees).
- *
- * ## The ramp evaluation is the pool's, to the bit
- *
- * Size and colour are stored as start/end pairs plus age (§36 "color and size
- * over lifetime"), and the drawn value is the ramp at the particle's normalized
- * age. This module evaluates it in exactly the form `ParticlePool.getSize` and
- * `ParticlePool.getColor` use — `start + (end − start) · t`, with `t` from the
- * same clamped `age / lifetime` and the same non-positive-lifetime rule — so
- * what is drawn is bit-identical to what the pool reports. The tests assert that
- * against the pool's own accessors rather than against a re-derivation.
+ * arrays, no math objects, no iterators.
+ * Both use the emitter's ramp evaluators so intermediate stops affect the
+ * instance stream and the bounds consistently. Without stops these follow
+ * the same clamped interpolation as the pool's size and colour accessors.
  */
 
 import { Vector3, Vector4 } from "@fourjs/math";
@@ -113,22 +102,6 @@ export const PARTICLE_TRAIL_VERTEX_FLOATS = TRAIL_VERTEX_FLOATS;
 
 /** Components per particle in `ParticlePool.positions` / `velocities`. */
 const VECTOR_STRIDE = 3;
-
-/** Components per particle in `ParticlePool.sizes` (start, end). */
-const SIZE_STRIDE = 2;
-
-/**
- * `age / lifetime` clamped to `[0, 1]`, matching `ParticlePool.getNormalizedAge`
- * exactly — including its rule that a non-positive lifetime reports `1` rather
- * than `Infinity` or `NaN`.
- */
-function normalizedAge(age: number, lifetime: number): number {
-  if (!(lifetime > 0)) {
-    return 1;
-  }
-  const t = age / lifetime;
-  return t < 0 ? 0 : t > 1 ? 1 : t;
-}
 
 /** Optional construction arguments of {@link ParticleRenderable}. */
 export interface ParticleRenderableOptions {
@@ -377,13 +350,8 @@ export class ParticleRenderable extends Node {
    * sitting at the origin to a future culling or picking pass, which is a
    * different claim from "nothing here" (decision, WP-9.3).
    *
-   * The box covers the **drawn quads**, not just the particle centres: each
-   * particle is a screen-aligned quad of its current size, which from any camera
-   * angle reaches at most `size / 2` from its centre in every direction, so the
-   * centre box is expanded by half the largest current size. That is exact for
-   * the worst-case orientation and conservative for every other — the honest
-   * bound for a billboard, whose true extent depends on a camera this node does
-   * not know about.
+   * The particle centre box expands by half the largest current size on
+   * each axis. This convention does not account for rotated quad corners.
    *
    * Computed **on demand, from the current pool** — a second `O(count)` pass,
    * not a by-product of the repack. The §64 per-view culling pass
@@ -408,10 +376,6 @@ export class ParticleRenderable extends Node {
     }
 
     const positions = pool.positions;
-    const ages = pool.ages;
-    const lifetimes = pool.lifetimes;
-    const sizes = pool.sizes;
-
     let minX = Number.POSITIVE_INFINITY;
     let minY = Number.POSITIVE_INFINITY;
     let minZ = Number.POSITIVE_INFINITY;
@@ -432,12 +396,7 @@ export class ParticleRenderable extends Node {
       if (y > maxY) maxY = y;
       if (z > maxZ) maxZ = z;
 
-      const sizeBase = i * SIZE_STRIDE;
-      const startSize = sizes[sizeBase];
-      const size =
-        startSize +
-        (sizes[sizeBase + 1] - startSize) *
-          normalizedAge(ages[i], lifetimes[i]);
+      const size = Math.abs(this.emitter.evaluateSize(i));
       if (size > maxSize) {
         maxSize = size;
       }

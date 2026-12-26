@@ -110,6 +110,30 @@ describe("AnimationLayerStack", () => {
     expect(widget.extra).toBe(7);
   });
 
+  it.each([true, false])(
+    "weights overlay-only channels against the original pose (additive %s)",
+    (additive) => {
+      const target = new Widget();
+      target.extra = 4;
+      const controller = (path: string) =>
+        new AnimationController({ target, states: { pose: hold(path, 10) } });
+      const stack = new AnimationLayerStack({
+        target,
+        layers: [
+          { controller: controller("opacity") },
+          { controller: controller("extra"), weight: 0, additive },
+        ],
+      }).play();
+      expect(target.extra).toBe(4);
+      stack.setLayerWeight(1, 0.5).advance(0.1);
+      expect(target.extra).toBe(additive ? 9 : 7);
+      stack.advance(0.1);
+      expect(target.extra).toBe(additive ? 9 : 7);
+      stack.setLayerWeight(1, 0).advance(0.1);
+      expect(target.extra).toBe(4);
+    },
+  );
+
   it("holds one claim per channel so inner controllers do not warn", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const widget = new Widget();

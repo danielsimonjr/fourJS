@@ -515,6 +515,21 @@ describe("writePositionsForColor", () => {
     expect(Array.from(blue)).toEqual([3, 0, 0, 4, 0, 0]);
   });
 
+  it("matches fractional provider colours at the buffer's float32 precision", () => {
+    const buffer = new DebugDrawBuffer();
+    const { jointAnchor, appliedForce } = DEBUG_DRAW_DEFAULT_COLORS;
+    buffer.addLine(point(1, 2, 3), point(4, 5, 6), jointAnchor);
+    buffer.addLine(point(7, 8, 9), point(10, 11, 12), appliedForce);
+    const out = new Float32Array(6);
+    expect(buffer.writePositionsForColor(out, jointAnchor)).toBe(6);
+    expect([...out]).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(buffer.writePositionsForColor(out, appliedForce)).toBe(6);
+    expect([...out]).toEqual([7, 8, 9, 10, 11, 12]);
+    expect(() => buffer.writePositionsForColor(out, appliedForce, 1)).toThrow(
+      RangeError,
+    );
+  });
+
   it("writes nothing when no segment matches", () => {
     const buffer = new DebugDrawBuffer();
     buffer.addLine(point(1, 0, 0), point(2, 0, 0), RED);

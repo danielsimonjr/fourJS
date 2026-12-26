@@ -65,3 +65,61 @@ it("validates the dimensions of each furniture family", () => {
   ])
     expect(build).toThrow();
 });
+
+function heights(g: ReturnType<typeof benchGeometry>, part: number) {
+  const ids = g.getAttribute("partId")!.array;
+  return g.positions.filter((_, i) => i % 3 === 1 && ids[(i - 1) / 3] === part);
+}
+
+it("keeps the street tree crown with the branches when changing trunk height", () => {
+  const short = streetTreeGeometry({ trunkHeight: 1 });
+  const tall = streetTreeGeometry({ trunkHeight: 6 });
+  try {
+    const low = heights(short, 1),
+      high = heights(tall, 1);
+    expect(Math.min(...low)).toBeLessThan(Math.max(...heights(short, 0)));
+    expect(Math.max(...high) - Math.max(...low)).toBeCloseTo(5);
+    expect(heights(short, 2)).toEqual(heights(tall, 2));
+  } finally {
+    short.dispose();
+    tall.dispose();
+  }
+});
+
+it("fits the back slats between the seat and the top of the rear posts", () => {
+  for (const backHeight of [0.65, 1.1]) {
+    const g = benchGeometry({ backHeight });
+    try {
+      const top = Math.max(...heights(g, 0));
+      expect(top).toBeGreaterThan(backHeight);
+      expect(top).toBeLessThan(backHeight + 0.05);
+    } finally {
+      g.dispose();
+    }
+  }
+});
+
+it("seats the hydrant bonnet and operating nut on the resized barrel", () => {
+  for (const [height, radius] of [
+    [0.4, 0.13],
+    [0.7, 0.13],
+    [0.55, 0.1],
+    [0.55, 0.2],
+  ]) {
+    const g = hydrantGeometry({ height, radius });
+    try {
+      const body = heights(g, 0);
+      expect(Math.max(...body)).toBeCloseTo(
+        0.08 + height + 0.12 + radius * 0.65,
+      );
+      const caps = heights(g, 1);
+      expect(Math.max(...caps) - Math.max(...body)).toBeCloseTo(0.0705, 6);
+      expect(Math.min(...caps)).toBeCloseTo(
+        0.08 + 0.32 * (height / 0.55) - 0.085,
+      );
+      expect(Math.min(...body)).toBeCloseTo(0);
+    } finally {
+      g.dispose();
+    }
+  }
+});

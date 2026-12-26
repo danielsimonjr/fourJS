@@ -59,6 +59,7 @@ import {
   resolveGravity,
   resolveRotation,
 } from "./descriptors.js";
+import { resolvePlaneAxes } from "./local-plane.js";
 import { validateCollisionShape } from "./shapes.js";
 import type { BodyType, PhysicsDimension, Vector3Input } from "./types.js";
 import {
@@ -686,45 +687,13 @@ export function validatePhysicsWorldOptions(
     if ("z" in plane.normal) {
       requireFinite("localPlane.normal.z", plane.normal.z);
     }
-    const nx = plane.normal.x;
-    const ny = plane.normal.y;
-    const nz = "z" in plane.normal ? plane.normal.z : 0;
-    if (nx === 0 && ny === 0 && nz === 0) {
-      fail("localPlane.normal must be a non-zero vector (§21, §85).", {
-        field: "localPlane.normal",
-        x: nx,
-        y: ny,
-        z: nz,
-      });
-    }
     if (plane.xAxis !== undefined) {
       requireFinite("localPlane.xAxis.x", plane.xAxis.x);
       requireFinite("localPlane.xAxis.y", plane.xAxis.y);
       if ("z" in plane.xAxis) {
         requireFinite("localPlane.xAxis.z", plane.xAxis.z);
       }
-      const xx = plane.xAxis.x;
-      const xy = plane.xAxis.y;
-      const xz = "z" in plane.xAxis ? plane.xAxis.z : 0;
-      if (xx === 0 && xy === 0 && xz === 0) {
-        fail("localPlane.xAxis must be a non-zero vector (§21, §85).", {
-          field: "localPlane.xAxis",
-          x: xx,
-          y: xy,
-          z: xz,
-        });
-      }
-      // Same parallel test `resolveLocalPlane` uses after Gram-Schmidt:
-      // xAxis × normal == 0 means no in-plane +X.
-      const cx = xy * nz - xz * ny;
-      const cy = xz * nx - xx * nz;
-      const cz = xx * ny - xy * nx;
-      if (cx === 0 && cy === 0 && cz === 0) {
-        fail(
-          "localPlane.xAxis is parallel to normal, so the plane has no in-plane +X (§21, §85).",
-          { field: "localPlane.xAxis", x: xx, y: xy, z: xz },
-        );
-      }
     }
+    resolvePlaneAxes(plane);
   }
 }

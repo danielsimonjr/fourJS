@@ -1717,6 +1717,24 @@ describe("§23 a dynamic body with no way to derive inertia", () => {
     return node;
   }
 
+  it("drops the deferred warning for bodies removed or made static before stepping", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      const { world } = await readyWorld();
+      const removed = inertialessNode();
+      const stationary = inertialessNode();
+      world.addBody(removed);
+      world.addBody(stationary);
+      world.removeBody(removed);
+      world.setBodyControlMode(stationary, "static");
+      world.step(1 / 60);
+      expect(warn).not.toHaveBeenCalled();
+      world.dispose();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it("warns once at the first step, naming what is missing", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     try {

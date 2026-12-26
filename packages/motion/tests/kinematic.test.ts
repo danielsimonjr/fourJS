@@ -23,7 +23,11 @@ import {
   SystemRegistry,
   type FixedUpdateContext,
 } from "../src/systems.js";
-import { CircularTrajectory, type Trajectory } from "../src/trajectories.js";
+import {
+  LinearTrajectory,
+  CircularTrajectory,
+  type Trajectory,
+} from "../src/trajectories.js";
 
 /** Runs `run`, expecting a `FourError` with `INVALID_APPLICATION_STATE` (§83, §89). */
 function expectDisposedError(run: () => void): Error {
@@ -432,6 +436,24 @@ describe("KinematicController.followPath (§12, §13)", () => {
     // Idle afterwards: the node stays exactly where the clamp left it.
     step(30);
     expect(node.transform.position.equalsApprox(end, 0)).toBe(true);
+  });
+
+  it("wraps an open path on the exact step even when the clock rounds down", () => {
+    const { node, controller } = scenario();
+    controller.followPath(
+      new LinearTrajectory({
+        duration: 1,
+        from: new Vector3(),
+        to: new Vector3(1, 0, 0),
+      }),
+      { loop: true },
+    );
+    for (let i = 0; i < 119; i++) controller.step(node.transform, 1 / 120);
+    expect(node.transform.position.x).toBeCloseTo(119 / 120, 12);
+    controller.step(node.transform, 1 / 120);
+    expect(node.transform.position.x).toBe(0);
+    controller.step(node.transform, 1 / 120);
+    expect(node.transform.position.x).toBeCloseTo(1 / 120, 12);
   });
 
   it("wraps at `duration` when looping, and never completes", () => {

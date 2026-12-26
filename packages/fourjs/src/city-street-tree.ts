@@ -123,6 +123,10 @@ export function streetTreeGeometry(options: Partial<typeof defaults> = {}) {
     leafClump(1.1, 0.9, 3.3, -0.85),
   ];
 
+  // Move the finished crown as a unit to preserve its blended normals.
+  const offset = h - defaults.trunkHeight;
+  if (offset !== 0) for (const clump of clumps) clump.translate(0, offset, 0);
+
   return mergeCityParts([
     part(soil, TRUNK),
     part(grate, GRATE),

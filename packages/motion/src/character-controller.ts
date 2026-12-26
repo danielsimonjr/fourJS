@@ -558,7 +558,11 @@ export class CharacterController implements Component {
         verticalVelocity = -terminal;
       }
       y += verticalVelocity * deltaSeconds;
-      if (y <= this.groundHeight) {
+      // A jump can still be on the plane at zero elapsed time.
+      if (
+        y < this.groundHeight ||
+        (y === this.groundHeight && verticalVelocity <= 0)
+      ) {
         y = this.groundHeight;
         verticalVelocity = 0;
         grounded = true;
