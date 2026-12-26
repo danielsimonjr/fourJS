@@ -1,3 +1,4 @@
+import { coverageIndex } from "./layout-coverage.js";
 import { Cursor } from "./cursor.js";
 
 /** Read a GDEF ClassDef. Omitted glyphs belong to class zero. */
@@ -49,7 +50,7 @@ function readClasses(
  * Read the two GDEF class definitions for shaping. The glyph class is
  * 1 base, 2 ligature, 3 mark or 4 component. The mark attachment class
  * corresponds to the upper byte of an OpenType lookup flag.
- * Other subtables, including mark glyph sets, are outside this reader.
+ * Mark filtering sets are searched on demand without expanding ranges.
  */
 export function readGdefClasses(tables: ReadonlyMap<string, DataView>) {
   const table = tables.get("GDEF");
@@ -82,7 +83,19 @@ export function readGdefClasses(tables: ReadonlyMap<string, DataView>) {
     glyphCount,
     255,
   );
+  const sets = headerSize >= 14 ? table.getUint16(12) : 0;
   return {
+    inMarkSet: (index: number, glyph: number) => {
+      if (
+        sets < headerSize ||
+        table.getUint16(sets) !== 1 ||
+        index >= table.getUint16(sets + 2)
+      )
+        throw new Error("Invalid GDEF mark set");
+      const offset = table.getUint32(sets + 4 + index * 4);
+      if (!offset) throw new Error("Missing GDEF mark coverage");
+      return coverageIndex(table, sets + offset, glyph) >= 0;
+    },
     glyphClass: (glyph: number) => glyphs[glyph] ?? 0,
     markAttachmentClass: (glyph: number) => attachments[glyph] ?? 0,
   };

@@ -1,4 +1,6 @@
-# OFL shaping fixtures
+# Shaping fixtures
+
+## OFL fonts
 
 Retrieved 2026-09-11 from the official Noto distribution. License: OFL 1.1 (OFL.txt).
 NotoSans version 2.008; NotoSansArabic version 2.009. SHA-256 pins exact font revisions.
@@ -38,4 +40,17 @@ Reproduce them with fontTools 4.61.1.
 options="--no-recalc-timestamp --layout-features= --notdef-outline --name-IDs=0,1,2,3,4,5,6,7,8,9,11,13,14"
 pyftsubset NotoSans-Regular.otf --text='AÅgß&%8é' $options --output-file=noto-sans-cff.otf
 pyftsubset NotoSansJP-Regular.otf --text='Ag8あ漢鬱—。' $options --output-file=noto-sans-jp-cid.otf
+```
+
+## DejaVu Sans shaping subset
+
+`dejavu-shaping.ttf` exercises all four RFC 0008 scripts at 2048 units per em.
+It comes from [DejaVu Sans 2.37](https://dejavu-fonts.github.io/) in Debian's
+fonts-dejavu-core package. See [DejaVu-LICENSE.txt](DejaVu-LICENSE.txt).
+The input SHA-256 is `57f73e11f51999432bf7ab22ce55b6f945d5eca1bf824404cfa9ec2e3718c84e`.
+The subset SHA-256 is `9a92a5bdeffab346a0eda785bd76759164729c9aa25e0c8501e1b30ecf111dce`.
+Reproduce with fontTools 4.61.1 from this directory.
+
+```sh
+pyftsubset /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf --text=' AVffiéx́αβЖизньسلامبِسْمِ' --output-file=dejavu-shaping.ttf --no-recalc-timestamp --no-hinting
 ```
