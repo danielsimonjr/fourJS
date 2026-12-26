@@ -65,6 +65,7 @@ import {
   type Point2D,
 } from "../src/index.js";
 import * as geometryPublicApi from "../src/index.js";
+import { GeometryWorkLimitError } from "../src/work-limit.js";
 import { measureFillRingsWork } from "../src/fill-work.js";
 
 /** Signed area of `ring` from its triangulation: every triangle, summed. */
@@ -1428,12 +1429,29 @@ describe("challenger — the fill-work probe itself (#1516)", () => {
     expect(JSON.stringify(manifest.exports)).not.toContain("fill-work");
   });
 
-  it("counts exactly the repeated-vertex pre-pass's pairwise scan for a simple ring", () => {
-    // For a ring with no repeated vertex the pre-pass compares every vertex
-    // pair exactly once — n·(n−1)/2 — before the convexity question is asked.
-    // Pinning the exact count is what makes the documented "Θ(n²) for every
-    // input" claim falsifiable: a regression that skipped or doubled the scan
-    // moves this integer.
+  it("keeps the original split for indexed-size rings that revisit a signed zero", () => {
+    const ring: [number, number][] = [];
+    for (const sign of [1, -1]) {
+      for (let i = 0; i < 128; i += 1) ring.push([sign * i, 0]);
+      ring.push([sign * 127, sign], [0, sign]);
+    }
+    ring.push(...ring.splice(0, 129));
+    const { result, work } = measureFillRingsWork(() =>
+      contours("nonzero", ring).fillRings(),
+    );
+    expect(result).toHaveLength(2);
+    expect(work.indexedVertices).toBe(0);
+    expect(work.vertexPairs).toBe(2 * (259 + 130) + 130 * 129);
+    ring.push(...ring.splice(0, 130));
+    expect(contours("nonzero", ring).fillRings()).toHaveLength(2);
+  });
+
+  it("retains the fill limit when distinct pairs are charged together", () => {
+    const path = contours("nonzero", regularRing(32_768));
+    expect(() => path.fillRings()).toThrow(GeometryWorkLimitError);
+  });
+
+  it("indexes distinct vertices once and preserves the simple ring pair charge", () => {
     const n = 500;
     const exact = (n * (n - 1)) / 2;
     const convex = measureFillRingsWork(() =>
@@ -1445,6 +1463,8 @@ describe("challenger — the fill-work probe itself (#1516)", () => {
         regularRing(n, (i) => (i % 2 === 0 ? 10 : 5)),
       ).fillRings(),
     ).work;
+    expect(convex.indexedVertices).toBe(n);
+    expect(concave.indexedVertices).toBe(n);
     expect(convex.vertexPairs).toBe(exact);
     expect(concave.vertexPairs).toBe(exact);
   });

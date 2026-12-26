@@ -4,14 +4,13 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Review follow-up
 
-- [ ] Follow image decoder recovery with EXR and TIFF working memory accounting in [#1808](https://github.com/danielsimonjr/fourJS/issues/1808).
+- [x] #1823 added EXR channel and TIFF scratch accounting. Track the remaining asset work in [#1808](https://github.com/danielsimonjr/fourJS/issues/1808).
+- [x] #1832 completed the four-script shaping migration and retired HarfBuzz. Keep Box2D and Rapier pending a separate decision under [#1791](https://github.com/danielsimonjr/fourJS/issues/1791).
+- [x] #1824 shipped the TypeScript JPEG XL decoder. #1838 compared its output with libjxl.
+- [ ] Compare the #1826 corpus against an independent SciengJS GLB report before replacing the Khronos validator under [#1795](https://github.com/danielsimonjr/fourJS/issues/1795).
 - [ ] Choose default scene count policies after testing representative documents under [#1806](https://github.com/danielsimonjr/fourJS/issues/1806) and [#1809](https://github.com/danielsimonjr/fourJS/issues/1809).
-
-- [ ] Track remaining release, runtime and verification work in [#1811](https://github.com/danielsimonjr/fourJS/issues/1811). The first changes cover build and publish separation, workspace version refresh, iterative scene validation, target dimensions, worker text decoding, GLB transforms and arcball damping.
-- [ ] Verify Latin, Greek, Cyrillic and Arabic shaping and publish migration guidance before retiring HarfBuzz. The owner retained Box2D and Rapier pending a separate migration decision.
-- [ ] Extend the internal four-script engine with contextual lookups, geometry and browser performance checks under [#1797](https://github.com/danielsimonjr/fourJS/issues/1797).
-- [ ] Extend the single-group JPEG XL reference to multigroup frames, VarDCT and color processing under [#1795](https://github.com/danielsimonjr/fourJS/issues/1795).
-- [ ] Expand shaping and GLB reference cases before switching dependencies under [#1791](https://github.com/danielsimonjr/fourJS/issues/1791).
+- [ ] Reduce general crossing and triangulation costs after indexing distinct ring vertices under [#1809](https://github.com/danielsimonjr/fourJS/issues/1809).
+- [ ] Track remaining release, runtime and verification work in [#1811](https://github.com/danielsimonjr/fourJS/issues/1811).
 
 ## Frame performance
 

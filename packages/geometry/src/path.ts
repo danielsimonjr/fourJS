@@ -184,6 +184,7 @@ import {
   countFillRingPairCheck,
   countFillTileOp,
   countFillVertexPair,
+  countIndexedRing,
   resetFillWork,
 } from "./fill-work.js";
 import { booleanPolygons, type BooleanOp } from "./path-boolean.js";
@@ -3052,10 +3053,21 @@ function expandRingsAtRepeatedVertices(
   return out;
 }
 
-/** Recursive split at the first repeated vertex pair in `ring`. */
+/** Split at the first repeated vertex pair in input order. */
 function splitInputRingAtRepeatedVertices(
   ring: readonly Point2D[],
 ): Point2D[][] {
+  // Index only once, before splitting. Preserve the original lexicographic
+  // split order for repeats, including signed zeros. Bound temporary storage
+  // to the largest simple ring that could pass the pair budget.
+  if (ring.length >= 256 && ring.length <= 32_768) {
+    const keys = new Set<string>();
+    for (const p of ring) keys.add(`${String(p.x)},${String(p.y)}`);
+    if (keys.size === ring.length) {
+      countIndexedRing(ring.length);
+      return [ring as Point2D[]];
+    }
+  }
   let splitAt = -1;
   outer: for (let i = 0; i < ring.length; i += 1) {
     for (let j = i + 1; j < ring.length; j += 1) {
@@ -3150,14 +3162,15 @@ function classifyNestedRings(
       if (i === j) {
         continue;
       }
-      // A point outside a ring's bounds has zero winding. Keep equality
-      // on the exact path, preserving the existing boundary convention.
+      // Containment requires the whole ring to fit. The first point alone
+      // may be a shared corner with nonzero winding in the adjacent ring.
       const box = bounds[i];
+      const inner = bounds[j];
       if (
-        probe.x < box.minX ||
-        probe.x > box.maxX ||
-        probe.y < box.minY ||
-        probe.y > box.maxY
+        inner.minX < box.minX ||
+        inner.maxX > box.maxX ||
+        inner.minY < box.minY ||
+        inner.maxY > box.maxY
       )
         continue;
       const turns = windingNumber(probe.x, probe.y, rings[i]);
