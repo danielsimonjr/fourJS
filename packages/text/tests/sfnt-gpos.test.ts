@@ -281,3 +281,204 @@ it("skips marks outside a filtering set and separates ligature components", () =
   expect(marks[2]).toMatchObject({ x: 9, y: 18 });
   expect(marks[3]).toMatchObject({ x: 0, y: 0 });
 });
+
+const classes = {
+  glyphClass: (id: number) => (id === 9 ? 3 : 1),
+  markAttachmentClass: () => 0,
+  inMarkSet: () => false,
+};
+
+it("resolves a contextual GPOS action through the font's actual LookupList, skipping marks", () => {
+  // DFLT/kern selects only lookup 0. Its second input, after IgnoreMarks,
+  // is positioned by lookup 1, an extension-wrapped SinglePos.
+  const table = words(
+    1,
+    0,
+    10,
+    30,
+    44,
+    ...[1, 0x4446, 0x4c54, 8, 4, 0, 0, 0xffff, 1, 0], // ScriptList
+    ...[1, 0x6b65, 0x726e, 8, 0, 1, 0], // FeatureList
+    ...[2, 6, 40], // LookupList
+    ...[7, 8, 1, 8, 3, 2, 1, 14, 20, 1, 1, 1, 1, 1, 1, 1, 2], // ContextPos
+    ...[9, 0, 1, 8, 1, 1, 0, 8, 1, 8, 4, -25, 1, 1, 2], // ExtensionPos
+  );
+  const position = () => {
+    const budget = new WorkBudget(table.byteLength);
+    const selected = readLayout(table, "latn", new Set(["kern"]), budget, 9);
+    const glyphs = [
+      glyph(2, 80),
+      glyph(1, 90),
+      glyph(9),
+      glyph(2, 80),
+      glyph(2, 80),
+    ];
+    applyGpos(glyphs, selected, classes, budget, false);
+    return glyphs.map((g) => g.advance);
+  };
+  expect(position()).toEqual([80, 90, 0, 55, 80]);
+  table.setUint16(70, 2);
+  expect(position).toThrow(/lookup index/i);
+});
+
+function context(target = 0, index = 0) {
+  return lookup(7, words(3, 1, 1, 12, target, index, 1, 1, 2));
+}
+
+it("accepts both glyph and class sequence rules and ignores unknown top-level lookup types", () => {
+  for (const rule of [
+    words(1, 8, 1, 14, 1, 1, 2, 1, 4, 1, 1, 0, 0),
+    words(2, 10, 16, 1, 24, 1, 1, 2, 1, 2, 1, 0, 1, 4, 1, 1, 0, 0),
+  ]) {
+    const selected = lookup(7, rule);
+    selected.resolve = () => lookup(1, words(1, 8, 4, -5, 1, 1, 2));
+    expect(apply([glyph(2, 80)], lookup(10), selected)).toEqual([[75, 0, 0]]);
+  }
+});
+
+it("runs nested chained actions only inside their backtrack and lookahead, in record order", () => {
+  // [1] 2 [3]. Nested child 0 is itself contextual. Child 1 adjusts a pair.
+  const chain = lookup(
+    8,
+    words(3, 1, 24, 1, 30, 1, 36, 2, 0, 0, 0, 1, 1, 1, 1, 1, 1, 2, 1, 1, 3),
+  );
+  const child = context();
+  child.resolve = () => lookup(1, words(1, 8, 4, 12, 1, 1, 2));
+  const pair = lookup(2, words(1, 18, 4, 0, 1, 12, 1, 3, -5, 1, 1, 2));
+  const order: number[] = [];
+  chain.resolve = (index) => {
+    order.push(index);
+    return index === 0 ? child : pair;
+  };
+  const glyphs = [2, 3, 1, 2, 3, 1, 2, 4].map((id) => glyph(id, 100));
+  expect(apply(glyphs, chain).map(([advance]) => advance)).toEqual([
+    100, 100, 100, 107, 100, 100, 100, 100,
+  ]);
+  expect(order).toEqual([0, 1]);
+});
+
+it("honors blocking sequences, child filters and nested pair flags independently", () => {
+  const block = words(3, 1, 0, 8, 1, 1, 2);
+  const selected = context();
+  selected.resolve = () => ({
+    ...lookup(2, words(1, 18, 4, 0, 1, 12, 1, 3, -5, 1, 1, 2)),
+    flags: 8,
+  });
+  const glyphs = [glyph(2, 100), glyph(9), glyph(3)];
+  const position = () =>
+    applyGpos(glyphs, [selected], classes, new WorkBudget(0), false);
+  selected.subtables.unshift(block);
+  position();
+  expect(glyphs[0].advance).toBe(100);
+  selected.subtables.shift();
+  position();
+  expect(glyphs[0].advance).toBe(95);
+  selected.resolve = () => ({
+    ...lookup(1, words(1, 8, 4, 15, 1, 1, 2)),
+    flags: 2,
+  });
+  position();
+  expect(glyphs[0].advance).toBe(95);
+});
+
+it("bounds contextual actions, rejects malformed targets and terminates recursion", () => {
+  const use = (selected: LayoutLookup) => apply([glyph(2)], selected);
+  expect(() => use(context(1))).toThrow(/sequence index/);
+  expect(() => use(context())).toThrow(/resolver/);
+  const nested = context();
+  nested.resolve = () => lookup(9);
+  expect(() => use(nested)).toThrow(/nested GPOS type/);
+  nested.resolve = () => nested;
+  expect(() => use(nested)).toThrow(/recursion limit/);
+  const budget = new WorkBudget(0);
+  budget.spend(budget.remaining - 4);
+  expect(() =>
+    applyGpos([glyph(2)], [nested], undefined, budget, false),
+  ).toThrow(/work/);
+  expect(() => use(lookup(7, words(3, 1, 2, 8, 1, 1, 2)))).toThrow(/Truncated/);
+});
+
+// Two cursive glyphs sharing entry (10,2) and exit (80,9) anchors.
+function joins(flags = 0) {
+  return {
+    ...lookup(
+      3,
+      words(1, 14, 2, 22, 28, 22, 28, 1, 2, 1, 2, 1, 10, 2, 1, 80, 9),
+    ),
+    flags,
+  };
+}
+
+it("aligns cursive entry and exit anchors across marks and resolves long RTL chains iteratively", () => {
+  const glyphs = [glyph(1, 100), glyph(9), glyph(2, 100), glyph(1, 100)];
+  applyGpos(
+    glyphs,
+    [joins(8), lookup(4, attachment(9, 1))],
+    classes,
+    new WorkBudget(0),
+    false,
+  );
+  expect(glyphs.map((g) => [g.advance, g.x, g.y])).toEqual([
+    [80, 0, 0],
+    [0, -71, 18],
+    [70, -10, 7],
+    [90, -10, 14],
+  ]);
+  const rtl = Array.from({ length: 16000 }, () => glyph(1, 100));
+  applyGpos(rtl, [joins(1)], undefined, new WorkBudget(0), true);
+  expect(rtl[0]).toMatchObject({
+    advance: 20,
+    x: -80,
+    y: -7 * (rtl.length - 1),
+  });
+  expect(rtl[1]).toMatchObject({
+    advance: -70,
+    x: -80,
+    y: -7 * (rtl.length - 2),
+  });
+  expect(rtl.at(-1)).toMatchObject({ advance: 10, x: 0, y: 0 });
+});
+
+it("honors cursive lookup direction independently of run direction", () => {
+  const result = apply([glyph(1, 100), glyph(2, 100)], joins(), joins(1));
+  expect(result).toEqual([
+    [80, 0, -7],
+    [90, -10, 0],
+  ]);
+  expect(() =>
+    apply([glyph(1), glyph(2)], joins(1), lookup(4, attachment(2, 1))),
+  ).toThrow(/Cyclic/);
+});
+
+it("skips missing cursive anchors and refuses malformed coverage and record arrays", () => {
+  const use = (selected: LayoutLookup) =>
+    apply([glyph(3), glyph(1, 100), glyph(2, 100)], selected);
+  for (const offset of [8, 10]) {
+    const selected = joins();
+    selected.subtables[0].setUint16(offset, 0);
+    expect(use(selected)).toEqual([
+      [0, 0, 0],
+      [100, 0, 0],
+      [100, 0, 0],
+    ]);
+  }
+  for (const [at, value, reason] of [
+    [0, 2, /format/],
+    [4, 1, /coverage/],
+    [4, 99, /Truncated/],
+    [22, 5, /anchor/],
+  ] as const) {
+    const selected = joins();
+    selected.subtables[0].setUint16(at, value);
+    expect(() => use(selected)).toThrow(reason);
+  }
+  const selected = joins();
+  selected.subtables[0].setUint16(4, 1);
+  expect(() =>
+    apply([glyph(2), glyph(1)], {
+      ...context(),
+      resolve: () => selected,
+      subtables: [words(3, 1, 1, 12, 0, 0, 1, 1, 1)],
+    }),
+  ).toThrow(/coverage/);
+});

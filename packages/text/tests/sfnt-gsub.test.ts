@@ -115,7 +115,7 @@ it("applies indexed, multiple and first alternate replacements in lookup order",
   expect(
     shape(
       glyphs,
-      lookup(6, words()),
+      lookup(9, words()),
       lookup(1, words(2, 10, 2, 8, 9, 1, 2, 1, 2)),
       lookup(2, words(1, 8, 1, 14, 1, 1, 9, 3, 11, 12, 13)),
       lookup(3, words(1, 8, 1, 14, 1, 1, 11, 2, 81, 82)),
@@ -177,4 +177,17 @@ it("bounds repeated expansion and charges candidate visits without mutating a fa
     applyGsub(glyphs, [lookup(4, lig)], undefined, budget, 100),
   ).toThrow(/too much work/);
   expect(glyphs).toEqual(run(1, 2, 3));
+});
+
+it("resolves Noto Sans contextual ccmp and ordn targets outside the active feature list", () => {
+  expect(reference("NotoSans", "latn", ["ccmp"], run(76, 2660, 76))).toEqual([
+    [1766, 0],
+    [2660, 1],
+    [76, 2],
+  ]);
+  expect(reference("NotoSans", "latn", ["ordn"], run(19, 36, 36))).toEqual([
+    [19, 0],
+    [108, 1],
+    [36, 2],
+  ]);
 });

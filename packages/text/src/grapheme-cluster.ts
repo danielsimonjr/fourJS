@@ -4,6 +4,9 @@
  */
 import { FourError } from "@fourjs/core";
 
+// The locale and granularity never vary. Iterators are specific to each call.
+let segmenter: Intl.Segmenter | undefined;
+
 /** UTF-16 [start, end) bounds of each extended grapheme cluster. */
 export function graphemeClusterBounds(
   text: string,
@@ -11,7 +14,7 @@ export function graphemeClusterBounds(
   if (typeof Intl === "undefined" || typeof Intl.Segmenter !== "function") {
     throw new FourError("NOT_IMPLEMENTED", "Requires Intl.Segmenter");
   }
-  const segmenter = new Intl.Segmenter("und", { granularity: "grapheme" });
+  segmenter ??= new Intl.Segmenter("und", { granularity: "grapheme" });
   return Object.freeze(
     [...segmenter.segment(text)].map((part) =>
       Object.freeze({

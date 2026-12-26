@@ -218,3 +218,52 @@ it("charges the budget for each referenced subtable before allocating views", ()
     readLayout(layout(), "latn", new Set(["kern"]), work, 7),
   ).toThrow(/too much work/);
 });
+
+it.each([7, 9])(
+  "resolves contextual actions outside the selected features (extension type %i)",
+  (extension) => {
+    const table = layout();
+    // Select kern only. Its first lookup can reference the unselected second.
+    table.setUint16(34, 65535);
+    table.setUint16(86, extension - 2);
+    table.setUint16(96, extension);
+    table.setUint16(108, extension - 1);
+    table.setUint16(118, extension - 1);
+    const initial = budget();
+    const selected = readLayout(
+      table,
+      "latn",
+      new Set(["kern"]),
+      initial,
+      extension,
+    );
+    expect(selected).toHaveLength(1);
+    initial.spend((1 << 20) - 200);
+    const work = budget();
+    work.spend((1 << 20) - 384);
+    const action = selected[0].resolve?.(1, work);
+    expect(action?.features).toEqual([]);
+    expect(action?.type).toBe(extension - 1);
+    expect(action?.subtables.map((view) => view.getUint16(0))).toEqual([
+      22, 33,
+    ]);
+    // Even a cycle reads one lookup at a time, charging only this shaping run.
+    const cycle = action?.resolve?.(0, work);
+    expect(cycle?.flags).toBe(8);
+    expect(() => cycle?.resolve?.(1, work)).toThrow(/too much work/);
+    expect(selected[0].resolve?.(1, budget())?.type).toBe(extension - 1);
+  },
+);
+
+it("rejects invalid nested lookup references and omits resolvers on ordinary lookups", () => {
+  const table = layout();
+  table.setUint16(86, 5);
+  const [context, ordinary] = select(table);
+  expect(ordinary).not.toHaveProperty("resolve");
+  expect(context.resolve?.(1, budget())).toEqual({ ...ordinary, features: [] });
+  for (const index of [-1, 0.5, 2]) {
+    expect(() => context.resolve?.(index, budget())).toThrow(/lookup index/);
+  }
+  table.setUint16(84, 0);
+  expect(() => context.resolve?.(1, budget())).toThrow(/offset/);
+});

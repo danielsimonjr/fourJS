@@ -24,6 +24,9 @@ export interface LayoutLookup {
   flags: number;
   features: string[];
   subtables: DataView[];
+  /** Resolve a contextual action by LookupList index, charging the current
+   * shaping run for its subtable views. The caller bounds nesting depth. */
+  resolve?: (index: number, budget: WorkBudget) => LayoutLookup;
 }
 
 type Gdef = ReturnType<typeof readGdefClasses>;
@@ -92,12 +95,32 @@ function languageSystem(
   return fallback ? selected + fallback : 0;
 }
 
+type Resolver = NonNullable<LayoutLookup["resolve"]>;
+
+// Keep the immutable lookup directory separate from the per-run work budget.
+// Contextual records may address lookups omitted from the selected features.
+// Read only the referenced level so cyclic references never recurse here.
+function lookupResolver(
+  table: DataView,
+  list: number,
+  count: number,
+  extensionType: number,
+): Resolver {
+  return function resolve(index, budget) {
+    if (!Number.isInteger(index) || index < 0 || index >= count)
+      throw new Error("Invalid OpenType lookup index");
+    const base = child(table, list, list + 2 + 2 * index);
+    return readLookup(table, base, [], budget, extensionType, resolve);
+  };
+}
+
 function readLookup(
   table: DataView,
   base: number,
   features: string[],
   budget: WorkBudget,
   extensionType: number,
+  resolve: Resolver,
 ): LayoutLookup {
   const rawType = table.getUint16(base);
   let flags = table.getUint16(base + 2);
@@ -127,7 +150,12 @@ function readLookup(
       throw new RangeError("Truncated OpenType lookup subtable");
     subtables.push(slice(table, at, table.byteLength));
   }
-  return { type, flags, features, subtables };
+  const lookup: LayoutLookup = { type, flags, features, subtables };
+  // Context and ChainContext precede Extension in both GSUB (5/6)
+  // and GPOS (7/8). Test the unwrapped type.
+  if (type === extensionType - 2 || type === extensionType - 1)
+    lookup.resolve = resolve;
+  return lookup;
 }
 
 /** Select the requested OpenType script, falling back to DFLT. Language is
@@ -179,6 +207,7 @@ export function readLayout(
     }
   }
   const result: LayoutLookup[] = [];
+  const resolve = lookupResolver(table, lookupList, lookupCount, extensionType);
   for (let i = 0; i < lookupCount; i++) {
     const tags = selected.get(i);
     if (tags)
@@ -189,6 +218,7 @@ export function readLayout(
           [...tags],
           budget,
           extensionType,
+          resolve,
         ),
       );
   }

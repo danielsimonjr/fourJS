@@ -1,3 +1,9 @@
+import { Path } from "@fourjs/geometry";
+import {
+  geometryFromGlyphPaths,
+  type TypefaceGeometryOptions,
+} from "./typeface.js";
+import type { OpenTypePathCommand } from "./sfnt/outline.js";
 import { FourError } from "@fourjs/core";
 import { segmentTextByFontCoverage } from "./font-coverage-segment.js";
 import { graphemeClusterBounds } from "./grapheme-cluster.js";
@@ -17,8 +23,20 @@ import { applyGpos } from "./sfnt/gpos.js";
 import { applyGsub } from "./sfnt/gsub.js";
 import { assignForms } from "./sfnt/joining.js";
 import { applyKern } from "./sfnt/kern.js";
-import { readLayout, type LayoutGlyph } from "./sfnt/layout.js";
+import {
+  readLayout,
+  type LayoutGlyph,
+  type LayoutLookup,
+} from "./sfnt/layout.js";
 import { WorkBudget } from "./sfnt/work-budget.js";
+
+interface LayoutPlan {
+  script: string;
+  language: string | undefined;
+  cost: number;
+  substitutions: LayoutLookup[];
+  positions: LayoutLookup[];
+}
 
 function openFont(bytes: Uint8Array) {
   const tables = readTableDirectory(bytes);
@@ -28,6 +46,8 @@ function openFont(bytes: Uint8Array) {
   return {
     font,
     tables,
+    outlines: new Map<number, OpenTypePathCommand[]>(),
+    plan: undefined as LayoutPlan | undefined,
     gdef: readGdefClasses(tables),
     glyphCount: (tables.get("maxp") as DataView).getUint16(4),
   };
@@ -61,24 +81,26 @@ const languages = new Map(
   }),
 );
 
+const defaults: ReadonlySet<string> = new Set([
+  "ccmp",
+  "locl",
+  "rlig",
+  "liga",
+  "clig",
+  "calt",
+  "kern",
+  "mark",
+  "mkmk",
+  "isol",
+  "init",
+  "medi",
+  "fina",
+  "curs",
+]);
 function selectFeatures(query: ShapeQuery) {
-  const features = new Set([
-    "ccmp",
-    "locl",
-    "rlig",
-    "liga",
-    "clig",
-    "calt",
-    "kern",
-    "mark",
-    "mkmk",
-    "isol",
-    "init",
-    "medi",
-    "fina",
-    "curs",
-  ]);
-  for (const [tag, value] of Object.entries(query.features ?? {})) {
+  if (!query.features) return defaults;
+  const features = new Set(defaults);
+  for (const [tag, value] of Object.entries(query.features)) {
     if (
       !/^[A-Za-z0-9]{4}$/.test(tag) ||
       !Number.isSafeInteger(value) ||
@@ -101,6 +123,18 @@ function mapGlyphs(
   cmap: ReadonlyMap<number, number>,
 ) {
   const glyphs: LayoutGlyph[] = [];
+  // Printable ASCII has one scalar per cluster and needs no normalization.
+  if (/^[ -~]*$/.test(text)) {
+    for (let cluster = 0; cluster < text.length; cluster++)
+      glyphs.push({
+        id: cmap.get(text.charCodeAt(cluster)) ?? 0,
+        cluster,
+        advance: 0,
+        x: 0,
+        y: 0,
+      });
+    return glyphs;
+  }
   const scalars: string[] = [];
   for (const { start, end } of graphemeClusterBounds(text)) {
     const cluster = text.slice(start, end);
@@ -115,6 +149,15 @@ function mapGlyphs(
         : covered(decomposed)
           ? decomposed
           : cluster;
+    }
+    // In Arabic the shadda attaches to the base before the vowel mark.
+    // NFC puts it after the vowels by combining class. Reorder only within
+    // contiguous runs of these marks, preserving CGJ and other boundaries.
+    if (script === "arab" && normalized.includes("\u0651")) {
+      normalized = normalized.replace(/[\u064b-\u0651]+/gu, (marks) => {
+        const vowels = marks.replaceAll("\u0651", "");
+        return "\u0651".repeat(marks.length - vowels.length) + vowels;
+      });
     }
     let offset = start;
     for (const scalar of normalized) {
@@ -137,6 +180,44 @@ function mapGlyphs(
   return glyphs;
 }
 
+// Cache one default plan per face. Charge the same work on hits so previous
+// queries never determine whether a request is accepted.
+function planFor(
+  face: Face,
+  script: string,
+  language: string | undefined,
+  features: ReadonlySet<string>,
+  budget: WorkBudget,
+) {
+  const cached = face.plan;
+  if (
+    features === defaults &&
+    cached?.script === script &&
+    cached.language === language
+  ) {
+    budget.spend(cached.cost);
+    return cached;
+  }
+  const sub = face.tables.get("GSUB"),
+    pos = face.tables.get("GPOS");
+  const before = budget.remaining;
+  const substitutions = sub
+    ? readLayout(sub, script, features, budget, 7, language)
+    : [];
+  const positions = pos
+    ? readLayout(pos, script, features, budget, 9, language)
+    : [];
+  const plan = {
+    script,
+    language,
+    substitutions,
+    positions,
+    cost: before - budget.remaining,
+  };
+  if (features === defaults && plan.cost <= 65536) face.plan = plan;
+  return plan;
+}
+
 function position(
   face: Face,
   text: string,
@@ -150,25 +231,20 @@ function position(
     query.language?.toLowerCase().split("-")[0] ?? "",
   );
   const glyphs = mapGlyphs(text, script, font.characters);
-  const sub = tables.get("GSUB"),
-    pos = tables.get("GPOS"),
-    kern = tables.get("kern");
-  if (sub)
-    applyGsub(
-      glyphs,
-      readLayout(sub, script, features, budget, 7, language),
-      gdef,
-      budget,
-      glyphCount,
-    );
+  const kern = tables.get("kern");
+  const { substitutions, positions: lookups } = planFor(
+    face,
+    script,
+    language,
+    features,
+    budget,
+  );
+  applyGsub(glyphs, substitutions, gdef, budget, glyphCount);
   for (const g of glyphs)
     g.advance =
       g.id === CONTROL || gdef?.glyphClass(g.id) === 3
         ? 0
         : font.advanceWidth(g.id);
-  const lookups = pos
-    ? readLayout(pos, script, features, budget, 9, language)
-    : [];
   applyGpos(glyphs, lookups, gdef, budget, query.direction === "rtl");
   if (
     kern &&
@@ -185,7 +261,7 @@ function position(
   return glyphs;
 }
 
-/** Internal four-script candidate for comparison with the optional RFC 0008 adapter. */
+/** Horizontal Latin, Greek, Cyrillic and Arabic shaping in TypeScript (§56, RFC 0008). */
 export class NativeShapingEngine implements ShapingEngine {
   readonly name = "fourJS:native";
   readonly version = "0.1";
@@ -282,6 +358,72 @@ export class NativeShapingEngine implements ShapingEngine {
         direction: query.direction ?? "ltr",
       }),
     ]);
+  }
+
+  /** Place native quadratic or cubic contours in horizontal scene coordinates. */
+  paths(query: ShapeQuery, size = 1): Path[] {
+    if (!(size > 0 && Number.isFinite(size)))
+      throw new RangeError("Font size must be positive and finite.");
+    const paths: Path[] = [];
+    const budget = new WorkBudget(query.text.length * 16);
+    for (const run of this.shape(query)) {
+      const rtl = run.direction === "rtl";
+      let pen = rtl ? run.glyphs.reduce((sum, g) => sum + g.advanceX, 0) : 0;
+      for (const g of run.glyphs) {
+        const { font, outlines } = this.#face(g.fontId ?? query.fontId);
+        let commands = outlines.get(g.glyphId);
+        if (!commands) {
+          commands = font.outline(g.glyphId);
+          outlines.set(g.glyphId, commands);
+        }
+        budget.spend(commands.length);
+        if (rtl) pen -= g.advanceX;
+        if (commands.length) {
+          const path = new Path();
+          const x = (v: number) =>
+            size * ((pen + g.offsetX) / 1000 + v / font.unitsPerEm);
+          const y = (v: number) =>
+            size * (g.offsetY / 1000 + v / font.unitsPerEm);
+          for (const c of commands) {
+            switch (c.type) {
+              case "M":
+                path.moveTo(x(c.x), y(c.y));
+                break;
+              case "L":
+                path.lineTo(x(c.x), y(c.y));
+                break;
+              case "Q":
+                path.quadraticCurveTo(x(c.x1), y(c.y1), x(c.x), y(c.y));
+                break;
+              case "C":
+                path.cubicCurveTo(
+                  x(c.x1),
+                  y(c.y1),
+                  x(c.x2),
+                  y(c.y2),
+                  x(c.x),
+                  y(c.y),
+                );
+                break;
+              case "Z":
+                path.close();
+                break;
+            }
+          }
+          paths.push(path);
+        }
+        if (!rtl) pen += g.advanceX;
+      }
+    }
+    return paths;
+  }
+
+  /** Build a flat or extruded mesh from the positioned run. */
+  geometry(
+    query: ShapeQuery,
+    options: Pick<TypefaceGeometryOptions, "size" | "depth" | "tolerance"> = {},
+  ) {
+    return geometryFromGlyphPaths(this.paths(query, options.size), options);
   }
 
   dispose() {

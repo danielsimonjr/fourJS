@@ -363,13 +363,15 @@ describe("wrapWidth and alignment with mixed runs", () => {
 });
 
 describe("packet constraints (index, ui-demo, size-limit, typing)", () => {
-  it("marks the harfbuzz entry as a side-effect module so registration survives tree-shaking", () => {
+  it("marks shaping entries as side-effect modules so registration survives tree-shaking", () => {
     const pkg = JSON.parse(
       readFileSync(join(ROOT, "packages/text/package.json"), "utf8"),
     ) as { sideEffects: string[] };
     expect(pkg.sideEffects).toEqual([
       "./dist/harfbuzz/index.js",
       "./src/harfbuzz/index.ts",
+      "./dist/native.js",
+      "./src/native.ts",
     ]);
     const notice = readFileSync(
       join(ROOT, "packages/text/src/bidi/NOTICE.md"),
