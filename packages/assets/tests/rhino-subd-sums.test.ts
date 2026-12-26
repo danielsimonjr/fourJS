@@ -105,3 +105,22 @@ it("reads coordinates linearly for a large face on a binary grid", () => {
   refineSubD({ ...level, points });
   expect(reads).toBeLessThan(100 * 1024);
 });
+
+it("keeps face order across a repeated corner and a rotated closing edge", () => {
+  const n = 1023;
+  const level = rings(n);
+  // Revisit vertex zero at corner 511 in both directed face loops.
+  level.edgeVertices[2 * 511 - 1] = level.edgeVertices[2 * 511] = 0;
+  for (let i = 0; i < n; i++) {
+    level.points[3 * i] = Math.sin(i) * 1e8;
+    level.points[3 * i + 1] = Math.cos(i) / 3;
+    level.points[3 * i + 2] = (i % 13) / 7;
+  }
+  for (const first of [0, n]) {
+    const face = level.faceEdges.items.subarray(first, first + n);
+    const closing = face[0];
+    face.copyWithin(0, 1);
+    face[n - 1] = closing;
+  }
+  check(level);
+});
