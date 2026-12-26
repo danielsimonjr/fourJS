@@ -6879,3 +6879,7 @@ Left open for the owner: emptying a node with very many children is quadratic un
 ## 2026-12-24 — Publishing needs the repository field
 
 With `NPM_TOKEN` set, the Release workflow publishes when no changeset is pending. Its first publish, after #1800, failed on the first package: npm provenance requires `repository.url` in each manifest to match the GitHub repository. All 25 manifests now carry it, and `tools/release-workflows.test.mjs` checks them. The owner approved this on 2026-12-24, knowing the next eligible run publishes all packages. While a changeset is pending the workflow only maintains the version PR, so publishing happens when that PR merges.
+
+## 2026-12-26 — Tracker follow-up
+
+Run a script-free lockfile refresh immediately after Changesets versions the workspace. A frozen install alone left twelve workspace versions stale. Keep HarfBuzz and the Khronos validator while the replacement projects build parity against the reference cases.

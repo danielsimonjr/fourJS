@@ -750,6 +750,46 @@ describe("AssetManager worker decoding", () => {
     manager.dispose();
   });
 
+  it("uses the injected decoder for text and JSON from transformed bytes", async () => {
+    const manager = new AssetManager({
+      fetch: () => Promise.resolve(response("abc")),
+      workerFactory: () => transformWorker(() => Uint8Array.of(42).buffer),
+      decodeText: (bytes) =>
+        JSON.stringify({ value: new Uint8Array(bytes)[0] }),
+    });
+    const options = { decodeInWorker: true };
+    await expect(manager.load("/w.txt", plainLoader, options)).resolves.toBe(
+      '{"value":42}',
+    );
+    await expect(
+      manager.load(
+        "/w.json",
+        { name: "json", load: (res) => res.json() },
+        options,
+      ),
+    ).resolves.toEqual({ value: 42 });
+    manager.dispose();
+  });
+
+  it("only requires a worker reply decoder for text reads", async () => {
+    vi.stubGlobal("TextDecoder", undefined);
+    const manager = new AssetManager({
+      fetch: () => Promise.resolve(response("abc")),
+      workerFactory: echoWorker,
+    });
+    const options = { decodeInWorker: true };
+    await expect(
+      manager.load("/w.bin", binaryLoader, options),
+    ).resolves.toEqual(new TextEncoder().encode("abc").buffer);
+    await expect(
+      manager.load("/w.txt", plainLoader, options),
+    ).rejects.toMatchObject({
+      code: "ASSET_LOAD_FAILED",
+      message: expect.stringContaining("decodeText"),
+    });
+    manager.dispose();
+  });
+
   it("refuses a worker error reply", async () => {
     const manager = new AssetManager({
       fetch: () => Promise.resolve(response("abc")),

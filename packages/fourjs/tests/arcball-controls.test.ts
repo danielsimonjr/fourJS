@@ -230,8 +230,26 @@ it("continues quick rotations with deceleration, cancels on input and ignores sl
   clock.step(3200);
   s.pointer("pointerup", 190, 127, 3200);
   expect(clock.pending.size).toBe(0);
-  drag(4000);
-  s.pointer("pointerup", 190, 127, 4030);
+  for (const [i, invalid] of [0, -1, NaN, Infinity].entries()) {
+    const offset = 4000 + 1000 * i;
+    n.dampingFactor = invalid;
+    drag(offset);
+    s.pointer("pointerup", 190, 127, offset + 26);
+    expect(n.rotating).toBe(false);
+    expect(clock.pending.size).toBe(0);
+    n.dampingFactor = 25;
+    drag(offset + 400);
+    s.pointer("pointerup", 190, 127, offset + 426);
+    expect(n.rotating).toBe(true);
+    clock.step(offset + 430);
+    n.dampingFactor = invalid;
+    clock.step(offset + 460);
+    expect(n.rotating).toBe(false);
+    expect(clock.pending.size).toBe(0);
+  }
+  n.dampingFactor = 25;
+  drag(8000);
+  s.pointer("pointerup", 190, 127, 8030);
   n.dispose();
   expect(clock.pending.size).toBe(0);
 });

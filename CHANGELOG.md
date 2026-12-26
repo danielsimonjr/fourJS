@@ -8,6 +8,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-26 — Runtime and release fixes
+
+- Scene validation walks deep trees iteratively. Arcball rotation stops on invalid damping. GLB export copies only the three transform fields.
+- Render targets reject edges above 16,384 texels. Worker replies use the configured text decoder.
+- Release versioning refreshes Bun workspace versions with lifecycle scripts disabled.
+
 ### 2026-12-24 — Security review: scene depth, model formats, geometry and text
 
 New limits mean that input beyond them now throws where it used to run for a long time or exhaust memory.

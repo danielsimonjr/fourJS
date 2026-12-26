@@ -387,8 +387,17 @@ export async function* iterateBody(
 export function responseFromBytes(
   bytes: ArrayBuffer,
   template: FetchResponse,
+  decodeText: TextDecodeLike | undefined,
 ): FetchResponse {
-  const textOf = (): string => new TextDecoder().decode(bytes);
+  const textOf = (): string => {
+    if (decodeText === undefined) {
+      throw new FourError(
+        "ASSET_LOAD_FAILED",
+        "Reading a worker reply as text requires TextDecoder. Pass { decodeText } to the AssetManager constructor.",
+      );
+    }
+    return decodeText(bytes);
+  };
   return {
     ok: template.ok,
     status: template.status,

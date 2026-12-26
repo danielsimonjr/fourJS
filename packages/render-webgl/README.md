@@ -13,6 +13,8 @@ Implements §62 backend 2 of [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.
 
 ## Notes
 
+- **Error reporting** — WebGL shader compilation failures include the full shader in `context.source` and the driver log in `context.log`. Link failures also include the log. If you send telemetry, forward only the error code and stage by default. Keep source and logs local unless you have reviewed them for sensitive data.
+
 - A material can sample a new or resized render target during a draw. The renderer restores the active framebuffer and texture bindings after allocation.
 
 - Unlit draws currently run with `GL_BLEND` off, so alpha animation on unlit materials is invisible (recorded §60a/blending backlog); particles are the first blended non-sprite pass.

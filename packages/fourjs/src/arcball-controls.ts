@@ -91,7 +91,10 @@ export class ArcballControls {
   enableAnimations = true;
   /** Focus transition duration in milliseconds. */
   focusAnimationTime = 500;
-  /** Angular deceleration, in radians per second squared. */
+  /**
+   * Angular deceleration in radians per second squared. Nonpositive or
+   * nonfinite values disable rotation after release.
+   */
   dampingFactor = 25;
   /** Maximum release angular speed in radians per second. */
   wMax = 20;
@@ -795,6 +798,8 @@ export class ArcballControls {
       this.enableAnimations &&
       this.clock &&
       speed > 0 &&
+      this.dampingFactor > 0 &&
+      Number.isFinite(this.dampingFactor) &&
       this.#releaseAxis.lengthSq() > 0 &&
       this.clock.now() - this.#motionTime < 120
     ) {
@@ -803,13 +808,19 @@ export class ArcballControls {
       this.#rotating = true;
       this.#animate((elapsed) => {
         const t = elapsed / 1000;
-        if (speed - this.dampingFactor * t <= 0) return false;
+        const damping = this.dampingFactor;
+        if (
+          !(damping > 0) ||
+          !Number.isFinite(damping) ||
+          speed - damping * t <= 0
+        )
+          return false;
         this.rig.rotation
           .copy(rotation)
           .multiply(
             this.#delta.setFromAxisAngle(
               axis,
-              -t * (speed - 0.5 * this.dampingFactor * t),
+              -t * (speed - 0.5 * damping * t),
             ),
           );
         this.rig.applyTo(this.camera);

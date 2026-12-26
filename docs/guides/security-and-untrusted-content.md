@@ -271,6 +271,15 @@ and `ReplayPlayer.load` both go through them — and bounding an in-memory objec
 the process just produced would refuse nothing an attacker controls. The guard
 belongs at the text boundary, which is where the untrusted content is.
 
+### Copying a binary package manifest
+
+A `.four` manifest can contain an asset named `__proto__`. The decoder
+preserves that name as an own data property. To make a shallow copy, use
+`const copy = { ...manifest }` or `new Map(Object.entries(manifest))`.
+Avoid `Object.assign({}, manifest)` and assigning keys one by one into an
+ordinary object. Both can invoke the target's inherited `__proto__` setter
+and change its prototype.
+
 ### Deep documents are a denial of service
 
 `JSON.parse` is not the vulnerable step. V8 parses a hundred thousand levels of

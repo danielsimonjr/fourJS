@@ -151,6 +151,40 @@ describe("validation catalogue", () => {
     expect(() => validateSceneNode(node)).toThrow(FourError);
   });
 
+  it("walks deep structural trees in depth-first child order", () => {
+    const transform = new Group().transform;
+    type Branch = {
+      id: string;
+      parent: Branch | null;
+      children: Branch[];
+      transform: typeof transform;
+    };
+    const root: Branch = { id: "root", parent: null, children: [], transform };
+    let current = root;
+    for (let i = 0; i < 20_000; i++) {
+      const child: Branch = {
+        id: String(i),
+        parent: current,
+        children: [],
+        transform,
+      };
+      current.children.push(child);
+      current = child;
+    }
+    const invalid = new Group().transform;
+    invalid.position.x = NaN;
+    current.transform = invalid;
+    root.children.push({
+      id: "later",
+      parent: root,
+      children: [],
+      transform: invalid,
+    });
+    expect(() => validateSceneSubtree(root)).toThrow(/node 19999/);
+    current.transform = transform;
+    expect(() => validateSceneSubtree(root)).toThrow(/node later/);
+  });
+
   it("validateSceneSubtree refuses a cyclic graph", () => {
     const transform = {
       position: { x: 0, y: 0, z: 0 },

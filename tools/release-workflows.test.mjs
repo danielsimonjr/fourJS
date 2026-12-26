@@ -2195,3 +2195,13 @@ test("every package names this repository, which npm provenance requires", async
     );
   }
 });
+
+test("version pull requests refresh Bun workspace versions without lifecycle scripts", () => {
+  const manifest = JSON.parse(
+    readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+  );
+  assert.equal(
+    manifest.scripts["release:version"],
+    "bunx changeset version && bun install --lockfile-only --ignore-scripts",
+  );
+});

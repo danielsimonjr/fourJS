@@ -327,9 +327,17 @@ export function validateSceneSubtree(
 ): number {
   if (!DEV) return 0;
   const visited = new Set<ValidationNodeLike>();
-  const walk = (
-    node: ValidationNodeLike & { readonly transform: ValidationTransformLike },
-  ): number => {
+  // Structural trees need not obey Node.add's depth limit. Keep one
+  // iterator per level to preserve child order without queuing every sibling.
+  const stack: Iterator<ValidationNodeLike>[] = [[root].values()];
+  let warnings = 0;
+  while (stack.length) {
+    const next = stack[stack.length - 1].next();
+    if (next.done) {
+      stack.pop();
+      continue;
+    }
+    const node = next.value;
     if (visited.has(node)) {
       if (checkEnabled(options.sceneGraphCycle, true)) {
         devAssert(
@@ -339,18 +347,11 @@ export function validateSceneSubtree(
           { node: node.id },
         );
       }
-      return 0;
+      continue;
     }
     visited.add(node);
-    let warnings = validateSceneNode(node, options);
-    for (const child of node.children) {
-      warnings += walk(
-        child as ValidationNodeLike & {
-          readonly transform: ValidationTransformLike;
-        },
-      );
-    }
-    return warnings;
-  };
-  return walk(root);
+    warnings += validateSceneNode(node as typeof root, options);
+    if (node.children.length) stack.push(node.children.values());
+  }
+  return warnings;
 }

@@ -23,6 +23,7 @@ import type { MaterialTexture } from "@fourjs/materials";
 import { describe, expect, it } from "vitest";
 
 import {
+  MAXIMUM_SURFACE_DIMENSION,
   RenderTarget,
   Texture,
   isRenderTargetTexture,
@@ -226,6 +227,22 @@ describe("RenderTarget — resize (§85, §83)", () => {
     target.resize(4, 4);
 
     expect(target.version).toBe(1);
+  });
+
+  it("bounds both edges on construction and resize without changing a rejected target", () => {
+    const max = MAXIMUM_SURFACE_DIMENSION;
+    const target = new RenderTarget({ width: max, height: 1 });
+    target.resize(1, max);
+    const version = target.version;
+    for (const [width, height] of [
+      [max + 1, 1],
+      [1, max + 1],
+    ] as const) {
+      expect(() => new RenderTarget({ width, height })).toThrow(RangeError);
+      expect(() => target.resize(width, height)).toThrow(RangeError);
+      expect(target).toMatchObject({ width: 1, height: max, version });
+    }
+    target.dispose();
   });
 
   it("validates the new size and leaves the old one intact (§85)", () => {
