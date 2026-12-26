@@ -33,9 +33,9 @@ export function createBox2dAdapter(
 
 /**
  * Registers Box2D so `solver: "box2d"` (and `"auto"` for 2D worlds) can find it
- * (§20, §37), and returns the registry it went into.
+ * (§20, §37), and returns the registry it went into. Calling this again leaves the order unchanged.
  *
- * @throws FourError `INVALID_APPLICATION_STATE` if a `"box2d"` solver is already
+ * @throws FourError `INVALID_APPLICATION_STATE` if a different `"box2d"` solver is already
  * registered in that registry (§37).
  */
 export function registerBox2dSolver(registry?: SolverRegistry): SolverRegistry {

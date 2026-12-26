@@ -298,15 +298,19 @@ function buildBenchGeometry(p: typeof benchDefaults) {
     );
   }
 
-  // backrest slats climb the rear posts, reclined a touch
+  // Keep the top slat centred on the post ends. Scale down the slats and
+  // recline on short backs so the boards remain separate and reach the posts.
+  const defaultRise = benchDefaults.backHeight - benchDefaults.seatHeight;
+  const stretch = backY > seatY ? (backY - seatY) / defaultRise : 1;
+  const fit = Math.min(1, stretch);
   for (let i = 0; i < 3; i++) {
     const t = i / 2;
-    const y = seatY + 0.13 + t * 0.27;
-    const z = backZ + 0.01 - t * 0.06;
+    const y = seatY + (0.13 + t * 0.27) * stretch;
+    const z = backZ + 0.01 - t * 0.06 * fit;
     parts.push(
       part(
         cityPrimitive
-          .box(slatLength, 0.09, 0.025)
+          .box(slatLength, 0.09 * fit, 0.025)
           .rotateX(0.18)
           .translate(0, y, z),
         BENCH_WOOD,
@@ -346,49 +350,55 @@ function buildHydrantGeometry(p: typeof hydrantDefaults) {
   const barrel = cityPrimitive
     .cylinder(r, r * 1.1, h, 12)
     .translate(0, 0.08 + h / 2, 0);
+  const barrelTop = 0.08 + h;
+  const domeBase = barrelTop + 0.12;
   const shoulder = cityPrimitive
     .cylinder(r * 0.65, r, 0.12, 12)
-    .translate(0, 0.69, 0); // taper up to the bonnet
+    .translate(0, barrelTop + 0.06, 0); // taper up to the bonnet
   const dome = cityPrimitive
     .sphere(r * 0.65, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2)
-    .translate(0, 0.75, 0);
-  const nut = cityPrimitive.cylinder(0.05, 0.05, 0.07, 6).translate(0, 0.87, 0); // hex operating nut on top
+    .translate(0, domeBase, 0);
+  // Retain the reference nut clearance as the hemisphere radius changes.
+  const nutY = domeBase + 0.12 + (r - hydrantDefaults.radius) * 0.65;
+  const nut = cityPrimitive.cylinder(0.05, 0.05, 0.07, 6).translate(0, nutY, 0); // hex operating nut on top
 
   // bolted flange rings where the castings meet: at the bonnet and above the footing
   const bonnetFlange = cityPrimitive
     .cylinder(r * 1.18, r * 1.18, 0.035, 12)
-    .translate(0, 0.645, 0);
+    .translate(0, barrelTop + 0.015, 0);
   const baseFlange = cityPrimitive
     .cylinder(r * 1.28, r * 1.28, 0.04, 12)
     .translate(0, 0.11, 0);
 
-  // left and right outlet nozzles, stubs finished with a bare cap, set just below mid-barrel
+  // Keep the outlets and their caps at the same proportions of the barrel.
+  const nozzleY = 0.08 + 0.37 * (h / hydrantDefaults.height);
+  const pumperY = 0.08 + 0.32 * (h / hydrantDefaults.height);
   const nozzleL = cityPrimitive
     .cylinder(0.06, 0.06, 0.12, 8)
     .rotateZ(Math.PI / 2)
-    .translate(-(r + 0.03), 0.45, 0);
+    .translate(-(r + 0.03), nozzleY, 0);
   const capL = cityPrimitive
     .cylinder(0.07, 0.07, 0.025, 8)
     .rotateZ(Math.PI / 2)
-    .translate(-(r + 0.102), 0.45, 0);
+    .translate(-(r + 0.102), nozzleY, 0);
   const nozzleR = cityPrimitive
     .cylinder(0.06, 0.06, 0.12, 8)
     .rotateZ(Math.PI / 2)
-    .translate(r + 0.03, 0.45, 0);
+    .translate(r + 0.03, nozzleY, 0);
   const capR = cityPrimitive
     .cylinder(0.07, 0.07, 0.025, 8)
     .rotateZ(Math.PI / 2)
-    .translate(r + 0.102, 0.45, 0);
+    .translate(r + 0.102, nozzleY, 0);
 
   // larger front pumper nozzle, faces +Z toward the road
   const pumper = cityPrimitive
     .cylinder(0.075, 0.075, 0.12, 8)
     .rotateX(Math.PI / 2)
-    .translate(0, 0.4, r + 0.03);
+    .translate(0, pumperY, r + 0.03);
   const pumperCap = cityPrimitive
     .cylinder(0.085, 0.085, 0.025, 8)
     .rotateX(Math.PI / 2)
-    .translate(0, 0.4, r + 0.102);
+    .translate(0, pumperY, r + 0.102);
 
   return mergeCityParts([
     part(footing, HYDRANT_BODY),

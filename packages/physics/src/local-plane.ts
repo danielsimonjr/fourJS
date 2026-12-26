@@ -84,73 +84,7 @@ export function resolveLocalPlane(plane?: LocalPlane): ResolvedLocalPlane {
   }
 
   const origin = widenToVector3(plane.origin);
-  const normal = widenToVector3(plane.normal);
-  if (normal.lengthSq() === 0 || !isFiniteVec(normal)) {
-    throw new FourError(
-      PLANE_ERROR_CODE,
-      `PhysicsWorldOptions.localPlane.normal must be a finite non-zero vector (§21, §85); got (${String(normal.x)}, ${String(normal.y)}, ${String(normal.z)}).`,
-      {
-        context: {
-          field: "localPlane.normal",
-          x: normal.x,
-          y: normal.y,
-          z: normal.z,
-        },
-      },
-    );
-  }
-  normal.normalize();
-
-  const xAxis = new Vector3();
-  if (plane.xAxis !== undefined) {
-    widenToVector3(plane.xAxis, xAxis);
-    if (xAxis.lengthSq() === 0 || !isFiniteVec(xAxis)) {
-      throw new FourError(
-        PLANE_ERROR_CODE,
-        `PhysicsWorldOptions.localPlane.xAxis must be a finite non-zero vector (§21, §85); got (${String(xAxis.x)}, ${String(xAxis.y)}, ${String(xAxis.z)}).`,
-        {
-          context: {
-            field: "localPlane.xAxis",
-            x: xAxis.x,
-            y: xAxis.y,
-            z: xAxis.z,
-          },
-        },
-      );
-    }
-    // Gram-Schmidt: drop the normal component so the basis stays orthogonal.
-    const along = xAxis.dot(normal);
-    xAxis.set(
-      xAxis.x - normal.x * along,
-      xAxis.y - normal.y * along,
-      xAxis.z - normal.z * along,
-    );
-    if (xAxis.lengthSq() === 0) {
-      throw new FourError(
-        PLANE_ERROR_CODE,
-        "PhysicsWorldOptions.localPlane.xAxis is parallel to normal, so the plane has no in-plane +X (§21, §85).",
-        { context: { field: "localPlane.xAxis" } },
-      );
-    }
-  } else {
-    // Prefer world +X; fall back to +Y when the normal is along +X.
-    xAxis.set(1, 0, 0);
-    const along = xAxis.dot(normal);
-    xAxis.set(1 - normal.x * along, -normal.y * along, -normal.z * along);
-    if (xAxis.lengthSq() === 0) {
-      xAxis.set(0, 1, 0);
-      const alongY = xAxis.dot(normal);
-      xAxis.set(-normal.x * alongY, 1 - normal.y * alongY, -normal.z * alongY);
-    }
-  }
-  xAxis.normalize();
-
-  const yAxis = new Vector3(normal.x, normal.y, normal.z).cross(xAxis);
-  yAxis.normalize();
-  // Re-derive x so the triple is exactly orthonormal (x = y × n).
-  xAxis.set(yAxis.x, yAxis.y, yAxis.z).cross(normal);
-  xAxis.normalize();
-
+  const { normal, xAxis, yAxis } = resolvePlaneAxes(plane);
   const rotation = new Quaternion();
   setFromBasis(
     rotation,
@@ -166,6 +100,70 @@ export function resolveLocalPlane(plane?: LocalPlane): ResolvedLocalPlane {
   );
 
   return Object.freeze({ origin, normal, xAxis, yAxis, rotation });
+}
+
+/** Shared by descriptor validation and basis construction. */
+export function resolvePlaneAxes(plane: LocalPlane) {
+  const normal = widenToVector3(plane.normal);
+  if (!scaleDirection(normal)) {
+    throw new FourError(
+      PLANE_ERROR_CODE,
+      `PhysicsWorldOptions.localPlane.normal must be a finite non-zero vector (§21, §85); got (${String(normal.x)}, ${String(normal.y)}, ${String(normal.z)}).`,
+      {
+        context: {
+          field: "localPlane.normal",
+          x: normal.x,
+          y: normal.y,
+          z: normal.z,
+        },
+      },
+    );
+  }
+
+  const xAxis = new Vector3();
+  if (plane.xAxis !== undefined) {
+    widenToVector3(plane.xAxis, xAxis);
+    if (!scaleDirection(xAxis)) {
+      throw new FourError(
+        PLANE_ERROR_CODE,
+        `PhysicsWorldOptions.localPlane.xAxis must be a finite non-zero vector (§21, §85); got (${String(xAxis.x)}, ${String(xAxis.y)}, ${String(xAxis.z)}).`,
+        {
+          context: {
+            field: "localPlane.xAxis",
+            x: xAxis.x,
+            y: xAxis.y,
+            z: xAxis.z,
+          },
+        },
+      );
+    }
+  } else if (normal.y === 0 && normal.z === 0) {
+    xAxis.set(0, 1, 0);
+  } else {
+    xAxis.set(1, 0, 0);
+  }
+
+  // Cross before normalization so a parallel diagonal cannot leave a
+  // rounding residual that gets amplified into a spurious basis vector.
+  const yAxis = normal.clone().cross(xAxis);
+  if (!scaleDirection(yAxis)) {
+    throw new FourError(
+      PLANE_ERROR_CODE,
+      "PhysicsWorldOptions.localPlane.xAxis is parallel to normal, so the plane has no in-plane +X (§21, §85).",
+      {
+        context: {
+          field: "localPlane.xAxis",
+          x: plane.xAxis?.x,
+          y: plane.xAxis?.y,
+          z: plane.xAxis && "z" in plane.xAxis ? plane.xAxis.z : 0,
+        },
+      },
+    );
+  }
+  normal.normalize();
+  yAxis.normalize();
+  xAxis.copy(yAxis).cross(normal).normalize();
+  return { normal, xAxis, yAxis };
 }
 
 /**
@@ -277,12 +275,17 @@ export function worldToPlaneVec(
   );
 }
 
-function isFiniteVec(value: Vector3): boolean {
-  return (
-    Number.isFinite(value.x) &&
-    Number.isFinite(value.y) &&
-    Number.isFinite(value.z)
+// Keep products in range, even for directions whose squared length
+// underflows or overflows. Divide directly to handle subnormal scales.
+function scaleDirection(value: Vector3): boolean {
+  const scale = Math.max(
+    Math.abs(value.x),
+    Math.abs(value.y),
+    Math.abs(value.z),
   );
+  if (scale === 0 || !Number.isFinite(scale)) return false;
+  value.set(value.x / scale, value.y / scale, value.z / scale);
+  return true;
 }
 
 /**

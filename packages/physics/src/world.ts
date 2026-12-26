@@ -209,6 +209,7 @@ import type { Joint, JointBinding, JointBreakPayload } from "./joints.js";
 import {
   bindJoint,
   clearJointCommands,
+  isJointAnchorLocal,
   readJointAnchors,
   readJointLimits,
   readJointMotor,
@@ -1712,7 +1713,8 @@ export class PhysicsWorld {
    * step, which is the one writer §42 permits; writing it here as well would
    * make this method a second author of the same transform.
    *
-   * @param rotation the new orientation, or `undefined` to keep the current one
+   * @param position the new position in the body's authored units and frame
+   * @param rotation the new orientation in that frame, or `undefined` to keep the current one
    * @param wake whether to wake a sleeping body (§32), default `true`
    * @throws FourError if `node` is not registered with this world (§85)
    */
@@ -1732,6 +1734,24 @@ export class PhysicsWorld {
     }
     const { handle } = registration;
     registration.publishPending = true;
+    if (this.#needsPoseMap(registration)) {
+      const mappedPosition = widenToVector3(position, this.#mapPosition);
+      const mappedRotation = resolveRotation(
+        this.#dimension,
+        rotation ?? 0,
+        this.#mapRotation,
+      );
+      this.#toSolverPose(
+        registration,
+        mappedPosition,
+        mappedRotation,
+        mappedPosition,
+        mappedRotation,
+      );
+      position = mappedPosition;
+      // An omitted rotation is already in solver coordinates when read below.
+      if (rotation !== undefined) rotation = mappedRotation;
+    }
     if (rotation === undefined) {
       this.#adapter.getBodyTransform(
         handle,
@@ -2848,6 +2868,15 @@ export class PhysicsWorld {
       this.#toSolverLinearValues(usesPlane, this.#mapLinear, this.#mapLinear);
       descriptor.linearVelocity = this.#mapLinear;
     }
+    if (usesPlane && descriptor.angularVelocity !== undefined) {
+      resolveAngularVelocity(
+        this.#dimension,
+        descriptor.angularVelocity,
+        this.#mapAngular,
+      );
+      planeToWorldVec(this.#localPlane, this.#mapAngular, this.#mapAngular);
+      descriptor.angularVelocity = this.#mapAngular;
+    }
   }
 
   #feedPose(
@@ -3324,7 +3353,19 @@ export class PhysicsWorld {
       angular.set(x * rate, y * rate, z * rate);
     }
 
-    this.#adapter.setBodyVelocities(registration.handle, linear, angular, wake);
+    this.#toSolverLinear(registration, linear, this.#mapLinear);
+    this.#toSolverAngular(registration, angular, this.#mapAngular);
+    this.#adapter.setBodyVelocities(
+      registration.handle,
+      this.#mapLinear,
+      this.#mapAngular,
+      wake,
+    );
+    if (registration.type === "kinematic-velocity") {
+      // The next kinematic feed takes its inputs from the component.
+      registration.body.linearVelocity.copy(linear);
+      registration.body.angularVelocity.copy(angular);
+    }
   }
 
   /**
@@ -3587,7 +3628,10 @@ export class PhysicsWorld {
       return;
     }
     for (const registration of this.#inertialessBodies) {
-      if (registration.colliders.length > 0) {
+      if (
+        registration.type !== "dynamic" ||
+        registration.colliders.length > 0
+      ) {
         continue;
       }
       const node = registration.node;
@@ -4405,7 +4449,7 @@ export class PhysicsWorld {
     const axis = new Vector3();
 
     this.#adapter.getBodyTransform(bodyA.handle, position, rotation);
-    if (joint.anchorsAreLocal) {
+    if (isJointAnchorLocal(joint, "anchorA")) {
       if (joint.anchorA !== undefined) {
         anchorA.copy(joint.anchorA);
       }
@@ -4418,7 +4462,7 @@ export class PhysicsWorld {
     }
 
     this.#adapter.getBodyTransform(bodyB.handle, position, rotation);
-    if (joint.anchorsAreLocal) {
+    if (isJointAnchorLocal(joint, "anchorB")) {
       if (joint.anchorB !== undefined) {
         anchorB.copy(joint.anchorB);
       }
@@ -4587,6 +4631,7 @@ export class PhysicsWorld {
     }
     // Body first: §37 makes the adapter responsible for what is attached to it.
     this.#adapter.destroyBody(registration.handle);
+    this.#inertialessBodies.delete(registration);
     noteSolverCollider(-registration.colliders.length);
     for (let i = registration.colliders.length - 1; i >= 0; i -= 1) {
       const collider = registration.colliders[i];

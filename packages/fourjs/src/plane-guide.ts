@@ -56,7 +56,11 @@ export class PlaneGuide extends Mesh<UnlitMaterial> {
       throw new RangeError(
         "Plane guide requires a finite nonzero normal, finite constant and nonnegative size.",
       );
-    this.#basis.lookAt(normal, origin, up);
+    // A parallel up vector makes lookAt tilt its view axis to choose a roll.
+    // Keep local X fixed instead, so even large horizontal squares stay level.
+    if (normal.x === 0 && normal.z === 0)
+      this.#basis.makeRotationX(normal.y > 0 ? -Math.PI / 2 : Math.PI / 2);
+    else this.#basis.lookAt(normal, origin, up);
     this.rotation.setFromRotationMatrix(this.#basis);
     this.position
       .copy(normal)

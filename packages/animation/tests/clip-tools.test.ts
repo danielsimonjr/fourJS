@@ -77,6 +77,13 @@ it("finds named clips and clones keys, derivative handles, and marker records in
   ).toThrow(/trim/);
   expect(() => trimClipToDuration(original, -1)).toThrow(/duration/);
 });
+it("reorders packed Buffer keys without changing the source view", () => {
+  const values = Buffer.from([0, 1, 2, 3, 4, 5]).subarray(1, 5);
+  const result = reorderKeyframeValues(values, 2, [1, 0]);
+  expect(Buffer.isBuffer(result)).toBe(true);
+  expect([...result]).toEqual([3, 4, 1, 2]);
+  expect([...values]).toEqual([1, 2, 3, 4]);
+});
 it("stably permutes packed arrays and typed storage while preserving the original buffers", () => {
   const times = [2, 0, 2, 1],
     order = keyframeOrder(times);

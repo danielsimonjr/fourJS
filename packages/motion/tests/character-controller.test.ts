@@ -243,6 +243,16 @@ describe("CharacterController: gravity, ground and jumping", () => {
     expect(node.transform.position.y).toBe(0);
   });
 
+  test("a zero-time step leaves a new jump ready to rise", () => {
+    const { node, character } = makeCharacter({ grounded: true, jumpSpeed: 4 });
+    expect(character.jump()).toBe(true);
+    character.step(node.transform, 0);
+    expect(character.grounded).toBe(false);
+    expect(character.verticalVelocity).toBe(4);
+    character.step(node.transform, DT);
+    expect(node.transform.position.y).toBeGreaterThan(0);
+  });
+
   test("a jump rises, falls, and lands back on the plane", () => {
     const { node, character } = makeCharacter({
       jumpSpeed: 4,

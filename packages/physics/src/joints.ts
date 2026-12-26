@@ -277,6 +277,18 @@ export interface JointOptions {
   breakTorque?: number;
 }
 
+// Before registration one field setter may have supplied a local while
+// the other anchor is still the world point supplied to the constructor.
+const localOverride = new WeakMap<Joint, "anchorA" | "anchorB">();
+
+/** Package-internal. Resolve one side independently when binding a joint. */
+export function isJointAnchorLocal(
+  joint: Joint,
+  side: "anchorA" | "anchorB",
+): boolean {
+  return joint.anchorsAreLocal || localOverride.get(joint) === side;
+}
+
 /**
  * A constraint between two bodies (§28), registered with a world rather than
  * attached to a node (plan P6-3).
@@ -310,11 +322,6 @@ export abstract class Joint extends EventEmitter<JointEventMap> {
   /** Attachment point on {@link Joint.bodyB}. See `anchorA`. */
   #anchorB: Vector3 | undefined;
 
-  /**
-   * Whether {@link Joint.anchorA} / {@link Joint.anchorB} are already
-   * body-local. `false` after construction (world-space options); `true` after
-   * `addJoint` writes the converted frames back, or after {@link Joint.setAnchors}.
-   */
   #anchorsAreLocal = false;
 
   /** Backing store for {@link Joint.collisionEnabled}. */
@@ -376,7 +383,7 @@ export abstract class Joint extends EventEmitter<JointEventMap> {
   /**
    * Attachment point on {@link Joint.bodyA}.
    *
-   * World space until {@link Joint.setAnchors} or `world.addJoint` converts it
+   * World space until assignment, {@link Joint.setAnchors} or `world.addJoint` converts it
    * to `bodyA`'s local frame. After that, reads and writes are body-local
    * (PH-22f). `undefined` means the body's own origin.
    */
@@ -389,7 +396,12 @@ export abstract class Joint extends EventEmitter<JointEventMap> {
    * and queues it when the joint is registered. See {@link Joint.setAnchors}.
    */
   set anchorA(value: Vector3Input | undefined) {
-    this.setAnchors(value, this.#anchorB);
+    if (this.#anchorB === undefined || isJointAnchorLocal(this, "anchorB")) {
+      this.setAnchors(value, this.#anchorB);
+    } else {
+      this.#anchorA = copyAnchor("anchorA", value);
+      localOverride.set(this, "anchorA");
+    }
   }
 
   /**
@@ -404,7 +416,12 @@ export abstract class Joint extends EventEmitter<JointEventMap> {
    * and queues it when the joint is registered. See {@link Joint.setAnchors}.
    */
   set anchorB(value: Vector3Input | undefined) {
-    this.setAnchors(this.#anchorA, value);
+    if (this.#anchorA === undefined || isJointAnchorLocal(this, "anchorA")) {
+      this.setAnchors(this.#anchorA, value);
+    } else {
+      this.#anchorB = copyAnchor("anchorB", value);
+      localOverride.set(this, "anchorB");
+    }
   }
 
   /**
@@ -432,16 +449,13 @@ export abstract class Joint extends EventEmitter<JointEventMap> {
     this.#anchorA = nextA;
     this.#anchorB = nextB;
     this.#anchorsAreLocal = true;
+    localOverride.delete(this);
     if (!unchanged && this.registered) {
       this.#commands.anchorsDirty = true;
     }
   }
 
-  /**
-   * Whether {@link Joint.anchorA} / {@link Joint.anchorB} are body-local
-   * (PH-22f). `false` after construction (world-space options); `true` after
-   * `addJoint` writes the converted frames back, or after {@link Joint.setAnchors}.
-   */
+  /** Whether both anchors are body-local. Assigning one side leaves an authored world point on the other unchanged. */
   get anchorsAreLocal(): boolean {
     return this.#anchorsAreLocal;
   }

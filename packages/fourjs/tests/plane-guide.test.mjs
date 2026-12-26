@@ -57,3 +57,29 @@ it("preserves non-unit plane equations and validates edits before changing place
   expect(() => guide.update()).toThrow(RangeError);
   guide.dispose();
 });
+
+it("keeps the outline and face of a horizontal guide on the plane for either normal direction", () => {
+  const plane = new Plane(new Vector3(0, 1, 0), -2);
+  const guide = new PlaneGuide(plane, 100);
+  try {
+    for (const y of [1, -2]) {
+      plane.normal.y = y;
+      guide.update();
+      for (const mesh of [guide, guide.face]) {
+        const matrix = resolveWorldTransform(mesh);
+        for (const index of mesh.geometry.indices) {
+          const point = new Vector3()
+            .fromArray(mesh.geometry.positions, 3 * index)
+            .applyMatrix4(matrix);
+          expect(plane.normal.dot(point) + plane.constant).toBeCloseTo(0, 10);
+        }
+        const normal = new Vector3(0, 0, 1)
+          .transformDirection(matrix)
+          .normalize();
+        expect(normal.y).toBeCloseTo(Math.sign(y), 10);
+      }
+    }
+  } finally {
+    guide.dispose();
+  }
+});

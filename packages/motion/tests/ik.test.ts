@@ -376,6 +376,64 @@ function boneLengths(positions: readonly Vector3[]): readonly number[] {
 }
 
 describe("solveCCD / solveFABRIK", () => {
+  for (const solve of [solveCCD, solveFABRIK]) {
+    it(`${solve.name} uses only the active length of a reusable output buffer`, () => {
+      const chain = [new Vector3(), new Vector3(1, 0, 0)];
+      const target = new Vector3(0, 1, 0);
+      const spare = new Vector3(9, 0, 0);
+      const out = [new Vector3(), new Vector3(), spare];
+      const result = solve(chain, target, undefined, out);
+      expect(result.converged).toBe(true);
+      expect(distance(out[1], target)).toBeLessThan(DEFAULT_IK_TOLERANCE);
+      expect(spare.equalsApprox(new Vector3(9, 0, 0), 0)).toBe(true);
+    });
+
+    it(`${solve.name} clamps a ball joint even for a target directly behind it`, () => {
+      const chain = [new Vector3(), new Vector3(1, 0, 0)];
+      const out = [new Vector3(), new Vector3()];
+      const target = new Vector3(-1, 0, 0);
+      const result = solve(
+        chain,
+        target,
+        { limits: [{ min: 0, max: 0.25 }] },
+        out,
+      );
+      expect(result.converged).toBe(false);
+      expect(result.error).toBeCloseTo(distance(out[1], target), 12);
+      expect(out[1].x).toBeCloseTo(Math.cos(0.25), 12);
+      expect(distance(out[0], out[1])).toBeCloseTo(1, 12);
+    });
+
+    it(`${solve.name} keeps the outgoing bone in its hinge plane`, () => {
+      const chain = [new Vector3(), new Vector3(1, 0, 0)];
+      const out = [new Vector3(), new Vector3()];
+      const hinge = { min: -0.25, max: 0.25, axis: new Vector3(0, 0, 2) };
+      for (const target of [new Vector3(0, 1, 1), new Vector3(0, 0, 1)]) {
+        const result = solve(chain, target, { limits: [hinge] }, out);
+        expect(result.converged).toBe(false);
+        expect(out[1].z).toBeCloseTo(0, 12);
+        expect(distance(out[0], out[1])).toBeCloseTo(1, 12);
+        expect(out[1].x).toBeCloseTo(target.y === 0 ? 1 : Math.cos(0.25), 12);
+      }
+    });
+  }
+
+  it("keeps a descendant's world limit after CCD rotates its parent", () => {
+    const chain = [new Vector3(), new Vector3(1, 0, 0), new Vector3(2, 0, 0)];
+    const target = new Vector3(0, 2, 0);
+    const out = chain.map(() => new Vector3());
+    const result = solveCCD(
+      chain,
+      target,
+      { limits: [undefined, { min: 0, max: 0 }], maxIterations: 1 },
+      out,
+    );
+    expect(result.converged).toBe(false);
+    expect(result.error).toBeCloseTo(distance(target, out[2]), 12);
+    expect(out[2].x - out[1].x).toBeCloseTo(1, 12);
+    expect(distance(out[1], out[2])).toBeCloseTo(1, 12);
+  });
+
   it("reports iterations 0 when the tip already meets tolerance", () => {
     const chain = [
       new Vector3(0, 0, 0),

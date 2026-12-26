@@ -101,7 +101,8 @@ export function plannedPathToTrajectory(
   path: PlannedPath,
   options: PlannedPathToTrajectoryOptions,
 ): Trajectory {
-  if (!Number.isFinite(options.duration) || options.duration <= 0)
+  const { duration } = options;
+  if (!Number.isFinite(duration) || duration <= 0)
     throw new RangeError("Path duration must be finite and positive (§85).");
   const points = freezePlannedPath(
     path.planner,
@@ -110,7 +111,7 @@ export function plannedPathToTrajectory(
     path.radii,
   ).waypoints;
   if (options.form === undefined || options.form === "catmull-rom")
-    return new CatmullRomTrajectory({ points, duration: options.duration });
+    return new CatmullRomTrajectory({ points, duration });
   if (options.form !== "linear")
     throw new RangeError("Unknown path trajectory form (§85).");
   const lengths = [0];
@@ -123,13 +124,13 @@ export function plannedPathToTrajectory(
   if (!Number.isFinite(total))
     throw new RangeError("Path length exceeds finite precision (§85).");
   return new ParametricTrajectory({
-    duration: options.duration,
+    duration,
     position(time, out) {
       if (!Number.isFinite(time))
         throw new RangeError("Path sample time must be finite (§85).");
       if (total === 0 || time <= 0) return out.copy(points[0]);
-      if (time >= options.duration) return out.copy(points[points.length - 1]);
-      const distance = total * (time / options.duration);
+      if (time >= duration) return out.copy(points[points.length - 1]);
+      const distance = total * (time / duration);
       let low = 1,
         high = lengths.length - 1;
       while (low < high) {

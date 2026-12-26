@@ -413,6 +413,26 @@ describe("dispatchPointerEvent — capture, target, bubble (§72)", () => {
 });
 
 describe("PointerInput — click synthesis", () => {
+  it.each([false, true])(
+    "checks the release distance even without a move event (provider %s)",
+    async (provider) => {
+      const box = boxAt(0, 0);
+      const { surface } = harness(
+        [box],
+        provider
+          ? { pickProvider: { pick: () => Promise.resolve(box.node.id) } }
+          : {},
+      );
+      const order: string[] = [];
+      box.node.on("pointerup", () => order.push("up"));
+      box.node.on("click", () => order.push("click"));
+      surface.fire("pointerdown", clientXOf(0), clientYOf(0));
+      surface.fire("pointerup", clientXOf(0) + 5, clientYOf(0));
+      await vi.waitFor(() => expect(order).toContain("up"));
+      expect(order).toEqual(["up"]);
+    },
+  );
+
   it("synthesizes a click from a press and release on one node", () => {
     const box = boxAt(0, 0);
     const { surface } = harness([box]);

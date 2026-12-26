@@ -679,7 +679,8 @@ function intersectCandidates(
       }
       if (world !== model || entry.version !== version) {
         entry.inverse.copy(world).invert();
-        entry.version = version;
+        // A per-view inverse cannot stand in for the model on the next pick.
+        entry.version = world === model ? version : -1;
       }
       const inverseWorld = entry.inverse;
 

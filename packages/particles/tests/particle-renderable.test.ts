@@ -389,6 +389,25 @@ describe("ParticleRenderable — allocation (§7b, plan D7)", () => {
 });
 
 describe("ParticleRenderable.computeBounds (§87)", () => {
+  it("matches the drawn size at intermediate ramp stops", () => {
+    const source = new ParticleEmitter({
+      maxParticles: 1,
+      size: { start: 2, end: 2, stops: [{ t: 0.5, value: 8 }] },
+    });
+    const node = new ParticleRenderable(source);
+    source.pool.spawn();
+    source.pool.setSize(0, 2, 2);
+    source.pool.setLifetime(0, 2);
+    source.pool.setAge(0, 1);
+    source.pool.setPosition(0, 0, 0, 0);
+    const min = new Vector3(),
+      max = new Vector3();
+    expect(node.computeBounds(min, max)).toBe(true);
+    node.updateParticleInstances();
+    expect(node.particleInstances[3]).toBe(8);
+    expect([min.x, max.x]).toEqual([-4, 4]);
+  });
+
   it("bounds the drawn quads: the centre box expanded by half the largest size", () => {
     const source = new ParticleEmitter({ maxParticles: 4 });
     const node = new ParticleRenderable(source);

@@ -513,6 +513,9 @@ export class KinematicController implements Component {
     if (Number.isFinite(duration) && duration > 0) {
       if (this.#pathLoop) {
         time = elapsed % duration;
+        // As with a one-shot path, accumulated steps can fall just short
+        // of a boundary. An open path must restart on the same tick.
+        if (hasReached(time, duration)) time = 0;
       } else if (hasReached(elapsed, duration)) {
         time = duration;
         finished = true;

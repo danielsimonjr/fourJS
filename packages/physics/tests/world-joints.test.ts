@@ -246,6 +246,38 @@ describe("PhysicsWorld.addJoint (§28, plan P6-3)", () => {
     expect(hinge.anchorB?.y).toBeCloseTo(1, 12);
   });
 
+  it.each(["anchorA", "anchorB"] as const)(
+    "keeps the other constructor anchor in world space after assigning %s",
+    async (side) => {
+      const { adapter, world, bodyA, bodyB, nodeA, nodeB } = await jointWorld();
+      adapter.setBodyTransform(
+        world.getBodyHandle(nodeA)!,
+        new Vector3(5, 0, 0),
+        0,
+      );
+      adapter.setBodyTransform(
+        world.getBodyHandle(nodeB)!,
+        new Vector3(8, 0, 0),
+        0,
+      );
+      const joint = new FixedJoint({
+        bodyA,
+        bodyB,
+        anchor: new Vector3(6, 0, 0),
+      });
+      joint[side] = new Vector3(3, 0, 0);
+      expect(joint.anchorsAreLocal).toBe(false);
+      world.addJoint(joint);
+      const { anchorA, anchorB } = adapter.joint(1).descriptor;
+      expect(anchorA?.x).toBe(side === "anchorA" ? 3 : 1);
+      expect(anchorB?.x).toBe(side === "anchorB" ? 3 : -2);
+      expect(joint.anchorsAreLocal).toBe(true);
+      expect(joint.anchorA?.x).toBe(anchorA?.x);
+      expect(joint.anchorB?.x).toBe(anchorB?.x);
+      expect(joint.commands.anchorsDirty).toBe(false);
+    },
+  );
+
   it("uses setAnchors locals as-is at addJoint, without re-measuring (PH-22f)", async () => {
     const { adapter, world } = await jointWorld();
     const nodeA = dynamicNode();

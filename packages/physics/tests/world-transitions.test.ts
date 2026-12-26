@@ -596,6 +596,9 @@ describe("PhysicsWorld.setBodyControlMode", () => {
       });
 
       expect(lastSeededVelocities(adapter).linear.y).toBeCloseTo(30, 12);
+      world.step(DT);
+      expect(adapter.body(1).position.y).toBeCloseTo(0.5, 12);
+      expect(adapter.body(1).linearVelocity.y).toBeCloseTo(30, 12);
     });
 
     it("survives a step: the seeded velocity is the simulation's initial state", async () => {
