@@ -1988,16 +1988,18 @@ describe("registerRenderSerializers — defensive reads", () => {
       POINT_LIGHT_NODE_TYPE,
       SPOT_LIGHT_NODE_TYPE,
     ]) {
-      const huge = io.read.nodeFactory({
-        type,
-        data: { castShadow: true, shadow: { mapSize: 2 ** 30 } },
-      }) as DirectionalLight | PointLight | SpotLight;
-      expect(huge.shadow.mapSize).toBe(1024);
-      const largest = io.read.nodeFactory({
-        type,
-        data: { castShadow: true, shadow: { mapSize: 16384 } },
-      }) as DirectionalLight | PointLight | SpotLight;
-      expect(largest.shadow.mapSize).toBe(16384);
+      for (const [mapSize, expected] of [
+        [8192, 8192],
+        [16384, 16384],
+        [16385, 1024],
+        [2 ** 30, 1024],
+      ]) {
+        const light = io.read.nodeFactory({
+          type,
+          data: { castShadow: true, shadow: { mapSize } },
+        }) as DirectionalLight | PointLight | SpotLight;
+        expect(light.shadow.mapSize).toBe(expected);
+      }
     }
   });
 

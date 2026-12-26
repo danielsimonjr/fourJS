@@ -1226,6 +1226,47 @@ describe("WebglPickingService.update — the id pass", () => {
     expect(gl.countOf("deleteTexture")).toBe(2);
   });
 
+  it("retires idle picking palettes independently of the id target", () => {
+    type PickRoot = Parameters<PickingService["update"]>[0];
+    const { gl, service, state, view } = createRig();
+    const upload = vi.fn();
+    Object.assign(gl, { texSubImage2D: upload });
+    const children = [
+      skinnedDrawable(new Float32Array(49 * 16)),
+      skinnedDrawable(new Float32Array(512 * 16)),
+    ];
+    const root = {
+      visible: true,
+      enabled: true,
+      children,
+    } as unknown as PickRoot;
+    service.update(root, view);
+    expect(gl.countOf("createTexture")).toBe(2);
+    children.pop();
+    service.update(root, view);
+    expect(upload.mock.calls[2][8]).toBe(upload.mock.calls[0][8]);
+    children.pop();
+    state.contextLost = true;
+    service.update(root, view);
+    expect(gl.countOf("deleteTexture")).toBe(0);
+    restoreContext(state);
+    children.push(skinnedDrawable(new Float32Array(49 * 16)));
+    service.update(root, view);
+    expect(gl.countOf("deleteTexture")).toBe(0);
+    children.pop();
+    service.update(root, view);
+    service.update(root, view);
+    expect(gl.countOf("deleteTexture")).toBe(1);
+    children.push(skinnedDrawable(new Float32Array(49 * 16)));
+    service.update(root, view);
+    expect(upload.mock.calls[4][8]).not.toBe(upload.mock.calls[3][8]);
+    service.dispose();
+    service.dispose();
+    const deleted = gl.callsOf("deleteTexture").map((call) => call.args[0]);
+    expect(deleted).toHaveLength(3);
+    expect(new Set(deleted).size).toBe(3);
+  });
+
   it("draws a skinned mesh through SkinnedIdProgram, not the bind-pose id", () => {
     const { gl, service, view } = createRig();
     type PickRoot = Parameters<PickingService["update"]>[0];

@@ -338,6 +338,44 @@ The default of 1024 levels admits a node subtree roughly 500 generations deep
 (a §79 node costs two JSON levels per generation), which is far past any
 authored scene and far short of the recursion depth at which a validator dies.
 
+## EXR channels and TIFF float scratch storage
+
+OpenEXR charges the uncompressed bytes of every decoded channel in the selected
+part, even when the output uses a single layer. The default `maximumChannelBytes`
+is 256 MiB. Deep data includes sample counts. Raise this limit for known large
+multi-AOV images after checking their channel counts and sampling. Keep separate
+limits on encoded input, decoded output and block working storage.
+
+TIFF limits the combined predictor row and planar alpha scratch buffer to
+64 MiB by default. Set `maximumFloatScratchBytes` for a different budget.
+Interleaved alpha comes directly from the decoded block.
+
+## Shadow maps in imported scenes
+
+Both the Three object reader and the fourJS scene node factory preserve a
+single shadow map at 8,192 or 16,384 texels per edge. To preserve existing
+scenes, the file readers keep the scene limit of 16,384. Above that limit,
+Three imports clamp the larger dimension to 16,384 and the scene node factory
+restores the default of 1,024. Clamp each light's `shadow.mapSize` to an
+application budget before the first render or disable `castShadow` on imported
+lights. For example, 2,048 bounds a single square color and 32-bit depth pair
+to 32 MiB of texel data. A supported texture dimension does not guarantee
+enough GPU memory.
+
+The renderers allocate a color attachment even for the depth-only shadow
+pass. These are per-target estimates from the requested formats, excluding
+padding, copies, driver overhead and other scene resources.
+
+| Square edge | RGBA8 color |       WebGL 2 DEPTH_COMPONENT24 | WebGPU depth32float |
+| ----------: | ----------: | ------------------------------: | ------------------: |
+|       8,192 |     256 MiB |   192 MiB packed, often 256 MiB |             256 MiB |
+|      16,384 |   1,024 MiB | 768 MiB packed, often 1,024 MiB |           1,024 MiB |
+
+WebGL with floating-point depth also uses 32 bits per texel. The recorders
+in the WebGL and WebGPU tests verify requested formats and dimensions,
+without measuring physical GPU memory. Multi-tile atlases have a separate
+8,192 edge limit. The renderer further reduces tile sizes to fit the device.
+
 ## CSP posture
 
 fourJS is designed to run under a strict Content-Security-Policy with **no

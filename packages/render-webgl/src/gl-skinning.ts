@@ -90,6 +90,7 @@ import {
   type WebglContext,
 } from "./gl-program.js";
 import {
+  paletteStores,
   setSkinningPipelineFactory,
   type SkinnedLitPipeline,
   type SkinnedPrograms,
@@ -778,6 +779,7 @@ class SkinnedProgramPair implements SkinnedPrograms {
       throw error;
     }
     this.unlit = unlit;
+    if (palette) paletteStores.set(this, palette);
   }
 
   acquireShadow(): SkinnedShadowPipeline {

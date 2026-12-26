@@ -159,6 +159,7 @@ import {
   type RenderTargetRecord,
 } from "./gl-render-target.js";
 import {
+  paletteStores,
   resolveSkinningPipelineFactory,
   type SkinnedPrograms,
   type SkinnedShadowPipeline,
@@ -3274,6 +3275,9 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         }
       }
       resolveSurface?.();
+      // Nested transmission captures share the outer render's palettes.
+      if (!collected && this.#skinnedTexturePrograms)
+        paletteStores.get(this.#skinnedTexturePrograms)?.finishPass();
     } finally {
       state.face = applyGlFace(gl, state.face, 0);
       if (state.reversed) {

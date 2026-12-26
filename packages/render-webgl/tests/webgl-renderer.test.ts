@@ -10519,6 +10519,29 @@ describe("ShadowUniforms — the receiver half (§69, R-18)", () => {
 });
 
 describe("RenderTargetCache — samplable depth (§69, R-18)", () => {
+  it.each([8192, 16384])(
+    "records both shadow attachments at %i without allocating a real map",
+    (edge) => {
+      const gl = createFakeGl({ maxTextureSize: edge });
+      const cache = new RenderTargetCache(gl);
+      const target = new RenderTarget({
+        width: edge,
+        height: edge,
+        depthTexture: true,
+      });
+      const record = cache.acquire(target);
+      expect(record?.colorBytes).toBe(edge * edge * 4);
+      expect(
+        gl.callsOf("texImage2D").map((call) => call.args.slice(2, 5)),
+      ).toEqual([
+        [GL.RGBA8, edge, edge],
+        [GL.DEPTH_COMPONENT24, edge, edge],
+      ]);
+      target.dispose();
+      cache.dispose();
+    },
+  );
+
   it("allocates a DEPTH_COMPONENT24 texture instead of a renderbuffer", () => {
     const gl = createFakeGl();
     const cache = new RenderTargetCache(gl);
@@ -15922,6 +15945,51 @@ describe("bone-texture skinning in WebglRenderer (decision D7)", () => {
     );
     // Same staging array both frames: no per-frame allocation.
     expect(subImage.mock.calls[1][8]).toBe(subImage.mock.calls[0][8]);
+  });
+
+  it("releases a palette size only after all users leave the render", async () => {
+    const { renderer, gl, camera, subImage } = await initializedWithSubImage();
+    const { root, node } = textureSkinnedScene(new TestMaterial(), 49);
+    const shared = textureSkinnedScene(new TestLitMaterial(), 512).node;
+    const large = textureSkinnedScene(new TestMaterial(), 513).node;
+    const views = [createView(camera)];
+    root.add(shared);
+    gl.reset();
+    renderer.render(root, views);
+    const first = gl.callsOf("bindTexture")[0].args[1];
+    const staging = subImage.mock.calls[0][8];
+    expect(gl.countOf("createTexture")).toBe(1);
+    expect(subImage.mock.calls[1][8]).toBe(staging);
+
+    root.remove(node);
+    renderer.render(root, views);
+    expect(gl.countOf("deleteTexture")).toBe(0);
+    expect(subImage.mock.calls[2][8]).toBe(staging);
+
+    root.add(large);
+    renderer.render(root, views);
+    expect(gl.countOf("createTexture")).toBe(2);
+    root.remove(shared);
+    renderer.render(root, []);
+    expect(gl.countOf("deleteTexture")).toBe(0);
+    renderer.render(root, views);
+    expect(gl.callsOf("deleteTexture")[0].args[0]).toBe(first);
+    renderer.render(root, views);
+    expect(gl.countOf("deleteTexture")).toBe(1);
+    expect(gl.countOf("createTexture")).toBe(2);
+
+    large.visible = false;
+    renderer.render(root, views);
+    expect(gl.countOf("deleteTexture")).toBe(2);
+    root.add(node);
+    renderer.render(root, views);
+    expect(gl.countOf("createTexture")).toBe(3);
+    expect(subImage.mock.calls.at(-1)?.[8]).not.toBe(staging);
+    renderer.dispose();
+    renderer.dispose();
+    const deleted = gl.callsOf("deleteTexture").map((call) => call.args[0]);
+    expect(deleted).toHaveLength(3);
+    expect(new Set(deleted).size).toBe(3);
   });
 
   it("keeps distinct programs for the texture pair and compiles it lazily", async () => {

@@ -2575,14 +2575,17 @@ describe("storage nodes in the WGSL store (§82)", () => {
     buffers.pal.version += 1;
     store.draw(pass, item as never, frameState());
     expect(gpu.countOf("queue.writeBuffer")).toBe(uploadsBefore + 1);
-    // Disposed: the draw is skipped and the GPU copy released.
+    // Earlier draws may still reference the disposed input until submission.
     buffers.k.disposed = true;
     gpu.reset();
     store.draw(pass, item as never, frameState());
     expect(gpu.countOf("pass.draw")).toBe(0);
+    store.endFrame();
+    expect(gpu.countOf("buffer.destroy")).toBe(0);
+    store.beginFrame([], 1);
     expect(gpu.countOf("buffer.destroy")).toBe(1);
     store.dispose();
-    expect(gpu.countOf("buffer.destroy")).toBeGreaterThan(1);
+    expect(gpu.countOf("buffer.destroy")).toBe(4);
   });
 
   it("skips an unbound buffer with one warning", () => {
@@ -3338,4 +3341,194 @@ it("keeps a signed spatial offset separate from the layer for filtered and unfil
   expect(code).toContain(
     "textureLoad(t_layers, vec2<i32>(n0.xy) + vec2<i32>(-1, 2), i32(n0.z), i32(n1))",
   );
+});
+
+describe("node buffer lifetimes", () => {
+  function resources() {
+    const storage = new TestStorage("vec4", 1);
+    const source = {
+      itemSize: 4,
+      rate: "vertex",
+      count: 3,
+      version: 0,
+      array: new Float32Array(12),
+      toFloat32() {
+        return this.array;
+      },
+    };
+    const geometry = Object.assign(triangle(), {
+      disposed: false,
+      getAttribute: () => source,
+    });
+    const material = () => {
+      const m = new TestNodeMaterial({
+        domain: "surface",
+        nodes: [
+          {
+            kind: "customAttribute",
+            name: "tint",
+            type: "vec4",
+            rate: "vertex",
+          },
+          { kind: "constant", type: "float", value: [0] },
+          {
+            kind: "storage",
+            name: "palette",
+            type: "vec4",
+            count: 1,
+            index: 1,
+          },
+          { kind: "binary", op: "add", left: 0, right: 2 },
+        ],
+        color: 3,
+      });
+      m.storage.set("palette", storage);
+      return m;
+    };
+    return { geometry, storage, material };
+  }
+
+  /** Track the two owned copies separately from geometry and uniform buffers. */
+  function track(device: GpuDevice) {
+    const create = device.createBuffer.bind(device);
+    const copies: { label: string; destructions: number }[] = [];
+    vi.spyOn(device, "createBuffer").mockImplementation((descriptor) => {
+      const buffer = create(descriptor);
+      const label = descriptor.label;
+      if (
+        label === "fourJS:node-attribute:tint" ||
+        label === "fourJS:node-storage:palette"
+      ) {
+        const entry = { label, destructions: 0 };
+        copies.push(entry);
+        const destroy = buffer.destroy.bind(buffer);
+        vi.spyOn(buffer, "destroy").mockImplementation(() => {
+          entry.destructions++;
+          destroy();
+        });
+      }
+      return buffer;
+    });
+    return copies;
+  }
+
+  it("retains shared inputs while any material uses them and reuploads after a nodeless frame", async () => {
+    registerWebgpuNodeMaterialPipeline();
+    const { gpu, renderer } = await initialized();
+    const copies = track(gpu.device!);
+    const { geometry, material } = resources();
+    const first = nodeRenderable(geometry, material());
+    const second = nodeRenderable(geometry, material());
+    const plain = new Renderable(triangle().asGeometry, {
+      color: [1, 1, 1, 1],
+    } as unknown as ItemMaterial);
+    const render = (root: typeof first | typeof plain) =>
+      renderer.render(root, [createView()]);
+    render(first);
+    const draws = gpu.countOf("pass.draw");
+    expect(draws).toBeGreaterThan(0);
+    render(second);
+    render(second);
+    expect(copies).toHaveLength(2);
+    expect(copies.map((c) => c.destructions)).toEqual([0, 0]);
+    render(plain);
+    expect(copies.map((c) => c.destructions)).toEqual([0, 0]);
+    render(plain);
+    expect(copies.map((c) => c.destructions)).toEqual([1, 1]);
+    gpu.reset();
+    render(first);
+    expect(copies).toHaveLength(4);
+    expect(gpu.countOf("pass.draw")).toBe(draws);
+    expect(
+      gpu
+        .callsOf("device.createBindGroup")
+        .some(
+          (c) =>
+            (c.args[0] as { label: string }).label === "fourJS:node-storage",
+        ),
+    ).toBe(true);
+    renderer.dispose();
+    renderer.dispose();
+    expect(copies.map((c) => c.destructions)).toEqual([1, 1, 1, 1]);
+  });
+
+  it("keeps published ranges across zero-instance frames until the input leaves the scene", () => {
+    const { device, store, pass, gpu } = createStore();
+    const copies = track(device);
+    const { geometry, material } = resources();
+    const source = geometry.getAttribute();
+    const convert = vi.fn((start = 0, count = source.array.length) =>
+      source.array.slice(start, start + count),
+    );
+    Object.assign(source, {
+      toFloat32: convert,
+      uploadRangesSince: (version: number) =>
+        version === 0 ? [{ start: 0, count: 1 }] : undefined,
+    });
+    const drawRange = { start: 0, count: 3, instanceCount: 1 };
+    const item = nodeItem(Object.assign(geometry, { drawRange }), material());
+    const draw = (instances: number) => {
+      drawRange.instanceCount = instances;
+      store.beginFrame([item], 1);
+      store.draw(pass, item as never, frameState());
+      store.endFrame();
+    };
+    draw(0);
+    expect(convert).not.toHaveBeenCalled();
+    draw(1);
+    source.array.set([1, 2]); // Only the first component is published.
+    source.version++;
+    draw(1);
+    expect(convert.mock.calls).toEqual([[], [0, 1]]);
+    draw(0);
+    draw(0);
+    draw(1);
+    expect(gpu.countOf("pass.draw")).toBe(3);
+    expect(convert).toHaveBeenCalledTimes(2);
+    expect(copies.map((c) => c.destructions)).toEqual([0, 0]);
+    draw(0);
+    store.beginFrame([], 1);
+    expect(copies.map((c) => c.destructions)).toEqual([0, 0]);
+    store.beginFrame([], 1);
+    expect(copies.map((c) => c.destructions)).toEqual([1, 1]);
+    store.dispose();
+  });
+
+  it("keeps recorded bindings alive through submission and releases disposed inputs on the next frame", () => {
+    const { device, store, gpu } = createStore();
+    const copies = track(device);
+    const { geometry, storage, material } = resources();
+    const item = nodeItem(geometry, material());
+    const encoder = device.createCommandEncoder();
+    const pass = encoder.beginRenderPass({ colorAttachments: [] });
+    store.beginFrame([item], 2);
+    store.draw(pass, item as never, frameState());
+    storage.disposed = true;
+    store.draw(pass, item as never, frameState());
+    geometry.disposed = true;
+    pass.end();
+    store.endFrame();
+    expect(gpu.countOf("pass.draw")).toBe(1);
+    expect(copies.map((c) => c.destructions)).toEqual([0, 0]);
+    device.queue.submit([encoder.finish()]);
+    store.beginFrame([], 1);
+    expect(copies.map((c) => c.destructions)).toEqual([1, 1]);
+    store.dispose();
+    expect(copies.map((c) => c.destructions)).toEqual([1, 1]);
+  });
+
+  it("forgets pending and active copies without destroying lost-device resources", async () => {
+    registerWebgpuNodeMaterialPipeline();
+    const { gpu, renderer } = await initialized();
+    const copies = track(gpu.device!);
+    const { geometry, material, storage } = resources();
+    renderer.render(nodeRenderable(geometry, material()), [createView()]);
+    storage.disposed = true;
+    gpu.loseDevice();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(renderer.deviceLost).toBe(true);
+    renderer.dispose();
+    expect(copies.map((c) => c.destructions)).toEqual([0, 0]);
+  });
 });

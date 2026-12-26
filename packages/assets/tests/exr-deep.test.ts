@@ -107,3 +107,18 @@ it("rejects decreasing sample counts within the last row of a deep tile", async 
   source.writeUInt32LE(0, corner + 40 + 4);
   await expect(parse(source)).rejects.toThrow(/decreasing/i);
 });
+
+it("charges deep counts and all channel samples across compressed chunks", async () => {
+  const file = fixture("zips");
+  const { table } = header(file);
+  let total = 19 * 4 * 4;
+  for (let i = 0; i < 4; i++) {
+    const offset = Number(file.readBigUInt64LE(table + 8 * i));
+    total += Number(file.readBigUInt64LE(offset + 20));
+  }
+  const expected = await read("reference");
+  expect(await parse(file, { maximumChannelBytes: total })).toEqual(expected);
+  await expect(
+    parse(file, { maximumChannelBytes: total - 1, layer: "fog" }),
+  ).rejects.toThrow(/maximumChannelBytes/);
+});

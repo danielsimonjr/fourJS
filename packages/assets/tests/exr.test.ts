@@ -546,3 +546,41 @@ it("exports native binary16 source texels to both OpenEXR sample types", async (
   const view = new DataView(file);
   expect(view.getUint16(file.byteLength - 2, true)).toBe(0x7d01);
 });
+
+it("charges all channels across ZIP blocks even for single-channel output", async () => {
+  // 9x19 over two blocks, HALF B and R, FLOAT A and G, and UINT depth.
+  const bytes = fixture("mixed-zip");
+  const total = 9 * 19 * (2 + 2 + 4 + 4 + 4);
+  const options = { outputFormat: "r" as const, maximumChannelBytes: total };
+  const reader = createExrLoader(options);
+  options.maximumChannelBytes = 1;
+  const source = Uint8Array.from(bytes).buffer;
+  const [first, second] = await Promise.all([
+    reader.parse(source),
+    reader.parse(source),
+  ]);
+  expect(first).toEqual(second);
+  expect(first.channels).toBe(1);
+  expect(first.data[0]).toBe(5);
+  await expect(
+    parse(bytes, { outputFormat: "r", maximumChannelBytes: total - 1 }),
+  ).rejects.toThrow(/maximumChannelBytes/);
+  expect(() => createExrLoader({ maximumChannelBytes: 0 })).toThrow(
+    /byte limit/,
+  );
+});
+
+it("accounts for subsampled EXR channels and refuses oversized data windows before allocation", async () => {
+  // 6x6 with one FLOAT every third row and column.
+  const gray = fixture("gray-phase");
+  expect((await parse(gray, { maximumChannelBytes: 16 })).width).toBe(6);
+  await expect(parse(gray, { maximumChannelBytes: 15 })).rejects.toThrow(
+    /maximumChannelBytes/,
+  );
+  const bytes = fixture("mixed-zip");
+  const box = fields(bytes).fields.dataWindow;
+  // 4097 x 4096 x 16 bytes exceeds the default 256 MiB aggregate cap.
+  bytes.writeInt32LE(4093, box + 8);
+  bytes.writeInt32LE(4102, box + 12);
+  await expect(parse(bytes)).rejects.toThrow(/maximumChannelBytes/);
+});

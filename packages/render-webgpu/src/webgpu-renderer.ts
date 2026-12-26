@@ -470,6 +470,7 @@ const UNIFORM_STRIDE_FLOATS = UNIFORM_STRIDE_BYTES / 4;
  * previous `[offset]` literal allocated one array per draw per frame.
  */
 const dynamicOffsetScratch: number[] = [0];
+const NO_NODE_ITEMS: readonly RenderItem[] = [];
 
 /** `[offset]` without the allocation — see {@link dynamicOffsetScratch}. */
 function dynamicOffset(offset: number): readonly number[] {
@@ -1587,8 +1588,8 @@ export class WebgpuRenderer implements Renderer {
     // §60 (WP-R1.9): does this frame carry node materials, and is the node
     // pipeline registered? One `kind` comparison per item until the first
     // hit — the `hasLitItems` scan's shape — and the store is resolved (or
-    // its absence warned, once) only for frames that actually carry one, so
-    // a nodeless frame records not one call more or less for it. Resolved
+    // its absence warned, once) only for frames that actually carry one.
+    // An existing store still ages its buffers on a nodeless frame. Resolved
     // *before* the stencil scan because a registered node item is a real
     // draw whose §57 stencil must reach `frameWantsStencil` (WP-R1.7's
     // parity), while an unregistered one must stay format-invisible.
@@ -1748,6 +1749,10 @@ export class WebgpuRenderer implements Renderer {
     // discipline, one buffer over). `material.graph` is an application
     // accessor on a structural double, so the frame bails on a reentrant
     // dispose right after — the stencil-scan rule, third application.
+    // A scene that drops its last node material must still release the GPU
+    // buffers cached for it. Avoid rescanning non-node items or creating a store.
+    if (!hasNodeItems)
+      this.#nodePipelines?.beginFrame(NO_NODE_ITEMS, views.length);
     const nodeFrame =
       nodePipelines !== null &&
       nodePipelines.beginFrame(items, views.length, root)

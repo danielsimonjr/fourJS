@@ -24,6 +24,15 @@ Unit tests are colocated in `tests/` per §92.
 
 Workspace name `@fourjs/render-webgl`; publishes as `@danielsimonjr/fourjs-render-webgl`.
 
+## Joint palette textures
+
+The renderer shares one texture and one staging array per palette row count
+across lit, unlit and shadow draws. Each completed render releases sizes unused
+since the previous completed render, counting all views and nested transmission
+captures. Returning rigs recreate the texture on demand. Picking applies the same
+rule independently on completed updates. Skipped passes leave the cache alone.
+Dispose the service and renderer to release their remaining live resources.
+
 ## Dynamic geometry updates
 
 A version bump with unchanged attribute/index presence retains the geometry's

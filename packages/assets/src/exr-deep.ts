@@ -46,6 +46,7 @@ export async function readDeepChunk(
   rowStart: number,
   rowStride: number,
   budget: number,
+  chargeChannels: (amount: number) => void,
 ) {
   const header = new DataView(bytes.buffer, bytes.byteOffset + offset, 24);
   const countSize = Number(header.getBigUint64(0, true)),
@@ -73,6 +74,8 @@ export async function readDeepChunk(
     budget
   )
     rejectExr("OpenEXR deep decoded byte limit exceeded.");
+  // Both streams are processed even if this mip level is not composited.
+  chargeChannels(countBytes + rawSize);
   const counts = await unpackDeep(
     bytes.subarray(start, start + countPayload),
     countBytes,
