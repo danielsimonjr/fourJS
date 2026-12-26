@@ -430,3 +430,17 @@ The raster checks compare native WebGL2 and WebGPU output with r187 and an indep
 ### Vertex interpolation
 
 Use `builder.interpolate(value)` to evaluate a scalar or vector in the vertex stage. Floating-point results use perspective-correct interpolation and integers use flat interpolation. Pass `"flat"` for a constant value across each primitive or `"centroid"` for centroid sampling of a floating-point result. Reusing the same expression with different modes shares the vertex calculation. The fragment stage receives a separate field for each mode.
+
+### Shader program ownership
+
+Dispose a material when its last drawable stops using it. This marks the
+material disposed and updates resource accounting. Multiple materials may
+still use the same shader graph. Even different graphs can emit the same
+source. A renderer can also acquire a graph directly for a screen effect.
+
+WebGL and WebGPU track those graphs through weak references. Each backend
+checks for collected owners when the compiled cache grows by more than
+64 entries past its last sweep. Without weak references the renderer keeps
+the entries until teardown. A quiet cache may retain unused entries after
+the last material is disposed. Dispose the renderer when finished with the
+device or context to release its caches deterministically.
