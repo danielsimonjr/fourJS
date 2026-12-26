@@ -555,7 +555,7 @@ describe("bounded PNG input validation and memory enforcement", () => {
     ]);
   });
 
-  it("enforces the Wasm heap ceiling during real decompression and poisons a failed instance", async () => {
+  it("enforces the same Wasm heap ceiling after repeated recovery and isolates queued decodes", async () => {
     // The pinned codec starts at 17 pages. A 2 MiB maximum handles small PNGs,
     // but cannot fit this 1 MiB output plus the decoder's intermediate buffers.
     const maximumWorkingBytes = 32 * 65_536;
@@ -572,10 +572,21 @@ describe("bounded PNG input validation and memory enforcement", () => {
       code: "UNTRUSTED_INPUT_REJECTED",
       cause: expect.any(WebAssembly.RuntimeError),
     });
-    await expect(decodeBytes(decode, RED)).rejects.toMatchObject({
-      code: "UNTRUSTED_INPUT_REJECTED",
-    });
-    // A fresh decoder remains useful after another instance has exhausted its heap.
+    const first = await decodeBytes(decode, RED);
+    // The caller may queue multiple images on the same synchronous adapter.
+    const [before, , after] = await Promise.all([
+      decodeBytes(decode, TWO_ROWS),
+      expect(decodeBytes(decode, compressed)).rejects.toMatchObject({
+        code: "UNTRUSTED_INPUT_REJECTED",
+        cause: expect.any(WebAssembly.RuntimeError),
+      }),
+      decodeBytes(decode, RED),
+    ]);
+    expect([...before.data]).toEqual([255, 0, 0, 255, 0, 50, 255, 128]);
+    expect([...first.data]).toEqual([255, 0, 0, 255]);
+    expect(after.data).toEqual(first.data);
+    expect(after.data.buffer).not.toBe(first.data.buffer);
+    // The larger heap can decode the same image.
     const healthy = await bounded();
     expect((await decodeBytes(healthy, compressed)).data).toHaveLength(
       512 * 512 * 4,

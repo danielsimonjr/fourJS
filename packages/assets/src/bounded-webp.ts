@@ -2,7 +2,7 @@
  * Bounded WebP → RGBA8 decoder (§96). Mirrors {@link createBoundedJpegDecoder}:
  * application-supplied wasm bytes, heap cap pinned before any codec code runs,
  * header preflight (`probeWebp`) before init-time allocation, finite
- * output/expansion limits, and fail-closed poisoning after a codec trap.
+ * output/expansion limits, and fresh bounded instances after codec traps.
  *
  * Lineage: libwebp, the codec behind `@jsquash/webp` — referenced WITHOUT a package
  * dependency and without a version pin, because no published package ships this ABI. jSquash ships Emscripten/embind glue, which

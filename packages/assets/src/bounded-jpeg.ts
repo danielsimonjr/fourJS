@@ -49,8 +49,8 @@ function refuse(message: string, cause?: unknown): FourError {
 /**
  * Creates a JPEG → RGBA8 decoder whose Wasm memory maximum is set BEFORE any
  * codec code runs. Same contract as {@link createBoundedPngDecoder}: the host
- * RGBA copy is independently bounded, a codec failure poisons the instance,
- * and header/budget refusals before codec execution do not.
+ * RGBA copy is independently bounded. After a codec failure the next input
+ * that passes preflight gets a fresh instance with the same heap ceiling.
  *
  * Pin `@jsquash/jpeg@1.6.0`'s wasm. Native `createImageBitmap` cannot satisfy
  * `maximumWorkingBytes`.
@@ -73,12 +73,12 @@ export async function createBoundedJpegDecoder(
     );
   }
   const binary = limitWasmMemory(options.wasmBinary, working);
-  let native: JpegExports;
+  let module: WebAssembly.Module;
+  let native: JpegExports | undefined;
   let output: DecodedTexels | undefined;
   let expectedWidth = 0;
   let expectedHeight = 0;
   let encodedLength = 0;
-  let poisoned = false;
 
   const checkOutput = (width: number, height: number, length: number): void => {
     if (
@@ -119,6 +119,7 @@ export async function createBoundedJpegDecoder(
         width >>>= 0;
         height >>>= 0;
         checkOutput(width, height, length);
+        if (!native) return unavailable();
         const heap = native.memory.buffer;
         if (
           output !== undefined ||
@@ -140,7 +141,7 @@ export async function createBoundedJpegDecoder(
   };
 
   try {
-    const module = await WebAssembly.compile(binary);
+    module = await WebAssembly.compile(binary);
     for (const entry of WebAssembly.Module.imports(module)) {
       if (
         entry.module !== "wbg" ||
@@ -170,10 +171,6 @@ export async function createBoundedJpegDecoder(
   }
 
   const decode: TexelDecodeLike = (encoded) => {
-    if (poisoned)
-      throw refuse(
-        "JPEG decoder failed previously; construct a fresh bounded decoder.",
-      );
     const claimed = probeJpeg(encoded);
     if (claimed === undefined) {
       throw refuse("Expected a JPEG Start Of Image and SOF dimensions.");
@@ -190,6 +187,10 @@ export async function createBoundedJpegDecoder(
       throw refuse("JPEG input cannot fit the codec working-memory budget.");
     output = undefined;
     try {
+      // Recover only after preflight. The compiled module already pins both
+      // the validated ABI and the original memory maximum.
+      native ??= new WebAssembly.Instance(module, imports)
+        .exports as unknown as JpegExports;
       const pointer = native.__wbindgen_malloc(encodedLength, 1) >>> 0;
       const heap = native.memory.buffer;
       if (
@@ -206,7 +207,8 @@ export async function createBoundedJpegDecoder(
         throw refuse("JPEG codec did not return RGBA8 pixels.");
       return result;
     } catch (cause) {
-      poisoned = true;
+      // Never call free or reuse allocator state after a codec failure.
+      native = undefined;
       throw refuse(
         "Invalid JPEG or exhausted decoder working-memory budget.",
         cause,

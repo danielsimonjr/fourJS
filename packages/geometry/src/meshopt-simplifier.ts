@@ -148,7 +148,17 @@ function buildPositionRemap(positions: Float32Array, count: number) {
     let x = bits[i * 3],
       y = bits[i * 3 + 1],
       z = bits[i * 3 + 2];
-    // Negative zero equals zero.
+    // In-place edits bypass BufferGeometry's constructor checks. Reject them
+    // before probing: repeated NaNs hash alike but never compare equal.
+    if (
+      !Number.isFinite(positions[i * 3]) ||
+      !Number.isFinite(positions[i * 3 + 1]) ||
+      !Number.isFinite(positions[i * 3 + 2])
+    ) {
+      throw new RangeError(`Mesh position ${String(i)} must be finite.`);
+    }
+    // meshoptimizer v1.3 PositionHasher::equal compares floats. Normalize
+    // signed zero for the hash so +0 and -0 reach the same probe sequence.
     if (x === 0x80000000) x = 0;
     if (y === 0x80000000) y = 0;
     if (z === 0x80000000) z = 0;

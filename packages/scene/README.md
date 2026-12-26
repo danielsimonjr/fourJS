@@ -17,6 +17,31 @@ Listen for `childadded` or `childremoved` on a parent to observe changes to its 
 
 Camera shaders can read an authored `camera.normalMatrix`. Assign a `Matrix3` when an application supplies this transform. Shader bindings use identity by default.
 
+## Clearing wide groups
+
+`clearNodeChildren(parent)` takes a snapshot in insertion order. Each child
+detaches before its `removed` event, then the parent receives `childremoved`.
+Listeners can still see later siblings, move them elsewhere or add new children.
+A nested clear inside `childremoved` detaches children immediately and queues
+further `childremoved` notifications until the current dispatch finishes.
+
+After `bun run build`, run `node packages/scene/benchmarks/clear-children.mjs`
+and `bun packages/scene/benchmarks/clear-children.mjs` from the repository root.
+Medians below are milliseconds for five listener-free clears after one warmup,
+excluding setup, on a shared Linux x64 Xeon Platinum 8370C host at `d621f9f`.
+
+| Runtime      | 10,000 children | 20,000 | 40,000 | 80,000 |
+| ------------ | --------------: | -----: | -----: | -----: |
+| Node 24.22.3 |            10.1 |   48.8 |  146.9 |  570.8 |
+| Bun 1.4.2    |            10.0 |   37.9 |  145.4 |  581.4 |
+
+Removing the first element repeatedly shifts the remaining siblings. Doubling
+from 40,000 to 80,000 took about four times as long on both runtimes. Keep the
+observable order. For [#1806](https://github.com/danielsimonjr/fourJS/issues/1806),
+benchmark a single array clear only when no child or parent removal callback
+can run, retaining per-child cleanup and diagnostics. Use the existing path
+whenever listeners can observe the intermediate hierarchy.
+
 ## Staged / not yet implemented
 
 - A render/UI consumer that _places_ a node from `NodeSpace`'s presentation modes (`screen` / `viewport` / `camera` / `billboard`). The declaration and §79 pair ship; placement is still §47/§48/§74.

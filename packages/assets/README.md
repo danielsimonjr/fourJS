@@ -160,6 +160,13 @@ failures are tested; APNG and other formats are refused. See the
 [security guide](../../docs/guides/security-and-untrusted-content.md#image-decoder-heap-limits)
 for complete accounting, trusted-code setup, native callback behavior, and CSP.
 
+The bounded PNG, JPEG, WebP, AVIF and Basis adapters reject a failed decode
+and discard its Wasm instance. The next call that passes header and budget
+checks creates a fresh instance from the same compiled module, with the same
+heap ceiling. The adapter never retries the failed input. Calls run synchronously
+after setup. Each successful result owns its pixel or block data. The ceiling
+applies per instance and does not guarantee when discarded heaps are collected.
+
 ## KTX2 and Basis Universal (R-30c, §96)
 
 Call `registerExtendedTextureFormats()` from `@fourjs/render` before querying capabilities for advanced block formats. Constructing the KTX2 block loader also registers the extended set. BC7, ETC2 RGBA and ASTC 4×4 are available by default.
@@ -306,7 +313,7 @@ as the JPEG one (`wasmBinary`, `maximumWorkingBytes`, `maximumDecodedBytes`,
 `maximumExpansionRatio`) and return the same strict `TexelDecodeLike`: heap cap
 pinned before init, complete header preflight (`probeWebp` VP8/VP8L/VP8X;
 `probeAvif` requires an `avif`/`avis` `ftyp` brand and reads the largest `ispe`),
-finite output/expansion limits, and fail-closed poisoning after a codec trap.
+finite output/expansion limits, and fresh bounded instances after codec traps.
 No runtime dependency and no version pin: the application supplies the wasm bytes.
 The codec lineage is libwebp / libavif (the codecs behind `@jsquash/webp` and
 `@jsquash/avif`), but those packages ship Emscripten that cannot be bounded host-side, so the bytes must be a build of the same

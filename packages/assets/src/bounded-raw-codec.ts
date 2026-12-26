@@ -77,8 +77,8 @@ export async function createBoundedRawDecoder(
     );
   }
   const binary = limitWasmMemory(options.wasmBinary, working);
-  let native: RawExports;
-  let poisoned = false;
+  let module: WebAssembly.Module;
+  let native: RawExports | undefined;
 
   const checkOutput = (
     width: number,
@@ -103,7 +103,7 @@ export async function createBoundedRawDecoder(
   };
 
   try {
-    const module = await WebAssembly.compile(binary);
+    module = await WebAssembly.compile(binary);
     if (WebAssembly.Module.imports(module).length > 0) {
       throw refuse(
         `Unsupported ${label} codec imports; the raw ABI takes none (${spec.pin}).`,
@@ -127,10 +127,6 @@ export async function createBoundedRawDecoder(
   }
 
   const decode: TexelDecodeLike = (encoded) => {
-    if (poisoned)
-      throw refuse(
-        `${label} decoder failed previously; construct a fresh bounded decoder.`,
-      );
     const claimed = spec.probe(encoded);
     if (claimed === undefined) {
       throw refuse(`Expected a ${label} header with readable dimensions.`);
@@ -143,6 +139,10 @@ export async function createBoundedRawDecoder(
         `${label} input cannot fit the codec working-memory budget.`,
       );
     try {
+      // Recover only after preflight. The compiled module already pins both
+      // the validated ABI and the original memory maximum.
+      native ??= new WebAssembly.Instance(module, {})
+        .exports as unknown as RawExports;
       const inPtr = native.malloc(encodedLength) >>> 0;
       let heap = native.memory.buffer;
       if (
@@ -185,7 +185,8 @@ export async function createBoundedRawDecoder(
       const result: DecodedTexels = { width, height, data };
       return result;
     } catch (cause) {
-      poisoned = true;
+      // Never call free or reuse allocator state after a codec failure.
+      native = undefined;
       throw refuse(
         `Invalid ${label} or exhausted decoder working-memory budget.`,
         cause,
