@@ -1,3 +1,4 @@
+import { checkedLoad } from "./decode-failure.js";
 import { readBoundedBytes } from "./bounded-body.js";
 import { encodeFloat16 } from "@fourjs/core";
 import { DEFAULT_MAXIMUM_BYTES, type AssetLoader } from "./asset-manager.js";
@@ -42,7 +43,7 @@ export function createJxlLoader(
     !(ratio > 0)
   )
     throw new RangeError("Invalid JPEG XL byte or expansion limit.");
-  return {
+  const loader: AssetLoader<JxlTextureSource> = {
     name: "jxl",
     async load(response) {
       const bytes = await readBoundedBytes(response, encoded, () => {
@@ -101,4 +102,10 @@ export function createJxlLoader(
       };
     },
   };
+  loader.load = checkedLoad(loader.name, loader.load.bind(loader), {
+    maximumBytes: encoded,
+    maximumDecodedBytes: decoded,
+    maximumExpansionRatio: ratio,
+  });
+  return loader;
 }

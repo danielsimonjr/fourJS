@@ -1,3 +1,4 @@
+import { checkedLoad } from "./decode-failure.js";
 import { decodeLegacySurface } from "./legacy-texture-surface.js";
 import { readKtx2Level } from "./ktx2-level.js";
 import { DEFAULT_MAXIMUM_BYTES, type AssetLoader } from "./asset-manager.js";
@@ -78,7 +79,7 @@ export function createKtx2ImageLoader(
     )
   )
     throw new RangeError("Invalid KTX2 image selection or byte limit.");
-  return {
+  const loader: AssetLoader<Ktx2ImageAsset> = {
     name: "ktx2-image",
     async load(response) {
       const encoded = await readBoundedBytes(response, maximumBytes, () => {
@@ -245,4 +246,9 @@ export function createKtx2ImageLoader(
       };
     },
   };
+  loader.load = checkedLoad(loader.name, loader.load.bind(loader), {
+    maximumBytes,
+    maximumWorkingBytes,
+  });
+  return loader;
 }

@@ -87,7 +87,8 @@
 
 import { FourError, type Disposable } from "@fourjs/core";
 
-import type { AssetLoader, FetchResponse } from "./asset-manager.js";
+import type { AssetLoader } from "./asset-manager.js";
+import { checkedLoad, decodeFailure } from "./decode-failure.js";
 import { assertImageDecoderMemory } from "./image-memory.js";
 
 /**
@@ -545,11 +546,19 @@ export function createTextureLoader(
   const decode = createTextureDecoder(options);
   return {
     name,
-    parse(encoded, url = name) {
-      return decode(encoded, url);
+    async parse(encoded, url = name) {
+      try {
+        return await decode(encoded, url);
+      } catch (cause) {
+        decodeFailure(name, cause, { url, encodedBytes: encoded.byteLength });
+      }
     },
-    async load(response: FetchResponse, url: string): Promise<TextureAsset> {
-      return decode(await response.arrayBuffer(), url);
-    },
+    load: checkedLoad(
+      name,
+      async (response, url) => {
+        return decode(await response.arrayBuffer(), url);
+      },
+      {},
+    ),
   };
 }
