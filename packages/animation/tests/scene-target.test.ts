@@ -138,3 +138,46 @@ it("looks up named morph slots and preserves ordinary inherited, array, and quot
   createBinding(values, "v", vector3Adapter).set(new Vector3(1, 2, 3));
   expect(values.v.x).toBe(1);
 });
+
+it("resolves children named after inherited methods and keeps root getters", () => {
+  const settings = { weight: 0 };
+  const read = vi.fn(() => settings);
+  class Rig extends Group {
+    get settings() {
+      return read();
+    }
+  }
+  const root = new Rig();
+  const target = new SceneAnimationTarget(root);
+  for (const name of ["toString", "valueOf", "traverse"]) {
+    const child = new Group();
+    child.name = name;
+    root.add(child);
+    createBinding(target, name + ".opacity").set(0.25);
+    expect(child.opacity).toBe(0.25);
+  }
+  createBinding(target, "settings.weight").set(4);
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(settings.weight).toBe(4);
+  root.transformAuthority = "animation";
+  createBinding(target, "position.x").set(5);
+  expect(root.position.x).toBe(5);
+});
+
+it("rejects forbidden segments before selecting nodes, bones or morph slots", () => {
+  const root = new Group();
+  const traverse = vi.spyOn(root, "traverse");
+  const morphIndex = vi.fn(() => 0);
+  const target = new SceneAnimationTarget(root, morphIndex);
+  for (const path of [
+    "constructor.position.x",
+    'Rig["prototype"].opacity',
+    ".bones[__proto__].position.x",
+    "morphTargetInfluences[constructor]",
+  ])
+    expect(() => createBinding(target, path)).toThrow(
+      /no animation binding may traverse/,
+    );
+  expect(traverse).not.toHaveBeenCalled();
+  expect(morphIndex).not.toHaveBeenCalled();
+});

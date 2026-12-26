@@ -167,14 +167,15 @@ export type {
  *   {@link DEFAULT_TIMEOUT_SECONDS}) bounds the *whole* load — transport and
  *   decode together, since §96's phrase is "expensive decoders" and a decoder
  *   that never returns is exactly as fatal as a socket that never closes.
+ * - **{@link AssetManagerOptions.maximumWorkerReplyBytes}** defaults to
+ *   `maximumBytes` and bounds the decoded worker reply before loader dispatch.
  *
- * Both defaults are **finite**. A limit that defaults to `Infinity` is
- * documentation rather than a limit; either may be set to
- * `Number.POSITIVE_INFINITY` explicitly, which is how an application records
- * the decision to trust its origin.
+ * All defaults are **finite**. A caller can disable a limit explicitly with
+ * `Number.POSITIVE_INFINITY`.
  *
  * A refused load rejects with `ASSET_LOAD_FAILED` carrying
- * `context.limitName` (`"maximumBytes"` or `"timeoutSeconds"`), `context.limit`,
+ * `context.limitName` (`"maximumBytes"`, `"maximumWorkerReplyBytes"` or
+ * `"timeoutSeconds"`), `context.limit`,
  * and — where there is one — `context.observed`. Like every other failure it is
  * not cached, so retrying is calling {@link AssetManager.load} again. An aborted
  * load rejects with the same code and `context.reason = "aborted"`: §89's list
@@ -624,6 +625,16 @@ export interface AssetManagerOptions<TSignal = never> {
    */
   readonly maximumBytes?: number;
   /**
+   * Maximum bytes accepted from a decode worker before calling the loader.
+   * Defaults to {@link AssetManagerOptions.maximumBytes}. Set a separate
+   * positive limit for compressed inputs that expand during decoding.
+   * `Number.POSITIVE_INFINITY` disables the reply check.
+   *
+   * This check runs after transfer. Bound the worker's own allocations
+   * separately. In-process decoding and fetch limits are unaffected.
+   */
+  readonly maximumWorkerReplyBytes?: number;
+  /**
    * §96 deadline for a whole load — transport **and** decode — in seconds
    * (§7a). Defaults to {@link DEFAULT_TIMEOUT_SECONDS}.
    *
@@ -1006,6 +1017,8 @@ export class AssetManager<TSignal = never> implements Disposable {
 
   /** §96 input-size limit in bytes; `Infinity` when the caller disabled it. */
   readonly #maximumBytes: number;
+  readonly #maximumWorkerReplyBytes: number;
+  readonly #workerReplyLimitName: "maximumBytes" | "maximumWorkerReplyBytes";
 
   /** §96 whole-load deadline in seconds; `Infinity` when disabled. */
   readonly #timeoutSeconds: number;
@@ -1051,6 +1064,16 @@ export class AssetManager<TSignal = never> implements Disposable {
       DEFAULT_MAXIMUM_BYTES,
       "maximumBytes",
     );
+    this.#maximumWorkerReplyBytes = positiveLimit(
+      options?.maximumWorkerReplyBytes,
+      this.#maximumBytes,
+      "maximumWorkerReplyBytes",
+    );
+    // Existing callers use limitName to identify which setting to adjust.
+    this.#workerReplyLimitName =
+      options?.maximumWorkerReplyBytes === undefined
+        ? "maximumBytes"
+        : "maximumWorkerReplyBytes";
     this.#timeoutSeconds = positiveLimit(
       options?.timeoutSeconds,
       DEFAULT_TIMEOUT_SECONDS,
@@ -1067,6 +1090,11 @@ export class AssetManager<TSignal = never> implements Disposable {
   /** The effective §96 input-size limit in bytes (diagnostics and tests). */
   get maximumBytes(): number {
     return this.#maximumBytes;
+  }
+
+  /** The effective §96 worker reply limit in bytes. */
+  get maximumWorkerReplyBytes(): number {
+    return this.#maximumWorkerReplyBytes;
   }
 
   /** The effective §96 load deadline in seconds (diagnostics and tests). */
@@ -2112,19 +2140,18 @@ export class AssetManager<TSignal = never> implements Disposable {
       try {
         const bytes = await response.arrayBuffer();
         const decoded = await decodeWithWorker(factory, url, bytes, pending);
-        // The loader is handed the reply whole, so it is held to the bound
-        // the fetched body was held to.
-        if (decoded.byteLength > this.#maximumBytes)
+        const limit = this.#maximumWorkerReplyBytes;
+        if (decoded.byteLength > limit)
           throw new FourError(
             "ASSET_LOAD_FAILED",
-            `The worker's reply for "${url}" is ${String(decoded.byteLength)} bytes, over the ${String(this.#maximumBytes)}-byte limit (§96).`,
+            `The worker's reply for "${url}" is ${String(decoded.byteLength)} bytes, over the ${String(limit)}-byte limit (§96).`,
             {
               context: {
                 url,
                 loader: loader.name,
                 status: response.status,
-                limitName: "maximumBytes",
-                limit: this.#maximumBytes,
+                limitName: this.#workerReplyLimitName,
+                limit,
                 observed: decoded.byteLength,
               },
             },

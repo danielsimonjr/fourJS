@@ -6887,3 +6887,7 @@ Run a script-free lockfile refresh immediately after Changesets versions the wor
 ## 2026-12-26 — Release build separation
 
 Build and validate package outputs in a read-only job. The release job checks the archive against the producing job's digest and retains the existing main-head check immediately before Changesets. Checkout credentials remain enabled only on the publishing side pending verification of Changesets push authentication.
+
+## 2026-12-26 — Worker and animation compatibility
+
+An omitted worker reply limit retains maximumBytes and the original error context. Explicit maximumWorkerReplyBytes controls transferred replies only. Animation selectors keep inherited accessors while allowing names shared with methods. The GDEF reader remains internal until the shaping pipeline is ready.
