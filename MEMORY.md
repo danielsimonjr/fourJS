@@ -6903,3 +6903,7 @@ The internal header, entropy and modular readers now reconstruct all RGB samples
 ## 2026-12-26 — Scene and geometry compatibility
 
 Document-wide node and explicit point counts are opt-in pending a default policy. Keep the existing depth guard. Format 13 mappings use ranges for sorted groups and a bounded fallback for overlapping input. The convex clip shortcut now requires one winding of the edge directions.
+
+## 2026-12-26 — Mesh allocation accounting and deep-scene tests
+
+Charge the expanded four-index face array in addition to the triangulated index buffer, and reserve exact positions before reading either archive representation. The 50,000 and 200,000 level tests retain their exact refusal checks with the same timeout allowance used by other large fixtures.
