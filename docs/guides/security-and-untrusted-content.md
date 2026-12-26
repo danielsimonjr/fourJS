@@ -295,6 +295,13 @@ const roots = instantiateSceneNodes(scene, io.components, {
 });
 ```
 
+The [scene count tests](../../packages/fourjs/tests/scene-point-counts.test.ts)
+exercise these example limits with 100 polylines of 500 points each and 9,900
+groups. Reducing either limit by one rejects the document before the first
+factory call. The Periapsis and Skyreef example documents use 11 and 13 nodes
+respectively and no shape points. Choose limits from your own asset inventory
+and available memory. The counts alone do not bound frame time.
+
 Every root and descendant counts once. The point total includes each polygon
 and polyline vertex, each path move or line endpoint, each quadratic or cubic
 endpoint and control point, and each arc center. Closing a path adds no

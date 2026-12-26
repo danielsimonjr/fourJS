@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { UnlitMaterial } from "@fourjs/materials";
 import {
   decodeSceneDocument,
@@ -113,3 +114,75 @@ it("counts arc centers and leaves malformed payload validation to the factory", 
   expect(count({ type: "render:polygon" })).toBe(0);
   expect(count({ type: "group", data: { points: [1, 2, 3] } })).toBeUndefined();
 });
+
+it.each([
+  ["periapsis/transfer", 11],
+  ["skyreef/voyage", 13],
+] as const)(
+  "loads the shipped %s scene with its exact node count",
+  (example, maximumNodes) => {
+    const source = readFileSync(
+      new URL("../../../examples/" + example + ".four.json", import.meta.url),
+      "utf8",
+    );
+    const document = decodeSceneDocument(source);
+    const options = { ...io.read, maximumNodes, maximumPoints: 0 };
+    expect(
+      instantiateSceneNodes(document, io.components, options),
+    ).toHaveLength(1);
+    expect(() =>
+      instantiateSceneNodes(document, io.components, {
+        ...options,
+        maximumNodes: maximumNodes - 1,
+      }),
+    ).toThrow(/maximumNodes/);
+  },
+);
+
+it(
+  "accepts a drawing at both viewer limits and refuses a one-unit shortfall before construction",
+  { timeout: 30000 },
+  () => {
+    const nodes = Array.from({ length: 10000 }, (_, i) =>
+      i < 100
+        ? {
+            type: "render:polyline",
+            data: {
+              material: "m",
+              stroke: { width: 1 },
+              points: Array.from({ length: 500 }, (_, x) => [x, i]),
+            },
+          }
+        : { type: "group" },
+    );
+    const document = decodeSceneDocument(
+      JSON.stringify({ formatVersion: 1, nodes }),
+    );
+    const limits = { maximumNodes: 10000, maximumPoints: 50000 };
+    const nodeFactory = vi.fn(io.read.nodeFactory);
+    for (const key of ["maximumNodes", "maximumPoints"] as const) {
+      expect(() =>
+        instantiateSceneNodes(document, io.components, {
+          ...io.read,
+          ...limits,
+          nodeFactory,
+          [key]: limits[key] - 1,
+        }),
+      ).toThrow(
+        expect.objectContaining({
+          code: "UNTRUSTED_INPUT_REJECTED",
+          context: expect.objectContaining({
+            limitName: key,
+            observed: limits[key],
+          }),
+        }),
+      );
+    }
+    expect(nodeFactory).not.toHaveBeenCalled();
+    const roots = instantiateSceneNodes(document, io.components, {
+      ...io.read,
+      ...limits,
+    });
+    expect(roots).toHaveLength(limits.maximumNodes);
+  },
+);
