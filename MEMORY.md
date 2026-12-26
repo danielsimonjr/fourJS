@@ -6895,3 +6895,7 @@ An omitted worker reply limit retains maximumBytes and the original error contex
 ## 2026-12-26 — JPEG XL reader boundary
 
 The size probe uses the local bit and box readers. The prefix decoder and modular predictors are internal building blocks. Keep hdrify as the pixel decoder until frame, entropy, color and parity checks are complete. The assets license carries the upstream MIT notice.
+
+## 2026-12-26 — JPEG XL modular parity
+
+The internal header, entropy and modular readers now reconstruct all RGB samples of the single-group libjxl reference ramp. Keep this integration test separate from the portable loader check. The reference does not cover general frame composition or VarDCT.
