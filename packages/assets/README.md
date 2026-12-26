@@ -495,6 +495,17 @@ Native triangle meshes retain their indices, normals and UVs. Point clouds retai
 
 `maximumBytes` limits the input archive. `maximumDecodedBytes` bounds the numeric attribute storage of the asset, including color conversion. A compressed buffer that does not fit the remaining budget is refused before it is expanded. Damaged archives are refused with `UNTRUSTED_INPUT_REJECTED`.
 
+SubD refinement reuses a face total for 32–1,024 edges when the vertices are distinct and their coordinates share a binary grid fine enough to represent every partial sum exactly. Other faces in that range keep the ordered sums, whose worst-case work is quadratic in the edge count. Above 1,024 edges the existing total-minus-endpoints rule still applies.
+
+The [closed pyramid fixture](tests/rhino-subd-hostile.test.ts) exercises both wide faces and sectors at a high-valence apex. Both runs below passed the sector checks with the default 64 MiB decoded budget. Input sizes cover the SubD class data. Output sizes count positions, normals and indices.
+
+| Base edges | Subdivision level | Input bytes | Display triangles | Output bytes |
+| ---------: | ----------------: | ----------: | ----------------: | -----------: |
+|      1,024 |                 3 |     262,397 |           131,072 |    3,146,232 |
+|     16,384 |                 1 |   4,194,557 |           131,072 |    3,145,944 |
+
+At level three the larger cage would require a preflight allowance of 176,160,768 bytes for potential split triangles. Lower `subdivisionLevel` or increase `maximumDecodedBytes` for such a cage. The separate sector walk limit is fixed and counts topology traversal steps.
+
 The decoder follows the [openNURBS toolkit](https://www.rhino3d.com/features/developer/opennurbs/), and its SubD refinement is ported from it. openNURBS is copyright 1993–2026 Robert McNeel & Associates, which permits free use, modification and redistribution and provides it "as is" without warranty. openNURBS and Rhinoceros are registered trademarks of Robert McNeel & Associates.
 
 ## Wavefront material libraries

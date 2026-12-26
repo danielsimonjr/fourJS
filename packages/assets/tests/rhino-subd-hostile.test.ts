@@ -9,6 +9,7 @@ import { bytes, chunk, f64, u32 } from "./rhino-writer.js";
 interface Cage {
   /** Vertex tags: 1 smooth, 2 crease, 3 corner, 4 dart. */
   tags: number[];
+  point?: (vertex: number) => [number, number, number];
   /** Start vertex, end vertex, tag and the coefficient stored at both ends. */
   edges: [from: number, to: number, tag: number, coefficient: number][];
   /** Twice the edge index, plus one when the face uses the edge backwards. */
@@ -28,7 +29,7 @@ function anonymous(minor: number, own: Uint8Array, nested?: Uint8Array) {
     rhinoCrc32(head),
   );
 }
-function classData({ tags, edges, faces }: Cage): Uint8Array {
+function classData({ tags, edges, faces, point }: Cage): Uint8Array {
   const firstEdge = 1 + tags.length,
     firstFace = firstEdge + edges.length,
     end = firstFace + faces.length;
@@ -54,7 +55,9 @@ function classData({ tags, edges, faces }: Cage): Uint8Array {
       base(1 + vertex),
       bytes(
         [tag],
-        f64(vertex % 97, (vertex * 7) % 89, (vertex * 13) % 83),
+        point
+          ? f64(...point(vertex))
+          : f64(vertex % 97, (vertex * 7) % 89, (vertex * 13) % 83),
         u16(vertexEdges[vertex].length),
         u16(vertexFaces[vertex].length),
         [0],
@@ -199,3 +202,45 @@ it("still reads a small cage with a doubled edge", () => {
   );
   expect(mesh!.indices.length).toBeGreaterThan(0);
 });
+
+// A closed pyramid with a single large base and two creases meeting at
+// the apex. Quantized rim points lie on the same binary grid.
+function pyramid(n: number): Cage {
+  const tags = new Array<number>(n + 1).fill(1);
+  tags[n] = 2;
+  tags[0] = tags[n / 2] = 4;
+  const edges: Cage["edges"] = [];
+  const faces: number[][] = [Array.from({ length: n }, (_, i) => 2 * i)];
+  for (let i = 0; i < n; i++) edges.push([i, (i + 1) % n, 1, -1]);
+  for (let i = 0; i < n; i++) {
+    edges.push([i, n, tags[i] === 4 ? 2 : 1, -1]);
+    faces.push([2 * i + 1, 2 * (n + i), 2 * (n + ((i + 1) % n)) + 1]);
+  }
+  return {
+    tags,
+    edges,
+    faces,
+    point(i) {
+      const angle = (2 * Math.PI * i) / n;
+      return i === n
+        ? [0, 0, 1e7]
+        : [
+            Math.round(1e7 * Math.cos(angle)),
+            Math.round(1e7 * Math.sin(angle)),
+            0,
+          ];
+    },
+  };
+}
+
+it(
+  "accepts a closed 1024-sided pyramid at the default SubD level and byte limit",
+  () => {
+    const mesh = decode(pyramid(1024), 3);
+    // Four corners per rim edge, then two additional rounds of quad splitting.
+    expect(mesh?.indices.length).toBe(1024 * 4 * 16 * 6);
+    expect(mesh?.positions.every(Number.isFinite)).toBe(true);
+    expect(mesh?.normals.every(Number.isFinite)).toBe(true);
+  },
+  SOON,
+);
