@@ -159,7 +159,8 @@ export let tryClearGroups: (
   parent: Node,
   snapshot: readonly Node[],
   group: object,
-) => boolean;
+  start: number,
+) => number;
 
 /** An aim or its perpendicular is usable only if it has a finite, positive length. */
 function hasDirection(vector: Vector3): boolean {
@@ -985,10 +986,10 @@ export abstract class Node
     const count = method(emitter, "listenerCountAll");
     // Admit only plain groups with the original methods. Never probe a
     // subclass prototype or invoke a getter before the normal remove call.
-    tryClearGroups = (parent, snapshot, group) => {
+    tryClearGroups = (parent, snapshot, group, start) => {
       if (
         !(#children in parent) ||
-        parent.#children.length !== snapshot.length ||
+        parent.#children.length !== snapshot.length - start ||
         Object.getPrototypeOf(parent) !== group ||
         Object.getPrototypeOf(group) !== Node.prototype ||
         Object.getPrototypeOf(Node.prototype) !== emitter ||
@@ -1002,22 +1003,26 @@ export abstract class Node
         method(emitter, "listenerCountAll") !== count ||
         parent.listenerCountAll() !== 0
       )
-        return false;
-      for (let i = 0; i < snapshot.length; i++) {
-        const child = snapshot[i];
+        return start;
+      let end = start;
+      for (; end < snapshot.length; end++) {
+        const child = snapshot[end];
         if (
-          parent.#children[i] !== child ||
+          parent.#children[end - start] !== child ||
           Object.getPrototypeOf(child) !== group ||
           shadowsEmitter(child) ||
           child.listenerCountAll() !== 0
         )
-          return false;
+          break;
       }
-      parent.#children.length = 0;
+      if (end === start) return start;
+      // An observed sibling needs the live array in its exact pre-callback state.
+      if (end === snapshot.length) parent.#children.length = 0;
+      else parent.#children.splice(0, end - start);
       // Even with zero live listeners, a once handler may still be on the
       // stack. Emit normally so another listener can receive queued events.
-      for (const child of snapshot) parent.#finishDetach(child);
-      return true;
+      for (let i = start; i < end; i++) parent.#finishDetach(snapshot[i]);
+      return end;
     };
   }
 

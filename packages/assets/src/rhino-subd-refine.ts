@@ -41,7 +41,17 @@ const UNSET_COEFFICIENT = -8883;
 const ORDERED_FACE_EDGES = 1024;
 // Avoid allocating cache entries when only a handful of additions are saved.
 const CACHE_FACE_EDGES = 32;
-type FaceSums = Map<number, Point | null>;
+// Prefix storage earns back its setup cost on wide faces.
+const PREFIX_FACE_EDGES = 256;
+interface OrderedFace {
+  readonly coordinates: Float64Array;
+  readonly prefix: Float64Array;
+  readonly offsets: Map<number, number>;
+}
+interface FaceSums {
+  readonly totals: Map<number, Point | null>;
+  ordered?: Map<number, OrderedFace>;
+}
 
 // --- Sharpness ---------------------------------------------------------------
 
@@ -374,16 +384,25 @@ function oppositePoints(
     return count;
   }
   if (count >= CACHE_FACE_EDGES) {
-    let sum = sums.get(face);
+    let sum = sums.totals.get(face);
     if (sum === undefined) {
       sum = faceSum(level, first, count);
-      sums.set(face, sum);
+      sums.totals.set(face, sum);
+      if (!sum && count >= PREFIX_FACE_EDGES) {
+        // Keep at most two faces (the two sides of an edge). An evicted face
+        // uses the ordinary loop below without rebuilding the cache.
+        const ordered = (sums.ordered ??= new Map<number, OrderedFace>());
+        if (ordered.size === 2) ordered.delete(ordered.keys().next().value!);
+        ordered.set(face, orderedFace(level, first, count));
+      }
     }
     if (sum) {
       for (let i = 0; i < 3; i++)
         out[i] = sum[i] - points[3 * start0 + i] - points[3 * end0 + i];
       return count;
     }
+    const cached = sums.ordered?.get(face);
+    if (cached && orderedOpposite(cached, start0, end0, out)) return count;
   }
   // Every directed edge ends at the next corner (checked by the reader).
   // Visit each start once in face order, skipping every occurrence of either
@@ -403,6 +422,60 @@ function oppositePoints(
   out[1] = y;
   out[2] = z;
   return count;
+}
+
+/** Copy corners in face order and store the sum before each one. */
+function orderedFace(
+  level: SubDLevel,
+  first: number,
+  count: number,
+): OrderedFace {
+  const coordinates = new Float64Array(count * 3);
+  const prefix = new Float64Array(count * 3);
+  const offsets = new Map<number, number>();
+  const sum: Point = [0, 0, 0];
+  for (let at = 0; at < count; at++) {
+    const vertex = cornerVertex(level, first + at);
+    // An edge touching a repeated vertex must skip all of its occurrences.
+    offsets.set(vertex, offsets.has(vertex) ? -1 : at * 3);
+    for (let i = 0; i < 3; i++) {
+      const value = level.points[3 * vertex + i];
+      prefix[at * 3 + i] = sum[i];
+      coordinates[at * 3 + i] = value;
+      sum[i] += value;
+    }
+  }
+  return { coordinates, prefix, offsets };
+}
+
+/** Resume the original sum immediately after the first omitted endpoint. */
+function orderedOpposite(
+  { coordinates, prefix, offsets }: OrderedFace,
+  a: number,
+  b: number,
+  out: Point,
+): boolean {
+  const p = offsets.get(a) ?? -1,
+    q = offsets.get(b) ?? -1;
+  if (p < 0 || q < 0) return false;
+  const begin = Math.min(p, q),
+    end = Math.max(p, q);
+  let x = prefix[begin],
+    y = prefix[begin + 1],
+    z = prefix[begin + 2];
+  // Distinct endpoints are adjacent or form the closing edge.
+  const closing = begin === 0 && end === coordinates.length - 3;
+  if (!closing && end !== begin + 3) return false;
+  const stop = closing ? end : coordinates.length;
+  for (let i = closing ? 3 : end + 3; i < stop; i += 3) {
+    x += coordinates[i];
+    y += coordinates[i + 1];
+    z += coordinates[i + 2];
+  }
+  out[0] = x;
+  out[1] = y;
+  out[2] = z;
+  return true;
 }
 
 /**
@@ -689,7 +762,7 @@ export function refineSubD(level: SubDLevel): SubDLevel {
     faceSubdivisionPoint(level, i, point);
     points.set(point, 3 * i);
   }
-  const sums: FaceSums = new Map();
+  const sums: FaceSums = { totals: new Map() };
   for (let i = 0; i < edgeCount; i++) {
     edgePoint(level, sums, i, point);
     points.set(point, 3 * (edgeBase + i));

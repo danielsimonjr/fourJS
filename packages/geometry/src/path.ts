@@ -3277,6 +3277,41 @@ function nestedVerdict(
 // every consumer of `fillRings` require simple rings.
 
 /**
+ * Consecutive candidates share one conservative box. Include the endpoint
+ * after the block, wrapping to vertex zero for the closing edge. Thus a
+ * disjoint box rules out both its vertices and all edges starting there.
+ * Keeping input order preserves the first hit and its exact pair charge.
+ */
+const CROSSING_BLOCK = 32;
+
+function crossingBlocks(points: readonly Point2D[]): RingBounds[] {
+  const blocks: RingBounds[] = [];
+  for (let start = 0; start < points.length; start += CROSSING_BLOCK) {
+    const end = Math.min(start + CROSSING_BLOCK, points.length);
+    const endpoint = points[end % points.length];
+    let minX = endpoint.x,
+      minY = endpoint.y,
+      maxX = endpoint.x,
+      maxY = endpoint.y;
+    for (let i = start; i < end; i++) {
+      const point = points[i];
+      minX = Math.min(minX, point.x);
+      minY = Math.min(minY, point.y);
+      maxX = Math.max(maxX, point.x);
+      maxY = Math.max(maxY, point.y);
+    }
+    blocks.push({ minX, minY, maxX, maxY });
+  }
+  return blocks;
+}
+
+function boxesDisjoint(a: RingBounds, b: RingBounds): boolean {
+  return (
+    a.maxX < b.minX || a.minX > b.maxX || a.maxY < b.minY || a.minY > b.maxY
+  );
+}
+
+/**
  * Whether any two edges meet off a vertex they already share: a proper
  * crossing, a collinear overlap, or a vertex lying in another's interior.
  *
@@ -3324,6 +3359,7 @@ function contoursCross(
     return false;
   }
   const convex = rings.map((ring) => isRingConvex(ring));
+  const blocks = rings.map(crossingBlocks);
   for (let ring = 0; ring < rings.length; ring += 1) {
     const points = rings[ring];
     for (let edge = 0; edge < points.length; edge += 1) {
@@ -3337,17 +3373,30 @@ function contoursCross(
       };
       for (const other of neighbours[ring]) {
         if (other === ring && convex[ring]) continue;
-        for (const candidate of rings[other]) {
-          countFillPairCheck();
-          if (candidate.x < own.minX || candidate.x > own.maxX) continue;
-          if (candidate.y < own.minY || candidate.y > own.maxY) continue;
-          if (
-            (candidate.x === a.x && candidate.y === a.y) ||
-            (candidate.x === b.x && candidate.y === b.y)
-          ) {
+        const candidates = rings[other];
+        for (
+          let start = 0;
+          start < candidates.length;
+          start += CROSSING_BLOCK
+        ) {
+          const end = Math.min(start + CROSSING_BLOCK, candidates.length);
+          if (boxesDisjoint(own, blocks[other][start / CROSSING_BLOCK])) {
+            countFillPairCheck(end - start);
             continue;
           }
-          if (strictlyInside(candidate, a, b) !== undefined) return true;
+          for (let k = start; k < end; k++) {
+            const candidate = candidates[k];
+            countFillPairCheck();
+            if (candidate.x < own.minX || candidate.x > own.maxX) continue;
+            if (candidate.y < own.minY || candidate.y > own.maxY) continue;
+            if (
+              (candidate.x === a.x && candidate.y === a.y) ||
+              (candidate.x === b.x && candidate.y === b.y)
+            ) {
+              continue;
+            }
+            if (strictlyInside(candidate, a, b) !== undefined) return true;
+          }
         }
       }
     }
@@ -3366,26 +3415,34 @@ function contoursCross(
       for (const j of neighbours[i]) {
         if (i === j && convex[i]) continue;
         const second = rings[j];
-        for (
-          let other = i === j ? edge + 1 : 0;
-          other < second.length;
-          other += 1
-        ) {
-          const c = second[other];
-          const d = second[(other + 1) % second.length];
-          countFillPairCheck();
-          if (
-            Math.max(c.x, d.x) < own.minX ||
-            Math.min(c.x, d.x) > own.maxX ||
-            Math.max(c.y, d.y) < own.minY ||
-            Math.min(c.y, d.y) > own.maxY
-          ) {
+        const from = i === j ? edge + 1 : 0;
+        for (let start = from; start < second.length;) {
+          const block = Math.floor(start / CROSSING_BLOCK);
+          const end = Math.min((block + 1) * CROSSING_BLOCK, second.length);
+          if (boxesDisjoint(own, blocks[j][block])) {
+            countFillPairCheck(end - start);
+            start = end;
             continue;
           }
-          if (properCrossing(a, b, c, d, vertexSnap) !== undefined) return true;
-          if (collinearSegmentsOverlap(a, b, c, d, minCollinearOverlap)) {
-            return true;
+          for (let other = start; other < end; other++) {
+            const c = second[other];
+            const d = second[(other + 1) % second.length];
+            countFillPairCheck();
+            if (
+              Math.max(c.x, d.x) < own.minX ||
+              Math.min(c.x, d.x) > own.maxX ||
+              Math.max(c.y, d.y) < own.minY ||
+              Math.min(c.y, d.y) > own.maxY
+            ) {
+              continue;
+            }
+            if (properCrossing(a, b, c, d, vertexSnap) !== undefined)
+              return true;
+            if (collinearSegmentsOverlap(a, b, c, d, minCollinearOverlap)) {
+              return true;
+            }
           }
+          start = end;
         }
       }
     }

@@ -71,7 +71,7 @@ function check(level: SubDLevel) {
   );
 }
 
-it.each([5, 31, 32, 33, 127, 1023, 1024, 1025])(
+it.each([5, 31, 32, 33, 127, 255, 256, 257, 1023, 1024, 1025])(
   "matches ordered edge coordinates bit for bit at %i sides",
   (n) => {
     const level = rings(n);
@@ -93,18 +93,24 @@ it("preserves repeated corners, extreme exponents and cancellation", () => {
   }
 });
 
-it("reads coordinates linearly for a large face on a binary grid", () => {
-  const level = rings(1024);
-  let reads = 0;
-  const points = new Proxy(level.points, {
-    get(target, key) {
-      reads++;
-      return Reflect.get(target, key);
-    },
-  });
-  refineSubD({ ...level, points });
-  expect(reads).toBeLessThan(100 * 1024);
-});
+it.each(["binary grid", "inexact coordinates"])(
+  "reads input coordinates linearly on two wide faces with %s",
+  (kind) => {
+    const level = rings(1024);
+    if (kind === "inexact coordinates") {
+      for (let i = 0; i < 1024; i++) level.points[3 * i] = Math.sin(i) * 1e8;
+    }
+    let reads = 0;
+    const points = new Proxy(level.points, {
+      get(target, key) {
+        reads++;
+        return Reflect.get(target, key);
+      },
+    });
+    refineSubD({ ...level, points });
+    expect(reads).toBeLessThan(100 * 1024);
+  },
+);
 
 it("keeps face order across a repeated corner and a rotated closing edge", () => {
   const n = 1023;
@@ -123,4 +129,45 @@ it("keeps face order across a repeated corner and a rotated closing edge", () =>
     face[n - 1] = closing;
   }
   check(level);
+});
+
+it("resumes ordered sums after interleaved edges evict the first two faces", () => {
+  // Two independent double-sided rings. Alternate their edge IDs so the
+  // first ring loses its cached prefixes before its second edge is read.
+  const n = 257;
+  const level = rings(2 * n);
+  const items: number[] = [];
+  const expected = new Float64Array(6 * n);
+  for (const side of [0, 1]) {
+    const single = rings(n);
+    const order = [];
+    for (let i = 0; i < n; i++) {
+      const id = 2 * i + side;
+      order.push(id);
+      const point = [Math.sin(i) + side, Math.cos(i), i / 7];
+      single.points.set(point, 3 * i);
+      level.points.set(point, 3 * id);
+      level.edgeVertices.set([id, (id + 2) % (2 * n)], 2 * id);
+      level.vertexEdges.items.set([(id + 2 * n - 2) % (2 * n), id], 2 * id);
+      level.vertexFaces.items.set([2 * side, 2 * side + 1], 2 * id);
+      level.edgeFaces.items.set([4 * side, 4 * side + 3], 2 * id);
+    }
+    const edges = reference(single);
+    for (const [i, id] of order.entries()) {
+      expected.set(edges.subarray(i * 3, i * 3 + 3), id * 3);
+      items.push(2 * id);
+    }
+    for (const id of order.reverse()) items.push(2 * id + 1);
+  }
+  const faceEdges = {
+    start: Uint32Array.of(0, n, 2 * n, 3 * n, 4 * n),
+    items: Uint32Array.from(items),
+  };
+  const actual = refineSubD({ ...level, faceEdges }).points.slice(
+    12,
+    12 + expected.length,
+  );
+  expect(new Uint8Array(actual.buffer)).toEqual(
+    new Uint8Array(expected.buffer),
+  );
 });
