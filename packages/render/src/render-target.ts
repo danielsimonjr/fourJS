@@ -94,6 +94,7 @@
  *   implement it.
  */
 
+import { MAXIMUM_SURFACE_DIMENSION } from "./surface-size.js";
 import type { Disposable } from "@fourjs/core";
 import type { MaterialTexture } from "@fourjs/materials";
 import type { ColorSpace } from "@fourjs/math";
@@ -128,10 +129,10 @@ export type RenderTargetFormat = "rgba8" | "rgba16float" | "rgba32float";
 export interface RenderTargetOptions {
   /** Raster samples per pixel. Defaults to one; four is portable across the native GPU backends. */
   readonly samples?: number;
-  /** Width in texels. A finite integer ≥ 1 (§85). */
+  /** Width in texels. An integer from 1 through {@link MAXIMUM_SURFACE_DIMENSION} (§85). */
   readonly width: number;
 
-  /** Height in texels. A finite integer ≥ 1 (§85). */
+  /** Height in texels. An integer from 1 through {@link MAXIMUM_SURFACE_DIMENSION} (§85). */
   readonly height: number;
 
   /**
@@ -319,9 +320,13 @@ function assignRenderTargetId(): string {
 
 /** Checks each attachment dimension before allocation or resize. */
 function validateDimension(axis: "width" | "height", value: number): void {
-  if (!Number.isInteger(value) || value < 1) {
+  if (
+    !Number.isInteger(value) ||
+    value < 1 ||
+    value > MAXIMUM_SURFACE_DIMENSION
+  ) {
     throw new RangeError(
-      `RenderTarget ${axis} must be a finite integer of at least 1; got ${String(value)} (§85).`,
+      `RenderTarget ${axis} must be a finite integer of at least 1 and at most ${String(MAXIMUM_SURFACE_DIMENSION)}; got ${String(value)} (§85).`,
     );
   }
 }

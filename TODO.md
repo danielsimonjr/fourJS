@@ -2,6 +2,11 @@
 
 Use this list for active work. Keep the supporting tests and scope limits with each change. The [roadmap](ROADMAP.md) records shipped features.
 
+## Review follow-up
+
+- [ ] Track remaining release, runtime and verification work in [#1811](https://github.com/danielsimonjr/fourJS/issues/1811). The first changes cover workspace version refresh, iterative scene validation, target dimensions, worker text decoding, GLB transforms and arcball damping.
+- [ ] Expand shaping and GLB reference cases before switching dependencies under [#1791](https://github.com/danielsimonjr/fourJS/issues/1791).
+
 ## Frame performance
 
 - [ ] Verify sustained presentation on a host with a measured 60 Hz browser callback rate.

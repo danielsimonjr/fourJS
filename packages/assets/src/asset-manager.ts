@@ -510,6 +510,10 @@ export interface AssetLoadOptions {
    * released. Refusing is the feature: §96 treats external content as
    * untrusted, and bytes that are not the bytes the build named are exactly the
    * case the manifest exists to catch.
+   *
+   * When every waiter requires verification, the manager buffers the response
+   * before calling the loader. Custom loaders must handle an absent `body`
+   * stream by using `arrayBuffer()`, `text()` or `json()`.
    */
   readonly expectedHash?: string;
   /**
@@ -650,11 +654,8 @@ export interface AssetManagerOptions<TSignal = never> {
    */
   readonly digest?: DigestLike;
   /**
-   * The UTF-8 decoder a hashed `text()`/`json()` load needs, because hashing is
-   * defined over bytes. Defaults to `globalThis.TextDecoder`.
-   *
-   * Only ever consulted by a load that asked to be hashed *and* whose loader
-   * reads the body as text; a byte-reading loader needs none.
+   * The UTF-8 decoder used for `text()` and `json()` on hashed responses and
+   * worker replies. Defaults to `globalThis.TextDecoder`. Byte reads need none.
    */
   readonly decodeText?: TextDecodeLike;
   /**
@@ -2128,7 +2129,7 @@ export class AssetManager<TSignal = never> implements Disposable {
               },
             },
           );
-        response = responseFromBytes(decoded, response);
+        response = responseFromBytes(decoded, response, this.#decodeText);
       } catch (error) {
         throw assetLoadFailure(
           `Worker decode failed for "${url}".`,

@@ -51,7 +51,7 @@
     "publish-names": "bun tools/apply-publish-names.mjs",
     "publish-names:test": "node --test tools/apply-publish-names.test.mjs",
     "release:publish": ": \"${FOUR_PUBLISH_STAGING:?set it to a staging directory outside the checkout}\" && bun tools/apply-publish-names.mjs --out=\"$FOUR_PUBLISH_STAGING\" && for dir in \"$FOUR_PUBLISH_STAGING\"/*/; do npm publish \"$dir\" --access public || exit 1; done",
-    "release:version": "bunx changeset version",
+    "release:version": "bunx changeset version && bun install --lockfile-only --ignore-scripts",
     "size": "node tools/check-bundle-size.mjs",
     "strip-comments:test": "node --test tools/strip-comments.test.mjs",
     "test": "bun tools/run-in-packages.mjs --concurrency=4 --script test",

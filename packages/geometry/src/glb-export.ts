@@ -1266,7 +1266,9 @@ export function prepareMeshHierarchyGlb(
       extensions: Object.keys(extensions).length ? extensions : undefined,
       skin,
       matrix: node.matrix,
-      ...node.trs,
+      translation: node.trs?.translation,
+      rotation: node.trs?.rotation,
+      scale: node.trs?.scale,
       children: node.children?.length ? node.children : undefined,
       weights: mesh === undefined ? undefined : node.weights,
     };

@@ -16,6 +16,7 @@ function json(buffer: ArrayBuffer) {
       new Uint8Array(buffer, 20, view.getUint32(12, true)),
     ),
   ) as {
+    nodes: unknown[];
     accessors: { min?: number[]; max?: number[]; componentType: number }[];
     meshes: {
       name: string;
@@ -89,6 +90,17 @@ describe("binary glTF mesh export", () => {
     positions[0] = NaN;
     expect(() => exportGeometryGlb(mesh)).toThrow(RangeError);
   });
+});
+
+it("only copies transform fields from a hierarchy node's TRS", () => {
+  const transform = {
+    translation: [1, 2, 3],
+    rotation: [0, 0, 0, 1],
+    scale: [2, 2, 2],
+  };
+  const trs = { ...transform, name: "other", mesh: 47, unrelated: true };
+  const doc = json(exportMeshHierarchyGlb([{ name: "root", trs }], [0]));
+  expect(doc.nodes).toEqual([{ name: "root", ...transform }]);
 });
 
 it("validates hierarchy references, transforms and per-node morph weights", () => {
