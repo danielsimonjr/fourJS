@@ -955,6 +955,10 @@ export async function exportExr(
     throw new RangeError(
       "OpenEXR data window does not match image dimensions.",
     );
+  // Half-float words may come from another realm with its own Uint16Array.
+  const sourceHalf =
+    ArrayBuffer.isView(data) &&
+    Object.prototype.toString.call(data) === "[object Uint16Array]";
   const code = codecs[compression],
     sample = type === "half" ? 2 : 4,
     lines = code === 4 ? 32 : code === 3 ? 16 : 1,
@@ -988,7 +992,7 @@ export async function exportExr(
       for (const c of [3, 2, 1, 0])
         for (let x = 0; x < width; x++) {
           const v = data[base + 4 * x + c];
-          if (data instanceof Uint16Array && sample === 2) {
+          if (sourceHalf && sample === 2) {
             values.setUint16(at, v, true);
           } else if (sample === 2) {
             if (Number.isFinite(v) && Math.abs(v) > 65504)
@@ -996,12 +1000,7 @@ export async function exportExr(
                 "Finite OpenEXR sample exceeds binary16 range; select float output.",
               );
             values.setUint16(at, encodeFloat16(v), true);
-          } else
-            values.setFloat32(
-              at,
-              data instanceof Uint16Array ? decodeFloat16(v) : v,
-              true,
-            );
+          } else values.setFloat32(at, sourceHalf ? decodeFloat16(v) : v, true);
           at += sample;
         }
     }

@@ -132,3 +132,38 @@ it("matches r187 ETC1 cubemap surfaces and expands each selected block", async (
   }
   await expect(load(data.subarray(0, -1))).rejects.toThrow();
 });
+
+it.each([
+  { faces: 1, aligned: true },
+  { faces: 6, aligned: true },
+  { faces: 6, aligned: false },
+])(
+  "reads both RGB24 mips on the last of $faces faces (DWORD padding $aligned)",
+  async ({ faces, aligned }) => {
+    // Both layouts have a 12-byte base pitch. The 2x2 and 1x1 rows differ.
+    const middlePitch = aligned ? 8 : 6;
+    const faceSize = 48 + 2 * middlePitch + (aligned ? 4 : 3);
+    const { data, word } = image("none", 4, 4, faces * faceSize);
+    word(8, 0x2100f);
+    word(20, 12);
+    word(28, 3);
+    word(80, 0x40);
+    word(88, 24);
+    word(92, 0xff0000);
+    word(96, 0xff00);
+    word(100, 255);
+    word(108, 0x401008);
+    if (faces === 6) word(112, 0xfe00);
+    const face = faces - 1;
+    const middle = 128 + face * faceSize + 48;
+    data.set([3, 2, 1, 6, 5, 4], middle);
+    data.set([9, 8, 7, 12, 11, 10], middle + middlePitch);
+    data.set([15, 14, 13], middle + 2 * middlePitch);
+    expect((await load(data, { face, level: 1 })).data).toEqual(
+      Uint8Array.of(1, 2, 3, 255, 4, 5, 6, 255, 7, 8, 9, 255, 10, 11, 12, 255),
+    );
+    expect((await load(data, { face, level: 2 })).data).toEqual(
+      Uint8Array.of(13, 14, 15, 255),
+    );
+  },
+);

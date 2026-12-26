@@ -34,7 +34,8 @@ export function equirectangularToCube(
     width < 1 ||
     !Number.isSafeInteger(height) ||
     height < 1 ||
-    !(data instanceof Float32Array) ||
+    !ArrayBuffer.isView(data) ||
+    Object.prototype.toString.call(data) !== "[object Float32Array]" ||
     data.length !== width * height * 4
   )
     throw new RangeError("Invalid linear float32 panorama dimensions or data.");
