@@ -4,6 +4,7 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Review follow-up
 
+- [ ] Follow 3DM mesh accounting with image decoder recovery and format-specific budgets in [#1808](https://github.com/danielsimonjr/fourJS/issues/1808).
 - [ ] Choose default scene count policies after testing representative documents under [#1806](https://github.com/danielsimonjr/fourJS/issues/1806) and [#1809](https://github.com/danielsimonjr/fourJS/issues/1809).
 
 - [ ] Track remaining release, runtime and verification work in [#1811](https://github.com/danielsimonjr/fourJS/issues/1811). The first changes cover build and publish separation, workspace version refresh, iterative scene validation, target dimensions, worker text decoding, GLB transforms and arcball damping.

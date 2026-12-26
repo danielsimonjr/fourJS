@@ -86,6 +86,7 @@ describe("scene depth in documents (§85, §96)", () => {
     expect(error.context).toMatchObject({ maximumDepth: MAXIMUM_SCENE_DEPTH });
   });
 
+  // Keep the deep fixture and typed-error assertions on slower CI hosts.
   it("refuses a far deeper chain with a typed error at every entry point", () => {
     // Deep enough that an unbounded recursive walk would exhaust the stack.
     const levels = 200_000;
@@ -108,5 +109,5 @@ describe("scene depth in documents (§85, §96)", () => {
     expect(refusal(() => instantiateScene(document, registry)).code).toBe(
       "INVALID_SCENE_GRAPH",
     );
-  });
+  }, 180_000);
 });

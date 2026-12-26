@@ -77,6 +77,8 @@ function readFaces(reader: RhinoArchiveReader, count: number): Int32Array {
     rhinoError("Invalid 3DM mesh index size.");
   if (count > reader.available / (4 * size))
     rhinoError("3DM array count exceeds its data.");
+  // Each stored index expands to an Int32, even in byte-indexed meshes.
+  reader.reserve(count * 4 * Int32Array.BYTES_PER_ELEMENT);
   const bytes = reader.take(count * 4 * size);
   if (size === 1) return Int32Array.from(bytes);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -224,6 +226,7 @@ function readExactVertices(
     // Only a buffer for the same vertices has a use. Any other size is claimed
     // by the file alone, so it is skipped without being expanded.
     if (count === 0 || count !== vertices) return;
+    reader.reserve(count * 24);
     return doubles(reader.compressedBuffer(count * 24, true));
   });
 }
@@ -239,8 +242,10 @@ export function readRhinoMeshUserData(
     // Vertex counts and checksums of both precisions.
     reader.skip(16);
     const count = reader.count(24);
-    if (!mesh.exact && count * 3 === mesh.positions.length)
+    if (!mesh.exact && count * 3 === mesh.positions.length) {
+      reader.reserve(count * 24);
       mesh.exact = doubles(reader.take(count * 24));
+    }
   });
 }
 

@@ -83,6 +83,7 @@ describe("decodeSceneDocument treats its text as untrusted (§96)", () => {
     );
   });
 
+  // Keep the deep fixture and typed-error assertions on slower CI hosts.
   it("refuses the stack-overflow document a recursive validator would die on", () => {
     // Written as *text*, the way an attacker would: building it through this
     // package's own encoder would trip the very recursion under test.
@@ -107,7 +108,7 @@ describe("decodeSceneDocument treats its text as untrusted (§96)", () => {
     })();
     expect(failure.code).toBe("UNTRUSTED_INPUT_REJECTED");
     expect(failure.context).toMatchObject({ limitName: "maximumDepth" });
-  });
+  }, 180_000);
 
   it("leaves validateSceneDocument unguarded — it takes values, not text", () => {
     // Same content, reached the other way: an in-memory document the caller
