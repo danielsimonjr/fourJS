@@ -42,6 +42,7 @@ export interface WpHeader {
   w: [number, number, number, number];
 }
 
+/** Return the default JPEG XL weighted predictor coefficients and weights. */
 export function defaultWpHeader(): WpHeader {
   return {
     p1C: 16,
@@ -55,6 +56,7 @@ export function defaultWpHeader(): WpHeader {
   };
 }
 
+/** Read the default flag or explicit weighted predictor parameters. */
 export function readWpHeader(br: JxlBitReader): WpHeader {
   if (br.readBool()) return defaultWpHeader();
   const p1C = br.readBits(5);
