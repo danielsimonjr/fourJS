@@ -12,6 +12,9 @@ import {
   type JxlImageHeader,
   numColorChannels,
   readImageHeader,
+  readIccProfile,
+  iccContext,
+  readBitDepth,
   unpredictIcc,
 } from "../src/jxl-image-header.js";
 
@@ -118,6 +121,94 @@ describe("ICC profile", () => {
       ]),
     );
     expect([...out.subarray(128)]).toEqual([0, 0, 0, 0, 1, 3, 2, 4, 6, 8, 10]);
+  });
+
+  it("predicts platform signatures and accepts exactly one complete header", () => {
+    for (const [prefix, platform] of [
+      ["A", "APPL"],
+      ["M", "MSFT"],
+      ["SG", "SGI "],
+      ["SU", "SUNW"],
+    ]) {
+      const data = Buffer.alloc(128);
+      data.write(prefix, 40);
+      const profile = unpredictIcc(stream(128, [], [...data]));
+      expect(String.fromCharCode(...profile.subarray(40, 44))).toBe(platform);
+    }
+  });
+
+  it("reads literal tag names and explicit big-endian offsets and sizes", () => {
+    const profile = unpredictIcc(
+      stream(
+        144,
+        [2, 193, ...varint(144), 16, 0],
+        [...new Uint8Array(128), ...Buffer.from("test")],
+      ),
+    );
+    expect([...profile.slice(128)]).toEqual([
+      0, 0, 0, 1, 116, 101, 115, 116, 0, 0, 0, 144, 0, 0, 0, 16,
+    ]);
+  });
+
+  it("unshuffles four lanes and predicts big-endian words with explicit stride", () => {
+    const profile = unpredictIcc(
+      stream(
+        140,
+        [0, 3, 8, 4, 17, 2, 4],
+        [...new Uint8Array(128), 1, 5, 2, 6, 3, 7, 4, 8, 0, 0, 0, 0],
+      ),
+    );
+    expect([...profile.slice(128)]).toEqual([
+      1, 2, 3, 4, 5, 6, 7, 8, 7, 8, 7, 8,
+    ]);
+  });
+
+  it("extrapolates a quadratic byte sequence and wraps at 256", () => {
+    const profile = unpredictIcc(
+      stream(
+        133,
+        [0, 1, 3, 4, 8, 2],
+        [...new Uint8Array(128), 196, 225, 0, 0, 0],
+      ),
+    );
+    expect([...profile.slice(128)]).toEqual([196, 225, 0, 33, 68]);
+  });
+
+  it("rejects unsafe lengths before allocating or reading profile data", () => {
+    expect(() => unpredictIcc(Uint8Array.of(128))).toThrow(/truncated varint/);
+    expect(() => unpredictIcc(new Uint8Array(9).fill(255))).toThrow(
+      /unsafe varint/,
+    );
+    expect(() => unpredictIcc(stream(1000, [], []))).toThrow(
+      /output too large/,
+    );
+    const writer = new JxlBitWriter();
+    writer.writeU64((1 << 24) + 1);
+    expect(() => readIccProfile(new JxlBitReader(writer.finish()))).toThrow(
+      /encoded ICC profile too large/,
+    );
+  });
+
+  it("rejects trailing profile bytes, invalid tags and unbounded predictions", () => {
+    const header = [...new Uint8Array(128)];
+    const decode =
+      (size: number, commands: number[], extra: number[] = []) =>
+      () =>
+        unpredictIcc(stream(size, commands, [...header, ...extra]));
+    expect(decode(128, [0])).toThrow(/unused data/);
+    expect(decode(128, [], [1])).toThrow(/unused data/);
+    expect(decode(132, [1, 0], [1])).toThrow(/unused data/);
+    expect(decode(133, [1, 0])).toThrow(/size mismatch/);
+    expect(decode(129, [1, 0])).toThrow(/output overflow/);
+    expect(decode(144, [2, 63])).toThrow(/unknown tag/);
+    expect(decode(144, [2, 68, 128, 128, 128, 128, 16])).toThrow(
+      /tag out of range/,
+    );
+    expect(decode(144, [0, 4])).toThrow(/truncated predict/);
+    for (const flags of [2, 12])
+      expect(decode(144, [0, 4, flags, 1])).toThrow(/predict flags/);
+    for (const stride of [1, 32])
+      expect(decode(144, [0, 4, 17, stride, 1])).toThrow(/stride/);
   });
 
   it("rejects malformed streams", () => {
@@ -601,4 +692,79 @@ describe("ImageMetadata", () => {
       Array.from({ length: 210 }, () => 0.5),
     );
   });
+});
+
+it("separates a 255 residual from other large residuals after the ICC header", () => {
+  expect(iccContext(128, 255, 65)).toBe(0);
+  expect(iccContext(129, 255, 65)).toBe(7);
+  expect(iccContext(129, 254, 65)).toBe(6);
+});
+
+it("bounds floating-point exponents, extra channel counts and dimension shifts", () => {
+  expect(() => readBitDepth(new JxlBitReader(Uint8Array.of(1)))).toThrow(
+    /float bit depth/,
+  );
+  expect(() => build(fullSize(1, 1), meta({ numEc: 257 }))).toThrow(
+    /too many extra channels/,
+  );
+  expect(() =>
+    build(
+      fullSize(1, 1),
+      meta({
+        numEc: 1,
+        ec: (w) => {
+          w.writeBool(false);
+          w.writeEnum(0);
+          w.writeBool(false);
+          w.writeU32(8, ...INT_BITS);
+          w.writeU32(4, ...DIM_SHIFT);
+        },
+      }),
+    ),
+  ).toThrow(/dim_shift/);
+});
+
+it("reads grayscale gamma and defaults the tone mapping when extra fields are present", () => {
+  const grayscale = (gamma: number) =>
+    build(
+      fullSize(1, 1),
+      meta({
+        extra: (w) => w.writeBits(6, 0),
+        color: (w) => {
+          w.writeBool(false);
+          w.writeBool(false);
+          w.writeEnum(1);
+          w.writeEnum(1);
+          w.writeBool(true);
+          w.writeBits(24, gamma);
+          w.writeEnum(0);
+        },
+      }),
+    );
+  const image = grayscale(5_000_000);
+  expect(numColorChannels(image)).toBe(1);
+  expect(image.toneMapping.intensityTarget).toBe(255);
+  expect(
+    describeColorEncoding({ ...image.colorEncoding, whitePoint: "custom" }),
+  ).toMatchObject({ whitePoint: "d65", transfer: 0.5 });
+  expect(() => grayscale(0)).toThrow(/gamma/);
+  expect(() => grayscale(10_000_001)).toThrow(/gamma/);
+});
+
+it("rejects a relative linear threshold above the display maximum", () => {
+  expect(() =>
+    build(
+      fullSize(1, 1),
+      meta({
+        extra: (w) => w.writeBits(6, 0),
+        tone: (w) => {
+          w.writeBool(false);
+          w.writeBits(16, F16_ONE);
+          w.writeBits(16, 0);
+          w.writeBool(true);
+          w.writeBits(16, 0x4000);
+        },
+      }),
+    ),
+  ).toThrow(/linear_below/);
 });

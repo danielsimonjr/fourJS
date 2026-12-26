@@ -365,3 +365,192 @@ it("reads the permuted section offsets of a progressive frame", () => {
   });
   expect(reader.bitPosition).toBe(reader.bitLength);
 });
+
+describe("conditional frame fields", () => {
+  const regular = image({ xybEncoded: false, extraChannels: [] });
+  function prefix(w: JxlBitWriter, modular = false, kind = 0) {
+    w.writeBool(false);
+    w.writeBits(2, kind);
+    w.writeBool(modular);
+    w.writeU64(0);
+    w.writeBool(false); // no YCbCr
+    w.writeU32(1, ...U1248);
+    if (modular) w.writeBits(2, 1);
+  }
+
+  it("uses the preview size and requires regular preview frames", () => {
+    const preview = { width: 24, height: 12 };
+    const img = image({ preview });
+    const read = (byte: number) =>
+      readFrameHeader(new JxlBitReader(Uint8Array.of(byte)), img, true);
+    expect(read(1)).toMatchObject(preview);
+    expect(() => read(2)).toThrow(/preview must be a regular frame/);
+  });
+
+  it("omits upsampling and chroma fields when reusing an LF frame", () => {
+    const header = frame(regular, (w) => {
+      w.writeBool(false);
+      w.writeBits(2, 3); // skip progressive
+      w.writeBool(false);
+      w.writeU64(0x20);
+      w.writeBool(true); // do YCbCr
+      w.writeU32(1, 1, 2, 3, { bits: 3, offset: 4 });
+      w.writeBool(false); // no crop
+      w.writeU32(0, ...BLEND);
+      w.writeBool(true); // last
+      w.writeU32(0, ...NAME);
+      w.writeBool(false); // custom restoration
+      w.writeBool(true); // Gaborish
+      w.writeBool(false); // standard weights
+      w.writeBits(2, 0); // no EPF
+      w.writeU64(0);
+      w.writeU64(0);
+    });
+    expect(header).toMatchObject({
+      frameType: "skipProgressive",
+      useLfFrame: true,
+      doYCbCr: true,
+      jpegUpsampling: [0, 0, 0],
+      upsampling: 1,
+      isLast: true,
+      restorationFilter: { gabCustom: false, epfIters: 0 },
+    });
+  });
+
+  it("reads a reference-only crop without an origin or blend fields", () => {
+    const header = frame(regular, (w) => {
+      prefix(w, false, 2);
+      w.writeBool(true);
+      w.writeU32(13, ...CROP);
+      w.writeU32(17, ...CROP);
+      w.writeBits(2, 2);
+      w.writeBool(true);
+      w.writeU32(0, ...NAME);
+      w.writeBool(true);
+      w.writeU64(0);
+    });
+    expect(header).toMatchObject({
+      width: 13,
+      height: 17,
+      x0: 0,
+      y0: 0,
+      saveAsReference: 2,
+      saveBeforeCt: true,
+    });
+  });
+
+  it("allows a full replacement to save before color transform without a timecode", () => {
+    const img = image({
+      ...regular,
+      animation: {
+        tpsNumerator: 30,
+        tpsDenominator: 1,
+        numLoops: 1,
+        haveTimecodes: false,
+      },
+    });
+    const header = frame(img, (w) => {
+      prefix(w);
+      w.writeU32(1, 1, 2, 3, { bits: 3, offset: 4 });
+      w.writeBool(true);
+      for (const field of [0, 0, img.width, img.height])
+        w.writeU32(field, ...CROP);
+      w.writeU32(0, ...BLEND);
+      w.writeU32(1, 0, 1, { bits: 8 }, { bits: 32 });
+      w.writeBool(false);
+      w.writeBits(2, 1);
+      w.writeBool(true);
+      w.writeU32(0, ...NAME);
+      w.writeBool(true);
+      w.writeU64(0);
+    });
+    expect(header).toMatchObject({
+      duration: 1,
+      timecode: 0,
+      saveBeforeCt: true,
+      saveAsReference: 1,
+      blendingInfo: { source: 0 },
+    });
+  });
+
+  it("rejects undefined blend modes and out-of-range alpha references", () => {
+    const img = image({ ...regular, extraChannels: [ALPHA] });
+    for (const mode of [5, 3]) {
+      expect(() =>
+        frame(img, (w) => {
+          prefix(w);
+          w.writeU32(1, ...U1248);
+          w.writeU32(1, 1, 2, 3, { bits: 3, offset: 4 });
+          w.writeBool(false);
+          w.writeU32(mode, ...BLEND);
+          w.writeU32(1, 0, 1, 2, { bits: 3, offset: 3 });
+        }),
+      ).toThrow(
+        mode === 5 ? /invalid blend mode/ : /invalid blending alpha channel/,
+      );
+    }
+  });
+
+  it("checks downsample counts, ordering and pass indices", () => {
+    function passes(scales: number[], ends: number[]) {
+      return frame(regular, (w) => {
+        prefix(w);
+        w.writeU32(2, 1, 2, 3, { bits: 3, offset: 4 });
+        w.writeU32(scales.length, 0, 1, 2, { bits: 1, offset: 3 });
+        w.writeBits(2, 1);
+        for (const scale of scales) w.writeU32(scale, ...U1248);
+        for (const end of ends) w.writeU32(end, 0, 1, 2, { bits: 3 });
+        w.writeBool(false);
+        w.writeU32(0, ...BLEND);
+        w.writeBool(true);
+        w.writeU32(0, ...NAME);
+        w.writeBool(true);
+        w.writeU64(0);
+      });
+    }
+    expect(passes([4, 2], [0, 1]).passes.lastPass).toEqual([0, 1]);
+    expect(() => passes([8, 4, 2], [0, 1, 2])).toThrow(/num_ds/);
+    expect(() => passes([2, 4], [0, 1])).toThrow(/invalid pass downsampling/);
+    expect(() => passes([4, 2], [1, 1])).toThrow(/invalid pass downsampling/);
+    expect(() => passes([4], [2])).toThrow(/last_pass/);
+  });
+
+  it("requires nondegenerate Gaborish weights and a positive modular EPF sigma", () => {
+    function filtered(modular: boolean, gab: boolean) {
+      return frame(regular, (w) => {
+        prefix(w, modular);
+        w.writeU32(1, 1, 2, 3, { bits: 3, offset: 4 });
+        w.writeBool(false);
+        w.writeU32(0, ...BLEND);
+        w.writeBool(true);
+        w.writeU32(0, ...NAME);
+        w.writeBool(false);
+        w.writeBool(gab);
+        if (gab) {
+          w.writeBool(true);
+          // -0.25 + 0 gives zero normalization weight.
+          for (const f of [0xb400, 0, 0, 0, 0, 0]) w.writeBits(16, f);
+        }
+        w.writeBits(2, 1);
+        if (!modular) w.writeBool(false); // default sharpness
+        w.writeBool(false); // default EPF weights
+        w.writeBool(false); // default sigma scales
+        if (modular) w.writeBits(16, 0);
+        w.writeU64(0);
+        w.writeU64(0);
+      });
+    }
+    expect(filtered(false, false).restorationFilter.epfSharpCustom).toBe(false);
+    expect(() => filtered(false, true)).toThrow(/degenerate Gaborish/);
+    expect(() => filtered(true, false)).toThrow(/sigma for modular too small/);
+  });
+
+  it("rejects excessive TOC counts before consuming the table", () => {
+    const large = frame(image({ width: 65536, height: 65536 }), (w) =>
+      w.writeBool(true),
+    );
+    const reader = new JxlBitReader(new Uint8Array(0));
+    expect(() => readToc(reader, large)).toThrow(/too many TOC entries/);
+    expect(reader.bitPosition).toBe(0);
+  });
+});

@@ -1,3 +1,5 @@
+import { JxlBitReader } from "../src/jxl-bit-reader.js";
+import { readSize } from "../src/jxl-size.js";
 import { expect, it } from "vitest";
 import { jxlCodestream } from "../src/jxl-container.js";
 
@@ -43,4 +45,17 @@ it("requires a single complete codestream even when only probing the prefix", ()
       jxlCodestream(Buffer.concat([signature, ...boxes]), 1),
     ).toThrow();
   }
+});
+
+it("reads independent full and divisible-by-eight preview dimensions", () => {
+  // LSB-first fields: a preview with two full 6-bit dimensions, both 1,
+  // then a preview with 16 and 32 groups of eight pixels.
+  expect(readSize(new JxlBitReader(new Uint8Array(3)), true)).toEqual({
+    width: 1,
+    height: 1,
+  });
+  expect(readSize(new JxlBitReader(Uint8Array.of(65)), true)).toEqual({
+    width: 256,
+    height: 128,
+  });
 });
