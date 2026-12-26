@@ -25,22 +25,27 @@ Listeners can still see later siblings, move them elsewhere or add new children.
 A nested clear inside `childremoved` detaches children immediately and queues
 further `childremoved` notifications until the current dispatch finishes.
 
+With at least 2,048 children, a plain `Group` of plain `Group` children
+can empty its live array once, avoiding repeated shifts. This requires
+zero listeners on the parent and every direct child, the original removal
+and event methods, and an unchanged snapshot. Each child still goes through
+the usual detach cleanup, diagnostics and event dispatch in order. Even a
+spent `once` listener may still be running and queue another event for a
+later subscriber. Subclasses and observable removals keep the snapshot loop.
+
 After `bun run build`, run `node packages/scene/benchmarks/clear-children.mjs`
 and `bun packages/scene/benchmarks/clear-children.mjs` from the repository root.
-Medians below are milliseconds for five listener-free clears after one warmup,
-excluding setup, on a shared Linux x64 Xeon Platinum 8370C host at `d621f9f`.
+The table compares the original loop at `544f95c` with the bulk clear on a
+shared Linux x64 Xeon Platinum 8370C host. Each cell is the median time in
+milliseconds for five listener-free clears after one warmup, excluding setup.
+Host load and garbage collection affect the results.
 
-| Runtime      | 10,000 children | 20,000 | 40,000 | 80,000 |
-| ------------ | --------------: | -----: | -----: | -----: |
-| Node 24.22.3 |            10.1 |   48.8 |  146.9 |  570.8 |
-| Bun 1.4.2    |            10.0 |   37.9 |  145.4 |  581.4 |
-
-Removing the first element repeatedly shifts the remaining siblings. Doubling
-from 40,000 to 80,000 took about four times as long on both runtimes. Keep the
-observable order. For [#1806](https://github.com/danielsimonjr/fourJS/issues/1806),
-benchmark a single array clear only when no child or parent removal callback
-can run, retaining per-child cleanup and diagnostics. Use the existing path
-whenever listeners can observe the intermediate hierarchy.
+| Runtime      | Method   | 10,000 children | 20,000 | 40,000 | 80,000 |
+| ------------ | -------- | --------------: | -----: | -----: | -----: |
+| Node 24.22.3 | Original |            10.5 |   60.1 |  138.4 |  904.7 |
+| Node 24.22.3 | Bulk     |             4.3 |   11.1 |   15.6 |   30.1 |
+| Bun 1.4.2    | Original |             9.5 |   40.0 |  153.7 |  676.8 |
+| Bun 1.4.2    | Bulk     |             1.0 |    1.2 |    3.7 |    7.1 |
 
 ## Staged / not yet implemented
 

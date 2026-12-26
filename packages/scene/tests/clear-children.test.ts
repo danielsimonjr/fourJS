@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { clearNodeChildren, Group } from "../src/index.js";
+import { clearNodeChildren, Group, LOD, type Node } from "../src/index.js";
 
 beforeEach(() => {
   // A detach with an active listener intentionally emits the §83 warning.
@@ -94,4 +94,143 @@ it("defers nested childremoved callbacks until the current dispatch finishes", (
     "childremoved c [d]",
   ]);
   expect(parent.children).toEqual([replacement]);
+});
+
+function largeGroup(parent = new Group()) {
+  const children = Array.from({ length: 4096 }, () => new Group());
+  for (const child of children) parent.add(child);
+  return { parent, children };
+}
+
+it("clears a large group in place and preserves each detached subtree", () => {
+  const { parent, children } = largeGroup();
+  const view = parent.children;
+  const grandchild = new Group();
+  children[0].add(grandchild);
+  expect(clearNodeChildren(parent)).toBe(parent);
+  expect(parent.children).toBe(view);
+  expect(view).toHaveLength(0);
+  expect(children.every((child) => child.parent === null)).toBe(true);
+  expect(grandchild.parent).toBe(children[0]);
+  expect(console.warn).not.toHaveBeenCalled();
+  parent.add(children[0]);
+  expect(view[0]).toBe(children[0]);
+});
+
+it("queues a listener-free clear inside a once handler for subsequent listeners", () => {
+  const { parent, children } = largeGroup();
+  const trigger = new Group();
+  parent.add(trigger);
+  const received: Node[] = [];
+  parent.once("childremoved", () => {
+    expect(parent.listenerCountAll()).toBe(0);
+    clearNodeChildren(parent);
+    parent.on("childremoved", ({ node }) => received.push(node));
+    expect(received).toHaveLength(0);
+  });
+  parent.remove(trigger);
+  expect(received.length).toBe(children.length);
+  expect(received.every((child, i) => child === children[i])).toBe(true);
+});
+
+it("keeps child removal notifications queued during a nested clear", () => {
+  const { parent, children } = largeGroup();
+  const trigger = children[0];
+  const received: Node[] = [];
+  trigger.once("removed", () => {
+    parent.add(trigger);
+    clearNodeChildren(parent);
+    trigger.on("removed", ({ node }) => received.push(node));
+  });
+  parent.remove(trigger);
+  expect(received).toEqual([trigger]);
+});
+
+it("retains parent callback timing even when no child has listeners", () => {
+  const { parent, children } = largeGroup();
+  const replacement = new Group();
+  parent.once("childremoved", ({ node }) => {
+    expect(node).toBe(children[0]);
+    expect(parent.children[0]).toBe(children[1]);
+    parent.add(replacement);
+  });
+  clearNodeChildren(parent);
+  expect(parent.children).toEqual([replacement]);
+});
+
+it("warns once at the correct detach even for an unrelated listener late in the list", () => {
+  const { parent, children } = largeGroup();
+  const observed = children[children.length - 2];
+  observed.on("added", () => undefined);
+  vi.mocked(console.warn).mockImplementation(() => {
+    expect(observed.parent).toBeNull();
+    expect(parent.children).toHaveLength(1);
+    expect(parent.children[0]).toBe(children.at(-1));
+  });
+  clearNodeChildren(parent);
+  parent.add(observed).remove(observed);
+  expect(console.warn).toHaveBeenCalledOnce();
+  expect(console.warn).toHaveBeenCalledWith(
+    expect.stringContaining(observed.id),
+  );
+});
+
+it("preserves subclass removal order and cleanup hooks", () => {
+  class RecordingGroup extends Group {
+    first: Node[] = [];
+    override remove(...nodes: Node[]): this {
+      this.first.push(this.children[0]);
+      return super.remove(...nodes);
+    }
+  }
+  const parent = new RecordingGroup();
+  const { children } = largeGroup(parent);
+  clearNodeChildren(parent);
+  expect(parent.first).toHaveLength(children.length);
+  expect(parent.first.every((child, i) => child === children[i])).toBe(true);
+  const lod = new LOD();
+  largeGroup(lod);
+  lod.addLevel(new Group());
+  clearNodeChildren(lod);
+  expect(lod.levels).toHaveLength(0);
+});
+
+it("runs a child subclass hook after detaching it and before removing later siblings", () => {
+  const parent = new Group();
+  let seen = -1;
+  class Observed extends Group {
+    override listenerCountAll() {
+      seen = parent.children.length;
+      return super.listenerCountAll();
+    }
+  }
+  parent.add(new Observed());
+  const { children } = largeGroup(parent);
+  clearNodeChildren(parent);
+  expect(seen).toBe(children.length);
+});
+
+it("does not evaluate a replacement emit getter before its turn or detach siblings on failure", () => {
+  const { parent, children } = largeGroup();
+  Object.defineProperty(children[1], "emit", {
+    get() {
+      throw new Error("child hook");
+    },
+  });
+  expect(() => clearNodeChildren(parent)).toThrow("child hook");
+  expect(children[1].parent).toBeNull();
+  expect(parent.children[0]).toBe(children[2]);
+  expect(parent.children.length).toBe(children.length - 2);
+});
+
+it("calls replaced instance and prototype methods with the original sibling state", () => {
+  const { parent, children } = largeGroup();
+  const remove = vi.spyOn(parent, "remove");
+  clearNodeChildren(parent);
+  expect(remove).toHaveBeenCalledTimes(children.length);
+  remove.mockRestore();
+  for (const child of children) parent.add(child);
+  const count = vi.spyOn(Group.prototype, "listenerCountAll");
+  clearNodeChildren(parent);
+  expect(count).toHaveBeenCalledTimes(children.length);
 });

@@ -145,6 +145,22 @@ const decomposeScratch = /* @__PURE__ */ new Vector3();
 /** Once-per-node §83 detached-listener warn — see `#detach`. */
 const detachedListenerWarned = new WeakSet<Node>();
 
+// Inspect descriptors without invoking overridden getters ahead of their turn.
+function method(prototype: object, key: string): unknown {
+  return Object.getOwnPropertyDescriptor(prototype, key)?.value;
+}
+
+function shadowsEmitter(node: object): boolean {
+  return Object.hasOwn(node, "emit") || Object.hasOwn(node, "listenerCountAll");
+}
+
+/** @internal Accesses private hierarchy links on behalf of clearNodeChildren. */
+export let tryClearGroups: (
+  parent: Node,
+  snapshot: readonly Node[],
+  group: object,
+) => boolean;
+
 /** An aim or its perpendicular is usable only if it has a finite, positive length. */
 function hasDirection(vector: Vector3): boolean {
   const lengthSq = vector.lengthSq();
@@ -962,6 +978,49 @@ export abstract class Node
     return height;
   }
 
+  static {
+    const remove = method(Node.prototype, "remove");
+    const emitter = EventEmitter.prototype;
+    const emit = method(emitter, "emit");
+    const count = method(emitter, "listenerCountAll");
+    // Admit only plain groups with the original methods. Never probe a
+    // subclass prototype or invoke a getter before the normal remove call.
+    tryClearGroups = (parent, snapshot, group) => {
+      if (
+        !(#children in parent) ||
+        parent.#children.length !== snapshot.length ||
+        Object.getPrototypeOf(parent) !== group ||
+        Object.getPrototypeOf(group) !== Node.prototype ||
+        Object.getPrototypeOf(Node.prototype) !== emitter ||
+        Object.hasOwn(parent, "remove") ||
+        Object.hasOwn(group, "remove") ||
+        shadowsEmitter(parent) ||
+        shadowsEmitter(group) ||
+        shadowsEmitter(Node.prototype) ||
+        method(Node.prototype, "remove") !== remove ||
+        method(emitter, "emit") !== emit ||
+        method(emitter, "listenerCountAll") !== count ||
+        parent.listenerCountAll() !== 0
+      )
+        return false;
+      for (let i = 0; i < snapshot.length; i++) {
+        const child = snapshot[i];
+        if (
+          parent.#children[i] !== child ||
+          Object.getPrototypeOf(child) !== group ||
+          shadowsEmitter(child) ||
+          child.listenerCountAll() !== 0
+        )
+          return false;
+      }
+      parent.#children.length = 0;
+      // Even with zero live listeners, a once handler may still be on the
+      // stack. Emit normally so another listener can receive queued events.
+      for (const child of snapshot) parent.#finishDetach(child);
+      return true;
+    };
+  }
+
   /**
    * Removes `child` (assumed to be a child of this node) and fires `removed`
    * **on the child**, after the mutation is complete: a listener always
@@ -978,6 +1037,10 @@ export abstract class Node
       return;
     }
     this.#children.splice(index, 1);
+    this.#finishDetach(child);
+  }
+
+  #finishDetach(child: Node): void {
     child.#parent = null;
     const listeners = child.listenerCountAll();
     if (listeners > 0 && !detachedListenerWarned.has(child)) {
