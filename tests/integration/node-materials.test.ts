@@ -139,6 +139,39 @@ describe("byte-identity for node-material-free scenes (RFC 0001's acceptance gat
 });
 
 describe("the node pipeline, end to end (§60, §62)", () => {
+  it("keeps shared shader code usable when one material is disposed", async () => {
+    registerNodeMaterialPipeline();
+    const rig = await createRig();
+    const scene = new Scene();
+    const original = gradientMaterial();
+    const sameGraph = new NodeMaterial(original.graph);
+    const sameSource = gradientMaterial();
+    const geometry = planeGeometry();
+    const first = new Renderable(geometry, original);
+    scene.add(
+      first,
+      new Renderable(geometry, sameGraph),
+      new Renderable(geometry, sameSource),
+    );
+    try {
+      resolveWorldTransforms(scene);
+      rig.renderer.render(scene, rig.views);
+      rig.recording.reset();
+      scene.remove(first);
+      original.dispose();
+      resolveWorldTransforms(scene);
+      rig.renderer.render(scene, rig.views);
+      expect(rig.recording.countOf("createProgram")).toBe(0);
+      expect(rig.recording.countOf("drawElements")).toBe(2);
+    } finally {
+      rig.renderer.dispose();
+      original.dispose();
+      sameGraph.dispose();
+      sameSource.dispose();
+      geometry.dispose();
+    }
+  });
+
   it("compiles on the first node draw — one program for N materials sharing a graph", async () => {
     registerNodeMaterialPipeline();
     const rig = await createRig();
