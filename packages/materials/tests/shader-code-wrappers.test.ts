@@ -517,3 +517,14 @@ it("r187 parity, challenger: ShaderFrameClock matches r187 NodeFrame on zero and
   // NodeFrame.time after each update in three r187
   expect(values, "clock times").toEqual([0.25, 0.25, -0.25, -0.125]);
 });
+
+it("preserves destructuring defaults for omitted named layout inputs", () => {
+  const b = new NodeMaterialBuilder();
+  const fallback = b.uniform("fallback", "float");
+  const fn = shaderTslFn(b, ({ x = fallback }) => x, {
+    x: "float",
+    y: "float",
+    return: "float",
+  });
+  expect(fn({ y: 0.75 }).materialize().nodeId).toBe(fallback.nodeId);
+});

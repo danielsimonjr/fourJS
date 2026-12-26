@@ -14,6 +14,7 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 - [ ] Choose default scene count policies after testing representative documents under [#1806](https://github.com/danielsimonjr/fourJS/issues/1806) and [#1809](https://github.com/danielsimonjr/fourJS/issues/1809).
 - [x] Review bitmap coverage, atlas placement, mesh exports, UVs, tessellation, sculpting, hulls and simplification for [#1809](https://github.com/danielsimonjr/fourJS/issues/1809).
 - [ ] Reduce general crossing and triangulation costs after indexing distinct ring vertices under [#1809](https://github.com/danielsimonjr/fourJS/issues/1809).
+- [x] Review batching, transient lifetimes, GPU passes, shader builders and post-processing under [#1807](https://github.com/danielsimonjr/fourJS/issues/1807).
 - [x] Review runtime packages, solver registration, city generators and guide geometry under [#1810](https://github.com/danielsimonjr/fourJS/issues/1810).
 - [ ] Finish traversal, tooling, example and benchmark coverage under [#1810](https://github.com/danielsimonjr/fourJS/issues/1810).
 - [ ] Track remaining release, runtime and verification work in [#1811](https://github.com/danielsimonjr/fourJS/issues/1811).

@@ -81,7 +81,8 @@ export async function gatherVoxelScreen(
   const world = camera.getViewWorldMatrix(new Matrix4());
   const debug =
     options.debug && tracer.debugSampler(options.debug, options.debugLevel);
-  const cameraPosition = new Vector3().setFromMatrixPosition(world);
+  const orthographic = camera.projectionMatrix.elements[15] === 1;
+  const rayOrigin = new Vector3().setFromMatrixPosition(world);
   const data = await readPackedDepth(renderer, source);
   const normals =
     !debug && viewNormals
@@ -136,7 +137,10 @@ export async function gatherVoxelScreen(
       if (depth(x, y) === (reversedDepthBuffer ? 0 : 1)) continue;
       position(x, y, center);
       if (debug) {
-        debug(cameraPosition, center.applyMatrix4(world), light);
+        // Orthographic rays start at each pixel on the camera plane.
+        if (orthographic)
+          rayOrigin.set(center.x, center.y, 0).applyMatrix4(world);
+        debug(rayOrigin, center.applyMatrix4(world), light);
       } else {
         if (normals) normal.set(normals[i], normals[i + 1], normals[i + 2]);
         else

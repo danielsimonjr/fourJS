@@ -392,6 +392,25 @@ describe("storage attribute GPU packing (r187 parity)", () => {
     u16Buffer.dispose();
   });
 
+  it("retains widened integer words while unpadding narrow vec3 readback", async () => {
+    const device = createRecordingGpu().device as GpuDevice;
+    const attribute = new StorageBufferAttribute(2, 3, Int16Array);
+    attribute.array.set([-1, 2, 3, 4, 5, -6]);
+    const buffer = createComputeBuffer(device, { attribute });
+    const bytes = await readComputeBufferBytes(device, buffer);
+    expect(bytes?.byteLength).toBe(24);
+    const raw = new Int32Array([-1, 2, 3, 0, 4, 5, -6, 0]);
+    const packed = decodeStorageAttributeReadback(
+      raw.buffer,
+      buffer.storageLayout!,
+    );
+    expect(Array.from(new Int32Array(packed))).toEqual([-1, 2, 3, 4, 5, -6]);
+    expect(decodeStorageAttributeReadback(packed, buffer.storageLayout!)).toBe(
+      packed,
+    );
+    buffer.dispose();
+  });
+
   it("unpads vec3 storage readback when the buffer came from an attribute", async () => {
     const gpu = createRecordingGpu();
     const device = gpu.device as GpuDevice;

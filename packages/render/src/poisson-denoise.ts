@@ -173,7 +173,7 @@ export function createPoissonDenoisePass(
   b.output.color = b.vec4(rgb.mix(sum.divide(total), keep), base.swizzle("w"));
   const m = new Matrix4();
   const depthInput = depthTexture;
-  const pass: EffectRenderPass = {
+  const pass = {
     kind: "effect",
     source: source.colorTexture,
     target,
@@ -207,10 +207,14 @@ export function createPoissonDenoisePass(
         get clear() {
           return source.reversedDepthBuffer ? 0 : 1;
         },
-        ...(noise ? { noiseTexel: [1 / noise.width, 1 / noise.height] } : {}),
       },
     },
-  };
+  } satisfies EffectRenderPass;
+  if (noise)
+    Object.defineProperty(pass.effect.uniforms, "noiseTexel", {
+      enumerable: true,
+      get: () => [1 / noise.width, 1 / noise.height],
+    });
   validateEffectRenderPass(pass);
   return pass;
 }

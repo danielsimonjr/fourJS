@@ -2350,6 +2350,8 @@ export function freezeShaderGraph(graph: ShaderGraph): ShaderGraph {
   for (const node of graph.nodes) {
     if (node.kind === "constant") {
       Object.freeze(node.value);
+    } else if (node.kind === "materialXNoise") {
+      Object.freeze(node.parameters);
     } else if (node.kind === "arrayElement") {
       Object.freeze(node.elements);
     } else if (node.kind === "compose") {

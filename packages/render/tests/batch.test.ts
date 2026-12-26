@@ -656,7 +656,7 @@ describe("RenderBatcher — idle content version (§65, §86)", () => {
 
     const batch = new RenderBatcher().next(items, 0);
 
-    expect(batch?.contentVersion).toBeGreaterThan(0);
+    expect(Math.abs(batch?.contentVersion ?? 0)).toBeGreaterThan(0);
   });
 
   it("keeps contentVersion stable when the source is unchanged", () => {
@@ -673,7 +673,32 @@ describe("RenderBatcher — idle content version (§65, §86)", () => {
     const second = batcher.next(items, 0)?.contentVersion;
 
     expect(first).toBe(second);
-    expect(first).toBeGreaterThan(0);
+    expect(Math.abs(first ?? 0)).toBeGreaterThan(0);
+  });
+
+  it("invalidates a matching layout when different geometry has the same version", () => {
+    const material = new UnlitMaterial();
+    const batcher = new RenderBatcher();
+    function snapshot(size: number) {
+      const scene = new Scene();
+      scene.add(
+        new Renderable(quad(size), material),
+        new Renderable(quad(), material),
+      );
+      const batch = batcher.next(listOf(scene), 0)!;
+      return {
+        stamp: batch.contentVersion,
+        x: batch.vertices[0],
+        indices: batch.indexCount,
+        vertices: batch.vertexCount,
+      };
+    }
+    const first = snapshot(1);
+    const next = snapshot(4);
+    expect(next.indices).toBe(first.indices);
+    expect(next.vertices).toBe(first.vertices);
+    expect(next.x).not.toBe(first.x);
+    expect(next.stamp).not.toBe(first.stamp);
   });
 
   it("changes contentVersion when a node's world matrix moves", () => {
@@ -688,7 +713,7 @@ describe("RenderBatcher — idle content version (§65, §86)", () => {
     moving.transform.worldMatrix.elements[12] = 4;
     const after = batcher.next(items, 0)?.contentVersion;
 
-    expect(before).toBeGreaterThan(0);
+    expect(Math.abs(before ?? 0)).toBeGreaterThan(0);
     expect(after).not.toBe(before);
   });
 

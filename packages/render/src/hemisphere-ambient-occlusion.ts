@@ -254,13 +254,6 @@ export function createHemisphereAmbientOcclusionPass(
           ).invert().elements,
         );
       },
-      ...(noisy
-        ? {
-            get noiseScale() {
-              return [source.width / 4, source.height / 4];
-            },
-          }
-        : {}),
       get projection() {
         return Array.from(
           copyCameraProjection(
@@ -272,5 +265,10 @@ export function createHemisphereAmbientOcclusionPass(
       },
     },
   };
+  if (noisy)
+    Object.defineProperty(effect.uniforms, "noiseScale", {
+      enumerable: true,
+      get: () => [source.width / 4, source.height / 4],
+    });
   return { kind: "effect", source: source.colorTexture, target, effect };
 }

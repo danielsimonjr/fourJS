@@ -78,3 +78,30 @@ it("restores tiled perspective projection on failure, resumes successful samples
     new TemporalAntialiasingPass().render(renderer, scene, camera, target),
   ).toThrow(/live/);
 });
+
+it("samples the same camera tile in the spatial hold and temporal accumulation at level five", () => {
+  const camera = new PerspectiveCamera();
+  camera.setViewOffset(32, 16, 4, 3, 8, 6);
+  const target = new RenderTarget({ width: 12, height: 8 });
+  const pass = new TemporalAntialiasingPass();
+  const samples: number[][] = [];
+  try {
+    pass.render(
+      {
+        render() {
+          samples.push(Array.from(camera.projectionMatrix.elements));
+        },
+        renderEffect() {},
+      },
+      new Scene(),
+      camera,
+      target,
+      5,
+    );
+    expect(samples).toHaveLength(64);
+    expect(samples.slice(32)).toEqual(samples.slice(0, 32));
+  } finally {
+    pass.dispose();
+    target.dispose();
+  }
+});

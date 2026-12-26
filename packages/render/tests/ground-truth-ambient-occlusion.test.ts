@@ -70,6 +70,9 @@ it("resolves live clip bounds and camera transforms with optional noise, normals
   });
   expect(passes).toHaveLength(6);
   for (const p of passes) validateEffectRenderPass(p);
+  noise.source = { width: 2, height: 4, data: new Uint8Array(32) };
+  const finish = passes[passes.length - 1].effect as GraphEffect;
+  expect(finish.uniforms!.noiseTexel).toEqual([0.5, 0.25]);
   const u = (passes[0].effect as GraphEffect).uniforms!;
   expect(u.orthographic).toBe(1);
   camera.position.set(3, 0, 0);

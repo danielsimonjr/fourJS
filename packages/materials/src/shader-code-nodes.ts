@@ -626,14 +626,12 @@ class SnippetParser {
   #parseLocal(token: Token): SnippetStatement {
     if (token.kind !== "name") refuse(token.at, "expected a statement");
     let name: string;
-    let type: ShaderSnippetType;
+    let type: ShaderSnippetType | undefined;
     if (token.value === "let" || token.value === "var") {
       name = this.#expectName();
       if (this.#isOperator(":")) {
         this.#index += 1;
         type = this.#parseType();
-      } else {
-        type = "float";
       }
     } else {
       // A GLSL local may carry its own precision qualifier before the type.
@@ -650,6 +648,7 @@ class SnippetParser {
     this.#expectOperator("=");
     const value = this.#parseRoot();
     this.#expectOperator(";");
+    type ??= value.type;
     if (value.type !== type)
       refuse(
         token.at,

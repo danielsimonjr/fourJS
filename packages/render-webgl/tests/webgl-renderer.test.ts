@@ -49,6 +49,8 @@ import {
   TRAIL_VERTEX_FLOATS,
   Texture,
   setCubeBackground,
+  setSceneFog,
+  setSceneTextureBackground,
   setEnvironmentLight,
   RenderTarget,
   Renderable,
@@ -2686,6 +2688,46 @@ describe("WebglRenderer.render — viewport and clear semantics (§61, §48)", (
   });
 });
 
+it("rebinds the material map after each view's texture background", async () => {
+  const { renderer, gl, camera } = await initialized();
+  const root = createRoot();
+  const material = new TestMaterial();
+  material.map = new TestTexture().asTexture;
+  root.add(renderable(triangleGeometry(), material));
+  setSceneTextureBackground(
+    root,
+    new Texture({ width: 1, height: 1, data: new Uint8Array(4) }),
+  );
+  const view = createView(camera);
+  renderer.render(root, [view, view]);
+  gl.reset();
+  renderer.render(root, [view, view]);
+  const binds = gl
+    .callsOf("bindTexture")
+    .map((call) => call.args[1])
+    .filter(Boolean);
+  expect(binds).toHaveLength(4);
+  expect(binds[3]).toBe(binds[1]);
+});
+
+it("updates fog on the first unlit draw even without a program switch", async () => {
+  const { renderer, gl, camera } = await initialized();
+  const root = createRoot();
+  root.add(renderable(triangleGeometry()));
+  const view = createView(camera);
+  setSceneFog(root, { kind: "exp2", color: [1, 0, 0], density: 1 });
+  renderer.render(root, [view]);
+  const location = gl.uniformLocations.get("sceneFog");
+  expect(location).toBeDefined();
+  expect(uploadsAt(gl, location)).toEqual([
+    [4095, 8192, expect.any(Number), expect.any(Number)],
+  ]);
+  gl.reset();
+  setSceneFog(root, null);
+  renderer.render(root, [view]);
+  expect(uploadsAt(gl, location)).toEqual([[0, 0, 0, 0]]);
+});
+
 describe("WebglRenderer.render — per-item scissor (§67)", () => {
   it("issues no extra scissor calls when no item names a rectangle", async () => {
     const { renderer, gl, camera } = await initialized();
@@ -5083,6 +5125,22 @@ describe("ParticleBatchCache — one vertex array per system (§61, §64)", () =
 
     expect(cache.size).toBe(0);
     expect(gl.calls).toHaveLength(0);
+  });
+
+  it("rebuilds the particle array when the same float capacity changes layout", () => {
+    const gl = createFakeGl();
+    const cache = new ParticleBatchCache(gl);
+    const item = particleItem(new Float32Array(40), 4);
+    const plain = cache.acquire(item, cornerBuffer);
+    gl.reset();
+    const wide = cache.acquire(
+      { ...item, instanceFloats: PARTICLE_WIDE_INSTANCE_FLOATS },
+      cornerBuffer,
+    );
+    expect(wide).not.toBe(plain);
+    expect(gl.countOf("deleteVertexArray")).toBe(1);
+    expect(gl.callsOf("vertexAttribPointer").at(-1)?.args[4]).toBe(40);
+    cache.dispose();
   });
 
   it("binds the wide-stream rotation and softness attributes (R-32)", () => {
@@ -15029,6 +15087,40 @@ describe("WebglRenderer.render — the trail tier behind the particle seam (§36
     resetDevWarnings();
     clearRegisteredParticlePipeline();
     registerParticlePipeline();
+  });
+
+  it("binds billboards and trails in turn with independent view transforms", async () => {
+    const { renderer, gl, camera } = await initialized();
+    const root = new TestGroup().add(trailed(), trailed());
+    const view = createView(camera);
+    gl.reset();
+    renderer.render(root.asNode, [view, view]);
+    const programs = [...gl.uniformsByProgram.entries()].filter(([, u]) =>
+      u.has("projection"),
+    );
+    expect(programs).toHaveLength(2);
+    const [[billboard], [trail]] = programs;
+    for (const [, uniforms] of programs) {
+      expect(uploadsAt(gl, uniforms.get("view"))).toHaveLength(2);
+      expect(uploadsAt(gl, uniforms.get("projection"))).toHaveLength(2);
+    }
+    let current;
+    const draws = [];
+    for (const call of gl.calls) {
+      if (call.name === "useProgram") current = call.args[0];
+      if (call.name === "drawArrays" || call.name === "drawArraysInstanced")
+        draws.push(current);
+    }
+    expect(draws).toEqual([
+      billboard,
+      trail,
+      billboard,
+      trail,
+      billboard,
+      trail,
+      billboard,
+      trail,
+    ]);
   });
 
   it("compiles the trail program on the first ribbon and draws it after the billboards", async () => {

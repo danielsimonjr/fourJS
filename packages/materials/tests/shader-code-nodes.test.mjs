@@ -926,3 +926,14 @@ describe("challenger: numeric semantics of the compiled subset", () => {
     expect(() => a.declarations()).toThrow(/include cycle/);
   });
 });
+
+it("infers WGSL vector local types from the initializer", () => {
+  const b = screen();
+  const fn = shaderFunctionNode(
+    "fn reverse(x: vec2f) -> vec2f { let pair = x.yx; var result = pair; return result; }",
+    [],
+    "wgsl",
+  );
+  b.output.color = b.vec4(shaderCall(b, fn, [0.25, 0.75]), 0, 1);
+  expect(evaluateGraph(b.build().graph)).toEqual([0.75, 0.25, 0, 1]);
+});

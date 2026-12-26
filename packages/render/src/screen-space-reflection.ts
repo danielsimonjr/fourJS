@@ -53,7 +53,8 @@ export interface ScreenSpaceReflectionOptions {
   readonly maxStep?: number;
 }
 
-const r187Kernel = { graph: null as ShaderGraph | null, steps: 0 };
+let r187Mapped: ReturnType<typeof reflectionKernel> | undefined;
+let r187Derived: ReturnType<typeof reflectionKernel> | undefined;
 
 /** One-pixel samples the unrolled march aims for, matching r187's diagonal of a 32 by 32 target. */
 const TARGET_STEPS = 46;
@@ -325,18 +326,18 @@ function resolveKernelKind(
   return normals ? "legacy-mapped" : "legacy";
 }
 
-function kernelFor(kind: KernelKind): { graph: ShaderGraph; steps: number } {
+function kernelFor(
+  kind: KernelKind,
+  mapped = true,
+): { graph: ShaderGraph; steps: number } {
   if (kind !== "r187")
     return {
       graph: legacyReflectionKernel(kind === "legacy-mapped"),
       steps: LEGACY_VIEW_STEPS,
     };
-  if (!r187Kernel.graph) {
-    const built = reflectionKernel(true);
-    r187Kernel.graph = built.graph;
-    r187Kernel.steps = built.steps;
-  }
-  return { graph: r187Kernel.graph, steps: r187Kernel.steps };
+  return mapped
+    ? (r187Mapped ??= reflectionKernel(true))
+    : (r187Derived ??= reflectionKernel(false));
 }
 
 /** Samples the reflection march covers: the unrolled graph is bounded by the shader node budget. */
@@ -383,7 +384,7 @@ export function createScreenSpaceReflectionPass(
       "Invalid screen-space reflection distance, thickness, opacity or step limit.",
     );
   const kind = resolveKernelKind(kernel, normals);
-  const { graph } = kernelFor(kind);
+  const { graph } = kernelFor(kind, !!normals);
   const matrix = new Matrix4();
   const current = () =>
     copyCameraProjection(
@@ -410,16 +411,14 @@ export function createScreenSpaceReflectionPass(
     },
   };
   if (kind === "r187") {
-    Object.assign(uniforms, {
-      get maxStep() {
-        return (
+    Object.defineProperties(uniforms, {
+      maxStep: {
+        enumerable: true,
+        get: () =>
           maxStep ??
-          Math.ceil(Math.sqrt(source.width ** 2 + source.height ** 2))
-        );
+          Math.ceil(Math.sqrt(source.width ** 2 + source.height ** 2)),
       },
-      get near() {
-        return camera.near;
-      },
+      near: { enumerable: true, get: () => camera.near },
     });
   }
   return {

@@ -1,5 +1,9 @@
 import type { Matrix4 } from "@fourjs/math";
-import type { Camera } from "@fourjs/scene";
+import {
+  OrthographicCamera,
+  PerspectiveCamera,
+  type Camera,
+} from "@fourjs/scene";
 import { ShaderGraphBuilder, type ShaderGraph } from "@fourjs/materials";
 import type { ScreenEffectRenderer } from "./effect-pass.js";
 import type { Renderer } from "./renderer.js";
@@ -79,6 +83,15 @@ export function jitterProjection(
   width: number,
   height: number,
 ): void {
+  // Offset the authored tile in its logical pixels even when the target is scaled.
+  if (
+    (camera instanceof OrthographicCamera ||
+      camera instanceof PerspectiveCamera) &&
+    camera.view?.enabled
+  ) {
+    width = camera.view.width;
+    height = camera.view.height;
+  }
   const e = camera.projectionMatrix.copy(projection).elements;
   for (let i = 0; i < 16; i += 4) {
     e[i] -= (x * e[i + 3]) / (8 * width);

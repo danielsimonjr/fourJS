@@ -1,7 +1,5 @@
 import {
   createFullscreenViewport,
-  OrthographicCamera,
-  PerspectiveCamera,
   type Camera,
   type Node,
   type Viewport,
@@ -100,17 +98,10 @@ export class SSAARenderPass {
       viewport = { ...createFullscreenViewport(camera), clearColor };
     const projection = camera.projectionMatrix.clone(),
       inverse = camera.inverseProjectionMatrix.clone();
-    const tile =
-      camera instanceof OrthographicCamera ||
-      camera instanceof PerspectiveCamera
-        ? camera.view
-        : null;
-    const w = tile?.enabled ? tile.width : width,
-      h = tile?.enabled ? tile.height : height;
     let total = 0;
     try {
       for (const [i, [x, y]] of offsets.entries()) {
-        jitterProjection(camera, projection, x, y, w, h);
+        jitterProjection(camera, projection, x, y, width, height);
         renderer.render(scene, [viewport], undefined, buffers.sample);
         const weight =
           1 / offsets.length +

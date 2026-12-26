@@ -66,6 +66,10 @@ it("assembles the r187 SSAO visibility pass and follows the camera", () => {
   expect(guided.effect.textures).toMatchObject({ normals, noise });
   expect(guided.effect.uniforms!.noiseScale).toEqual([4, 2]);
 
+  source.resize(32, 16);
+  expect(guided.effect.uniforms!.noiseScale).toEqual([8, 4]);
+  source.resize(16, 8);
+
   // Without a normal map the pass derives the normal from the reconstructed
   // position's derivatives; that graph is a different one, and it validates.
   const depthOnly = createHemisphereAmbientOcclusionPass({ ...options, noise });

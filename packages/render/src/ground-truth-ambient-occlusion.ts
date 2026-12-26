@@ -556,7 +556,10 @@ export function createGroundTruthAmbientOcclusionPasses(
   });
   if (filter) {
     if (denoiseNoise)
-      uniforms.noiseTexel = [1 / denoiseNoise.width, 1 / denoiseNoise.height];
+      Object.defineProperty(uniforms, "noiseTexel", {
+        enumerable: true,
+        get: () => [1 / denoiseNoise.width, 1 / denoiseNoise.height],
+      });
     uniforms.phi = [lumaPhi, depthPhi, normalPhi];
     Object.defineProperties(uniforms, {
       inverse: { enumerable: true, get: () => cameraUniforms.inverse },

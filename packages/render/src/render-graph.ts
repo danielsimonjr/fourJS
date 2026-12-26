@@ -798,6 +798,9 @@ export class RenderGraph {
     this.#passes.splice(this.#passes.indexOf(entry), 1);
     this.#byName.delete(name);
     this.#version += 1;
+    // With no transient passes left, neither execute nor compile would
+    // enter #ensureCompiled again to return the previous slots.
+    if (entry.transient !== undefined) this.#releaseCompiled();
     entry.releaseEffect?.();
     return true;
   }
@@ -1195,21 +1198,44 @@ export class RenderGraph {
   #requests(
     viewSize: { readonly width: number; readonly height: number } | undefined,
   ): TransientRequest[] {
+    // A masked pass can skip, as can its effect and custom consumers.
+    // A skipped screen effect blits the nearest produced ancestor. Keep
+    // those possible sources live until that blit, even across other draws.
+    const skippable = new Set<string>();
+    for (const { name, pass, inputs } of this.#passes) {
+      if (
+        (isEffectPass(pass) && pass.inclusionMask !== undefined) ||
+        ((isEffectPass(pass) || isCustomPass(pass)) &&
+          inputs.some((input) => skippable.has(input)))
+      )
+        skippable.add(name);
+    }
+    const lastUse = new Map<string, number>();
+    const fallback = new Map<string, number>();
+    for (let index = this.#passes.length - 1; index >= 0; index--) {
+      const entry = this.#passes[index];
+      const screen =
+        isEffectPass(entry.pass) && !entry.transient && !targetOf(entry.pass);
+      const until = skippable.has(entry.name)
+        ? (fallback.get(entry.name) ?? (screen ? index : undefined))
+        : undefined;
+      for (const input of entry.inputs) {
+        lastUse.set(
+          input,
+          Math.max(lastUse.get(input) ?? index, until ?? index),
+        );
+        if (until !== undefined)
+          fallback.set(input, Math.max(fallback.get(input) ?? index, until));
+      }
+    }
+
     const requests: TransientRequest[] = [];
     for (const [index, entry] of this.#passes.entries()) {
-      if (entry.transient === undefined) {
-        continue;
-      }
-      let last = index;
-      if (entry.transient.persistent === true) {
-        last = this.#passes.length - 1;
-      } else {
-        for (let other = index + 1; other < this.#passes.length; other += 1) {
-          if (this.#passes[other].inputs.includes(entry.name)) {
-            last = other;
-          }
-        }
-      }
+      if (entry.transient === undefined) continue;
+      const last =
+        entry.transient.persistent === true
+          ? this.#passes.length - 1
+          : (lastUse.get(entry.name) ?? index);
       requests.push({
         name: entry.name,
         key: resolveTransientSpec(
@@ -1257,12 +1283,20 @@ export class RenderGraph {
         sampledNames.add(input);
       }
     }
-    const slotTargets = slots.map((slot) =>
-      pool.acquire(slot.key, {
-        sampled: slot.names.some((name) => sampledNames.has(name)),
-        attachment: true,
-      }),
-    );
+    const slotTargets: RenderTarget[] = [];
+    try {
+      for (const slot of slots) {
+        slotTargets.push(
+          pool.acquire(slot.key, {
+            sampled: slot.names.some((name) => sampledNames.has(name)),
+            attachment: true,
+          }),
+        );
+      }
+    } catch (error) {
+      for (const target of slotTargets) pool.release(target);
+      throw error;
+    }
     const byName = new Map<string, RenderTarget>();
     for (const [name, slotIndex] of assignment) {
       byName.set(name, slotTargets[slotIndex]);

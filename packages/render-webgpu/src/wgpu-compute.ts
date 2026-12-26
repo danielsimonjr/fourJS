@@ -202,11 +202,13 @@ export function decodeStorageAttributeReadback(
   bytes: ArrayBuffer,
   layout: StorageAttributeUploadLayout,
 ): ArrayBuffer {
-  if (layout.itemSize !== 3 || bytes.byteLength <= layout.packedByteLength) {
+  // Remove WGSL padding while retaining the widened words of a narrow upload.
+  const decodedBytes = layout.count * layout.itemSize * 4;
+  if (layout.itemSize !== 3 || bytes.byteLength <= decodedBytes) {
     return bytes;
   }
   const stride = storageGpuStride(layout.itemSize);
-  const packed = new ArrayBuffer(layout.packedByteLength);
+  const packed = new ArrayBuffer(decodedBytes);
   const out = new DataView(packed);
   const src = new DataView(bytes);
   for (let i = 0; i < layout.count; i++)
