@@ -1,5 +1,94 @@
 # four
 
+## 1.0.0
+
+### Major Changes
+
+- c174b6d: Replace the optional HarfBuzz adapter with TypeScript shaping for horizontal Latin, Greek, Cyrillic and Arabic. Change imports from `@fourjs/text/harfbuzz` or `fourJS/text/harfbuzz` to the corresponding `/native` entry and construct `new NativeShapingEngine()` without fetching WASM. For other scripts or unsupported features, supply a compatible `ShapingEngine` to layout. See the text package migration guide for font and feature limitations.
+
+### Minor Changes
+
+- e434ce0: Add the optional `@fourjs/text/native` and `fourJS/text/native` entry points for Latin, Greek, Cyrillic and Arabic. The TypeScript shaper accepts font bytes directly and supports fallback, bidi layout, positioned paths and glyph geometry. The HarfBuzz adapter remains available during migration.
+- d07084d: `instantiateScene` and `instantiateSceneNodes` accept optional limits on nodes and explicit shape points across a document. The reader checks the limits before constructing the first live node. Existing loads retain their previous behavior.
+- 8dbf01c: Security review fixes for content that an application loads.
+
+  - glTF and manifest references such as `\\host/x` or `" https://host/x"` no longer pass as relative. A backslash in a relative glTF URI resolves as `/`.
+  - The glTF loader has two new limits: `maximumAccessorBytes` (default 16 × `maximumBytes`) for all accessor reads of one document and `maximumTextureBytes` (default 32 × `maximumDecodedBytes`) for all decoded textures. `Infinity` turns either off.
+  - A TIFF's size budget covers all its tiles together. LUT, USDA and XML text is read in linear time. A ZIP entry cannot declare more than deflate can produce.
+  - An animation track path cannot name `__proto__`, `constructor` or `prototype`. One `advance` walks at most 10,000 loop wraps of a clip.
+  - Rapier, Box2D and PhysJS adapters check a snapshot before they replace the live world, and cap the per-step iteration counts a snapshot may set. A replay may declare at most `MAXIMUM_REPLAY_STEPS` steps. A soft body from a file is limited in particles and solver passes.
+  - Renderer `resize` throws a `RangeError` for a non-finite size and clamps the buffer edge to `MAXIMUM_SURFACE_DIMENSION`. Shader programs and pipelines that no live shader graph uses are released. Shader snippet expressions are limited to 256 nesting levels and 1024 operands.
+
+- cd754e0: Security review fixes, second part. Several limits are new, so input beyond them now throws.
+
+  - A scene tree may be at most `MAXIMUM_SCENE_DEPTH` (512) levels deep. `Node.add` refuses a deeper attach with `INVALID_SCENE_GRAPH`, and model loaders refuse files deeper than 504 levels before they build nodes.
+  - OBJ, MTL, 3DS, LWO, COLLADA and USD loaders refuse resource references that name another origin or an absolute path unless `allowAbsoluteUris: true` is set. `composeUsd` has the same option for layer references.
+  - A declared `expectedHash` is compared before the loader is given the bytes. On such a load the response has no `body` stream; read it with `arrayBuffer()`, `text()` or `json()`.
+  - Path fills, triangulation, Booleans, offsets and strokes stop at a work budget and throw `GeometryWorkLimitError`. Primitive builders refuse more than `MAXIMUM_PRIMITIVE_VERTICES` vertices. `RegularPolygon` sides and `Star` points are at most `MAXIMUM_SHAPE_COUNT` (4096).
+  - A light's shadow map is at most `MAXIMUM_SHADOW_MAP_SIZE` (16384) texels on an edge, the shadow atlas is held to the device's largest texture, and a grid of cascade tiles is held to 8192.
+  - Bidi levels are resolved in linear time, and a paragraph no longer takes levels from the one before it. `createOpenTypeMsdfAtlas` accepts `maximumFieldWork`.
+  - `loadGraph` loads at most `maximumAssets` (4096) assets. A decode worker is stopped when its load times out or is aborted, and its reply is held to `maximumBytes`.
+  - New limits on values read from files: swept character `maxSlides` (64), particle trail length (255), soft body substeps (64) and iterations (256), Three track names (1024 characters), LOD levels are restored with one sort.
+
+### Patch Changes
+
+- 89e52d9: Arcball controls stop rotating after release when damping is nonpositive or nonfinite.
+  GLB hierarchy export copies only translation, rotation and scale from a node's `trs` object.
+- Updated dependencies [89e52d9]
+- Updated dependencies [3c82c3d]
+- Updated dependencies [4699504]
+- Updated dependencies [d07084d]
+- Updated dependencies [d07084d]
+- Updated dependencies [3a9f8eb]
+- Updated dependencies [4734b27]
+- Updated dependencies [654e54c]
+- Updated dependencies [9868dad]
+- Updated dependencies [3c82c3d]
+- Updated dependencies [fa21a21]
+- Updated dependencies [89e52d9]
+- Updated dependencies [9debcb6]
+- Updated dependencies [44b8847]
+- Updated dependencies [c174b6d]
+- Updated dependencies [e434ce0]
+- Updated dependencies [fd25ecf]
+- Updated dependencies [6cce6b5]
+- Updated dependencies [654e54c]
+- Updated dependencies [1fa3fd2]
+- Updated dependencies [b0f06bc]
+- Updated dependencies [a24195b]
+- Updated dependencies [1ca3ec0]
+- Updated dependencies [d07084d]
+- Updated dependencies [8dbf01c]
+- Updated dependencies [cd754e0]
+- Updated dependencies [a24195b]
+- Updated dependencies [89e52d9]
+- Updated dependencies [9868dad]
+- Updated dependencies [3c82c3d]
+- Updated dependencies [a24195b]
+  - @fourjs/geometry@0.5.0
+  - @fourjs/assets@0.5.0
+  - @fourjs/scene@0.3.0
+  - @fourjs/text@1.0.0
+  - @fourjs/render-webgl@0.4.0
+  - @fourjs/diagnostics@0.3.0
+  - @fourjs/animation@0.3.1
+  - @fourjs/serialization@0.3.0
+  - @fourjs/render@0.4.0
+  - @fourjs/render-webgpu@0.4.0
+  - @fourjs/render-canvas@0.4.0
+  - @fourjs/render-svg@0.4.0
+  - @fourjs/materials@0.2.2
+  - @fourjs/physics@0.3.0
+  - @fourjs/physics-rapier@0.3.0
+  - @fourjs/physics-box2d@0.3.0
+  - @fourjs/physics-physjs@0.1.3
+  - @fourjs/physics-soft@0.3.0
+  - @fourjs/input@0.3.2
+  - @fourjs/core@0.2.1
+  - @fourjs/motion@0.2.2
+  - @fourjs/particles@0.4.0
+  - @fourjs/ui@0.2.5
+
 ## 0.5.0
 
 ### Minor Changes
