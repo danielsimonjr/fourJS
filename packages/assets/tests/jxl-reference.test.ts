@@ -1,3 +1,11 @@
+import { JxlBitReader } from "../src/jxl-bit-reader.js";
+import { readImageHeader } from "../src/jxl-image-header.js";
+import { readFrameHeader, readToc } from "../src/jxl-frame-header.js";
+import { readMaTree } from "../src/jxl-ma-tree.js";
+import {
+  decodeModularStream,
+  applyInverseTransforms,
+} from "../src/jxl-modular.js";
 import { expect, it } from "vitest";
 import { decodeFloat16 } from "@fourjs/core";
 import { createJxlLoader } from "../src/jxl.js";
@@ -54,3 +62,44 @@ for (const [mode, encoded, reference, tolerance] of [
     expect(maxError).toBeLessThanOrEqual(tolerance);
   });
 }
+
+it("reconstructs every RGB sample in the single-group libjxl ramp without hdrify", () => {
+  const bytes = Buffer.from(modular, "base64");
+  const br = new JxlBitReader(bytes);
+  const image = readImageHeader(br);
+  const frame = readFrameHeader(br, image);
+  expect(frame).toMatchObject({
+    encoding: "modular",
+    width: 16,
+    height: 16,
+    patches: false,
+    splines: false,
+    noise: false,
+  });
+  const toc = readToc(br, frame);
+  expect(toc.sizes).toEqual([bytes.length - br.byteOffset]);
+  expect(br.readBool()).toBe(true); // Default LF dequantization
+  const global = br.readBool() ? readMaTree(br) : undefined;
+  const decoded = decodeModularStream(
+    br,
+    Array.from({ length: 3 }, () => ({
+      width: 16,
+      height: 16,
+      hshift: 0,
+      vshift: 0,
+    })),
+    {
+      globalTree: global?.tree,
+      globalDecoder: global?.decoder,
+      streamId: 0,
+      bitDepth: image.bitDepth.bitsPerSample,
+    },
+  );
+  applyInverseTransforms(decoded);
+  expect(decoded.channels).toHaveLength(3);
+  for (const [c, channel] of decoded.channels.entries()) {
+    expect([...channel.data]).toEqual([...ramp.filter((_, i) => i % 3 === c)]);
+  }
+  br.zeroPadToByte();
+  expect(br.bitPosition).toEqual(br.bitLength);
+});
