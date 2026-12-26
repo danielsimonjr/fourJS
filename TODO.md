@@ -4,7 +4,7 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Review follow-up
 
-- [ ] Track remaining release, runtime and verification work in [#1811](https://github.com/danielsimonjr/fourJS/issues/1811). The first changes cover workspace version refresh, iterative scene validation, target dimensions, worker text decoding, GLB transforms and arcball damping.
+- [ ] Track remaining release, runtime and verification work in [#1811](https://github.com/danielsimonjr/fourJS/issues/1811). The first changes cover build and publish separation, workspace version refresh, iterative scene validation, target dimensions, worker text decoding, GLB transforms and arcball damping.
 - [ ] Expand shaping and GLB reference cases before switching dependencies under [#1791](https://github.com/danielsimonjr/fourJS/issues/1791).
 
 ## Frame performance

@@ -37,9 +37,66 @@ jobs:
       group: release-verify-${{ github.event_name == 'push' && github.run_attempt == 1 && github.ref || github.run_id }}
       cancel-in-progress: false
 
+  build:
+    name: Build release packages
+    needs: ci
+    if: github.ref == 'refs/heads/main' && needs.ci.outputs.verified == 'true' && needs.ci.outputs.superseded != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      digest: ${{ steps.archive.outputs.digest }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.2
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40e8e0b5a5461e7c # v7.2.0
+        with:
+          node-version: "22.22"
+      - name: Install dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      # The staging copy publishes each package's `files` entries, which for
+      # every package here means `dist`. Nothing is publishable unbuilt.
+      - name: Build
+        run: bun run build
+
+      # Fails the release before anything is versioned if the §98 mapping cannot
+      # be applied cleanly — an unmapped package name, a lost subpath export, a
+      # `workspace:` range that would reach npm unresolved.
+      - name: Check the publish-name mapping
+        run: bun run publish-names
+
+      - name: Test the publish-name mapping
+        run: bun run publish-names:test
+
+      - name: Archive package outputs
+        id: archive
+        run: |
+          archive="$RUNNER_TEMP/dist.tar"
+          tar -cf "$archive" packages/*/dist
+          echo "digest=$(sha256sum "$archive" | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Upload package outputs
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/dist.tar
+          if-no-files-found: error
+          retention-days: 7
+
   release:
     name: Version and publish
-    needs: ci
+    needs: [ci, build]
     if: github.ref == 'refs/heads/main' && needs.ci.outputs.verified == 'true' && needs.ci.outputs.superseded != 'true'
     # Manual and push verification can finish out of order. Serialize all writes.
     concurrency:
@@ -79,19 +136,30 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile --ignore-scripts
 
-      # The staging copy publishes each package's `files` entries, which for
-      # every package here means `dist`. Nothing is publishable unbuilt.
-      - name: Build
-        run: bun run build
+      # Only accept the artifact ID produced by our verified build in this run.
+      - name: Require build outputs
+        env:
+          ARTIFACT_ID: ${{ needs.build.outputs.artifact }}
+          DIGEST: ${{ needs.build.outputs.digest }}
+        run: |
+          test -n "$ARTIFACT_ID"
+          test -n "$DIGEST"
 
-      # Fails the release before anything is versioned if the §98 mapping cannot
-      # be applied cleanly — an unmapped package name, a lost subpath export, a
-      # `workspace:` range that would reach npm unresolved.
-      - name: Check the publish-name mapping
-        run: bun run publish-names
+      - name: Download package outputs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/release-build
 
-      - name: Test the publish-name mapping
-        run: bun run publish-names:test
+      - name: Verify and restore package outputs
+        env:
+          EXPECTED: ${{ needs.build.outputs.digest }}
+        run: |
+          archive="$RUNNER_TEMP/release-build/dist.tar"
+          test -n "$EXPECTED"
+          test "$(sha256sum "$archive" | cut -d ' ' -f1)" = "$EXPECTED"
+          tar -xf "$archive" --no-same-owner
 
       # `secrets` cannot be read from a step-level `if`, so the presence of the
       # token becomes a step output. The token value itself is never printed.
