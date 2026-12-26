@@ -84,11 +84,26 @@ function rawStandIn(withImport = false): Uint8Array<ArrayBuffer> {
   ]);
   const last = [0x20, 0, 0x20, 1, 0x6a, ...i32(1), 0x6b, 0x2d, 0, 0]; // load8_u(ptr+len-1)
   const decode = body([
+    // A trap writes a sticky marker at address zero. Reusing that same
+    // instance would trap even on a subsequent valid image.
+    ...i32(0),
+    0x2d,
+    0,
+    0,
+    0x04,
+    0x40,
+    0x00,
+    0x0b,
     ...last,
     ...i32(0xf1),
     0x46,
     0x04,
     0x40,
+    ...i32(0),
+    ...i32(1),
+    0x3a,
+    0,
+    0,
     0x00,
     0x0b,
     0x20,
@@ -289,17 +304,25 @@ describe.each(cases)(
       expect(() => ratio(make(2, 1).buffer)).toThrow(/budget/);
     });
 
-    it("poisons after a trap, a header mismatch, or an allocation failure", async () => {
-      const trap = await create(opts);
-      expect(() => trap(make(2, 1, 1).buffer)).toThrow(/Invalid/);
-      expect(() => trap(make(2, 1).buffer)).toThrow(/fresh bounded decoder/);
-      const mismatch = await create(opts);
-      expect(() => mismatch(make(2, 1, 2).buffer)).toThrow(/Invalid/);
-      expect(() => mismatch(make(2, 1).buffer)).toThrow(/fresh/);
-      const alloc = await create(opts);
-      expect(() => alloc(make(2, 1, 62000).buffer)).toThrow(/Invalid/);
-      const tooBig = await create(opts);
-      expect(() => tooBig(make(2, 1, 70000).buffer)).toThrow(/working-memory/);
+    it("discards failed heaps after traps, output mismatch and allocation failures", async () => {
+      const wasmBinary = wasm.slice();
+      const decode = await create({ ...opts, wasmBinary });
+      wasmBinary.fill(0); // Recovery must reuse the validated module.
+      const run = (pad = 0) =>
+        Promise.resolve().then(() => decode(make(2, 1, pad).buffer));
+      const [first, , last] = await Promise.all([
+        run(),
+        expect(run(1)).rejects.toThrow(/Invalid/),
+        run(),
+      ]);
+      expect([...first.data]).toEqual([255, 0, 0, 255, 0, 255, 0, 255]);
+      expect(last.data).toEqual(first.data);
+      expect(last.data.buffer).not.toBe(first.data.buffer);
+      for (const pad of [2, 62000]) {
+        expect(() => decode(make(2, 1, pad).buffer)).toThrow(/Invalid/);
+        expect((await run()).data).toEqual(first.data);
+      }
+      expect(() => decode(make(2, 1, 70000).buffer)).toThrow(/working-memory/);
     });
 
     it("refuses bad limits, imports, missing exports, and over-cap heaps", async () => {

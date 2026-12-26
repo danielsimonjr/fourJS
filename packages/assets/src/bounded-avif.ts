@@ -2,7 +2,7 @@
  * Bounded AVIF → RGBA8 decoder (§96). Mirrors {@link createBoundedJpegDecoder}:
  * application-supplied wasm bytes, heap cap pinned before any codec code runs,
  * header preflight (`probeAvif`) before init-time allocation, finite
- * output/expansion limits, and fail-closed poisoning after a codec trap.
+ * output/expansion limits, and fresh bounded instances after codec traps.
  *
  * Lineage: libavif, the codec behind `@jsquash/avif` — referenced WITHOUT a package
  * dependency and without a version pin, because no published package ships this ABI. jSquash ships Emscripten/embind glue, which

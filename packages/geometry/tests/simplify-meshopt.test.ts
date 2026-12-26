@@ -157,3 +157,25 @@ it("matches r187 weld buckets for small negative coordinates and normalized attr
   expect(result.positions).toEqual(ref.position);
   expect(result.indices).toEqual(ref.index);
 });
+
+it("rejects non-finite in-place edits even on vertices that compaction would discard", async () => {
+  const mesh = new BufferGeometry({
+    positions: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0),
+    indices: Uint16Array.of(0, 1, 2),
+  });
+  try {
+    for (const [axis, value] of [NaN, Infinity, -Infinity].entries()) {
+      mesh.positions[9 + axis] = value;
+      await expect(simplifyGeometryByVertexCount(mesh, 0)).rejects.toThrow(
+        RangeError,
+      );
+      expect(mesh.positions[9 + axis]).toBe(value);
+      mesh.positions[9 + axis] = 0;
+    }
+    const restored = await simplifyGeometryByVertexCount(mesh, 0);
+    expect(restored.vertexCount).toBe(3);
+    restored.dispose();
+  } finally {
+    mesh.dispose();
+  }
+});

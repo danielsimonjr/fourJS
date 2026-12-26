@@ -484,7 +484,34 @@ describe("createBoundedBasisTranscoder", () => {
     ).rejects.toThrow(RangeError);
   });
 
-  it("rejects bad modules and poisons after a bad output or trap", async () => {
+  it("recovers from invalid output without changing request limits or earlier mip levels", async () => {
+    const transcode = await createBoundedBasisTranscoder({
+      wasmBinary: fakeTranscoder(compressedSpec()),
+      maximumWorkingBytes: 65536,
+      maximumDecodedBytes: 80,
+    });
+    const run = (width = 8) =>
+      Promise.resolve().then(() =>
+        transcode(ktx2({ width }).buffer, { supportedFormats: [...ALL] }),
+      );
+    // The fixture always returns 8x8, so 4x8 passes preflight but fails ABI validation.
+    const [first, , last] = await Promise.all([
+      run(),
+      expect(run(4)).rejects.toThrow(/output does not match/),
+      run(),
+    ]);
+    expect(last.levels).toEqual(first.levels);
+    expect(last.levels?.[0].buffer).not.toBe(first.levels?.[0].buffer);
+    expect(() =>
+      transcode(ktx2().buffer, {
+        supportedFormats: [...ALL],
+        maximumDecodedBytes: 79,
+      }),
+    ).toThrow(/budget/);
+    expect((await run()).levels).toHaveLength(2);
+  });
+
+  it("rejects bad modules and repeated failures from a broken codec", async () => {
     await expect(
       createBoundedBasisTranscoder({
         wasmBinary: fakeTranscoder({ ...compressedSpec(), withImport: true }),
@@ -509,7 +536,7 @@ describe("createBoundedBasisTranscoder", () => {
         wasmBinary: fakeTranscoder(bad),
       });
       rejects(() => transcode(ktx2().buffer, { supportedFormats: [...ALL] }));
-      rejects(() => transcode(ktx2().buffer, { supportedFormats: [...ALL] })); // poisoned
+      rejects(() => transcode(ktx2().buffer, { supportedFormats: [...ALL] }));
     }
   });
 

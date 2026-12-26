@@ -3,7 +3,7 @@
  * raw codecs (`bounded-raw-codec.ts`): application-supplied Wasm bytes, heap
  * cap pinned by `limitWasmMemory` before any codec code runs, a container
  * preflight ({@link parseKtx2}) before any allocation, finite output limits,
- * and fail-closed poisoning after a trap. No dependency, no glue, no network.
+ * and a fresh bounded Wasm instance on the next valid input after a trap.
  *
  * ## Raw transcoder ABI (no imports)
  *
@@ -151,10 +151,10 @@ export async function createBoundedBasisTranscoder(
     );
   }
   const binary = limitWasmMemory(options.wasmBinary, working);
-  let native: RawExports;
-  let poisoned = false;
+  let module: WebAssembly.Module;
+  let native: RawExports | undefined;
   try {
-    const module = await WebAssembly.compile(binary);
+    module = await WebAssembly.compile(binary);
     if (WebAssembly.Module.imports(module).length > 0) {
       throw refuse(
         "Unsupported Basis transcoder imports; the raw ABI takes none.",
@@ -177,11 +177,6 @@ export async function createBoundedBasisTranscoder(
   }
 
   const transcode: BasisTranscoder = (ktx2, request) => {
-    if (poisoned) {
-      throw refuse(
-        "Basis transcoder failed previously; construct a fresh one.",
-      );
-    }
     const info = parseKtx2(ktx2, { maximumWorkingBytes: working });
     if (info.dfd?.basis === undefined || info.vkFormat !== 0) {
       throw refuse("KTX2 is not a Basis Universal (ETC1S/UASTC) texture.");
@@ -250,6 +245,10 @@ export async function createBoundedBasisTranscoder(
     }
     const infoBytes = 12 + 4 * MAX_OUTPUT_LEVELS;
     try {
+      // Recover only after preflight. The compiled module already pins both
+      // the validated ABI and the original memory maximum.
+      native ??= new WebAssembly.Instance(module, {})
+        .exports as unknown as RawExports;
       const inPtr = native.malloc(inputLength) >>> 0;
       let heap = native.memory.buffer;
       if (
@@ -316,10 +315,8 @@ export async function createBoundedBasisTranscoder(
           : { ...base, levels: Object.freeze(levels) },
       );
     } catch (cause) {
-      // Deliberately no `free` here: a trap or bad pointer leaves the heap in
-      // an unknown state, so poisoning (every later call refuses) covers the
-      // leaked allocations, and the instance is discarded by its owner.
-      poisoned = true;
+      // Never call free or reuse allocator state after a codec failure.
+      native = undefined;
       if (cause instanceof FourError) throw cause;
       throw refuse(
         "Invalid Basis texture or exhausted transcoder working-memory budget.",

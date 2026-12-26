@@ -223,7 +223,7 @@ describe("bounded JPEG codec ABI (§96)", () => {
     expect(Array.from(pixels.data)).toEqual([255, 0, 0, 255, 0, 255, 0, 255]);
   });
 
-  it("refuses a non-JPEG, an oversize claim, and a poisoned instance", async () => {
+  it("rejects invalid JPEGs while keeping the original limits after recovery", async () => {
     const decode = await createBoundedJpegDecoder({
       wasmBinary: wasm,
       maximumWorkingBytes: 65536,
@@ -232,7 +232,8 @@ describe("bounded JPEG codec ABI (§96)", () => {
     expect(() => decode(new Uint8Array([1, 2, 3, 4]).buffer)).toThrow(/JPEG/);
     expect(() => decode(jpeg(100, 100).buffer)).toThrow(/budget/);
     expect(() => decode(jpeg(2, 1, 15).buffer)).toThrow(/Invalid JPEG/);
-    expect(() => decode(jpeg(2, 1).buffer)).toThrow(/fresh bounded decoder/);
+    expect(() => decode(jpeg(100, 100).buffer)).toThrow(/budget/);
+    expect((await decode(jpeg(2, 1).buffer)).data).toHaveLength(8);
   });
 
   it("refuses an input that cannot be allocated inside the heap", async () => {
@@ -248,7 +249,16 @@ describe("bounded JPEG codec ABI (§96)", () => {
       wasmBinary: wasm,
       maximumWorkingBytes: 65536,
     });
-    expect(() => decode(jpeg(2, 1, 70).buffer)).toThrow(/Invalid JPEG/);
+    const run = (pad = 0) =>
+      Promise.resolve().then(() => decode(jpeg(2, 1, pad).buffer));
+    const [first, , last] = await Promise.all([
+      run(),
+      expect(run(70)).rejects.toThrow(/Invalid JPEG/),
+      run(),
+    ]);
+    expect([...last.data]).toEqual([255, 0, 0, 255, 0, 255, 0, 255]);
+    expect(first.data).toEqual(last.data);
+    expect(first.data.buffer).not.toBe(last.data.buffer);
   });
 
   it("refuses limits, unknown imports, and a module missing decode", async () => {

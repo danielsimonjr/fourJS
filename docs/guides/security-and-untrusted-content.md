@@ -126,9 +126,11 @@ are tested with the real codec.
 It is a safe integer from 64 KiB through 4 GiB, rounded down to Wasm's 64 KiB pages;
 a budget below the binary's initial heap is refused. The cap is set before
 instantiation, so even startup code and guest `memory.grow` cannot exceed it.
-The decoder reuses its heap across successful synchronous calls. A codec trap or
-exception permanently refuses further calls on that instance; construct a fresh
-one to recover. Header/budget failures before codec execution leave it usable.
+The PNG, JPEG, WebP and AVIF adapters reuse their heaps across successful
+synchronous calls. A codec trap or exception rejects the current input and
+discards that Wasm instance. The next input that passes preflight uses a new
+instance of the compiled module with the same memory ceiling. Header and budget
+failures before codec execution leave the current instance usable.
 
 Each decode has one bounded native heap plus at most one independently bounded
 RGBA8 host copy. The caller's encoded buffer, already bounded by `AssetManager`,
@@ -179,7 +181,9 @@ import nothing and export `memory`, `malloc(len)`, `free(ptr, len)` and
 `levelCount` and then one u32 byte length per level at `infoPtr` (at most 16
 levels) and returns the concatenated levels (0 on failure). The host verifies
 every length against block arithmetic and the decoded-byte budget, copies, then
-frees; any failure poisons the instance. Only 2D, single-layer ETC1S/UASTC
+frees the buffers. A codec failure discards the Basis instance. The next input
+that passes preflight uses a fresh instance with the original memory ceiling.
+Only 2D, single-layer ETC1S/UASTC
 files with no supercompression or BasisLZ are accepted (zstd/zlib are refused).
 The result is a `TextureSource`-shaped record: `format` is the best of the
 caller's `supportedFormats` (bc7, astc, etc2, in that order) with per-level

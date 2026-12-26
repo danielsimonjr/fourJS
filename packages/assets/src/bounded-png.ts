@@ -142,9 +142,8 @@ function validateChunks(bytes: Uint8Array, view: DataView): void {
  * decoding is synchronous once the async factory resolves. Use a worker when
  * decode-time preemption is also needed.
  *
- * A codec failure poisons the instance: construct a fresh decoder to recover.
- * Header/budget refusals before codec execution do not poison it. This avoids
- * reusing allocator state after a Wasm trap or exception crossing its stack.
+ * A codec failure discards the Wasm instance. The next input that passes
+ * preflight uses a fresh instance with the same memory ceiling.
  */
 export async function createBoundedPngDecoder(
   options: BoundedPngDecoderOptions,
@@ -165,12 +164,12 @@ export async function createBoundedPngDecoder(
   }
   // Snapshot/validate and cap the binary before compilation or instantiation.
   const binary = limitWasmMemory(options.wasmBinary, working);
-  let native: PngExports;
+  let module: WebAssembly.Module;
+  let native: PngExports | undefined;
   let output: DecodedTexels | undefined;
   let expectedWidth = 0;
   let expectedHeight = 0;
   let encodedLength = 0;
-  let poisoned = false;
 
   const checkOutput = (width: number, height: number, length: number): void => {
     if (
@@ -212,6 +211,7 @@ export async function createBoundedPngDecoder(
         width >>>= 0;
         height >>>= 0;
         checkOutput(width, height, length);
+        if (!native) return unavailable();
         const heap = native.memory.buffer;
         if (
           output !== undefined ||
@@ -235,7 +235,7 @@ export async function createBoundedPngDecoder(
   };
 
   try {
-    const module = await WebAssembly.compile(binary);
+    module = await WebAssembly.compile(binary);
     for (const entry of WebAssembly.Module.imports(module)) {
       if (
         entry.module !== "wbg" ||
@@ -265,10 +265,6 @@ export async function createBoundedPngDecoder(
   }
 
   const decode: TexelDecodeLike = (encoded) => {
-    if (poisoned)
-      throw refuse(
-        "PNG decoder failed previously; construct a fresh bounded decoder.",
-      );
     const bytes = new Uint8Array(encoded);
     // IHDR is mandatory and first. Refuse size claims before scanning chunks.
     const signature = [137, 80, 78, 71, 13, 10, 26, 10];
@@ -295,6 +291,10 @@ export async function createBoundedPngDecoder(
     validateChunks(bytes, view);
     output = undefined;
     try {
+      // Recover only after preflight. The compiled module already pins both
+      // the validated ABI and the original memory maximum.
+      native ??= new WebAssembly.Instance(module, imports)
+        .exports as unknown as PngExports;
       const pointer = native.__wbindgen_malloc(encodedLength, 1) >>> 0;
       const heap = native.memory.buffer;
       if (
@@ -312,7 +312,8 @@ export async function createBoundedPngDecoder(
         throw refuse("PNG codec did not return RGBA8 pixels.");
       return result;
     } catch (cause) {
-      poisoned = true;
+      // Never call free or reuse allocator state after a codec failure.
+      native = undefined;
       throw refuse(
         "Invalid PNG or exhausted decoder working-memory budget.",
         cause,
