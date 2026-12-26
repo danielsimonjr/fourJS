@@ -94,6 +94,26 @@ function surface(
   )
     throw new RangeError("Unsupported DDS block format.");
   const blockBytes = format === "DXT1" || format === "ETC1" ? 8 : 16;
+  // Legacy DDS writers may align every RGB24 row to a DWORD. The header
+  // only gives the base pitch, which can be identical for both layouts.
+  // Prefer tight lower mips unless the entire padded chain fits exactly.
+  const basePitch = flags & 8 ? word(20) : width * pixelBytes;
+  const alignedPitch = (x: number) => 4 * Math.ceil((x * 3) / 4);
+  let paddedMips = false;
+  if (
+    raw &&
+    pixelBytes === 3 &&
+    count > 1 &&
+    basePitch === alignedPitch(width)
+  ) {
+    let faceBytes = basePitch * height;
+    for (let m = 1; m < count; m++) {
+      const w = Math.max(1, Math.floor(width / 2 ** m));
+      const h = Math.max(1, Math.floor(height / 2 ** m));
+      faceBytes += alignedPitch(w) * h;
+    }
+    paddedMips = faceBytes * (cube ? 6 : 1) === encoded.byteLength - offset;
+  }
   let selected = 0,
     stride = 0,
     w = 0,
@@ -103,9 +123,11 @@ function surface(
       y = height;
     for (let m = 0; m < count; m++) {
       const pitch = raw
-        ? m === 0 && flags & 8
-          ? word(20)
-          : x * pixelBytes
+        ? m === 0
+          ? basePitch
+          : paddedMips
+            ? alignedPitch(x)
+            : x * pixelBytes
         : Math.ceil(x / 4) * blockBytes;
       if (raw && pitch < x * pixelBytes)
         throw new RangeError("Invalid DDS row pitch.");

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
 import { expect, it } from "vitest";
 import {
   AssetManager,
@@ -178,6 +179,12 @@ it("converts unclamped spherical radiance to six filtered faces in native sample
   expect(() => equirectangularToCube({ width: 1, height: 1, data })).toThrow(
     /panorama/,
   );
+});
+
+it("resamples float32 panoramas from another realm", () => {
+  const data = runInNewContext("Float32Array.of(3, 4, 5, 1)") as Float32Array;
+  const cube = equirectangularToCube({ width: 1, height: 1, data });
+  expect([...cube.data]).toEqual(Array(6).fill([3, 4, 5, 1]).flat());
 });
 
 it("exports linear HDR rows, metadata and run and literal packets", async () => {

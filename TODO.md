@@ -5,6 +5,8 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 ## Review follow-up
 
 - [x] #1823 added EXR channel and TIFF scratch accounting. Track the remaining asset work in [#1808](https://github.com/danielsimonjr/fourJS/issues/1808).
+- [x] Review STL dispatch, legacy image layouts, Rhino records, image exports and JPEG XL under [#1808](https://github.com/danielsimonjr/fourJS/issues/1808).
+- [ ] Preserve ordered sums for repeated or inexact SubD corners while reducing worst-case work under [#1808](https://github.com/danielsimonjr/fourJS/issues/1808).
 - [x] #1832 completed the four-script shaping migration and retired HarfBuzz. Keep Box2D and Rapier pending a separate decision under [#1791](https://github.com/danielsimonjr/fourJS/issues/1791).
 - [x] #1824 shipped the TypeScript JPEG XL decoder. #1838 compared its output with libjxl.
 - [ ] Compare the #1826 corpus against an independent SciengJS GLB report before replacing the Khronos validator under [#1795](https://github.com/danielsimonjr/fourJS/issues/1795).
