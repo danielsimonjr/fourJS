@@ -6899,3 +6899,7 @@ The size probe uses the local bit and box readers. The prefix decoder and modula
 ## 2026-12-26 — JPEG XL modular parity
 
 The internal header, entropy and modular readers now reconstruct all RGB samples of the single-group libjxl reference ramp. Keep this integration test separate from the portable loader check. The reference does not cover general frame composition or VarDCT.
+
+## 2026-12-26 — Scene and geometry compatibility
+
+Document-wide node and explicit point counts are opt-in pending a default policy. Keep the existing depth guard. Format 13 mappings use ranges for sorted groups and a bounded fallback for overlapping input. The convex clip shortcut now requires one winding of the edge directions.

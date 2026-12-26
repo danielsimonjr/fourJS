@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { recorded } from "../../../tools/reference/recorded.mjs";
+import { parseOpenTypeTypeface } from "../src/opentype.js";
 import { readSfntFont } from "../src/sfnt/font.js";
 import {
   cff2Font,
@@ -726,5 +727,79 @@ describe("tables", () => {
     expect(() => readSfntFont(trueTypeFont({ glyphs, tables }))).toThrow(
       message,
     );
+  });
+});
+
+describe("compact format 13 character maps", () => {
+  const fontFor = (groups) =>
+    trueTypeFont({
+      glyphs: [[], SQUARE, []],
+      cmap: cmapTable([3, 10, cmapGroups(13, groups)]),
+    });
+
+  it("keeps all Unicode code points in one range and resolves supplementary characters", () => {
+    const bytes = fontFor([[0, 0x10ffff, 1]]);
+    const { characters } = readSfntFont(bytes);
+    const face = parseOpenTypeTypeface(bytes);
+    bytes.fill(0);
+    expect([...characters.ranges()]).toEqual([[0, 0x10ffff, 1]]);
+    expect(characters.size).toBe(0x110000);
+    expect(characters.get(0)).toBe(1);
+    expect(characters.get(0x10ffff)).toBe(1);
+    expect(characters.has(0x110000)).toBe(false);
+    expect(characters.has(1.5)).toBe(false);
+    expect(face.paths("A😀\u{10ffff}")).toHaveLength(3);
+  });
+
+  it("preserves gaps, fallback, map order and glyph filtering", () => {
+    const bytes = fontFor([
+      [63, 63, 1],
+      [64, 64, 0],
+      [65, 66, 2],
+      [71, 80, 3],
+      [100, 99, 1],
+      [0x10000, 0x10000, 1],
+    ]);
+    const { characters } = readSfntFont(bytes);
+    expect([...characters.keys()]).toEqual([63, 65, 66, 0x10000]);
+    expect([...characters.values()]).toEqual([1, 2, 2, 1]);
+    expect(characters.get(63)).toBe(1);
+    expect(characters.get(66)).toBe(2);
+    expect(characters.get(67)).toBeUndefined();
+    const calls = [];
+    characters.forEach(function (value, key, source) {
+      expect(source).toBe(characters);
+      this.push([key, value]);
+    }, calls);
+    expect(calls).toEqual([...characters]);
+    // A and B have no contour. Missing characters use the outline for '?'.
+    expect(parseOpenTypeTypeface(bytes).paths("AB@Z")).toHaveLength(2);
+    expect(() =>
+      parseOpenTypeTypeface(fontFor([[65, 66, 1]])).paths("Z"),
+    ).toThrow(/Missing typeface glyph/);
+  });
+
+  it("retains the last valid mapping for unsorted overlapping groups", () => {
+    const bytes = fontFor([
+      [65, 70, 1],
+      [63, 66, 2],
+      [65, 65, 1],
+      [65, 70, 0],
+    ]);
+    const { characters } = readSfntFont(bytes);
+    expect(characters.size).toBe(8);
+    expect([...characters]).toEqual([
+      [63, 2],
+      [64, 2],
+      [65, 1],
+      [66, 2],
+      [67, 1],
+      [68, 1],
+      [69, 1],
+      [70, 1],
+    ]);
+    expect(characters.get(65)).toBe(1);
+    expect(characters.has(71)).toBe(false);
+    expect(parseOpenTypeTypeface(bytes).paths("ABC")).toHaveLength(2);
   });
 });

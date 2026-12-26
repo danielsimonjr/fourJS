@@ -47,15 +47,119 @@ function readFormat4(cmap: DataView, start: number, add: AddMapping): void {
   }
 }
 
+/** Format 13 assigns one glyph to a whole range. Keep the triples, including
+ * their order, without allocating a Map entry per code point. */
+export class GlyphRanges implements ReadonlyMap<number, number> {
+  readonly #groups: Uint32Array;
+  #used = 0;
+  #size = 0;
+  #dense?: Uint16Array;
+
+  constructor(groupCount: number) {
+    this.#groups = new Uint32Array(3 * Math.min(groupCount, CODE_POINTS));
+  }
+
+  add(first: number, last: number, glyph: number): void {
+    const groups = this.#groups;
+    if (!this.#dense && this.#used && first <= groups[this.#used - 2]) {
+      // Preserve the old last-valid-mapping rule for out-of-order or
+      // overlapping groups. This exceptional path costs at most 2.125 MiB.
+      this.#dense = new Uint16Array(CODE_POINTS);
+      for (let i = 0; i < this.#used; i += 3)
+        this.#dense.fill(groups[i + 2], groups[i], groups[i + 1] + 1);
+    }
+    if (this.#dense) {
+      for (let code = first; code <= last; code++) {
+        if (!this.#dense[code]) this.#size++;
+        this.#dense[code] = glyph;
+      }
+      return;
+    }
+    groups[this.#used++] = first;
+    groups[this.#used++] = last;
+    groups[this.#used++] = glyph;
+    this.#size += last - first + 1;
+  }
+
+  get size() {
+    return this.#size;
+  }
+
+  get(code: number): number | undefined {
+    if (!Number.isInteger(code)) return undefined;
+    if (this.#dense) return this.#dense[code] || undefined;
+    let lo = 0,
+      hi = this.#used / 3;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (code < this.#groups[mid * 3]) hi = mid;
+      else if (code > this.#groups[mid * 3 + 1]) lo = mid + 1;
+      else return this.#groups[mid * 3 + 2];
+    }
+    return undefined;
+  }
+
+  has(code: number) {
+    return this.get(code) !== undefined;
+  }
+
+  /** Iterate one representative per range when constructing a typeface. */
+  *ranges(): Generator<[number, number, number]> {
+    if (this.#dense) {
+      for (let i = 0; i < CODE_POINTS;) {
+        const first = i,
+          glyph = this.#dense[i++];
+        while (this.#dense[i] === glyph) i++;
+        if (glyph) yield [first, i - 1, glyph];
+      }
+      return;
+    }
+    for (let i = 0; i < this.#used; i += 3)
+      yield [this.#groups[i], this.#groups[i + 1], this.#groups[i + 2]];
+  }
+
+  *entries(): Generator<[number, number], undefined> {
+    for (const [first, last, glyph] of this.ranges())
+      for (let code = first; code <= last; code++) yield [code, glyph];
+  }
+
+  [Symbol.iterator]() {
+    return this.entries();
+  }
+  *keys(): Generator<number, undefined> {
+    for (const [code] of this) yield code;
+  }
+  *values(): Generator<number, undefined> {
+    for (const [, glyph] of this) yield glyph;
+  }
+  forEach(
+    callback: (
+      value: number,
+      key: number,
+      map: ReadonlyMap<number, number>,
+    ) => void,
+    thisArg?: unknown,
+  ) {
+    for (const [code, glyph] of this) callback.call(thisArg, glyph, code, this);
+  }
+}
+
 /** Format 12 numbers the glyphs of a group in sequence. In format 13 they share one. */
 function readFormat12Or13(
   cmap: DataView,
   start: number,
   format: number,
   add: AddMapping,
-): void {
+  glyphCount: number,
+  platform: number,
+): GlyphRanges | undefined {
   const cursor = new Cursor(cmap, start + 12);
   const groupCount = cursor.u32();
+  if (groupCount > Math.floor((cmap.byteLength - cursor.position) / 12))
+    throw new RangeError("Truncated cmap group array");
+  // Macintosh Roman remaps at most 256 keys, independently of group width.
+  const ranges =
+    format === 13 && platform !== 1 ? new GlyphRanges(groupCount) : undefined;
   let mapped = 0;
   for (let group = 0; group < groupCount; group += 1) {
     const first = cursor.u32();
@@ -68,10 +172,16 @@ function readFormat12Or13(
     if (mapped > CODE_POINTS) {
       throw new Error("The cmap table maps too many codes");
     }
+    if (ranges) {
+      if (first <= last && glyph > 0 && glyph < glyphCount)
+        ranges.add(first, last, glyph);
+      continue;
+    }
     for (let code = first; code <= last; code += 1) {
       add(code, format === 12 ? glyph + code - first : glyph);
     }
   }
+  return ranges;
 }
 
 /**
@@ -134,7 +244,15 @@ export function readCharacterMap(
   if (format === 0) readFormat0(cmap, start, add);
   else if (format === 4) readFormat4(cmap, start, add);
   else if (format === 12 || format === 13) {
-    readFormat12Or13(cmap, start, format, add);
+    const ranges = readFormat12Or13(
+      cmap,
+      start,
+      format,
+      add,
+      glyphCount,
+      platform,
+    );
+    if (ranges) return ranges;
   } else throw new Error(`The cmap subtable format ${format} is not supported`);
   return ascending
     ? glyphs

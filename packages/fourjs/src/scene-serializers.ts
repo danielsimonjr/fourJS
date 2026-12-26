@@ -537,7 +537,8 @@ export interface SceneNodeTypeSupport {
     Pick<SerializeSceneOptions, "nodeTypeOf" | "nodeDataOf">
   >;
   /** Pass to `instantiateScene` / `instantiateSceneNodes` as their options. */
-  readonly read: Required<Pick<InstantiateSceneOptions, "nodeFactory">>;
+  readonly read: Required<Pick<InstantiateSceneOptions, "nodeFactory">> &
+    Pick<InstantiateSceneOptions, "pointCountOf">;
 }
 
 /** Everything a §79 round trip of an engine scene needs. */
@@ -1524,6 +1525,7 @@ function withHitTestMode(support: SceneNodeTypeSupport): SceneNodeTypeSupport {
       },
     },
     read: {
+      ...support.read,
       nodeFactory: (document: SceneNodeDocument): Node | undefined => {
         const node = support.read.nodeFactory(document);
         if (node !== undefined) {
@@ -3671,6 +3673,27 @@ export function registerShapeSerializers(
       },
     },
     read: {
+      pointCountOf(document) {
+        const data = record(document.data);
+        if (
+          document.type === POLYGON_NODE_TYPE ||
+          document.type === POLYLINE_NODE_TYPE
+        )
+          return Array.isArray(data.points) ? data.points.length : 0;
+        if (document.type !== PATH_SHAPE_NODE_TYPE) return undefined;
+        const commands = record(data.path).commands;
+        if (!Array.isArray(commands)) return 0;
+        // Explicit coordinates only. A carries a center, Z no coordinates.
+        let points = 0;
+        for (const entry of commands as readonly JsonValue[]) {
+          if (!Array.isArray(entry)) continue;
+          const op = (entry as readonly JsonValue[])[0];
+          if (op === "C") points += 3;
+          else if (op === "Q") points += 2;
+          else if (op === "M" || op === "L" || op === "A") points++;
+        }
+        return points;
+      },
       nodeFactory: (document: SceneNodeDocument): Node | undefined => {
         if (!SHAPE_NODE_TYPE_NAMES.has(document.type)) return undefined;
         const data = record(document.data);
@@ -4090,6 +4113,13 @@ export function composeSceneNodeTypes(
       },
     },
     read: {
+      pointCountOf(document) {
+        for (const support of supports) {
+          const count = support.read.pointCountOf?.(document);
+          if (count !== undefined) return count;
+        }
+        return undefined;
+      },
       nodeFactory: (document: SceneNodeDocument): Node | undefined => {
         for (const support of supports) {
           const node = support.read.nodeFactory(document);

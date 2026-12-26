@@ -17,6 +17,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Worker replies can have a separate size limit. Animation paths distinguish inherited methods from root accessors. Unexpected soft body construction failures now use the document error code.
 - JPEG XL dimension probing validates the complete box sequence and uses a bounded bit reader.
 - Internal JPEG XL readers now parse image and frame metadata and reconstruct the lossless RGB reference ramp.
+- Scene readers accept document-wide node and shape point limits. The convex clip optimization excludes multiple windings. Format 13 font maps retain ranges instead of expanding each character.
 
 ### 2026-12-24 — Security review: scene depth, model formats, geometry and text
 

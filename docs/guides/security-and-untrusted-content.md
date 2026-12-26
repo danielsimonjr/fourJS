@@ -271,6 +271,41 @@ and `ReplayPlayer.load` both go through them — and bounding an in-memory objec
 the process just produced would refuse nothing an attacker controls. The guard
 belongs at the text boundary, which is where the untrusted content is.
 
+### Limiting live nodes and authored points
+
+Set `maximumNodes` and `maximumPoints` on `instantiateScene` or
+`instantiateSceneNodes`. Both default to `Infinity` for compatibility.
+Choose nonnegative integer limits for your application. For example, a viewer
+could apply the following policy to a decoded JSON document or to the
+`document` returned by `decodeFourBinaryPackage`.
+
+```ts
+import { registerSceneNodeTypes } from "fourJS";
+import { instantiateSceneNodes } from "fourJS/serialization";
+
+const io = registerSceneNodeTypes();
+const roots = instantiateSceneNodes(scene, io.components, {
+  ...io.read,
+  maximumNodes: 10_000,
+  maximumPoints: 50_000,
+});
+```
+
+Every root and descendant counts once. The point total includes each polygon
+and polyline vertex, each path move or line endpoint, each quadratic or cubic
+endpoint and control point, and each arc center. Closing a path adds no
+authored point. Generated geometry has separate work limits.
+
+A finite point limit requires the `pointCountOf` hook supplied by
+`registerSceneNodeTypes` or `registerShapeSerializers`. Custom node readers
+can supply a pure counter for their own payloads and return `undefined` for
+unrecognized types. Compose readers in priority order with `composeSceneNodeTypes`.
+
+The checks run after document decoding and before any node factory runs.
+Keep the text and depth limits above to bound parsing. An exceeded count
+raises `UNTRUSTED_INPUT_REJECTED` with the first over-limit total in
+`context.observed`. An invalid policy raises `INVALID_APPLICATION_STATE`.
+
 ### Copying a binary package manifest
 
 A `.four` manifest can contain an asset named `__proto__`. The decoder

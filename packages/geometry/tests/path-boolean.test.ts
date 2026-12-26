@@ -50,6 +50,59 @@ function contourCount(path: Path): number {
   return path.flatten().filter((ring) => ring.length >= 3).length;
 }
 
+describe("convex clip selection", () => {
+  it("rejects a pentagram in either orientation despite consistent turns", () => {
+    const star = [
+      { x: 0, y: 5 },
+      { x: 3, y: -4 },
+      { x: -5, y: 2 },
+      { x: 5, y: 2 },
+      { x: -3, y: -4 },
+    ];
+    expect(isConvex(star)).toBe(false);
+    expect(isConvex(star.reverse())).toBe(false);
+  });
+
+  it("retains a subject inside a star arm outside the convex kernel", () => {
+    const star = new Path()
+      .moveTo(0, 5)
+      .lineTo(3, -4)
+      .lineTo(-5, 2)
+      .lineTo(5, 2)
+      .lineTo(-3, -4)
+      .close();
+    const tip = rect(-0.25, 3, 0.25, 4);
+    expect(filledArea(tip.intersect(star))).toBeCloseTo(0.5, 9);
+  });
+
+  it("accepts collinear subdivisions across the starting vertex in both directions", () => {
+    const ring = [
+      { x: 1, y: 0 },
+      { x: 2, y: 0 },
+      { x: 2, y: 1 },
+      { x: 2, y: 2 },
+      { x: 0, y: 2 },
+      { x: 0, y: 0 },
+    ];
+    expect(isConvex(ring)).toBe(true);
+    expect(isConvex(ring.reverse())).toBe(true);
+  });
+
+  it("rejects collinear reversals and repeated circuits", () => {
+    const line = [
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+      { x: 2, y: 0 },
+    ];
+    expect(isConvex(line)).toBe(false);
+    expect(isConvex([...line, line[1], { x: 1, y: 1 }, { x: 0, y: 1 }])).toBe(
+      false,
+    );
+    const square = rect(0, 0, 1, 1).flatten()[0];
+    expect(isConvex([...square, ...square])).toBe(false);
+  });
+});
+
 describe("booleanOp — overlapping axis-aligned rects", () => {
   const a = rect(0, 0, 2, 2);
   const b = rect(1, 1, 3, 3);

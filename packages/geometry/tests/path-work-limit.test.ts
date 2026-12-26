@@ -55,9 +55,12 @@ describe("path Booleans on hostile operands", () => {
     const b = star(2000, 7);
     // Union and subtraction collect the same crossings before they differ.
     expect(() => a.xor(b)).toThrow(GeometryWorkLimitError);
-    // Every turn of a star has one sign, so intersection clips against it as
-    // a convex ring: linear in each operand, and so allowed.
-    a.intersect(b);
+  }, 180_000);
+
+  it("charges star intersections for their crossings despite consistent turns", () => {
+    const a = star(2000);
+    const b = star(2000, 7);
+    expect(() => a.intersect(b)).toThrow(GeometryWorkLimitError);
   }, 180_000);
 
   it("refuses operands with too many points to compare in pairs", () => {

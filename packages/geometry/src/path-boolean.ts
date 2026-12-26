@@ -167,29 +167,40 @@ function isSingleConvex(rings: readonly Point2D[][]): boolean {
   return rings.length === 1 && isConvex(rings[0]);
 }
 
-/** All turns of `ring` share a sign (collinear vertices are skipped). */
+/**
+ * A convex ring turns consistently and its edge directions make one full
+ * revolution. A star can pass the turn-sign test alone. Count transitions
+ * between the two half-circles of directions, assigning horizontal edges to
+ * opposite halves so a full turn crosses the boundary exactly twice.
+ * The caller has already removed duplicate neighbours.
+ */
 export function isConvex(ring: readonly Point2D[]): boolean {
   const count = ring.length;
-  if (count < 3) {
-    return false;
-  }
+  if (count < 3) return false;
   let sign = 0;
+  let crossings = 0;
   for (let i = 0; i < count; i += 1) {
     const a = ring[i];
     const b = ring[(i + 1) % count];
     const c = ring[(i + 2) % count];
-    const cross = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+    const dx = b.x - a.x,
+      dy = b.y - a.y;
+    const ex = c.x - b.x,
+      ey = c.y - b.y;
+    const cross = dx * ey - dy * ex;
     if (cross === 0) {
+      // Only forward collinear subdivisions preserve the edge direction.
+      if (dx * ex + dy * ey <= 0) return false;
       continue;
     }
     const next = cross > 0 ? 1 : -1;
-    if (sign === 0) {
-      sign = next;
-    } else if (next !== sign) {
-      return false;
-    }
+    if (sign !== 0 && sign !== next) return false;
+    sign = next;
+    const incomingUpper = dy > 0 || (dy === 0 && dx > 0);
+    const outgoingUpper = ey > 0 || (ey === 0 && ex > 0);
+    if (incomingUpper !== outgoingUpper && ++crossings > 2) return false;
   }
-  return true;
+  return crossings === 2;
 }
 
 /**
