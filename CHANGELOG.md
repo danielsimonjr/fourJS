@@ -19,6 +19,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Internal JPEG XL readers now parse image and frame metadata and reconstruct the lossless RGB reference ramp.
 - Scene readers accept document-wide node and shape point limits. The convex clip optimization excludes multiple windings. Format 13 font maps retain ranges instead of expanding each character.
 - The 3DM loader charges expanded mesh faces and exact vertices against the decoded byte budget.
+- Specification revision 1.27 records the approved TypeScript shaping scope. The shipped HarfBuzz and physics adapters remain available.
 
 ### 2026-12-24 — Security review: scene depth, model formats, geometry and text
 

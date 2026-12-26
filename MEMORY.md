@@ -6907,3 +6907,7 @@ Document-wide node and explicit point counts are opt-in pending a default policy
 ## 2026-12-26 — Mesh allocation accounting and deep-scene tests
 
 Charge the expanded four-index face array in addition to the triangulated index buffer, and reserve exact positions before reading either archive representation. The 50,000 and 200,000 level tests retain their exact refusal checks with the same timeout allowance used by other large fixtures.
+
+## 2026-12-26 — Owner decisions on dependency replacement
+
+The owner approved a narrower TypeScript shaping engine for Latin, Greek, Cyrillic and Arabic (#1797, RFC 0008 and §56 revision 1.27). Keep Box2D and Rapier pending a separately approved migration (#1791). No solver package or automatic selection order changes.
