@@ -6883,3 +6883,7 @@ With `NPM_TOKEN` set, the Release workflow publishes when no changeset is pendin
 ## 2026-12-26 — Tracker follow-up
 
 Run a script-free lockfile refresh immediately after Changesets versions the workspace. A frozen install alone left twelve workspace versions stale. Keep HarfBuzz and the Khronos validator while the replacement projects build parity against the reference cases.
+
+## 2026-12-26 — Release build separation
+
+Build and validate package outputs in a read-only job. The release job checks the archive against the producing job's digest and retains the existing main-head check immediately before Changesets. Checkout credentials remain enabled only on the publishing side pending verification of Changesets push authentication.

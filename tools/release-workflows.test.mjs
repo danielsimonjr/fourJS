@@ -252,7 +252,7 @@ test("both documentation tools run independently with the original pins and posi
 });
 
 test("serializes privileged main-only work after verification and preserves the npm credential policy", () => {
-  assert.equal(publish.needs, "ci");
+  assert.deepEqual(publish.needs, ["ci", "build"]);
   assert.equal(
     publish.if,
     "github.ref == 'refs/heads/main' && needs.ci.outputs.verified == 'true' && needs.ci.outputs.superseded != 'true'",
@@ -2204,4 +2204,60 @@ test("version pull requests refresh Bun workspace versions without lifecycle scr
     manifest.scripts["release:version"],
     "bunx changeset version && bun install --lockfile-only --ignore-scripts",
   );
+});
+
+test("release builds without write permissions and restores only the checked archive", () => {
+  const build = release.jobs.build;
+  assert.equal(build.needs, "ci");
+  assert.equal(build.if, publish.if);
+  assert.deepEqual(build.permissions, { contents: "read" });
+  assert.equal(build.steps[0].with["persist-credentials"], false);
+  assert.equal(build.steps[0].with.ref, "${{ github.sha }}");
+  assert.doesNotMatch(JSON.stringify(build), /secrets\./);
+  assert.ok(build.steps.some((step) => step.run === "bun run build"));
+  assert.ok(publish.steps.every((step) => step.run !== "bun run build"));
+  const download = publish.steps.find((step) =>
+    step.uses?.startsWith("actions/download-artifact@"),
+  );
+  assert.equal(
+    download.with["artifact-ids"],
+    "${{ needs.build.outputs.artifact }}",
+  );
+  const restore = publish.steps.find((step) => step.env?.EXPECTED);
+  assert.equal(restore.env.EXPECTED, "${{ needs.build.outputs.digest }}");
+  assert.ok(publish.steps.indexOf(restore) < publish.steps.indexOf(guard));
+
+  const dir = mkdtempSync(join(tmpdir(), "release-build-"));
+  try {
+    const output = join(dir, "output");
+    const env = { ...process.env, RUNNER_TEMP: dir, GITHUB_OUTPUT: output };
+    const dist = join(dir, "packages", "one", "dist");
+    mkdirSync(dist, { recursive: true });
+    writeFileSync(join(dist, "index.js"), "built");
+    writeFileSync(join(dir, "packages", "one", "package.json"), "{}");
+    const archive = build.steps.find((step) => step.id === "archive");
+    execFileSync("bash", ["-e", "-c", archive.run], { cwd: dir, env });
+    const digest = readFileSync(output, "utf8").trim().split("=")[1];
+    const target = join(dir, "release-build");
+    mkdirSync(target);
+    writeFileSync(
+      join(target, "dist.tar"),
+      readFileSync(join(dir, "dist.tar")),
+    );
+    const unpack = (EXPECTED) =>
+      spawnSync("bash", ["-e", "-c", restore.run], {
+        cwd: target,
+        env: { ...env, EXPECTED },
+      });
+    assert.notEqual(unpack("incorrect").status, 0);
+    assert.equal(existsSync(join(target, "packages")), false);
+    assert.equal(unpack(digest).status, 0);
+    assert.equal(
+      readFileSync(join(target, "packages/one/dist/index.js"), "utf8"),
+      "built",
+    );
+    assert.equal(existsSync(join(target, "packages/one/package.json")), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

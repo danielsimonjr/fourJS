@@ -13,6 +13,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Scene validation walks deep trees iteratively. Arcball rotation stops on invalid damping. GLB export copies only the three transform fields.
 - Render targets reject edges above 16,384 texels. Worker replies use the configured text decoder.
 - Release versioning refreshes Bun workspace versions with lifecycle scripts disabled.
+- The release workflow builds packages with read-only credentials and checks the archive before publishing.
 
 ### 2026-12-24 — Security review: scene depth, model formats, geometry and text
 
