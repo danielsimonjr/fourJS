@@ -10,17 +10,10 @@
  * 22), so there is no "run it for real in a unit test" option to fall back on,
  * and every Vitest-tier claim about this backend is a claim about a transcript.
  *
- * ## The gotcha, carried over verbatim
+ * ## Upload snapshots
  *
- * `recording-gl.ts` records the argument *array* a call was made with, and
- * `transcript()` renders it lazily. That is fine for GL, whose typed-array
- * arguments are per-call scratch — but this backend uploads **one uniform
- * staging array, retained across frames**, so a transcript read after a later
- * frame would report the later frame's uniform values for the earlier frame's
- * `writeBuffer`. So: **retained typed-array arguments are copied at record
- * time.** Every `ArrayBufferView` argument is snapshotted into a plain array
- * the moment the call is made, which is what makes "frame 1 uploaded these
- * bytes" an assertion that survives frame 2.
+ * Preserve uploads before the renderer reuses staging
+ * memory. Array buffer views become plain arrays for byte/value assertions.
  *
  * ## Handles
  *
@@ -134,6 +127,11 @@ const DEFAULT_LIMITS: Readonly<Record<string, number>> = Object.freeze({
  */
 function snapshot(value: unknown): unknown {
   if (ArrayBuffer.isView(value)) {
+    // DataView has byte bounds but no element count, even across realms.
+    if (!("length" in value))
+      return Array.from(
+        new Uint8Array(value.buffer, value.byteOffset, value.byteLength),
+      );
     return Array.from(value as unknown as ArrayLike<number>);
   }
   if (Array.isArray(value)) {

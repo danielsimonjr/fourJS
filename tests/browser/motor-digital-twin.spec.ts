@@ -715,8 +715,16 @@ test.describe("examples/flagship/motor-digital-twin (§119)", () => {
     page,
   }) => {
     await openTwin(page);
+    await page.waitForFunction(
+      () =>
+        document.querySelector<HTMLElement>("#status")?.dataset["fault"] ===
+        "rub",
+      undefined,
+      { timeout: 45_000 },
+    );
     await runTo(page, MARK_STEP);
     const status = await readStatus(page);
+    expect(status["fault"]).toBe("none");
 
     // §111: the loop closes. The scripted rub fault fires between steps 180 and
     // 240, so by step 360 this is also a statement that the controller recovered

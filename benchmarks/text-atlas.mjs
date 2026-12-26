@@ -1,5 +1,6 @@
 // Run after building with node benchmarks/text-atlas.mjs (#1809).
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { measurementFlags } from "./lib/invocation.mjs";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -63,6 +64,7 @@ function scenarios() {
     const font = readFileSync(
       new URL("../tests/fixtures/fonts/" + file, import.meta.url),
     );
+    const fontHash = createHash("sha256").update(font).digest("hex");
     const codes = [...readSfntFont(font).characters.keys()]
       .filter((c) => c >= 32 && (c < 127 || c >= 160))
       .sort((a, b) => a - b);
@@ -73,6 +75,7 @@ function scenarios() {
         const cost = fieldCost(font, options);
         const row = {
           scenario: file + "@" + pixelsPerEm,
+          fontHash,
           glyphs,
           pixelsPerEm,
           ...cost,

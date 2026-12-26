@@ -1338,7 +1338,7 @@ let speedController = healthyDrive;
 /** The commanded speed, in rad/s. Written by the slider, read by the loop. */
 let setpoint = radiansPerSecondFromRpm(SETPOINT_DEFAULT_RPM);
 
-/** Whether the operator has injected a bearing rub. */
+/** Whether the script or operator has engaged the brake pad. */
 let rubFault = false;
 
 /** Whether the operator has injected a drive sag. */
@@ -1527,11 +1527,11 @@ function driveTheMotor(): void {
   const measured = rotorBody.angularVelocity.z;
   const command = speedController.update(setpoint, measured, FIXED_DELTA_TIME);
 
-  const scriptedRub =
-    !rubOperated &&
-    simulationStep >= SCRIPTED_RUB_FROM &&
-    simulationStep < SCRIPTED_RUB_UNTIL;
-  const engage = rubFault || scriptedRub;
+  if (!rubOperated) {
+    rubFault =
+      simulationStep >= SCRIPTED_RUB_FROM &&
+      simulationStep < SCRIPTED_RUB_UNTIL;
+  }
 
   driveEnergised = !tripped;
   lastCommand = driveEnergised ? command : 0;
@@ -1540,7 +1540,7 @@ function driveTheMotor(): void {
   const actuation: Actuation = {
     v: lastCommand,
     e: driveEnergised ? 1 : 0,
-    p: engage ? PAD_ENGAGE_SPEED : PAD_RETRACT_SPEED,
+    p: rubFault ? PAD_ENGAGE_SPEED : PAD_RETRACT_SPEED,
   };
   actuate(actuation);
   if (recorder.isRecording) {
@@ -2910,6 +2910,7 @@ function runReplayAudit(): void {
 
   const liveSnapshot = world.createSnapshot();
   const liveChecksum = world.checksum();
+  const livePad = brakeActuator.motor?.targetVelocity ?? PAD_RETRACT_SPEED;
 
   const player = new ReplayPlayer(recording, {
     target: replayTarget,
@@ -2932,7 +2933,7 @@ function runReplayAudit(): void {
   // The snapshot restores the machine, not the queued commands: re-arm the
   // actuators with what the live loop last sent, so the next fixed step
   // continues the live run rather than the replayed one.
-  actuate({ v: lastCommand, e: driveEnergised ? 1 : 0, p: PAD_RETRACT_SPEED });
+  actuate({ v: lastCommand, e: driveEnergised ? 1 : 0, p: livePad });
 
   if (!wasPaused) {
     paused = false;

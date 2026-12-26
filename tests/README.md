@@ -53,7 +53,11 @@ and is not claimed.
 ## `integration/` — §92
 
 These suites exercise behavior across package boundaries. Shared scenario builders live
-in `integration/helpers/`. The table lists examples.
+in `integration/helpers/`. For per-draw WebGL values, pass
+`{ snapshotUploads: true }` to `createRecordingGl`. By default, historical
+call-order tests retain references to the original arrays. The WebGPU
+recorder copies view contents at call time, including the byte range
+of a `DataView`. See [upload tests](integration/recording-uploads.test.ts).
 
 | suite                                | what it crosses                                                                                                                                    |
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |

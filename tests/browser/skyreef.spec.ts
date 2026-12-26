@@ -43,7 +43,11 @@ test("Skyreef flies through the city, calls an aurora and exports the migration 
   await sky.press("Space");
   await expect(page.locator("#elapsed")).not.toHaveText("0.0 s");
   await button("Pause").click();
-  await page.getByRole("slider", { name: "Flyby" }).fill("9");
+  const flyby = page.getByRole("slider", { name: "Flyby" });
+  await flyby.fill("36");
+  await expect(flyby).toHaveValue("36");
+  await expect(page.locator("#elapsed")).toHaveText("36.0 s");
+  await flyby.fill("9");
   await expect(page.locator("#elapsed")).toHaveText("9.0 s");
   await button("Flight log").click();
   await expect(page.locator("#stats")).toContainText(

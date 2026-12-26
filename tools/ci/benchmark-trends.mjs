@@ -112,6 +112,19 @@ function workload(entry, data) {
           ?.map((row) => [row.scenario, row.payloadBytes, row.timing?.samples])
           .sort()
       : null,
+    // Atlas inputs live outside the hashed benchmark scripts. A replacement
+    // font can have the same filename and glyph count but different outlines.
+    data.benchmark === "text-atlas"
+      ? data.rows
+          ?.map((row) => [
+            row.scenario,
+            row.fontHash,
+            row.glyphs,
+            row.pixelsPerEm,
+            row.build?.samples,
+          ])
+          .sort()
+      : null,
     data.timing?.samples,
     data.fixedDeltaTimeSeconds,
     data.measuredSteps,

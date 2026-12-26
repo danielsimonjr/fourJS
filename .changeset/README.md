@@ -1,9 +1,9 @@
 # Changesets
 
-Release machinery for §94. Every user-visible change adds a changeset;
-`.github/workflows/release.yml` turns the accumulated changesets into a "Version Packages" pull
-request, and merging that PR is what cuts a release. Nothing here publishes on its own — see
-"The publish is an owner step" below.
+Each user-visible change adds a changeset under §94. The
+[release workflow](../.github/workflows/release.yml) gathers pending changesets
+into a version pull request. Review publication readiness before merging it.
+See [The publish is an owner step](#the-publish-is-an-owner-step).
 
 ```sh
 bunx changeset          # describe a change: pick packages, pick a bump, write a summary
@@ -61,7 +61,21 @@ The release graph requires every static, unit, coverage and browser check to ver
 Only a successful verification on `refs/heads/main` can start the version-and-publish job. Its checkout
 uses that exact SHA. Release writes are serialized, and the job checks the main tip immediately before
 running Changesets so that an older verification finishing late cannot replace a newer version PR.
-Failed or cancelled verification leaves the release steps skipped. The workflow publishes only
-when an `NPM_TOKEN` secret exists; with no token configured the publish step is skipped and the
-workflow still succeeds. Adding that secret is the owner's decision (§94 0.1) and is the single
-action that turns this machinery on.
+Failed or cancelled verification leaves the release steps skipped.
+
+The owner controls npm publication through the `NPM_TOKEN` secret. Without it the
+workflow can maintain the version PR and cannot publish. With it, a verified
+current main run with **no pending changesets** can invoke `release:publish`.
+This includes a run after merging the version PR and a retry on that same tip.
+A run that has changesets but no requested releases can instead do nothing.
+
+Before approving publication, compare every staged package name and version
+with npm. The publish loop tries every staged package and stops on the first
+error. A partial run can leave earlier packages published. Check the registry
+and reconcile those versions before retrying.
+
+The pinned [Changesets action](https://github.com/changesets/action/blob/8e7ff653316c02f4d48119ea3c54515d9625d65a/src/run.ts)
+reads tag events from `CHANGESETS_OUTPUT`. The custom npm loop emits no such
+events. Its success can therefore leave `published` false and `publishedPackages`
+empty. Verify publication and provenance on npm directly. The loop creates no
+GitHub releases.

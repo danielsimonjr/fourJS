@@ -64,7 +64,7 @@ interface Rig {
 }
 
 async function createRig(): Promise<Rig> {
-  const recording = createRecordingGl();
+  const recording = createRecordingGl({ snapshotUploads: true });
   const renderer = new WebglRenderer();
   await renderer.initialize({ canvas: new RecordingCanvas(recording.gl) });
   const camera = new OrthographicCamera({
@@ -219,9 +219,9 @@ describe("the skinned pipeline, end to end (§54, §62)", () => {
     // The lit family's per-view light uploads ran on the skinned program:
     // ambient, direction, and directional colour — three `vec3` uploads, with
     // the punctual set and the shadow state rightly skipped (no lamp casts).
-    // The recorded *values* cannot be asserted here: `recording-gl.ts`
-    // retains typed-array arguments by reference and every vec3 rides one
-    // shared scratch (the R-37 gotcha), so the tape shows the last write.
+    expect(rig.recording.callsOf("uniform3fv")[0].args[1]).toEqual(
+      new Float32Array(scene.ambientLight),
+    );
     expect(rig.recording.countOf("uniform3fv")).toBe(3);
   });
 });
