@@ -4,6 +4,9 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Review follow-up
 
+- [x] Add a read-only check for release candidate versions on npm under [#1804](https://github.com/danielsimonjr/fourJS/issues/1804).
+- [ ] Confirm npm access for the PhysJS adapter and recheck the current version PR before approving publication.
+
 - [x] #1823 added EXR channel and TIFF scratch accounting. Track the remaining asset work in [#1808](https://github.com/danielsimonjr/fourJS/issues/1808).
 - [x] Review STL dispatch, legacy image layouts, Rhino records, image exports and JPEG XL under [#1808](https://github.com/danielsimonjr/fourJS/issues/1808).
 - [x] Reuse ordered prefixes on wide SubD faces, batch removals between observed siblings and skip disjoint candidate blocks in the crossing scan.

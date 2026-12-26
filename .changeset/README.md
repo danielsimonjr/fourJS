@@ -69,8 +69,18 @@ current main run with **no pending changesets** can invoke `release:publish`.
 This includes a run after merging the version PR and a retry on that same tip.
 A run that has changesets but no requested releases can instead do nothing.
 
-Before approving publication, compare every staged package name and version
-with npm. The publish loop tries every staged package and stops on the first
+Before approving publication, check out the current version PR and run
+`node tools/check-release-versions.mjs`. The command uses the same package
+mapping as staging. It reads public npm metadata without authentication and
+checks all listed versions, including those outside the latest tag.
+
+A zero exit means every candidate was absent from an existing public listing.
+A nonzero exit requires review. A 404 can mean a new package or a listing that
+is unavailable to anonymous readers. Confirm access separately. Recheck after
+a version PR refresh or partial publication. The command cannot verify
+publisher access, reserve a version or attest to provenance.
+
+The publish loop tries every staged package and stops on the first
 error. A partial run can leave earlier packages published. Check the registry
 and reconcile those versions before retrying.
 
