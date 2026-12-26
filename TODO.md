@@ -11,6 +11,7 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 - [x] Review STL dispatch, legacy image layouts, Rhino records, image exports and JPEG XL under [#1808](https://github.com/danielsimonjr/fourJS/issues/1808).
 - [x] Reuse ordered prefixes on wide SubD faces, batch removals between observed siblings and skip disjoint candidate blocks in the crossing scan.
 - [ ] Reduce remaining ordered suffix work for wide SubD faces under [#1808](https://github.com/danielsimonjr/fourJS/issues/1808) and per-callback removal costs under [#1806](https://github.com/danielsimonjr/fourJS/issues/1806).
+- [x] Update the active shaping guides and remove the retired adapter from Dependabot exclusions under [#1791](https://github.com/danielsimonjr/fourJS/issues/1791).
 - [x] #1832 completed the four-script shaping migration and retired HarfBuzz. Keep Box2D and Rapier pending a separate decision under [#1791](https://github.com/danielsimonjr/fourJS/issues/1791).
 - [x] #1824 shipped the TypeScript JPEG XL decoder. #1838 compared its output with libjxl.
 - [ ] Compare the #1826 corpus against an independent SciengJS GLB report before replacing the Khronos validator under [#1795](https://github.com/danielsimonjr/fourJS/issues/1795).

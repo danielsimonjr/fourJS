@@ -29,15 +29,6 @@ updates:
       # ignore (linting is oxlint; eslint is not a dependency), the vitest / @vitest/coverage-v8
       # >=4 ignores (5 is installed, gates pass), and a @dimforge/rapier{2,3}d-compat 0.20 ignore
       # (0.20.0 adopted 2026-09-06; the goldens track it).
-      #
-      # harfbuzzjs is pinned at EXACTLY 0.4.13, the supported ABI for the optional shaping
-      # adapter: 1.x removed the explicit Wasm init/disposal APIs (hb.js / hbjs.js) that
-      # packages/text/src/harfbuzz uses (#96 merged 2026-09-12, reverted in d9347f2; #103
-      # re-proposed), and any other version fails tests/harfbuzz.test.ts "pins wasm", which
-      # asserts the SHA-256 of the 0.4.13 hb.wasm (#106 proposed 0.10.3 and failed exactly there).
-      # Lift only together with an adapter migration and a new wasm pin.
-      - dependency-name: "harfbuzzjs"
-        versions: [">0.4.13"]
       # tools/docs must stay on TypeScript 6.x until TypeDoc supports 7 (typedoc#3098), but the
       # root dev-dependency group bumped it to 7.0.2 every week (#82, #102, #105, #108, #116),
       # each needing the same revert. An ignore cannot be scoped to one workspace, so a

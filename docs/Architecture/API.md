@@ -538,7 +538,8 @@ drags.makeDraggable(cube);
 | `buildGlyphAtlas`                                  | Packs the font into one RGBA8 buffer with a uv rectangle per glyph.                                                       |
 | `layoutText(text, atlas, options)`                 | Pure layout: baseline-origin quads (`TextQuad`), +Y up; `size` is world units per line.                                   |
 
-`fourJS/text/harfbuzz` shapes caller-supplied fonts. Layout supports mixed-direction
+`NativeShapingEngine` from [`fourJS/text/native`](../../packages/text/README.md)
+shapes horizontal Latin, Greek, Cyrillic and Arabic with caller-supplied fonts. Layout supports mixed-direction
 paragraphs, ordered font fallback, rich spans and text along a path.
 `createOpenTypeMsdfAtlas` in `fourJS/text/opentype` rasterizes TrueType or CFF
 outlines into an MSDF atlas. The [text guide](../../packages/text/README.md)

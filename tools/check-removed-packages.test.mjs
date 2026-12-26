@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
+import { parseYaml } from "./yaml.mjs";
 import {
   allowlist,
   applyAllowlist,
@@ -7,6 +9,18 @@ import {
   moduleReferences,
   removedPackageReferences,
 } from "./check-removed-packages.mjs";
+
+test("Dependabot has no update exclusions for removed packages", () => {
+  const config = new URL("../.github/dependabot.yml", import.meta.url);
+  const { updates } = parseYaml(readFileSync(config, "utf8"));
+  for (const update of updates) {
+    if (update["package-ecosystem"] !== "bun") continue;
+    for (const rule of update.ignore ?? []) {
+      const name = rule["dependency-name"];
+      assert.equal(isRemovedPackage(name), false, name);
+    }
+  }
+});
 
 // Spelled in two parts so that the guard does not report this file.
 const installed = ["node", "modules"].join("_");
