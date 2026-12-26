@@ -693,6 +693,18 @@ export function serializeScene(
 
 /** Options for {@link instantiateScene} and {@link instantiateSceneNodes}. */
 export interface InstantiateSceneOptions {
+  /** Inclusive count of all roots and descendants. Defaults to unlimited. */
+  readonly maximumNodes?: number;
+  /** Inclusive count of explicit points across all roots. Defaults to unlimited.
+   * A finite limit requires a {@link InstantiateSceneOptions.pointCountOf} reader. */
+  readonly maximumPoints?: number;
+  /**
+   * Returns the number of authored points in this node's payload, or
+   * `undefined` for an unrecognized type. Called only with a finite point limit.
+   * The shape serializers supply this hook, keeping subclass data opaque here.
+   * Custom counters must be pure and return a nonnegative safe integer.
+   */
+  readonly pointCountOf?: (document: SceneNodeDocument) => number | undefined;
   /**
    * Constructs a node for a document this package has no class for — the
    * counterpart of {@link SerializeSceneOptions.nodeTypeOf}. Returning
@@ -719,6 +731,71 @@ export interface InstantiateSceneOptions {
    * build cannot instantiate. Only the live scene loses it.
    */
   readonly unknownComponents?: UnknownComponentPolicy;
+}
+
+function sceneLimit(
+  name: "maximumNodes" | "maximumPoints",
+  value?: number,
+): number {
+  if (value === undefined || value === Infinity) return Infinity;
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw new FourError(
+      "INVALID_APPLICATION_STATE",
+      `${name} must be a nonnegative safe integer or Infinity.`,
+      { context: { limitName: name, found: value } },
+    );
+  }
+  return value;
+}
+
+function checkSceneCount(
+  limitName: string,
+  limit: number,
+  observed: number,
+): void {
+  if (observed > limit) {
+    throw new FourError(
+      "UNTRUSTED_INPUT_REJECTED",
+      `Scene document exceeds ${limitName} (${String(limit)}).`,
+      { context: { document: "Scene document", limitName, limit, observed } },
+    );
+  }
+}
+
+/** Reject the entire document before any factory, component or node allocation. */
+function checkSceneCounts(
+  document: SceneDocument,
+  options: InstantiateSceneOptions,
+): void {
+  const maximumNodes = sceneLimit("maximumNodes", options.maximumNodes);
+  const maximumPoints = sceneLimit("maximumPoints", options.maximumPoints);
+  if (maximumNodes === Infinity && maximumPoints === Infinity) return;
+  const count = maximumPoints === Infinity ? undefined : options.pointCountOf;
+  if (maximumPoints !== Infinity && typeof count !== "function")
+    throw new FourError(
+      "INVALID_APPLICATION_STATE",
+      "A finite maximumPoints requires pointCountOf from the scene reader.",
+    );
+  let nodes = 0;
+  let points = 0;
+  function visit(siblings: readonly SceneNodeDocument[], level: number): void {
+    if (level > MAXIMUM_SCENE_DEPTH) throw sceneDepthExceeded();
+    for (const node of siblings) {
+      checkSceneCount("maximumNodes", maximumNodes, ++nodes);
+      if (count) {
+        const n = count(node) ?? 0;
+        if (!Number.isSafeInteger(n) || n < 0)
+          throw new FourError(
+            "INVALID_APPLICATION_STATE",
+            "pointCountOf must return a nonnegative safe integer or undefined.",
+          );
+        points += n;
+        checkSceneCount("maximumPoints", maximumPoints, points);
+      }
+      if (node.children?.length) visit(node.children, level + 1);
+    }
+  }
+  visit(document.nodes, 1);
 }
 
 /** A deep, *unfrozen* copy of a validated JSON value. */
@@ -945,8 +1022,9 @@ function instantiateNode(
  *
  * @param document a validated §79 document
  * @param registry the component serializers to apply
- * @param options node factory and unknown-component policy
+ * @param options document count limits, node factory and unknown-component policy
  * @returns the root nodes, each with its subtree attached
+ * @throws FourError `UNTRUSTED_INPUT_REJECTED` for an exceeded document count
  * @throws FourError `INVALID_SCENE_GRAPH` for an unknown node type,
  * `INVALID_APPLICATION_STATE` for an unknown component type under the default
  * policy
@@ -956,6 +1034,7 @@ export function instantiateSceneNodes(
   registry: ComponentSerializerRegistry,
   options: InstantiateSceneOptions = {},
 ): Node[] {
+  checkSceneCounts(document, options);
   const roots: Node[] = [];
   // One id set across every root: a document's ids are unique document-wide,
   // not per root (§79).
@@ -1016,8 +1095,9 @@ export function instantiateSceneNodes(
  *
  * @param document a validated §79 document holding exactly one root
  * @param registry the component serializers to apply
- * @param options node factory and unknown-component policy
+ * @param options document count limits, node factory and unknown-component policy
  * @returns the root node, with its subtree attached
+ * @throws FourError `UNTRUSTED_INPUT_REJECTED` for an exceeded document count
  * @throws FourError `INVALID_SCENE_GRAPH` if the document does not hold exactly
  * one root, or names a node type this build has no class for
  */

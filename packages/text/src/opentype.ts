@@ -8,7 +8,8 @@ import type { GlyphAtlas, GlyphAtlasEntry } from "./glyph-atlas.js";
 import { readSfntFont, type SfntFont } from "./sfnt/font.js";
 import type { OpenTypePathCommand } from "./sfnt/outline.js";
 import { validateFontBytes } from "./shaping-types.js";
-import { TypefaceFont } from "./typeface.js";
+import { GlyphRanges } from "./sfnt/cmap.js";
+import { IndexedGlyphs, TypefaceFont } from "./typeface.js";
 
 export type { OpenTypePathCommand } from "./sfnt/outline.js";
 
@@ -271,7 +272,7 @@ export function parseOpenTypeTypeface(
   const glyphs: Record<string, { ha: number; o: string }> = Object.create(
     null,
   ) as Record<string, { ha: number; o: string }>;
-  for (const [character, index] of font.characters) {
+  const entryFor = (index: number) => {
     let entry = byGlyph.get(index);
     if (!entry) {
       entry = {
@@ -280,14 +281,25 @@ export function parseOpenTypeTypeface(
       };
       byGlyph.set(index, entry);
     }
-    glyphs[String.fromCodePoint(character)] = entry;
+    return entry;
+  };
+  const characters = font.characters;
+  if (characters instanceof GlyphRanges) {
+    for (const [, , index] of characters.ranges())
+      glyphs[index] = entryFor(index);
+  } else {
+    for (const [character, index] of characters)
+      glyphs[String.fromCodePoint(character)] = entryFor(index);
   }
   return new TypefaceFont({
     resolution: 1000,
     ascender: Math.round(font.ascender * scale),
     boundingBox: font.boundingBox,
     underlineThickness: font.underlineThickness,
-    glyphs,
+    glyphs:
+      characters instanceof GlyphRanges
+        ? new IndexedGlyphs(glyphs, characters)
+        : glyphs,
   });
 }
 

@@ -79,9 +79,18 @@ function parseOutline(value: unknown): Command[] {
   return commands;
 }
 
+/** Internal OpenType glyphs keyed by index rather than by character. */
+export class IndexedGlyphs {
+  constructor(
+    readonly entries: Record<string, unknown>,
+    readonly characters: ReadonlyMap<number, number>,
+  ) {}
+}
+
 /** An outline font parsed from Three.js typeface.json data, usable without browser font APIs. */
 export class TypefaceFont {
   readonly #glyphs = new Map<string, Glyph>();
+  readonly #characters?: ReadonlyMap<number, number>;
   readonly #resolution: number;
   readonly #lineHeight: number;
   readonly #ascender: number;
@@ -96,7 +105,11 @@ export class TypefaceFont {
     this.#ascender = finite(font.ascender);
     // Many characters can share one outline, so parse each outline once.
     const outlines = new Map<unknown, readonly Command[]>();
-    for (const [char, raw] of Object.entries(record(font.glyphs))) {
+    const glyphs = font.glyphs;
+    if (glyphs instanceof IndexedGlyphs) this.#characters = glyphs.characters;
+    for (const [char, raw] of Object.entries(
+      record(glyphs instanceof IndexedGlyphs ? glyphs.entries : glyphs),
+    )) {
       const glyph = record(raw);
       const advance = finite(glyph.ha);
       let commands = outlines.get(glyph.o);
@@ -106,6 +119,11 @@ export class TypefaceFont {
       }
       this.#glyphs.set(char, { advance, commands });
     }
+  }
+  #lookup(char: string) {
+    if (!this.#characters) return this.#glyphs.get(char);
+    const index = this.#characters.get(char.codePointAt(0) as number);
+    return index === undefined ? undefined : this.#glyphs.get(String(index));
   }
   /** Places one native path per drawable glyph. Newlines advance the baseline and spaces advance the pen. */
   paths(
@@ -126,7 +144,7 @@ export class TypefaceFont {
         y -= this.#lineHeight * scale;
         continue;
       }
-      const glyph = this.#glyphs.get(char) ?? this.#glyphs.get("?");
+      const glyph = this.#lookup(char) ?? this.#lookup("?");
       if (!glyph) throw new RangeError("Missing typeface glyph: " + char);
       if (glyph.commands.length) {
         const path = new Path();
