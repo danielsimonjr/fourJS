@@ -67,6 +67,26 @@ ID and can be extended again.
 Run `bun run build` and `bun run publish-names:test` from the repository root
 to compile and run this example against an isolated copy of the staged packages.
 
+## Choosing between path filling and polygon triangulation
+
+Use `path.fillRings(tolerance)` when the fill rule determines the painted
+region. A bowtie has two painted lobes. A pentagram paints its centre under
+`nonzero` and leaves a hole under `even-odd`. A consistent turn direction at
+each corner does not establish convexity. The shortcut also requires one
+complete turn around the ring.
+
+Pass each resulting region separately to `triangulatePolygon(outline, holes)`.
+For direct polygon input, supply simple rings with finite coordinates, at
+least three distinct vertices and nonzero area. Holes must lie strictly inside
+the outline, without nesting or touching one another. Either winding works.
+The final point may repeat the first. Returned indices address the original
+outline followed by each hole in order.
+
+Filling and triangulation have separate work limits. [Spatial filtering](benchmarks/fill-sweep.md) can
+reduce computation while keeping the same logical pair charges. For
+document-wide limits on authored points, see the [scene reader
+options](../../docs/guides/security-and-untrusted-content.md#limiting-live-nodes-and-authored-points).
+
 ## Dashed paths
 
 `dashedLineGeometry(points, { dashSize, gapSize, offset, scale })` returns native line geometry. The pattern follows local 3D distance through corners. Use `closed` to include the closing edge or `segments` to restart the pattern at each independent pair.

@@ -778,6 +778,7 @@ interface RingNode {
   readonly index: number;
   readonly x: number;
   readonly y: number;
+  block?: ProbeBlock;
   prev: RingNode;
   next: RingNode;
 }
@@ -1076,6 +1077,58 @@ function spliceBridge(to: RingNode, from: RingNode): void {
 // The clip
 // ---------------------------------------------------------------------------
 
+/** A run in merged ring order. Deletions shrink its live span, never its bounds. */
+interface ProbeBlock {
+  first: RingNode;
+  last: RingNode;
+  count: number;
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+}
+
+function indexProbes(ring: RingNode): void {
+  let probe = ring;
+  do {
+    const block: ProbeBlock = {
+      first: probe,
+      last: probe,
+      count: 0,
+      minX: probe.x,
+      maxX: probe.x,
+      minY: probe.y,
+      maxY: probe.y,
+    };
+    do {
+      probe.block = block;
+      block.last = probe;
+      block.count += 1;
+      block.minX = Math.min(block.minX, probe.x);
+      block.maxX = Math.max(block.maxX, probe.x);
+      block.minY = Math.min(block.minY, probe.y);
+      block.maxY = Math.max(block.maxY, probe.y);
+      probe = probe.next;
+    } while (probe !== ring && block.count < 32);
+  } while (probe !== ring);
+}
+
+// Choose the corner maximizing orient(p,q,x,y) using monotonicity in each
+// coordinate. Evaluate with the original expression to keep rounding, and
+// require a strictly negative result so boundary points still participate.
+function outsideEdge(p: RingNode, q: RingNode, block: ProbeBlock): boolean {
+  return (
+    orient(
+      p.x,
+      p.y,
+      q.x,
+      q.y,
+      q.y >= p.y ? block.minX : block.maxX,
+      q.x >= p.x ? block.maxY : block.minY,
+    ) < 0
+  );
+}
+
 /**
  * Clips ears off the merged ring until three vertices remain, writing
  * counter-clockwise triangles into a freshly allocated index array.
@@ -1092,12 +1145,18 @@ function clipEars(rings: PreparedRings, ring: RingNode): GeometryIndexArray {
     node = node.next;
   } while (node !== ring);
 
+  if (remaining >= 256) indexProbes(ring);
   const indices = createIndices(3 * (remaining - 2), rings.xs.length);
   let cursor = 0;
   let misses = 0;
   node = ring;
   while (remaining > 3) {
-    if (isEar(node)) {
+    if (isEar(node, remaining)) {
+      if (node.block) {
+        node.block.count -= 1;
+        if (node.block.last === node) node.block.last = node.prev;
+        if (node.block.first === node) node.block.first = node.next;
+      }
       indices[cursor] = node.prev.index;
       indices[cursor + 1] = node.index;
       indices[cursor + 2] = node.next.index;
@@ -1141,7 +1200,7 @@ function clipEars(rings: PreparedRings, ring: RingNode): GeometryIndexArray {
  * force the boundary to cross one of the ear's two polygon edges, and it
  * cannot.
  */
-function isEar(node: RingNode): boolean {
+function isEar(node: RingNode, remaining: number): boolean {
   const a = node.prev;
   const c = node.next;
   if (orient(a.x, a.y, node.x, node.y, c.x, c.y) <= 0) {
@@ -1150,6 +1209,21 @@ function isEar(node: RingNode): boolean {
   let probe = c.next;
   let probes = 0;
   while (probe !== a) {
+    // A full live span may be skipped only before reaching a. The first
+    // and last blocks of this cyclic walk may be partial.
+    const block = probe.block;
+    if (
+      block &&
+      block.first === probe &&
+      block.count <= remaining - 3 - probes &&
+      (outsideEdge(c, a, block) ||
+        outsideEdge(a, node, block) ||
+        outsideEdge(node, c, block))
+    ) {
+      probes += block.count;
+      probe = block.last.next;
+      continue;
+    }
     probes += 1;
     // Test the diagonal c → a first. Probes on the opposite side cannot
     // block the ear. Keep the original ring walk and charge even rejected

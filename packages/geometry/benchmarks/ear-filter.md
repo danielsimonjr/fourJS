@@ -9,7 +9,7 @@ Boundary points still participate in the reflex and bridge checks.
 A spatial index that returns blockers in another order would also have to
 recover the number of live vertices up to the first blocker in ring order.
 That number determines when the work limit is reached. The diagonal filter
-uses the original orientation expressions and needs no index or extra storage.
+used the original orientation expressions without an index at `674e60e`.
 Both the ring walk and the separate simplicity check remain quadratic.
 
 ## Deterministic work
@@ -43,3 +43,31 @@ for comparisons across hosts.
 | ------------ | ------------: | ------------: | ------------: | ------------: |
 | Node 24.22.3 |         52.86 |         42.09 |        105.94 |         46.66 |
 | Bun 1.4.2    |         33.68 |         28.21 |        106.32 |         78.68 |
+
+## Indexed ear probes
+
+For merged rings of at least 256 nodes, the clipper groups up to 32
+consecutive nodes into a block. Removing a node updates its block's live
+endpoints and count in constant time. The original bounds stay conservative.
+The extra storage is linear in the number of merged nodes.
+
+The walk skips a complete live block only when an edge of the candidate ear
+strictly excludes the entire block. For each directed edge the original
+orientation expression is monotone in each coordinate. Its maximum over
+the block's bounding box occurs at the corner selected by the signs of
+the edge components. A negative maximum excludes every probe. Otherwise
+the walk can still test the other edges or visit probes in order. Partial
+blocks are always walked individually. This keeps the first blocker and
+charges the same number of probes, even on the ear that exceeds the limit.
+The worst case remains quadratic for a full pass of successful clips.
+Bounds spanning much of the ring may exclude few blocks.
+
+The following medians compare `674e60e` with the block index on Linux x64
+using the star and comb above. For this comparison the two versions ran
+in alternating order in one process with TypeScript types stripped, five
+warmups and nine timed calls each. Counts include block rejection tests.
+
+| Outline | Indexed orientations | Charged work in both | Node 24.22.3 before / after (ms) | Bun 1.4.2 before / after (ms) |
+| ------- | -------------------: | -------------------: | -------------------------------: | ----------------------------: |
+| Star    |              571,735 |            4,188,163 |                    37.46 / 30.40 |                 25.00 / 20.43 |
+| Comb    |              641,034 |            4,196,356 |                    43.54 / 34.43 |                 62.52 / 55.96 |

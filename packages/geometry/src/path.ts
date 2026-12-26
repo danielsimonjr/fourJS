@@ -189,6 +189,7 @@ import {
 } from "./fill-work.js";
 import { booleanPolygons, type BooleanOp } from "./path-boolean.js";
 import { requirePositive } from "./primitive-support.js";
+import { scanlineCandidates } from "./scanline-candidates.js";
 import { GeometryWorkLimitError } from "./work-limit.js";
 import {
   DEFAULT_MITER_LIMIT,
@@ -3758,6 +3759,15 @@ function scanlineTiles(
     remember(i, edges[i].ay, edges[i].ax);
     remember(i, edges[i].by, edges[i].bx);
   }
+  // Reuse one ordering for the inclusive pair sweep and the active band edges.
+  const byLower = edges
+    .map((_, index) => index)
+    .sort(
+      (a, b) =>
+        Math.min(edges[a].ay, edges[a].by) -
+          Math.min(edges[b].ay, edges[b].by) || a - b,
+    );
+  const candidates = scanlineCandidates(edges, byLower);
   const swapAt = new Map<number, [number, number][]>();
   for (let i = 0; i < edges.length; i += 1) {
     const e1 = edges[i];
@@ -3765,8 +3775,14 @@ function scanlineTiles(
     const rY = e1.by - e1.ay;
     const min1 = Math.min(e1.ay, e1.by);
     const max1 = Math.max(e1.ay, e1.by);
-    for (let j = i + 1; j < edges.length; j += 1) {
-      countFillPairCheck();
+    const row = candidates?.[i];
+    const count = row?.length ?? edges.length - i - 1;
+    let next = i + 1;
+    for (let k = 0; k < count; k++) {
+      const j = row ? row[k] : next;
+      // Pay for the skipped prefix before testing this pair, just as in the direct scan.
+      countFillPairCheck(j - next + 1);
+      next = j + 1;
       const e2 = edges[j];
       if (max1 < Math.min(e2.ay, e2.by) || min1 > Math.max(e2.ay, e2.by)) {
         continue;
@@ -3788,6 +3804,7 @@ function scanlineTiles(
       if (pairs === undefined) swapAt.set(key, [[i, j]]);
       else pairs.push([i, j]);
     }
+    if (next < edges.length) countFillPairCheck(edges.length - next);
   }
   for (const edge of edges) {
     edge.pins.sort((a, b) => a.y - b.y);
@@ -3810,15 +3827,6 @@ function scanlineTiles(
   for (const y of ys) {
     if (bands.length === 0 || y - bands[bands.length - 1] > snap) bands.push(y);
   }
-  // One entry per edge, ordered by the lower endpoint, so a band only scans
-  // the edges that can still be open rather than every edge of the contour.
-  const byLower = edges
-    .map((_, index) => index)
-    .sort(
-      (a, b) =>
-        Math.min(edges[a].ay, edges[a].by) -
-          Math.min(edges[b].ay, edges[b].by) || a - b,
-    );
   const active: number[] = [];
   const place = new Int32Array(edges.length).fill(-1);
   const leftWinding = new Int32Array(edges.length);
