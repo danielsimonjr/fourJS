@@ -39,6 +39,9 @@ const UNSET_COEFFICIENT = -8883;
  * original costs time proportional to the square of the edge count.
  */
 const ORDERED_FACE_EDGES = 1024;
+// Avoid allocating cache entries when only a handful of additions are saved.
+const CACHE_FACE_EDGES = 32;
+type FaceSums = Map<number, Point | null>;
 
 // --- Sharpness ---------------------------------------------------------------
 
@@ -343,6 +346,7 @@ export function faceSubdivisionPoint(
  */
 function oppositePoints(
   level: SubDLevel,
+  sums: FaceSums,
   face: number,
   edge: number,
   out: Point,
@@ -369,13 +373,19 @@ function oppositePoints(
     for (let i = 0; i < 3; i++) out[i] = points[q + i];
     return count;
   }
-  out.fill(0);
-  if (count > ORDERED_FACE_EDGES) {
-    for (let i = 0; i < 3; i++)
-      out[i] =
-        faceSum(level, face, i) - points[3 * start0 + i] - points[3 * end0 + i];
-    return count;
+  if (count >= CACHE_FACE_EDGES) {
+    let sum = sums.get(face);
+    if (sum === undefined) {
+      sum = faceSum(level, first, count);
+      sums.set(face, sum);
+    }
+    if (sum) {
+      for (let i = 0; i < 3; i++)
+        out[i] = sum[i] - points[3 * start0 + i] - points[3 * end0 + i];
+      return count;
+    }
   }
+  out.fill(0);
   const add = (vertex: number) => {
     if (vertex === start0 || vertex === end0) return;
     for (let i = 0; i < 3; i++) out[i] += points[3 * vertex + i];
@@ -390,21 +400,34 @@ function oppositePoints(
   return count;
 }
 
-/** Coordinate sums of very large faces, computed once per face. */
-const faceSums = new WeakMap<SubDLevel, Map<number, Point>>();
-function faceSum(level: SubDLevel, face: number, axis: number): number {
-  let sums = faceSums.get(level);
-  if (!sums) faceSums.set(level, (sums = new Map<number, Point>()));
-  let sum = sums.get(face);
-  if (!sum) {
-    sums.set(face, (sum = [0, 0, 0]));
-    const { start } = level.faceEdges;
-    for (let at = start[face]; at < start[face + 1]; at++) {
-      const vertex = 3 * cornerVertex(level, at);
-      for (let i = 0; i < 3; i++) sum[i] += level.points[vertex + i];
+/**
+ * Above 1024 sides the existing rule always subtracts the edge from a total.
+ * Otherwise use that shortcut only if all possible partial sums are exact.
+ * A repeated vertex needs the ordered path too, since it skips every occurrence.
+ */
+function faceSum(level: SubDLevel, first: number, count: number): Point | null {
+  const sum: Point = [0, 0, 0];
+  const vertices = count <= ORDERED_FACE_EDGES ? new Set<number>() : undefined;
+  let peak = 0;
+  for (let at = first; at < first + count; at++) {
+    const vertex = cornerVertex(level, at);
+    vertices?.add(vertex);
+    for (let i = 0; i < 3; i++) {
+      const value = level.points[3 * vertex + i];
+      sum[i] += value;
+      peak = Math.max(peak, Math.abs(value));
     }
   }
-  return sum[axis];
+  if (!vertices) return sum;
+  if (vertices.size !== count || peak > 2 ** 1012) return null;
+  // Each coordinate must be an integer multiple of a shared binary unit.
+  // At most 2^10 terms of at most 2^42 units fit exactly in 53 bits, with
+  // a spare bit for log2 rounding. The peak limit prevents overflow.
+  const unit = 2 ** Math.max(-1074, Math.ceil(Math.log2(peak)) - 42);
+  for (const vertex of vertices)
+    for (let i = 0; i < 3; i++)
+      if (level.points[3 * vertex + i] % unit !== 0) return null;
+  return sum;
 }
 
 /** Moves a subdivision point toward its sharp position. */
@@ -417,7 +440,12 @@ const sum0: Point = [0, 0, 0],
   sum1: Point = [0, 0, 0],
   sharpPoint: Point = [0, 0, 0];
 
-function edgePoint(level: SubDLevel, edge: number, out: Point): void {
+function edgePoint(
+  level: SubDLevel,
+  sums: FaceSums,
+  edge: number,
+  out: Point,
+): void {
   if (savedPoint(level.saved?.edges, edge, out)) return;
   const { points, edgeVertices, edgeTags, vertexTags, coefficients } = level;
   const a = 3 * edgeVertices[2 * edge],
@@ -432,8 +460,8 @@ function edgePoint(level: SubDLevel, edge: number, out: Point): void {
     level.sharpness[2 * edge + 1],
   );
   if (sharpness >= 1) return;
-  const count0 = oppositePoints(level, items[first] >>> 1, edge, sum0),
-    count1 = oppositePoints(level, items[first + 1] >>> 1, edge, sum1);
+  const count0 = oppositePoints(level, sums, items[first] >>> 1, edge, sum0),
+    count1 = oppositePoints(level, sums, items[first + 1] >>> 1, edge, sum1);
   if (count0 === 0 || count1 === 0) return;
 
   const smooth0 = vertexTags[a / 3] === VERTEX_SMOOTH,
@@ -656,8 +684,9 @@ export function refineSubD(level: SubDLevel): SubDLevel {
     faceSubdivisionPoint(level, i, point);
     points.set(point, 3 * i);
   }
+  const sums: FaceSums = new Map();
   for (let i = 0; i < edgeCount; i++) {
-    edgePoint(level, i, point);
+    edgePoint(level, sums, i, point);
     points.set(point, 3 * (edgeBase + i));
     if (edgeTags[i] === EDGE_CREASE) tags[edgeBase + i] = VERTEX_CREASE;
   }

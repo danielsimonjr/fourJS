@@ -1,4 +1,5 @@
-import type { Node } from "./node.js";
+import { type Node, tryClearGroups } from "./node.js";
+import { Group } from "./group.js";
 
 /** Appends a child at the end, including a child already in the parent. Emits normal detach and attach events. */
 export function appendNodeChild<T extends Node>(parent: T, child: Node): T {
@@ -12,6 +13,13 @@ export function appendNodeChild<T extends Node>(parent: T, child: Node): T {
 
 /** Detaches the children present on entry in insertion order, preserving any new children attached by event handlers. */
 export function clearNodeChildren<T extends Node>(parent: T): T {
-  for (const child of [...parent.children]) parent.remove(child);
+  const snapshot = [...parent.children];
+  // Short lists cost less to splice than to inspect for overrides.
+  if (
+    snapshot.length < 2048 ||
+    !tryClearGroups(parent, snapshot, Group.prototype)
+  ) {
+    for (const child of snapshot) parent.remove(child);
+  }
   return parent;
 }

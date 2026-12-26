@@ -275,11 +275,24 @@ test("serializes privileged main-only work after verification and preserves the 
   assert.equal(changesets.env.NODE_AUTH_TOKEN, "${{ secrets.NPM_TOKEN }}");
 });
 
+test("Changesets uses the API without persisting Git credentials", () => {
+  const checkout = publish.steps.find((step) =>
+    step.uses?.startsWith("actions/checkout@"),
+  );
+  assert.equal(checkout.with["persist-credentials"], false);
+  assert.equal(checkout.with["fetch-depth"], 0);
+  assert.equal(changesets.with["github-token"], "${{ github.token }}");
+  assert.equal(changesets.with["push-with-git-cli"], false);
+  assert.equal(changesets.env.GITHUB_TOKEN, undefined);
+});
+
 test("Changesets v2 receives a publish script only when npm credentials are configured", (t) => {
   assert.deepEqual(Object.keys(changesets.with).sort(), [
     "commit-message",
+    "github-token",
     "pr-title",
     "publish-script",
+    "push-with-git-cli",
     "version-script",
   ]);
   assert.equal(changesets.with["version-script"], "bun run release:version");
@@ -2204,6 +2217,19 @@ test("version pull requests refresh Bun workspace versions without lifecycle scr
     manifest.scripts["release:version"],
     "bunx changeset version && bun install --lockfile-only --ignore-scripts",
   );
+});
+
+test("release build and publish use the same pinned toolchain", () => {
+  for (const action of [
+    "actions/checkout",
+    "oven-sh/setup-bun",
+    "actions/setup-node",
+  ]) {
+    const pin = (job) =>
+      job.steps.find((step) => step.uses?.startsWith(action + "@"))?.uses;
+    assert.match(pin(publish), /@[a-f0-9]{40}$/);
+    assert.equal(pin(release.jobs.build), pin(publish));
+  }
 });
 
 test("release builds without write permissions and restores only the checked archive", () => {
