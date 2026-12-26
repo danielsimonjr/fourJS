@@ -1,3 +1,4 @@
+import { matchContext } from "./contextual.js";
 import type { readGdefClasses } from "./gdef.js";
 import {
   classValue,
@@ -181,62 +182,141 @@ function attach(
   return j;
 }
 
-/**
- * Apply horizontal GPOS SinglePos, PairPos and mark attachments in lookup order.
- * Input glyphs remain in logical order, with design-unit advances already set.
- * Resolve attachment chains after all positioning so later changes to a base's
- * offset and advance propagate to every attached mark, also in RTL runs.
- */
-export function applyGpos(
-  glyphs: LayoutGlyph[],
-  lookups: readonly LayoutLookup[],
-  gdef: Classes,
-  budget: WorkBudget,
-  rtl: boolean,
-): void {
-  let parents: Int32Array | undefined;
-  for (const { type, flags, subtables } of lookups) {
+interface Pass {
+  glyphs: LayoutGlyph[];
+  gdef: Classes;
+  budget: WorkBudget;
+  rtl: boolean;
+  /** One-based parent index. Positive links are marks, negative links are cursive. */
+  parents?: Int32Array;
+}
+
+/** Join the previous exit to the current entry. Run direction determines
+ * horizontal metrics. The independent RightToLeft flag selects the glyph
+ * which stays on the baseline, even for a chain spanning multiple letters. */
+function cursive(
+  pass: Pass,
+  table: DataView,
+  index: number,
+  i: number,
+  flags: number,
+): boolean {
+  if (table.getUint16(0) !== 1) throw new Error("Invalid GPOS cursive format");
+  const count = table.getUint16(4);
+  requireRecords(table, 6, count * 4);
+  if (index >= count) throw new Error("Invalid GPOS cursive coverage index");
+  const entryOffset = table.getUint16(6 + 4 * index);
+  if (!entryOffset) return false;
+  const { glyphs, budget, gdef, rtl } = pass;
+  let j = i - 1;
+  while (j >= 0 && ignoredGlyph(glyphs[j], flags, gdef)) {
     budget.spend(1);
-    if (type !== 1 && type !== 2 && type !== 4 && type !== 5 && type !== 6)
-      continue;
-    budget.spend(glyphs.length);
-    for (let i = 0; i < glyphs.length; i++) {
-      const glyph = glyphs[i];
-      if (ignoredGlyph(glyph, flags, gdef)) continue;
-      for (const table of subtables) {
-        budget.spend(1);
-        const index = coverageIndex(table, requiredOffset(table, 2), glyph.id);
-        if (index < 0) continue;
-        if (type === 1) single(table, index, glyph);
-        else if (type === 2) {
-          let j = i + 1;
-          while (j < glyphs.length && ignoredGlyph(glyphs[j], flags, gdef)) {
-            budget.spend(1);
-            j++;
-          }
-          if (j === glyphs.length) break;
-          const next = pair(table, index, glyphs, i, j, budget);
-          if (!next) continue;
-          i = next - 1;
-        } else {
-          const parent = attach(
-            table,
-            index,
-            type,
-            glyphs,
-            i,
-            gdef,
-            flags,
-            budget,
-          );
-          if (parent < 0) continue;
-          parents ??= new Int32Array(glyphs.length);
-          parents[i] = parent + 1;
-        }
-        break;
-      }
-    }
+    j--;
   }
+  if (j < 0) return false;
+  const prev = glyphs[j],
+    current = glyphs[i];
+  const previousIndex = coverageIndex(table, requiredOffset(table, 2), prev.id);
+  if (previousIndex < 0) return false;
+  if (previousIndex >= count)
+    throw new Error("Invalid GPOS cursive coverage index");
+  const exitOffset = table.getUint16(8 + 4 * previousIndex);
+  if (!exitOffset) return false;
+  const entry = anchor(table, entryOffset),
+    exit = anchor(table, exitOffset);
+  if (rtl) {
+    const delta = exit.x + prev.x;
+    prev.advance -= delta;
+    prev.x -= delta;
+    current.advance = entry.x + current.x;
+  } else {
+    prev.advance = exit.x + prev.x;
+    const delta = entry.x + current.x;
+    current.advance -= delta;
+    current.x -= delta;
+  }
+  const child = flags & 1 ? j : i,
+    parent = flags & 1 ? i : j;
+  const links = (pass.parents ??= new Int32Array(glyphs.length));
+  // A later lookup can reverse the link between the same two glyphs.
+  if (links[parent] === -child - 1) {
+    links[parent] = 0;
+    glyphs[parent].y = 0;
+  }
+  links[child] = -parent - 1;
+  glyphs[child].y = flags & 1 ? entry.y - exit.y : exit.y - entry.y;
+  return true;
+}
+
+/** Apply only at the selected glyph. A contextual action has its own flags
+ * and never scans forward to find a more convenient target. */
+function applyAt(
+  pass: Pass,
+  lookup: LayoutLookup,
+  i: number,
+  depth: number,
+): number {
+  if (depth > 8) throw new Error("GPOS lookup recursion limit exceeded");
+  const { glyphs, gdef, budget } = pass;
+  const { type, flags, subtables } = lookup;
+  const glyph = glyphs[i];
+  if (ignoredGlyph(glyph, flags, gdef)) return i + 1;
+  for (const table of subtables) {
+    budget.spend(1);
+    if (type === 7 || type === 8) {
+      const match = matchContext(
+        { glyphs, gdef, budget, flags },
+        table,
+        i,
+        type === 8,
+      );
+      if (!match) continue;
+      const { count, records, positions } = match;
+      budget.spend(count);
+      for (let k = 0; k < count; k++) {
+        const at = records + 4 * k;
+        const target = table.getUint16(at);
+        if (target >= positions.length)
+          throw new Error("Invalid GPOS sequence index");
+        if (!lookup.resolve) throw new Error("Missing GPOS lookup resolver");
+        const child = lookup.resolve(table.getUint16(at + 2), budget);
+        if (child.type < 1 || child.type > 8)
+          throw new Error("Invalid nested GPOS type");
+        applyAt(pass, child, positions[target], depth + 1);
+      }
+      // Even a blocking rule with no actions consumes its matched input.
+      return positions[positions.length - 1] + 1;
+    }
+    const index = coverageIndex(table, requiredOffset(table, 2), glyph.id);
+    if (index < 0) continue;
+    if (type === 1) single(table, index, glyph);
+    else if (type === 2) {
+      let j = i + 1;
+      while (j < glyphs.length && ignoredGlyph(glyphs[j], flags, gdef)) {
+        budget.spend(1);
+        j++;
+      }
+      if (j === glyphs.length) break;
+      const next = pair(table, index, glyphs, i, j, budget);
+      if (!next) continue;
+      return next;
+    } else if (type === 3) {
+      if (!cursive(pass, table, index, i, flags)) continue;
+    } else {
+      const parent = attach(table, index, type, glyphs, i, gdef, flags, budget);
+      if (parent < 0) continue;
+      pass.parents ??= new Int32Array(glyphs.length);
+      pass.parents[i] = parent + 1;
+    }
+    break;
+  }
+  return i + 1;
+}
+
+/** Resolve mark and cursive chains in parent-first order without recursive
+ * calls. Each link is followed at most once, including forward RTL links. */
+function resolveAttachments(pass: Pass): void {
+  const { parents, glyphs, budget, rtl } = pass;
   if (!parents) return;
   budget.spend(glyphs.length);
   const origin = new Float64Array(glyphs.length);
@@ -245,9 +325,45 @@ export function applyGpos(
     const glyph = glyphs[i];
     origin[i] = rtl ? -pen - glyph.advance : pen;
     pen += glyph.advance;
-    const parent = parents[i] - 1;
-    if (parent < 0) continue;
-    glyph.x += glyphs[parent].x + origin[parent] - origin[i];
-    glyph.y += glyphs[parent].y;
   }
+  const path: number[] = [];
+  const visiting = new Uint8Array(glyphs.length);
+  for (let i = 0; i < glyphs.length; i++) {
+    let p = i;
+    while (parents[p]) {
+      budget.spend(1);
+      if (visiting[p]) throw new Error("Cyclic GPOS attachments");
+      visiting[p] = 1;
+      path.push(p);
+      p = Math.abs(parents[p]) - 1;
+    }
+    while (path.length) {
+      const child = path.pop()!;
+      if (parents[child] > 0)
+        glyphs[child].x += glyphs[p].x + origin[p] - origin[child];
+      glyphs[child].y += glyphs[p].y;
+      parents[child] = 0;
+      p = child;
+    }
+  }
+}
+
+/** Apply horizontal GPOS lookups in font order to logical-order glyphs
+ * with design-unit advances. Nested positioning shares the run's budget
+ * and attachment state. Resolve anchors after all metric changes. */
+export function applyGpos(
+  glyphs: LayoutGlyph[],
+  lookups: readonly LayoutLookup[],
+  gdef: Classes,
+  budget: WorkBudget,
+  rtl: boolean,
+): void {
+  const pass = { glyphs, gdef, budget, rtl };
+  for (const lookup of lookups) {
+    budget.spend(1);
+    if (lookup.type < 1 || lookup.type > 8) continue;
+    budget.spend(glyphs.length);
+    for (let i = 0; i < glyphs.length;) i = applyAt(pass, lookup, i, 0);
+  }
+  resolveAttachments(pass);
 }

@@ -1,4 +1,5 @@
 /** OpenType GSUB substitutions on a logical run, before advance measurement. */
+import { matchContext, reverseSubstitution } from "./contextual.js";
 import type { readGdefClasses } from "./gdef.js";
 import {
   coverageIndex,
@@ -154,11 +155,108 @@ function substitute(
   return i;
 }
 
+interface Pass {
+  glyphs: LayoutGlyph[];
+  budget: WorkBudget;
+  gdef: Classes;
+  glyphCount: number;
+  limit: number;
+}
+
+// Commit a single targeted substitution to the private working run. Charge
+// every shifted glyph and avoid spreading arbitrary sequences as arguments.
+function replace(
+  pass: Pass,
+  start: number,
+  next: number,
+  output: LayoutGlyph[],
+): number {
+  const { glyphs, budget } = pass;
+  const end = start + output.length;
+  const delta = end - next;
+  if (delta) {
+    const length = glyphs.length;
+    budget.spend(length - next);
+    if (delta > 0) glyphs.length = length + delta;
+    glyphs.copyWithin(end, next, length);
+    if (delta < 0) glyphs.length = length + delta;
+  }
+  for (let j = 0; j < output.length; j++) glyphs[start + j] = output[j];
+  return end;
+}
+
+function applyAt(
+  pass: Pass,
+  lookup: LayoutLookup,
+  start: number,
+  depth: number,
+): number {
+  if (depth > 8) throw new Error("GSUB lookup recursion limit exceeded");
+  const { glyphs, gdef, budget, glyphCount, limit } = pass;
+  const { flags, type } = lookup;
+  if (ignoredGlyph(glyphs[start], flags, gdef)) return start;
+  if (type >= 1 && type <= 4) {
+    const output: LayoutGlyph[] = [];
+    const next = substitute(
+      lookup,
+      glyphs,
+      start,
+      output,
+      gdef,
+      budget,
+      glyphCount,
+      limit - start,
+    );
+    return next === start ? start : replace(pass, start, next, output);
+  }
+  const run = { glyphs, gdef, budget, flags };
+  for (const table of lookup.subtables) {
+    budget.spend(1);
+    if (type === 8) {
+      const id = reverseSubstitution(run, table, start);
+      if (id === undefined) continue;
+      glyphs[start] = { ...glyphs[start], id: checkedId(id, glyphCount) };
+      return start + 1;
+    }
+    const match = matchContext(run, table, start, type === 6);
+    if (!match) continue;
+    const { positions, count, records } = match;
+    let end = positions[positions.length - 1] + 1;
+    for (let j = 0; j < count; j++) {
+      budget.spend(1);
+      const at = records + 4 * j;
+      const index = table.getUint16(at);
+      if (index >= positions.length)
+        throw new Error("Invalid GSUB sequence index");
+      if (!lookup.resolve) throw new Error("Missing GSUB lookup resolver");
+      const child = lookup.resolve(table.getUint16(at + 2), budget);
+      // Reverse chaining lookups can only be used as top-level lookups.
+      if (child.type < 1 || child.type > 6)
+        throw new Error("Invalid nested GSUB type");
+      const length = glyphs.length;
+      const childEnd = applyAt(pass, child, positions[index], depth + 1);
+      if (length !== glyphs.length) {
+        // Sequence indices in later records address the *modified* input,
+        // excluding glyphs ignored by the parent lookup.
+        end = Math.max(end + glyphs.length - length, childEnd);
+        if (j + 1 < count) {
+          budget.spend(end - start);
+          positions.length = 0;
+          for (let p = start; p < end; p++)
+            if (!ignoredGlyph(glyphs[p], flags, gdef)) positions.push(p);
+        }
+      }
+    }
+    // Empty record lists are blocking rules and still consume the match.
+    return end;
+  }
+  return start;
+}
+
 /**
- * Apply single, multiple, first-alternate and ligature substitutions in lookup
- * order (GSUB types 1–4). Each pass reads its input once and writes a separate
- * run so a replacement cannot be matched again by the same lookup.
- * Contextual and reverse chaining lookups are outside this subset.
+ * Apply GSUB lookups in font order. Simple lookups stream to a separate run.
+ * Contextual lookups edit a private copy to expose previous substitutions
+ * to backtrack matching. Reverse chaining visits the same copy right to left.
  */
 export function applyGsub(
   glyphs: LayoutGlyph[],
@@ -174,11 +272,30 @@ export function applyGsub(
   for (const lookup of lookups) {
     const { type, flags, features } = lookup;
     budget.spend(1 + features.length + input.length);
-    if (type < 1 || type > 4) continue;
+    if (type < 1 || (type > 6 && type !== 8)) continue;
     const forms =
       features.length && features.every((tag) => JOINING_FORMS.has(tag))
         ? new Set(features)
         : undefined;
+    if (type >= 5) {
+      input = input.slice();
+      const pass = { glyphs: input, gdef, budget, glyphCount, limit };
+      if (type === 8) {
+        for (let i = input.length - 1; i >= 0; i--) {
+          if (!forms || forms.has(input[i].form ?? ""))
+            applyAt(pass, lookup, i, 0);
+        }
+      } else {
+        for (let i = 0; i < input.length;) {
+          const next =
+            forms && !forms.has(input[i].form ?? "")
+              ? i
+              : applyAt(pass, lookup, i, 0);
+          i = Math.max(i + 1, next);
+        }
+      }
+      continue;
+    }
     const output: LayoutGlyph[] = [];
     for (let i = 0; i < input.length;) {
       const glyph = input[i];

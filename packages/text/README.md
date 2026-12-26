@@ -2,7 +2,7 @@
 
 Lay out text in [fourJS](../../README.md) with the built-in bitmap font or
 a [distance-field atlas](#single-channel-signed-distance-text). For scripts
-that need shaping, use [HarfBuzz](#optional-shaping-rfc-0008).
+that need shaping, see [the optional engines](#optional-shaping-rfc-0008).
 
 Import layout tools from `fourJS/text` and the scene node from `fourJS/text/node`.
 The [UI example](../../examples/ui-demo/main.ts) shows how to render labels.
@@ -50,7 +50,7 @@ labels, and dispose them when their owner finishes. The default bitmap path
 continues to use `buildGlyphAtlas()` and an `UnlitMaterial`.
 
 Shaped `layoutText` with omitted `direction` runs UAX #9 paragraph bidi
-when `@fourjs/text/harfbuzz` is loaded or `paragraphBidi` is passed. With
+when `@fourjs/text/native` or `@fourjs/text/harfbuzz` is loaded or `paragraphBidi` is passed. With
 neither hook the `ShapeQuery` is given to the engine unchanged. Rich spans
 and layout along a baseline path remain open.
 
@@ -198,40 +198,72 @@ The r187-compatible `textGeometry()` entry point accepts signed depth. A negativ
 
 `parseOpenTypeTypeface(bytes, options)` from `fourJS/text/opentype` maps Unicode glyphs in a TTF or OpenType/CFF file to a `TypefaceFont`. Pass that font to `textGeometry(text, {font, size, depth})`. Set `reversed: true` to reverse every contour, including Bézier controls. The default encoded font limit is 16 MiB and can be changed with `maximumFontBytes`. The adapter uses the r187 TTFLoader scale and unkerned advances. Its tests compare with values recorded from r187. The HarfBuzz entry point supports script shaping and ligatures.
 
-### Four-script shaping comparison (#1797)
+### Migrating to TypeScript shaping
 
-Keep using `@fourjs/text/harfbuzz` and providing its WASM bytes. The TypeScript
-candidate is internal. It has no package export. Applications that need Indic,
-Khmer, Myanmar or other scripts outside Latin, Greek, Cyrillic and Arabic should
-retain a compatible engine and pass it through the existing `ShapingEngine` seam.
-Keep paragraph bidi resolution and fallback font ordering at the caller boundary.
+For horizontal Latin, Greek, Cyrillic and Arabic, import `NativeShapingEngine`
+from `fourJS/text/native` or `@fourjs/text/native`. Replace the asynchronous
+HarfBuzz factory with the constructor and remove the WASM fetch for this path.
+The font bytes, fallback order, atlas, layout calls and disposal stay the same.
 
-The comparison covers 20 cases shared with harfbuzzjs 0.4.13 on Noto Sans,
-Noto Sans Arabic and a DejaVu Sans subset. It includes joining controls, marks,
-kerning, ligatures, UTF-16 clusters and mixed-direction fallback. The candidate
-selects one script per font segment and recognizes a limited language list.
-It supports GSUB 1–4 (first alternate), GPOS 1, 2 and 4–6, extension lookups
-and horizontal Microsoft kern format 0. Contextual and reverse substitutions,
-cursive and contextual positioning, device adjustments and variations remain
-unverified or unsupported. The current cases do not establish general parity.
-Keep the existing adapter for outline paths and geometry.
+```ts
+import { NativeShapingEngine } from "fourJS/text/native";
+import { layoutText } from "fourJS/text";
 
-On this shared Linux host with Node 24.22.3, the benchmark harness measured these
-median microseconds per call after 100 warmups and 1,000 timed calls. Each query
-specified the script and used the registered Noto font, with RTL for Arabic.
-Registration and WASM initialization were outside the timed region.
+const shaper = new NativeShapingEngine();
+try {
+  const fontId = shaper.addFont(fontBytes);
+  const layout = layoutText("office", fontSpecificAtlas, {
+    shaper,
+    fontId,
+    script: "Latn",
+    features: { liga: 1, kern: 1 },
+  });
+  const paths = shaper.paths({ text: "office", fontId });
+  // Consume the layout and paths here. Dispose meshes returned by geometry().
+} finally {
+  shaper.dispose();
+}
+```
+
+Both optional entries register the paragraph bidi resolver. For direct
+`shape` calls, split text into single-script runs and supply the direction.
+Use a compatible application-provided `ShapingEngine` for Indic scripts, Khmer,
+Myanmar and other scripts outside the four-script scope. Pass it as `shaper`
+to `layoutText`. Keep a compatible engine for applications relying on
+variation axes, device adjustments, higher alternate indices or unsupported
+language-specific features. The HarfBuzz entry remains available during
+migration. Compare your own fonts, including marks and fallback, before
+changing a deployed application.
+
+The TypeScript engine reads horizontal OpenType layout, including contextual
+lookups and cursive attachment. It uses the first alternate, limits nested
+lookups to eight levels and rejects nested reverse substitution. Expansion
+is limited to 65,536 extra glyphs per segment and a shared per-call work budget.
+The default layout plan and decoded outlines are cached per registered font.
+Remove fonts or dispose the engine to release these caches.
+
+### Four-script comparison (#1797)
+
+The two engines pass 22 reference cases on Noto Sans, Noto Sans Arabic
+and a DejaVu Sans subset, including mixed-direction fallback and two orders
+of shadda and vowel marks. The browser test exercises the native entry with
+WebAssembly disabled. Matching these fixtures does not establish parity
+across arbitrary fonts or every feature combination.
+
+On a shared Linux host with Node 24.22.3, the benchmark harness measured
+median microseconds per call after 100 warmups and 1,000 timed calls.
+Each query specified the script and used the registered Noto font, with
+RTL for Arabic. Registration and WASM initialization were outside the
+timed region.
 
 | Text   | HarfBuzz | TypeScript |
 | ------ | -------: | ---------: |
-| AV ffi |    12.14 |      38.84 |
-| άβ     |     4.53 |      25.53 |
-| Жизнь  |     4.01 |      24.70 |
-| بِسْمِ    |     8.53 |      33.66 |
+| AV ffi |     9.08 |      14.85 |
+| άβ     |     4.31 |       9.19 |
+| Жизнь  |     4.05 |       9.22 |
+| بِسْمِ    |     8.56 |      17.11 |
 
-With Bun 1.4.2 `build --minify --target browser` and `gzip -nc`, standalone
-`src/native-shaping.ts` measured 14,934 bytes. The adapter implementation
-`src/harfbuzz/harfbuzz-shaping-engine.ts` measured 41,688 bytes plus 147,831
-bytes for hb.wasm. The adapter includes geometry helpers. Shared application
-imports affect incremental download sizes. These measurements describe one
-build and one host. Recheck speed, browser behavior and feature coverage before
-any change to the public entry point.
+With Bun 1.4.2 `build --minify --target browser` and `gzip -nc`, the standalone
+`src/native.ts` entry measured 64,682 bytes. The `src/harfbuzz/index.ts` entry
+measured 56,646 bytes plus 147,831 bytes for hb.wasm. Both entries include
+geometry and bidi support. Shared imports affect incremental download sizes.

@@ -1,5 +1,5 @@
 import { shapeParagraphWithBidi } from "../src/bidi.js";
-import { NativeShapingEngine } from "../src/native-shaping.js";
+import { NativeShapingEngine } from "../src/native.js";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { HarfBuzzShapingEngine } from "../src/harfbuzz/index.js";
@@ -115,6 +115,22 @@ function checkReference(engine: ShapingEngine) {
     [3, 6, sans],
     [57, 7, sans],
   ]);
+  // The shadda must attach to the base before the vowel, regardless
+  // of the order in the input. This affects both glyph order and anchors.
+  for (const text of ["تَحِيَّة", "تَحِيَّة"]) {
+    expect(
+      glyphs({ fontId: arabic, script: "Arab", direction: "rtl", text }),
+    ).toEqual([
+      [1278, 0, 299, 0, 0, 0],
+      [292, 0, 0, 0, -20, 148],
+      [420, 2, 637, 0, 0, 0],
+      [609, 2, 0, 0, 119, 0],
+      [1505, 4, 373, 0, 0, 0],
+      [1163, 4, 0, 0, 25, -175],
+      [292, 4, 0, 0, 17, 25],
+      [1282, 7, 486, 0, 0, 0],
+    ]);
+  }
   const latin = { fontId: sans, script: "Latn" };
   expect(glyphs({ ...latin, text: "ffi" })).toEqual([[1654, 0, 946, 0, 0, 0]]);
   expect(glyphs({ ...latin, text: "ffi", features: { liga: 0 } })).toEqual([

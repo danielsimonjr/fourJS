@@ -130,6 +130,10 @@
       "types": "./dist/text/opentype.d.ts",
       "import": "./dist/text/opentype.js"
     },
+    "./text/native": {
+      "types": "./dist/text-native.d.ts",
+      "import": "./dist/text-native.js"
+    },
     "./text/harfbuzz": {
       "types": "./dist/text-harfbuzz.d.ts",
       "import": "./dist/text-harfbuzz.js"

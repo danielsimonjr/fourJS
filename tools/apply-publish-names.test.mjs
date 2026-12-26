@@ -230,6 +230,7 @@ test("the umbrella's subpath exports survive the rewrite intact (§91 tree-shaki
     "./render-webgl",
     "./application",
     "./text/harfbuzz",
+    "./text/native",
     "./compat/three",
     "./compat/webgpu",
     "./compat/tsl",

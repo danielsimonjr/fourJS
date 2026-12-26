@@ -25,6 +25,11 @@ export class WorkBudget {
     );
   }
 
+  /** Remaining work before reserving a reusable layout plan. */
+  get remaining(): number {
+    return this.#remaining;
+  }
+
   spend(amount: number): void {
     this.#remaining -= amount;
     if (this.#remaining < 0) {

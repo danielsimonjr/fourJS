@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { NativeShapingEngine } from "../src/native-shaping.js";
+import { NativeShapingEngine } from "../src/native.js";
 import { readTableDirectory } from "../src/sfnt/directory.js";
 import { applyKern } from "../src/sfnt/kern.js";
 import { WorkBudget } from "../src/sfnt/work-budget.js";
@@ -113,4 +113,73 @@ it("combines horizontal kern pairs, honors override and splits odd values", () =
     table.setUint16(6, length);
     expect(() => applyKern(glyphs, table, budget)).toThrow(/kern/);
   }
+});
+
+it("positions native and fallback paths, retaining holes and whitespace", () => {
+  const engine = new NativeShapingEngine();
+  const fontId = engine.addFont(font("NotoSans-Regular.ttf"));
+  const second = engine.addFont(font("NotoSansArabic-Regular.ttf"));
+  const query = { fontId, text: "O" };
+  const [outline] = engine.paths(query);
+  expect(outline.fillRings(0.005)[0].holes).toHaveLength(1);
+  expect(engine.paths({ ...query, text: "ffi" })).toHaveLength(1);
+  expect(engine.paths({ ...query, text: " " })).toEqual([]);
+  expect(() => engine.paths(query, 0)).toThrow(RangeError);
+  expect(() => engine.paths(query, Infinity)).toThrow(RangeError);
+  const solid = engine.geometry(
+    { ...query, text: " O" },
+    { size: 2, depth: 0.4 },
+  );
+  const flat = engine.geometry(query);
+  const xs = [],
+    zs = [];
+  for (let i = 0; i < solid.positions.length; i += 3) {
+    xs.push(solid.positions[i]);
+    zs.push(solid.positions[i + 2]);
+  }
+  expect(Math.min(...xs)).toBeGreaterThan(0.4);
+  expect(Math.max(...zs) - Math.min(...zs)).toBeCloseTo(0.4);
+  expect(flat.positions.length).toBeGreaterThan(12);
+  flat.dispose();
+  solid.dispose();
+  const rtl = {
+    fontId,
+    fontIds: [fontId, second],
+    text: "با",
+    direction: "rtl",
+  } as const;
+  const left = engine.paths(rtl).map((p) =>
+    Math.min(
+      ...p
+        .flatten(0.01)
+        .flat()
+        .map((v) => v.x),
+    ),
+  );
+  expect(left).toHaveLength(2);
+  expect(left[0]).toBeGreaterThan(left[1]);
+  const [arch] = engine.paths({
+    fontId: engine.addFont(font("cubic-test.otf")),
+    text: "C",
+  });
+  expect(Math.max(...arch.flatten(0.001)[0].map((p) => p.y))).toBeCloseTo(
+    0.525,
+    3,
+  );
+  engine.dispose();
+});
+
+it("isolates feature overrides, scripts and languages from the previous layout", () => {
+  const engine = new NativeShapingEngine();
+  const fontId = engine.addFont(font("NotoSans-Regular.ttf"));
+  const q = { fontId, text: "ffi" };
+  const original = engine.shape(q);
+  expect(engine.shape({ ...q, features: { liga: 0 } })[0].glyphs).toHaveLength(
+    3,
+  );
+  expect(engine.shape(q)).toEqual(original);
+  engine.shape({ ...q, language: "tr" });
+  engine.shape({ ...q, text: "Ж" });
+  expect(engine.shape(q)).toEqual(original);
+  engine.dispose();
 });
