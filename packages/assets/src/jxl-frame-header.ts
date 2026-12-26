@@ -13,10 +13,13 @@ import {
   skipExtensions,
 } from "./jxl-image-header.js";
 
+/** Display or reference role of the current frame. */
 export type JxlFrameType =
   "regular" | "lf" | "referenceOnly" | "skipProgressive";
+/** Operation combining frame samples with their reference. */
 export type JxlBlendMode = "replace" | "add" | "blend" | "mulAdd" | "mul";
 
+/** Source, alpha selection and clamping for blending. */
 export interface JxlBlendingInfo {
   mode: JxlBlendMode;
   alphaChannel: number;
@@ -24,6 +27,7 @@ export interface JxlBlendingInfo {
   source: number;
 }
 
+/** Progressive pass shifts and downsampling schedule. */
 export interface JxlPasses {
   numPasses: number;
   numDs: number;
@@ -55,6 +59,7 @@ export interface JxlRestorationFilter {
   epfSigmaForModular: number;
 }
 
+/** Frame geometry, coding, restoration and blending parameters. */
 export interface JxlFrameHeader {
   frameType: JxlFrameType;
   encoding: "vardct" | "modular";
@@ -410,6 +415,7 @@ export function readFrameHeader(
   return fh;
 }
 
+/** Bounds of a group in coded samples. */
 export interface JxlRect {
   x: number;
   y: number;
@@ -442,6 +448,7 @@ export interface JxlFrameDimensions {
 const H_SHIFT = [0, 1, 1, 0];
 const V_SHIFT = [0, 1, 0, 1];
 
+/** Compute sample, block and group dimensions for the coded frame. */
 export function frameDimensions(fh: JxlFrameHeader): JxlFrameDimensions {
   const lfDiv = 1 << (3 * fh.lfLevel);
   const upsampledWidth = Math.ceil(fh.width / lfDiv);
@@ -504,6 +511,7 @@ export function lfGroupRect(d: JxlFrameDimensions, idx: number): JxlRect {
   return rectIn(idx, d.lfGroupsPerRow, d.lfGroupDim, d.width, d.height);
 }
 
+/** Section byte lengths and offsets in logical decoding order. */
 export interface JxlToc {
   /** Section sizes in bytes, in logical order (LfGlobal, LfGroups, HfGlobal, PassGroups). */
   sizes: number[];

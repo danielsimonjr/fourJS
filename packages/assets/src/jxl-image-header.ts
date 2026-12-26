@@ -10,11 +10,13 @@ import { readSize } from "./jxl-size.js";
 import { type JxlBitReader, unpackSigned } from "./jxl-bit-reader.js";
 import { JxlEntropyDecoder } from "./jxl-entropy.js";
 
+/** Image or preview dimensions in pixels. */
 export interface JxlSize {
   width: number;
   height: number;
 }
 
+/** Sample precision and floating-point exponent width. */
 export interface JxlBitDepth {
   floatSample: boolean;
   bitsPerSample: number;
@@ -22,6 +24,7 @@ export interface JxlBitDepth {
   expBits: number;
 }
 
+/** Role of a plane outside the main color channels. */
 export type JxlExtraChannelType =
   | "alpha"
   | "depth"
@@ -33,6 +36,7 @@ export type JxlExtraChannelType =
   | "unknown"
   | "optional";
 
+/** Format, resolution and metadata for one extra channel. */
 export interface JxlExtraChannelInfo {
   type: JxlExtraChannelType;
   bitDepth: JxlBitDepth;
@@ -45,6 +49,7 @@ export interface JxlExtraChannelInfo {
   cfaChannel?: number;
 }
 
+/** Time base, repetition count and optional frame timecodes. */
 export interface JxlAnimationHeader {
   tpsNumerator: number;
   tpsDenominator: number;
@@ -52,15 +57,22 @@ export interface JxlAnimationHeader {
   haveTimecodes: boolean;
 }
 
+/** Color model signaled by the image. */
 export type JxlColorSpace = "rgb" | "gray" | "xyb" | "unknown";
+/** Standard or explicitly specified illuminant. */
 export type JxlWhitePoint = "d65" | "custom" | "e" | "dci";
+/** Chromaticity set for the color primaries. */
 export type JxlPrimaries = "srgb" | "custom" | "bt2100" | "p3";
+/** Curve relating encoded samples to linear light. */
 export type JxlTransferFunction =
   "bt709" | "unknown" | "linear" | "srgb" | "pq" | "dci" | "hlg" | "gamma";
+/** Conversion intent for out-of-gamut colors. */
 export type JxlRenderingIntent =
   "perceptual" | "relative" | "saturation" | "absolute";
+/** CIE x and y chromaticity coordinates. */
 export type JxlXy = [number, number];
 
+/** Profile selection and explicit color parameters. */
 export interface JxlColorEncoding {
   wantIcc: boolean;
   colorSpace: JxlColorSpace;
@@ -76,6 +88,7 @@ export interface JxlColorEncoding {
   renderingIntent: JxlRenderingIntent;
 }
 
+/** Image intensity range and display-relative settings. */
 export interface JxlToneMapping {
   intensityTarget: number;
   minNits: number;
@@ -83,6 +96,7 @@ export interface JxlToneMapping {
   linearBelow: number;
 }
 
+/** Parameters for reconstructing linear light from opsin values. */
 export interface JxlOpsinInverseMatrix {
   /** Row-major 3x3 inverse opsin absorbance matrix. */
   matrix: number[];
@@ -91,6 +105,7 @@ export interface JxlOpsinInverseMatrix {
   quantBiasNumerator: number;
 }
 
+/** Image dimensions, color, sample and transform metadata. */
 export interface JxlImageHeader extends JxlSize {
   orientation: number;
   intrinsicSize?: JxlSize;
@@ -481,6 +496,7 @@ export function numColorChannels(h: JxlImageHeader): number {
   return h.colorEncoding.colorSpace === "gray" ? 1 : 3;
 }
 
+/** Color labels derived from the image header. */
 export interface JxlColorDescription {
   /** True if the color space is given by `icc` rather than the fields below. */
   icc: boolean;

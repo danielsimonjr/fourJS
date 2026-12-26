@@ -34,6 +34,7 @@ function addLog2Ceil(x: number): number {
 // ---------------------------------------------------------------------------------------------
 // Hybrid integer coding (C.2.7)
 
+/** High and low bit counts and split for hybrid integer tokens. */
 export interface HybridUintConfig {
   splitExponent: number;
   /** 1 << splitExponent: tokens below this are literal values. */
@@ -365,6 +366,7 @@ interface EntropyCode {
   lz77: Lz77Params | null;
 }
 
+/** Decode clustered symbols and maintain their optional LZ77 history. */
 export class JxlEntropyDecoder {
   private readonly code: EntropyCode;
   private state = 0;

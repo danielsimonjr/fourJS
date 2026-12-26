@@ -49,6 +49,7 @@ export function sampleCount(channels: readonly ModularChannelInfo[]): number {
   return total;
 }
 
+/** Axis, channel range and placement for a squeeze transform. */
 export interface SqueezeParams {
   horizontal: boolean;
   inPlace: boolean;
@@ -56,6 +57,7 @@ export interface SqueezeParams {
   numC: number;
 }
 
+/** Parameters retained to undo a modular channel transform. */
 export type TransformInfo =
   | { kind: "rct"; beginC: number; rctType: number }
   | {

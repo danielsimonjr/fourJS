@@ -38,6 +38,7 @@ import {
 export { applyInverseTransforms } from "./jxl-modular-transforms.js";
 export type { TransformInfo } from "./jxl-modular-transforms.js";
 
+/** Channel dimensions and relative resolution shifts. */
 export interface ModularChannelInfo {
   width: number;
   height: number;
@@ -45,11 +46,13 @@ export interface ModularChannelInfo {
   vshift: number;
 }
 
+/** Integer samples and layout of one modular channel. */
 export interface ModularChannel extends ModularChannelInfo {
   /** Row-major samples, `width * height`. */
   data: Int32Array;
 }
 
+/** Channel planes and transforms pending reconstruction. */
 export interface ModularImage {
   /** Channel list after the header's transforms were applied (meta channels first). */
   channels: ModularChannel[];
@@ -65,6 +68,7 @@ export interface ModularImage {
 // even when repeated constant entropy symbols consume no further input bits.
 const MAX_TREE_WORK = 1 << 27;
 
+/** Stream selection, tree reuse and work limits for modular decoding. */
 export interface ModularDecodeOptions {
   /** A caller may tighten the per-stream tree work ceiling. */
   maximumTreeWork?: number;
