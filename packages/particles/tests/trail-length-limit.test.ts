@@ -26,6 +26,19 @@ describe("particle trail length limit", () => {
     expect(out.x).toBe(MAXIMUM_TRAIL_LENGTH + 9);
   });
 
+  it.each(["cpu", "gpu"] as const)(
+    "accepts exactly 255 samples for a %s emitter",
+    (simulation) => {
+      const make = (length: number) =>
+        new ParticleEmitter({ maxParticles: 2, simulation, trail: { length } });
+      const emitter = make(255);
+      expect(emitter.hasTrail).toBe(true);
+      if (simulation === "cpu") expect(emitter.trailStore?.length).toBe(255);
+      else expect(emitter.trailStore).toBeUndefined();
+      expect(() => make(256)).toThrow(RangeError);
+    },
+  );
+
   it("refuses a ring longer than the limit", () => {
     expect(() => new ParticleTrailStore(1, MAXIMUM_TRAIL_LENGTH + 1)).toThrow(
       /length must be at most 255/,

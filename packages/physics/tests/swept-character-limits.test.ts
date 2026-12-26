@@ -30,6 +30,18 @@ describe("SweptCharacterController slide budget limit", () => {
     ).toThrow(RangeError);
   });
 
+  it("uses the same inclusive slide range when reading a scene", () => {
+    const restore = (maxSlides: number) =>
+      SWEPT_CHARACTER_CONTROLLER_SERIALIZER.deserialize(
+        { ...capsule, maxSlides },
+        undefined,
+      );
+    expect(restore(1).maxSlides).toBe(1);
+    expect(restore(64).maxSlides).toBe(64);
+    expect(() => restore(0)).toThrow(RangeError);
+    expect(() => restore(65)).toThrow(RangeError);
+  });
+
   it("refuses a document that asks for an unbounded slide loop", () => {
     for (const maxSlides of [1e15, Number.MAX_SAFE_INTEGER, 1e300]) {
       expect(() =>

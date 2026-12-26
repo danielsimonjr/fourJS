@@ -219,6 +219,15 @@ describe("PH-11b: §12's swept character controller is deterministic (§33)", ()
     expect(first.summary.skippedSteps).toBe(0);
   });
 
+  test("no character spends its slide budget over 300 fixed steps", () => {
+    for (const run of [first, second, child]) {
+      // The cumulative hit counts are not per-step budgets. Compare deltas
+      // for walker, stepper, climber, jumper and faller, in scenario order.
+      expect(run.peakSlidesPerStep).toEqual([1, 1, 1, 0, 0]);
+      expect(run.summary.budgetExhaustedSteps).toBe(0);
+    }
+  });
+
   test("two in-process runs produce identical checksums and samples", () => {
     expect(firstDivergence(second.checksums, first.checksums)).toBe(-1);
     expect(second.summary).toEqual(first.summary);

@@ -8,6 +8,11 @@ test("device trails follow CPU sampling, rollover, compaction and respawn", asyn
     if (m.type() === "error" || m.text().includes("validation error"))
       errors.push(m.text());
   });
+  // The standalone fixture serves only its HTML and JS. Supply Chromium's
+  // automatic icon request so every real probe error stays observable.
+  await page.route("**/favicon.ico", (route) =>
+    route.fulfill({ status: 200, contentType: "image/x-icon", body: "" }),
+  );
   await loadProbe(
     page,
     "particle-trail-page.mjs",

@@ -178,6 +178,8 @@ export interface SweptCharacterScenarioResult {
   atEnd: CharacterSample[];
   /** Fixed steps driven (always {@link STEP_COUNT}). */
   stepCount: number;
+  /** Largest increase in each character's cumulative slide count in one fixed step. */
+  peakSlidesPerStep: number[];
   /** The adapter that actually ran, so the run cannot silently be a double. */
   adapterName: string;
   /** The character system's §39 priority, so the ordering claim is checkable. */
@@ -376,6 +378,8 @@ export async function runSweptCharacterScenario(): Promise<SweptCharacterScenari
   });
   const controllers = [walker, stepper, climber, jumper, faller];
 
+  const previousSlides = controllers.map((controller) => controller.slideCount);
+  const peakSlidesPerStep = controllers.map(() => 0);
   const registry = new SystemRegistry();
   registry.register(characters);
   registry.register(new PhysicsSystem({ worlds: [world] }));
@@ -416,6 +420,12 @@ export async function runSweptCharacterScenario(): Promise<SweptCharacterScenari
       fallerMinVerticalVelocity = faller.verticalVelocity;
     }
     for (let i = 0; i < nodes.length; i += 1) {
+      const slides = controllers[i].slideCount;
+      peakSlidesPerStep[i] = Math.max(
+        peakSlidesPerStep[i],
+        slides - previousSlides[i],
+      );
+      previousSlides[i] = slides;
       if (nodes[i].transform.position.y > maxHeights[i]) {
         maxHeights[i] = nodes[i].transform.position.y;
       }
@@ -479,6 +489,7 @@ export async function runSweptCharacterScenario(): Promise<SweptCharacterScenari
     atOneSecond,
     atEnd,
     stepCount: STEP_COUNT,
+    peakSlidesPerStep,
     adapterName: world.adapter.name,
     characterPriority: characters.priority,
     solvePriority: PRIORITY_PHYSICS_SOLVE,
