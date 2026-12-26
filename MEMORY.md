@@ -6891,3 +6891,7 @@ Build and validate package outputs in a read-only job. The release job checks th
 ## 2026-12-26 — Worker and animation compatibility
 
 An omitted worker reply limit retains maximumBytes and the original error context. Explicit maximumWorkerReplyBytes controls transferred replies only. Animation selectors keep inherited accessors while allowing names shared with methods. The GDEF reader remains internal until the shaping pipeline is ready.
+
+## 2026-12-26 — JPEG XL reader boundary
+
+The size probe uses the local bit and box readers. The prefix decoder and modular predictors are internal building blocks. Keep hdrify as the pixel decoder until frame, entropy, color and parity checks are complete. The assets license carries the upstream MIT notice.

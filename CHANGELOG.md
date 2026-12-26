@@ -15,6 +15,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Release versioning refreshes Bun workspace versions with lifecycle scripts disabled.
 - The release workflow builds packages with read-only credentials and checks the archive before publishing.
 - Worker replies can have a separate size limit. Animation paths distinguish inherited methods from root accessors. Unexpected soft body construction failures now use the document error code.
+- JPEG XL dimension probing validates the complete box sequence and uses a bounded bit reader.
 
 ### 2026-12-24 — Security review: scene depth, model formats, geometry and text
 
