@@ -6,17 +6,39 @@
  * lib/jxl/modular/transform/{transform,rct,palette,squeeze}.cc.
  */
 import type { JxlBitReader } from "./jxl-bit-reader.js";
-import type {
-  ModularChannel,
-  ModularImage,
-  ModularChannelInfo,
-} from "./jxl-modular.js";
 import {
+  type WpHeader,
   NUM_PREDICTORS,
   Predictor,
   predictNoTree,
   WpState,
 } from "./jxl-predictors.js";
+
+/** Channel dimensions and relative resolution shifts. */
+export interface ModularChannelInfo {
+  width: number;
+  height: number;
+  hshift: number;
+  vshift: number;
+}
+
+/** Integer samples and layout of one modular channel. */
+export interface ModularChannel extends ModularChannelInfo {
+  /** Row-major samples, `width * height`. */
+  data: Int32Array;
+}
+
+/** Channel planes and transforms pending reconstruction. */
+export interface ModularImage {
+  /** Channel list after the header's transforms were applied (meta channels first). */
+  channels: ModularChannel[];
+  nbMetaChannels: number;
+  /** Transforms still to undo (in bitstream order; undone in reverse). */
+  transforms: TransformInfo[];
+  wpHeader: WpHeader;
+  /** Image bit depth, used by the palette's implicit colours. */
+  bitDepth: number;
+}
 
 // Same limits apply before entropy decoding and during reconstruction.
 export const MAX_MODULAR_CHANNELS = 4096;
