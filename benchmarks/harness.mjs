@@ -116,6 +116,11 @@ export const SUITE = Object.freeze(
       what: "RFC 0008 wasm initialization and warm shaping",
     },
     {
+      file: "text-atlas.mjs",
+      record: "text-atlas",
+      what: "§85 OpenType atlas field work and format 13 character map memory",
+    },
+    {
       file: "path-planning.mjs",
       record: "path-planning",
       what: "RFC 0007 waypoint A* on open and serpentine 256x256 graphs",

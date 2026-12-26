@@ -1,0 +1,396 @@
+{
+  "benchmark": "text-atlas",
+  "recordedAt": "2026-12-26T15:52:25.899Z",
+  "runtime": "node@v24.22.3",
+  "hostNode": "v24.22.3",
+  "hostPlatform": "linux x64",
+  "hostCpuModel": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+  "hostCpuCount": 5,
+  "hostTotalMemoryGb": 17.6,
+  "defaultPairs": 17179869184,
+  "note": "Budgeted segment and cell texel pairs. Build timings include parsing, omit file I/O and cover rows up to 2^22 pairs. Format 13 peak RSS is per fresh child process.",
+  "rows": [
+    {
+      "scenario": "NotoSans-Regular.ttf@16",
+      "glyphs": 256,
+      "pixelsPerEm": 16,
+      "segments": 68075,
+      "cellTexels": 462,
+      "pairs": 31450650
+    },
+    {
+      "scenario": "NotoSans-Regular.ttf@32",
+      "glyphs": 256,
+      "pixelsPerEm": 32,
+      "segments": 68075,
+      "cellTexels": 1591,
+      "pairs": 108307325
+    },
+    {
+      "scenario": "NotoSans-Regular.ttf@64",
+      "glyphs": 256,
+      "pixelsPerEm": 64,
+      "segments": 131672,
+      "cellTexels": 6003,
+      "pairs": 790427016
+    },
+    {
+      "scenario": "NotoSans-Regular.ttf@128",
+      "glyphs": 256,
+      "pixelsPerEm": 128,
+      "refused": "area",
+      "width": 4096,
+      "height": 2048
+    },
+    {
+      "scenario": "NotoSans-Regular.ttf@16",
+      "glyphs": 512,
+      "pixelsPerEm": 16,
+      "segments": 154777,
+      "cellTexels": 594,
+      "pairs": 91937538
+    },
+    {
+      "scenario": "NotoSans-Regular.ttf@32",
+      "glyphs": 512,
+      "pixelsPerEm": 32,
+      "segments": 154777,
+      "cellTexels": 2107,
+      "pairs": 326115139
+    },
+    {
+      "scenario": "NotoSans-Regular.ttf@64",
+      "glyphs": 512,
+      "pixelsPerEm": 64,
+      "refused": "area",
+      "width": 4096,
+      "height": 2048
+    },
+    {
+      "scenario": "NotoSans-Regular.ttf@128",
+      "glyphs": 512,
+      "pixelsPerEm": 128,
+      "refused": "area",
+      "width": 8192,
+      "height": 4096
+    },
+    {
+      "scenario": "NotoSansArabic-Regular.ttf@16",
+      "glyphs": 256,
+      "pixelsPerEm": 16,
+      "segments": 137289,
+      "cellTexels": 1326,
+      "pairs": 182045214
+    },
+    {
+      "scenario": "NotoSansArabic-Regular.ttf@32",
+      "glyphs": 256,
+      "pixelsPerEm": 32,
+      "segments": 137289,
+      "cellTexels": 5032,
+      "pairs": 690838248
+    },
+    {
+      "scenario": "NotoSansArabic-Regular.ttf@64",
+      "glyphs": 256,
+      "pixelsPerEm": 64,
+      "refused": "area",
+      "width": 4096,
+      "height": 2048
+    },
+    {
+      "scenario": "NotoSansArabic-Regular.ttf@128",
+      "glyphs": 256,
+      "pixelsPerEm": 128,
+      "refused": "area",
+      "width": 8192,
+      "height": 4096
+    },
+    {
+      "scenario": "NotoSansArabic-Regular.ttf@16",
+      "glyphs": 512,
+      "pixelsPerEm": 16,
+      "segments": 315319,
+      "cellTexels": 1428,
+      "pairs": 450275532
+    },
+    {
+      "scenario": "NotoSansArabic-Regular.ttf@32",
+      "glyphs": 512,
+      "pixelsPerEm": 32,
+      "segments": 315319,
+      "cellTexels": 5372,
+      "pairs": 1693893668
+    },
+    {
+      "scenario": "NotoSansArabic-Regular.ttf@64",
+      "glyphs": 512,
+      "pixelsPerEm": 64,
+      "refused": "area",
+      "width": 4096,
+      "height": 4096
+    },
+    {
+      "scenario": "NotoSansArabic-Regular.ttf@128",
+      "glyphs": 512,
+      "pixelsPerEm": 128,
+      "refused": "area",
+      "width": 8192,
+      "height": 8192
+    },
+    {
+      "scenario": "dejavu-shaping.ttf@16",
+      "glyphs": 22,
+      "pixelsPerEm": 16,
+      "segments": 3271,
+      "cellTexels": 551,
+      "pairs": 1802321,
+      "atlasBytes": 65536,
+      "build": {
+        "samples": 3,
+        "meanMs": 19.20413899999979,
+        "medianMs": 19.27138399999967,
+        "minMs": 17.648878999999397,
+        "maxMs": 20.6921540000003
+      }
+    },
+    {
+      "scenario": "dejavu-shaping.ttf@32",
+      "glyphs": 22,
+      "pixelsPerEm": 32,
+      "segments": 3271,
+      "cellTexels": 2052,
+      "pairs": 6712092
+    },
+    {
+      "scenario": "dejavu-shaping.ttf@64",
+      "glyphs": 22,
+      "pixelsPerEm": 64,
+      "segments": 6212,
+      "cellTexels": 7622,
+      "pairs": 47347864
+    },
+    {
+      "scenario": "dejavu-shaping.ttf@128",
+      "glyphs": 22,
+      "pixelsPerEm": 128,
+      "segments": 12094,
+      "cellTexels": 30098,
+      "pairs": 364005212
+    },
+    {
+      "scenario": "noto-geometry.ttf@16",
+      "glyphs": 5,
+      "pixelsPerEm": 16,
+      "segments": 1600,
+      "cellTexels": 374,
+      "pairs": 598400,
+      "atlasBytes": 16384,
+      "build": {
+        "samples": 3,
+        "meanMs": 8.96276599999995,
+        "medianMs": 7.469635999999809,
+        "minMs": 7.054545999999391,
+        "maxMs": 12.36411600000065
+      }
+    },
+    {
+      "scenario": "noto-geometry.ttf@32",
+      "glyphs": 5,
+      "pixelsPerEm": 32,
+      "segments": 1600,
+      "cellTexels": 1247,
+      "pairs": 1995200,
+      "atlasBytes": 65536,
+      "build": {
+        "samples": 3,
+        "meanMs": 18.856486333333123,
+        "medianMs": 18.598156000000017,
+        "minMs": 18.511664999999994,
+        "maxMs": 19.45963799999936
+      }
+    },
+    {
+      "scenario": "noto-geometry.ttf@64",
+      "glyphs": 5,
+      "pixelsPerEm": 64,
+      "segments": 3130,
+      "cellTexels": 4698,
+      "pairs": 14704740
+    },
+    {
+      "scenario": "noto-geometry.ttf@128",
+      "glyphs": 5,
+      "pixelsPerEm": 128,
+      "segments": 6190,
+      "cellTexels": 18200,
+      "pairs": 112658000
+    },
+    {
+      "scenario": "cubic-test.otf@16",
+      "glyphs": 1,
+      "pixelsPerEm": 16,
+      "segments": 19,
+      "cellTexels": 240,
+      "pairs": 4560,
+      "atlasBytes": 8192,
+      "build": {
+        "samples": 3,
+        "meanMs": 0.2482610000003357,
+        "medianMs": 0.2395970000006855,
+        "minMs": 0.2079439999997703,
+        "maxMs": 0.29724200000055134
+      }
+    },
+    {
+      "scenario": "cubic-test.otf@32",
+      "glyphs": 1,
+      "pixelsPerEm": 32,
+      "segments": 19,
+      "cellTexels": 800,
+      "pairs": 15200,
+      "atlasBytes": 16384,
+      "build": {
+        "samples": 3,
+        "meanMs": 0.6180793333336018,
+        "medianMs": 0.6703170000000682,
+        "minMs": 0.5132750000002488,
+        "maxMs": 0.6706460000004881
+      }
+    },
+    {
+      "scenario": "cubic-test.otf@64",
+      "glyphs": 1,
+      "pixelsPerEm": 64,
+      "segments": 36,
+      "cellTexels": 2944,
+      "pairs": 105984,
+      "atlasBytes": 65536,
+      "build": {
+        "samples": 3,
+        "meanMs": 3.734235000000202,
+        "medianMs": 3.806118000000424,
+        "minMs": 2.3786369999997987,
+        "maxMs": 5.017950000000383
+      }
+    },
+    {
+      "scenario": "cubic-test.otf@128",
+      "glyphs": 1,
+      "pixelsPerEm": 128,
+      "segments": 70,
+      "cellTexels": 11264,
+      "pairs": 788480,
+      "atlasBytes": 262144,
+      "build": {
+        "samples": 3,
+        "meanMs": 12.796363999999812,
+        "medianMs": 11.947972999999365,
+        "minMs": 11.800293999999667,
+        "maxMs": 14.640825000000405
+      }
+    },
+    {
+      "scenario": "noto-sans-cff.otf@16",
+      "glyphs": 8,
+      "pixelsPerEm": 16,
+      "segments": 1720,
+      "cellTexels": 396,
+      "pairs": 681120,
+      "atlasBytes": 32768,
+      "build": {
+        "samples": 3,
+        "meanMs": 9.861769999999828,
+        "medianMs": 9.114759999999478,
+        "minMs": 8.63896300000033,
+        "maxMs": 11.831586999999672
+      }
+    },
+    {
+      "scenario": "noto-sans-cff.otf@32",
+      "glyphs": 8,
+      "pixelsPerEm": 32,
+      "segments": 1720,
+      "cellTexels": 1333,
+      "pairs": 2292760,
+      "atlasBytes": 131072,
+      "build": {
+        "samples": 3,
+        "meanMs": 30.715222666666705,
+        "medianMs": 29.054833000000144,
+        "minMs": 28.04493999999977,
+        "maxMs": 35.0458950000002
+      }
+    },
+    {
+      "scenario": "noto-sans-cff.otf@64",
+      "glyphs": 8,
+      "pixelsPerEm": 64,
+      "segments": 3369,
+      "cellTexels": 5046,
+      "pairs": 16999974
+    },
+    {
+      "scenario": "noto-sans-cff.otf@128",
+      "glyphs": 8,
+      "pixelsPerEm": 128,
+      "segments": 6667,
+      "cellTexels": 19425,
+      "pairs": 129506475
+    },
+    {
+      "scenario": "noto-sans-jp-cid.otf@16",
+      "glyphs": 8,
+      "pixelsPerEm": 16,
+      "segments": 2561,
+      "cellTexels": 480,
+      "pairs": 1229280,
+      "atlasBytes": 32768,
+      "build": {
+        "samples": 3,
+        "meanMs": 14.156970000000001,
+        "medianMs": 14.325662000000193,
+        "minMs": 13.274953000000096,
+        "maxMs": 14.870294999999714
+      }
+    },
+    {
+      "scenario": "noto-sans-jp-cid.otf@32",
+      "glyphs": 8,
+      "pixelsPerEm": 32,
+      "segments": 2561,
+      "cellTexels": 1656,
+      "pairs": 4241016
+    },
+    {
+      "scenario": "noto-sans-jp-cid.otf@64",
+      "glyphs": 8,
+      "pixelsPerEm": 64,
+      "segments": 4924,
+      "cellTexels": 6256,
+      "pairs": 30804544
+    },
+    {
+      "scenario": "noto-sans-jp-cid.otf@128",
+      "glyphs": 8,
+      "pixelsPerEm": 128,
+      "segments": 9650,
+      "cellTexels": 24420,
+      "pairs": 235653000
+    }
+  ],
+  "storage": [
+    {
+      "implementation": "ranges",
+      "samples": 3,
+      "peakRssBytes": [50290688, 50196480, 49815552],
+      "medianPeakRssBytes": 50196480
+    },
+    {
+      "implementation": "expanded",
+      "samples": 3,
+      "peakRssBytes": [171347968, 171909120, 172085248],
+      "medianPeakRssBytes": 171909120
+    }
+  ]
+}

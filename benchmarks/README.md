@@ -1,6 +1,6 @@
 # Benchmarks
 
-Use the 19 isolated workloads below to locate CPU, memory and data-transfer costs. Then check the effect in an integrated browser scene. [§86](../docs/SPECIFICATION.md#86-performance-targets) describes engineering targets on suitable hardware. [§92](../docs/SPECIFICATION.md#92-testing-strategy) lists the measurements. A shared runner can check correctness and identify promising investigations. It cannot certify a desktop frame rate.
+Use the 20 isolated workloads below to locate CPU, memory and data-transfer costs. Then check the effect in an integrated browser scene. [§86](../docs/SPECIFICATION.md#86-performance-targets) describes engineering targets on suitable hardware. [§92](../docs/SPECIFICATION.md#92-testing-strategy) lists the measurements. A shared runner can check correctness and identify promising investigations. It cannot certify a desktop frame rate.
 
 ## Run the suite
 
@@ -33,6 +33,7 @@ The [runner](run-all.mjs) starts each workload in a separate process using the i
 | [raster-upload.mjs](raster-upload.mjs)               | Full upload versus 5%, 50% and 100% regions                                            | Observed payload bytes on a counting WebGL context.                                                                   |
 | [shader-uniform-block.mjs](shader-uniform-block.mjs) | Individual uniforms and std140 blocks with stable and changed values                   | Inspect calls and payload together.                                                                                   |
 | [text-shaping-init.mjs](text-shaping-init.mjs)       | Fresh-process WASM startup, same-process instances, font registration and warm shaping | Compare each language separately. Same-process creation may benefit from caches.                                      |
+| [text-atlas.mjs](text-atlas.mjs)                     | OpenType atlas work by font and resolution, format 13 peak RSS                         | Compare [field counts and limits](text-atlas.md) before selecting an application budget.                              |
 | [path-planning.mjs](path-planning.mjs)               | Open and serpentine grids of 65,536 nodes                                              | Verify path costs. Ten queries do not support p95.                                                                    |
 | [math-ops.mjs](math-ops.mjs)                         | Operation batches and construction counts                                              | The allocation contract covers math objects, not total heap activity.                                                 |
 | [scene-propagation.mjs](scene-propagation.mjs)       | Transform resolution by depth and dirty fraction                                       | Verify visited and recomputed nodes, including clean traversals.                                                      |
