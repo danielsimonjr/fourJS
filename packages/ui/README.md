@@ -4,6 +4,71 @@ Retained-mode UI at §113a's MVP tier. Part of [fourJS](../../README.md).
 
 Implements the MVP tier of §73–75 in [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.md); shipped in Phase 11. Widgets are scene nodes; **widgets do not draw themselves** — the dependency matrix gives this package `core`, `math`, `scene`, `input`, and `text` (no `render`, `materials`, or `geometry`), so a widget owns hierarchy, size, hit area, and state, and the application supplies the pixels through the `WidgetSkin` seam.
 
+## Reactive DOM with VanJS
+
+Use `fourJS/ui/van` or `@fourjs/ui/van` in a browser for the
+[VanJS 1.6.2](https://github.com/vanjs-org/van/tree/842b68d5667b5f6e5354773fcb47fe775e56f540)
+core API. Both routes expose the same default export, also named `van`.
+They create real DOM elements. The existing `fourJS/ui` widgets stay in
+the scene tree, and importing that entry never installs a DOM renderer.
+
+```ts
+import van from "fourJS/ui/van";
+
+const count = van.state(0);
+const label = van.derive(() => `Count: ${count.val}`);
+const { button, output, section } = van.tags;
+const controls = section(
+  button({ onclick: () => ++count.val }, "Add one"),
+  output(label),
+);
+van.add(document.body, controls);
+```
+
+Read `val` to track a dependency and `rawVal` for an untracked read.
+Observed writes batch in a microtask. Derived states update before DOM
+bindings, then `oldVal` catches up. An unobserved state updates its old
+value immediately. Keep a binding connected while it is in use. VanJS
+prunes subscriptions to detached nodes.
+
+Use `van.tags("http://www.w3.org/2000/svg")` for SVG. Props can contain
+values, states and derived functions. For a replaceable event handler,
+pass a state containing the function. Children can be nested arrays,
+nodes, primitives, states or binding functions. Strings become text.
+Only supply application-controlled tag names, props, event handlers and
+URLs. This API does not sanitize HTML or URL-valued properties.
+
+To attach behavior to an existing element, keep its identity by returning
+it from the hydration callback. Returning another node replaces it.
+Returning `null` removes it.
+
+```ts
+const existing = document.querySelector("h1");
+if (existing) {
+  van.hydrate(existing, (heading) => {
+    heading.textContent = label.val;
+    return heading;
+  });
+}
+```
+
+The debug entries `fourJS/ui/van/debug` and `@fourjs/ui/van/debug` validate
+state values, children, bindings and properties. Use `startCapturingErrors()`
+to collect diagnostics in `capturedErrors`, then `stopCapturingErrors()` to
+restore throwing. Include the DOM library when type-checking browser code.
+Core and debug share the same runtime. The separate VanX and VanUI
+packages are outside the core API.
+
+### Compatibility checks
+
+The [MIT-licensed runtime](van/upstream/LICENSE) and declarations in
+`van/upstream` come directly from the pinned revision above. The
+[Chromium suite](../../tests/browser/van.spec.ts) runs the matching upstream
+tests offline against the built entry points, including the delayed cleanup
+cases. After building, run `bun run test:browser tests/browser/van.spec.ts --project=chromium`
+with Chromium installed and `bun run publish-names:test` for the isolated
+consumer and source identity checks.
+
 ## What's here
 
 - **`UIWidget`** — the base class: layout box, insets (`Insets` / `applyInsets`), state snapshots (`WidgetStateSnapshot`, `WidgetStateChangeEvent`), focus (`focusedWidget`, `UIFocusEvent`; one focused widget per scene root), accessibility data (`WidgetAccessibility` — `tabIndex` drives the traversal; `role`/`label`/`description` are projected by the DOM mirror), convenience `label` / `role` accessors, and the `UI_LAYOUT_AUTHORITY` transform authority.

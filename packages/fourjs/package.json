@@ -173,6 +173,14 @@
     "./compat/addons/controls/OrbitControls.js": {
       "types": "./dist/compat/addons/controls/OrbitControls.d.ts",
       "import": "./dist/compat/addons/controls/OrbitControls.js"
+    },
+    "./ui/van": {
+      "types": "./dist/ui-van.d.ts",
+      "import": "./dist/ui-van.js"
+    },
+    "./ui/van/debug": {
+      "types": "./dist/ui-van-debug.d.ts",
+      "import": "./dist/ui-van-debug.js"
     }
   },
   "files": [
