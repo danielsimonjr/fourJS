@@ -21,6 +21,7 @@ function testWorkspace(t) {
       JSON.stringify({
         name: name === "core" ? "@fourjs/core" : "fourJS",
         exports: entries,
+        files: ["types"],
       }),
     );
   }
@@ -119,9 +120,6 @@ test("respect type-only star re-exports of a runtime class", (t) => {
 test("follow types in shipped declarations outside src", (t) => {
   const root = testWorkspace(t);
   const dir = join(root, "packages/core");
-  const manifest = join(dir, "package.json");
-  const pkg = JSON.parse(readFileSync(manifest, "utf8"));
-  writeFileSync(manifest, JSON.stringify({ ...pkg, files: ["types"] }));
   mkdirSync(join(dir, "types"));
   writeFileSync(join(dir, "types/dom.d.ts"), "export interface View {}");
   writeFileSync(
