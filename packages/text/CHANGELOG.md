@@ -8,7 +8,7 @@
 
 ### Minor Changes
 
-- e434ce0: Add the optional `@fourjs/text/native` and `fourJS/text/native` entry points for Latin, Greek, Cyrillic and Arabic. The TypeScript shaper accepts font bytes directly and supports fallback, bidi layout, positioned paths and glyph geometry. The HarfBuzz adapter remains available during migration.
+- e434ce0: Add the optional `@fourjs/text/native` and `fourJS/text/native` entry points for Latin, Greek, Cyrillic and Arabic. The TypeScript shaper accepts font bytes directly and supports fallback, bidi layout, positioned paths and glyph geometry.
 - cd754e0: Security review fixes, second part. Several limits are new, so input beyond them now throws.
 
   - A scene tree may be at most `MAXIMUM_SCENE_DEPTH` (512) levels deep. `Node.add` refuses a deeper attach with `INVALID_SCENE_GRAPH`, and model loaders refuse files deeper than 504 levels before they build nodes.

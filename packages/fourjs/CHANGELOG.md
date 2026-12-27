@@ -10,7 +10,7 @@
 
 - f34d601: Mount fourJS controls in a browser with an optional theme, editable inputs, keyboard navigation, and pointer gestures. The browser view preserves widget ownership and can share the application's display clock.
 - 0137e43: Add native tabs, option groups, async content, dialogs, banners, notifications and floating windows. Toggle and Tooltip now support application-controlled updates.
-- e434ce0: Add the optional `@fourjs/text/native` and `fourJS/text/native` entry points for Latin, Greek, Cyrillic and Arabic. The TypeScript shaper accepts font bytes directly and supports fallback, bidi layout, positioned paths and glyph geometry. The HarfBuzz adapter remains available during migration.
+- e434ce0: Add the optional `@fourjs/text/native` and `fourJS/text/native` entry points for Latin, Greek, Cyrillic and Arabic. The TypeScript shaper accepts font bytes directly and supports fallback, bidi layout, positioned paths and glyph geometry.
 - d07084d: `instantiateScene` and `instantiateSceneNodes` accept optional limits on nodes and explicit shape points across a document. The reader checks the limits before constructing the first live node. Existing loads retain their previous behavior.
 - 8dbf01c: Security review fixes for content that an application loads.
 

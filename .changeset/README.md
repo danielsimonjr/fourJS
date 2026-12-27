@@ -80,9 +80,11 @@ is unavailable to anonymous readers. Confirm access separately. Recheck after
 a version PR refresh or partial publication. The command cannot verify
 publisher access, reserve a version or attest to provenance.
 
-The publish loop tries every staged package and stops on the first
-error. A partial run can leave earlier packages published. Check the registry
-and reconcile those versions before retrying.
+[The publisher](../tools/publish-packages.mjs) orders staged packages by their
+runtime dependencies before contacting npm. It publishes dependencies before
+their consumers and the umbrella package last. It stops on the first error.
+A partial run can leave earlier packages published. Check the registry and
+reconcile those versions before retrying.
 
 The pinned [Changesets action](https://github.com/changesets/action/blob/8e7ff653316c02f4d48119ea3c54515d9625d65a/src/run.ts)
 reads tag events from `CHANGESETS_OUTPUT`. The custom npm loop emits no such

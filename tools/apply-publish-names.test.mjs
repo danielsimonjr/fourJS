@@ -24,6 +24,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { publishInOrder } from "./publish-packages.mjs";
 import { compareVersions } from "./check-release-versions.mjs";
 import {
   PUBLISH_PREFIX,
@@ -608,4 +609,51 @@ test("only a complete negative comparison clears the version check", async () =>
     },
   ])
     assert.equal(await check(request), false);
+});
+
+test("release publishes each runtime dependency before its consumers", () => {
+  const { problems, staged } = applyPublishNames();
+  assert.deepEqual(problems, []);
+  const packages = staged.map(({ rewritten }) => rewritten);
+  const order = [];
+  publishInOrder(packages, (name) => order.push(name));
+  assert.equal(order.length, packages.length);
+  assert.equal(new Set(order).size, packages.length);
+  assert.equal(order.at(-1), PUBLISH_UMBRELLA);
+  for (const pkg of packages) {
+    assert.ok(order.includes(pkg.name));
+    for (const dep of Object.keys(pkg.dependencies ?? {})) {
+      if (!order.includes(dep)) continue;
+      assert.ok(
+        order.indexOf(dep) < order.indexOf(pkg.name),
+        dep + " must precede " + pkg.name,
+      );
+    }
+  }
+});
+
+test("release rejects cycles up front and stops on the first publish failure", () => {
+  const sent = [];
+  const app = { name: "app", dependencies: { lib: "1" } };
+  const lib = { name: "lib", dependencies: { app: "1" } };
+  assert.throws(
+    () =>
+      publishInOrder([{ name: "independent" }, app, lib], (name) =>
+        sent.push(name),
+      ),
+    /cycle/,
+  );
+  assert.deepEqual(sent, []);
+  assert.throws(
+    () =>
+      publishInOrder(
+        [app, { name: "lib", devDependencies: { app: "1" } }],
+        (name) => {
+          sent.push(name);
+          throw new Error("publish failed");
+        },
+      ),
+    /publish failed/,
+  );
+  assert.deepEqual(sent, ["lib"]);
 });
