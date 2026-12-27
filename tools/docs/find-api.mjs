@@ -56,7 +56,15 @@ export function findApi(name, root = repository) {
       throw new Error("Unresolved export " + name + " in " + route);
     const declaredIn = declaration.getSourceFile();
     const path = relative(root, declaredIn.fileName).split(sep).join("/");
-    const owner = packages.find((pkg) => path.startsWith(pkg.relDir + "/src/"));
+    // A barrel can forward public types from a shipped declaration file.
+    const owner = packages.find(
+      (pkg) =>
+        path.startsWith(pkg.relDir + "/src/") ||
+        (path.endsWith(".d.ts") &&
+          pkg.manifest.files?.some((dir) =>
+            path.startsWith(pkg.relDir + "/" + dir + "/"),
+          )),
+    );
     if (!owner)
       throw new Error(
         "Unrecognized source for " + name + " in " + route + ": " + path,

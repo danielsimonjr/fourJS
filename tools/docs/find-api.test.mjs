@@ -21,6 +21,7 @@ function testWorkspace(t) {
       JSON.stringify({
         name: name === "core" ? "@fourjs/core" : "fourJS",
         exports: entries,
+        files: ["types"],
       }),
     );
   }
@@ -114,4 +115,19 @@ test("respect type-only star re-exports of a runtime class", (t) => {
       ["fourJS/facade", true],
     ],
   );
+});
+
+test("follow types in shipped declarations outside src", (t) => {
+  const root = testWorkspace(t);
+  const dir = join(root, "packages/core");
+  mkdirSync(join(dir, "types"));
+  writeFileSync(join(dir, "types/dom.d.ts"), "export interface View {}");
+  writeFileSync(
+    join(dir, "src/index.ts"),
+    'export type * from "../types/dom.js";',
+  );
+  const [view] = findApi("View", root);
+  assert.equal(view.owner, "core");
+  assert.equal(view.path, "packages/core/types/dom.d.ts");
+  assert.equal(view.typeOnly, true);
 });

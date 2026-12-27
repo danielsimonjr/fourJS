@@ -7,6 +7,7 @@
 // subpath exports or workspace deps changed shape during the rename) is not
 // visible in a diff of the checkout, because the tool never writes to it.
 
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -231,6 +232,8 @@ test("the umbrella's subpath exports survive the rewrite intact (§91 tree-shaki
     "./render-webgl",
     "./application",
     "./text/native",
+    "./ui/van",
+    "./ui/van/debug",
     "./compat/three",
     "./compat/webgpu",
     "./compat/tsl",
@@ -608,4 +611,93 @@ test("only a complete negative comparison clears the version check", async () =>
     },
   ])
     assert.equal(await check(request), false);
+});
+
+test("VanJS sources and the browser suite match the upstream Git blobs", () => {
+  const files = {
+    "packages/ui/van/upstream/van.js":
+      "d2b34f4c317bfe50350695f27fa345942d3ed121",
+    "packages/ui/van/upstream/van.debug.js":
+      "7afb7f9cdbabba213ff664ee5762647797cfa404",
+    "packages/ui/van/upstream/van.d.ts":
+      "bae684a870dda3338434ad68c5625e6512eccd6f",
+    "packages/ui/van/upstream/van.debug.d.ts":
+      "bae684a870dda3338434ad68c5625e6512eccd6f",
+    "packages/ui/van/upstream/LICENSE":
+      "c048b88fa4ac3e978824b698708c0bb8282c58ed",
+    "tests/fixtures/vanjs/upstream.js":
+      "251a5083bc2d96be14f7726f9546a323c7f8c4d8",
+  };
+  for (const [file, expected] of Object.entries(files)) {
+    // Only the getter documentation differs from the upstream debug source.
+    const source = readFileSync(join(root, file), "utf8");
+    const bytes = Buffer.from(
+      file.endsWith("/van.debug.js")
+        ? source.replace(
+            "\n  /** Validation messages collected during the current capture session. */\n  ",
+            " ",
+          )
+        : source,
+    );
+    const hash = createHash("sha1");
+    hash.update("blob " + bytes.length + "\0");
+    assert.equal(hash.update(bytes).digest("hex"), expected, file);
+  }
+});
+
+test("staged VanJS entries share a runtime and preserve DOM types", () => {
+  const dir = mkdtempSync(join(tmpdir(), "fourjs-van-"));
+  try {
+    const outDir = join(dir, "stage");
+    const { problems } = applyPublishNames({ root, outDir });
+    assert.deepEqual(problems, []);
+    const scope = join(dir, "node_modules", "@danielsimonjr");
+    mkdirSync(scope, { recursive: true });
+    for (const name of ["fourjs", "fourjs-ui"]) {
+      const from = join(outDir, "danielsimonjr__" + name);
+      renameSync(from, join(scope, name));
+    }
+    assert.ok(existsSync(join(scope, "fourjs-ui/van/upstream/LICENSE")));
+    writeFileSync(
+      join(dir, "consumer.mts"),
+      `
+      import van, {type StateView} from "@danielsimonjr/fourjs/ui/van";
+      import direct from "@danielsimonjr/fourjs-ui/van";
+      import debug from "@danielsimonjr/fourjs/ui/van/debug";
+      import diagnostics from "@danielsimonjr/fourjs-ui/van/debug";
+      if (van !== direct || debug !== diagnostics) throw Error("duplicate runtime");
+      const n = van.state(0);
+      const label: StateView<string> = direct.derive(() => String(n.val));
+      const render = (): HTMLButtonElement => van.tags.button({
+        onclick: () => ++n.val
+      }, label);
+      const mount = (node: HTMLButtonElement) => van.hydrate(node, render);
+      debug.startCapturingErrors();
+      const errors: string[] | null | undefined = diagnostics.capturedErrors;
+      diagnostics.stopCapturingErrors();
+      if (!Array.isArray(errors)) throw Error("capture did not start");
+      `,
+    );
+    execFileSync(
+      process.execPath,
+      [
+        join(root, "node_modules/typescript/bin/tsc"),
+        "--strict",
+        "--skipLibCheck",
+        "false",
+        "--module",
+        "nodenext",
+        "--target",
+        "esnext",
+        "consumer.mts",
+      ],
+      { cwd: dir, stdio: "inherit" },
+    );
+    execFileSync(process.execPath, ["consumer.mjs"], {
+      cwd: dir,
+      stdio: "inherit",
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
