@@ -150,6 +150,9 @@ it("respects an initial tab and preserves focus outside the control", () => {
   expect(tabs.activeTab).toBe("b");
   tabs.strip.buttons[0].activate();
   expect(other.focused).toBe(true);
+  tabs.strip.buttons[0].focus();
+  tabs.activeTab = "b";
+  expect(tabs.strip.buttons[1].focused).toBe(true);
 });
 
 it("reports only changes to the toggle value", () => {

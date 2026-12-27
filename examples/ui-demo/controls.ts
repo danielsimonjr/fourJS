@@ -85,7 +85,10 @@ const tip = new Tooltip({
   delaySeconds: 0.35,
   fadeInSec: 0.15,
 });
-swatches.on("uiactivate", async () => {
+swatches.on("uiactivate", () => {
+  void selectPalette();
+});
+async function selectPalette() {
   const name = await choose(root, {
     label: "Choose a palette",
     options: Array.from(colors.keys()),
@@ -98,7 +101,7 @@ swatches.on("uiactivate", async () => {
   palette = name;
   swatches.label = "Palette · " + name;
   board.show({ message: name + " applied", durationSec: 3 });
-});
+}
 fields.add(shape, caption, density, ink, swatches, tip);
 
 const save = new Button({ label: "Save PNG" });
@@ -168,7 +171,7 @@ function draw() {
   const token = JSON.stringify(settings);
   if (token === previous) return;
   previous = token;
-  caption.text = "Line count · " + count;
+  caption.text = "Line count · " + String(count);
   heading.textContent = text;
   const [paper, accent, light] = colors.get(palette)!;
   const ctx = canvas.getContext("2d")!;
@@ -196,7 +199,7 @@ function draw() {
   ctx.font = "600 80px system-ui";
   ctx.fillText(text, 72, 1116, 760);
   ctx.font = "500 28px system-ui";
-  ctx.fillText(palette.toUpperCase() + "  /  " + count, 905, 1110);
+  ctx.fillText(palette.toUpperCase() + "  /  " + String(count), 905, 1110);
 }
 
 let last = performance.now();

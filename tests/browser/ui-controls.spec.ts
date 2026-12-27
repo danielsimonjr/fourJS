@@ -28,6 +28,15 @@ test("edits a print with the native UI controls", async ({ page }) => {
   await expect(palette).toBeFocused();
   await page.getByRole("button", { name: "Dismiss" }).click();
   await expect(page.getByText("Forest applied")).toHaveCount(0);
+  await palette.click();
+  await expect(filter).toBeFocused();
+  const dialog = page.getByRole("dialog", { name: "Choose a palette" });
+  await dialog.click({ position: { x: 6, y: 6 } });
+  await expect(palette).toBeFocused();
+  await expect(dialog).toBeHidden();
+  await palette.click();
+  await page.getByRole("option", { name: "Cobalt" }).click();
+  await expect(palette).toHaveText("Palette · Cobalt");
 
   const design = page.getByRole("tab", { name: "Design" });
   const output = page.getByRole("tab", { name: "Export" });

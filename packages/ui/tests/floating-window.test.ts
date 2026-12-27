@@ -220,8 +220,9 @@ it("moves and resizes by keyboard without claiming child arrows", () => {
   expect(key(h, "Tab")).toBe(false);
   expect(key(h, "Escape", false, true)).toBe(false);
   expect(key(frame.content, "ArrowLeft")).toBe(false);
-  h.on("keydown", (e) => e.preventDefault());
+  const stop = h.on("keydown", (e) => e.preventDefault());
   key(h, "ArrowUp");
+  stop();
   expect(frame.y).toBe(0);
   expect(key(frame, "Escape")).toBe(true);
   expect(frame.closed).toBe(true);

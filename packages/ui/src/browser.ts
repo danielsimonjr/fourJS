@@ -70,6 +70,7 @@ interface HostEvent {
   ctrlKey: boolean;
   metaKey: boolean;
   repeat: boolean;
+  isComposing?: boolean;
   preventDefault(): void;
 }
 
@@ -141,7 +142,7 @@ function attribute(el: Surface, key: string, value?: string): void {
 }
 
 function size(value: number): string {
-  return value + "px";
+  return String(value) + "px";
 }
 
 function positionGrip(el: Surface, edge: string): void {
@@ -193,7 +194,7 @@ function paint(w: UIWidget, el: Surface): void {
     let text = "";
     if (w instanceof Label || w instanceof Tooltip) text = w.text;
     else if (kind === "close" && parent instanceof FloatingWindow)
-      text = String(parent.closeCross ?? "");
+      text = typeof parent.closeCross === "string" ? parent.closeCross : "";
     else if (w instanceof Button || kind === "title") text = w.label ?? "";
     if (el.textContent !== text) el.textContent = text;
   }
@@ -257,7 +258,9 @@ function connect(w: UIWidget, el: Surface, signal: AbortSignal): void {
       { signal },
     );
   };
-  listen("focus", () => w.focus());
+  listen("focus", () => {
+    if (w.visible && w.enabled) w.focus();
+  });
   listen("blur", () => w.blur());
   if (w instanceof TextInput) {
     listen("input", () => {
@@ -274,6 +277,12 @@ function connect(w: UIWidget, el: Surface, signal: AbortSignal): void {
     listen("scroll", () => w.scrollBy(el.scrollTop - w.scrollTop));
   }
   listen("keydown", (e) => {
+    if (e.isComposing) return;
+    // A held activation key must not synthesize extra native clicks.
+    if (w instanceof Button && e.repeat && ["Enter", " "].includes(e.key)) {
+      e.preventDefault();
+      return;
+    }
     // The native editor handles composition, selection and clipboard edits.
     if (
       w instanceof TextInput &&
@@ -308,8 +317,14 @@ function connect(w: UIWidget, el: Surface, signal: AbortSignal): void {
   ];
   for (const type of types) {
     listen(type, (e) => {
-      const owner = w.parent;
-      const frame = owner instanceof FloatingWindow ? owner : null;
+      if (type === "pointerdown" && w instanceof Modal) e.preventDefault();
+      let frame: FloatingWindow | null = null;
+      for (let node = w.parent; node; node = node.parent) {
+        if (node instanceof FloatingWindow) {
+          frame = node;
+          break;
+        }
+      }
       const parent = frame?.parent;
       const area = parent instanceof UIWidget ? parent : frame;
       const pointer = new ScenePointerEvent({

@@ -193,6 +193,8 @@ it("reuses nodes, projects edits and detaches only its own DOM", () => {
   expect(el(button).tagName).toBe("BUTTON");
   const activate = vi.fn();
   button.on("uiactivate", activate);
+  const repeat = el(button).fire("keydown", { key: "Enter", repeat: true });
+  expect(repeat).toHaveBeenCalled();
   el(button).fire("click", { target: node });
   expect(activate).not.toHaveBeenCalled();
   expect(el(button).getAttribute("aria-label")).toBe("Apply");
@@ -353,8 +355,10 @@ it("routes modal dismissal and filtered choices through the host", async () => {
   expect(el(modal).getAttribute("aria-modal")).toBe("true");
   expect(el(modal).style.backdropFilter).toContain("blur");
   expect(host.ownerDocument.activeElement).toBe(el(button));
-  el(modal).fire("pointerdown");
+  expect(el(modal).fire("pointerdown")).toHaveBeenCalled();
   expect(modal.closed).toBe(true);
+  el(modal).fire("focus");
+  expect(modal.focused).toBe(false);
   const pending = choose(root, {
     label: "Port",
     options: ["Hull", "Dover"],
@@ -366,6 +370,8 @@ it("routes modal dismissal and filtered choices through the host", async () => {
   ui.update();
   const input = el(dialog.filter!);
   expect(input.tagName).toBe("INPUT");
+  input.fire("keydown", { key: "Enter", isComposing: true });
+  expect(dialog.closed).toBe(false);
   expect(input.key("ArrowDown")).toHaveBeenCalled();
   expect(dialog.selectedIndex).toBe(1);
   input.value = "do";
@@ -492,4 +498,20 @@ it("advances from frame timestamps and cancels outstanding work", () => {
   expect(doc.frames.size).toBe(0);
   expect(host.children).toHaveLength(0);
   expect(board.disposed).toBe(false);
+});
+
+it("captures a nested custom title in desktop coordinates", () => {
+  const title = new Panel();
+  const child = new Label({ text: "Tools" });
+  title.add(child);
+  const frame = new FloatingWindow({ title });
+  const { el, ui } = view(frame);
+  const handle = el(child);
+  handle.fire("pointerdown");
+  expect(handle.setPointerCapture).toHaveBeenCalledWith(3);
+  handle.fire("pointermove", { clientX: 152, clientY: 130 });
+  handle.fire("pointerup");
+  expect(frame.x).toBeCloseTo(112);
+  expect(frame.y).toBeCloseTo(100);
+  ui.dispose();
 });
