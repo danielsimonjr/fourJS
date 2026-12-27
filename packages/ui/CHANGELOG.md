@@ -1,5 +1,29 @@
 # @fourjs/ui
 
+## 0.3.0
+
+### Minor Changes
+
+- f34d601: Mount fourJS controls in a browser with an optional theme, editable inputs, keyboard navigation, and pointer gestures. The browser view preserves widget ownership and can share the application's display clock.
+- 0137e43: Add native tabs, option groups, async content, dialogs, banners, notifications and floating windows. Toggle and Tooltip now support application-controlled updates.
+
+### Patch Changes
+
+- Updated dependencies [4699504]
+- Updated dependencies [d07084d]
+- Updated dependencies [c174b6d]
+- Updated dependencies [e434ce0]
+- Updated dependencies [075fa77]
+- Updated dependencies [2b1160e]
+- Updated dependencies [1ca3ec0]
+- Updated dependencies [8dbf01c]
+- Updated dependencies [cd754e0]
+- Updated dependencies [9868dad]
+  - @fourjs/scene@0.3.0
+  - @fourjs/text@1.0.0
+  - @fourjs/input@0.3.2
+  - @fourjs/core@0.2.1
+
 ## 0.2.4
 
 ### Patch Changes
