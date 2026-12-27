@@ -424,9 +424,9 @@ start with the [glTF example](../../examples/gltf-model/main.ts). See the
 
 The [text package](../../packages/text/README.md) provides bitmap, SDF and MSDF
 text layout and atlases. The umbrella combines these with scene nodes and
-materials. Use `fourJS/text/harfbuzz` for optional shaping.
+materials. Use `fourJS/text/native` for optional shaping.
 
-**Spec**: §56 with optional HarfBuzz shaping (RFC 0008). **Direct deps**: `core`, `math`, `geometry`. **Status**: implemented.
+**Spec**: §56 with optional TypeScript shaping (RFC 0008). **Direct deps**: `core`, `math`, `geometry`. **Status**: implemented.
 
 Key exports: `BitmapFont`, `createBitmapFont`, `BUILTIN_FONT`, `glyphFor`, `glyphPixel`, `glyphToAscii`, `buildGlyphAtlas`/`GlyphAtlas`, `layoutText`/`TextLayout`/`TextQuad`.
 

@@ -203,7 +203,7 @@ bidi for shaped `layoutText` when `direction` is omitted;
 clusters and horizontal positions for Arabic/Latin, Arabic-only, Latin-only,
 digits, and explicit-direction stability. **Complete — #1411b (PR
 [#1532](https://github.com/danielsimonjr/fourJS/pull/1532)):** primary-first
-font fallback on the HarfBuzz shaping path (`fontIds`, cmap coverage, per-glyph
+font fallback on the shaping path (`fontIds`, cmap coverage, per-glyph
 `fontId`, and `glyphsByFontId` atlas lookup);
 [package checks](../packages/text/tests/font-fallback.test.ts) ·
 [grapheme clusters](../packages/text/tests/grapheme-cluster.test.ts).

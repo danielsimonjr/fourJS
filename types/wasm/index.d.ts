@@ -71,9 +71,7 @@ declare namespace WebAssembly {
   }
 
   /**
-   * A class, not an interface: `harfbuzz-shaping-engine.ts` names
-   * `WebAssembly.Instance` in a VALUE position, so a type-only declaration
-   * yields "Property 'Instance' does not exist on type 'typeof WebAssembly'".
+   * Expose the runtime constructor as well as the instance type.
    */
   class Instance {
     constructor(module: Module, imports?: Imports);
@@ -85,10 +83,6 @@ declare namespace WebAssembly {
     readonly instance: Instance;
   }
 
-  /**
-   * Named `Imports` / `Exports` because call sites spell them that way
-   * (`packages/text/src/harfbuzz/vendor.d.ts` types `instantiateWasm` with both).
-   */
   type Imports = Record<string, Record<string, unknown>>;
   type Exports = Record<string, unknown>;
 
