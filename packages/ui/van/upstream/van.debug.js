@@ -128,4 +128,6 @@ const hydrate = (dom, f) => {
   return van.hydrate(dom, withResultValidation(f))
 }
 
-export default {add, tags, state, derive, hydrate, startCapturingErrors, stopCapturingErrors, get capturedErrors() { return capturedErrors }}
+export default {add, tags, state, derive, hydrate, startCapturingErrors, stopCapturingErrors,
+  /** Validation messages collected during the current capture session. */
+  get capturedErrors() { return capturedErrors }}

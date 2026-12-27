@@ -62,7 +62,8 @@ packages are outside the core API.
 ### Compatibility checks
 
 The [MIT-licensed runtime](van/upstream/LICENSE) and declarations in
-`van/upstream` come directly from the pinned revision above. The
+`van/upstream` come from the pinned revision above. The only local source
+change is a documentation comment on the debug getter. The
 [Chromium suite](../../tests/browser/van.spec.ts) runs the matching upstream
 tests offline against the built entry points, including the delayed cleanup
 cases. After building, run `bun run test:browser tests/browser/van.spec.ts --project=chromium`

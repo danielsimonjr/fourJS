@@ -46,7 +46,7 @@ for (const [entry, count] of [
       const suite = "/suite.js";
       const { testVanFile } = await import(suite);
       await testVanFile("/" + name, "es6");
-      return (window as Window & { numTests: number }).numTests;
+      return "numTests" in window ? window.numTests : undefined;
     }, entry);
     expect(completed).toBe(count);
   });
