@@ -7,11 +7,12 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 - [x] Add a read-only check for release candidate versions on npm under [#1804](https://github.com/danielsimonjr/fourJS/issues/1804).
 - [ ] Confirm npm access for the PhysJS adapter and recheck the current version PR before approving publication.
 
-- [x] #1823 added EXR channel and TIFF scratch accounting. Track the remaining asset work in [#1808](https://github.com/danielsimonjr/fourJS/issues/1808).
+- [x] #1823 added EXR channel and TIFF scratch accounting. See the asset review in [#1808](https://github.com/danielsimonjr/fourJS/issues/1808).
 - [x] Review STL dispatch, legacy image layouts, Rhino records, image exports and JPEG XL under [#1808](https://github.com/danielsimonjr/fourJS/issues/1808).
 - [x] Reuse ordered prefixes on wide SubD faces, batch removals between observed siblings and skip disjoint candidate blocks in the crossing scan.
 - [x] Check exact sums independently per axis for mixed-scale SubD faces under [#1808](https://github.com/danielsimonjr/fourJS/issues/1808).
-- [ ] Reduce remaining ordered suffix work for wide SubD faces under [#1808](https://github.com/danielsimonjr/fourJS/issues/1808) and per-callback removal costs under [#1806](https://github.com/danielsimonjr/fourJS/issues/1806).
+- [x] Keep the original addition order for bit-for-bit Rhino SubD output and document the per-face cost under [#1808](https://github.com/danielsimonjr/fourJS/issues/1808).
+- [x] Preserve the live sibling list and callback timing during removal and document the cost for persistent listeners under [#1806](https://github.com/danielsimonjr/fourJS/issues/1806).
 - [x] Update the active shaping guides and remove the retired adapter from Dependabot exclusions under [#1791](https://github.com/danielsimonjr/fourJS/issues/1791).
 - [x] #1832 completed the four-script shaping migration and retired HarfBuzz. Keep Box2D and Rapier pending a separate decision under [#1791](https://github.com/danielsimonjr/fourJS/issues/1791).
 - [x] #1824 shipped the TypeScript JPEG XL decoder. #1838 compared its output with libjxl.
