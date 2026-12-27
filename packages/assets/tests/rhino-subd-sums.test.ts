@@ -93,6 +93,18 @@ it("preserves repeated corners, extreme exponents and cancellation", () => {
   }
 });
 
+function coordinateReads(level: SubDLevel): number {
+  let reads = 0;
+  const points = new Proxy(level.points, {
+    get(target, key) {
+      reads++;
+      return Reflect.get(target, key);
+    },
+  });
+  refineSubD({ ...level, points });
+  return reads;
+}
+
 it.each(["binary grid", "inexact coordinates"])(
   "reads input coordinates linearly on two wide faces with %s",
   (kind) => {
@@ -100,15 +112,7 @@ it.each(["binary grid", "inexact coordinates"])(
     if (kind === "inexact coordinates") {
       for (let i = 0; i < 1024; i++) level.points[3 * i] = Math.sin(i) * 1e8;
     }
-    let reads = 0;
-    const points = new Proxy(level.points, {
-      get(target, key) {
-        reads++;
-        return Reflect.get(target, key);
-      },
-    });
-    refineSubD({ ...level, points });
-    expect(reads).toBeLessThan(100 * 1024);
+    expect(coordinateReads(level)).toBeLessThan(100 * 1024);
   },
 );
 
@@ -170,4 +174,23 @@ it("resumes ordered sums after interleaved edges evict the first two faces", () 
   expect(new Uint8Array(actual.buffer)).toEqual(
     new Uint8Array(expected.buffer),
   );
+});
+
+it("reuses exact sums when the axes have different scales", () => {
+  // Below the prefix threshold, coordinate reads distinguish the total
+  // shortcut from a fresh walk around each face for every edge.
+  const n = 255;
+  const level = rings(n);
+  for (let i = 0; i < n; i++) {
+    level.points[3 * i] += 2 ** 24;
+    level.points[3 * i + 1] *= 2 ** -32;
+    level.points[3 * i + 2] = 0;
+  }
+  check(level);
+  expect(coordinateReads(level)).toBeLessThan(100 * n);
+  // One inexact axis still requires ordered addition for the face.
+  level.points[2] = 1;
+  level.points[5] = 2 ** -55;
+  level.points[8] = -1;
+  check(level);
 });

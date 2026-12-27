@@ -486,25 +486,30 @@ function orderedOpposite(
 function faceSum(level: SubDLevel, first: number, count: number): Point | null {
   const sum: Point = [0, 0, 0];
   const vertices = count <= ORDERED_FACE_EDGES ? new Set<number>() : undefined;
-  let peak = 0;
+  const peak: Point = [0, 0, 0];
   for (let at = first; at < first + count; at++) {
     const vertex = cornerVertex(level, at);
     vertices?.add(vertex);
     for (let i = 0; i < 3; i++) {
       const value = level.points[3 * vertex + i];
       sum[i] += value;
-      peak = Math.max(peak, Math.abs(value));
+      peak[i] = Math.max(peak[i], Math.abs(value));
     }
   }
   if (!vertices) return sum;
-  if (vertices.size !== count || peak > 2 ** 1012) return null;
-  // Each coordinate must be an integer multiple of a shared binary unit.
+  if (vertices.size !== count) return null;
+  // The three sums are independent. A large offset on one axis must not
+  // set the binary unit for a small displacement on another axis.
   // At most 2^10 terms of at most 2^42 units fit exactly in 53 bits, with
   // a spare bit for log2 rounding. The peak limit prevents overflow.
-  const unit = 2 ** Math.max(-1074, Math.ceil(Math.log2(peak)) - 42);
+  const unit: Point = [0, 0, 0];
+  for (let i = 0; i < 3; i++) {
+    if (peak[i] > 2 ** 1012) return null;
+    unit[i] = 2 ** Math.max(-1074, Math.ceil(Math.log2(peak[i])) - 42);
+  }
   for (const vertex of vertices)
     for (let i = 0; i < 3; i++)
-      if (level.points[3 * vertex + i] % unit !== 0) return null;
+      if (level.points[3 * vertex + i] % unit[i] !== 0) return null;
   return sum;
 }
 
