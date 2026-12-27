@@ -2,11 +2,6 @@
 
 Use this list for active work. Keep the supporting tests and scope limits with each change. The [roadmap](ROADMAP.md) records shipped features.
 
-## Reactive DOM
-
-- [x] Add opt-in VanJS 1.6.2 production and debug entry points to UI and the umbrella package under [#1858](https://github.com/danielsimonjr/fourJS/issues/1858).
-- [x] Cover state updates, DOM bindings, hydration, cleanup, debug diagnostics and staged TypeScript imports with the pinned browser suite and consumer tests.
-
 ## Review follow-up
 
 - [x] Add a read-only check for release candidate versions on npm under [#1804](https://github.com/danielsimonjr/fourJS/issues/1804).
