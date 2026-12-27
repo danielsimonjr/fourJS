@@ -359,6 +359,11 @@ export function readWorkspacePackages(root = DEFAULT_ROOT) {
     }));
 }
 
+/** Directory shared by the staging writer and npm publisher. */
+export function stagedDirectory(outDir, name) {
+  return join(outDir, name.replace(/^@/, "").split("/").join("__"));
+}
+
 /**
  * Copies one package's publishable content into `<outDir>/<name>/`: the rewritten
  * manifest, everything its `files` array names, README, LICENSE and CHANGELOG.
@@ -369,10 +374,7 @@ export function readWorkspacePackages(root = DEFAULT_ROOT) {
  */
 function stagePackage(root, pkg, rewritten, outDir) {
   const problems = [];
-  const dest = join(
-    outDir,
-    rewritten.name.replace(/^@/, "").split("/").join("__"),
-  );
+  const dest = stagedDirectory(outDir, rewritten.name);
   mkdirSync(dest, { recursive: true });
   const shipsChangelog =
     existsSync(join(pkg.dir, "CHANGELOG.md")) &&
