@@ -21,6 +21,7 @@ import { Checkbox, Toggle } from "../src/checkable.js";
 import { Panel } from "../src/panel.js";
 import { ProgressIndicator } from "../src/progress.js";
 import { RadioButton } from "../src/radio.js";
+import { Tabs } from "../src/selection.js";
 import { Slider } from "../src/slider.js";
 import { UIWidget } from "../src/widget.js";
 
@@ -598,4 +599,17 @@ describe("installAccessibilityMirror (§75)", () => {
     expect(node?.getAttribute("aria-description")).toBe("Halts the motor");
     expect(node?.tabIndex).toBe(-1);
   });
+});
+
+it("reports selected tabs separately from checked radios", () => {
+  const document = new FakeDocument();
+  const tabs = new Tabs({ contents: { a: new Panel(), b: new Panel() } });
+  const mirror = installAccessibilityMirror(tabs, { document });
+  const [a, b] = tabs.strip.buttons;
+  expect(projected(document, a)?.getAttribute("aria-selected")).toBe("true");
+  expect(projected(document, a)?.getAttribute("aria-checked")).toBeNull();
+  tabs.activeTab = "b";
+  expect(projected(document, a)?.getAttribute("aria-selected")).toBe("false");
+  expect(projected(document, b)?.getAttribute("aria-selected")).toBe("true");
+  mirror.dispose();
 });
