@@ -74,6 +74,15 @@ export {
   type TabsOptions,
 } from "./selection.js";
 
+export {
+  mountUI,
+  type BrowserElement,
+  type BrowserHost,
+  type BrowserOptions,
+  type BrowserView,
+} from "./browser.js";
+export { uiTheme } from "./theme.js";
+
 export const PACKAGE_NAME = "@fourjs/ui";
 export {
   TextInput,

@@ -5,7 +5,7 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 ## Review follow-up
 
 - [x] Add native composite controls and keyboard interaction for [#1858](https://github.com/danielsimonjr/fourJS/issues/1858).
-- [ ] Exercise the controls together in a browser with an application skin.
+- [x] Exercise the controls together in the browser print editor with a scoped, customizable theme.
 
 - [x] Add a read-only check for release candidate versions on npm under [#1804](https://github.com/danielsimonjr/fourJS/issues/1804).
 - [ ] Confirm npm access for the PhysJS adapter and recheck the current version PR before approving publication.

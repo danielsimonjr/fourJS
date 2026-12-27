@@ -1,0 +1,495 @@
+import { expect, it, vi } from "vitest";
+import {
+  Await,
+  Banner,
+  Button,
+  CanvasViewWidget,
+  Chart,
+  Checkbox,
+  FloatingWindow,
+  Gauge,
+  ImageWidget,
+  Label,
+  List,
+  Menu,
+  MessageBoard,
+  Modal,
+  OptionGroup,
+  Panel,
+  ProgressIndicator,
+  RadioButton,
+  ScrollView,
+  Slider,
+  Tabs,
+  TextInput,
+  Toggle,
+  Tooltip,
+  type UIWidget,
+  choose,
+  mountUI,
+} from "../src/index.js";
+
+class FakeDocument {
+  activeElement: FakeElement | null = null;
+  readonly frames = new Map<number, (time: number) => void>();
+  #next = 0;
+  readonly defaultView = {
+    requestAnimationFrame: (callback: (time: number) => void) => {
+      this.frames.set(++this.#next, callback);
+      return this.#next;
+    },
+    cancelAnimationFrame: (id: number) => this.frames.delete(id),
+  };
+
+  tick(time: number) {
+    const callbacks = [...this.frames.values()];
+    this.frames.clear();
+    for (const callback of callbacks) callback(time);
+  }
+
+  createElement(tag: string): FakeElement {
+    return new FakeElement(this, tag.toUpperCase());
+  }
+}
+
+type Listener = (event: object) => void;
+type AddOptions = { signal: AbortSignal };
+
+class FakeElement {
+  parentNode: FakeElement | null = null;
+  readonly children: FakeElement[] = [];
+  readonly style: Record<string, string> = {};
+  readonly attrs = new Map<string, string>();
+  readonly listeners = new Map<string, Listener[]>();
+  readonly setPointerCapture = vi.fn();
+  signal?: AbortSignal;
+  scrollTop = 0;
+  hidden = false;
+  disabled = false;
+  tabIndex = -1;
+  value = "";
+  #text = "";
+
+  constructor(
+    readonly ownerDocument: FakeDocument,
+    readonly tagName: string,
+  ) {}
+
+  get textContent(): string {
+    return this.#text + this.children.map((c) => c.textContent).join("");
+  }
+
+  set textContent(text: string) {
+    for (const child of [...this.children]) child.remove();
+    this.#text = text;
+  }
+
+  appendChild(child: FakeElement) {
+    return this.insertBefore(child, null);
+  }
+
+  insertBefore(child: FakeElement, before: FakeElement | null) {
+    if (before === child) return child;
+    child.remove();
+    const index = before ? this.children.indexOf(before) : this.children.length;
+    if (index < 0) throw new Error("Invalid sibling");
+    this.children.splice(index, 0, child);
+    child.parentNode = this;
+    return child;
+  }
+
+  remove() {
+    const siblings = this.parentNode?.children;
+    if (siblings) siblings.splice(siblings.indexOf(this), 1);
+    this.parentNode = null;
+  }
+
+  getBoundingClientRect() {
+    return { width: 640, height: 480, left: 10, top: 20 };
+  }
+
+  setAttribute(name: string, value: string) {
+    this.attrs.set(name, value);
+  }
+
+  getAttribute(name: string) {
+    return this.attrs.get(name) ?? null;
+  }
+
+  removeAttribute(name: string) {
+    this.attrs.delete(name);
+  }
+
+  focus() {
+    if (this.ownerDocument.activeElement === this) return;
+    this.ownerDocument.activeElement?.blur();
+    this.ownerDocument.activeElement = this;
+    this.fire("focus");
+  }
+
+  blur() {
+    if (this.ownerDocument.activeElement !== this) return;
+    this.ownerDocument.activeElement = null;
+    this.fire("blur");
+  }
+
+  addEventListener(type: string, callback: Listener, options: AddOptions) {
+    if (this.signal !== options.signal) {
+      this.signal = options.signal;
+      this.signal.addEventListener("abort", () => this.listeners.clear());
+    }
+    this.listeners.set(type, [...(this.listeners.get(type) ?? []), callback]);
+  }
+
+  fire(type: string, data: object = {}) {
+    const preventDefault = vi.fn();
+    const event = {
+      type,
+      target: this,
+      key: "",
+      code: "",
+      shiftKey: false,
+      altKey: false,
+      metaKey: false,
+      ctrlKey: false,
+      repeat: false,
+      pointerId: 3,
+      button: 0,
+      clientX: 140,
+      clientY: 130,
+      preventDefault,
+      ...data,
+    };
+    for (const listener of this.listeners.get(type) ?? []) listener(event);
+    return preventDefault;
+  }
+
+  key(key: string) {
+    return this.fire("keydown", { key, code: key });
+  }
+}
+
+function view(...widgets: UIWidget[]) {
+  const root = new Panel({ width: 640, height: 480 });
+  root.add(...widgets);
+  const host = new FakeDocument().createElement("main");
+  const ui = mountUI(root, host, { auto: false });
+  const el = (widget: UIWidget): FakeElement => {
+    const element: unknown = ui.element(widget);
+    if (!(element instanceof FakeElement)) throw new Error("Missing element");
+    return element;
+  };
+  return { root, host, ui, el };
+}
+
+it("reuses nodes, projects edits and detaches only its own DOM", () => {
+  const label = new Label({ text: "<b>Ready</b>", width: 90 });
+  const button = new Button({ label: "Apply" });
+  const { root, host, ui, el } = view(label, button);
+  const node = el(label);
+  expect(node.textContent).toBe("<b>Ready</b>");
+  expect(host.children[0].tagName).toBe("STYLE");
+  expect(node.getAttribute("data-four")).toBe("label");
+  expect(el(button).tagName).toBe("BUTTON");
+  const activate = vi.fn();
+  button.on("uiactivate", activate);
+  el(button).fire("click", { target: node });
+  expect(activate).not.toHaveBeenCalled();
+  expect(el(button).getAttribute("aria-label")).toBe("Apply");
+  expect(host.ownerDocument.frames.size).toBe(0);
+  label.text = "Done";
+  button.label = "Save";
+  button.disabled = true;
+  ui.update();
+  expect(el(label)).toBe(node);
+  expect(node.textContent).toBe("Done");
+  expect(el(button).textContent).toBe("Save");
+  expect(el(button).disabled).toBe(true);
+  button.disabled = false;
+  button.label = undefined;
+  ui.update();
+  expect(el(button).getAttribute("aria-disabled")).toBeNull();
+  expect(el(button).getAttribute("aria-label")).toBeNull();
+
+  const panel = new Panel();
+  const added = new Label({ text: "Extra" });
+  root.add(panel);
+  panel.add(added);
+  label.dispose();
+  root.remove(label);
+  ui.update();
+  expect(ui.element(label)).toBeNull();
+  expect(node.signal?.aborted).toBe(true);
+  expect(node.parentNode).toBeNull();
+  expect(el(added).parentNode).toBe(el(panel));
+  const sibling = host.ownerDocument.createElement("aside");
+  host.appendChild(sibling);
+  const retained = el(button);
+  ui.dispose();
+  ui.dispose();
+  ui.update();
+  expect(retained.signal?.aborted).toBe(true);
+  retained.fire("click");
+  expect(activate).not.toHaveBeenCalled();
+  expect(host.children).toEqual([sibling]);
+  expect(ui.element(button)).toBeNull();
+  expect(button.disposed).toBe(false);
+});
+
+it("routes click and arrow keys and preserves inactive tab contents", () => {
+  const editor = new TextInput({ text: "draft" });
+  const options = new OptionGroup({ options: ["Red", "Blue"] });
+  const tabs = new Tabs({ contents: { Edit: editor, Color: options } });
+  const { host, ui, el } = view(tabs);
+  const [edit, color] = tabs.strip.buttons;
+  expect(el(edit).getAttribute("role")).toBe("tab");
+  expect(el(edit).getAttribute("aria-selected")).toBe("true");
+  el(editor).focus();
+  expect(editor.focused).toBe(true);
+  expect(el(editor).key("r")).not.toHaveBeenCalled();
+  expect(editor.text).toBe("draft");
+  el(editor).value = "revised";
+  el(editor).fire("input");
+  expect(editor.text).toBe("revised");
+  el(editor).blur();
+  expect(editor.focused).toBe(false);
+  el(color).fire("click");
+  ui.update();
+  expect(tabs.activeTab).toBe("Color");
+  expect(el(edit).getAttribute("aria-selected")).toBe("false");
+  expect(el(editor).parentNode?.hidden).toBe(true);
+  const [red, blue] = options.buttons;
+  el(red).fire("click");
+  expect(options.selected).toBe("Red");
+  expect(el(red).key("ArrowRight")).toHaveBeenCalled();
+  ui.update();
+  expect(options.selected).toBe("Blue");
+  expect(host.ownerDocument.activeElement).toBe(el(blue));
+  expect(el(blue).getAttribute("aria-checked")).toBe("true");
+  tabs.activeTab = "Edit";
+  ui.update();
+  expect(el(editor).value).toBe("revised");
+  ui.dispose();
+});
+
+it("updates checkable, value, image and canvas controls", () => {
+  const checks = [new Checkbox(), new Toggle(), new RadioButton()];
+  const slider = new Slider({ min: 0, max: 10, value: 2, step: 1 });
+  const progress = new ProgressIndicator({ value: 0.5 });
+  const image = new ImageWidget({ source: "icon.svg" });
+  const chart = new Chart();
+  chart.append(2);
+  const canvas = new CanvasViewWidget();
+  const widgets = [progress, image, chart, new Gauge(), canvas];
+  const { ui, el } = view(...checks, slider, ...widgets);
+  for (const widget of checks) {
+    el(widget).fire("click");
+    expect(widget.checked).toBe(true);
+  }
+  el(slider).key("ArrowRight");
+  expect(slider.value).toBe(3);
+  expect(el(slider).getAttribute("type")).toBe("range");
+  el(slider).value = "8";
+  el(slider).fire("input");
+  expect(slider.value).toBe(8);
+  slider.step = 0;
+  progress.indeterminate = true;
+  image.source = null;
+  ui.update();
+  expect(el(slider).getAttribute("step")).toBe("any");
+  expect(el(checks[1]).getAttribute("role")).toBe("switch");
+  for (const widget of widgets) {
+    expect(el(widget).getAttribute("data-four")).not.toBeNull();
+  }
+  ui.dispose();
+});
+
+it("scrolls past a pinned banner and forwards list navigation", () => {
+  const scroll = new ScrollView({ width: 180, height: 90 });
+  const banner = new Banner({ sticky: true, content: "News", height: 24 });
+  const body = new Panel({ height: 300 });
+  scroll.add(banner, body);
+  const items = ["Copy", "Cut", "Paste"];
+  const list = new List({ items, rowHeight: 20, height: 40 });
+  const onChoose = vi.fn();
+  const menu = new Menu({ items, rowHeight: 20, height: 60, onChoose });
+  const { ui, el } = view(scroll, list, menu);
+  expect(el(banner).getAttribute("role")).toBe("banner");
+  expect(el(banner).textContent).toContain("News");
+  expect(el(banner).getAttribute("data-sticky")).toBe("true");
+  el(scroll).scrollTop = 50;
+  el(scroll).fire("scroll");
+  ui.update();
+  expect(scroll.scrollTop).toBe(50);
+  expect(banner.layoutTop).toBe(0);
+  expect(body.layoutTop).toBe(-26);
+  scroll.scrollBy(20);
+  ui.update();
+  expect(el(scroll).scrollTop).toBe(70);
+  el(list).key("End");
+  expect(list.selectedIndex).toBe(2);
+  menu.open();
+  ui.update();
+  el(menu).key("Home");
+  el(menu).key("Enter");
+  expect(onChoose).toHaveBeenCalledWith("Copy", 0);
+  expect(menu.visible).toBe(false);
+  ui.dispose();
+});
+
+it("routes modal dismissal and filtered choices through the host", async () => {
+  const modal = new Modal({
+    width: 640,
+    height: 480,
+    blurBackground: true,
+    clickBackgroundToClose: true,
+  });
+  const button = new Button({ label: "OK" });
+  modal.content.add(button);
+  const { root, host, ui, el } = view(modal);
+  modal.open();
+  ui.update();
+  expect(el(modal).getAttribute("role")).toBe("dialog");
+  expect(el(modal).getAttribute("aria-modal")).toBe("true");
+  expect(el(modal).style.backdropFilter).toContain("blur");
+  expect(host.ownerDocument.activeElement).toBe(el(button));
+  el(modal).fire("pointerdown");
+  expect(modal.closed).toBe(true);
+  const pending = choose(root, {
+    label: "Port",
+    options: ["Hull", "Dover"],
+    showTextFilter: true,
+    selectedColor: "teal",
+    visibleRows: 1,
+  });
+  const { dialog } = pending;
+  ui.update();
+  const input = el(dialog.filter!);
+  expect(input.tagName).toBe("INPUT");
+  expect(input.key("ArrowDown")).toHaveBeenCalled();
+  expect(dialog.selectedIndex).toBe(1);
+  input.value = "do";
+  input.fire("input");
+  ui.update();
+  expect(dialog.matches).toEqual(["Dover"]);
+  const row = el(dialog.buttons[1]);
+  expect(row.getAttribute("role")).toBe("option");
+  expect(row.getAttribute("aria-selected")).toBe("true");
+  expect(row.style.backgroundColor).toBe("teal");
+  expect(el(dialog.optionsContainer).style.overflowY).toBe("auto");
+  row.fire("click");
+  expect(dialog.closed).toBe(true);
+  expect(await pending).toBe("Dover");
+  ui.update();
+  expect(ui.element(dialog)).toBeNull();
+  ui.dispose();
+});
+
+it("captures window drags, resizes and rolls back cancellation", () => {
+  const win = new FloatingWindow({ title: "Tools", headerColor: "teal" });
+  const fixed = new FloatingWindow({ title: "Fixed", disableMove: true });
+  const { ui, el } = view(win, fixed);
+  expect(el(fixed.header).style.cursor).toBe("default");
+  const header = el(win.header);
+  expect(header.textContent).toContain("Tools");
+  expect(header.style.backgroundColor).toBe("teal");
+  expect(el(win.closeButton).textContent).toBe("×");
+  header.fire("pointerdown");
+  expect(header.setPointerCapture).toHaveBeenCalledWith(3);
+  header.fire("pointermove", { clientX: 160, clientY: 145 });
+  header.fire("pointerup");
+  expect(win.x).toBeCloseTo(120);
+  expect(win.y).toBeCloseTo(115);
+  for (const [edge, grip] of win.grips) {
+    const handle = el(grip);
+    expect(handle.getAttribute("data-edge")).toBe(edge);
+    handle.fire("pointerdown");
+    expect(win.gesture).toBe(edge);
+    handle.fire("pointermove", { clientX: 180, clientY: 160 });
+    handle.fire("pointercancel");
+    expect(win.width).toBe(300);
+    expect(win.height).toBe(200);
+    expect(win.gesture).toBeNull();
+  }
+  el(win.closeButton).fire("click");
+  expect(win.closed).toBe(true);
+  ui.dispose();
+});
+
+it("advances tooltips and notices and replaces pending content", async () => {
+  const target = new Button();
+  const tip = new Tooltip({ target, text: "Help", delaySeconds: 0.25 });
+  const board = new MessageBoard({ fadeOutSec: 0.25 });
+  const task = new Await({
+    value: Promise.resolve("Complete"),
+    loading: "Pending",
+    render: (value) => value,
+  });
+  const { ui, el } = view(target, tip, board, task);
+  expect(el(board).getAttribute("data-placement")).toBe("top");
+  const first = board.show({ message: "Copied", durationSec: 0.25 });
+  const next = board.show({ message: "Saved" });
+  expect(el(task).textContent).toContain("Pending");
+  el(target).fire("pointerenter");
+  ui.update(0.25);
+  expect(tip.visible).toBe(true);
+  expect(el(tip).textContent).toBe("Help");
+  expect(el(first.content).textContent).toBe("Copied");
+  el(target).fire("pointerleave");
+  el(next.closerButton!).fire("click");
+  await task.settled;
+  ui.update(0.25);
+  expect(tip.visible).toBe(false);
+  expect(el(task).textContent).toContain("Complete");
+  expect(ui.element(first)).toBeNull();
+  expect(ui.element(next)).toBeNull();
+  ui.dispose();
+});
+
+it("allows custom decoration with default styling disabled", () => {
+  const host = new FakeDocument().createElement("main");
+  const root = new Panel({ name: "custom", width: 80, height: 40 });
+  const ui = mountUI(root, host, {
+    auto: false,
+    styles: false,
+    decorate(widget, node) {
+      node.setAttribute("data-test", widget.name);
+    },
+  });
+  ui.update();
+  expect(host.children).toHaveLength(1);
+  expect(ui.element(root)?.getAttribute("data-test")).toBe("custom");
+  expect(host.ownerDocument.frames.size).toBe(0);
+  root.dispose();
+  ui.update();
+  expect(ui.element(root)).toBeNull();
+  ui.dispose();
+});
+
+it("works without an animation clock", () => {
+  const doc = new FakeDocument();
+  Reflect.deleteProperty(doc, "defaultView");
+  const root = new Panel();
+  const ui = mountUI(root, doc.createElement("main"));
+  expect(ui.element(root)).not.toBeNull();
+  expect(doc.frames.size).toBe(0);
+  ui.dispose();
+});
+
+it("advances from frame timestamps and cancels outstanding work", () => {
+  const doc = new FakeDocument();
+  const host = doc.createElement("main");
+  const board = new MessageBoard({ fadeOutSec: 0, placement: "bottom" });
+  const message = board.show({ message: "Brief", durationSec: 0.01 });
+  const ui = mountUI(board, host);
+  expect(ui.element(board)?.getAttribute("data-placement")).toBe("bottom");
+  expect(doc.frames.size).toBe(1);
+  doc.tick(100);
+  doc.tick(120);
+  expect(message.closed).toBe(true);
+  expect(doc.frames.size).toBe(1);
+  ui.dispose();
+  expect(doc.frames.size).toBe(0);
+  expect(host.children).toHaveLength(0);
+  expect(board.disposed).toBe(false);
+});

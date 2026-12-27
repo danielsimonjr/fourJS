@@ -31,6 +31,33 @@ Implements the MVP tier of §73–75 in [`docs/SPECIFICATION.md`](../../docs/SPE
 
 The host supplies callbacks, surfaces and data sources for these widgets. Recreate them when loading an application.
 
+## A working browser interface
+
+Run `bun install` and `bun run build` from the repository root, then `bunx vite examples/ui-demo`. Visit `/controls.html` on the printed origin. The [print editor](../../examples/ui-demo/controls.ts) combines live canvas output with a filterable palette, a draggable shortcuts window, retained tab state, a save dialog and a PNG download.
+
+```ts
+import { Button, MessageBoard, Panel, Toggle, mountUI } from "@fourjs/ui";
+
+const root = new Panel();
+const notices = new MessageBoard({ placement: "bottom" });
+const enabled = new Toggle({ label: "Auto-save" });
+const apply = new Button({ label: "Apply settings" });
+apply.on("uiactivate", () => {
+  const message = enabled.checked ? "Auto-save on" : "Auto-save off";
+  notices.show({ message, durationSec: 3 });
+});
+root.add(enabled, apply, notices);
+const view = mountUI(root, document.body);
+view.element(apply)?.setAttribute("class", "primary");
+// Call view.dispose() when the host goes away.
+```
+
+The optional browser view renders text, buttons, checkable controls, ranges, editors and composite controls as ordinary elements. It reconciles the same widgets on the display clock and preserves input elements across updates. It leaves browser text editing, clipboard and composition to the host. `mountUI` supplies the visible accessibility tree, so use it on its own. The hidden mirror is for canvas surfaces. The view never installs a global document or replaces a widget's scene skin.
+
+- With `{ auto: false }`, call `view.update(elapsedSeconds)` from your display loop. It handles layout and advances each tooltip and message board once. Use explicit logical width and height on the parent of a floating window for drag coordinates.
+- Style parts using `[data-four="title"]`, `[role="tab"][aria-selected="true"]` and similar selectors. Set `--four-accent`, `--four-surface`, `--four-ink` and `--four-border` on `[data-four="root"]`. Pass `decorate(widget, element)` to assign per-instance classes. Pass `styles: false` to supply your own stylesheet or serve the exported `uiTheme` separately.
+- Browser containers use CSS flow. Scene-specific views, charts, images with application-defined asset keys and custom drawing still need application skins. Keep those in a separate scene or canvas as in the print editor. No browser globals are accessed when importing the package.
+
 ## Composing an application
 
 Import these controls from `@fourjs/ui` or `fourJS/ui` in the workspace. Published packages use `@danielsimonjr/fourjs-ui` for the UI entry point. The controls also live under the umbrella package's `ui` namespace. They use fourJS widgets, input and layout and can be imported in workers.
