@@ -313,11 +313,11 @@ export class Tooltip extends UIWidget {
   readonly #target?: UIWidget;
   readonly #delay: number;
   readonly #fade: number;
-  #opacity = 0;
   #show?: boolean;
 
   constructor(options: TooltipOptions) {
     super({ ...options, role: "tooltip", visible: false, interactive: false });
+    this.opacity = 0;
     this.#target = options.target;
     this.#delay = requireNonNegative(
       "Tooltip",
@@ -356,11 +356,6 @@ export class Tooltip extends UIWidget {
     this.advance(0);
   }
 
-  /** Opacity for a skin, from zero to one. */
-  get opacity(): number {
-    return this.#opacity;
-  }
-
   /** Advance by elapsed seconds from the application's display clock. */
   advance(seconds: number): void {
     requireNonNegative("Tooltip", "seconds", seconds);
@@ -378,9 +373,9 @@ export class Tooltip extends UIWidget {
     const visible = active && this.#elapsed >= delay;
     const progress = this.#fade ? (this.#elapsed - delay) / this.#fade : 1;
     const opacity = visible ? Math.min(1, progress) : 0;
-    if (visible !== this.visible || opacity !== this.#opacity) {
+    if (visible !== this.visible || opacity !== this.opacity) {
       this.visible = visible;
-      this.#opacity = opacity;
+      this.opacity = opacity;
       this.notifyContentChange();
     }
   }

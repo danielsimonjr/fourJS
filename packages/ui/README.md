@@ -87,11 +87,13 @@ const summary = new Await({
   render: (text) => text,
   onError: () => "Unavailable",
 });
-const tabs = new Tabs({ contents: { Preferences: preferences, Info: summary } });
+const contents = { Preferences: preferences, Info: summary };
+const tabs = new Tabs({ contents });
 const frame = new FloatingWindow({ title: "Inspector" });
 frame.content.add(tabs);
 const tip = new Tooltip({ target: pick, text: "Pick an editing tool" });
-root.add(new Banner({ content: "Workspace", sticky: true }), frame, board, tip);
+const banner = new Banner({ content: "Workspace", sticky: true });
+root.add(banner, frame, board, tip);
 function update(seconds: number) {
   tip.advance(seconds);
   board.advance(seconds);

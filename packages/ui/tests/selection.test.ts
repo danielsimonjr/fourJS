@@ -47,15 +47,8 @@ it("keeps one tab stop and announces a selection exactly once", () => {
   expect(group.selected).toBe("x");
   press(x, "End");
   press(z, "Home");
-  expect(onChange.mock.calls.flat()).toEqual([
-    "x",
-    "z",
-    "x",
-    "z",
-    "x",
-    "z",
-    "x",
-  ]);
+  const changes = ["x", "z", "x", "z", "x", "z", "x"];
+  expect(onChange.mock.calls.flat()).toEqual(changes);
   x.disabled = true;
   expect(collectFocusOrder(group)).toEqual([z]);
   z.disabled = true;
@@ -105,9 +98,8 @@ it("rejects ambiguous configurations and unknown selections", () => {
   const same = new Panel();
   const contents = { a: same, b: same };
   expect(() => new Tabs({ contents })).toThrow(RangeError);
-  expect(() => new Tabs({ contents: { a: same }, activeTab: "b" })).toThrow(
-    RangeError,
-  );
+  const missing = { contents: { a: same }, activeTab: "b" };
+  expect(() => new Tabs(missing)).toThrow(RangeError);
   expect(same.parent).toBeNull();
 });
 
@@ -118,7 +110,8 @@ it("keeps pane state and moves focus out of a hidden nested pane", () => {
   const back = new Button();
   nested.add(toggle);
   const onChange = vi.fn();
-  const tabs = new Tabs({ contents: { Edit: nested, Preview: back }, onChange });
+  const contents = { Edit: nested, Preview: back };
+  const tabs = new Tabs({ contents, onChange });
   parent.add(tabs);
   const [edit, preview] = tabs.strip.buttons;
   expect(tabs.strip.role).toBe("tablist");
