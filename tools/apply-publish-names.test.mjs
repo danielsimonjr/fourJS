@@ -625,7 +625,7 @@ test("VanJS sources and the browser suite match the upstream Git blobs", () => {
       "bae684a870dda3338434ad68c5625e6512eccd6f",
     "packages/ui/van/upstream/LICENSE":
       "c048b88fa4ac3e978824b698708c0bb8282c58ed",
-    "tests/fixtures/vanjs/van.test.js":
+    "tests/fixtures/vanjs/upstream.js":
       "251a5083bc2d96be14f7726f9546a323c7f8c4d8",
   };
   for (const [file, expected] of Object.entries(files)) {

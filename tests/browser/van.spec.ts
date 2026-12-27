@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 // Run the pinned upstream tests in separate documents. The local routes load
 // built UI and umbrella modules without a dev server or external requests.
 const files = new Map([
-  ["/suite.js", "tests/fixtures/vanjs/van.test.js"],
+  ["/suite.js", "tests/fixtures/vanjs/upstream.js"],
   ["/van.js", "packages/fourjs/dist/ui-van.js"],
   ["/van.debug.js", "packages/fourjs/dist/ui-van-debug.js"],
   ["/ui/dist/van.js", "packages/ui/dist/van.js"],

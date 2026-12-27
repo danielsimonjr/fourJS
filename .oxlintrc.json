@@ -15,7 +15,7 @@
     "packages/ui/van/upstream/van.debug.js",
     "packages/ui/van/upstream/van.d.ts",
     "packages/ui/van/upstream/van.debug.d.ts",
-    "tests/fixtures/vanjs/van.test.js"
+    "tests/fixtures/vanjs/upstream.js"
   ],
   "rules": {
     "no-var": "error",
