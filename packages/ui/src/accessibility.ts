@@ -553,7 +553,12 @@ function writeProjection(
   else element.setAttribute("aria-expanded", String(expanded));
 
   const checked = widget.checked;
-  if (checked !== null) {
+  const selectable = role === "tab" || role === "option";
+  if (!selectable || checked === null) element.removeAttribute("aria-selected");
+  if (checked !== null && selectable) {
+    element.removeAttribute("aria-checked");
+    element.setAttribute("aria-selected", String(checked));
+  } else if (checked !== null) {
     element.setAttribute("aria-checked", checked ? "true" : "false");
     element.checked = checked;
   } else {

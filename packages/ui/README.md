@@ -31,6 +31,82 @@ Implements the MVP tier of §73–75 in [`docs/SPECIFICATION.md`](../../docs/SPE
 
 The host supplies callbacks, surfaces and data sources for these widgets. Recreate them when loading an application.
 
+## Composing an application
+
+Import these controls from `@fourjs/ui` or `fourJS/ui` in the workspace. Published packages use `@danielsimonjr/fourjs-ui` for the UI entry point. The controls also live under the umbrella package's `ui` namespace. They use fourJS widgets, input and layout and can be imported in workers.
+
+```ts
+import {
+  Await,
+  Banner,
+  Button,
+  FloatingWindow,
+  MessageBoard,
+  OptionGroup,
+  Panel,
+  Tabs,
+  Toggle,
+  Tooltip,
+  choose,
+} from "@fourjs/ui";
+
+const root = new Panel({ width: 960, height: 640, interactive: false });
+const board = new MessageBoard({ placement: "bottom" });
+const preferences = new Panel({
+  interactive: false,
+  layout: { type: "stack", direction: "column", gap: 8 },
+});
+const model = { grid: true, snap: "Fine" };
+const grid = new Toggle({
+  label: "Grid",
+  checked: model.grid,
+  onChange(value) {
+    model.grid = value;
+  },
+});
+const snap = new OptionGroup({
+  options: ["Fine", "Coarse"],
+  selected: model.snap,
+  onChange(value) {
+    model.snap = value;
+  },
+});
+const pick = new Button({ label: "Choose tool", width: 160, height: 32 });
+pick.on("uiactivate", async () => {
+  const tool = await choose(root, {
+    label: "Tool",
+    options: ["Move", "Rotate", "Scale"],
+    showTextFilter: true,
+    clickBackgroundToClose: true,
+  });
+  if (tool !== null) board.show({ message: tool, durationSec: 3 });
+});
+preferences.add(grid, snap, pick);
+const summary = new Await({
+  value: Promise.resolve("Ready"),
+  render: (text) => text,
+  onError: () => "Unavailable",
+});
+const tabs = new Tabs({ contents: { Preferences: preferences, Info: summary } });
+const frame = new FloatingWindow({ title: "Inspector" });
+frame.content.add(tabs);
+const tip = new Tooltip({ target: pick, text: "Pick an editing tool" });
+root.add(new Banner({ content: "Workspace", sticky: true }), frame, board, tip);
+function update(seconds: number) {
+  tip.advance(seconds);
+  board.advance(seconds);
+  root.layout();
+}
+update(0);
+```
+
+- Assign `grid.checked`, `snap.selected`, `tabs.activeTab`, `tip.show` or `tip.text` after construction. Toggle, options and tabs call `onChange` for changed values. A tab keeps the inactive widget mounted. Its wrapper leaves layout, picking and keyboard traversal until reselected. Left, Right, Up, Down, Home and End move through the row.
+- Supply `WidgetSkin` implementations to individual parts, including `tabs.strip.buttons`, `frame.header`, `frame.content`, `frame.closeButton`, `frame.grips` and `board.show(...).closerButton`. Use `checked`, `hovered` and `focused` for visual states. Give generated labels an atlas for scene text measurement. Set noninteractive containers to `interactive: false` so that coplanar buttons win picking.
+- Add a `Modal` to an absolute overlay, add controls to its `content` and call `open()`. Tab stays inside until `close()` or Escape restores focus. The backdrop accepts tint, blur and optional click dismissal. A choice promise exposes `.dialog` for skins and `.cancel()` for teardown. Filtering preserves original indexes. Use arrows or the paging buttons for long lists and Enter or a click to accept.
+- A floating window accepts a title, optional close control, move and resize flags, minimum and maximum sizes, and an optional `WindowStack`. Pass `pointerInput` and a logical `viewport` for pointer capture outside a grip. Arrows on the header move it, Shift with arrows resizes it and Escape closes it. Use `moveTo`, `resizeTo`, `bringToFront`, `close` and `open` from application code.
+- A sticky banner pins inside its direct `ScrollView` parent. Return a widget or text from async renderers. `setValue(promise)` replaces outdated requests and `settled` signals completion. Advance the message board and tooltips from the host clock. Set fade durations to zero for reduced motion. Messages accept arbitrary content and a custom closer. Call `dismiss()` to start a manual fade.
+- When using the accessibility mirror, call `mirror.syncAll()` after changing the visible hierarchy, including page changes and dialog dismissal. Dispose controls when their owner goes away. Caller-supplied content remains caller-owned. Dismiss outstanding choices, dispose the keyboard traversal and accessibility mirror, and stop advancing the clock on shutdown.
+
 ## Grids and edge constraints (§74)
 
 ```ts

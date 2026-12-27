@@ -293,14 +293,30 @@ export class Menu<T> extends List<T> {
   }
 }
 
+/** Tooltip text, visibility source and host-clock animation options. */
+export interface TooltipOptions extends UIWidgetOptions {
+  /** Follow hover and focus unless show overrides the target. */
+  target?: UIWidget;
+  /** Seconds before a hovered target opens the tooltip. */
+  delaySeconds?: number;
+  /** Time to reach full opacity after opening. Defaults to zero. */
+  fadeInSec?: number;
+  /** Text to render and announce. */
+  text?: string;
+  /** Explicit visibility. Omit for automatic hover and focus. */
+  show?: boolean;
+}
+
 /** Tooltip driven by the host clock. No timer or per-frame listener is installed. */
 export class Tooltip extends UIWidget {
   #elapsed = 0;
-  readonly #target: UIWidget;
+  readonly #target?: UIWidget;
   readonly #delay: number;
-  constructor(
-    options: UIWidgetOptions & { target: UIWidget; delaySeconds?: number },
-  ) {
+  readonly #fade: number;
+  #opacity = 0;
+  #show?: boolean;
+
+  constructor(options: TooltipOptions) {
     super({ ...options, role: "tooltip", visible: false, interactive: false });
     this.#target = options.target;
     this.#delay = requireNonNegative(
@@ -308,20 +324,65 @@ export class Tooltip extends UIWidget {
       "delaySeconds",
       options.delaySeconds ?? 0.5,
     );
+    this.#fade = requireNonNegative(
+      "Tooltip",
+      "fadeInSec",
+      options.fadeInSec ?? 0,
+    );
+    if (options.text !== undefined) this.text = options.text;
+    this.show = options.show;
   }
+
+  /** Text exposed to the skin and accessibility mirror. */
+  get text(): string {
+    return this.label ?? "";
+  }
+
+  set text(value: string) {
+    if (value === this.label) return;
+    this.label = value;
+    this.notifyContentChange();
+  }
+
+  /** Explicit visibility, or undefined to resume automatic behavior. */
+  get show(): boolean | undefined {
+    return this.#show;
+  }
+
+  set show(value: boolean | undefined) {
+    if (this.#show === value) return;
+    this.#show = value;
+    this.#elapsed = 0;
+    this.advance(0);
+  }
+
+  /** Opacity for a skin, from zero to one. */
+  get opacity(): number {
+    return this.#opacity;
+  }
+
   /** Advance by elapsed seconds from the application's display clock. */
   advance(seconds: number): void {
     requireNonNegative("Tooltip", "seconds", seconds);
     const target = this.#target;
-    const active =
-      !this.disposed &&
+    const automatic =
+      target &&
       !target.disposed &&
       target.enabled &&
       target.visible &&
       !target.disabled &&
       (target.hovered || target.focused);
+    const active = !this.disposed && (this.#show ?? automatic ?? false);
     this.#elapsed = active ? this.#elapsed + seconds : 0;
-    this.visible = active && this.#elapsed >= this.#delay;
+    const delay = this.#show ? 0 : this.#delay;
+    const visible = active && this.#elapsed >= delay;
+    const progress = this.#fade ? (this.#elapsed - delay) / this.#fade : 1;
+    const opacity = visible ? Math.min(1, progress) : 0;
+    if (visible !== this.visible || opacity !== this.#opacity) {
+      this.visible = visible;
+      this.#opacity = opacity;
+      this.notifyContentChange();
+    }
   }
 }
 

@@ -39,6 +39,41 @@
  * `widget.ts`'s header is the full argument.
  */
 
+export {
+  ChoiceDialog,
+  Modal,
+  choose,
+  type ChoiceDialogOptions,
+  type ChoicePromise,
+  type ModalOptions,
+} from "./dialogs.js";
+export {
+  Await,
+  Banner,
+  BoardMessage,
+  MessageBoard,
+  type AwaitOptions,
+  type AwaitState,
+  type BannerOptions,
+  type FeedbackContent,
+  type MessageBoardOptions,
+  type MessageOptions,
+} from "./feedback.js";
+export {
+  FloatingWindow,
+  WindowStack,
+  topMostZIndex,
+  type FloatingWindowOptions,
+  type WindowCloseEvent,
+  type WindowGrip,
+} from "./floating-window.js";
+export {
+  OptionGroup,
+  Tabs,
+  type OptionGroupOptions,
+  type TabsOptions,
+} from "./selection.js";
+
 export const PACKAGE_NAME = "@fourjs/ui";
 export {
   TextInput,
@@ -47,6 +82,7 @@ export {
   VirtualList,
   Menu,
   Tooltip,
+  type TooltipOptions,
   EmbeddedViewport,
   type VirtualListOptions,
 } from "./controls.js";

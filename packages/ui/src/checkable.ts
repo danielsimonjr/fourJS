@@ -127,7 +127,10 @@ export abstract class CheckableWidget extends Button {
 }
 
 /** Construction options for a {@link Toggle}. */
-export type ToggleOptions = CheckableWidgetOptions;
+export interface ToggleOptions extends CheckableWidgetOptions {
+  /** Applied to pointer, keyboard and programmatic value changes. */
+  onChange?: (checked: boolean) => void;
+}
 
 /**
  * §73's **toggle (switch)** — a control whose activation applies immediately.
@@ -135,7 +138,19 @@ export type ToggleOptions = CheckableWidgetOptions;
  * State-identical to {@link Checkbox}; see this module's header for why both
  * ship. Give it `accessibility: { role: "switch", label: … }` (§75).
  */
-export class Toggle extends CheckableWidget {}
+export class Toggle extends CheckableWidget {
+  constructor(options: ToggleOptions = {}) {
+    super(options);
+    const change = options.onChange;
+    if (change) {
+      this.addSubscription(
+        this.on("uistatechange", ({ previous, current }) => {
+          if (previous.checked !== current.checked) change(this.checked);
+        }),
+      );
+    }
+  }
+}
 
 /** Construction options for a {@link Checkbox}. */
 export type CheckboxOptions = CheckableWidgetOptions;
