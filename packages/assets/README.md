@@ -526,7 +526,18 @@ Native triangle meshes retain their indices, normals and UVs. Point clouds retai
 
 `maximumBytes` limits the input archive. `maximumDecodedBytes` bounds the numeric attribute storage of the asset, including color conversion. A compressed buffer that does not fit the remaining budget is refused before it is expanded. Damaged archives are refused with `UNTRUSTED_INPUT_REJECTED`.
 
-SubD refinement reuses a face total for 32–1,024 edges when the vertices are distinct and their coordinates share a binary grid fine enough to represent every partial sum exactly. Other faces in that range keep the ordered sums. From 256 edges, the refiner caches coordinates and ordered prefix sums for up to two such faces at a time. The cache holds up to 96 KiB of typed arrays and 2,048 vertex offsets. Repeated endpoints and evicted faces use the original traversal. Summing the remaining suffix still takes quadratic work across all edges in the worst case. Above 1,024 edges the existing total-minus-endpoints rule still applies.
+For SubD faces with 32–1,024 edges and distinct vertices, the refiner checks
+each coordinate axis independently. It reuses the face total only when all
+three axes can represent every partial sum exactly. Otherwise it keeps
+the original addition order for bit-for-bit compatibility with openNURBS.
+
+For ordered sums on faces with 256–1,024 edges, the refiner caches coordinates
+and prefix sums for up to two faces at a time. The cache holds up to 96 KiB
+of typed arrays and 2,048 vertex offsets. Repeated endpoints and evicted
+faces use the original traversal. Summing the remaining terms for every edge
+can take quadratic time in the number of edges on one face. This ordered
+calculation is limited to 1,024 edges per face. Larger faces keep the
+existing rule of subtracting the two endpoints from the face total.
 
 The [closed pyramid fixture](tests/rhino-subd-hostile.test.ts) exercises both wide faces and sectors at a high-valence apex. Both runs below passed the sector checks with the default 64 MiB decoded budget. Input sizes cover the SubD class data. Output sizes count positions, normals and indices.
 

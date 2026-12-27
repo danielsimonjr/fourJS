@@ -38,6 +38,12 @@ Consecutive individual removals switch the rest of the clear to the ordinary
 snapshot loop. A persistent parent listener therefore still sees every
 intermediate state.
 
+With a persistent parent listener, each removal updates the same live
+`children` array before callbacks run. Removing the first child can shift
+every remaining sibling. Clearing _n_ children this way can take O(_n_²)
+time even when each callback does constant work. This preserves the order
+of notifications and lets a callback inspect or reparent later siblings.
+
 After `bun run build`, run `node packages/scene/benchmarks/clear-children.mjs`
 and `bun packages/scene/benchmarks/clear-children.mjs` from the repository root.
 The table compares the original loop at `544f95c` with the bulk clear on a
