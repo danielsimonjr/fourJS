@@ -231,12 +231,13 @@ export class Tabs extends Panel {
   #show(name: string): void {
     let index = 0;
     let button = 0;
-    let transfer = false;
+    const focused = focusedWidget(this);
+    let transfer = focused?.parent === this.strip;
     for (const [key, panel] of this.#panes) {
       const active = name === key;
       if (active) button = index;
       else if (panel.enabled) {
-        let node: Node | null = focusedWidget(this);
+        let node: Node | null = focused;
         while (node && node !== panel) node = node.parent;
         if (node === panel) transfer = true;
       }
