@@ -13,19 +13,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
-    },
-    "./van": {
-      "types": "./dist/van.d.ts",
-      "import": "./dist/van.js"
-    },
-    "./van/debug": {
-      "types": "./dist/van-debug.d.ts",
-      "import": "./dist/van-debug.js"
     }
   },
   "files": [
-    "dist",
-    "van"
+    "dist"
   ],
   "scripts": {
     "build": "node ../../node_modules/typescript/bin/tsc -b tsconfig.build.json",
