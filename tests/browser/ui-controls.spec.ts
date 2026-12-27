@@ -7,7 +7,7 @@ test("edits a print with the native UI controls", async ({ page }) => {
   const pattern = page.getByRole("radio", { name: "Ring" });
   const wave = page.getByRole("radio", { name: "Wave" });
   const snapshot = () =>
-    page.locator("canvas").evaluate((node) => node.toDataURL().length);
+    page.evaluate(() => document.querySelector("canvas")!.toDataURL().length);
   const initial = await snapshot();
   await pattern.press("ArrowRight");
   await expect(wave).toHaveAttribute("aria-checked", "true");
