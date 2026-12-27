@@ -21,8 +21,17 @@ test("edits a print with the native UI controls", async ({ page }) => {
   await palette.click();
   const filter = page.getByRole("textbox", { name: "Filter options" });
   await expect(filter).toBeFocused();
+  const options = page.getByRole("option");
+  const firstPage = ["Pacific", "Saffron", "Cobalt", "Orchid"];
+  // The view reconciles on the next frame. Match the entire visible list
+  // so Playwright retries while the previous page is still on screen.
+  await expect(options).toHaveText(firstPage);
   await filter.fill("for");
-  await expect(page.getByRole("option")).toHaveText("Forest");
+  await expect(options).toHaveText(["Forest"]);
+  await filter.clear();
+  await expect(options).toHaveText(firstPage);
+  await filter.fill("FOREST");
+  await expect(options).toHaveText(["Forest"]);
   await filter.press("Enter");
   await expect(palette).toHaveText("Palette · Forest");
   await expect(palette).toBeFocused();
