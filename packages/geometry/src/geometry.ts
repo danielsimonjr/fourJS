@@ -195,8 +195,7 @@ export abstract class Geometry implements Disposable {
 
   constructor() {
     const numId = nextGeometryId;
-    nextGeometryId += 1;
-    this.id = `geometry-${String(numId)}`;
+    this.id = nextGeometryIdentifier();
     (this as unknown as Record<symbol, number>)[GEOMETRY_NUMERIC_ID] = numId;
   }
 
