@@ -131,6 +131,9 @@ class ProjectedDraw {
   depth = 0;
   paint = "";
   opacity = 1;
+  opacityStr = "1";
+  renderLayer = 0;
+  renderOrder = 0;
 }
 
 const quadIndices = [0, 1, 2, 0, 2, 3];
@@ -162,7 +165,72 @@ function compareDepth(
 }
 
 function painterOrder(a: ProjectedDraw, b: ProjectedDraw): number {
-  return compareDepth(a.item, a.depth, b.item, b.depth);
+  return (
+    a.renderLayer - b.renderLayer ||
+    a.renderOrder - b.renderOrder ||
+    b.depth - a.depth
+  );
+}
+
+/**
+ * Stable descending sort of `order[0..count)` by `depths[idx]` (far to near).
+ * Uses 16-element insertion sort + bottom-up merge sort over typed arrays with
+ * zero JS comparator calls and zero allocations.
+ */
+function stableSortDescByDepth(
+  order: Int32Array,
+  tmp: Int32Array,
+  depths: Float64Array,
+  count: number,
+): Int32Array {
+  const RUN = 16;
+  for (let start = 0; start < count; start += RUN) {
+    const end = start + RUN < count ? start + RUN : count;
+    for (let i = start + 1; i < end; i += 1) {
+      const idx = order[i];
+      const d = depths[idx];
+      let j = i - 1;
+      while (j >= start && d > depths[order[j]]) {
+        order[j + 1] = order[j];
+        j -= 1;
+      }
+      order[j + 1] = idx;
+    }
+  }
+  let src = order;
+  let dst = tmp;
+  for (let width = RUN; width < count; width <<= 1) {
+    const step = width << 1;
+    for (let lo = 0; lo < count; lo += step) {
+      const mid = lo + width;
+      if (mid >= count) {
+        for (let i = lo; i < count; i += 1) dst[i] = src[i];
+        break;
+      }
+      const hi = lo + step < count ? lo + step : count;
+      // Fast path: already sorted across the seam.
+      if (!(depths[src[mid]] > depths[src[mid - 1]])) {
+        for (let i = lo; i < hi; i += 1) dst[i] = src[i];
+        continue;
+      }
+      let l = lo;
+      let r = mid;
+      let k = lo;
+      while (l < mid && r < hi) {
+        if (depths[src[r]] > depths[src[l]]) {
+          dst[k++] = src[r++];
+        } else {
+          dst[k++] = src[l++];
+        }
+      }
+      while (l < mid) dst[k++] = src[l++];
+      while (r < hi) dst[k++] = src[r++];
+    }
+    const swap = src;
+    src = dst;
+    dst = swap;
+  }
+  return src;
 }
 
 interface Slot {
@@ -220,9 +288,41 @@ function num(value: number): string {
     : text;
 }
 
+const INT256: string[] = Array.from({ length: 256 }, (_, i) => String(i));
+
+// Exact IEEE-754 thresholds where Math.round(linearToSrgb(x) * 255) transitions
+// from c to c + 1, paired with a 1024-bin hint table for O(1) lookup with zero
+// Math.pow calls and bit-identical 8-bit sRGB results.
+const SRGB_THRESH = new Float64Array(255);
+for (let c = 0; c < 255; c++) {
+  let lo = 0;
+  let hi = 1;
+  for (let iter = 0; iter < 54; iter++) {
+    const mid = (lo + hi) * 0.5;
+    if (Math.round(linearToSrgb(mid) * 255) > c) hi = mid;
+    else lo = mid;
+  }
+  SRGB_THRESH[c] = hi;
+}
+const SRGB_HINT = new Uint8Array(4097);
+for (let i = 0; i <= 4096; i++) {
+  SRGB_HINT[i] = Math.round(linearToSrgb(i / 4096) * 255);
+}
+
 /** Linear material/clear colour to an 8-bit sRGB channel (§60a), as render-canvas does. */
 function channel(value: number): number {
-  return Math.round(unit(linearToSrgb(value)) * 255);
+  if (!(value > 0)) return 0;
+  if (value >= 1) return 255;
+  if (value <= 0.0031308) return Math.round(value * (12.92 * 255));
+  let c = SRGB_HINT[(value * 4096) | 0];
+  if (c < 255 && value >= SRGB_THRESH[c]) {
+    c += 1;
+    while (c < 255 && value >= SRGB_THRESH[c]) c += 1;
+  } else if (c > 0 && value < SRGB_THRESH[c - 1]) {
+    c -= 1;
+    while (c > 0 && value < SRGB_THRESH[c - 1]) c -= 1;
+  }
+  return c;
 }
 
 /** Clamps to [0, 1]; NaN becomes 0 so no attribute ever carries a non-number. */
@@ -230,8 +330,20 @@ function unit(value: number): number {
   return value > 0 ? Math.min(1, value) : 0;
 }
 
+function rgb3(r: number, g: number, b: number): string {
+  return (
+    "rgb(" +
+    INT256[channel(r)] +
+    "," +
+    INT256[channel(g)] +
+    "," +
+    INT256[channel(b)] +
+    ")"
+  );
+}
+
 function rgb(color: ArrayLike<number>): string {
-  return `rgb(${String(channel(color[0]))},${String(channel(color[1]))},${String(channel(color[2]))})`;
+  return rgb3(color[0], color[1], color[2]);
 }
 
 /** Retained-mode SVG implementation of {@link Renderer} (§61, §62). */
@@ -274,9 +386,19 @@ export class SvgRenderer implements Renderer {
   #vertices = clipVertices(4);
   #lighting?: FaceLighting;
   #draws: ProjectedDraw[] = [];
+  #drawDepth = new Float64Array(0);
+  #drawOrder = new Int32Array(0);
+  #drawOrderTmp = new Int32Array(0);
   #lower = clipVertices(5);
   #upper = clipVertices(6);
   #modelViewProjection = new Matrix4();
+  #projX = new Float64Array(0);
+  #projY = new Float64Array(0);
+  #projZ = new Float64Array(0);
+  #projW = new Float64Array(0);
+  #projNdcZ = new Float64Array(0);
+  #projFlag = new Uint8Array(0);
+  #projStr: string[] = [];
   #disposed = false;
 
   constructor(surface?: SvgSurface) {
@@ -478,6 +600,10 @@ export class SvgRenderer implements Renderer {
       );
       let drawCount = 0;
       let lightsCollected = false;
+      let sameLayerOrder = true;
+      let firstLayer = 0;
+      let firstOrder = 0;
+      const draws = this.#draws;
       const depthSign =
         camera.projectionDepthRange === "reversed-zero-to-one" ? -1 : 1;
       for (const item of viewItems) {
@@ -504,6 +630,14 @@ export class SvgRenderer implements Renderer {
           }
           continue;
         }
+        const itemLayer = item.renderLayer;
+        const itemOrder = item.renderOrder;
+        if (drawCount === 0) {
+          firstLayer = itemLayer;
+          firstOrder = itemOrder;
+        } else if (itemLayer !== firstLayer || itemOrder !== firstOrder) {
+          sameLayerOrder = false;
+        }
         this.#modelViewProjection
           .copy(viewProjection)
           .multiply(item.worldMatrix);
@@ -520,6 +654,7 @@ export class SvgRenderer implements Renderer {
               ? item.material.tint
               : item.material.color;
         const opacity = (item.material.opacity ?? 1) * color[3];
+        const opacityStr = num(unit(opacity));
         const fill = rgb(color);
         const lighting =
           item.kind === "lit" ||
@@ -570,19 +705,23 @@ export class SvgRenderer implements Renderer {
             const points = `${num(cx - dx)},${num(cy - dy)} ${num(cx + dx)},${num(cy - dy)} ${num(cx + dx)},${num(cy + dy)} ${num(cx - dx)},${num(cy + dy)}`;
             const colors = material.vertexColors && item.geometry.colors;
             const tint = colors
-              ? rgb([
+              ? rgb3(
                   color[0] * colors[4 * vertex],
                   color[1] * colors[4 * vertex + 1],
                   color[2] * colors[4 * vertex + 2],
-                ])
+                )
               : fill;
+            const ptOpacity = colors
+              ? opacity * colors[4 * vertex + 3]
+              : opacity;
             this.#record(
               drawCount++,
               item,
               points,
               depthSign * (this.sortElements ? p.z / p.w : objectDepth),
               tint,
-              colors ? opacity * colors[4 * vertex + 3] : opacity,
+              ptOpacity,
+              colors ? num(unit(ptOpacity)) : opacityStr,
             );
             if (stats) stats.drawCalls++;
           }
@@ -631,6 +770,45 @@ export class SvgRenderer implements Renderer {
           item.geometry.colors;
         const emissive =
           item.kind === "standard" ? item.material.emissive : undefined;
+
+        const vCount = pos.length / 3;
+        if (
+          !isLine &&
+          !spriteQuad &&
+          idx !== undefined &&
+          vCount < end - start
+        ) {
+          drawCount = this.#collectIndexedTriangles(
+            item,
+            itemLayer,
+            itemOrder,
+            matrix,
+            objectDepth,
+            pos,
+            idx,
+            start,
+            end,
+            vCount,
+            ox,
+            oy,
+            halfW,
+            halfH,
+            lowerW,
+            depthSign,
+            sortElems,
+            color,
+            fill,
+            opacity,
+            opacityStr,
+            colors || undefined,
+            emissive,
+            lighting,
+            drawCount,
+            stats,
+          );
+          continue;
+        }
+
         for (let t = start; t + stride <= end; t += stride) {
           if (!isLine && !spriteQuad) {
             const i0 = idx !== undefined ? idx[t] : t;
@@ -739,7 +917,15 @@ export class SvgRenderer implements Renderer {
               : colors
                 ? rgb(base)
                 : fill;
-            this.#record(drawCount++, item, points, depth, faceFill, opacity);
+            this.#record(
+              drawCount++,
+              item,
+              points,
+              depth,
+              faceFill,
+              opacity,
+              opacityStr,
+            );
             if (stats !== null) {
               stats.drawCalls += 1;
               stats.triangles += triCount;
@@ -774,7 +960,15 @@ export class SvgRenderer implements Renderer {
             const depth = sortElems
               ? Math.max((depthSign * a.z) / a.w, (depthSign * b.z) / b.w)
               : depthSign * objectDepth;
-            this.#record(drawCount++, item, d, depth, lineStyle, opacity);
+            this.#record(
+              drawCount++,
+              item,
+              d,
+              depth,
+              lineStyle,
+              opacity,
+              opacityStr,
+            );
             if (stats) stats.drawCalls++;
             continue;
           }
@@ -806,7 +1000,15 @@ export class SvgRenderer implements Renderer {
           if (!points) continue;
           const depth =
             depthSign * (sortElems ? depthSum / count : objectDepth);
-          this.#record(drawCount++, item, points, depth, fill, opacity);
+          this.#record(
+            drawCount++,
+            item,
+            points,
+            depth,
+            fill,
+            opacity,
+            opacityStr,
+          );
           if (stats !== null) {
             stats.drawCalls += 1;
             stats.triangles += count - 2;
@@ -814,7 +1016,19 @@ export class SvgRenderer implements Renderer {
         }
       }
       this.#draws.length = drawCount;
-      if (this.sortElements || this.sortObjects) this.#draws.sort(painterOrder);
+      let sortedOrder: Int32Array | null = null;
+      if ((this.sortElements || this.sortObjects) && drawCount > 1) {
+        if (sameLayerOrder) {
+          sortedOrder = stableSortDescByDepth(
+            this.#drawOrder,
+            this.#drawOrderTmp,
+            this.#drawDepth,
+            drawCount,
+          );
+        } else {
+          this.#draws.sort(painterOrder);
+        }
+      }
       const elements =
         this.#sceneElements &&
         projectElements(
@@ -831,32 +1045,55 @@ export class SvgRenderer implements Renderer {
       if (this.sortElements)
         elements?.sort((a, b) => compareDepth(a, a.depth, b, b.depth));
       let elementIndex = 0;
-      for (const draw of this.#draws) {
-        while (
-          this.sortElements &&
-          elements &&
-          elementIndex < elements.length &&
-          compareDepth(
-            elements[elementIndex],
-            elements[elementIndex].depth,
-            draw.item,
-            draw.depth,
-          ) < 0
-        ) {
-          this.#sceneSlot(vs, used++, elements[elementIndex++]);
+      const hasWireframes = this.#hasWireframes;
+      const hasElements = elements !== undefined && elements.length > 0;
+      const sortElementsFlag = this.sortElements;
+      const slots = vs.items;
+      for (let di = 0; di < drawCount; di += 1) {
+        const draw = draws[sortedOrder !== null ? sortedOrder[di] : di];
+        if (hasElements && sortElementsFlag) {
+          while (
+            elementIndex < elements.length &&
+            compareDepth(
+              elements[elementIndex],
+              elements[elementIndex].depth,
+              draw.item,
+              draw.depth,
+            ) < 0
+          ) {
+            this.#sceneSlot(vs, used++, elements[elementIndex++]);
+          }
         }
         const line = draw.item.geometry.mode === "lines";
         const wireframe =
-          this.#hasWireframes &&
+          hasWireframes &&
           draw.item.geometry.mode === "triangles" &&
           draw.item.material &&
           this.#wireframes.get(draw.item.material);
-        const slot = this.#slot(
-          vs,
-          used++,
-          line || wireframe ? "path" : "polygon",
-        );
-        if (line || wireframe) {
+        if (!line && !wireframe) {
+          let slot = slots[used] as Slot | undefined;
+          if (slot === undefined || slot.tag !== "polygon") {
+            slot = this.#slot(vs, used, "polygon");
+          }
+          used += 1;
+          const v = slot.v;
+          const coords = draw.coordinates;
+          if (v[0] !== coords) {
+            v[0] = coords;
+            slot.element.setAttribute("points", coords);
+          }
+          const paint = draw.paint;
+          if (slot.fill !== paint) {
+            slot.fill = paint;
+            slot.element.setAttribute("fill", paint);
+          }
+          const o = draw.opacityStr;
+          if (slot.fillOpacity !== o) {
+            slot.fillOpacity = o;
+            slot.element.setAttribute("fill-opacity", o);
+          }
+        } else {
+          const slot = this.#slot(vs, used++, "path");
           const d = wireframe
             ? `M${draw.coordinates.replaceAll(" ", "L")}z`
             : draw.coordinates;
@@ -865,9 +1102,6 @@ export class SvgRenderer implements Renderer {
             : draw.paint;
           this.#write(slot, 0, "d", d);
           this.#write(slot, 1, "style", style);
-        } else {
-          this.#write(slot, 0, "points", draw.coordinates);
-          this.#fill(slot, draw.paint, draw.opacity);
         }
       }
       if (elements)
@@ -887,6 +1121,289 @@ export class SvgRenderer implements Renderer {
     this.events.removeAllListeners();
   }
 
+  #collectIndexedTriangles(
+    item: RenderItem,
+    itemLayer: number,
+    itemOrder: number,
+    matrix: Float64Array,
+    objectDepth: number,
+    pos: Float32Array,
+    idx: Uint16Array | Uint32Array,
+    start: number,
+    end: number,
+    vCount: number,
+    ox: number,
+    oy: number,
+    halfW: number,
+    halfH: number,
+    lowerW: number,
+    depthSign: number,
+    sortElems: boolean,
+    color: ArrayLike<number>,
+    fill: string,
+    opacity: number,
+    opacityStr: string,
+    colors: Float32Array | undefined,
+    emissive: ArrayLike<number> | undefined,
+    lighting: FaceLighting | undefined,
+    drawCount: number,
+    stats: RenderStatistics | null,
+  ): number {
+    this.#ensureProjCapacity(vCount);
+    const projX = this.#projX;
+    const projY = this.#projY;
+    const projZ = this.#projZ;
+    const projW = this.#projW;
+    const projNdcZ = this.#projNdcZ;
+    const projFlag = this.#projFlag;
+    const projStr = this.#projStr;
+    const m0 = matrix[0],
+      m1 = matrix[1],
+      m2 = matrix[2],
+      m3 = matrix[3];
+    const m4 = matrix[4],
+      m5 = matrix[5],
+      m6 = matrix[6],
+      m7 = matrix[7];
+    const m8 = matrix[8],
+      m9 = matrix[9],
+      m10 = matrix[10],
+      m11 = matrix[11];
+    const m12 = matrix[12],
+      m13 = matrix[13],
+      m14 = matrix[14],
+      m15 = matrix[15];
+
+    for (let v = 0, p = 0; v < vCount; v += 1, p += 3) {
+      const px = pos[p];
+      const py = pos[p + 1];
+      const pz = pos[p + 2];
+      const x = m0 * px + m4 * py + m8 * pz + m12;
+      const y = m1 * px + m5 * py + m9 * pz + m13;
+      const z = m2 * px + m6 * py + m10 * pz + m14;
+      const w = m3 * px + m7 * py + m11 * pz + m15;
+      projX[v] = x;
+      projY[v] = y;
+      projZ[v] = z;
+      projW[v] = w;
+      if (z < -lowerW * w || z > w) {
+        projFlag[v] = 1;
+      } else if (w > 0) {
+        const inv = 1 / w;
+        projNdcZ[v] = z * inv;
+        projStr[v] =
+          num(ox + x * inv * halfW) + "," + num(oy - y * inv * halfH);
+        projFlag[v] = 0;
+      } else {
+        projFlag[v] = 2;
+      }
+    }
+
+    const fastLighting =
+      lighting !== undefined && lighting.lights.punctualCount === 0 && !colors;
+    const nm = lighting !== undefined ? lighting.normalMatrix.elements : null;
+    const nm0 = nm ? nm[0] : 0,
+      nm1 = nm ? nm[1] : 0,
+      nm2 = nm ? nm[2] : 0;
+    const nm3 = nm ? nm[3] : 0,
+      nm4 = nm ? nm[4] : 0,
+      nm5 = nm ? nm[5] : 0;
+    const nm6 = nm ? nm[6] : 0,
+      nm7 = nm ? nm[7] : 0,
+      nm8 = nm ? nm[8] : 0;
+    const ambR = lighting ? lighting.lights.ambientColor[0] : 0;
+    const ambG = lighting ? lighting.lights.ambientColor[1] : 0;
+    const ambB = lighting ? lighting.lights.ambientColor[2] : 0;
+    const hasDir = lighting ? lighting.lights.hasDirectionalLight : false;
+    const dirX = lighting ? lighting.lights.direction.x : 0;
+    const dirY = lighting ? lighting.lights.direction.y : 0;
+    const dirZ = lighting ? lighting.lights.direction.z : 0;
+    const dirR = lighting ? lighting.lights.directionalColor[0] : 0;
+    const dirG = lighting ? lighting.lights.directionalColor[1] : 0;
+    const dirB = lighting ? lighting.lights.directionalColor[2] : 0;
+    const colR = color[0],
+      colG = color[1],
+      colB = color[2];
+    const emR = emissive ? emissive[0] : 0;
+    const emG = emissive ? emissive[1] : 0;
+    const emB = emissive ? emissive[2] : 0;
+    const ambientFill = fastLighting
+      ? rgb3(colR * ambR + emR, colG * ambG + emG, colB * ambB + emB)
+      : "";
+    let lastRgbKey = -1;
+    let lastRgbStr = "";
+    const maxNewDraws = drawCount + (((end - start) / 3) | 0);
+    this.#ensureDrawCapacity(maxNewDraws);
+    const draws = this.#draws;
+    const drawDepth = this.#drawDepth;
+    const drawOrder = this.#drawOrder;
+
+    for (let t = start; t + 3 <= end; t += 3) {
+      const i0 = idx[t];
+      const i1 = idx[t + 1];
+      const i2 = idx[t + 2];
+      const flags = projFlag[i0] | projFlag[i1] | projFlag[i2];
+      let points = "";
+      let depth = 0;
+      let triCount = 1;
+      if (flags === 0) {
+        points = projStr[i0] + " " + projStr[i1] + " " + projStr[i2];
+        depth =
+          depthSign *
+          (sortElems
+            ? (projNdcZ[i0] + projNdcZ[i1] + projNdcZ[i2]) / 3
+            : objectDepth);
+      } else if ((flags & 1) === 0) {
+        continue;
+      } else {
+        this.#vertices[0].set(projX[i0], projY[i0], projZ[i0], projW[i0]);
+        this.#vertices[1].set(projX[i1], projY[i1], projZ[i1], projW[i1]);
+        this.#vertices[2].set(projX[i2], projY[i2], projZ[i2], projW[i2]);
+        const lowerCount = clipDepthPlane(
+          this.#vertices,
+          3,
+          this.#lower,
+          1,
+          lowerW,
+        );
+        const count = clipDepthPlane(
+          this.#lower,
+          lowerCount,
+          this.#upper,
+          -1,
+          1,
+        );
+        if (count < 3) continue;
+        const polygon = this.#upper;
+        let depthSum = 0;
+        for (let k = 0; k < count; k++) {
+          const v = polygon[k];
+          const w = v.w;
+          if (!(w > 0)) {
+            points = "";
+            break;
+          }
+          const inv = 1 / w;
+          depthSum += v.z * inv;
+          points += `${k === 0 ? "" : " "}${num(ox + v.x * inv * halfW)},${num(oy - v.y * inv * halfH)}`;
+        }
+        if (!points) continue;
+        depth = depthSign * (sortElems ? depthSum / count : objectDepth);
+        triCount = count - 2;
+      }
+
+      let faceFill: string;
+      if (fastLighting) {
+        if (!hasDir) {
+          faceFill = ambientFill;
+        } else {
+          const a3 = i0 * 3,
+            b3 = i1 * 3,
+            c3 = i2 * 3;
+          const ax = pos[a3],
+            ay = pos[a3 + 1],
+            az = pos[a3 + 2];
+          const abx = pos[b3] - ax,
+            aby = pos[b3 + 1] - ay,
+            abz = pos[b3 + 2] - az;
+          const acx = pos[c3] - ax,
+            acy = pos[c3 + 1] - ay,
+            acz = pos[c3 + 2] - az;
+          const fnx = aby * acz - abz * acy;
+          const fny = abz * acx - abx * acz;
+          const fnz = abx * acy - aby * acx;
+          const nx = nm0 * fnx + nm3 * fny + nm6 * fnz;
+          const ny = nm1 * fnx + nm4 * fny + nm7 * fnz;
+          const nz = nm2 * fnx + nm5 * fny + nm8 * fnz;
+          const rawDot = -(nx * dirX + ny * dirY + nz * dirZ);
+          if (rawDot <= 0) {
+            faceFill = ambientFill;
+          } else {
+            const dot = rawDot / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
+            const cr = channel(colR * (ambR + dirR * dot) + emR);
+            const cg = channel(colG * (ambG + dirG * dot) + emG);
+            const cb = channel(colB * (ambB + dirB * dot) + emB);
+            const key = (cr << 16) | (cg << 8) | cb;
+            if (key === lastRgbKey) {
+              faceFill = lastRgbStr;
+            } else {
+              lastRgbKey = key;
+              faceFill =
+                "rgb(" + INT256[cr] + "," + INT256[cg] + "," + INT256[cb] + ")";
+              lastRgbStr = faceFill;
+            }
+          }
+        }
+      } else if (lighting !== undefined) {
+        const base = colors
+          ? [
+              colR * colors[4 * i0],
+              colG * colors[4 * i0 + 1],
+              colB * colors[4 * i0 + 2],
+            ]
+          : color;
+        faceFill = rgb(
+          lighting.shade(pos, i0, i1, i2, item.worldMatrix, base, emissive),
+        );
+      } else if (colors) {
+        faceFill = rgb3(
+          colR * colors[4 * i0],
+          colG * colors[4 * i0 + 1],
+          colB * colors[4 * i0 + 2],
+        );
+      } else {
+        faceFill = fill;
+      }
+
+      let draw = draws[drawCount];
+      if (draw === undefined) {
+        draw = new ProjectedDraw(item);
+        draws[drawCount] = draw;
+      }
+      draw.item = item;
+      draw.coordinates = points;
+      draw.depth = depth;
+      draw.paint = faceFill;
+      draw.opacity = opacity;
+      draw.opacityStr = opacityStr;
+      draw.renderLayer = itemLayer;
+      draw.renderOrder = itemOrder;
+      drawDepth[drawCount] = depth;
+      drawOrder[drawCount] = drawCount;
+      drawCount += 1;
+      if (stats !== null) {
+        stats.drawCalls += 1;
+        stats.triangles += triCount;
+      }
+    }
+    return drawCount;
+  }
+
+  #ensureDrawCapacity(count: number): void {
+    if (this.#drawDepth.length >= count) return;
+    let next = Math.max(256, this.#drawDepth.length);
+    while (next < count) next *= 2;
+    const nextDepth = new Float64Array(next);
+    nextDepth.set(this.#drawDepth);
+    this.#drawDepth = nextDepth;
+    const nextOrder = new Int32Array(next);
+    nextOrder.set(this.#drawOrder);
+    this.#drawOrder = nextOrder;
+    this.#drawOrderTmp = new Int32Array(next);
+  }
+
+  #ensureProjCapacity(count: number): void {
+    if (this.#projX.length >= count) return;
+    let next = Math.max(256, this.#projX.length);
+    while (next < count) next *= 2;
+    this.#projX = new Float64Array(next);
+    this.#projY = new Float64Array(next);
+    this.#projZ = new Float64Array(next);
+    this.#projW = new Float64Array(next);
+    this.#projNdcZ = new Float64Array(next);
+    this.#projFlag = new Uint8Array(next);
+  }
+
   #record(
     index: number,
     item: RenderItem,
@@ -894,13 +1411,20 @@ export class SvgRenderer implements Renderer {
     depth: number,
     paint: string,
     opacity: number,
+    opacityStr: string,
   ): void {
+    this.#ensureDrawCapacity(index + 1);
     const draw = (this.#draws[index] ??= new ProjectedDraw(item));
     draw.item = item;
     draw.coordinates = coordinates;
     draw.depth = depth;
     draw.paint = paint;
     draw.opacity = opacity;
+    draw.opacityStr = opacityStr;
+    draw.renderLayer = item.renderLayer;
+    draw.renderOrder = item.renderOrder;
+    this.#drawDepth[index] = depth;
+    this.#drawOrder[index] = index;
   }
 
   #setSize(width: number, height: number): void {

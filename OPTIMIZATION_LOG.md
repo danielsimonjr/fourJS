@@ -7,4 +7,6 @@ Tracked wins on branch `agy/opt-loop` (warm medians on Bun 1.5.0 / AMD Ryzen AI 
 | 2026-12-28 | `render-batching` shapes 50k (total prep) | 25.59 ms (45.38 ms prior pass) | 19.54 ms | 1.31x (2.32x vs prior pass) | Single-pass `RenderBatcher.next()`, unrolled quad baking & fast matrix hashing, leaf-renderable `buildRenderList` fast loop |
 | 2026-12-28 | `render-batching` shapes 50k (batching pass) | 11.94 ms | 6.42 ms | 1.86x | Single-pass `RenderBatcher.next()` |
 | 2026-12-28 | `render-batching` sprites 100k (batching pass) | 22.65 ms | 14.27 ms | 1.59x | Single-pass `RenderBatcher.next()`, pure-translation vertex & FNV hash fast paths |
-| 2026-12-28 | `view-culling` 100k × 4 views (derive / cull) | 122.21 ms / 79.69 ms | 80.68 ms / 56.16 ms | 1.51x / 1.42x | Hoisted frustum planes, pure-translation & diagonal `computeWorldBoundingSphere` fast paths |
+| 2026-12-28 | `view-culling` 100k × 4 views (derive / cull) | 122.21 ms / 79.69 ms | 80.68 ms / 56.16 ms | 1.51x / 1.42x | `402283db0` — Hoisted frustum planes, pure-translation & diagonal `computeWorldBoundingSphere` fast paths |
+| 2026-12-28 | `render-svg` 32×32 static (2,048 tris) | 4.72 ms (3.17 ms prior pass) | 1.73 ms | 2.73x (1.83x vs prior pass) | Indexed vertex projection deduplication, bit-exact sRGB LUT (zero `Math.pow`), hoisted Lambert shading, stable typed-array merge sort |
+| 2026-12-28 | `render-svg` 32×32 rotating (2,048 tris) | 3.54 ms (3.17 ms prior pass) | 1.37 ms | 2.59x (2.32x vs prior pass) | Same as above + extracted `#collectIndexedTriangles` for fast JIT compilation |
