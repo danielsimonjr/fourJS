@@ -1784,7 +1784,23 @@ export function uploadMatrix4(
   location: GlUniformLocation,
   matrix: Matrix4,
 ): void {
-  matrixScratch.set(matrix.elements);
+  const e = matrix.elements;
+  matrixScratch[0] = e[0];
+  matrixScratch[1] = e[1];
+  matrixScratch[2] = e[2];
+  matrixScratch[3] = e[3];
+  matrixScratch[4] = e[4];
+  matrixScratch[5] = e[5];
+  matrixScratch[6] = e[6];
+  matrixScratch[7] = e[7];
+  matrixScratch[8] = e[8];
+  matrixScratch[9] = e[9];
+  matrixScratch[10] = e[10];
+  matrixScratch[11] = e[11];
+  matrixScratch[12] = e[12];
+  matrixScratch[13] = e[13];
+  matrixScratch[14] = e[14];
+  matrixScratch[15] = e[15];
   gl.uniformMatrix4fv(location, false, matrixScratch);
 }
 

@@ -41,6 +41,11 @@ export class GlCutoutUniforms {
     this.#location = requireUniform(gl, program, "maskParameters", label);
   }
 
+  /** Whether alpha cutout masking is currently enabled on the program. */
+  get active(): boolean {
+    return this.#values[2] !== 0;
+  }
+
   /** Null disables texture masking. A fresh unmasked program needs no uniform upload. */
   set(
     factor: number,

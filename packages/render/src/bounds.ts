@@ -137,7 +137,9 @@ export function computeWorldBoundingSphere(
     e8 = e[8],
     e9 = e[9],
     e10 = e[10];
+  const bc = (bounds as { center?: Vector3; radius?: number }).center;
   if (
+    bc !== undefined &&
     e0 === 1 &&
     e5 === 1 &&
     e10 === 1 &&
@@ -148,7 +150,6 @@ export function computeWorldBoundingSphere(
     e8 === 0 &&
     e9 === 0
   ) {
-    const bc = bounds.center;
     const centerX = bc.x + e[12];
     const centerY = bc.y + e[13];
     const centerZ = bc.z + e[14];

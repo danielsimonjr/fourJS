@@ -88,7 +88,7 @@ import {
   assertEncodableCandidateCount,
   buildRenderList,
   buildViewRenderList,
-  collectPickCandidates,
+  collectPickCandidatesStamped,
   decodePickId,
   decodePickRegion,
   intersectScissor,
@@ -620,6 +620,30 @@ const passFrustum = new Frustum();
 const idScratch = new Float32Array(4);
 const rectScratch: PixelRect = { x: 0, y: 0, width: 0, height: 0 };
 
+interface DrawPassState {
+  colorWrite: boolean;
+  depthTest: boolean;
+  depthFunc: number;
+  face: number;
+  depthWrite: boolean;
+  stencilOn: boolean;
+  stencilTouched: boolean;
+  sampledMask: boolean;
+  scissored: boolean;
+}
+
+const drawPassStateScratch: DrawPassState = {
+  colorWrite: true,
+  depthTest: true,
+  depthFunc: GL.LEQUAL,
+  face: 0,
+  depthWrite: true,
+  stencilOn: false,
+  stencilTouched: false,
+  sampledMask: false,
+  scissored: false,
+};
+
 /**
  * One tick of the fence poll — a macrotask where the host has `setTimeout`
  * (browsers, workers, Node), a microtask where it does not, so the poll loop
@@ -690,8 +714,11 @@ export class WebglPickingService implements PickingService {
   /** The §33 candidate table: texel value `i + 1` resolves to `ids[i]`. */
   readonly #ids: string[] = [];
 
-  /** Traversal-order join key — see `collectPickCandidates`. */
+  /** Traversal-order join key — see `collectPickCandidatesStamped`. */
   readonly #indexByMatrix = new Map<Matrix4, number>();
+
+  /** Monotonic pass stamp so `#indexByMatrix` is overwritten in place without per-pass `.clear()`. */
+  #passSerial = 0;
 
   #updateCount = 0;
 
@@ -729,7 +756,21 @@ export class WebglPickingService implements PickingService {
     // Invalidate before rebuilding the id table. Even a failed update can
     // change which nodes the previous buffer's pixels would identify.
     this.#pass = null;
-    collectPickCandidates(root, this.#ids, this.#indexByMatrix);
+    if (
+      this.#passSerial >= 0x1fffffff ||
+      this.#indexByMatrix.size > this.#ids.length * 2 + 1024
+    ) {
+      this.#indexByMatrix.clear();
+      this.#passSerial = 0;
+    }
+    this.#passSerial += 1;
+    const passOffset = this.#passSerial * 0x1000000;
+    collectPickCandidatesStamped(
+      root,
+      this.#ids,
+      this.#indexByMatrix,
+      passOffset,
+    );
     assertEncodableCandidateCount(this.#ids.length);
 
     // §61 from here on: a context that is down skips the pass — never a
@@ -814,6 +855,7 @@ export class WebglPickingService implements PickingService {
       rect,
       viewItems,
       view,
+      passOffset,
     );
 
     if (
@@ -992,6 +1034,7 @@ export class WebglPickingService implements PickingService {
     this.#pass = null;
     this.#ids.length = 0;
     this.#indexByMatrix.clear();
+    this.#passSerial = 0;
   }
 
   /** The compiled id program for this era, or `null` — the skinning latch. */
@@ -1111,28 +1154,25 @@ export class WebglPickingService implements PickingService {
     rect: PixelRect,
     viewItems: readonly RenderItem[],
     view: PickView,
+    passOffset: number,
   ): void {
-    // The local mirror of the three states this pass may move, all starting
-    // at the baseline. `activeKind` tracks which id program is bound, the
-    // way the frame renderer tracks `activeKind` across unlit/particle.
-    let colorWrite = true;
-    let depthTest = true;
+    const state = drawPassStateScratch;
+    state.colorWrite = true;
+    state.depthTest = true;
+    state.depthFunc = GL.LEQUAL;
+    state.face = 0;
+    state.depthWrite = true;
+    state.stencilOn = false;
+    state.stencilTouched = false;
+    state.sampledMask = false;
+    state.scissored = false;
     const polygonOffset = new GlPolygonOffset();
-    let depthFunc: number = GL.LEQUAL;
+    const extension = this.#host.clipControl?.();
+    const reversed = !!extension;
     const viewMirrored = isViewMirrored(
       view.camera.projectionMatrix,
       view.camera.viewMatrix,
     );
-    let face = 0;
-    let depthWrite = true;
-    let stencilOn = false;
-    let stencilTouched = false;
-    let appliedClip: RenderItemClip | null = null;
-    let activeKind: "id" | "particles" | SkinnedIdProgram = "id";
-
-    let sampledMask = false;
-    let scissored = false;
-    const extension = this.#host.clipControl?.();
     try {
       setClipControl(extension, true);
       gl.bindFramebuffer(GL.FRAMEBUFFER, record.framebuffer);
@@ -1151,299 +1191,443 @@ export class WebglPickingService implements PickingService {
       program.use();
       program.setViewProjection(passViewProjection);
 
-      for (let index = 0; index < viewItems.length; index += 1) {
-        const item = viewItems[index];
-        const isSkinnedItem =
-          item.kind === "skinned-unlit" || item.kind === "skinned-lit";
-
-        const isParticleItem = item.kind === "particles";
-        if (isParticleItem && item.count === 0) {
-          continue;
-        }
-
-        const clip = item.clip ?? null;
-        const maskPass = clip !== null && clip.maskPass;
-
-        // Every skip is resolved *before* the first state or uniform call —
-        // the frame renderer's own discipline ("a skipped draw contributes
-        // nothing at all"), which is also what keeps a skipped item from
-        // moving the state mirror or uploading an id nothing draws.
-        //
-        // The §33 table join first — see `collectPickCandidates` for why the
-        // world-matrix object is exact. A miss is reachable in exactly one
-        // way: a geometry accessor with side effects grew the scene *during*
-        // the list build, after the table walked it (the pinned
-        // mid-frame-reentrancy family); the new node is skipped this pass
-        // and picked next pass. A mask draw writes no id and needs no index.
-        let tableIndex = 0;
-        if (!maskPass) {
-          const joined = this.#indexByMatrix.get(
-            item.sourceWorldMatrix ?? item.worldMatrix,
-          );
-          if (joined === undefined) {
-            continue;
-          }
-          tableIndex = joined;
-        }
-        const geometry = geometries.acquire(item.geometry);
-        if (geometry === null) {
-          // Nothing to draw, or GL refused — the frame skips it too (§61).
-          continue;
-        }
-
-        // §36's instance stream lives on ParticleBatchCache, keyed off the
-        // shared quad's position buffer. Drawing the geometry record itself
-        // would rasterise the unit quad at the emitter — a wrong picture.
-        let particleBatch = null;
-        let particleProgram: ParticleIdProgram | null = null;
-        const batches = particleBatches;
-        if (isParticleItem) {
-          if (batches === null) {
-            continue;
-          }
-          particleBatch = batches.acquire(item, geometry.positionBuffer);
-          if (particleBatch === null) {
-            continue;
-          }
-          particleProgram = this.#acquireParticleProgram(gl);
-          if (particleProgram === null) {
-            continue;
-          }
-        }
-
-        let skinnedProgram: SkinnedIdProgram | null = null;
-        if (isSkinnedItem) {
-          const large = item.jointCount > MAX_SKINNING_JOINTS;
-          if (large && (!item.paletteTexture || !gl.texSubImage2D)) continue;
-          skinnedProgram = this.#acquireSkinnedProgram(gl, large);
-          if (skinnedProgram === null) {
-            continue;
-          }
-        }
-
-        // Match the colour pass even when a mask or system has its own scissor.
-        if (item.scissor || scissored) {
-          const cut = item.scissor
-            ? intersectScissor(rect, item.scissor)
-            : rect;
-          gl.scissor(cut.x, cut.y, cut.width, cut.height);
-          scissored = !!item.scissor;
-        }
-        // §67's stencil state, by record identity (R-23: every item under
-        // one clip carries the identical pooled record, so this is one `!==`
-        // per item). `record.stencil` is true whenever any clip exists — the
-        // mask draws sort first, so the target decision above saw them.
-        if (clip !== appliedClip) {
-          if (clip === null) {
-            gl.disable(GL.STENCIL_TEST);
-            stencilOn = false;
-          } else {
-            if (!stencilOn) {
-              gl.enable(GL.STENCIL_TEST);
-              stencilOn = true;
-            }
-            const stencil = clip.stencil;
-            gl.stencilFunc(
-              GL_COMPARES[stencil.func],
-              stencil.ref,
-              stencil.readMask,
-            );
-            gl.stencilOp(
-              GL_STENCIL_OPS[stencil.failOp],
-              GL_STENCIL_OPS[stencil.depthFailOp],
-              GL_STENCIL_OPS[stencil.passOp],
-            );
-            gl.stencilMask(stencil.writeMask);
-            stencilTouched = true;
-          }
-          appliedClip = clip;
-        }
-
-        // What decides which surface is on top, mirrored from the frame: a
-        // mask draw forces colour, depth write and depth test off (R-23's
-        // rule); a content draw follows its material's §57 depth/colour
-        // state, read defensively (`!== false`) for the structural-double
-        // reason every item snapshot is. Particle items have
-        // `material === undefined` — branch before reading `colorWrite` or
-        // the pass throws. Default depth/colour (all on) unless a clip mask
-        // says otherwise, matching the frame's particle clip handling.
-        let wantColor: boolean;
-        let wantDepthTest: boolean;
-        let wantDepthWrite: boolean;
-        if (isParticleItem) {
-          wantColor = !maskPass;
-          wantDepthTest = !maskPass;
-          wantDepthWrite = !maskPass;
-        } else {
-          const material = item.material;
-          // Not a particle item: a surface always carries a material. The
-          // `?.` is the structural-double defence, not a particle path —
-          // `item.material.colorWrite` on a particle item would throw.
-          wantColor = maskPass ? false : material?.colorWrite !== false;
-          wantDepthTest =
-            maskPass || item.depthMode ? false : material?.depthTest !== false;
-          wantDepthWrite =
-            maskPass || item.depthMode ? false : material?.depthWrite !== false;
-        }
-        face = applyGlFace(gl, face, renderItemFace(item, viewMirrored));
-        polygonOffset.apply(
-          gl,
-          maskPass ? undefined : item.material?.polygonOffset,
-          !!extension,
-        );
-        const compare = glDepthFunc(
-          GL_COMPARES[item.material?.depthFunc ?? "lequal"],
-          !!extension,
-        );
-        if (compare !== depthFunc) {
-          gl.depthFunc(compare);
-          depthFunc = compare;
-        }
-        if (wantColor !== colorWrite) {
-          gl.colorMask(wantColor, wantColor, wantColor, wantColor);
-          colorWrite = wantColor;
-        }
-        if (wantDepthTest !== depthTest) {
-          if (wantDepthTest) {
-            gl.enable(GL.DEPTH_TEST);
-          } else {
-            gl.disable(GL.DEPTH_TEST);
-          }
-          depthTest = wantDepthTest;
-        }
-        if (wantDepthWrite !== depthWrite) {
-          gl.depthMask(wantDepthWrite);
-          depthWrite = wantDepthWrite;
-        }
-
-        if (isParticleItem) {
-          if (
-            particleProgram === null ||
-            particleBatch === null ||
-            batches === null
-          ) {
-            continue;
-          }
-          if (activeKind !== "particles") {
-            particleProgram.use();
-            const camera = view.camera;
-            particleProgram.setProjection(
-              glProjection(camera, passProjection, !!extension),
-            );
-            particleProgram.setView(camera.viewMatrix);
-            activeKind = "particles";
-          }
-          if (!maskPass) {
-            encodePickId(tableIndex, idScratch);
-            particleProgram.setId(idScratch);
-          }
-          particleProgram.setModel(item.worldMatrix);
-          batches.upload(particleBatch, item);
-          gl.bindVertexArray(particleBatch.vertexArray);
-          (gl as ParticleGlContext).drawArraysInstanced(
-            geometry.mode,
-            0,
-            geometry.count,
-            item.count,
-          );
-          continue;
-        }
-
-        if (isSkinnedItem) {
-          if (!skinnedProgram) continue;
-          if (activeKind !== skinnedProgram) {
-            skinnedProgram.use();
-            skinnedProgram.setViewProjection(passViewProjection);
-            activeKind = skinnedProgram;
-          }
-          if (!maskPass) {
-            encodePickId(tableIndex, idScratch);
-            skinnedProgram.setId(idScratch);
-          }
-          skinnedProgram.setModel(item.worldMatrix);
-          if (!skinnedProgram.setJointMatrices(item.jointMatrices)) continue;
-          gl.bindVertexArray(geometry.vertexArray);
-          drawGeometryRange(gl, geometry, item);
-          continue;
-        }
-
-        if (activeKind !== "id") {
-          program.use();
-          program.setViewProjection(passViewProjection);
-          activeKind = "id";
-        }
-        const material = item.kind === "standard" ? item.material : null;
-        const cutoff = material?.alphaCutoff ?? null;
-        const factor =
-          material === null
-            ? 1
-            : material.baseColor[3] * (material.opacity ?? 1);
-        const texture =
-          cutoff !== null && material?.map != null
-            ? (this.#host.cutoutTexture?.(material.map) ?? null)
-            : null;
-        const vertexColors =
-          (material?.vertexColors === true ||
-            item.geometry.instanceTinted === true) &&
-          geometry.colorBuffer !== null;
-        if (
-          !vertexColors &&
-          texture === null &&
-          cutoff !== null &&
-          factor < cutoff
-        )
-          continue;
-        if (texture !== null) {
-          gl.activeTexture(GL.TEXTURE0);
-          gl.bindTexture(GL.TEXTURE_2D, texture);
-          sampledMask = true;
-        }
-        program.cutout.set(
-          factor,
-          texture !== null || vertexColors ? cutoff : null,
-          material?.textureTransformRows,
-          texture !== null,
-          vertexColors,
-        );
-        if (!maskPass) {
-          encodePickId(tableIndex, idScratch);
-          program.setId(idScratch);
-        }
-        program.setModel(item.worldMatrix);
-        gl.bindVertexArray(geometry.vertexArray);
-        drawGeometryRange(gl, geometry, item);
-      }
+      this.#drawItems(
+        gl,
+        geometries,
+        particleBatches,
+        program,
+        polygonOffset,
+        rect,
+        viewItems,
+        view,
+        passOffset,
+        reversed,
+        viewMirrored,
+        state,
+      );
       gl.bindVertexArray(null);
     } finally {
       if (extension) {
         setClipControl(extension, false);
         gl.clearDepth(1);
       }
-      if (scissored) gl.scissor(rect.x, rect.y, rect.width, rect.height);
-      applyGlFace(gl, face, 0);
-      if (sampledMask) gl.bindTexture(GL.TEXTURE_2D, null);
+      if (state.scissored) gl.scissor(rect.x, rect.y, rect.width, rect.height);
+      applyGlFace(gl, state.face, 0);
+      if (state.sampledMask) gl.bindTexture(GL.TEXTURE_2D, null);
       // Back to the baseline, issuing a call only for what moved.
-      if (!colorWrite) {
+      if (!state.colorWrite) {
         gl.colorMask(true, true, true, true);
       }
-      if (!depthWrite) {
+      if (!state.depthWrite) {
         gl.depthMask(true);
       }
       polygonOffset.apply(gl);
-      if (depthFunc !== GL.LEQUAL) gl.depthFunc(GL.LEQUAL);
-      if (!depthTest) {
+      if (state.depthFunc !== GL.LEQUAL) gl.depthFunc(GL.LEQUAL);
+      if (!state.depthTest) {
         gl.enable(GL.DEPTH_TEST);
       }
-      if (stencilOn) {
+      if (state.stencilOn) {
         gl.disable(GL.STENCIL_TEST);
       }
-      if (stencilTouched) {
+      if (state.stencilTouched) {
         gl.stencilFunc(GL.ALWAYS, 0, STENCIL_ALL_BITS);
         gl.stencilOp(GL.KEEP, GL.KEEP, GL.KEEP);
         gl.stencilMask(STENCIL_ALL_BITS);
       }
       gl.bindFramebuffer(GL.FRAMEBUFFER, null);
     }
+  }
+
+  /** Inner draw loop extracted outside `try/finally` so JIT compilers optimize it cleanly. */
+  #drawItems(
+    gl: WebglContext,
+    geometries: GeometryCache,
+    particleBatches: ParticleBatchCache | null,
+    program: IdPassProgram,
+    polygonOffset: GlPolygonOffset,
+    rect: PixelRect,
+    viewItems: readonly RenderItem[],
+    view: PickView,
+    passOffset: number,
+    reversed: boolean,
+    viewMirrored: boolean,
+    state: DrawPassState,
+  ): void {
+    const indexByMatrix = this.#indexByMatrix;
+    let colorWrite = true;
+    let depthTest = true;
+    let depthFunc: number = GL.LEQUAL;
+    let face = 0;
+    let depthWrite = true;
+    let stencilOn = false;
+    let stencilTouched = false;
+    let appliedClip: RenderItemClip | null = null;
+    let activeKind: "id" | "particles" | SkinnedIdProgram = "id";
+    let sampledMask = false;
+    let scissored = false;
+    let cutoutActive = program.cutout.active;
+
+    // Cached resolved material state for consecutive plain draws sharing one material.
+    let lastPlainMaterial: object | null = null;
+    let lastPlainSideCode = 1;
+
+    const len = viewItems.length;
+    for (let index = 0; index < len; index += 1) {
+      const item = viewItems[index];
+      const kind = item.kind;
+
+      // Fast path for ordinary unlit/lit/sprite/node surfaces without clip,
+      // scissor, depthMode, colorSide, sub-range draw, or active cutout state.
+      if (
+        (kind === "unlit" ||
+          kind === "lit" ||
+          kind === "sprite" ||
+          kind === "node") &&
+        item.clip == null &&
+        item.scissor == null &&
+        item.depthMode == null &&
+        item.colorSide === undefined &&
+        item.drawStart === undefined &&
+        item.drawCount === undefined &&
+        activeKind === "id" &&
+        appliedClip === null &&
+        !scissored &&
+        !cutoutActive
+      ) {
+        const raw = indexByMatrix.get(
+          item.sourceWorldMatrix ?? item.worldMatrix,
+        );
+        if (raw === undefined || raw < passOffset) {
+          continue;
+        }
+        const geometry = geometries.acquire(item.geometry);
+        if (geometry === null) {
+          continue;
+        }
+
+        const mat = item.material as
+          | {
+              side?: "front" | "back" | "double";
+              colorWrite?: boolean;
+              depthTest?: boolean;
+              depthWrite?: boolean;
+              depthFunc?: keyof typeof GL_COMPARES;
+              polygonOffset?: {
+                readonly factor: number;
+                readonly units: number;
+              };
+            }
+          | undefined;
+        if (mat !== lastPlainMaterial) {
+          lastPlainMaterial = mat ?? null;
+          const side = mat?.side ?? "front";
+          lastPlainSideCode = side === "double" ? 0 : side === "front" ? 1 : 2;
+          const wantColor = mat?.colorWrite !== false;
+          const wantDepthTest = mat?.depthTest !== false;
+          const wantDepthWrite = mat?.depthWrite !== false;
+          polygonOffset.apply(gl, mat?.polygonOffset, reversed);
+          const compare = glDepthFunc(
+            GL_COMPARES[mat?.depthFunc ?? "lequal"],
+            reversed,
+          );
+          if (compare !== depthFunc) {
+            gl.depthFunc(compare);
+            depthFunc = compare;
+          }
+          if (wantColor !== colorWrite) {
+            gl.colorMask(wantColor, wantColor, wantColor, wantColor);
+            colorWrite = wantColor;
+          }
+          if (wantDepthTest !== depthTest) {
+            if (wantDepthTest) gl.enable(GL.DEPTH_TEST);
+            else gl.disable(GL.DEPTH_TEST);
+            depthTest = wantDepthTest;
+          }
+          if (wantDepthWrite !== depthWrite) {
+            gl.depthMask(wantDepthWrite);
+            depthWrite = wantDepthWrite;
+          }
+        }
+
+        let nextFace = 0;
+        if (kind !== "sprite" && geometry.mode === GL.TRIANGLES) {
+          const e = item.worldMatrix.elements;
+          let det: number;
+          if (
+            e[1] === 0 &&
+            e[2] === 0 &&
+            e[4] === 0 &&
+            e[6] === 0 &&
+            e[8] === 0 &&
+            e[9] === 0
+          ) {
+            det = e[0] * e[5] * e[10];
+          } else {
+            det =
+              e[0] * (e[5] * e[10] - e[9] * e[6]) -
+              e[4] * (e[1] * e[10] - e[9] * e[2]) +
+              e[8] * (e[1] * e[6] - e[5] * e[2]);
+          }
+          nextFace = (det < 0 !== viewMirrored ? 3 : 0) + lastPlainSideCode;
+        }
+        if (nextFace !== face) {
+          face = applyGlFace(gl, face, nextFace);
+        }
+
+        const value = raw - passOffset + 1;
+        idScratch[0] = (value & 0xff) / 255;
+        idScratch[1] = ((value >>> 8) & 0xff) / 255;
+        idScratch[2] = ((value >>> 16) & 0xff) / 255;
+        idScratch[3] = ((value >>> 24) & 0xff) / 255;
+        program.setId(idScratch);
+        program.setModel(item.worldMatrix);
+        gl.bindVertexArray(geometry.vertexArray);
+        if (geometry.indexType === null) {
+          gl.drawArrays(geometry.mode, 0, geometry.count);
+        } else {
+          gl.drawElements(geometry.mode, geometry.count, geometry.indexType, 0);
+        }
+        continue;
+      }
+
+      lastPlainMaterial = null;
+      const isSkinnedItem = kind === "skinned-unlit" || kind === "skinned-lit";
+      const isParticleItem = kind === "particles";
+      if (isParticleItem && item.count === 0) {
+        continue;
+      }
+
+      const clip = item.clip ?? null;
+      const maskPass = clip !== null && clip.maskPass;
+
+      let tableIndex = 0;
+      if (!maskPass) {
+        const joined = indexByMatrix.get(
+          item.sourceWorldMatrix ?? item.worldMatrix,
+        );
+        if (joined === undefined || joined < passOffset) {
+          continue;
+        }
+        tableIndex = joined - passOffset;
+      }
+      const geometry = geometries.acquire(item.geometry);
+      if (geometry === null) {
+        continue;
+      }
+
+      let particleBatch = null;
+      let particleProgram: ParticleIdProgram | null = null;
+      const batches = particleBatches;
+      if (isParticleItem) {
+        if (batches === null) {
+          continue;
+        }
+        particleBatch = batches.acquire(item, geometry.positionBuffer);
+        if (particleBatch === null) {
+          continue;
+        }
+        particleProgram = this.#acquireParticleProgram(gl);
+        if (particleProgram === null) {
+          continue;
+        }
+      }
+
+      let skinnedProgram: SkinnedIdProgram | null = null;
+      if (isSkinnedItem) {
+        const large = item.jointCount > MAX_SKINNING_JOINTS;
+        if (large && (!item.paletteTexture || !gl.texSubImage2D)) continue;
+        skinnedProgram = this.#acquireSkinnedProgram(gl, large);
+        if (skinnedProgram === null) {
+          continue;
+        }
+      }
+
+      if (item.scissor || scissored) {
+        const cut = item.scissor ? intersectScissor(rect, item.scissor) : rect;
+        gl.scissor(cut.x, cut.y, cut.width, cut.height);
+        scissored = !!item.scissor;
+      }
+      if (clip !== appliedClip) {
+        if (clip === null) {
+          gl.disable(GL.STENCIL_TEST);
+          stencilOn = false;
+        } else {
+          if (!stencilOn) {
+            gl.enable(GL.STENCIL_TEST);
+            stencilOn = true;
+          }
+          const stencil = clip.stencil;
+          gl.stencilFunc(
+            GL_COMPARES[stencil.func],
+            stencil.ref,
+            stencil.readMask,
+          );
+          gl.stencilOp(
+            GL_STENCIL_OPS[stencil.failOp],
+            GL_STENCIL_OPS[stencil.depthFailOp],
+            GL_STENCIL_OPS[stencil.passOp],
+          );
+          gl.stencilMask(stencil.writeMask);
+          stencilTouched = true;
+        }
+        appliedClip = clip;
+      }
+
+      let wantColor: boolean;
+      let wantDepthTest: boolean;
+      let wantDepthWrite: boolean;
+      if (isParticleItem) {
+        wantColor = !maskPass;
+        wantDepthTest = !maskPass;
+        wantDepthWrite = !maskPass;
+      } else {
+        const material = item.material;
+        wantColor = maskPass ? false : material?.colorWrite !== false;
+        wantDepthTest =
+          maskPass || item.depthMode ? false : material?.depthTest !== false;
+        wantDepthWrite =
+          maskPass || item.depthMode ? false : material?.depthWrite !== false;
+      }
+      face = applyGlFace(gl, face, renderItemFace(item, viewMirrored));
+      polygonOffset.apply(
+        gl,
+        maskPass ? undefined : item.material?.polygonOffset,
+        reversed,
+      );
+      const compare = glDepthFunc(
+        GL_COMPARES[item.material?.depthFunc ?? "lequal"],
+        reversed,
+      );
+      if (compare !== depthFunc) {
+        gl.depthFunc(compare);
+        depthFunc = compare;
+      }
+      if (wantColor !== colorWrite) {
+        gl.colorMask(wantColor, wantColor, wantColor, wantColor);
+        colorWrite = wantColor;
+      }
+      if (wantDepthTest !== depthTest) {
+        if (wantDepthTest) {
+          gl.enable(GL.DEPTH_TEST);
+        } else {
+          gl.disable(GL.DEPTH_TEST);
+        }
+        depthTest = wantDepthTest;
+      }
+      if (wantDepthWrite !== depthWrite) {
+        gl.depthMask(wantDepthWrite);
+        depthWrite = wantDepthWrite;
+      }
+
+      if (isParticleItem) {
+        if (
+          particleProgram === null ||
+          particleBatch === null ||
+          batches === null
+        ) {
+          continue;
+        }
+        if (activeKind !== "particles") {
+          particleProgram.use();
+          const camera = view.camera;
+          particleProgram.setProjection(
+            glProjection(camera, passProjection, reversed),
+          );
+          particleProgram.setView(camera.viewMatrix);
+          activeKind = "particles";
+        }
+        if (!maskPass) {
+          encodePickId(tableIndex, idScratch);
+          particleProgram.setId(idScratch);
+        }
+        particleProgram.setModel(item.worldMatrix);
+        batches.upload(particleBatch, item);
+        gl.bindVertexArray(particleBatch.vertexArray);
+        (gl as ParticleGlContext).drawArraysInstanced(
+          geometry.mode,
+          0,
+          geometry.count,
+          item.count,
+        );
+        continue;
+      }
+
+      if (isSkinnedItem) {
+        if (!skinnedProgram) continue;
+        if (activeKind !== skinnedProgram) {
+          skinnedProgram.use();
+          skinnedProgram.setViewProjection(passViewProjection);
+          activeKind = skinnedProgram;
+        }
+        if (!maskPass) {
+          encodePickId(tableIndex, idScratch);
+          skinnedProgram.setId(idScratch);
+        }
+        skinnedProgram.setModel(item.worldMatrix);
+        if (!skinnedProgram.setJointMatrices(item.jointMatrices)) continue;
+        gl.bindVertexArray(geometry.vertexArray);
+        drawGeometryRange(gl, geometry, item);
+        continue;
+      }
+
+      if (activeKind !== "id") {
+        program.use();
+        program.setViewProjection(passViewProjection);
+        activeKind = "id";
+      }
+      const material = item.kind === "standard" ? item.material : null;
+      const cutoff = material?.alphaCutoff ?? null;
+      const factor =
+        material === null ? 1 : material.baseColor[3] * (material.opacity ?? 1);
+      const texture =
+        cutoff !== null && material?.map != null
+          ? (this.#host.cutoutTexture?.(material.map) ?? null)
+          : null;
+      const vertexColors =
+        (material?.vertexColors === true ||
+          item.geometry.instanceTinted === true) &&
+        geometry.colorBuffer !== null;
+      if (
+        !vertexColors &&
+        texture === null &&
+        cutoff !== null &&
+        factor < cutoff
+      )
+        continue;
+      if (texture !== null) {
+        gl.activeTexture(GL.TEXTURE0);
+        gl.bindTexture(GL.TEXTURE_2D, texture);
+        sampledMask = true;
+      }
+      const effectiveCutoff = texture !== null || vertexColors ? cutoff : null;
+      if (effectiveCutoff !== null || cutoutActive) {
+        program.cutout.set(
+          factor,
+          effectiveCutoff,
+          material?.textureTransformRows,
+          texture !== null,
+          vertexColors,
+        );
+        cutoutActive = effectiveCutoff !== null;
+      }
+      if (!maskPass) {
+        encodePickId(tableIndex, idScratch);
+        program.setId(idScratch);
+      }
+      program.setModel(item.worldMatrix);
+      gl.bindVertexArray(geometry.vertexArray);
+      drawGeometryRange(gl, geometry, item);
+    }
+
+    state.colorWrite = colorWrite;
+    state.depthTest = depthTest;
+    state.depthFunc = depthFunc;
+    state.face = face;
+    state.depthWrite = depthWrite;
+    state.stencilOn = stencilOn;
+    state.stencilTouched = stencilTouched;
+    state.sampledMask = sampledMask;
+    state.scissored = scissored;
   }
 
   /**

@@ -407,8 +407,10 @@ function selectViewItems(
               e8 === 0 &&
               e9 === 0
             ) {
-              if (e0 === 1 && e5 === 1 && e10 === 1) {
-                const bc = bounds.center;
+              const bc = (
+                bounds as { center?: { x: number; y: number; z: number } }
+              ).center;
+              if (e0 === 1 && e5 === 1 && e10 === 1 && bc !== undefined) {
                 cx = bc.x + e[12];
                 cy = bc.y + e[13];
                 cz = bc.z + e[14];

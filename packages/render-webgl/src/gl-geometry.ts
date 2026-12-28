@@ -254,6 +254,7 @@ interface GeometryRing {
 /** Private cache metadata; callers still receive only a GeometryRecord. */
 interface GeometryCacheEntry {
   record: GeometryRecord;
+  geometry: CacheableGeometry;
   readonly layout: number;
   /** Version bumps seen; promotes the entry at {@link GEOMETRY_RING_PROMOTE_AFTER}. */
   refreshes: number;
@@ -342,6 +343,14 @@ export class GeometryCache {
   /** Records by `BufferGeometry.id`; see the module header for eviction. */
   readonly #records = new Map<string, GeometryCacheEntry>();
 
+  /** Fast-path lookup by geometry object identity to avoid per-draw string hashing. */
+  readonly #recordsByObject = new Map<CacheableGeometry, GeometryCacheEntry>();
+
+  /** One-entry MRU cache for consecutive draws sharing the same geometry. */
+  #lastGeometry: CacheableGeometry | null = null;
+  #lastRecord: GeometryRecord | null = null;
+  #lastVersion = -1;
+
   #disposed = false;
 
   constructor(gl: WebglContext) {
@@ -374,10 +383,30 @@ export class GeometryCache {
     if (this.#disposed) {
       return null;
     }
-    const entry = this.#records.get(geometry.id);
+    if (
+      geometry === this.#lastGeometry &&
+      geometry.version === this.#lastVersion
+    ) {
+      return this.#lastRecord;
+    }
+    let entry = this.#recordsByObject.get(geometry);
     if (entry !== undefined) {
       const existing = entry.record;
       if (existing.version === geometry.version) {
+        this.#lastGeometry = geometry;
+        this.#lastRecord = existing;
+        this.#lastVersion = existing.version;
+        return existing;
+      }
+    } else {
+      entry = this.#records.get(geometry.id);
+    }
+    if (entry !== undefined) {
+      const existing = entry.record;
+      if (existing.version === geometry.version) {
+        this.#lastGeometry = geometry;
+        this.#lastRecord = existing;
+        this.#lastVersion = existing.version;
         return existing;
       }
       if (
@@ -396,10 +425,27 @@ export class GeometryCache {
             ? this.#refresh(geometry, existing)
             : this.#refreshRing(geometry, existing, entry.ring);
         entry.record = record;
+        if (entry.geometry !== geometry) {
+          this.#recordsByObject.delete(entry.geometry);
+          entry.geometry = geometry;
+          this.#recordsByObject.set(geometry, entry);
+        }
+        this.#lastGeometry = geometry;
+        this.#lastRecord = record;
+        this.#lastVersion = record.version;
         return record;
       }
       this.#deleteEntry(entry);
       this.#records.delete(geometry.id);
+      this.#recordsByObject.delete(entry.geometry);
+      if (
+        this.#lastGeometry === entry.geometry ||
+        this.#lastGeometry === geometry
+      ) {
+        this.#lastGeometry = null;
+        this.#lastRecord = null;
+        this.#lastVersion = -1;
+      }
     }
 
     if (geometry.drawCount === 0) {
@@ -413,12 +459,18 @@ export class GeometryCache {
     if (record === null) {
       return null;
     }
-    this.#records.set(geometry.id, {
+    const created: GeometryCacheEntry = {
       record,
+      geometry,
       layout: attributeMask(geometry),
       refreshes: 0,
       ring: null,
-    });
+    };
+    this.#records.set(geometry.id, created);
+    this.#recordsByObject.set(geometry, created);
+    this.#lastGeometry = geometry;
+    this.#lastRecord = record;
+    this.#lastVersion = record.version;
     return record;
   }
 
@@ -430,6 +482,10 @@ export class GeometryCache {
   forget(): void {
     this.#uvScratch = new Float32Array(0);
     this.#records.clear();
+    this.#recordsByObject.clear();
+    this.#lastGeometry = null;
+    this.#lastRecord = null;
+    this.#lastVersion = -1;
   }
 
   /**
@@ -448,6 +504,10 @@ export class GeometryCache {
       this.#deleteEntry(entry);
     }
     this.#records.clear();
+    this.#recordsByObject.clear();
+    this.#lastGeometry = null;
+    this.#lastRecord = null;
+    this.#lastVersion = -1;
   }
 
   /**
