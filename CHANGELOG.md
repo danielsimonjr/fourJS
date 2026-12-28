@@ -12,6 +12,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Cache world transform updates, reuse projected Canvas vertices and reduce allocations in geometry, rendering, scene serialization and UI layout.
 - Preserve custom frustum tests, validate metadata and reset factory nodes to document defaults.
+- Reject oversized, distinct polygon rings before scanning hundreds of millions of vertex pairs.
 
 ### 2026-12-26 — Runtime and release fixes
 
