@@ -59,6 +59,7 @@ import type { Vector2 } from "@fourjs/math";
 import {
   UIWidget,
   applyInsets,
+  registerTrackedLayoutPrototype,
   type InsetsInit,
   type UIWidgetOptions,
 } from "./widget.js";
@@ -117,20 +118,66 @@ export interface PanelOptions extends UIWidgetOptions {
  * (`visibility: hidden`).
  */
 export class Panel extends UIWidget {
+  #layoutType: LayoutType = "absolute";
+  #direction: LayoutDirection = "row";
+  #gap = 0;
+  #justify: LayoutJustify = "start";
+  #align: LayoutAlign = "start";
+
   /** Which of §74's modes places this panel's children. Default `"absolute"`. */
-  layoutType: LayoutType = "absolute";
+  get layoutType(): LayoutType {
+    return this.#layoutType;
+  }
+
+  set layoutType(value: LayoutType) {
+    if (value === this.#layoutType) return;
+    this.#layoutType = value;
+    this.markUiDirty(true);
+  }
 
   /** Main axis for stack and flex. Default `"row"`. */
-  direction: LayoutDirection = "row";
+  get direction(): LayoutDirection {
+    return this.#direction;
+  }
+
+  set direction(value: LayoutDirection) {
+    if (value === this.#direction) return;
+    this.#direction = value;
+    this.markUiDirty(true);
+  }
 
   /** Space **between** adjacent children, in layout units. Default `0`. */
-  gap = 0;
+  get gap(): number {
+    return this.#gap;
+  }
+
+  set gap(value: number) {
+    if (value === this.#gap) return;
+    this.#gap = value;
+    this.markUiDirty(true);
+  }
 
   /** Main-axis distribution of leftover space. Default `"start"`. */
-  justify: LayoutJustify = "start";
+  get justify(): LayoutJustify {
+    return this.#justify;
+  }
+
+  set justify(value: LayoutJustify) {
+    if (value === this.#justify) return;
+    this.#justify = value;
+    this.markUiDirty(true);
+  }
 
   /** Cross-axis placement. Default `"start"`. */
-  align: LayoutAlign = "start";
+  get align(): LayoutAlign {
+    return this.#align;
+  }
+
+  set align(value: LayoutAlign) {
+    if (value === this.#align) return;
+    this.#align = value;
+    this.markUiDirty(true);
+  }
 
   constructor(options: PanelOptions = {}) {
     super(options);
@@ -371,3 +418,5 @@ export class Panel extends UIWidget {
     }
   }
 }
+
+registerTrackedLayoutPrototype(Panel.prototype);

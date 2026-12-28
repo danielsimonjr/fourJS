@@ -25,12 +25,22 @@ export interface BannerOptions extends PanelOptions {
 
 /** A header panel that keeps its space in a ScrollView even when pinned. */
 export class Banner extends Panel {
+  #sticky: boolean;
+
   /** Applies to a direct ScrollView child on the next arrangement. */
-  sticky: boolean;
+  get sticky(): boolean {
+    return this.#sticky;
+  }
+
+  set sticky(value: boolean) {
+    if (value === this.#sticky) return;
+    this.#sticky = value;
+    this.markUiDirty(true);
+  }
 
   constructor(options: BannerOptions = {}) {
     super({ interactive: false, role: "banner", ...options });
-    this.sticky = options.sticky ?? false;
+    this.#sticky = options.sticky ?? false;
     const { content } = options;
     if (content !== undefined) {
       const child = widgetFor(content);

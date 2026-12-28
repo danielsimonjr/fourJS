@@ -65,7 +65,11 @@ import {
   type TextLayout,
 } from "@fourjs/text";
 
-import { UIWidget, type UIWidgetOptions } from "./widget.js";
+import {
+  UIWidget,
+  registerTrackedLayoutPrototype,
+  type UIWidgetOptions,
+} from "./widget.js";
 
 /** Construction options for a {@link Label}. */
 export interface LabelOptions
@@ -177,6 +181,7 @@ export class Label extends UIWidget {
     if (value === this.#text) return;
     this.#text = value;
     this.#layout = undefined;
+    this.markUiDirty(true);
   }
 
   /**
@@ -195,6 +200,7 @@ export class Label extends UIWidget {
     if (value === this.#atlas) return;
     this.#atlas = value;
     this.#layout = undefined;
+    this.markUiDirty(true);
   }
 
   /** Layout units per line — `layoutText`'s `size`. Must be finite and positive. */
@@ -207,6 +213,7 @@ export class Label extends UIWidget {
     if (next === this.#size) return;
     this.#size = next;
     this.#layout = undefined;
+    this.markUiDirty(true);
   }
 
   /** Extra layout units **between** adjacent glyphs. May be negative. */
@@ -219,6 +226,7 @@ export class Label extends UIWidget {
     if (next === this.#letterSpacing) return;
     this.#letterSpacing = next;
     this.#layout = undefined;
+    this.markUiDirty(true);
   }
 
   /** Extra spacing per word separator in layout units. */
@@ -232,6 +240,7 @@ export class Label extends UIWidget {
     if (value === this.wordSpacing) return;
     this.#shaping.wordSpacing = value;
     this.#layout = undefined;
+    this.markUiDirty(true);
   }
 
   /** The vertical anchor of the text block at y = 0. */
@@ -245,6 +254,7 @@ export class Label extends UIWidget {
     if (value === this.verticalAlign) return;
     this.#shaping.verticalAlign = value;
     this.#layout = undefined;
+    this.markUiDirty(true);
   }
 
   /**
@@ -259,6 +269,7 @@ export class Label extends UIWidget {
     if (value === this.#shaping.wrapWidth) return;
     this.#shaping = { ...this.#shaping, wrapWidth: value };
     this.#layout = undefined;
+    this.markUiDirty(true);
   }
 
   /**
@@ -307,3 +318,5 @@ export class Label extends UIWidget {
     out.set(layout.width, layout.height);
   }
 }
+
+registerTrackedLayoutPrototype(Label.prototype);

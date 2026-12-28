@@ -314,8 +314,18 @@ export abstract class Node
    */
   readonly id: string;
 
+  #name = "";
+
   /** Human-readable name (§6); not unique and not an identity. Empty by default. */
-  name = "";
+  get name(): string {
+    return this.#name;
+  }
+
+  set name(value: string) {
+    if (value === this.#name) return;
+    this.#name = value;
+    this.onNodeStateChanged("name");
+  }
 
   /** Local transform (§7). Never replaced — write into it. */
   readonly transform: Transform = new Transform();
@@ -346,14 +356,51 @@ export abstract class Node
     return true;
   }
 
+  #visible = true;
+
   /** Whether this node renders (§6). Default `true`. */
-  visible = true;
+  get visible(): boolean {
+    return this.#visible;
+  }
+
+  set visible(value: boolean) {
+    if (value === this.#visible) return;
+    this.#visible = value;
+    this.onNodeStateChanged("visible");
+  }
+
+  #enabled = true;
 
   /** Whether this node participates in simulation and updates (§6). Default `true`. */
-  enabled = true;
+  get enabled(): boolean {
+    return this.#enabled;
+  }
+
+  set enabled(value: boolean) {
+    if (value === this.#enabled) return;
+    this.#enabled = value;
+    this.onNodeStateChanged("enabled");
+  }
+
+  #opacity = 1;
 
   /** Opacity in [0, 1] (§6). Default `1`. Not clamped here. */
-  opacity = 1;
+  get opacity(): number {
+    return this.#opacity;
+  }
+
+  set opacity(value: number) {
+    if (value === this.#opacity) return;
+    this.#opacity = value;
+    this.onNodeStateChanged("opacity");
+  }
+
+  /** Subclass hook invoked when `name`, `visible`, `enabled`, or `opacity` changes. */
+  protected onNodeStateChanged(
+    _field: "name" | "visible" | "enabled" | "opacity",
+  ): void {
+    // No-op on plain scene nodes; overridden by retained UI widgets for dirty tracking.
+  }
 
   /** Free-form tags, queried by `Scene.findByTag` (§46). Empty by default. */
   tags: Set<string> = new Set<string>();

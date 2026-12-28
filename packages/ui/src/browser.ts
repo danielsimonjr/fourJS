@@ -518,6 +518,9 @@ interface Binding {
   el: Surface;
   controller: AbortController;
   seen: number;
+  uiVersion: number;
+  subtreeUiVersion: number;
+  subtreeHierarchyVersion: number;
   flags: number;
   defaultRole: string | undefined;
   parent: unknown;
@@ -588,12 +591,21 @@ export function mountUI(
   }
   container.appendChild(wrapper);
   const bindings = new Map<UIWidget, Binding>();
+  const timedWidgets = new Set<MessageBoard | Tooltip>();
+  const modalWidgets = new Set<Modal>();
   let generation = 0;
   let disposed = false;
   let request = 0;
   let previous: number | undefined;
 
-  function render(w: UIWidget, parent: Surface, index: number, dt: number) {
+  function render(
+    w: UIWidget,
+    parent: Surface,
+    index: number,
+    markSeen: boolean,
+    forcePaintSelf: boolean,
+    dt: number,
+  ): void {
     let binding = bindings.get(w);
     const fresh = !binding;
     if (!binding) {
@@ -609,6 +621,9 @@ export function mountUI(
         el,
         controller,
         seen: generation,
+        uiVersion: -1,
+        subtreeUiVersion: -1,
+        subtreeHierarchyVersion: -1,
         flags,
         defaultRole: defaultRoleFromFlags(flags),
         parent: undefined,
@@ -646,42 +661,140 @@ export function mountUI(
         dialogOptions: false,
       };
       bindings.set(w, binding);
-    }
-    if (binding.flags & (F_MESSAGE_BOARD | F_TOOLTIP)) {
-      (w as MessageBoard | Tooltip).advance(dt);
+      if (flags & (F_MESSAGE_BOARD | F_TOOLTIP)) {
+        timedWidgets.add(w as MessageBoard | Tooltip);
+        (w as MessageBoard | Tooltip).advance(dt);
+      }
+      if (flags & F_MODAL) {
+        modalWidgets.add(w as Modal);
+      }
     }
     binding.seen = generation;
     const el = binding.el;
     const current = parent.children[index];
     if (current !== el) parent.insertBefore(el, current ?? null);
-    paint(w, binding);
-    if (fresh) options.decorate?.(w, el);
+
+    const subtreeVersion = w.subtreeUiVersion;
+    const hierarchyVersion = w.subtreeHierarchyVersion;
+    if (
+      !fresh &&
+      !forcePaintSelf &&
+      binding.subtreeUiVersion === subtreeVersion
+    ) {
+      if (markSeen) {
+        markSubtreeSeen(w);
+      }
+      return;
+    }
+
+    const selfVersion = w.uiVersion;
+    const selfDirty =
+      fresh || forcePaintSelf || binding.uiVersion !== selfVersion;
+    if (selfDirty) {
+      paint(w, binding);
+      binding.uiVersion = selfVersion;
+      if (fresh) options.decorate?.(w, el);
+    }
+
     const children = w.children;
     const len = children.length;
     if (len > 0) {
-      const isModal = (binding.flags & F_MODAL) !== 0;
+      const f = binding.flags;
+      const isModal = (f & F_MODAL) !== 0;
       const modalContent = isModal ? (w as Modal).content : null;
+      const propagatePaint =
+        selfDirty && (f & (F_OPTION_GROUP | F_FLOATING_WINDOW)) !== 0;
       let i = 0;
       for (let c = 0; c < len; c += 1) {
         const child = children[c];
         if (!(child instanceof UIWidget) || child.disposed) continue;
         if (isModal && child !== modalContent) continue;
-        render(child, el, i++, dt);
+        render(child, el, i++, markSeen, propagatePaint, dt);
+      }
+    }
+    binding.subtreeUiVersion = subtreeVersion;
+    binding.subtreeHierarchyVersion = hierarchyVersion;
+  }
+
+  function markSubtreeSeen(w: UIWidget): void {
+    const children = w.children;
+    const len = children.length;
+    for (let c = 0; c < len; c += 1) {
+      const child = children[c];
+      if (!(child instanceof UIWidget) || child.disposed) continue;
+      const childBinding = bindings.get(child);
+      if (childBinding !== undefined) {
+        childBinding.seen = generation;
+        if (child.children.length > 0) {
+          markSubtreeSeen(child);
+        }
       }
     }
   }
 
   function update(seconds = 0): void {
     if (disposed) return;
+    if (timedWidgets.size > 0) {
+      for (const timed of timedWidgets) {
+        if (!timed.disposed) timed.advance(seconds);
+      }
+    }
+    let modalTransformMoved = false;
+    if (modalWidgets.size > 0) {
+      for (const modal of modalWidgets) {
+        if (modal.disposed) continue;
+        const mb = bindings.get(modal);
+        if (mb !== undefined) {
+          const z = Math.round(modal.position.z * 100);
+          if (mb.zIndex !== z) {
+            mb.uiVersion = -1;
+            let anc: UIWidget | null = modal;
+            while (anc !== null) {
+              const ab = bindings.get(anc);
+              if (ab !== undefined) ab.subtreeUiVersion = -1;
+              anc = anc.parent instanceof UIWidget ? anc.parent : null;
+            }
+            modalTransformMoved = true;
+          }
+        }
+      }
+    }
+    const rootBinding = bindings.get(root);
+    if (
+      !root.disposed &&
+      !modalTransformMoved &&
+      rootBinding !== undefined &&
+      rootBinding.subtreeUiVersion === root.subtreeUiVersion
+    ) {
+      const focus = focusedWidget(root);
+      const target = focus && bindings.get(focus)?.el;
+      if (target && doc.activeElement !== target && !target.hidden) {
+        target.focus();
+      }
+      return;
+    }
+
     generation++;
+    const hierarchyChanged =
+      root.disposed ||
+      rootBinding === undefined ||
+      rootBinding.subtreeHierarchyVersion !== root.subtreeHierarchyVersion;
     if (!root.disposed) {
       root.layout();
-      render(root, wrapper, 0, seconds);
+      render(root, wrapper, 0, hierarchyChanged, false, seconds);
     }
-    for (const [widget, binding] of bindings) {
-      if (binding.seen !== generation) {
-        release(binding);
-        bindings.delete(widget);
+    if (hierarchyChanged) {
+      for (const [widget, binding] of bindings) {
+        if (binding.seen !== generation) {
+          release(binding);
+          bindings.delete(widget);
+          if (binding.flags & (F_MESSAGE_BOARD | F_TOOLTIP)) {
+            timedWidgets.delete(widget as MessageBoard | Tooltip);
+          }
+          if (binding.flags & F_MODAL) {
+            modalWidgets.delete(widget as Modal);
+          }
+        }
       }
     }
     const focus = focusedWidget(root);
@@ -709,6 +822,8 @@ export function mountUI(
       clock?.cancelAnimationFrame(request);
       for (const binding of bindings.values()) release(binding);
       bindings.clear();
+      timedWidgets.clear();
+      modalWidgets.clear();
       sheet?.remove();
       wrapper.remove();
     },
