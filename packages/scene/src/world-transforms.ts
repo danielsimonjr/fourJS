@@ -69,7 +69,6 @@
 import type { Matrix4 } from "@fourjs/math";
 
 import type { Node } from "./node.js";
-import type { Transform } from "./transform.js";
 
 /**
  * What one call to {@link resolveWorldTransforms} did.
@@ -86,40 +85,18 @@ export interface WorldTransformStats {
   recomputed: number;
 }
 
-/** Per-transform resolver bookkeeping. Allocated once per transform, then mutated. */
-interface ResolveRecord {
-  /** `transform.version` at the last recompute. */
-  localVersion: number;
-  /** The parent node the last recompute multiplied against, or `null` for a root. */
-  parent: Node | null;
-  /** That parent's `worldVersion` at the last recompute; `0` for a root. */
-  parentWorldVersion: number;
-}
-
-const records = new WeakMap<Transform, ResolveRecord>();
-
 /**
  * Brings one node's world matrix up to date, assuming its ancestors already
- * are. Returns `true` when it recomputed. Allocates only the node's record, and
- * only on its first ever resolve.
+ * are. Returns `true` when it recomputed. Allocates nothing.
  */
 function resolveNode(node: Node): boolean {
   const transform = node.transform;
-  transform.updateLocalMatrix();
-
-  if (!transform.matrixWorldAutoUpdate) {
-    records.delete(transform);
+  const parent = node.parent;
+  const parentWorldVersion =
+    parent === null ? 0 : parent.transform.worldVersion;
+  if (transform.isWorldUpToDate(parent, parentWorldVersion)) {
     return false;
   }
-  const parent = node.parent;
-  const parentWorldVersion = parent?.transform.worldVersion ?? 0;
-  const record = records.get(transform);
-  if (
-    record?.localVersion === transform.version &&
-    record.parent === parent &&
-    record.parentWorldVersion === parentWorldVersion
-  )
-    return false;
 
   if (parent === null) {
     transform.worldMatrix.copy(transform.localMatrix);
@@ -130,19 +107,7 @@ function resolveNode(node: Node): boolean {
       transform.worldMatrix,
     );
   }
-  transform.worldVersion += 1;
-
-  if (record === undefined) {
-    records.set(transform, {
-      localVersion: transform.version,
-      parent,
-      parentWorldVersion,
-    });
-  } else {
-    record.localVersion = transform.version;
-    record.parent = parent;
-    record.parentWorldVersion = parentWorldVersion;
-  }
+  transform.markWorldResolved(parent, parentWorldVersion);
   return true;
 }
 
@@ -167,14 +132,36 @@ function resolveChain(node: Node, stats: WorldTransformStats | null): void {
 }
 
 /** Resolves `node`'s subtree, depth-first in insertion order (§6). */
-function resolveSubtree(node: Node, stats: WorldTransformStats): void {
+function resolveSubtree(
+  node: Node,
+  parent: Node | null,
+  parentWorldMatrix: Matrix4 | null,
+  parentWorldVersion: number,
+  stats: WorldTransformStats,
+): void {
   stats.visited += 1;
-  if (resolveNode(node)) {
+  const transform = node.transform;
+  if (!transform.isWorldUpToDate(parent, parentWorldVersion)) {
+    if (parentWorldMatrix === null) {
+      transform.worldMatrix.copy(transform.localMatrix);
+    } else {
+      node.composeWorldMatrix(
+        parentWorldMatrix,
+        transform.localMatrix,
+        transform.worldMatrix,
+      );
+    }
+    transform.markWorldResolved(parent, parentWorldVersion);
     stats.recomputed += 1;
   }
   const children = node.children;
-  for (let i = 0; i < children.length; i += 1) {
-    resolveSubtree(children[i], stats);
+  const len = children.length;
+  if (len > 0) {
+    const worldMatrix = transform.worldMatrix;
+    const worldVersion = transform.worldVersion;
+    for (let i = 0; i < len; i += 1) {
+      resolveSubtree(children[i], node, worldMatrix, worldVersion, stats);
+    }
   }
 }
 
@@ -213,9 +200,17 @@ export function resolveWorldTransforms(
   const parent = root.parent;
   if (parent !== null) {
     resolveChain(parent, stats);
+    resolveSubtree(
+      root,
+      parent,
+      parent.transform.worldMatrix,
+      parent.transform.worldVersion,
+      stats,
+    );
+  } else {
+    resolveSubtree(root, null, null, 0, stats);
   }
 
-  resolveSubtree(root, stats);
   return stats;
 }
 

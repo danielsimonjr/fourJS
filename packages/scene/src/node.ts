@@ -333,7 +333,7 @@ export abstract class Node
 
   /** Composes this node's parent and local matrices for simulation, queries and interpolated rendering. */
   composeWorldMatrix(parent: Matrix4, local: Matrix4, out: Matrix4): Matrix4 {
-    return out.copy(parent).multiply(local);
+    return out.multiplyMatrices(parent, local);
   }
 
   /** Converts a world matrix to local coordinates under the proposed invertible parent. */

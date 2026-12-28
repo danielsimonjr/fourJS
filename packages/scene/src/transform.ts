@@ -155,6 +155,15 @@ export class Transform {
   #composedVersion = -1;
 
   /**
+   * Per-transform world-resolution cache stored directly on the transform
+   * (avoiding a WeakMap hash lookup per node per pass). Initialized to -1 so
+   * the first resolution always computes.
+   */
+  #resolvedLocalVersion = -1;
+  #resolvedParent: unknown = undefined;
+  #resolvedParentWorldVersion = 0;
+
+  /**
    * Builds the identity transform: position and pivot at the origin, identity
    * rotation, unit scale, identity local and world matrices, `matrixAutoUpdate`
    * on, `version` 0.
@@ -244,6 +253,44 @@ export class Transform {
       this.pivot,
     );
     this.#composedVersion = this.#version;
+  }
+
+  /**
+   * Brings `localMatrix` up to date and checks whether `worldMatrix` is already
+   * current for `(parent, parentWorldVersion)`. Returns `true` when already
+   * current or when `matrixWorldAutoUpdate` is false. Not public API.
+   */
+  isWorldUpToDate(parent: unknown, parentWorldVersion: number): boolean {
+    if (this.matrixAutoUpdate && this.#composedVersion !== this.#version) {
+      this.localMatrix.compose(
+        this.position,
+        this.rotation,
+        this.scale,
+        this.pivot,
+      );
+      this.#composedVersion = this.#version;
+    }
+    if (!this.matrixWorldAutoUpdate) {
+      this.#resolvedLocalVersion = -1;
+      this.#resolvedParent = undefined;
+      return true;
+    }
+    return (
+      this.#resolvedLocalVersion === this.#version &&
+      this.#resolvedParent === parent &&
+      this.#resolvedParentWorldVersion === parentWorldVersion
+    );
+  }
+
+  /**
+   * Records that `worldMatrix` was just recomputed against
+   * `(parent, parentWorldVersion)` and advances `worldVersion`. Not public API.
+   */
+  markWorldResolved(parent: unknown, parentWorldVersion: number): void {
+    this.worldVersion += 1;
+    this.#resolvedLocalVersion = this.#version;
+    this.#resolvedParent = parent;
+    this.#resolvedParentWorldVersion = parentWorldVersion;
   }
 
   /**

@@ -194,11 +194,13 @@ export class Frustum {
     const x = center.x;
     const y = center.y;
     const z = center.z;
-    for (let i = 0; i < 24; i += 4) {
-      if (p[i] * x + p[i + 1] * y + p[i + 2] * z + p[i + 3] < -radius) {
-        return false;
-      }
-    }
+    const negR = -radius;
+    if (p[0] * x + p[1] * y + p[2] * z + p[3] < negR) return false;
+    if (p[4] * x + p[5] * y + p[6] * z + p[7] < negR) return false;
+    if (p[8] * x + p[9] * y + p[10] * z + p[11] < negR) return false;
+    if (p[12] * x + p[13] * y + p[14] * z + p[15] < negR) return false;
+    if (p[16] * x + p[17] * y + p[18] * z + p[19] < negR) return false;
+    if (p[20] * x + p[21] * y + p[22] * z + p[23] < negR) return false;
     return true;
   }
 

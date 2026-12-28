@@ -529,8 +529,25 @@ export class Matrix4 {
 
   /** Copies the elements of `m` into this matrix. The change hook is not copied. */
   copy(m: Matrix4): this {
-    this.elements.set(m.elements);
-    this.onChanged?.();
+    const a = this.elements;
+    const b = m.elements;
+    a[0] = b[0];
+    a[1] = b[1];
+    a[2] = b[2];
+    a[3] = b[3];
+    a[4] = b[4];
+    a[5] = b[5];
+    a[6] = b[6];
+    a[7] = b[7];
+    a[8] = b[8];
+    a[9] = b[9];
+    a[10] = b[10];
+    a[11] = b[11];
+    a[12] = b[12];
+    a[13] = b[13];
+    a[14] = b[14];
+    a[15] = b[15];
+    if (this.onChanged !== undefined) this.onChanged();
     return this;
   }
 
@@ -608,7 +625,7 @@ export class Matrix4 {
       result[row + 12] = x * b14 + y * b24 + z * b34 + w * b44;
     }
 
-    this.onChanged?.();
+    if (this.onChanged !== undefined) this.onChanged();
     return this;
   }
 
@@ -920,12 +937,18 @@ export class Matrix4 {
     e[9] = m23;
     e[10] = m33;
     e[11] = 0;
-    e[12] = position.x + px - (m11 * px + m12 * py + m13 * pz);
-    e[13] = position.y + py - (m21 * px + m22 * py + m23 * pz);
-    e[14] = position.z + pz - (m31 * px + m32 * py + m33 * pz);
+    if (px === 0 && py === 0 && pz === 0) {
+      e[12] = position.x;
+      e[13] = position.y;
+      e[14] = position.z;
+    } else {
+      e[12] = position.x + px - (m11 * px + m12 * py + m13 * pz);
+      e[13] = position.y + py - (m21 * px + m22 * py + m23 * pz);
+      e[14] = position.z + pz - (m31 * px + m32 * py + m33 * pz);
+    }
     e[15] = 1;
 
-    this.onChanged?.();
+    if (this.onChanged !== undefined) this.onChanged();
     return this;
   }
 
