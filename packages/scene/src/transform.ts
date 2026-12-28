@@ -1,6 +1,7 @@
 import { Matrix4, Quaternion, Vector3 } from "@fourjs/math";
 
 import {
+  isOwnedTransformWrite,
   warnApplicationTransformWrite,
   type AuthorityNode,
 } from "./authority.js";
@@ -216,8 +217,12 @@ export class Transform {
   markDirty(): void {
     this.#version += 1;
     // Inlined DEV: `@fourjs/scene` must not import `DEV`. Production bundles
-    // fold this false and delete the warning path.
-    if (typeof __FOUR_DEV__ !== "undefined" ? __FOUR_DEV__ : true) {
+    // fold this false and delete the warning path. Skip WeakRef.deref() while
+    // an owning system is writing its own transform.
+    if (
+      (typeof __FOUR_DEV__ !== "undefined" ? __FOUR_DEV__ : true) &&
+      !isOwnedTransformWrite()
+    ) {
       const host = this.#host?.deref();
       if (host !== undefined) {
         warnApplicationTransformWrite(host);

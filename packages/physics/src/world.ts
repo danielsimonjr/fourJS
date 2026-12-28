@@ -808,6 +808,9 @@ export class PhysicsWorld {
 
   readonly #bodiesByNode = new Map<Node, BodyRegistration>();
 
+  /** Flat mirror of `#bodiesByNode` in registration order for allocation-free per-step loops. */
+  readonly #bodyList: BodyRegistration[] = [];
+
   /** Registered bodies keyed by the adapter's monotonic id (§33, event mapping). */
   readonly #bodiesById = new Map<number, BodyRegistration>();
 
@@ -1303,6 +1306,7 @@ export class PhysicsWorld {
     }
 
     this.#bodiesByNode.set(node, registration);
+    this.#bodyList.push(registration);
     this.#bodiesById.set(registration.id, registration);
     this.#bodiesByComponent.set(body, registration);
     for (const colliderRegistration of registration.colliders) {
@@ -1356,6 +1360,10 @@ export class PhysicsWorld {
     this.#destroyJointsOf(registration);
     this.#destroyRegistration(registration);
     this.#bodiesByNode.delete(node);
+    const listIndex = this.#bodyList.indexOf(registration);
+    if (listIndex !== -1) {
+      this.#bodyList.splice(listIndex, 1);
+    }
     this.#bodiesById.delete(registration.id);
     this.#bodiesByComponent.delete(registration.body);
     return true;
@@ -2351,7 +2359,9 @@ export class PhysicsWorld {
     this.#warnInertialessBodies();
     this.#lastStepDelta = deltaSeconds;
     this.#appliedForces?.clear();
-    for (const registration of this.#bodiesByNode.values()) {
+    const bodies = this.#bodyList;
+    for (let i = 0; i < bodies.length; i += 1) {
+      const registration = bodies[i];
       this.#drainSolverWrites(registration);
       this.#applyCommands(registration);
       this.#feedKinematic(registration);
@@ -2367,8 +2377,13 @@ export class PhysicsWorld {
       joint.solve(this.#adapter, a, b, this.#units?.scale.lengthToMeters ?? 1);
     }
     this.#adapter.syncSolverToScene();
-    for (const registration of this.#bodiesByNode.values()) {
-      this.#publishBody(registration);
+    beginOwnedTransformWrite();
+    try {
+      for (let i = 0; i < bodies.length; i += 1) {
+        this.#publishBody(bodies[i]);
+      }
+    } finally {
+      endOwnedTransformWrite();
     }
     this.#collectEvents();
     this.#monitorJointBreakage(deltaSeconds);
@@ -2813,6 +2828,7 @@ export class PhysicsWorld {
       this.#destroyRegistration(registration);
     }
     this.#bodiesByNode.clear();
+    this.#bodyList.length = 0;
     this.#bodiesById.clear();
     this.#bodiesByComponent.clear();
     this.#collidersById.clear();
@@ -3859,7 +3875,9 @@ export class PhysicsWorld {
     const commands = body.commands;
 
     adapter.resetForces(handle);
+    let anyCommand = false;
     if (!isZero(commands.force)) {
+      anyCommand = true;
       adapter.applyForce(handle, commands.force);
       this.#appliedForces?.recordCenter(
         registration.id,
@@ -3869,34 +3887,47 @@ export class PhysicsWorld {
       );
     }
     if (!isZero(commands.torque)) {
+      anyCommand = true;
       adapter.applyTorque(handle, commands.torque);
     }
-    for (let i = 0; i < commands.pointForceCount; i += 1) {
-      const load = commands.pointForces[i];
-      adapter.applyForceAtPoint(handle, load.value, load.point);
-      if (this.#appliedForces && !isZero(load.value))
-        this.#appliedForces.recordPoint(
-          registration.id,
-          load.point,
-          load.value,
-        );
+    if (commands.pointForceCount > 0) {
+      anyCommand = true;
+      for (let i = 0; i < commands.pointForceCount; i += 1) {
+        const load = commands.pointForces[i];
+        adapter.applyForceAtPoint(handle, load.value, load.point);
+        if (this.#appliedForces && !isZero(load.value))
+          this.#appliedForces.recordPoint(
+            registration.id,
+            load.point,
+            load.value,
+          );
+      }
     }
     if (!isZero(commands.impulse)) {
+      anyCommand = true;
       adapter.applyImpulse(handle, commands.impulse);
     }
     if (!isZero(commands.angularImpulse)) {
+      anyCommand = true;
       adapter.applyAngularImpulse(handle, commands.angularImpulse);
     }
-    for (let i = 0; i < commands.pointImpulseCount; i += 1) {
-      const load = commands.pointImpulses[i];
-      adapter.applyImpulseAtPoint(handle, load.value, load.point);
+    if (commands.pointImpulseCount > 0) {
+      anyCommand = true;
+      for (let i = 0; i < commands.pointImpulseCount; i += 1) {
+        const load = commands.pointImpulses[i];
+        adapter.applyImpulseAtPoint(handle, load.value, load.point);
+      }
     }
     if (commands.sleepCommand === "wake") {
+      anyCommand = true;
       adapter.wakeBody(handle);
     } else if (commands.sleepCommand === "sleep") {
+      anyCommand = true;
       adapter.sleepBody(handle);
     }
-    clearRigidBodyCommands(body);
+    if (anyCommand) {
+      clearRigidBodyCommands(body);
+    }
   }
 
   /**
@@ -4021,20 +4052,10 @@ export class PhysicsWorld {
     registration.publishedAuthority = authority;
     if (!skip) {
       if (authority === BLENDED_AUTHORITY) {
-        beginOwnedTransformWrite();
-        try {
-          this.#publishBlended(registration);
-        } finally {
-          endOwnedTransformWrite();
-        }
+        this.#publishBlended(registration);
       } else if (type === "dynamic") {
         if (authority === PHYSICS_AUTHORITY) {
-          beginOwnedTransformWrite();
-          try {
-            this.#publishSolverPose(registration);
-          } finally {
-            endOwnedTransformWrite();
-          }
+          this.#publishSolverPose(registration);
         } else {
           warnAuthorityConflict(node, PHYSICS_AUTHORITY);
         }
@@ -4168,8 +4189,9 @@ export class PhysicsWorld {
       return;
     }
     let stay = false;
-    for (const registration of this.#bodiesByNode.values()) {
-      if (registration.body.listenerCount("collisionstay") > 0) {
+    const bodies = this.#bodyList;
+    for (let i = 0; i < bodies.length; i += 1) {
+      if (bodies[i].body.listenerCount("collisionstay") > 0) {
         stay = true;
         break;
       }

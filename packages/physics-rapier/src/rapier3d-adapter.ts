@@ -663,6 +663,8 @@ type MassMode =
 interface BodyRecord {
   /** Monotonic engine-assigned id — the §33 ordering key. Never reused. */
   readonly id: number;
+  /** Owning adapter instance, for O(1) handle ownership checks without Map.get. */
+  readonly owner: Rapier3dAdapter;
   /** Rapier's own handle. Opaque, non-integral, and reused after removal. */
   rapierHandle: number;
   /** The live Rapier body. Re-pointed by `restoreSnapshot`. */
@@ -675,6 +677,8 @@ interface BodyRecord {
   /** H3: `sleepingCached` is trustworthy only while this is true; `record.sleeping` semantics are unchanged. */
   sleepingCacheValid: boolean;
   sleepingCached: boolean;
+  /** Whether a force or torque was applied since the last `resetForces`. */
+  hasAppliedForce: boolean;
   /** How this body's mass is composed. See `MassMode`. */
   massMode: MassMode;
   /** The §23 `mass`, when one was given. */
@@ -699,12 +703,20 @@ interface BodyRecord {
 interface ColliderRecord {
   /** Monotonic engine-assigned id — the ordering key, as for bodies. */
   readonly id: number;
+  /** Owning adapter instance, for O(1) handle ownership checks without Map.get. */
+  readonly owner: Rapier3dAdapter;
   /** Rapier's own handle. */
   rapierHandle: number;
   /** The live Rapier collider. Re-pointed by `restoreSnapshot`. */
   collider: RapierCollider3d;
   /** The {@link BodyRecord.id} of the owning body (§24, §37). */
   bodyId: number;
+  /** Direct reference to the owning body record (mirrors `#bodies.get(bodyId)`). */
+  bodyRecord: BodyRecord | undefined;
+  /** Step sequence stamp for cached world translation/rotation during `#collectEvents`. */
+  poseStep: number;
+  poseT: RapierVector3 | undefined;
+  poseR: RapierRotation3 | undefined;
   /** §24 `sensor`. Kept here because §30's filter needs it per candidate. */
   sensor: boolean;
   /** §24 `collisionGroups`, as given — 32 bits, before Rapier's packing. */
@@ -719,6 +731,8 @@ interface ColliderRecord {
 interface JointRecord {
   /** Monotonic engine-assigned id — the §33 ordering key. Never reused. */
   readonly id: number;
+  /** Owning adapter instance, for O(1) handle ownership checks without Map.get. */
+  readonly owner: Rapier3dAdapter;
   /** Rapier's own handle. Opaque and non-integral, exactly as for bodies. */
   rapierHandle: number;
   /** The live Rapier joint. Re-pointed by `restoreSnapshot`. */
@@ -864,6 +878,7 @@ export class Rapier3dAdapter
   #version = "";
 
   #customSleep = false;
+  #anyManualSleep = false;
   #sleeping: SleepingConfig = resolveSleepingConfig();
 
   #initializeStarted = false;
@@ -875,6 +890,9 @@ export class Rapier3dAdapter
   #nextColliderId = 1;
 
   #nextJointId = 1;
+
+  /** Monotonic counter bumped per `#collectEvents` to cache collider world poses across manifolds. */
+  #eventStepSeq = 0;
 
   /** Live bodies keyed by monotonic id. `Map` iteration is insertion order. */
   readonly #bodies = new Map<number, BodyRecord>();
@@ -1133,6 +1151,7 @@ export class Rapier3dAdapter
 
     const record: BodyRecord = {
       id: this.#nextBodyId,
+      owner: this,
       rapierHandle: body.handle,
       body,
       restSeconds: 0,
@@ -1140,6 +1159,7 @@ export class Rapier3dAdapter
       sleeping: body.isSleeping(),
       sleepingCacheValid: false,
       sleepingCached: false,
+      hasAppliedForce: false,
       massMode,
       explicitMass,
       colliderIds: [],
@@ -1277,9 +1297,14 @@ export class Rapier3dAdapter
 
     const record: ColliderRecord = {
       id: this.#nextColliderId,
+      owner: this,
       rapierHandle: collider.handle,
       collider,
       bodyId: bodyRecord.id,
+      bodyRecord,
+      poseStep: 0,
+      poseT: undefined,
+      poseR: undefined,
       sensor,
       collisionGroups,
       collisionMask,
@@ -1367,6 +1392,7 @@ export class Rapier3dAdapter
 
     const record: JointRecord = {
       id: this.#nextJointId,
+      owner: this,
       rapierHandle: joint.handle,
       joint,
       type: desc.type,
@@ -1987,6 +2013,7 @@ export class Rapier3dAdapter
     this.#world = restored;
 
     this.#rebuildRegistries(restored, meta);
+    this.#anyManualSleep = true;
     try {
       this.#eventQueue?.clear();
     } catch {
@@ -2008,6 +2035,7 @@ export class Rapier3dAdapter
       return;
     }
     this.#disposed = true;
+    this.#anyManualSleep = false;
     this.#eventQueue?.free();
     this.#eventQueue = undefined;
     this.#world?.free();
@@ -2018,6 +2046,9 @@ export class Rapier3dAdapter
     }
     for (const record of this.#colliders.values()) {
       record.alive = false;
+      record.bodyRecord = undefined;
+      record.poseT = undefined;
+      record.poseR = undefined;
     }
     for (const record of this.#joints.values()) {
       record.alive = false;
@@ -2115,6 +2146,7 @@ export class Rapier3dAdapter
    */
   applyForce(handle: PhysicsBodyHandle, force: Vector3Input): void {
     const record = this.#requireBodyMut(handle);
+    record.hasAppliedForce = true;
     record.body.addForce(
       toRapierVector3("force", force, this.#scratchRapierA),
       true,
@@ -2131,6 +2163,7 @@ export class Rapier3dAdapter
     worldPoint: Vector3Input,
   ): void {
     const record = this.#requireBodyMut(handle);
+    record.hasAppliedForce = true;
     record.body.addForceAtPoint(
       toRapierVector3("force", force, this.#scratchRapierA),
       toRapierVector3("worldPoint", worldPoint, this.#scratchRapierB),
@@ -2144,6 +2177,7 @@ export class Rapier3dAdapter
    */
   applyTorque(handle: PhysicsBodyHandle, torque: AngularVelocityInput): void {
     const record = this.#requireBodyMut(handle);
+    record.hasAppliedForce = true;
     record.body.addTorque(
       toRapierAngularVector3(
         torque,
@@ -2205,6 +2239,10 @@ export class Rapier3dAdapter
    */
   resetForces(handle: PhysicsBodyHandle): void {
     const record = this.#requireBodyMut(handle);
+    if (!record.hasAppliedForce) {
+      return;
+    }
+    record.hasAppliedForce = false;
     record.body.resetForces(false);
     record.body.resetTorques(false);
   }
@@ -2261,6 +2299,7 @@ export class Rapier3dAdapter
   sleepBody(handle: PhysicsBodyHandle): void {
     const record = this.#requireBodyMut(handle);
     record.restSeconds = 0;
+    this.#anyManualSleep = true;
     record.body.sleep();
   }
 
@@ -2743,9 +2782,11 @@ export class Rapier3dAdapter
   }
 
   #requireBody(handle: PhysicsBodyHandle): BodyRecord {
-    this.#requireWorld();
+    if (this.#world === undefined) {
+      this.#requireWorld();
+    }
     const record = handle as unknown as BodyRecord;
-    if (!record.alive || this.#bodies.get(record.id) !== record) {
+    if (!record.alive || record.owner !== this) {
       rejectStalePhysicsHandle(
         "body",
         String(record.id),
@@ -2776,9 +2817,11 @@ export class Rapier3dAdapter
 
   /** Joint counterpart of {@link Rapier3dAdapter.#requireBody} (§28, §37). */
   #requireJoint(handle: PhysicsJointHandle): JointRecord {
-    this.#requireWorld();
+    if (this.#world === undefined) {
+      this.#requireWorld();
+    }
     const record = handle as unknown as JointRecord;
-    if (!record.alive || this.#joints.get(record.id) !== record) {
+    if (!record.alive || record.owner !== this) {
       rejectStalePhysicsHandle(
         "joint",
         String(record.id),
@@ -2908,9 +2951,11 @@ export class Rapier3dAdapter
 
   /** Collider counterpart of {@link Rapier3dAdapter.#requireBody}. */
   #requireCollider(handle: PhysicsColliderHandle): ColliderRecord {
-    this.#requireWorld();
+    if (this.#world === undefined) {
+      this.#requireWorld();
+    }
     const record = handle as unknown as ColliderRecord;
-    if (!record.alive || this.#colliders.get(record.id) !== record) {
+    if (!record.alive || record.owner !== this) {
       rejectStalePhysicsHandle(
         "collider",
         String(record.id),
@@ -2924,8 +2969,8 @@ export class Rapier3dAdapter
 
   /** The handle of a collider's owning body — every event and hit needs it. */
   #bodyHandleOf(record: ColliderRecord): PhysicsBodyHandle {
-    const body = this.#bodies.get(record.bodyId);
-    if (body === undefined) {
+    const body = record.bodyRecord;
+    if (body === undefined || !body.alive) {
       throw new FourError(
         ADAPTER_ERROR_CODE,
         "Collider outlived its body, which cannot happen through the public API (§24, §37).",
@@ -2946,6 +2991,9 @@ export class Rapier3dAdapter
    */
   #forgetCollider(record: ColliderRecord): void {
     record.alive = false;
+    record.bodyRecord = undefined;
+    record.poseT = undefined;
+    record.poseR = undefined;
     this.#colliders.delete(record.id);
     this.#collidersByRapierHandle.delete(record.rapierHandle);
     const body = this.#bodies.get(record.bodyId);
@@ -3048,6 +3096,7 @@ export class Rapier3dAdapter
    * {@link Rapier3dAdapter.step} for the ordering contract.
    */
   #collectEvents(delta: number): void {
+    this.#eventStepSeq += 1;
     const started = this.#startedPairs;
     const stopped = this.#stoppedPairs;
     started.length = 0;
@@ -3073,11 +3122,9 @@ export class Rapier3dAdapter
     }
 
     if (this.#stayEvents) {
-      for (const pair of this.#activePairs.values()) {
-        if (
-          pair.trigger ||
-          this.#stoppedKeys.has(this.#pairKey(pair.a, pair.b))
-        ) {
+      const hasStopped = this.#stoppedKeys.size > 0;
+      for (const [key, pair] of this.#activePairs) {
+        if (pair.trigger || (hasStopped && this.#stoppedKeys.has(key))) {
           continue;
         }
         this.#emitPair(pair.a, pair.b, "stay");
@@ -3098,6 +3145,14 @@ export class Rapier3dAdapter
       const b = stopped[i + 1];
       this.#emitPair(a, b, "end");
       this.#activePairs.delete(this.#pairKey(a, b));
+    }
+
+    if (!this.#sleeping.enabled && !this.#anyManualSleep) {
+      for (const record of this.#bodies.values()) {
+        record.sleepingCached = false;
+        record.sleepingCacheValid = true;
+      }
+      return;
     }
 
     for (const record of this.#bodies.values()) {
@@ -3223,6 +3278,7 @@ export class Rapier3dAdapter
   ): void {
     const world = this.#requireWorld();
     const scratch = this.#scratchRapierB;
+    const stepSeq = this.#eventStepSeq;
     let impulseSum = 0;
     let normalX = 0;
     let normalY = 0;
@@ -3240,17 +3296,56 @@ export class Rapier3dAdapter
         const first = flipped ? b : a;
         const second = flipped ? a : b;
         const count = manifold.numContacts();
+        if (count === 0) {
+          return;
+        }
+        let firstT = first.poseT;
+        let firstR = first.poseR;
+        if (
+          first.poseStep !== stepSeq ||
+          firstT === undefined ||
+          firstR === undefined
+        ) {
+          firstT = first.collider.translation();
+          firstR = first.collider.rotation();
+          first.poseT = firstT;
+          first.poseR = firstR;
+          first.poseStep = stepSeq;
+        }
+        let secondT = second.poseT;
+        let secondR = second.poseR;
+        if (
+          second.poseStep !== stepSeq ||
+          secondT === undefined ||
+          secondR === undefined
+        ) {
+          secondT = second.collider.translation();
+          secondR = second.collider.rotation();
+          second.poseT = secondT;
+          second.poseR = secondR;
+          second.poseStep = stepSeq;
+        }
         for (let i = 0; i < count; i += 1) {
           const localFirst = manifold.localContactPoint1(i);
           const localSecond = manifold.localContactPoint2(i);
           if (localFirst === null || localSecond === null) {
             continue;
           }
-          const worldFirst = toWorldPoint(first.collider, localFirst, scratch);
-          const worldSecond = toWorldPoint(
-            second.collider,
+          const rotFirst = rotateVectorByRotation3(firstR, localFirst, scratch);
+          const worldFirst = new Vector3(
+            firstT.x + rotFirst.x,
+            firstT.y + rotFirst.y,
+            firstT.z + rotFirst.z,
+          );
+          const rotSecond = rotateVectorByRotation3(
+            secondR,
             localSecond,
             scratch,
+          );
+          const worldSecond = new Vector3(
+            secondT.x + rotSecond.x,
+            secondT.y + rotSecond.y,
+            secondT.z + rotSecond.z,
           );
           const impulse = manifold.contactImpulse(i);
           impulseSum += impulse;
@@ -3275,8 +3370,8 @@ export class Rapier3dAdapter
     if (contact === undefined) {
       return;
     }
-    const bodyA = this.#bodies.get(a.bodyId);
-    const bodyB = this.#bodies.get(b.bodyId);
+    const bodyA = a.bodyRecord;
+    const bodyB = b.bodyRecord;
     if (bodyA === undefined || bodyB === undefined) {
       return;
     }
@@ -3313,6 +3408,7 @@ export class Rapier3dAdapter
       const body = world.getRigidBody(rapierHandle);
       const record: BodyRecord = existing ?? {
         id,
+        owner: this,
         rapierHandle,
         body,
         sleeping,
@@ -3320,6 +3416,7 @@ export class Rapier3dAdapter
         restError: 0,
         sleepingCacheValid: false,
         sleepingCached: false,
+        hasAppliedForce: true,
         massMode,
         explicitMass,
         colliderIds: [],
@@ -3331,6 +3428,7 @@ export class Rapier3dAdapter
       record.restError = meta.restErrors?.[survivingBodies.size] ?? 0;
       record.restSeconds = meta.restSeconds?.[survivingBodies.size] ?? 0;
       record.sleepingCacheValid = false;
+      record.hasAppliedForce = true;
       record.massMode = massMode;
       record.explicitMass = explicitMass;
       record.colliderIds.length = 0;
@@ -3349,11 +3447,17 @@ export class Rapier3dAdapter
     ] of meta.colliders) {
       const existing = this.#colliders.get(id);
       const collider = world.getCollider(rapierHandle);
+      const owningBody = survivingBodies.get(bodyId);
       const record: ColliderRecord = existing ?? {
         id,
+        owner: this,
         rapierHandle,
         collider,
         bodyId,
+        bodyRecord: owningBody,
+        poseStep: 0,
+        poseT: undefined,
+        poseR: undefined,
         sensor,
         collisionGroups,
         collisionMask,
@@ -3362,6 +3466,10 @@ export class Rapier3dAdapter
       record.rapierHandle = rapierHandle;
       record.collider = collider;
       record.bodyId = bodyId;
+      record.bodyRecord = owningBody;
+      record.poseStep = 0;
+      record.poseT = undefined;
+      record.poseR = undefined;
       record.sensor = sensor;
       record.collisionGroups = collisionGroups;
       record.collisionMask = collisionMask;
@@ -3371,7 +3479,7 @@ export class Rapier3dAdapter
       // Rebuilds the owning body's id list. `meta.colliders` is written in
       // `#colliders` order, i.e. ascending id, so appending keeps the list
       // sorted exactly as `createCollider` does.
-      survivingBodies.get(bodyId)?.colliderIds.push(id);
+      owningBody?.colliderIds.push(id);
     }
 
     const survivingJoints = new Map<number, JointRecord>();
@@ -3398,6 +3506,7 @@ export class Rapier3dAdapter
       const existing = this.#joints.get(id);
       const record: JointRecord = existing ?? {
         id,
+        owner: this,
         rapierHandle,
         joint,
         type,
@@ -3578,27 +3687,4 @@ function relativeRapierRotation3(
   out.z = aw * bz + ax * by - ay * bx + az * bw;
   out.w = aw * bw - ax * bx - ay * by - az * bz;
   return out;
-}
-
-/**
- * Transforms a collider-local contact point into world space.
- *
- * Rapier gives contact points in each collider's own frame; §29 wants world
- * space. The collider's world isometry is its `translation()` and `rotation()`,
- * which already include the parent body's pose. `scratch` absorbs the rotated
- * offset so the only allocation per contact point is the `Vector3` the event
- * payload keeps.
- */
-function toWorldPoint(
-  collider: RapierCollider3d,
-  local: RapierVector3,
-  scratch: RapierVector3,
-): Vector3 {
-  const translation = collider.translation();
-  const rotated = rotateVectorByRotation3(collider.rotation(), local, scratch);
-  return new Vector3(
-    translation.x + rotated.x,
-    translation.y + rotated.y,
-    translation.z + rotated.z,
-  );
 }
