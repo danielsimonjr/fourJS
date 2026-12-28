@@ -458,6 +458,14 @@ describe("serializeScene", () => {
     );
   });
 
+  it("validates metadata even when it has no enumerable keys", () => {
+    const node = new Group();
+    node.metadata = new Map() as unknown as Record<string, unknown>;
+    expect(() => serializeScene(node, registry())).toThrow(
+      /metadata is \[object Map\]/,
+    );
+  });
+
   it("refuses a NaN in a transform rather than writing null", () => {
     const node = new Group();
     node.transform.position.set(Number.NaN, 0, 0);
@@ -481,6 +489,22 @@ describe("instantiateScene", () => {
 
     expect(encodeSceneDocument(second)).toBe(text);
     expect(second).toEqual(first);
+  });
+
+  it("restores default matrix updates and mutable metadata on factory nodes", () => {
+    const serializers = registry();
+    const document = serializeScene(new Group(), serializers);
+    const group = new Group();
+    group.transform.matrixAutoUpdate = false;
+    group.transform.matrixWorldAutoUpdate = false;
+    group.metadata = Object.freeze({});
+    const restored = instantiateScene(document, serializers, {
+      nodeFactory: () => group,
+    });
+    expect(restored.transform.matrixAutoUpdate).toBe(true);
+    expect(restored.transform.matrixWorldAutoUpdate).toBe(true);
+    restored.metadata.label = "updated";
+    expect(restored.metadata.label).toBe("updated");
   });
 
   it("preserves authored aiming up and restores world +Y for older documents", () => {

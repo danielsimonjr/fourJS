@@ -33,19 +33,41 @@ export function parametricGeometry(
   for (let row = 0; row <= stacks; row++) {
     const v = row / stacks;
     const stepV = v < epsilon ? epsilon : -epsilon;
+    const vNeg = stepV < 0;
+    const rowBase = row * stride;
     for (let col = 0; col <= slices; col++) {
       const u = col / slices;
       const stepU = u < epsilon ? epsilon : -epsilon;
-      const i = row * stride + col;
+      const i = rowBase + col;
+      const p3 = i * 3;
       sample(u, v, point);
-      point.toArray(positions, 3 * i);
+      const px = point.x;
+      const py = point.y;
+      const pz = point.z;
+      positions[p3] = px;
+      positions[p3 + 1] = py;
+      positions[p3 + 2] = pz;
       sample(u + stepU, v, du);
       sample(u, v + stepV, dv);
-      du.sub(point);
-      dv.sub(point);
-      du.cross(dv).normalize();
-      if (stepU < 0 !== stepV < 0) du.multiplyScalar(-1);
-      du.toArray(normals, 3 * i);
+      const dux = du.x - px;
+      const duy = du.y - py;
+      const duz = du.z - pz;
+      const dvx = dv.x - px;
+      const dvy = dv.y - py;
+      const dvz = dv.z - pz;
+      let nx = duy * dvz - duz * dvy;
+      let ny = duz * dvx - dux * dvz;
+      let nz = dux * dvy - duy * dvx;
+      const lenSq = nx * nx + ny * ny + nz * nz;
+      if (lenSq > 0) {
+        const inv = (stepU < 0 !== vNeg ? -1 : 1) / Math.sqrt(lenSq);
+        nx *= inv;
+        ny *= inv;
+        nz *= inv;
+      }
+      normals[p3] = nx;
+      normals[p3 + 1] = ny;
+      normals[p3 + 2] = nz;
       uvs[i * 2] = u;
       uvs[i * 2 + 1] = v;
       if (col < slices && row < stacks) {

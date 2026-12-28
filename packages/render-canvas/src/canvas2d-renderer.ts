@@ -245,6 +245,7 @@ export class Canvas2dRenderer implements Renderer {
   readonly #a: ProjectedPoint = { x: 0, y: 0, w: 0 };
   readonly #b: ProjectedPoint = { x: 0, y: 0, w: 0 };
   readonly #c: ProjectedPoint = { x: 0, y: 0, w: 0 };
+  #projected = new Float64Array(0);
 
   constructor(options: Canvas2dRendererOptions = {}) {
     this.#surface = options.canvas ?? null;
@@ -375,6 +376,7 @@ export class Canvas2dRenderer implements Renderer {
     this.#surface = null;
     this.#items.length = 0;
     this.#viewItems.length = 0;
+    this.#projected = new Float64Array(0);
     this.events.removeAllListeners();
   }
 
@@ -508,39 +510,62 @@ export class Canvas2dRenderer implements Renderer {
     const mvp = this.#matrix
       .copy(this.#viewProjection)
       .multiply(item.worldMatrix).elements;
-    const a = this.#a;
-    const b = this.#b;
-    const c = this.#c;
-    let emitted = 0;
-    context.beginPath();
-    const projectVertex = (element: number, out: ProjectedPoint) => {
-      const offset = (indices?.[element] ?? element) * 3;
+    // Project shared vertices once. Sparse draw ranges only need scratch
+    // space for the current triangle, regardless of the size of the mesh.
+    const shared = indices !== undefined && end - start > positions.length / 3;
+    const size = shared ? positions.length : 9;
+    if (this.#projected.length < size) {
+      this.#projected = new Float64Array(size);
+    }
+    const proj = this.#projected;
+    const point = this.#a;
+    function project(source: number, dest: number): void {
       projectPoint(
         mvp,
-        positions[offset],
-        positions[offset + 1],
-        positions[offset + 2],
+        positions[source],
+        positions[source + 1],
+        positions[source + 2],
         rect,
         top,
-        out,
+        point,
       );
-    };
+      proj[dest] = point.x;
+      proj[dest + 1] = point.y;
+      proj[dest + 2] = point.w;
+    }
+    if (shared) {
+      for (let p = 0; p < size; p += 3) project(p, p);
+    }
+
+    let emitted = 0;
+    context.beginPath();
     for (let t = start; t + 3 <= end; t += 3) {
-      projectVertex(t, a);
-      projectVertex(t + 1, b);
-      projectVertex(t + 2, c);
-      if (a.w <= 0 || b.w <= 0 || c.w <= 0) continue;
-      // One winding for every triangle: with the non-zero rule, a front and a
-      // back face of opposite winding would otherwise cancel where they overlap.
-      const area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
-      context.moveTo(a.x, a.y);
-      if (area >= 0) {
-        context.lineTo(b.x, b.y);
-        context.lineTo(c.x, c.y);
-      } else {
-        context.lineTo(c.x, c.y);
-        context.lineTo(b.x, b.y);
+      let a = (indices?.[t] ?? t) * 3;
+      let b = (indices?.[t + 1] ?? t + 1) * 3;
+      let c = (indices?.[t + 2] ?? t + 2) * 3;
+      if (!shared) {
+        project(a, 0);
+        project(b, 3);
+        project(c, 6);
+        a = 0;
+        b = 3;
+        c = 6;
       }
+      if (proj[a + 2] <= 0 || proj[b + 2] <= 0 || proj[c + 2] <= 0) continue;
+      const ax = proj[a],
+        ay = proj[a + 1];
+      const area =
+        (proj[b] - ax) * (proj[c + 1] - ay) -
+        (proj[c] - ax) * (proj[b + 1] - ay);
+      // Keep one winding so overlapping faces do not cancel in the fill.
+      if (area < 0) {
+        const swap = b;
+        b = c;
+        c = swap;
+      }
+      context.moveTo(ax, ay);
+      context.lineTo(proj[b], proj[b + 1]);
+      context.lineTo(proj[c], proj[c + 1]);
       context.closePath();
       emitted += 1;
     }

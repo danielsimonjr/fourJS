@@ -387,11 +387,41 @@ function validateAttribute(
 }
 
 function validateFinite(name: string, values: Float32Array): void {
-  for (let i = 0; i < values.length; i += 1) {
-    if (!Number.isFinite(values[i])) {
+  const len = values.length;
+  for (let i = 0; i < len; i += 1) {
+    const v = values[i];
+    if (v - v !== 0) {
       throw new RangeError(
-        `Geometry ${name.slice(0, -1)} ${String(i)} is ${String(values[i])}; ` +
+        `Geometry ${name.slice(0, -1)} ${String(i)} is ${String(v)}; ` +
           `${name} must be finite (§85: NaN and infinite values).`,
+      );
+    }
+  }
+}
+
+function validateIndices(
+  indices: GeometryIndexArray | undefined,
+  vertexCount: number,
+  mode: GeometryDrawMode,
+): void {
+  const size = primitiveSize(mode);
+  const count = indices?.length ?? vertexCount;
+  if (count % size !== 0) {
+    const stream = indices
+      ? "indices (§85: invalid geometry indices)"
+      : "vertices (§85)";
+    throw new RangeError(
+      `A "${mode}" geometry needs a multiple of ${String(size)} ${stream}; got ${String(count)}.`,
+    );
+  }
+  if (!indices) return;
+  const len = indices.length;
+  for (let i = 0; i < len; i += 1) {
+    if (indices[i] >= vertexCount) {
+      throw new RangeError(
+        `Geometry index ${String(i)} refers to vertex ${String(indices[i])}, ` +
+          `but the geometry has ${String(vertexCount)} vertices ` +
+          "(§85: invalid geometry indices).",
       );
     }
   }
@@ -432,27 +462,7 @@ function validate(
   validateAttribute("normals1", normals1, 3, vertexCount, "§53, §54");
   validateExtraMorphs(extraMorphTargets, vertexCount);
 
-  const size = primitiveSize(mode);
-
-  const count = indices?.length ?? vertexCount;
-  if (count % size !== 0) {
-    const stream = indices
-      ? "indices (§85: invalid geometry indices)"
-      : "vertices (§85)";
-    throw new RangeError(
-      `A "${mode}" geometry needs a multiple of ${String(size)} ${stream}; got ${String(count)}.`,
-    );
-  }
-  if (!indices) return;
-  for (let i = 0; i < indices.length; i += 1) {
-    if (indices[i] >= vertexCount) {
-      throw new RangeError(
-        `Geometry index ${String(i)} refers to vertex ${String(indices[i])}, ` +
-          `but the geometry has ${String(vertexCount)} vertices ` +
-          "(§85: invalid geometry indices).",
-      );
-    }
-  }
+  validateIndices(indices, vertexCount, mode);
 }
 
 /** Uses vertex-buffer precision when the component fits, retaining finite extremes. */
@@ -468,11 +478,16 @@ function writeUnitNormals(
   source: Float32Array | Float64Array,
   output: Float32Array,
 ): void {
-  for (let i = 0; i < source.length; i += 3) {
+  const len = source.length;
+  for (let i = 0; i < len; i += 3) {
     const x = source[i],
       y = source[i + 1],
       z = source[i + 2];
-    const length = Math.hypot(x, y, z) || 1;
+    const lenSq = x * x + y * y + z * z;
+    const length =
+      lenSq > 1e-300 && lenSq < 1e300
+        ? Math.sqrt(lenSq)
+        : Math.hypot(x, y, z) || 1;
     output[i] = x / length;
     output[i + 1] = y / length;
     output[i + 2] = z / length;
@@ -735,19 +750,7 @@ export class BufferGeometry extends Geometry {
   }
 
   set normals(value: Float32Array | undefined) {
-    validate(
-      this.#positions,
-      value,
-      this.#uvs,
-      this.#colors,
-      this.#joints,
-      this.#weights,
-      this.#positions1,
-      this.#normals1,
-      this.#indices,
-      this.#mode,
-      this.#extraMorphTargets,
-    );
+    validateAttribute("normals", value, 3, this.vertexCount, "§53, §68");
     const before = this.byteLength;
     this.#normals = value;
     this.#mutated(before);
@@ -773,19 +776,7 @@ export class BufferGeometry extends Geometry {
   }
 
   set uvs(value: Float32Array | undefined) {
-    validate(
-      this.#positions,
-      this.#normals,
-      value,
-      this.#colors,
-      this.#joints,
-      this.#weights,
-      this.#positions1,
-      this.#normals1,
-      this.#indices,
-      this.#mode,
-      this.#extraMorphTargets,
-    );
+    validateAttribute("uvs", value, 2, this.vertexCount, "§53, §55");
     const before = this.byteLength;
     this.#uvs = value;
     this.#mutated(before);
@@ -839,19 +830,7 @@ export class BufferGeometry extends Geometry {
   }
 
   set colors(value: Float32Array | undefined) {
-    validate(
-      this.#positions,
-      this.#normals,
-      this.#uvs,
-      value,
-      this.#joints,
-      this.#weights,
-      this.#positions1,
-      this.#normals1,
-      this.#indices,
-      this.#mode,
-      this.#extraMorphTargets,
-    );
+    validateAttribute("colors", value, 4, this.vertexCount, "§53, §60a");
     const before = this.byteLength;
     this.#colors = value;
     this.#mutated(before);
@@ -876,19 +855,7 @@ export class BufferGeometry extends Geometry {
   }
 
   set joints(value: Uint16Array | undefined) {
-    validate(
-      this.#positions,
-      this.#normals,
-      this.#uvs,
-      this.#colors,
-      value,
-      this.#weights,
-      this.#positions1,
-      this.#normals1,
-      this.#indices,
-      this.#mode,
-      this.#extraMorphTargets,
-    );
+    validateAttribute("joints", value, 4, this.vertexCount, "§53, §54");
     const before = this.byteLength;
     this.#joints = value;
     this.#mutated(before);
@@ -907,19 +874,7 @@ export class BufferGeometry extends Geometry {
   }
 
   set weights(value: Float32Array | undefined) {
-    validate(
-      this.#positions,
-      this.#normals,
-      this.#uvs,
-      this.#colors,
-      this.#joints,
-      value,
-      this.#positions1,
-      this.#normals1,
-      this.#indices,
-      this.#mode,
-      this.#extraMorphTargets,
-    );
+    validateAttribute("weights", value, 4, this.vertexCount, "§53, §54");
     const before = this.byteLength;
     this.#weights = value;
     this.#mutated(before);
@@ -934,19 +889,7 @@ export class BufferGeometry extends Geometry {
   }
 
   set positions1(value: Float32Array | undefined) {
-    validate(
-      this.#positions,
-      this.#normals,
-      this.#uvs,
-      this.#colors,
-      this.#joints,
-      this.#weights,
-      value,
-      this.#normals1,
-      this.#indices,
-      this.#mode,
-      this.#extraMorphTargets,
-    );
+    validateAttribute("positions1", value, 3, this.vertexCount, "§53, §54");
     const before = this.byteLength;
     this.#positions1 = value;
     this.#mutated(before);
@@ -975,19 +918,7 @@ export class BufferGeometry extends Geometry {
   }
 
   set normals1(value: Float32Array | undefined) {
-    validate(
-      this.#positions,
-      this.#normals,
-      this.#uvs,
-      this.#colors,
-      this.#joints,
-      this.#weights,
-      this.#positions1,
-      value,
-      this.#indices,
-      this.#mode,
-      this.#extraMorphTargets,
-    );
+    validateAttribute("normals1", value, 3, this.vertexCount, "§53, §54");
     const before = this.byteLength;
     this.#normals1 = value;
     this.#mutated(before);
@@ -1025,18 +956,7 @@ export class BufferGeometry extends Geometry {
   }
 
   set indices(value: GeometryIndexArray | undefined) {
-    validate(
-      this.#positions,
-      this.#normals,
-      this.#uvs,
-      this.#colors,
-      this.#joints,
-      this.#weights,
-      this.#positions1,
-      this.#normals1,
-      value,
-      this.#mode,
-    );
+    validateIndices(value, this.vertexCount, this.#mode);
     const before = this.byteLength;
     this.#indices = value;
     this.#mutated(before);
@@ -1052,18 +972,7 @@ export class BufferGeometry extends Geometry {
   }
 
   set mode(value: GeometryDrawMode) {
-    validate(
-      this.#positions,
-      this.#normals,
-      this.#uvs,
-      this.#colors,
-      this.#joints,
-      this.#weights,
-      this.#positions1,
-      this.#normals1,
-      this.#indices,
-      value,
-    );
+    validateIndices(this.#indices, this.vertexCount, value);
     this.#mode = value;
     this.markDirty();
   }
@@ -1182,24 +1091,59 @@ export class BufferGeometry extends Geometry {
     // Keep those extremes representable while matching normal-buffer rounding elsewhere.
     const sums = new Float64Array(positions.length);
     const count = this.drawCount;
-    for (let i = 0; i < count; i += 3) {
-      const a = 3 * (indices?.[i] ?? i);
-      const b = 3 * (indices?.[i + 1] ?? i + 1);
-      const c = 3 * (indices?.[i + 2] ?? i + 2);
-      const cbx = positions[c] - positions[b];
-      const cby = positions[c + 1] - positions[b + 1];
-      const cbz = positions[c + 2] - positions[b + 2];
-      const abx = positions[a] - positions[b];
-      const aby = positions[a + 1] - positions[b + 1];
-      const abz = positions[a + 2] - positions[b + 2];
-      const nx = cby * abz - cbz * aby;
-      const ny = cbz * abx - cbx * abz;
-      const nz = cbx * aby - cby * abx;
-      for (let corner = i; corner < i + 3; corner++) {
-        const offset = 3 * (indices?.[corner] ?? corner);
-        sums[offset] = faceNormalComponent(sums[offset] + nx);
-        sums[offset + 1] = faceNormalComponent(sums[offset + 1] + ny);
-        sums[offset + 2] = faceNormalComponent(sums[offset + 2] + nz);
+    if (indices !== undefined) {
+      for (let i = 0; i < count; i += 3) {
+        const a = 3 * indices[i];
+        const b = 3 * indices[i + 1];
+        const c = 3 * indices[i + 2];
+        const bx = positions[b],
+          by = positions[b + 1],
+          bz = positions[b + 2];
+        const cbx = positions[c] - bx;
+        const cby = positions[c + 1] - by;
+        const cbz = positions[c + 2] - bz;
+        const abx = positions[a] - bx;
+        const aby = positions[a + 1] - by;
+        const abz = positions[a + 2] - bz;
+        const nx = cby * abz - cbz * aby;
+        const ny = cbz * abx - cbx * abz;
+        const nz = cbx * aby - cby * abx;
+        sums[a] = faceNormalComponent(sums[a] + nx);
+        sums[a + 1] = faceNormalComponent(sums[a + 1] + ny);
+        sums[a + 2] = faceNormalComponent(sums[a + 2] + nz);
+        sums[b] = faceNormalComponent(sums[b] + nx);
+        sums[b + 1] = faceNormalComponent(sums[b + 1] + ny);
+        sums[b + 2] = faceNormalComponent(sums[b + 2] + nz);
+        sums[c] = faceNormalComponent(sums[c] + nx);
+        sums[c + 1] = faceNormalComponent(sums[c + 1] + ny);
+        sums[c + 2] = faceNormalComponent(sums[c + 2] + nz);
+      }
+    } else {
+      for (let i = 0; i < count; i += 3) {
+        const a = 3 * i;
+        const b = a + 3;
+        const c = a + 6;
+        const bx = positions[b],
+          by = positions[b + 1],
+          bz = positions[b + 2];
+        const cbx = positions[c] - bx;
+        const cby = positions[c + 1] - by;
+        const cbz = positions[c + 2] - bz;
+        const abx = positions[a] - bx;
+        const aby = positions[a + 1] - by;
+        const abz = positions[a + 2] - bz;
+        const nx = faceNormalComponent(cby * abz - cbz * aby);
+        const ny = faceNormalComponent(cbz * abx - cbx * abz);
+        const nz = faceNormalComponent(cbx * aby - cby * abx);
+        sums[a] = nx;
+        sums[a + 1] = ny;
+        sums[a + 2] = nz;
+        sums[b] = nx;
+        sums[b + 1] = ny;
+        sums[b + 2] = nz;
+        sums[c] = nx;
+        sums[c + 1] = ny;
+        sums[c + 2] = nz;
       }
     }
     const before = this.byteLength;

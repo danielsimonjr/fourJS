@@ -100,7 +100,50 @@ interface Surface extends BrowserElement {
   setPointerCapture(id: number): void;
 }
 
-function part(w: UIWidget): string {
+// Widget class bitflags computed once per Binding (avoiding ~25 instanceof checks per widget per frame).
+const F_PANEL = 1 << 0;
+const F_BUTTON = 1 << 1;
+const F_LABEL = 1 << 2;
+const F_TEXT_INPUT = 1 << 3;
+const F_SLIDER = 1 << 4;
+const F_SCROLL_VIEW = 1 << 5;
+const F_FLOATING_WINDOW = 1 << 6;
+const F_MODAL = 1 << 7;
+const F_BANNER = 1 << 8;
+const F_MESSAGE_BOARD = 1 << 9;
+const F_TOOLTIP = 1 << 10;
+const F_BOARD_MESSAGE = 1 << 11;
+const F_TOGGLE = 1 << 12;
+const F_CHECKBOX = 1 << 13;
+const F_RADIO = 1 << 14;
+const F_TABS = 1 << 15;
+const F_OPTION_GROUP = 1 << 16;
+const F_AWAIT = 1 << 17;
+
+function classifyFlags(w: UIWidget): number {
+  let f = 0;
+  if (w instanceof Panel) f |= F_PANEL;
+  if (w instanceof Button) f |= F_BUTTON;
+  if (w instanceof Label) f |= F_LABEL;
+  if (w instanceof TextInput) f |= F_TEXT_INPUT;
+  if (w instanceof Slider) f |= F_SLIDER;
+  if (w instanceof ScrollView) f |= F_SCROLL_VIEW;
+  if (w instanceof FloatingWindow) f |= F_FLOATING_WINDOW;
+  if (w instanceof Modal) f |= F_MODAL;
+  if (w instanceof Banner) f |= F_BANNER;
+  if (w instanceof MessageBoard) f |= F_MESSAGE_BOARD;
+  if (w instanceof Tooltip) f |= F_TOOLTIP;
+  if (w instanceof BoardMessage) f |= F_BOARD_MESSAGE;
+  if (w instanceof Toggle) f |= F_TOGGLE;
+  if (w instanceof Checkbox) f |= F_CHECKBOX;
+  if (w instanceof RadioButton) f |= F_RADIO;
+  if (w instanceof Tabs) f |= F_TABS;
+  if (w instanceof OptionGroup) f |= F_OPTION_GROUP;
+  if (w instanceof Await) f |= F_AWAIT;
+  return f;
+}
+
+function partFromFlags(w: UIWidget, f: number): string {
   const p = w.parent;
   if (p instanceof FloatingWindow) {
     if (w === p.header) return "title";
@@ -109,43 +152,53 @@ function part(w: UIWidget): string {
     return "grip";
   }
   if (p instanceof Modal && w === p.content) return "dialog";
-  if (w instanceof FloatingWindow) return "window";
-  if (w instanceof Modal) return "modal";
-  if (w instanceof MessageBoard) return "messages";
-  if (w instanceof BoardMessage) return "message";
-  if (w instanceof Banner) return "banner";
-  if (w instanceof Tooltip) return "tooltip";
-  if (w instanceof Await) return "await";
-  if (w instanceof Tabs) return "tabs";
-  if (w instanceof OptionGroup) return "group";
-  if (w instanceof Toggle) return "toggle";
-  if (w instanceof Button) return "button";
-  if (w instanceof Label) return "label";
-  if (w instanceof TextInput || w instanceof Slider) return "input";
+  if (f & F_FLOATING_WINDOW) return "window";
+  if (f & F_MODAL) return "modal";
+  if (f & F_MESSAGE_BOARD) return "messages";
+  if (f & F_BOARD_MESSAGE) return "message";
+  if (f & F_BANNER) return "banner";
+  if (f & F_TOOLTIP) return "tooltip";
+  if (f & F_AWAIT) return "await";
+  if (f & F_TABS) return "tabs";
+  if (f & F_OPTION_GROUP) return "group";
+  if (f & F_TOGGLE) return "toggle";
+  if (f & F_BUTTON) return "button";
+  if (f & F_LABEL) return "label";
+  if (f & (F_TEXT_INPUT | F_SLIDER)) return "input";
   if (w.role === "tabpanel") return "pane";
   return "panel";
 }
 
-function roleOf(w: UIWidget): string | undefined {
-  if (w.role) return w.role;
-  if (w instanceof Toggle) return "switch";
-  if (w instanceof Checkbox) return "checkbox";
-  if (w instanceof RadioButton) return "radio";
-  if (w instanceof Button) return "button";
+function defaultRoleFromFlags(f: number): string | undefined {
+  if (f & F_TOGGLE) return "switch";
+  if (f & F_CHECKBOX) return "checkbox";
+  if (f & F_RADIO) return "radio";
+  if (f & F_BUTTON) return "button";
   return undefined;
 }
 
-function attribute(el: Surface, key: string, value?: string): void {
-  if (value === undefined) {
-    if (el.getAttribute(key) !== null) el.removeAttribute(key);
-  } else if (el.getAttribute(key) !== value) el.setAttribute(key, value);
+function syncAttr(
+  el: Surface,
+  prev: string | undefined,
+  key: string,
+  next: string | undefined,
+): string | undefined {
+  if (prev === next) return prev;
+  if (next === undefined) {
+    el.removeAttribute(key);
+  } else {
+    el.setAttribute(key, next);
+  }
+  return next;
 }
 
 function size(value: number): string {
   return String(value) + "px";
 }
 
-function positionGrip(el: Surface, edge: string): void {
+function positionGrip(el: Surface, binding: Binding, edge: string): void {
+  if (binding.edge === edge) return;
+  binding.edge = edge;
   const x = edge.includes("left") ? "w" : edge.includes("right") ? "e" : "";
   const y = edge.includes("top") ? "n" : edge.includes("bottom") ? "s" : "";
   Object.assign(el.style, {
@@ -159,93 +212,211 @@ function positionGrip(el: Surface, edge: string): void {
     cursor: y + x + "-resize",
     touchAction: "none",
   });
-  attribute(el, "data-edge", edge);
+  el.setAttribute("data-edge", edge);
 }
 
-function paint(w: UIWidget, el: Surface): void {
-  const kind = part(w);
-  const role = roleOf(w);
+function paint(w: UIWidget, binding: Binding): void {
+  const el = binding.el;
+  const f = binding.flags;
   const parent = w.parent;
+  const rawRole = w.role;
+  if (binding.parent !== parent || binding.rawRole !== rawRole) {
+    binding.parent = parent;
+    binding.rawRole = rawRole;
+    binding.parentIsOptionGroup = parent instanceof OptionGroup;
+    binding.parentIsFloatingWindow = parent instanceof FloatingWindow;
+    binding.kind = partFromFlags(w, f);
+  }
+  const kind = binding.kind;
+  const role = rawRole ?? binding.defaultRole;
   const style = el.style;
-  attribute(el, "data-four", kind);
-  attribute(el, "role", role);
-  attribute(el, "aria-label", w.label);
-  attribute(el, "aria-description", w.accessibility?.description);
+
+  binding.aFour = syncAttr(el, binding.aFour, "data-four", kind);
+  binding.aRole = syncAttr(el, binding.aRole, "role", role);
+  binding.aLabel = syncAttr(el, binding.aLabel, "aria-label", w.label);
+  binding.aDesc = syncAttr(
+    el,
+    binding.aDesc,
+    "aria-description",
+    w.accessibility?.description,
+  );
   const disabled =
-    w.disabled || (parent instanceof OptionGroup && parent.disabled);
-  attribute(el, "aria-disabled", disabled ? "true" : undefined);
+    w.disabled ||
+    (binding.parentIsOptionGroup && (parent as OptionGroup).disabled);
+  binding.aDisabled = syncAttr(
+    el,
+    binding.aDisabled,
+    "aria-disabled",
+    disabled ? "true" : undefined,
+  );
   const hidden = !w.visible || !w.enabled;
   if (el.hidden !== hidden) el.hidden = hidden;
   if (el.disabled !== disabled) el.disabled = disabled;
   const tabIndex = w.focusable ? (w.accessibility?.tabIndex ?? 0) : -1;
   if (el.tabIndex !== tabIndex) el.tabIndex = tabIndex;
-  if (w.checked !== null) {
+  const checked = w.checked;
+  if (checked !== null) {
     const select = role === "tab" || role === "option";
-    attribute(el, select ? "aria-selected" : "aria-checked", String(w.checked));
+    const key = select ? "aria-selected" : "aria-checked";
+    const val = checked ? "true" : "false";
+    if (binding.aCheckedKey !== key || binding.aCheckedVal !== val) {
+      binding.aCheckedKey = key;
+      binding.aCheckedVal = val;
+      el.setAttribute(key, val);
+    }
   }
-  if (w instanceof TextInput) {
-    if (el.value !== w.text) el.value = w.text;
-  } else if (w instanceof Slider) {
-    attribute(el, "min", String(w.min));
-    attribute(el, "max", String(w.max));
-    attribute(el, "step", w.step ? String(w.step) : "any");
-    if (el.value !== String(w.value)) el.value = String(w.value);
-  } else if (!w.children.length) {
+  if (f & F_TEXT_INPUT) {
+    const text = (w as TextInput).text;
+    if (el.value !== text) el.value = text;
+  } else if (f & F_SLIDER) {
+    const slider = w as Slider;
+    if (binding.sliderMin !== slider.min) {
+      binding.sliderMin = slider.min;
+      el.setAttribute("min", String(slider.min));
+    }
+    if (binding.sliderMax !== slider.max) {
+      binding.sliderMax = slider.max;
+      el.setAttribute("max", String(slider.max));
+    }
+    if (binding.sliderStep !== slider.step) {
+      binding.sliderStep = slider.step;
+      el.setAttribute("step", slider.step ? String(slider.step) : "any");
+    }
+    if (
+      binding.sliderVal !== slider.value ||
+      el.value !== binding.sliderValStr
+    ) {
+      binding.sliderVal = slider.value;
+      const valStr = String(slider.value);
+      binding.sliderValStr = valStr;
+      if (el.value !== valStr) el.value = valStr;
+    }
+  } else if (w.children.length === 0) {
     let text = "";
-    if (w instanceof Label || w instanceof Tooltip) text = w.text;
-    else if (kind === "close" && parent instanceof FloatingWindow)
-      text = typeof parent.closeCross === "string" ? parent.closeCross : "";
-    else if (w instanceof Button || kind === "title") text = w.label ?? "";
-    if (el.textContent !== text) el.textContent = text;
+    if (f & (F_LABEL | F_TOOLTIP)) text = (w as Label | Tooltip).text;
+    else if (kind === "close" && binding.parentIsFloatingWindow) {
+      const cross = (parent as FloatingWindow).closeCross;
+      text = typeof cross === "string" ? cross : "";
+    } else if (f & F_BUTTON || kind === "title") text = w.label ?? "";
+    if (binding.text !== text) {
+      binding.text = text;
+      if (el.textContent !== text) el.textContent = text;
+    }
   }
-  if (w instanceof Panel && w.layoutType !== "absolute") {
-    style.flexDirection = w.direction;
-    style.gap = w.gap ? size(w.gap) : "";
+  if (f & F_PANEL && (w as Panel).layoutType !== "absolute") {
+    const panel = w as Panel;
+    if (binding.flexDir !== panel.direction) {
+      binding.flexDir = panel.direction;
+      style.flexDirection = panel.direction;
+    }
+    if (binding.gap !== panel.gap) {
+      binding.gap = panel.gap;
+      style.gap = panel.gap ? size(panel.gap) : "";
+    }
   }
-  if (w instanceof Banner) attribute(el, "data-sticky", String(w.sticky));
-  if (w instanceof MessageBoard) {
-    attribute(el, "data-placement", w.anchor.y ? "bottom" : "top");
+  if (f & F_BANNER) {
+    const sticky = (w as Banner).sticky ? "true" : "false";
+    binding.aExtra = syncAttr(el, binding.aExtra, "data-sticky", sticky);
   }
-  if (w instanceof Tooltip || w instanceof BoardMessage) {
-    style.opacity = String(w.opacity);
+  if (f & F_MESSAGE_BOARD) {
+    const place = (w as MessageBoard).anchor.y ? "bottom" : "top";
+    binding.aExtra = syncAttr(el, binding.aExtra, "data-placement", place);
   }
-  if (w instanceof Modal) {
-    attribute(el, "aria-modal", "true");
-    style.backgroundColor = w.backgroundColor;
-    style.backdropFilter = w.blurBackground ? "blur(6px)" : "";
-    style.zIndex = String(Math.round(w.position.z * 100));
+  if (f & (F_TOOLTIP | F_BOARD_MESSAGE)) {
+    if (binding.opacity !== w.opacity) {
+      binding.opacity = w.opacity;
+      style.opacity = String(w.opacity);
+    }
+  }
+  if (f & F_MODAL) {
+    const modal = w as Modal;
+    binding.aExtra = syncAttr(el, binding.aExtra, "aria-modal", "true");
+    if (binding.bgColor !== modal.backgroundColor) {
+      binding.bgColor = modal.backgroundColor;
+      style.backgroundColor = modal.backgroundColor;
+    }
+    const filter = modal.blurBackground ? "blur(6px)" : "";
+    if (binding.backdrop !== filter) {
+      binding.backdrop = filter;
+      style.backdropFilter = filter;
+    }
+    const z = Math.round(modal.position.z * 100);
+    if (binding.zIndex !== z) {
+      binding.zIndex = z;
+      style.zIndex = String(z);
+    }
   }
   const dialog = parent?.parent;
-  if (dialog instanceof ChoiceDialog && w === dialog.optionsContainer) {
-    style.maxHeight = "50vh";
-    style.overflowY = "auto";
-  }
-  if (dialog?.parent instanceof ChoiceDialog && role === "option") {
-    const color = dialog.parent.selectedColor;
-    style.backgroundColor = w.checked && color !== "#f5f5f5" ? color : "";
-  }
-  if (w instanceof ScrollView) {
-    style.overflow = "auto";
-    if (w.scrollExtent && w.scrollTop !== el.scrollTop) {
-      el.scrollTop = w.scrollTop;
+  if (dialog !== null && dialog !== undefined) {
+    if (dialog instanceof ChoiceDialog && w === dialog.optionsContainer) {
+      if (!binding.dialogOptions) {
+        binding.dialogOptions = true;
+        style.maxHeight = "50vh";
+        style.overflowY = "auto";
+      }
+    } else if (dialog.parent instanceof ChoiceDialog && role === "option") {
+      const color = dialog.parent.selectedColor;
+      const bg = checked && color !== "#f5f5f5" ? color : "";
+      if (binding.bgColor !== bg) {
+        binding.bgColor = bg;
+        style.backgroundColor = bg;
+      }
     }
-    if (w.height !== null) style.height = size(w.height);
   }
-  if (w instanceof FloatingWindow) {
-    style.left = size(w.x);
-    style.top = size(w.y);
-    style.width = size(w.measuredWidth);
-    style.height = size(w.measuredHeight);
-    style.zIndex = String(w.zIndex);
-  }
-  if (parent instanceof FloatingWindow && kind === "title") {
-    if (parent.headerColor !== "lightgray") {
-      style.backgroundColor = parent.headerColor;
+  if (f & F_SCROLL_VIEW) {
+    const scroll = w as ScrollView;
+    if (!binding.scrollStyled) {
+      binding.scrollStyled = true;
+      style.overflow = "auto";
     }
-    style.cursor = parent.disableMove ? "default" : "move";
-    style.touchAction = parent.disableMove ? "auto" : "none";
+    if (scroll.scrollExtent && scroll.scrollTop !== el.scrollTop) {
+      el.scrollTop = scroll.scrollTop;
+    }
+    if (scroll.height !== null && binding.height !== scroll.height) {
+      binding.height = scroll.height;
+      style.height = size(scroll.height);
+    }
   }
-  if (kind === "grip") positionGrip(el, w.name);
+  if (f & F_FLOATING_WINDOW) {
+    const win = w as FloatingWindow;
+    if (binding.left !== win.x) {
+      binding.left = win.x;
+      style.left = size(win.x);
+    }
+    if (binding.top !== win.y) {
+      binding.top = win.y;
+      style.top = size(win.y);
+    }
+    if (binding.width !== win.measuredWidth) {
+      binding.width = win.measuredWidth;
+      style.width = size(win.measuredWidth);
+    }
+    if (binding.height !== win.measuredHeight) {
+      binding.height = win.measuredHeight;
+      style.height = size(win.measuredHeight);
+    }
+    if (binding.zIndex !== win.zIndex) {
+      binding.zIndex = win.zIndex;
+      style.zIndex = String(win.zIndex);
+    }
+  }
+  if (binding.parentIsFloatingWindow && kind === "title") {
+    const win = parent as FloatingWindow;
+    if (
+      win.headerColor !== "lightgray" &&
+      binding.bgColor !== win.headerColor
+    ) {
+      binding.bgColor = win.headerColor;
+      style.backgroundColor = win.headerColor;
+    }
+    const cursor = win.disableMove ? "default" : "move";
+    if (binding.cursor !== cursor) {
+      binding.cursor = cursor;
+      style.cursor = cursor;
+      style.touchAction = win.disableMove ? "auto" : "none";
+    }
+  }
+  if (kind === "grip") positionGrip(el, binding, w.name);
 }
 
 function connect(w: UIWidget, el: Surface, signal: AbortSignal): void {
@@ -347,6 +518,41 @@ interface Binding {
   el: Surface;
   controller: AbortController;
   seen: number;
+  flags: number;
+  defaultRole: string | undefined;
+  parent: unknown;
+  parentIsOptionGroup: boolean;
+  parentIsFloatingWindow: boolean;
+  rawRole: string | undefined;
+  kind: string;
+  aFour: string | undefined;
+  aRole: string | undefined;
+  aLabel: string | undefined;
+  aDesc: string | undefined;
+  aDisabled: string | undefined;
+  aCheckedKey: string | undefined;
+  aCheckedVal: string | undefined;
+  aExtra: string | undefined;
+  text: string | undefined;
+  sliderMin: number;
+  sliderMax: number;
+  sliderStep: number;
+  sliderVal: number;
+  sliderValStr: string;
+  flexDir: string | undefined;
+  gap: number;
+  opacity: number;
+  bgColor: string | undefined;
+  backdrop: string | undefined;
+  zIndex: number;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  cursor: string | undefined;
+  edge: string | undefined;
+  scrollStyled: boolean;
+  dialogOptions: boolean;
 }
 
 function release(binding: Binding): void {
@@ -388,31 +594,80 @@ export function mountUI(
   let previous: number | undefined;
 
   function render(w: UIWidget, parent: Surface, index: number, dt: number) {
-    if (w instanceof MessageBoard || w instanceof Tooltip) w.advance(dt);
     let binding = bindings.get(w);
     const fresh = !binding;
     if (!binding) {
-      const input = w instanceof TextInput || w instanceof Slider;
-      const tag = input ? "input" : w instanceof Button ? "button" : "div";
+      const flags = classifyFlags(w);
+      const input = (flags & (F_TEXT_INPUT | F_SLIDER)) !== 0;
+      const tag = input ? "input" : flags & F_BUTTON ? "button" : "div";
       const el = doc.createElement(tag);
-      if (w instanceof Button) el.setAttribute("type", "button");
-      if (w instanceof Slider) el.setAttribute("type", "range");
+      if (flags & F_BUTTON) el.setAttribute("type", "button");
+      if (flags & F_SLIDER) el.setAttribute("type", "range");
       const controller = new AbortController();
       connect(w, el, controller.signal);
-      binding = { el, controller, seen: generation };
+      binding = {
+        el,
+        controller,
+        seen: generation,
+        flags,
+        defaultRole: defaultRoleFromFlags(flags),
+        parent: undefined,
+        parentIsOptionGroup: false,
+        parentIsFloatingWindow: false,
+        rawRole: undefined,
+        kind: "",
+        aFour: undefined,
+        aRole: undefined,
+        aLabel: undefined,
+        aDesc: undefined,
+        aDisabled: undefined,
+        aCheckedKey: undefined,
+        aCheckedVal: undefined,
+        aExtra: undefined,
+        text: undefined,
+        sliderMin: Number.NaN,
+        sliderMax: Number.NaN,
+        sliderStep: Number.NaN,
+        sliderVal: Number.NaN,
+        sliderValStr: "",
+        flexDir: undefined,
+        gap: Number.NaN,
+        opacity: Number.NaN,
+        bgColor: undefined,
+        backdrop: undefined,
+        zIndex: Number.NaN,
+        left: Number.NaN,
+        top: Number.NaN,
+        width: Number.NaN,
+        height: Number.NaN,
+        cursor: undefined,
+        edge: undefined,
+        scrollStyled: false,
+        dialogOptions: false,
+      };
       bindings.set(w, binding);
     }
+    if (binding.flags & (F_MESSAGE_BOARD | F_TOOLTIP)) {
+      (w as MessageBoard | Tooltip).advance(dt);
+    }
     binding.seen = generation;
-    const { el } = binding;
+    const el = binding.el;
     const current = parent.children[index];
     if (current !== el) parent.insertBefore(el, current ?? null);
-    paint(w, el);
+    paint(w, binding);
     if (fresh) options.decorate?.(w, el);
-    let i = 0;
-    for (const child of w.children) {
-      if (!(child instanceof UIWidget) || child.disposed) continue;
-      if (w instanceof Modal && child !== w.content) continue;
-      render(child, el, i++, dt);
+    const children = w.children;
+    const len = children.length;
+    if (len > 0) {
+      const isModal = (binding.flags & F_MODAL) !== 0;
+      const modalContent = isModal ? (w as Modal).content : null;
+      let i = 0;
+      for (let c = 0; c < len; c += 1) {
+        const child = children[c];
+        if (!(child instanceof UIWidget) || child.disposed) continue;
+        if (isModal && child !== modalContent) continue;
+        render(child, el, i++, dt);
+      }
     }
   }
 

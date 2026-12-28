@@ -180,7 +180,8 @@ export class Panel extends UIWidget {
     let width = 0;
     let height = 0;
     const children = this.children;
-    for (let i = 0; i < children.length; i += 1) {
+    const len = children.length;
+    for (let i = 0; i < len; i += 1) {
       const child = children[i];
       if (!(child instanceof UIWidget) || !child.enabled) continue;
       const right = child.offset.x + child.measuredWidth;
@@ -188,7 +189,11 @@ export class Panel extends UIWidget {
       if (right > width) width = right;
       if (bottom > height) height = bottom;
     }
-    out.set(width + this.padding.horizontal, height + this.padding.vertical);
+    const padding = this.padding;
+    out.set(
+      width + padding.left + padding.right,
+      height + padding.top + padding.bottom,
+    );
   }
 
   #arrangeAbsolute(): void {
@@ -197,7 +202,8 @@ export class Panel extends UIWidget {
     const originLeft = this.padding.left;
     const originTop = this.padding.top;
     const children = this.children;
-    for (let i = 0; i < children.length; i += 1) {
+    const len = children.length;
+    for (let i = 0; i < len; i += 1) {
       const child = children[i];
       if (!(child instanceof UIWidget) || !child.enabled) continue;
       const left =
@@ -222,44 +228,61 @@ export class Panel extends UIWidget {
     let cross = 0;
     let count = 0;
     const children = this.children;
-    for (let i = 0; i < children.length; i += 1) {
+    const len = children.length;
+    for (let i = 0; i < len; i += 1) {
       const child = children[i];
       if (!(child instanceof UIWidget) || !child.enabled) continue;
-      const outerWidth = child.measuredWidth + child.margin.horizontal;
-      const outerHeight = child.measuredHeight + child.margin.vertical;
-      main += row ? outerWidth : outerHeight;
-      const outerCross = row ? outerHeight : outerWidth;
-      if (outerCross > cross) cross = outerCross;
+      const m = child.margin;
+      const outerWidth = child.measuredWidth + m.left + m.right;
+      const outerHeight = child.measuredHeight + m.top + m.bottom;
+      if (row) {
+        main += outerWidth;
+        if (outerHeight > cross) cross = outerHeight;
+      } else {
+        main += outerHeight;
+        if (outerWidth > cross) cross = outerWidth;
+      }
       count += 1;
     }
     if (count > 1) {
       main += this.gap * (count - 1);
     }
-    out.set(
-      (row ? main : cross) + this.padding.horizontal,
-      (row ? cross : main) + this.padding.vertical,
-    );
+    const padding = this.padding;
+    const padH = padding.left + padding.right;
+    const padV = padding.top + padding.bottom;
+    out.set((row ? main : cross) + padH, (row ? cross : main) + padV);
   }
 
   #arrangeLinear(): void {
     const row = this.direction === "row";
     const children = this.children;
+    const len = children.length;
 
     let count = 0;
     let totalGrow = 0;
-    for (let i = 0; i < children.length; i += 1) {
+    let totalOuterMain = 0;
+    for (let i = 0; i < len; i += 1) {
       const child = children[i];
       if (!(child instanceof UIWidget) || !child.enabled) continue;
       count += 1;
       if (child.grow > 0) totalGrow += child.grow;
+      const m = child.margin;
+      totalOuterMain += row
+        ? child.measuredWidth + m.left + m.right
+        : child.measuredHeight + m.top + m.bottom;
     }
     if (count === 0) return;
 
-    const contentMain = row ? this.contentWidth : this.contentHeight;
-    const contentCross = row ? this.contentHeight : this.contentWidth;
+    const padding = this.padding;
+    const innerW = this.measuredWidth - padding.left - padding.right;
+    const innerH = this.measuredHeight - padding.top - padding.bottom;
+    const contentW = innerW > 0 ? innerW : 0;
+    const contentH = innerH > 0 ? innerH : 0;
+    const contentMain = row ? contentW : contentH;
+    const contentCross = row ? contentH : contentW;
     const gapTotal = this.gap * (count - 1);
 
-    let free = contentMain - gapTotal - this.#totalOuterMain(row);
+    let free = contentMain - gapTotal - totalOuterMain;
 
     // §74 flex growth. A child clamped by its own `maxWidth`/`maxHeight` cannot
     // absorb its share, so the leftover is re-derived from the sizes the
@@ -267,29 +290,34 @@ export class Panel extends UIWidget {
     // `justify` would silently ignore space that is genuinely still free.
     if (this.layoutType === "flex" && free > 0 && totalGrow > 0) {
       const share = free / totalGrow;
-      for (let i = 0; i < children.length; i += 1) {
+      let nextOuterMain = 0;
+      for (let i = 0; i < len; i += 1) {
         const child = children[i];
-        if (!(child instanceof UIWidget) || !child.enabled || child.grow <= 0) {
-          continue;
+        if (!(child instanceof UIWidget) || !child.enabled) continue;
+        if (child.grow > 0) {
+          const extra = share * child.grow;
+          if (row) {
+            child.setMeasuredSize(
+              child.measuredWidth + extra,
+              child.measuredHeight,
+            );
+          } else {
+            child.setMeasuredSize(
+              child.measuredWidth,
+              child.measuredHeight + extra,
+            );
+          }
         }
-        const extra = share * child.grow;
-        if (row) {
-          child.setMeasuredSize(
-            child.measuredWidth + extra,
-            child.measuredHeight,
-          );
-        } else {
-          child.setMeasuredSize(
-            child.measuredWidth,
-            child.measuredHeight + extra,
-          );
-        }
+        const m = child.margin;
+        nextOuterMain += row
+          ? child.measuredWidth + m.left + m.right
+          : child.measuredHeight + m.top + m.bottom;
       }
-      free = contentMain - gapTotal - this.#totalOuterMain(row);
+      free = contentMain - gapTotal - nextOuterMain;
     }
 
-    let cursor = row ? this.padding.left : this.padding.top;
-    const crossStart = row ? this.padding.top : this.padding.left;
+    let cursor = row ? padding.left : padding.top;
+    const crossStart = row ? padding.top : padding.left;
     let spacing = this.gap;
     if (free > 0) {
       if (this.justify === "center") {
@@ -302,14 +330,14 @@ export class Panel extends UIWidget {
     }
 
     const align = this.align;
-    for (let i = 0; i < children.length; i += 1) {
+    for (let i = 0; i < len; i += 1) {
       const child = children[i];
       if (!(child instanceof UIWidget) || !child.enabled) continue;
-      const margin = child.margin;
+      const m = child.margin;
 
       if (align === "stretch") {
         const target =
-          contentCross - (row ? margin.vertical : margin.horizontal);
+          contentCross - (row ? m.top + m.bottom : m.left + m.right);
         if (row) {
           child.setMeasuredSize(child.measuredWidth, target);
         } else {
@@ -318,11 +346,11 @@ export class Panel extends UIWidget {
       }
 
       const outerMain = row
-        ? child.measuredWidth + margin.horizontal
-        : child.measuredHeight + margin.vertical;
+        ? child.measuredWidth + m.left + m.right
+        : child.measuredHeight + m.top + m.bottom;
       const outerCross = row
-        ? child.measuredHeight + margin.vertical
-        : child.measuredWidth + margin.horizontal;
+        ? child.measuredHeight + m.top + m.bottom
+        : child.measuredWidth + m.left + m.right;
 
       let cross = crossStart;
       if (align === "center") {
@@ -331,8 +359,8 @@ export class Panel extends UIWidget {
         cross += contentCross - outerCross;
       }
 
-      const mainPosition = cursor + (row ? margin.left : margin.top);
-      const crossPosition = cross + (row ? margin.top : margin.left);
+      const mainPosition = cursor + (row ? m.left : m.top);
+      const crossPosition = cross + (row ? m.top : m.left);
       if (row) {
         child.applyLayout(mainPosition, crossPosition);
       } else {
@@ -341,19 +369,5 @@ export class Panel extends UIWidget {
 
       cursor += outerMain + spacing;
     }
-  }
-
-  /** Sum of the children's outer main-axis extents, excluding gaps. */
-  #totalOuterMain(row: boolean): number {
-    let total = 0;
-    const children = this.children;
-    for (let i = 0; i < children.length; i += 1) {
-      const child = children[i];
-      if (!(child instanceof UIWidget) || !child.enabled) continue;
-      total += row
-        ? child.measuredWidth + child.margin.horizontal
-        : child.measuredHeight + child.margin.vertical;
-    }
-    return total;
   }
 }

@@ -326,19 +326,50 @@ function asNonEmptyString(value: unknown, path: string): string {
   return text;
 }
 
-function asBoolean(value: unknown, path: string): boolean {
-  if (typeof value !== "boolean") {
-    throw new TypeError(`${path} must be a boolean.`);
+/** A finite number with `-0` normalized to `0`. */
+function asFiniteNumber(value: unknown, path: string): number {
+  if (typeof value !== "number" || value - value !== 0) {
+    throw new TypeError(`${path} must be a finite number.`);
+  }
+  return value === 0 ? 0 : value;
+}
+
+function asFiniteField(value: unknown, path: string, field: string): number {
+  if (typeof value !== "number" || value - value !== 0) {
+    throw new TypeError(`${path}.${field} must be a finite number.`);
+  }
+  return value === 0 ? 0 : value;
+}
+
+function asStringField(value: unknown, path: string, field: string): string {
+  if (typeof value !== "string") {
+    throw new TypeError(`${path}.${field} must be a string.`);
+  }
+  if (value.length > MAXIMUM_STRING_LENGTH) {
+    throw new TypeError(
+      `${path}.${field} is ${String(value.length)} characters, over the ${String(MAXIMUM_STRING_LENGTH)}-character limit (§96).`,
+    );
   }
   return value;
 }
 
-/** A finite number with `-0` normalized to `0`. */
-function asFiniteNumber(value: unknown, path: string): number {
-  if (typeof value !== "number" || !Number.isFinite(value)) {
-    throw new TypeError(`${path} must be a finite number.`);
+function asNonEmptyStringField(
+  value: unknown,
+  path: string,
+  field: string,
+): string {
+  const text = asStringField(value, path, field);
+  if (text === "") {
+    throw new TypeError(`${path}.${field} must not be empty.`);
   }
-  return value === 0 ? 0 : value;
+  return text;
+}
+
+function asBooleanField(value: unknown, path: string, field: string): boolean {
+  if (typeof value !== "boolean") {
+    throw new TypeError(`${path}.${field} must be a boolean.`);
+  }
+  return value;
 }
 
 /**
@@ -359,9 +390,9 @@ export function validateVector3Document(
 ): Vector3Document {
   const record = asRecord(value, path);
   return Object.freeze({
-    x: asFiniteNumber(record.x, `${path}.x`),
-    y: asFiniteNumber(record.y, `${path}.y`),
-    z: asFiniteNumber(record.z, `${path}.z`),
+    x: asFiniteField(record.x, path, "x"),
+    y: asFiniteField(record.y, path, "y"),
+    z: asFiniteField(record.z, path, "z"),
   });
 }
 
@@ -382,10 +413,10 @@ export function validateQuaternionDocument(
 ): QuaternionDocument {
   const record = asRecord(value, path);
   return Object.freeze({
-    x: asFiniteNumber(record.x, `${path}.x`),
-    y: asFiniteNumber(record.y, `${path}.y`),
-    z: asFiniteNumber(record.z, `${path}.z`),
-    w: asFiniteNumber(record.w, `${path}.w`),
+    x: asFiniteField(record.x, path, "x"),
+    y: asFiniteField(record.y, path, "y"),
+    z: asFiniteField(record.z, path, "z"),
+    w: asFiniteField(record.w, path, "w"),
   });
 }
 
@@ -459,9 +490,13 @@ export function sceneDepthExceeded(): FourError {
  */
 export const SCENE_DOCUMENT_MAXIMUM_JSON_DEPTH = 2 * MAXIMUM_SCENE_DEPTH + 128;
 
-function validateTransform(value: unknown, path: string): TransformDocument {
+function validateTransform(
+  value: unknown,
+  path: string,
+): TransformDocument | undefined {
   const record = asRecord(value, path);
   const canonical: Record<string, unknown> = {};
+  let hasField = false;
 
   if (record.position !== undefined) {
     const position = validateVector3Document(
@@ -470,6 +505,7 @@ function validateTransform(value: unknown, path: string): TransformDocument {
     );
     if (position.x !== 0 || position.y !== 0 || position.z !== 0) {
       canonical.position = position;
+      hasField = true;
     }
   }
   if (record.rotation !== undefined) {
@@ -484,45 +520,59 @@ function validateTransform(value: unknown, path: string): TransformDocument {
       rotation.w !== 1
     ) {
       canonical.rotation = rotation;
+      hasField = true;
     }
   }
   if (record.scale !== undefined) {
     const scale = validateVector3Document(record.scale, `${path}.scale`);
     if (scale.x !== 1 || scale.y !== 1 || scale.z !== 1) {
       canonical.scale = scale;
+      hasField = true;
     }
   }
   if (record.pivot !== undefined) {
     const pivot = validateVector3Document(record.pivot, `${path}.pivot`);
     if (pivot.x !== 0 || pivot.y !== 0 || pivot.z !== 0) {
       canonical.pivot = pivot;
+      hasField = true;
     }
   }
 
-  for (const [enabledKey, matrixKey] of [
-    ["matrixAutoUpdate", "localMatrix"],
-    ["matrixWorldAutoUpdate", "worldMatrix"],
-  ] as const) {
-    const enabled =
-      record[enabledKey] === undefined ||
-      asBoolean(record[enabledKey], `${path}.${enabledKey}`);
-    if (!enabled) canonical[enabledKey] = false;
-    if (record[matrixKey] === undefined) continue;
-    if (enabled)
-      throw new TypeError(
-        `${path}.${matrixKey} is only recorded with "${enabledKey}": false.`,
+  if (
+    record.matrixAutoUpdate !== undefined ||
+    record.localMatrix !== undefined ||
+    record.matrixWorldAutoUpdate !== undefined ||
+    record.worldMatrix !== undefined
+  ) {
+    for (const [enabledKey, matrixKey] of [
+      ["matrixAutoUpdate", "localMatrix"],
+      ["matrixWorldAutoUpdate", "worldMatrix"],
+    ] as const) {
+      const enabled =
+        record[enabledKey] === undefined ||
+        asBooleanField(record[enabledKey], path, enabledKey);
+      if (!enabled) {
+        canonical[enabledKey] = false;
+        hasField = true;
+      }
+      if (record[matrixKey] === undefined) continue;
+      if (enabled)
+        throw new TypeError(
+          `${path}.${matrixKey} is only recorded with "${enabledKey}": false.`,
+        );
+      const source = asArray(record[matrixKey], `${path}.${matrixKey}`);
+      if (source.length !== 16)
+        throw new TypeError(
+          `${path}.${matrixKey} must hold 16 column-major elements (got ${String(source.length)}).`,
+        );
+      canonical[matrixKey] = Object.freeze(
+        source.map((v, i) => asFiniteNumber(v, `${path}.${matrixKey}[${i}]`)),
       );
-    const source = asArray(record[matrixKey], `${path}.${matrixKey}`);
-    if (source.length !== 16)
-      throw new TypeError(
-        `${path}.${matrixKey} must hold 16 column-major elements (got ${String(source.length)}).`,
-      );
-    canonical[matrixKey] = Object.freeze(
-      source.map((v, i) => asFiniteNumber(v, `${path}.${matrixKey}[${i}]`)),
-    );
+      hasField = true;
+    }
   }
 
-  return Object.freeze(canonical);
+  return hasField ? Object.freeze(canonical) : undefined;
 }
 
 function validateComponents(
@@ -557,10 +607,29 @@ function validateComponents(
 
 function validateTags(value: unknown, path: string): readonly string[] {
   const source = asArray(value, path);
+  const len = source.length;
+  if (len === 0) return Object.freeze([]);
+  if (len === 1) {
+    const tag = source[0];
+    if (
+      typeof tag !== "string" ||
+      tag === "" ||
+      tag.length > MAXIMUM_STRING_LENGTH
+    ) {
+      asNonEmptyString(tag, `${path}[0]`);
+    }
+    return Object.freeze([tag as string]);
+  }
   const tags: string[] = [];
   const seen = new Set<string>();
-  for (let i = 0; i < source.length; i += 1) {
-    const tag = asNonEmptyString(source[i], `${path}[${String(i)}]`);
+  for (let i = 0; i < len; i += 1) {
+    const raw = source[i];
+    const tag =
+      typeof raw === "string" &&
+      raw !== "" &&
+      raw.length <= MAXIMUM_STRING_LENGTH
+        ? raw
+        : asNonEmptyString(raw, `${path}[${String(i)}]`);
     if (seen.has(tag)) {
       throw new TypeError(
         `${path}[${String(i)}] repeats the tag ${JSON.stringify(tag)}; tags are a set (§6).`,
@@ -586,7 +655,7 @@ function validateNode(
   const canonical: Record<string, unknown> = {};
 
   if (record.id !== undefined) {
-    const id = asNonEmptyString(record.id, `${path}.id`);
+    const id = asNonEmptyStringField(record.id, path, "id");
     if (ids.has(id)) {
       throw new TypeError(
         `${path}.id is ${JSON.stringify(id)}, which another node in this document already uses; node ids are unique and references resolve by id (§79).`,
@@ -596,7 +665,7 @@ function validateNode(
     canonical.id = id;
   }
   if (record.parentId !== undefined) {
-    const claimed = asNonEmptyString(record.parentId, `${path}.parentId`);
+    const claimed = asNonEmptyStringField(record.parentId, path, "parentId");
     // A parent reference cannot redirect the tree. Together with unique IDs,
     // requiring the direct enclosing ID also excludes self and descendant links.
     if (claimed !== parentId)
@@ -606,23 +675,24 @@ function validateNode(
     canonical.parentId = claimed;
   }
   if (record.name !== undefined) {
-    const name = asString(record.name, `${path}.name`);
+    const name = asStringField(record.name, path, "name");
     if (name !== "") {
       canonical.name = name;
     }
   }
-  canonical.type = asNonEmptyString(record.type, `${path}.type`);
+  canonical.type = asNonEmptyStringField(record.type, path, "type");
 
   if (record.transform !== undefined) {
     const transform = validateTransform(record.transform, `${path}.transform`);
-    if (Object.keys(transform).length > 0) {
+    if (transform !== undefined) {
       canonical.transform = transform;
     }
   }
   if (record.transformAuthority !== undefined) {
-    const authority = asString(
+    const authority = asStringField(
       record.transformAuthority,
-      `${path}.transformAuthority`,
+      path,
+      "transformAuthority",
     );
     if (!AUTHORITIES.has(authority)) {
       throw new TypeError(
@@ -641,9 +711,9 @@ function validateNode(
     canonical.groupRenderOrder =
       record.groupRenderOrder === null
         ? null
-        : asFiniteNumber(record.groupRenderOrder, `${path}.groupRenderOrder`);
+        : asFiniteField(record.groupRenderOrder, path, "groupRenderOrder");
   if (record.layers !== undefined) {
-    const mask = asFiniteNumber(record.layers, `${path}.layers`);
+    const mask = asFiniteField(record.layers, path, "layers");
     if (!Number.isInteger(mask) || mask < -0x80000000 || mask > 0xffffffff)
       throw new TypeError(`${path}.layers must be a 32-bit layer mask.`);
     canonical.layers = mask;
@@ -659,31 +729,31 @@ function validateNode(
       throw new TypeError(`${path}.layerNames must be unique.`);
     canonical.layerNames = Object.freeze(names);
   }
-  if (record.clip !== undefined && asBoolean(record.clip, `${path}.clip`))
+  if (record.clip !== undefined && asBooleanField(record.clip, path, "clip"))
     canonical.clip = true;
   if (record.hitTestMode != null) {
     if (
       !["bounds", "geometry", "pixel", "gpu", "custom"].includes(
-        asString(record.hitTestMode, `${path}.hitTestMode`),
+        asStringField(record.hitTestMode, path, "hitTestMode"),
       )
     )
       throw new TypeError(`${path}.hitTestMode is unknown.`);
     canonical.hitTestMode = record.hitTestMode;
   }
   if (record.visible !== undefined) {
-    const visible = asBoolean(record.visible, `${path}.visible`);
+    const visible = asBooleanField(record.visible, path, "visible");
     if (!visible) {
       canonical.visible = false;
     }
   }
   if (record.enabled !== undefined) {
-    const enabled = asBoolean(record.enabled, `${path}.enabled`);
+    const enabled = asBooleanField(record.enabled, path, "enabled");
     if (!enabled) {
       canonical.enabled = false;
     }
   }
   if (record.opacity !== undefined) {
-    const opacity = asFiniteNumber(record.opacity, `${path}.opacity`);
+    const opacity = asFiniteField(record.opacity, path, "opacity");
     if (opacity !== 1) {
       canonical.opacity = opacity;
     }
@@ -696,16 +766,12 @@ function validateNode(
   }
   if (record.metadata !== undefined) {
     const metadata = asJsonObject(record.metadata, `${path}.metadata`);
-    if (Object.keys(metadata).length > 0) {
+    for (const _ in metadata) {
       canonical.metadata = metadata;
+      break;
     }
   }
   if (record.data !== undefined) {
-    // Opaque: validated as JSON (which refuses `NaN`, a `Map`, a cycle, a
-    // `__proto__` key) and copied, never interpreted. `null` is a legitimate
-    // payload and is kept, unlike the absent-means-default fields above — a
-    // writer that returned `null` said something, and `undefined` is how a
-    // writer says nothing.
     canonical.data = cloneJsonValue(record.data, `${path}.data`);
   }
   if (record.components !== undefined) {

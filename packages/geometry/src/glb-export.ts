@@ -8,6 +8,18 @@ import {
 
 import { encodeRgbaPng } from "./glb-png.js";
 
+const IS_LITTLE_ENDIAN = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
+
+function flipUvY(uvs: Float32Array): Float32Array {
+  const len = uvs.length;
+  const out = new Float32Array(len);
+  for (let i = 0; i < len; i += 2) {
+    out[i] = uvs[i];
+    out[i + 1] = 1 - uvs[i + 1];
+  }
+  return out;
+}
+
 type Stream = Float32Array | Uint16Array | Uint32Array;
 
 interface Accessor {
@@ -370,15 +382,38 @@ export function prepareMeshHierarchyGlb(
           : (["SCALAR", "VEC2", "VEC3", "VEC4"] as const)[size - 1],
     };
     if (bounds) {
-      const min = Array<number>(size).fill(Infinity),
-        max = Array<number>(size).fill(-Infinity);
-      for (let i = 0; i < data.length; i++) {
-        const axis = i % size;
-        min[axis] = Math.min(min[axis], data[i]);
-        max[axis] = Math.max(max[axis], data[i]);
+      if (size === 3) {
+        let min0 = Infinity,
+          min1 = Infinity,
+          min2 = Infinity;
+        let max0 = -Infinity,
+          max1 = -Infinity,
+          max2 = -Infinity;
+        for (let i = 0; i < data.length; i += 3) {
+          const x = data[i],
+            y = data[i + 1],
+            z = data[i + 2];
+          if (x < min0) min0 = x;
+          if (x > max0) max0 = x;
+          if (y < min1) min1 = y;
+          if (y > max1) max1 = y;
+          if (z < min2) min2 = z;
+          if (z > max2) max2 = z;
+        }
+        accessor.min = [min0, min1, min2];
+        accessor.max = [max0, max1, max2];
+      } else {
+        const min = Array<number>(size).fill(Infinity),
+          max = Array<number>(size).fill(-Infinity);
+        for (let i = 0; i < data.length; i++) {
+          const axis = i % size;
+          const v = data[i];
+          if (v < min[axis]) min[axis] = v;
+          if (v > max[axis]) max[axis] = v;
+        }
+        accessor.min = min;
+        accessor.max = max;
       }
-      accessor.min = min;
-      accessor.max = max;
     }
     bufferViews.push({
       buffer: 0,
@@ -514,31 +549,26 @@ export function prepareMeshHierarchyGlb(
       attributes.WEIGHTS_0 = append(w, 4);
     }
     if (geometry.normals) {
-      for (let i = 0; i < geometry.normals.length; i += 3) {
-        if (
-          Math.abs(
-            Math.hypot(
-              geometry.normals[i],
-              geometry.normals[i + 1],
-              geometry.normals[i + 2],
-            ) - 1,
-          ) > 0.0005
-        )
+      const n = geometry.normals;
+      for (let i = 0; i < n.length; i += 3) {
+        const nx = n[i],
+          ny = n[i + 1],
+          nz = n[i + 2];
+        if (!(Math.abs(Math.sqrt(nx * nx + ny * ny + nz * nz) - 1) <= 0.0005))
           throw new RangeError("glTF base normals must have unit length.");
       }
-      attributes.NORMAL = append(geometry.normals, 3);
+      attributes.NORMAL = append(n, 3);
     }
     if (geometry.tangents) {
       if (!geometry.normals)
         throw new RangeError("glTF tangents require normals.");
       const tangents = geometry.tangents.slice();
       for (let i = 0; i < tangents.length; i += 4) {
+        const tx = tangents[i],
+          ty = tangents[i + 1],
+          tz = tangents[i + 2];
         if (
-          !(
-            Math.abs(
-              Math.hypot(tangents[i], tangents[i + 1], tangents[i + 2]) - 1,
-            ) <= 0.0005
-          ) ||
+          !(Math.abs(Math.sqrt(tx * tx + ty * ty + tz * tz) - 1) <= 0.0005) ||
           Math.abs(tangents[i + 3]) !== 1
         )
           throw new RangeError(
@@ -548,31 +578,35 @@ export function prepareMeshHierarchyGlb(
       }
       attributes.TANGENT = append(tangents, 4);
     }
-    if (geometry.uvs)
-      attributes.TEXCOORD_0 = append(
-        geometry.uvs.map((value, i) => (i % 2 === 1 ? 1 - value : value)),
-        2,
-      );
+    if (geometry.uvs) attributes.TEXCOORD_0 = append(flipUvY(geometry.uvs), 2);
     if (geometry.uvs1 && !geometry.uvs)
       throw new RangeError(
         "glTF TEXCOORD_1 requires TEXCOORD_0 on the same primitive.",
       );
     if (geometry.uvs1)
-      attributes.TEXCOORD_1 = append(
-        geometry.uvs1.map((v, i) => (i % 2 ? 1 - v : v)),
-        2,
-      );
+      attributes.TEXCOORD_1 = append(flipUvY(geometry.uvs1), 2);
     if (geometry.colors && coloredGeometries.has(geometry)) {
-      if (geometry.colors.some((value) => value < 0 || value > 1))
-        throw new RangeError("glTF vertex colors must be in [0, 1].");
-      attributes.COLOR_0 = append(geometry.colors, 4);
+      const c = geometry.colors;
+      for (let i = 0; i < c.length; i++) {
+        if (c[i] < 0 || c[i] > 1)
+          throw new RangeError("glTF vertex colors must be in [0, 1].");
+      }
+      attributes.COLOR_0 = append(c, 4);
     }
     let indexStream = geometry.indices;
-    if (indexStream?.some((value) => value >= geometry.vertexCount))
-      throw new RangeError("glTF indices must refer to mesh vertices.");
-    // glTF reserves each integer type's maximum as a primitive restart index.
-    if (indexStream instanceof Uint16Array && indexStream.includes(65535))
-      indexStream = Uint32Array.from(indexStream);
+    if (indexStream) {
+      const vertexCount = geometry.vertexCount;
+      let hasRestart = false;
+      const isU16 = indexStream instanceof Uint16Array;
+      for (let i = 0; i < indexStream.length; i++) {
+        const v = indexStream[i];
+        if (v >= vertexCount)
+          throw new RangeError("glTF indices must refer to mesh vertices.");
+        if (isU16 && v === 65535) hasRestart = true;
+      }
+      // glTF reserves each integer type's maximum as a primitive restart index.
+      if (hasRestart) indexStream = new Uint32Array(indexStream);
+    }
     const indices = indexStream ? append(indexStream, 1) : undefined;
     const targets: Record<string, number>[] = [];
 
@@ -1450,25 +1484,40 @@ export function prepareMeshHierarchyGlb(
     if (!binarySize) return buffer;
     view.setUint32(binaryHeader, binarySize, true);
     view.setUint32(binaryHeader + 4, 0x004e4942, true);
+    const binaryBytes = new Uint8Array(buffer);
     for (let i = 0; i < streams.length; i++) {
       const stream = streams[i];
       let offset = binaryHeader + 8 + bufferViews[i].byteOffset;
       if (stream instanceof Uint8Array) {
-        new Uint8Array(buffer, offset, stream.length).set(stream);
+        binaryBytes.set(stream, offset);
         continue;
       }
-      for (const value of stream) {
-        if (stream instanceof Float32Array) {
-          if (!Number.isFinite(value))
+      if (stream instanceof Float32Array) {
+        for (let k = 0; k < stream.length; k++) {
+          const v = stream[k];
+          if (v - v !== 0)
             throw new RangeError(
               "glTF attribute values must fit finite float32.",
             );
-          view.setFloat32(offset, value, true);
-        } else if (stream instanceof Uint16Array)
-          view.setUint16(offset, value, true);
-        else view.setUint32(offset, value, true);
+        }
+      }
+      if (IS_LITTLE_ENDIAN) {
+        binaryBytes.set(
+          new Uint8Array(stream.buffer, stream.byteOffset, stream.byteLength),
+          offset,
+        );
+        continue;
+      }
+      /* v8 ignore start */
+      for (let k = 0; k < stream.length; k++) {
+        if (stream instanceof Float32Array)
+          view.setFloat32(offset, stream[k], true);
+        else if (stream instanceof Uint16Array)
+          view.setUint16(offset, stream[k], true);
+        else view.setUint32(offset, stream[k], true);
         offset += stream.BYTES_PER_ELEMENT;
       }
+      /* v8 ignore stop */
     }
     return buffer;
   };

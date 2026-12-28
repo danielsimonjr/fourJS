@@ -144,6 +144,8 @@ export interface MutableBoundingVolume {
   radius: number;
 }
 
+const GEOMETRY_NUMERIC_ID = Symbol.for("fourjs.geometry.numericId");
+
 /**
  * Source of geometry ids. Monotonic and process-wide, exactly like `Node`'s:
  * §33 forbids random or clock-derived identity, and a counter makes two
@@ -189,7 +191,13 @@ export abstract class Geometry implements Disposable {
    * clone is a different geometry and gets the next id (see
    * {@link Geometry.clone}).
    */
-  readonly id: string = nextGeometryIdentifier();
+  readonly id: string;
+
+  constructor() {
+    const numId = nextGeometryId;
+    this.id = nextGeometryIdentifier();
+    (this as unknown as Record<symbol, number>)[GEOMETRY_NUMERIC_ID] = numId;
+  }
 
   /**
    * Counter incremented on every mutation (§53). Backends cache GPU buffers

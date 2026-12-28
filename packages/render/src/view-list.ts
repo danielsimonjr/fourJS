@@ -61,12 +61,8 @@
  */
 
 import type { BufferGeometry } from "@fourjs/geometry";
-import { Frustum, type Matrix4, Vector3 } from "@fourjs/math";
-import {
-  layersMatch,
-  resolveWorldTransform,
-  type Viewport,
-} from "@fourjs/scene";
+import { type Frustum, type Matrix4, Vector3 } from "@fourjs/math";
+import { resolveWorldTransform, type Viewport } from "@fourjs/scene";
 
 import { computeWorldBoundingSphere, type BoundingSphere } from "./bounds.js";
 import {
@@ -284,11 +280,13 @@ function selectViewItems(
   outside?: typeof isOutsideFrustum,
 ): RenderItem[] {
   const mask = viewLayerMask(view);
+  const hasFrustum = frustum != null;
   let cameraWorld: Matrix4 | undefined;
   let count = 0;
-  items: for (let index = 0; index < source.length; index += 1) {
+  const len = source.length;
+  items: for (let index = 0; index < len; index += 1) {
     const item = source[index];
-    if (!layersMatch(item.layers, mask)) {
+    if ((item.layers & mask) === 0) {
       continue;
     }
     if (item.lod != null) {
@@ -308,19 +306,20 @@ function selectViewItems(
           continue items;
       }
     }
-    if (frustum != null && item.frustumCulled && outside!(item, frustum)) {
+    if (hasFrustum && item.frustumCulled && outside!(item, frustum)) {
       continue;
     }
+    const geom = item.geometry as BufferGeometry & {
+      itemForView?(
+        item: RenderItem,
+        view: Viewport,
+        pixels?: ViewRenderListOptions["pixels"],
+      ): RenderItem;
+    };
     out[count] =
-      (
-        item.geometry as BufferGeometry & {
-          itemForView?(
-            item: RenderItem,
-            view: Viewport,
-            pixels?: ViewRenderListOptions["pixels"],
-          ): RenderItem;
-        }
-      ).itemForView?.(item, view, pixels) ?? item;
+      geom.itemForView !== undefined
+        ? geom.itemForView(item, view, pixels)
+        : item;
     count += 1;
   }
   out.length = count;

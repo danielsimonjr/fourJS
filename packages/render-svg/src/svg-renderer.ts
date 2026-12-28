@@ -189,15 +189,35 @@ interface ViewSlot {
 
 const viewProjection = new Matrix4();
 
+const FRAC_TABLE: string[] = Array.from({ length: 1000 }, (_, i) => {
+  if (i === 0) return "";
+  if (i % 100 === 0) return "." + String(i / 100);
+  if (i % 10 === 0) {
+    const d = i / 10;
+    return d < 10 ? ".0" + String(d) : "." + String(d);
+  }
+  return i < 10
+    ? ".00" + String(i)
+    : i < 100
+      ? ".0" + String(i)
+      : "." + String(i);
+});
+
 /** Deterministic, locale-free number text: 3 decimals, trailing zeros trimmed. */
 function num(value: number): string {
+  const abs = Math.abs(value);
+  if (abs < 1e9) {
+    const scaled = Math.round(abs * 1000);
+    if (scaled === 0) return "0";
+    const intPart = Math.floor(scaled / 1000);
+    const frac = scaled - intPart * 1000;
+    const prefix = value < 0 ? "-" : "";
+    return prefix + String(intPart) + FRAC_TABLE[frac];
+  }
   const text = value.toFixed(3);
-  if (text.indexOf(".") < 0) return text;
-  let end = text.length;
-  while (text.charCodeAt(end - 1) === 48) end -= 1;
-  if (text.charCodeAt(end - 1) === 46) end -= 1;
-  const out = text.slice(0, end);
-  return out === "-0" ? "0" : out;
+  return text.includes(".")
+    ? text.replace(/\.?0+$/, "").replace(/^-0$/, "0")
+    : text;
 }
 
 /** Linear material/clear colour to an 8-bit sRGB channel (§60a), as render-canvas does. */
@@ -249,6 +269,7 @@ export class SvgRenderer implements Renderer {
   #viewBox = "";
   #lineStyles = new WeakMap<object, string>();
   #wireframes = new WeakMap<object, string>();
+  #hasWireframes = false;
   #sceneElements?: WeakMap<Node, SceneElement>;
   #vertices = clipVertices(4);
   #lighting?: FaceLighting;
@@ -301,6 +322,7 @@ export class SvgRenderer implements Renderer {
       material,
       `${strokeGeometry(style)};stroke-linejoin:${join}`,
     );
+    this.#hasWireframes = true;
   }
 
   /** Attach a retained SVG node at this scene node's projected world origin. Pass null to detach it. */
@@ -582,7 +604,148 @@ export class SvgRenderer implements Renderer {
                 "stroke-width:1;stroke-linecap:round",
             )
           : "";
+        const m0 = matrix[0],
+          m1 = matrix[1],
+          m2 = matrix[2],
+          m3 = matrix[3];
+        const m4 = matrix[4],
+          m5 = matrix[5],
+          m6 = matrix[6],
+          m7 = matrix[7];
+        const m8 = matrix[8],
+          m9 = matrix[9],
+          m10 = matrix[10],
+          m11 = matrix[11];
+        const m12 = matrix[12],
+          m13 = matrix[13],
+          m14 = matrix[14],
+          m15 = matrix[15];
+        const halfW = vw * 0.5;
+        const halfH = vh * 0.5;
+        const ox = vx + halfW;
+        const oy = top + halfH;
+        const sortElems = this.sortElements;
+        const colors =
+          (item.kind === "unlit" || item.kind === "standard") &&
+          item.material.vertexColors &&
+          item.geometry.colors;
+        const emissive =
+          item.kind === "standard" ? item.material.emissive : undefined;
         for (let t = start; t + stride <= end; t += stride) {
+          if (!isLine && !spriteQuad) {
+            const i0 = idx !== undefined ? idx[t] : t;
+            const i1 = idx !== undefined ? idx[t + 1] : t + 1;
+            const i2 = idx !== undefined ? idx[t + 2] : t + 2;
+            const b0 = i0 * 3,
+              b1 = i1 * 3,
+              b2 = i2 * 3;
+            const p0x = pos[b0],
+              p0y = pos[b0 + 1],
+              p0z = pos[b0 + 2];
+            const p1x = pos[b1],
+              p1y = pos[b1 + 1],
+              p1z = pos[b1 + 2];
+            const p2x = pos[b2],
+              p2y = pos[b2 + 1],
+              p2z = pos[b2 + 2];
+            const x0 = m0 * p0x + m4 * p0y + m8 * p0z + m12;
+            const y0 = m1 * p0x + m5 * p0y + m9 * p0z + m13;
+            const z0 = m2 * p0x + m6 * p0y + m10 * p0z + m14;
+            const w0 = m3 * p0x + m7 * p0y + m11 * p0z + m15;
+            const x1 = m0 * p1x + m4 * p1y + m8 * p1z + m12;
+            const y1 = m1 * p1x + m5 * p1y + m9 * p1z + m13;
+            const z1 = m2 * p1x + m6 * p1y + m10 * p1z + m14;
+            const w1 = m3 * p1x + m7 * p1y + m11 * p1z + m15;
+            const x2 = m0 * p2x + m4 * p2y + m8 * p2z + m12;
+            const y2 = m1 * p2x + m5 * p2y + m9 * p2z + m13;
+            const z2 = m2 * p2x + m6 * p2y + m10 * p2z + m14;
+            const w2 = m3 * p2x + m7 * p2y + m11 * p2z + m15;
+            const needsClip =
+              z0 < -lowerW * w0 ||
+              z0 > w0 ||
+              z1 < -lowerW * w1 ||
+              z1 > w1 ||
+              z2 < -lowerW * w2 ||
+              z2 > w2;
+            let points = "";
+            let depth = 0;
+            let triCount = 1;
+            if (!needsClip) {
+              if (!(w0 > 0) || !(w1 > 0) || !(w2 > 0)) continue;
+              const inv0 = 1 / w0,
+                inv1 = 1 / w1,
+                inv2 = 1 / w2;
+              points = `${num(ox + x0 * inv0 * halfW)},${num(oy - y0 * inv0 * halfH)} ${num(ox + x1 * inv1 * halfW)},${num(oy - y1 * inv1 * halfH)} ${num(ox + x2 * inv2 * halfW)},${num(oy - y2 * inv2 * halfH)}`;
+              depth =
+                depthSign *
+                (sortElems
+                  ? (z0 * inv0 + z1 * inv1 + z2 * inv2) / 3
+                  : objectDepth);
+            } else {
+              this.#vertices[0].set(x0, y0, z0, w0);
+              this.#vertices[1].set(x1, y1, z1, w1);
+              this.#vertices[2].set(x2, y2, z2, w2);
+              const lowerCount = clipDepthPlane(
+                this.#vertices,
+                3,
+                this.#lower,
+                1,
+                lowerW,
+              );
+              const count = clipDepthPlane(
+                this.#lower,
+                lowerCount,
+                this.#upper,
+                -1,
+                1,
+              );
+              if (count < 3) continue;
+              const polygon = this.#upper;
+              let depthSum = 0;
+              for (let k = 0; k < count; k++) {
+                const v = polygon[k];
+                const w = v.w;
+                if (!(w > 0)) {
+                  points = "";
+                  break;
+                }
+                const inv = 1 / w;
+                depthSum += v.z * inv;
+                points += `${k === 0 ? "" : " "}${num(ox + v.x * inv * halfW)},${num(oy - v.y * inv * halfH)}`;
+              }
+              if (!points) continue;
+              depth = depthSign * (sortElems ? depthSum / count : objectDepth);
+              triCount = count - 2;
+            }
+            const base = colors
+              ? [
+                  color[0] * colors[4 * i0],
+                  color[1] * colors[4 * i0 + 1],
+                  color[2] * colors[4 * i0 + 2],
+                ]
+              : color;
+            const faceFill = lighting
+              ? rgb(
+                  lighting.shade(
+                    pos,
+                    i0,
+                    i1,
+                    i2,
+                    item.worldMatrix,
+                    base,
+                    emissive,
+                  ),
+                )
+              : colors
+                ? rgb(base)
+                : fill;
+            this.#record(drawCount++, item, points, depth, faceFill, opacity);
+            if (stats !== null) {
+              stats.drawCalls += 1;
+              stats.triangles += triCount;
+            }
+            continue;
+          }
           let needsClip = false;
           for (let k = 0; k < size; k++) {
             const base = (spriteQuad ? k : (idx?.[t + k] ?? t + k)) * 3;
@@ -607,8 +770,8 @@ export class SvgRenderer implements Renderer {
             )
               continue;
 
-            const d = `M${num(vx + ((x1 + 1) / 2) * vw)},${num(top + ((1 - y1) / 2) * vh)}L${num(vx + ((x2 + 1) / 2) * vw)},${num(top + ((1 - y2) / 2) * vh)}`;
-            const depth = this.sortElements
+            const d = `M${num(ox + x1 * halfW)},${num(oy - y1 * halfH)}L${num(ox + x2 * halfW)},${num(oy - y2 * halfH)}`;
+            const depth = sortElems
               ? Math.max((depthSign * a.z) / a.w, (depthSign * b.z) / b.w)
               : depthSign * objectDepth;
             this.#record(drawCount++, item, d, depth, lineStyle, opacity);
@@ -638,39 +801,12 @@ export class SvgRenderer implements Renderer {
               break;
             }
             depthSum += z / w;
-            points += `${k === 0 ? "" : " "}${num(vx + ((x / w + 1) / 2) * vw)},${num(top + ((1 - y / w) / 2) * vh)}`;
+            points += `${k === 0 ? "" : " "}${num(ox + (x / w) * halfW)},${num(oy - (y / w) * halfH)}`;
           }
           if (!points) continue;
           const depth =
-            depthSign * (this.sortElements ? depthSum / count : objectDepth);
-          const first = idx?.[t] ?? t;
-          const colors =
-            (item.kind === "unlit" || item.kind === "standard") &&
-            item.material.vertexColors &&
-            item.geometry.colors;
-          const base = colors
-            ? [
-                color[0] * colors[4 * first],
-                color[1] * colors[4 * first + 1],
-                color[2] * colors[4 * first + 2],
-              ]
-            : color;
-          const faceFill = lighting
-            ? rgb(
-                lighting.shade(
-                  pos,
-                  first,
-                  idx?.[t + 1] ?? t + 1,
-                  idx?.[t + 2] ?? t + 2,
-                  item.worldMatrix,
-                  base,
-                  item.kind === "standard" ? item.material.emissive : undefined,
-                ),
-              )
-            : colors
-              ? rgb(base)
-              : fill;
-          this.#record(drawCount++, item, points, depth, faceFill, opacity);
+            depthSign * (sortElems ? depthSum / count : objectDepth);
+          this.#record(drawCount++, item, points, depth, fill, opacity);
           if (stats !== null) {
             stats.drawCalls += 1;
             stats.triangles += count - 2;
@@ -711,6 +847,7 @@ export class SvgRenderer implements Renderer {
         }
         const line = draw.item.geometry.mode === "lines";
         const wireframe =
+          this.#hasWireframes &&
           draw.item.geometry.mode === "triangles" &&
           draw.item.material &&
           this.#wireframes.get(draw.item.material);

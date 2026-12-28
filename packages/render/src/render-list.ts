@@ -96,7 +96,6 @@ import {
   isLODGroup,
   assertLayerMask,
   isLayerMask,
-  layersMatch,
   type LayerMask,
   type LOD,
   type Node,
@@ -1421,7 +1420,9 @@ function writeSurfaceState(
  * deforms and always draws through the `"sprite"` pipeline.
  */
 function collectSpriteItem(
+  item: MutableRenderItem,
   node: Renderable<Material>,
+  geometry: BufferGeometry,
   material: SpriteMaterial,
   out: RenderItem[],
   pool: ListPool,
@@ -1431,8 +1432,6 @@ function collectSpriteItem(
   poses: PoseBuffer | null,
   alpha: number,
 ): number {
-  const geometry = node.geometry;
-  const item = itemAt(pool, index, geometry, node.transform.worldMatrix);
   item.kind = "sprite";
   item.geometry = geometry;
   item.material = material;
@@ -1549,6 +1548,7 @@ function collect(
   override: Material | null,
   parentGroupOrder: number,
   inheritedBundle: object | null,
+  parentIsLod: boolean,
 ): number {
   if (!node.visible || !node.enabled) {
     return count;
@@ -1567,19 +1567,35 @@ function collect(
   const nodeLayers = node.layers ?? DEFAULT_LAYER_MASK;
   // `false` skips this node only — the children below are visited either way,
   // because §46 layers do not inherit.
-  const onLayer = layersMatch(nodeLayers, mask);
+  const onLayer = (nodeLayers & mask) !== 0;
   if (onLayer && isRenderable(node)) {
     const source = (node as SkinnedDrawable).bindGeometry ?? node.geometry;
     const grouped = Array.isArray(node.material);
-    for (let gi = 0; gi < (grouped ? source.groups.length : 1); gi++) {
+    const groupCount = grouped ? source.groups.length : 1;
+    for (let gi = 0; gi < groupCount; gi++) {
       const item = itemAt(pool, next, source, node.transform.worldMatrix);
-      const original = selectSurfaceGroup(node, source, gi, item);
+      let original: Material | undefined;
+      const drawRange = source.drawRange;
+      if (
+        !grouped &&
+        (drawRange === undefined ||
+          (drawRange.start === 0 && drawRange.count === Infinity))
+      ) {
+        item.shadowDraw = undefined;
+        item.drawStart = undefined;
+        item.drawCount = undefined;
+        original = node.material;
+      } else {
+        original = selectSurfaceGroup(node, source, gi, item);
+      }
       if (!original || original.visible === false) continue;
       const material =
         override && original.allowOverride !== false ? override : original;
       if (material.kind === "sprite") {
         next = collectSpriteItem(
+          item,
           node,
+          source,
           material as SpriteMaterial,
           out,
           pool,
@@ -1879,7 +1895,9 @@ function collect(
     }
   }
 
-  const lod = levelRange(node, inheritedLod, pool, poses, alpha);
+  const lod = parentIsLod
+    ? levelRange(node, inheritedLod, pool, poses, alpha)
+    : inheritedLod;
   const key = (node as BundleGroup).renderBundleKey;
   const bundle = key === undefined ? inheritedBundle : key;
   const groupOrder = (node as Group).groupRenderOrder ?? parentGroupOrder;
@@ -1888,12 +1906,21 @@ function collect(
     item.lod = lod;
     item.groupRenderOrder = groupOrder;
     item.renderBundleKey = bundle;
-    if (
-      !pool.permute &&
-      i > 0 &&
-      compareDefaultRenderItems(out[i - 1], item) > 0
-    )
-      pool.permute = true;
+    if (!pool.permute && i > 0) {
+      const prev = out[i - 1];
+      if (
+        prev.clip !== null ||
+        item.clip !== null ||
+        prev.depthMode !== undefined ||
+        item.depthMode !== undefined ||
+        prev.renderLayer !== item.renderLayer ||
+        prev.transparent !== item.transparent ||
+        prev.groupRenderOrder !== item.groupRenderOrder ||
+        prev.renderOrder > item.renderOrder
+      ) {
+        if (compareDefaultRenderItems(prev, item) > 0) pool.permute = true;
+      }
+    }
     // Shadow atlases are shared by every view. Cast only the closest
     // representation of each LOD so alternative surfaces do not stack.
     for (let range = lod; range !== null; range = range.parent) {
@@ -1902,22 +1929,27 @@ function collect(
   }
 
   const children = node.children;
-  for (let i = 0; i < children.length; i += 1) {
-    next = collect(
-      children[i],
-      out,
-      pool,
-      next,
-      poses,
-      alpha,
-      mask,
-      childBits,
-      childClip,
-      lod,
-      override,
-      groupOrder,
-      bundle,
-    );
+  const childCount = children.length;
+  if (childCount > 0) {
+    const selfIsLod = isLODGroup(node);
+    for (let i = 0; i < childCount; i += 1) {
+      next = collect(
+        children[i],
+        out,
+        pool,
+        next,
+        poses,
+        alpha,
+        mask,
+        childBits,
+        childClip,
+        lod,
+        override,
+        groupOrder,
+        bundle,
+        selfIsLod,
+      );
+    }
   }
   return next;
 }
@@ -2203,6 +2235,7 @@ function collectRenderList(
     (root as Scene).overrideMaterial ?? null,
     getGroupRenderOrder(root.parent),
     null,
+    isLODGroup(root.parent),
   );
   out.length = count;
   if (pool.permute) out.sort(compareDefaultRenderItems);
