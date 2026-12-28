@@ -1075,11 +1075,20 @@ export abstract class UIWidget extends Node implements Disposable {
    */
   measure(): void {
     const children = this.children;
-    for (let i = 0; i < children.length; i += 1) {
+    const len = children.length;
+    for (let i = 0; i < len; i += 1) {
       const child = children[i];
       if (child instanceof UIWidget && child.enabled) {
         child.measure();
       }
+    }
+    if (
+      this.width !== null &&
+      this.height !== null &&
+      this.measureIntrinsic === UIWidget.prototype.measureIntrinsic
+    ) {
+      this.setMeasuredSize(this.width, this.height);
+      return;
     }
     this.measureIntrinsic(this.#intrinsic);
     this.setMeasuredSize(
@@ -1180,8 +1189,8 @@ export abstract class UIWidget extends Node implements Disposable {
 
   /** Syncs the hit area and tells the skin the geometry is final. */
   #finalize(): void {
-    this.#pickable.boundsMin.set(0, -this.#measuredHeight, 0);
-    this.#pickable.boundsMax.set(this.#measuredWidth, 0, 0);
+    this.#pickable.boundsMin.y = -this.#measuredHeight;
+    this.#pickable.boundsMax.x = this.#measuredWidth;
     this.#skin?.onLayout?.(this);
   }
 
