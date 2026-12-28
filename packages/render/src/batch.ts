@@ -442,15 +442,82 @@ const FNV_OFFSET = 2166136261;
 const FNV_PRIME = 16777619;
 
 /**
- * Scratch for folding IEEE-754 bits into the content hash without allocating.
+ * Scratch for folding IEEE-754 bits into the content hash without allocating
+ * and without single-slot store-to-load forwarding stalls.
  * Shared: the planner is not re-entrant.
  */
-const floatBits = new Float32Array(1);
-const floatBitsView = new Uint32Array(floatBits.buffer);
+const floatBits16 = new Float32Array(16);
+const floatBitsView16 = new Uint32Array(floatBits16.buffer);
 
-/** Mixes one 32-bit word into an FNV-1a hash. */
-function fnvMix(hash: number, value: number): number {
-  return Math.imul(hash ^ value, FNV_PRIME);
+const GEOMETRY_NUMERIC_ID = Symbol.for("fourjs.geometry.numericId");
+
+function geometryIdWord(geometry: BufferGeometry): number {
+  const num = (geometry as unknown as Record<symbol, number | undefined>)[
+    GEOMETRY_NUMERIC_ID
+  ];
+  if (num !== undefined) return num;
+  const id = geometry.id;
+  let h = FNV_OFFSET;
+  for (let j = 0; j < id.length; j += 1) {
+    h = Math.imul(h ^ id.charCodeAt(j), FNV_PRIME);
+  }
+  return h;
+}
+
+function isNegDetAffine(e: Float64Array): boolean {
+  const e1 = e[1],
+    e2 = e[2],
+    e4 = e[4],
+    e6 = e[6],
+    e8 = e[8],
+    e9 = e[9];
+  if (e1 === 0 && e2 === 0 && e4 === 0 && e6 === 0 && e8 === 0 && e9 === 0) {
+    return e[0] * e[5] * e[10] < 0;
+  }
+  return (
+    e[0] * (e[5] * e[10] - e9 * e6) -
+      e4 * (e1 * e[10] - e9 * e2) +
+      e8 * (e1 * e6 - e[5] * e2) <
+    0
+  );
+}
+
+function mixMatrix16(hash: number, e: Float64Array): number {
+  const f = floatBits16;
+  const u = floatBitsView16;
+  f[0] = e[0];
+  f[1] = e[1];
+  f[2] = e[2];
+  f[3] = e[3];
+  f[4] = e[4];
+  f[5] = e[5];
+  f[6] = e[6];
+  f[7] = e[7];
+  f[8] = e[8];
+  f[9] = e[9];
+  f[10] = e[10];
+  f[11] = e[11];
+  f[12] = e[12];
+  f[13] = e[13];
+  f[14] = e[14];
+  f[15] = e[15];
+  hash = Math.imul(hash ^ u[0], FNV_PRIME);
+  hash = Math.imul(hash ^ u[1], FNV_PRIME);
+  hash = Math.imul(hash ^ u[2], FNV_PRIME);
+  hash = Math.imul(hash ^ u[3], FNV_PRIME);
+  hash = Math.imul(hash ^ u[4], FNV_PRIME);
+  hash = Math.imul(hash ^ u[5], FNV_PRIME);
+  hash = Math.imul(hash ^ u[6], FNV_PRIME);
+  hash = Math.imul(hash ^ u[7], FNV_PRIME);
+  hash = Math.imul(hash ^ u[8], FNV_PRIME);
+  hash = Math.imul(hash ^ u[9], FNV_PRIME);
+  hash = Math.imul(hash ^ u[10], FNV_PRIME);
+  hash = Math.imul(hash ^ u[11], FNV_PRIME);
+  hash = Math.imul(hash ^ u[12], FNV_PRIME);
+  hash = Math.imul(hash ^ u[13], FNV_PRIME);
+  hash = Math.imul(hash ^ u[14], FNV_PRIME);
+  hash = Math.imul(hash ^ u[15], FNV_PRIME);
+  return hash;
 }
 
 /**
@@ -470,35 +537,22 @@ function contentVersionOf(
     if (transformVersion === undefined) {
       return 0;
     }
-    // Geometry versions are local. Two quads of different sizes can both
-    // be at version zero, with identical transforms and upload counts.
-    const id = item.geometry.id;
-    for (let j = 0; j < id.length; j++) hash = fnvMix(hash, id.charCodeAt(j));
-    hash = fnvMix(hash, item.geometry.version | 0);
-    hash = fnvMix(hash, transformVersion | 0);
+    const geometry = item.geometry;
+    hash = Math.imul(hash ^ geometryIdWord(geometry), FNV_PRIME);
+    hash = Math.imul(hash ^ (geometry.version | 0), FNV_PRIME);
+    hash = Math.imul(hash ^ (transformVersion | 0), FNV_PRIME);
     if (entries !== null) {
-      // Atlas runs: the packed rectangle is part of the vertex stream.
-      // `pageIndex` stands in for page identity ON PURPOSE: the stream holds
-      // only normalised uvs, which are identical for the same slot on a
-      // re-created page. The page itself is not cached by `contentVersion`:
-      // `batch.texture` is rewritten on every `next()` and both backends
-      // re-resolve and re-bind it each frame, independent of the upload skip.
       const entry = entries[i];
-      hash = fnvMix(hash, entry.pageIndex);
-      hash = fnvMix(hash, entry.x);
-      hash = fnvMix(hash, entry.y);
-      hash = fnvMix(hash, entry.width);
-      hash = fnvMix(hash, entry.height);
+      hash = Math.imul(hash ^ entry.pageIndex, FNV_PRIME);
+      hash = Math.imul(hash ^ entry.x, FNV_PRIME);
+      hash = Math.imul(hash ^ entry.y, FNV_PRIME);
+      hash = Math.imul(hash ^ entry.width, FNV_PRIME);
+      hash = Math.imul(hash ^ entry.height, FNV_PRIME);
     }
-    const e = item.worldMatrix.elements;
-    for (let k = 0; k < 16; k += 1) {
-      floatBits[0] = e[k];
-      hash = fnvMix(hash, floatBitsView[0]);
-    }
+    hash = mixMatrix16(hash, item.worldMatrix.elements);
   }
-  // `0` is reserved for "versions unavailable". A real mix that lands on 0
-  // is remapped so an idle, versioned run is still skippable.
-  return hash === 0 ? 1 : hash;
+  const unsigned = hash >>> 0;
+  return unsigned === 0 ? 1 : unsigned;
 }
 
 /**
@@ -885,35 +939,39 @@ export class RenderBatcher {
     // Scan: how far does the run reach? Comparisons only — nothing is written
     // until the run is known to be worth building, so the common "no batch
     // here" answer never touches the staging arrays.
+    const firstColorSide = first.colorSide;
+    const firstDetNeg = isNegDetAffine(first.worldMatrix.elements);
     let count = 1;
     for (let i = from + 1; i < items.length; i += 1) {
       const item = items[i];
       if (
-        (item.layers & layerMask) === 0 ||
         item.material !== material ||
-        differentFaceWinding(first, item) ||
-        // §67 (R-23): the same material under a different clip is a different
-        // draw. Identity, not equality — every item under one clip carries the
-        // same pooled record — and `null !== null` is `false`, so an unclipped
-        // scene's runs are exactly the runs it had before clipping existed.
-        // `?? null` for `first`'s reason above.
+        item.kind !== kind ||
+        (item.layers & layerMask) === 0 ||
+        item.colorSide !== firstColorSide ||
+        item.depthMode !== undefined ||
+        item.drawCount !== undefined ||
         (item.clip ?? null) !== clip ||
-        // §67 scissor: the same material under two rectangles is two draws.
-        // Value equality so independently written identical rects still merge;
-        // `null` matches `undefined`, so a scene that never names a scissor
-        // keeps the runs it had before the field existed.
-        !scissorsEqual(item.scissor, scissor) ||
-        item.geometry.mode !== mode ||
-        !isBatchable(item)
+        (scissor === null
+          ? (item.scissor ?? null) !== null
+          : !scissorsEqual(item.scissor, scissor)) ||
+        isNegDetAffine(item.worldMatrix.elements) !== firstDetNeg
       ) {
         break;
       }
       const geometry = item.geometry;
-      if (vertexCount + geometry.vertexCount > this.maxVertices) {
+      const gVerts = geometry.vertexCount;
+      const gDraws = geometry.drawCount;
+      if (
+        geometry.mode !== mode ||
+        gVerts === 0 ||
+        gDraws === 0 ||
+        vertexCount + gVerts > this.maxVertices
+      ) {
         break;
       }
-      vertexCount += geometry.vertexCount;
-      indexCount += geometry.drawCount;
+      vertexCount += gVerts;
+      indexCount += gDraws;
       count += 1;
     }
     let atlasEntries: readonly AtlasEntry[] | null = null;
@@ -969,16 +1027,37 @@ export class RenderBatcher {
     let vertexBase = 0;
     let floatOffset = 0;
     let indexOffset = 0;
+    let hash = FNV_OFFSET;
+    let hasVersions = true;
     for (let i = 0; i < count; i += 1) {
       const item = items[from + i];
       const geometry = item.geometry;
+      const entry = atlasEntries === null ? null : atlasEntries[i];
+      if (hasVersions) {
+        const tv = item.transformVersion;
+        if (tv === undefined) {
+          hasVersions = false;
+        } else {
+          hash = Math.imul(hash ^ geometryIdWord(geometry), FNV_PRIME);
+          hash = Math.imul(hash ^ (geometry.version | 0), FNV_PRIME);
+          hash = Math.imul(hash ^ (tv | 0), FNV_PRIME);
+          if (entry !== null) {
+            hash = Math.imul(hash ^ entry.pageIndex, FNV_PRIME);
+            hash = Math.imul(hash ^ entry.x, FNV_PRIME);
+            hash = Math.imul(hash ^ entry.y, FNV_PRIME);
+            hash = Math.imul(hash ^ entry.width, FNV_PRIME);
+            hash = Math.imul(hash ^ entry.height, FNV_PRIME);
+          }
+          hash = mixMatrix16(hash, item.worldMatrix.elements);
+        }
+      }
       floatOffset = this.#writeVertices(
         item,
         floatOffset,
         floatsPerVertex,
         hasUvs,
         hasColors,
-        atlasEntries === null ? null : atlasEntries[i],
+        entry,
       );
       indexOffset = this.#writeIndices(geometry, indexOffset, vertexBase);
       vertexBase += geometry.vertexCount;
@@ -1005,7 +1084,7 @@ export class RenderBatcher {
     batch.hasColors = hasColors;
     batch.vertices = vertices;
     batch.indices = indices;
-    batch.contentVersion = contentVersionOf(items, from, count, atlasEntries);
+    batch.contentVersion = hasVersions ? hash >>> 0 || 1 : 0;
     batch.atlased = atlasEntries !== null;
     return batch;
   }
@@ -1193,6 +1272,40 @@ export class RenderBatcher {
     const m13 = e[13];
     const m14 = e[14];
     const vertices = this.#vertices;
+    let at = offset;
+
+    if (!hasColors && entry === null) {
+      if (!hasUvs) {
+        for (let v = 0; v < vertexCount; v += 1) {
+          const p = v * 3;
+          const x = positions[p];
+          const y = positions[p + 1];
+          const z = positions[p + 2];
+          vertices[at] = m0 * x + m4 * y + m8 * z + m12;
+          vertices[at + 1] = m1 * x + m5 * y + m9 * z + m13;
+          vertices[at + 2] = m2 * x + m6 * y + m10 * z + m14;
+          at += 3;
+        }
+        return at;
+      }
+      if (uvs !== undefined) {
+        for (let v = 0; v < vertexCount; v += 1) {
+          const p = v * 3;
+          const uv = v * 2;
+          const x = positions[p];
+          const y = positions[p + 1];
+          const z = positions[p + 2];
+          vertices[at] = m0 * x + m4 * y + m8 * z + m12;
+          vertices[at + 1] = m1 * x + m5 * y + m9 * z + m13;
+          vertices[at + 2] = m2 * x + m6 * y + m10 * z + m14;
+          vertices[at + 3] = uvs[uv];
+          vertices[at + 4] = uvs[uv + 1];
+          at += 5;
+        }
+        return at;
+      }
+    }
+
     // Atlas rewrite (W11.4): u' = (x + u·w) / page, v' likewise. `entry` is
     // non-null only for a run `#planAtlas` validated, whose uvs exist.
     const pageSize = entry === null ? 1 : entry.page.width;
@@ -1200,7 +1313,6 @@ export class RenderBatcher {
     const scaleV = entry === null ? 1 : entry.height / pageSize;
     const offsetU = entry === null ? 0 : entry.x / pageSize;
     const offsetV = entry === null ? 0 : entry.y / pageSize;
-    let at = offset;
     for (let v = 0; v < vertexCount; v += 1) {
       const p = v * 3;
       const x = positions[p];

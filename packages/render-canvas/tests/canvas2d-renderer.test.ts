@@ -303,6 +303,43 @@ describe("projection", () => {
     renderer.render(root(triangle()), [view(camera)]);
     expect(ctx.calls.join()).not.toContain("NaN");
   });
+
+  it("handles indexed meshes with clockwise winding, behind-eye vertices, and partial draws", async () => {
+    const { renderer, ctx, camera } = await make();
+    const cwQuad = new Renderable(
+      new TestGeometry(
+        new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]),
+        new Uint16Array([0, 2, 1, 0, 3, 2]),
+      ).asGeometry,
+      new TestMaterial([0, 1, 0, 1]).asMaterial,
+    );
+    renderer.render(root(cwQuad), [view(camera)]);
+    expect(ctx.named("moveTo")).toHaveLength(2);
+
+    ctx.calls.length = 0;
+    camera.projectionMatrix.elements[15] = -1;
+    renderer.render(root(cwQuad), [view(camera)]);
+    expect(ctx.named("moveTo")).toEqual([]);
+
+    camera.projectionMatrix.elements[15] = 0;
+    const spriteNode = new Sprite(
+      new TestSpriteMaterial({ image: { width: 4, height: 4 } }).asMaterial,
+    );
+    renderer.render(root(spriteNode), [view(camera)]);
+    expect(ctx.calls.join()).not.toContain("NaN");
+
+    camera.projectionMatrix.elements[15] = 1;
+    const singleIndexedTri = new Renderable(
+      new TestGeometry(
+        new Float32Array([-0.5, -0.5, 0, 0.5, -0.5, 0, 0, 0.5, 0]),
+        new Uint16Array([0, 1, 2]),
+      ).asGeometry,
+      new TestMaterial([0, 1, 0, 1]).asMaterial,
+    );
+    ctx.calls.length = 0;
+    renderer.render(root(singleIndexedTri), [view(camera)]);
+    expect(ctx.named("moveTo")).toHaveLength(1);
+  });
 });
 
 describe("colour", () => {

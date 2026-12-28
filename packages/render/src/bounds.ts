@@ -121,11 +121,6 @@ export function computeWorldBoundingSphere(
   worldMatrix: Matrix4,
   out: BoundingSphere,
 ): boolean {
-  // Probed, not bound: see the doc comment. A `Partial` read rather than a cast
-  // to `unknown`, so the probe still type-checks against the real class — and a
-  // bare `typeof` rather than an optional call, because binding or optional-
-  // chaining a method allocates a closure per item per view per frame, which is
-  // exactly what the pooled render item exists to avoid (plan D7).
   if (
     typeof (geometry as Partial<BufferGeometry>).computeBounds !== "function"
   ) {
@@ -159,32 +154,44 @@ export function computeWorldBoundingSphereFromBox(
   const localZ = min.z + halfZ;
 
   const e = worldMatrix.elements;
-  const centerX = e[0] * localX + e[4] * localY + e[8] * localZ + e[12];
-  const centerY = e[1] * localX + e[5] * localY + e[9] * localZ + e[13];
-  const centerZ = e[2] * localX + e[6] * localY + e[10] * localZ + e[14];
+  const e0 = e[0],
+    e1 = e[1],
+    e2 = e[2];
+  const e4 = e[4],
+    e5 = e[5],
+    e6 = e[6];
+  const e8 = e[8],
+    e9 = e[9],
+    e10 = e[10];
+  const centerX = e0 * localX + e4 * localY + e8 * localZ + e[12];
+  const centerY = e1 * localX + e5 * localY + e9 * localZ + e[13];
+  const centerZ = e2 * localX + e6 * localY + e10 * localZ + e[14];
 
-  // |M| · e — the conservative world-space half-extents (step 3 above).
   const worldX =
-    Math.abs(e[0]) * halfX + Math.abs(e[4]) * halfY + Math.abs(e[8]) * halfZ;
+    Math.abs(e0) * halfX + Math.abs(e4) * halfY + Math.abs(e8) * halfZ;
   const worldY =
-    Math.abs(e[1]) * halfX + Math.abs(e[5]) * halfY + Math.abs(e[9]) * halfZ;
+    Math.abs(e1) * halfX + Math.abs(e5) * halfY + Math.abs(e9) * halfZ;
   const worldZ =
-    Math.abs(e[2]) * halfX + Math.abs(e[6]) * halfY + Math.abs(e[10]) * halfZ;
+    Math.abs(e2) * halfX + Math.abs(e6) * halfY + Math.abs(e10) * halfZ;
   const radius = Math.sqrt(worldX * worldX + worldY * worldY + worldZ * worldZ);
 
-  // One finiteness gate for all three failure modes: an empty box makes the
-  // centre `NaN`, a `NaN` matrix propagates into both, and an infinite extent
-  // makes the radius infinite. `Number.isFinite` is false for each.
   if (
-    !Number.isFinite(centerX) ||
-    !Number.isFinite(centerY) ||
-    !Number.isFinite(centerZ) ||
-    !Number.isFinite(radius)
+    centerX - centerX !== 0 ||
+    centerY - centerY !== 0 ||
+    centerZ - centerZ !== 0 ||
+    radius - radius !== 0
   ) {
     return false;
   }
 
-  out.center.set(centerX, centerY, centerZ);
+  const center = out.center;
+  if (center.onChanged === undefined) {
+    center.x = centerX;
+    center.y = centerY;
+    center.z = centerZ;
+  } else {
+    center.set(centerX, centerY, centerZ);
+  }
   out.radius = radius;
   return true;
 }
