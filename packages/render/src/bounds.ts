@@ -127,6 +127,51 @@ export function computeWorldBoundingSphere(
     return false;
   }
   const bounds = geometry.computeBounds();
+  const e = worldMatrix.elements;
+  const e0 = e[0],
+    e1 = e[1],
+    e2 = e[2],
+    e4 = e[4],
+    e5 = e[5],
+    e6 = e[6],
+    e8 = e[8],
+    e9 = e[9],
+    e10 = e[10];
+  if (
+    e0 === 1 &&
+    e5 === 1 &&
+    e10 === 1 &&
+    e1 === 0 &&
+    e2 === 0 &&
+    e4 === 0 &&
+    e6 === 0 &&
+    e8 === 0 &&
+    e9 === 0
+  ) {
+    const bc = bounds.center;
+    const centerX = bc.x + e[12];
+    const centerY = bc.y + e[13];
+    const centerZ = bc.z + e[14];
+    const radius = bounds.radius;
+    if (
+      centerX - centerX !== 0 ||
+      centerY - centerY !== 0 ||
+      centerZ - centerZ !== 0 ||
+      radius - radius !== 0
+    ) {
+      return false;
+    }
+    const center = out.center;
+    if (center.onChanged === undefined) {
+      center.x = centerX;
+      center.y = centerY;
+      center.z = centerZ;
+    } else {
+      center.set(centerX, centerY, centerZ);
+    }
+    out.radius = radius;
+    return true;
+  }
   return computeWorldBoundingSphereFromBox(
     bounds.min,
     bounds.max,
@@ -163,16 +208,37 @@ export function computeWorldBoundingSphereFromBox(
   const e8 = e[8],
     e9 = e[9],
     e10 = e[10];
-  const centerX = e0 * localX + e4 * localY + e8 * localZ + e[12];
-  const centerY = e1 * localX + e5 * localY + e9 * localZ + e[13];
-  const centerZ = e2 * localX + e6 * localY + e10 * localZ + e[14];
 
-  const worldX =
-    Math.abs(e0) * halfX + Math.abs(e4) * halfY + Math.abs(e8) * halfZ;
-  const worldY =
-    Math.abs(e1) * halfX + Math.abs(e5) * halfY + Math.abs(e9) * halfZ;
-  const worldZ =
-    Math.abs(e2) * halfX + Math.abs(e6) * halfY + Math.abs(e10) * halfZ;
+  let centerX: number,
+    centerY: number,
+    centerZ: number,
+    worldX: number,
+    worldY: number,
+    worldZ: number;
+  if (e1 === 0 && e2 === 0 && e4 === 0 && e6 === 0 && e8 === 0 && e9 === 0) {
+    centerX = e0 * localX + e[12];
+    centerY = e5 * localY + e[13];
+    centerZ = e10 * localZ + e[14];
+    worldX = (e0 < 0 ? -e0 : e0) * halfX;
+    worldY = (e5 < 0 ? -e5 : e5) * halfY;
+    worldZ = (e10 < 0 ? -e10 : e10) * halfZ;
+  } else {
+    centerX = e0 * localX + e4 * localY + e8 * localZ + e[12];
+    centerY = e1 * localX + e5 * localY + e9 * localZ + e[13];
+    centerZ = e2 * localX + e6 * localY + e10 * localZ + e[14];
+    worldX =
+      (e0 < 0 ? -e0 : e0) * halfX +
+      (e4 < 0 ? -e4 : e4) * halfY +
+      (e8 < 0 ? -e8 : e8) * halfZ;
+    worldY =
+      (e1 < 0 ? -e1 : e1) * halfX +
+      (e5 < 0 ? -e5 : e5) * halfY +
+      (e9 < 0 ? -e9 : e9) * halfZ;
+    worldZ =
+      (e2 < 0 ? -e2 : e2) * halfX +
+      (e6 < 0 ? -e6 : e6) * halfY +
+      (e10 < 0 ? -e10 : e10) * halfZ;
+  }
   const radius = Math.sqrt(worldX * worldX + worldY * worldY + worldZ * worldZ);
 
   if (

@@ -280,11 +280,231 @@ function selectViewItems(
   outside?: typeof isOutsideFrustum,
 ): RenderItem[] {
   const mask = viewLayerMask(view);
-  const planes = frustum instanceof Frustum ? frustum.planes : null;
-  const hasFrustum = frustum != null;
+  const len = source.length;
   let cameraWorld: Matrix4 | undefined;
   let count = 0;
-  const len = source.length;
+
+  if (frustum == null) {
+    items: for (let index = 0; index < len; index += 1) {
+      const item = source[index];
+      if ((item.layers & mask) === 0) {
+        continue;
+      }
+      if (item.lod != null) {
+        cameraWorld ??= resolveWorldTransform(view.camera);
+        const eye = cameraWorld.elements;
+        for (
+          let range: typeof item.lod | null = item.lod;
+          range !== null;
+          range = range.parent
+        ) {
+          const distance = Math.hypot(
+            eye[12] - range.x,
+            eye[13] - range.y,
+            eye[14] - range.z,
+          );
+          if (range.group.selectForView(view.camera, distance) !== range.node)
+            continue items;
+        }
+      }
+      const geom = item.geometry as BufferGeometry & {
+        itemForView?(
+          item: RenderItem,
+          view: Viewport,
+          pixels?: ViewRenderListOptions["pixels"],
+        ): RenderItem;
+      };
+      out[count] =
+        geom.itemForView !== undefined
+          ? geom.itemForView(item, view, pixels)
+          : item;
+      count += 1;
+    }
+    out.length = count;
+    return out;
+  }
+
+  const planes = frustum instanceof Frustum ? frustum.planes : null;
+  if (planes !== null) {
+    const p0 = planes[0],
+      p1 = planes[1],
+      p2 = planes[2],
+      p3 = planes[3];
+    const p4 = planes[4],
+      p5 = planes[5],
+      p6 = planes[6],
+      p7 = planes[7];
+    const p8 = planes[8],
+      p9 = planes[9],
+      p10 = planes[10],
+      p11 = planes[11];
+    const p12 = planes[12],
+      p13 = planes[13],
+      p14 = planes[14],
+      p15 = planes[15];
+    const p16 = planes[16],
+      p17 = planes[17],
+      p18 = planes[18],
+      p19 = planes[19];
+    const p20 = planes[20],
+      p21 = planes[21],
+      p22 = planes[22],
+      p23 = planes[23];
+
+    items: for (let index = 0; index < len; index += 1) {
+      const item = source[index];
+      if ((item.layers & mask) === 0) {
+        continue;
+      }
+      if (item.lod != null) {
+        cameraWorld ??= resolveWorldTransform(view.camera);
+        const eye = cameraWorld.elements;
+        for (
+          let range: typeof item.lod | null = item.lod;
+          range !== null;
+          range = range.parent
+        ) {
+          const distance = Math.hypot(
+            eye[12] - range.x,
+            eye[13] - range.y,
+            eye[14] - range.z,
+          );
+          if (range.group.selectForView(view.camera, distance) !== range.node)
+            continue items;
+        }
+      }
+      const geom = item.geometry as BufferGeometry & {
+        itemForView?(
+          item: RenderItem,
+          view: Viewport,
+          pixels?: ViewRenderListOptions["pixels"],
+        ): RenderItem;
+      };
+      if (item.frustumCulled) {
+        const published = item.worldBounds;
+        if (published == null) {
+          if (
+            typeof (geom as Partial<BufferGeometry>).computeBounds ===
+            "function"
+          ) {
+            const bounds = geom.computeBounds();
+            const e = item.worldMatrix.elements;
+            const e0 = e[0],
+              e1 = e[1],
+              e2 = e[2];
+            const e4 = e[4],
+              e5 = e[5],
+              e6 = e[6];
+            const e8 = e[8],
+              e9 = e[9],
+              e10 = e[10];
+            let cx: number, cy: number, cz: number, rSq: number;
+            if (
+              e1 === 0 &&
+              e2 === 0 &&
+              e4 === 0 &&
+              e6 === 0 &&
+              e8 === 0 &&
+              e9 === 0
+            ) {
+              if (e0 === 1 && e5 === 1 && e10 === 1) {
+                const bc = bounds.center;
+                cx = bc.x + e[12];
+                cy = bc.y + e[13];
+                cz = bc.z + e[14];
+                const r = bounds.radius;
+                rSq = r * r;
+              } else {
+                const min = bounds.min;
+                const max = bounds.max;
+                const halfX = (max.x - min.x) * 0.5;
+                const halfY = (max.y - min.y) * 0.5;
+                const halfZ = (max.z - min.z) * 0.5;
+                cx = e0 * (min.x + halfX) + e[12];
+                cy = e5 * (min.y + halfY) + e[13];
+                cz = e10 * (min.z + halfZ) + e[14];
+                const wx = (e0 < 0 ? -e0 : e0) * halfX;
+                const wy = (e5 < 0 ? -e5 : e5) * halfY;
+                const wz = (e10 < 0 ? -e10 : e10) * halfZ;
+                rSq = wx * wx + wy * wy + wz * wz;
+              }
+            } else {
+              const min = bounds.min;
+              const max = bounds.max;
+              const halfX = (max.x - min.x) * 0.5;
+              const halfY = (max.y - min.y) * 0.5;
+              const halfZ = (max.z - min.z) * 0.5;
+              const localX = min.x + halfX;
+              const localY = min.y + halfY;
+              const localZ = min.z + halfZ;
+              cx = e0 * localX + e4 * localY + e8 * localZ + e[12];
+              cy = e1 * localX + e5 * localY + e9 * localZ + e[13];
+              cz = e2 * localX + e6 * localY + e10 * localZ + e[14];
+              const wx =
+                (e0 < 0 ? -e0 : e0) * halfX +
+                (e4 < 0 ? -e4 : e4) * halfY +
+                (e8 < 0 ? -e8 : e8) * halfZ;
+              const wy =
+                (e1 < 0 ? -e1 : e1) * halfX +
+                (e5 < 0 ? -e5 : e5) * halfY +
+                (e9 < 0 ? -e9 : e9) * halfZ;
+              const wz =
+                (e2 < 0 ? -e2 : e2) * halfX +
+                (e6 < 0 ? -e6 : e6) * halfY +
+                (e10 < 0 ? -e10 : e10) * halfZ;
+              rSq = wx * wx + wy * wy + wz * wz;
+            }
+            if (
+              cx - cx === 0 &&
+              cy - cy === 0 &&
+              cz - cz === 0 &&
+              rSq - rSq === 0
+            ) {
+              let d = p0 * cx + p1 * cy + p2 * cz + p3;
+              if (d < 0 && d * d > rSq) continue;
+              d = p4 * cx + p5 * cy + p6 * cz + p7;
+              if (d < 0 && d * d > rSq) continue;
+              d = p8 * cx + p9 * cy + p10 * cz + p11;
+              if (d < 0 && d * d > rSq) continue;
+              d = p12 * cx + p13 * cy + p14 * cz + p15;
+              if (d < 0 && d * d > rSq) continue;
+              d = p16 * cx + p17 * cy + p18 * cz + p19;
+              if (d < 0 && d * d > rSq) continue;
+              d = p20 * cx + p21 * cy + p22 * cz + p23;
+              if (d < 0 && d * d > rSq) continue;
+            }
+          }
+        } else {
+          const pc = published.center;
+          const cx = pc.x,
+            cy = pc.y,
+            cz = pc.z;
+          const r = published.radius;
+          const rSq = r * r;
+          let d = p0 * cx + p1 * cy + p2 * cz + p3;
+          if (d < 0 && d * d > rSq) continue;
+          d = p4 * cx + p5 * cy + p6 * cz + p7;
+          if (d < 0 && d * d > rSq) continue;
+          d = p8 * cx + p9 * cy + p10 * cz + p11;
+          if (d < 0 && d * d > rSq) continue;
+          d = p12 * cx + p13 * cy + p14 * cz + p15;
+          if (d < 0 && d * d > rSq) continue;
+          d = p16 * cx + p17 * cy + p18 * cz + p19;
+          if (d < 0 && d * d > rSq) continue;
+          d = p20 * cx + p21 * cy + p22 * cz + p23;
+          if (d < 0 && d * d > rSq) continue;
+        }
+      }
+      out[count] =
+        geom.itemForView !== undefined
+          ? geom.itemForView(item, view, pixels)
+          : item;
+      count += 1;
+    }
+    out.length = count;
+    return out;
+  }
+
   items: for (let index = 0; index < len; index += 1) {
     const item = source[index];
     if ((item.layers & mask) === 0) {
@@ -307,68 +527,8 @@ function selectViewItems(
           continue items;
       }
     }
-    if (hasFrustum && item.frustumCulled) {
-      if (planes !== null && item.worldBounds == null) {
-        const geom = item.geometry;
-        if (
-          typeof (geom as Partial<BufferGeometry>).computeBounds === "function"
-        ) {
-          const bounds = geom.computeBounds();
-          const min = bounds.min;
-          const max = bounds.max;
-          const halfX = (max.x - min.x) * 0.5;
-          const halfY = (max.y - min.y) * 0.5;
-          const halfZ = (max.z - min.z) * 0.5;
-          const localX = min.x + halfX;
-          const localY = min.y + halfY;
-          const localZ = min.z + halfZ;
-          const e = item.worldMatrix.elements;
-          const e0 = e[0],
-            e1 = e[1],
-            e2 = e[2];
-          const e4 = e[4],
-            e5 = e[5],
-            e6 = e[6];
-          const e8 = e[8],
-            e9 = e[9],
-            e10 = e[10];
-          const cx = e0 * localX + e4 * localY + e8 * localZ + e[12];
-          const cy = e1 * localX + e5 * localY + e9 * localZ + e[13];
-          const cz = e2 * localX + e6 * localY + e10 * localZ + e[14];
-          const wx =
-            Math.abs(e0) * halfX + Math.abs(e4) * halfY + Math.abs(e8) * halfZ;
-          const wy =
-            Math.abs(e1) * halfX + Math.abs(e5) * halfY + Math.abs(e9) * halfZ;
-          const wz =
-            Math.abs(e2) * halfX + Math.abs(e6) * halfY + Math.abs(e10) * halfZ;
-          const rSq = wx * wx + wy * wy + wz * wz;
-          if (
-            cx - cx === 0 &&
-            cy - cy === 0 &&
-            cz - cz === 0 &&
-            rSq - rSq === 0
-          ) {
-            let d =
-              planes[0] * cx + planes[1] * cy + planes[2] * cz + planes[3];
-            if (d < 0 && d * d > rSq) continue;
-            d = planes[4] * cx + planes[5] * cy + planes[6] * cz + planes[7];
-            if (d < 0 && d * d > rSq) continue;
-            d = planes[8] * cx + planes[9] * cy + planes[10] * cz + planes[11];
-            if (d < 0 && d * d > rSq) continue;
-            d =
-              planes[12] * cx + planes[13] * cy + planes[14] * cz + planes[15];
-            if (d < 0 && d * d > rSq) continue;
-            d =
-              planes[16] * cx + planes[17] * cy + planes[18] * cz + planes[19];
-            if (d < 0 && d * d > rSq) continue;
-            d =
-              planes[20] * cx + planes[21] * cy + planes[22] * cz + planes[23];
-            if (d < 0 && d * d > rSq) continue;
-          }
-        }
-      } else if (outside!(item, frustum)) {
-        continue;
-      }
+    if (item.frustumCulled && outside!(item, frustum)) {
+      continue;
     }
     const geom = item.geometry as BufferGeometry & {
       itemForView?(
