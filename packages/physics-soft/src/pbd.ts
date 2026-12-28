@@ -244,6 +244,12 @@ export class PbdSolver {
   readonly #bendK: number;
   readonly #volumeK: number;
   readonly #grad: Float64Array;
+  /** Pre-scaled active constraint index tables (`~idx` marks a pinned endpoint). */
+  readonly #a3: Int32Array;
+  readonly #b3: Int32Array;
+  readonly #activeLen: Float64Array;
+  readonly #stretchEnd: number;
+  readonly #contiguousFast: boolean;
   /** Volume constraint target (signed, world units^3); 0 without a volume. */
   #volumeTarget = 0;
   /** Optional one-way coupling hook, see {@link ParticleCollider}. */
@@ -277,6 +283,50 @@ export class PbdSolver {
     this.#grad = new Float64Array(
       topology.triangles === undefined ? 0 : this.count * 3,
     );
+
+    // Precompute active constraint tables with pre-multiplied (* 3) offsets and
+    // sign-encoded pinned endpoints (`~idx`), dropping pinned-pinned constraints
+    // that can never move. Built-in topologies place all stretch constraints
+    // before all bending constraints (`contiguousFast`), eliminating per-
+    // constraint stretch/mass lookups and redundant divisions in `#project`.
+    const { a, b, length, stretch } = topology;
+    const total = a.length;
+    let activeCount = 0;
+    let seenBend = false;
+    let contiguous = true;
+    let stretchEnd = 0;
+    for (let c = 0; c < total; c++) {
+      const wi = this.inverseMasses[a[c]];
+      const wk = this.inverseMasses[b[c]];
+      if (wi === 0 && wk === 0) continue;
+      if (stretch[c] === 1) {
+        if (seenBend) contiguous = false;
+        else stretchEnd += 1;
+      } else {
+        seenBend = true;
+      }
+      activeCount += 1;
+    }
+    this.#contiguousFast = contiguous;
+    this.#stretchEnd = stretchEnd;
+    const a3 = new Int32Array(activeCount);
+    const b3 = new Int32Array(activeCount);
+    const activeLen = new Float64Array(activeCount);
+    let out = 0;
+    for (let c = 0; c < total; c++) {
+      const i = a[c];
+      const k = b[c];
+      const wi = this.inverseMasses[i];
+      const wk = this.inverseMasses[k];
+      if (wi === 0 && wk === 0) continue;
+      a3[out] = wi === 0 ? ~(i * 3) : i * 3;
+      b3[out] = wk === 0 ? ~(k * 3) : k * 3;
+      activeLen[out] = length[c];
+      out += 1;
+    }
+    this.#a3 = a3;
+    this.#b3 = b3;
+    this.#activeLen = activeLen;
   }
 
   /**
@@ -356,7 +406,11 @@ export class PbdSolver {
   ): void {
     const { substeps, iterations, damping } = this.#tuning;
     const h = dt / substeps;
+    const invH = 1 / h;
     const damp = Math.exp(-damping * h);
+    const gxh = gx * h;
+    const gyh = gy * h;
+    const gzh = gz * h;
     this.#pinFrom.set(this.#pinTo);
     this.#capturePins(world, this.#pinTo);
     const pos = this.positions;
@@ -364,58 +418,104 @@ export class PbdSolver {
     const vel = this.velocities;
     const w = this.inverseMasses;
     const pinned = this.#topology.pinned;
+    const pinCount = pinned.length;
+    const pinFrom = this.#pinFrom;
+    const pinTo = this.#pinTo;
+    const count = this.count;
+    const triangles = this.#volumeK > 0 ? this.#topology.triangles : undefined;
     for (let s = 0; s < substeps; s++) {
       this.substepsRun++;
       const t = (s + 1) / substeps;
-      for (let i = 0; i < this.count; i++) {
-        const j = i * 3;
-        prev[j] = pos[j]!;
-        prev[j + 1] = pos[j + 1]!;
-        prev[j + 2] = pos[j + 2]!;
-        if (w[i] === 0) continue;
-        vel[j] = (vel[j] + gx * h) * damp;
-        vel[j + 1] = (vel[j + 1] + gy * h) * damp;
-        vel[j + 2] = (vel[j + 2] + gz * h) * damp;
-        pos[j] = pos[j] + vel[j] * h;
-        pos[j + 1] = pos[j + 1] + vel[j + 1] * h;
-        pos[j + 2] = pos[j + 2] + vel[j + 2] * h;
-      }
-      for (let k = 0; k < pinned.length; k++) {
-        const j = pinned[k] * 3;
-        const f = this.#pinFrom;
-        const g = this.#pinTo;
-        // t === 1 lands exactly on the target so a snapshot can recover it.
-        pos[j] = t === 1 ? g[k * 3] : f[k * 3] + (g[k * 3] - f[k * 3]) * t;
-        pos[j + 1] =
-          t === 1
-            ? g[k * 3 + 1]
-            : f[k * 3 + 1] + (g[k * 3 + 1] - f[k * 3 + 1]) * t;
-        pos[j + 2] =
-          t === 1
-            ? g[k * 3 + 2]
-            : f[k * 3 + 2] + (g[k * 3 + 2] - f[k * 3 + 2]) * t;
+      prev.set(pos);
+      if (pinCount === 0) {
+        for (let j = 0, len = count * 3; j < len; j += 3) {
+          const vx = (vel[j] + gxh) * damp;
+          const vy = (vel[j + 1] + gyh) * damp;
+          const vz = (vel[j + 2] + gzh) * damp;
+          vel[j] = vx;
+          vel[j + 1] = vy;
+          vel[j + 2] = vz;
+          pos[j] += vx * h;
+          pos[j + 1] += vy * h;
+          pos[j + 2] += vz * h;
+        }
+      } else {
+        for (let i = 0; i < count; i++) {
+          if (w[i] === 0) continue;
+          const j = i * 3;
+          const vx = (vel[j] + gxh) * damp;
+          const vy = (vel[j + 1] + gyh) * damp;
+          const vz = (vel[j + 2] + gzh) * damp;
+          vel[j] = vx;
+          vel[j + 1] = vy;
+          vel[j + 2] = vz;
+          pos[j] += vx * h;
+          pos[j + 1] += vy * h;
+          pos[j + 2] += vz * h;
+        }
+        if (t === 1) {
+          // t === 1 lands exactly on the target so a snapshot can recover it.
+          for (let k = 0; k < pinCount; k++) {
+            const j = pinned[k] * 3;
+            const k3 = k * 3;
+            pos[j] = pinTo[k3];
+            pos[j + 1] = pinTo[k3 + 1];
+            pos[j + 2] = pinTo[k3 + 2];
+          }
+        } else {
+          for (let k = 0; k < pinCount; k++) {
+            const j = pinned[k] * 3;
+            const k3 = k * 3;
+            pos[j] = pinFrom[k3] + (pinTo[k3] - pinFrom[k3]) * t;
+            pos[j + 1] =
+              pinFrom[k3 + 1] + (pinTo[k3 + 1] - pinFrom[k3 + 1]) * t;
+            pos[j + 2] =
+              pinFrom[k3 + 2] + (pinTo[k3 + 2] - pinFrom[k3 + 2]) * t;
+          }
+        }
       }
       for (let it = 0; it < iterations; it++) {
         this.iterationsRun++;
         this.#project();
-        if (this.#volumeK > 0 && this.#topology.triangles !== undefined) {
-          this.#projectVolume(this.#topology.triangles);
+        if (triangles !== undefined) {
+          this.#projectVolume(triangles);
         }
       }
       this.collider?.(this);
-      for (let i = 0; i < this.count; i++) {
-        if (w[i] === 0) continue;
-        const j = i * 3;
-        vel[j] = (pos[j] - prev[j]) / h;
-        vel[j + 1] = (pos[j + 1] - prev[j + 1]) / h;
-        vel[j + 2] = (pos[j + 2] - prev[j + 2]) / h;
+      if (pinCount === 0) {
+        for (let j = 0, len = count * 3; j < len; j += 3) {
+          vel[j] = (pos[j] - prev[j]) * invH;
+          vel[j + 1] = (pos[j + 1] - prev[j + 1]) * invH;
+          vel[j + 2] = (pos[j + 2] - prev[j + 2]) * invH;
+        }
+      } else {
+        for (let i = 0; i < count; i++) {
+          if (w[i] === 0) continue;
+          const j = i * 3;
+          vel[j] = (pos[j] - prev[j]) * invH;
+          vel[j + 1] = (pos[j + 1] - prev[j + 1]) * invH;
+          vel[j + 2] = (pos[j + 2] - prev[j + 2]) * invH;
+        }
       }
     }
   }
 
   #project(): void {
-    const { a, b, length, stretch } = this.#topology;
     const pos = this.positions;
+    if (this.#contiguousFast) {
+      const a3 = this.#a3;
+      const b3 = this.#b3;
+      const len = this.#activeLen;
+      const stretchEnd = this.#stretchEnd;
+      if (stretchEnd > 0 && this.#stretchK > 0) {
+        projectRange(pos, a3, b3, len, 0, stretchEnd, this.#stretchK);
+      }
+      if (stretchEnd < a3.length && this.#bendK > 0) {
+        projectRange(pos, a3, b3, len, stretchEnd, a3.length, this.#bendK);
+      }
+      return;
+    }
+    const { a, b, length, stretch } = this.#topology;
     const w = this.inverseMasses;
     for (let c = 0; c < a.length; c++) {
       const i = a[c];
@@ -511,16 +611,66 @@ export class PbdSolver {
   }
 }
 
-function accumulate(
-  n: Float32Array,
-  v: number,
-  x: number,
-  y: number,
-  z: number,
+/** Projects a contiguous equal-mass distance-constraint range in place. */
+function projectRange(
+  pos: Float64Array,
+  a3: Int32Array,
+  b3: Int32Array,
+  len: Float64Array,
+  start: number,
+  end: number,
+  k: number,
 ): void {
-  n[v] = n[v] + x;
-  n[v + 1] = n[v + 1] + y;
-  n[v + 2] = n[v + 2] + z;
+  const halfK = k * 0.5;
+  for (let c = start; c < end; c++) {
+    const ia = a3[c];
+    const ib = b3[c];
+    if ((ia | ib) >= 0) {
+      const ax = pos[ia];
+      const ay = pos[ia + 1];
+      const az = pos[ia + 2];
+      const dx = ax - pos[ib];
+      const dy = ay - pos[ib + 1];
+      const dz = az - pos[ib + 2];
+      const dSq = dx * dx + dy * dy + dz * dz;
+      if (dSq < 1e-24) continue;
+      const d = Math.sqrt(dSq);
+      const s = ((d - len[c]) / d) * halfK;
+      const sx = dx * s;
+      const sy = dy * s;
+      const sz = dz * s;
+      pos[ia] = ax - sx;
+      pos[ia + 1] = ay - sy;
+      pos[ia + 2] = az - sz;
+      pos[ib] += sx;
+      pos[ib + 1] += sy;
+      pos[ib + 2] += sz;
+    } else if (ia < 0) {
+      const ra = ~ia;
+      const dx = pos[ra] - pos[ib];
+      const dy = pos[ra + 1] - pos[ib + 1];
+      const dz = pos[ra + 2] - pos[ib + 2];
+      const dSq = dx * dx + dy * dy + dz * dz;
+      if (dSq < 1e-24) continue;
+      const d = Math.sqrt(dSq);
+      const s = ((d - len[c]) / d) * k;
+      pos[ib] += dx * s;
+      pos[ib + 1] += dy * s;
+      pos[ib + 2] += dz * s;
+    } else {
+      const rb = ~ib;
+      const dx = pos[ia] - pos[rb];
+      const dy = pos[ia + 1] - pos[rb + 1];
+      const dz = pos[ia + 2] - pos[rb + 2];
+      const dSq = dx * dx + dy * dy + dz * dz;
+      if (dSq < 1e-24) continue;
+      const d = Math.sqrt(dSq);
+      const s = ((d - len[c]) / d) * k;
+      pos[ia] -= dx * s;
+      pos[ia + 1] -= dy * s;
+      pos[ia + 2] -= dz * s;
+    }
+  }
 }
 
 /** Area-weighted vertex normals into `normals` (no allocation). */
@@ -530,32 +680,44 @@ export function computeNormals(
   normals: Float32Array,
 ): void {
   normals.fill(0);
-  for (let t = 0; t < indices.length; t += 3) {
+  const indexLen = indices.length;
+  for (let t = 0; t < indexLen; t += 3) {
     const i = indices[t] * 3;
     const j = indices[t + 1] * 3;
     const k = indices[t + 2] * 3;
-    const ux = positions[j] - positions[i];
-    const uy = positions[j + 1] - positions[i + 1];
-    const uz = positions[j + 2] - positions[i + 2];
-    const vx = positions[k] - positions[i];
-    const vy = positions[k + 1] - positions[i + 1];
-    const vz = positions[k + 2] - positions[i + 2];
+    const px = positions[i];
+    const py = positions[i + 1];
+    const pz = positions[i + 2];
+    const ux = positions[j] - px;
+    const uy = positions[j + 1] - py;
+    const uz = positions[j + 2] - pz;
+    const vx = positions[k] - px;
+    const vy = positions[k + 1] - py;
+    const vz = positions[k + 2] - pz;
     const nx = uy * vz - uz * vy;
     const ny = uz * vx - ux * vz;
     const nz = ux * vy - uy * vx;
-    accumulate(normals, i, nx, ny, nz);
-    accumulate(normals, j, nx, ny, nz);
-    accumulate(normals, k, nx, ny, nz);
+    normals[i] += nx;
+    normals[i + 1] += ny;
+    normals[i + 2] += nz;
+    normals[j] += nx;
+    normals[j + 1] += ny;
+    normals[j + 2] += nz;
+    normals[k] += nx;
+    normals[k + 1] += ny;
+    normals[k + 2] += nz;
   }
-  for (let v = 0; v < normals.length; v += 3) {
+  const normalLen = normals.length;
+  for (let v = 0; v < normalLen; v += 3) {
     const x = normals[v];
     const y = normals[v + 1];
     const z = normals[v + 2];
     const l = Math.sqrt(x * x + y * y + z * z);
     if (l > 0) {
-      normals[v] = x / l;
-      normals[v + 1] = y / l;
-      normals[v + 2] = z / l;
+      const invL = 1 / l;
+      normals[v] = x * invL;
+      normals[v + 1] = y * invL;
+      normals[v + 2] = z * invL;
     } else {
       normals[v + 1] = 1;
     }

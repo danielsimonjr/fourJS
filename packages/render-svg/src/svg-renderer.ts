@@ -291,22 +291,31 @@ function num(value: number): string {
 const INT256: string[] = Array.from({ length: 256 }, (_, i) => String(i));
 
 // Exact IEEE-754 thresholds where Math.round(linearToSrgb(x) * 255) transitions
-// from c to c + 1, paired with a 1024-bin hint table for O(1) lookup with zero
-// Math.pow calls and bit-identical 8-bit sRGB results.
-const SRGB_THRESH = new Float64Array(255);
-for (let c = 0; c < 255; c++) {
-  let lo = 0;
-  let hi = 1;
-  for (let iter = 0; iter < 54; iter++) {
-    const mid = (lo + hi) * 0.5;
-    if (Math.round(linearToSrgb(mid) * 255) > c) hi = mid;
-    else lo = mid;
+// from c to c + 1, paired with a 4096-bin hint table for O(1) lookup with zero
+// Math.pow calls and bit-identical 8-bit sRGB results. Built lazily on first
+// SVG color conversion so importing `@fourjs/render-svg` pays zero startup cost.
+let srgbThresh: Float64Array | null = null;
+let srgbHint: Uint8Array | null = null;
+
+function ensureSrgbTables(): { thresh: Float64Array; hint: Uint8Array } {
+  const thresh = new Float64Array(255);
+  for (let c = 0; c < 255; c++) {
+    let lo = 0;
+    let hi = 1;
+    for (let iter = 0; iter < 54; iter++) {
+      const mid = (lo + hi) * 0.5;
+      if (Math.round(linearToSrgb(mid) * 255) > c) hi = mid;
+      else lo = mid;
+    }
+    thresh[c] = hi;
   }
-  SRGB_THRESH[c] = hi;
-}
-const SRGB_HINT = new Uint8Array(4097);
-for (let i = 0; i <= 4096; i++) {
-  SRGB_HINT[i] = Math.round(linearToSrgb(i / 4096) * 255);
+  const hint = new Uint8Array(4097);
+  for (let i = 0; i <= 4096; i++) {
+    hint[i] = Math.round(linearToSrgb(i / 4096) * 255);
+  }
+  srgbThresh = thresh;
+  srgbHint = hint;
+  return { thresh, hint };
 }
 
 /** Linear material/clear colour to an 8-bit sRGB channel (§60a), as render-canvas does. */
@@ -314,13 +323,18 @@ function channel(value: number): number {
   if (!(value > 0)) return 0;
   if (value >= 1) return 255;
   if (value <= 0.0031308) return Math.round(value * (12.92 * 255));
-  let c = SRGB_HINT[(value * 4096) | 0];
-  if (c < 255 && value >= SRGB_THRESH[c]) {
+  let hint = srgbHint;
+  let thresh = srgbThresh;
+  if (hint === null || thresh === null) {
+    ({ thresh, hint } = ensureSrgbTables());
+  }
+  let c = hint[(value * 4096) | 0];
+  if (c < 255 && value >= thresh[c]) {
     c += 1;
-    while (c < 255 && value >= SRGB_THRESH[c]) c += 1;
-  } else if (c > 0 && value < SRGB_THRESH[c - 1]) {
+    while (c < 255 && value >= thresh[c]) c += 1;
+  } else if (c > 0 && value < thresh[c - 1]) {
     c -= 1;
-    while (c > 0 && value < SRGB_THRESH[c - 1]) c -= 1;
+    while (c > 0 && value < thresh[c - 1]) c -= 1;
   }
   return c;
 }
