@@ -1436,29 +1436,8 @@ function collectSpriteItem(
   item.geometry = geometry;
   item.material = material;
   item.frame = (node as FramedDrawable).frame ?? null;
-  item.renderLayer = node.renderLayer;
-  item.depthMode = node.depthMode === "normal" ? undefined : node.depthMode;
-  item.renderOrder = node.renderOrder;
-  item.layers = nodeLayers;
-  item.viewDepth = 0;
-  item.worldBounds = null;
-  item.transformVersion = node.transform.worldVersion;
-  item.clip = clip;
-  item.scissor = scissorOf(node);
-  item.transparent = material.transparent === true;
-  item.materialId = material.id ?? "";
-  item.shadowCutout = shadowCutoutOf(material);
-  item.castShadow = node.castShadow !== false;
-  item.receiveShadow = node.receiveShadow !== false;
-  item.frustumCulled = node.frustumCulled !== false;
-  item.id = node.id;
-  if (poses === null) {
-    item.worldMatrix = node.transform.worldMatrix;
-  } else {
-    const matrix = matrixAt(pool, index);
-    composeRenderPoseMatrix(node, poses, alpha, matrix);
-    item.worldMatrix = matrix;
-  }
+  writeSurfaceState(item, node, material, nodeLayers, clip);
+  writeWorldMatrix(item, node, pool, index, poses, alpha);
   item.morphWeights = null;
   out[index] = item as RenderItem;
   return index + 1;

@@ -61,7 +61,7 @@
  */
 
 import type { BufferGeometry } from "@fourjs/geometry";
-import { Frustum, type Matrix4, Vector3 } from "@fourjs/math";
+import { type Frustum, type Matrix4, Vector3 } from "@fourjs/math";
 import { resolveWorldTransform, type Viewport } from "@fourjs/scene";
 
 import { computeWorldBoundingSphere, type BoundingSphere } from "./bounds.js";
@@ -280,7 +280,6 @@ function selectViewItems(
   outside?: typeof isOutsideFrustum,
 ): RenderItem[] {
   const mask = viewLayerMask(view);
-  const planes = frustum instanceof Frustum ? frustum.planes : null;
   const hasFrustum = frustum != null;
   let cameraWorld: Matrix4 | undefined;
   let count = 0;
@@ -307,68 +306,8 @@ function selectViewItems(
           continue items;
       }
     }
-    if (hasFrustum && item.frustumCulled) {
-      if (planes !== null && item.worldBounds == null) {
-        const geom = item.geometry;
-        if (
-          typeof (geom as Partial<BufferGeometry>).computeBounds === "function"
-        ) {
-          const bounds = geom.computeBounds();
-          const min = bounds.min;
-          const max = bounds.max;
-          const halfX = (max.x - min.x) * 0.5;
-          const halfY = (max.y - min.y) * 0.5;
-          const halfZ = (max.z - min.z) * 0.5;
-          const localX = min.x + halfX;
-          const localY = min.y + halfY;
-          const localZ = min.z + halfZ;
-          const e = item.worldMatrix.elements;
-          const e0 = e[0],
-            e1 = e[1],
-            e2 = e[2];
-          const e4 = e[4],
-            e5 = e[5],
-            e6 = e[6];
-          const e8 = e[8],
-            e9 = e[9],
-            e10 = e[10];
-          const cx = e0 * localX + e4 * localY + e8 * localZ + e[12];
-          const cy = e1 * localX + e5 * localY + e9 * localZ + e[13];
-          const cz = e2 * localX + e6 * localY + e10 * localZ + e[14];
-          const wx =
-            Math.abs(e0) * halfX + Math.abs(e4) * halfY + Math.abs(e8) * halfZ;
-          const wy =
-            Math.abs(e1) * halfX + Math.abs(e5) * halfY + Math.abs(e9) * halfZ;
-          const wz =
-            Math.abs(e2) * halfX + Math.abs(e6) * halfY + Math.abs(e10) * halfZ;
-          const rSq = wx * wx + wy * wy + wz * wz;
-          if (
-            cx - cx === 0 &&
-            cy - cy === 0 &&
-            cz - cz === 0 &&
-            rSq - rSq === 0
-          ) {
-            let d =
-              planes[0] * cx + planes[1] * cy + planes[2] * cz + planes[3];
-            if (d < 0 && d * d > rSq) continue;
-            d = planes[4] * cx + planes[5] * cy + planes[6] * cz + planes[7];
-            if (d < 0 && d * d > rSq) continue;
-            d = planes[8] * cx + planes[9] * cy + planes[10] * cz + planes[11];
-            if (d < 0 && d * d > rSq) continue;
-            d =
-              planes[12] * cx + planes[13] * cy + planes[14] * cz + planes[15];
-            if (d < 0 && d * d > rSq) continue;
-            d =
-              planes[16] * cx + planes[17] * cy + planes[18] * cz + planes[19];
-            if (d < 0 && d * d > rSq) continue;
-            d =
-              planes[20] * cx + planes[21] * cy + planes[22] * cz + planes[23];
-            if (d < 0 && d * d > rSq) continue;
-          }
-        }
-      } else if (outside!(item, frustum)) {
-        continue;
-      }
+    if (hasFrustum && item.frustumCulled && outside!(item, frustum)) {
+      continue;
     }
     const geom = item.geometry as BufferGeometry & {
       itemForView?(

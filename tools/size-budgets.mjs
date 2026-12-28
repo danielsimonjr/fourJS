@@ -4,6 +4,13 @@
  * Limits live in `.size-limit.json`. JSON has no comment field, so A/B
  * justification is recorded here and referenced from that file by path.
  *
+ * Workbench optimizations (#1864), gzip kB against 9b87fe6 with Bun 1.4.2
+ * and Vite 8.4.5. First 3D 61.12 → 61.79, particles 60.99 → 61.69,
+ * UI 69.81 → 70.55, Canvas 20.43 → 21.12 and soft-body 59.15 → 59.81.
+ * The examples retain the transform cache and specialized matrix and geometry
+ * paths. Sharing culling, sprite state and triangle projection keeps growth
+ * below 0.75 kB each. The five limits leave 0.15–0.21 kB of headroom.
+ *
  * Security review limits (2026-12-23): CI A/B on the same toolchain, main
  * 8a5ab02e against the review branch, measured first-2d 82.09 → 82.31 kB,
  * first-3d 60.29 → 60.51, particles 60.38 → 60.55, UI 69.10 → 69.26,

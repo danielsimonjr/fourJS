@@ -8,6 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-28 — Workbench performance
+
+- Cache world transform updates, reuse projected Canvas vertices and reduce allocations in geometry, rendering, scene serialization and UI layout.
+- Preserve custom frustum tests, validate metadata and reset factory nodes to document defaults.
+
 ### 2026-12-26 — Runtime and release fixes
 
 - Scene validation walks deep trees iteratively. Arcball rotation stops on invalid damping. GLB export copies only the three transform fields.

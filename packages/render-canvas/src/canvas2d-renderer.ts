@@ -376,6 +376,7 @@ export class Canvas2dRenderer implements Renderer {
     this.#surface = null;
     this.#items.length = 0;
     this.#viewItems.length = 0;
+    this.#projected = new Float64Array(0);
     this.events.removeAllListeners();
   }
 
@@ -509,108 +510,64 @@ export class Canvas2dRenderer implements Renderer {
     const mvp = this.#matrix
       .copy(this.#viewProjection)
       .multiply(item.worldMatrix).elements;
-    const m0 = mvp[0],
-      m1 = mvp[1],
-      m3 = mvp[3];
-    const m4 = mvp[4],
-      m5 = mvp[5],
-      m7 = mvp[7];
-    const m8 = mvp[8],
-      m9 = mvp[9],
-      m11 = mvp[11];
-    const m12 = mvp[12],
-      m13 = mvp[13],
-      m15 = mvp[15];
-    const halfW = rect.width * 0.5;
-    const halfH = rect.height * 0.5;
-    const cx = rect.x + halfW;
-    const cy = top + halfH;
+    // Project shared vertices once. Sparse draw ranges only need scratch
+    // space for the current triangle, regardless of the size of the mesh.
+    const shared = indices !== undefined && end - start > positions.length / 3;
+    const size = shared ? positions.length : 9;
+    if (this.#projected.length < size) {
+      this.#projected = new Float64Array(size);
+    }
+    const proj = this.#projected;
+    const point = this.#a;
+    function project(source: number, dest: number): void {
+      projectPoint(
+        mvp,
+        positions[source],
+        positions[source + 1],
+        positions[source + 2],
+        rect,
+        top,
+        point,
+      );
+      proj[dest] = point.x;
+      proj[dest + 1] = point.y;
+      proj[dest + 2] = point.w;
+    }
+    if (shared) {
+      for (let p = 0; p < size; p += 3) project(p, p);
+    }
+
     let emitted = 0;
     context.beginPath();
-
-    if (indices !== undefined && end - start > positions.length / 3) {
-      const vertexFloats = positions.length;
-      if (this.#projected.length < vertexFloats) {
-        this.#projected = new Float64Array(vertexFloats);
+    for (let t = start; t + 3 <= end; t += 3) {
+      let a = (indices?.[t] ?? t) * 3;
+      let b = (indices?.[t + 1] ?? t + 1) * 3;
+      let c = (indices?.[t + 2] ?? t + 2) * 3;
+      if (!shared) {
+        project(a, 0);
+        project(b, 3);
+        project(c, 6);
+        a = 0;
+        b = 3;
+        c = 6;
       }
-      const proj = this.#projected;
-      for (let p = 0; p < vertexFloats; p += 3) {
-        const px = positions[p],
-          py = positions[p + 1],
-          pz = positions[p + 2];
-        const w = m3 * px + m7 * py + m11 * pz + m15;
-        if (w > 0) {
-          const inv = 1 / w;
-          proj[p] = cx + (m0 * px + m4 * py + m8 * pz + m12) * inv * halfW;
-          proj[p + 1] = cy - (m1 * px + m5 * py + m9 * pz + m13) * inv * halfH;
-        }
-        proj[p + 2] = w;
+      if (proj[a + 2] <= 0 || proj[b + 2] <= 0 || proj[c + 2] <= 0) continue;
+      const ax = proj[a],
+        ay = proj[a + 1];
+      const area =
+        (proj[b] - ax) * (proj[c + 1] - ay) -
+        (proj[c] - ax) * (proj[b + 1] - ay);
+      // Keep one winding so overlapping faces do not cancel in the fill.
+      if (area < 0) {
+        const swap = b;
+        b = c;
+        c = swap;
       }
-      for (let t = start; t + 3 <= end; t += 3) {
-        const oa = indices[t] * 3;
-        const ob = indices[t + 1] * 3;
-        const oc = indices[t + 2] * 3;
-        if (proj[oa + 2] <= 0 || proj[ob + 2] <= 0 || proj[oc + 2] <= 0)
-          continue;
-        const ax = proj[oa],
-          ay = proj[oa + 1];
-        const bx = proj[ob],
-          by = proj[ob + 1];
-        const cxp = proj[oc],
-          cyp = proj[oc + 1];
-        const area = (bx - ax) * (cyp - ay) - (cxp - ax) * (by - ay);
-        context.moveTo(ax, ay);
-        if (area >= 0) {
-          context.lineTo(bx, by);
-          context.lineTo(cxp, cyp);
-        } else {
-          context.lineTo(cxp, cyp);
-          context.lineTo(bx, by);
-        }
-        context.closePath();
-        emitted += 1;
-      }
-    } else {
-      for (let t = start; t + 3 <= end; t += 3) {
-        const oa = (indices !== undefined ? indices[t] : t) * 3;
-        const ob = (indices !== undefined ? indices[t + 1] : t + 1) * 3;
-        const oc = (indices !== undefined ? indices[t + 2] : t + 2) * 3;
-        const p0x = positions[oa],
-          p0y = positions[oa + 1],
-          p0z = positions[oa + 2];
-        const aw = m3 * p0x + m7 * p0y + m11 * p0z + m15;
-        if (aw <= 0) continue;
-        const p1x = positions[ob],
-          p1y = positions[ob + 1],
-          p1z = positions[ob + 2];
-        const bw = m3 * p1x + m7 * p1y + m11 * p1z + m15;
-        if (bw <= 0) continue;
-        const p2x = positions[oc],
-          p2y = positions[oc + 1],
-          p2z = positions[oc + 2];
-        const cw = m3 * p2x + m7 * p2y + m11 * p2z + m15;
-        if (cw <= 0) continue;
-        const invA = 1 / aw,
-          invB = 1 / bw,
-          invC = 1 / cw;
-        const ax = cx + (m0 * p0x + m4 * p0y + m8 * p0z + m12) * invA * halfW;
-        const ay = cy - (m1 * p0x + m5 * p0y + m9 * p0z + m13) * invA * halfH;
-        const bx = cx + (m0 * p1x + m4 * p1y + m8 * p1z + m12) * invB * halfW;
-        const by = cy - (m1 * p1x + m5 * p1y + m9 * p1z + m13) * invB * halfH;
-        const cxp = cx + (m0 * p2x + m4 * p2y + m8 * p2z + m12) * invC * halfW;
-        const cyp = cy - (m1 * p2x + m5 * p2y + m9 * p2z + m13) * invC * halfH;
-        const area = (bx - ax) * (cyp - ay) - (cxp - ax) * (by - ay);
-        context.moveTo(ax, ay);
-        if (area >= 0) {
-          context.lineTo(bx, by);
-          context.lineTo(cxp, cyp);
-        } else {
-          context.lineTo(cxp, cyp);
-          context.lineTo(bx, by);
-        }
-        context.closePath();
-        emitted += 1;
-      }
+      context.moveTo(ax, ay);
+      context.lineTo(proj[b], proj[b + 1]);
+      context.lineTo(proj[c], proj[c + 1]);
+      context.closePath();
+      emitted += 1;
     }
     if (emitted === 0) return;
     context.fill();

@@ -586,14 +586,6 @@ function resolveNodeType(node: Node, options: SerializeSceneOptions): string {
   );
 }
 
-function hasAnyOwnKey(value: unknown): boolean {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return true;
-  }
-  for (const _ in value) return true;
-  return false;
-}
-
 function serializeNode(
   node: Node,
   registry: ComponentSerializerRegistry,
@@ -634,7 +626,7 @@ function serializeNode(
     tags: node.tags.size > 0 ? [...node.tags] : undefined,
     // Validated (and refused, if it holds anything JSON cannot carry) by
     // `validateSceneDocument` below, which names the offending path.
-    metadata: hasAnyOwnKey(node.metadata) ? node.metadata : undefined,
+    metadata: node.metadata,
   };
   // A wildcard also selects future layers. Unregistered bits have only their
   // numeric position as identity and are carried alongside any named bits.
@@ -992,7 +984,12 @@ function instantiateNode(
   seenIds.add(node.id);
   if (document.id !== undefined) staged.named.set(document.id, node);
   node.name = document.name ?? "";
-  if (document.transform !== undefined || node.transform.version !== 0) {
+  // Factory nodes may disable matrix updates without changing the version.
+  if (
+    document.transform !== undefined ||
+    options.nodeFactory !== undefined ||
+    node.transform.version !== 0
+  ) {
     applyTransformDocument(document.transform, node.transform);
   }
   node.transformAuthority = document.transformAuthority ?? "manual";
@@ -1021,7 +1018,7 @@ function instantiateNode(
   }
   if (document.metadata !== undefined) {
     node.metadata = thawJsonObject(document.metadata);
-  } else if (hasAnyOwnKey(node.metadata)) {
+  } else if (options.nodeFactory !== undefined) {
     node.metadata = {};
   }
 

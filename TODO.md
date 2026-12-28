@@ -4,6 +4,8 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Review follow-up
 
+- [x] Preserve custom culling and node factory behavior and measure the Workbench example bundles in [#1864](https://github.com/danielsimonjr/fourJS/pull/1864).
+
 - [x] Add native composite controls and keyboard interaction for [#1858](https://github.com/danielsimonjr/fourJS/issues/1858).
 - [x] Exercise the controls together in the browser print editor with a scoped, customizable theme.
 
