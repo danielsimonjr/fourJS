@@ -490,28 +490,120 @@ export function sceneDepthExceeded(): FourError {
  */
 export const SCENE_DOCUMENT_MAXIMUM_JSON_DEPTH = 2 * MAXIMUM_SCENE_DEPTH + 128;
 
-function validateTransform(
+/**
+ * Canonical frozen documents produced by {@link validateSceneDocument} (or
+ * directly by `serializeScene`). Every nested object and array in a tracked
+ * document is deep-frozen, so {@link encodeSceneDocument} can serialize it
+ * directly without re-running a second full-tree validation pass.
+ */
+const validatedDocuments = new WeakSet<object>();
+
+/** @internal Marks a freshly constructed, deep-frozen canonical SceneDocument as validated. */
+export function markValidatedSceneDocument(doc: SceneDocument): SceneDocument {
+  validatedDocuments.add(doc);
+  return doc;
+}
+
+/** Module-level index stack for lazy error-path formatting in validateSceneDocument. */
+const pathStack: number[] = [];
+
+function currentNodePath(): string {
+  let out = "document.nodes[" + String(pathStack[0]) + "]";
+  for (let i = 1; i < pathStack.length; i += 1) {
+    out += ".children[" + String(pathStack[i]) + "]";
+  }
+  return out;
+}
+
+function validateVector3Lazy(value: unknown, field: string): Vector3Document {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new TypeError(`${currentNodePath()}.${field} must be an object.`);
+  }
+  const r = value as Record<string, unknown>;
+  const x = r.x;
+  const y = r.y;
+  const z = r.z;
+  if (typeof x !== "number" || x - x !== 0) {
+    throw new TypeError(
+      `${currentNodePath()}.${field}.x must be a finite number.`,
+    );
+  }
+  if (typeof y !== "number" || y - y !== 0) {
+    throw new TypeError(
+      `${currentNodePath()}.${field}.y must be a finite number.`,
+    );
+  }
+  if (typeof z !== "number" || z - z !== 0) {
+    throw new TypeError(
+      `${currentNodePath()}.${field}.z must be a finite number.`,
+    );
+  }
+  return Object.freeze({
+    x: x === 0 ? 0 : x,
+    y: y === 0 ? 0 : y,
+    z: z === 0 ? 0 : z,
+  });
+}
+
+function validateQuaternionLazy(
   value: unknown,
-  path: string,
-): TransformDocument | undefined {
-  const record = asRecord(value, path);
+  field: string,
+): QuaternionDocument {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new TypeError(`${currentNodePath()}.${field} must be an object.`);
+  }
+  const r = value as Record<string, unknown>;
+  const x = r.x;
+  const y = r.y;
+  const z = r.z;
+  const w = r.w;
+  if (typeof x !== "number" || x - x !== 0) {
+    throw new TypeError(
+      `${currentNodePath()}.${field}.x must be a finite number.`,
+    );
+  }
+  if (typeof y !== "number" || y - y !== 0) {
+    throw new TypeError(
+      `${currentNodePath()}.${field}.y must be a finite number.`,
+    );
+  }
+  if (typeof z !== "number" || z - z !== 0) {
+    throw new TypeError(
+      `${currentNodePath()}.${field}.z must be a finite number.`,
+    );
+  }
+  if (typeof w !== "number" || w - w !== 0) {
+    throw new TypeError(
+      `${currentNodePath()}.${field}.w must be a finite number.`,
+    );
+  }
+  return Object.freeze({
+    x: x === 0 ? 0 : x,
+    y: y === 0 ? 0 : y,
+    z: z === 0 ? 0 : z,
+    w: w === 0 ? 0 : w,
+  });
+}
+
+function validateTransformLazy(value: unknown): TransformDocument | undefined {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new TypeError(`${currentNodePath()}.transform must be an object.`);
+  }
+  const record = value as Record<string, unknown>;
   const canonical: Record<string, unknown> = {};
   let hasField = false;
 
   if (record.position !== undefined) {
-    const position = validateVector3Document(
-      record.position,
-      `${path}.position`,
-    );
+    const position = validateVector3Lazy(record.position, "transform.position");
     if (position.x !== 0 || position.y !== 0 || position.z !== 0) {
       canonical.position = position;
       hasField = true;
     }
   }
   if (record.rotation !== undefined) {
-    const rotation = validateQuaternionDocument(
+    const rotation = validateQuaternionLazy(
       record.rotation,
-      `${path}.rotation`,
+      "transform.rotation",
     );
     if (
       rotation.x !== 0 ||
@@ -524,14 +616,14 @@ function validateTransform(
     }
   }
   if (record.scale !== undefined) {
-    const scale = validateVector3Document(record.scale, `${path}.scale`);
+    const scale = validateVector3Lazy(record.scale, "transform.scale");
     if (scale.x !== 1 || scale.y !== 1 || scale.z !== 1) {
       canonical.scale = scale;
       hasField = true;
     }
   }
   if (record.pivot !== undefined) {
-    const pivot = validateVector3Document(record.pivot, `${path}.pivot`);
+    const pivot = validateVector3Lazy(record.pivot, "transform.pivot");
     if (pivot.x !== 0 || pivot.y !== 0 || pivot.z !== 0) {
       canonical.pivot = pivot;
       hasField = true;
@@ -544,6 +636,7 @@ function validateTransform(
     record.matrixWorldAutoUpdate !== undefined ||
     record.worldMatrix !== undefined
   ) {
+    const path = `${currentNodePath()}.transform`;
     for (const [enabledKey, matrixKey] of [
       ["matrixAutoUpdate", "localMatrix"],
       ["matrixWorldAutoUpdate", "worldMatrix"],
@@ -605,34 +698,36 @@ function validateComponents(
   return Object.freeze(components);
 }
 
-function validateTags(value: unknown, path: string): readonly string[] {
-  const source = asArray(value, path);
-  const len = source.length;
+function validateTagsLazy(value: unknown): readonly string[] {
+  if (!Array.isArray(value)) {
+    throw new TypeError(`${currentNodePath()}.tags must be an array.`);
+  }
+  const len = value.length;
   if (len === 0) return Object.freeze([]);
   if (len === 1) {
-    const tag = source[0];
+    const tag: unknown = value[0];
     if (
       typeof tag !== "string" ||
       tag === "" ||
       tag.length > MAXIMUM_STRING_LENGTH
     ) {
-      asNonEmptyString(tag, `${path}[0]`);
+      asNonEmptyString(tag, `${currentNodePath()}.tags[0]`);
     }
     return Object.freeze([tag as string]);
   }
   const tags: string[] = [];
   const seen = new Set<string>();
   for (let i = 0; i < len; i += 1) {
-    const raw = source[i];
+    const raw: unknown = value[i];
     const tag =
       typeof raw === "string" &&
       raw !== "" &&
       raw.length <= MAXIMUM_STRING_LENGTH
         ? raw
-        : asNonEmptyString(raw, `${path}[${String(i)}]`);
+        : asNonEmptyString(raw, `${currentNodePath()}.tags[${String(i)}]`);
     if (seen.has(tag)) {
       throw new TypeError(
-        `${path}[${String(i)}] repeats the tag ${JSON.stringify(tag)}; tags are a set (§6).`,
+        `${currentNodePath()}.tags[${String(i)}] repeats the tag ${JSON.stringify(tag)}; tags are a set (§6).`,
       );
     }
     seen.add(tag);
@@ -643,7 +738,6 @@ function validateTags(value: unknown, path: string): readonly string[] {
 
 function validateNode(
   value: unknown,
-  path: string,
   ids: Set<string>,
   level: number,
   parentId?: string,
@@ -651,39 +745,60 @@ function validateNode(
   if (level > MAXIMUM_SCENE_DEPTH) {
     throw sceneDepthExceeded();
   }
-  const record = asRecord(value, path);
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new TypeError(`${currentNodePath()} must be an object.`);
+  }
+  const record = value as Record<string, unknown>;
   const canonical: Record<string, unknown> = {};
 
-  if (record.id !== undefined) {
-    const id = asNonEmptyStringField(record.id, path, "id");
+  const rawId = record.id;
+  if (rawId !== undefined) {
+    const id =
+      typeof rawId === "string" &&
+      rawId !== "" &&
+      rawId.length <= MAXIMUM_STRING_LENGTH
+        ? rawId
+        : asNonEmptyStringField(rawId, currentNodePath(), "id");
     if (ids.has(id)) {
       throw new TypeError(
-        `${path}.id is ${JSON.stringify(id)}, which another node in this document already uses; node ids are unique and references resolve by id (§79).`,
+        `${currentNodePath()}.id is ${JSON.stringify(id)}, which another node in this document already uses; node ids are unique and references resolve by id (§79).`,
       );
     }
     ids.add(id);
     canonical.id = id;
   }
   if (record.parentId !== undefined) {
-    const claimed = asNonEmptyStringField(record.parentId, path, "parentId");
-    // A parent reference cannot redirect the tree. Together with unique IDs,
-    // requiring the direct enclosing ID also excludes self and descendant links.
+    const claimed = asNonEmptyStringField(
+      record.parentId,
+      currentNodePath(),
+      "parentId",
+    );
     if (claimed !== parentId)
       throw new TypeError(
-        `${path}.parentId must match the enclosing node's explicit id (§79).`,
+        `${currentNodePath()}.parentId must match the enclosing node's explicit id (§79).`,
       );
     canonical.parentId = claimed;
   }
-  if (record.name !== undefined) {
-    const name = asStringField(record.name, path, "name");
+  const rawName = record.name;
+  if (rawName !== undefined) {
+    const name =
+      typeof rawName === "string" && rawName.length <= MAXIMUM_STRING_LENGTH
+        ? rawName
+        : asStringField(rawName, currentNodePath(), "name");
     if (name !== "") {
       canonical.name = name;
     }
   }
-  canonical.type = asNonEmptyStringField(record.type, path, "type");
+  const rawType = record.type;
+  canonical.type =
+    typeof rawType === "string" &&
+    rawType !== "" &&
+    rawType.length <= MAXIMUM_STRING_LENGTH
+      ? rawType
+      : asNonEmptyStringField(rawType, currentNodePath(), "type");
 
   if (record.transform !== undefined) {
-    const transform = validateTransform(record.transform, `${path}.transform`);
+    const transform = validateTransformLazy(record.transform);
     if (transform !== undefined) {
       canonical.transform = transform;
     }
@@ -691,12 +806,12 @@ function validateNode(
   if (record.transformAuthority !== undefined) {
     const authority = asStringField(
       record.transformAuthority,
-      path,
+      currentNodePath(),
       "transformAuthority",
     );
     if (!AUTHORITIES.has(authority)) {
       throw new TypeError(
-        `${path}.transformAuthority is ${JSON.stringify(authority)}; expected one of ${TRANSFORM_AUTHORITIES.join(", ")} (§42).`,
+        `${currentNodePath()}.transformAuthority is ${JSON.stringify(authority)}; expected one of ${TRANSFORM_AUTHORITIES.join(", ")} (§42).`,
       );
     }
     if (authority !== DEFAULT_TRANSFORM_AUTHORITY) {
@@ -704,21 +819,28 @@ function validateNode(
     }
   }
   if (record.up !== undefined) {
-    const up = validateVector3Document(record.up, `${path}.up`);
+    const up = validateVector3Lazy(record.up, "up");
     if (up.x !== 0 || up.y !== 1 || up.z !== 0) canonical.up = up;
   }
   if (record.groupRenderOrder !== undefined)
     canonical.groupRenderOrder =
       record.groupRenderOrder === null
         ? null
-        : asFiniteField(record.groupRenderOrder, path, "groupRenderOrder");
+        : asFiniteField(
+            record.groupRenderOrder,
+            currentNodePath(),
+            "groupRenderOrder",
+          );
   if (record.layers !== undefined) {
-    const mask = asFiniteField(record.layers, path, "layers");
+    const mask = asFiniteField(record.layers, currentNodePath(), "layers");
     if (!Number.isInteger(mask) || mask < -0x80000000 || mask > 0xffffffff)
-      throw new TypeError(`${path}.layers must be a 32-bit layer mask.`);
+      throw new TypeError(
+        `${currentNodePath()}.layers must be a 32-bit layer mask.`,
+      );
     canonical.layers = mask;
   }
   if (record.layerNames !== undefined) {
+    const path = currentNodePath();
     const values = asArray(record.layerNames, `${path}.layerNames`);
     if (values.length > LAYER_COUNT)
       throw new TypeError(`${path}.layerNames exceeds ${LAYER_COUNT} layers.`);
@@ -729,9 +851,13 @@ function validateNode(
       throw new TypeError(`${path}.layerNames must be unique.`);
     canonical.layerNames = Object.freeze(names);
   }
-  if (record.clip !== undefined && asBooleanField(record.clip, path, "clip"))
+  if (
+    record.clip !== undefined &&
+    asBooleanField(record.clip, currentNodePath(), "clip")
+  )
     canonical.clip = true;
   if (record.hitTestMode != null) {
+    const path = currentNodePath();
     if (
       !["bounds", "geometry", "pixel", "gpu", "custom"].includes(
         asStringField(record.hitTestMode, path, "hitTestMode"),
@@ -741,63 +867,74 @@ function validateNode(
     canonical.hitTestMode = record.hitTestMode;
   }
   if (record.visible !== undefined) {
-    const visible = asBooleanField(record.visible, path, "visible");
+    const visible = asBooleanField(
+      record.visible,
+      currentNodePath(),
+      "visible",
+    );
     if (!visible) {
       canonical.visible = false;
     }
   }
   if (record.enabled !== undefined) {
-    const enabled = asBooleanField(record.enabled, path, "enabled");
+    const enabled = asBooleanField(
+      record.enabled,
+      currentNodePath(),
+      "enabled",
+    );
     if (!enabled) {
       canonical.enabled = false;
     }
   }
   if (record.opacity !== undefined) {
-    const opacity = asFiniteField(record.opacity, path, "opacity");
+    const opacity = asFiniteField(record.opacity, currentNodePath(), "opacity");
     if (opacity !== 1) {
       canonical.opacity = opacity;
     }
   }
   if (record.tags !== undefined) {
-    const tags = validateTags(record.tags, `${path}.tags`);
+    const tags = validateTagsLazy(record.tags);
     if (tags.length > 0) {
       canonical.tags = tags;
     }
   }
   if (record.metadata !== undefined) {
-    const metadata = asJsonObject(record.metadata, `${path}.metadata`);
+    const metadata = asJsonObject(
+      record.metadata,
+      `${currentNodePath()}.metadata`,
+    );
     for (const _ in metadata) {
       canonical.metadata = metadata;
       break;
     }
   }
   if (record.data !== undefined) {
-    canonical.data = cloneJsonValue(record.data, `${path}.data`);
+    canonical.data = cloneJsonValue(record.data, `${currentNodePath()}.data`);
   }
   if (record.components !== undefined) {
     const components = validateComponents(
       record.components,
-      `${path}.components`,
+      `${currentNodePath()}.components`,
     );
     if (components.length > 0) {
       canonical.components = components;
     }
   }
   if (record.children !== undefined) {
-    const source = asArray(record.children, `${path}.children`);
-    if (source.length > 0) {
-      const children: SceneNodeDocument[] = [];
-      for (let i = 0; i < source.length; i += 1) {
-        children.push(
-          validateNode(
-            source[i],
-            `${path}.children[${String(i)}]`,
-            ids,
-            level + 1,
-            canonical.id as string | undefined,
-          ),
-        );
+    const source = record.children;
+    if (!Array.isArray(source)) {
+      throw new TypeError(`${currentNodePath()}.children must be an array.`);
+    }
+    const len = source.length;
+    if (len > 0) {
+      const children = new Array<SceneNodeDocument>(len);
+      const idForChild = canonical.id as string | undefined;
+      const depthIdx = pathStack.length;
+      for (let i = 0; i < len; i += 1) {
+        pathStack[depthIdx] = i;
+        children[i] = validateNode(source[i], ids, level + 1, idForChild);
       }
+      pathStack.length = depthIdx;
       canonical.children = Object.freeze(children);
     }
   }
@@ -805,25 +942,6 @@ function validateNode(
   return Object.freeze(canonical) as unknown as SceneNodeDocument;
 }
 
-/**
- * Validates an arbitrary value as a §79 scene document and returns it in
- * canonical form.
- *
- * The result is a fresh, deep-frozen document holding *only* the fields this
- * format defines, in a fixed key order, with every default omitted — so
- * re-encoding it is byte-stable and no unknown field from an untrusted document
- * survives into the instantiator.
- *
- * @param value the candidate document (typically `JSON.parse` output)
- * @returns the canonical, frozen document
- * @throws FourError `SERIALIZATION_VERSION_MISMATCH` if `formatVersion` is not
- * {@link SCENE_FORMAT_VERSION} — run the value through `runSceneMigrations`
- * (§80) first
- * @throws FourError `INVALID_SCENE_GRAPH` if `children` nest deeper than
- * `MAXIMUM_SCENE_DEPTH` levels
- * @throws TypeError if any field is missing, mistyped, or out of range; the
- * message names the field's path
- */
 export function validateSceneDocument(value: unknown): SceneDocument {
   const record = asRecord(value, "document");
   const formatVersion = asFiniteNumber(
@@ -841,9 +959,17 @@ export function validateSceneDocument(value: unknown): SceneDocument {
   }
   const source = asArray(record.nodes, "document.nodes");
   const ids = new Set<string>();
-  const nodes: SceneNodeDocument[] = [];
-  for (let i = 0; i < source.length; i += 1) {
-    nodes.push(validateNode(source[i], `document.nodes[${String(i)}]`, ids, 1));
+  const len = source.length;
+  const nodes = new Array<SceneNodeDocument>(len);
+  pathStack.length = 0;
+  try {
+    for (let i = 0; i < len; i += 1) {
+      pathStack[0] = i;
+      pathStack.length = 1;
+      nodes[i] = validateNode(source[i], ids, 1);
+    }
+  } finally {
+    pathStack.length = 0;
   }
   const sections: Partial<
     Record<"physics" | "animation" | "replay", JsonObject>
@@ -853,11 +979,13 @@ export function validateSceneDocument(value: unknown): SceneDocument {
       sections[key] = asJsonObject(record[key], `document.${key}`);
     }
   }
-  return Object.freeze({
+  const frozen = Object.freeze({
     formatVersion: SCENE_FORMAT_VERSION,
     nodes: Object.freeze(nodes),
     ...sections,
   });
+  validatedDocuments.add(frozen);
+  return frozen;
 }
 
 /**
@@ -872,6 +1000,9 @@ export function validateSceneDocument(value: unknown): SceneDocument {
  * @throws FourError / TypeError exactly as {@link validateSceneDocument}
  */
 export function encodeSceneDocument(document: SceneDocument): string {
+  if (validatedDocuments.has(document)) {
+    return JSON.stringify(document);
+  }
   return JSON.stringify(validateSceneDocument(document));
 }
 

@@ -92,6 +92,8 @@ import {
 import {
   SCENE_FORMAT_VERSION,
   asJsonObject,
+  cloneJsonValue,
+  markValidatedSceneDocument,
   sceneDepthExceeded,
   isJsonArray,
   isJsonObject,
@@ -481,18 +483,33 @@ export function applyTransformDocument(
   transform: Transform,
 ): void {
   const position = document?.position;
-  transform.position.set(position?.x ?? 0, position?.y ?? 0, position?.z ?? 0);
+  if (position !== undefined) {
+    transform.position.set(position.x, position.y, position.z);
+  } else {
+    const p = transform.position;
+    if (p.x !== 0 || p.y !== 0 || p.z !== 0) p.set(0, 0, 0);
+  }
   const rotation = document?.rotation;
-  transform.rotation.set(
-    rotation?.x ?? 0,
-    rotation?.y ?? 0,
-    rotation?.z ?? 0,
-    rotation?.w ?? 1,
-  );
+  if (rotation !== undefined) {
+    transform.rotation.set(rotation.x, rotation.y, rotation.z, rotation.w);
+  } else {
+    const r = transform.rotation;
+    if (r.x !== 0 || r.y !== 0 || r.z !== 0 || r.w !== 1) r.set(0, 0, 0, 1);
+  }
   const scale = document?.scale;
-  transform.scale.set(scale?.x ?? 1, scale?.y ?? 1, scale?.z ?? 1);
+  if (scale !== undefined) {
+    transform.scale.set(scale.x, scale.y, scale.z);
+  } else {
+    const s = transform.scale;
+    if (s.x !== 1 || s.y !== 1 || s.z !== 1) s.set(1, 1, 1);
+  }
   const pivot = document?.pivot;
-  transform.pivot.set(pivot?.x ?? 0, pivot?.y ?? 0, pivot?.z ?? 0);
+  if (pivot !== undefined) {
+    transform.pivot.set(pivot.x, pivot.y, pivot.z);
+  } else {
+    const pv = transform.pivot;
+    if (pv.x !== 0 || pv.y !== 0 || pv.z !== 0) pv.set(0, 0, 0);
+  }
 
   transform.matrixWorldAutoUpdate = document?.matrixWorldAutoUpdate ?? true;
   if (!transform.matrixWorldAutoUpdate) {
@@ -704,6 +721,393 @@ function serializeNode(
  * @throws TypeError if any value cannot be represented as JSON — a `NaN` in a
  * transform, a `Map` in `metadata`, a component payload holding `undefined`
  */
+const serPathStack: number[] = [];
+
+function currentSerNodePath(): string {
+  let out = "document.nodes[" + String(serPathStack[0]) + "]";
+  for (let i = 1; i < serPathStack.length; i += 1) {
+    out += ".children[" + String(serPathStack[i]) + "]";
+  }
+  return out;
+}
+
+function serializeTransformCanonical(
+  transform: Transform,
+): TransformDocument | undefined {
+  const pos = transform.position;
+  const rot = transform.rotation;
+  const scl = transform.scale;
+  const piv = transform.pivot;
+  const px = pos.x,
+    py = pos.y,
+    pz = pos.z;
+  const rx = rot.x,
+    ry = rot.y,
+    rz = rot.z,
+    rw = rot.w;
+  const sx = scl.x,
+    sy = scl.y,
+    sz = scl.z;
+  const pvx = piv.x,
+    pvy = piv.y,
+    pvz = piv.z;
+
+  const hasPos = px !== 0 || py !== 0 || pz !== 0;
+  const hasRot = rx !== 0 || ry !== 0 || rz !== 0 || rw !== 1;
+  const hasScl = sx !== 1 || sy !== 1 || sz !== 1;
+  const hasPiv = pvx !== 0 || pvy !== 0 || pvz !== 0;
+  const manualLocal = !transform.matrixAutoUpdate;
+  const manualWorld = !transform.matrixWorldAutoUpdate;
+
+  if (
+    !hasPos &&
+    !hasRot &&
+    !hasScl &&
+    !hasPiv &&
+    !manualLocal &&
+    !manualWorld
+  ) {
+    return undefined;
+  }
+
+  const canonical: Record<string, unknown> = {};
+  if (hasPos) {
+    if (px - px !== 0)
+      throw new TypeError(
+        `${currentSerNodePath()}.transform.position.x must be a finite number.`,
+      );
+    if (py - py !== 0)
+      throw new TypeError(
+        `${currentSerNodePath()}.transform.position.y must be a finite number.`,
+      );
+    if (pz - pz !== 0)
+      throw new TypeError(
+        `${currentSerNodePath()}.transform.position.z must be a finite number.`,
+      );
+    canonical.position = Object.freeze({
+      x: px === 0 ? 0 : px,
+      y: py === 0 ? 0 : py,
+      z: pz === 0 ? 0 : pz,
+    });
+  }
+  if (hasRot) {
+    if (rx - rx !== 0)
+      throw new TypeError(
+        `${currentSerNodePath()}.transform.rotation.x must be a finite number.`,
+      );
+    if (ry - ry !== 0)
+      throw new TypeError(
+        `${currentSerNodePath()}.transform.rotation.y must be a finite number.`,
+      );
+    if (rz - rz !== 0)
+      throw new TypeError(
+        `${currentSerNodePath()}.transform.rotation.z must be a finite number.`,
+      );
+    if (rw - rw !== 0)
+      throw new TypeError(
+        `${currentSerNodePath()}.transform.rotation.w must be a finite number.`,
+      );
+    canonical.rotation = Object.freeze({
+      x: rx === 0 ? 0 : rx,
+      y: ry === 0 ? 0 : ry,
+      z: rz === 0 ? 0 : rz,
+      w: rw === 0 ? 0 : rw,
+    });
+  }
+  if (hasScl) {
+    if (sx - sx !== 0)
+      throw new TypeError(
+        `${currentSerNodePath()}.transform.scale.x must be a finite number.`,
+      );
+    if (sy - sy !== 0)
+      throw new TypeError(
+        `${currentSerNodePath()}.transform.scale.y must be a finite number.`,
+      );
+    if (sz - sz !== 0)
+      throw new TypeError(
+        `${currentSerNodePath()}.transform.scale.z must be a finite number.`,
+      );
+    canonical.scale = Object.freeze({
+      x: sx === 0 ? 0 : sx,
+      y: sy === 0 ? 0 : sy,
+      z: sz === 0 ? 0 : sz,
+    });
+  }
+  if (hasPiv) {
+    if (pvx - pvx !== 0)
+      throw new TypeError(
+        `${currentSerNodePath()}.transform.pivot.x must be a finite number.`,
+      );
+    if (pvy - pvy !== 0)
+      throw new TypeError(
+        `${currentSerNodePath()}.transform.pivot.y must be a finite number.`,
+      );
+    if (pvz - pvz !== 0)
+      throw new TypeError(
+        `${currentSerNodePath()}.transform.pivot.z must be a finite number.`,
+      );
+    canonical.pivot = Object.freeze({
+      x: pvx === 0 ? 0 : pvx,
+      y: pvy === 0 ? 0 : pvy,
+      z: pvz === 0 ? 0 : pvz,
+    });
+  }
+  if (manualLocal) {
+    canonical.matrixAutoUpdate = false;
+    const elems = transform.localMatrix.elements;
+    const arr = new Array<number>(16);
+    for (let i = 0; i < 16; i += 1) {
+      const v = elems[i];
+      if (v - v !== 0)
+        throw new TypeError(
+          `${currentSerNodePath()}.transform.localMatrix[${i}] must be a finite number.`,
+        );
+      arr[i] = v === 0 ? 0 : v;
+    }
+    canonical.localMatrix = Object.freeze(arr);
+  }
+  if (manualWorld) {
+    canonical.matrixWorldAutoUpdate = false;
+    const elems = transform.worldMatrix.elements;
+    const arr = new Array<number>(16);
+    for (let i = 0; i < 16; i += 1) {
+      const v = elems[i];
+      if (v - v !== 0)
+        throw new TypeError(
+          `${currentSerNodePath()}.transform.worldMatrix[${i}] must be a finite number.`,
+        );
+      arr[i] = v === 0 ? 0 : v;
+    }
+    canonical.worldMatrix = Object.freeze(arr);
+  }
+  return Object.freeze(canonical) as TransformDocument;
+}
+
+function serializeNodeCanonical(
+  node: Node,
+  registry: ComponentSerializerRegistry,
+  options: SerializeSceneOptions,
+  reference: (target: Node) => string | undefined,
+  ids: Set<string>,
+  level: number,
+  parentId?: string,
+): SceneNodeDocument {
+  if (level > MAXIMUM_SCENE_DEPTH) {
+    throw sceneDepthExceeded();
+  }
+  const nodeId = node.id;
+  if (typeof nodeId !== "string" || nodeId === "" || nodeId.length > 4096) {
+    return validateSceneDocument({
+      formatVersion: SCENE_FORMAT_VERSION,
+      nodes: [serializeNode(node, registry, options, reference, parentId)],
+    }).nodes[0];
+  }
+  if (ids.has(nodeId)) {
+    throw new TypeError(
+      `${currentSerNodePath()}.id is ${JSON.stringify(nodeId)}, which another node in this document already uses; node ids are unique and references resolve by id (§79).`,
+    );
+  }
+  ids.add(nodeId);
+
+  const canonical: Record<string, unknown> = { id: nodeId };
+  if (options.includeParentIds && parentId !== undefined) {
+    canonical.parentId = parentId;
+  }
+  const name = node.name;
+  if (name !== "") {
+    if (typeof name !== "string" || name.length > 4096) {
+      throw new TypeError(`${currentSerNodePath()}.name is invalid.`);
+    }
+    canonical.name = name;
+  }
+  const nodeType = resolveNodeType(node, options);
+  if (
+    typeof nodeType !== "string" ||
+    nodeType === "" ||
+    nodeType.length > 4096
+  ) {
+    throw new TypeError(`${currentSerNodePath()}.type must not be empty.`);
+  }
+  canonical.type = nodeType;
+
+  const transform = serializeTransformCanonical(node.transform);
+  if (transform !== undefined) {
+    canonical.transform = transform;
+  }
+  const authority = node.transformAuthority;
+  if (authority !== "manual") {
+    canonical.transformAuthority = authority;
+  }
+  if (node.hasCustomUp) {
+    const up = node.up;
+    if (up.x - up.x !== 0 || up.y - up.y !== 0 || up.z - up.z !== 0) {
+      throw new TypeError(`${currentSerNodePath()}.up must be finite.`);
+    }
+    const ux = up.x === 0 ? 0 : up.x;
+    const uy = up.y === 0 ? 0 : up.y;
+    const uz = up.z === 0 ? 0 : up.z;
+    if (ux !== 0 || uy !== 1 || uz !== 0) {
+      canonical.up = Object.freeze({ x: ux, y: uy, z: uz });
+    }
+  }
+  if (node instanceof Group && node.groupRenderOrder !== 0) {
+    const gro = node.groupRenderOrder ?? null;
+    if (gro !== null && (typeof gro !== "number" || gro - gro !== 0)) {
+      throw new TypeError(
+        `${currentSerNodePath()}.groupRenderOrder must be a finite number.`,
+      );
+    }
+    canonical.groupRenderOrder = gro === 0 ? 0 : gro;
+  }
+  const mask = node.layers;
+  if (mask !== DEFAULT_LAYER_MASK || node instanceof Camera) {
+    if (
+      !Number.isInteger(mask) ||
+      mask < -0x80000000 ||
+      mask > ALL_LAYERS ||
+      mask >>> 0 === ALL_LAYERS
+    ) {
+      if (typeof mask !== "number" || mask - mask !== 0) {
+        throw new TypeError(
+          `${currentSerNodePath()}.layers must be a finite number.`,
+        );
+      }
+      if (!Number.isInteger(mask) || mask < -0x80000000 || mask > 0xffffffff) {
+        throw new TypeError(
+          `${currentSerNodePath()}.layers must be a 32-bit layer mask.`,
+        );
+      }
+      canonical.layers = mask === 0 ? 0 : mask;
+    } else {
+      const names = layerMaskNames(mask);
+      if (!names.length) {
+        canonical.layers = mask === 0 ? 0 : mask;
+      } else {
+        names.sort();
+        const raw = (mask & ~layerMask(...names)) >>> 0;
+        if (raw) canonical.layers = raw;
+        canonical.layerNames = Object.freeze(names);
+      }
+    }
+  }
+  if (node.clip) {
+    canonical.clip = true;
+  }
+  if (node.hitTestMode != null) {
+    canonical.hitTestMode = node.hitTestMode;
+  }
+  if (!node.visible) {
+    canonical.visible = false;
+  }
+  if (!node.enabled) {
+    canonical.enabled = false;
+  }
+  const opacity = node.opacity;
+  if (opacity !== 1) {
+    if (typeof opacity !== "number" || opacity - opacity !== 0) {
+      throw new TypeError(
+        `${currentSerNodePath()}.opacity must be a finite number.`,
+      );
+    }
+    canonical.opacity = opacity === 0 ? 0 : opacity;
+  }
+  const tags = node.tags;
+  if (tags.size > 0) {
+    if (tags.size === 1) {
+      const first = tags.values().next().value as string;
+      if (typeof first !== "string" || first === "" || first.length > 4096) {
+        throw new TypeError(
+          `${currentSerNodePath()}.tags[0] must not be empty.`,
+        );
+      }
+      canonical.tags = Object.freeze([first]);
+    } else {
+      const arr: string[] = [];
+      let ti = 0;
+      for (const tag of tags) {
+        if (typeof tag !== "string" || tag === "" || tag.length > 4096) {
+          throw new TypeError(
+            `${currentSerNodePath()}.tags[${String(ti)}] must not be empty.`,
+          );
+        }
+        arr.push(tag);
+        ti += 1;
+      }
+      canonical.tags = Object.freeze(arr);
+    }
+  }
+  if (hasAnyOwnKey(node.metadata)) {
+    const metadata = asJsonObject(
+      node.metadata,
+      `${currentSerNodePath()}.metadata`,
+    );
+    for (const _ in metadata) {
+      canonical.metadata = metadata;
+      break;
+    }
+  }
+  const data = options.nodeDataOf?.(node);
+  if (data !== undefined) {
+    canonical.data = cloneJsonValue(data, `${currentSerNodePath()}.data`);
+  } else if (nodeType === LOD_NODE_TYPE && node instanceof LOD) {
+    canonical.data = cloneJsonValue(
+      {
+        autoUpdate: node.autoUpdate,
+        levels: node.levels.map((levelEntry) => ({
+          node: levelEntry.node.id,
+          distance: levelEntry.distance,
+          hysteresis: levelEntry.hysteresis,
+        })),
+      },
+      `${currentSerNodePath()}.data`,
+    );
+  }
+  const components = registry.serializeComponents(
+    node,
+    options.unknownComponents ?? "throw",
+    reference,
+  );
+  if (components.length > 0) {
+    const path = currentSerNodePath();
+    const frozenComps = new Array<ComponentDocument>(components.length);
+    for (let i = 0; i < components.length; i += 1) {
+      const comp = components[i];
+      frozenComps[i] = Object.freeze({
+        type: comp.type,
+        data:
+          comp.data === undefined
+            ? null
+            : cloneJsonValue(
+                comp.data,
+                `${path}.components[${String(i)}].data`,
+              ),
+      });
+    }
+    canonical.components = Object.freeze(frozenComps);
+  }
+  const nodeChildren = node.children;
+  const childLen = nodeChildren.length;
+  if (childLen > 0) {
+    const children = new Array<SceneNodeDocument>(childLen);
+    const depthIdx = serPathStack.length;
+    for (let i = 0; i < childLen; i += 1) {
+      serPathStack[depthIdx] = i;
+      children[i] = serializeNodeCanonical(
+        nodeChildren[i],
+        registry,
+        options,
+        reference,
+        ids,
+        level + 1,
+        nodeId,
+      );
+    }
+    serPathStack.length = depthIdx;
+    canonical.children = Object.freeze(children);
+  }
+  return Object.freeze(canonical) as unknown as SceneNodeDocument;
+}
+
 export function serializeScene(
   root: Node,
   registry: ComponentSerializerRegistry,
@@ -715,13 +1119,42 @@ export function serializeScene(
       if (n === root) return target.id;
     return undefined;
   };
-  return validateSceneDocument({
-    formatVersion: SCENE_FORMAT_VERSION,
-    nodes: [serializeNode(root, registry, options, reference)],
-    physics: options.sections?.physics,
-    animation: options.sections?.animation,
-    replay: options.sections?.replay,
-  });
+  const ids = new Set<string>();
+  serPathStack.length = 1;
+  serPathStack[0] = 0;
+  let rootDoc: SceneNodeDocument;
+  try {
+    rootDoc = serializeNodeCanonical(
+      root,
+      registry,
+      options,
+      reference,
+      ids,
+      1,
+    );
+  } finally {
+    serPathStack.length = 0;
+  }
+  const sections: Partial<
+    Record<"physics" | "animation" | "replay", JsonObject>
+  > = {};
+  if (options.sections !== undefined) {
+    for (const key of ["physics", "animation", "replay"] as const) {
+      if (
+        Object.hasOwn(options.sections, key) &&
+        options.sections[key] !== undefined
+      ) {
+        sections[key] = asJsonObject(options.sections[key], `document.${key}`);
+      }
+    }
+  }
+  return markValidatedSceneDocument(
+    Object.freeze({
+      formatVersion: SCENE_FORMAT_VERSION,
+      nodes: Object.freeze([rootDoc]),
+      ...sections,
+    }),
+  );
 }
 
 // --- reading -----------------------------------------------------------------
@@ -858,6 +1291,8 @@ function thawJsonObject(source: JsonObject): Record<string, JsonValue> {
   return copy;
 }
 
+const reusableIdOption: { id: string } = { id: "" };
+
 function createNode(
   document: SceneNodeDocument,
   options: InstantiateSceneOptions,
@@ -870,14 +1305,18 @@ function createNode(
   // reserves it against `@fourjs/scene`'s counter. A `nodeFactory` cannot be made
   // to do that — it constructs the node itself — so that path restores the id
   // afterwards through `restoreNodeId`, which reserves it too.
-  const id = document.id === undefined ? undefined : { id: document.id };
+  let id: { id: string } | undefined;
+  if (document.id !== undefined) {
+    reusableIdOption.id = document.id;
+    id = reusableIdOption;
+  }
+  if (document.type === GROUP_NODE_TYPE) {
+    return new Group(id);
+  }
   if (document.type === SCENE_NODE_TYPE) {
     return new Scene(id);
   }
   if (document.type === LOD_NODE_TYPE) return new LOD(id);
-  if (document.type === GROUP_NODE_TYPE) {
-    return new Group(id);
-  }
   throw new FourError(
     "INVALID_SCENE_GRAPH",
     `Scene document uses node type ${JSON.stringify(document.type)}, which this build has no class for; supply instantiateScene's \`nodeFactory\` option (§79).`,
@@ -991,12 +1430,24 @@ function instantiateNode(
   }
   seenIds.add(node.id);
   if (document.id !== undefined) staged.named.set(document.id, node);
-  node.name = document.name ?? "";
+  if (document.name !== undefined) {
+    node.name = document.name;
+  } else if (node.name !== "") {
+    node.name = "";
+  }
   if (document.transform !== undefined || node.transform.version !== 0) {
     applyTransformDocument(document.transform, node.transform);
   }
-  node.transformAuthority = document.transformAuthority ?? "manual";
-  node.visible = document.visible ?? true;
+  if (document.transformAuthority !== undefined) {
+    node.transformAuthority = document.transformAuthority;
+  } else if (node.transformAuthority !== "manual") {
+    node.transformAuthority = "manual";
+  }
+  if (document.visible !== undefined) {
+    node.visible = document.visible;
+  } else if (!node.visible) {
+    node.visible = true;
+  }
   if (document.up) node.up.set(document.up.x, document.up.y, document.up.z);
   else if (node.hasCustomUp) node.up.set(0, 1, 0);
   if (document.layers !== undefined) node.layers = document.layers;
@@ -1012,12 +1463,25 @@ function instantiateNode(
   if (document.clip !== undefined) node.clip = document.clip;
   if (document.hitTestMode !== undefined)
     node.hitTestMode = document.hitTestMode;
-  node.enabled = document.enabled ?? true;
-  node.opacity = document.opacity ?? 1;
+  if (document.enabled !== undefined) {
+    node.enabled = document.enabled;
+  } else if (!node.enabled) {
+    node.enabled = true;
+  }
+  if (document.opacity !== undefined) {
+    node.opacity = document.opacity;
+  } else if (node.opacity !== 1) {
+    node.opacity = 1;
+  }
   if (document.tags !== undefined) {
-    node.tags = new Set<string>(document.tags);
+    const nodeTags = node.tags;
+    if (nodeTags.size > 0) nodeTags.clear();
+    const docTags = document.tags;
+    for (let i = 0; i < docTags.length; i += 1) {
+      nodeTags.add(docTags[i]);
+    }
   } else if (node.tags.size > 0) {
-    node.tags = new Set<string>();
+    node.tags.clear();
   }
   if (document.metadata !== undefined) {
     node.metadata = thawJsonObject(document.metadata);
