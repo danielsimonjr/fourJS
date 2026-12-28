@@ -89,12 +89,15 @@ import {
 } from "@fourjs/scene";
 import type { TransformAuthority } from "@fourjs/scene";
 
-import { bindClipTrack, type PropertyBinding } from "./binding.js";
+import {
+  bindClipTrack,
+  isPlainInPlaceBinding,
+  type PropertyBinding,
+} from "./binding.js";
 import {
   MAXIMUM_ITERATIONS_PER_ADVANCE,
   type AnimationClip,
   type AnimationEvent,
-  type TrackSampleSink,
 } from "./clip.js";
 import type { AnimationTrackLike } from "./track.js";
 import {
@@ -326,6 +329,10 @@ interface MixerEntry {
   readonly isTransform: boolean;
   /** Whether a write here bypasses a plan-D3 change hook and must re-fire it. */
   readonly notifyChange: boolean;
+  /** Whether the binding is a plain in-place property copy (`owner[key]`). */
+  readonly plainInPlace: boolean;
+  /** Direct immutable reference target (e.g. `transform.position`) when safe to sample directly into. */
+  readonly directTarget: unknown;
   /** This playback's §16 claim; `held` gates every write (see `./tween.js`). */
   readonly claim: PropertyClaim;
 }
@@ -492,9 +499,6 @@ export class AnimationMixer {
   /** Whether any bound track writes into {@link AnimationMixer.#authorityNode}. */
   #hasTransformEntries = false;
 
-  /** Set per evaluation by {@link AnimationMixer.#applyPose}; read by the sink. */
-  #allowTransform = true;
-
   /** See {@link MixerPlayOptions.onEvent}. */
   #onEvent: AnimationEventListener | undefined;
 
@@ -516,28 +520,7 @@ export class AnimationMixer {
   /** Whether playback reached the end of the last iteration. */
   #finished = false;
 
-  /**
-   * The sink `clip.sampleAll` writes through. Built **once per mixer** (its two
-   * arrow properties are the only closures in the module), so the advance path
-   * allocates nothing.
-   */
-  readonly #sink: TrackSampleSink = {
-    outFor: (trackIndex: number): unknown => this.#entries[trackIndex].scratch,
-    applySample: (
-      trackIndex: number,
-      _track: AnimationTrackLike,
-      value: unknown,
-    ): void => {
-      const slot = this.#entries[trackIndex];
-      // The root-motion track's absolute value is never written anywhere: only
-      // its per-advance difference is, by `#accumulateRootMotion`.
-      if (!slot.rootMotion) {
-        this.#write(slot, value);
-      }
-    },
-  };
-
-  /** The event visitor handed to `clip.eventsInRange`; also built once. */
+  /** The event visitor handed to `clip.eventsInRange`; built once. */
   readonly #visitEvent = (event: AnimationEvent, index: number): void => {
     this.#onEvent?.(event, index);
   };
@@ -722,15 +705,29 @@ export class AnimationMixer {
       const isTransform =
         node !== undefined && isTransformOwner(node, binding.owner);
       hasTransformEntries = hasTransformEntries || isTransform;
+      const plainInPlace = isPlainInPlaceBinding(binding);
+      const currentVal = binding.get();
+      const directTarget =
+        plainInPlace &&
+        isTransform &&
+        binding.owner === node.transform &&
+        (binding.key === "position" ||
+          binding.key === "rotation" ||
+          binding.key === "scale" ||
+          binding.key === "pivot")
+          ? currentVal
+          : undefined;
       entries.push({
         rootMotion: false,
         binding,
         path: track.path,
-        // Scratch, never a keyframe value: `clip.sampleAll` writes into it and
-        // `binding.set` reads it, so aliasing a key would corrupt the clip.
-        scratch: adapter.clone(binding.get()),
+        // Scratch, never a keyframe value: used when writing through a custom
+        // binding or when a write is refused.
+        scratch: adapter.clone(currentVal),
         isTransform,
         notifyChange: !adapter.mutatesInPlace,
+        plainInPlace,
+        directTarget,
         claim: { writerKind: MIXER_WRITER_KIND, held: false },
       });
     }
@@ -870,13 +867,16 @@ export class AnimationMixer {
    * non-finite.
    */
   advance(deltaSeconds: number): this {
-    requireNonNegativeSeconds(deltaSeconds, "AnimationMixer advance delta");
+    if (!(deltaSeconds >= 0 && deltaSeconds < Infinity)) {
+      requireNonNegativeSeconds(deltaSeconds, "AnimationMixer advance delta");
+    }
     if (this.#state !== "running" || this.#finished) {
       return this;
     }
-    const total = this.totalDuration;
+    const duration = this.#duration;
+    const total = duration <= 0 ? 0 : duration * this.#iterations;
     const from = this.#elapsed;
-    let target = this.#elapsed + deltaSeconds * this.#speed;
+    let target = from + deltaSeconds * this.#speed;
     if (target >= total) {
       target = total;
       this.#finished = true;
@@ -884,7 +884,9 @@ export class AnimationMixer {
     this.#setElapsed(target, "play");
     // After the pose: root motion is a displacement *of* the posed node, and a
     // clip that also animates the same transform would otherwise overwrite it.
-    this.#accumulateRootMotion(from, target);
+    if (this.#rootMotion !== undefined) {
+      this.#accumulateRootMotion(from, target);
+    }
     if (this.#finished) {
       this.#state = "finished";
       this.#releaseClaims();
@@ -1263,38 +1265,70 @@ export class AnimationMixer {
    * Allocates nothing.
    */
   #applyPose(local: number): void {
-    this.#allowTransform = true;
+    let allowTransform = true;
     if (this.#hasTransformEntries) {
       // `#authorityNode` is defined whenever `#hasTransformEntries` is true: an
       // entry can only be a transform entry if a node was resolved.
       const node = this.#authorityNode as Node;
       if (node.transformAuthority !== MIXER_AUTHORITY) {
         warnAuthorityConflict(node, MIXER_AUTHORITY);
-        this.#allowTransform = false;
+        allowTransform = false;
       }
     }
-    if (this.#allowTransform) {
+    const tracks = (this.#clip as AnimationClip).tracks;
+    const entries = this.#entries;
+    const len = tracks.length;
+    if (allowTransform) {
       beginOwnedTransformWrite();
       try {
-        (this.#clip as AnimationClip).sampleAll(local, this.#sink);
+        for (let i = 0; i < len; i += 1) {
+          const slot = entries[i];
+          const track = tracks[i];
+          if (slot.rootMotion || !slot.claim.held) {
+            track.sample(local, slot.scratch);
+            continue;
+          }
+          if (slot.directTarget !== undefined) {
+            track.sample(local, slot.directTarget);
+          } else if (slot.plainInPlace) {
+            const binding = slot.binding;
+            track.sample(
+              local,
+              (binding.owner as Record<string, unknown>)[binding.key],
+            );
+          } else {
+            const value = track.sample(local, slot.scratch);
+            slot.binding.set(value);
+            if (slot.notifyChange) {
+              (slot.binding.owner as { onChanged?: () => void }).onChanged?.();
+            }
+          }
+        }
       } finally {
         endOwnedTransformWrite();
       }
     } else {
-      (this.#clip as AnimationClip).sampleAll(local, this.#sink);
-    }
-  }
-
-  /** Writes one sampled value through its binding. See `./values.js` on `out`. */
-  #write(entry: MixerEntry, value: unknown): void {
-    if (!entry.claim.held || (entry.isTransform && !this.#allowTransform)) {
-      return;
-    }
-    entry.binding.set(value);
-    if (entry.notifyChange) {
-      // A primitive write is a direct field write and bypasses plan D3's change
-      // hook; re-fire it so `Transform.version` still advances.
-      (entry.binding.owner as { onChanged?: () => void }).onChanged?.();
+      for (let i = 0; i < len; i += 1) {
+        const slot = entries[i];
+        const track = tracks[i];
+        if (slot.rootMotion || !slot.claim.held || slot.isTransform) {
+          track.sample(local, slot.scratch);
+          continue;
+        }
+        if (slot.plainInPlace) {
+          const binding = slot.binding;
+          track.sample(
+            local,
+            (binding.owner as Record<string, unknown>)[binding.key],
+          );
+        } else {
+          const value = track.sample(local, slot.scratch);
+          slot.binding.set(value);
+          if (slot.notifyChange) {
+            (slot.binding.owner as { onChanged?: () => void }).onChanged?.();
+          }
+        }
+      }
     }
   }
 

@@ -104,6 +104,13 @@ export interface PropertyBinding {
   restore?(): void;
 }
 
+const plainInPlaceBindings = new WeakSet<PropertyBinding>();
+
+/** @internal Whether `binding` writes directly via `adapter.copy(val, owner[key])`. */
+export function isPlainInPlaceBinding(binding: PropertyBinding): boolean {
+  return plainInPlaceBindings.has(binding);
+}
+
 /** Optional root hook for composite animation targets such as a scene hierarchy or target group. */
 export const animationBinding = Symbol("fourJS.animationBinding");
 
@@ -303,6 +310,9 @@ export function bindPropertySegments(
           owner[key] = value;
         },
   };
+  if (resolvedAdapter.mutatesInPlace) {
+    plainInPlaceBindings.add(binding);
+  }
   return binding;
 }
 

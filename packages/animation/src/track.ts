@@ -89,7 +89,14 @@
 import { FourError } from "@fourjs/core";
 import type { Quaternion, Vector2, Vector3, Vector4 } from "@fourjs/math";
 
-import type { ColorRGBA, ValueAdapter, ValueKind } from "./values.js";
+import {
+  numberAdapter,
+  quaternionAdapter,
+  vector3Adapter,
+  type ColorRGBA,
+  type ValueAdapter,
+  type ValueKind,
+} from "./values.js";
 
 /**
  * §17's interpolation modes.
@@ -386,6 +393,12 @@ export class AnimationTrack<T> implements AnimationTrackLike {
    */
   /** Span hint for {@link AnimationTrack.#spanIndex}; always a valid span. */
   #lastSpan = 0;
+  /** Unboxed keyframe times for fast span search. */
+  readonly #times: Float64Array;
+  /** Integer interpolation mode: 0=step, 1=linear, 2=cubic, 3=hermite. */
+  readonly #mode: number;
+  /** Fast adapter tag: 1=vector3, 2=quaternion, 3=number, 0=generic. */
+  readonly #fastAdapter: number;
   /** Precomputed Catmull-Rom tangents; empty unless cubic. */
   readonly #cubicTangents: Float64Array;
   readonly #scratch: Float64Array;
@@ -477,6 +490,23 @@ export class AnimationTrack<T> implements AnimationTrackLike {
     this.adapter = adapter;
     this.interpolation = interpolation;
     this.times = [...times];
+    this.#times = Float64Array.from(times);
+    this.#mode =
+      interpolation === "linear"
+        ? 1
+        : interpolation === "step"
+          ? 0
+          : interpolation === "cubic"
+            ? 2
+            : 3;
+    this.#fastAdapter =
+      (adapter as unknown) === vector3Adapter
+        ? 1
+        : (adapter as unknown) === quaternionAdapter
+          ? 2
+          : (adapter as unknown) === numberAdapter
+            ? 3
+            : 0;
     this.values = [...values];
     this.inTangents = inTangents;
     this.outTangents = outTangents;
@@ -635,7 +665,7 @@ export class AnimationTrack<T> implements AnimationTrackLike {
    * Pure and allocation-free. `out` must not alias a keyframe value.
    */
   sample(timeSeconds: number, out: T): T {
-    const times = this.times;
+    const times = this.#times;
     const values = this.values;
     const lastIndex = times.length - 1;
 
@@ -645,66 +675,95 @@ export class AnimationTrack<T> implements AnimationTrackLike {
       timeSeconds >= times[lastIndex]
     ) {
       const key = timeSeconds <= times[0] ? values[0] : values[lastIndex];
-      if (this.#layout === quaternionHermiteLayout) {
+      if (this.#mode === 3 && this.#layout === quaternionHermiteLayout) {
         this.#layout.read(key, this.#scratch, 0);
         return this.#layout.write(this.#scratch, 0, out) as T;
+      }
+      const fast = this.#fastAdapter;
+      if (fast === 1) {
+        return (out as unknown as Vector3).copy(
+          key as unknown as Vector3,
+        ) as unknown as T;
+      }
+      if (fast === 2) {
+        return (out as unknown as Quaternion).copy(
+          key as unknown as Quaternion,
+        ) as unknown as T;
+      }
+      if (fast === 3) {
+        return key;
       }
       return this.adapter.copy(key, out);
     }
 
-    const index = this.#spanIndex(timeSeconds);
+    // Inline temporally-coherent span search over unboxed Float64Array.
+    let index = this.#lastSpan;
+    if (times[index] <= timeSeconds) {
+      if (timeSeconds >= times[index + 1]) {
+        if (index + 2 <= lastIndex && timeSeconds < times[index + 2]) {
+          index += 1;
+          this.#lastSpan = index;
+        } else {
+          let low = index + 1;
+          let high = lastIndex - 1;
+          while (low < high) {
+            const middle = (low + high + 1) >>> 1;
+            if (times[middle] <= timeSeconds) low = middle;
+            else high = middle - 1;
+          }
+          index = low;
+          this.#lastSpan = index;
+        }
+      }
+    } else {
+      let low = 0;
+      let high = index - 1;
+      while (low < high) {
+        const middle = (low + high + 1) >>> 1;
+        if (times[middle] <= timeSeconds) low = middle;
+        else high = middle - 1;
+      }
+      index = low;
+      this.#lastSpan = index;
+    }
+
     const spanStart = times[index];
     const spanSeconds = times[index + 1] - spanStart;
     const u = (timeSeconds - spanStart) / spanSeconds;
 
-    if (this.interpolation === "step") {
-      return this.adapter.copy(values[index], out);
-    }
-    if (this.interpolation === "linear") {
+    const mode = this.#mode;
+    if (mode === 1) {
+      const fast = this.#fastAdapter;
+      if (fast === 1) {
+        const a = values[index] as unknown as Vector3;
+        const b = values[index + 1] as unknown as Vector3;
+        return (out as unknown as Vector3).set(
+          a.x + (b.x - a.x) * u,
+          a.y + (b.y - a.y) * u,
+          a.z + (b.z - a.z) * u,
+        ) as unknown as T;
+      }
+      if (fast === 2) {
+        return (out as unknown as Quaternion).slerpQuaternions(
+          values[index] as unknown as Quaternion,
+          values[index + 1] as unknown as Quaternion,
+          u,
+        ) as unknown as T;
+      }
+      if (fast === 3) {
+        const a = values[index] as unknown as number;
+        return (a +
+          ((values[index + 1] as unknown as number) - a) * u) as unknown as T;
+      }
       return this.adapter.lerp(values[index], values[index + 1], u, out);
     }
-    if (this.interpolation === "cubic") {
+    if (mode === 0) {
+      return this.adapter.copy(values[index], out);
+    }
+    if (mode === 2) {
       return this.#sampleCubic(index, u, spanSeconds, out);
     }
     return this.#sampleHermite(index, u, spanSeconds, out);
-  }
-
-  /**
-   * Index of the span containing `timeSeconds`: the largest `i` with
-   * `times[i] <= timeSeconds`, restricted to `[0, keyframeCount - 2]`.
-   *
-   * Binary search, so a thousand-key track costs ten comparisons instead of a
-   * thousand. Called only when `times[0] < timeSeconds < times[last]`, which
-   * {@link AnimationTrack.sample} guarantees by clamping first. The convention —
-   * *first key at or before `t`* — is the one §13's Catmull-Rom trajectory uses
-   * for its knot spans, and it is what makes `"step"` hold each key's value
-   * right up to the next key.
-   */
-  #spanIndex(timeSeconds: number): number {
-    const times = this.times;
-    // Playback is temporally coherent: try the last span, then the next one.
-    const last = this.#lastSpan;
-    if (times[last] <= timeSeconds) {
-      if (timeSeconds < times[last + 1]) {
-        return last;
-      }
-      if (last + 2 < times.length && timeSeconds < times[last + 2]) {
-        this.#lastSpan = last + 1;
-        return last + 1;
-      }
-    }
-    let low = 0;
-    let high = times.length - 2;
-    while (low < high) {
-      const middle = (low + high + 1) >>> 1;
-      if (times[middle] <= timeSeconds) {
-        low = middle;
-      } else {
-        high = middle - 1;
-      }
-    }
-    this.#lastSpan = low;
-    return low;
   }
 
   /**
