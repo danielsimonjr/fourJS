@@ -261,14 +261,15 @@ export class Transform {
    * current or when `matrixWorldAutoUpdate` is false. Not public API.
    */
   isWorldUpToDate(parent: unknown, parentWorldVersion: number): boolean {
-    if (this.matrixAutoUpdate && this.#composedVersion !== this.#version) {
+    const version = this.#version;
+    if (this.matrixAutoUpdate && this.#composedVersion !== version) {
       this.localMatrix.compose(
         this.position,
         this.rotation,
         this.scale,
         this.pivot,
       );
-      this.#composedVersion = this.#version;
+      this.#composedVersion = version;
     }
     if (!this.matrixWorldAutoUpdate) {
       this.#resolvedLocalVersion = -1;
@@ -276,10 +277,65 @@ export class Transform {
       return true;
     }
     return (
-      this.#resolvedLocalVersion === this.#version &&
-      this.#resolvedParent === parent &&
-      this.#resolvedParentWorldVersion === parentWorldVersion
+      this.#resolvedLocalVersion === version &&
+      this.#resolvedParentWorldVersion === parentWorldVersion &&
+      this.#resolvedParent === parent
     );
+  }
+
+  /**
+   * Single-call child world-matrix resolver: updates `localMatrix` if dirty,
+   * skips if already resolved against `(parent, parentWorldVersion)`, otherwise
+   * multiplies `parentWorldMatrix * localMatrix` (or delegates to a custom
+   * `composeWorldMatrix` override) and bumps `worldVersion`. Returns `1` when
+   * recomputed, `0` when already up to date. Not public API.
+   */
+  resolveFromParent(
+    node: {
+      composeWorldMatrix(
+        parent: Matrix4,
+        local: Matrix4,
+        out: Matrix4,
+      ): Matrix4;
+    },
+    parent: unknown,
+    parentWorldMatrix: Matrix4,
+    parentWorldVersion: number,
+  ): number {
+    const version = this.#version;
+    if (
+      this.#resolvedLocalVersion === version &&
+      this.#resolvedParentWorldVersion === parentWorldVersion &&
+      this.#resolvedParent === parent &&
+      this.matrixWorldAutoUpdate &&
+      (!this.matrixAutoUpdate || this.#composedVersion === version)
+    ) {
+      return 0;
+    }
+    if (this.matrixAutoUpdate && this.#composedVersion !== version) {
+      this.localMatrix.compose(
+        this.position,
+        this.rotation,
+        this.scale,
+        this.pivot,
+      );
+      this.#composedVersion = version;
+    }
+    if (!this.matrixWorldAutoUpdate) {
+      this.#resolvedLocalVersion = -1;
+      this.#resolvedParent = undefined;
+      return 0;
+    }
+    node.composeWorldMatrix(
+      parentWorldMatrix,
+      this.localMatrix,
+      this.worldMatrix,
+    );
+    this.worldVersion += 1;
+    this.#resolvedLocalVersion = version;
+    this.#resolvedParent = parent;
+    this.#resolvedParentWorldVersion = parentWorldVersion;
+    return 1;
   }
 
   /**

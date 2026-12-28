@@ -612,17 +612,88 @@ export class Matrix4 {
     const b34 = b[14];
     const b44 = b[15];
 
-    // The right-hand scalars survive writes when the output aliases the right
-    // input. Read each left row in full before overwriting that row.
-    for (let row = 0; row < 4; row++) {
-      const x = a[row];
-      const y = a[row + 4];
-      const z = a[row + 8];
-      const w = a[row + 12];
-      result[row] = x * b11 + y * b21 + z * b31 + w * b41;
-      result[row + 4] = x * b12 + y * b22 + z * b32 + w * b42;
-      result[row + 8] = x * b13 + y * b23 + z * b33 + w * b43;
-      result[row + 12] = x * b14 + y * b24 + z * b34 + w * b44;
+    const a41 = a[3];
+    const a42 = a[7];
+    const a43 = a[11];
+    const a44 = a[15];
+
+    if (
+      b41 === 0 &&
+      b42 === 0 &&
+      b43 === 0 &&
+      b44 === 1 &&
+      a41 === 0 &&
+      a42 === 0 &&
+      a43 === 0 &&
+      a44 === 1
+    ) {
+      // Unrolled affine 4x4 multiply: 36 muls + 27 adds instead of 64 + 48.
+      // Safe when inputs are finite affine transforms (bottom row 0, 0, 0, 1).
+      const a11 = a[0],
+        a12 = a[4],
+        a13 = a[8],
+        a14 = a[12];
+      const a21 = a[1],
+        a22 = a[5],
+        a23 = a[9],
+        a24 = a[13];
+      const a31 = a[2],
+        a32 = a[6],
+        a33 = a[10],
+        a34 = a[14];
+
+      result[0] = a11 * b11 + a12 * b21 + a13 * b31;
+      result[4] = a11 * b12 + a12 * b22 + a13 * b32;
+      result[8] = a11 * b13 + a12 * b23 + a13 * b33;
+      result[12] = a11 * b14 + a12 * b24 + a13 * b34 + a14;
+
+      result[1] = a21 * b11 + a22 * b21 + a23 * b31;
+      result[5] = a21 * b12 + a22 * b22 + a23 * b32;
+      result[9] = a21 * b13 + a22 * b23 + a23 * b33;
+      result[13] = a21 * b14 + a22 * b24 + a23 * b34 + a24;
+
+      result[2] = a31 * b11 + a32 * b21 + a33 * b31;
+      result[6] = a31 * b12 + a32 * b22 + a33 * b32;
+      result[10] = a31 * b13 + a32 * b23 + a33 * b33;
+      result[14] = a31 * b14 + a32 * b24 + a33 * b34 + a34;
+
+      result[3] = 0;
+      result[7] = 0;
+      result[11] = 0;
+      result[15] = 1;
+    } else {
+      const a11 = a[0],
+        a12 = a[4],
+        a13 = a[8],
+        a14 = a[12];
+      const a21 = a[1],
+        a22 = a[5],
+        a23 = a[9],
+        a24 = a[13];
+      const a31 = a[2],
+        a32 = a[6],
+        a33 = a[10],
+        a34 = a[14];
+
+      result[0] = a11 * b11 + a12 * b21 + a13 * b31 + a14 * b41;
+      result[4] = a11 * b12 + a12 * b22 + a13 * b32 + a14 * b42;
+      result[8] = a11 * b13 + a12 * b23 + a13 * b33 + a14 * b43;
+      result[12] = a11 * b14 + a12 * b24 + a13 * b34 + a14 * b44;
+
+      result[1] = a21 * b11 + a22 * b21 + a23 * b31 + a24 * b41;
+      result[5] = a21 * b12 + a22 * b22 + a23 * b32 + a24 * b42;
+      result[9] = a21 * b13 + a22 * b23 + a23 * b33 + a24 * b43;
+      result[13] = a21 * b14 + a22 * b24 + a23 * b34 + a24 * b44;
+
+      result[2] = a31 * b11 + a32 * b21 + a33 * b31 + a34 * b41;
+      result[6] = a31 * b12 + a32 * b22 + a33 * b32 + a34 * b42;
+      result[10] = a31 * b13 + a32 * b23 + a33 * b33 + a34 * b43;
+      result[14] = a31 * b14 + a32 * b24 + a33 * b34 + a34 * b44;
+
+      result[3] = a41 * b11 + a42 * b21 + a43 * b31 + a44 * b41;
+      result[7] = a41 * b12 + a42 * b22 + a43 * b32 + a44 * b42;
+      result[11] = a41 * b13 + a42 * b23 + a43 * b33 + a44 * b43;
+      result[15] = a41 * b14 + a42 * b24 + a43 * b34 + a44 * b44;
     }
 
     if (this.onChanged !== undefined) this.onChanged();

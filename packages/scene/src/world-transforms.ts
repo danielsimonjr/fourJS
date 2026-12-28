@@ -70,6 +70,9 @@ import type { Matrix4 } from "@fourjs/math";
 
 import type { Node } from "./node.js";
 
+let passVisited = 0;
+let passRecomputed = 0;
+
 /**
  * What one call to {@link resolveWorldTransforms} did.
  *
@@ -92,23 +95,23 @@ export interface WorldTransformStats {
 function resolveNode(node: Node): boolean {
   const transform = node.transform;
   const parent = node.parent;
-  const parentWorldVersion =
-    parent === null ? 0 : parent.transform.worldVersion;
-  if (transform.isWorldUpToDate(parent, parentWorldVersion)) {
-    return false;
-  }
-
   if (parent === null) {
+    if (transform.isWorldUpToDate(null, 0)) {
+      return false;
+    }
     transform.worldMatrix.copy(transform.localMatrix);
-  } else {
-    node.composeWorldMatrix(
-      parent.transform.worldMatrix,
-      transform.localMatrix,
-      transform.worldMatrix,
-    );
+    transform.markWorldResolved(null, 0);
+    return true;
   }
-  transform.markWorldResolved(parent, parentWorldVersion);
-  return true;
+  const pt = parent.transform;
+  return (
+    transform.resolveFromParent(
+      node,
+      parent,
+      pt.worldMatrix,
+      pt.worldVersion,
+    ) !== 0
+  );
 }
 
 /**
@@ -117,121 +120,84 @@ function resolveNode(node: Node): boolean {
  * depth is the node's depth in the graph, and nothing is allocated along the
  * way.
  */
-function resolveChain(node: Node, stats: WorldTransformStats | null): void {
+function resolveChain(node: Node, trackStats: boolean): void {
   const parent = node.parent;
   if (parent !== null) {
-    resolveChain(parent, stats);
+    resolveChain(parent, trackStats);
   }
   const recomputed = resolveNode(node);
-  if (stats !== null) {
-    stats.visited += 1;
+  if (trackStats) {
+    passVisited += 1;
     if (recomputed) {
-      stats.recomputed += 1;
+      passRecomputed += 1;
     }
   }
 }
 
-/** Resolves `node`'s subtree, depth-first in insertion order (§6). */
-function resolveSubtree(
-  node: Node,
-  parent: Node | null,
-  parentWorldMatrix: Matrix4 | null,
-  parentWorldVersion: number,
-  stats: WorldTransformStats,
-): void {
-  stats.visited += 1;
-  const transform = node.transform;
-  if (!transform.isWorldUpToDate(parent, parentWorldVersion)) {
-    if (parentWorldMatrix === null) {
-      transform.worldMatrix.copy(transform.localMatrix);
-    } else {
-      node.composeWorldMatrix(
-        parentWorldMatrix,
-        transform.localMatrix,
-        transform.worldMatrix,
-      );
-    }
-    transform.markWorldResolved(parent, parentWorldVersion);
-    stats.recomputed += 1;
-  }
+/** Resolves `node`'s children, depth-first in insertion order (§6). */
+function resolveChildren(node: Node): void {
   const children = node.children;
   const len = children.length;
-  if (len > 0) {
-    const worldMatrix = transform.worldMatrix;
-    const worldVersion = transform.worldVersion;
-    for (let i = 0; i < len; i += 1) {
-      resolveSubtree(children[i], node, worldMatrix, worldVersion, stats);
+  if (len === 0) return;
+  const transform = node.transform;
+  const worldMatrix = transform.worldMatrix;
+  const worldVersion = transform.worldVersion;
+  let visited = 0;
+  let recomputed = 0;
+  for (let i = 0; i < len; i += 1) {
+    const child = children[i];
+    visited += 1;
+    recomputed += child.transform.resolveFromParent(
+      child,
+      node,
+      worldMatrix,
+      worldVersion,
+    );
+    if (child.children.length > 0) {
+      resolveChildren(child);
     }
   }
+  passVisited += visited;
+  passRecomputed += recomputed;
 }
 
-/**
- * Resolves the world matrix of `root` and of every node beneath it, depth-first
- * in insertion order, and returns what the pass did.
- *
- * This is the per-frame entry point: §7 requires one call per fixed step before
- * physics synchronization and one before render-item generation. Unchanged
- * subtrees are skipped (see the module documentation), so a pass over a static
- * scene is a version comparison per node and no arithmetic at all.
- *
- * `root` need not be a scene root. Passing an interior node resolves that
- * node's **ancestors** first — a no-op when they are already current — so the
- * subtree is always multiplied against a fresh parent world matrix rather than
- * a stale one; the ancestors count towards the returned stats. A true root
- * (`parent === null`) simply copies its local matrix into its world matrix.
- *
- * Pass `out` to reuse a stats object and make the call allocation-free, per the
- * §7b/D7 `out` policy — engine-internal per-frame callers always do; omitting
- * it allocates one small object for authoring convenience. `out`'s counters are
- * reset on entry, so a reused instance never accumulates across passes.
- *
- * Structurally mutating the graph from a listener during the pass is not
- * supported, for the same reason `Node.traverse` does not support it: children
- * are read live by index so that the walk allocates nothing.
- */
 export function resolveWorldTransforms(
   root: Node,
   out?: WorldTransformStats,
 ): WorldTransformStats {
   const stats = out ?? { visited: 0, recomputed: 0 };
-  stats.visited = 0;
-  stats.recomputed = 0;
+  passVisited = 0;
+  passRecomputed = 0;
 
   const parent = root.parent;
   if (parent !== null) {
-    resolveChain(parent, stats);
-    resolveSubtree(
+    resolveChain(parent, true);
+    passVisited += 1;
+    const pt = parent.transform;
+    passRecomputed += root.transform.resolveFromParent(
       root,
       parent,
-      parent.transform.worldMatrix,
-      parent.transform.worldVersion,
-      stats,
+      pt.worldMatrix,
+      pt.worldVersion,
     );
   } else {
-    resolveSubtree(root, null, null, 0, stats);
+    passVisited += 1;
+    const rt = root.transform;
+    if (!rt.isWorldUpToDate(null, 0)) {
+      rt.worldMatrix.copy(rt.localMatrix);
+      rt.markWorldResolved(null, 0);
+      passRecomputed += 1;
+    }
   }
+  resolveChildren(root);
 
+  stats.visited = passVisited;
+  stats.recomputed = passRecomputed;
   return stats;
 }
 
-/**
- * Resolves one node's world matrix on demand and returns it — §7's third
- * resolution point, the mid-frame query.
- *
- * Correct at any time, including after a mutation that no pass has seen yet: it
- * walks up to the root, resolves each ancestor that is stale, and then the node
- * itself. Ancestors that are already current are not recomputed, and everything
- * it does compute is recorded in the same caches the full pass uses, so a query
- * makes the next pass cheaper rather than duplicating its work. Nothing below
- * the node is touched — the node's own descendants keep whatever world matrices
- * they last resolved.
- *
- * Without `out` the node's **own** `worldMatrix` instance is returned, not a
- * copy: it is live scene state, and the next resolution of that node overwrites
- * it. Read it immediately, or pass `out` to copy the value out and keep it.
- */
 export function resolveWorldTransform(node: Node, out?: Matrix4): Matrix4 {
-  resolveChain(node, null);
+  resolveChain(node, false);
 
   const world = node.transform.worldMatrix;
   return out === undefined ? world : out.copy(world);

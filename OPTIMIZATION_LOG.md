@@ -13,4 +13,6 @@ Tracked wins on branch `agy/opt-loop` (warm medians on Bun 1.5.0 / AMD Ryzen AI 
 | 2026-12-28 | `serializeScene` + `encodeSceneDocument` 1k | 3.06 ms (2.27 ms prior pass) | 1.53 ms | 2.00x (1.48x vs prior pass) | Single-pass canonical `serializeScene`, `WeakSet` skip of double validation in `encodeSceneDocument`, lazy error-path stack |
 | 2026-12-28 | `decodeSceneDocument` + `instantiateScene` 1k | 4.51 ms | 2.47 ms | 1.82x | `8abb0766c` — Lazy error-path stack in `validateSceneDocument`, skip default transform/field writes and extra Set/option allocations in `instantiateScene` |
 | 2026-12-28 | `animation-sampling` 5,000 × 4 tracks | 13.46 ms | 5.44 ms | 2.47x | Direct-to-target sampling in `AnimationMixer.#applyPose`, single-write `lerp`/`slerpQuaternions` adapters, unboxed `Float64Array` times & fast linear track dispatch |
-| 2026-12-28 | `animation-sampling` 20,000 × 4 tracks | 48.67 ms | 28.10 ms | 1.73x | Same as above (marginal track cost down from 562 ns to 241–323 ns) |
+| 2026-12-28 | `animation-sampling` 20,000 × 4 tracks | 48.67 ms | 28.10 ms | 1.73x | `98f5f9b7a` — Same as above (marginal track cost down from 562 ns to 241–323 ns) |
+| 2026-12-28 | `scene-propagation` `binary-8k` full | 4.30 ms | 0.68 ms | 6.28x | Unrolled affine `Matrix4.multiplyMatrices`, single-call `Transform.resolveFromParent`, leaf-child non-recursive walk |
+| 2026-12-28 | `scene-propagation` `tree-11k` full / cached | 1.20 ms / 0.25 ms | 0.45 ms / 0.13 ms | 2.64x / 1.92x | Same as above (`tree-111k` sparse/cached 8.30/8.02 ms → 6.83/6.83 ms) |
