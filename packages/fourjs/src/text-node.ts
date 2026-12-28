@@ -650,7 +650,71 @@ export class Text<M extends UnlitMaterial | SdfTextMaterial = UnlitMaterial>
     }
 
     const quads = this.layout.quads;
+    const glyphCount = quads.length;
     const target = this.#quads;
+
+    if (glyphCount === 0) {
+      target.indices = EMPTY_INDICES;
+      target.uvs = undefined;
+      target.positions = EMPTY_POSITIONS;
+      target.indices = undefined;
+      return;
+    }
+
+    const vertexCount = glyphCount * VERTICES_PER_GLYPH;
+    const posLen = vertexCount * 3;
+    const uvLen = vertexCount * 2;
+    const existingPositions = target.positions;
+    const existingUvs = target.uvs;
+
+    // Fast path: when the glyph count is unchanged, overwrite the existing
+    // position and UV typed arrays in place and announce via markDirty() —
+    // avoiding buffer reallocation, index rewriting, and 5 validation passes.
+    if (
+      existingPositions.length === posLen &&
+      existingUvs !== undefined &&
+      existingUvs.length === uvLen &&
+      target.indices !== undefined
+    ) {
+      for (
+        let glyph = 0, p = 0, t = 0;
+        glyph < glyphCount;
+        glyph += 1, p += 12, t += 8
+      ) {
+        const quad = quads[glyph];
+        const x0 = quad.x0;
+        const y0 = quad.y0;
+        const x1 = quad.x1;
+        const y1 = quad.y1;
+        existingPositions[p] = x0;
+        existingPositions[p + 1] = y0;
+        existingPositions[p + 2] = 0;
+        existingPositions[p + 3] = x1;
+        existingPositions[p + 4] = y0;
+        existingPositions[p + 5] = 0;
+        existingPositions[p + 6] = x1;
+        existingPositions[p + 7] = y1;
+        existingPositions[p + 8] = 0;
+        existingPositions[p + 9] = x0;
+        existingPositions[p + 10] = y1;
+        existingPositions[p + 11] = 0;
+
+        const u0 = quad.u0;
+        const v0 = quad.v0;
+        const u1 = quad.u1;
+        const v1 = quad.v1;
+        existingUvs[t] = u0;
+        existingUvs[t + 1] = v0;
+        existingUvs[t + 2] = u1;
+        existingUvs[t + 3] = v0;
+        existingUvs[t + 4] = u1;
+        existingUvs[t + 5] = v1;
+        existingUvs[t + 6] = u0;
+        existingUvs[t + 7] = v1;
+      }
+      target.markDirty();
+      return;
+    }
 
     // §53 validates each buffer against the ones already present, so a label
     // whose glyph count changed cannot simply assign its new arrays — it has to
@@ -660,40 +724,50 @@ export class Text<M extends UnlitMaterial | SdfTextMaterial = UnlitMaterial>
     // `positions`, §53 — leaves a geometry that accepts any new vertex count.
     target.indices = EMPTY_INDICES;
     target.uvs = undefined;
-    if (quads.length === 0) {
-      target.positions = EMPTY_POSITIONS;
-      target.indices = undefined;
-      return;
-    }
 
-    const vertexCount = quads.length * VERTICES_PER_GLYPH;
-    const positions = new Float32Array(vertexCount * 3);
-    const uvs = new Float32Array(vertexCount * 2);
+    const positions = new Float32Array(posLen);
+    const uvs = new Float32Array(uvLen);
     const indices =
       vertexCount - 1 > MAX_UINT16_INDEX
-        ? new Uint32Array(quads.length * INDICES_PER_GLYPH)
-        : new Uint16Array(quads.length * INDICES_PER_GLYPH);
+        ? new Uint32Array(glyphCount * INDICES_PER_GLYPH)
+        : new Uint16Array(glyphCount * INDICES_PER_GLYPH);
 
-    for (let glyph = 0; glyph < quads.length; glyph += 1) {
+    for (
+      let glyph = 0, base = 0, p = 0, t = 0, i = 0;
+      glyph < glyphCount;
+      glyph += 1, base += 4, p += 12, t += 8, i += 6
+    ) {
       const quad = quads[glyph];
-      const base = glyph * VERTICES_PER_GLYPH;
-      const p = base * 3;
-      const t = base * 2;
-      // prettier-ignore
-      positions.set([
-        quad.x0, quad.y0, 0, // 0 bottom-left
-        quad.x1, quad.y0, 0, // 1 bottom-right
-        quad.x1, quad.y1, 0, // 2 top-right
-        quad.x0, quad.y1, 0, // 3 top-left
-      ], p);
-      // prettier-ignore
-      uvs.set([
-        quad.u0, quad.v0,
-        quad.u1, quad.v0,
-        quad.u1, quad.v1,
-        quad.u0, quad.v1,
-      ], t);
-      const i = glyph * INDICES_PER_GLYPH;
+      const x0 = quad.x0;
+      const y0 = quad.y0;
+      const x1 = quad.x1;
+      const y1 = quad.y1;
+      positions[p] = x0;
+      positions[p + 1] = y0;
+      positions[p + 2] = 0;
+      positions[p + 3] = x1;
+      positions[p + 4] = y0;
+      positions[p + 5] = 0;
+      positions[p + 6] = x1;
+      positions[p + 7] = y1;
+      positions[p + 8] = 0;
+      positions[p + 9] = x0;
+      positions[p + 10] = y1;
+      positions[p + 11] = 0;
+
+      const u0 = quad.u0;
+      const v0 = quad.v0;
+      const u1 = quad.u1;
+      const v1 = quad.v1;
+      uvs[t] = u0;
+      uvs[t + 1] = v0;
+      uvs[t + 2] = u1;
+      uvs[t + 3] = v0;
+      uvs[t + 4] = u1;
+      uvs[t + 5] = v1;
+      uvs[t + 6] = u0;
+      uvs[t + 7] = v1;
+
       indices[i] = base;
       indices[i + 1] = base + 1;
       indices[i + 2] = base + 2;

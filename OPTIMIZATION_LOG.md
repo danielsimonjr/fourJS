@@ -15,4 +15,7 @@ Tracked wins on branch `agy/opt-loop` (warm medians on Bun 1.5.0 / AMD Ryzen AI 
 | 2026-12-28 | `animation-sampling` 5,000 × 4 tracks | 13.46 ms | 5.44 ms | 2.47x | Direct-to-target sampling in `AnimationMixer.#applyPose`, single-write `lerp`/`slerpQuaternions` adapters, unboxed `Float64Array` times & fast linear track dispatch |
 | 2026-12-28 | `animation-sampling` 20,000 × 4 tracks | 48.67 ms | 28.10 ms | 1.73x | `98f5f9b7a` — Same as above (marginal track cost down from 562 ns to 241–323 ns) |
 | 2026-12-28 | `scene-propagation` `binary-8k` full | 4.30 ms | 0.68 ms | 6.28x | Unrolled affine `Matrix4.multiplyMatrices`, single-call `Transform.resolveFromParent`, leaf-child non-recursive walk |
-| 2026-12-28 | `scene-propagation` `tree-11k` full / cached | 1.20 ms / 0.25 ms | 0.45 ms / 0.13 ms | 2.64x / 1.92x | Same as above (`tree-111k` sparse/cached 8.30/8.02 ms → 6.83/6.83 ms) |
+| 2026-12-28 | `scene-propagation` `tree-11k` full / cached | 1.20 ms / 0.25 ms | 0.45 ms / 0.13 ms | 2.64x / 1.92x | `336070f8d` — Same as above (`tree-111k` sparse/cached 8.30/8.02 ms → 6.83/6.83 ms) |
+| 2026-12-28 | `text-layout` `layoutText` 20k / 50k glyphs | 5.05 ms / 12.51 ms | 2.75 ms / 6.52 ms | 1.84x / 1.92x | Direct `layoutPlainUnwrapped` fast path with per-atlas ASCII lookup table, zero intermediate wrap items/closures, in-place quad freeze |
+| 2026-12-28 | `text-layout` `Text` rebuild 20k / 50k glyphs | 10.86 ms / 25.81 ms | 3.75 ms / 8.07 ms | 2.90x / 3.20x | Reuse `positions`/`uvs` typed arrays in place when glyph count matches and replace per-glyph `set([...])` array literals with scalar writes |
+| 2026-12-28 | `ui-layout` 5,000 widgets cold | 7.39 ms | 3.81 ms | 1.94x | Accelerated by `layoutPlainUnwrapped` (text measurement share 6.55 ms → 2.94 ms) |
