@@ -285,10 +285,7 @@ export class ComponentSerializerRegistry {
     unknownComponents: UnknownComponentPolicy = "throw",
     reference?: (target: Node) => string | undefined,
   ): ComponentDocument[] {
-    // Collected by `typeName` first so the emit loop below can stay in
-    // registration order; a node holds at most one component per type (§6a), so
-    // this map is exactly as long as the node's component list.
-    const attached = new Map<string, Component>();
+    let attached: Map<string, Component> | undefined;
     for (const component of node.components) {
       const typeName = componentTypeNameOf(component);
       if (typeName === undefined || !this.#entries.has(typeName)) {
@@ -308,7 +305,11 @@ export class ComponentSerializerRegistry {
           },
         );
       }
-      attached.set(typeName, component);
+      (attached ??= new Map()).set(typeName, component);
+    }
+
+    if (attached === undefined) {
+      return [];
     }
 
     const documents: ComponentDocument[] = [];
@@ -431,24 +432,36 @@ function quaternionJson(q: Quaternion): JsonObject {
 
 /**
  * The raw (pre-canonical) transform document for `transform`. Defaults are
- * dropped by `validateSceneDocument`, which every writer output passes through.
+ * omitted early when clearly at default and non-NaN; `validateSceneDocument`
+ * still validates every emitted field.
  */
-function serializeTransform(transform: Transform): Record<string, unknown> {
-  const document: Record<string, unknown> = {
-    position: vector3Json(transform.position),
-    rotation: quaternionJson(transform.rotation),
-    scale: vector3Json(transform.scale),
-    pivot: vector3Json(transform.pivot),
-  };
+function serializeTransform(
+  transform: Transform,
+): Record<string, unknown> | undefined {
+  const pos = transform.position;
+  const rot = transform.rotation;
+  const scl = transform.scale;
+  const piv = transform.pivot;
+  let document: Record<string, unknown> | undefined;
+
+  if (pos.x !== 0 || pos.y !== 0 || pos.z !== 0) {
+    (document ??= {}).position = vector3Json(pos);
+  }
+  if (rot.x !== 0 || rot.y !== 0 || rot.z !== 0 || rot.w !== 1) {
+    (document ??= {}).rotation = quaternionJson(rot);
+  }
+  if (scl.x !== 1 || scl.y !== 1 || scl.z !== 1) {
+    (document ??= {}).scale = vector3Json(scl);
+  }
+  if (piv.x !== 0 || piv.y !== 0 || piv.z !== 0) {
+    (document ??= {}).pivot = vector3Json(piv);
+  }
   if (!transform.matrixAutoUpdate) {
-    // §7: the user owns the matrix, and the authored position/rotation/scale no
-    // longer describe the node. Both are recorded — the matrix because it is the
-    // node's actual pose, the authored values because they are its stored state.
-    document.matrixAutoUpdate = false;
+    (document ??= {}).matrixAutoUpdate = false;
     document.localMatrix = Array.from(transform.localMatrix.elements);
   }
   if (!transform.matrixWorldAutoUpdate) {
-    document.matrixWorldAutoUpdate = false;
+    (document ??= {}).matrixWorldAutoUpdate = false;
     document.worldMatrix = Array.from(transform.worldMatrix.elements);
   }
   return document;
@@ -573,6 +586,14 @@ function resolveNodeType(node: Node, options: SerializeSceneOptions): string {
   );
 }
 
+function hasAnyOwnKey(value: unknown): boolean {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return true;
+  }
+  for (const _ in value) return true;
+  return false;
+}
+
 function serializeNode(
   node: Node,
   registry: ComponentSerializerRegistry,
@@ -580,31 +601,40 @@ function serializeNode(
   reference: (target: Node) => string | undefined,
   parentId?: string,
 ): Record<string, unknown> {
-  const children: Record<string, unknown>[] = [];
-  for (const child of node.children) {
-    children.push(serializeNode(child, registry, options, reference, node.id));
+  const nodeChildren = node.children;
+  let children: Record<string, unknown>[] | undefined;
+  if (nodeChildren.length > 0) {
+    children = [];
+    for (let i = 0; i < nodeChildren.length; i += 1) {
+      children.push(
+        serializeNode(nodeChildren[i], registry, options, reference, node.id),
+      );
+    }
   }
   const document: Record<string, unknown> = {
     id: node.id,
     parentId: options.includeParentIds ? parentId : undefined,
-    name: node.name,
+    name: node.name === "" ? undefined : node.name,
     type: resolveNodeType(node, options),
     transform: serializeTransform(node.transform),
-    transformAuthority: node.transformAuthority,
-    visible: node.visible,
+    transformAuthority:
+      node.transformAuthority === "manual"
+        ? undefined
+        : node.transformAuthority,
+    visible: node.visible ? undefined : false,
     up: node.hasCustomUp ? vector3Json(node.up) : undefined,
     groupRenderOrder:
       node instanceof Group && node.groupRenderOrder !== 0
         ? (node.groupRenderOrder ?? null)
         : undefined,
-    clip: node.clip,
-    hitTestMode: node.hitTestMode,
-    enabled: node.enabled,
-    opacity: node.opacity,
-    tags: [...node.tags],
+    clip: node.clip ? true : undefined,
+    hitTestMode: node.hitTestMode ?? undefined,
+    enabled: node.enabled ? undefined : false,
+    opacity: node.opacity === 1 ? undefined : node.opacity,
+    tags: node.tags.size > 0 ? [...node.tags] : undefined,
     // Validated (and refused, if it holds anything JSON cannot carry) by
     // `validateSceneDocument` below, which names the offending path.
-    metadata: node.metadata,
+    metadata: hasAnyOwnKey(node.metadata) ? node.metadata : undefined,
   };
   // A wildcard also selects future layers. Unregistered bits have only their
   // numeric position as identity and are carried alongside any named bits.
@@ -640,12 +670,17 @@ function serializeNode(
       })),
     };
   }
-  document.components = registry.serializeComponents(
+  const components = registry.serializeComponents(
     node,
     options.unknownComponents ?? "throw",
     reference,
   );
-  document.children = children;
+  if (components.length > 0) {
+    document.components = components;
+  }
+  if (children !== undefined) {
+    document.children = children;
+  }
   return document;
 }
 
@@ -835,7 +870,7 @@ function createNode(
   // reserves it against `@fourjs/scene`'s counter. A `nodeFactory` cannot be made
   // to do that — it constructs the node itself — so that path restores the id
   // afterwards through `restoreNodeId`, which reserves it too.
-  const id = document.id === undefined ? {} : { id: document.id };
+  const id = document.id === undefined ? undefined : { id: document.id };
   if (document.type === SCENE_NODE_TYPE) {
     return new Scene(id);
   }
@@ -957,7 +992,9 @@ function instantiateNode(
   seenIds.add(node.id);
   if (document.id !== undefined) staged.named.set(document.id, node);
   node.name = document.name ?? "";
-  applyTransformDocument(document.transform, node.transform);
+  if (document.transform !== undefined || node.transform.version !== 0) {
+    applyTransformDocument(document.transform, node.transform);
+  }
   node.transformAuthority = document.transformAuthority ?? "manual";
   node.visible = document.visible ?? true;
   if (document.up) node.up.set(document.up.x, document.up.y, document.up.z);
@@ -977,40 +1014,53 @@ function instantiateNode(
     node.hitTestMode = document.hitTestMode;
   node.enabled = document.enabled ?? true;
   node.opacity = document.opacity ?? 1;
-  node.tags = new Set<string>(document.tags ?? []);
-  node.metadata = thawJsonObject(document.metadata ?? {});
-
-  for (const componentDocument of document.components ?? []) {
-    const component = registry.deserializeComponent(
-      componentDocument,
-      node,
-      staged.link,
-    );
-    if (component === undefined) {
-      if (options.unknownComponents === "skip") {
-        continue;
-      }
-      throw new FourError(
-        "INVALID_APPLICATION_STATE",
-        `Scene document carries a component of type ${JSON.stringify(componentDocument.type)}, which has no registered serializer (§79); register one, or pass { unknownComponents: "skip" } to drop it.`,
-        { context: { typeName: componentDocument.type, node: node.id } },
-      );
-    }
-    node.addComponent(component);
+  if (document.tags !== undefined) {
+    node.tags = new Set<string>(document.tags);
+  } else if (node.tags.size > 0) {
+    node.tags = new Set<string>();
+  }
+  if (document.metadata !== undefined) {
+    node.metadata = thawJsonObject(document.metadata);
+  } else if (hasAnyOwnKey(node.metadata)) {
+    node.metadata = {};
   }
 
-  for (const childDocument of document.children ?? []) {
-    node.add(
-      instantiateNode(
-        childDocument,
-        registry,
-        options,
-        seenIds,
-        staged,
-        level + 1,
-        document.id,
-      ),
-    );
+  if (document.components !== undefined) {
+    for (const componentDocument of document.components) {
+      const component = registry.deserializeComponent(
+        componentDocument,
+        node,
+        staged.link,
+      );
+      if (component === undefined) {
+        if (options.unknownComponents === "skip") {
+          continue;
+        }
+        throw new FourError(
+          "INVALID_APPLICATION_STATE",
+          `Scene document carries a component of type ${JSON.stringify(componentDocument.type)}, which has no registered serializer (§79); register one, or pass { unknownComponents: "skip" } to drop it.`,
+          { context: { typeName: componentDocument.type, node: node.id } },
+        );
+      }
+      node.addComponent(component);
+    }
+  }
+
+  if (document.children !== undefined) {
+    const childDocs = document.children;
+    for (let i = 0; i < childDocs.length; i += 1) {
+      node.add(
+        instantiateNode(
+          childDocs[i],
+          registry,
+          options,
+          seenIds,
+          staged,
+          level + 1,
+          document.id,
+        ),
+      );
+    }
   }
   if (document.type === LOD_NODE_TYPE && node instanceof LOD)
     restoreLevels(node, document.data);
