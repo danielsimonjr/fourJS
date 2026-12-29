@@ -191,3 +191,72 @@ describe("SceneEditorSession", () => {
     expect(() => session.replace(project)).toThrow(/disposed/);
   });
 });
+
+describe("Scene editor revisions", () => {
+  it("stores settings and labelled, atomic multi-object edits with selection", () => {
+    const scene = new SceneEditorSession({
+      ...project,
+      settings: { exposure: 1 },
+    });
+    const initial = scene.settings!;
+    scene.configure(initial);
+    expect(scene.historyIndex).toBe(0);
+    scene.configure({ exposure: 2 }, "Lighting");
+    scene.add(cone, "Add cone");
+    scene.update({ ...ball, position: [2, 2, 2] });
+    scene.remove("box");
+    expect(scene.settings?.exposure).toBe(2);
+    scene.replace({ ...project, settings: initial }, "ball", "Group");
+    expect(scene.selected).toBe(ball);
+    expect(scene.history.map((s) => s.label)).toEqual([
+      "Initial state",
+      "Lighting",
+      "Add cone",
+      "Edit object",
+      "Remove object",
+      "Group",
+    ]);
+    const notify = vi.fn();
+    scene.onDidChange(notify);
+    scene.goTo(1);
+    scene.goTo(1);
+    expect(scene.settings?.exposure).toBe(2);
+    expect(scene.canRedo).toBe(true);
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(() => scene.goTo(-1)).toThrow(RangeError);
+    expect(() => scene.goTo(2.4)).toThrow(RangeError);
+    expect(() =>
+      scene.replace({ ...project, settings: initial }, "unknown"),
+    ).toThrow(/selection/);
+    expect(scene.historyIndex).toBe(1);
+    scene.clearHistory();
+    expect(scene.settings?.exposure).toBe(2);
+    expect(scene.canUndo || scene.canRedo).toBe(false);
+    expect(scene.history).toHaveLength(1);
+  });
+  it("rebinds selected objects, bounds restored history and rejects invalid revisions atomically", () => {
+    const source = new SceneEditorSession(project);
+    source.select(null);
+    source.add(cone);
+    source.replace(project, null);
+    const scene = new SceneEditorSession(project, 2);
+    const copy = source.history;
+    scene.restoreHistory(copy, 1);
+    expect(scene.selected).toBe(cone);
+    scene.goTo(0);
+    expect(scene.selected).toBeNull();
+    scene.goTo(2);
+    expect(scene.selected).toBeNull();
+    for (const index of [-1, 3, 0.1])
+      expect(() => scene.restoreHistory(copy, index)).toThrow(RangeError);
+    expect(() => scene.restoreHistory([...copy, ...copy], 0)).toThrow(
+      RangeError,
+    );
+    expect(() =>
+      scene.restoreHistory([{ ...copy[0], items: [box, box] }], 0),
+    ).toThrow(/Duplicate/);
+    expect(scene.historyIndex).toBe(2);
+    scene.dispose();
+    expect(() => scene.restoreHistory(copy, 0)).toThrow(/disposed/);
+  });
+});

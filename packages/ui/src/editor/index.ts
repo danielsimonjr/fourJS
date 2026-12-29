@@ -7,7 +7,11 @@
  * widgets, all re-exported through this single public entry point.
  */
 
-export { SceneEditorSession, type SceneEditorProject } from "./scene-editor.js";
+export {
+  SceneEditorSession,
+  type SceneEditorProject,
+  type SceneEditorSnapshot,
+} from "./scene-editor.js";
 
 export {
   Position,
