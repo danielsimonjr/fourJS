@@ -4,6 +4,7 @@ import { beforeAll, expect, it } from "vitest";
 import {
   createDracoLoader,
   createDracoPrimitiveDecoder,
+  createGltfLoader,
   limitWasmMemory,
   type DracoFileDecoderModule,
 } from "../src/index.js";
@@ -119,6 +120,113 @@ it("honors explicit Draco IDs, including linear glTF colors and secondary UVs", 
     ).toThrow();
   }
 });
+
+// A triangle encoded with draco3d 1.5.9. SetNormalizedFlagForAttribute was
+// enabled for its RGB bytes and unsigned short weights, and left off for
+// both integer UV streams so the glTF accessors can select their encoding.
+it("scales integer attributes once and preserves standalone color conversion", async () => {
+  const bytes = fixture("normalized");
+  const streams = createDracoPrimitiveDecoder(module)(bytes, {
+    POSITION: 0,
+    COLOR_0: 1,
+    WEIGHTS_0: 2,
+    TEXCOORD_0: 3,
+    TEXCOORD_1: 4,
+  });
+  expect(streams.colors).toEqual(
+    Float32Array.of(1, 0, 0, 1, 0, 1, 0, 1, 0, 0, 1, 1),
+  );
+  expect(streams.weights).toEqual(
+    Float32Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0),
+  );
+  expect(streams.uvs).toEqual(Float32Array.of(0, 0, 1, 0, 0, 1));
+  expect(streams.uvs1).toEqual(Float32Array.of(-1, 0, 1, 0, 0, 1));
+  const standalone = await createDracoLoader(module).load(
+    new Response(bytes),
+    "normalized.drc",
+  );
+  expect(standalone.colors).toEqual(streams.colors);
+  expect(standalone.uvs).toEqual(Float32Array.of(0, 0, 255, 0, 0, 255));
+});
+
+it.each([
+  {
+    id: 3,
+    componentType: 5121,
+    normalized: true,
+    expected: [0, 1, 1, 1, 0, 0],
+  },
+  {
+    id: 3,
+    componentType: 5121,
+    normalized: false,
+    expected: [0, 1, 255, 1, 0, -254],
+  },
+  {
+    id: 4,
+    componentType: 5122,
+    normalized: true,
+    expected: [-1, 1, 1, 1, 0, 0],
+  },
+])(
+  "applies glTF UV normalization ($componentType, $normalized) before flipping V",
+  async ({ id, componentType, normalized, expected }) => {
+    const bytes = fixture("normalized");
+    const extensions = ["KHR_draco_mesh_compression"];
+    if (!normalized || componentType === 5122)
+      extensions.push("KHR_mesh_quantization");
+    const data = {
+      asset: { version: "2.0" },
+      extensionsUsed: extensions,
+      extensionsRequired: extensions,
+      buffers: [
+        {
+          byteLength: bytes.length,
+          uri:
+            "data:application/octet-stream;base64," +
+            Buffer.from(bytes).toString("base64"),
+        },
+      ],
+      bufferViews: [{ buffer: 0, byteLength: bytes.length }],
+      accessors: [
+        {
+          componentType: 5126,
+          count: 3,
+          type: "VEC3",
+          min: [0, 0, 0],
+          max: [1, 1, 0],
+        },
+        { componentType, normalized, count: 3, type: "VEC2" },
+        { componentType: 5123, count: 3, type: "SCALAR" },
+      ],
+      meshes: [
+        {
+          primitives: [
+            {
+              attributes: { POSITION: 0, TEXCOORD_0: 1 },
+              indices: 2,
+              extensions: {
+                KHR_draco_mesh_compression: {
+                  bufferView: 0,
+                  attributes: { POSITION: 0, TEXCOORD_0: id },
+                },
+              },
+            },
+          ],
+        },
+      ],
+      nodes: [{ mesh: 0 }],
+      scenes: [{ nodes: [0] }],
+      scene: 0,
+    };
+    const asset = await createGltfLoader({
+      dracoDecoder: createDracoPrimitiveDecoder(module),
+    }).load(new Response(JSON.stringify(data)), "scene.gltf");
+    expect(asset.meshes[0].primitives[0].uvs).toEqual(
+      new Float32Array(expected),
+    );
+  },
+);
 
 it("accepts a capped decoder module", () => {
   const binary = readFileSync(

@@ -103,10 +103,15 @@ export interface DracoStreams {
   readonly indices?: Uint16Array | Uint32Array;
 }
 
-/** Decodes one Draco bitstream into primitive streams. */
+/**
+ * Decodes one Draco bitstream into primitive streams. The optional set names
+ * normalized built-in glTF accessors in the same layout as the attribute IDs.
+ * Decoders that already return normalized floats need no conversion.
+ */
 export type DracoDecoder = (
   data: Uint8Array,
   attributeIds: DracoAttributeIds,
+  normalized?: ReadonlySet<string>,
 ) => DracoStreams;
 
 interface RawExports {

@@ -21,6 +21,7 @@ interface Mesh extends Cloud {
 interface Attribute {
   num_components(): number;
   data_type(): number;
+  normalized?(): boolean;
 }
 interface Values {
   GetValue(i: number): number;
@@ -40,6 +41,8 @@ export interface DracoFileDecoderModule {
   readonly POINT_CLOUD: number;
   readonly DT_UINT8: number;
   readonly DT_UINT16: number;
+  readonly DT_INT8?: number;
+  readonly DT_INT16?: number;
   readonly Mesh: new () => Mesh;
   readonly PointCloud: new () => Cloud;
   readonly DracoFloat32Array: new () => Values;
@@ -125,7 +128,7 @@ export function createDracoPrimitiveDecoder(
     options,
     "Draco",
   );
-  return (data, ids) => {
+  return (data, ids, normalized) => {
     if (data.length > maximumBytes)
       throw invalid("Draco exceeds maximumBytes.");
     if (ids.POSITION === undefined)
@@ -135,6 +138,7 @@ export function createDracoPrimitiveDecoder(
       new Int8Array(data.buffer, data.byteOffset, data.byteLength),
       maximumDecodedBytes,
       ids,
+      normalized,
     );
   };
 }
@@ -144,6 +148,7 @@ function decode(
   bytes: Int8Array,
   maximumDecodedBytes: number,
   ids?: DracoAttributeIds,
+  normalized?: ReadonlySet<string>,
 ): DracoFileAsset & DracoStreams {
   if (
     bytes.length < 11 ||
@@ -212,14 +217,21 @@ function decode(
         )
           throw invalid("Invalid Draco attribute.");
         const out = new Float32Array(count * width);
-        const type =
-          color || key === "WEIGHTS_0" ? attribute.data_type() : undefined;
-        const scale =
-          type === module.DT_UINT8
-            ? 255
-            : type === module.DT_UINT16
-              ? 65535
-              : 1;
+        // Google's float reader applies the Draco normalization flag. A glTF
+        // accessor can request normalization even when that flag is clear.
+        const unit =
+          normalized?.has(key) ??
+          (color ||
+            key === "WEIGHTS_0" ||
+            (!!ids && semantic === module.TEX_COORD));
+        let scale = 1;
+        if (unit && !attribute.normalized?.()) {
+          const type = attribute.data_type();
+          if (type === module.DT_UINT8) scale = 255;
+          else if (type === module.DT_UINT16) scale = 65535;
+          else if (type === module.DT_INT8) scale = 127;
+          else if (type === module.DT_INT16) scale = 32767;
+        }
         for (let i = 0; i < count; i++)
           for (let j = 0; j < width; j++) {
             let value =
@@ -228,6 +240,7 @@ function decode(
                 : values.GetValue(i * components + j) / scale;
             if (!Number.isFinite(value))
               throw invalid("Non-finite Draco attribute.");
+            if (scale === 127 || scale === 32767) value = Math.max(-1, value);
             if (!ids && color && j < 3) value = linearMeshChannel(value);
             out[i * width + j] = value;
           }
