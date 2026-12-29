@@ -322,7 +322,7 @@ jobs:
       superseded_1: ${{ steps.tip.outputs.superseded_1 }}
       superseded_2: ${{ steps.tip.outputs.superseded_2 }}
     name: Runtime tests (${{ matrix.shard }}/2)
-    runs-on: ${{ github.event.pull_request.head.repo.full_name && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -341,7 +341,7 @@ jobs:
       # Apt still resolves the complete Playwright dependency set on every run.
       # Reuse package archives across shards; Ubuntu verifies package versions from its indexes.
       - name: Prepare Playwright package cache
-        if: *eligible
+        if: &hosted_apt runner.environment == 'github-hosted' && steps.queued.outputs.superseded != 'true'
         id: apt
         run: |
           source /etc/os-release
@@ -349,7 +349,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/playwright-apt"
 
       - name: Restore Playwright package archives
-        if: *eligible
+        if: *hosted_apt
         id: apt_cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -360,7 +360,7 @@ jobs:
             playwright-fonts-v1-${{ runner.arch }}-${{ steps.apt.outputs.image }}-seed
 
       - name: Supply Playwright package archives to Apt
-        if: *eligible
+        if: *hosted_apt
         env:
           EXACT_HIT: ${{ steps.apt_cache.outputs.cache-hit }}
           SHARD: ${{ matrix.shard }}
@@ -382,12 +382,17 @@ jobs:
           (bun run build && bun run examples:build) &
           build_pid=$!
           install_status=0
-          bunx playwright install --with-deps --only-shell chromium || install_status=$?
+          # Persistent hosts provide OS libraries. Concurrent jobs must not change system Apt state.
+          if [[ "$RUNNER_ENVIRONMENT" == self-hosted ]]; then
+            bunx playwright install --only-shell chromium || install_status=$?
+          else
+            bunx playwright install --with-deps --only-shell chromium || install_status=$?
+          fi
           wait "$build_pid" || exit $?
           exit "$install_status"
 
       - name: Save Playwright package archives
-        if: matrix.shard == 1 && steps.queued.outputs.superseded != 'true' && steps.apt_cache.outputs.cache-hit != 'true'
+        if: runner.environment == 'github-hosted' && matrix.shard == 1 && steps.queued.outputs.superseded != 'true' && steps.apt_cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/playwright-apt

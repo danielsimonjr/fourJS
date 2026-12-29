@@ -2,6 +2,22 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { defineConfig } from "@playwright/test";
+import { previewHost } from "./tools/ci/preview-host.mjs";
+
+const host = previewHost(process.env, process.platform);
+// Playwright's readiness probe must reach this loopback address directly.
+// A proxy error page can otherwise look like an already-running preview.
+if (host !== "localhost") {
+  const local = process.env["no_proxy"] || process.env["NO_PROXY"] || "";
+  if (!local.split(",").includes(host)) {
+    const entries = local ? local + "," + host : host;
+    process.env["no_proxy"] = process.env["NO_PROXY"] = entries;
+  }
+}
+// Tests use both relative and absolute localhost URLs. Preserve the browser
+// origin while directing those requests to this runner's own Vite instances.
+const hostArgs =
+  host === "localhost" ? [] : ["--host-resolver-rules=MAP localhost " + host];
 
 /**
  * Playwright configuration for the browser gates (WP-3.8, extended by WP-5.8,
@@ -378,7 +394,7 @@ export default defineConfig({
     // SwiftShader gives a real WebGL 2 context in both cases.
     launchOptions: {
       executablePath: findPreinstalledChromium(),
-      args: ["--use-gl=angle", "--use-angle=swiftshader"],
+      args: ["--use-gl=angle", "--use-angle=swiftshader", ...hostArgs],
     },
   },
   projects: [
@@ -435,7 +451,7 @@ export default defineConfig({
         // browser it launched before (WP-R1.1, 2026-08-21).
         launchOptions: {
           executablePath: findPreinstalledChromium(),
-          args: webgpuLaunchArgs(),
+          args: [...webgpuLaunchArgs(), ...hostArgs],
         },
       },
     },
@@ -448,7 +464,7 @@ export default defineConfig({
         ([site, port]) => `examples/${site}:${String(port)}`,
       ),
     ].join(" "),
-    url: `http://localhost:${String(PORT)}`,
+    url: `http://${host}:${String(PORT)}`,
     reuseExistingServer: false,
     timeout: 60_000,
     stdout: "ignore",
