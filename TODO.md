@@ -27,7 +27,7 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 - [x] #1824 shipped the TypeScript JPEG XL decoder. #1838 compared its output with libjxl.
 - [ ] Compare the #1826 corpus against an independent SciengJS GLB report before replacing the Khronos validator under [#1795](https://github.com/danielsimonjr/fourJS/issues/1795).
 - [x] Review camera, lighting, control and pose behavior under [#1806](https://github.com/danielsimonjr/fourJS/issues/1806). Cover copy semantics, projection errors, shadow defaults and pose history.
-- [ ] Choose default scene count policies after testing representative documents under [#1806](https://github.com/danielsimonjr/fourJS/issues/1806) and [#1809](https://github.com/danielsimonjr/fourJS/issues/1809).
+- [x] Keep node and point limits opt-in for large drawings and reject invalid reader counts before construction under [#1806](https://github.com/danielsimonjr/fourJS/issues/1806) and [#1809](https://github.com/danielsimonjr/fourJS/issues/1809).
 - [x] Review bitmap coverage, atlas placement, mesh exports, UVs, tessellation, sculpting, hulls and simplification for [#1809](https://github.com/danielsimonjr/fourJS/issues/1809).
 - [x] Sweep sparse edge intervals and index ear probes while preserving work charges under [#1809](https://github.com/danielsimonjr/fourJS/issues/1809).
 - [ ] Reduce worst-case costs for dense crossings and overlapping ear probes under [#1809](https://github.com/danielsimonjr/fourJS/issues/1809).

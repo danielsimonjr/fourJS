@@ -139,25 +139,27 @@ it.each([
   },
 );
 
+function drawing(nodeCount: number, pointsPerLine: number) {
+  const nodes = Array.from({ length: nodeCount }, (_, i) =>
+    i < 100
+      ? {
+          type: "render:polyline",
+          data: {
+            material: "m",
+            stroke: { width: 1 },
+            points: Array.from({ length: pointsPerLine }, (_, x) => [x, i]),
+          },
+        }
+      : { type: "group" },
+  );
+  return decodeSceneDocument(JSON.stringify({ formatVersion: 1, nodes }));
+}
+
 it(
   "accepts a drawing at both viewer limits and refuses a one-unit shortfall before construction",
   { timeout: 30000 },
   () => {
-    const nodes = Array.from({ length: 10000 }, (_, i) =>
-      i < 100
-        ? {
-            type: "render:polyline",
-            data: {
-              material: "m",
-              stroke: { width: 1 },
-              points: Array.from({ length: 500 }, (_, x) => [x, i]),
-            },
-          }
-        : { type: "group" },
-    );
-    const document = decodeSceneDocument(
-      JSON.stringify({ formatVersion: 1, nodes }),
-    );
+    const document = drawing(10_000, 500);
     const limits = { maximumNodes: 10000, maximumPoints: 50000 };
     const nodeFactory = vi.fn(io.read.nodeFactory);
     for (const key of ["maximumNodes", "maximumPoints"] as const) {
@@ -184,5 +186,35 @@ it(
       ...limits,
     });
     expect(roots).toHaveLength(limits.maximumNodes);
+  },
+);
+
+it(
+  "keeps both viewer limits opt-in for larger drawings",
+  { timeout: 30000 },
+  () => {
+    const document = drawing(10_001, 501);
+    const nodeFactory = vi.fn(io.read.nodeFactory);
+    for (const options of [
+      { maximumNodes: 10_000 },
+      { maximumPoints: 50_000 },
+    ]) {
+      expect(() =>
+        instantiateSceneNodes(document, io.components, {
+          ...io.read,
+          ...options,
+          nodeFactory,
+        }),
+      ).toThrow(expect.objectContaining({ code: "UNTRUSTED_INPUT_REJECTED" }));
+    }
+    expect(nodeFactory).not.toHaveBeenCalled();
+    const pointCountOf = vi.fn(io.read.pointCountOf);
+    expect(
+      instantiateSceneNodes(document, io.components, {
+        ...io.read,
+        pointCountOf,
+      }),
+    ).toHaveLength(10_001);
+    expect(pointCountOf).not.toHaveBeenCalled();
   },
 );
