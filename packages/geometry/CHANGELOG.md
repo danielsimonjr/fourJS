@@ -1,5 +1,14 @@
 # @fourjs/geometry
 
+## 0.5.1
+
+### Patch Changes
+
+- 010b587: Refresh the remaining published fourJS packages together so the editor release can use the current workspace dependencies. This release includes the performance and compatibility fixes merged since fourJS 1.0.0.
+- Updated dependencies [010b587]
+  - @fourjs/core@0.2.2
+  - @fourjs/math@0.3.1
+
 ## 0.5.0
 
 ### Minor Changes

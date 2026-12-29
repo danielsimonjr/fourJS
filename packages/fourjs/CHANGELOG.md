@@ -1,5 +1,40 @@
 # four
 
+## 1.1.0
+
+### Minor Changes
+
+- 010b587: Add standalone code and diff editors through the dedicated UI editor entry points. Applications can opt into syntax highlighting, language providers, keyboard editing, accessible browser widgets, and side-by-side or inline diffs without loading the editor in the default UI entry point.
+
+### Patch Changes
+
+- Updated dependencies [010b587]
+- Updated dependencies [010b587]
+  - @fourjs/ui@0.4.0
+  - @fourjs/animation@0.3.2
+  - @fourjs/assets@0.5.1
+  - @fourjs/core@0.2.2
+  - @fourjs/diagnostics@0.3.1
+  - @fourjs/geometry@0.5.1
+  - @fourjs/input@0.3.3
+  - @fourjs/materials@0.2.3
+  - @fourjs/math@0.3.1
+  - @fourjs/motion@0.2.3
+  - @fourjs/particles@0.4.1
+  - @fourjs/physics@0.3.1
+  - @fourjs/physics-box2d@0.3.1
+  - @fourjs/physics-physjs@0.1.4
+  - @fourjs/physics-rapier@0.3.1
+  - @fourjs/physics-soft@0.3.1
+  - @fourjs/render@0.4.1
+  - @fourjs/render-canvas@0.4.1
+  - @fourjs/render-svg@0.4.1
+  - @fourjs/render-webgl@0.4.1
+  - @fourjs/render-webgpu@0.4.1
+  - @fourjs/scene@0.3.1
+  - @fourjs/serialization@0.3.1
+  - @fourjs/text@1.0.1
+
 ## 1.0.0
 
 ### Major Changes
