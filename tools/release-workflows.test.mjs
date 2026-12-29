@@ -1658,6 +1658,7 @@ test("Pages builds mixed main changes and accepts manual publication", () => {
     "packages/materials/src/index.ts",
     "website/index.html",
     "examples/first-3d-scene/main.ts",
+    "examples/editor/main.ts",
     "tools/render-guides.mjs",
     "tools/render-spec-pdf.mjs",
     "package.json",
@@ -1666,24 +1667,30 @@ test("Pages builds mixed main changes and accepts manual publication", () => {
     assert.equal(runs([".github/workflows/ci.yml", path]), true, path);
 });
 
-test("builds demo assets under the configured Pages path", () => {
+test("builds demos and the editor under the configured Pages path", () => {
   const { env, steps } = workflow("docs").jobs.build;
   const configure = steps.find((step) => step.id === "pages");
   const build = steps.find((step) => step.name === "Build the example sites");
+  const editor = steps.find((step) => step.name === "Build the editor");
+  const assemble = steps.find((step) => step.name === "Assemble the site");
   assert.match(configure.uses, /^actions\/configure-pages@/);
   assert.ok(steps.indexOf(configure) < steps.indexOf(build));
   assert.equal(
     build.env.PAGES_BASE_PATH,
     "${{ steps.pages.outputs.base_path }}",
   );
+  assert.ok(steps.indexOf(configure) < steps.indexOf(editor));
+  assert.ok(steps.indexOf(editor) < steps.indexOf(assemble));
+  assert.equal(editor.env.PAGES_BASE_PATH, build.env.PAGES_BASE_PATH);
+  assert.match(assemble.run, /cp -R examples\/editor\/dist _site\/editor$/m);
   const demos = env.EXAMPLES.split(/\s+/);
   assert.ok(demos.includes("first-3d-scene"));
   assert.ok(demos.includes("flagship/motor-digital-twin"));
   const cases = [
-    ["", "/examples/"],
-    ["/", "/examples/"],
-    ["/fourJS", "/fourJS/examples/"],
-    ["/fourJS/", "/fourJS/examples/"],
+    ["", "/"],
+    ["/", "/"],
+    ["/fourJS", "/fourJS/"],
+    ["/fourJS/", "/fourJS/"],
   ];
   const output = execFileSync(
     "bash",
@@ -1693,6 +1700,7 @@ test("builds demo assets under the configured Pages path", () => {
         'bunx() { [[ "$#" == 4 && "$1" == vite && "$2" == build ]]; printf "%s %s\\n" "$3" "$4"; }',
         'for PAGES_BASE_PATH in "$@"; do',
         build.run,
+        editor.run,
         "done",
       ].join("\n"),
       "pages-build",
@@ -1702,9 +1710,12 @@ test("builds demo assets under the configured Pages path", () => {
   );
   assert.deepEqual(
     output.trimEnd().split("\n"),
-    cases.flatMap(([, prefix]) =>
-      demos.map((name) => `examples/${name} --base=${prefix}${name}/`),
-    ),
+    cases.flatMap(([, prefix]) => [
+      ...demos.map(
+        (name) => `examples/${name} --base=${prefix}examples/${name}/`,
+      ),
+      `examples/editor --base=${prefix}editor/`,
+    ]),
   );
 });
 

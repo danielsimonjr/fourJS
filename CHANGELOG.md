@@ -21,6 +21,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Added `DiffEditor` (extending `UIWidget`, implementing `IStandaloneDiffEditor`) and `createDiffEditor(container, options)` with side-by-side and inline views, synchronized scrolling, alignment spacers, unchanged-region collapsing, hunk navigation/revert, and the Monaco-compatible `editor` namespace facade.
 - Preserve selections during IME input, clipboard operations and undo, release editor-owned models on replacement, and enforce read-only mode for language actions.
 
+### 2026-12-29 — fourJS scene editor
+
+- Open the 3D scene editor from the project homepage. Start with the rover or an empty scene, edit objects in the viewport and inspector, save editable projects, and export GLB models or PNG images.
+- Add `SceneEditorSession` to the UI editor entry points for selection, changes to a project, and bounded undo and redo.
+
 ### 2026-12-29 — JavaScript and WebAssembly performance
 
 - Add six SIMD kernels for geometry, particles, rendering and soft-body simulation, with JavaScript fallbacks.

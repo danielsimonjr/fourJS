@@ -1,5 +1,11 @@
 # Examples
 
+## Scene editor
+
+[Open the editor](https://danielsimonjr.com/fourJS/editor/) to build a 3D scene in your browser.
+Run `bunx vite examples/editor` to work on the [editor locally](editor/).
+Run `bun run editor:build` for a production build.
+
 ## Christmas at Rockefeller Center
 
 Run `bunx vite examples/rockefeller` to visit the [Christmas tree and rink](rockefeller/).
@@ -108,7 +114,7 @@ For a glTF file with an external buffer, `createGltfLoader()` uses the global
 
 ## Build and preview
 
-`bun run examples:build` builds the 38 sites above. Each writes to its own
+`bun run examples:build` builds the 39 sites above. Each writes to its own
 `dist/` directory. After a build, run `bunx vite preview examples/first-2d-scene`
 to serve that site or `bun run size` to check the [bundle limits](../.size-limit.json)
 after building the full set.

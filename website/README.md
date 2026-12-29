@@ -1,6 +1,6 @@
 # Website
 
-[The landing page](index.html) links to demos, guides and the API. Edit
+[The landing page](index.html) links to the editor, demos, guides and the API. Edit
 the page directly. Keep links relative so the site works at both `/` and
 `/fourJS/`.
 
@@ -13,6 +13,7 @@ rebuild the site.
 | Destination        | Source                                                                                                                              |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `index.html`       | [Landing page](index.html)                                                                                                          |
+| `editor/`          | [Scene editor](../examples/editor/), built with Vite at the Pages base path plus `/editor/`                                         |
 | `guides/`          | [Guide catalog](../docs/guides/README.md) and sibling Markdown files, converted by [the guide renderer](../tools/render-guides.mjs) |
 | `api/`             | TypeDoc output from `bun run docs`                                                                                                  |
 | `examples/<name>/` | The workflow’s `EXAMPLES` list, built with Vite using the Pages base path                                                           |

@@ -6927,3 +6927,7 @@ Keep the editor behind the UI and umbrella editor subpaths. The browser fixture 
 ### 2026-12-29 — Scene document limits (#1806, #1809)
 
 Keep node and point counts opt-in for fourJS 1.x. The viewer example uses 10,000 nodes and 50,000 points. Both limits exclude valid drawings, and the measurements in #1806 show that documents with identical totals can differ more than fivefold in construction time. A reader may return `undefined` for an unknown node. Reject a `null` result before calling any factory.
+
+### 2026-12-29 — Browser scene editor
+
+The project site links to `./editor/` under the Pages base path. Keep this build separate from the `examples/` deployment loop. The editor uses fourJS for drawing, transform controls, picking, camera navigation, UI tabs and project history. It has no Three.js dependency. The JSON download is an editable editor project. The GLB contains visible meshes and their standard materials. Keep both formats distinct and validate imported projects before constructing geometry.

@@ -347,6 +347,7 @@ const examplePreviews = [
   ["starfall-pier", 4208],
   ["skyreef", 4209],
   ["rockefeller", 4210],
+  ["editor", 4211],
 ] as const;
 
 export default defineConfig({
