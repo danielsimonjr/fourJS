@@ -493,6 +493,10 @@ export interface IEditorAction {
   readonly alias: string;
   /** Optional category label. */
   readonly category?: string;
+  /** Optional context menu group identifier. */
+  readonly contextMenuGroupId?: string;
+  /** Optional sort order within {@link contextMenuGroupId}. */
+  readonly contextMenuOrder?: number;
   /** Returns `true` when the action's precondition holds in the current context. */
   isSupported(): boolean;
   /** Executes the action if supported, forwarding any `args` to its handler. */
@@ -561,6 +565,12 @@ export class ActionRegistry implements EditorDisposable {
       alias: descriptor.alias ?? descriptor.label,
       ...(descriptor.category !== undefined
         ? { category: descriptor.category }
+        : {}),
+      ...(descriptor.contextMenuGroupId !== undefined
+        ? { contextMenuGroupId: descriptor.contextMenuGroupId }
+        : {}),
+      ...(descriptor.contextMenuOrder !== undefined
+        ? { contextMenuOrder: descriptor.contextMenuOrder }
         : {}),
       isSupported,
       run: (...args: unknown[]): void | Promise<void> => {

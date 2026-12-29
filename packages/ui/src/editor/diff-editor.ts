@@ -78,6 +78,9 @@ export class DiffEditor extends UIWidget implements IStandaloneDiffEditor {
   readonly #domRoot: EditorDOMElementLike | null;
   readonly #originalContainer: EditorDOMElementLike | null;
   readonly #modifiedContainer: EditorDOMElementLike | null;
+  readonly #sashEl: EditorDOMElementLike | null;
+  readonly #sashUnsubs: (() => void)[] = [];
+  #sashDragging = false;
 
   #rawDiffOptions: IDiffEditorOptions;
   #diffOptions: ResolvedDiffEditorOptions;
@@ -152,6 +155,7 @@ export class DiffEditor extends UIWidget implements IStandaloneDiffEditor {
     let domRoot: EditorDOMElementLike | null = null;
     let originalContainer: EditorDOMHost | null = null;
     let modifiedContainer: EditorDOMHost | null = null;
+    let sashEl: EditorDOMElementLike | null = null;
 
     if (container !== null && container.ownerDocument) {
       doc = container.ownerDocument;
@@ -167,6 +171,13 @@ export class DiffEditor extends UIWidget implements IStandaloneDiffEditor {
       origEl.style.position = "absolute";
       origEl.style.top = "0px";
 
+      const sash = doc.createElement("div");
+      sash.setAttribute("data-four-diff-editor", "sash");
+      sash.setAttribute("role", "separator");
+      sash.setAttribute("aria-orientation", "vertical");
+      sash.setAttribute("aria-label", "Resize diff panes");
+      sash.className = "four-diff-editor-sash";
+
       const modEl = doc.createElement("div") as EditorDOMHost;
       modEl.setAttribute("data-four-diff-editor", "modified");
       modEl.className = "four-diff-editor-modified";
@@ -174,17 +185,20 @@ export class DiffEditor extends UIWidget implements IStandaloneDiffEditor {
       modEl.style.top = "0px";
 
       domRoot.appendChild(origEl);
+      domRoot.appendChild(sash);
       domRoot.appendChild(modEl);
       container.appendChild(domRoot);
 
       originalContainer = origEl;
       modifiedContainer = modEl;
+      sashEl = sash;
     }
 
     this.#doc = doc;
     this.#domRoot = domRoot;
     this.#originalContainer = originalContainer;
     this.#modifiedContainer = modifiedContainer;
+    this.#sashEl = sashEl;
 
     const themeOpt =
       options.theme !== undefined ? { theme: options.theme } : {};
@@ -221,6 +235,7 @@ export class DiffEditor extends UIWidget implements IStandaloneDiffEditor {
     }
 
     this.#wireScrollSync();
+    this.#wireSashResizing();
   }
 
   // --- UIWidget Layout Overrides ---------------------------------------------
@@ -266,6 +281,14 @@ export class DiffEditor extends UIWidget implements IStandaloneDiffEditor {
         this.#originalContainer.style.width = px(origWidth);
         this.#originalContainer.style.height = px(totalHeight);
 
+        if (this.#sashEl !== null) {
+          this.#sashEl.style.display = this.#diffOptions.enableSplitViewResizing
+            ? ""
+            : "none";
+          this.#sashEl.style.left = px(Math.max(0, origWidth - 2));
+          this.#sashEl.style.height = px(totalHeight);
+        }
+
         this.#modifiedContainer.style.left = px(origWidth);
         this.#modifiedContainer.style.width = px(modWidth);
         this.#modifiedContainer.style.height = px(totalHeight);
@@ -284,11 +307,20 @@ export class DiffEditor extends UIWidget implements IStandaloneDiffEditor {
         this.#originalContainer.style.display = "none";
         this.#originalContainer.style.width = "0px";
         this.#originalContainer.style.height = px(totalHeight);
+        if (this.#sashEl !== null) {
+          this.#sashEl.style.display = "none";
+        }
 
         this.#modifiedContainer.style.left = "0px";
         this.#modifiedContainer.style.width = px(totalWidth);
         this.#modifiedContainer.style.height = px(totalHeight);
       }
+    }
+    if (this.#domRoot !== null) {
+      if (this.#diffOptions.renderSideBySide) {
+        this.#originalEditor.renderSnapshot();
+      }
+      this.#modifiedEditor.renderSnapshot();
     }
   }
 
@@ -439,6 +471,12 @@ export class DiffEditor extends UIWidget implements IStandaloneDiffEditor {
     };
 
     this.#onDidUpdateDiff.fire(event);
+    if (this.#domRoot !== null) {
+      if (this.#diffOptions.renderSideBySide) {
+        this.#originalEditor.renderSnapshot();
+      }
+      this.#modifiedEditor.renderSnapshot();
+    }
     this.notifyContentChange();
     return event;
   }
@@ -711,6 +749,12 @@ export class DiffEditor extends UIWidget implements IStandaloneDiffEditor {
     }
     this.#editorDisposables.length = 0;
 
+    for (let i = 0; i < this.#sashUnsubs.length; i++) {
+      this.#sashUnsubs[i]();
+    }
+    this.#sashUnsubs.length = 0;
+    this.#sashDragging = false;
+
     this.#originalEditor.dispose();
     this.#modifiedEditor.dispose();
 
@@ -770,6 +814,45 @@ export class DiffEditor extends UIWidget implements IStandaloneDiffEditor {
           this.#syncingScroll = false;
         }
       }),
+    );
+  }
+
+  #wireSashResizing(): void {
+    if (this.#sashEl === null || this.#domRoot === null) return;
+    const sash = this.#sashEl;
+    const root = this.#domRoot;
+    const onDown = (raw: unknown): void => {
+      if (
+        this.#diffDisposed ||
+        !this.#diffOptions.enableSplitViewResizing ||
+        !this.#diffOptions.renderSideBySide
+      ) {
+        return;
+      }
+      (raw as { preventDefault?: () => void }).preventDefault?.();
+      this.#sashDragging = true;
+    };
+    const onMove = (raw: unknown): void => {
+      if (!this.#sashDragging || this.#diffDisposed) return;
+      const ev = raw as { clientX?: number };
+      const rect = root.getBoundingClientRect?.();
+      const totalWidth =
+        rect && rect.width > 0 ? rect.width : this.contentWidth;
+      if (totalWidth <= 0) return;
+      const relX = (ev.clientX ?? 0) - (rect ? rect.left : 0);
+      const ratio = relX / totalWidth;
+      this.updateOptions({ splitViewDefaultRatio: ratio });
+    };
+    const onUp = (): void => {
+      this.#sashDragging = false;
+    };
+    sash.addEventListener?.("mousedown", onDown);
+    root.addEventListener?.("mousemove", onMove);
+    root.addEventListener?.("mouseup", onUp);
+    this.#sashUnsubs.push(
+      () => sash.removeEventListener?.("mousedown", onDown),
+      () => root.removeEventListener?.("mousemove", onMove),
+      () => root.removeEventListener?.("mouseup", onUp),
     );
   }
 

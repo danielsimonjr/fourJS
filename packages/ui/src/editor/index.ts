@@ -540,6 +540,23 @@ export {
 } from "./widgets/navigation-controllers.js";
 
 export {
+  ContextMenuController,
+  type ContextMenuItem,
+  type ContextMenuWidgetState,
+} from "./widgets/context-menu.js";
+
+export { renderMarkdownToElement } from "./widgets/dom-markdown.js";
+
+export {
+  EditorPopupSurfaceWidget,
+  EditorWidgetsHost,
+  type EditorPopupSurfaceKind,
+  type EditorWidgetSurfaceMap,
+  type EditorWidgetsHostCallbacks,
+  type EditorWidgetsSyncSnapshot,
+} from "./widgets/editor-widgets-host.js";
+
+export {
   type CodeEditorServices,
   type EditorDimension,
   type EditorGetValueOptions,

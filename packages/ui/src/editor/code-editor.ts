@@ -13,6 +13,10 @@ import type { Vector2 } from "@fourjs/math";
 import { UIWidget } from "../widget.js";
 
 import { registerDefaultEditorActions } from "./code-editor-actions.js";
+import {
+  CodeEditorDOMBridge,
+  createEditorWidgetsCallbacks,
+} from "./code-editor-dom-bridge.js";
 import { CodeEditorModelSession } from "./code-editor-session.js";
 import {
   DEFAULT_EDITOR_HEIGHT,
@@ -77,6 +81,10 @@ import { BracketController } from "./language/brackets.js";
 import type { FoldingController } from "./language/folding.js";
 import type { LanguageRegistry } from "./language/language-registry.js";
 import { getDefaultLanguageRegistry } from "./language/languages-facade.js";
+import {
+  CompletionTriggerKind,
+  SignatureHelpTriggerKind,
+} from "./language/provider-types.js";
 import { SemanticTokensController } from "./language/semantic-tokens.js";
 import { SnippetController } from "./language/snippets.js";
 import { ThemeService, getDefaultThemeService } from "./language/themes.js";
@@ -128,6 +136,11 @@ import type {
   CodeLensController,
   InlayHintsController,
 } from "./widgets/code-features-controllers.js";
+import { ContextMenuController } from "./widgets/context-menu.js";
+import {
+  EditorWidgetsHost,
+  type EditorWidgetSurfaceMap,
+} from "./widgets/editor-widgets-host.js";
 import type {
   HoverController,
   SignatureHelpController,
@@ -136,6 +149,7 @@ import type {
 import {
   CommandPaletteController,
   type PeekController,
+  type PeekResultItem,
   type RenameController,
 } from "./widgets/navigation-controllers.js";
 import {
@@ -168,6 +182,7 @@ export class CodeEditor extends UIWidget implements IStandaloneCodeEditor {
   readonly #actions: ActionRegistry;
   readonly #paletteModel: CommandPaletteModel;
   readonly #commandPalette: CommandPaletteController;
+  readonly #contextMenu: ContextMenuController;
   readonly #clipboard: ClipboardController;
   readonly #minimap: MinimapModel;
   readonly #brackets: BracketController;
@@ -180,6 +195,9 @@ export class CodeEditor extends UIWidget implements IStandaloneCodeEditor {
   readonly #viewZones: ViewZoneManager;
   readonly #accessibilityController: EditorAccessibilityController;
   readonly #domRenderer: EditorDOMRenderer | null;
+  readonly #widgetsHost: EditorWidgetsHost;
+  readonly #domBridge: CodeEditorDOMBridge | null;
+  #renderingDOM = false;
 
   #rawOptions: IEditorOptions;
   #options: ComputedEditorOptions;
@@ -349,6 +367,10 @@ export class CodeEditor extends UIWidget implements IStandaloneCodeEditor {
       this.#keybindings,
     );
     this.#commandPalette = new CommandPaletteController(this.#paletteModel);
+    this.#contextMenu = new ContextMenuController(
+      this.#actions,
+      this.#keybindings,
+    );
     this.#clipboard = new ClipboardController(services.clipboard);
     this.#minimap = new MinimapModel();
     this.#brackets = new BracketController();
@@ -369,6 +391,21 @@ export class CodeEditor extends UIWidget implements IStandaloneCodeEditor {
       this.#domRenderer.applyThemeVariables(this.#themes.toCssVariables());
     }
 
+    this.#widgetsHost = this.#createWidgetsHost(editorId);
+    const surfaces = this.#widgetsHost.getSurfaces();
+    this.add(
+      surfaces.suggest,
+      surfaces.hover,
+      surfaces["signature-help"],
+      surfaces.find,
+      surfaces["command-palette"],
+      surfaces.peek,
+      surfaces["context-menu"],
+      surfaces.rename,
+      surfaces["code-actions"],
+    );
+    this.#domBridge = this.#createDOMBridge();
+
     this.#initContextKeys();
     registerDefaultEditorActions({
       actions: this.#actions,
@@ -380,6 +417,7 @@ export class CodeEditor extends UIWidget implements IStandaloneCodeEditor {
       autoIndent: this.#autoIndent,
       snippets: this.#snippets,
       commandPalette: this.#commandPalette,
+      contextMenu: this.#contextMenu,
       isDisposed: () => this.#editorDisposed,
       getModel: () => this.#model,
       getOptions: () => this.#options,
@@ -396,6 +434,19 @@ export class CodeEditor extends UIWidget implements IStandaloneCodeEditor {
       getPageLineCount: () => this.#getPageLineCount(),
       getFindSeedString: () => this.#getFindSeedString(),
       acceptSelectedSuggestion: () => this.#acceptSelectedSuggestion(),
+      openContextMenuAtCursor: () => this.#openContextMenuAtCursor(),
+      navigateToPeekSelected: () => {
+        const peek = this.#session?.peek;
+        if (!peek) return;
+        const st = peek.getState();
+        if (
+          st.visible &&
+          st.selectedIndex >= 0 &&
+          st.selectedIndex < st.results.length
+        ) {
+          this.#navigateToPeekItem(st.results[st.selectedIndex]);
+        }
+      },
       revealPositionInCenter: (pos) => this.revealPositionInCenter(pos),
     });
     this.#wireEditorSubscriptions();
@@ -420,6 +471,10 @@ export class CodeEditor extends UIWidget implements IStandaloneCodeEditor {
       this.#ownsModel = true;
       this.#model = created;
       this.#attachModel(created);
+    }
+
+    if (this.#domRenderer !== null) {
+      this.#syncInteractiveDOM();
     }
   }
 
@@ -570,6 +625,20 @@ export class CodeEditor extends UIWidget implements IStandaloneCodeEditor {
     return this.#commandPalette;
   }
 
+  /** Interactive editor context menu controller. */
+  get contextMenu(): ContextMenuController {
+    return this.#contextMenu;
+  }
+
+  /**
+   * FourJS scene-graph {@link EditorPopupSurfaceWidget} children for attaching
+   * custom {@link WidgetSkin}s to interactive editor popups (suggest, hover,
+   * signature help, find, command palette, peek, context menu, rename, code actions).
+   */
+  get widgetSurfaces(): EditorWidgetSurfaceMap {
+    return this.#widgetsHost.getSurfaces();
+  }
+
   /** Editor accessibility controller (ARIA, paged screen-reader, high contrast). */
   get accessibilityController(): EditorAccessibilityController {
     return this.#accessibilityController;
@@ -601,6 +670,9 @@ export class CodeEditor extends UIWidget implements IStandaloneCodeEditor {
     }
     super.layout();
     this.#syncViewportSize();
+    if (this.#domRenderer !== null) {
+      this.#syncInteractiveDOM();
+    }
   }
 
   // --- Identity & Model API --------------------------------------------------
@@ -1255,10 +1327,22 @@ export class CodeEditor extends UIWidget implements IStandaloneCodeEditor {
           cursor.setSelections([nextSel], "electricOutdent");
         }
       }
+      this.#maybeTriggerProvidersOnChar(text);
       return;
     }
 
     cursor.type(text, "keyboard");
+  }
+
+  /**
+   * Opens the editor context menu at editor-relative `(x, y)` coordinates.
+   */
+  handleContextMenu(x: number, y: number): void {
+    if (this.#editorDisposed) return;
+    const pos = this.#session
+      ? this.#session.viewport.getPositionAtCoordinates(x, y)
+      : null;
+    this.#contextMenu.open(x, y, pos);
   }
 
   /** Handles pointer-down at editor-relative `(x, y)` coordinates. */
@@ -1374,6 +1458,7 @@ export class CodeEditor extends UIWidget implements IStandaloneCodeEditor {
     if (this.#domRenderer !== null) {
       this.#domRenderer.render(snapshot);
     }
+    this.#syncWidgetsOnly();
     this.notifyContentChange();
     return snapshot;
   }
@@ -1410,8 +1495,11 @@ export class CodeEditor extends UIWidget implements IStandaloneCodeEditor {
     }
     this.#editorDisposables.length = 0;
 
+    this.#domBridge?.dispose();
+    this.#widgetsHost.dispose();
     this.#domRenderer?.dispose();
     this.#accessibilityController.dispose();
+    this.#contextMenu.dispose();
     this.#commandPalette.dispose();
     this.#actions.dispose();
     this.#keybindings.dispose();
@@ -1478,8 +1566,23 @@ export class CodeEditor extends UIWidget implements IStandaloneCodeEditor {
       this.#themes.onDidChangeTheme(() => {
         if (this.#domRenderer !== null) {
           this.#domRenderer.applyThemeVariables(this.#themes.toCssVariables());
+          this.#syncInteractiveDOM();
         }
         this.notifyContentChange();
+      }),
+      this.#commandPalette.onDidChangeState(() => {
+        this.#syncWidgetsOnly();
+        this.notifyContentChange();
+      }),
+      this.#contextMenu.onDidChangeState(() => {
+        this.#syncWidgetsOnly();
+        this.notifyContentChange();
+      }),
+      this.#contentWidgets.onDidChangeWidgets(() => {
+        this.#syncWidgetsOnly();
+      }),
+      this.#overlayWidgets.onDidChangeWidgets(() => {
+        this.#syncWidgetsOnly();
       }),
     );
 
@@ -1571,7 +1674,15 @@ export class CodeEditor extends UIWidget implements IStandaloneCodeEditor {
             this.setModel(null);
           }
         },
-        onContentChanged: () => this.notifyContentChange(),
+        onContentChanged: () => {
+          this.notifyContentChange();
+          if (this.#domRenderer !== null) {
+            this.#syncInteractiveDOM();
+          }
+        },
+        onInteractiveWidgetChange: () => {
+          this.#syncWidgetsOnly();
+        },
       },
     );
   }
@@ -1647,6 +1758,253 @@ export class CodeEditor extends UIWidget implements IStandaloneCodeEditor {
         this.#session.cursor.setSelections(result.selections, "suggest");
       }
       this.#contextKeys.setContext("inSnippetMode", this.#snippets.isActive());
+    }
+  }
+
+  #createWidgetsHost(editorId: string): EditorWidgetsHost {
+    return new EditorWidgetsHost(
+      editorId,
+      this.#domRenderer,
+      this.#models,
+      createEditorWidgetsCallbacks({
+        commandPalette: this.#commandPalette,
+        paletteModel: this.#paletteModel,
+        contextMenu: this.#contextMenu,
+        clipboard: this.#clipboard,
+        isDisposed: () => this.#editorDisposed,
+        getModel: () => this.#model,
+        getSession: () => this.#session,
+        getOptions: () => this.#options,
+        focus: () => this.focus(),
+        revealRangeInCenter: (range) => this.revealRangeInCenter(range),
+        acceptSelectedSuggestion: () => this.#acceptSelectedSuggestion(),
+        navigateToPeekItem: (item) => this.#navigateToPeekItem(item),
+        syncInteractiveDOM: () => this.#syncInteractiveDOM(),
+      }),
+    );
+  }
+
+  #createDOMBridge(): CodeEditorDOMBridge | null {
+    if (this.#domRenderer === null) return null;
+    return new CodeEditorDOMBridge(this.#domRenderer, {
+      isDisposed: () => this.#editorDisposed,
+      getOptions: () => this.#options,
+      getIME: () => this.#session?.ime ?? null,
+      isWidgetTarget: (target) => this.#widgetsHost.containsDOMTarget(target),
+      handleKeyDown: (ev) => {
+        const handled = this.handleKeyDown(ev);
+        this.#syncInteractiveDOM();
+        return handled;
+      },
+      handleKeyUp: (ev) => this.handleKeyUp(ev),
+      handleMouseDown: (x, y, opts) => {
+        const res = this.handleMouseDown(x, y, opts);
+        this.#syncInteractiveDOM();
+        return res;
+      },
+      handleMouseMove: (x, y, opts) => this.handleMouseMove(x, y, opts),
+      handleMouseUp: (x, y, opts) => {
+        const res = this.handleMouseUp(x, y, opts);
+        this.#syncInteractiveDOM();
+        return res;
+      },
+      handleWheel: (dx, dy) => {
+        this.handleWheel(dx, dy);
+        this.#syncInteractiveDOM();
+      },
+      handleContextMenu: (x, y) => {
+        this.handleContextMenu(x, y);
+      },
+      handleHoverAtPosition: (pos) => {
+        if (pos !== null && this.#session !== null) {
+          void this.#session.hover.showAtPosition(pos);
+        }
+      },
+      handleDOMFocus: () => {
+        if (!this.#textFocused) {
+          this.#textFocused = true;
+          this.#widgetFocused = true;
+          this.#contextKeys.setContext("editorTextFocus", true);
+          this.#contextKeys.setContext("editorFocus", true);
+          this.#onDidFocusEditorText.fire();
+          this.#onDidFocusEditorWidget.fire();
+        }
+      },
+      handleDOMBlur: () => {
+        if (this.#textFocused) {
+          this.#textFocused = false;
+          this.#widgetFocused = false;
+          this.#contextKeys.setContext("editorTextFocus", false);
+          this.#contextKeys.setContext("editorFocus", false);
+          this.#onDidBlurEditorText.fire();
+          this.#onDidBlurEditorWidget.fire();
+        }
+      },
+      handleDOMPaste: (text) => {
+        if (this.#model !== null && this.#session !== null) {
+          void this.#clipboard
+            .paste(
+              this.#model,
+              this.#session.cursor.getSelections(),
+              text,
+              this.#options.readOnly,
+            )
+            .then((next) => {
+              if (
+                !this.#editorDisposed &&
+                this.#session !== null &&
+                next.length > 0
+              ) {
+                this.#session.cursor.setSelections(next, "paste");
+                this.#syncInteractiveDOM();
+              }
+            });
+        }
+      },
+      getSelectionTextForCopy: () => {
+        if (this.#model === null || this.#session === null) return "";
+        const sel = this.#session.cursor.getSelection();
+        if (!sel.isEmpty()) {
+          return this.#model.getValueInRange(sel);
+        }
+        return this.#model.getLineContent(sel.positionLineNumber);
+      },
+      handleDOMCut: () => {
+        if (this.#model === null || this.#session === null) return "";
+        const sel = this.#session.cursor.getSelection();
+        const text = sel.isEmpty()
+          ? this.#model.getLineContent(sel.positionLineNumber)
+          : this.#model.getValueInRange(sel);
+        if (!this.#options.readOnly) {
+          void this.#clipboard
+            .cutAndApply(
+              this.#model,
+              this.#session.cursor.getSelections(),
+              false,
+            )
+            .then((next) => {
+              if (
+                !this.#editorDisposed &&
+                this.#session !== null &&
+                next.length > 0
+              ) {
+                this.#session.cursor.setSelections(next, "cut");
+                this.#syncInteractiveDOM();
+              }
+            });
+        }
+        return text;
+      },
+      type: (text) => {
+        this.type(text);
+        this.#syncInteractiveDOM();
+      },
+      closeContextMenu: () => {
+        this.#contextMenu.close();
+      },
+    });
+  }
+
+  #syncWidgetsOnly(): void {
+    if (this.#editorDisposed) return;
+    this.#widgetsHost.sync({
+      viewport: this.#session?.viewport ?? null,
+      lineHeight: this.#options.fontInfo.lineHeight,
+      viewportWidth: this.#viewportWidth,
+      viewportHeight: this.#viewportHeight,
+      suggest: this.#session?.suggest.getState() ?? null,
+      hover: this.#session?.hover.getState() ?? null,
+      signatureHelp: this.#session?.signatureHelp.getState() ?? null,
+      find: this.#session?.find.getState() ?? null,
+      commandPalette: this.#commandPalette.getState(),
+      peek: this.#session?.peek.getState() ?? null,
+      contextMenu: this.#contextMenu.getState(),
+      rename: this.#session?.rename.getState() ?? null,
+      codeActions: this.#session?.codeActions.getState() ?? null,
+      contentWidgets: this.#contentWidgets,
+      overlayWidgets: this.#overlayWidgets,
+      viewZones: this.#viewZones,
+    });
+  }
+
+  #syncInteractiveDOM(): void {
+    if (this.#editorDisposed || this.#renderingDOM) return;
+    this.#renderingDOM = true;
+    try {
+      if (this.#domRenderer !== null && this.#session !== null) {
+        const snapshot = this.#session.buildSnapshot(this.#options);
+        this.#domRenderer.render(snapshot);
+      }
+      this.#syncWidgetsOnly();
+    } finally {
+      this.#renderingDOM = false;
+    }
+  }
+
+  #openContextMenuAtCursor(): void {
+    if (this.#editorDisposed) return;
+    const pos = this.#session?.cursor.getPosition() ?? null;
+    const coords =
+      pos !== null && this.#session !== null
+        ? this.#session.viewport.getCoordinatesForPosition(pos)
+        : null;
+    this.#contextMenu.open(
+      coords ? coords.left : 48,
+      coords ? coords.top + coords.height : 24,
+      pos,
+    );
+  }
+
+  #navigateToPeekItem(item: PeekResultItem): void {
+    this.#session?.peek.close();
+    if (
+      !this.#editorDisposed &&
+      this.#model !== null &&
+      this.#session !== null &&
+      item.uri.equals(this.#model.uri)
+    ) {
+      const targetRange = item.targetSelectionRange ?? item.range;
+      const pos = targetRange.getStartPosition();
+      this.#session.cursor.setPosition(pos, "peek");
+      this.revealPositionInCenter(pos);
+    }
+    this.focus();
+  }
+
+  #maybeTriggerProvidersOnChar(ch: string): void {
+    if (this.#model === null || this.#session === null) return;
+    const langId = this.#model.getLanguageId();
+    const pos = this.#session.cursor.getPosition();
+
+    const compProviders = this.#languages.getCompletionItemProviders(langId);
+    for (let i = 0; i < compProviders.length; i++) {
+      if (compProviders[i].triggerCharacters?.includes(ch)) {
+        void this.#session.suggest.trigger(pos, {
+          triggerKind: CompletionTriggerKind.TriggerCharacter,
+          triggerCharacter: ch,
+        });
+        break;
+      }
+    }
+
+    if (this.#options.parameterHints.enabled) {
+      const sigProviders = this.#languages.getSignatureHelpProviders(langId);
+      for (let i = 0; i < sigProviders.length; i++) {
+        const p = sigProviders[i];
+        const isTrigger = p.signatureHelpTriggerCharacters?.includes(ch);
+        const isRetrigger = p.signatureHelpRetriggerCharacters?.includes(ch);
+        if (
+          isTrigger ||
+          (isRetrigger && this.#session.signatureHelp.getState().visible)
+        ) {
+          void this.#session.signatureHelp.trigger(pos, {
+            triggerKind: SignatureHelpTriggerKind.TriggerCharacter,
+            triggerCharacter: ch,
+            isRetrigger: Boolean(isRetrigger && !isTrigger),
+          });
+          break;
+        }
+      }
     }
   }
 }

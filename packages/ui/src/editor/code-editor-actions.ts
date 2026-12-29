@@ -28,6 +28,7 @@ import type {
   CodeActionController,
   CodeLensController,
 } from "./widgets/code-features-controllers.js";
+import type { ContextMenuController } from "./widgets/context-menu.js";
 import type {
   HoverController,
   SignatureHelpController,
@@ -53,6 +54,7 @@ export interface CodeEditorActionHost {
   readonly autoIndent: AutoIndentController;
   readonly snippets: SnippetController;
   readonly commandPalette: CommandPaletteController;
+  readonly contextMenu: ContextMenuController;
   isDisposed(): boolean;
   getModel(): ITextModel | null;
   getOptions(): ComputedEditorOptions;
@@ -69,6 +71,8 @@ export interface CodeEditorActionHost {
   getPageLineCount(): number;
   getFindSeedString(): string | undefined;
   acceptSelectedSuggestion(): Promise<void>;
+  openContextMenuAtCursor(): void;
+  navigateToPeekSelected(): void;
   revealPositionInCenter(position: Position): void;
 }
 
@@ -112,9 +116,31 @@ export function registerDefaultEditorActions(host: CodeEditorActionHost): void {
     label: "Cursor Up",
     keybindings: [KeyCode.UpArrow],
     run: () => {
+      if (host.contextMenu.getState().visible) {
+        host.contextMenu.selectPrev();
+        return;
+      }
+      const codeActions = host.getCodeActions();
+      if (codeActions?.getState().visible) {
+        codeActions.selectPrev();
+        return;
+      }
       const suggest = host.getSuggest();
       if (suggest?.getState().visible) {
         suggest.selectPrev();
+        return;
+      }
+      const sig = host.getSignatureHelp();
+      if (
+        sig?.getState().visible &&
+        (sig.getState().help?.signatures.length ?? 0) > 1
+      ) {
+        sig.prevSignature();
+        return;
+      }
+      const peek = host.getPeek();
+      if (peek?.getState().visible) {
+        peek.selectPrev();
         return;
       }
       host.getCursor()?.moveUp(false);
@@ -131,9 +157,31 @@ export function registerDefaultEditorActions(host: CodeEditorActionHost): void {
     label: "Cursor Down",
     keybindings: [KeyCode.DownArrow],
     run: () => {
+      if (host.contextMenu.getState().visible) {
+        host.contextMenu.selectNext();
+        return;
+      }
+      const codeActions = host.getCodeActions();
+      if (codeActions?.getState().visible) {
+        codeActions.selectNext();
+        return;
+      }
       const suggest = host.getSuggest();
       if (suggest?.getState().visible) {
         suggest.selectNext();
+        return;
+      }
+      const sig = host.getSignatureHelp();
+      if (
+        sig?.getState().visible &&
+        (sig.getState().help?.signatures.length ?? 0) > 1
+      ) {
+        sig.nextSignature();
+        return;
+      }
+      const peek = host.getPeek();
+      if (peek?.getState().visible) {
+        peek.selectNext();
         return;
       }
       host.getCursor()?.moveDown(false);
@@ -245,6 +293,8 @@ export function registerDefaultEditorActions(host: CodeEditorActionHost): void {
     id: "editor.action.selectAll",
     label: "Select All",
     keybindings: [KeyMod.CtrlCmd | KeyCode.KeyA],
+    contextMenuGroupId: "9_cutcopypaste",
+    contextMenuOrder: 4,
     run: () => host.getCursor()?.selectAll(),
   });
 
@@ -305,8 +355,22 @@ export function registerDefaultEditorActions(host: CodeEditorActionHost): void {
     label: "Insert Line Break",
     keybindings: [KeyCode.Enter],
     run: async () => {
+      if (host.contextMenu.getState().visible) {
+        await host.contextMenu.acceptSelected();
+        return;
+      }
       if (host.commandPalette.getState().visible) {
         await host.commandPalette.acceptSelected();
+        return;
+      }
+      const codeActions = host.getCodeActions();
+      if (codeActions?.getState().visible) {
+        await codeActions.applyAction();
+        return;
+      }
+      const peek = host.getPeek();
+      if (peek?.getState().visible) {
+        host.navigateToPeekSelected();
         return;
       }
       const rename = host.getRename();
@@ -415,6 +479,8 @@ export function registerDefaultEditorActions(host: CodeEditorActionHost): void {
     id: "editor.action.clipboardCopyAction",
     label: "Copy",
     keybindings: [KeyMod.CtrlCmd | KeyCode.KeyC],
+    contextMenuGroupId: "9_cutcopypaste",
+    contextMenuOrder: 2,
     run: async () => {
       const model = host.getModel();
       const cursor = host.getCursor();
@@ -426,6 +492,8 @@ export function registerDefaultEditorActions(host: CodeEditorActionHost): void {
     id: "editor.action.clipboardCutAction",
     label: "Cut",
     keybindings: [KeyMod.CtrlCmd | KeyCode.KeyX],
+    contextMenuGroupId: "9_cutcopypaste",
+    contextMenuOrder: 1,
     run: async () => {
       const model = host.getModel();
       const cursor = host.getCursor();
@@ -445,6 +513,8 @@ export function registerDefaultEditorActions(host: CodeEditorActionHost): void {
     id: "editor.action.clipboardPasteAction",
     label: "Paste",
     keybindings: [KeyMod.CtrlCmd | KeyCode.KeyV],
+    contextMenuGroupId: "9_cutcopypaste",
+    contextMenuOrder: 3,
     run: async () => {
       const model = host.getModel();
       const cursor = host.getCursor();
@@ -530,6 +600,8 @@ export function registerDefaultEditorActions(host: CodeEditorActionHost): void {
     id: "actions.find",
     label: "Find",
     keybindings: [KeyMod.CtrlCmd | KeyCode.KeyF],
+    contextMenuGroupId: "1_modification",
+    contextMenuOrder: 2,
     run: () => {
       host.getFind()?.open(host.getFindSeedString(), false);
     },
@@ -538,6 +610,8 @@ export function registerDefaultEditorActions(host: CodeEditorActionHost): void {
     id: "editor.action.startFindReplaceAction",
     label: "Replace",
     keybindings: [KeyMod.CtrlCmd | KeyCode.KeyH],
+    contextMenuGroupId: "1_modification",
+    contextMenuOrder: 3,
     run: () => {
       host.getFind()?.open(host.getFindSeedString(), true);
     },
@@ -546,6 +620,8 @@ export function registerDefaultEditorActions(host: CodeEditorActionHost): void {
     id: "editor.action.quickCommand",
     label: "Command Palette",
     keybindings: [KeyCode.F1, KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.KeyP],
+    contextMenuGroupId: "z_commands",
+    contextMenuOrder: 1,
     run: () => {
       host.commandPalette.open();
     },
@@ -562,9 +638,60 @@ export function registerDefaultEditorActions(host: CodeEditorActionHost): void {
     },
   });
   add({
+    id: "editor.action.showHover",
+    label: "Show Hover",
+    keybindings: [
+      KeyMod.chord(
+        KeyMod.CtrlCmd | KeyCode.KeyK,
+        KeyMod.CtrlCmd | KeyCode.KeyI,
+      ),
+    ],
+    run: async () => {
+      const hover = host.getHover();
+      const cursor = host.getCursor();
+      if (hover === null || cursor === null) return;
+      await hover.showAtPosition(cursor.getPosition());
+    },
+  });
+  add({
+    id: "editor.action.triggerParameterHints",
+    label: "Trigger Parameter Hints",
+    keybindings: [KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.Space],
+    run: async () => {
+      const sig = host.getSignatureHelp();
+      const cursor = host.getCursor();
+      if (sig === null || cursor === null) return;
+      await sig.trigger(cursor.getPosition());
+    },
+  });
+  add({
+    id: "editor.action.quickFix",
+    label: "Quick Fix...",
+    keybindings: [KeyMod.CtrlCmd | KeyCode.Period],
+    contextMenuGroupId: "1_modification",
+    contextMenuOrder: 0.5,
+    run: async () => {
+      const codeActions = host.getCodeActions();
+      const cursor = host.getCursor();
+      if (codeActions === null || cursor === null) return;
+      await codeActions.refresh(cursor.getSelection());
+      codeActions.openMenu();
+    },
+  });
+  add({
+    id: "editor.action.showContextMenu",
+    label: "Show Editor Context Menu",
+    keybindings: [KeyMod.Shift | KeyCode.F10],
+    run: () => {
+      host.openContextMenuAtCursor();
+    },
+  });
+  add({
     id: "editor.action.rename",
     label: "Rename Symbol",
     keybindings: [KeyCode.F2],
+    contextMenuGroupId: "1_modification",
+    contextMenuOrder: 1,
     run: async () => {
       const rename = host.getRename();
       const cursor = host.getCursor();
@@ -611,6 +738,8 @@ export function registerDefaultEditorActions(host: CodeEditorActionHost): void {
     id: "editor.action.revealDefinition",
     label: "Go to Definition",
     keybindings: [KeyCode.F12],
+    contextMenuGroupId: "navigation",
+    contextMenuOrder: 1,
     run: async () => {
       const model = host.getModel();
       const cursor = host.getCursor();
@@ -632,6 +761,32 @@ export function registerDefaultEditorActions(host: CodeEditorActionHost): void {
         curCursor.setPosition(pos, "revealDefinition");
         host.revealPositionInCenter(pos);
       }
+    },
+  });
+  add({
+    id: "editor.action.peekDefinition",
+    label: "Peek Definition",
+    keybindings: [KeyMod.Alt | KeyCode.F12],
+    contextMenuGroupId: "navigation",
+    contextMenuOrder: 2,
+    run: async () => {
+      const peek = host.getPeek();
+      const cursor = host.getCursor();
+      if (peek === null || cursor === null) return;
+      await peek.peekDefinition(cursor.getPosition());
+    },
+  });
+  add({
+    id: "editor.action.referenceSearch.trigger",
+    label: "Peek References",
+    keybindings: [KeyMod.Shift | KeyCode.F12],
+    contextMenuGroupId: "navigation",
+    contextMenuOrder: 3,
+    run: async () => {
+      const peek = host.getPeek();
+      const cursor = host.getCursor();
+      if (peek === null || cursor === null) return;
+      await peek.peekReferences(cursor.getPosition());
     },
   });
 
@@ -665,6 +820,10 @@ export function registerDefaultEditorActions(host: CodeEditorActionHost): void {
     label: "Cancel Selection or Active Widget",
     keybindings: [KeyCode.Escape],
     run: () => {
+      if (host.contextMenu.getState().visible) {
+        host.contextMenu.close();
+        return;
+      }
       if (host.commandPalette.getState().visible) {
         host.commandPalette.close();
         return;

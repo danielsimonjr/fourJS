@@ -114,6 +114,25 @@ export interface EditorDOMElementLike {
   scrollTop?: number;
   /** Optional horizontal scroll position. */
   scrollLeft?: number;
+  /** Optional input type (e.g. `"text"`). */
+  type?: string;
+  /** Optional input placeholder text. */
+  placeholder?: string;
+  /** Optional disabled state for buttons/inputs. */
+  disabled?: boolean;
+  /** Optional bounding client rect measurement for hit-testing. */
+  readonly getBoundingClientRect?: () => {
+    readonly left: number;
+    readonly top: number;
+    readonly width: number;
+    readonly height: number;
+  };
+  /** Optional subtree containment check. */
+  readonly contains?: (other: unknown) => boolean;
+  /** Optional input text selection helper. */
+  readonly select?: () => void;
+  /** Optional scroll-into-view helper for listbox items. */
+  readonly scrollIntoView?: (arg?: unknown) => void;
 }
 
 /**
@@ -164,6 +183,21 @@ function px(value: number): string {
   return `${value}px`;
 }
 
+/** Type guard checking whether an opaque node satisfies {@link EditorDOMElementLike}. */
+export function isDOMElementLike(
+  value: unknown,
+): value is EditorDOMElementLike {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "tagName" in value &&
+    "style" in value &&
+    typeof (value as { readonly setAttribute?: unknown }).setAttribute ===
+      "function" &&
+    typeof (value as { readonly remove?: unknown }).remove === "function"
+  );
+}
+
 function syncElementPool(
   doc: EditorDOMDocumentLike,
   parent: EditorDOMElementLike,
@@ -207,11 +241,15 @@ export class EditorDOMRenderer implements EditorDisposable {
   readonly #contentLayer: EditorDOMElementLike;
   readonly #rulersLayer: EditorDOMElementLike;
   readonly #linesLayer: EditorDOMElementLike;
+  readonly #viewZonesLayer: EditorDOMElementLike;
   readonly #stickyLayer: EditorDOMElementLike;
   readonly #minimapLayer: EditorDOMElementLike;
   readonly #minimapSliderEl: EditorDOMElementLike;
   readonly #minimapStripsLayer: EditorDOMElementLike;
   readonly #overviewLayer: EditorDOMElementLike;
+  readonly #contentWidgetsLayer: EditorDOMElementLike;
+  readonly #overlayWidgetsLayer: EditorDOMElementLike;
+  readonly #widgetsLayer: EditorDOMElementLike;
   readonly #inputEl: EditorDOMElementLike;
 
   readonly #linePool: PooledLineRow[] = [];
@@ -219,6 +257,7 @@ export class EditorDOMRenderer implements EditorDisposable {
   readonly #stickyPool: EditorDOMElementLike[] = [];
   readonly #minimapStripPool: EditorDOMElementLike[] = [];
   readonly #overviewMarkerPool: EditorDOMElementLike[] = [];
+  readonly #viewZoneHostMap = new Map<string, EditorDOMElementLike>();
 
   #disposed = false;
 
@@ -257,11 +296,16 @@ export class EditorDOMRenderer implements EditorDisposable {
     this.#contentLayer = this.#createLayer("content", "four-editor-content");
     this.#rulersLayer = this.#createLayer("rulers", "four-editor-rulers");
     this.#linesLayer = this.#createLayer("lines", "four-editor-lines");
+    this.#viewZonesLayer = this.#createLayer(
+      "view-zones",
+      "four-editor-view-zones",
+    );
     this.#stickyLayer = this.#createLayer("sticky", "four-editor-sticky");
     this.#stickyLayer.style.display = "none";
 
     this.#contentLayer.appendChild(this.#rulersLayer);
     this.#contentLayer.appendChild(this.#linesLayer);
+    this.#contentLayer.appendChild(this.#viewZonesLayer);
     this.#contentLayer.appendChild(this.#stickyLayer);
 
     this.#minimapLayer = this.#createLayer("minimap", "four-editor-minimap");
@@ -294,10 +338,23 @@ export class EditorDOMRenderer implements EditorDisposable {
     inputEl.setAttribute("tabindex", "0");
     this.#inputEl = inputEl;
 
+    this.#contentWidgetsLayer = this.#createLayer(
+      "content-widgets",
+      "four-editor-content-widgets",
+    );
+    this.#overlayWidgetsLayer = this.#createLayer(
+      "overlay-widgets",
+      "four-editor-overlay-widgets",
+    );
+    this.#widgetsLayer = this.#createLayer("widgets", "four-editor-widgets");
+
     rootEl.appendChild(this.#gutterLayer);
     rootEl.appendChild(this.#contentLayer);
     rootEl.appendChild(this.#minimapLayer);
     rootEl.appendChild(this.#overviewLayer);
+    rootEl.appendChild(this.#contentWidgetsLayer);
+    rootEl.appendChild(this.#overlayWidgetsLayer);
+    rootEl.appendChild(this.#widgetsLayer);
     rootEl.appendChild(this.#inputEl);
 
     container.appendChild(rootEl);
@@ -364,6 +421,86 @@ export class EditorDOMRenderer implements EditorDisposable {
   }
 
   /**
+   * Returns the document factory bound to this DOM renderer.
+   */
+  getDocument(): EditorDOMDocumentLike {
+    return this.#doc;
+  }
+
+  /**
+   * Returns the interactive widgets overlay container element.
+   */
+  getWidgetsLayer(): EditorDOMElementLike {
+    return this.#widgetsLayer;
+  }
+
+  /**
+   * Returns the content-widgets container element.
+   */
+  getContentWidgetsLayer(): EditorDOMElementLike {
+    return this.#contentWidgetsLayer;
+  }
+
+  /**
+   * Returns the overlay-widgets container element.
+   */
+  getOverlayWidgetsLayer(): EditorDOMElementLike {
+    return this.#overlayWidgetsLayer;
+  }
+
+  /**
+   * Returns the scrollable content container element.
+   */
+  getContentLayer(): EditorDOMElementLike {
+    return this.#contentLayer;
+  }
+
+  /**
+   * Synchronizes mounted inline view-zone DOM elements against `zones`.
+   */
+  renderViewZones(
+    zones: readonly {
+      readonly id: string;
+      readonly topPx: number;
+      readonly heightPx: number;
+      readonly domNode: unknown;
+    }[],
+  ): void {
+    if (this.#disposed) return;
+    const activeIds = new Set<string>();
+    for (let i = 0; i < zones.length; i++) {
+      const z = zones[i];
+      activeIds.add(z.id);
+      let host = this.#viewZoneHostMap.get(z.id);
+      if (!host) {
+        host = this.#createLayer("view-zone", "four-editor-view-zone");
+        host.setAttribute("data-zone-id", z.id);
+        this.#viewZonesLayer.appendChild(host);
+        this.#viewZoneHostMap.set(z.id, host);
+      }
+      host.style.top = px(z.topPx);
+      host.style.height = px(z.heightPx);
+      host.style.display = z.heightPx > 0 ? "" : "none";
+
+      if (isDOMElementLike(z.domNode)) {
+        if (host.children.length === 0 || host.children[0] !== z.domNode) {
+          while (host.children.length > 0) {
+            host.children[host.children.length - 1].remove();
+          }
+          host.appendChild(z.domNode);
+        }
+      }
+    }
+
+    for (const [id, host] of this.#viewZoneHostMap) {
+      if (!activeIds.has(id)) {
+        host.remove();
+        this.#viewZoneHostMap.delete(id);
+      }
+    }
+  }
+
+  /**
    * Returns the hidden accessible `<textarea data-four-editor="input">` element.
    */
   getInputElement(): EditorDOMElementLike {
@@ -395,6 +532,7 @@ export class EditorDOMRenderer implements EditorDisposable {
     this.#stickyPool.length = 0;
     this.#minimapStripPool.length = 0;
     this.#overviewMarkerPool.length = 0;
+    this.#viewZoneHostMap.clear();
   }
 
   #createLayer(dataRole: string, className: string): EditorDOMElementLike {
