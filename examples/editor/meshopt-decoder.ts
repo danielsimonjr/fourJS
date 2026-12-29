@@ -10,6 +10,7 @@ import { decodeIndices } from "./meshopt-indices.js";
 export const meshoptDecoder: GltfMeshoptDecoder = {
   supported: true,
   ready: Promise.resolve(),
+  /** Expand attributes or indices into the exact target view, then apply any attribute filter. */
   decodeGltfBuffer(target, count, stride, source, mode, filter = "NONE") {
     if (
       !Number.isSafeInteger(count) ||
