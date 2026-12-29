@@ -32,7 +32,7 @@ export function exactHullPoints(
     if (az !== 0 && az < minimum) minimum = az;
   }
   f64Scratch[0] = minimum;
-  const base = ((u32Scratch[HI_WORD] >>> 20) & 2047) || 1;
+  const base = (u32Scratch[HI_WORD] >>> 20) & 2047 || 1;
   function integer(v: number): bigint {
     if (v === 0) return 0n;
     f64Scratch[0] = v;

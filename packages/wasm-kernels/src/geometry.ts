@@ -1,10 +1,6 @@
 // @fourjs/wasm-kernels/geometry — Barrel re-exporting the 3 tree-shakeable geometry micro-modules.
 
-export {
-  isWasmEnabled,
-  setWasmEnabled,
-  type WasmArena,
-} from "./arena.js";
+export { isWasmEnabled, setWasmEnabled, type WasmArena } from "./arena.js";
 
 export {
   GEOMETRY_SKINNING_WASM_THRESHOLD,

@@ -62,10 +62,10 @@ export function runWasmComputeVertexNormals(
     indices === undefined ? 0 : indices instanceof Uint16Array ? 1 : 2;
   const posBytes = vertexCount * 12;
   const idxBytes =
-    indexMode === 0 ? 0 : indexMode === 1 ? drawCount << 1 : drawCount << 2;
+    indexMode === 0 ? 0 : indexMode === 1 ? drawCount << 1 : drawCount * 4;
   const accBytes = indexMode === 0 ? 0 : vertexCount * 24;
 
-  arena.ensure(posBytes * 2 + idxBytes + accBytes + 96);
+  if (!arena.ensure(posBytes * 2 + idxBytes + accBytes + 96)) return false;
 
   const posPtr = arena.baseOffset;
   const idxPtr = align16(posPtr + posBytes);
@@ -75,9 +75,15 @@ export function runWasmComputeVertexNormals(
   const v3 = vertexCount * 3;
   arena.f32.set(positions.subarray(0, v3), posPtr >>> 2);
   if (indexMode === 1) {
-    arena.u16.set((indices as Uint16Array).subarray(0, drawCount), idxPtr >>> 1);
+    arena.u16.set(
+      (indices as Uint16Array).subarray(0, drawCount),
+      idxPtr >>> 1,
+    );
   } else if (indexMode === 2) {
-    arena.u32.set((indices as Uint32Array).subarray(0, drawCount), idxPtr >>> 2);
+    arena.u32.set(
+      (indices as Uint32Array).subarray(0, drawCount),
+      idxPtr >>> 2,
+    );
   }
 
   arena.exports.computeVertexNormalsF64Acc(

@@ -1,3 +1,4 @@
+import { Group } from "@fourjs/scene";
 import { expect, it, vi } from "vitest";
 import {
   Await,
@@ -513,5 +514,94 @@ it("captures a nested custom title in desktop coordinates", () => {
   handle.fire("pointerup");
   expect(frame.x).toBeCloseTo(112);
   expect(frame.y).toBeCloseTo(100);
+  ui.dispose();
+});
+
+it("drops retained elements when an ordinary scene node adopts a widget", () => {
+  const label = new Label({ text: "moving" });
+  const scope = new Panel().add(label);
+  const { ui, el } = view(scope);
+  const previous = el(label);
+  new Group().add(label);
+  ui.update();
+  expect(ui.element(label)).toBeNull();
+  expect(previous.parentNode).toBeNull();
+  expect(previous.signal?.aborted).toBe(true);
+  scope.add(label);
+  ui.update();
+  expect(el(label).parentNode).toBe(el(scope));
+  ui.dispose();
+});
+
+it("reevaluates inherited state on moves without recreating elements", () => {
+  const options = new OptionGroup({ options: ["red", "blue"], disabled: true });
+  const destination = new Panel();
+  const { ui, el } = view(options, destination);
+  const button = options.buttons[1];
+  const original = el(button);
+  expect(original.disabled).toBe(true);
+  destination.add(button);
+  ui.update();
+  expect(el(button)).toBe(original);
+  expect(original.parentNode).toBe(el(destination));
+  expect(original.disabled).toBe(false);
+  options.add(button);
+  ui.update();
+  expect(original.disabled).toBe(true);
+  ui.dispose();
+});
+
+it("runs custom layout hooks on quiet frames and releases them after moves", () => {
+  const hook = vi.fn();
+  class CustomPanel extends Panel {
+    override arrange(): void {
+      super.arrange();
+      hook();
+    }
+  }
+  const custom = new CustomPanel();
+  const a = new Panel().add(custom);
+  const b = new Panel();
+  const { ui, root } = view(a, b);
+  hook.mockClear();
+  ui.update();
+  expect(hook).toHaveBeenCalledOnce();
+  b.add(custom);
+  ui.update();
+  b.remove(custom);
+  ui.update();
+  const measure = vi.spyOn(root, "measure");
+  ui.update();
+  expect(measure).not.toHaveBeenCalled();
+  ui.dispose();
+});
+
+it("updates only changed branches while preserving sibling order and clean descendants", () => {
+  const left = new Label({ text: "left" });
+  const right = new Label({ text: "right" });
+  const branch = new Panel().add(new Panel().add(left, right));
+  const sibling = new Panel().add(new Label({ text: "quiet" }));
+  const { root, ui, el } = view(branch, sibling);
+  const parent = el(right).parentNode!;
+  right.text = "changed";
+  right.text = "changed again";
+  ui.update();
+  expect(parent.children).toEqual([el(left), el(right)]);
+  expect(el(right).textContent).toBe("changed again");
+  left.text = "a";
+  right.text = "b";
+  ui.update();
+  expect(parent.textContent).toBe("ab");
+  left.enabled = false;
+  right.visible = false;
+  ui.update();
+  expect(el(left).hidden).toBe(true);
+  expect(el(right).hidden).toBe(true);
+  left.text = "disabled";
+  ui.update();
+  root.add(new Panel());
+  ui.update();
+  expect(el(sibling).textContent).toBe("quiet");
+  expect(el(left).textContent).toBe("disabled");
   ui.dispose();
 });

@@ -304,7 +304,11 @@ export class CpuSkinning {
     const customDirections = this.directions;
     if (customDirections) {
       const m = this.#matrix;
-      for (let vertex = 0, p = 0, jBase = 0; vertex < vertexCount; vertex += 1, p += 3, jBase += 4) {
+      for (
+        let vertex = 0, p = 0, jBase = 0;
+        vertex < vertexCount;
+        vertex += 1, p += 3, jBase += 4
+      ) {
         m.fill(0);
         for (let influence = 0; influence < 4; influence += 1) {
           const weight = weights[jBase + influence];

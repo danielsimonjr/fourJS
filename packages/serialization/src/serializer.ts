@@ -98,7 +98,11 @@ import {
   isJsonArray,
   isJsonObject,
   validateQuaternionDocument,
-  validateSceneDocument,
+  validateAuthority,
+  validateComponents,
+  validateHitTestMode,
+  validateQuaternionLazy,
+  validateVector3Lazy,
   validateVector3Document,
   type ComponentDocument,
   type JsonObject,
@@ -433,43 +437,6 @@ function quaternionJson(q: Quaternion): JsonObject {
 }
 
 /**
- * The raw (pre-canonical) transform document for `transform`. Defaults are
- * omitted early when clearly at default and non-NaN; `validateSceneDocument`
- * still validates every emitted field.
- */
-function serializeTransform(
-  transform: Transform,
-): Record<string, unknown> | undefined {
-  const pos = transform.position;
-  const rot = transform.rotation;
-  const scl = transform.scale;
-  const piv = transform.pivot;
-  let document: Record<string, unknown> | undefined;
-
-  if (pos.x !== 0 || pos.y !== 0 || pos.z !== 0) {
-    (document ??= {}).position = vector3Json(pos);
-  }
-  if (rot.x !== 0 || rot.y !== 0 || rot.z !== 0 || rot.w !== 1) {
-    (document ??= {}).rotation = quaternionJson(rot);
-  }
-  if (scl.x !== 1 || scl.y !== 1 || scl.z !== 1) {
-    (document ??= {}).scale = vector3Json(scl);
-  }
-  if (piv.x !== 0 || piv.y !== 0 || piv.z !== 0) {
-    (document ??= {}).pivot = vector3Json(piv);
-  }
-  if (!transform.matrixAutoUpdate) {
-    (document ??= {}).matrixAutoUpdate = false;
-    document.localMatrix = Array.from(transform.localMatrix.elements);
-  }
-  if (!transform.matrixWorldAutoUpdate) {
-    (document ??= {}).matrixWorldAutoUpdate = false;
-    document.worldMatrix = Array.from(transform.worldMatrix.elements);
-  }
-  return document;
-}
-
-/**
  * Writes `document` into `transform`, restoring absent fields to their §7
  * defaults.
  *
@@ -615,117 +582,7 @@ function isEmptyPlainObject(value: unknown): boolean {
   return true;
 }
 
-function serializeNode(
-  node: Node,
-  registry: ComponentSerializerRegistry,
-  options: SerializeSceneOptions,
-  reference: (target: Node) => string | undefined,
-  parentId?: string,
-): Record<string, unknown> {
-  const nodeChildren = node.children;
-  let children: Record<string, unknown>[] | undefined;
-  if (nodeChildren.length > 0) {
-    children = [];
-    for (let i = 0; i < nodeChildren.length; i += 1) {
-      children.push(
-        serializeNode(nodeChildren[i], registry, options, reference, node.id),
-      );
-    }
-  }
-  const document: Record<string, unknown> = {
-    id: node.id,
-    parentId: options.includeParentIds ? parentId : undefined,
-    name: node.name === "" ? undefined : node.name,
-    type: resolveNodeType(node, options),
-    transform: serializeTransform(node.transform),
-    transformAuthority:
-      node.transformAuthority === "manual"
-        ? undefined
-        : node.transformAuthority,
-    visible: node.visible ? undefined : false,
-    up: node.hasCustomUp ? vector3Json(node.up) : undefined,
-    groupRenderOrder:
-      node instanceof Group && node.groupRenderOrder !== 0
-        ? (node.groupRenderOrder ?? null)
-        : undefined,
-    clip: node.clip ? true : undefined,
-    hitTestMode: node.hitTestMode ?? undefined,
-    enabled: node.enabled ? undefined : false,
-    opacity: node.opacity === 1 ? undefined : node.opacity,
-    tags: node.tags.size > 0 ? [...node.tags] : undefined,
-    // Validated (and refused, if it holds anything JSON cannot carry) by
-    // `validateSceneDocument` below, which names the offending path.
-    metadata: isEmptyPlainObject(node.metadata) ? undefined : node.metadata,
-  };
-  // A wildcard also selects future layers. Unregistered bits have only their
-  // numeric position as identity and are carried alongside any named bits.
-  const mask = node.layers;
-  if (mask !== DEFAULT_LAYER_MASK || node instanceof Camera) {
-    if (
-      !Number.isInteger(mask) ||
-      mask < -0x80000000 ||
-      mask > ALL_LAYERS ||
-      mask >>> 0 === ALL_LAYERS
-    ) {
-      document.layers = mask;
-    } else {
-      const names = layerMaskNames(mask);
-      if (!names.length) document.layers = mask;
-      else {
-        document.layerNames = names.sort();
-        const raw = (mask & ~layerMask(...names)) >>> 0;
-        if (raw) document.layers = raw;
-      }
-    }
-  }
-  const data = options.nodeDataOf?.(node);
-  if (data !== undefined) {
-    document.data = data;
-  } else if (document.type === LOD_NODE_TYPE && node instanceof LOD) {
-    document.data = {
-      autoUpdate: node.autoUpdate,
-      levels: node.levels.map((level) => ({
-        node: level.node.id,
-        distance: level.distance,
-        hysteresis: level.hysteresis,
-      })),
-    };
-  }
-  const components = registry.serializeComponents(
-    node,
-    options.unknownComponents ?? "throw",
-    reference,
-  );
-  if (components.length > 0) {
-    document.components = components;
-  }
-  if (children !== undefined) {
-    document.children = children;
-  }
-  return document;
-}
-
-/**
- * Serializes the subtree rooted at `root` into a canonical §79 document.
- *
- * The document holds one root node, whose `type` records whether it was a
- * `Scene` or a `Group` so the reader rebuilds the same class. Traversal is
- * depth-first in insertion order (§6), and components appear in the registry's
- * registration order, so serializing one scene twice yields identical text
- * (§33).
- *
- * @param root the node to serialize, with its descendants
- * @param registry the component serializers to apply
- * @param options node-type mapping and subclass-state writer for application
- * classes, and the unknown-component policy
- * @returns the canonical, frozen document
- * @throws FourError `INVALID_APPLICATION_STATE` for a node class with no type
- * name, or a component with no registered serializer (unless
- * {@link SerializeSceneOptions.unknownComponents} is `"skip"`)
- * @throws TypeError if any value cannot be represented as JSON — a `NaN` in a
- * transform, a `Map` in `metadata`, a component payload holding `undefined`
- */
-const serPathStack: number[] = [];
+let serPathStack: number[] = [];
 
 function currentSerNodePath(): string {
   let out = "document.nodes[" + String(serPathStack[0]) + "]";
@@ -742,24 +599,10 @@ function serializeTransformCanonical(
   const rot = transform.rotation;
   const scl = transform.scale;
   const piv = transform.pivot;
-  const px = pos.x,
-    py = pos.y,
-    pz = pos.z;
-  const rx = rot.x,
-    ry = rot.y,
-    rz = rot.z,
-    rw = rot.w;
-  const sx = scl.x,
-    sy = scl.y,
-    sz = scl.z;
-  const pvx = piv.x,
-    pvy = piv.y,
-    pvz = piv.z;
-
-  const hasPos = px !== 0 || py !== 0 || pz !== 0;
-  const hasRot = rx !== 0 || ry !== 0 || rz !== 0 || rw !== 1;
-  const hasScl = sx !== 1 || sy !== 1 || sz !== 1;
-  const hasPiv = pvx !== 0 || pvy !== 0 || pvz !== 0;
+  const hasPos = pos.x !== 0 || pos.y !== 0 || pos.z !== 0;
+  const hasRot = rot.x !== 0 || rot.y !== 0 || rot.z !== 0 || rot.w !== 1;
+  const hasScl = scl.x !== 1 || scl.y !== 1 || scl.z !== 1;
+  const hasPiv = piv.x !== 0 || piv.y !== 0 || piv.z !== 0;
   const manualLocal = !transform.matrixAutoUpdate;
   const manualWorld = !transform.matrixWorldAutoUpdate;
 
@@ -775,87 +618,30 @@ function serializeTransformCanonical(
   }
 
   const canonical: Record<string, unknown> = {};
-  if (hasPos) {
-    if (px - px !== 0)
-      throw new TypeError(
-        `${currentSerNodePath()}.transform.position.x must be a finite number.`,
-      );
-    if (py - py !== 0)
-      throw new TypeError(
-        `${currentSerNodePath()}.transform.position.y must be a finite number.`,
-      );
-    if (pz - pz !== 0)
-      throw new TypeError(
-        `${currentSerNodePath()}.transform.position.z must be a finite number.`,
-      );
-    canonical.position = Object.freeze({
-      x: px === 0 ? 0 : px,
-      y: py === 0 ? 0 : py,
-      z: pz === 0 ? 0 : pz,
-    });
-  }
-  if (hasRot) {
-    if (rx - rx !== 0)
-      throw new TypeError(
-        `${currentSerNodePath()}.transform.rotation.x must be a finite number.`,
-      );
-    if (ry - ry !== 0)
-      throw new TypeError(
-        `${currentSerNodePath()}.transform.rotation.y must be a finite number.`,
-      );
-    if (rz - rz !== 0)
-      throw new TypeError(
-        `${currentSerNodePath()}.transform.rotation.z must be a finite number.`,
-      );
-    if (rw - rw !== 0)
-      throw new TypeError(
-        `${currentSerNodePath()}.transform.rotation.w must be a finite number.`,
-      );
-    canonical.rotation = Object.freeze({
-      x: rx === 0 ? 0 : rx,
-      y: ry === 0 ? 0 : ry,
-      z: rz === 0 ? 0 : rz,
-      w: rw === 0 ? 0 : rw,
-    });
-  }
-  if (hasScl) {
-    if (sx - sx !== 0)
-      throw new TypeError(
-        `${currentSerNodePath()}.transform.scale.x must be a finite number.`,
-      );
-    if (sy - sy !== 0)
-      throw new TypeError(
-        `${currentSerNodePath()}.transform.scale.y must be a finite number.`,
-      );
-    if (sz - sz !== 0)
-      throw new TypeError(
-        `${currentSerNodePath()}.transform.scale.z must be a finite number.`,
-      );
-    canonical.scale = Object.freeze({
-      x: sx === 0 ? 0 : sx,
-      y: sy === 0 ? 0 : sy,
-      z: sz === 0 ? 0 : sz,
-    });
-  }
-  if (hasPiv) {
-    if (pvx - pvx !== 0)
-      throw new TypeError(
-        `${currentSerNodePath()}.transform.pivot.x must be a finite number.`,
-      );
-    if (pvy - pvy !== 0)
-      throw new TypeError(
-        `${currentSerNodePath()}.transform.pivot.y must be a finite number.`,
-      );
-    if (pvz - pvz !== 0)
-      throw new TypeError(
-        `${currentSerNodePath()}.transform.pivot.z must be a finite number.`,
-      );
-    canonical.pivot = Object.freeze({
-      x: pvx === 0 ? 0 : pvx,
-      y: pvy === 0 ? 0 : pvy,
-      z: pvz === 0 ? 0 : pvz,
-    });
-  }
+  if (hasPos)
+    canonical.position = validateVector3Lazy(
+      pos,
+      "transform.position",
+      currentSerNodePath,
+    );
+  if (hasRot)
+    canonical.rotation = validateQuaternionLazy(
+      rot,
+      "transform.rotation",
+      currentSerNodePath,
+    );
+  if (hasScl)
+    canonical.scale = validateVector3Lazy(
+      scl,
+      "transform.scale",
+      currentSerNodePath,
+    );
+  if (hasPiv)
+    canonical.pivot = validateVector3Lazy(
+      piv,
+      "transform.pivot",
+      currentSerNodePath,
+    );
   if (manualLocal) {
     canonical.matrixAutoUpdate = false;
     const elems = transform.localMatrix.elements;
@@ -901,10 +687,9 @@ function serializeNodeCanonical(
   }
   const nodeId = node.id;
   if (typeof nodeId !== "string" || nodeId === "" || nodeId.length > 4096) {
-    return validateSceneDocument({
-      formatVersion: SCENE_FORMAT_VERSION,
-      nodes: [serializeNode(node, registry, options, reference, parentId)],
-    }).nodes[0];
+    throw new TypeError(
+      `${currentSerNodePath()}.id must be a non-empty string of at most 4096 characters.`,
+    );
   }
   if (ids.has(nodeId)) {
     throw new TypeError(
@@ -940,19 +725,14 @@ function serializeNodeCanonical(
   }
   const authority = node.transformAuthority;
   if (authority !== "manual") {
-    canonical.transformAuthority = authority;
+    canonical.transformAuthority = validateAuthority(
+      authority,
+      currentSerNodePath(),
+    );
   }
   if (node.hasCustomUp) {
-    const up = node.up;
-    if (up.x - up.x !== 0 || up.y - up.y !== 0 || up.z - up.z !== 0) {
-      throw new TypeError(`${currentSerNodePath()}.up must be finite.`);
-    }
-    const ux = up.x === 0 ? 0 : up.x;
-    const uy = up.y === 0 ? 0 : up.y;
-    const uz = up.z === 0 ? 0 : up.z;
-    if (ux !== 0 || uy !== 1 || uz !== 0) {
-      canonical.up = Object.freeze({ x: ux, y: uy, z: uz });
-    }
+    const up = validateVector3Lazy(node.up, "up", currentSerNodePath);
+    if (up.x !== 0 || up.y !== 1 || up.z !== 0) canonical.up = up;
   }
   if (node instanceof Group && node.groupRenderOrder !== 0) {
     const gro = node.groupRenderOrder ?? null;
@@ -998,7 +778,10 @@ function serializeNodeCanonical(
     canonical.clip = true;
   }
   if (node.hitTestMode != null) {
-    canonical.hitTestMode = node.hitTestMode;
+    canonical.hitTestMode = validateHitTestMode(
+      node.hitTestMode,
+      currentSerNodePath(),
+    );
   }
   if (!node.visible) {
     canonical.visible = false;
@@ -1072,22 +855,10 @@ function serializeNodeCanonical(
     reference,
   );
   if (components.length > 0) {
-    const path = currentSerNodePath();
-    const frozenComps = new Array<ComponentDocument>(components.length);
-    for (let i = 0; i < components.length; i += 1) {
-      const comp = components[i];
-      frozenComps[i] = Object.freeze({
-        type: comp.type,
-        data:
-          comp.data === undefined
-            ? null
-            : cloneJsonValue(
-                comp.data,
-                `${path}.components[${String(i)}].data`,
-              ),
-      });
-    }
-    canonical.components = Object.freeze(frozenComps);
+    canonical.components = validateComponents(
+      components,
+      `${currentSerNodePath()}.components`,
+    );
   }
   const nodeChildren = node.children;
   const childLen = nodeChildren.length;
@@ -1112,6 +883,26 @@ function serializeNodeCanonical(
   return Object.freeze(canonical) as unknown as SceneNodeDocument;
 }
 
+/**
+ * Serializes the subtree rooted at `root` into a canonical §79 document.
+ *
+ * The document holds one root node, whose `type` records whether it was a
+ * `Scene` or a `Group` so the reader rebuilds the same class. Traversal is
+ * depth-first in insertion order (§6), and components appear in the registry's
+ * registration order, so serializing one scene twice yields identical text
+ * (§33).
+ *
+ * @param root the node to serialize, with its descendants
+ * @param registry the component serializers to apply
+ * @param options node-type mapping and subclass-state writer for application
+ * classes, and the unknown-component policy
+ * @returns the canonical, frozen document
+ * @throws FourError `INVALID_APPLICATION_STATE` for a node class with no type
+ * name, or a component with no registered serializer (unless
+ * {@link SerializeSceneOptions.unknownComponents} is `"skip"`)
+ * @throws TypeError if any value cannot be represented as JSON — a `NaN` in a
+ * transform, a `Map` in `metadata`, a component payload holding `undefined`
+ */
 export function serializeScene(
   root: Node,
   registry: ComponentSerializerRegistry,
@@ -1124,8 +915,9 @@ export function serializeScene(
     return undefined;
   };
   const ids = new Set<string>();
-  serPathStack.length = 1;
-  serPathStack[0] = 0;
+  // A component writer can serialize another scene while this one is active.
+  const previousPath = serPathStack;
+  serPathStack = [0];
   let rootDoc: SceneNodeDocument;
   try {
     rootDoc = serializeNodeCanonical(
@@ -1137,7 +929,7 @@ export function serializeScene(
       1,
     );
   } finally {
-    serPathStack.length = 0;
+    serPathStack = previousPath;
   }
   const sections: Partial<
     Record<"physics" | "animation" | "replay", JsonObject>

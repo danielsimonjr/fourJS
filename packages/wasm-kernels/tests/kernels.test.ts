@@ -30,7 +30,7 @@ afterEach(() => {
 });
 
 describe("@fourjs/wasm-kernels micro-modules", () => {
-  it("compiles all four per-domain micro-modules under 4 KiB raw and passes sync + async init", async () => {
+  it("compiles all six per-domain micro-modules under 4 KiB raw and passes sync + async init", async () => {
     expect(align16(0)).toBe(0);
     expect(align16(1)).toBe(16);
     expect(align16(16)).toBe(16);
@@ -243,15 +243,7 @@ describe("@fourjs/wasm-kernels micro-modules", () => {
 
   it("render micro-module radix-sorts Float64 and Float32 keys stably including -0, negatives, and ties", () => {
     const keys64 = new Float64Array([
-      3.5,
-      -0.0,
-      -100.25,
-      0.0,
-      3.5,
-      1e-12,
-      -1e-12,
-      1e30,
-      -1e30,
+      3.5, -0.0, -100.25, 0.0, 3.5, 1e-12, -1e-12, 1e30, -1e30,
     ]);
     const idx = Uint32Array.from([10, 11, 12, 13, 14, 15, 16, 17, 18]);
     expect(runWasmRadixSortF64Indexed(keys64, idx, keys64.length, false)).toBe(
@@ -269,9 +261,9 @@ describe("@fourjs/wasm-kernels micro-modules", () => {
     // Float32 sort
     const keys32 = new Float32Array([2, -5, 0, -0, 2, 10]);
     const out32 = new Uint32Array(keys32.length);
-    expect(runWasmRadixSortFloat32Keys(keys32, out32, keys32.length, false)).toBe(
-      true,
-    );
+    expect(
+      runWasmRadixSortFloat32Keys(keys32, out32, keys32.length, false),
+    ).toBe(true);
     expect([...out32]).toEqual([1, 2, 3, 0, 4, 5]);
   });
 

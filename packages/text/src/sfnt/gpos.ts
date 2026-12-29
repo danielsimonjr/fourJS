@@ -472,7 +472,7 @@ export function applyGpos(
       const covCache = fastCache.covCache;
       const flags = lookup.flags;
       const hasSkipFlags = (flags & 0xff1e) !== 0 && gdef !== undefined;
-      for (let i = 0; i < len; ) {
+      for (let i = 0; i < len;) {
         const glyph = glyphs[i];
         if (hasSkipFlags && ignoredGlyph(glyph, flags, gdef)) {
           i += 1;
@@ -497,7 +497,7 @@ export function applyGpos(
       }
       continue;
     }
-    for (let i = 0; i < len; ) i = applyAt(pass, lookup, i, 0);
+    for (let i = 0; i < len;) i = applyAt(pass, lookup, i, 0);
   }
   resolveAttachments(pass);
 }

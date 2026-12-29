@@ -77,7 +77,8 @@ function partitionMedian(
       else pivotIdx = m;
     }
     const pivotId = order[pivotIdx];
-    const pivotVal = bounds[pivotId * 6 + axis] + bounds[pivotId * 6 + axis + 3];
+    const pivotVal =
+      bounds[pivotId * 6 + axis] + bounds[pivotId * 6 + axis + 3];
     // Move pivot to hi
     order[pivotIdx] = order[hi];
     order[hi] = pivotId;
@@ -111,10 +112,9 @@ function slabRayBox(
   dx: number,
   dy: number,
   dz: number,
-  invDx: number,
-  invDy: number,
-  invDz: number,
 ): number {
+  // Divide directly, as in rayBoxParameter. Multiplying by the reciprocal
+  // can round an exit below a simultaneous entry on a shared edge.
   const minX = bounds[o];
   const maxX = bounds[o + 3];
   let entry = 0;
@@ -122,8 +122,8 @@ function slabRayBox(
   if (dx === 0) {
     if (!(ox >= minX && ox <= maxX)) return -1;
   } else {
-    const a = (minX - ox) * invDx;
-    const b = (maxX - ox) * invDx;
+    const a = (minX - ox) / dx;
+    const b = (maxX - ox) / dx;
     const lo = a < b ? a : b;
     const hi = a > b ? a : b;
     if (lo > entry) entry = lo;
@@ -134,8 +134,8 @@ function slabRayBox(
   if (dy === 0) {
     if (!(oy >= minY && oy <= maxY)) return -1;
   } else {
-    const a = (minY - oy) * invDy;
-    const b = (maxY - oy) * invDy;
+    const a = (minY - oy) / dy;
+    const b = (maxY - oy) / dy;
     const lo = a < b ? a : b;
     const hi = a > b ? a : b;
     if (lo > entry) entry = lo;
@@ -146,16 +146,14 @@ function slabRayBox(
   if (dz === 0) {
     if (!(oz >= minZ && oz <= maxZ)) return -1;
   } else {
-    const a = (minZ - oz) * invDz;
-    const b = (maxZ - oz) * invDz;
+    const a = (minZ - oz) / dz;
+    const b = (maxZ - oz) / dz;
     const lo = a < b ? a : b;
     const hi = a > b ? a : b;
     if (lo > entry) entry = lo;
     if (hi < exit) exit = hi;
   }
-  if (!(entry <= exit && exit >= 0)) return -1;
-  const t = entry >= 0 ? entry : exit;
-  return Number.isFinite(t) ? t : -1;
+  return entry <= exit && Number.isFinite(entry) ? entry : -1;
 }
 
 /**
@@ -457,23 +455,17 @@ export class StaticTriangleIndex {
     const dy = direction.y;
     const dz = direction.z;
     if (
-      !(
-        ox === ox &&
-        oy === oy &&
-        oz === oz &&
-        dx === dx &&
-        dy === dy &&
-        dz === dz
-      )
+      !Number.isFinite(ox) ||
+      !Number.isFinite(oy) ||
+      !Number.isFinite(oz) ||
+      !Number.isFinite(dx) ||
+      !Number.isFinite(dy) ||
+      !Number.isFinite(dz)
     ) {
       return -1;
     }
-    const invDx = dx === 0 ? 0 : 1 / dx;
-    const invDy = dy === 0 ? 0 : 1 / dy;
-    const invDz = dz === 0 ? 0 : 1 / dz;
     const bounds = this.#nodeBounds;
-    if (slabRayBox(bounds, 0, ox, oy, oz, dx, dy, dz, invDx, invDy, invDz) < 0)
-      return -1;
+    if (slabRayBox(bounds, 0, ox, oy, oz, dx, dy, dz) < 0) return -1;
     const range = this.#triangles.drawRange;
     if (range) {
       validateTriangleDrawRange(range);
@@ -524,32 +516,8 @@ export class StaticTriangleIndex {
       const right = rightOrEnd[nodeIdx];
       if (right >= 0) {
         const left = leftOrStart[nodeIdx];
-        const t1 = slabRayBox(
-          bounds,
-          left * 6,
-          ox,
-          oy,
-          oz,
-          dx,
-          dy,
-          dz,
-          invDx,
-          invDy,
-          invDz,
-        );
-        const t2 = slabRayBox(
-          bounds,
-          right * 6,
-          ox,
-          oy,
-          oz,
-          dx,
-          dy,
-          dz,
-          invDx,
-          invDy,
-          invDz,
-        );
+        const t1 = slabRayBox(bounds, left * 6, ox, oy, oz, dx, dy, dz);
+        const t2 = slabRayBox(bounds, right * 6, ox, oy, oz, dx, dy, dz);
         const hit1 = t1 >= 0 && t1 <= best;
         const hit2 = t2 >= 0 && t2 <= best;
         if (hit1 && hit2) {

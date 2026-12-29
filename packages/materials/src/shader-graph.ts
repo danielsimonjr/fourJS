@@ -704,11 +704,11 @@ const SWIZZLE_PATTERN = /^[xyzw]{1,4}$/;
 /** The component index each swizzle letter selects. */
 const SWIZZLE_INDEX: Readonly<Record<string, number>> =
   /* @__PURE__ */ Object.freeze({
-  x: 0,
-  y: 1,
-  z: 2,
-  w: 3,
-});
+    x: 0,
+    y: 1,
+    z: 2,
+    w: 3,
+  });
 
 /** Is `type` a float or a vector (the componentwise family)? */
 function isScalarOrVector(type: ShaderValueType): boolean {
@@ -1044,6 +1044,12 @@ function unaryResultType(
   refuse(index, `${op} needs a float or vector; got ${source}`);
 }
 
+const frozenGraphs = /* @__PURE__ */ new WeakSet<ShaderGraph>();
+const frozenAnalysisCache = /* @__PURE__ */ new WeakMap<
+  ShaderGraph,
+  ShaderGraphAnalysis
+>();
+
 /**
  * Validates `graph` against §60's IR rules and §85, and returns everything a
  * consumer needs to bind or emit it — see {@link ShaderGraphAnalysis}.
@@ -1060,10 +1066,6 @@ function unaryResultType(
  * construction (§85's setup-time stance — a backend never validates inside a
  * frame, §61), and `validateEffectRenderPass` runs it for a §70 graph effect.
  */
-const frozenGraphs = /* @__PURE__ */ new WeakSet<ShaderGraph>();
-const frozenAnalysisCache =
-  /* @__PURE__ */ new WeakMap<ShaderGraph, ShaderGraphAnalysis>();
-
 export function analyzeShaderGraph(graph: ShaderGraph): ShaderGraphAnalysis {
   if (frozenGraphs.has(graph)) {
     const cached = frozenAnalysisCache.get(graph);
@@ -2499,8 +2501,10 @@ interface SpecializationEntry {
   readonly cache: Map<string, ShaderGraph>;
 }
 
-const specializations =
-  /* @__PURE__ */ new WeakMap<ShaderGraph, SpecializationEntry>();
+const specializations = /* @__PURE__ */ new WeakMap<
+  ShaderGraph,
+  SpecializationEntry
+>();
 
 /**
  * Resolves a graph's compile-time defines: returns a frozen graph with

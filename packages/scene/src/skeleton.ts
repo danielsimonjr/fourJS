@@ -528,7 +528,13 @@ export class Skeleton {
           palette[base + 14] = t20 * b12 + t21 * b13 + t22 * b14 + t23;
           palette[base + 15] = 1;
         } else {
-          writeGeneralJoint(rootInverseScratch, boneWorld, binds, palette, base);
+          writeGeneralJoint(
+            rootInverseScratch,
+            boneWorld,
+            binds,
+            palette,
+            base,
+          );
         }
       } else {
         writeGeneralJoint(rootInverseScratch, boneWorld, binds, palette, base);

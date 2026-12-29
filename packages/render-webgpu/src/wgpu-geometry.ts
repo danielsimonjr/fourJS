@@ -309,7 +309,10 @@ export class WgpuGeometryCache {
   /** Fast-path lookup by geometry object identity to avoid per-draw string hashing. */
   readonly #recordsByObject = new Map<CacheableGeometry, WgpuGeometryRecord>();
   /** Tracks which geometry object owns each record in `#recordsByObject`. */
-  readonly #ownerByRecord = new WeakMap<WgpuGeometryRecord, CacheableGeometry>();
+  readonly #ownerByRecord = new WeakMap<
+    WgpuGeometryRecord,
+    CacheableGeometry
+  >();
   /** One-entry MRU cache for consecutive draws sharing the same geometry. */
   #lastGeometry: CacheableGeometry | null = null;
   #lastRecord: WgpuGeometryRecord | null = null;
@@ -428,11 +431,7 @@ export class WgpuGeometryCache {
       geometry.version === this.#lastVersion
     ) {
       const cached = this.#lastRecord!;
-      if (
-        (normals && cached.normalBuffer === null) ||
-        skinning ||
-        morph
-      ) {
+      if ((normals && cached.normalBuffer === null) || skinning || morph) {
         this.#upgrade(cached, geometry, normals, skinning, morph);
       }
       return cached;
@@ -440,11 +439,7 @@ export class WgpuGeometryCache {
     let existing = this.#recordsByObject.get(geometry);
     if (existing !== undefined) {
       if (existing.version === geometry.version) {
-        if (
-          (normals && existing.normalBuffer === null) ||
-          skinning ||
-          morph
-        ) {
+        if ((normals && existing.normalBuffer === null) || skinning || morph) {
           this.#upgrade(existing, geometry, normals, skinning, morph);
         }
         this.#lastGeometry = geometry;
@@ -457,11 +452,7 @@ export class WgpuGeometryCache {
     }
     if (existing !== undefined) {
       if (existing.version === geometry.version) {
-        if (
-          (normals && existing.normalBuffer === null) ||
-          skinning ||
-          morph
-        ) {
+        if ((normals && existing.normalBuffer === null) || skinning || morph) {
           this.#upgrade(existing, geometry, normals, skinning, morph);
         }
         this.#lastGeometry = geometry;
@@ -480,11 +471,7 @@ export class WgpuGeometryCache {
         live.version = geometry.version;
         live.count = geometry.drawCount;
         live.topology = geometryTopology(geometry.mode);
-        if (
-          (normals && existing.normalBuffer === null) ||
-          skinning ||
-          morph
-        ) {
+        if ((normals && existing.normalBuffer === null) || skinning || morph) {
           this.#upgrade(existing, geometry, normals, skinning, morph);
         }
         const prevOwner = this.#ownerByRecord.get(existing);
@@ -583,8 +570,7 @@ export class WgpuGeometryCache {
     const nData = geometry.normals;
     if (
       nBuf !== null &&
-      (nData === undefined ||
-        sizes.get(nBuf) !== ((nData.byteLength + 3) & ~3))
+      (nData === undefined || sizes.get(nBuf) !== ((nData.byteLength + 3) & ~3))
     ) {
       return false;
     }
@@ -612,8 +598,7 @@ export class WgpuGeometryCache {
     const jData = geometry.joints;
     if (
       jBuf !== null &&
-      (jData === undefined ||
-        sizes.get(jBuf) !== ((jData.byteLength + 3) & ~3))
+      (jData === undefined || sizes.get(jBuf) !== ((jData.byteLength + 3) & ~3))
     ) {
       return false;
     }
@@ -621,8 +606,7 @@ export class WgpuGeometryCache {
     const wData = geometry.weights;
     if (
       wBuf !== null &&
-      (wData === undefined ||
-        sizes.get(wBuf) !== ((wData.byteLength + 3) & ~3))
+      (wData === undefined || sizes.get(wBuf) !== ((wData.byteLength + 3) & ~3))
     ) {
       return false;
     }
@@ -651,7 +635,7 @@ export class WgpuGeometryCache {
     } else if (
       iData === undefined ||
       sizes.get(iBuf) !== ((iData.byteLength + 3) & ~3) ||
-      (record.indexFormat === "uint16") !== (iData instanceof Uint16Array)
+      (record.indexFormat === "uint16") !== iData instanceof Uint16Array
     ) {
       return false;
     }

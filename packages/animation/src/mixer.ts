@@ -829,7 +829,8 @@ export class AnimationMixer {
       }
       const built = buildTransformFastPlan(planSlots);
       this.#fastPlan = built;
-      this.#singlePlan = built !== undefined && built.single ? built : undefined;
+      this.#singlePlan =
+        built !== undefined && built.single ? built : undefined;
     } else {
       this.#fastPlan = undefined;
       this.#singlePlan = undefined;

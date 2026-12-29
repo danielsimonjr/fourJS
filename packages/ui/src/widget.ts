@@ -920,6 +920,18 @@ export abstract class UIWidget extends Node implements Disposable {
     this.offset.onChanged = onOuterBoxChanged;
 
     this.#subscriptions.push(
+      // Reparenting detaches the child inside Node.add(), even when its new
+      // parent is outside the UI tree. Observe the completed edits once each.
+      this.on("childadded", ({ node }) => {
+        if (node instanceof UIWidget)
+          this.#adjustUntrackedCount(node.#untrackedSubtreeCount);
+        this.markUiDirty(true, true);
+      }),
+      this.on("childremoved", ({ node }) => {
+        if (node instanceof UIWidget)
+          this.#adjustUntrackedCount(-node.#untrackedSubtreeCount);
+        this.markUiDirty(true, true);
+      }),
       this.on("pointerenter", () => {
         this.#handleEnter();
       }),
@@ -1013,86 +1025,38 @@ export abstract class UIWidget extends Node implements Disposable {
     this.#lastDirtyUiChild = null;
     this.#uiVersion = rev;
     this.#subtreeUiVersion = rev;
-    if (!affectsLayout && !affectsHierarchy) {
-      let current = this.parent;
-      if (current instanceof UIWidget) {
-        if (current.#lastDirtyUiChild !== this) {
-          current.#prevSubtreeUiVersion = current.#subtreeUiVersion;
-          current.#lastDirtyUiChild = this;
-        }
-        current.#subtreeUiVersion = rev;
-        let child = current;
-        current = current.parent;
-        while (current instanceof UIWidget) {
-          if (current.#lastDirtyUiChild !== child) {
-            current.#prevSubtreeUiVersion = current.#subtreeUiVersion;
-            current.#lastDirtyUiChild = child;
-          }
-          current.#subtreeUiVersion = rev;
-          child = current;
-          current = current.parent;
-        }
-      }
-      return;
-    }
-    if (affectsHierarchy) {
-      this.#subtreeHierarchyVersion = rev;
-    }
+    if (affectsHierarchy) this.#subtreeHierarchyVersion = rev;
     if (affectsLayout) {
       this.#layoutDirty = true;
       this.#subtreeLayoutDirty = true;
     }
+    let previous: UIWidget | null = null;
     let current = this.parent;
-    if (current instanceof UIWidget) {
+    while (current instanceof UIWidget) {
+      const child: UIWidget = previous ?? this;
       if (affectsHierarchy) {
         current.#prevSubtreeUiVersion = rev;
         current.#lastDirtyUiChild = null;
         current.#subtreeHierarchyVersion = rev;
-      } else if (current.#lastDirtyUiChild !== this) {
+      } else if (current.#lastDirtyUiChild !== child) {
         current.#prevSubtreeUiVersion = current.#subtreeUiVersion;
-        current.#lastDirtyUiChild = this;
+        current.#lastDirtyUiChild = child;
       }
       current.#subtreeUiVersion = rev;
       if (affectsLayout) {
         current.#subtreeLayoutDirty = true;
-        if (affectsParentLayout) {
-          current.#layoutDirty = true;
-        }
+        if (affectsParentLayout && child === this) current.#layoutDirty = true;
         if (!current.#allLayoutChildrenDirty) {
           if (current.#dirtyLayoutChild === null) {
-            current.#dirtyLayoutChild = this;
-          } else if (current.#dirtyLayoutChild !== this) {
+            current.#dirtyLayoutChild = child;
+          } else if (current.#dirtyLayoutChild !== child) {
             current.#allLayoutChildrenDirty = true;
             current.#dirtyLayoutChild = null;
           }
         }
       }
-      let child = current;
+      previous = current;
       current = current.parent;
-      while (current instanceof UIWidget) {
-        if (affectsHierarchy) {
-          current.#prevSubtreeUiVersion = rev;
-          current.#lastDirtyUiChild = null;
-          current.#subtreeHierarchyVersion = rev;
-        } else if (current.#lastDirtyUiChild !== child) {
-          current.#prevSubtreeUiVersion = current.#subtreeUiVersion;
-          current.#lastDirtyUiChild = child;
-        }
-        current.#subtreeUiVersion = rev;
-        if (affectsLayout) {
-          current.#subtreeLayoutDirty = true;
-          if (!current.#allLayoutChildrenDirty) {
-            if (current.#dirtyLayoutChild === null) {
-              current.#dirtyLayoutChild = child;
-            } else if (current.#dirtyLayoutChild !== child) {
-              current.#allLayoutChildrenDirty = true;
-              current.#dirtyLayoutChild = null;
-            }
-          }
-        }
-        child = current;
-        current = current.parent;
-      }
     }
   }
 
@@ -1120,45 +1084,6 @@ export abstract class UIWidget extends Node implements Disposable {
       current = current.parent;
     }
   }
-
-  override add(...children: Node[]): this {
-    for (let i = 0; i < children.length; i += 1) {
-      const child = children[i];
-      const oldParent = child.parent;
-      const untracked =
-        child instanceof UIWidget ? child.#untrackedSubtreeCount : 0;
-      if (oldParent instanceof UIWidget && oldParent !== this) {
-        oldParent.#adjustUntrackedCount(-untracked);
-        oldParent.markUiDirty(true, true);
-      }
-      super.add(child);
-      if (untracked > 0 && oldParent !== this) {
-        this.#adjustUntrackedCount(untracked);
-      }
-    }
-    this.markUiDirty(true, true);
-    return this;
-  }
-
-  override remove(...children: Node[]): this {
-    let removedAny = false;
-    for (let i = 0; i < children.length; i += 1) {
-      const child = children[i];
-      if (child.parent === this) {
-        removedAny = true;
-        if (child instanceof UIWidget && child.#untrackedSubtreeCount > 0) {
-          this.#adjustUntrackedCount(-child.#untrackedSubtreeCount);
-        }
-      }
-      super.remove(child);
-    }
-    if (removedAny) {
-      this.markUiDirty(true, true);
-    }
-    return this;
-  }
-
-  // --- resolved geometry ------------------------------------------------------
 
   /** Width resolved by the last measure pass, in layout units. */
   get measuredWidth(): number {
@@ -1510,7 +1435,11 @@ export abstract class UIWidget extends Node implements Disposable {
       for (let i = 0; i < len; i += 1) {
         const child = children[i];
         if (child instanceof UIWidget && child.enabled) {
-          if (child.#subtreeLayoutDirty || !child.#measuredOnce || child.#untrackedSubtreeCount > 0) {
+          if (
+            child.#subtreeLayoutDirty ||
+            !child.#measuredOnce ||
+            child.#untrackedSubtreeCount > 0
+          ) {
             child.measure();
           }
           if (
@@ -1601,11 +1530,7 @@ export abstract class UIWidget extends Node implements Disposable {
     if (sizeChanged || this.#layoutDirty || this.#skin !== null) {
       this.#finalize();
     }
-    if (
-      sizeChanged ||
-      this.#layoutDirty ||
-      this.#untrackedSubtreeCount > 0
-    ) {
+    if (sizeChanged || this.#layoutDirty || this.#untrackedSubtreeCount > 0) {
       this.arrange();
       this.#arrangedWidth = this.#measuredWidth;
       this.#arrangedHeight = this.#measuredHeight;

@@ -14,9 +14,10 @@ const toneModes = [
 ] as const;
 /** Tone mapping modes supported by the grading project and renderer output pass. */
 export type InspectorToneMapping = (typeof toneModes)[number][1];
-export const toneChoices = /* @__PURE__ */ new Map<string, InspectorToneMapping>(
-  toneModes.map(([, key, label]) => [label, key]),
-);
+export const toneChoices = /* @__PURE__ */ new Map<
+  string,
+  InspectorToneMapping
+>(toneModes.map(([, key, label]) => [label, key]));
 
 type Params = Record<string, unknown>;
 interface Card {

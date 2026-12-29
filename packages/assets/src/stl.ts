@@ -52,8 +52,7 @@ function allocateStreams(
   };
 }
 
-const HOST_LITTLE_ENDIAN =
-  new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
+const HOST_LITTLE_ENDIAN = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
 
 /** Tight uncolored binary STL triangle reader (paired aligned Float32Array + DataView). */
 function readBinaryStlUncolored(
@@ -196,9 +195,7 @@ function readBinaryStlUncolored(
     for (let i = 0; i < count; i++) {
       const base = i * 9;
       if (
-        !Number.isFinite(
-          normals[base] + normals[base + 1] + normals[base + 2],
-        )
+        !Number.isFinite(normals[base] + normals[base + 1] + normals[base + 2])
       )
         throw invalidStl("Non-finite STL facet normal.");
       if (

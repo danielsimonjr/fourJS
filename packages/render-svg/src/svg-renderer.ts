@@ -730,17 +730,17 @@ export class SvgRenderer implements Renderer {
           const projection = camera.projectionMatrix.elements;
           const scaleX = pixelSized
             ? 0
-            : (Math.hypot(world[0], world[1], world[2]) *
-                size *
-                Math.abs(projection[0]) *
-                vw) *
+            : Math.hypot(world[0], world[1], world[2]) *
+              size *
+              Math.abs(projection[0]) *
+              vw *
               0.25;
           const scaleY = pixelSized
             ? 0
-            : (Math.hypot(world[4], world[5], world[6]) *
-                size *
-                Math.abs(projection[5]) *
-                vh) *
+            : Math.hypot(world[4], world[5], world[6]) *
+              size *
+              Math.abs(projection[5]) *
+              vh *
               0.25;
           const colors = material.vertexColors && item.geometry.colors;
           const colR = color[0],

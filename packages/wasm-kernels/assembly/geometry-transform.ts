@@ -6,6 +6,7 @@ export function getScratchBase(): usize {
   return (__heap_base + 15) & ~(<usize>15);
 }
 
+/** Transforms positions and optional normals and tangents in place. */
 export function batchTransformGeometryF32(
   posPtr: usize,
   normPtr: usize,
@@ -78,14 +79,16 @@ export function batchTransformGeometryF32(
           f32x4.add(f32x4.mul(n0, nx), f32x4.mul(n1, ny)),
           f32x4.mul(n2, nz),
         );
-        const rx = f32x4.extract_lane(r, 0);
-        const ry = f32x4.extract_lane(r, 1);
-        const rz = f32x4.extract_lane(r, 2);
+        // Squaring large or very small f32 components can overflow or
+        // underflow even when the final unit vector is representable.
+        const rx = <f64>f32x4.extract_lane(r, 0);
+        const ry = <f64>f32x4.extract_lane(r, 1);
+        const rz = <f64>f32x4.extract_lane(r, 2);
         const lenSq = rx * rx + ry * ry + rz * rz;
-        const inv: f32 = lenSq > 0.0 ? <f32>1.0 / Mathf.sqrt(lenSq) : <f32>0.0;
-        const ox = rx * inv;
-        const oy = ry * inv;
-        const oz = rz * inv;
+        const inv: f64 = lenSq > 0.0 ? 1.0 / Math.sqrt(lenSq) : 0.0;
+        const ox = <f32>(rx * inv);
+        const oy = <f32>(ry * inv);
+        const oz = <f32>(rz * inv);
         if (ox - ox != 0.0 || oy - oy != 0.0 || oz - oz != 0.0) {
           return 1;
         }
@@ -98,15 +101,15 @@ export function batchTransformGeometryF32(
   }
 
   if (hasTangents != 0) {
-    const m0 = load<f32>(mat4Ptr);
-    const m1 = load<f32>(mat4Ptr + 4);
-    const m2 = load<f32>(mat4Ptr + 8);
-    const m4 = load<f32>(mat4Ptr + 16);
-    const m5 = load<f32>(mat4Ptr + 20);
-    const m6 = load<f32>(mat4Ptr + 24);
-    const m8 = load<f32>(mat4Ptr + 32);
-    const m9 = load<f32>(mat4Ptr + 36);
-    const m10 = load<f32>(mat4Ptr + 40);
+    const m0 = <f64>load<f32>(mat4Ptr);
+    const m1 = <f64>load<f32>(mat4Ptr + 4);
+    const m2 = <f64>load<f32>(mat4Ptr + 8);
+    const m4 = <f64>load<f32>(mat4Ptr + 16);
+    const m5 = <f64>load<f32>(mat4Ptr + 20);
+    const m6 = <f64>load<f32>(mat4Ptr + 24);
+    const m8 = <f64>load<f32>(mat4Ptr + 32);
+    const m9 = <f64>load<f32>(mat4Ptr + 36);
+    const m10 = <f64>load<f32>(mat4Ptr + 40);
 
     let tp = tanPtr;
     let np = normPtr;
@@ -127,20 +130,11 @@ export function batchTransformGeometryF32(
         tz -= dot * nz;
         np += 12;
       }
-      const lenSq = tx * tx + ty * ty + tz * tz;
-      let invLen: f32 = 0.0;
-      if (lenSq > <f32>1e-36 && lenSq < <f32>1e36) {
-        invLen = <f32>1.0 / Mathf.sqrt(lenSq);
-      } else {
-        const dx = <f64>tx;
-        const dy = <f64>ty;
-        const dz = <f64>tz;
-        const l64 = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        if (l64 > 0.0) invLen = <f32>(1.0 / l64);
-      }
-      store<f32>(tp, tx * invLen);
-      store<f32>(tp + 4, ty * invLen);
-      store<f32>(tp + 8, tz * invLen);
+      const length = Math.sqrt(tx * tx + ty * ty + tz * tz);
+      const invLen: f64 = length > 0.0 ? 1.0 / length : 0.0;
+      store<f32>(tp, <f32>(tx * invLen));
+      store<f32>(tp + 4, <f32>(ty * invLen));
+      store<f32>(tp + 8, <f32>(tz * invLen));
       if (flipTangentW != 0) {
         store<f32>(tp + 12, -load<f32>(tp + 12));
       }

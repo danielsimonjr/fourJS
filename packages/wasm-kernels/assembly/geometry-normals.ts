@@ -6,6 +6,7 @@ export function getScratchBase(): usize {
   return (__heap_base + 15) & ~(<usize>15);
 }
 
+/** Accumulates face normals in double precision and writes normalized vertex normals. */
 export function computeVertexNormalsF64Acc(
   posPtr: usize,
   idxPtr: usize,
@@ -18,7 +19,7 @@ export function computeVertexNormalsF64Acc(
   if (indexMode == 2) {
     memory.fill(accF64Ptr, 0, <usize>vertexCount * 24);
     for (let t = 0; t < drawCount; t += 3) {
-      const ip = idxPtr + (<usize>t << 2);
+      const ip = idxPtr + ((<usize>t) << 2);
       const ia = <usize>load<u32>(ip);
       const ib = <usize>load<u32>(ip + 4);
       const ic = <usize>load<u32>(ip + 8);
@@ -61,7 +62,7 @@ export function computeVertexNormalsF64Acc(
   } else if (indexMode == 1) {
     memory.fill(accF64Ptr, 0, <usize>vertexCount * 24);
     for (let t = 0; t < drawCount; t += 3) {
-      const ip = idxPtr + (<usize>t << 1);
+      const ip = idxPtr + ((<usize>t) << 1);
       const ia = <usize>load<u16>(ip);
       const ib = <usize>load<u16>(ip + 2);
       const ic = <usize>load<u16>(ip + 4);
@@ -135,7 +136,7 @@ export function computeVertexNormalsF64Acc(
         const ax = Math.abs(x);
         const ay = Math.abs(y);
         const az = Math.abs(z);
-        const m = ax > ay ? (ax > az ? ax : az) : (ay > az ? ay : az);
+        const m = ax > ay ? (ax > az ? ax : az) : ay > az ? ay : az;
         if (m > 0.0) {
           const sx = x / m;
           const sy = y / m;
@@ -179,7 +180,7 @@ export function computeVertexNormalsF64Acc(
       const ax = Math.abs(x);
       const ay = Math.abs(y);
       const az = Math.abs(z);
-      const m = ax > ay ? (ax > az ? ax : az) : (ay > az ? ay : az);
+      const m = ax > ay ? (ax > az ? ax : az) : ay > az ? ay : az;
       if (m > 0.0) {
         const sx = x / m;
         const sy = y / m;

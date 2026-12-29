@@ -68,9 +68,10 @@ export function runWasmTransformGeometryF32(
   const hasTangents = tangents !== undefined;
   const posBytes = vertexCount * 12;
   const normBytes = hasNormals ? posBytes : 0;
-  const tanBytes = hasTangents ? vertexCount << 4 : 0;
+  const tanBytes = hasTangents ? vertexCount * 16 : 0;
 
-  arena.ensure(posBytes + normBytes + tanBytes + 128 + 96);
+  if (!arena.ensure(posBytes + normBytes + tanBytes + 128 + 96))
+    return "unavailable";
 
   const mat4Ptr = arena.baseOffset;
   const mat3Ptr = align16(mat4Ptr + 64);
@@ -81,13 +82,15 @@ export function runWasmTransformGeometryF32(
   const f32 = arena.f32;
   const m4Off = mat4Ptr >>> 2;
   for (let i = 0; i < 16; i += 1) f32[m4Off + i] = mat4Elements[i];
-  if (hasNormals && !singularNormals && mat3Elements !== undefined) {
+  if (hasNormals && !singularNormals) {
+    // Never reuse a normal matrix from a previous invocation.
+    if (mat3Elements === undefined) return "unavailable";
     const m3Off = mat3Ptr >>> 2;
     for (let i = 0; i < 9; i += 1) f32[m3Off + i] = mat3Elements[i];
   }
 
   const v3 = vertexCount * 3;
-  const v4 = vertexCount << 2;
+  const v4 = vertexCount * 4;
   f32.set(positions.subarray(0, v3), posPtr >>> 2);
   if (hasNormals && !singularNormals) {
     f32.set(normals.subarray(0, v3), normPtr >>> 2);

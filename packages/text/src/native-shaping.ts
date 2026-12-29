@@ -69,10 +69,7 @@ function scriptFor(text: string): string {
       continue;
     }
     if (c >= 0x0386 && c <= 0x03ce && c !== 0x0387) return "grek";
-    if (
-      (c >= 0x0400 && c <= 0x0481) ||
-      (c >= 0x048a && c <= 0x04ff)
-    )
+    if ((c >= 0x0400 && c <= 0x0481) || (c >= 0x048a && c <= 0x04ff))
       return "cyrl";
     if (c >= 0x0620 && c <= 0x064a && c !== 0x0640) return "arab";
     // Fallback to exact Unicode Script property regex for extended / astral code points.
@@ -284,7 +281,8 @@ function resolveLanguageTag(lang: string | undefined): string | undefined {
   const direct = languages.get(lang);
   if (direct !== undefined) return direct;
   const dash = lang.indexOf("-");
-  const base = dash < 0 ? lang.toLowerCase() : lang.slice(0, dash).toLowerCase();
+  const base =
+    dash < 0 ? lang.toLowerCase() : lang.slice(0, dash).toLowerCase();
   return languages.get(base);
 }
 
@@ -400,7 +398,10 @@ export class NativeShapingEngine implements ShapingEngine {
             Object.freeze({
               glyphId: g.id,
               cluster: g.cluster,
-              advanceX: g.advance === 0 ? 0 : Math.round((g.advance * 1000) / upem) || 0,
+              advanceX:
+                g.advance === 0
+                  ? 0
+                  : Math.round((g.advance * 1000) / upem) || 0,
               advanceY: 0,
               offsetX: g.x === 0 ? 0 : Math.round((g.x * 1000) / upem) || 0,
               offsetY: g.y === 0 ? 0 : Math.round((g.y * 1000) / upem) || 0,
@@ -428,7 +429,10 @@ export class NativeShapingEngine implements ShapingEngine {
               Object.freeze({
                 glyphId: g.id,
                 cluster: start + g.cluster,
-                advanceX: g.advance === 0 ? 0 : Math.round((g.advance * 1000) / upem) || 0,
+                advanceX:
+                  g.advance === 0
+                    ? 0
+                    : Math.round((g.advance * 1000) / upem) || 0,
                 advanceY: 0,
                 offsetX: g.x === 0 ? 0 : Math.round((g.x * 1000) / upem) || 0,
                 offsetY: g.y === 0 ? 0 : Math.round((g.y * 1000) / upem) || 0,

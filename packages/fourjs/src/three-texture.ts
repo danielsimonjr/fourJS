@@ -457,7 +457,10 @@ export function textureSource(
   return options;
 }
 
-const packedCubes = /* @__PURE__ */ new WeakMap<ImagePixels[], Map<string, Uint8Array>>();
+const packedCubes = /* @__PURE__ */ new WeakMap<
+  ImagePixels[],
+  Map<string, Uint8Array>
+>();
 
 /** Three samples serialized cube images in a left-handed frame. Convert faces to native cube coordinates once. */
 function createResource(
@@ -598,7 +601,10 @@ export function threeImageURL(texture: Texture): Fields | Fields[] {
  * r187 `Texture.toJSON` storage constants by native {@link Texture.format}:
  * `format` (RGBA/RG/R/Red and the packed integer form) and `type`.
  */
-const jsonFormats = /* @__PURE__ */ new Map<string, { format: number; type: number }>([
+const jsonFormats = /* @__PURE__ */ new Map<
+  string,
+  { format: number; type: number }
+>([
   ["rgba8unorm", { format: 1023, type: 1009 }],
   ["r8unorm", { format: 1028, type: 1009 }],
   ["rg8unorm", { format: 1030, type: 1009 }],

@@ -132,8 +132,7 @@ function build(
       d = i;
     }
   }
-  const height =
-    (px[d] - ax) * snx + (py[d] - ay) * sny + (pz[d] - az) * snz;
+  const height = (px[d] - ax) * snx + (py[d] - ay) * sny + (pz[d] - az) * snz;
   if (Math.abs(height) <= tolerance) degenerate();
 
   let integers: ReturnType<typeof exactHullPoints> | undefined;
@@ -214,8 +213,7 @@ function build(
     for (let j = 0; j < options.length; j++) {
       const f = options[j];
       const fa = f.a;
-      const s =
-        (x - px[fa]) * f.nx + (y - py[fa]) * f.ny + (z - pz[fa]) * f.nz;
+      const s = (x - px[fa]) * f.nx + (y - py[fa]) * f.ny + (z - pz[fa]) * f.nz;
       if (s > maximum && outside(f, index, s)) {
         maximum = s;
         best = f;
@@ -276,9 +274,12 @@ function build(
         const fc = f.c;
         // Interior edges occur twice with opposite winding. The unpaired edges
         // bound the hole left by removing the visible faces.
-        if (!horizon.delete(fb * stride + fa)) horizon.set(fa * stride + fb, fa);
-        if (!horizon.delete(fc * stride + fb)) horizon.set(fb * stride + fc, fb);
-        if (!horizon.delete(fa * stride + fc)) horizon.set(fc * stride + fa, fc);
+        if (!horizon.delete(fb * stride + fa))
+          horizon.set(fa * stride + fb, fa);
+        if (!horizon.delete(fc * stride + fb))
+          horizon.set(fb * stride + fc, fb);
+        if (!horizon.delete(fa * stride + fc))
+          horizon.set(fc * stride + fa, fc);
         removed.push(f);
       } else {
         remaining.push(f);

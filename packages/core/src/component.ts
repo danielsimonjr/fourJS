@@ -97,8 +97,6 @@ function bindHost(component: Component, host: ComponentHost | null): void {
  * When no host is supplied the registry acts as its own host, which keeps it
  * usable standalone (and in tests).
  */
-const EMPTY_COMPONENTS: readonly Component[] = [];
-
 export class ComponentRegistry implements ComponentHost {
   /** Keyed by `typeName`; `Map` preserves insertion order (ground rule 5, lazy). */
   #components: Map<string, Component> | null = null;
@@ -111,9 +109,8 @@ export class ComponentRegistry implements ComponentHost {
 
   /** Live components in insertion order. */
   get components(): IterableIterator<Component> {
-    return this.#components === null
-      ? (EMPTY_COMPONENTS[Symbol.iterator]() as IterableIterator<Component>)
-      : this.#components.values();
+    // An iterator requested before the first add must see that addition.
+    return (this.#components ??= new Map<string, Component>()).values();
   }
 
   /** Number of attached components. */

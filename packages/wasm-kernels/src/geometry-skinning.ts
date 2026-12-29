@@ -71,20 +71,23 @@ export function runWasmVertexSkinningF32(
   const hasTangents = tangents !== undefined && outTangents !== undefined;
   const posBytes = vertexCount * 12;
   const normBytes = hasNormals ? posBytes : 0;
-  const tanBytes = hasTangents ? vertexCount << 4 : 0;
-  const jointBytes = vertexCount << 3;
-  const weightBytes = vertexCount << 4;
-  const palBytes = palette.length << 2;
+  const tanBytes = hasTangents ? vertexCount * 16 : 0;
+  const jointBytes = vertexCount * 8;
+  const weightBytes = vertexCount * 16;
+  const palBytes = palette.length * 4;
 
-  arena.ensure(
-    posBytes * 2 +
-      normBytes * 2 +
-      tanBytes * 2 +
-      jointBytes +
-      weightBytes +
-      palBytes +
-      192,
-  );
+  if (
+    !arena.ensure(
+      posBytes * 2 +
+        normBytes * 2 +
+        tanBytes * 2 +
+        jointBytes +
+        weightBytes +
+        palBytes +
+        192,
+    )
+  )
+    return false;
 
   const posPtr = arena.baseOffset;
   const normPtr = align16(posPtr + posBytes);
@@ -98,7 +101,7 @@ export function runWasmVertexSkinningF32(
 
   const f32 = arena.f32;
   const v3 = vertexCount * 3;
-  const v4 = vertexCount << 2;
+  const v4 = vertexCount * 4;
   f32.set(positions.subarray(0, v3), posPtr >>> 2);
   if (hasNormals) f32.set(normals.subarray(0, v3), normPtr >>> 2);
   if (hasTangents) f32.set(tangents.subarray(0, v4), tanPtr >>> 2);

@@ -171,7 +171,9 @@ export class GlNodeUniformBlock {
   }
 
   /** Writes all uniforms directly from a material object (avoids closure allocation). */
-  uploadMaterial(material: { getUniform(name: string): ArrayLike<number> }): void {
+  uploadMaterial(material: {
+    getUniform(name: string): ArrayLike<number>;
+  }): void {
     const slots = this.#slotList;
     const data = this.#data;
     for (let i = 0, len = slots.length; i < len; i += 1) {

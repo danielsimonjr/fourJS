@@ -359,7 +359,8 @@ export class GeometryCache {
 
   constructor(gl: WebglContext) {
     this.#gl = gl;
-    this.#canSubData = typeof (gl as SubDataContext).bufferSubData === "function";
+    this.#canSubData =
+      typeof (gl as SubDataContext).bufferSubData === "function";
   }
 
   /** Number of geometries currently uploaded. Diagnostics and tests (§83). */
@@ -876,7 +877,9 @@ export class GeometryCache {
     gl.bufferData(
       GL.ARRAY_BUFFER,
       geometry.positions,
-      usage !== undefined ? (usage.positions ?? GL.STATIC_DRAW) : GL.STATIC_DRAW,
+      usage !== undefined
+        ? (usage.positions ?? GL.STATIC_DRAW)
+        : GL.STATIC_DRAW,
     );
     let indexType: number | null = null;
     if (layout !== 0) {
@@ -892,7 +895,9 @@ export class GeometryCache {
           );
         }
         if (layout & 16386) {
-          const uvData = geometry.uvs1 ? this.#uvData(geometry)! : geometry.uvs!;
+          const uvData = geometry.uvs1
+            ? this.#uvData(geometry)!
+            : geometry.uvs!;
           gl.bindBuffer(GL.ARRAY_BUFFER, existing.uvBuffer);
           gl.bufferData(
             GL.ARRAY_BUFFER,
@@ -957,7 +962,11 @@ export class GeometryCache {
             const pBuf = buffers[2 * j];
             if (pBuf !== null) {
               gl.bindBuffer(GL.ARRAY_BUFFER, pBuf);
-              gl.bufferData(GL.ARRAY_BUFFER, extra[j].positions, GL.STATIC_DRAW);
+              gl.bufferData(
+                GL.ARRAY_BUFFER,
+                extra[j].positions,
+                GL.STATIC_DRAW,
+              );
             }
             const nBuf = buffers[2 * j + 1];
             const nData = extra[j].normals;

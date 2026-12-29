@@ -10,8 +10,7 @@ export type TgaTextureOptions = Omit<
   "probe" | "decode" | "requireProbe" | "maximumWorkingBytes"
 >;
 
-const LITTLE_ENDIAN =
-  new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
+const LITTLE_ENDIAN = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
 
 /** Returns dimensions before the texture loader allocates decoded pixels. */
 function dimensions(encoded: ArrayBuffer) {

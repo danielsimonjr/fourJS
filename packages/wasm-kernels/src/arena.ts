@@ -69,8 +69,9 @@ export function decodeBase64Wasm(b64: string): Uint8Array<ArrayBuffer> {
 /** Shared minimal imports table for stub-runtime AssemblyScript modules. */
 export const WASM_IMPORTS: WebAssembly.Imports = /* @__PURE__ */ (() => ({
   env: {
+    /** Converts a kernel abort into a host exception. */
     abort(_msg: number, _file: number, _line: number, _col: number): void {
-      throw new Error("@fourjs/wasm-kernels: WASM abort");
+      throw new Error("WebAssembly kernel aborted");
     },
   },
 }))();
@@ -107,23 +108,28 @@ export class WasmArena<TExports extends BaseWasmExports> {
     this.#f64 = new Float64Array(buf);
   }
 
-  /** Ensures at least `requiredScratchBytes` are available starting at `baseOffset`. */
-  ensure(requiredScratchBytes: number): void {
+  /** Returns false if the host cannot provide the requested scratch space. */
+  ensure(requiredScratchBytes: number): boolean {
     const neededTotal = this.baseOffset + requiredScratchBytes;
-    const currentBytes = this.#buffer.byteLength;
+    // Each compiled micro-module caps linear memory at 16,384 pages.
+    if (neededTotal > 16384 * 65536) return false;
+    const currentBytes = this.memory.buffer.byteLength;
     if (neededTotal > currentBytes) {
-      const missing = neededTotal - currentBytes;
-      const pagesNeeded = (missing + 65535) >>> 16;
+      const pagesNeeded = Math.ceil((neededTotal - currentBytes) / 65536);
       const pagesToGrow = Math.max(pagesNeeded, (currentBytes >>> 16) >> 1);
       try {
         this.memory.grow(pagesToGrow);
       } catch {
-        this.memory.grow(pagesNeeded);
+        if (pagesToGrow === pagesNeeded) return false;
+        try {
+          this.memory.grow(pagesNeeded);
+        } catch {
+          return false;
+        }
       }
-      this.#refreshViews();
-    } else if (this.memory.buffer !== this.#buffer) {
-      this.#refreshViews();
     }
+    if (this.memory.buffer !== this.#buffer) this.#refreshViews();
+    return true;
   }
 
   #refreshViews(): void {
@@ -272,10 +278,10 @@ export function createDomainRuntime<TExports extends BaseWasmExports>(
       } catch (err) {
         lastError = err;
         return false;
-      } finally {
-        initPromise = null;
       }
-    })();
+    })().finally(() => {
+      initPromise = null;
+    });
     return initPromise;
   }
 

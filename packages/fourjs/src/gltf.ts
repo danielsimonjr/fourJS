@@ -248,7 +248,10 @@ interface SharedResources {
 }
 
 /** The per-asset share, keyed weakly so a dropped asset takes it along. */
-const sharedResources = /* @__PURE__ */ new WeakMap<GltfAsset, SharedResources>();
+const sharedResources = /* @__PURE__ */ new WeakMap<
+  GltfAsset,
+  SharedResources
+>();
 
 /**
  * The morph-target count of node `index`: authored `nodes[i].weights`, else

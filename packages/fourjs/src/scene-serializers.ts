@@ -2587,23 +2587,21 @@ type ShapeClass = abstract new (...parameters: never[]) => Shape2D<Material>;
  * that every `Shape2D` subclass the umbrella exports is registered, which is the
  * mechanical guard §79 gets nothing else from.
  */
-const SHAPE_NODE_TYPES: ReadonlyMap<ShapeClass, string> = /* @__PURE__ */ new Map<
-  ShapeClass,
-  string
->([
-  [Circle, CIRCLE_NODE_TYPE],
-  [Ellipse, ELLIPSE_NODE_TYPE],
-  [Rectangle, RECTANGLE_NODE_TYPE],
-  [RegularPolygon, REGULAR_POLYGON_NODE_TYPE],
-  [Polygon, POLYGON_NODE_TYPE],
-  [Star, STAR_NODE_TYPE],
-  [Sector, SECTOR_NODE_TYPE],
-  [Ring, RING_NODE_TYPE],
-  [PathShape, PATH_SHAPE_NODE_TYPE],
-  [Line, LINE_NODE_TYPE],
-  [Polyline, POLYLINE_NODE_TYPE],
-  [Arc, ARC_NODE_TYPE],
-]);
+const SHAPE_NODE_TYPES: ReadonlyMap<ShapeClass, string> =
+  /* @__PURE__ */ new Map<ShapeClass, string>([
+    [Circle, CIRCLE_NODE_TYPE],
+    [Ellipse, ELLIPSE_NODE_TYPE],
+    [Rectangle, RECTANGLE_NODE_TYPE],
+    [RegularPolygon, REGULAR_POLYGON_NODE_TYPE],
+    [Polygon, POLYGON_NODE_TYPE],
+    [Star, STAR_NODE_TYPE],
+    [Sector, SECTOR_NODE_TYPE],
+    [Ring, RING_NODE_TYPE],
+    [PathShape, PATH_SHAPE_NODE_TYPE],
+    [Line, LINE_NODE_TYPE],
+    [Polyline, POLYLINE_NODE_TYPE],
+    [Arc, ARC_NODE_TYPE],
+  ]);
 
 /** The same twelve names, for the read half's one-lookup rejection. */
 const SHAPE_NODE_TYPE_NAMES: ReadonlySet<string> = /* @__PURE__ */ new Set(

@@ -106,7 +106,10 @@ export interface PropertyBinding {
 
 const plainInPlaceBindings = new WeakSet<PropertyBinding>();
 
-/** @internal Whether `binding` writes directly via `adapter.copy(val, owner[key])`. */
+/**
+ * Whether `binding` writes directly via `adapter.copy(val, owner[key])`.
+ * @internal
+ */
 export function isPlainInPlaceBinding(binding: PropertyBinding): boolean {
   return plainInPlaceBindings.has(binding);
 }

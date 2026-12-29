@@ -6,6 +6,7 @@ export function getScratchBase(): usize {
   return (__heap_base + 15) & ~(<usize>15);
 }
 
+/** Applies the joint palette to positions and optional normals and tangents. */
 export function batchVertexSkinningF32(
   posPtr: usize,
   normPtr: usize,
@@ -32,10 +33,10 @@ export function batchVertexSkinningF32(
   const needDir = (hasNormals | hasTangents) != 0;
 
   for (let v = 0; v < vertexCount; v++) {
-    const j0 = palettePtr + (<usize>load<u16>(jp) << 6);
-    const j1 = palettePtr + (<usize>load<u16>(jp + 2) << 6);
-    const j2 = palettePtr + (<usize>load<u16>(jp + 4) << 6);
-    const j3 = palettePtr + (<usize>load<u16>(jp + 6) << 6);
+    const j0 = palettePtr + ((<usize>load<u16>(jp)) << 6);
+    const j1 = palettePtr + ((<usize>load<u16>(jp + 2)) << 6);
+    const j2 = palettePtr + ((<usize>load<u16>(jp + 4)) << 6);
+    const j3 = palettePtr + ((<usize>load<u16>(jp + 6)) << 6);
 
     const w0 = f32x4.splat(load<f32>(wp));
     const w1 = f32x4.splat(load<f32>(wp + 4));
@@ -90,17 +91,19 @@ export function batchVertexSkinningF32(
     store<f32>(opp + 8, f32x4.extract_lane(outP, 2));
 
     if (needDir) {
-      const m0 = f32x4.extract_lane(c0, 0);
-      const m1 = f32x4.extract_lane(c0, 1);
-      const m2 = f32x4.extract_lane(c0, 2);
+      // Cofactors and squared lengths can overflow f32 for finite transforms.
+      // Keep direction arithmetic in binary64, as in the JS skinning path.
+      const m0 = <f64>f32x4.extract_lane(c0, 0);
+      const m1 = <f64>f32x4.extract_lane(c0, 1);
+      const m2 = <f64>f32x4.extract_lane(c0, 2);
 
-      const m4 = f32x4.extract_lane(c1, 0);
-      const m5 = f32x4.extract_lane(c1, 1);
-      const m6 = f32x4.extract_lane(c1, 2);
+      const m4 = <f64>f32x4.extract_lane(c1, 0);
+      const m5 = <f64>f32x4.extract_lane(c1, 1);
+      const m6 = <f64>f32x4.extract_lane(c1, 2);
 
-      const m8 = f32x4.extract_lane(c2, 0);
-      const m9 = f32x4.extract_lane(c2, 1);
-      const m10 = f32x4.extract_lane(c2, 2);
+      const m8 = <f64>f32x4.extract_lane(c2, 0);
+      const m9 = <f64>f32x4.extract_lane(c2, 1);
+      const m10 = <f64>f32x4.extract_lane(c2, 2);
 
       const ei_fh = m5 * m10 - m9 * m6;
       const di_fg = m1 * m10 - m9 * m2;
@@ -112,7 +115,7 @@ export function batchVertexSkinningF32(
       let outNz: f32 = 0.0;
 
       if (hasNormals != 0) {
-        const inv: f32 = det == 0.0 ? <f32>0.0 : <f32>1.0 / det;
+        const inv: f64 = det == 0.0 ? 0.0 : 1.0 / det;
         const nx = load<f32>(np);
         const ny = load<f32>(np + 4);
         const nz = load<f32>(np + 8);
@@ -129,11 +132,11 @@ export function batchVertexSkinningF32(
             (m0 * m5 - m4 * m1) * nz) *
           inv;
 
-        const len = Mathf.sqrt(tx * tx + ty * ty + tz * tz);
-        const scale: f32 = len == 0.0 ? <f32>0.0 : <f32>1.0 / len;
-        outNx = tx * scale;
-        outNy = ty * scale;
-        outNz = tz * scale;
+        const len = Math.sqrt(tx * tx + ty * ty + tz * tz);
+        const scale: f64 = len == 0.0 ? 0.0 : 1.0 / len;
+        outNx = <f32>(tx * scale);
+        outNy = <f32>(ty * scale);
+        outNz = <f32>(tz * scale);
         store<f32>(onp, outNx);
         store<f32>(onp + 4, outNy);
         store<f32>(onp + 8, outNz);
@@ -158,20 +161,11 @@ export function batchVertexSkinningF32(
           tz -= dot * outNz;
         }
 
-        const lenSq = tx * tx + ty * ty + tz * tz;
-        let invLen: f32 = 0.0;
-        if (lenSq > <f32>1e-36 && lenSq < <f32>1e36) {
-          invLen = <f32>1.0 / Mathf.sqrt(lenSq);
-        } else {
-          const dx = <f64>tx;
-          const dy = <f64>ty;
-          const dz = <f64>tz;
-          const l64 = Math.sqrt(dx * dx + dy * dy + dz * dz);
-          if (l64 > 0.0) invLen = <f32>(1.0 / l64);
-        }
-        store<f32>(otp, tx * invLen);
-        store<f32>(otp + 4, ty * invLen);
-        store<f32>(otp + 8, tz * invLen);
+        const length = Math.sqrt(tx * tx + ty * ty + tz * tz);
+        const invLen: f64 = length > 0.0 ? 1.0 / length : 0.0;
+        store<f32>(otp, <f32>(tx * invLen));
+        store<f32>(otp + 4, <f32>(ty * invLen));
+        store<f32>(otp + 8, <f32>(tz * invLen));
         store<f32>(otp + 12, det < 0.0 ? -sw : sw);
         tp += 16;
         otp += 16;

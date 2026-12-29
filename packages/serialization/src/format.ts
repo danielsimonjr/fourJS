@@ -461,6 +461,30 @@ export function asJsonObject(value: unknown, path: string): JsonObject {
 /** §42's authorities as a lookup, so validation states the vocabulary once. */
 const AUTHORITIES = /* @__PURE__ */ new Set<string>(TRANSFORM_AUTHORITIES);
 
+/** Check the transform owner when reading or writing a scene.
+ * @internal
+ */
+export function validateAuthority(value: unknown, path: string): string {
+  const authority = asStringField(value, path, "transformAuthority");
+  if (!AUTHORITIES.has(authority)) {
+    throw new TypeError(
+      `${path}.transformAuthority is ${JSON.stringify(authority)}; expected one of ${TRANSFORM_AUTHORITIES.join(", ")} (§42).`,
+    );
+  }
+  return authority;
+}
+
+/** Check the picking mode when reading or writing a scene.
+ * @internal
+ */
+export function validateHitTestMode(value: unknown, path: string): string {
+  const mode = asStringField(value, path, "hitTestMode");
+  if (!["bounds", "geometry", "pixel", "gpu", "custom"].includes(mode)) {
+    throw new TypeError(`${path}.hitTestMode is unknown.`);
+  }
+  return mode;
+}
+
 /**
  * The refusal for a document whose `children` nest past `@fourjs/scene`'s
  * {@link MAXIMUM_SCENE_DEPTH} — the same code `Node.add` reports for a tree
@@ -498,7 +522,10 @@ export const SCENE_DOCUMENT_MAXIMUM_JSON_DEPTH = 2 * MAXIMUM_SCENE_DEPTH + 128;
  */
 const validatedDocuments = /* @__PURE__ */ new WeakSet<object>();
 
-/** @internal Marks a freshly constructed, deep-frozen canonical SceneDocument as validated. */
+/**
+ * Marks a freshly constructed, deep-frozen canonical SceneDocument as validated.
+ * @internal
+ */
 export function markValidatedSceneDocument(doc: SceneDocument): SceneDocument {
   validatedDocuments.add(doc);
   return doc;
@@ -515,28 +542,29 @@ function currentNodePath(): string {
   return out;
 }
 
-function validateVector3Lazy(value: unknown, field: string): Vector3Document {
+/** Validate a scene vector, formatting the node path only on errors.
+ * @internal
+ */
+export function validateVector3Lazy(
+  value: unknown,
+  field: string,
+  nodePath = currentNodePath,
+): Vector3Document {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw new TypeError(`${currentNodePath()}.${field} must be an object.`);
+    throw new TypeError(`${nodePath()}.${field} must be an object.`);
   }
   const r = value as Record<string, unknown>;
   const x = r.x;
   const y = r.y;
   const z = r.z;
   if (typeof x !== "number" || x - x !== 0) {
-    throw new TypeError(
-      `${currentNodePath()}.${field}.x must be a finite number.`,
-    );
+    throw new TypeError(`${nodePath()}.${field}.x must be a finite number.`);
   }
   if (typeof y !== "number" || y - y !== 0) {
-    throw new TypeError(
-      `${currentNodePath()}.${field}.y must be a finite number.`,
-    );
+    throw new TypeError(`${nodePath()}.${field}.y must be a finite number.`);
   }
   if (typeof z !== "number" || z - z !== 0) {
-    throw new TypeError(
-      `${currentNodePath()}.${field}.z must be a finite number.`,
-    );
+    throw new TypeError(`${nodePath()}.${field}.z must be a finite number.`);
   }
   return Object.freeze({
     x: x === 0 ? 0 : x,
@@ -545,12 +573,16 @@ function validateVector3Lazy(value: unknown, field: string): Vector3Document {
   });
 }
 
-function validateQuaternionLazy(
+/** Validate a scene quaternion, formatting the node path only on errors.
+ * @internal
+ */
+export function validateQuaternionLazy(
   value: unknown,
   field: string,
+  nodePath = currentNodePath,
 ): QuaternionDocument {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw new TypeError(`${currentNodePath()}.${field} must be an object.`);
+    throw new TypeError(`${nodePath()}.${field} must be an object.`);
   }
   const r = value as Record<string, unknown>;
   const x = r.x;
@@ -558,24 +590,16 @@ function validateQuaternionLazy(
   const z = r.z;
   const w = r.w;
   if (typeof x !== "number" || x - x !== 0) {
-    throw new TypeError(
-      `${currentNodePath()}.${field}.x must be a finite number.`,
-    );
+    throw new TypeError(`${nodePath()}.${field}.x must be a finite number.`);
   }
   if (typeof y !== "number" || y - y !== 0) {
-    throw new TypeError(
-      `${currentNodePath()}.${field}.y must be a finite number.`,
-    );
+    throw new TypeError(`${nodePath()}.${field}.y must be a finite number.`);
   }
   if (typeof z !== "number" || z - z !== 0) {
-    throw new TypeError(
-      `${currentNodePath()}.${field}.z must be a finite number.`,
-    );
+    throw new TypeError(`${nodePath()}.${field}.z must be a finite number.`);
   }
   if (typeof w !== "number" || w - w !== 0) {
-    throw new TypeError(
-      `${currentNodePath()}.${field}.w must be a finite number.`,
-    );
+    throw new TypeError(`${nodePath()}.${field}.w must be a finite number.`);
   }
   return Object.freeze({
     x: x === 0 ? 0 : x,
@@ -668,7 +692,10 @@ function validateTransformLazy(value: unknown): TransformDocument | undefined {
   return hasField ? Object.freeze(canonical) : undefined;
 }
 
-function validateComponents(
+/** Create frozen component records with unique, validated type names.
+ * @internal
+ */
+export function validateComponents(
   value: unknown,
   path: string,
 ): readonly ComponentDocument[] {
@@ -804,16 +831,10 @@ function validateNode(
     }
   }
   if (record.transformAuthority !== undefined) {
-    const authority = asStringField(
+    const authority = validateAuthority(
       record.transformAuthority,
       currentNodePath(),
-      "transformAuthority",
     );
-    if (!AUTHORITIES.has(authority)) {
-      throw new TypeError(
-        `${currentNodePath()}.transformAuthority is ${JSON.stringify(authority)}; expected one of ${TRANSFORM_AUTHORITIES.join(", ")} (§42).`,
-      );
-    }
     if (authority !== DEFAULT_TRANSFORM_AUTHORITY) {
       canonical.transformAuthority = authority;
     }
@@ -857,14 +878,10 @@ function validateNode(
   )
     canonical.clip = true;
   if (record.hitTestMode != null) {
-    const path = currentNodePath();
-    if (
-      !["bounds", "geometry", "pixel", "gpu", "custom"].includes(
-        asStringField(record.hitTestMode, path, "hitTestMode"),
-      )
-    )
-      throw new TypeError(`${path}.hitTestMode is unknown.`);
-    canonical.hitTestMode = record.hitTestMode;
+    canonical.hitTestMode = validateHitTestMode(
+      record.hitTestMode,
+      currentNodePath(),
+    );
   }
   if (record.visible !== undefined) {
     const visible = asBooleanField(
@@ -942,6 +959,25 @@ function validateNode(
   return Object.freeze(canonical) as unknown as SceneNodeDocument;
 }
 
+/**
+ * Validates an arbitrary value as a §79 scene document and returns it in
+ * canonical form.
+ *
+ * The result is a fresh, deep-frozen document holding *only* the fields this
+ * format defines, in a fixed key order, with every default omitted — so
+ * re-encoding it is byte-stable and no unknown field from an untrusted document
+ * survives into the instantiator.
+ *
+ * @param value the candidate document (typically `JSON.parse` output)
+ * @returns the canonical, frozen document
+ * @throws FourError `SERIALIZATION_VERSION_MISMATCH` if `formatVersion` is not
+ * {@link SCENE_FORMAT_VERSION} — run the value through `runSceneMigrations`
+ * (§80) first
+ * @throws FourError `INVALID_SCENE_GRAPH` if `children` nest deeper than
+ * `MAXIMUM_SCENE_DEPTH` levels
+ * @throws TypeError if any field is missing, mistyped, or out of range; the
+ * message names the field's path
+ */
 export function validateSceneDocument(value: unknown): SceneDocument {
   const record = asRecord(value, "document");
   const formatVersion = asFiniteNumber(

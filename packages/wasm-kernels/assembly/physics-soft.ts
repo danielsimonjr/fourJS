@@ -13,85 +13,87 @@ export function getScratchBase(): usize {
 //    memory (`posPtr + i * 24` when free, `~(posPtr + i * 24)` when pinned).
 // ============================================================================
 
-@inline
-function projectRangeDirectF64(
-  aPtrBuf: usize,
-  bPtrBuf: usize,
-  lenBuf: usize,
-  start: i32,
-  end: i32,
-  k: f64,
-): void {
-  const halfK = k * 0.5;
-  let ap = aPtrBuf + (<usize>start << 2);
-  let bp = bPtrBuf + (<usize>start << 2);
-  let lp = lenBuf + (<usize>start << 3);
+class Constraints {
+  @inline
+  static projectRangeDirectF64(
+    aPtrBuf: usize,
+    bPtrBuf: usize,
+    lenBuf: usize,
+    start: i32,
+    end: i32,
+    k: f64,
+  ): void {
+    const halfK = k * 0.5;
+    let ap = aPtrBuf + ((<usize>start) << 2);
+    let bp = bPtrBuf + ((<usize>start) << 2);
+    let lp = lenBuf + ((<usize>start) << 3);
 
-  for (let c = start; c < end; c++) {
-    const ia = load<i32>(ap);
-    const ib = load<i32>(bp);
-    const restLen = load<f64>(lp);
-    ap += 4;
-    bp += 4;
-    lp += 8;
+    for (let c = start; c < end; c++) {
+      const ia = load<i32>(ap);
+      const ib = load<i32>(bp);
+      const restLen = load<f64>(lp);
+      ap += 4;
+      bp += 4;
+      lp += 8;
 
-    if ((ia | ib) >= 0) {
-      const pa = <usize>ia;
-      const pb = <usize>ib;
-      const ax = load<f64>(pa);
-      const ay = load<f64>(pa + 8);
-      const az = load<f64>(pa + 16);
-      const bx = load<f64>(pb);
-      const by = load<f64>(pb + 8);
-      const bz = load<f64>(pb + 16);
-      const dx = ax - bx;
-      const dy = ay - by;
-      const dz = az - bz;
-      const dSq = dx * dx + dy * dy + dz * dz;
-      if (dSq < 1e-24) continue;
-      const d = Math.sqrt(dSq);
-      const s = ((d - restLen) / d) * halfK;
-      const sx = dx * s;
-      const sy = dy * s;
-      const sz = dz * s;
-      store<f64>(pa, ax - sx);
-      store<f64>(pa + 8, ay - sy);
-      store<f64>(pa + 16, az - sz);
-      store<f64>(pb, bx + sx);
-      store<f64>(pb + 8, by + sy);
-      store<f64>(pb + 16, bz + sz);
-    } else if (ia < 0) {
-      const pa = <usize>~ia;
-      const pb = <usize>ib;
-      const bx = load<f64>(pb);
-      const by = load<f64>(pb + 8);
-      const bz = load<f64>(pb + 16);
-      const dx = load<f64>(pa) - bx;
-      const dy = load<f64>(pa + 8) - by;
-      const dz = load<f64>(pa + 16) - bz;
-      const dSq = dx * dx + dy * dy + dz * dz;
-      if (dSq < 1e-24) continue;
-      const d = Math.sqrt(dSq);
-      const s = ((d - restLen) / d) * k;
-      store<f64>(pb, bx + dx * s);
-      store<f64>(pb + 8, by + dy * s);
-      store<f64>(pb + 16, bz + dz * s);
-    } else {
-      const pa = <usize>ia;
-      const pb = <usize>~ib;
-      const ax = load<f64>(pa);
-      const ay = load<f64>(pa + 8);
-      const az = load<f64>(pa + 16);
-      const dx = ax - load<f64>(pb);
-      const dy = ay - load<f64>(pb + 8);
-      const dz = az - load<f64>(pb + 16);
-      const dSq = dx * dx + dy * dy + dz * dz;
-      if (dSq < 1e-24) continue;
-      const d = Math.sqrt(dSq);
-      const s = ((d - restLen) / d) * k;
-      store<f64>(pa, ax - dx * s);
-      store<f64>(pa + 8, ay - dy * s);
-      store<f64>(pa + 16, az - dz * s);
+      if ((ia | ib) >= 0) {
+        const pa = <usize>ia;
+        const pb = <usize>ib;
+        const ax = load<f64>(pa);
+        const ay = load<f64>(pa + 8);
+        const az = load<f64>(pa + 16);
+        const bx = load<f64>(pb);
+        const by = load<f64>(pb + 8);
+        const bz = load<f64>(pb + 16);
+        const dx = ax - bx;
+        const dy = ay - by;
+        const dz = az - bz;
+        const dSq = dx * dx + dy * dy + dz * dz;
+        if (dSq < 1e-24) continue;
+        const d = Math.sqrt(dSq);
+        const s = ((d - restLen) / d) * halfK;
+        const sx = dx * s;
+        const sy = dy * s;
+        const sz = dz * s;
+        store<f64>(pa, ax - sx);
+        store<f64>(pa + 8, ay - sy);
+        store<f64>(pa + 16, az - sz);
+        store<f64>(pb, bx + sx);
+        store<f64>(pb + 8, by + sy);
+        store<f64>(pb + 16, bz + sz);
+      } else if (ia < 0) {
+        const pa = <usize>~ia;
+        const pb = <usize>ib;
+        const bx = load<f64>(pb);
+        const by = load<f64>(pb + 8);
+        const bz = load<f64>(pb + 16);
+        const dx = load<f64>(pa) - bx;
+        const dy = load<f64>(pa + 8) - by;
+        const dz = load<f64>(pa + 16) - bz;
+        const dSq = dx * dx + dy * dy + dz * dz;
+        if (dSq < 1e-24) continue;
+        const d = Math.sqrt(dSq);
+        const s = ((d - restLen) / d) * k;
+        store<f64>(pb, bx + dx * s);
+        store<f64>(pb + 8, by + dy * s);
+        store<f64>(pb + 16, bz + dz * s);
+      } else {
+        const pa = <usize>ia;
+        const pb = <usize>~ib;
+        const ax = load<f64>(pa);
+        const ay = load<f64>(pa + 8);
+        const az = load<f64>(pa + 16);
+        const dx = ax - load<f64>(pb);
+        const dy = ay - load<f64>(pb + 8);
+        const dz = az - load<f64>(pb + 16);
+        const dSq = dx * dx + dy * dy + dz * dz;
+        if (dSq < 1e-24) continue;
+        const d = Math.sqrt(dSq);
+        const s = ((d - restLen) / d) * k;
+        store<f64>(pa, ax - dx * s);
+        store<f64>(pa + 8, ay - dy * s);
+        store<f64>(pa + 16, az - dz * s);
+      }
     }
   }
 }
@@ -170,7 +172,7 @@ export function pbdClothStepDirectF64(
       if (t == 1.0) {
         for (let k = 0; k < pinCount; k++) {
           const pOff =
-            posPtr + <usize>load<u32>(pinnedPtr + (<usize>k << 2)) * 24;
+            posPtr + <usize>load<u32>(pinnedPtr + ((<usize>k) << 2)) * 24;
           const tOff = pinToPtr + <usize>k * 24;
           v128.store(pOff, v128.load(tOff));
           store<f64>(pOff + 16, load<f64>(tOff + 16));
@@ -178,7 +180,7 @@ export function pbdClothStepDirectF64(
       } else {
         for (let k = 0; k < pinCount; k++) {
           const pOff =
-            posPtr + <usize>load<u32>(pinnedPtr + (<usize>k << 2)) * 24;
+            posPtr + <usize>load<u32>(pinnedPtr + ((<usize>k) << 2)) * 24;
           const kOff = <usize>k * 24;
           const fOff = pinFromPtr + kOff;
           const tOff = pinToPtr + kOff;
@@ -194,10 +196,17 @@ export function pbdClothStepDirectF64(
 
     for (let it = 0; it < iterations; it++) {
       if (stretchEnd > 0 && stretchK > 0.0) {
-        projectRangeDirectF64(aPtrBuf, bPtrBuf, restLenPtr, 0, stretchEnd, stretchK);
+        Constraints.projectRangeDirectF64(
+          aPtrBuf,
+          bPtrBuf,
+          restLenPtr,
+          0,
+          stretchEnd,
+          stretchK,
+        );
       }
       if (stretchEnd < constraintCount && bendK > 0.0) {
-        projectRangeDirectF64(
+        Constraints.projectRangeDirectF64(
           aPtrBuf,
           bPtrBuf,
           restLenPtr,
@@ -213,7 +222,10 @@ export function pbdClothStepDirectF64(
       let pr = prevPtr;
       let vp = velPtr;
       for (let i = 0; i < count; i++) {
-        v128.store(vp, f64x2.mul(f64x2.sub(v128.load(pp), v128.load(pr)), vInvH));
+        v128.store(
+          vp,
+          f64x2.mul(f64x2.sub(v128.load(pp), v128.load(pr)), vInvH),
+        );
         store<f64>(vp + 16, (load<f64>(pp + 16) - load<f64>(pr + 16)) * invH);
         pp += 24;
         pr += 24;
@@ -226,7 +238,10 @@ export function pbdClothStepDirectF64(
       let wp = invMassPtr;
       for (let i = 0; i < count; i++) {
         if (load<f64>(wp) != 0.0) {
-          v128.store(vp, f64x2.mul(f64x2.sub(v128.load(pp), v128.load(pr)), vInvH));
+          v128.store(
+            vp,
+            f64x2.mul(f64x2.sub(v128.load(pp), v128.load(pr)), vInvH),
+          );
           store<f64>(vp + 16, (load<f64>(pp + 16) - load<f64>(pr + 16)) * invH);
         }
         pp += 24;
@@ -243,6 +258,7 @@ export function pbdClothStepDirectF64(
 //    Matches packages/physics-soft/src/pbd.ts `computeNormals`.
 // ============================================================================
 
+/** Writes area-weighted vertex normals for an indexed triangle mesh. */
 export function computeNormalsIndexedF32(
   posPtr: usize,
   idxPtr: usize,
@@ -254,7 +270,7 @@ export function computeNormalsIndexedF32(
   memory.fill(outPtr, 0, byteLen);
 
   for (let t = 0; t < indexCount; t += 3) {
-    const ip = idxPtr + (<usize>t << 2);
+    const ip = idxPtr + ((<usize>t) << 2);
     const iOff = <usize>load<u32>(ip) * 12;
     const jOff = <usize>load<u32>(ip + 4) * 12;
     const kOff = <usize>load<u32>(ip + 8) * 12;

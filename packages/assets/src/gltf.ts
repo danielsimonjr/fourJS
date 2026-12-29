@@ -1305,8 +1305,7 @@ const BASE64_CODES: Int8Array = (() => {
   return codes;
 })();
 
-const HOST_LITTLE_ENDIAN =
-  new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
+const HOST_LITTLE_ENDIAN = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
 
 /**
  * Decodes standard base64 — hand-rolled because `atob` is a web global this
@@ -1697,7 +1696,11 @@ export function readFloats(
   if (!accessor.sparse && view !== undefined) {
     const byteStart = view.bytes.byteOffset + accessor.byteOffset;
     if (componentType === 5126) {
-      if (stride === elementBytes && HOST_LITTLE_ENDIAN && (byteStart & 3) === 0) {
+      if (
+        stride === elementBytes &&
+        HOST_LITTLE_ENDIAN &&
+        (byteStart & 3) === 0
+      ) {
         out.set(new Float32Array(view.bytes.buffer, byteStart, total));
       } else {
         const reader = new DataView(
@@ -1725,7 +1728,11 @@ export function readFloats(
         for (let i = 0; i < total; i += 1) out[i] = src[i] * scale;
         return out;
       }
-      if (componentType === 5123 && HOST_LITTLE_ENDIAN && (byteStart & 1) === 0) {
+      if (
+        componentType === 5123 &&
+        HOST_LITTLE_ENDIAN &&
+        (byteStart & 1) === 0
+      ) {
         const src = new Uint16Array(view.bytes.buffer, byteStart, total);
         for (let i = 0; i < total; i += 1) out[i] = src[i] * scale;
         return out;
@@ -1742,7 +1749,11 @@ export function readFloats(
         }
         return out;
       }
-      if (componentType === 5122 && HOST_LITTLE_ENDIAN && (byteStart & 1) === 0) {
+      if (
+        componentType === 5122 &&
+        HOST_LITTLE_ENDIAN &&
+        (byteStart & 1) === 0
+      ) {
         const src = new Int16Array(view.bytes.buffer, byteStart, total);
         if (accessor.normalized) {
           for (let i = 0; i < total; i += 1) {

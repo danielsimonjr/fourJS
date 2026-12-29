@@ -90,6 +90,23 @@ function chain(depth: number): Group[] {
 }
 
 describe("resolveWorldTransforms — composition (§7)", () => {
+  it("keeps nested resolution statistics separate", () => {
+    const nested = group("nested");
+    nested.add(group("inner"), group("inner2"));
+    const root = group("root");
+    const child = group("child");
+    const compose = child.composeWorldMatrix.bind(child);
+    child.composeWorldMatrix = (parent, local, out) => {
+      expect(resolveWorldTransforms(nested)).toEqual({
+        visited: 3,
+        recomputed: 3,
+      });
+      return compose(parent, local, out);
+    };
+    root.add(child);
+    expect(resolveWorldTransforms(root)).toEqual({ visited: 2, recomputed: 2 });
+  });
+
   it("copies the local matrix into the world matrix of a root", () => {
     const root = group("root");
     root.transform.position.set(1, 2, 3);

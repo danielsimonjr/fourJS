@@ -211,3 +211,52 @@ it("applies spacing and anchoring without invalidating unchanged label measureme
     label.verticalAlign = "invalid" as "top";
   }).toThrow(RangeError);
 });
+
+it("matches full text layout on Unicode spaces, line endings and missing glyphs", () => {
+  const label = new Label({
+    atlas,
+    size: 17,
+    wordSpacing: 3,
+    letterSpacing: 0.25,
+  });
+  for (const text of [
+    "A B\tC\u00a0D\u202fE\u1680F\u2000G\u200aH\u205fI\u3000J",
+    "abc\r\n🌙\nβ\r",
+    "a\ud800b\udfff\ud800",
+    "a\ud800\ue001",
+    "abc\n\nx",
+  ]) {
+    label.text = text;
+    label.layout();
+    expect(label.measuredWidth).toBe(label.textLayout?.width);
+    expect(label.measuredHeight).toBe(label.textLayout?.height);
+  }
+});
+
+it("propagates nested edits through auto-sized and fixed-size containers", () => {
+  const root = new Panel({ layout: { type: "stack" } });
+  const left = new Label({ atlas, text: "one", size: 12 });
+  const right = new Label({ atlas, text: "two", size: 12 });
+  const row = new Panel({ layout: { type: "stack", gap: 2 } }).add(left, right);
+  const wrapper = new Panel().add(row);
+  root.add(wrapper);
+  root.layout();
+  expect(root.measuredWidth).toBe(38);
+  left.text = "longer";
+  root.layout();
+  expect(root.measuredWidth).toBe(56);
+  expect(right.layoutLeft).toBe(38);
+  left.text = "a";
+  right.text = "b";
+  root.layout();
+  expect(root.measuredWidth).toBe(14);
+  expect(right.layoutLeft).toBe(8);
+  row.width = 200;
+  root.layout();
+  right.text = "longer";
+  root.layout();
+  expect(root.measuredWidth).toBe(200);
+  expect(right.measuredWidth).toBe(36);
+  root.layout();
+  expect(row.measuredWidth).toBe(200);
+});

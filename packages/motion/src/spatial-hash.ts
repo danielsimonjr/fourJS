@@ -154,7 +154,11 @@ function sortMatches<T>(matches: StoredEntry<T>[]): StoredEntry<T>[] {
 const EMPTY_KEY = -1;
 
 function hashCellKey(ix: number, iy: number, iz: number): number {
-  let h = (Math.imul(ix, 73856093) ^ Math.imul(iy, 19349663) ^ Math.imul(iz, 83492791)) | 0;
+  let h =
+    (Math.imul(ix, 73856093) ^
+      Math.imul(iy, 19349663) ^
+      Math.imul(iz, 83492791)) |
+    0;
   h ^= h >>> 16;
   return h;
 }

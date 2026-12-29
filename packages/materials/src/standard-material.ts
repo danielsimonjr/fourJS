@@ -677,9 +677,7 @@ export class StandardMaterial extends Material {
         ? 1
         : requireFiniteScalar("roughness", options.roughness);
     this.#anisotropy =
-      options.anisotropy === undefined
-        ? 0
-        : physicalFactor(options.anisotropy);
+      options.anisotropy === undefined ? 0 : physicalFactor(options.anisotropy);
     this.#anisotropyRotation =
       options.anisotropyRotation === undefined
         ? 0

@@ -372,7 +372,9 @@ describe("§27 batched field sampling is bit-identical (R-34)", () => {
     const custom: ParticleForceField = {
       sample: (p, _v, _t, out) => (out ?? new Vector3()).set(0, -1, p.x * 0.1),
     };
-    const makeEmitter = (fields: readonly ParticleForceField[]): ParticleEmitter =>
+    const makeEmitter = (
+      fields: readonly ParticleForceField[],
+    ): ParticleEmitter =>
       new ParticleEmitter({
         maxParticles: 64,
         seed: 77,

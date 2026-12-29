@@ -1651,7 +1651,10 @@ export class Box2dAdapter
     checkVector2("worldPoint", worldPoint);
     this.#scratchB2.Set(force.x, force.y);
     this.#scratchB2B.Set(worldPoint.x, worldPoint.y);
-    this.#requireBody(handle).body.ApplyForce(this.#scratchB2, this.#scratchB2B);
+    this.#requireBody(handle).body.ApplyForce(
+      this.#scratchB2,
+      this.#scratchB2B,
+    );
   }
 
   applyTorque(handle: PhysicsBodyHandle, torque: AngularVelocityInput): void {

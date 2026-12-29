@@ -46,7 +46,10 @@ interface PreparedPlyMesh {
   readonly mirrored: boolean;
   readonly streams: Readonly<Record<string, ArrayLike<number>>> | undefined;
   readonly draws: ReturnType<typeof meshExportRanges>;
-  readonly vertexRuns: readonly { readonly start: number; readonly count: number }[];
+  readonly vertexRuns: readonly {
+    readonly start: number;
+    readonly count: number;
+  }[];
   readonly vertexCount: number;
   readonly indexedVertices: boolean;
 }
@@ -659,7 +662,9 @@ export function exportPly(
           )
             throw new RangeError("Invalid or reserved PLY property name.");
           if (values.length !== geometry.vertexCount)
-            throw new RangeError("PLY properties require one value per vertex.");
+            throw new RangeError(
+              "PLY properties require one value per vertex.",
+            );
           const type = propertyType(values);
           properties.set(
             name,

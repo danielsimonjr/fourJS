@@ -54,7 +54,10 @@ function buildPositionIds(
       if (bx === 0x80000000) bx = 0;
       if (by === 0x80000000) by = 0;
       if (bz === 0x80000000) bz = 0;
-      let h = Math.imul(bx, 73856093) ^ Math.imul(by, 19349663) ^ Math.imul(bz, 83492791);
+      let h =
+        Math.imul(bx, 73856093) ^
+        Math.imul(by, 19349663) ^
+        Math.imul(bz, 83492791);
       h ^= h >>> 16;
       const vx = positions[p];
       const vy = positions[p + 1];
@@ -176,7 +179,11 @@ function extractEdges(
   const { positions, indices } = source;
   const vertexCount = source.vertexCount;
   const count = indices?.length ?? vertexCount;
-  const posIds = buildPositionIds(positions, vertexCount, threshold !== undefined);
+  const posIds = buildPositionIds(
+    positions,
+    vertexCount,
+    threshold !== undefined,
+  );
 
   const groups =
     threshold === undefined && indices && source.groups.length

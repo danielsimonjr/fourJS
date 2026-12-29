@@ -740,10 +740,18 @@ export function mountUI(
       if (current !== el) parent.insertBefore(el, current ?? null);
     }
 
+    // A move can change inherited disabled state and decoration without
+    // changing any properties on the child itself.
+    const reparented = binding.parent !== w.parent;
     const subtreeVersion = w.subtreeUiVersion;
     const hierarchyVersion = w.subtreeHierarchyVersion;
     const prevSubtreeVersion = binding.subtreeUiVersion;
-    if (!fresh && !forcePaintSelf && prevSubtreeVersion === subtreeVersion) {
+    if (
+      !fresh &&
+      !forcePaintSelf &&
+      !reparented &&
+      prevSubtreeVersion === subtreeVersion
+    ) {
       if (markSeen) {
         markSubtreeSeen(w);
       }
@@ -752,7 +760,10 @@ export function mountUI(
 
     const selfVersion = w.uiVersion;
     const selfDirty =
-      fresh || forcePaintSelf || binding.uiVersion !== selfVersion;
+      fresh ||
+      forcePaintSelf ||
+      reparented ||
+      binding.uiVersion !== selfVersion;
     if (selfDirty) {
       paint(w, binding);
       binding.uiVersion = selfVersion;
@@ -836,6 +847,9 @@ export function mountUI(
         }
       }
     }
+    // Clean tracked trees exit layout in constant time. Custom layout
+    // hooks and skins still need their pass when the DOM is unchanged.
+    if (!root.disposed) root.layout();
     const rootBinding = bindings.get(root);
     if (
       !root.disposed &&
@@ -857,7 +871,6 @@ export function mountUI(
       rootBinding === undefined ||
       rootBinding.subtreeHierarchyVersion !== root.subtreeHierarchyVersion;
     if (!root.disposed) {
-      root.layout();
       render(root, wrapper, 0, hierarchyChanged, false, seconds);
     }
     if (hierarchyChanged) {

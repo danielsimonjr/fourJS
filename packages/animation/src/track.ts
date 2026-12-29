@@ -158,14 +158,20 @@ export interface SpanCursor {
 
 const rawTrackStates = new WeakMap<AnimationTrackLike, RawTrackState>();
 
-/** @internal Returns packed raw sampling state for eligible `AnimationTrack` instances. */
+/**
+ * Returns packed raw sampling state for eligible `AnimationTrack` instances.
+ * @internal
+ */
 export function getRawTrackState(
   track: AnimationTrackLike,
 ): RawTrackState | undefined {
   return rawTrackStates.get(track);
 }
 
-/** @internal Exact element-wise equality of two keyframe time arrays. */
+/**
+ * Exact element-wise equality of two keyframe time arrays.
+ * @internal
+ */
 export function trackTimesEqual(a: Float64Array, b: Float64Array): boolean {
   const len = a.length;
   if (len !== b.length) {
@@ -179,7 +185,10 @@ export function trackTimesEqual(a: Float64Array, b: Float64Array): boolean {
   return true;
 }
 
-/** @internal Resolves the span and local parameter `u` into `cursor`. */
+/**
+ * Resolves the span and local parameter `u` into `cursor`.
+ * @internal
+ */
 export function resolveRawSpan(
   raw: RawTrackState,
   timeSeconds: number,
@@ -419,8 +428,7 @@ export interface MultiTransformFastPlan {
 
 /** Compiled fast pose plan over one shared time grid. */
 export type TransformFastPlan =
-  | SingleTransformFastPlan
-  | MultiTransformFastPlan;
+  SingleTransformFastPlan | MultiTransformFastPlan;
 
 /** Structural claim shape for fast-plan revocation wiring. */
 export interface RevocableClaim {
@@ -603,46 +611,8 @@ export function executeSingleTransformFastPlan(
     return false;
   }
 
-  const grid = plan.grid;
-  const lastIndex = grid.lastIndex;
-  const startTime = grid.startTime;
-  let clamped = 0;
-  let index = 0;
-  let spanSeconds = 0;
-  let u = 0;
-
-  if (lastIndex === 0 || local <= startTime) {
-    clamped = -1;
-  } else if (local >= grid.endTime) {
-    clamped = 1;
-  } else {
-    const times = grid.times;
-    if (lastIndex === 1) {
-      index = 0;
-      const spanStart = times[0];
-      spanSeconds = times[1] - spanStart;
-      u = (local - spanStart) / spanSeconds;
-    } else if (grid.uniformInvStep > 0) {
-      index = ((local - startTime) * grid.uniformInvStep) | 0;
-      if (index >= lastIndex) {
-        index = lastIndex - 1;
-      }
-      if (times[index] > local) {
-        index -= 1;
-      } else if (times[index + 1] <= local) {
-        index += 1;
-      }
-      const spanStart = times[index];
-      spanSeconds = times[index + 1] - spanStart;
-      u = (local - spanStart) / spanSeconds;
-    } else {
-      resolveRawSpan(grid, local, planCursor);
-      clamped = planCursor.clamped;
-      index = planCursor.index;
-      spanSeconds = planCursor.spanSeconds;
-      u = planCursor.u;
-    }
-  }
+  resolveRawSpan(plan.grid, local, planCursor);
+  const { clamped, index, u } = planCursor;
 
   if (plan.allLinear && clamped === 0) {
     const vOff = index * 3;
@@ -707,19 +677,22 @@ export function executeSingleTransformFastPlan(
       v.z = az + (pivotPacked[vOff + 5] - az) * u;
     }
   } else {
-    planCursor.clamped = clamped;
-    planCursor.index = index;
-    planCursor.spanSeconds = spanSeconds;
-    planCursor.u = u;
-    if (plan.pos !== undefined) applyRawSample(plan.pos, planCursor, tf.position);
-    if (plan.rot !== undefined) applyRawSample(plan.rot, planCursor, tf.rotation);
-    if (plan.scale !== undefined) applyRawSample(plan.scale, planCursor, tf.scale);
-    if (plan.pivot !== undefined) applyRawSample(plan.pivot, planCursor, tf.pivot);
+    if (plan.pos !== undefined)
+      applyRawSample(plan.pos, planCursor, tf.position);
+    if (plan.rot !== undefined)
+      applyRawSample(plan.rot, planCursor, tf.rotation);
+    if (plan.scale !== undefined)
+      applyRawSample(plan.scale, planCursor, tf.scale);
+    if (plan.pivot !== undefined)
+      applyRawSample(plan.pivot, planCursor, tf.pivot);
   }
 
   beginOwnedTransformWrite();
-  tf.markDirty();
-  endOwnedTransformWrite();
+  try {
+    tf.markDirty();
+  } finally {
+    endOwnedTransformWrite();
+  }
   return true;
 }
 
@@ -731,174 +704,134 @@ export function executeMultiTransformFastPlan(
   plan: MultiTransformFastPlan,
   local: number,
 ): boolean {
-  const grid = plan.grid;
-  const lastIndex = grid.lastIndex;
-  const startTime = grid.startTime;
-  let clamped = 0;
-  let index = 0;
-  let spanSeconds = 0;
-  let u = 0;
-
-  if (lastIndex === 0 || local <= startTime) {
-    clamped = -1;
-  } else if (local >= grid.endTime) {
-    clamped = 1;
-  } else {
-    const times = grid.times;
-    if (lastIndex === 1) {
-      index = 0;
-      const spanStart = times[0];
-      spanSeconds = times[1] - spanStart;
-      u = (local - spanStart) / spanSeconds;
-    } else if (grid.uniformInvStep > 0) {
-      index = ((local - startTime) * grid.uniformInvStep) | 0;
-      if (index >= lastIndex) {
-        index = lastIndex - 1;
-      }
-      if (times[index] > local) {
-        index -= 1;
-      } else if (times[index + 1] <= local) {
-        index += 1;
-      }
-      const spanStart = times[index];
-      spanSeconds = times[index + 1] - spanStart;
-      u = (local - spanStart) / spanSeconds;
-    } else {
-      resolveRawSpan(grid, local, planCursor);
-      clamped = planCursor.clamped;
-      index = planCursor.index;
-      spanSeconds = planCursor.spanSeconds;
-      u = planCursor.u;
-    }
-  }
+  resolveRawSpan(plan.grid, local, planCursor);
+  const { clamped, index, u } = planCursor;
 
   const transforms = plan.transforms;
   const hooks = plan.hooks;
   const count = transforms.length;
 
-  beginOwnedTransformWrite();
-  if (plan.allLinear && clamped === 0) {
-    const posPackedArr = plan.posPacked;
-    const rotSpansArr = plan.rotSpans;
-    const scalePackedArr = plan.scalePacked;
-    const pivotPackedArr = plan.pivotPacked;
-    const vOff = index * 3;
-    const qOff = index * 10;
-    const oneMinusU = 1 - u;
-
-    for (let i = 0; i < count; i += 1) {
-      const tf = transforms[i];
-      const hook = hooks[i];
-      const posPacked = posPackedArr[i];
-      const rotSpans = rotSpansArr[i];
-      const scalePacked = scalePackedArr[i];
-      const pivotPacked = pivotPackedArr[i];
-
-      if (
-        (posPacked !== undefined && tf.position.onChanged !== hook) ||
-        (rotSpans !== undefined && tf.rotation.onChanged !== hook) ||
-        (scalePacked !== undefined && tf.scale.onChanged !== hook) ||
-        (pivotPacked !== undefined && tf.pivot.onChanged !== hook)
-      ) {
-        endOwnedTransformWrite();
-        return false;
-      }
-
-      if (posPacked !== undefined) {
-        const ax = posPacked[vOff];
-        const ay = posPacked[vOff + 1];
-        const az = posPacked[vOff + 2];
-        const v = tf.position;
-        v.x = ax + (posPacked[vOff + 3] - ax) * u;
-        v.y = ay + (posPacked[vOff + 4] - ay) * u;
-        v.z = az + (posPacked[vOff + 5] - az) * u;
-      }
-      if (rotSpans !== undefined) {
-        const halfTheta = rotSpans[qOff + 8];
-        let scaleFrom: number;
-        let scaleTo: number;
-        if (halfTheta === 0) {
-          scaleFrom = oneMinusU;
-          scaleTo = u;
-        } else {
-          const invSin = rotSpans[qOff + 9];
-          scaleFrom = Math.sin(oneMinusU * halfTheta) * invSin;
-          scaleTo = Math.sin(u * halfTheta) * invSin;
-        }
-        const x = rotSpans[qOff] * scaleFrom + rotSpans[qOff + 4] * scaleTo;
-        const y = rotSpans[qOff + 1] * scaleFrom + rotSpans[qOff + 5] * scaleTo;
-        const z = rotSpans[qOff + 2] * scaleFrom + rotSpans[qOff + 6] * scaleTo;
-        const w = rotSpans[qOff + 3] * scaleFrom + rotSpans[qOff + 7] * scaleTo;
-        const lenSq = x * x + y * y + z * z + w * w;
-        const q = tf.rotation;
-        if (lenSq > 0) {
-          const invLen = 1 / Math.sqrt(lenSq);
-          q.x = x * invLen;
-          q.y = y * invLen;
-          q.z = z * invLen;
-          q.w = w * invLen;
-        } else {
-          q.x = 0;
-          q.y = 0;
-          q.z = 0;
-          q.w = 1;
-        }
-      }
-      if (scalePacked !== undefined) {
-        const ax = scalePacked[vOff];
-        const ay = scalePacked[vOff + 1];
-        const az = scalePacked[vOff + 2];
-        const v = tf.scale;
-        v.x = ax + (scalePacked[vOff + 3] - ax) * u;
-        v.y = ay + (scalePacked[vOff + 4] - ay) * u;
-        v.z = az + (scalePacked[vOff + 5] - az) * u;
-      }
-      if (pivotPacked !== undefined) {
-        const ax = pivotPacked[vOff];
-        const ay = pivotPacked[vOff + 1];
-        const az = pivotPacked[vOff + 2];
-        const v = tf.pivot;
-        v.x = ax + (pivotPacked[vOff + 3] - ax) * u;
-        v.y = ay + (pivotPacked[vOff + 4] - ay) * u;
-        v.z = az + (pivotPacked[vOff + 5] - az) * u;
-      }
-      tf.markDirty();
-    }
-  } else {
-    const posRaws = plan.posRaws;
-    const rotRaws = plan.rotRaws;
-    const scaleRaws = plan.scaleRaws;
-    const pivotRaws = plan.pivotRaws;
-    planCursor.clamped = clamped;
-    planCursor.index = index;
-    planCursor.spanSeconds = spanSeconds;
-    planCursor.u = u;
-    for (let i = 0; i < count; i += 1) {
-      const tf = transforms[i];
-      const hook = hooks[i];
-      const posRaw = posRaws[i];
-      const rotRaw = rotRaws[i];
-      const scaleRaw = scaleRaws[i];
-      const pivotRaw = pivotRaws[i];
-
-      if (
-        (posRaw !== undefined && tf.position.onChanged !== hook) ||
-        (rotRaw !== undefined && tf.rotation.onChanged !== hook) ||
-        (scaleRaw !== undefined && tf.scale.onChanged !== hook) ||
-        (pivotRaw !== undefined && tf.pivot.onChanged !== hook)
-      ) {
-        endOwnedTransformWrite();
-        return false;
-      }
-
-      if (posRaw !== undefined) applyRawSample(posRaw, planCursor, tf.position);
-      if (rotRaw !== undefined) applyRawSample(rotRaw, planCursor, tf.rotation);
-      if (scaleRaw !== undefined) applyRawSample(scaleRaw, planCursor, tf.scale);
-      if (pivotRaw !== undefined) applyRawSample(pivotRaw, planCursor, tf.pivot);
-      tf.markDirty();
-    }
+  // A replaced change hook sends the entire pose through the binding path.
+  // Check every target first so an earlier transform isn't marked dirty twice.
+  for (let i = 0; i < count; i += 1) {
+    const tf = transforms[i];
+    const hook = hooks[i];
+    if (
+      (plan.posRaws[i] !== undefined && tf.position.onChanged !== hook) ||
+      (plan.rotRaws[i] !== undefined && tf.rotation.onChanged !== hook) ||
+      (plan.scaleRaws[i] !== undefined && tf.scale.onChanged !== hook) ||
+      (plan.pivotRaws[i] !== undefined && tf.pivot.onChanged !== hook)
+    )
+      return false;
   }
-  endOwnedTransformWrite();
+
+  beginOwnedTransformWrite();
+  try {
+    if (plan.allLinear && clamped === 0) {
+      const posPackedArr = plan.posPacked;
+      const rotSpansArr = plan.rotSpans;
+      const scalePackedArr = plan.scalePacked;
+      const pivotPackedArr = plan.pivotPacked;
+      const vOff = index * 3;
+      const qOff = index * 10;
+      const oneMinusU = 1 - u;
+
+      for (let i = 0; i < count; i += 1) {
+        const tf = transforms[i];
+        const posPacked = posPackedArr[i];
+        const rotSpans = rotSpansArr[i];
+        const scalePacked = scalePackedArr[i];
+        const pivotPacked = pivotPackedArr[i];
+
+        if (posPacked !== undefined) {
+          const ax = posPacked[vOff];
+          const ay = posPacked[vOff + 1];
+          const az = posPacked[vOff + 2];
+          const v = tf.position;
+          v.x = ax + (posPacked[vOff + 3] - ax) * u;
+          v.y = ay + (posPacked[vOff + 4] - ay) * u;
+          v.z = az + (posPacked[vOff + 5] - az) * u;
+        }
+        if (rotSpans !== undefined) {
+          const halfTheta = rotSpans[qOff + 8];
+          let scaleFrom: number;
+          let scaleTo: number;
+          if (halfTheta === 0) {
+            scaleFrom = oneMinusU;
+            scaleTo = u;
+          } else {
+            const invSin = rotSpans[qOff + 9];
+            scaleFrom = Math.sin(oneMinusU * halfTheta) * invSin;
+            scaleTo = Math.sin(u * halfTheta) * invSin;
+          }
+          const x = rotSpans[qOff] * scaleFrom + rotSpans[qOff + 4] * scaleTo;
+          const y =
+            rotSpans[qOff + 1] * scaleFrom + rotSpans[qOff + 5] * scaleTo;
+          const z =
+            rotSpans[qOff + 2] * scaleFrom + rotSpans[qOff + 6] * scaleTo;
+          const w =
+            rotSpans[qOff + 3] * scaleFrom + rotSpans[qOff + 7] * scaleTo;
+          const lenSq = x * x + y * y + z * z + w * w;
+          const q = tf.rotation;
+          if (lenSq > 0) {
+            const invLen = 1 / Math.sqrt(lenSq);
+            q.x = x * invLen;
+            q.y = y * invLen;
+            q.z = z * invLen;
+            q.w = w * invLen;
+          } else {
+            q.x = 0;
+            q.y = 0;
+            q.z = 0;
+            q.w = 1;
+          }
+        }
+        if (scalePacked !== undefined) {
+          const ax = scalePacked[vOff];
+          const ay = scalePacked[vOff + 1];
+          const az = scalePacked[vOff + 2];
+          const v = tf.scale;
+          v.x = ax + (scalePacked[vOff + 3] - ax) * u;
+          v.y = ay + (scalePacked[vOff + 4] - ay) * u;
+          v.z = az + (scalePacked[vOff + 5] - az) * u;
+        }
+        if (pivotPacked !== undefined) {
+          const ax = pivotPacked[vOff];
+          const ay = pivotPacked[vOff + 1];
+          const az = pivotPacked[vOff + 2];
+          const v = tf.pivot;
+          v.x = ax + (pivotPacked[vOff + 3] - ax) * u;
+          v.y = ay + (pivotPacked[vOff + 4] - ay) * u;
+          v.z = az + (pivotPacked[vOff + 5] - az) * u;
+        }
+        tf.markDirty();
+      }
+    } else {
+      const posRaws = plan.posRaws;
+      const rotRaws = plan.rotRaws;
+      const scaleRaws = plan.scaleRaws;
+      const pivotRaws = plan.pivotRaws;
+      for (let i = 0; i < count; i += 1) {
+        const tf = transforms[i];
+        const posRaw = posRaws[i];
+        const rotRaw = rotRaws[i];
+        const scaleRaw = scaleRaws[i];
+        const pivotRaw = pivotRaws[i];
+
+        if (posRaw !== undefined)
+          applyRawSample(posRaw, planCursor, tf.position);
+        if (rotRaw !== undefined)
+          applyRawSample(rotRaw, planCursor, tf.rotation);
+        if (scaleRaw !== undefined)
+          applyRawSample(scaleRaw, planCursor, tf.scale);
+        if (pivotRaw !== undefined)
+          applyRawSample(pivotRaw, planCursor, tf.pivot);
+        tf.markDirty();
+      }
+    }
+  } finally {
+    endOwnedTransformWrite();
+  }
   return true;
 }
 

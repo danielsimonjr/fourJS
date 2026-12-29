@@ -77,7 +77,9 @@ export function projectGaussians(
     for (let k = 0; k < visible; k += 1) {
       visibleDepthScratch[k] = depth[sorted[k]];
     }
-    if (!runWasmRadixSortF64Indexed(visibleDepthScratch, sorted, visible, false)) {
+    if (
+      !runWasmRadixSortF64Indexed(visibleDepthScratch, sorted, visible, false)
+    ) {
       sorted.sort((a, b) => depth[a] - depth[b]);
     }
   } else {

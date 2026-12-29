@@ -98,7 +98,10 @@ function rule(
 ): Match | undefined {
   if (chain) {
     const n = countAt(table, at, 2);
-    if (n > 0 && !sequence(run, table, at + 2, n, back, start, -1, undefined, covMap))
+    if (
+      n > 0 &&
+      !sequence(run, table, at + 2, n, back, start, -1, undefined, covMap)
+    )
       return;
     at += 2 + 2 * n;
   }
@@ -140,7 +143,17 @@ function rule(
     positions = [cursor];
     if (
       length > 1 &&
-      !sequence(run, table, at + 2, length - 1, COVERAGE, cursor, 1, positions, covMap)
+      !sequence(
+        run,
+        table,
+        at + 2,
+        length - 1,
+        COVERAGE,
+        cursor,
+        1,
+        positions,
+        covMap,
+      )
     )
       return;
     at += 2 * length;

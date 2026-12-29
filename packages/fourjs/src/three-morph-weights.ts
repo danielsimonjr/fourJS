@@ -3,7 +3,10 @@ import { MorphWeights } from "@fourjs/scene";
 import { doc, records } from "./three-object-data.js";
 
 /** Preserve the authored order of morph streams: Three derives default mesh names from the first stream. */
-const geometryNames = /* @__PURE__ */ new WeakMap<BufferGeometry, Map<string, string[]>>();
+const geometryNames = /* @__PURE__ */ new WeakMap<
+  BufferGeometry,
+  Map<string, string[]>
+>();
 
 /** Record authored morph attribute names so meshes without dictionaries can recover target bindings. */
 export function readThreeGeometryMorphNames(

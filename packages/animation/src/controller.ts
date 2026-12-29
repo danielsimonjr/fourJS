@@ -895,7 +895,9 @@ export class AnimationController implements Advanceable {
     this.#transitions = this.#compileTransitions(options.transitions ?? []);
     this.#buckets = this.#bucketTransitions(this.#transitions);
     for (const [name, definition] of this.#states) {
-      definition.bucket = this.#buckets.get(name) as readonly CompiledTransition[];
+      definition.bucket = this.#buckets.get(
+        name,
+      ) as readonly CompiledTransition[];
     }
 
     const initialName = options.initialState ?? Object.keys(options.states)[0];
@@ -2241,7 +2243,11 @@ export class AnimationController implements Advanceable {
     }
 
     const curDef = this.#current.definition as StateDefinition;
-    if (!parented && this.#transitionDuration <= 0 && curDef.blend === undefined) {
+    if (
+      !parented &&
+      this.#transitionDuration <= 0 &&
+      curDef.blend === undefined
+    ) {
       this.#writeSingleClipPose(curDef, allowTransform);
       return;
     }

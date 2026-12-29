@@ -186,7 +186,7 @@ function isWellFormedUnicode(text: string): boolean {
     const unit = text.charCodeAt(i);
     if (unit >= 0xd800 && unit <= 0xdbff) {
       const trail = text.charCodeAt(i + 1);
-      if (trail < 0xdc00 || trail > 0xdfff) {
+      if (!(trail >= 0xdc00 && trail <= 0xdfff)) {
         return false;
       }
       i += 1;

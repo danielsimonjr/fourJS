@@ -117,7 +117,9 @@ export function exportObj(
       for (let i = 0; i < 16; i++) {
         const v = e[i];
         if (v - v !== 0)
-          throw new RangeError("OBJ mesh transforms must be finite and affine.");
+          throw new RangeError(
+            "OBJ mesh transforms must be finite and affine.",
+          );
       }
       if (e[3] !== 0 || e[7] !== 0 || e[11] !== 0 || e[15] !== 1) {
         throw new RangeError("OBJ mesh transforms must be finite and affine.");
@@ -187,7 +189,9 @@ export function exportObj(
           throw new RangeError("OBJ alpha must be in the unit range.");
         const ra = Math.fround(alpha);
         if (ra - ra !== 0)
-          throw new RangeError("OBJ attributes must fit finite float32 values.");
+          throw new RangeError(
+            "OBJ attributes must fit finite float32 values.",
+          );
         vColorRow[0] = vx;
         vColorRow[1] = vy;
         vColorRow[2] = vz;
@@ -204,7 +208,9 @@ export function exportObj(
         const ru = Math.fround(uvs[u]);
         const rv = Math.fround(uvs[u + 1]);
         if (ru - ru !== 0 || rv - rv !== 0)
-          throw new RangeError("OBJ attributes must fit finite float32 values.");
+          throw new RangeError(
+            "OBJ attributes must fit finite float32 values.",
+          );
         records.push(`vt ${ru} ${rv}`);
       }
 
@@ -231,7 +237,9 @@ export function exportObj(
         const rny = Math.fround(ny);
         const rnz = Math.fround(nz);
         if (rnx - rnx !== 0 || rny - rny !== 0 || rnz - rnz !== 0)
-          throw new RangeError("OBJ attributes must fit finite float32 values.");
+          throw new RangeError(
+            "OBJ attributes must fit finite float32 values.",
+          );
         records.push(`vn ${rnx} ${rny} ${rnz}`);
       }
     }

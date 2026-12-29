@@ -227,10 +227,7 @@ function cloneJsonObject(
   const prototype = Object.getPrototypeOf(object) as object | null;
   if (prototype !== Object.prototype && prototype !== null) {
     ancestors.delete(object);
-    throw new JsonPathError(
-      "nonplain",
-      Object.prototype.toString.call(object),
-    );
+    throw new JsonPathError("nonplain", Object.prototype.toString.call(object));
   }
   const source = object as Record<string, unknown>;
   const copy: Record<string, JsonValue> = {};

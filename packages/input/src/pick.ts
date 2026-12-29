@@ -132,12 +132,7 @@ import type { PickableAlphaMask } from "./pick-alpha.js";
 export type { PickHit } from "./pick-data.js";
 export type { PickableAlphaMask } from "./pick-alpha.js";
 import { FourError } from "@fourjs/core";
-import {
-  Matrix4,
-  Vector3,
-  type DepthRange,
-  type OBB,
-} from "@fourjs/math";
+import { Matrix4, Vector3, type DepthRange, type OBB } from "@fourjs/math";
 import {
   isLODVisible,
   resolveWorldTransform,
@@ -282,7 +277,10 @@ function passesBroadPhase(
     if (distSq > looseRadiusSq * (1 + 1e-9) + 1e-300) return false;
   }
   const radius =
-    padding + hx * Math.sqrt(sxSq) + hy * Math.sqrt(sySq) + hz * Math.sqrt(szSq);
+    padding +
+    hx * Math.sqrt(sxSq) +
+    hy * Math.sqrt(sySq) +
+    hz * Math.sqrt(szSq);
   return !(distSq > radius * radius * (1 + 1e-9) + 1e-300);
 }
 

@@ -78,7 +78,12 @@ const MATH_BINARY = /* @__PURE__ */ new Set([
   "mod",
 ]);
 
-const MATH_TERNARY = /* @__PURE__ */ new Set(["mix", "clamp", "smoothstep", "refract"]);
+const MATH_TERNARY = /* @__PURE__ */ new Set([
+  "mix",
+  "clamp",
+  "smoothstep",
+  "refract",
+]);
 
 /** Mirrors a `MathNode` (`method`, `aNode`, optional `bNode` / `cNode`). */
 export function shaderMathNode(

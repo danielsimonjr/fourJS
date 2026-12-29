@@ -15,7 +15,7 @@
   "scripts": {
     "bench": "bun benchmarks/run-all.mjs",
     "blending:build": "bunx vite build examples/blending",
-    "build": "bun run --filter @fourjs/wasm-kernels build && bun run --filter './packages/*' --sequential build",
+    "build": "bun run --filter @fourjs/wasm-kernels build && bun run --filter './packages/*' --filter '!@fourjs/wasm-kernels' --sequential build",
     "character:build": "bunx vite build examples/character-controller",
     "check-compat": "bun tools/generate-compatibility.mjs --check && node --test tools/generate-compatibility.test.mjs",
     "check-docs": "bun tools/check-docs.mjs && node --test tools/docs/check-navigation.test.mjs tools/docs/find-api.test.mjs tools/render-guides.test.mjs",

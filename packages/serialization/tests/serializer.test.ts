@@ -1166,3 +1166,124 @@ it("preserves registrations made by a node factory while remapping staged masks"
     resetLayers();
   }
 });
+
+describe("canonical scene writer validation", () => {
+  it.each([
+    ["transformAuthority", "solver"],
+    ["hitTestMode", "ray"],
+    ["name", "n".repeat(4097)],
+    ["id", ""],
+    ["id", "a".repeat(4097)],
+    ["id", 3],
+    ["opacity", Number.NaN],
+    ["opacity", "0.5"],
+    ["layers", Infinity],
+    ["layers", 0x100000000],
+    ["layers", -0x80000001],
+    ["layers", 1.5],
+  ] as const)(
+    "rejects invalid %s before marking the document valid",
+    (field, value) => {
+      const node = new Group();
+      Object.defineProperty(node, field, { value });
+      expect(() => serializeScene(node, registry())).toThrow(
+        `document.nodes[0].${field}`,
+      );
+    },
+  );
+
+  it("normalizes defaults and preserves authored layer, visibility and picking settings", () => {
+    const node = new Group();
+    node.clip = true;
+    node.visible = false;
+    node.enabled = false;
+    node.hitTestMode = "custom";
+    node.opacity = -0;
+    node.layers = 0;
+    node.up.set(0, 0, 1);
+    const doc = serializeScene(node, registry());
+    expect(doc.nodes[0]).toMatchObject({
+      clip: true,
+      visible: false,
+      enabled: false,
+      hitTestMode: "custom",
+      opacity: 0,
+      layers: 0,
+      up: { x: 0, y: 0, z: 1 },
+    });
+    expect(decodeSceneDocument(encodeSceneDocument(doc))).toEqual(doc);
+  });
+
+  it("rejects invalid tags in either a singleton or a longer set", () => {
+    for (const tag of ["", "a".repeat(4097), 1]) {
+      for (const existing of [[], ["valid"]]) {
+        const node = new Group();
+        for (const value of existing) node.tags.add(value);
+        node.tags.add(tag as string);
+        expect(() => serializeScene(node, registry())).toThrow(
+          `.tags[${existing.length}]`,
+        );
+      }
+    }
+  });
+
+  it("refuses invalid node types and duplicate ids", () => {
+    const node = new Group();
+    for (const type of ["", "t".repeat(4097), 1]) {
+      expect(() =>
+        serializeScene(node, registry(), { nodeTypeOf: () => type as string }),
+      ).toThrow(".type");
+    }
+    node.add(new Group({ id: node.id }));
+    expect(() => serializeScene(node, registry())).toThrow("another node");
+  });
+
+  it("rejects non-numeric transform channels even if arithmetic would coerce them", () => {
+    for (const channel of ["position", "scale", "pivot", "rotation"] as const) {
+      for (const key of ["x", "y", "z"] as const) {
+        const node = new Group();
+        Object.assign(node.transform[channel], { [key]: "1" });
+        expect(() => serializeScene(node, registry())).toThrow(
+          `.transform.${channel}.${key}`,
+        );
+      }
+    }
+    const node = new Group();
+    node.transform.rotation.w = Number.NaN;
+    expect(() => serializeScene(node, registry())).toThrow(
+      ".transform.rotation.w",
+    );
+  });
+
+  it("validates each manual matrix before encoding", () => {
+    const node = new Group();
+    node.transform.matrixAutoUpdate = false;
+    node.transform.matrixWorldAutoUpdate = false;
+    for (const matrix of ["localMatrix", "worldMatrix"] as const) {
+      const elements = node.transform[matrix].elements;
+      elements[3] = Infinity;
+      expect(() => serializeScene(node, registry())).toThrow(`.${matrix}[3]`);
+      elements[3] = -0;
+      expect(
+        serializeScene(node, registry()).nodes[0].transform?.[matrix]?.[3],
+      ).toBe(0);
+    }
+  });
+
+  it("keeps the outer node path when a writer serializes another scene", () => {
+    const root = new Group();
+    const child = new Group();
+    root.add(child);
+    expect(() =>
+      serializeScene(root, registry(), {
+        nodeDataOf(node) {
+          if (node === child) {
+            serializeScene(new Group(), registry());
+            return Number.NaN;
+          }
+          return undefined;
+        },
+      }),
+    ).toThrow("document.nodes[0].children[0].data");
+  });
+});

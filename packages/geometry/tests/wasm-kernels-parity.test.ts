@@ -2,7 +2,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import { Matrix4 } from "@fourjs/math";
 import { setWasmEnabled } from "@fourjs/wasm-kernels/geometry";
 
-import { BufferGeometry, CpuSkinning, transformGeometry } from "../src/index.js";
+import {
+  BufferGeometry,
+  CpuSkinning,
+  transformGeometry,
+} from "../src/index.js";
 
 afterEach(() => {
   setWasmEnabled(true);
@@ -129,17 +133,17 @@ describe("@fourjs/geometry WASM vs JS fallback parity", () => {
     const outWasm = transformGeometry(src, mat);
 
     for (let i = 0; i < pos.length; i += 1) {
-      expect(
-        Math.abs(outWasm.positions[i] - outJs.positions[i]),
-      ).toBeLessThan(1e-5);
-      expect(
-        Math.abs(outWasm.normals![i] - outJs.normals![i]),
-      ).toBeLessThan(1e-5);
+      expect(Math.abs(outWasm.positions[i] - outJs.positions[i])).toBeLessThan(
+        1e-5,
+      );
+      expect(Math.abs(outWasm.normals![i] - outJs.normals![i])).toBeLessThan(
+        1e-5,
+      );
     }
     for (let i = 0; i < tan.length; i += 1) {
-      expect(
-        Math.abs(outWasm.tangents![i] - outJs.tangents![i]),
-      ).toBeLessThan(1e-4);
+      expect(Math.abs(outWasm.tangents![i] - outJs.tangents![i])).toBeLessThan(
+        1e-4,
+      );
     }
 
     // Overflow must throw RangeError in WASM mode too.
@@ -198,7 +202,10 @@ describe("@fourjs/geometry WASM vs JS fallback parity", () => {
     }
 
     // Non-indexed path
-    const ni = new BufferGeometry({ positions: pos, indices: u32 }).toNonIndexed();
+    const ni = new BufferGeometry({
+      positions: pos,
+      indices: u32,
+    }).toNonIndexed();
     setWasmEnabled(false);
     ni.computeVertexNormals();
     const niRef = ni.normals!.slice();

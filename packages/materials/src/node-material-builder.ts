@@ -2031,7 +2031,10 @@ function cloneShaderNode(node: ShaderNode): ShaderNode {
     case "compose":
       return { ...node, parts: [...node.parts] };
     case "ternary":
-      return { ...node, inputs: [node.inputs[0], node.inputs[1], node.inputs[2]] };
+      return {
+        ...node,
+        inputs: [node.inputs[0], node.inputs[1], node.inputs[2]],
+      };
     case "texture":
       return {
         ...node,

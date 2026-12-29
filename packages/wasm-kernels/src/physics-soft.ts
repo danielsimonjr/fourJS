@@ -114,11 +114,24 @@ export function createResidentPbdWasmState(
   const baseOffset = exports.getScratchBase() >>> 0;
 
   const v3Bytes = count * 24;
-  const wBytes = count << 3;
-  const cIdxBytes = constraintCount << 2;
-  const cLenBytes = constraintCount << 3;
-  const pinIdxBytes = pinCount << 2;
+  const wBytes = count * 8;
+  const cIdxBytes = constraintCount * 4;
+  const cLenBytes = constraintCount * 8;
+  const pinIdxBytes = pinCount * 4;
   const pinVecBytes = pinCount * 24;
+
+  // Check the byte count before 32-bit pointer alignment can wrap around.
+  if (
+    baseOffset +
+      3 * v3Bytes +
+      wBytes +
+      2 * cIdxBytes +
+      cLenBytes +
+      pinIdxBytes +
+      2 * pinVecBytes >
+    16384 * 65536
+  )
+    return null;
 
   const posPtr = baseOffset;
   const prevPtr = align16(posPtr + v3Bytes);
@@ -152,14 +165,14 @@ export function createResidentPbdWasmState(
   const pinTo = new Float64Array(buf, pinToPtr, pinCount * 3);
 
   // Pre-encode direct linear-memory byte pointers into aPtrBuf / bPtrBuf:
-  // free endpoint: posPtr + (ia << 3); pinned endpoint: ~(posPtr + (~ia << 3)).
+  // free endpoint: posPtr + (ia * 8); pinned endpoint: ~(posPtr + (~ia * 8)).
   const aView = new Int32Array(buf, aPtrBuf, constraintCount);
   const bView = new Int32Array(buf, bPtrBuf, constraintCount);
   for (let c = 0; c < constraintCount; c += 1) {
     const ia = a3[c];
     const ib = b3[c];
-    aView[c] = ia >= 0 ? posPtr + (ia << 3) : ~(posPtr + (~ia << 3));
-    bView[c] = ib >= 0 ? posPtr + (ib << 3) : ~(posPtr + (~ib << 3));
+    aView[c] = ia >= 0 ? posPtr + ia * 8 : ~(posPtr + ~ia * 8);
+    bView[c] = ib >= 0 ? posPtr + ib * 8 : ~(posPtr + ~ib * 8);
   }
   new Float64Array(buf, lenPtr, constraintCount).set(activeLen);
   if (pinCount > 0) {
@@ -218,8 +231,8 @@ export function runWasmSoftComputeNormalsF32(
   const vertexCount = positions.length / 3;
   const indexCount = indices.length;
   const posBytes = positions.byteLength;
-  const idxBytes = indexCount << 2;
-  arena.ensure(posBytes * 2 + idxBytes + 64);
+  const idxBytes = indexCount * 4;
+  if (!arena.ensure(posBytes * 2 + idxBytes + 64)) return false;
 
   const posPtr = arena.baseOffset;
   const idxPtr = align16(posPtr + posBytes);

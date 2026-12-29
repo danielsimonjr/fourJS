@@ -190,11 +190,7 @@ import {
   getBuiltinFieldDesc,
   type BuiltinFieldDesc,
 } from "./fields.js";
-import {
-  ParticlePool,
-  copyPoolSlot,
-  getPoolInternals,
-} from "./pool.js";
+import { ParticlePool, copyPoolSlot, getPoolInternals } from "./pool.js";
 import { SeededRandom } from "./random.js";
 import {
   ParticleTrailStore,
@@ -1720,11 +1716,14 @@ export class ParticleEmitter {
         const sinAzimuth = Math.sin(azimuth);
 
         dirX =
-          dirX0 * cosTheta + (tanAX * cosAzimuth + tanBX * sinAzimuth) * sinTheta;
+          dirX0 * cosTheta +
+          (tanAX * cosAzimuth + tanBX * sinAzimuth) * sinTheta;
         dirY =
-          dirY0 * cosTheta + (tanAY * cosAzimuth + tanBY * sinAzimuth) * sinTheta;
+          dirY0 * cosTheta +
+          (tanAY * cosAzimuth + tanBY * sinAzimuth) * sinTheta;
         dirZ =
-          dirZ0 * cosTheta + (tanAZ * cosAzimuth + tanBZ * sinAzimuth) * sinTheta;
+          dirZ0 * cosTheta +
+          (tanAZ * cosAzimuth + tanBZ * sinAzimuth) * sinTheta;
       }
 
       positions[vecBase] = originX;

@@ -116,7 +116,9 @@ class Format4Map implements ReadonlyMap<number, number> {
         if (arrayBase === 0) {
           g = (code + delta) & 0xffff;
         } else {
-          const raw = this.#cmap.getUint16(arrayBase + (code - segs[base + 2]) * 2);
+          const raw = this.#cmap.getUint16(
+            arrayBase + (code - segs[base + 2]) * 2,
+          );
           g = raw === 0 ? 0 : (raw + delta) & 0xffff;
         }
         return g === 0 || g >= this.#glyphCount ? undefined : g;

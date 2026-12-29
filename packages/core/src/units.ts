@@ -163,7 +163,10 @@ export const SI_UNITS: UnitSystem = /* @__PURE__ */ Object.freeze({
   mass: "kilogram",
   time: "second",
   angle: "radian",
-  scale: /* @__PURE__ */ Object.freeze({ lengthToMeters: 1, massToKilograms: 1 }),
+  scale: /* @__PURE__ */ Object.freeze({
+    lengthToMeters: 1,
+    massToKilograms: 1,
+  }),
 });
 
 /** Radians in one degree. One constant, used in both directions (see header). */
@@ -190,17 +193,18 @@ const KILOGRAMS_PER_MASS_UNIT: Readonly<Record<string, number>> =
 /** Display symbols, for {@link unitSymbol}. `"custom"` has no name in §40. */
 const SYMBOLS: Readonly<Record<string, string>> = /* @__PURE__ */ Object.freeze(
   {
-  meter: "m",
-  centimeter: "cm",
-  millimeter: "mm",
-  kilogram: "kg",
-  gram: "g",
-  second: "s",
-  millisecond: "ms",
-  radian: "rad",
-  degree: "°",
-  custom: "",
-});
+    meter: "m",
+    centimeter: "cm",
+    millimeter: "mm",
+    kilogram: "kg",
+    gram: "g",
+    second: "s",
+    millisecond: "ms",
+    radian: "rad",
+    degree: "°",
+    custom: "",
+  },
+);
 
 const LENGTH_UNITS: readonly LengthUnit[] = [
   "meter",

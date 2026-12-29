@@ -69,7 +69,7 @@ export function runWasmParticleTurbulenceSampleAllF64(
 
   const posBytes = count * 12;
   const accBytes = count * 24;
-  arena.ensure(posBytes + accBytes + 48);
+  if (!arena.ensure(posBytes + accBytes + 48)) return false;
 
   const posPtr = arena.baseOffset;
   const accPtr = align16(posPtr + posBytes);

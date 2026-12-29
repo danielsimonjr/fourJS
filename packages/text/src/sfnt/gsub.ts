@@ -134,7 +134,12 @@ function substitute(
       }
       caches[s] = cache;
     }
-    const index = cachedCoverageIndex(table, coverage, glyph.id, cache.covCache);
+    const index = cachedCoverageIndex(
+      table,
+      coverage,
+      glyph.id,
+      cache.covCache,
+    );
     if (index < 0) continue;
     if (type === 1) {
       if (format === 2 && index >= table.getUint16(4))
@@ -251,7 +256,10 @@ function applyAt(
       const id = reverseSubstitution(run, table, start);
       if (id === undefined) continue;
       ensurePrivateCopy(pass);
-      pass.glyphs[start] = { ...pass.glyphs[start], id: checkedId(id, glyphCount) };
+      pass.glyphs[start] = {
+        ...pass.glyphs[start],
+        id: checkedId(id, glyphCount),
+      };
       return start + 1;
     }
     let cache: SubtableCache | undefined = caches?.[s];
@@ -375,7 +383,7 @@ export function applyGsub(
             applyAt(pass, lookup, i, 0);
         }
       } else {
-        for (let i = 0; i < pass.glyphs.length; ) {
+        for (let i = 0; i < pass.glyphs.length;) {
           const form = pass.glyphs[i].form ?? "";
           const blocked =
             (singleForm !== undefined && form !== singleForm) ||
@@ -397,7 +405,7 @@ export function applyGsub(
       const covOff = fastCache.coverage;
       const covCache = fastCache.covCache;
       const hasSkipFlags = (flags & 0xff1e) !== 0 && gdef !== undefined;
-      for (let i = 0; i < input.length; ) {
+      for (let i = 0; i < input.length;) {
         const glyph = input[i];
         const skip =
           (hasSkipFlags && ignoredGlyph(glyph, flags, gdef)) ||
@@ -464,7 +472,7 @@ export function applyGsub(
       if (output) input = output;
       continue;
     }
-    for (let i = 0; i < input.length; ) {
+    for (let i = 0; i < input.length;) {
       const glyph = input[i];
       const skip =
         ignoredGlyph(glyph, flags, gdef) ||

@@ -63,10 +63,10 @@ export function runWasmRadixSortF64Indexed(
   const arena = renderWasmRuntime.getArena();
   if (arena === null) return false;
 
-  const keyBytes = count << 3;
-  const idxBytes = count << 2;
+  const keyBytes = count * 8;
+  const idxBytes = count * 4;
   const scratchBytes = 1024 + keyBytes * 2 + idxBytes;
-  arena.ensure(keyBytes + idxBytes + scratchBytes + 96);
+  if (!arena.ensure(keyBytes + idxBytes + scratchBytes + 96)) return false;
 
   const keysPtr = arena.baseOffset;
   const idxPtr = align16(keysPtr + keyBytes);
@@ -99,9 +99,9 @@ export function runWasmRadixSortFloat32Keys(
   const arena = renderWasmRuntime.getArena();
   if (arena === null) return false;
 
-  const keyBytes = count << 2;
+  const keyBytes = count * 4;
   const scratchBytes = 1024 + keyBytes * 3;
-  arena.ensure(keyBytes * 2 + scratchBytes + 64);
+  if (!arena.ensure(keyBytes * 2 + scratchBytes + 64)) return false;
 
   const keysPtr = arena.baseOffset;
   const outPtr = align16(keysPtr + keyBytes);

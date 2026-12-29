@@ -8,6 +8,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-29 — JavaScript and WebAssembly performance
+
+- Add six SIMD kernels for geometry, particles, rendering and soft-body simulation, with JavaScript fallbacks.
+- Optimize animation, scene traversal, rendering, picking, asset loading and text shaping.
+- Preserve scene document validation and isolate traversal counters during nested world matrix updates.
+
 ### 2026-12-28 — Workbench performance
 
 - Cache world transform updates, reuse projected Canvas vertices and reduce allocations in geometry, rendering, scene serialization and UI layout.

@@ -481,16 +481,7 @@ export function solveCCD(
   for (let iter = 1; iter <= maxIterations; iter += 1) {
     iterations = iter;
     for (let j = n - 2; j >= firstActiveJoint; j -= 1) {
-      rotateJointToward(
-        j,
-        n,
-        tx,
-        ty,
-        tz,
-        minAngle,
-        maxAngle,
-        unclampedAngles,
-      );
+      rotateJointToward(j, n, tx, ty, tz, minAngle, maxAngle, unclampedAngles);
       if (hasLimits) {
         applyJointLimit(j, n, limits[j], true);
       }

@@ -22,8 +22,7 @@ describe("@fourjs/render projectGaussians WASM radix-sort parity", () => {
       s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
       positions[i * 3 + 1] = (s / 0x100000000 - 0.5) * 6;
       // Inject deliberate exact depth ties every 8th item to verify tie stability!
-      positions[i * 3 + 2] =
-        i % 8 === 0 ? -15 : -10 - ((i * 73) % 250) * 0.1;
+      positions[i * 3 + 2] = i % 8 === 0 ? -15 : -10 - ((i * 73) % 250) * 0.1;
       covariances[i * 6] = 0.05;
       covariances[i * 6 + 3] = 0.05;
       covariances[i * 6 + 5] = 0.05;

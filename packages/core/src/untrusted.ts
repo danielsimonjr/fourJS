@@ -25,7 +25,7 @@
  * everything else. That is a denial of service reachable from a scene file.
  *
  * So the depth check runs **before** any recursive consumer sees the value, and
- * it is itself **iterative** — breadth-first over one level at a time
+ * it is itself **iterative** — depth-first over a stack of containers
  * ({@link parseUntrustedJson}). A recursive depth checker would be the same
  * defect wearing the guard's name: it would overflow on precisely the input it
  * exists to refuse.
@@ -145,7 +145,7 @@ function rejected(
 /**
  * Whether every value in `root` sits at or above `maximum` nesting levels.
  *
- * Breadth-first over an explicit level array, never recursive — see the module
+ * Depth-first over an explicit stack, never recursive — see the module
  * comment. Scalars end a branch; arrays and plain objects extend it. Returns as
  * soon as a level beyond `maximum` is reached, so a deep-and-narrow hostile
  * document is refused without walking whatever follows it.

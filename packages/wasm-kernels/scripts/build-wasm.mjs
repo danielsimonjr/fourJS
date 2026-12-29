@@ -15,12 +15,36 @@ mkdirSync(buildDir, { recursive: true });
 mkdirSync(srcDir, { recursive: true });
 
 const DOMAINS = [
-  { name: "geometry-skinning", entry: "assembly/geometry-skinning.ts", outTs: "src/geometry-skinning-binary.ts" },
-  { name: "geometry-transform", entry: "assembly/geometry-transform.ts", outTs: "src/geometry-transform-binary.ts" },
-  { name: "geometry-normals", entry: "assembly/geometry-normals.ts", outTs: "src/geometry-normals-binary.ts" },
-  { name: "particles", entry: "assembly/particles.ts", outTs: "src/particles-binary.ts" },
-  { name: "physics-soft", entry: "assembly/physics-soft.ts", outTs: "src/physics-soft-binary.ts" },
-  { name: "render", entry: "assembly/render.ts", outTs: "src/render-binary.ts" },
+  {
+    name: "geometry-skinning",
+    entry: "assembly/geometry-skinning.ts",
+    outTs: "src/geometry-skinning-binary.ts",
+  },
+  {
+    name: "geometry-transform",
+    entry: "assembly/geometry-transform.ts",
+    outTs: "src/geometry-transform-binary.ts",
+  },
+  {
+    name: "geometry-normals",
+    entry: "assembly/geometry-normals.ts",
+    outTs: "src/geometry-normals-binary.ts",
+  },
+  {
+    name: "particles",
+    entry: "assembly/particles.ts",
+    outTs: "src/particles-binary.ts",
+  },
+  {
+    name: "physics-soft",
+    entry: "assembly/physics-soft.ts",
+    outTs: "src/physics-soft-binary.ts",
+  },
+  {
+    name: "render",
+    entry: "assembly/render.ts",
+    outTs: "src/render-binary.ts",
+  },
 ];
 
 for (const domain of DOMAINS) {
@@ -70,7 +94,8 @@ export const WASM_RAW_BYTES = ${wasmBytes.byteLength};
 export const WASM_GZIP_BYTES = ${gzippedBytes.byteLength};
 
 /** Embedded base64 WebAssembly micro-module (browser-safe, zero node:* imports). */
-export const WASM_BASE64 = "${base64}";
+export const WASM_BASE64 =
+  "${base64}";
 `;
 
   writeFileSync(tsOutPath, tsSource, "utf8");

@@ -13,9 +13,11 @@ const HASH_MUL_Z: i32 = <i32>0xc2b2ae35;
 const HASH_MUL_F: i32 = <i32>0x9e3779b1;
 const INV_TWO_POW_31: f64 = 1.0 / 2147483648.0; // (u32 / 2^32) * 2 = u32 / 2^31
 
-@inline
-function fadeF64(t: f64): f64 {
-  return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+class Noise {
+  @inline
+  static fadeF64(t: f64): f64 {
+    return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+  }
 }
 
 function evalNoiseSimd(
@@ -91,6 +93,7 @@ function evalNoiseSimd(
   return y0 + (y1 - y0) * uz;
 }
 
+/** Samples turbulence at each particle position and writes three doubles per particle. */
 export function particleTurbulenceSampleAllF64(
   posF32Ptr: usize,
   outAccF64Ptr: usize,
@@ -123,9 +126,9 @@ export function particleTurbulenceSampleAllF64(
     const ix0 = <i32>fx0;
     const iy0 = <i32>fy0;
     const iz0 = <i32>fz0;
-    const ux0 = fadeF64(sx - fx0);
-    const uy0 = fadeF64(sy - fy0);
-    const uz0 = fadeF64(sz - fz0);
+    const ux0 = Noise.fadeF64(sx - fx0);
+    const uy0 = Noise.fadeF64(sy - fy0);
+    const uz0 = Noise.fadeF64(sz - fz0);
 
     const ix0Vec = i32x4(ix0, ix0 + 1, ix0, ix0 + 1);
     const iy0Vec = i32x4(iy0, iy0, iy0 + 1, iy0 + 1);
@@ -135,23 +138,59 @@ export function particleTurbulenceSampleAllF64(
     const syp = sy + step;
     const fyp = Math.floor(syp);
     const iyp = <i32>fyp;
-    const uyp = fadeF64(syp - fyp);
+    const uyp = Noise.fadeF64(syp - fyp);
     const iypVec = i32x4(iyp, iyp, iyp + 1, iyp + 1);
-    const nz_yp = evalNoiseSimd(ix0Vec, iypVec, iz0Vec, iz1Vec, ux0, uyp, uz0, sZ);
-    const nx_yp = evalNoiseSimd(ix0Vec, iypVec, iz0Vec, iz1Vec, ux0, uyp, uz0, sX);
+    const nz_yp = evalNoiseSimd(
+      ix0Vec,
+      iypVec,
+      iz0Vec,
+      iz1Vec,
+      ux0,
+      uyp,
+      uz0,
+      sZ,
+    );
+    const nx_yp = evalNoiseSimd(
+      ix0Vec,
+      iypVec,
+      iz0Vec,
+      iz1Vec,
+      ux0,
+      uyp,
+      uz0,
+      sX,
+    );
 
     const sym = sy - step;
     const fym = Math.floor(sym);
     const iym = <i32>fym;
-    const uym = fadeF64(sym - fym);
+    const uym = Noise.fadeF64(sym - fym);
     const iymVec = i32x4(iym, iym, iym + 1, iym + 1);
-    const nz_ym = evalNoiseSimd(ix0Vec, iymVec, iz0Vec, iz1Vec, ux0, uym, uz0, sZ);
-    const nx_ym = evalNoiseSimd(ix0Vec, iymVec, iz0Vec, iz1Vec, ux0, uym, uz0, sX);
+    const nz_ym = evalNoiseSimd(
+      ix0Vec,
+      iymVec,
+      iz0Vec,
+      iz1Vec,
+      ux0,
+      uym,
+      uz0,
+      sZ,
+    );
+    const nx_ym = evalNoiseSimd(
+      ix0Vec,
+      iymVec,
+      iz0Vec,
+      iz1Vec,
+      ux0,
+      uym,
+      uz0,
+      sX,
+    );
 
     const szp = sz + step;
     const fzp = Math.floor(szp);
     const izp = <i32>fzp;
-    const uzp = fadeF64(szp - fzp);
+    const uzp = Noise.fadeF64(szp - fzp);
     const izp0 = i32x4.splat(izp);
     const izp1 = i32x4.splat(izp + 1);
     const ny_zp = evalNoiseSimd(ix0Vec, iy0Vec, izp0, izp1, ux0, uy0, uzp, sY);
@@ -160,7 +199,7 @@ export function particleTurbulenceSampleAllF64(
     const szm = sz - step;
     const fzm = Math.floor(szm);
     const izm = <i32>fzm;
-    const uzm = fadeF64(szm - fzm);
+    const uzm = Noise.fadeF64(szm - fzm);
     const izm0 = i32x4.splat(izm);
     const izm1 = i32x4.splat(izm + 1);
     const ny_zm = evalNoiseSimd(ix0Vec, iy0Vec, izm0, izm1, ux0, uy0, uzm, sY);
@@ -169,18 +208,54 @@ export function particleTurbulenceSampleAllF64(
     const sxp = sx + step;
     const fxp = Math.floor(sxp);
     const ixp = <i32>fxp;
-    const uxp = fadeF64(sxp - fxp);
+    const uxp = Noise.fadeF64(sxp - fxp);
     const ixpVec = i32x4(ixp, ixp + 1, ixp, ixp + 1);
-    const nz_xp = evalNoiseSimd(ixpVec, iy0Vec, iz0Vec, iz1Vec, uxp, uy0, uz0, sZ);
-    const ny_xp = evalNoiseSimd(ixpVec, iy0Vec, iz0Vec, iz1Vec, uxp, uy0, uz0, sY);
+    const nz_xp = evalNoiseSimd(
+      ixpVec,
+      iy0Vec,
+      iz0Vec,
+      iz1Vec,
+      uxp,
+      uy0,
+      uz0,
+      sZ,
+    );
+    const ny_xp = evalNoiseSimd(
+      ixpVec,
+      iy0Vec,
+      iz0Vec,
+      iz1Vec,
+      uxp,
+      uy0,
+      uz0,
+      sY,
+    );
 
     const sxm = sx - step;
     const fxm = Math.floor(sxm);
     const ixm = <i32>fxm;
-    const uxm = fadeF64(sxm - fxm);
+    const uxm = Noise.fadeF64(sxm - fxm);
     const ixmVec = i32x4(ixm, ixm + 1, ixm, ixm + 1);
-    const nz_xm = evalNoiseSimd(ixmVec, iy0Vec, iz0Vec, iz1Vec, uxm, uy0, uz0, sZ);
-    const ny_xm = evalNoiseSimd(ixmVec, iy0Vec, iz0Vec, iz1Vec, uxm, uy0, uz0, sY);
+    const nz_xm = evalNoiseSimd(
+      ixmVec,
+      iy0Vec,
+      iz0Vec,
+      iz1Vec,
+      uxm,
+      uy0,
+      uz0,
+      sZ,
+    );
+    const ny_xm = evalNoiseSimd(
+      ixmVec,
+      iy0Vec,
+      iz0Vec,
+      iz1Vec,
+      uxm,
+      uy0,
+      uz0,
+      sY,
+    );
 
     const dzy = nz_yp - nz_ym;
     const dyz = ny_zp - ny_zm;
