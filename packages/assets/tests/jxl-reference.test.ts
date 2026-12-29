@@ -37,6 +37,20 @@ for (const [mode, encoded, reference, tolerance] of [
   ["modular", modular, ramp, 0],
   ["VarDCT", varDct, Buffer.from(lossyRgb, "base64"), 1],
 ] as const) {
+  it(`rejects every incomplete prefix of the ${mode} ramp through the portable loader`, async () => {
+    const bytes = Uint8Array.from(Buffer.from(encoded, "base64"));
+    const loader = createJxlLoader({ decoder: "portable" });
+    for (let end = 0; end < bytes.length; end++) {
+      await expect(
+        loader.load(new Response(bytes.subarray(0, end)), "ramp.jxl"),
+        `prefix of ${end} bytes`,
+      ).rejects.toMatchObject({
+        code: "ASSET_LOAD_FAILED",
+        context: { loader: "jxl", url: "ramp.jxl" },
+      });
+    }
+  });
+
   it(`matches libjxl on a multi-block ${mode} RGB ramp`, async () => {
     const image = await createJxlLoader({ decoder: "portable" }).load(
       new Response(Uint8Array.from(Buffer.from(encoded, "base64"))),
