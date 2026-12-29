@@ -264,7 +264,7 @@ async function readModel(
               )
             : undefined,
           extensions.meshopt
-            ? import("meshoptimizer/decoder").then((m) => m.MeshoptDecoder)
+            ? import("./meshopt-decoder.js").then((m) => m.meshoptDecoder)
             : undefined,
           extensions.basis
             ? import("./model-basis.js").then((m) =>

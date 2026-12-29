@@ -32,10 +32,10 @@ Use **Advanced material** on a line object to switch between basic and dashed li
 
 ### Compression and textures
 
-The editor loads codecs from its own build on demand. The exact versions are development dependencies of this repository and their browser assets ship with the editor.
+The editor loads codecs from its own build on demand. Draco and Basis are pinned development dependencies. Their browser assets ship with the editor.
 
 - Google `draco3d` 1.5.9 decodes standalone DRC and `KHR_draco_mesh_compression` glTF primitives. It also encodes selected triangle meshes. The editor caps each Draco WebAssembly heap at 128 MiB. See the [local Draco license](public/draco-LICENSE.txt).
-- `meshoptimizer` 1.3.0 decodes `EXT_meshopt_compression` and `KHR_meshopt_compression` buffer views. The reader caps decoded views at 64 MiB per document.
+- The native TypeScript decoder reads `EXT_meshopt_compression` and `KHR_meshopt_compression` buffer views, including vertex and index data and the exponential, octahedral, quaternion and color filters. The reader caps decoded views at 64 MiB per document.
 - `@h00w/basis-universal-transcoder` 2.1.0 decodes `KHR_texture_basisu` images. Supply external `.ktx2` files alongside the model. The adapter converts the first mip of a single 2D ETC1S or UASTC image to RGBA8. It accepts top-down and bottom-up rows with rightward pixels. The WebAssembly heap limit is 128 MiB.
 
 PNG, JPEG and WebP material images can be embedded or supplied as companions. BMP, GIF and TGA companions are converted to PNG. A GIF supplies its first frame. The material picker also accepts these formats and scales images to at most 1,536 pixels on the longest edge. For the model importer, each image may be up to 4,096 pixels per edge and the batch can decode up to 16,777,216 pixels. Material data URLs are limited to 4 MiB each and 24 MiB in aggregate. Each material can use up to eight maps. Texture preview and re-export use a maximum edge of 2,048 pixels.
