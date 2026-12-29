@@ -2050,7 +2050,7 @@ export class ModelRegistry {
    * Creates and registers a new {@link TextModel}.
    *
    * When `uri` is omitted, a deterministic `inmemory://model/<counter>` URI is
-   * assigned. Throws {@link FourError} (`INVALID_APPLICATION_STATE`) if an
+   * assigned. Throws `FourError` (`INVALID_APPLICATION_STATE`) if an
    * active model with the same canonical URI already exists.
    */
   createModel(

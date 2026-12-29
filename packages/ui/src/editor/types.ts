@@ -23,7 +23,7 @@ export type IEvent<T> = (listener: (event: T) => void) => EditorDisposable;
 
 /**
  * Typed event emitter exposing a Monaco-style {@link IEvent} subscription
- * function backed by `@fourjs/core`'s {@link EventEmitter}.
+ * function backed by `@fourjs/core`'s `EventEmitter`.
  */
 export class EventSignal<T> implements EditorDisposable {
   readonly #emitter = new EventEmitter<{ fire: T }>();

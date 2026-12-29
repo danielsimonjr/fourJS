@@ -1098,7 +1098,7 @@ export class CommandRegistry implements EditorDisposable {
   /**
    * Executes the registered command `id` with `args` and returns its result.
    *
-   * Throws a {@link FourError} with code `"INVALID_APPLICATION_STATE"` if no
+   * Throws a `FourError` with code `"INVALID_APPLICATION_STATE"` if no
    * handler is registered for `id`.
    */
   executeCommand<T = unknown>(id: string, ...args: unknown[]): T {
@@ -1990,7 +1990,7 @@ export class CommandPaletteModel {
   /**
    * Executes the registered action identified by `actionId`.
    *
-   * Throws a {@link FourError} with code `"INVALID_APPLICATION_STATE"` if no
+   * Throws a `FourError` with code `"INVALID_APPLICATION_STATE"` if no
    * action with `actionId` is registered.
    */
   execute(actionId: string): void | Promise<void> {

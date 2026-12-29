@@ -651,7 +651,7 @@ export class ThemeService implements EditorDisposable {
    * Switches the active theme to `themeName` and emits
    * {@link onDidChangeTheme} if the active theme changed.
    *
-   * Throws {@link FourError} (`INVALID_APPLICATION_STATE`) if `themeName` has
+   * Throws `FourError` (`INVALID_APPLICATION_STATE`) if `themeName` has
    * not been registered.
    */
   setTheme(themeName: string): void {
@@ -684,7 +684,7 @@ export class ThemeService implements EditorDisposable {
    * Returns the {@link ResolvedTheme} for `themeName`, or the active theme
    * when `themeName` is omitted.
    *
-   * Throws {@link FourError} (`INVALID_APPLICATION_STATE`) if the requested
+   * Throws `FourError` (`INVALID_APPLICATION_STATE`) if the requested
    * theme does not exist.
    */
   getTheme(themeName?: string): ResolvedTheme {
