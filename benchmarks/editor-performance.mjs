@@ -52,7 +52,7 @@ import {
   computeLineDiff,
   getBuiltinMonarchLanguage,
   resolveEditorOptions,
-} from "../packages/ui/dist/index.js";
+} from "../packages/ui/dist/editor/index.js";
 
 import {
   MEASUREMENT_NOTE,

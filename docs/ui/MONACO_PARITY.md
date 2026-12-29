@@ -19,7 +19,7 @@ Before Phase 2 implementation, `@fourjs/ui` provides retained-mode scene-graph U
 
 1. **Native fourJS architecture**: `CodeEditor` and `DiffEditor` extend `UIWidget` so they participate in the fourJS scene graph, layout, picking, focus, `WidgetSkin`, and `AccessibilityMirror`.
 2. **Optional duck-typed DOM host**: `createEditor(container, options)` and `createDiffEditor(container, options)` accept either a duck-typed DOM container (`BrowserHost` / `EditorDOMContainer`) or run headless (passing `null` or mounting into a scene `Panel` with a `WidgetSkin`). No `lib: ["DOM"]` globals are required at compile or import time.
-3. **Zero side effects & bundle budget**: All new code lives under `packages/ui/src/editor/` with `"sideEffects": false` so existing apps (including `examples/ui-demo`, budgeted at `70.7 kB` gzip) tree-shake unused editor modules cleanly.
+3. **Dedicated entry point, zero side effects & bundle budget**: All editor code lives under `packages/ui/src/editor/` and is exported via the dedicated `@fourjs/ui/editor` subpath entry point (`fourJS/ui/editor` in the umbrella package) with `"sideEffects": false` so generic names (`Position`, `Range`, `Selection`, `Uri`) never pollute `@fourjs/ui` and existing apps (including `examples/ui-demo`, budgeted at `80.5 kB` gzip) stay completely unaffected.
 4. **Determinism & lint compliance**: No `Date.now()` or `Math.random()` in `src/`; no `any`; no default exports; every exported symbol carries full JSDoc documentation; ≥95% test coverage across lines, statements, functions, and branches.
 5. **Backward compatibility**: All existing `@fourjs/ui` exports remain intact and unchanged.
 

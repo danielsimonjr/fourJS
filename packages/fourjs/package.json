@@ -98,6 +98,10 @@
       "types": "./dist/ui.d.ts",
       "import": "./dist/ui.js"
     },
+    "./ui/editor": {
+      "types": "./dist/ui/editor.d.ts",
+      "import": "./dist/ui/editor.js"
+    },
     "./physics-rapier": {
       "types": "./dist/physics-rapier.d.ts",
       "import": "./dist/physics-rapier.js"

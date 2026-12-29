@@ -7,7 +7,7 @@ import {
   editor,
   setModelMarkers,
   type EditorDOMHost,
-} from "@fourjs/ui";
+} from "@fourjs/ui/editor";
 
 const host = document.createElement("div");
 host.id = "code-editor-host";

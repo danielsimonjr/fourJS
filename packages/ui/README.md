@@ -156,7 +156,7 @@ Unit tests are colocated in `tests/` per §92.
 
 ## Code Editor and Diff Editor (Monaco-compatible API)
 
-`@fourjs/ui` includes a native TypeScript code editor and diff editor subsystem (`packages/ui/src/editor/`) providing feature and API parity with Microsoft's Monaco Editor while remaining 100% tree-shakable (`"sideEffects": false`) and free of compile-time DOM globals. Both `CodeEditor` and `DiffEditor` extend `UIWidget`, so they can be hosted either inside a fourJS scene (`Panel` + `WidgetSkin` + `AccessibilityMirror`) or mounted onto a browser DOM container via the pooled `EditorDOMRenderer`.
+`@fourjs/ui` includes a native TypeScript code editor and diff editor subsystem exposed through the dedicated `@fourjs/ui/editor` entry point (`fourJS/ui/editor` in the umbrella package; `@danielsimonjr/fourjs-ui/editor` when published), providing feature and API parity with Microsoft's Monaco Editor while keeping `@fourjs/ui`'s main API clean, 100% tree-shakable (`"sideEffects": false`), and free of compile-time DOM globals. Both `CodeEditor` and `DiffEditor` extend `UIWidget`, so they can be hosted either inside a fourJS scene (`Panel` + `WidgetSkin` + `AccessibilityMirror`) or mounted onto a browser DOM container via the pooled `EditorDOMRenderer`.
 
 ```ts
 import {
@@ -171,7 +171,7 @@ import {
   editor,
   languages,
   setModelMarkers,
-} from "@fourjs/ui";
+} from "@fourjs/ui/editor";
 
 // Create a standalone code editor (pass a DOM container or null for headless/scene mode)
 const codeEditor = createEditor(null, {
