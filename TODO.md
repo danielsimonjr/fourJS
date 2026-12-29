@@ -4,6 +4,8 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Review follow-up
 
+- [x] Expand the native scene editor through fourJS UI, rendering and asset APIs. Track the supported [workflows](examples/editor/COVERAGE.md), [file formats](examples/editor/FORMATS.md) and [script permissions](examples/editor/SCRIPTING.md) alongside the browser and integration checks.
+
 - [x] Extend scene editor sessions with named edits, project settings, batch replacement and validated history restoration.
 
 - [x] Link the [native scene editor](examples/editor/) from the project homepage, share its scene history through the UI editor entry points and cover the editing and file workflows in Chromium.
