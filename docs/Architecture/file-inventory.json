@@ -8348,7 +8348,7 @@
       "package": "@fourjs/geometry",
       "area": "tests",
       "disposition": "test",
-      "loc": 332
+      "loc": 351
     },
     {
       "file": "packages/geometry/tests/core-attribute-operations.test.ts",
@@ -8614,7 +8614,7 @@
       "package": "@fourjs/geometry",
       "area": "tests",
       "disposition": "test",
-      "loc": 1769
+      "loc": 1809
     },
     {
       "file": "packages/geometry/tests/path-fringe.test.ts",
@@ -17084,7 +17084,7 @@
       "package": "@fourjs/scene",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1114
+      "loc": 1067
     },
     {
       "file": "packages/scene/src/oblique-camera.ts",
@@ -17343,7 +17343,7 @@
       "package": "@fourjs/scene",
       "area": "tests",
       "disposition": "test",
-      "loc": 243
+      "loc": 286
     },
     {
       "file": "packages/scene/tests/object-transform-operations.test.ts",
@@ -18358,7 +18358,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1870
+      "loc": 1906
     },
     {
       "file": "packages/ui/tests/accessibility.test.ts",
@@ -18372,7 +18372,7 @@
       "package": "@fourjs/ui",
       "area": "tests",
       "disposition": "test",
-      "loc": 608
+      "loc": 677
     },
     {
       "file": "packages/ui/tests/button.test.ts",

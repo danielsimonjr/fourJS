@@ -183,6 +183,75 @@ function view(...widgets: UIWidget[]) {
   return { root, host, ui, el };
 }
 
+it("keeps widget state enumerable and refreshes a quiet tree only when a value changes", () => {
+  const child = new Panel({ name: "details", visible: false, enabled: false });
+  const { root, ui, el } = view(child);
+  const element = el(child);
+  expect(Object.fromEntries(Object.entries(child))).toMatchObject({
+    name: "details",
+    visible: false,
+    enabled: false,
+    opacity: 1,
+  });
+  expect(element.hidden).toBe(true);
+  const hierarchy = root.subtreeHierarchyVersion;
+  for (const change of [
+    { name: "preview" },
+    { opacity: 0.25 },
+    { visible: true },
+    { enabled: true },
+  ]) {
+    const previous = root.subtreeUiVersion;
+    Object.assign(child, change);
+    expect(child.uiVersion).toBeGreaterThan(previous);
+    expect(root.subtreeUiVersion).toBe(child.uiVersion);
+    ui.update();
+    expect(element.hidden).toBe(!child.visible || !child.enabled);
+    expect(root.subtreeHierarchyVersion).toBe(hierarchy);
+    const current = root.subtreeUiVersion;
+    Object.assign(child, change);
+    expect(root.subtreeUiVersion).toBe(current);
+  }
+  expect(el(child)).toBe(element);
+  expect(element.hidden).toBe(false);
+  ui.dispose();
+});
+
+it("tracks state initialized by a Panel subclass after its base constructor", () => {
+  class PreviewPanel extends Panel {
+    override name = "preview";
+    override visible = false;
+    override enabled = true;
+    override opacity = 0.5;
+  }
+
+  const child = new PreviewPanel({
+    name: "base",
+    visible: true,
+    enabled: false,
+  });
+  const { root, ui, el } = view(child);
+  expect(Object.fromEntries(Object.entries(child))).toMatchObject({
+    name: "preview",
+    visible: false,
+    enabled: true,
+    opacity: 0.5,
+  });
+  expect(el(child).hidden).toBe(true);
+  const before = root.subtreeUiVersion;
+  child.visible = true;
+  ui.update();
+  expect(el(child).hidden).toBe(false);
+  expect(root.subtreeUiVersion).toBeGreaterThan(before);
+  ui.dispose();
+
+  const detached = new PreviewPanel();
+  const revision = detached.uiVersion;
+  detached.opacity = 0.75;
+  expect(detached.uiVersion).toBeGreaterThan(revision);
+  detached.dispose();
+});
+
 it("reuses nodes, projects edits and detaches only its own DOM", () => {
   const label = new Label({ text: "<b>Ready</b>", width: 90 });
   const button = new Button({ label: "Apply" });

@@ -589,6 +589,8 @@ export type AccessibilitySync = (widget: UIWidget) => void;
 
 const accessibilitySyncs = new Set<AccessibilitySync>();
 
+type TrackedNodeState = Pick<Node, "name" | "visible" | "enabled" | "opacity">;
+
 /**
  * Registers `sync` to be called when a widget's accessibility surface
  * changes. Returns the unsubscriber. Used by `installAccessibilityMirror`;
@@ -960,6 +962,7 @@ export abstract class UIWidget extends Node implements Disposable {
       // one root, the module's one-per-scope invariant broken. Mirroring the
       // DOM (moving an element blurs it), attachment drops the focus.
       this.on("added", () => {
+        this.#observeNodeState();
         if (this.#focused) this.blur();
       }),
     );
@@ -1001,11 +1004,13 @@ export abstract class UIWidget extends Node implements Disposable {
 
   /** Monotonic revision of this widget's own visual/layout properties. */
   get uiVersion(): number {
+    this.#observeNodeState();
     return this.#uiVersion;
   }
 
   /** Monotonic revision of this widget and all its UI descendants. */
   get subtreeUiVersion(): number {
+    this.#observeNodeState();
     return this.#subtreeUiVersion;
   }
 
@@ -1068,11 +1073,41 @@ export abstract class UIWidget extends Node implements Disposable {
         : null;
   }
 
-  protected override onNodeStateChanged(
-    field: "name" | "visible" | "enabled" | "opacity",
-  ): void {
-    const enabled = field === "enabled";
-    this.markUiDirty(enabled, false, enabled);
+  // Scene nodes expose ordinary, enumerable fields. Only retained widgets
+  // need to observe writes. Wait until attachment, measurement or a revision
+  // read so derived class field initializers have installed their values.
+  #nodeState!: TrackedNodeState;
+
+  static #trackedField<K extends keyof TrackedNodeState>(
+    field: K,
+  ): PropertyDescriptor {
+    return {
+      enumerable: true,
+      configurable: true,
+      get(this: UIWidget) {
+        return this.#nodeState[field];
+      },
+      set(this: UIWidget, value: TrackedNodeState[K]) {
+        if (this.#nodeState[field] === value) return;
+        this.#nodeState[field] = value;
+        const enabled = field === "enabled";
+        this.markUiDirty(enabled, false, enabled);
+      },
+    };
+  }
+
+  static readonly #nodeFields = {
+    name: UIWidget.#trackedField("name"),
+    visible: UIWidget.#trackedField("visible"),
+    enabled: UIWidget.#trackedField("enabled"),
+    opacity: UIWidget.#trackedField("opacity"),
+  };
+
+  #observeNodeState(): void {
+    if (this.#nodeState) return;
+    const { name, visible, enabled, opacity } = this;
+    this.#nodeState = { name, visible, enabled, opacity };
+    Object.defineProperties(this, UIWidget.#nodeFields);
   }
 
   #adjustUntrackedCount(delta: number): void {
@@ -1399,6 +1434,7 @@ export abstract class UIWidget extends Node implements Disposable {
    * are clamped into `[min, max]`, and never below zero.
    */
   measure(): void {
+    this.#observeNodeState();
     if (
       !this.#subtreeLayoutDirty &&
       this.#measuredOnce &&
