@@ -54,8 +54,8 @@ the original tolerance, subtraction finishes there. Partial matches and
 reversed traversal still use the ordered range index. This saves allocations
 without removing intersection events or changing the winding rule.
 
-The comparison against `6087dff` alternated the two builds on shared Linux
-x64. Each ran five warmups and nine measured fills per fixture. The medians
+The comparison against `6087dff` alternated that build with `2af8d43` on
+shared Linux x64. Each ran five warmups and nine measured fills. The medians
 include the work probe. Region coordinates, order and logical counts matched
 within each runtime. A separate instrumented Node build counted calls to
 `cuts.meeting` in `emitSpanBoundary`.
@@ -70,3 +70,22 @@ The 2²⁹ work ceiling still applies. A dense star can have quadratically
 many intersections, and repeated splitting can revisit long subrings.
 These measurements cover three specific shapes. They provide no upper
 bound on elapsed time or peak storage.
+
+## Checking the tighter ear bounds
+
+The two crossing fixtures also call the indexed ear clipper when checking
+the resulting regions. The repeated-corner fixture skips it. The table
+compares `6087dff`, `2af8d43` and the [64-node bounds](ear-filter.md#bounding-only-potential-blockers)
+on shared Linux x64. Each runtime rotated all three builds for six warmups
+and 21 timed fills per build. Coordinates, order and work counts matched
+within each runtime.
+
+| Fixture                              | Node 22.22.3 median (ms) |  Bun 1.4.2 median (ms) |
+| ------------------------------------ | -----------------------: | ---------------------: |
+| 2,011 vertices with repeated corners |    51.65 / 11.58 / 14.97 |  47.76 / 11.85 / 11.94 |
+| 200 vertices in step-97 order        |    27.28 / 17.58 / 18.85 |  32.65 / 20.03 / 26.18 |
+| 502 vertices in step-249 order       | 242.70 / 189.05 / 197.67 | 133.16 / 99.26 / 98.65 |
+
+The fills still took less time than at `6087dff`. Some took longer than at
+`2af8d43`, including the repeated-corner case where the changed code never
+runs. The standalone ear timings do not predict total fill time.
