@@ -25,6 +25,7 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 - [x] Update the active shaping guides and remove the retired adapter from Dependabot exclusions under [#1791](https://github.com/danielsimonjr/fourJS/issues/1791).
 - [x] #1832 completed the four-script shaping migration and retired HarfBuzz. Keep Box2D and Rapier pending a separate decision under [#1791](https://github.com/danielsimonjr/fourJS/issues/1791).
 - [x] #1824 shipped the TypeScript JPEG XL decoder. #1838 compared its output with libjxl.
+- [x] Enforce the JPEG XL render limit at the canvas and frame headers and test truncated inputs under [#1795](https://github.com/danielsimonjr/fourJS/issues/1795).
 - [ ] Compare the #1826 corpus against an independent SciengJS GLB report before replacing the Khronos validator under [#1795](https://github.com/danielsimonjr/fourJS/issues/1795).
 - [x] Review camera, lighting, control and pose behavior under [#1806](https://github.com/danielsimonjr/fourJS/issues/1806). Cover copy semantics, projection errors, shadow defaults and pose history.
 - [ ] Choose default scene count policies after testing representative documents under [#1806](https://github.com/danielsimonjr/fourJS/issues/1806) and [#1809](https://github.com/danielsimonjr/fourJS/issues/1809).
