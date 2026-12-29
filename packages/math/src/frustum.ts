@@ -257,18 +257,79 @@ export class Frustum {
    * bounds make the comparison false, so the answer is `true`.
    */
   intersectsBox(min: Vector3, max: Vector3): boolean {
-    const planes = this.planes;
-    for (let i = 0; i < 24; i += 4) {
-      const nx = planes[i];
-      const ny = planes[i + 1];
-      const nz = planes[i + 2];
-      const px = nx >= 0 ? max.x : min.x;
-      const py = ny >= 0 ? max.y : min.y;
-      const pz = nz >= 0 ? max.z : min.z;
-      if (nx * px + ny * py + nz * pz + planes[i + 3] < 0) {
-        return false;
-      }
-    }
+    const p = this.planes;
+    const minX = min.x,
+      minY = min.y,
+      minZ = min.z;
+    const maxX = max.x,
+      maxY = max.y,
+      maxZ = max.z;
+    let nx = p[0],
+      ny = p[1],
+      nz = p[2];
+    if (
+      nx * (nx >= 0 ? maxX : minX) +
+        ny * (ny >= 0 ? maxY : minY) +
+        nz * (nz >= 0 ? maxZ : minZ) +
+        p[3] <
+      0
+    )
+      return false;
+    nx = p[4];
+    ny = p[5];
+    nz = p[6];
+    if (
+      nx * (nx >= 0 ? maxX : minX) +
+        ny * (ny >= 0 ? maxY : minY) +
+        nz * (nz >= 0 ? maxZ : minZ) +
+        p[7] <
+      0
+    )
+      return false;
+    nx = p[8];
+    ny = p[9];
+    nz = p[10];
+    if (
+      nx * (nx >= 0 ? maxX : minX) +
+        ny * (ny >= 0 ? maxY : minY) +
+        nz * (nz >= 0 ? maxZ : minZ) +
+        p[11] <
+      0
+    )
+      return false;
+    nx = p[12];
+    ny = p[13];
+    nz = p[14];
+    if (
+      nx * (nx >= 0 ? maxX : minX) +
+        ny * (ny >= 0 ? maxY : minY) +
+        nz * (nz >= 0 ? maxZ : minZ) +
+        p[15] <
+      0
+    )
+      return false;
+    nx = p[16];
+    ny = p[17];
+    nz = p[18];
+    if (
+      nx * (nx >= 0 ? maxX : minX) +
+        ny * (ny >= 0 ? maxY : minY) +
+        nz * (nz >= 0 ? maxZ : minZ) +
+        p[19] <
+      0
+    )
+      return false;
+    nx = p[20];
+    ny = p[21];
+    nz = p[22];
+    if (
+      nx * (nx >= 0 ? maxX : minX) +
+        ny * (ny >= 0 ? maxY : minY) +
+        nz * (nz >= 0 ? maxZ : minZ) +
+        p[23] <
+      0
+    )
+      return false;
     return true;
   }
 }

@@ -28,7 +28,7 @@ export function crateValues(
       array = !!(hi & 0x80000000),
       compressed = !!(hi & 0x20000000);
     const offset = lo + (hi & 65535) * 2 ** 32;
-    const r = new CrateReader(source.bytes, source.budget);
+    const r = new CrateReader(source.bytes, source.budget, source.view);
     const vec = type >= 19 && type <= 30,
       quat = type >= 16 && type <= 18,
       matrix = type >= 13 && type <= 15;

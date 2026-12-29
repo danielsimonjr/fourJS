@@ -1305,6 +1305,9 @@ const BASE64_CODES: Int8Array = (() => {
   return codes;
 })();
 
+const HOST_LITTLE_ENDIAN =
+  new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
+
 /**
  * Decodes standard base64 — hand-rolled because `atob` is a web global this
  * package must not name, and because the §96 bound must be checked against
@@ -1316,18 +1319,17 @@ function decodeBase64(
   url: string,
   where: string,
 ): Uint8Array {
-  if (text.length % 4 !== 0) {
+  const len = text.length;
+  if (len % 4 !== 0) {
     refuse(url, where, "base64 payload length is not a multiple of 4.", {
-      length: text.length,
+      length: len,
     });
   }
   let padding = 0;
-  if (text.endsWith("==")) {
-    padding = 2;
-  } else if (text.endsWith("=")) {
-    padding = 1;
+  if (len >= 2 && text.charCodeAt(len - 1) === 61) {
+    padding = text.charCodeAt(len - 2) === 61 ? 2 : 1;
   }
-  const byteLength = (text.length / 4) * 3 - padding;
+  const byteLength = (len >>> 2) * 3 - padding;
   if (byteLength > maximumBytes) {
     refuse(
       url,
@@ -1337,26 +1339,53 @@ function decodeBase64(
     );
   }
   const bytes = new Uint8Array(byteLength);
+  const fullQuartetEnd = padding > 0 ? len - 4 : len;
   let out = 0;
-  const dataLength = text.length - padding;
-  let buffer = 0;
-  let bits = 0;
-  for (let i = 0; i < dataLength; i += 1) {
-    const charCode = text.charCodeAt(i);
-    const code = charCode < 128 ? BASE64_CODES[charCode] : -1;
-    if (code < 0) {
+  for (let i = 0; i < fullQuartetEnd; i += 4) {
+    const cc0 = text.charCodeAt(i);
+    const cc1 = text.charCodeAt(i + 1);
+    const cc2 = text.charCodeAt(i + 2);
+    const cc3 = text.charCodeAt(i + 3);
+    const c0 = cc0 < 128 ? BASE64_CODES[cc0] : -1;
+    const c1 = cc1 < 128 ? BASE64_CODES[cc1] : -1;
+    const c2 = cc2 < 128 ? BASE64_CODES[cc2] : -1;
+    const c3 = cc3 < 128 ? BASE64_CODES[cc3] : -1;
+    if ((c0 | c1 | c2 | c3) < 0) {
+      const bad = c0 < 0 ? i : c1 < 0 ? i + 1 : c2 < 0 ? i + 2 : i + 3;
       refuse(url, where, "base64 payload carries an invalid character.", {
-        index: i,
+        index: bad,
       });
     }
-    buffer = (buffer << 6) | code;
-    bits += 6;
-    if (bits >= 8) {
-      bits -= 8;
-      if (out < byteLength) {
-        bytes[out] = (buffer >> bits) & 0xff;
-        out += 1;
+    const triple = (c0 << 18) | (c1 << 12) | (c2 << 6) | c3;
+    bytes[out] = (triple >>> 16) & 0xff;
+    bytes[out + 1] = (triple >>> 8) & 0xff;
+    bytes[out + 2] = triple & 0xff;
+    out += 3;
+  }
+  if (padding > 0) {
+    const i = fullQuartetEnd;
+    const cc0 = text.charCodeAt(i);
+    const cc1 = text.charCodeAt(i + 1);
+    const c0 = cc0 < 128 ? BASE64_CODES[cc0] : -1;
+    const c1 = cc1 < 128 ? BASE64_CODES[cc1] : -1;
+    if (c0 < 0 || c1 < 0) {
+      refuse(url, where, "base64 payload carries an invalid character.", {
+        index: c0 < 0 ? i : i + 1,
+      });
+    }
+    if (padding === 2) {
+      bytes[out] = ((c0 << 2) | (c1 >>> 4)) & 0xff;
+    } else {
+      const cc2 = text.charCodeAt(i + 2);
+      const c2 = cc2 < 128 ? BASE64_CODES[cc2] : -1;
+      if (c2 < 0) {
+        refuse(url, where, "base64 payload carries an invalid character.", {
+          index: i + 2,
+        });
       }
+      const pair = (c0 << 12) | (c1 << 6) | c2;
+      bytes[out] = (pair >>> 10) & 0xff;
+      bytes[out + 1] = (pair >>> 2) & 0xff;
     }
   }
   return bytes;
@@ -1506,9 +1535,92 @@ function ignore(context: ParseContext, what: string): void {
   );
 }
 
+/** Bounds-checks an accessor span and accounts for its output and sparse budgets. */
+function validateAccessorSpan(
+  context: ParseContext,
+  accessor: AccessorRecord,
+  accessorIndex: number,
+  elementBytes: number,
+  outputBytes: number,
+  where: string,
+  indices = false,
+): { view: ViewRecord | undefined; stride: number } {
+  const { url } = context;
+  const view = context.views[accessor.view];
+  const stride = view?.byteStride ?? elementBytes;
+  if (indices && view && view.byteStride !== null)
+    refuse(url, where, "an index buffer view must not declare byteStride.", {
+      accessor: accessorIndex,
+    });
+  if (stride < elementBytes)
+    refuse(
+      url,
+      where,
+      `accessor ${String(accessorIndex)}: byteStride ${String(stride)} is smaller than one ${String(elementBytes)}-byte element.`,
+      { accessor: accessorIndex, stride, elementBytes },
+    );
+  const needed =
+    accessor.byteOffset + stride * (accessor.count - 1) + elementBytes;
+  if (view && needed > view.bytes.byteLength)
+    refuse(
+      url,
+      where,
+      `accessor ${String(accessorIndex)} reads ${String(needed)} bytes from a ${String(view.bytes.byteLength)}-byte buffer view (§96 bounds checking).`,
+      {
+        accessor: accessorIndex,
+        needed,
+        viewByteLength: view.bytes.byteLength,
+      },
+    );
+  const output = outputBytes * accessor.count;
+  if (!(output <= context.remainingAccessorBytes))
+    refuse(
+      url,
+      where,
+      `accessor ${String(accessorIndex)} decodes to ${String(output)} bytes, more than is left of the document's maximumAccessorBytes budget (§96).`,
+      { accessor: accessorIndex, limitName: "maximumAccessorBytes" },
+    );
+  context.remainingAccessorBytes -= output;
+  reserveSparseOutput(context, accessorIndex, outputBytes, where);
+  return { view, stride };
+}
+
+/** Verifies every float in a decoded Float32Array is finite; reports exact failing element on failure. */
+function assertFiniteFloats(
+  out: Float32Array,
+  components: number,
+  url: string,
+  where: string,
+  accessorIndex: number,
+): void {
+  const len = out.length;
+  let acc = 0;
+  let i = 0;
+  for (; i + 3 < len; i += 4) {
+    acc += out[i] + out[i + 1] + out[i + 2] + out[i + 3];
+  }
+  for (; i < len; i += 1) {
+    acc += out[i];
+  }
+  // Finite float32 sums cannot overflow float64; any NaN or +/-Infinity poisons acc.
+  if (!Number.isFinite(acc)) {
+    for (let j = 0; j < len; j += 1) {
+      if (!Number.isFinite(out[j])) {
+        const element = Math.floor(j / components);
+        refuse(
+          url,
+          where,
+          `accessor ${String(accessorIndex)} carries a non-finite float at element ${String(element)} (§85, §96: NaN and infinite values).`,
+          { accessor: accessorIndex, element },
+        );
+      }
+    }
+  }
+}
+
 /**
  * Reads one accessor as converted floats — explicit little-endian
- * `DataView` arithmetic (§33), every value validated finite (§85, §96).
+ * arithmetic (§33), every value validated finite (§85, §96).
  */
 export function readFloats(
   context: ParseContext,
@@ -1568,15 +1680,84 @@ export function readFloats(
 
   const components = TYPE_COMPONENTS[accessor.type];
   const componentBytes = COMPONENT_BYTES[componentType];
-  const visit = accessorElements(
+  const elementBytes = components * componentBytes;
+  const { view, stride } = validateAccessorSpan(
     context,
     accessor,
     accessorIndex,
-    components * componentBytes,
+    elementBytes,
     components * 4,
     where,
   );
-  const out = new Float32Array(accessor.count * components);
+  const count = accessor.count;
+  const total = count * components;
+  const out = new Float32Array(total);
+
+  // Fast paths for non-sparse accessors backed by a buffer view.
+  if (!accessor.sparse && view !== undefined) {
+    const byteStart = view.bytes.byteOffset + accessor.byteOffset;
+    if (componentType === 5126) {
+      if (stride === elementBytes && HOST_LITTLE_ENDIAN && (byteStart & 3) === 0) {
+        out.set(new Float32Array(view.bytes.buffer, byteStart, total));
+      } else {
+        const reader = new DataView(
+          view.bytes.buffer,
+          view.bytes.byteOffset,
+          view.bytes.byteLength,
+        );
+        let base = accessor.byteOffset;
+        let dst = 0;
+        for (let element = 0; element < count; element += 1, base += stride) {
+          for (let c = 0; c < components; c += 1) {
+            out[dst++] = reader.getFloat32(base + c * 4, true);
+          }
+        }
+      }
+      assertFiniteFloats(out, components, url, where, accessorIndex);
+      return out;
+    }
+    if (stride === elementBytes) {
+      if (componentType === 5121) {
+        const src = view.bytes.subarray(
+          accessor.byteOffset,
+          accessor.byteOffset + total,
+        );
+        for (let i = 0; i < total; i += 1) out[i] = src[i] * scale;
+        return out;
+      }
+      if (componentType === 5123 && HOST_LITTLE_ENDIAN && (byteStart & 1) === 0) {
+        const src = new Uint16Array(view.bytes.buffer, byteStart, total);
+        for (let i = 0; i < total; i += 1) out[i] = src[i] * scale;
+        return out;
+      }
+      if (componentType === 5120) {
+        const src = new Int8Array(view.bytes.buffer, byteStart, total);
+        if (accessor.normalized) {
+          for (let i = 0; i < total; i += 1) {
+            const v = src[i] * scale;
+            out[i] = v < -1 ? -1 : v;
+          }
+        } else {
+          for (let i = 0; i < total; i += 1) out[i] = src[i];
+        }
+        return out;
+      }
+      if (componentType === 5122 && HOST_LITTLE_ENDIAN && (byteStart & 1) === 0) {
+        const src = new Int16Array(view.bytes.buffer, byteStart, total);
+        if (accessor.normalized) {
+          for (let i = 0; i < total; i += 1) {
+            const v = src[i] * scale;
+            out[i] = v < -1 ? -1 : v;
+          }
+        } else {
+          for (let i = 0; i < total; i += 1) out[i] = src[i];
+        }
+        return out;
+      }
+    }
+  }
+
+  const visit = createAccessorVisitor(accessor, view, stride, elementBytes);
   visit((element, reader, base) => {
     for (let component = 0; component < components; component += 1) {
       const offset = base + component * componentBytes;
@@ -1631,15 +1812,31 @@ function readJoints(
     );
   }
   const componentBytes = COMPONENT_BYTES[componentType];
-  const visit = accessorElements(
+  const elementBytes = 4 * componentBytes;
+  const { view, stride } = validateAccessorSpan(
     context,
     accessor,
     accessorIndex,
-    4 * componentBytes,
+    elementBytes,
     8,
     where,
   );
-  const out = new Uint16Array(accessor.count * 4);
+  const total = accessor.count * 4;
+  const out = new Uint16Array(total);
+  if (!accessor.sparse && view !== undefined && stride === elementBytes) {
+    const byteStart = view.bytes.byteOffset + accessor.byteOffset;
+    if (componentType === 5123 && HOST_LITTLE_ENDIAN && (byteStart & 1) === 0) {
+      out.set(new Uint16Array(view.bytes.buffer, byteStart, total));
+      return out;
+    }
+    if (componentType === 5121) {
+      out.set(
+        view.bytes.subarray(accessor.byteOffset, accessor.byteOffset + total),
+      );
+      return out;
+    }
+  }
+  const visit = createAccessorVisitor(accessor, view, stride, elementBytes);
   visit((element, reader, base) => {
     for (let component = 0; component < 4; component += 1) {
       const offset = base + component * componentBytes;
@@ -1650,6 +1847,49 @@ function readJoints(
     }
   });
   return out;
+}
+
+/** Verifies every index in a decoded index array is < vertexCount; reports exact first bad index. */
+function assertIndicesInRange(
+  out: Uint16Array | Uint32Array,
+  vertexCount: number,
+  url: string,
+  where: string,
+  accessorIndex: number,
+): void {
+  const len = out.length;
+  let i = 0;
+  for (; i + 3 < len; i += 4) {
+    if (
+      out[i] >= vertexCount ||
+      out[i + 1] >= vertexCount ||
+      out[i + 2] >= vertexCount ||
+      out[i + 3] >= vertexCount
+    ) {
+      for (let k = i; k < i + 4; k += 1) {
+        const value = out[k];
+        if (value >= vertexCount) {
+          refuse(
+            url,
+            where,
+            `index ${String(k)} refers to vertex ${String(value)}, but the primitive has ${String(vertexCount)} vertices (§85, §96: invalid geometry indices).`,
+            { accessor: accessorIndex, index: k, vertex: value, vertexCount },
+          );
+        }
+      }
+    }
+  }
+  for (; i < len; i += 1) {
+    const value = out[i];
+    if (value >= vertexCount) {
+      refuse(
+        url,
+        where,
+        `index ${String(i)} refers to vertex ${String(value)}, but the primitive has ${String(vertexCount)} vertices (§85, §96: invalid geometry indices).`,
+        { accessor: accessorIndex, index: i, vertex: value, vertexCount },
+      );
+    }
+  }
 }
 
 /** Reads an index accessor, range-checking every entry (§96, §85). */
@@ -1685,7 +1925,7 @@ function readIndices(
     );
   }
   const componentBytes = COMPONENT_BYTES[componentType];
-  const visit = accessorElements(
+  const { view, stride } = validateAccessorSpan(
     context,
     accessor,
     accessorIndex,
@@ -1694,10 +1934,36 @@ function readIndices(
     where,
     true,
   );
+  const count = accessor.count;
   const out =
-    componentType === 5125
-      ? new Uint32Array(accessor.count)
-      : new Uint16Array(accessor.count);
+    componentType === 5125 ? new Uint32Array(count) : new Uint16Array(count);
+
+  if (!accessor.sparse && view !== undefined) {
+    const byteStart = view.bytes.byteOffset + accessor.byteOffset;
+    if (componentType === 5125 && HOST_LITTLE_ENDIAN && (byteStart & 3) === 0) {
+      out.set(new Uint32Array(view.bytes.buffer, byteStart, count));
+      assertIndicesInRange(out, vertexCount, url, where, accessorIndex);
+      return out;
+    }
+    if (componentType === 5123 && HOST_LITTLE_ENDIAN && (byteStart & 1) === 0) {
+      out.set(new Uint16Array(view.bytes.buffer, byteStart, count));
+      if (vertexCount < 65536) {
+        assertIndicesInRange(out, vertexCount, url, where, accessorIndex);
+      }
+      return out;
+    }
+    if (componentType === 5121) {
+      out.set(
+        view.bytes.subarray(accessor.byteOffset, accessor.byteOffset + count),
+      );
+      if (vertexCount < 256) {
+        assertIndicesInRange(out, vertexCount, url, where, accessorIndex);
+      }
+      return out;
+    }
+  }
+
+  const visit = createAccessorVisitor(accessor, view, stride, componentBytes);
   visit((i, reader, offset) => {
     const value =
       componentType === 5121
@@ -1868,54 +2134,14 @@ function reserveSparseOutput(
   context.remainingSparseBytes -= bytes;
 }
 
-/** Bounds-checks the base and reserves sparse output before a native attribute is allocated. */
-function accessorElements(
-  context: ParseContext,
+/** Builds an element-by-element DataView visitor for strided, sparse or implicit-zero accessors. */
+function createAccessorVisitor(
   accessor: AccessorRecord,
-  accessorIndex: number,
+  view: ViewRecord | undefined,
+  stride: number,
   elementBytes: number,
-  outputBytes: number,
-  where: string,
-  indices = false,
 ) {
-  const { url } = context;
-  const view = context.views[accessor.view];
   const sparse = accessor.sparse;
-  const stride = view?.byteStride ?? elementBytes;
-  if (indices && view && view.byteStride !== null)
-    refuse(url, where, "an index buffer view must not declare byteStride.", {
-      accessor: accessorIndex,
-    });
-  if (stride < elementBytes)
-    refuse(
-      url,
-      where,
-      `accessor ${String(accessorIndex)}: byteStride ${String(stride)} is smaller than one ${String(elementBytes)}-byte element.`,
-      { accessor: accessorIndex, stride, elementBytes },
-    );
-  const needed =
-    accessor.byteOffset + stride * (accessor.count - 1) + elementBytes;
-  if (view && needed > view.bytes.byteLength)
-    refuse(
-      url,
-      where,
-      `accessor ${String(accessorIndex)} reads ${String(needed)} bytes from a ${String(view.bytes.byteLength)}-byte buffer view (§96 bounds checking).`,
-      {
-        accessor: accessorIndex,
-        needed,
-        viewByteLength: view.bytes.byteLength,
-      },
-    );
-  const output = outputBytes * accessor.count;
-  if (!(output <= context.remainingAccessorBytes))
-    refuse(
-      url,
-      where,
-      `accessor ${String(accessorIndex)} decodes to ${String(output)} bytes, more than is left of the document's maximumAccessorBytes budget (§96).`,
-      { accessor: accessorIndex, limitName: "maximumAccessorBytes" },
-    );
-  context.remainingAccessorBytes -= output;
-  reserveSparseOutput(context, accessorIndex, outputBytes, where);
   const base =
     view &&
     new DataView(
@@ -1949,6 +2175,28 @@ function accessorElements(
       }
     }
   };
+}
+
+/** Bounds-checks the base and reserves sparse output before a native attribute is allocated. */
+function accessorElements(
+  context: ParseContext,
+  accessor: AccessorRecord,
+  accessorIndex: number,
+  elementBytes: number,
+  outputBytes: number,
+  where: string,
+  indices = false,
+) {
+  const { view, stride } = validateAccessorSpan(
+    context,
+    accessor,
+    accessorIndex,
+    elementBytes,
+    outputBytes,
+    where,
+    indices,
+  );
+  return createAccessorVisitor(accessor, view, stride, elementBytes);
 }
 
 /** Decodes a custom vertex accessor without converting normalized integers to floats. */
@@ -4937,14 +5185,17 @@ function parsePrimitive(
         where + ".attributes.TANGENT",
         "Tangent stream length differs from the vertex count.",
       );
+    // Quantizing each unit component introduces at most half a quantization step.
+    const tolerance = quantizedTangent
+      ? 0.0005 +
+        Math.sqrt(3) / (2 * (accessor.componentType === 5120 ? 127 : 32767))
+      : 0.0005;
     for (let i = 0; i < tangents.length; i += 4) {
+      const tx = tangents[i];
+      const ty = tangents[i + 1];
+      const tz = tangents[i + 2];
       const hand = tangents[i + 3];
-      const length = Math.hypot(tangents[i], tangents[i + 1], tangents[i + 2]);
-      // Quantizing each unit component introduces at most half a quantization step.
-      const tolerance = quantizedTangent
-        ? 0.0005 +
-          Math.sqrt(3) / (2 * (accessor.componentType === 5120 ? 127 : 32767))
-        : 0.0005;
+      const length = Math.sqrt(tx * tx + ty * ty + tz * tz);
       if (
         Math.abs(length - 1) > tolerance ||
         !Number.isFinite(length) ||
@@ -4956,7 +5207,10 @@ function parsePrimitive(
           "Tangents require unit XYZ and W of +1 or -1.",
         );
       if (quantizedTangent) {
-        for (let c = 0; c < 3; c++) tangents[i + c] /= length;
+        const invLength = 1 / length;
+        tangents[i] = tx * invLength;
+        tangents[i + 1] = ty * invLength;
+        tangents[i + 2] = tz * invLength;
       }
       tangents[i + 3] = -hand;
     }

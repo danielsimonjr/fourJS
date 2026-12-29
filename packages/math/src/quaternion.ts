@@ -63,19 +63,36 @@ export function setQuaternionFromBasis(
 ): Quaternion {
   const trace = m11 + m22 + m33;
   if (trace > 0) {
-    const s = 0.5 / Math.sqrt(trace + 1);
-    return out.set((m32 - m23) * s, (m13 - m31) * s, (m21 - m12) * s, 0.25 / s);
+    const root = Math.sqrt(trace + 1);
+    const s = 0.5 / root;
+    out.x = (m32 - m23) * s;
+    out.y = (m13 - m31) * s;
+    out.z = (m21 - m12) * s;
+    out.w = 0.5 * root;
+  } else if (m11 > m22 && m11 > m33) {
+    const root = Math.sqrt(1 + m11 - m22 - m33);
+    const s = 0.5 / root;
+    out.x = 0.5 * root;
+    out.y = (m12 + m21) * s;
+    out.z = (m13 + m31) * s;
+    out.w = (m32 - m23) * s;
+  } else if (m22 > m33) {
+    const root = Math.sqrt(1 + m22 - m11 - m33);
+    const s = 0.5 / root;
+    out.x = (m12 + m21) * s;
+    out.y = 0.5 * root;
+    out.z = (m23 + m32) * s;
+    out.w = (m13 - m31) * s;
+  } else {
+    const root = Math.sqrt(1 + m33 - m11 - m22);
+    const s = 0.5 / root;
+    out.x = (m13 + m31) * s;
+    out.y = (m23 + m32) * s;
+    out.z = 0.5 * root;
+    out.w = (m21 - m12) * s;
   }
-  if (m11 > m22 && m11 > m33) {
-    const s = 2 * Math.sqrt(1 + m11 - m22 - m33);
-    return out.set(0.25 * s, (m12 + m21) / s, (m13 + m31) / s, (m32 - m23) / s);
-  }
-  if (m22 > m33) {
-    const s = 2 * Math.sqrt(1 + m22 - m11 - m33);
-    return out.set((m12 + m21) / s, 0.25 * s, (m23 + m32) / s, (m13 - m31) / s);
-  }
-  const s = 2 * Math.sqrt(1 + m33 - m11 - m22);
-  return out.set((m13 + m31) / s, (m23 + m32) / s, 0.25 * s, (m21 - m12) / s);
+  if (out.onChanged !== undefined) out.onChanged();
+  return out;
 }
 
 /**
@@ -260,7 +277,7 @@ export class Quaternion {
     this.y = y;
     this.z = z;
     this.w = w;
-    this.onChanged?.();
+    if (this.onChanged !== undefined) this.onChanged();
     return this;
   }
 
@@ -270,7 +287,7 @@ export class Quaternion {
     this.y = q.y;
     this.z = q.z;
     this.w = q.w;
-    this.onChanged?.();
+    if (this.onChanged !== undefined) this.onChanged();
     return this;
   }
 
@@ -291,7 +308,7 @@ export class Quaternion {
     this.y = 0;
     this.z = 0;
     this.w = 1;
-    this.onChanged?.();
+    if (this.onChanged !== undefined) this.onChanged();
     return this;
   }
 
@@ -502,7 +519,20 @@ export class Quaternion {
    * first and this quaternion second. Aliasing-safe — `q` may be `this`.
    */
   multiply(q: Quaternion): this {
-    return this.multiplyQuaternions(this, q);
+    const ax = this.x;
+    const ay = this.y;
+    const az = this.z;
+    const aw = this.w;
+    const bx = q.x;
+    const by = q.y;
+    const bz = q.z;
+    const bw = q.w;
+    this.x = aw * bx + ax * bw + ay * bz - az * by;
+    this.y = aw * by - ax * bz + ay * bw + az * bx;
+    this.z = aw * bz + ax * by - ay * bx + az * bw;
+    this.w = aw * bw - ax * bx - ay * by - az * bz;
+    if (this.onChanged !== undefined) this.onChanged();
+    return this;
   }
 
   /** Composes the rotation on the left, applying this quaternion first. */
@@ -512,13 +542,19 @@ export class Quaternion {
 
   /** Writes the Hamilton product of two quaternions. Either input may be the receiver. */
   multiplyQuaternions(a: Quaternion, b: Quaternion): this {
-    const { x: ax, y: ay, z: az, w: aw } = a;
-    const { x: bx, y: by, z: bz, w: bw } = b;
+    const ax = a.x;
+    const ay = a.y;
+    const az = a.z;
+    const aw = a.w;
+    const bx = b.x;
+    const by = b.y;
+    const bz = b.z;
+    const bw = b.w;
     this.x = aw * bx + ax * bw + ay * bz - az * by;
     this.y = aw * by - ax * bz + ay * bw + az * bx;
     this.z = aw * bz + ax * by - ay * bx + az * bw;
     this.w = aw * bw - ax * bx - ay * by - az * bz;
-    this.onChanged?.();
+    if (this.onChanged !== undefined) this.onChanged();
     return this;
   }
 
@@ -531,7 +567,7 @@ export class Quaternion {
     this.x = -this.x;
     this.y = -this.y;
     this.z = -this.z;
-    this.onChanged?.();
+    if (this.onChanged !== undefined) this.onChanged();
     return this;
   }
 
@@ -561,21 +597,24 @@ export class Quaternion {
    *   `NaN` in that slot and `0` in the others.
    */
   normalize(): this {
-    const lengthSquared =
-      this.x * this.x + this.y * this.y + this.z * this.z + this.w * this.w;
+    const x = this.x;
+    const y = this.y;
+    const z = this.z;
+    const w = this.w;
+    const lengthSquared = x * x + y * y + z * z + w * w;
     if (lengthSquared > 0) {
       const inverseLength = 1 / Math.sqrt(lengthSquared);
-      this.x *= inverseLength;
-      this.y *= inverseLength;
-      this.z *= inverseLength;
-      this.w *= inverseLength;
+      this.x = x * inverseLength;
+      this.y = y * inverseLength;
+      this.z = z * inverseLength;
+      this.w = w * inverseLength;
     } else {
       this.x = 0;
       this.y = 0;
       this.z = 0;
       this.w = 1;
     }
-    this.onChanged?.();
+    if (this.onChanged !== undefined) this.onChanged();
     return this;
   }
 
@@ -597,18 +636,16 @@ export class Quaternion {
    * bound.
    */
   slerp(target: Quaternion, t: number): this {
-    return this.slerpQuaternions(this, target, t);
-  }
-
-  /** Interpolates along the shortest arc between two unit quaternions into this receiver. */
-  slerpQuaternions(start: Quaternion, target: Quaternion, t: number): this {
-    const { x: ax, y: ay, z: az, w: aw } = start;
+    const ax = this.x;
+    const ay = this.y;
+    const az = this.z;
+    const aw = this.w;
     let bx = target.x;
     let by = target.y;
     let bz = target.z;
     let bw = target.w;
 
-    let cosHalfTheta = start.dot(target);
+    let cosHalfTheta = ax * bx + ay * by + az * bz + aw * bw;
     if (cosHalfTheta < 0) {
       bx = -bx;
       by = -by;
@@ -617,43 +654,91 @@ export class Quaternion {
       cosHalfTheta = -cosHalfTheta;
     }
 
-    let scaleFrom: number;
-    let scaleTo: number;
     if (cosHalfTheta > SLERP_LINEAR_THRESHOLD) {
-      scaleFrom = 1 - t;
-      scaleTo = t;
+      const scaleFrom = 1 - t;
+      const x = ax * scaleFrom + bx * t;
+      const y = ay * scaleFrom + by * t;
+      const z = az * scaleFrom + bz * t;
+      const w = aw * scaleFrom + bw * t;
+      const lengthSquared = x * x + y * y + z * z + w * w;
+      if (lengthSquared > 0) {
+        const inverseLength = 1 / Math.sqrt(lengthSquared);
+        this.x = x * inverseLength;
+        this.y = y * inverseLength;
+        this.z = z * inverseLength;
+        this.w = w * inverseLength;
+      } else {
+        this.x = 0;
+        this.y = 0;
+        this.z = 0;
+        this.w = 1;
+      }
     } else {
       const halfTheta = Math.acos(cosHalfTheta);
-      const inverseSinHalfTheta =
-        1 / Math.sqrt(1 - cosHalfTheta * cosHalfTheta);
-      scaleFrom = Math.sin((1 - t) * halfTheta) * inverseSinHalfTheta;
-      scaleTo = Math.sin(t * halfTheta) * inverseSinHalfTheta;
+      const tHalfTheta = t * halfTheta;
+      const scaleTo =
+        Math.sin(tHalfTheta) / Math.sqrt(1 - cosHalfTheta * cosHalfTheta);
+      const scaleFrom = Math.cos(tHalfTheta) - cosHalfTheta * scaleTo;
+      this.x = ax * scaleFrom + bx * scaleTo;
+      this.y = ay * scaleFrom + by * scaleTo;
+      this.z = az * scaleFrom + bz * scaleTo;
+      this.w = aw * scaleFrom + bw * scaleTo;
+    }
+    if (this.onChanged !== undefined) this.onChanged();
+    return this;
+  }
+
+  /** Interpolates along the shortest arc between two unit quaternions into this receiver. */
+  slerpQuaternions(start: Quaternion, target: Quaternion, t: number): this {
+    const ax = start.x;
+    const ay = start.y;
+    const az = start.z;
+    const aw = start.w;
+    let bx = target.x;
+    let by = target.y;
+    let bz = target.z;
+    let bw = target.w;
+
+    let cosHalfTheta = ax * bx + ay * by + az * bz + aw * bw;
+    if (cosHalfTheta < 0) {
+      bx = -bx;
+      by = -by;
+      bz = -bz;
+      bw = -bw;
+      cosHalfTheta = -cosHalfTheta;
     }
 
-    const x = ax * scaleFrom + bx * scaleTo;
-    const y = ay * scaleFrom + by * scaleTo;
-    const z = az * scaleFrom + bz * scaleTo;
-    const w = aw * scaleFrom + bw * scaleTo;
-
-    // Renormalize inline rather than calling `normalize()`, which would fire
-    // the change hook a second time. The nlerp branch needs it; the spherical
-    // branch is already unit length up to rounding, so this only tidies drift.
-    const lengthSquared = x * x + y * y + z * z + w * w;
-    if (lengthSquared > 0) {
-      const inverseLength = 1 / Math.sqrt(lengthSquared);
-      this.x = x * inverseLength;
-      this.y = y * inverseLength;
-      this.z = z * inverseLength;
-      this.w = w * inverseLength;
+    if (cosHalfTheta > SLERP_LINEAR_THRESHOLD) {
+      const scaleFrom = 1 - t;
+      const x = ax * scaleFrom + bx * t;
+      const y = ay * scaleFrom + by * t;
+      const z = az * scaleFrom + bz * t;
+      const w = aw * scaleFrom + bw * t;
+      const lengthSquared = x * x + y * y + z * z + w * w;
+      if (lengthSquared > 0) {
+        const inverseLength = 1 / Math.sqrt(lengthSquared);
+        this.x = x * inverseLength;
+        this.y = y * inverseLength;
+        this.z = z * inverseLength;
+        this.w = w * inverseLength;
+      } else {
+        this.x = 0;
+        this.y = 0;
+        this.z = 0;
+        this.w = 1;
+      }
     } else {
-      // Only reachable for antipodal inputs at exactly t = 0.5, which the
-      // shortest-arc negation above already rules out for unit inputs.
-      this.x = 0;
-      this.y = 0;
-      this.z = 0;
-      this.w = 1;
+      const halfTheta = Math.acos(cosHalfTheta);
+      const tHalfTheta = t * halfTheta;
+      const scaleTo =
+        Math.sin(tHalfTheta) / Math.sqrt(1 - cosHalfTheta * cosHalfTheta);
+      const scaleFrom = Math.cos(tHalfTheta) - cosHalfTheta * scaleTo;
+      this.x = ax * scaleFrom + bx * scaleTo;
+      this.y = ay * scaleFrom + by * scaleTo;
+      this.z = az * scaleFrom + bz * scaleTo;
+      this.w = aw * scaleFrom + bw * scaleTo;
     }
-    this.onChanged?.();
+    if (this.onChanged !== undefined) this.onChanged();
     return this;
   }
 
@@ -671,7 +756,10 @@ export class Quaternion {
    * the standard expansion of `q * v * q⁻¹` for unit `q`.
    */
   rotateVector3(v: Vector3, out: Vector3): Vector3 {
-    const { x: qx, y: qy, z: qz, w: qw } = this;
+    const qx = this.x;
+    const qy = this.y;
+    const qz = this.z;
+    const qw = this.w;
     const vx = v.x;
     const vy = v.y;
     const vz = v.z;
@@ -681,11 +769,11 @@ export class Quaternion {
     const ty = 2 * (qz * vx - qx * vz);
     const tz = 2 * (qx * vy - qy * vx);
 
-    return out.set(
-      vx + qw * tx + (qy * tz - qz * ty),
-      vy + qw * ty + (qz * tx - qx * tz),
-      vz + qw * tz + (qx * ty - qy * tx),
-    );
+    out.x = vx + qw * tx + (qy * tz - qz * ty);
+    out.y = vy + qw * ty + (qz * tx - qx * tz);
+    out.z = vz + qw * tz + (qx * ty - qy * tx);
+    if (out.onChanged !== undefined) out.onChanged();
+    return out;
   }
 
   /** Four-component dot product with `q`. Does not mutate; `|dot| = 1` for equal rotations of unit quaternions. */

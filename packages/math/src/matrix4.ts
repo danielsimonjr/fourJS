@@ -1,6 +1,6 @@
 import type { Matrix3 } from "./matrix3.js";
 import { noteConstruction } from "./alloc-counter.js";
-import { setQuaternionFromBasis, Quaternion } from "./quaternion.js";
+import { Quaternion } from "./quaternion.js";
 import {
   axisLengthSquared,
   lookBack,
@@ -234,7 +234,22 @@ export class Matrix4 {
     offset = 0,
   ): { [index: number]: number } {
     const e = this.elements;
-    for (let i = 0; i < e.length; i++) target[offset + i] = e[i];
+    target[offset] = e[0];
+    target[offset + 1] = e[1];
+    target[offset + 2] = e[2];
+    target[offset + 3] = e[3];
+    target[offset + 4] = e[4];
+    target[offset + 5] = e[5];
+    target[offset + 6] = e[6];
+    target[offset + 7] = e[7];
+    target[offset + 8] = e[8];
+    target[offset + 9] = e[9];
+    target[offset + 10] = e[10];
+    target[offset + 11] = e[11];
+    target[offset + 12] = e[12];
+    target[offset + 13] = e[13];
+    target[offset + 14] = e[14];
+    target[offset + 15] = e[15];
     return target;
   }
 
@@ -499,7 +514,7 @@ export class Matrix4 {
     e[7] = n42;
     e[11] = n43;
     e[15] = n44;
-    this.onChanged?.();
+    if (this.onChanged !== undefined) this.onChanged();
     return this;
   }
 
@@ -559,10 +574,23 @@ export class Matrix4 {
    */
   fromArray(values: ArrayLike<number>, offset = 0): this {
     const e = this.elements;
-    for (let i = 0; i < 16; i += 1) {
-      e[i] = values[offset + i];
-    }
-    this.onChanged?.();
+    e[0] = values[offset];
+    e[1] = values[offset + 1];
+    e[2] = values[offset + 2];
+    e[3] = values[offset + 3];
+    e[4] = values[offset + 4];
+    e[5] = values[offset + 5];
+    e[6] = values[offset + 6];
+    e[7] = values[offset + 7];
+    e[8] = values[offset + 8];
+    e[9] = values[offset + 9];
+    e[10] = values[offset + 10];
+    e[11] = values[offset + 11];
+    e[12] = values[offset + 12];
+    e[13] = values[offset + 13];
+    e[14] = values[offset + 14];
+    e[15] = values[offset + 15];
+    if (this.onChanged !== undefined) this.onChanged();
     return this;
   }
 
@@ -595,27 +623,14 @@ export class Matrix4 {
     const b = right.elements;
     const result = this.elements;
 
-    const b11 = b[0];
-    const b21 = b[1];
-    const b31 = b[2];
-    const b41 = b[3];
-    const b12 = b[4];
-    const b22 = b[5];
-    const b32 = b[6];
-    const b42 = b[7];
-    const b13 = b[8];
-    const b23 = b[9];
-    const b33 = b[10];
-    const b43 = b[11];
-    const b14 = b[12];
-    const b24 = b[13];
-    const b34 = b[14];
-    const b44 = b[15];
-
     const a41 = a[3];
     const a42 = a[7];
     const a43 = a[11];
     const a44 = a[15];
+    const b41 = b[3];
+    const b42 = b[7];
+    const b43 = b[11];
+    const b44 = b[15];
 
     if (
       b41 === 0 &&
@@ -627,31 +642,44 @@ export class Matrix4 {
       a43 === 0 &&
       a44 === 1
     ) {
-      // Unrolled affine 4x4 multiply: 36 muls + 27 adds instead of 64 + 48.
-      // Safe when inputs are finite affine transforms (bottom row 0, 0, 0, 1).
+      // Unrolled affine 4x4 multiply: 36 muls + 27 adds, evaluated row-by-row
+      // against cached `b` so peak live locals fit within 16 FP registers while
+      // remaining safe for any aliasing including `m.multiply(m)`.
+      const b11 = b[0],
+        b21 = b[1],
+        b31 = b[2];
+      const b12 = b[4],
+        b22 = b[5],
+        b32 = b[6];
+      const b13 = b[8],
+        b23 = b[9],
+        b33 = b[10];
+      const b14 = b[12],
+        b24 = b[13],
+        b34 = b[14];
+
       const a11 = a[0],
         a12 = a[4],
         a13 = a[8],
         a14 = a[12];
-      const a21 = a[1],
-        a22 = a[5],
-        a23 = a[9],
-        a24 = a[13];
-      const a31 = a[2],
-        a32 = a[6],
-        a33 = a[10],
-        a34 = a[14];
-
       result[0] = a11 * b11 + a12 * b21 + a13 * b31;
       result[4] = a11 * b12 + a12 * b22 + a13 * b32;
       result[8] = a11 * b13 + a12 * b23 + a13 * b33;
       result[12] = a11 * b14 + a12 * b24 + a13 * b34 + a14;
 
+      const a21 = a[1],
+        a22 = a[5],
+        a23 = a[9],
+        a24 = a[13];
       result[1] = a21 * b11 + a22 * b21 + a23 * b31;
       result[5] = a21 * b12 + a22 * b22 + a23 * b32;
       result[9] = a21 * b13 + a22 * b23 + a23 * b33;
       result[13] = a21 * b14 + a22 * b24 + a23 * b34 + a24;
 
+      const a31 = a[2],
+        a32 = a[6],
+        a33 = a[10],
+        a34 = a[14];
       result[2] = a31 * b11 + a32 * b21 + a33 * b31;
       result[6] = a31 * b12 + a32 * b22 + a33 * b32;
       result[10] = a31 * b13 + a32 * b23 + a33 * b33;
@@ -662,6 +690,19 @@ export class Matrix4 {
       result[11] = 0;
       result[15] = 1;
     } else {
+      const b11 = b[0],
+        b21 = b[1],
+        b31 = b[2];
+      const b12 = b[4],
+        b22 = b[5],
+        b32 = b[6];
+      const b13 = b[8],
+        b23 = b[9],
+        b33 = b[10];
+      const b14 = b[12],
+        b24 = b[13],
+        b34 = b[14];
+
       const a11 = a[0],
         a12 = a[4],
         a13 = a[8],
@@ -703,22 +744,30 @@ export class Matrix4 {
   /** Determinant of this matrix. Does not mutate and does not allocate. */
   determinant(): number {
     const e = this.elements;
+    const n41 = e[3];
+    const n42 = e[7];
+    const n43 = e[11];
+    const n44 = e[15];
+    if (n41 === 0 && n42 === 0 && n43 === 0 && n44 === 1) {
+      return (
+        e[0] * (e[5] * e[10] - e[9] * e[6]) -
+        e[4] * (e[1] * e[10] - e[9] * e[2]) +
+        e[8] * (e[1] * e[6] - e[5] * e[2])
+      );
+    }
+
     const n11 = e[0];
     const n21 = e[1];
     const n31 = e[2];
-    const n41 = e[3];
     const n12 = e[4];
     const n22 = e[5];
     const n32 = e[6];
-    const n42 = e[7];
     const n13 = e[8];
     const n23 = e[9];
     const n33 = e[10];
-    const n43 = e[11];
     const n14 = e[12];
     const n24 = e[13];
     const n34 = e[14];
-    const n44 = e[15];
 
     // Cofactors of the first column, expanded once and reused: the same four
     // terms that open `invert()`.
@@ -775,22 +824,80 @@ export class Matrix4 {
    */
   invert(): this {
     const e = this.elements;
+    const n41 = e[3];
+    const n42 = e[7];
+    const n43 = e[11];
+    const n44 = e[15];
+
+    if (n41 === 0 && n42 === 0 && n43 === 0 && n44 === 1) {
+      // Unrolled affine 3x3 + translation inverse (~27 muls instead of >100).
+      const n11 = e[0],
+        n21 = e[1],
+        n31 = e[2];
+      const n12 = e[4],
+        n22 = e[5],
+        n32 = e[6];
+      const n13 = e[8],
+        n23 = e[9],
+        n33 = e[10];
+
+      const c11 = n22 * n33 - n32 * n23;
+      const c12 = n32 * n13 - n12 * n33;
+      const c13 = n12 * n23 - n22 * n13;
+
+      const determinant = n11 * c11 + n21 * c12 + n31 * c13;
+      if (determinant === 0) {
+        return this;
+      }
+      const invDet = 1 / determinant;
+
+      const i11 = c11 * invDet;
+      const i12 = c12 * invDet;
+      const i13 = c13 * invDet;
+      const i21 = (n31 * n23 - n21 * n33) * invDet;
+      const i22 = (n11 * n33 - n31 * n13) * invDet;
+      const i23 = (n21 * n13 - n11 * n23) * invDet;
+      const i31 = (n21 * n32 - n31 * n22) * invDet;
+      const i32 = (n31 * n12 - n11 * n32) * invDet;
+      const i33 = (n11 * n22 - n21 * n12) * invDet;
+
+      const tx = e[12];
+      const ty = e[13];
+      const tz = e[14];
+
+      e[0] = i11;
+      e[1] = i21;
+      e[2] = i31;
+      e[3] = 0;
+      e[4] = i12;
+      e[5] = i22;
+      e[6] = i32;
+      e[7] = 0;
+      e[8] = i13;
+      e[9] = i23;
+      e[10] = i33;
+      e[11] = 0;
+      e[12] = -(i11 * tx + i12 * ty + i13 * tz) + 0;
+      e[13] = -(i21 * tx + i22 * ty + i23 * tz) + 0;
+      e[14] = -(i31 * tx + i32 * ty + i33 * tz) + 0;
+      e[15] = 1;
+
+      if (this.onChanged !== undefined) this.onChanged();
+      return this;
+    }
+
     const n11 = e[0];
     const n21 = e[1];
     const n31 = e[2];
-    const n41 = e[3];
     const n12 = e[4];
     const n22 = e[5];
     const n32 = e[6];
-    const n42 = e[7];
     const n13 = e[8];
     const n23 = e[9];
     const n33 = e[10];
-    const n43 = e[11];
     const n14 = e[12];
     const n24 = e[13];
     const n34 = e[14];
-    const n44 = e[15];
 
     const t11 =
       n23 * n34 * n42 -
@@ -931,7 +1038,7 @@ export class Matrix4 {
         n11 * n22 * n33) *
       inverseDeterminant;
 
-    this.onChanged?.();
+    if (this.onChanged !== undefined) this.onChanged();
     return this;
   }
 
@@ -962,7 +1069,10 @@ export class Matrix4 {
     scale: Vector3,
     pivot: Vector3 = origin,
   ): this {
-    const { x, y, z, w } = rotation;
+    const x = rotation.x;
+    const y = rotation.y;
+    const z = rotation.z;
+    const w = rotation.w;
     const x2 = x + x;
     const y2 = y + y;
     const z2 = z + z;
@@ -980,44 +1090,56 @@ export class Matrix4 {
     const sy = scale.y;
     const sz = scale.z;
 
-    // Columns of R · S: column j is rotation column j scaled by scale[j].
-    const m11 = (1 - (yy + zz)) * sx;
-    const m21 = (xy + wz) * sx;
-    const m31 = (xz - wy) * sx;
-    const m12 = (xy - wz) * sy;
-    const m22 = (1 - (xx + zz)) * sy;
-    const m32 = (yz + wx) * sy;
-    const m13 = (xz + wy) * sz;
-    const m23 = (yz - wx) * sz;
-    const m33 = (1 - (xx + yy)) * sz;
-
+    const e = this.elements;
     const px = pivot.x;
     const py = pivot.y;
     const pz = pivot.z;
 
-    const e = this.elements;
-    e[0] = m11;
-    e[1] = m21;
-    e[2] = m31;
-    e[3] = 0;
-    e[4] = m12;
-    e[5] = m22;
-    e[6] = m32;
-    e[7] = 0;
-    e[8] = m13;
-    e[9] = m23;
-    e[10] = m33;
-    e[11] = 0;
     if (px === 0 && py === 0 && pz === 0) {
+      e[0] = (1 - (yy + zz)) * sx;
+      e[1] = (xy + wz) * sx;
+      e[2] = (xz - wy) * sx;
+      e[3] = 0;
+      e[4] = (xy - wz) * sy;
+      e[5] = (1 - (xx + zz)) * sy;
+      e[6] = (yz + wx) * sy;
+      e[7] = 0;
+      e[8] = (xz + wy) * sz;
+      e[9] = (yz - wx) * sz;
+      e[10] = (1 - (xx + yy)) * sz;
+      e[11] = 0;
       e[12] = position.x;
       e[13] = position.y;
       e[14] = position.z;
+      e[15] = 1;
     } else {
+      const m11 = (1 - (yy + zz)) * sx;
+      const m21 = (xy + wz) * sx;
+      const m31 = (xz - wy) * sx;
+      const m12 = (xy - wz) * sy;
+      const m22 = (1 - (xx + zz)) * sy;
+      const m32 = (yz + wx) * sy;
+      const m13 = (xz + wy) * sz;
+      const m23 = (yz - wx) * sz;
+      const m33 = (1 - (xx + yy)) * sz;
+
+      e[0] = m11;
+      e[1] = m21;
+      e[2] = m31;
+      e[3] = 0;
+      e[4] = m12;
+      e[5] = m22;
+      e[6] = m32;
+      e[7] = 0;
+      e[8] = m13;
+      e[9] = m23;
+      e[10] = m33;
+      e[11] = 0;
       e[12] = position.x + px - (m11 * px + m12 * py + m13 * pz);
       e[13] = position.y + py - (m21 * px + m22 * py + m23 * pz);
       e[14] = position.z + pz - (m31 * px + m32 * py + m33 * pz);
+      e[15] = 1;
     }
-    e[15] = 1;
 
     if (this.onChanged !== undefined) this.onChanged();
     return this;
@@ -1060,17 +1182,45 @@ export class Matrix4 {
   ): this {
     const e = this.elements;
 
-    const magnitudeX = Math.sqrt(axisLengthSquared(e, 0));
-    const sx =
-      signedScale && this.determinantAffine() < 0 ? -magnitudeX : magnitudeX;
-    const sy = Math.sqrt(axisLengthSquared(e, 4));
-    const sz = Math.sqrt(axisLengthSquared(e, 8));
+    const e0 = e[0],
+      e1 = e[1],
+      e2 = e[2];
+    const e4 = e[4],
+      e5 = e[5],
+      e6 = e[6];
+    const e8 = e[8],
+      e9 = e[9],
+      e10 = e[10];
 
-    outPosition.set(e[12], e[13], e[14]);
-    outScale.set(sx, sy, sz);
+    let sx = Math.sqrt(e0 * e0 + e1 * e1 + e2 * e2);
+    if (
+      signedScale &&
+      e0 * (e5 * e10 - e9 * e6) -
+        e4 * (e1 * e10 - e9 * e2) +
+        e8 * (e1 * e6 - e5 * e2) <
+        0
+    ) {
+      sx = -sx;
+    }
+    const sy = Math.sqrt(e4 * e4 + e5 * e5 + e6 * e6);
+    const sz = Math.sqrt(e8 * e8 + e9 * e9 + e10 * e10);
+
+    outPosition.x = e[12];
+    outPosition.y = e[13];
+    outPosition.z = e[14];
+    if (outPosition.onChanged !== undefined) outPosition.onChanged();
+
+    outScale.x = sx;
+    outScale.y = sy;
+    outScale.z = sz;
+    if (outScale.onChanged !== undefined) outScale.onChanged();
 
     if (sx === 0 || sy === 0 || sz === 0) {
-      outRotation.set(0, 0, 0, 1);
+      outRotation.x = 0;
+      outRotation.y = 0;
+      outRotation.z = 0;
+      outRotation.w = 1;
+      if (outRotation.onChanged !== undefined) outRotation.onChanged();
       return this;
     }
 
@@ -1078,31 +1228,48 @@ export class Matrix4 {
     const inverseSy = 1 / sy;
     const inverseSz = 1 / sz;
 
-    const m11 = e[0] * inverseSx;
-    const m21 = e[1] * inverseSx;
-    const m31 = e[2] * inverseSx;
-    const m12 = e[4] * inverseSy;
-    const m22 = e[5] * inverseSy;
-    const m32 = e[6] * inverseSy;
-    const m13 = e[8] * inverseSz;
-    const m23 = e[9] * inverseSz;
-    const m33 = e[10] * inverseSz;
+    const m11 = e0 * inverseSx;
+    const m21 = e1 * inverseSx;
+    const m31 = e2 * inverseSx;
+    const m12 = e4 * inverseSy;
+    const m22 = e5 * inverseSy;
+    const m32 = e6 * inverseSy;
+    const m13 = e8 * inverseSz;
+    const m23 = e9 * inverseSz;
+    const m33 = e10 * inverseSz;
 
-    // Shepperd's method, shared with `Quaternion.setFromLookDirection` — see
-    // `setQuaternionFromBasis`, which owns the branch selection and the
-    // arithmetic this method used to carry inline.
-    setQuaternionFromBasis(
-      outRotation,
-      m11,
-      m21,
-      m31,
-      m12,
-      m22,
-      m32,
-      m13,
-      m23,
-      m33,
-    );
+    // Inline Shepperd's method with a single division per branch.
+    const trace = m11 + m22 + m33;
+    if (trace > 0) {
+      const root = Math.sqrt(trace + 1);
+      const s = 0.5 / root;
+      outRotation.x = (m32 - m23) * s;
+      outRotation.y = (m13 - m31) * s;
+      outRotation.z = (m21 - m12) * s;
+      outRotation.w = 0.5 * root;
+    } else if (m11 > m22 && m11 > m33) {
+      const root = Math.sqrt(1 + m11 - m22 - m33);
+      const s = 0.5 / root;
+      outRotation.x = 0.5 * root;
+      outRotation.y = (m12 + m21) * s;
+      outRotation.z = (m13 + m31) * s;
+      outRotation.w = (m32 - m23) * s;
+    } else if (m22 > m33) {
+      const root = Math.sqrt(1 + m22 - m11 - m33);
+      const s = 0.5 / root;
+      outRotation.x = (m12 + m21) * s;
+      outRotation.y = 0.5 * root;
+      outRotation.z = (m23 + m32) * s;
+      outRotation.w = (m13 - m31) * s;
+    } else {
+      const root = Math.sqrt(1 + m33 - m11 - m22);
+      const s = 0.5 / root;
+      outRotation.x = (m13 + m31) * s;
+      outRotation.y = (m23 + m32) * s;
+      outRotation.z = 0.5 * root;
+      outRotation.w = (m21 - m12) * s;
+    }
+    if (outRotation.onChanged !== undefined) outRotation.onChanged();
 
     return this;
   }
@@ -1208,16 +1375,25 @@ export class Matrix4 {
    */
   transpose(): this {
     const e = this.elements;
-    for (let column = 1; column < 4; column++) {
-      for (let row = 0; row < column; row++) {
-        const upper = column * 4 + row;
-        const lower = row * 4 + column;
-        const value = e[upper];
-        e[upper] = e[lower];
-        e[lower] = value;
-      }
-    }
-    this.onChanged?.();
+    let t = e[1];
+    e[1] = e[4];
+    e[4] = t;
+    t = e[2];
+    e[2] = e[8];
+    e[8] = t;
+    t = e[6];
+    e[6] = e[9];
+    e[9] = t;
+    t = e[3];
+    e[3] = e[12];
+    e[12] = t;
+    t = e[7];
+    e[7] = e[13];
+    e[13] = t;
+    t = e[11];
+    e[11] = e[14];
+    e[14] = t;
+    if (this.onChanged !== undefined) this.onChanged();
     return this;
   }
 
