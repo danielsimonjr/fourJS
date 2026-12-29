@@ -4887,6 +4887,7 @@ function decodeDraco(
   );
   const ids = asObject(body["attributes"], url, `${at}.attributes`);
   const mapped = Object.create(null) as Record<string, number>;
+  const normalized = new Set<string>();
   for (const key of Object.keys(ids)) {
     const id = ids[key];
     if (typeof id !== "number" || !Number.isInteger(id) || id < 0) {
@@ -4912,9 +4913,24 @@ function decodeDraco(
           "names an attribute the primitive does not declare.",
         );
       }
-      mapped[
-        key === uvKey ? "TEXCOORD_0" : key === secondaryKey ? "TEXCOORD_1" : key
-      ] = id;
+      const target =
+        key === uvKey
+          ? "TEXCOORD_0"
+          : key === secondaryKey
+            ? "TEXCOORD_1"
+            : key;
+      mapped[target] = id;
+      // Quantized attributes can carry raw integers. Remap the accessor's
+      // normalization flag along with the ID when a material selects UV sets.
+      if (!key.startsWith("_")) {
+        const index = requiredIndex(
+          attributes[key],
+          context.accessors.length,
+          url,
+          `${where}.attributes.${key}`,
+        );
+        if (context.accessors[index].normalized) normalized.add(target);
+      }
     } else {
       ignore(context, `${at}.attributes.${key}`);
     }
@@ -4935,6 +4951,7 @@ function decodeDraco(
   const streams = context.draco(
     context.views[view].bytes,
     mapped as unknown as DracoAttributeIds,
+    normalized,
   );
   let decodedBytes = 0;
   for (const stream of [

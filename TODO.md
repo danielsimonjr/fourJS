@@ -10,6 +10,8 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 - [x] Review the standalone code and diff editors, verify browser editing and packaged imports, and queue the two editor entry points for release in [#1867](https://github.com/danielsimonjr/fourJS/pull/1867).
 
+- [x] Adapt Google Draco decoder bindings for compressed glTF attributes and cap editor codec memory.
+
 - [x] Review optimized JavaScript and WebAssembly paths, verify fallback behavior and measure example bundles for [#1866](https://github.com/danielsimonjr/fourJS/pull/1866).
 
 - [x] Preserve custom culling and node factory behavior and measure the Workbench example bundles in [#1864](https://github.com/danielsimonjr/fourJS/pull/1864).

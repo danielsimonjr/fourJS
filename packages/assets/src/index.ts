@@ -243,9 +243,11 @@ export {
 } from "./vtk.js";
 export {
   createDracoLoader,
+  createDracoPrimitiveDecoder,
   type DracoFileAsset,
   type DracoFileDecoderModule,
 } from "./draco.js";
+export { limitWasmMemory } from "./wasm-memory.js";
 export { createStlLoader } from "./stl.js";
 export type { StlAsset, StlLoaderOptions, StlSolid } from "./stl.js";
 export type {

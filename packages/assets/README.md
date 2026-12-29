@@ -234,6 +234,21 @@ without it a required extension is refused and an optional one uses the
 uncompressed accessors. Counts, sizes and budgets are verified and any ABI
 failure poisons the instance. ABI: `docs/guides/security-and-untrusted-content.md`.
 
+For Google Draco JavaScript bindings, pass the result of
+`createDracoPrimitiveDecoder(module, options)` as the glTF decoder. The bindings
+must support `GetAttributeByUniqueId`. Standalone DRC files use
+`createDracoLoader(module, options)` and discover attributes by semantic. The
+application supplies both the bindings and the codec. To cap Wasm memory, pass
+`limitWasmMemory(bytes, 128 * 1024 * 1024)` to the module factory as
+`wasmBinary`. Use only trusted decoder binaries.
+
+The glTF loader passes the normalized accessor names to a Draco decoder as
+an optional third argument. The Google adapter checks the Draco attribute's
+own normalization flag to avoid scaling its float output twice. This preserves
+raw integer UVs from `KHR_mesh_quantization`. When called directly with just
+the bitstream and attribute IDs, it assumes core glTF normalization for
+integer colors, weights and texture coordinates.
+
 ## MagicaVoxel models and scenes
 
 `createVoxLoader()` reads version 150/200 VOX chunks. It meshes exposed voxel

@@ -14,6 +14,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Index repeated vertices in split order, skip covered spans during dense fills and cache the turns that can block an ear during triangulation. The existing work limits and output order remain unchanged.
 - Document how to set a font atlas budget for uploaded fonts. Keep the default compatible with larger scripts, including the 512-character Arabic example.
 
+### 2026-12-29 — Draco decoder bindings
+
+- Read compressed glTF attributes by unique ID with application-supplied Google Draco bindings. Expose the existing Wasm memory limiter for codec initialization.
+
 ### 2026-12-29 — `@fourjs/ui/editor` Monaco editor parity
 
 - Exposed the code-editor and diff-editor subsystem through dedicated `@fourjs/ui/editor` and `fourJS/ui/editor` subpath entry points, keeping `@fourjs/ui`'s main API surface unchanged.
