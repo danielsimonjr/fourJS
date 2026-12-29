@@ -10,6 +10,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ### 2026-12-29 — Path geometry and font atlas budgets
 
+- Read bounded ZIP entries and write aligned model packages with the public assets API.
 - Index repeated vertices in split order, skip covered spans during dense fills and cache the turns that can block an ear during triangulation. The existing work limits and output order remain unchanged.
 - Document how to set a font atlas budget for uploaded fonts. Keep the default compatible with larger scripts, including the 512-character Arabic example.
 

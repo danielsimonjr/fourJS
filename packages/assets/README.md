@@ -616,3 +616,13 @@ requests to an authorized asset root, resolve each final path including symbolic
 links and enforce containment on path components before opening it. Apply the
 same policy to nested loads. A directory containing a single model only limits
 access if the transport enforces that boundary.
+
+### Local ZIP archives
+
+Use `readModelArchive(bytes)` to list `names` and lazily `await archive.read(name)`
+for each local model or companion. Paths are relative to the archive root. The
+reader checks sizes and CRCs, caps the directory at 4096 entries and charges
+repeat reads against the same decoded byte budget (64 MiB by default).
+`writeModelArchive([{ name, data }])` stores up to 65535 unique canonical
+paths in a deterministic ZIP32 file with 64-byte aligned payloads for USDZ.
+Both helpers accept UTF-8 names up to 4096 bytes.
