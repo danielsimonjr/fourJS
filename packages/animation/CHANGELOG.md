@@ -1,5 +1,16 @@
 # @fourjs/animation
 
+## 0.3.2
+
+### Patch Changes
+
+- 010b587: Refresh the remaining published fourJS packages together so the editor release can use the current workspace dependencies. This release includes the performance and compatibility fixes merged since fourJS 1.0.0.
+- Updated dependencies [010b587]
+  - @fourjs/core@0.2.2
+  - @fourjs/math@0.3.1
+  - @fourjs/motion@0.2.3
+  - @fourjs/scene@0.3.1
+
 ## 0.3.1
 
 ### Patch Changes
