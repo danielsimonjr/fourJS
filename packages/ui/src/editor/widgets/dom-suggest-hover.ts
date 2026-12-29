@@ -387,6 +387,9 @@ export class SignatureHelpDOMView implements EditorDisposable {
     rootEl.appendChild(docsEl);
     parent.appendChild(rootEl);
 
+    const preventFocusSteal = (ev: unknown): void => {
+      (ev as { preventDefault?: () => void }).preventDefault?.();
+    };
     const onPrev = (ev: unknown): void => {
       (ev as { preventDefault?: () => void }).preventDefault?.();
       callbacks.onPrevOverload();
@@ -395,9 +398,13 @@ export class SignatureHelpDOMView implements EditorDisposable {
       (ev as { preventDefault?: () => void }).preventDefault?.();
       callbacks.onNextOverload();
     };
+    prevBtn.addEventListener?.("mousedown", preventFocusSteal);
+    nextBtn.addEventListener?.("mousedown", preventFocusSteal);
     prevBtn.addEventListener?.("click", onPrev);
     nextBtn.addEventListener?.("click", onNext);
     this.#unsubs.push(
+      () => prevBtn.removeEventListener?.("mousedown", preventFocusSteal),
+      () => nextBtn.removeEventListener?.("mousedown", preventFocusSteal),
       () => prevBtn.removeEventListener?.("click", onPrev),
       () => nextBtn.removeEventListener?.("click", onNext),
     );

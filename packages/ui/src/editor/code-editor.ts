@@ -1891,7 +1891,8 @@ export class CodeEditor extends UIWidget implements IStandaloneCodeEditor {
                 this.#session.cursor.setSelections(next, "cut");
                 this.#syncInteractiveDOM();
               }
-            });
+            })
+            .catch(() => {});
         }
         return text;
       },

@@ -272,6 +272,20 @@ export class CodeEditorDOMBridge implements EditorDisposable {
       }
     });
 
+    // Fallback Escape / navigation handler when a widget button inside rootEl holds focus
+    listen(rootEl, "keydown", (raw) => {
+      if (this.#disposed || this.#host.isDisposed()) return;
+      const ev = raw as DOMKeyboardEventLike & { readonly target?: unknown };
+      if (ev.target === inputEl) return;
+      if (ev.key === "Escape") {
+        const handled = this.#host.handleKeyDown(toKeyEventLike(ev));
+        if (handled) {
+          ev.preventDefault?.();
+          inputEl.focus?.();
+        }
+      }
+    });
+
     // Pointer / selection / hover / wheel / context menu on root
     listen(rootEl, "mousedown", (raw) => {
       if (this.#disposed || this.#host.isDisposed()) return;
@@ -471,7 +485,7 @@ export function createEditorWidgetsCallbacks(
       onFindNext: () => {
         const session = host.getSession();
         if (!session) return;
-        const match = session.find.findNext(session.cursor.getPosition());
+        const match = session.find.findNext();
         if (match) {
           session.cursor.setSelection(match.range, "find");
           host.revealRangeInCenter(match.range);
@@ -480,7 +494,7 @@ export function createEditorWidgetsCallbacks(
       onFindPrevious: () => {
         const session = host.getSession();
         if (!session) return;
-        const match = session.find.findPrevious(session.cursor.getPosition());
+        const match = session.find.findPrevious();
         if (match) {
           session.cursor.setSelection(match.range, "find");
           host.revealRangeInCenter(match.range);
