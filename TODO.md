@@ -4,6 +4,8 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Review follow-up
 
+- [x] Extend scene editor sessions with named edits, project settings, batch replacement and validated history restoration.
+
 - [x] Link the [native scene editor](examples/editor/) from the project homepage, share its scene history through the UI editor entry points and cover the editing and file workflows in Chromium.
 
 - [x] Share the model ZIP reader and aligned USDZ writer for offline scene packages and imports.

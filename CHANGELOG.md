@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-29 — Scene revision controls
+
+- The UI editor can keep immutable scene settings in history, group edits into a named revision, jump to any retained revision, and clear or restore a history.
+
 ### 2026-12-29 — Path geometry and font atlas budgets
 
 - Read bounded ZIP entries and write aligned model packages with the public assets API.
