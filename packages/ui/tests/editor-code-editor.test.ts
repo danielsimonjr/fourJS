@@ -1222,7 +1222,10 @@ describe("CodeEditor & createEditor", () => {
         createEditor(null, { value: "line1\nline2\nline3" }, services),
       );
 
-      const customFlag = editor.createContextKey("myCustomFlag", false);
+      const customFlag = editor.createContextKey<boolean>(
+        "myCustomFlag",
+        false,
+      );
       let actionRan = 0;
       const actionDisp = editor.addAction({
         id: "custom.action",

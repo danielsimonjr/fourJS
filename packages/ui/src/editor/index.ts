@@ -495,3 +495,88 @@ export {
   type IModelChangedEvent,
   type IStandaloneCodeEditor,
 } from "./code-editor.js";
+
+export {
+  DiffEditor,
+  createDiffEditor,
+  type DiffInlineDeletedZoneData,
+  type DiffSpacerZoneData,
+  type IDiffEditorHideUnchangedRegionsOptions,
+  type IDiffEditorModel,
+  type IDiffEditorOptions,
+  type IDiffEditorViewState,
+  type IDiffUpdateEvent,
+  type IStandaloneDiffEditor,
+  type IStandaloneDiffEditorConstructionOptions,
+  type ResolvedDiffEditorOptions,
+  type ResolvedHideUnchangedRegionsOptions,
+} from "./diff-editor.js";
+
+import { createEditor } from "./code-editor.js";
+import { CursorChangeReason } from "./cursor.js";
+import { createDiffEditor } from "./diff-editor.js";
+import {
+  getModelMarkers,
+  onDidChangeMarkers,
+  removeAllMarkers,
+  setModelMarkers,
+} from "./markers.js";
+import { tokenizeText } from "./monarch.js";
+import {
+  createModel,
+  getModel,
+  getModels,
+  onDidCreateModel,
+  onWillDisposeModel,
+  setModelLanguage,
+} from "./text-model.js";
+import { defineTheme, getTheme, onDidChangeTheme, setTheme } from "./themes.js";
+import {
+  EndOfLinePreference,
+  EndOfLineSequence,
+  GlyphMarginLane,
+  MarkerSeverity,
+  MarkerTag,
+  OverviewRulerLane,
+  TrackedRangeStickiness,
+} from "./types.js";
+import { ScrollType } from "./viewport.js";
+import {
+  ContentWidgetPositionPreference,
+  OverlayWidgetPositionPreference,
+} from "./widgets.js";
+
+/**
+ * Monaco-familiar `editor` namespace facade grouping standalone editor, diff
+ * editor, model registry, theme, marker, and tokenization APIs.
+ */
+export const editor = {
+  create: createEditor,
+  createDiffEditor,
+  createModel,
+  getModel,
+  getModels,
+  setModelLanguage,
+  onDidCreateModel,
+  onWillDisposeModel,
+  defineTheme,
+  setTheme,
+  getTheme,
+  onDidChangeTheme,
+  setModelMarkers,
+  getModelMarkers,
+  removeAllMarkers,
+  onDidChangeMarkers,
+  tokenize: tokenizeText,
+  EndOfLineSequence,
+  EndOfLinePreference,
+  TrackedRangeStickiness,
+  OverviewRulerLane,
+  GlyphMarginLane,
+  MarkerSeverity,
+  MarkerTag,
+  ScrollType,
+  CursorChangeReason,
+  ContentWidgetPositionPreference,
+  OverlayWidgetPositionPreference,
+} as const;

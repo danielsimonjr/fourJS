@@ -193,7 +193,7 @@ describe("ContextKeyService and when-clause evaluator", () => {
     const changed: string[] = [];
     const sub = ctx.onDidChangeContext((k) => changed.push(k));
 
-    const focusKey = ctx.createKey("editorTextFocus", false);
+    const focusKey = ctx.createKey<boolean>("editorTextFocus", false);
     expect(focusKey.get()).toBe(false);
     expect(ctx.getContextValue("editorTextFocus")).toBe(false);
     expect(changed).toEqual(["editorTextFocus"]);

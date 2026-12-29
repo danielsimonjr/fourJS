@@ -17,6 +17,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Added `FindController` (regex, capture groups, preserve-case replace, whole word, in-selection scope), `MarkerService` (`setModelMarkers`, `getModelMarkers`, `removeAllMarkers`, squiggle projection), and `LanguageRegistry` / `languages` facade with 22 language provider families and `SnippetController`.
 - Added interactive editor widget/overlay controllers (`ContentWidgetManager`, `OverlayWidgetManager`, `ViewZoneManager`, `SuggestController`, `HoverController`, `SignatureHelpController`, `CodeActionController`, `CodeLensController`, `InlayHintsController`, `PeekController`, `RenameController`, `CommandPaletteController`), `EditorAccessibilityController` (ARIA, paged screen-reader mode, live region, high contrast), and Myers `computeLineDiff` / `computeUnchangedRegions`.
 - Added `CodeEditor` (extending `UIWidget`, implementing `IStandaloneCodeEditor`) and `createEditor(container, options)` unifying models, cursors, keybindings, clipboard/IME, virtualized viewport, minimap, syntax/semantic tokens, folding, brackets, find/replace, markers, language widgets, and accessibility.
+- Added `DiffEditor` (extending `UIWidget`, implementing `IStandaloneDiffEditor`) and `createDiffEditor(container, options)` with side-by-side and inline views, synchronized scrolling, alignment spacers, unchanged-region collapsing, hunk navigation/revert, and the Monaco-compatible `editor` namespace facade.
 
 ### 2026-12-29 — JavaScript and WebAssembly performance
 

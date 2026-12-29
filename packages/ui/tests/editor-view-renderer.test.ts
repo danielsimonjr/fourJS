@@ -44,13 +44,14 @@ class FakeDOMElement implements EditorDOMElementLike {
   ) {
     this.tagName = tag.toUpperCase();
     this.ownerDocument = ownerDoc;
-    const styleObj: EditorDOMStyleLike = {};
-    if (useSetProperty) {
-      styleObj.setProperty = (name: string, value: string): void => {
-        styleObj[name] = value;
-        this.setPropertyCalls.push({ name, value });
-      };
-    }
+    const styleObj: EditorDOMStyleLike = useSetProperty
+      ? {
+          setProperty: (name: string, value: string): void => {
+            styleObj[name] = value;
+            this.setPropertyCalls.push({ name, value });
+          },
+        }
+      : {};
     this.style = styleObj;
   }
 
