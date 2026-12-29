@@ -5,12 +5,18 @@ import { jxlCodestream } from "../src/jxl-container.js";
 import { expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 
-import { decodeJxl, orient, sampleConverter } from "../src/jxl-decode.js";
+import {
+  decodeFrame,
+  decodeJxl,
+  orient,
+  sampleConverter,
+} from "../src/jxl-decode.js";
 import { createJxlLoader } from "../src/jxl.js";
 import { JxlBitReader } from "../src/jxl-bit-reader.js";
 import { readImageHeader } from "../src/jxl-image-header.js";
 import { toLinearSrgb, xybFromLinear } from "../src/jxl-color.js";
 import { jxlMatrix } from "../src/jxl-matrix.js";
+import { JxlBitWriter } from "./jxl-bit-writer.js";
 const samples: Record<string, string> = {
   lossy_modular_gray:
     "/wrLQVJcCAiAAADYCgAwAFAAUJoLwAMqQGqkugGGJLDAMAKGd2Qw7UGezdnn3oLnckG5iFxWaWChXorHDU64zgY9d4GOOAuN3cmgMUbGZTTinPO4grgH7jiDM4I53AWxA0aIS4qG9U9xJEqULAmXJmm8JEkiESggEolKQmBmXUCrMAQqnugFCIsIMUY2Sti8zHzMgAI0T1C/UQCwXLlCJUoVMmXYwHmjZlEdO4kkEQIuTx5Nn2Xbchv1ylVDQ2++mAED5ySOX8NDhw2ZivOR8+W+yA+8IV6UyaTqvaY/R7TKuIJvYc0UyY9EwyAmyBUIjJBLJa2oxweQYcc+MJt3PwZy1gmuquUVC1lURRJw5vnnSORNnJCQPkahdFLIJnvlZL87HiBKkqMr4qjdwxj2TfLwACF5B6dBUmT9lv8K6cH9jwr6n+xHJxKZt47qTV3X/1FICFctFrE3yJw8kJBnZc0y3CK2kiFHi2K0lUgdRy8PQ9NdKekcSjHHgBnPhBls7zN2RpfIaprwkxvNL0UYSzjlsAr+45c474b58BUUIRFI14ySMZUrUrWYXHs1f3QNOdbeaXja5bVhmOm0jszSTNSIOQuBX1G0dtb05vfDDQiMaiHcjMKXUGF4y06AASAGReZZgIgdymjKHQ5IYEB83f4XN0mJu8RPWzzeKNx8DPFhlNR+H0x1hndd2nGHhk2eg5RoWrOAsao5SrrXMBVNYckzEGVAhxgaiTsoBSw1YobAv7mcGmXyIU+R/vnKvksJrbdb6q9+SdSXH5cDv6IJGZ1cMBScWgFPnFSyN3N1El+t5k+IbGwn8miUbpaZe2tXLl5ElZ01yVGQ2UItiug6cXNfRhXks1t6j9DyWIP3l8NGS1iTEDAyPI4j5c30PAfhFPT50dLhbxDCIQhogYEABAFTbiQg6OxTAIFfBIFy9KAdmAM=",
@@ -235,6 +241,35 @@ it("checks image bounds and truncated payloads", () => {
   expect(() => decodeJxl(bytes, 4)).not.toThrow();
   for (const data of [bytes, files["features/preview"]])
     expect(() => decodeJxl(data.slice(0, -1))).toThrow();
+});
+it("checks the render dimensions before reading the first frame", () => {
+  const header = (width: number) => {
+    const w = new JxlBitWriter();
+    w.writeBits(16, 0x0aff);
+    w.writeBool(false);
+    w.writeBits(11, 0); // one row
+    w.writeBits(3, 0); // explicit width
+    w.writeBits(2, 3);
+    w.writeBits(30, width - 1);
+    w.writeBool(true); // default metadata
+    w.writeBool(true); // default transforms
+    return w.finish();
+  };
+  // At the per-axis limit the decoder reaches the missing frame header.
+  expect(() => decodeJxl(header(1 << 20))).toThrow(/unexpected end/);
+  expect(() => decodeJxl(header((1 << 20) + 1))).toThrow(/render dimensions/);
+});
+it("counts all rendered planes before reading a frame's section table", () => {
+  const h = readImageHeader(
+    new JxlBitReader(jxlCodestream(files["linear-rgba"])),
+  );
+  const image = { ...h, width: 4096, height: 2048 };
+  const frame = Uint8Array.of(1); // default frame header, no section table
+  expect(() => decodeFrame(frame, 0, image)).toThrow(/unexpected end/);
+  const extraChannels = [...image.extraChannels, image.extraChannels[0]];
+  expect(() => decodeFrame(frame, 0, { ...image, extraChannels })).toThrow(
+    /render dimensions/,
+  );
 });
 it("round trips RGB transfer curves through composition", () => {
   const h = readImageHeader(

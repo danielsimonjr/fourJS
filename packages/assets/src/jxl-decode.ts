@@ -34,7 +34,7 @@ import {
   saveReference,
   upsampleFrame,
 } from "./jxl-render.js";
-import { applyEpf, applyGaborish } from "./jxl-restoration.js";
+import { applyEpf, applyGaborish, renderPixels } from "./jxl-restoration.js";
 import {
   createVardctImage,
   type JxlVardctOutput,
@@ -104,6 +104,13 @@ export function decodeFrame(
   const fh = readFrameHeader(fbr, h);
   const dims = frameDimensions(fh);
   checkPixels(dims.upsampledWidth, dims.upsampledHeight, maxPixels);
+  // A cropped or reference frame can differ from its canvas. Check the
+  // expanded planes before reading sections or allocating coded samples.
+  renderPixels(
+    dims.upsampledWidth,
+    dims.upsampledHeight,
+    3 + h.extraChannels.length,
+  );
   const toc = readToc(fbr, fh);
   const base = fbr.byteOffset;
   const frameEnd = base + toc.sizes.reduce((a, b) => a + b, 0);
@@ -498,6 +505,7 @@ export function decodeJxl(data: Uint8Array, maxPixels = DEFAULT_MAX_PIXELS) {
   const br = new JxlBitReader(codestream);
   const h = readImageHeader(br);
   checkPixels(h.width, h.height, maxPixels);
+  renderPixels(h.width, h.height, 3 + h.extraChannels.length);
   if (h.preview) checkPixels(h.preview.width, h.preview.height, maxPixels);
   const start = h.preview
     ? skipFrame(codestream, br.byteOffset, h, true).end

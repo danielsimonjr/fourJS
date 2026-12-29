@@ -140,8 +140,10 @@ decoder intermediates can use more memory. Requesting a hard
 
 The TypeScript decoder handles Modular and VarDCT frames. It reads up to 256
 frames to find the first displayed image. A plane has at most 16,777,216
-samples and neither dimension may exceed 1,048,576. Frame reconstruction
-checks groups of planes against 33,554,432 samples. Modular streams support
+samples and neither dimension may exceed 1,048,576. The decoder checks the
+canvas and each frame against 33,554,432 samples before reading frame
+sections. This counts three color planes plus every extra channel at the
+rendered resolution, including subsampled channels. Modular streams support
 up to 4,096 channels. ICC data is limited to 16 MiB and 4,096 tags. Matrix
 and curve profiles and recognized full-range RGB cICP encodings are supported.
 
