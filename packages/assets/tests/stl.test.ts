@@ -146,3 +146,28 @@ it("parses caller-owned binary and ASCII STL with configured byte limits", async
     ).toThrow(/maximumBytes/);
   }
 });
+
+it("decodes paired raw facets plus a final unpaired facet and locates non-finite data", () => {
+  const data = new ArrayBuffer(84 + 3 * 50);
+  const view = new DataView(data);
+  view.setUint32(80, 3, true);
+  const positions: number[] = [];
+  const normals: number[] = [];
+  for (let face = 0; face < 3; face++) {
+    const normal = [face, 0, 1];
+    const points = Array.from({ length: 9 }, (_, i) => face * 10 + i);
+    [...normal, ...points].forEach((n, i) =>
+      view.setFloat32(84 + 50 * face + i * 4, n, true),
+    );
+    positions.push(...points);
+    normals.push(...normal, ...normal, ...normal);
+  }
+  const loader = createStlLoader();
+  const mesh = loader.parse(data);
+  expect([...mesh.positions]).toEqual(positions);
+  expect([...mesh.normals]).toEqual(normals);
+  view.setFloat32(84 + 100 + 44, Infinity, true);
+  expect(() => loader.parse(data)).toThrow(/Non-finite STL vertex/);
+  view.setFloat32(84 + 50, NaN, true);
+  expect(() => loader.parse(data)).toThrow(/Non-finite STL facet normal/);
+});

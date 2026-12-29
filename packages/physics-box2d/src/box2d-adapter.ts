@@ -197,7 +197,6 @@ export const BOX2D_CAPABILITIES: PhysicsCapabilities = Object.freeze({
 
 interface BodyRecord {
   readonly id: number;
-  readonly owner: Box2dAdapter;
   /** Re-pointed by `restoreSnapshot`, which rebuilds the world under live handles. */
   body: b2Body;
   type: BodyType;
@@ -216,7 +215,6 @@ interface BodyRecord {
 
 interface ColliderRecord {
   readonly id: number;
-  readonly owner: Box2dAdapter;
   readonly bodyId: number;
   bodyRecord: BodyRecord;
   fixtures: b2Fixture[];
@@ -247,7 +245,6 @@ type BoundJoint =
 
 interface JointRecord {
   readonly id: number;
-  readonly owner: Box2dAdapter;
   readonly type: ShippedJointType;
   readonly bodyA: BodyRecord;
   readonly bodyB: BodyRecord;
@@ -618,7 +615,6 @@ export class Box2dAdapter
     });
     const record: BodyRecord = {
       id: this.#nextBodyId,
-      owner: this,
       body,
       type: desc.type,
       alive: true,
@@ -687,7 +683,6 @@ export class Box2dAdapter
     );
     const record: ColliderRecord = {
       id: this.#nextColliderId,
-      owner: this,
       bodyId: bodyRecord.id,
       bodyRecord,
       fixtures,
@@ -808,7 +803,6 @@ export class Box2dAdapter
     }
     const record: JointRecord = {
       id: this.#nextJointId,
-      owner: this,
       type: desc.type,
       bodyA,
       bodyB,
@@ -1412,7 +1406,6 @@ export class Box2dAdapter
       if (record === undefined) {
         record = {
           id: d.id,
-          owner: this,
           body,
           type: d.type,
           alive: true,
@@ -1461,7 +1454,6 @@ export class Box2dAdapter
       if (record === undefined || record.bodyId !== d.bodyId) {
         record = {
           id: d.id,
-          owner: this,
           bodyId: d.bodyId,
           bodyRecord,
           fixtures,
@@ -1537,7 +1529,6 @@ export class Box2dAdapter
           ? old
           : {
               id: d.id,
-              owner: this,
               type: d.type,
               bodyA,
               bodyB,
@@ -2443,7 +2434,7 @@ export class Box2dAdapter
   #requireJoint(handle: PhysicsJointHandle): JointRecord {
     this.#requireWorld();
     const record = handle as unknown as JointRecord;
-    if (!record.alive || record.owner !== this) {
+    if (!record.alive || this.#joints.get(record.id) !== record) {
       rejectStalePhysicsHandle(
         "joint",
         String(record.id),
@@ -2877,7 +2868,7 @@ export class Box2dAdapter
   #requireBody(handle: PhysicsBodyHandle): BodyRecord {
     this.#requireWorld();
     const record = handle as unknown as BodyRecord;
-    if (!record.alive || record.owner !== this) {
+    if (!record.alive || this.#bodies.get(record.id) !== record) {
       rejectStalePhysicsHandle(
         "body",
         String(record.id),
@@ -2892,7 +2883,7 @@ export class Box2dAdapter
   #requireCollider(handle: PhysicsColliderHandle): ColliderRecord {
     this.#requireWorld();
     const record = handle as unknown as ColliderRecord;
-    if (!record.alive || record.owner !== this) {
+    if (!record.alive || this.#colliders.get(record.id) !== record) {
       rejectStalePhysicsHandle(
         "collider",
         String(record.id),

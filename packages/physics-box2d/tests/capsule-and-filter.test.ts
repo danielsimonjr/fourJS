@@ -133,3 +133,36 @@ describe("setColliderFilter sensor toggle on a live pair", () => {
     expect(back).toEqual(["triggerexit", "collisionstart"]);
   });
 });
+
+it("changes only the selected collider when two pairs are touching", () => {
+  const a = world();
+  function pair(x: number) {
+    const ball = a.createBody({ type: "dynamic", position: new Vector2(x, 0) });
+    const collider = a.createCollider({
+      body: ball,
+      shape: { type: "circle", radius: 0.5 },
+    });
+    const wall = a.createBody({
+      type: "static",
+      position: new Vector2(x + 1.4, 0),
+    });
+    a.createCollider({
+      body: wall,
+      shape: { type: "rectangle", halfExtents: new Vector2(1, 1) },
+    });
+    return collider;
+  }
+  const sensor = pair(0);
+  pair(10);
+  a.step(DT);
+  expect(
+    a.drainEvents().filter((e) => e.type === "collisionstart"),
+  ).toHaveLength(2);
+  a.setColliderFilter(sensor, true, 0xffff, 0xffff);
+  const events = a.drainEvents();
+  expect(events.map((e) => e.type)).toEqual(["collisionend", "triggerenter"]);
+  expect(events[1]).toMatchObject({ sensor });
+  a.setColliderFilter(sensor, true, 0xffff, 0xffff);
+  expect(a.drainEvents()).toEqual([]);
+  a.dispose();
+});

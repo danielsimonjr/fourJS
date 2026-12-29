@@ -190,6 +190,13 @@ export interface TextureRecord {
   readonly blockFormat?: number;
 }
 
+/** Cache identity and upload metadata shared by the object and ID indexes. */
+interface CachedTexture extends TextureRecord {
+  readonly state: string;
+  readonly sourceTexture: CacheableTexture;
+  readonly is2dFloat: boolean;
+}
+
 /** Uploads a painted DOM snapshot without altering the host canvas. */
 function uploadDrawable(gl: WebglContext, texture: CacheableTexture): void {
   const drawable = texture.drawable!;
@@ -258,27 +265,12 @@ export class TextureCache {
   readonly #gl: WebglContext;
 
   /** Records by `Texture.id`; see the module header for eviction. */
-  readonly #records = new Map<
-    string,
-    TextureRecord & {
-      state: string;
-      sourceTexture?: CacheableTexture;
-      is2dFloat?: boolean;
-    }
-  >();
+  readonly #records = new Map<string, CachedTexture>();
   /** Fast-path lookup by texture object identity to avoid per-draw string hashing. */
-  readonly #recordsByObject = new Map<
-    CacheableTexture,
-    TextureRecord & {
-      state: string;
-      sourceTexture?: CacheableTexture;
-      is2dFloat?: boolean;
-    }
-  >();
+  readonly #recordsByObject = new Map<CacheableTexture, CachedTexture>();
   /** One-entry MRU cache for consecutive draws sharing the same texture. */
   #lastTexture: CacheableTexture | null = null;
-  #lastRecord: (TextureRecord & { state: string; is2dFloat?: boolean }) | null =
-    null;
+  #lastRecord: CachedTexture | null = null;
   #lastVersion = -1;
   #lastAny = false;
 
@@ -390,10 +382,7 @@ export class TextureCache {
           version: texture.version,
           sourceTexture: texture,
         };
-        if (
-          existing.sourceTexture !== undefined &&
-          existing.sourceTexture !== texture
-        ) {
+        if (existing.sourceTexture !== texture) {
           this.#recordsByObject.delete(existing.sourceTexture);
         }
         this.#records.set(texture.id, updated);
@@ -406,10 +395,7 @@ export class TextureCache {
       }
       gl.deleteTexture(existing.texture);
       this.#records.delete(texture.id);
-      if (existing.sourceTexture !== undefined) {
-        this.#recordsByObject.delete(existing.sourceTexture);
-      }
-      this.#recordsByObject.delete(texture);
+      this.#recordsByObject.delete(existing.sourceTexture);
       if (this.#lastRecord === existing) {
         this.#lastTexture = null;
         this.#lastRecord = null;
@@ -647,12 +633,10 @@ export class TextureCache {
         "Texture upload fence polling limit exceeded.",
       );
     } catch (error) {
-      if (
-        generation === this.#generation &&
-        this.#records.get(texture.id) === record
-      ) {
+      const owner = this.#records.get(texture.id);
+      if (generation === this.#generation && owner === record) {
         this.#records.delete(texture.id);
-        this.#recordsByObject.delete(texture);
+        this.#recordsByObject.delete(owner.sourceTexture);
         if (this.#lastRecord === record) {
           this.#lastTexture = null;
           this.#lastRecord = null;

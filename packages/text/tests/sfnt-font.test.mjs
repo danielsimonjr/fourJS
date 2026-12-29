@@ -80,6 +80,86 @@ describe("cmap", () => {
     );
   });
 
+  it("exposes the same format 4 mappings through random access and iteration", () => {
+    const cmap = cmapTable([
+      3,
+      1,
+      cmapFormat4([
+        [65, 68, -65],
+        [126, 130, -2, [6, 0, 7, 0, 8]],
+        // Overlapping ranges retain the first segment's mapping.
+        [130, 132, 1, [1, 6, 100]],
+        [0x400, 0x402, -0x3f8],
+      ]),
+    ]);
+    const { characters } = readSfntFont(
+      trueTypeFont({ glyphs: Array(10).fill([]), cmap }),
+    );
+    const expected = new Map([
+      [66, 1],
+      [67, 2],
+      [68, 3],
+      [126, 4],
+      [128, 5],
+      [130, 6],
+      [131, 7],
+      [0x400, 8],
+      [0x401, 9],
+    ]);
+    expect(characters.size).toBe(expected.size);
+    expect([...characters.entries()]).toEqual([...expected]);
+    expect([...characters.keys()]).toEqual([...expected.keys()]);
+    expect([...characters.values()]).toEqual([...expected.values()]);
+    const visited = [];
+    characters.forEach(function (glyph, key, owner) {
+      expect(owner).toBe(characters);
+      this.push([key, glyph]);
+    }, visited);
+    expect(visited).toEqual([...expected]);
+    expect(characters.size).toBe(visited.length);
+    for (const key of [
+      ...expected.keys(),
+      -1,
+      65,
+      66.5,
+      127,
+      129,
+      132,
+      133,
+      0x402,
+      0xffff,
+      NaN,
+    ]) {
+      expect(characters.get(key)).toBe(expected.get(key));
+      expect(characters.has(key)).toBe(expected.has(key));
+    }
+  });
+
+  it("validates truncated format 4 segments and glyph arrays when opening the font", () => {
+    const table = cmapFormat4([[200, 201, 0, [3, 4]]]);
+    expect(() => charactersOf(cmapTable([3, 1, table.slice(0, -6)]))).toThrow(
+      /Truncated cmap format 4 subtable/,
+    );
+    expect(() => charactersOf(cmapTable([3, 1, table.slice(0, -2)]))).toThrow(
+      /Truncated cmap format 4 glyph array/,
+    );
+  });
+
+  it("decodes Macintosh format 4 deltas and lists in Roman code order", () => {
+    expect(
+      charactersOf(
+        cmapTable([
+          1,
+          0,
+          cmapFormat4([
+            [65, 66, -64],
+            [0x80, 0x82, 1, [2, 3, 0]],
+          ]),
+        ]),
+      ),
+    ).toEqual({ 65: 1, 66: 2, 0xc4: 3, 0xc5: 4 });
+  });
+
   it("reads formats 12 and 13 beyond the Basic Multilingual Plane", () => {
     read(
       "cmap format 12",

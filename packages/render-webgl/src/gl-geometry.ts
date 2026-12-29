@@ -395,18 +395,8 @@ export class GeometryCache {
     ) {
       return this.#lastRecord;
     }
-    let entry = this.#recordsByObject.get(geometry);
-    if (entry !== undefined) {
-      const existing = entry.record;
-      if (existing.version === geometry.version) {
-        this.#lastGeometry = geometry;
-        this.#lastRecord = existing;
-        this.#lastVersion = existing.version;
-        return existing;
-      }
-    } else {
-      entry = this.#records.get(geometry.id);
-    }
+    const entry =
+      this.#recordsByObject.get(geometry) ?? this.#records.get(geometry.id);
     if (entry !== undefined) {
       const existing = entry.record;
       if (existing.version === geometry.version) {
@@ -448,10 +438,7 @@ export class GeometryCache {
       this.#deleteEntry(entry);
       this.#records.delete(geometry.id);
       this.#recordsByObject.delete(entry.geometry);
-      if (
-        this.#lastGeometry === entry.geometry ||
-        this.#lastGeometry === geometry
-      ) {
+      if (this.#lastRecord === entry.record) {
         this.#lastGeometry = null;
         this.#lastRecord = null;
         this.#lastVersion = -1;

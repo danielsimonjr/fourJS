@@ -73,7 +73,7 @@ function readBinaryStlUncolored(
     const f32 = new Float32Array(
       view.buffer,
       view.byteOffset + 84,
-      (count * 50) >> 2,
+      Math.floor((count * 50) / 4),
     );
     const pairs = count >> 1;
     let fi = 0;

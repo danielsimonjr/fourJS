@@ -68,14 +68,16 @@ function scriptFor(text: string): string {
       if ((c >= 0x41 && c <= 0x5a) || (c >= 0x61 && c <= 0x7a)) return "latn";
       continue;
     }
-    if (c >= 0x0386 && c <= 0x03ce && c !== 0x0387) return "grek";
+    // The rest of the block also contains Common and unassigned characters.
+    if ((c >= 0x0391 && c <= 0x03a1) || (c >= 0x03a3 && c <= 0x03ce))
+      return "grek";
     if ((c >= 0x0400 && c <= 0x0481) || (c >= 0x048a && c <= 0x04ff))
       return "cyrl";
     if (c >= 0x0620 && c <= 0x064a && c !== 0x0640) return "arab";
     // Fallback to exact Unicode Script property regex for extended / astral code points.
-    const isHigh = c >= 0xd800 && c <= 0xdbff && i + 1 < len;
-    const scalar = isHigh ? text.slice(i, i + 2) : text[i];
-    if (isHigh) i += 1;
+    const cp = text.codePointAt(i)!;
+    const scalar = String.fromCodePoint(cp);
+    if (cp > 0xffff) i += 1;
     if (latinScriptRe.test(scalar)) return "latn";
     if (greekScriptRe.test(scalar)) return "grek";
     if (cyrillicScriptRe.test(scalar)) return "cyrl";
@@ -294,7 +296,7 @@ function position(
   budget: WorkBudget,
 ) {
   const { tables, font, gdef, glyphCount } = face;
-  const script = query.script ? query.script.toLowerCase() : scriptFor(text);
+  const script = query.script?.toLowerCase() ?? scriptFor(text);
   const language = resolveLanguageTag(query.language);
   const { glyphs, hasControl } = mapGlyphs(text, script, font.characters);
   const kern = tables.get("kern");

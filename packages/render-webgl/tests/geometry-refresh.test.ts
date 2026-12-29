@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { GeometryCache, type CacheableGeometry } from "../src/gl-geometry.js";
+import {
+  GEOMETRY_RING_PROMOTE_AFTER,
+  GeometryCache,
+  type CacheableGeometry,
+} from "../src/gl-geometry.js";
 import {
   GL,
   type GlBuffer,
@@ -11,6 +15,7 @@ import {
 /** A stateful geometry-only GL seam: uploads are associated with real bindings. */
 function geometryContext() {
   const calls: string[] = [];
+  const hints: number[] = [];
   const buffers = new Map<GlBuffer, Uint8Array>();
   const vaos = new Map<
     GlVertexArray | null,
@@ -48,7 +53,8 @@ function geometryContext() {
       if (target === GL.ARRAY_BUFFER) array = handle;
       else state().index = handle;
     },
-    bufferData(target: number, data: ArrayBufferView) {
+    bufferData(target: number, data: ArrayBufferView, usage: number) {
+      hints.push(usage);
       calls.push("bufferData");
       const handle = target === GL.ARRAY_BUFFER ? array : state().index;
       expect(handle).not.toBeNull();
@@ -90,6 +96,7 @@ function geometryContext() {
     buffers,
     vaos,
     calls,
+    hints,
     control,
     get boundVao() {
       return vao;
@@ -169,6 +176,109 @@ function expectNoRebuild(calls: string[]): void {
 }
 
 describe("GeometryCache refresh — data, bindings, and lifetimes", () => {
+  it("invalidates an aliased cache hit when the owner releases its VAO", () => {
+    const ctx = geometryContext();
+    const cache = new GeometryCache(ctx.gl);
+    const data = geometry();
+    const alias = { ...data };
+    const first = cache.acquire(cacheable(data))!;
+    expect(cache.acquire(cacheable(alias))).toBe(first);
+    data.version++;
+    data.positions = new Float32Array(0);
+    expect(cache.acquire(cacheable(data))).toBeNull();
+    const revived = cache.acquire(cacheable(alias))!;
+    expect(revived.vertexArray).not.toBe(first.vertexArray);
+    expect(ctx.vaos.has(revived.vertexArray)).toBe(true);
+    data.positions = new Float32Array(9);
+    expect(cache.acquire(cacheable(data))?.vertexArray).toBe(
+      revived.vertexArray,
+    );
+    expect(cache.size).toBe(1);
+  });
+
+  it("preserves all stream usage hints on refresh with sparse morph normals", () => {
+    const ctx = geometryContext();
+    const cache = new GeometryCache(ctx.gl);
+    const dynamic = 0x88e8;
+    const webglUsage: Record<string, number> = {
+      positions: dynamic,
+      normals: dynamic,
+      uvs: dynamic,
+      colors: dynamic,
+      joints: dynamic,
+      weights: dynamic,
+      tangents: dynamic,
+      indices: dynamic,
+    };
+    const data = Object.assign(geometry(63), {
+      tangents: new Float32Array(12),
+      positions1: new Float32Array(9),
+      normals1: new Float32Array(9),
+      extraMorphTargets: [
+        { positions: new Float32Array(9), normals: new Float32Array(9) },
+        { positions: new Float32Array(9) },
+      ],
+      webglUsage,
+    });
+    const first = cache.acquire(cacheable(data))!;
+    const initialHints = ctx.hints.slice();
+    expect(initialHints.filter((hint) => hint === dynamic)).toHaveLength(8);
+    data.version++;
+    data.extraMorphTargets[1].positions[0] = 4;
+    ctx.hints.length = 0;
+    const next = cache.acquire(cacheable(data))!;
+    expect(ctx.hints).toEqual(initialHints);
+    expect(next.extraMorphBuffers).toEqual(first.extraMorphBuffers);
+    expect(ctx.buffers.get(next.extraMorphBuffers[2]!)).toEqual(
+      bytes(data.extraMorphTargets[1].positions),
+    );
+    data.webglUsage = {};
+    data.version++;
+    ctx.hints.length = 0;
+    cache.acquire(cacheable(data));
+    expect(ctx.hints).toEqual(
+      new Array(initialHints.length).fill(GL.STATIC_DRAW),
+    );
+    cache.dispose();
+    expect(ctx.buffers.size).toBe(0);
+  });
+
+  it("rotates every vertex stream while keeping the element buffer attached", () => {
+    const ctx = geometryContext();
+    Object.assign(ctx.gl, {
+      bufferSubData() {
+        throw new Error("uninitialized ring slot");
+      },
+    });
+    const cache = new GeometryCache(ctx.gl);
+    const data = Object.assign(geometry(63), {
+      tangents: new Float32Array(12),
+      positions1: new Float32Array(9),
+      normals1: new Float32Array(9),
+    });
+    const initial = cache.acquire(cacheable(data))!;
+    const original = new Map(ctx.vaos.get(initial.vertexArray)!.attributes);
+    for (let i = 0; i < GEOMETRY_RING_PROMOTE_AFTER; i++) {
+      data.version++;
+      cache.acquire(cacheable(data));
+    }
+    const current = ctx.vaos.get(initial.vertexArray)!;
+    expect(cache.isRinged(data.id)).toBe(true);
+    expect(current.index).toBe(initial.indexBuffer);
+    expect(current.attributes.size).toBe(9);
+    let uploaded = 0;
+    for (const [slot, buffer] of current.attributes) {
+      const prior = original.get(slot)!;
+      expect(buffer).not.toBe(prior);
+      const data = ctx.buffers.get(buffer!)!;
+      expect(data).toEqual(ctx.buffers.get(prior));
+      uploaded += data.byteLength;
+    }
+    expect(cache.ringBytes).toBe(uploaded);
+    cache.dispose();
+    expect(ctx.buffers.size).toBe(0);
+  });
+
   it.each(Array.from({ length: 64 }, (_, mask) => mask))(
     "refreshes all data and preserves VAO attachments for stream mask %i",
     (mask) => {

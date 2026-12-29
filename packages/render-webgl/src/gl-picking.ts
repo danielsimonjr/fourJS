@@ -632,18 +632,6 @@ interface DrawPassState {
   scissored: boolean;
 }
 
-const drawPassStateScratch: DrawPassState = {
-  colorWrite: true,
-  depthTest: true,
-  depthFunc: GL.LEQUAL,
-  face: 0,
-  depthWrite: true,
-  stencilOn: false,
-  stencilTouched: false,
-  sampledMask: false,
-  scissored: false,
-};
-
 /**
  * One tick of the fence poll — a macrotask where the host has `setTimeout`
  * (browsers, workers, Node), a microtask where it does not, so the poll loop
@@ -673,6 +661,18 @@ const LIFECYCLE_ERROR_CODE = "INVALID_APPLICATION_STATE";
  */
 export class WebglPickingService implements PickingService {
   readonly #host: PickingRendererHost;
+
+  readonly #drawPassState: DrawPassState = {
+    colorWrite: true,
+    depthTest: true,
+    depthFunc: GL.LEQUAL,
+    face: 0,
+    depthWrite: true,
+    stencilOn: false,
+    stencilTouched: false,
+    sampledMask: false,
+    scissored: false,
+  };
 
   /** The offscreen id buffer; created on the first pass, resized with the surface. */
   #target: RenderTarget | null = null;
@@ -1156,7 +1156,8 @@ export class WebglPickingService implements PickingService {
     view: PickView,
     passOffset: number,
   ): void {
-    const state = drawPassStateScratch;
+    // Keep the live state visible to cleanup even when a draw fails partway through.
+    const state = this.#drawPassState;
     state.colorWrite = true;
     state.depthTest = true;
     state.depthFunc = GL.LEQUAL;
@@ -1205,8 +1206,8 @@ export class WebglPickingService implements PickingService {
         viewMirrored,
         state,
       );
-      gl.bindVertexArray(null);
     } finally {
+      gl.bindVertexArray(null);
       if (extension) {
         setClipControl(extension, false);
         gl.clearDepth(1);
@@ -1254,17 +1255,8 @@ export class WebglPickingService implements PickingService {
     state: DrawPassState,
   ): void {
     const indexByMatrix = this.#indexByMatrix;
-    let colorWrite = true;
-    let depthTest = true;
-    let depthFunc: number = GL.LEQUAL;
-    let face = 0;
-    let depthWrite = true;
-    let stencilOn = false;
-    let stencilTouched = false;
     let appliedClip: RenderItemClip | null = null;
     let activeKind: "id" | "particles" | SkinnedIdProgram = "id";
-    let sampledMask = false;
-    let scissored = false;
     let cutoutActive = program.cutout.active;
 
     // Cached resolved material state for consecutive plain draws sharing one material.
@@ -1291,7 +1283,7 @@ export class WebglPickingService implements PickingService {
         item.drawCount === undefined &&
         activeKind === "id" &&
         appliedClip === null &&
-        !scissored &&
+        !state.scissored &&
         !cutoutActive
       ) {
         const raw = indexByMatrix.get(
@@ -1330,22 +1322,22 @@ export class WebglPickingService implements PickingService {
             GL_COMPARES[mat?.depthFunc ?? "lequal"],
             reversed,
           );
-          if (compare !== depthFunc) {
+          if (compare !== state.depthFunc) {
             gl.depthFunc(compare);
-            depthFunc = compare;
+            state.depthFunc = compare;
           }
-          if (wantColor !== colorWrite) {
+          if (wantColor !== state.colorWrite) {
             gl.colorMask(wantColor, wantColor, wantColor, wantColor);
-            colorWrite = wantColor;
+            state.colorWrite = wantColor;
           }
-          if (wantDepthTest !== depthTest) {
+          if (wantDepthTest !== state.depthTest) {
             if (wantDepthTest) gl.enable(GL.DEPTH_TEST);
             else gl.disable(GL.DEPTH_TEST);
-            depthTest = wantDepthTest;
+            state.depthTest = wantDepthTest;
           }
-          if (wantDepthWrite !== depthWrite) {
+          if (wantDepthWrite !== state.depthWrite) {
             gl.depthMask(wantDepthWrite);
-            depthWrite = wantDepthWrite;
+            state.depthWrite = wantDepthWrite;
           }
         }
 
@@ -1370,8 +1362,8 @@ export class WebglPickingService implements PickingService {
           }
           nextFace = (det < 0 !== viewMirrored ? 3 : 0) + lastPlainSideCode;
         }
-        if (nextFace !== face) {
-          face = applyGlFace(gl, face, nextFace);
+        if (nextFace !== state.face) {
+          state.face = applyGlFace(gl, state.face, nextFace);
         }
 
         const value = raw - passOffset + 1;
@@ -1442,19 +1434,19 @@ export class WebglPickingService implements PickingService {
         }
       }
 
-      if (item.scissor || scissored) {
+      if (item.scissor || state.scissored) {
         const cut = item.scissor ? intersectScissor(rect, item.scissor) : rect;
         gl.scissor(cut.x, cut.y, cut.width, cut.height);
-        scissored = !!item.scissor;
+        state.scissored = !!item.scissor;
       }
       if (clip !== appliedClip) {
         if (clip === null) {
           gl.disable(GL.STENCIL_TEST);
-          stencilOn = false;
+          state.stencilOn = false;
         } else {
-          if (!stencilOn) {
+          if (!state.stencilOn) {
             gl.enable(GL.STENCIL_TEST);
-            stencilOn = true;
+            state.stencilOn = true;
           }
           const stencil = clip.stencil;
           gl.stencilFunc(
@@ -1468,7 +1460,7 @@ export class WebglPickingService implements PickingService {
             GL_STENCIL_OPS[stencil.passOp],
           );
           gl.stencilMask(stencil.writeMask);
-          stencilTouched = true;
+          state.stencilTouched = true;
         }
         appliedClip = clip;
       }
@@ -1488,7 +1480,11 @@ export class WebglPickingService implements PickingService {
         wantDepthWrite =
           maskPass || item.depthMode ? false : material?.depthWrite !== false;
       }
-      face = applyGlFace(gl, face, renderItemFace(item, viewMirrored));
+      state.face = applyGlFace(
+        gl,
+        state.face,
+        renderItemFace(item, viewMirrored),
+      );
       polygonOffset.apply(
         gl,
         maskPass ? undefined : item.material?.polygonOffset,
@@ -1498,25 +1494,25 @@ export class WebglPickingService implements PickingService {
         GL_COMPARES[item.material?.depthFunc ?? "lequal"],
         reversed,
       );
-      if (compare !== depthFunc) {
+      if (compare !== state.depthFunc) {
         gl.depthFunc(compare);
-        depthFunc = compare;
+        state.depthFunc = compare;
       }
-      if (wantColor !== colorWrite) {
+      if (wantColor !== state.colorWrite) {
         gl.colorMask(wantColor, wantColor, wantColor, wantColor);
-        colorWrite = wantColor;
+        state.colorWrite = wantColor;
       }
-      if (wantDepthTest !== depthTest) {
+      if (wantDepthTest !== state.depthTest) {
         if (wantDepthTest) {
           gl.enable(GL.DEPTH_TEST);
         } else {
           gl.disable(GL.DEPTH_TEST);
         }
-        depthTest = wantDepthTest;
+        state.depthTest = wantDepthTest;
       }
-      if (wantDepthWrite !== depthWrite) {
+      if (wantDepthWrite !== state.depthWrite) {
         gl.depthMask(wantDepthWrite);
-        depthWrite = wantDepthWrite;
+        state.depthWrite = wantDepthWrite;
       }
 
       if (isParticleItem) {
@@ -1597,7 +1593,7 @@ export class WebglPickingService implements PickingService {
       if (texture !== null) {
         gl.activeTexture(GL.TEXTURE0);
         gl.bindTexture(GL.TEXTURE_2D, texture);
-        sampledMask = true;
+        state.sampledMask = true;
       }
       const effectiveCutoff = texture !== null || vertexColors ? cutoff : null;
       if (effectiveCutoff !== null || cutoutActive) {
@@ -1618,16 +1614,6 @@ export class WebglPickingService implements PickingService {
       gl.bindVertexArray(geometry.vertexArray);
       drawGeometryRange(gl, geometry, item);
     }
-
-    state.colorWrite = colorWrite;
-    state.depthTest = depthTest;
-    state.depthFunc = depthFunc;
-    state.face = face;
-    state.depthWrite = depthWrite;
-    state.stencilOn = stencilOn;
-    state.stencilTouched = stencilTouched;
-    state.sampledMask = sampledMask;
-    state.scissored = scissored;
   }
 
   /**

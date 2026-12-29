@@ -112,7 +112,8 @@ export class UsdaLexer {
       while (at < len) {
         const c = text.charCodeAt(at);
         if (
-          c <= 32 ||
+          c === 32 ||
+          (c >= 9 && c <= 13) ||
           c === 44 ||
           c === 40 ||
           c === 41 ||

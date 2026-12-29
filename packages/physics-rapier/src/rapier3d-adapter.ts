@@ -663,8 +663,6 @@ type MassMode =
 interface BodyRecord {
   /** Monotonic engine-assigned id — the §33 ordering key. Never reused. */
   readonly id: number;
-  /** Owning adapter instance, for O(1) handle ownership checks without Map.get. */
-  readonly owner: Rapier3dAdapter;
   /** Rapier's own handle. Opaque, non-integral, and reused after removal. */
   rapierHandle: number;
   /** The live Rapier body. Re-pointed by `restoreSnapshot`. */
@@ -703,8 +701,6 @@ interface BodyRecord {
 interface ColliderRecord {
   /** Monotonic engine-assigned id — the ordering key, as for bodies. */
   readonly id: number;
-  /** Owning adapter instance, for O(1) handle ownership checks without Map.get. */
-  readonly owner: Rapier3dAdapter;
   /** Rapier's own handle. */
   rapierHandle: number;
   /** The live Rapier collider. Re-pointed by `restoreSnapshot`. */
@@ -731,8 +727,6 @@ interface ColliderRecord {
 interface JointRecord {
   /** Monotonic engine-assigned id — the §33 ordering key. Never reused. */
   readonly id: number;
-  /** Owning adapter instance, for O(1) handle ownership checks without Map.get. */
-  readonly owner: Rapier3dAdapter;
   /** Rapier's own handle. Opaque and non-integral, exactly as for bodies. */
   rapierHandle: number;
   /** The live Rapier joint. Re-pointed by `restoreSnapshot`. */
@@ -1151,7 +1145,6 @@ export class Rapier3dAdapter
 
     const record: BodyRecord = {
       id: this.#nextBodyId,
-      owner: this,
       rapierHandle: body.handle,
       body,
       restSeconds: 0,
@@ -1297,7 +1290,6 @@ export class Rapier3dAdapter
 
     const record: ColliderRecord = {
       id: this.#nextColliderId,
-      owner: this,
       rapierHandle: collider.handle,
       collider,
       bodyId: bodyRecord.id,
@@ -1392,7 +1384,6 @@ export class Rapier3dAdapter
 
     const record: JointRecord = {
       id: this.#nextJointId,
-      owner: this,
       rapierHandle: joint.handle,
       joint,
       type: desc.type,
@@ -2786,7 +2777,7 @@ export class Rapier3dAdapter
       this.#requireWorld();
     }
     const record = handle as unknown as BodyRecord;
-    if (!record.alive || record.owner !== this) {
+    if (!record.alive || this.#bodies.get(record.id) !== record) {
       rejectStalePhysicsHandle(
         "body",
         String(record.id),
@@ -2821,7 +2812,7 @@ export class Rapier3dAdapter
       this.#requireWorld();
     }
     const record = handle as unknown as JointRecord;
-    if (!record.alive || record.owner !== this) {
+    if (!record.alive || this.#joints.get(record.id) !== record) {
       rejectStalePhysicsHandle(
         "joint",
         String(record.id),
@@ -2955,7 +2946,7 @@ export class Rapier3dAdapter
       this.#requireWorld();
     }
     const record = handle as unknown as ColliderRecord;
-    if (!record.alive || record.owner !== this) {
+    if (!record.alive || this.#colliders.get(record.id) !== record) {
       rejectStalePhysicsHandle(
         "collider",
         String(record.id),
@@ -3408,7 +3399,6 @@ export class Rapier3dAdapter
       const body = world.getRigidBody(rapierHandle);
       const record: BodyRecord = existing ?? {
         id,
-        owner: this,
         rapierHandle,
         body,
         sleeping,
@@ -3450,7 +3440,6 @@ export class Rapier3dAdapter
       const owningBody = survivingBodies.get(bodyId);
       const record: ColliderRecord = existing ?? {
         id,
-        owner: this,
         rapierHandle,
         collider,
         bodyId,
@@ -3506,7 +3495,6 @@ export class Rapier3dAdapter
       const existing = this.#joints.get(id);
       const record: JointRecord = existing ?? {
         id,
-        owner: this,
         rapierHandle,
         joint,
         type,

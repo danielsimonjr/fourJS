@@ -213,81 +213,27 @@ function decode(encoded: ArrayBuffer, flipY: boolean): DecodedTexels {
     const needed = cursor + pixelCount * pixelBytes;
     if (needed > bytes.length)
       throw new RangeError("Invalid TGA pixel packet.");
-    if (depth === 24) {
-      if (LITTLE_ENDIAN && !flipX) {
-        const out32 = new Uint32Array(data.buffer);
-        if (writeTopDown) {
-          decodeTga24LeForward(bytes, out32, cursor, pixelCount);
-        } else {
-          decodeTga24LeFlipped(bytes, out32, cursor, width, height);
-        }
-        return { width, height, data };
-      }
-      const rowStride = width * 4;
-      let src = cursor;
-      for (let row = 0; row < height; row++) {
-        const y = writeTopDown ? row : height - 1 - row;
-        if (!flipX) {
-          let dst = y * rowStride;
-          const dstEnd = dst + rowStride;
-          while (dst < dstEnd) {
-            data[dst] = bytes[src + 2];
-            data[dst + 1] = bytes[src + 1];
-            data[dst + 2] = bytes[src];
-            data[dst + 3] = 255;
-            src += 3;
-            dst += 4;
-          }
-        } else {
-          let dst = y * rowStride + rowStride - 4;
-          const dstStart = y * rowStride;
-          while (dst >= dstStart) {
-            data[dst] = bytes[src + 2];
-            data[dst + 1] = bytes[src + 1];
-            data[dst + 2] = bytes[src];
-            data[dst + 3] = 255;
-            src += 3;
-            dst -= 4;
-          }
-        }
-      }
-      return { width, height, data };
-    }
-    // 32-bit BGRA
     if (LITTLE_ENDIAN && !flipX) {
       const out32 = new Uint32Array(data.buffer);
-      if (writeTopDown) {
-        decodeTga32LeForward(bytes, out32, cursor, pixelCount);
+      if (depth === 24) {
+        if (writeTopDown)
+          decodeTga24LeForward(bytes, out32, cursor, pixelCount);
+        else decodeTga24LeFlipped(bytes, out32, cursor, width, height);
       } else {
-        decodeTga32LeFlipped(bytes, out32, cursor, width, height);
+        if (writeTopDown)
+          decodeTga32LeForward(bytes, out32, cursor, pixelCount);
+        else decodeTga32LeFlipped(bytes, out32, cursor, width, height);
       }
-      return { width, height, data };
-    }
-    const rowStride = width * 4;
-    let src = cursor;
-    for (let row = 0; row < height; row++) {
-      const y = writeTopDown ? row : height - 1 - row;
-      if (!flipX) {
-        let dst = y * rowStride;
-        const dstEnd = dst + rowStride;
-        while (dst < dstEnd) {
-          data[dst] = bytes[src + 2];
-          data[dst + 1] = bytes[src + 1];
-          data[dst + 2] = bytes[src];
-          data[dst + 3] = bytes[src + 3];
-          src += 4;
-          dst += 4;
-        }
-      } else {
-        let dst = y * rowStride + rowStride - 4;
-        const dstStart = y * rowStride;
-        while (dst >= dstStart) {
-          data[dst] = bytes[src + 2];
-          data[dst + 1] = bytes[src + 1];
-          data[dst + 2] = bytes[src];
-          data[dst + 3] = bytes[src + 3];
-          src += 4;
-          dst -= 4;
+    } else {
+      const step = flipX ? -4 : 4;
+      for (let row = 0; row < height; row++) {
+        const y = writeTopDown ? row : height - 1 - row;
+        let dst = (y * width + (flipX ? width - 1 : 0)) * 4;
+        for (let x = 0; x < width; x++, cursor += pixelBytes, dst += step) {
+          data[dst] = bytes[cursor + 2];
+          data[dst + 1] = bytes[cursor + 1];
+          data[dst + 2] = bytes[cursor];
+          data[dst + 3] = depth === 32 ? bytes[cursor + 3] : 255;
         }
       }
     }

@@ -189,6 +189,33 @@ export function plyHeader(
   return invalidPly("PLY header is unterminated or exceeds 64 KiB.");
 }
 
+/** Reads a scalar after its enclosing record has been bounds-checked. */
+function readBinaryScalar(
+  view: DataView,
+  at: number,
+  type: Scalar,
+  little: boolean,
+): number {
+  switch (type) {
+    case "int8":
+      return view.getInt8(at);
+    case "uint8":
+      return view.getUint8(at);
+    case "int16":
+      return view.getInt16(at, little);
+    case "uint16":
+      return view.getUint16(at, little);
+    case "int32":
+      return view.getInt32(at, little);
+    case "uint32":
+      return view.getUint32(at, little);
+    case "float32":
+      return view.getFloat32(at, little);
+    case "float64":
+      return view.getFloat64(at, little);
+  }
+}
+
 /** Reads ASCII tokens or endian-aware binary scalars without tokenizing the whole file. */
 export function plyReader(bytes: Uint8Array, format: string, start: number) {
   const binary = format !== "ascii",
@@ -225,24 +252,7 @@ export function plyReader(bytes: Uint8Array, format: string, start: number) {
       const at = cursor;
       cursor += BYTES[type];
       if (cursor > bytes.length) invalidPly("Truncated binary PLY payload.");
-      switch (type) {
-        case "int8":
-          return view.getInt8(at);
-        case "uint8":
-          return view.getUint8(at);
-        case "int16":
-          return view.getInt16(at, little);
-        case "uint16":
-          return view.getUint16(at, little);
-        case "int32":
-          return view.getInt32(at, little);
-        case "uint32":
-          return view.getUint32(at, little);
-        case "float32":
-          return view.getFloat32(at, little);
-        case "float64":
-          return view.getFloat64(at, little);
-      }
+      return readBinaryScalar(view, at, type, little);
     },
     /** Rejects trailing records after the declared counts are consumed. */
     finish(): void {
@@ -431,32 +441,39 @@ function decodePly(
     invalidPly("PLY vertex streams exceed maximumDecodedBytes.");
   const values = new Float64Array(maxProperties);
   let corners = 0;
-  const binary = format !== "ascii";
+  /** Custom properties, color conversion and all mixed scalar widths share one writer. */
+  function writeVertex(row: number, element: Element): void {
+    for (const { name, indices: components } of fields) {
+      const stream = sourceProperties[name];
+      for (let c = 0; c < components.length; c++) {
+        const offset = row * components.length + c;
+        stream[offset] = values[components[c]];
+        if (!Number.isFinite(stream[offset]))
+          invalidPly("Nonfinite custom PLY vertex property.");
+      }
+    }
+    writeTuple(source.positions, row, values, position!, element);
+    if (normal && source.normals)
+      writeTuple(source.normals, row, values, normal, element);
+    if (uv && source.uvs) writeTuple(source.uvs, row, values, uv, element);
+    if (color && source.colors)
+      writeTuple(source.colors, row, values, color, element, true, alpha);
+  }
+
+  // More complex layouts require the general reader for both ASCII and binary.
+  const simpleBinary =
+    format !== "ascii" &&
+    elements.every(
+      (element) =>
+        !element.properties.some((property) => property.countType) ||
+        (element === faces &&
+          element.properties.length === 1 &&
+          element.properties[0] === indexProp),
+    );
   const little = format === "binary_little_endian";
-  const view = binary
+  const view = simpleBinary
     ? new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
     : undefined;
-
-  function readBinaryScalar(at: number, type: Scalar): number {
-    switch (type) {
-      case "int8":
-        return view!.getInt8(at);
-      case "uint8":
-        return view!.getUint8(at);
-      case "int16":
-        return view!.getInt16(at, little);
-      case "uint16":
-        return view!.getUint16(at, little);
-      case "int32":
-        return view!.getInt32(at, little);
-      case "uint32":
-        return view!.getUint32(at, little);
-      case "float32":
-        return view!.getFloat32(at, little);
-      case "float64":
-        return view!.getFloat64(at, little);
-    }
-  }
 
   /** Fast binary scan over fixed-stride vertices and simple face-index elements. */
   function scanBinary(write: boolean): void {
@@ -568,240 +585,94 @@ function decodePly(
         let rowAt = at;
         for (let row = 0; row < vertexCount; row++, rowAt += rowBytes) {
           for (let p = 0; p < propCount; p++) {
-            values[p] = readBinaryScalar(rowAt + offsets[p], props[p].type);
+            values[p] = readBinaryScalar(
+              view!,
+              rowAt + offsets[p],
+              props[p].type,
+              little,
+            );
           }
-          for (const { name, indices: components } of fields) {
-            const stream = sourceProperties[name];
-            for (let c = 0; c < components.length; c++) {
-              const offset = row * components.length + c;
-              stream[offset] = values[components[c]];
-              if (!Number.isFinite(stream[offset]))
-                invalidPly("Nonfinite custom PLY vertex property.");
-            }
-          }
-          writeTuple(source.positions, row, values, pos, element);
-          if (normal && source.normals)
-            writeTuple(source.normals, row, values, normal, element);
-          if (uv && source.uvs)
-            writeTuple(source.uvs, row, values, uv, element);
-          if (color && source.colors)
-            writeTuple(source.colors, row, values, color, element, true, alpha);
+          writeVertex(row, element);
         }
         at += span;
         continue;
       }
 
-      // Fast path for the common binary face element containing only vertex_indices.
-      if (
-        element === faces &&
-        propCount === 1 &&
-        props[0] === indexProp &&
-        materialField < 0 &&
-        !faceUvProp &&
-        !faceColor
-      ) {
-        const countType = indexProp.countType!;
-        const countBytes = BYTES[countType];
-        const idxType = indexProp.type;
-        const idxBytes = BYTES[idxType];
-        const faceCount = element.count;
-        if (!write) {
-          for (let row = 0; row < faceCount; row++) {
-            if (at + countBytes > len)
-              invalidPly("Truncated binary PLY payload.");
-            const count =
-              countType === "uint8"
-                ? bytes[at]
-                : readBinaryScalar(at, countType);
-            at += countBytes;
-            if (count < 3 || count > MAX_FACE_CORNERS)
-              invalidPly("PLY face cardinality is outside 3..65536.");
-            const listBytes = count * idxBytes;
-            if (at + listBytes > len)
-              invalidPly("Truncated binary PLY payload.");
-            corners += 3 * (count - 2);
-            if (baseBytes + corners * bytesPerCorner > budget)
-              invalidPly("PLY triangulation exceeds maximumDecodedBytes.");
-            if (idxType === "int32") {
-              for (let j = 0; j < count; j++, at += 4) {
-                const index = view!.getInt32(at, little);
-                if (index < 0 || index >= vertexCount)
-                  invalidPly("PLY face index is out of range.");
-              }
-            } else if (idxType === "uint32") {
-              for (let j = 0; j < count; j++, at += 4) {
-                const index = view!.getUint32(at, little);
-                if (index >= vertexCount)
-                  invalidPly("PLY face index is out of range.");
-              }
-            } else {
-              for (let j = 0; j < count; j++, at += idxBytes) {
-                const index = readBinaryScalar(at, idxType);
-                if (index < 0 || index >= vertexCount)
-                  invalidPly("PLY face index is out of range.");
-              }
+      // The only allowed variable-size element here is a single vertex index list.
+      const countType = props[0].countType!;
+      const countBytes = BYTES[countType];
+      const idxType = props[0].type;
+      const idxBytes = BYTES[idxType];
+      const faceCount = element.count;
+      if (!write) {
+        for (let row = 0; row < faceCount; row++) {
+          if (at + countBytes > len)
+            invalidPly("Truncated binary PLY payload.");
+          const count =
+            countType === "uint8"
+              ? bytes[at]
+              : readBinaryScalar(view!, at, countType, little);
+          at += countBytes;
+          if (count < 3 || count > MAX_FACE_CORNERS)
+            invalidPly("PLY face cardinality is outside 3..65536.");
+          const listBytes = count * idxBytes;
+          if (at + listBytes > len) invalidPly("Truncated binary PLY payload.");
+          corners += 3 * (count - 2);
+          if (baseBytes + corners * bytesPerCorner > budget)
+            invalidPly("PLY triangulation exceeds maximumDecodedBytes.");
+          if (idxType === "int32") {
+            for (let j = 0; j < count; j++, at += 4) {
+              const index = view!.getInt32(at, little);
+              if (index < 0 || index >= vertexCount)
+                invalidPly("PLY face index is out of range.");
             }
-          }
-        } else {
-          const outIdx = indices!;
-          for (let row = 0; row < faceCount; row++) {
-            const count =
-              countType === "uint8"
-                ? bytes[at]
-                : readBinaryScalar(at, countType);
-            at += countBytes;
-            if (count === 3 && idxType === "int32") {
-              outIdx[out] = view!.getInt32(at, little);
-              outIdx[out + 1] = view!.getInt32(at + 4, little);
-              outIdx[out + 2] = view!.getInt32(at + 8, little);
-              out += 3;
-              at += 12;
-            } else if (count === 3 && idxType === "uint32") {
-              outIdx[out] = view!.getUint32(at, little);
-              outIdx[out + 1] = view!.getUint32(at + 4, little);
-              outIdx[out + 2] = view!.getUint32(at + 8, little);
-              out += 3;
-              at += 12;
-            } else {
-              let first = 0,
-                previous = 0;
-              for (let j = 0; j < count; j++, at += idxBytes) {
-                const index = readBinaryScalar(at, idxType);
-                if (j === 0) first = index;
-                if (j >= 2) {
-                  outIdx[out++] = first;
-                  outIdx[out++] = previous;
-                  outIdx[out++] = index;
-                }
-                previous = index;
-              }
+          } else if (idxType === "uint32") {
+            for (let j = 0; j < count; j++, at += 4) {
+              const index = view!.getUint32(at, little);
+              if (index >= vertexCount)
+                invalidPly("PLY face index is out of range.");
+            }
+          } else {
+            for (let j = 0; j < count; j++, at += idxBytes) {
+              const index = readBinaryScalar(view!, at, idxType, little);
+              if (index < 0 || index >= vertexCount)
+                invalidPly("PLY face index is out of range.");
             }
           }
         }
-        continue;
-      }
-
-      // General binary element with list properties.
-      for (let row = 0; row < element.count; row++) {
-        let faceSize = 0,
-          uvCount = 0;
-        const firstOut = out;
-        for (let p = 0; p < propCount; p++) {
-          const property = props[p];
-          if (!property.countType) {
-            const size = BYTES[property.type];
-            if (at + size > len) invalidPly("Truncated binary PLY payload.");
-            values[p] = readBinaryScalar(at, property.type);
-            at += size;
-            continue;
-          }
-          const cSize = BYTES[property.countType];
-          if (at + cSize > len) invalidPly("Truncated binary PLY payload.");
-          const count = readBinaryScalar(at, property.countType);
-          at += cSize;
-          if (count < 0 || count > len) invalidPly("Invalid PLY list length.");
-          const itemSize = BYTES[property.type];
-          if (at + count * itemSize > len)
-            invalidPly("Truncated binary PLY payload.");
-          if (property === indexProp) {
-            if (count < 3 || count > MAX_FACE_CORNERS)
-              invalidPly("PLY face cardinality is outside 3..65536.");
-            faceSize = count;
-            if (!write) {
-              corners += 3 * (count - 2);
-              if (
-                baseBytes +
-                  corners * bytesPerCorner +
-                  (materialField >= 0 ? (corners / 3) * 4 : 0) >
-                budget
-              )
-                invalidPly("PLY triangulation exceeds maximumDecodedBytes.");
-            }
+      } else {
+        const outIdx = indices!;
+        for (let row = 0; row < faceCount; row++) {
+          const count =
+            countType === "uint8"
+              ? bytes[at]
+              : readBinaryScalar(view!, at, countType, little);
+          at += countBytes;
+          if (count === 3 && idxType === "int32") {
+            outIdx[out] = view!.getInt32(at, little);
+            outIdx[out + 1] = view!.getInt32(at + 4, little);
+            outIdx[out + 2] = view!.getInt32(at + 8, little);
+            out += 3;
+            at += 12;
+          } else if (count === 3 && idxType === "uint32") {
+            outIdx[out] = view!.getUint32(at, little);
+            outIdx[out + 1] = view!.getUint32(at + 4, little);
+            outIdx[out + 2] = view!.getUint32(at + 8, little);
+            out += 3;
+            at += 12;
+          } else {
             let first = 0,
               previous = 0;
-            for (let j = 0; j < count; j++, at += itemSize) {
-              const index = readBinaryScalar(at, property.type);
-              if (index < 0 || index >= vertexCount)
-                invalidPly("PLY face index is out of range.");
+            for (let j = 0; j < count; j++, at += idxBytes) {
+              const index = readBinaryScalar(view!, at, idxType, little);
               if (j === 0) first = index;
-              if (j >= 2 && write) {
-                indices![out++] = first;
-                indices![out++] = previous;
-                indices![out++] = index;
+              if (j >= 2) {
+                outIdx[out++] = first;
+                outIdx[out++] = previous;
+                outIdx[out++] = index;
               }
               previous = index;
             }
-          } else if (property === faceUvProp) {
-            if (count > 2 * MAX_FACE_CORNERS)
-              invalidPly("Oversized PLY face texcoord list.");
-            uvCount = count;
-            if (count % 2) invalidPly("PLY face needs a UV pair per corner.");
-            let firstU = 0,
-              firstV = 0,
-              previousU = 0,
-              previousV = 0;
-            for (let j = 0; j < count; j += 2, at += itemSize * 2) {
-              const u = plyFloat(readBinaryScalar(at, property.type));
-              const v = plyFloat(
-                readBinaryScalar(at + itemSize, property.type),
-              );
-              if (j === 0) {
-                firstU = u;
-                firstV = v;
-              }
-              if (j >= 4 && write && result?.uvs) {
-                const offset = firstOut * 2 + (j - 4) * 3;
-                result.uvs[offset] = firstU;
-                result.uvs[offset + 1] = firstV;
-                result.uvs[offset + 2] = previousU;
-                result.uvs[offset + 3] = previousV;
-                result.uvs[offset + 4] = u;
-                result.uvs[offset + 5] = v;
-              }
-              previousU = u;
-              previousV = v;
-            }
-          } else {
-            at += count * itemSize;
-          }
-        }
-        if (element === faces && faceUvProp && uvCount !== 2 * faceSize)
-          invalidPly("PLY face needs a UV pair per corner.");
-        if (element === faces && materialField >= 0) {
-          const slot = values[materialField];
-          if (slot < 0) invalidPly("PLY material_index must be nonnegative.");
-          if (write) materialIndices!.fill(slot, firstOut / 3, out / 3);
-        }
-        if (!write) continue;
-        if (element === vertices) {
-          for (const { name, indices: components } of fields) {
-            const stream = sourceProperties[name];
-            for (let c = 0; c < components.length; c++) {
-              const offset = row * components.length + c;
-              stream[offset] = values[components[c]];
-              if (!Number.isFinite(stream[offset]))
-                invalidPly("Nonfinite custom PLY vertex property.");
-            }
-          }
-          writeTuple(source.positions, row, values, position!, element);
-          if (normal && source.normals)
-            writeTuple(source.normals, row, values, normal, element);
-          if (uv && source.uvs)
-            writeTuple(source.uvs, row, values, uv, element);
-          if (color && source.colors)
-            writeTuple(source.colors, row, values, color, element, true, alpha);
-        } else if (element === faces && expand) {
-          for (let i = firstOut; i < out; i++) {
-            if (faceColor && result.colors)
-              writeTuple(
-                result.colors,
-                i,
-                values,
-                faceColor,
-                element,
-                true,
-                faceAlpha,
-              );
           }
         }
       }
@@ -811,7 +682,7 @@ function decodePly(
 
   /** Walks declared records twice, counting triangle corners before allocating, then writing streams. */
   function scan(write: boolean): void {
-    if (binary) {
+    if (simpleBinary) {
       scanBinary(write);
       return;
     }
@@ -900,22 +771,7 @@ function decodePly(
         }
         if (!write) continue;
         if (element === vertices) {
-          for (const { name, indices: components } of fields) {
-            const stream = sourceProperties[name];
-            for (let c = 0; c < components.length; c++) {
-              const offset = row * components.length + c;
-              stream[offset] = values[components[c]];
-              if (!Number.isFinite(stream[offset]))
-                invalidPly("Nonfinite custom PLY vertex property.");
-            }
-          }
-          writeTuple(source.positions, row, values, position!, element);
-          if (normal && source.normals)
-            writeTuple(source.normals, row, values, normal, element);
-          if (uv && source.uvs)
-            writeTuple(source.uvs, row, values, uv, element);
-          if (color && source.colors)
-            writeTuple(source.colors, row, values, color, element, true, alpha);
+          writeVertex(row, element);
         } else if (element === faces && expand) {
           for (let i = firstOut; i < out; i++) {
             if (faceColor && result.colors)

@@ -98,6 +98,20 @@ describe("asynchronous GL texture preparation", () => {
     texture.dispose();
     cache.dispose();
   });
+  it("evicts the original owner when a same-ID alias fails its upload fence", async () => {
+    const { gl, cache, texture } = setup();
+    const first = cache.acquire(texture)!;
+    const alias = new Texture({ width: 1, height: 1 });
+    Object.defineProperty(alias, "id", { value: texture.id });
+    gl.clientWaitSync = () => 0x911d;
+    await expect(cache.acquireAsync(alias)).rejects.toThrow("failed");
+    expect(cache.residency(texture)).toBe("absent");
+    expect(cache.acquire(texture)!.texture).not.toBe(first.texture);
+    expect(cache.residency(texture)).toBe("resident");
+    alias.dispose();
+    texture.dispose();
+    cache.dispose();
+  });
   it("cancels on mutation, disposal, and context loss without touching a lost context", async () => {
     for (const action of ["mutation", "texture", "cache", "loss"] as const) {
       const { gl, cache, texture } = setup();

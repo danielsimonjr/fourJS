@@ -293,3 +293,98 @@ it("packs ordered custom components at UV seams and preserves mixed numerical ty
     "component",
   );
 });
+
+/** A big-endian binary triangle with interleaved position, normal and texture data. */
+function binaryTriangle(
+  indexType: "short" | "uint" | "int",
+  withMaterial = false,
+) {
+  const header = new TextEncoder().encode(
+    `ply
+format binary_big_endian 1.0
+${vertices}
+property float nx
+property float ny
+property float nz
+property float s
+property float t
+element face 1
+property list ushort ${indexType} vertex_indices
+${withMaterial ? "property uchar material_index\n" : ""}end_header
+`,
+  );
+  const indexSize = indexType === "short" ? 2 : 4;
+  const data = new Uint8Array(
+    header.length + 3 * 32 + 2 + 3 * indexSize + Number(withMaterial),
+  );
+  data.set(header);
+  const view = new DataView(data.buffer);
+  let offset = header.length;
+  for (const [x, y] of [
+    [0, 0],
+    [1, 0],
+    [0, 1],
+  ]) {
+    for (const value of [x, y, 0, 0, 0, 1, x, y]) {
+      view.setFloat32(offset, value);
+      offset += 4;
+    }
+  }
+  const countOffset = offset;
+  view.setUint16(offset, 3);
+  offset += 2;
+  for (const i of [2, 0, 1]) {
+    if (indexSize === 2) view.setInt16(offset, i);
+    else view.setUint32(offset, i);
+    offset += indexSize;
+  }
+  if (withMaterial) data[offset] = 7;
+  return { data, view, countOffset, start: header.length };
+}
+
+it.each(["short", "int", "uint"] as const)(
+  "reads packed binary floats and validates %s indices before expansion",
+  (indexType) => {
+    const { data, view, countOffset } = binaryTriangle(indexType);
+    const loader = createPlyLoader();
+    const mesh = loader.parse(data);
+    expect(mesh.positions).toEqual(Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0));
+    expect(mesh.normals).toEqual(Float32Array.of(0, 0, 1, 0, 0, 1, 0, 0, 1));
+    expect(mesh.uvs).toEqual(Float32Array.of(0, 0, 1, 0, 0, 1));
+    expect(mesh.indices).toEqual(Uint16Array.of(2, 0, 1));
+    view.setUint32(countOffset + 2, 0xffffffff);
+    expect(() => loader.parse(data)).toThrow(/out of range/);
+  },
+);
+
+it("checks both binary scan passes and the exact decoded triangle budget", () => {
+  const { data, view, start, countOffset } = binaryTriangle("uint");
+  const loader = createPlyLoader();
+  for (const end of [start + 3, countOffset + 1, data.length - 1])
+    expect(() => loader.parse(data.subarray(0, end))).toThrow(/Truncated/);
+  expect(() => loader.parse(Uint8Array.from([...data, 0]))).toThrow(
+    /Unexpected data/,
+  );
+  expect(() =>
+    createPlyLoader({ maximumDecodedBytes: 165 }).parse(data),
+  ).toThrow(/triangulation/);
+  expect(
+    createPlyLoader({ maximumDecodedBytes: 166 }).parse(data).indices,
+  ).toHaveLength(3);
+  view.setUint16(countOffset, 2);
+  expect(() => loader.parse(data)).toThrow(/cardinality/);
+  view.setUint16(countOffset, 3);
+  view.setFloat32(start + 12, NaN);
+  expect(() => loader.parse(data)).toThrow(/Non-finite/);
+  expect(() =>
+    createPlyLoader({ vertexProperties: ["nx"] }).parse(data),
+  ).toThrow(/Nonfinite custom/);
+});
+
+it("preserves requested binary properties on faces with additional material fields", () => {
+  const { data } = binaryTriangle("short", true);
+  const mesh = createPlyLoader({ vertexProperties: ["nz"] }).parse(data);
+  expect(mesh.materialIndices).toEqual(Uint32Array.of(7));
+  expect(mesh.indices).toEqual(Uint16Array.of(2, 0, 1));
+  expect(mesh.properties?.nz).toEqual(Float32Array.of(1, 1, 1));
+});

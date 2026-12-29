@@ -52,13 +52,24 @@ function readClasses(
   return classes;
 }
 
+/** The raw class arrays are optional for callback-based lookup providers. */
+interface GdefClasses {
+  readonly glyphs?: Uint8Array;
+  readonly attachments?: Uint8Array;
+  glyphClass(glyph: number): number;
+  markAttachmentClass(glyph: number): number;
+  inMarkSet(index: number, glyph: number): boolean;
+}
+
 /**
  * Read the two GDEF class definitions for shaping. The glyph class is
  * 1 base, 2 ligature, 3 mark or 4 component. The mark attachment class
  * corresponds to the upper byte of an OpenType lookup flag.
  * Mark filtering sets are searched on demand without expanding ranges.
  */
-export function readGdefClasses(tables: ReadonlyMap<string, DataView>) {
+export function readGdefClasses(
+  tables: ReadonlyMap<string, DataView>,
+): GdefClasses | undefined {
   const table = tables.get("GDEF");
   if (!table) return undefined;
   const maxp = tables.get("maxp");
