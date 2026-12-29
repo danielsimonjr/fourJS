@@ -1,5 +1,12 @@
 import type { Matrix4, DepthRange, Vector3 } from "@fourjs/math";
+import {
+  RENDER_RADIX_SORT_WASM_THRESHOLD,
+  runWasmRadixSortF64Indexed,
+} from "@fourjs/wasm-kernels/render";
 import type { GaussianRasterSource } from "./gaussian-source.js";
+
+/** Reusable scratch buffers for zero-allocation visible-depth radix sorting. */
+let visibleDepthScratch = new Float64Array(0);
 
 /** Visits visible centers with their projected covariance in pixel units. */
 export function projectGaussians(
@@ -62,7 +69,20 @@ export function projectGaussians(
       order[visible++] = i;
     }
   }
-  const sorted = order.subarray(0, visible).sort((a, b) => depth[a] - depth[b]);
+  const sorted = order.subarray(0, visible);
+  if (visible >= RENDER_RADIX_SORT_WASM_THRESHOLD) {
+    if (visibleDepthScratch.length < visible) {
+      visibleDepthScratch = new Float64Array(visible);
+    }
+    for (let k = 0; k < visible; k += 1) {
+      visibleDepthScratch[k] = depth[sorted[k]];
+    }
+    if (!runWasmRadixSortF64Indexed(visibleDepthScratch, sorted, visible, false)) {
+      sorted.sort((a, b) => depth[a] - depth[b]);
+    }
+  } else {
+    sorted.sort((a, b) => depth[a] - depth[b]);
+  }
   const jx = new Float64Array(3),
     jy = new Float64Array(3);
   function covariance(i: number, a: Float64Array, b: Float64Array) {

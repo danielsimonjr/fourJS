@@ -119,6 +119,10 @@ import type {
   GeometryAttributes,
 } from "./buffer-attribute.js";
 import { Vector3 } from "@fourjs/math";
+import {
+  GEOMETRY_NORMALS_WASM_THRESHOLD,
+  runWasmComputeVertexNormals,
+} from "@fourjs/wasm-kernels/geometry-normals";
 
 import {
   Geometry,
@@ -1112,10 +1116,28 @@ export class BufferGeometry extends Geometry {
       throw new TypeError("Vertex normals require triangle geometry.");
     const positions = this.#positions;
     const indices = this.#indices;
+    const count = this.drawCount;
+    const vertexCount = positions.length / 3;
+    if (vertexCount >= GEOMETRY_NORMALS_WASM_THRESHOLD) {
+      const before = this.byteLength;
+      const target = this.#normals ?? new Float32Array(positions.length);
+      if (
+        runWasmComputeVertexNormals(
+          positions,
+          indices,
+          target,
+          vertexCount,
+          count,
+        )
+      ) {
+        this.#normals = target;
+        this.#mutated(before);
+        return;
+      }
+    }
     // Cross products of finite Float32 positions can exceed the Float32 range.
     // Keep those extremes representable while matching normal-buffer rounding elsewhere.
     const sums = new Float64Array(positions.length);
-    const count = this.drawCount;
     if (indices !== undefined) {
       for (let i = 0; i < count; i += 3) {
         const a = 3 * indices[i];

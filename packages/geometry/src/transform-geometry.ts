@@ -1,4 +1,8 @@
 import { Matrix3, Matrix4, Vector3 } from "@fourjs/math";
+import {
+  GEOMETRY_TRANSFORM_WASM_THRESHOLD,
+  runWasmTransformGeometryF32,
+} from "@fourjs/wasm-kernels/geometry-transform";
 import type { BufferGeometry } from "./buffer-geometry.js";
 
 /** Returns an independent mesh with an affine transform baked into base and absolute morph positions and normals. */
@@ -44,6 +48,25 @@ export function transformGeometry(
 
   function bakePositions(stream: Float32Array | undefined): void {
     if (!stream) return;
+    const vc = stream.length / 3;
+    if (vc >= GEOMETRY_TRANSFORM_WASM_THRESHOLD) {
+      const status = runWasmTransformGeometryF32(
+        stream,
+        undefined,
+        undefined,
+        m,
+        undefined,
+        vc,
+        false,
+        false,
+      );
+      if (status === "ok") return;
+      if (status === "non-finite") {
+        throw new RangeError(
+          "Transformed coordinates exceed finite Float32 storage.",
+        );
+      }
+    }
     const len = stream.length;
     for (let i = 0; i < len; i += 3) {
       const x = stream[i];
@@ -163,45 +186,66 @@ export function transformGeometry(
 
   const output = source.clone();
   try {
-    bakePositions(output.positions);
-    bakeNormals(output.normals);
-    const outTangents = output.tangents;
-    if (outTangents) {
-      const outNormals = output.normals;
-      const flipW = det < 0;
-      const vc = output.vertexCount;
-      for (let v = 0, i = 0, n = 0; v < vc; v++, i += 4, n += 3) {
-        const x = outTangents[i],
-          y = outTangents[i + 1],
-          z = outTangents[i + 2];
-        let tx = m0 * x + m4 * y + m8 * z;
-        let ty = m1 * x + m5 * y + m9 * z;
-        let tz = m2 * x + m6 * y + m10 * z;
-        if (outNormals) {
-          const nx = outNormals[n],
-            ny = outNormals[n + 1],
-            nz = outNormals[n + 2];
-          const dot = tx * nx + ty * ny + tz * nz;
-          tx -= dot * nx;
-          ty -= dot * ny;
-          tz -= dot * nz;
+    const baseVc = output.vertexCount;
+    const baseWasm =
+      baseVc >= GEOMETRY_TRANSFORM_WASM_THRESHOLD
+        ? runWasmTransformGeometryF32(
+            output.positions,
+            output.normals,
+            output.tangents,
+            m,
+            nm,
+            baseVc,
+            Boolean(singular),
+            det < 0,
+          )
+        : "unavailable";
+    if (baseWasm === "non-finite") {
+      throw new RangeError(
+        "Transformed coordinates exceed finite Float32 storage.",
+      );
+    }
+    if (baseWasm === "unavailable") {
+      bakePositions(output.positions);
+      bakeNormals(output.normals);
+      const outTangents = output.tangents;
+      if (outTangents) {
+        const outNormals = output.normals;
+        const flipW = det < 0;
+        const vc = output.vertexCount;
+        for (let v = 0, i = 0, n = 0; v < vc; v++, i += 4, n += 3) {
+          const x = outTangents[i],
+            y = outTangents[i + 1],
+            z = outTangents[i + 2];
+          let tx = m0 * x + m4 * y + m8 * z;
+          let ty = m1 * x + m5 * y + m9 * z;
+          let tz = m2 * x + m6 * y + m10 * z;
+          if (outNormals) {
+            const nx = outNormals[n],
+              ny = outNormals[n + 1],
+              nz = outNormals[n + 2];
+            const dot = tx * nx + ty * ny + tz * nz;
+            tx -= dot * nx;
+            ty -= dot * ny;
+            tz -= dot * nz;
+          }
+          const lenSq = tx * tx + ty * ty + tz * tz;
+          const length =
+            lenSq > 1e-300 && lenSq < 1e300
+              ? Math.sqrt(lenSq)
+              : Math.hypot(tx, ty, tz);
+          if (length) {
+            const inv = 1 / length;
+            outTangents[i] = tx * inv;
+            outTangents[i + 1] = ty * inv;
+            outTangents[i + 2] = tz * inv;
+          } else {
+            outTangents[i] = 0;
+            outTangents[i + 1] = 0;
+            outTangents[i + 2] = 0;
+          }
+          if (flipW) outTangents[i + 3] = -outTangents[i + 3];
         }
-        const lenSq = tx * tx + ty * ty + tz * tz;
-        const length =
-          lenSq > 1e-300 && lenSq < 1e300
-            ? Math.sqrt(lenSq)
-            : Math.hypot(tx, ty, tz);
-        if (length) {
-          const inv = 1 / length;
-          outTangents[i] = tx * inv;
-          outTangents[i + 1] = ty * inv;
-          outTangents[i + 2] = tz * inv;
-        } else {
-          outTangents[i] = 0;
-          outTangents[i + 1] = 0;
-          outTangents[i + 2] = 0;
-        }
-        if (flipW) outTangents[i + 3] = -outTangents[i + 3];
       }
     }
     bakeTangent(output.tangents1);

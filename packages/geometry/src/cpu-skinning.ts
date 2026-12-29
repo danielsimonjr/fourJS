@@ -1,3 +1,7 @@
+import {
+  GEOMETRY_SKINNING_WASM_THRESHOLD,
+  runWasmVertexSkinningF32,
+} from "@fourjs/wasm-kernels/geometry-skinning";
 import { BufferGeometry, MAX_MORPH_TARGETS } from "./buffer-geometry.js";
 
 /** Adds one absolute morph target relative to the untouched bind stream. */
@@ -325,6 +329,22 @@ export class CpuSkinning {
           outTangents,
         );
       }
+    } else if (
+      vertexCount >= GEOMETRY_SKINNING_WASM_THRESHOLD &&
+      runWasmVertexSkinningF32(
+        positions,
+        inputNormals,
+        inputTangents,
+        joints,
+        weights,
+        palette,
+        outPositions,
+        outNormals,
+        outTangents,
+        vertexCount,
+      )
+    ) {
+      // Completed in WASM SIMD micro-module.
     } else {
       const hasNormals = inputNormals !== undefined && outNormals !== undefined;
       const hasTangents =

@@ -1,11 +1,11 @@
 {
-  "generated": "2026-12-24",
+  "generated": "2026-12-29",
   "note": "This report groups names by OWN definition, not by call graph, then classifies each flagged name (see DupEntryTag): TRUE_DUPLICATE (the actionable merge targets), DISPATCH_VARIANT (>=2 mathTyped(...) registrations of the same public name — distinct dispatch surfaces, Bucket C delegation candidates, not copy-paste bodies), ALIAS_DELEGATION (a const-alias forward to an imported symbol, not an independent body — excluded once fewer than 2 real bodies remain), and ALLOWLISTED (matches duplicate-allowlist.json: hot-path is* guards, AssemblyScript mirrors, per-package VERSION strings). NOT detected: same-file typed-dispatch overload polymorphism for different argument shapes within one registration — a human still triages TRUE_DUPLICATE entries using the defining files + public flags before merging anything.",
   "summary": {
-    "runtimeDuplicates": 0,
+    "runtimeDuplicates": 3,
     "typeDuplicates": 0,
     "runtimeByTag": {
-      "TRUE_DUPLICATE": 0,
+      "TRUE_DUPLICATE": 3,
       "DISPATCH_VARIANT": 0,
       "ALIAS_DELEGATION": 0,
       "ALLOWLISTED": 51
@@ -18,6 +18,102 @@
     }
   },
   "runtime": [
+    {
+      "name": "WASM_BASE64",
+      "category": "constant",
+      "definers": [
+        {
+          "file": "packages/wasm-kernels/src/geometry-binary.ts",
+          "package": "@fourjs/wasm-kernels",
+          "public": false,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/wasm-kernels/src/particles-binary.ts",
+          "package": "@fourjs/wasm-kernels",
+          "public": false,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/wasm-kernels/src/physics-soft-binary.ts",
+          "package": "@fourjs/wasm-kernels",
+          "public": false,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/wasm-kernels/src/render-binary.ts",
+          "package": "@fourjs/wasm-kernels",
+          "public": false,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "internal-only",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "WASM_GZIP_BYTES",
+      "category": "constant",
+      "definers": [
+        {
+          "file": "packages/wasm-kernels/src/geometry-binary.ts",
+          "package": "@fourjs/wasm-kernels",
+          "public": false,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/wasm-kernels/src/particles-binary.ts",
+          "package": "@fourjs/wasm-kernels",
+          "public": false,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/wasm-kernels/src/physics-soft-binary.ts",
+          "package": "@fourjs/wasm-kernels",
+          "public": false,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/wasm-kernels/src/render-binary.ts",
+          "package": "@fourjs/wasm-kernels",
+          "public": false,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "internal-only",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "WASM_RAW_BYTES",
+      "category": "constant",
+      "definers": [
+        {
+          "file": "packages/wasm-kernels/src/geometry-binary.ts",
+          "package": "@fourjs/wasm-kernels",
+          "public": false,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/wasm-kernels/src/particles-binary.ts",
+          "package": "@fourjs/wasm-kernels",
+          "public": false,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/wasm-kernels/src/physics-soft-binary.ts",
+          "package": "@fourjs/wasm-kernels",
+          "public": false,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "packages/wasm-kernels/src/render-binary.ts",
+          "package": "@fourjs/wasm-kernels",
+          "public": false,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "internal-only",
+      "tag": "TRUE_DUPLICATE"
+    },
     {
       "name": "PACKAGE_NAME",
       "category": "constant",

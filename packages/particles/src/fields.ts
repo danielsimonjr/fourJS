@@ -85,6 +85,10 @@
 
 import { DEFAULT_GRAVITY_Y } from "@fourjs/core";
 import { Vector3 } from "@fourjs/math";
+import {
+  PARTICLES_TURBULENCE_WASM_THRESHOLD,
+  runWasmParticleTurbulenceSampleAllF64,
+} from "@fourjs/wasm-kernels/particles";
 
 import { SeededRandom } from "./random.js";
 import type { ParticleForceField, ParticleGpuVolume } from "./types.js";
@@ -836,6 +840,24 @@ export function turbulenceField(
       const sxTime = scrollX * time;
       const syTime = scrollY * time;
       const szTime = scrollZ * time;
+      if (
+        count >= PARTICLES_TURBULENCE_WASM_THRESHOLD &&
+        runWasmParticleTurbulenceSampleAllF64(
+          positions,
+          out,
+          count,
+          saltX,
+          saltY,
+          saltZ,
+          frequency,
+          amplitude,
+          sxTime,
+          syTime,
+          szTime,
+        )
+      ) {
+        return;
+      }
       for (let i = 0; i < count; i += 1) {
         const base = i * 3;
         sampleTurbulenceInto(

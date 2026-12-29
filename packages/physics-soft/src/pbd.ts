@@ -5,6 +5,15 @@
  * nothing (7b). Particles and constraints are processed in index order only (8).
  */
 
+import {
+  PBD_SOLVER_WASM_THRESHOLD,
+  SOFT_NORMALS_WASM_THRESHOLD,
+  createResidentPbdWasmState,
+  isWasmEnabled,
+  runWasmSoftComputeNormalsF32,
+  type ResidentPbdWasmState,
+} from "@fourjs/wasm-kernels/physics-soft";
+
 /** A rest layout and the constraint set a descriptor expands to. */
 export interface SoftTopology {
   /** Local-space rest positions, xyz triplets. */
@@ -250,6 +259,8 @@ export class PbdSolver {
   readonly #activeLen: Float64Array;
   readonly #stretchEnd: number;
   readonly #contiguousFast: boolean;
+  /** Optional zero-copy resident WASM linear-memory solver state. */
+  readonly #wasmResident: ResidentPbdWasmState | null;
   /** Volume constraint target (signed, world units^3); 0 without a volume. */
   #volumeTarget = 0;
   /** Optional one-way coupling hook, see {@link ParticleCollider}. */
@@ -262,15 +273,10 @@ export class PbdSolver {
     this.#topology = topology;
     this.#tuning = tuning;
     this.count = topology.rest.length / 3;
-    this.positions = new Float64Array(topology.rest);
-    this.previous = new Float64Array(topology.rest);
-    this.velocities = new Float64Array(this.count * 3);
-    this.inverseMasses = new Float64Array(this.count).fill(
+    const invMassInit = new Float64Array(this.count).fill(
       this.count / tuning.mass,
     );
-    for (const p of topology.pinned) this.inverseMasses[p] = 0;
-    this.#pinFrom = new Float64Array(topology.pinned.length * 3);
-    this.#pinTo = new Float64Array(topology.pinned.length * 3);
+    for (const p of topology.pinned) invMassInit[p] = 0;
     this.#stretchK = effectiveStiffness(tuning.stiffness, tuning.iterations);
     this.#bendK = effectiveStiffness(
       tuning.bendingStiffness,
@@ -296,8 +302,8 @@ export class PbdSolver {
     let contiguous = true;
     let stretchEnd = 0;
     for (let c = 0; c < total; c++) {
-      const wi = this.inverseMasses[a[c]];
-      const wk = this.inverseMasses[b[c]];
+      const wi = invMassInit[a[c]];
+      const wk = invMassInit[b[c]];
       if (wi === 0 && wk === 0) continue;
       if (stretch[c] === 1) {
         if (seenBend) contiguous = false;
@@ -316,8 +322,8 @@ export class PbdSolver {
     for (let c = 0; c < total; c++) {
       const i = a[c];
       const k = b[c];
-      const wi = this.inverseMasses[i];
-      const wk = this.inverseMasses[k];
+      const wi = invMassInit[i];
+      const wk = invMassInit[k];
       if (wi === 0 && wk === 0) continue;
       a3[out] = wi === 0 ? ~(i * 3) : i * 3;
       b3[out] = wk === 0 ? ~(k * 3) : k * 3;
@@ -327,6 +333,39 @@ export class PbdSolver {
     this.#a3 = a3;
     this.#b3 = b3;
     this.#activeLen = activeLen;
+
+    const resident =
+      this.count >= PBD_SOLVER_WASM_THRESHOLD &&
+      contiguous &&
+      topology.triangles === undefined
+        ? createResidentPbdWasmState(
+            this.count,
+            a3,
+            b3,
+            activeLen,
+            stretchEnd,
+            topology.pinned,
+          )
+        : null;
+    this.#wasmResident = resident;
+    if (resident !== null) {
+      this.positions = resident.positions;
+      this.previous = resident.previous;
+      this.velocities = resident.velocities;
+      this.inverseMasses = resident.inverseMasses;
+      this.#pinFrom = resident.pinFrom;
+      this.#pinTo = resident.pinTo;
+      this.positions.set(topology.rest);
+      this.previous.set(topology.rest);
+      this.inverseMasses.set(invMassInit);
+    } else {
+      this.positions = new Float64Array(topology.rest);
+      this.previous = new Float64Array(topology.rest);
+      this.velocities = new Float64Array(this.count * 3);
+      this.inverseMasses = invMassInit;
+      this.#pinFrom = new Float64Array(topology.pinned.length * 3);
+      this.#pinTo = new Float64Array(topology.pinned.length * 3);
+    }
   }
 
   /**
@@ -413,6 +452,26 @@ export class PbdSolver {
     const gzh = gz * h;
     this.#pinFrom.set(this.#pinTo);
     this.#capturePins(world, this.#pinTo);
+    if (
+      this.#wasmResident !== null &&
+      this.collider === null &&
+      isWasmEnabled()
+    ) {
+      this.substepsRun += substeps;
+      this.iterationsRun += substeps * iterations;
+      this.#wasmResident.step(
+        substeps,
+        iterations,
+        dt,
+        gx,
+        gy,
+        gz,
+        damp,
+        this.#stretchK,
+        this.#bendK,
+      );
+      return;
+    }
     const pos = this.positions;
     const prev = this.previous;
     const vel = this.velocities;
@@ -679,6 +738,12 @@ export function computeNormals(
   indices: ArrayLike<number>,
   normals: Float32Array,
 ): void {
+  if (
+    positions.length >= SOFT_NORMALS_WASM_THRESHOLD * 3 &&
+    runWasmSoftComputeNormalsF32(positions, indices, normals)
+  ) {
+    return;
+  }
   normals.fill(0);
   const indexLen = indices.length;
   for (let t = 0; t < indexLen; t += 3) {
