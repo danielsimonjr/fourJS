@@ -8,6 +8,7 @@ import {
   materialNumbers,
   materials,
   readMaterial,
+  textureSlots,
   type MapSlot,
   type MaterialFields,
   type SurfaceOptions,
@@ -276,25 +277,12 @@ export function materialInspector(session: Session, item: Item): HTMLElement {
       replace("texture", value),
     ),
   );
-  const physical = [
-    "clearcoat",
-    "sheen",
-    "iridescence",
-    "transmission",
-    "thickness",
-  ];
+  const slots = textureSlots(item.material, item.mesh?.mode);
   if (!points && !lines)
     for (const slot of Object.keys(mapSlots) as MapSlot[]) {
       const image = surface.maps?.[slot];
-      if (!image) {
-        if (
-          model !== "physical" &&
-          physical.some((key) => slot.startsWith(key))
-        )
-          continue;
-        if (slot === "gradient" && model !== "toon") continue;
-        if (slot === "matcap" && model !== "matcap") continue;
-      }
+      // Keep a previously applied map removable after a material change.
+      if (!image && !slots.includes(slot)) continue;
       maps.append(
         imagePicker(mapSlots[slot] + " map", image, (value) =>
           replace(slot, value),
@@ -345,7 +333,7 @@ export function materialInspector(session: Session, item: Item): HTMLElement {
     }
   };
   render.append(row("User data", data));
-  if (model !== "node" && !lines) panel.append(maps);
+  if (slots.length) panel.append(maps);
   panel.append(render);
   return panel;
 }

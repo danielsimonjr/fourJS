@@ -1,5 +1,10 @@
 import { action, notify, row, ui } from "./controls.js";
-import { mapSlots, readMaterial, type MapSlot } from "./material-options.js";
+import {
+  mapSlots,
+  readMaterial,
+  textureSlots,
+  type MapSlot,
+} from "./material-options.js";
 import { checkCapacity } from "./project.js";
 import type { Item, Session } from "./types.js";
 import { options } from "./widgets.js";
@@ -48,10 +53,8 @@ export function textureLibrary(session: Session, target?: Item) {
     ),
     row("Image", source),
   );
-  if (target) {
-    const roles = ["texture", ...Object.keys(mapSlots)] as (
-      "texture" | MapSlot
-    )[];
+  const roles = textureSlots(target?.material, target?.mesh?.mode);
+  if (target && roles.length) {
     let slot: (typeof roles)[number] = "texture";
     group.append(
       options(

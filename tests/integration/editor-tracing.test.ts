@@ -1,3 +1,5 @@
+import { Group, OrthographicCamera } from "fourJS/scene";
+import { traceScene } from "../../examples/editor/trace-scene.js";
 import { videoTiming } from "../../examples/editor/webm.js";
 import { expect, it } from "vitest";
 import { rayIndex } from "../../examples/editor/ray-index.js";
@@ -186,4 +188,19 @@ it("uses the same frame-aligned WebM duration in the dialog and the encoder", ()
             " fps",
         );
     }
+});
+
+it("keeps custom orthographic framing when tracing to a different aspect ratio", () => {
+  const camera = new OrthographicCamera();
+  camera.left = -3;
+  camera.right = 7;
+  camera.top = 1;
+  camera.bottom = -1;
+  camera.zoom = 2;
+  const manual = traceScene(new Group(), camera, 64, 64, true).camera;
+  expect(manual.origin[0]).toBeCloseTo(-0.5);
+  expect(manual.originX[0]).toBeCloseTo(5);
+  expect(manual.originY[1]).toBeCloseTo(-1);
+  const fitted = traceScene(new Group(), camera, 64, 64).camera;
+  expect(fitted.originX[0]).toBeCloseTo(1);
 });

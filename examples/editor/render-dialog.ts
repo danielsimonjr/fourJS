@@ -284,7 +284,14 @@ export function renderDialog(
         ]);
         signal.throwIfAborted();
         const snapshot = viewport.withScene((root) =>
-          traceScene(root, viewport.activeCamera(), w, h),
+          traceScene(
+            root,
+            viewport.activeCamera(),
+            w,
+            h,
+            cameras.find((item) => item.id === view.cameraId)?.camera
+              ?.customFrustum,
+          ),
         );
         const started = performance.now();
         output = await tracedImage(

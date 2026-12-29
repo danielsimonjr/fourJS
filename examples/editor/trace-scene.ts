@@ -28,7 +28,11 @@ function rgb(v: ArrayLike<number>): Vec {
   return [v[0], v[1], v[2]];
 }
 
-function rays(camera: Camera, aspect: number): TraceCamera {
+function rays(
+  camera: Camera,
+  aspect: number,
+  customFrustum: boolean,
+): TraceCamera {
   const matrix = camera.getViewWorldMatrix(new Matrix4());
   const position = new Vector3().setFromMatrixPosition(matrix);
   const x = new Vector3(1, 0, 0).transformDirection(matrix);
@@ -50,7 +54,9 @@ function rays(camera: Camera, aspect: number): TraceCamera {
   }
   if (camera instanceof OrthographicCamera) {
     const h = (camera.top - camera.bottom) / (2 * camera.zoom);
-    const w = h * aspect;
+    const w = customFrustum
+      ? (camera.right - camera.left) / (2 * camera.zoom)
+      : h * aspect;
     const cx = (camera.right + camera.left) / 2,
       cy = (camera.top + camera.bottom) / 2;
     return {
@@ -132,6 +138,7 @@ export function traceScene(
   camera: Camera,
   width: number,
   height: number,
+  customFrustum = false,
 ): TraceScene {
   if (!(width > 0 && height > 0 && Number.isFinite(width / height)))
     throw Error("Invalid render dimensions.");
@@ -226,5 +233,9 @@ export function traceScene(
     for (const child of node.children) visit(child);
   }
   visit(root);
-  return { camera: rays(camera, width / height), meshes, lights };
+  return {
+    camera: rays(camera, width / height, customFrustum),
+    meshes,
+    lights,
+  };
 }

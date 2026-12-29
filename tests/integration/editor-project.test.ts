@@ -14,6 +14,7 @@ import {
   type EditorSettings,
   type Item,
 } from "../../examples/editor/types.js";
+import { textureSlots } from "../../examples/editor/material-options.js";
 import { usesDraco } from "../../examples/editor/gltf-extension.js";
 
 function state(items: Item[]) {
@@ -250,4 +251,15 @@ describe("portable scene editing", () => {
       false,
     );
   });
+});
+
+it("assigns imported texture resources only to slots available in the inspector", () => {
+  expect(textureSlots("physical", "lines")).toEqual([]);
+  expect(textureSlots("physical", "points")).toEqual(["texture"]);
+  expect(textureSlots("node")).toEqual([]);
+  expect(textureSlots("standard")).toContain("roughness");
+  expect(textureSlots("standard")).not.toContain("clearcoatNormal");
+  expect(textureSlots("physical")).toContain("clearcoatNormal");
+  expect(textureSlots("toon")).toContain("gradient");
+  expect(textureSlots("matcap")).toContain("matcap");
 });

@@ -47,6 +47,31 @@ export const mapSlots = {
 } as const;
 /** Key for a local image in an advanced surface. */
 export type MapSlot = keyof typeof mapSlots;
+
+/** Slots that can be assigned from the texture library and the material inspector. */
+export function textureSlots(
+  model: MaterialFields["material"],
+  mode?: "triangles" | "lines" | "points",
+): ("texture" | MapSlot)[] {
+  if (mode === "lines") return [];
+  if (mode === "points") return ["texture"];
+  if (model === "node") return [];
+  const physical = [
+    "clearcoat",
+    "sheen",
+    "iridescence",
+    "transmission",
+    "thickness",
+  ];
+  const extras = (Object.keys(mapSlots) as MapSlot[]).filter((slot) => {
+    if (slot === "gradient") return model === "toon";
+    if (slot === "matcap") return model === "matcap";
+    return (
+      model === "physical" || !physical.some((key) => slot.startsWith(key))
+    );
+  });
+  return ["texture", ...extras];
+}
 /** Label, default value and accepted range for each shader or render setting. */
 export const materialNumbers = {
   emissiveIntensity: ["Emission strength", 1, 0, 20],
