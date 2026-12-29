@@ -8,8 +8,8 @@ import {
   preserveCaseReplace,
   type FindState,
   type FindStateSnapshot,
-} from "../src/editor/find-replace.js";
-import { TextModel } from "../src/editor/text-model.js";
+} from "../src/editor/index.js";
+import { TextModel } from "../src/editor/index.js";
 import {
   EndOfLineSequence,
   OverviewRulerLane,
@@ -17,7 +17,7 @@ import {
   Selection,
   SelectionDirection,
   type FindMatch,
-} from "../src/editor/types.js";
+} from "../src/editor/index.js";
 
 function makeMatch(groups: readonly string[] | null): FindMatch {
   return {

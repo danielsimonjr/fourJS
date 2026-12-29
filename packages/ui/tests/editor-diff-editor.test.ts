@@ -8,15 +8,15 @@ import {
   type DiffSpacerZoneData,
   type IDiffUpdateEvent,
 } from "../src/editor/diff-editor.js";
-import { TextModel } from "../src/editor/text-model.js";
-import { ThemeService } from "../src/editor/themes.js";
-import { OverviewRulerLane, Position, Range } from "../src/editor/types.js";
+import { TextModel } from "../src/editor/index.js";
+import { ThemeService } from "../src/editor/index.js";
+import { OverviewRulerLane, Position, Range } from "../src/editor/index.js";
 import type {
   EditorDOMDocumentLike,
   EditorDOMElementLike,
   EditorDOMHost,
   EditorDOMStyleLike,
-} from "../src/editor/view-renderer.js";
+} from "../src/editor/index.js";
 import { UIWidget } from "../src/widget.js";
 
 // ---------------------------------------------------------------------------

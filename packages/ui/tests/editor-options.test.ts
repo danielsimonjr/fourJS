@@ -7,7 +7,7 @@ import {
   mergeEditorOptions,
   resolveEditorOptions,
   type IEditorOptions,
-} from "../src/editor/options.js";
+} from "../src/editor/index.js";
 
 describe("editor options", () => {
   describe("resolveEditorOptions defaults", () => {

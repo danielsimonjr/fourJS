@@ -1,7 +1,21 @@
 /**
- * `@fourjs/ui` code editor subsystem — Monaco-compatible text model,
- * piece-tree buffer, undo/redo history, decorations, and editor services.
+ * `@fourjs/ui/editor` — Monaco-compatible code editor and diff editor
+ * subsystem for fourJS.
+ *
+ * Organized into five internal layers (`model/`, `interaction/`, `view/`,
+ * `language/`, `widgets/`) plus standalone `CodeEditor` and `DiffEditor`
+ * widgets, all re-exported through this single public entry point.
  */
+
+export {
+  Position,
+  Range,
+  Selection,
+  SelectionDirection,
+  type IPosition,
+  type IRange,
+  type ISelection,
+} from "./model/primitives.js";
 
 export {
   CancellationTokenSource,
@@ -12,10 +26,6 @@ export {
   MarkerSeverity,
   MarkerTag,
   OverviewRulerLane,
-  Position,
-  Range,
-  Selection,
-  SelectionDirection,
   TrackedRangeStickiness,
   Uri,
   type CancellationToken,
@@ -27,22 +37,19 @@ export {
   type IMarkdownString,
   type IModelContentChange,
   type IModelContentChangedEvent,
-  type IPosition,
-  type IRange,
-  type ISelection,
   type ITextModelUpdateOptions,
   type ITextSnapshot,
   type IValidEditOperation,
   type TextModelResolvedOptions,
   type UriComponents,
   type WordAtPosition,
-} from "./types.js";
+} from "./model/uri-events.js";
 
 export {
   PieceTreeBuffer,
   PieceTreeBuilder,
   type PieceTreeChunk,
-} from "./piece-tree.js";
+} from "./model/piece-tree.js";
 
 export {
   DEFAULT_MAX_UNDO_STACK_SIZE,
@@ -53,7 +60,7 @@ export {
   type UndoRedoOptions,
   type UndoRedoStackElement,
   type UndoRedoStepResult,
-} from "./undo-redo.js";
+} from "./model/undo-redo.js";
 
 export {
   DecorationStore,
@@ -66,11 +73,19 @@ export {
   type IModelDecorationsChangedEvent,
   type IModelDeltaDecoration,
   type InjectedTextOptions,
-} from "./decorations.js";
+} from "./model/decorations.js";
+
+export {
+  type IModelLanguageChangedEvent,
+  type IModelOptionsChangedEvent,
+  type ITextModel,
+  type ITextModelOptions,
+} from "./model/text-model-types.js";
+
+export { TextModel } from "./model/text-model.js";
 
 export {
   ModelRegistry,
-  TextModel,
   createModel,
   getDefaultModelRegistry,
   getModel,
@@ -78,46 +93,73 @@ export {
   onDidCreateModel,
   onWillDisposeModel,
   setModelLanguage,
-  type IModelLanguageChangedEvent,
-  type IModelOptionsChangedEvent,
-  type ITextModel,
-  type ITextModelOptions,
-} from "./text-model.js";
+} from "./model/model-registry.js";
+
+export {
+  MarkerService,
+  getDefaultMarkerService,
+  getModelMarkers,
+  onDidChangeMarkers,
+  removeAllMarkers,
+  setModelMarkers,
+  type IMarker,
+  type IMarkerCode,
+  type IMarkerData,
+  type IMarkerFilter,
+  type IRelatedInformation,
+} from "./model/markers.js";
+
+export {
+  computeLineDiff,
+  computeUnchangedRegions,
+  type DiffComputationOptions,
+  type DiffComputationResult,
+  type ICharChange,
+  type ILineChange,
+  type UnchangedRegion,
+} from "./model/diff-algorithm.js";
 
 export {
   CursorChangeReason,
-  CursorController,
   DEFAULT_WORD_SEPARATORS,
   type CursorControllerOptions,
   type ICursorPositionChangedEvent,
   type ICursorSelectionChangedEvent,
-} from "./cursor.js";
+} from "./interaction/cursor-helpers.js";
+
+export { CursorController } from "./interaction/cursor.js";
+
+export {
+  KeyCode,
+  KeyMod,
+  decodeKeybinding,
+  encodeKeybinding,
+  formatKeybinding,
+  keyCodeFromKey,
+  type DecodedKeybinding,
+  type KeybindingModifierFlags,
+} from "./interaction/keycodes.js";
+
+export {
+  ContextKeyService,
+  type ContextKeyValue,
+  type IContextKey,
+} from "./interaction/context-keys.js";
 
 export {
   ActionRegistry,
   CommandPaletteModel,
   CommandRegistry,
-  ContextKeyService,
-  KeyCode,
-  KeyMod,
   KeybindingService,
-  decodeKeybinding,
-  encodeKeybinding,
-  formatKeybinding,
-  keyCodeFromKey,
   type CommandHandler,
   type CommandPaletteItem,
-  type ContextKeyValue,
-  type DecodedKeybinding,
   type IActionDescriptor,
   type ICommandExecutedEvent,
-  type IContextKey,
   type IEditorAction,
   type IKeybindingRule,
   type KeyEventLike,
-  type KeybindingModifierFlags,
   type KeybindingResolution,
-} from "./keybindings.js";
+} from "./interaction/keybindings.js";
 
 export {
   ClipboardController,
@@ -130,14 +172,9 @@ export {
   type IMECompositionCommitResult,
   type IMECompositionEvent,
   type IMECompositionState,
-} from "./clipboard-ime.js";
+} from "./interaction/clipboard-ime.js";
 
 export {
-  DEFAULT_EDITOR_FONT_FAMILY,
-  DEFAULT_EDITOR_OPTIONS,
-  diffComputedOptions,
-  mergeEditorOptions,
-  resolveEditorOptions,
   type AccessibilitySupportMode,
   type AutoClosingBehavior,
   type AutoIndentMode,
@@ -179,11 +216,45 @@ export {
   type ResolvedStickyScrollOptions,
   type WordWrapMode,
   type WrappingIndent,
-} from "./options.js";
+} from "./interaction/options-types.js";
+
+export {
+  DEFAULT_EDITOR_FONT_FAMILY,
+  DEFAULT_EDITOR_OPTIONS,
+  diffComputedOptions,
+  mergeEditorOptions,
+  resolveEditorOptions,
+} from "./interaction/options.js";
+
+export {
+  DEFAULT_FIND_MATCH_LIMIT,
+  FIND_CURRENT_MATCH_CLASS_NAME,
+  FIND_MATCH_CLASS_NAME,
+  expandRegexReplacement,
+  preserveCaseReplace,
+  type FindControllerOptions,
+  type FindState,
+  type FindStateSnapshot,
+  type FindStateUpdate,
+} from "./interaction/find-helpers.js";
+
+export { FindController } from "./interaction/find-replace.js";
+
+export {
+  DEFAULT_EDITOR_ARIA_LABEL,
+  DEFAULT_SCREEN_READER_PAGE_SIZE,
+  EditorAccessibilityController,
+  MAX_ANNOUNCEMENT_HISTORY,
+  type AccessibilityAnnouncement,
+  type AriaLivePoliteness,
+  type EditorAccessibilityOptions,
+  type EditorAriaAttributes,
+  type EditorAriaContext,
+  type ScreenReaderPage,
+} from "./interaction/accessibility.js";
 
 export {
   ScrollType,
-  ViewportManager,
   WordWrapLayout,
   type EditorLayoutInfo,
   type EditorPositionCoordinates,
@@ -194,7 +265,9 @@ export {
   type ViewLineMapping,
   type VisibleViewportSlice,
   type WrappedLineSegment,
-} from "./viewport.js";
+} from "./view/word-wrap.js";
+
+export { ViewportManager } from "./view/viewport.js";
 
 export {
   MinimapModel,
@@ -204,20 +277,13 @@ export {
   type MinimapSliderGeometry,
   type MinimapViewportInput,
   type OverviewRulerMarker,
-} from "./minimap.js";
+} from "./view/minimap.js";
 
 export {
-  EDITOR_BASE_CSS,
-  EditorDOMRenderer,
   buildEditorViewSnapshot,
   formatLineNumber,
   type ControlCharMarker,
   type CursorRect,
-  type EditorDOMDocumentLike,
-  type EditorDOMElementLike,
-  type EditorDOMHost,
-  type EditorDOMRendererOptions,
-  type EditorDOMStyleLike,
   type EditorViewRenderInput,
   type EditorViewSnapshot,
   type FoldGutterState,
@@ -230,7 +296,18 @@ export {
   type SelectionRect,
   type StickyScrollLineModel,
   type WhitespaceMarker,
-} from "./view-renderer.js";
+} from "./view/view-snapshot.js";
+
+export { EDITOR_BASE_CSS } from "./view/editor-styles.js";
+
+export {
+  EditorDOMRenderer,
+  type EditorDOMDocumentLike,
+  type EditorDOMElementLike,
+  type EditorDOMHost,
+  type EditorDOMRendererOptions,
+  type EditorDOMStyleLike,
+} from "./view/dom-renderer.js";
 
 export {
   BUILTIN_THEMES,
@@ -246,16 +323,11 @@ export {
   type ITokenThemeRule,
   type ResolvedTheme,
   type ResolvedTokenStyle,
-} from "./themes.js";
+} from "./language/themes.js";
 
 export {
-  BUILTIN_MONARCH_LANGUAGES,
   MonarchState,
   MonarchTokenizer,
-  SemanticTokensController,
-  TokenizationController,
-  getBuiltinMonarchLanguage,
-  tokenizeText,
   type IMonarchLanguage,
   type IMonarchLanguageAction,
   type IMonarchLanguageActionObject,
@@ -263,21 +335,34 @@ export {
   type IMonarchLanguageRule,
   type ITokenizationState,
   type ITokenizeLineResult,
-  type ITokensChangedEvent,
-  type ITokensChangedRange,
   type ITokensProvider,
   type LineToken,
+} from "./language/monarch-tokenizer.js";
+
+export {
+  TokenizationController,
+  type ITokensChangedEvent,
+  type ITokensChangedRange,
   type RevalidationResult,
+} from "./language/tokenization-controller.js";
+
+export {
+  BUILTIN_MONARCH_LANGUAGES,
+  getBuiltinMonarchLanguage,
+  tokenizeText,
+} from "./language/monarch-grammars.js";
+
+export {
+  SemanticTokensController,
   type SemanticLineToken,
   type SemanticTokens,
   type SemanticTokensEdit,
   type SemanticTokensEdits,
   type SemanticTokensLegend,
-} from "./monarch.js";
+} from "./language/semantic-tokens.js";
 
 export {
   DEFAULT_FOLDING_MARKERS,
-  FoldingController,
   FoldingRangeKind,
   computeIndentFoldingRanges,
   type FoldingContext,
@@ -288,13 +373,12 @@ export {
   type FoldingRegion,
   type IFoldingChangedEvent,
   type IndentFoldingOptions,
-} from "./folding.js";
+} from "./language/folding-indent.js";
+
+export { FoldingController } from "./language/folding.js";
 
 export {
-  AutoClosingController,
-  AutoIndentController,
   BUILTIN_LANGUAGE_CONFIGURATIONS,
-  BracketController,
   IndentAction,
   getBuiltinLanguageConfiguration,
   type AutoClosingEditPlan,
@@ -316,34 +400,14 @@ export {
   type OnEnterRule,
   type OnTypeFormattingEditProvider,
   type TextEdit,
-} from "./brackets-indent.js";
+} from "./language/language-config.js";
+
+export { BracketController } from "./language/brackets.js";
 
 export {
-  DEFAULT_FIND_MATCH_LIMIT,
-  FIND_CURRENT_MATCH_CLASS_NAME,
-  FIND_MATCH_CLASS_NAME,
-  FindController,
-  expandRegexReplacement,
-  preserveCaseReplace,
-  type FindControllerOptions,
-  type FindState,
-  type FindStateSnapshot,
-  type FindStateUpdate,
-} from "./find-replace.js";
-
-export {
-  MarkerService,
-  getDefaultMarkerService,
-  getModelMarkers,
-  onDidChangeMarkers,
-  removeAllMarkers,
-  setModelMarkers,
-  type IMarker,
-  type IMarkerCode,
-  type IMarkerData,
-  type IMarkerFilter,
-  type IRelatedInformation,
-} from "./markers.js";
+  AutoClosingController,
+  AutoIndentController,
+} from "./language/auto-edit.js";
 
 export {
   CodeActionKind,
@@ -354,14 +418,9 @@ export {
   CompletionTriggerKind,
   DocumentHighlightKind,
   InlayHintKind,
-  LanguageRegistry,
   SignatureHelpTriggerKind,
-  SnippetController,
   SymbolKind,
   SymbolTag,
-  getDefaultLanguageRegistry,
-  languages,
-  parseSnippet,
   type CodeAction,
   type CodeActionContext,
   type CodeActionDiagnostic,
@@ -405,7 +464,6 @@ export {
   type Location,
   type LocationLink,
   type ParameterInformation,
-  type ParsedSnippet,
   type ProviderResult,
   type ReferenceContext,
   type ReferenceProvider,
@@ -416,32 +474,33 @@ export {
   type SignatureHelpProvider,
   type SignatureHelpResult,
   type SignatureInformation,
-  type SnippetTabstop,
-  type SnippetVariables,
   type TypeDefinitionProvider,
   type WorkspaceEdit,
   type WorkspaceTextEdit,
-} from "./languages.js";
+} from "./language/provider-types.js";
 
 export {
-  CodeActionController,
-  CodeLensController,
-  CommandPaletteController,
+  SnippetController,
+  parseSnippet,
+  type ParsedSnippet,
+  type SnippetTabstop,
+  type SnippetVariables,
+} from "./language/snippets.js";
+
+export { LanguageRegistry } from "./language/language-registry.js";
+
+export {
+  getDefaultLanguageRegistry,
+  languages,
+} from "./language/languages-facade.js";
+
+export {
   ContentWidgetManager,
   ContentWidgetPositionPreference,
-  HoverController,
-  InlayHintsController,
   OverlayWidgetManager,
   OverlayWidgetPositionPreference,
-  PeekController,
-  RenameController,
-  SignatureHelpController,
-  SuggestController,
   ViewZoneManager,
   applyWorkspaceEdit,
-  type CodeActionWidgetState,
-  type CommandPaletteWidgetState,
-  type HoverWidgetState,
   type IContentWidget,
   type IContentWidgetPosition,
   type IOverlayWidget,
@@ -449,42 +508,38 @@ export {
   type IViewZone,
   type IViewZoneChangeAccessor,
   type ManagedViewZone,
-  type PeekResultItem,
-  type PeekWidgetState,
-  type RenameCommitResult,
-  type RenameWidgetState,
+} from "./widgets/widget-managers.js";
+
+export {
+  HoverController,
+  SignatureHelpController,
+  SuggestController,
+  type HoverWidgetState,
   type SignatureHelpWidgetState,
   type SuggestAcceptResult,
   type SuggestItemModel,
   type SuggestWidgetState,
-} from "./widgets.js";
+} from "./widgets/intellisense-controllers.js";
 
 export {
-  DEFAULT_EDITOR_ARIA_LABEL,
-  DEFAULT_SCREEN_READER_PAGE_SIZE,
-  EditorAccessibilityController,
-  MAX_ANNOUNCEMENT_HISTORY,
-  type AccessibilityAnnouncement,
-  type AriaLivePoliteness,
-  type EditorAccessibilityOptions,
-  type EditorAriaAttributes,
-  type EditorAriaContext,
-  type ScreenReaderPage,
-} from "./accessibility.js";
+  CodeActionController,
+  CodeLensController,
+  InlayHintsController,
+  type CodeActionWidgetState,
+} from "./widgets/code-features-controllers.js";
 
 export {
-  computeLineDiff,
-  computeUnchangedRegions,
-  type DiffComputationOptions,
-  type DiffComputationResult,
-  type ICharChange,
-  type ILineChange,
-  type UnchangedRegion,
-} from "./diff-algorithm.js";
+  CommandPaletteController,
+  PeekController,
+  RenameController,
+  type CommandPaletteWidgetState,
+  type PeekResultItem,
+  type PeekWidgetState,
+  type RenameCommitResult,
+  type RenameWidgetState,
+} from "./widgets/navigation-controllers.js";
 
 export {
-  CodeEditor,
-  createEditor,
   type CodeEditorServices,
   type EditorDimension,
   type EditorGetValueOptions,
@@ -494,11 +549,11 @@ export {
   type IEditorMouseEvent,
   type IModelChangedEvent,
   type IStandaloneCodeEditor,
-} from "./code-editor.js";
+} from "./code-editor-types.js";
+
+export { CodeEditor, createEditor } from "./code-editor.js";
 
 export {
-  DiffEditor,
-  createDiffEditor,
   type DiffInlineDeletedZoneData,
   type DiffSpacerZoneData,
   type IDiffEditorHideUnchangedRegionsOptions,
@@ -510,18 +565,26 @@ export {
   type IStandaloneDiffEditorConstructionOptions,
   type ResolvedDiffEditorOptions,
   type ResolvedHideUnchangedRegionsOptions,
-} from "./diff-editor.js";
+} from "./diff-editor-helpers.js";
+
+export { DiffEditor, createDiffEditor } from "./diff-editor.js";
 
 import { createEditor } from "./code-editor.js";
-import { CursorChangeReason } from "./cursor.js";
 import { createDiffEditor } from "./diff-editor.js";
+import { CursorChangeReason } from "./interaction/cursor-helpers.js";
+import { tokenizeText } from "./language/monarch-grammars.js";
+import {
+  defineTheme,
+  getTheme,
+  onDidChangeTheme,
+  setTheme,
+} from "./language/themes.js";
 import {
   getModelMarkers,
   onDidChangeMarkers,
   removeAllMarkers,
   setModelMarkers,
-} from "./markers.js";
-import { tokenizeText } from "./monarch.js";
+} from "./model/markers.js";
 import {
   createModel,
   getModel,
@@ -529,8 +592,7 @@ import {
   onDidCreateModel,
   onWillDisposeModel,
   setModelLanguage,
-} from "./text-model.js";
-import { defineTheme, getTheme, onDidChangeTheme, setTheme } from "./themes.js";
+} from "./model/model-registry.js";
 import {
   EndOfLinePreference,
   EndOfLineSequence,
@@ -539,12 +601,12 @@ import {
   MarkerTag,
   OverviewRulerLane,
   TrackedRangeStickiness,
-} from "./types.js";
-import { ScrollType } from "./viewport.js";
+} from "./model/uri-events.js";
+import { ScrollType } from "./view/word-wrap.js";
 import {
   ContentWidgetPositionPreference,
   OverlayWidgetPositionPreference,
-} from "./widgets.js";
+} from "./widgets/widget-managers.js";
 
 /**
  * Monaco-familiar `editor` namespace facade grouping standalone editor, diff

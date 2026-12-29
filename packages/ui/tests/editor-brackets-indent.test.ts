@@ -13,9 +13,9 @@ import {
   type FormattingOptions,
   type LanguageConfiguration,
   type OnTypeFormattingEditProvider,
-} from "../src/editor/brackets-indent.js";
-import { resolveEditorOptions } from "../src/editor/options.js";
-import { TextModel } from "../src/editor/text-model.js";
+} from "../src/editor/index.js";
+import { resolveEditorOptions } from "../src/editor/index.js";
+import { TextModel } from "../src/editor/index.js";
 import {
   CancellationTokenSource,
   EndOfLineSequence,
@@ -23,7 +23,7 @@ import {
   Range,
   Selection,
   SelectionDirection,
-} from "../src/editor/types.js";
+} from "../src/editor/index.js";
 
 describe("editor brackets, auto-closing, and auto-indent", () => {
   describe("BUILTIN_LANGUAGE_CONFIGURATIONS & getBuiltinLanguageConfiguration", () => {

@@ -6,14 +6,14 @@ import {
   MemoryClipboardAdapter,
   type ClipboardAdapter,
   type IMECompositionEvent,
-} from "../src/editor/clipboard-ime.js";
-import { TextModel } from "../src/editor/text-model.js";
+} from "../src/editor/index.js";
+import { TextModel } from "../src/editor/index.js";
 import {
   EndOfLineSequence,
   Position,
   Range,
   Selection,
-} from "../src/editor/types.js";
+} from "../src/editor/index.js";
 
 function createAsyncClipboardAdapter(initial = ""): {
   readonly adapter: ClipboardAdapter;

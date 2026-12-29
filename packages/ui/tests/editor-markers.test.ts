@@ -8,15 +8,15 @@ import {
   setModelMarkers,
   type IMarker,
   type IMarkerData,
-} from "../src/editor/markers.js";
-import { TextModel } from "../src/editor/text-model.js";
+} from "../src/editor/index.js";
+import { TextModel } from "../src/editor/index.js";
 import {
   MarkerSeverity,
   MarkerTag,
   OverviewRulerLane,
   TrackedRangeStickiness,
   Uri,
-} from "../src/editor/types.js";
+} from "../src/editor/index.js";
 
 function createSampleModel(uriStr: string, text?: string): TextModel {
   return new TextModel(

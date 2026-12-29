@@ -9,432 +9,65 @@
  * line and intra-line character decoration projection, alignment / inline
  * deleted-line view zones, synchronized scrolling, collapsible unchanged
  * regions, hunk navigation, and undoable hunk reversion.
- *
- * Public API shape, decoration semantics, and side-by-side / inline diff
- * layout conventions are inspired by the MIT-licensed Monaco Editor / VS Code
- * diff editor architecture.
  */
 
 import type { Vector2 } from "@fourjs/math";
 
 import { UIWidget } from "../widget.js";
 
-import {
-  CodeEditor,
-  type CodeEditorServices,
-  type EditorDimension,
-  type ICodeEditorViewState,
-} from "./code-editor.js";
+import { CodeEditor } from "./code-editor.js";
 import type {
-  IEditorDecorationsCollection,
-  IModelDeltaDecoration,
-} from "./decorations.js";
+  CodeEditorServices,
+  EditorDimension,
+} from "./code-editor-types.js";
+import {
+  DEFAULT_DIFF_EDITOR_HEIGHT,
+  DEFAULT_DIFF_EDITOR_WIDTH,
+  buildDiffDecorations,
+  buildDiffViewZones,
+  extractBaseEditorOptions,
+  getHunkModifiedTargetLine,
+  hideUnchangedOptionsChanged,
+  mergeRawDiffOptions,
+  resolveDiffOptions,
+  type IDiffEditorModel,
+  type IDiffEditorOptions,
+  type IDiffEditorViewState,
+  type IDiffUpdateEvent,
+  type IStandaloneDiffEditor,
+  type IStandaloneDiffEditorConstructionOptions,
+  type ResolvedDiffEditorOptions,
+} from "./diff-editor-helpers.js";
+import type { IEditorDecorationsCollection } from "./model/decorations.js";
 import {
   computeLineDiff,
   computeUnchangedRegions,
   type ILineChange,
   type UnchangedRegion,
-} from "./diff-algorithm.js";
-import type { IEditorOptions } from "./options.js";
-import type { ITextModel } from "./text-model.js";
+} from "./model/diff-algorithm.js";
+import { Position, Range } from "./model/primitives.js";
 import {
   EventSignal,
-  OverviewRulerLane,
-  Position,
-  Range,
-  TrackedRangeStickiness,
   type EditorDisposable,
   type IEvent,
-} from "./types.js";
+} from "./model/uri-events.js";
 import type {
   EditorDOMDocumentLike,
   EditorDOMElementLike,
   EditorDOMHost,
-} from "./view-renderer.js";
-import type { HiddenLineRange } from "./viewport.js";
-import type { IViewZone } from "./widgets.js";
-
-/** Default intrinsic diff editor width in logical pixels when none is specified. */
-const DEFAULT_DIFF_EDITOR_WIDTH = 800;
-
-/** Default intrinsic diff editor height in logical pixels when none is specified. */
-const DEFAULT_DIFF_EDITOR_HEIGHT = 400;
-
-/** Minimum allowed split view ratio (`original` width fraction). */
-const MIN_SPLIT_RATIO = 0.15;
-
-/** Maximum allowed split view ratio (`original` width fraction). */
-const MAX_SPLIT_RATIO = 0.85;
-
-/** Default split view ratio (`original` width fraction). */
-const DEFAULT_SPLIT_RATIO = 0.5;
-
-/** Default deterministic Myers edit-distance cap. */
-const DEFAULT_MAX_COMPUTATION_EDIT_DISTANCE = 4096;
-
-/** Default number of lines revealed when expanding a hidden unchanged region. */
-const DEFAULT_HIDE_REVEAL_LINE_COUNT = 20;
-
-/** Default minimum unchanged line count required before collapsing. */
-const DEFAULT_HIDE_MINIMUM_LINE_COUNT = 4;
-
-/** Default unchanged context lines kept visible around each hunk. */
-const DEFAULT_HIDE_CONTEXT_LINE_COUNT = 3;
-
-/** Overview ruler light-theme color for removed original lines. */
-const DIFF_REMOVED_OVERVIEW_COLOR = "rgba(255, 0, 0, 0.7)";
-
-/** Overview ruler dark-theme color for removed original lines. */
-const DIFF_REMOVED_OVERVIEW_DARK_COLOR = "rgba(241, 76, 76, 0.7)";
-
-/** Overview ruler light-theme color for inserted modified lines. */
-const DIFF_INSERTED_OVERVIEW_COLOR = "rgba(0, 180, 0, 0.7)";
-
-/** Overview ruler dark-theme color for inserted modified lines. */
-const DIFF_INSERTED_OVERVIEW_DARK_COLOR = "rgba(115, 201, 145, 0.7)";
+} from "./view/dom-renderer.js";
+import type { HiddenLineRange } from "./view/word-wrap.js";
 
 /** Monotonic deterministic counter for diff editor IDs. */
 let nextDiffEditorSequence = 1;
-
-/**
- * Pair of text models displayed and compared by a {@link DiffEditor}.
- */
-export interface IDiffEditorModel {
-  /** Baseline (original / left) text model. */
-  readonly original: ITextModel;
-  /** Target (modified / right) text model. */
-  readonly modified: ITextModel;
-}
-
-/**
- * Configuration options for collapsing unchanged line regions in a diff view.
- */
-export interface IDiffEditorHideUnchangedRegionsOptions {
-  /** Whether unchanged line regions should be collapsed. Defaults to `false`. */
-  readonly enabled?: boolean;
-  /** Number of lines revealed when expanding a collapsed region. Defaults to `20`. */
-  readonly revealLineCount?: number;
-  /** Minimum contiguous unchanged lines required to collapse a region. Defaults to `4`. */
-  readonly minimumLineCount?: number;
-  /** Number of unchanged context lines preserved above and below each hunk. Defaults to `3`. */
-  readonly contextLineCount?: number;
-}
-
-/**
- * Fully resolved configuration for collapsing unchanged line regions.
- */
-export interface ResolvedHideUnchangedRegionsOptions {
-  /** Whether unchanged line regions are collapsed. */
-  readonly enabled: boolean;
-  /** Number of lines revealed when expanding a collapsed region. */
-  readonly revealLineCount: number;
-  /** Minimum contiguous unchanged lines required to collapse a region. */
-  readonly minimumLineCount: number;
-  /** Number of unchanged context lines preserved above and below each hunk. */
-  readonly contextLineCount: number;
-}
-
-/**
- * Mutable configuration options for {@link DiffEditor}, extending standard
- * {@link IEditorOptions} forwarded to both child editors.
- */
-export interface IDiffEditorOptions extends IEditorOptions {
-  /** Render original and modified panes side-by-side (`true`) or inline (`false`). Defaults to `true`. */
-  readonly renderSideBySide?: boolean;
-  /** Allow editing the original (left) editor. Defaults to `false`. */
-  readonly originalEditable?: boolean;
-  /** Ignore leading and trailing whitespace differences per line. Defaults to `true`. */
-  readonly ignoreTrimWhitespace?: boolean;
-  /** Show gutter diff indicators on removed/inserted lines. Defaults to `true`. */
-  readonly renderIndicators?: boolean;
-  /** Allow resizing the split sash between panes. Defaults to `true`. */
-  readonly enableSplitViewResizing?: boolean;
-  /** Width ratio allocated to the original pane in side-by-side mode (clamped `0.15..0.85`). Defaults to `0.5`. */
-  readonly splitViewDefaultRatio?: number;
-  /** Deterministic Myers edit-distance cap passed to {@link computeLineDiff}. Defaults to `4096`. */
-  readonly maxComputationEditDistance?: number;
-  /** Configuration for collapsing unchanged line regions. */
-  readonly hideUnchangedRegions?: IDiffEditorHideUnchangedRegionsOptions;
-  /** Synchronize vertical and horizontal scroll between panes in side-by-side mode. Defaults to `true`. */
-  readonly syncScroll?: boolean;
-}
-
-/**
- * Construction options accepted by {@link DiffEditor} and
- * {@link createDiffEditor}.
- */
-export interface IStandaloneDiffEditorConstructionOptions extends IDiffEditorOptions {
-  /** Optional initial color theme name applied to the theme service. */
-  readonly theme?: string;
-}
-
-/**
- * Validated snapshot of diff-specific configuration options.
- */
-export interface ResolvedDiffEditorOptions {
-  /** Whether original and modified editors are laid out side-by-side. */
-  readonly renderSideBySide: boolean;
-  /** Whether the original editor is editable. */
-  readonly originalEditable: boolean;
-  /** Whether leading/trailing whitespace differences are ignored. */
-  readonly ignoreTrimWhitespace: boolean;
-  /** Whether gutter diff indicators are rendered. */
-  readonly renderIndicators: boolean;
-  /** Whether split view resizing is enabled. */
-  readonly enableSplitViewResizing: boolean;
-  /** Clamped width ratio allocated to the original pane (`0.15..0.85`). */
-  readonly splitViewDefaultRatio: number;
-  /** Deterministic Myers edit-distance budget. */
-  readonly maxComputationEditDistance: number;
-  /** Resolved unchanged-region collapsing options. */
-  readonly hideUnchangedRegions: ResolvedHideUnchangedRegionsOptions;
-  /** Whether side-by-side pane scrolling is synchronized. */
-  readonly syncScroll: boolean;
-}
-
-/**
- * Serializable view state pairing the original and modified editor view states.
- */
-export interface IDiffEditorViewState {
-  /** Captured view state of the original editor, or `null` when detached. */
-  readonly original: ICodeEditorViewState | null;
-  /** Captured view state of the modified editor, or `null` when detached. */
-  readonly modified: ICodeEditorViewState | null;
-}
-
-/**
- * Event payload emitted whenever the diff editor recomputes line changes and
- * unchanged regions.
- */
-export interface IDiffUpdateEvent {
-  /** Ordered line-level diff hunks between original and modified models. */
-  readonly lineChanges: readonly ILineChange[];
-  /** Collapsible unchanged regions when `hideUnchangedRegions.enabled` is `true`, otherwise empty. */
-  readonly unchangedRegions: readonly UnchangedRegion[];
-  /** `true` when original and modified models have zero diff hunks. */
-  readonly identical: boolean;
-  /** `true` when computation reached `maxComputationEditDistance` early. */
-  readonly quitEarly: boolean;
-}
-
-/**
- * Headless descriptor stored in a side-by-side alignment spacer view zone when
- * no DOM host is mounted.
- */
-export interface DiffSpacerZoneData {
-  /** Discriminator identifying an alignment spacer zone. */
-  readonly kind: "diff-spacer";
-  /** Which pane hosts this alignment spacer. */
-  readonly side: "original" | "modified";
-  /** Number of spacer lines inserted to align with the opposite pane. */
-  readonly lineCount: number;
-}
-
-/**
- * Headless descriptor stored in an inline deleted-lines view zone on the
- * modified editor when `renderSideBySide` is `false` and no DOM host is mounted.
- */
-export interface DiffInlineDeletedZoneData {
-  /** Discriminator identifying an inline deleted-lines zone. */
-  readonly kind: "diff-inline-deleted";
-  /** 1-based first deleted line number in the original document. */
-  readonly startLineNumber: number;
-  /** Deleted original line contents in document order. */
-  readonly lines: readonly string[];
-  /** Joined deleted text separated by `\n`. */
-  readonly text: string;
-}
-
-/**
- * Monaco-compatible standalone diff editor interface coordinating two
- * {@link CodeEditor} panes with live diffing, decoration projection, view-zone
- * alignment, synchronized scrolling, hunk navigation, and hunk reversion.
- */
-export interface IStandaloneDiffEditor extends EditorDisposable {
-  /** Returns the deterministic unique diff editor identifier (e.g. `"diff-editor-1"`). */
-  getId(): string;
-  /** Returns the attached {@link IDiffEditorModel}, or `null` when detached. */
-  getModel(): IDiffEditorModel | null;
-  /** Attaches a pair of models to compare (or detaches when `null`). */
-  setModel(model: IDiffEditorModel | null): void;
-  /** Returns the original (left / baseline) child {@link CodeEditor}. */
-  getOriginalEditor(): CodeEditor;
-  /** Returns the modified (right / target) child {@link CodeEditor}. */
-  getModifiedEditor(): CodeEditor;
-  /** Returns the latest computed line diff hunks, or `null` when no model is attached. */
-  getLineChanges(): readonly ILineChange[] | null;
-  /** Returns the latest computed collapsible unchanged regions. */
-  getUnchangedRegions(): readonly UnchangedRegion[];
-  /**
-   * Moves the modified editor cursor to and reveals the next or previous diff
-   * hunk with wrap-around, returning the targeted hunk or `null` if none exist.
-   */
-  goToDiff(target: "next" | "previous"): ILineChange | null;
-  /**
-   * Reverts the hunk at `hunkIndex` in the modified model back to the original
-   * model's lines via an undoable edit operation, respecting read-only mode.
-   */
-  revertHunk(hunkIndex: number): boolean;
-  /** Merges diff-specific and base editor options, refreshing layout and diff as needed. */
-  updateOptions(newOptions: IDiffEditorOptions): void;
-  /** Returns the current resolved diff-specific options snapshot. */
-  getDiffOptions(): ResolvedDiffEditorOptions;
-  /** Lays out this diff editor widget and both child panes, optionally resizing to `dimension`. */
-  layout(dimension?: EditorDimension): void;
-  /** Moves focus to the modified child editor. */
-  focus(): void;
-  /** Captures view state for both original and modified child editors. */
-  saveViewState(): IDiffEditorViewState;
-  /** Restores previously captured view state onto both child editors. */
-  restoreViewState(state: IDiffEditorViewState | null): void;
-  /** Recomputes the diff, updates decorations/view zones/hidden areas, and emits {@link onDidUpdateDiff}. */
-  recomputeDiff(): IDiffUpdateEvent | null;
-  /** Event fired after each diff computation completes. */
-  readonly onDidUpdateDiff: IEvent<IDiffUpdateEvent>;
-  /** Event fired immediately before this diff editor finishes disposing. */
-  readonly onDidDispose: IEvent<void>;
-  /** Returns `true` if this diff editor has been disposed. */
-  isDisposed(): boolean;
-}
-
-function clampFloat(
-  value: number | undefined,
-  fallback: number,
-  min: number,
-  max: number,
-): number {
-  if (typeof value !== "number" || !Number.isFinite(value)) {
-    return fallback;
-  }
-  return Math.min(max, Math.max(min, value));
-}
-
-function clampInt(
-  value: number | undefined,
-  fallback: number,
-  min: number,
-): number {
-  if (typeof value !== "number" || !Number.isFinite(value)) {
-    return fallback;
-  }
-  return Math.max(min, Math.floor(value));
-}
-
-function resolveDiffOptions(
-  raw: IDiffEditorOptions,
-): ResolvedDiffEditorOptions {
-  const rawHide = raw.hideUnchangedRegions;
-  return {
-    renderSideBySide: raw.renderSideBySide ?? true,
-    originalEditable: raw.originalEditable ?? false,
-    ignoreTrimWhitespace: raw.ignoreTrimWhitespace ?? true,
-    renderIndicators: raw.renderIndicators ?? true,
-    enableSplitViewResizing: raw.enableSplitViewResizing ?? true,
-    splitViewDefaultRatio: clampFloat(
-      raw.splitViewDefaultRatio,
-      DEFAULT_SPLIT_RATIO,
-      MIN_SPLIT_RATIO,
-      MAX_SPLIT_RATIO,
-    ),
-    maxComputationEditDistance: clampInt(
-      raw.maxComputationEditDistance,
-      DEFAULT_MAX_COMPUTATION_EDIT_DISTANCE,
-      0,
-    ),
-    hideUnchangedRegions: {
-      enabled: rawHide?.enabled ?? false,
-      revealLineCount: clampInt(
-        rawHide?.revealLineCount,
-        DEFAULT_HIDE_REVEAL_LINE_COUNT,
-        1,
-      ),
-      minimumLineCount: clampInt(
-        rawHide?.minimumLineCount,
-        DEFAULT_HIDE_MINIMUM_LINE_COUNT,
-        1,
-      ),
-      contextLineCount: clampInt(
-        rawHide?.contextLineCount,
-        DEFAULT_HIDE_CONTEXT_LINE_COUNT,
-        0,
-      ),
-    },
-    syncScroll: raw.syncScroll ?? true,
-  };
-}
-
-function mergeRawDiffOptions(
-  base: IDiffEditorOptions,
-  patch: IDiffEditorOptions,
-): IDiffEditorOptions {
-  const mergedHide: IDiffEditorHideUnchangedRegionsOptions | undefined =
-    patch.hideUnchangedRegions !== undefined
-      ? {
-          ...base.hideUnchangedRegions,
-          ...patch.hideUnchangedRegions,
-        }
-      : base.hideUnchangedRegions;
-
-  return {
-    ...base,
-    ...patch,
-    ...(mergedHide !== undefined ? { hideUnchangedRegions: mergedHide } : {}),
-  };
-}
-
-function extractBaseEditorOptions(
-  options: IStandaloneDiffEditorConstructionOptions,
-): IEditorOptions {
-  const {
-    renderSideBySide: _renderSideBySide,
-    originalEditable: _originalEditable,
-    ignoreTrimWhitespace: _ignoreTrimWhitespace,
-    renderIndicators: _renderIndicators,
-    enableSplitViewResizing: _enableSplitViewResizing,
-    splitViewDefaultRatio: _splitViewDefaultRatio,
-    maxComputationEditDistance: _maxComputationEditDistance,
-    hideUnchangedRegions: _hideUnchangedRegions,
-    syncScroll: _syncScroll,
-    theme: _theme,
-    ...baseOptions
-  } = options;
-  return baseOptions;
-}
 
 function px(value: number): string {
   return `${value}px`;
 }
 
-function getHunkModifiedTargetLine(
-  change: ILineChange,
-  modifiedLineCount: number,
-): number {
-  return Math.min(
-    Math.max(1, modifiedLineCount),
-    Math.max(1, change.modifiedStartLineNumber),
-  );
-}
-
-function hideUnchangedOptionsChanged(
-  prev: ResolvedHideUnchangedRegionsOptions,
-  next: ResolvedHideUnchangedRegionsOptions,
-): boolean {
-  return (
-    prev.enabled !== next.enabled ||
-    prev.revealLineCount !== next.revealLineCount ||
-    prev.minimumLineCount !== next.minimumLineCount ||
-    prev.contextLineCount !== next.contextLineCount
-  );
-}
-
 /**
  * Full-featured Monaco-compatible diff editor widget extending
  * {@link UIWidget} and implementing {@link IStandaloneDiffEditor}.
- *
- * Hosts two child {@link CodeEditor} widgets in either side-by-side split mode
- * or inline mode, projecting diff decorations, alignment / inline view zones,
- * collapsible unchanged regions, and synchronized scrolling deterministically
- * in both headless scene-graph mode and duck-typed DOM-hosted mode.
  */
 export class DiffEditor extends UIWidget implements IStandaloneDiffEditor {
   readonly #id: string;
@@ -592,19 +225,12 @@ export class DiffEditor extends UIWidget implements IStandaloneDiffEditor {
 
   // --- UIWidget Layout Overrides ---------------------------------------------
 
-  /**
-   * Reports the diff editor's intrinsic dimensions when explicit
-   * `width`/`height` are not set on the widget.
-   */
+  /** Reports intrinsic dimensions when explicit bounds are unset. */
   override measureIntrinsic(out: Vector2): void {
     out.set(this.#defaultWidth, this.#defaultHeight);
   }
 
-  /**
-   * Positions and sizes the child original and modified {@link CodeEditor}
-   * panes according to `renderSideBySide` and `splitViewDefaultRatio`, and
-   * updates any mounted split DOM containers.
-   */
+  /** Positions and sizes the original and modified panes. */
   override arrange(): void {
     const totalWidth = this.contentWidth;
     const totalHeight = this.contentHeight;
@@ -666,10 +292,7 @@ export class DiffEditor extends UIWidget implements IStandaloneDiffEditor {
     }
   }
 
-  /**
-   * Runs layout for this diff editor widget and both child panes, optionally
-   * resizing to explicit `dimension` bounds first.
-   */
+  /** Runs layout for this diff editor widget and both child panes. */
   override layout(dimension?: EditorDimension): void {
     if (this.#diffDisposed) return;
     if (dimension !== undefined) {
@@ -681,7 +304,7 @@ export class DiffEditor extends UIWidget implements IStandaloneDiffEditor {
 
   // --- Identity & Child Editors ----------------------------------------------
 
-  /** Returns the deterministic unique diff editor identifier (e.g. `"diff-editor-1"`). */
+  /** Returns the deterministic unique diff editor identifier. */
   getId(): string {
     return this.#id;
   }
@@ -703,10 +326,7 @@ export class DiffEditor extends UIWidget implements IStandaloneDiffEditor {
     return this.#model;
   }
 
-  /**
-   * Attaches a pair of models (`original` and `modified`) to compare, or
-   * detaches when `null`. Recomputes the diff immediately upon attachment.
-   */
+  /** Attaches a pair of models (`original` and `modified`) to compare, or detaches when `null`. */
   setModel(model: IDiffEditorModel | null): void {
     if (this.#diffDisposed) return;
     if (
@@ -773,11 +393,7 @@ export class DiffEditor extends UIWidget implements IStandaloneDiffEditor {
 
   // --- Diff Computation & Projection -----------------------------------------
 
-  /**
-   * Recomputes the Myers line and intra-line character diff between attached
-   * models, projects decorations and alignment / inline view zones, updates
-   * hidden unchanged regions, and emits {@link onDidUpdateDiff}.
-   */
+  /** Recomputes line/char diff, projects decorations/view zones/hidden areas, and emits event. */
   recomputeDiff(): IDiffUpdateEvent | null {
     if (this.#diffDisposed || this.#model === null) {
       return null;
@@ -806,7 +422,12 @@ export class DiffEditor extends UIWidget implements IStandaloneDiffEditor {
     this.#lineChanges = diffResult.changes;
     this.#unchangedRegions = unchangedRegions;
 
-    this.#projectDecorations(diffResult.changes);
+    const { origDeltas, modDeltas } = buildDiffDecorations(
+      diffResult.changes,
+      this.#diffOptions.renderIndicators,
+    );
+    this.#originalDecorations?.set(origDeltas);
+    this.#modifiedDecorations?.set(modDeltas);
     this.#projectViewZones(diffResult.changes, originalLines);
     this.#projectHiddenAreas(unchangedRegions);
 
@@ -824,11 +445,7 @@ export class DiffEditor extends UIWidget implements IStandaloneDiffEditor {
 
   // --- Hunk Navigation & Reversion -------------------------------------------
 
-  /**
-   * Jumps the modified editor cursor to and reveals the next or previous diff
-   * hunk with wrap-around. Returns the targeted {@link ILineChange}, or `null`
-   * when no hunks exist or no model is attached.
-   */
+  /** Jumps the modified editor cursor to the next or previous diff hunk with wrap-around. */
   goToDiff(target: "next" | "previous"): ILineChange | null {
     if (
       this.#diffDisposed ||
@@ -872,11 +489,7 @@ export class DiffEditor extends UIWidget implements IStandaloneDiffEditor {
     return chosen;
   }
 
-  /**
-   * Replaces the modified model's lines for the hunk at `hunkIndex` with the
-   * corresponding original model lines via an undoable `pushEditOperations`
-   * call. Returns `false` if disposed, detached, read-only, or out of range.
-   */
+  /** Reverts the hunk at `hunkIndex` in the modified model back to the original lines. */
   revertHunk(hunkIndex: number): boolean {
     if (
       this.#diffDisposed ||
@@ -903,7 +516,6 @@ export class DiffEditor extends UIWidget implements IStandaloneDiffEditor {
     let replacement: string;
 
     if (change.originalEndLineNumber > 0 && change.modifiedEndLineNumber > 0) {
-      // Modification: replace modified hunk lines with original hunk lines.
       const origLines: string[] = [];
       for (
         let ln = change.originalStartLineNumber;
@@ -923,7 +535,6 @@ export class DiffEditor extends UIWidget implements IStandaloneDiffEditor {
       change.originalEndLineNumber === 0 &&
       change.modifiedEndLineNumber > 0
     ) {
-      // Pure insertion: delete the inserted modified lines.
       const modLineCount = modModel.getLineCount();
       const start = change.modifiedStartLineNumber;
       const end = change.modifiedEndLineNumber;
@@ -940,7 +551,6 @@ export class DiffEditor extends UIWidget implements IStandaloneDiffEditor {
       }
       replacement = "";
     } else {
-      // Pure deletion: re-insert original deleted lines at the modified anchor.
       const origLines: string[] = [];
       for (
         let ln = change.originalStartLineNumber;
@@ -976,12 +586,7 @@ export class DiffEditor extends UIWidget implements IStandaloneDiffEditor {
 
   // --- Configuration API -----------------------------------------------------
 
-  /**
-   * Merges `newOptions`, forwards base editor options to both child editors
-   * (keeping `originalEditor.readOnly` bound to `!originalEditable`), updates
-   * split/inline layout, and recomputes the diff when comparison or display
-   * options change.
-   */
+  /** Merges diff-specific and base editor options, refreshing layout and diff as needed. */
   updateOptions(newOptions: IDiffEditorOptions): void {
     if (this.#diffDisposed) return;
 
@@ -1084,12 +689,7 @@ export class DiffEditor extends UIWidget implements IStandaloneDiffEditor {
     return this.#diffDisposed;
   }
 
-  /**
-   * Detaches caller-owned models (without disposing them), clears diff
-   * decorations and view zones, disposes both child editors and listeners,
-   * removes any mounted DOM wrapper, and emits {@link onDidDispose}.
-   * Idempotent.
-   */
+  /** Detaches models, clears diff overlays, disposes child editors, and cleans up DOM. */
   override dispose(): void {
     if (this.#diffDisposed) {
       return;
@@ -1211,196 +811,18 @@ export class DiffEditor extends UIWidget implements IStandaloneDiffEditor {
     }
   }
 
-  #projectDecorations(changes: readonly ILineChange[]): void {
-    const origDeltas: IModelDeltaDecoration[] = [];
-    const modDeltas: IModelDeltaDecoration[] = [];
-    const renderIndicators = this.#diffOptions.renderIndicators;
-
-    for (let i = 0; i < changes.length; i++) {
-      const change = changes[i];
-
-      if (change.originalEndLineNumber > 0) {
-        origDeltas.push({
-          range: new Range(
-            change.originalStartLineNumber,
-            1,
-            change.originalEndLineNumber,
-            1,
-          ),
-          options: {
-            className: "four-editor-diff-removed-line",
-            isWholeLine: true,
-            ...(renderIndicators
-              ? {
-                  linesDecorationsClassName:
-                    "four-editor-diff-removed-indicator",
-                }
-              : {}),
-            overviewRuler: {
-              color: DIFF_REMOVED_OVERVIEW_COLOR,
-              darkColor: DIFF_REMOVED_OVERVIEW_DARK_COLOR,
-              position: OverviewRulerLane.Full,
-            },
-            stickiness: TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges,
-            description: "diff-removed-line",
-          },
-        });
-      }
-
-      if (change.modifiedEndLineNumber > 0) {
-        modDeltas.push({
-          range: new Range(
-            change.modifiedStartLineNumber,
-            1,
-            change.modifiedEndLineNumber,
-            1,
-          ),
-          options: {
-            className: "four-editor-diff-inserted-line",
-            isWholeLine: true,
-            ...(renderIndicators
-              ? {
-                  linesDecorationsClassName:
-                    "four-editor-diff-inserted-indicator",
-                }
-              : {}),
-            overviewRuler: {
-              color: DIFF_INSERTED_OVERVIEW_COLOR,
-              darkColor: DIFF_INSERTED_OVERVIEW_DARK_COLOR,
-              position: OverviewRulerLane.Full,
-            },
-            stickiness: TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges,
-            description: "diff-inserted-line",
-          },
-        });
-      }
-
-      if (change.charChanges) {
-        for (let j = 0; j < change.charChanges.length; j++) {
-          const cc = change.charChanges[j];
-
-          if (
-            cc.originalStartLineNumber !== cc.originalEndLineNumber ||
-            cc.originalStartColumn !== cc.originalEndColumn
-          ) {
-            origDeltas.push({
-              range: new Range(
-                cc.originalStartLineNumber,
-                cc.originalStartColumn,
-                cc.originalEndLineNumber,
-                cc.originalEndColumn,
-              ),
-              options: {
-                className: "four-editor-diff-removed-char",
-                inlineClassName: "four-editor-diff-removed-char",
-                stickiness: TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges,
-                description: "diff-removed-char",
-              },
-            });
-          }
-
-          if (
-            cc.modifiedStartLineNumber !== cc.modifiedEndLineNumber ||
-            cc.modifiedStartColumn !== cc.modifiedEndColumn
-          ) {
-            modDeltas.push({
-              range: new Range(
-                cc.modifiedStartLineNumber,
-                cc.modifiedStartColumn,
-                cc.modifiedEndLineNumber,
-                cc.modifiedEndColumn,
-              ),
-              options: {
-                className: "four-editor-diff-inserted-char",
-                inlineClassName: "four-editor-diff-inserted-char",
-                stickiness: TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges,
-                description: "diff-inserted-char",
-              },
-            });
-          }
-        }
-      }
-    }
-
-    this.#originalDecorations?.set(origDeltas);
-    this.#modifiedDecorations?.set(modDeltas);
-  }
-
   #projectViewZones(
     changes: readonly ILineChange[],
     originalLines: readonly string[],
   ): void {
     const oldOrigIds = this.#originalViewZoneIds;
     const oldModIds = this.#modifiedViewZoneIds;
-    const nextOrigZones: IViewZone[] = [];
-    const nextModZones: IViewZone[] = [];
-
-    if (this.#diffOptions.renderSideBySide) {
-      for (let i = 0; i < changes.length; i++) {
-        const change = changes[i];
-        const origCount =
-          change.originalEndLineNumber > 0
-            ? change.originalEndLineNumber - change.originalStartLineNumber + 1
-            : 0;
-        const modCount =
-          change.modifiedEndLineNumber > 0
-            ? change.modifiedEndLineNumber - change.modifiedStartLineNumber + 1
-            : 0;
-
-        if (modCount > origCount) {
-          const delta = modCount - origCount;
-          const afterLineNumber =
-            change.originalEndLineNumber > 0
-              ? change.originalEndLineNumber
-              : change.originalStartLineNumber;
-          nextOrigZones.push({
-            afterLineNumber,
-            heightInLines: delta,
-            suppressMouseDown: true,
-            domNode: this.#createSpacerZoneNode("original", delta),
-          });
-        } else if (origCount > modCount) {
-          const delta = origCount - modCount;
-          const afterLineNumber =
-            change.modifiedEndLineNumber > 0
-              ? change.modifiedEndLineNumber
-              : change.modifiedStartLineNumber;
-          nextModZones.push({
-            afterLineNumber,
-            heightInLines: delta,
-            suppressMouseDown: true,
-            domNode: this.#createSpacerZoneNode("modified", delta),
-          });
-        }
-      }
-    } else {
-      for (let i = 0; i < changes.length; i++) {
-        const change = changes[i];
-        if (change.originalEndLineNumber <= 0) {
-          continue;
-        }
-        const origCount =
-          change.originalEndLineNumber - change.originalStartLineNumber + 1;
-        const deletedLines = originalLines.slice(
-          change.originalStartLineNumber - 1,
-          change.originalEndLineNumber,
-        );
-        const afterLineNumber =
-          change.modifiedEndLineNumber > 0
-            ? change.modifiedStartLineNumber - 1
-            : change.modifiedStartLineNumber;
-
-        nextModZones.push({
-          afterLineNumber,
-          heightInLines: origCount,
-          suppressMouseDown: true,
-          domNode: this.#createInlineDeletedZoneNode(
-            deletedLines,
-            change.originalStartLineNumber,
-          ),
-        });
-      }
-    }
+    const { nextOrigZones, nextModZones } = buildDiffViewZones(
+      changes,
+      originalLines,
+      this.#diffOptions.renderSideBySide,
+      this.#doc,
+    );
 
     const newOrigIds: string[] = [];
     if (oldOrigIds.length > 0 || nextOrigZones.length > 0) {
@@ -1458,47 +880,6 @@ export class DiffEditor extends UIWidget implements IStandaloneDiffEditor {
 
     origViewport?.setHiddenAreas(origHidden);
     modViewport?.setHiddenAreas(modHidden);
-  }
-
-  #createSpacerZoneNode(
-    side: "original" | "modified",
-    lineCount: number,
-  ): EditorDOMElementLike | DiffSpacerZoneData {
-    if (this.#doc !== null) {
-      const el = this.#doc.createElement("div");
-      el.setAttribute("data-four-diff-zone", "spacer");
-      el.setAttribute("data-four-diff-side", side);
-      el.setAttribute("data-four-diff-lines", String(lineCount));
-      el.className = "four-editor-diff-spacer";
-      return el;
-    }
-    return {
-      kind: "diff-spacer",
-      side,
-      lineCount,
-    };
-  }
-
-  #createInlineDeletedZoneNode(
-    lines: readonly string[],
-    startLineNumber: number,
-  ): EditorDOMElementLike | DiffInlineDeletedZoneData {
-    const text = lines.join("\n");
-    if (this.#doc !== null) {
-      const el = this.#doc.createElement("div");
-      el.setAttribute("data-four-diff-zone", "inline-deleted");
-      el.setAttribute("data-four-diff-start-line", String(startLineNumber));
-      el.setAttribute("data-four-diff-lines", String(lines.length));
-      el.className = "four-editor-diff-inline-deleted";
-      el.textContent = text;
-      return el;
-    }
-    return {
-      kind: "diff-inline-deleted",
-      startLineNumber,
-      lines,
-      text,
-    };
   }
 }
 

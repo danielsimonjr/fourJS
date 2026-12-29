@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { PieceTreeBuffer, PieceTreeBuilder } from "../src/editor/piece-tree.js";
+import { PieceTreeBuffer, PieceTreeBuilder } from "../src/editor/index.js";
 import {
   EndOfLinePreference,
   EndOfLineSequence,
   Position,
   Range,
-} from "../src/editor/types.js";
+} from "../src/editor/index.js";
 
 /**
  * Deterministic 32-bit LCG PRNG for reproducible fuzz testing.

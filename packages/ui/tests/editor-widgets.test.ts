@@ -7,7 +7,7 @@ import {
   KeyCode,
   KeyMod,
   KeybindingService,
-} from "../src/editor/keybindings.js";
+} from "../src/editor/index.js";
 import {
   CodeActionKind,
   CodeActionTriggerType,
@@ -26,16 +26,16 @@ import {
   type RenameLocation,
   type SignatureHelp,
   type WorkspaceEdit,
-} from "../src/editor/languages.js";
-import { MarkerService } from "../src/editor/markers.js";
-import { ModelRegistry, TextModel } from "../src/editor/text-model.js";
+} from "../src/editor/index.js";
+import { MarkerService } from "../src/editor/index.js";
+import { ModelRegistry, TextModel } from "../src/editor/index.js";
 import {
   MarkerSeverity,
   Position,
   Range,
   Selection,
   Uri,
-} from "../src/editor/types.js";
+} from "../src/editor/index.js";
 import {
   CodeActionController,
   CodeLensController,
@@ -55,7 +55,7 @@ import {
   type IContentWidget,
   type IOverlayWidget,
   type IViewZone,
-} from "../src/editor/widgets.js";
+} from "../src/editor/index.js";
 
 function createDeferred<T>(): {
   readonly promise: Promise<T>;

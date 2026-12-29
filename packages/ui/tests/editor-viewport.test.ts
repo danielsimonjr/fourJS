@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { resolveEditorOptions } from "../src/editor/options.js";
-import { TextModel } from "../src/editor/text-model.js";
-import { EndOfLineSequence, Position, Range } from "../src/editor/types.js";
+import { resolveEditorOptions } from "../src/editor/index.js";
+import { TextModel } from "../src/editor/index.js";
+import { EndOfLineSequence, Position, Range } from "../src/editor/index.js";
 import {
   ScrollType,
   ViewportManager,
   WordWrapLayout,
   type EditorLayoutInfo,
   type IScrollEvent,
-} from "../src/editor/viewport.js";
+} from "../src/editor/index.js";
 
 describe("WordWrapLayout", () => {
   it("handles empty and short lines without wrapping", () => {

@@ -10,39 +10,35 @@ import {
   type IEditorMouseEvent,
   type IModelChangedEvent,
 } from "../src/editor/code-editor.js";
-import { MemoryClipboardAdapter } from "../src/editor/clipboard-ime.js";
-import {
-  KeyCode,
-  KeyMod,
-  type KeyEventLike,
-} from "../src/editor/keybindings.js";
+import { MemoryClipboardAdapter } from "../src/editor/index.js";
+import { KeyCode, KeyMod, type KeyEventLike } from "../src/editor/index.js";
 import {
   CodeActionKind,
   CompletionItemInsertTextRule,
   CompletionItemKind,
   LanguageRegistry,
-} from "../src/editor/languages.js";
-import { MarkerService } from "../src/editor/markers.js";
-import { ModelRegistry, TextModel } from "../src/editor/text-model.js";
-import { ThemeService } from "../src/editor/themes.js";
+} from "../src/editor/index.js";
+import { MarkerService } from "../src/editor/index.js";
+import { ModelRegistry, TextModel } from "../src/editor/index.js";
+import { ThemeService } from "../src/editor/index.js";
 import {
   MarkerSeverity,
   Position,
   Range,
   Selection,
   Uri,
-} from "../src/editor/types.js";
+} from "../src/editor/index.js";
 import type {
   EditorDOMDocumentLike,
   EditorDOMElementLike,
   EditorDOMStyleLike,
-} from "../src/editor/view-renderer.js";
+} from "../src/editor/index.js";
 import {
   ContentWidgetPositionPreference,
   OverlayWidgetPositionPreference,
   type IContentWidget,
   type IOverlayWidget,
-} from "../src/editor/widgets.js";
+} from "../src/editor/index.js";
 import { Panel } from "../src/panel.js";
 import type { WidgetSkin } from "../src/widget.js";
 

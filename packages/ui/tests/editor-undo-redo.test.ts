@@ -4,12 +4,12 @@ import {
   Range,
   Selection,
   type IValidEditOperation,
-} from "../src/editor/types.js";
+} from "../src/editor/index.js";
 import {
   DEFAULT_MAX_UNDO_STACK_SIZE,
   UndoRedoStack,
   type UndoRedoEditRecord,
-} from "../src/editor/undo-redo.js";
+} from "../src/editor/index.js";
 
 function cursor(line: number, col: number): Selection {
   return new Selection(line, col, line, col);

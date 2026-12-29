@@ -8,16 +8,16 @@ import {
   type FoldingRange,
   type FoldingRangeProvider,
   type IFoldingChangedEvent,
-} from "../src/editor/folding.js";
-import { resolveEditorOptions } from "../src/editor/options.js";
-import { TextModel } from "../src/editor/text-model.js";
+} from "../src/editor/index.js";
+import { resolveEditorOptions } from "../src/editor/index.js";
+import { TextModel } from "../src/editor/index.js";
 import {
   CancellationTokenSource,
   EndOfLineSequence,
   Range,
   type CancellationToken,
-} from "../src/editor/types.js";
-import { ViewportManager } from "../src/editor/viewport.js";
+} from "../src/editor/index.js";
+import { ViewportManager } from "../src/editor/index.js";
 
 function createDeferred<T>(): {
   readonly promise: Promise<T>;

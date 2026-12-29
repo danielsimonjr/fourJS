@@ -4,14 +4,14 @@ import {
   type IModelDecorationOptions,
   type IModelDecorationsChangedEvent,
   type IModelDeltaDecoration,
-} from "../src/editor/decorations.js";
+} from "../src/editor/index.js";
 import {
   GlyphMarginLane,
   OverviewRulerLane,
   Range,
   TrackedRangeStickiness,
   type IModelContentChange,
-} from "../src/editor/types.js";
+} from "../src/editor/index.js";
 
 function makeChange(
   startLine: number,

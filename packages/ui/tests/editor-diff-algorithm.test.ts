@@ -4,7 +4,7 @@ import {
   computeUnchangedRegions,
   type ICharChange,
   type ILineChange,
-} from "../src/editor/diff-algorithm.js";
+} from "../src/editor/index.js";
 
 /**
  * Reconstructs `modifiedLines` by applying Monaco-style `ILineChange` hunks to

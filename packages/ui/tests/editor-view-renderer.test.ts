@@ -11,13 +11,13 @@ import {
   type EditorDOMStyleLike,
   type FoldGutterState,
   type RenderTokenSpan,
-} from "../src/editor/view-renderer.js";
-import type { IModelDecoration } from "../src/editor/decorations.js";
-import { MinimapModel } from "../src/editor/minimap.js";
-import { resolveEditorOptions } from "../src/editor/options.js";
-import { TextModel } from "../src/editor/text-model.js";
-import { OverviewRulerLane, Range, Selection } from "../src/editor/types.js";
-import { ViewportManager } from "../src/editor/viewport.js";
+} from "../src/editor/index.js";
+import type { IModelDecoration } from "../src/editor/index.js";
+import { MinimapModel } from "../src/editor/index.js";
+import { resolveEditorOptions } from "../src/editor/index.js";
+import { TextModel } from "../src/editor/index.js";
+import { OverviewRulerLane, Range, Selection } from "../src/editor/index.js";
+import { ViewportManager } from "../src/editor/index.js";
 
 // ---------------------------------------------------------------------------
 // Minimal deterministic fake DOM implementation for EditorDOMRenderer tests

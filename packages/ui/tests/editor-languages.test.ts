@@ -38,19 +38,19 @@ import {
   type SignatureHelpContext,
   type SignatureHelpProvider,
   type TypeDefinitionProvider,
-} from "../src/editor/languages.js";
+} from "../src/editor/index.js";
 import type {
   DocumentFormattingEditProvider,
   DocumentRangeFormattingEditProvider,
   FormattingOptions,
   OnTypeFormattingEditProvider,
-} from "../src/editor/brackets-indent.js";
-import type { FoldingRangeProvider } from "../src/editor/folding.js";
+} from "../src/editor/index.js";
+import type { FoldingRangeProvider } from "../src/editor/index.js";
 import type {
   ITokensProvider,
   ITokenizationState,
-} from "../src/editor/monarch.js";
-import { TextModel } from "../src/editor/text-model.js";
+} from "../src/editor/index.js";
+import { TextModel } from "../src/editor/index.js";
 import {
   CancellationTokenSource,
   MarkerSeverity,
@@ -58,7 +58,7 @@ import {
   Range,
   Selection,
   Uri,
-} from "../src/editor/types.js";
+} from "../src/editor/index.js";
 
 function createModel(
   content: string,

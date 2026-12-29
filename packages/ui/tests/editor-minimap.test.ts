@@ -1,17 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
-import type { IModelDecoration } from "../src/editor/decorations.js";
+import type { IModelDecoration } from "../src/editor/index.js";
 import {
   MinimapModel,
   type MinimapLineTokenizer,
   type MinimapViewportInput,
-} from "../src/editor/minimap.js";
+} from "../src/editor/index.js";
 import {
   resolveEditorOptions,
   type IEditorMinimapOptions,
   type ResolvedMinimapOptions,
-} from "../src/editor/options.js";
-import { TextModel } from "../src/editor/text-model.js";
-import { OverviewRulerLane, Range } from "../src/editor/types.js";
+} from "../src/editor/index.js";
+import { TextModel } from "../src/editor/index.js";
+import { OverviewRulerLane, Range } from "../src/editor/index.js";
 
 function makeOptions(
   overrides: IEditorMinimapOptions = {},

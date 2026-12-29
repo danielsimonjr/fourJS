@@ -15,7 +15,7 @@ import {
   SelectionDirection,
   TrackedRangeStickiness,
   Uri,
-} from "../src/editor/types.js";
+} from "../src/editor/index.js";
 
 describe("EventSignal", () => {
   it("subscribes, fires, counts listeners, and unsubscribes idempotently", () => {

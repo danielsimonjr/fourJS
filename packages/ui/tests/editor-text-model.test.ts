@@ -1,7 +1,7 @@
 import { FourError, isFourError } from "@fourjs/core";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { type IModelDecorationsChangedEvent } from "../src/editor/decorations.js";
+import { type IModelDecorationsChangedEvent } from "../src/editor/index.js";
 import {
   ModelRegistry,
   TextModel,
@@ -14,7 +14,7 @@ import {
   setModelLanguage,
   type IModelLanguageChangedEvent,
   type IModelOptionsChangedEvent,
-} from "../src/editor/text-model.js";
+} from "../src/editor/index.js";
 import {
   EndOfLinePreference,
   EndOfLineSequence,
@@ -24,7 +24,7 @@ import {
   TrackedRangeStickiness,
   Uri,
   type IModelContentChangedEvent,
-} from "../src/editor/types.js";
+} from "../src/editor/index.js";
 
 const USUAL_SEPARATORS = "`~!@#$%^&*()-=+[{]}\\|;:'\",.<>/?";
 

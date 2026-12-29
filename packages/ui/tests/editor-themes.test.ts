@@ -13,8 +13,8 @@ import {
   type BuiltinTheme,
   type IStandaloneThemeData,
   type ResolvedTheme,
-} from "../src/editor/themes.js";
-import { EDITOR_BASE_CSS } from "../src/editor/view-renderer.js";
+} from "../src/editor/index.js";
+import { EDITOR_BASE_CSS } from "../src/editor/index.js";
 
 const REQUIRED_COLOR_IDS: readonly string[] = [
   "editor.background",

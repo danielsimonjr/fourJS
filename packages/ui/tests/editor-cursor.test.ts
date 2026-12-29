@@ -6,15 +6,15 @@ import {
   DEFAULT_WORD_SEPARATORS,
   type ICursorPositionChangedEvent,
   type ICursorSelectionChangedEvent,
-} from "../src/editor/cursor.js";
-import { TextModel } from "../src/editor/text-model.js";
+} from "../src/editor/index.js";
+import { TextModel } from "../src/editor/index.js";
 import {
   EndOfLineSequence,
   Position,
   Range,
   Selection,
   SelectionDirection,
-} from "../src/editor/types.js";
+} from "../src/editor/index.js";
 
 function createEditor(
   text: string,

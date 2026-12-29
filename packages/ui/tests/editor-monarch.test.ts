@@ -13,9 +13,9 @@ import {
   type ITokensProvider,
   type LineToken,
   type SemanticTokensLegend,
-} from "../src/editor/monarch.js";
-import { TextModel } from "../src/editor/text-model.js";
-import { EndOfLineSequence, Range } from "../src/editor/types.js";
+} from "../src/editor/index.js";
+import { TextModel } from "../src/editor/index.js";
+import { EndOfLineSequence, Range } from "../src/editor/index.js";
 
 /** Helper returning `{ text, type, language }` slices for easy token assertions. */
 function sliceTokens(

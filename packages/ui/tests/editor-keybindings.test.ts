@@ -15,7 +15,7 @@ import {
   formatKeybinding,
   keyCodeFromKey,
   type KeyEventLike,
-} from "../src/editor/keybindings.js";
+} from "../src/editor/index.js";
 
 function makeKeyEvent(
   key: string,

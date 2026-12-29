@@ -12,16 +12,16 @@ import {
   EditorAccessibilityController,
   MAX_ANNOUNCEMENT_HISTORY,
   type AccessibilityAnnouncement,
-} from "../src/editor/accessibility.js";
-import type { IMarker } from "../src/editor/markers.js";
-import { TextModel } from "../src/editor/text-model.js";
-import { ThemeService } from "../src/editor/themes.js";
+} from "../src/editor/index.js";
+import type { IMarker } from "../src/editor/index.js";
+import { TextModel } from "../src/editor/index.js";
+import { ThemeService } from "../src/editor/index.js";
 import {
   EndOfLineSequence,
   MarkerSeverity,
   Selection,
   Uri,
-} from "../src/editor/types.js";
+} from "../src/editor/index.js";
 import { Panel } from "../src/panel.js";
 
 class FakeElement implements ElementLike {
