@@ -154,7 +154,7 @@ export class SceneEditorSession<
       revisions.length > this.#historyLimit + 1
     )
       throw new RangeError("Invalid scene history");
-    const states = revisions.map((state) =>
+    const states = Array.from(revisions, (state) =>
       openProject(state, state.label, state.selected?.id ?? null),
     );
     this.#history.length = 0;

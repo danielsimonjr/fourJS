@@ -255,6 +255,10 @@ describe("Scene editor revisions", () => {
     expect(() =>
       scene.restoreHistory([{ ...copy[0], items: [box, box] }], 0),
     ).toThrow(/Duplicate/);
+    const sparse = [...copy];
+    Reflect.deleteProperty(sparse, 1);
+    expect(() => scene.restoreHistory(sparse, 1)).toThrow();
+    expect(scene.history).toEqual(copy);
     expect(scene.historyIndex).toBe(2);
     scene.dispose();
     expect(() => scene.restoreHistory(copy, 0)).toThrow(/disposed/);
