@@ -144,6 +144,12 @@ export {
   createTextLoader,
 } from "./loaders.js";
 
+export {
+  readModelArchive,
+  writeModelArchive,
+  type ModelArchive,
+  type ModelArchiveEntry,
+} from "./model-archive.js";
 export { createGzipLoader } from "./gzip.js";
 export type { GzipDecodeLike, GzipLoaderOptions, GzipReader } from "./gzip.js";
 export {
