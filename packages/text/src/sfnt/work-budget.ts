@@ -16,23 +16,19 @@ const MAXIMUM_WORK = 1 << 25;
  * file could otherwise ask for billions of points.
  */
 export class WorkBudget {
-  #remaining: number;
+  remaining: number;
 
   constructor(fontBytes: number) {
-    this.#remaining = Math.min(
+    this.remaining = Math.min(
       BASE_WORK + WORK_PER_BYTE * fontBytes,
       MAXIMUM_WORK,
     );
   }
 
-  /** Remaining work before reserving a reusable layout plan. */
-  get remaining(): number {
-    return this.#remaining;
-  }
-
   spend(amount: number): void {
-    this.#remaining -= amount;
-    if (this.#remaining < 0) {
+    const next = this.remaining - amount;
+    this.remaining = next;
+    if (next < 0) {
       throw new Error("The font needs too much work for its size");
     }
   }

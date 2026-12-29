@@ -17,11 +17,11 @@ import {
   type ShapingEngine,
 } from "./shaping-types.js";
 import { readTableDirectory } from "./sfnt/directory.js";
-import { readSfntFont } from "./sfnt/font.js";
+import { readSfntFontFromTables } from "./sfnt/font.js";
 import { readGdefClasses } from "./sfnt/gdef.js";
 import { applyGpos } from "./sfnt/gpos.js";
 import { applyGsub } from "./sfnt/gsub.js";
-import { assignForms } from "./sfnt/joining.js";
+import { assignForms, assignFormsBmp } from "./sfnt/joining.js";
 import { applyKern } from "./sfnt/kern.js";
 import {
   readLayout,
@@ -36,11 +36,12 @@ interface LayoutPlan {
   cost: number;
   substitutions: LayoutLookup[];
   positions: LayoutLookup[];
+  hasGposKern: boolean;
 }
 
 function openFont(bytes: Uint8Array) {
   const tables = readTableDirectory(bytes);
-  const font = readSfntFont(bytes);
+  const font = readSfntFontFromTables(tables, bytes.byteLength);
   if (font.unitsPerEm < 16 || font.unitsPerEm > 16384)
     throw new Error("Invalid em size");
   return {
@@ -54,14 +55,43 @@ function openFont(bytes: Uint8Array) {
 }
 type Face = ReturnType<typeof openFont>;
 
-function scriptFor(text: string) {
-  for (const scalar of text) {
-    if (/\p{Script=Latin}/u.test(scalar)) return "latn";
-    if (/\p{Script=Greek}/u.test(scalar)) return "grek";
-    if (/\p{Script=Cyrillic}/u.test(scalar)) return "cyrl";
-    if (/\p{Script=Arabic}/u.test(scalar)) return "arab";
+const latinScriptRe = /\p{Script=Latin}/u;
+const greekScriptRe = /\p{Script=Greek}/u;
+const cyrillicScriptRe = /\p{Script=Cyrillic}/u;
+const arabicScriptRe = /\p{Script=Arabic}/u;
+
+function scriptFor(text: string): string {
+  const len = text.length;
+  for (let i = 0; i < len; i += 1) {
+    const c = text.charCodeAt(i);
+    if (c < 0x80) {
+      if ((c >= 0x41 && c <= 0x5a) || (c >= 0x61 && c <= 0x7a)) return "latn";
+      continue;
+    }
+    if (c >= 0x0386 && c <= 0x03ce && c !== 0x0387) return "grek";
+    if (
+      (c >= 0x0400 && c <= 0x0481) ||
+      (c >= 0x048a && c <= 0x04ff)
+    )
+      return "cyrl";
+    if (c >= 0x0620 && c <= 0x064a && c !== 0x0640) return "arab";
+    // Fallback to exact Unicode Script property regex for extended / astral code points.
+    const isHigh = c >= 0xd800 && c <= 0xdbff && i + 1 < len;
+    const scalar = isHigh ? text.slice(i, i + 2) : text[i];
+    if (isHigh) i += 1;
+    if (latinScriptRe.test(scalar)) return "latn";
+    if (greekScriptRe.test(scalar)) return "grek";
+    if (cyrillicScriptRe.test(scalar)) return "cyrl";
+    if (arabicScriptRe.test(scalar)) return "arab";
   }
   return "DFLT";
+}
+
+function isAsciiString(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    if (value.charCodeAt(i) > 0x7f) return false;
+  }
+  return true;
 }
 
 const languages = new Map(
@@ -117,24 +147,53 @@ function selectFeatures(query: ShapeQuery) {
 // mapping and replace them with zero-width spaces after positioning.
 const CONTROL = 65536;
 
+// Printable ASCII plus NFC-stable single-scalar Greek, Cyrillic and Arabic
+// letters verified independent under UAX #29 grapheme segmentation.
+function isFastSingleScalar(c: number): boolean {
+  return (
+    (c >= 0x20 && c <= 0x7e) ||
+    (c >= 0x0386 && c <= 0x03ce && c !== 0x0387) ||
+    (c >= 0x0400 && c <= 0x0481) ||
+    (c >= 0x048a && c <= 0x04ff) ||
+    (c >= 0x0620 && c <= 0x064a)
+  );
+}
+
 function mapGlyphs(
   text: string,
   script: string,
   cmap: ReadonlyMap<number, number>,
-) {
+): { glyphs: LayoutGlyph[]; hasControl: boolean } {
+  const len = text.length;
   const glyphs: LayoutGlyph[] = [];
-  // Printable ASCII has one scalar per cluster and needs no normalization.
-  if (/^[ -~]*$/.test(text)) {
-    for (let cluster = 0; cluster < text.length; cluster++)
-      glyphs.push({
-        id: cmap.get(text.charCodeAt(cluster)) ?? 0,
-        cluster,
-        advance: 0,
-        x: 0,
-        y: 0,
-      });
-    return glyphs;
+  // Fast path: every code unit is a single NFC-stable scalar and (if non-ASCII)
+  // directly covered by cmap so NFD decomposition cannot improve coverage.
+  let fast = true;
+  for (let i = 0; i < len; i += 1) {
+    const code = text.charCodeAt(i);
+    if (!isFastSingleScalar(code)) {
+      fast = false;
+      break;
+    }
+    const id = cmap.get(code);
+    if (id === undefined && code > 0x7e) {
+      fast = false;
+      break;
+    }
+    glyphs.push({
+      id: id ?? 0,
+      cluster: i,
+      advance: 0,
+      x: 0,
+      y: 0,
+    });
   }
+  if (fast) {
+    if (script === "arab" && len > 0) assignFormsBmp(glyphs, text);
+    return { glyphs, hasControl: false };
+  }
+  glyphs.length = 0;
+  let hasControl = false;
   const scalars: string[] = [];
   for (const { start, end } of graphemeClusterBounds(text)) {
     const cluster = text.slice(start, end);
@@ -161,10 +220,11 @@ function mapGlyphs(
     }
     let offset = start;
     for (const scalar of normalized) {
-      const id =
-        scalar === "\u200d" || scalar === "\u200c"
-          ? CONTROL
-          : (cmap.get(scalar.codePointAt(0) as number) ?? 0);
+      const isControl = scalar === "\u200d" || scalar === "\u200c";
+      if (isControl) hasControl = true;
+      const id = isControl
+        ? CONTROL
+        : (cmap.get(scalar.codePointAt(0) as number) ?? 0);
       glyphs.push({
         id,
         cluster: scalar === "\u200c" ? offset : start,
@@ -177,7 +237,7 @@ function mapGlyphs(
     }
   }
   if (script === "arab") assignForms(glyphs, scalars);
-  return glyphs;
+  return { glyphs, hasControl };
 }
 
 // Cache one default plan per face. Charge the same work on hits so previous
@@ -207,15 +267,25 @@ function planFor(
   const positions = pos
     ? readLayout(pos, script, features, budget, 9, language)
     : [];
-  const plan = {
+  const plan: LayoutPlan = {
     script,
     language,
     substitutions,
     positions,
+    hasGposKern: positions.some((l) => l.features.includes("kern")),
     cost: before - budget.remaining,
   };
   if (features === defaults && plan.cost <= 65536) face.plan = plan;
   return plan;
+}
+
+function resolveLanguageTag(lang: string | undefined): string | undefined {
+  if (!lang) return undefined;
+  const direct = languages.get(lang);
+  if (direct !== undefined) return direct;
+  const dash = lang.indexOf("-");
+  const base = dash < 0 ? lang.toLowerCase() : lang.slice(0, dash).toLowerCase();
+  return languages.get(base);
 }
 
 function position(
@@ -226,36 +296,35 @@ function position(
   budget: WorkBudget,
 ) {
   const { tables, font, gdef, glyphCount } = face;
-  const script = query.script?.toLowerCase() ?? scriptFor(text);
-  const language = languages.get(
-    query.language?.toLowerCase().split("-")[0] ?? "",
-  );
-  const glyphs = mapGlyphs(text, script, font.characters);
+  const script = query.script ? query.script.toLowerCase() : scriptFor(text);
+  const language = resolveLanguageTag(query.language);
+  const { glyphs, hasControl } = mapGlyphs(text, script, font.characters);
   const kern = tables.get("kern");
-  const { substitutions, positions: lookups } = planFor(
-    face,
-    script,
-    language,
-    features,
-    budget,
-  );
+  const {
+    substitutions,
+    positions: lookups,
+    hasGposKern,
+  } = planFor(face, script, language, features, budget);
   applyGsub(glyphs, substitutions, gdef, budget, glyphCount);
-  for (const g of glyphs)
+  const gdefGlyphs = gdef?.glyphs;
+  for (let i = 0; i < glyphs.length; i += 1) {
+    const g = glyphs[i];
     g.advance =
-      g.id === CONTROL || gdef?.glyphClass(g.id) === 3
+      g.id === CONTROL || (gdefGlyphs !== undefined && gdefGlyphs[g.id] === 3)
         ? 0
         : font.advanceWidth(g.id);
+  }
   applyGpos(glyphs, lookups, gdef, budget, query.direction === "rtl");
-  if (
-    kern &&
-    features.has("kern") &&
-    !lookups.some((l) => l.features.includes("kern"))
-  )
+  if (kern && features.has("kern") && !hasGposKern)
     applyKern(glyphs, kern, budget);
-  for (const g of glyphs) {
-    if (g.id === CONTROL) {
-      g.id = font.characters.get(32) ?? 0;
-      g.advance = g.x = g.y = 0;
+  if (hasControl) {
+    const spaceId = font.characters.get(32) ?? 0;
+    for (let i = 0; i < glyphs.length; i += 1) {
+      const g = glyphs[i];
+      if (g.id === CONTROL) {
+        g.id = spaceId;
+        g.advance = g.x = g.y = 0;
+      }
     }
   }
   return glyphs;
@@ -301,47 +370,72 @@ export class NativeShapingEngine implements ShapingEngine {
   }
 
   shape(query: ShapeQuery): readonly ShapedRun[] {
-    const ids = resolveShapeFontIds(query);
-    for (const id of ids) this.#face(id);
-    validateShapingDirection(query.direction);
-    for (const tag of [query.script, query.language]) {
-      if (tag !== undefined && /[^\p{ASCII}]/u.test(tag))
-        throw new RangeError("Script and language tags must be ASCII");
+    const multiFont = query.fontIds !== undefined && query.fontIds.length > 0;
+    let singleFace: Face | undefined;
+    let ids: readonly string[] | undefined;
+    if (multiFont) {
+      ids = resolveShapeFontIds(query);
+      for (let i = 0; i < ids.length; i += 1) this.#face(ids[i]);
+    } else {
+      singleFace = this.#face(query.fontId);
     }
+    validateShapingDirection(query.direction);
+    if (query.script !== undefined && !isAsciiString(query.script))
+      throw new RangeError("Script and language tags must be ASCII");
+    if (query.language !== undefined && !isAsciiString(query.language))
+      throw new RangeError("Script and language tags must be ASCII");
     const features = selectFeatures(query);
     const { text } = query;
-    const segments =
-      ids.length === 1
-        ? [{ fontId: query.fontId, start: 0, end: text.length }]
-        : segmentTextByFontCoverage(text, ids, (id, cp) =>
-            this.#face(id).font.characters.has(cp),
-          );
     const glyphs: ShapedGlyph[] = [];
     // All segments share one limit, including repeated switches between fonts.
     const budget = new WorkBudget(text.length * 16);
     try {
-      for (const { fontId, start, end } of segments) {
-        const face = this.#face(fontId);
-        const scale = (value: number) =>
-          Math.round((value * 1000) / face.font.unitsPerEm) || 0;
-        for (const g of position(
-          face,
-          text.slice(start, end),
-          query,
-          features,
-          budget,
-        )) {
+      if (!multiFont || ids!.length === 1) {
+        const face = singleFace ?? this.#face(query.fontId);
+        const upem = face.font.unitsPerEm;
+        const placed = position(face, text, query, features, budget);
+        for (let i = 0; i < placed.length; i += 1) {
+          const g = placed[i];
           glyphs.push(
             Object.freeze({
               glyphId: g.id,
-              cluster: start + g.cluster,
-              advanceX: scale(g.advance),
+              cluster: g.cluster,
+              advanceX: g.advance === 0 ? 0 : Math.round((g.advance * 1000) / upem) || 0,
               advanceY: 0,
-              offsetX: scale(g.x),
-              offsetY: scale(g.y),
-              ...(ids.length > 1 ? { fontId } : {}),
+              offsetX: g.x === 0 ? 0 : Math.round((g.x * 1000) / upem) || 0,
+              offsetY: g.y === 0 ? 0 : Math.round((g.y * 1000) / upem) || 0,
             }),
           );
+        }
+      } else {
+        const segments = segmentTextByFontCoverage(text, ids!, (id, cp) =>
+          this.#face(id).font.characters.has(cp),
+        );
+        for (let s = 0; s < segments.length; s += 1) {
+          const { fontId, start, end } = segments[s];
+          const face = this.#face(fontId);
+          const upem = face.font.unitsPerEm;
+          const placed = position(
+            face,
+            text.slice(start, end),
+            query,
+            features,
+            budget,
+          );
+          for (let i = 0; i < placed.length; i += 1) {
+            const g = placed[i];
+            glyphs.push(
+              Object.freeze({
+                glyphId: g.id,
+                cluster: start + g.cluster,
+                advanceX: g.advance === 0 ? 0 : Math.round((g.advance * 1000) / upem) || 0,
+                advanceY: 0,
+                offsetX: g.x === 0 ? 0 : Math.round((g.x * 1000) / upem) || 0,
+                offsetY: g.y === 0 ? 0 : Math.round((g.y * 1000) / upem) || 0,
+                fontId,
+              }),
+            );
+          }
         }
       }
     } catch (cause) {

@@ -1,9 +1,5 @@
 import { FourError, isFourError } from "@fourjs/core";
-import {
-  createMsdfGlyphAtlas,
-  medianOfThree,
-  type MsdfGlyphAtlas,
-} from "./msdf-atlas.js";
+import { createMsdfGlyphAtlas, type MsdfGlyphAtlas } from "./msdf-atlas.js";
 import type { GlyphAtlas, GlyphAtlasEntry } from "./glyph-atlas.js";
 import { readSfntFont, type SfntFont } from "./sfnt/font.js";
 import type { OpenTypePathCommand } from "./sfnt/outline.js";
@@ -73,19 +69,6 @@ export interface OpenTypeMsdfAtlasOptions extends OpenTypeTypefaceOptions {
 
 type PointCommand = Exclude<OpenTypePathCommand, { type: "Z" }>;
 
-/** One point of a flattened glyph contour, in atlas texels. */
-interface TexelPoint {
-  readonly x: number;
-  readonly y: number;
-}
-
-/**
- * One flattened contour of a glyph outline, in atlas texels. Coordinates are
- * pen-relative and Y-up (§7a) with the cell's baseline offset already added;
- * the outline closes implicitly from its last point back to its first.
- */
-type TexelContour = readonly TexelPoint[];
-
 /** One straight piece of a flattened contour, the closing edge included. */
 export interface TexelSegment {
   readonly ax: number;
@@ -94,12 +77,44 @@ export interface TexelSegment {
   readonly by: number;
 }
 
+/** Flat structure-of-arrays representation of a glyph's closed segments. */
+interface FlatSegments {
+  readonly ax: Float64Array;
+  readonly ay: Float64Array;
+  readonly bx: Float64Array;
+  readonly by: Float64Array;
+  readonly count: number;
+  readonly minX: number;
+  readonly maxX: number;
+}
+
+/** Precomputed per-subset flat BVH and scanline scratch arrays. */
+interface SubsetData {
+  count: number;
+  ax: Float64Array;
+  ay: Float64Array;
+  dx: Float64Array;
+  dy: Float64Array;
+  invSpan: Float64Array;
+  useBvh: boolean;
+  nodeCount: number;
+  nodeMinX: Float64Array;
+  nodeMaxX: Float64Array;
+  nodeMinY: Float64Array;
+  nodeMaxY: Float64Array;
+  nodeEy2: Float64Array;
+  nodeLeft: Int32Array;
+  nodeRight: Int32Array;
+  bestIdx: number;
+  rowStartBest: number;
+}
+
 /** One packed glyph's geometry and metrics, before atlas placement. */
 interface PackedGlyph {
   readonly char: string;
   readonly glyphIndex: number;
   readonly advance: number;
-  readonly contours: readonly TexelContour[];
+  readonly segments: FlatSegments;
   readonly atlasFontId: string;
   readonly primaryFont: boolean;
 }
@@ -322,56 +337,90 @@ function requireGutter(value: number): number {
   return value;
 }
 
+const EMPTY_FLOAT64 = new Float64Array(0);
+const EMPTY_SEGMENTS: FlatSegments = {
+  ax: EMPTY_FLOAT64,
+  ay: EMPTY_FLOAT64,
+  bx: EMPTY_FLOAT64,
+  by: EMPTY_FLOAT64,
+  count: 0,
+  minX: Infinity,
+  maxX: -Infinity,
+};
+
 /**
- * Flattens one glyph's OpenType path commands to texel polylines. Quadratics
- * and cubics subdivide into {@link curveSubdivisionsForPixelsPerEm} segments each;
- * contours close implicitly from their last point back to their first. Y is
- * up (§7a): font units scale by `scale`, then the baseline sits `baseline`
- * texels above the cell floor.
+ * Flattens one glyph's OpenType path commands directly into closed flat
+ * segment arrays in atlas texels. Quadratics and cubics subdivide into
+ * `curveSubdivisions` segments each; contours close implicitly from their
+ * last point back to their first. Y is up (§7a).
  */
-function flattenOutline(
+function flattenOutlineSegments(
   commands: readonly OpenTypePathCommand[],
   scale: number,
   baseline: number,
   curveSubdivisions: number,
-): TexelContour[] {
-  const contours: TexelPoint[][] = [];
-  let current: TexelPoint[] = [];
+): FlatSegments {
+  if (commands.length === 0) {
+    return EMPTY_SEGMENTS;
+  }
+  const segAx: number[] = [];
+  const segAy: number[] = [];
+  const segBx: number[] = [];
+  const segBy: number[] = [];
+  const cx: number[] = [];
+  const cy: number[] = [];
+  let minX = Infinity;
+  let maxX = -Infinity;
   let x = 0;
   let y = 0;
-  const push = (px: number, py: number) => {
-    x = px;
-    y = py;
-    current.push({ x: px, y: py });
-  };
   const flush = () => {
-    if (current.length > 1) {
-      contours.push(current);
+    const len = cx.length;
+    if (len > 1) {
+      for (let i = 0; i < len; i += 1) {
+        const px = cx[i];
+        const py = cy[i];
+        if (px < minX) minX = px;
+        if (px > maxX) maxX = px;
+        const next = i + 1 === len ? 0 : i + 1;
+        segAx.push(px);
+        segAy.push(py);
+        segBx.push(cx[next]);
+        segBy.push(cy[next]);
+      }
     }
-    current = [];
+    cx.length = 0;
+    cy.length = 0;
   };
-  for (const command of commands) {
-    if (command.type === "M") {
+  for (let i = 0; i < commands.length; i += 1) {
+    const command = commands[i];
+    const type = command.type;
+    if (type === "M") {
       flush();
-      push(command.x * scale, command.y * scale + baseline);
-    } else if (command.type === "L") {
-      push(command.x * scale, command.y * scale + baseline);
-    } else if (command.type === "Q") {
+      x = command.x * scale;
+      y = command.y * scale + baseline;
+      cx.push(x);
+      cy.push(y);
+    } else if (type === "L") {
+      x = command.x * scale;
+      y = command.y * scale + baseline;
+      cx.push(x);
+      cy.push(y);
+    } else if (type === "Q") {
       const x0 = x;
       const y0 = y;
-      const cx = command.x1 * scale;
-      const cy = command.y1 * scale + baseline;
+      const qx = command.x1 * scale;
+      const qy = command.y1 * scale + baseline;
       const ex = command.x * scale;
       const ey = command.y * scale + baseline;
       for (let step = 1; step <= curveSubdivisions; step += 1) {
         const t = step / curveSubdivisions;
         const u = 1 - t;
-        push(
-          u * u * x0 + 2 * u * t * cx + t * t * ex,
-          u * u * y0 + 2 * u * t * cy + t * t * ey,
-        );
+        x = u * u * x0 + 2 * u * t * qx + t * t * ex;
+        y = u * u * y0 + 2 * u * t * qy + t * t * ey;
+        cx.push(x);
+        cy.push(y);
       }
-    } else if (command.type === "C") {
+    } else if (type === "C") {
       const x0 = x;
       const y0 = y;
       const c1x = command.x1 * scale;
@@ -383,130 +432,724 @@ function flattenOutline(
       for (let step = 1; step <= curveSubdivisions; step += 1) {
         const t = step / curveSubdivisions;
         const u = 1 - t;
-        push(
+        x =
           u * u * u * x0 +
-            3 * u * u * t * c1x +
-            3 * u * t * t * c2x +
-            t * t * t * ex,
+          3 * u * u * t * c1x +
+          3 * u * t * t * c2x +
+          t * t * t * ex;
+        y =
           u * u * u * y0 +
-            3 * u * u * t * c1y +
-            3 * u * t * t * c2y +
-            t * t * t * ey,
-        );
+          3 * u * u * t * c1y +
+          3 * u * t * t * c2y +
+          t * t * t * ey;
+        cx.push(x);
+        cy.push(y);
       }
     } else {
       flush();
     }
   }
   flush();
-  return contours;
+  const count = segAx.length;
+  if (count === 0) {
+    return EMPTY_SEGMENTS;
+  }
+  return {
+    ax: Float64Array.from(segAx),
+    ay: Float64Array.from(segAy),
+    bx: Float64Array.from(segBx),
+    by: Float64Array.from(segBy),
+    count,
+    minX,
+    maxX,
+  };
 }
 
-/** Closes each flattened contour into the straight segments the field measures. */
-function contourSegments(contours: readonly TexelContour[]): TexelSegment[] {
-  const segments: TexelSegment[] = [];
-  for (const contour of contours) {
-    for (let index = 0; index < contour.length; index += 1) {
-      const a = contour[index];
-      const b = contour[(index + 1) % contour.length];
-      segments.push({ ax: a.x, ay: a.y, bx: b.x, by: b.y });
+const BVH_LEAF_SIZE = 3;
+const BVH_MIN_SEGMENTS = 7;
+
+// Module-level reusable scratch buffers (synchronous, non-reentrant).
+const bvhStackNode = new Int32Array(64);
+const bvhStackD2 = new Float64Array(64);
+let scratchPerm = new Int32Array(256);
+let scratchMidX = new Float64Array(256);
+let scratchMidY = new Float64Array(256);
+let scratchMinX = new Float64Array(256);
+let scratchMaxX = new Float64Array(256);
+let scratchMinY = new Float64Array(256);
+let scratchMaxY = new Float64Array(256);
+let scratchActAx = new Float64Array(256);
+let scratchActDy = new Float64Array(256);
+let scratchActC = new Float64Array(256);
+let scratchActDir = new Int8Array(256);
+
+function ensureBvhScratch(n: number): void {
+  if (scratchPerm.length >= n) return;
+  let cap = scratchPerm.length;
+  while (cap < n) cap *= 2;
+  scratchPerm = new Int32Array(cap);
+  scratchMidX = new Float64Array(cap);
+  scratchMidY = new Float64Array(cap);
+  scratchMinX = new Float64Array(cap);
+  scratchMaxX = new Float64Array(cap);
+  scratchMinY = new Float64Array(cap);
+  scratchMaxY = new Float64Array(cap);
+}
+
+function ensureActiveScratch(n: number): void {
+  if (scratchActAx.length >= n) return;
+  let cap = scratchActAx.length;
+  while (cap < n) cap *= 2;
+  scratchActAx = new Float64Array(cap);
+  scratchActDy = new Float64Array(cap);
+  scratchActC = new Float64Array(cap);
+  scratchActDir = new Int8Array(cap);
+}
+
+function makeSubsetPool(): SubsetData {
+  const segCap = 128;
+  const nodeCap = 256;
+  return {
+    count: 0,
+    ax: new Float64Array(segCap),
+    ay: new Float64Array(segCap),
+    dx: new Float64Array(segCap),
+    dy: new Float64Array(segCap),
+    invSpan: new Float64Array(segCap),
+    useBvh: false,
+    nodeCount: 0,
+    nodeMinX: new Float64Array(nodeCap),
+    nodeMaxX: new Float64Array(nodeCap),
+    nodeMinY: new Float64Array(nodeCap),
+    nodeMaxY: new Float64Array(nodeCap),
+    nodeEy2: new Float64Array(nodeCap),
+    nodeLeft: new Int32Array(nodeCap),
+    nodeRight: new Int32Array(nodeCap),
+    bestIdx: 0,
+    rowStartBest: 0,
+  };
+}
+
+const subsetPool: readonly [SubsetData, SubsetData, SubsetData] = [
+  makeSubsetPool(),
+  makeSubsetPool(),
+  makeSubsetPool(),
+];
+
+function ensureSubsetCapacity(subset: SubsetData, segCount: number): void {
+  if (subset.ax.length < segCount) {
+    let cap = subset.ax.length;
+    while (cap < segCount) cap *= 2;
+    subset.ax = new Float64Array(cap);
+    subset.ay = new Float64Array(cap);
+    subset.dx = new Float64Array(cap);
+    subset.dy = new Float64Array(cap);
+    subset.invSpan = new Float64Array(cap);
+  }
+  const maxNodes = segCount * 2;
+  if (subset.nodeMinX.length < maxNodes) {
+    let cap = subset.nodeMinX.length;
+    while (cap < maxNodes) cap *= 2;
+    subset.nodeMinX = new Float64Array(cap);
+    subset.nodeMaxX = new Float64Array(cap);
+    subset.nodeMinY = new Float64Array(cap);
+    subset.nodeMaxY = new Float64Array(cap);
+    subset.nodeEy2 = new Float64Array(cap);
+    subset.nodeLeft = new Int32Array(cap);
+    subset.nodeRight = new Int32Array(cap);
+  }
+}
+
+function populateSubsetData(
+  subset: SubsetData,
+  segments: FlatSegments,
+  indices: readonly number[],
+): void {
+  const count = indices.length;
+  ensureSubsetCapacity(subset, count);
+  subset.count = count;
+  subset.bestIdx = 0;
+  subset.rowStartBest = 0;
+
+  const ax = subset.ax;
+  const ay = subset.ay;
+  const dx = subset.dx;
+  const dy = subset.dy;
+  const invSpan = subset.invSpan;
+  const segAx = segments.ax;
+  const segAy = segments.ay;
+  const segBx = segments.bx;
+  const segBy = segments.by;
+
+  if (count < BVH_MIN_SEGMENTS) {
+    subset.useBvh = false;
+    subset.nodeCount = 0;
+    for (let i = 0; i < count; i += 1) {
+      const src = indices[i];
+      const x0 = segAx[src];
+      const y0 = segAy[src];
+      const sdx = segBx[src] - x0;
+      const sdy = segBy[src] - y0;
+      const sp = sdx * sdx + sdy * sdy;
+      ax[i] = x0;
+      ay[i] = y0;
+      dx[i] = sdx;
+      dy[i] = sdy;
+      invSpan[i] = sp === 0 ? 0 : 1 / sp;
+    }
+    return;
+  }
+
+  ensureBvhScratch(count);
+  const perm = scratchPerm;
+  const midX = scratchMidX;
+  const midY = scratchMidY;
+  const tmpMinX = scratchMinX;
+  const tmpMaxX = scratchMaxX;
+  const tmpMinY = scratchMinY;
+  const tmpMaxY = scratchMaxY;
+
+  for (let i = 0; i < count; i += 1) {
+    const src = indices[i];
+    const x0 = segAx[src];
+    const y0 = segAy[src];
+    const x1 = segBx[src];
+    const y1 = segBy[src];
+    perm[i] = i;
+    midX[i] = (x0 + x1) * 0.5;
+    midY[i] = (y0 + y1) * 0.5;
+    tmpMinX[i] = x0 < x1 ? x0 : x1;
+    tmpMaxX[i] = x0 > x1 ? x0 : x1;
+    tmpMinY[i] = y0 < y1 ? y0 : y1;
+    tmpMaxY[i] = y0 > y1 ? y0 : y1;
+  }
+
+  const nodeMinX = subset.nodeMinX;
+  const nodeMaxX = subset.nodeMaxX;
+  const nodeMinY = subset.nodeMinY;
+  const nodeMaxY = subset.nodeMaxY;
+  const nodeLeft = subset.nodeLeft;
+  const nodeRight = subset.nodeRight;
+  let nodeCount = 0;
+
+  const buildNode = (start: number, end: number, depth: number): number => {
+    const id = nodeCount;
+    nodeCount += 1;
+    let bMinX = Infinity;
+    let bMaxX = -Infinity;
+    let bMinY = Infinity;
+    let bMaxY = -Infinity;
+    let cMinX = Infinity;
+    let cMaxX = -Infinity;
+    let cMinY = Infinity;
+    let cMaxY = -Infinity;
+    for (let i = start; i < end; i += 1) {
+      const k = perm[i];
+      if (tmpMinX[k] < bMinX) bMinX = tmpMinX[k];
+      if (tmpMaxX[k] > bMaxX) bMaxX = tmpMaxX[k];
+      if (tmpMinY[k] < bMinY) bMinY = tmpMinY[k];
+      if (tmpMaxY[k] > bMaxY) bMaxY = tmpMaxY[k];
+      const cx = midX[k];
+      const cy = midY[k];
+      if (cx < cMinX) cMinX = cx;
+      if (cx > cMaxX) cMaxX = cx;
+      if (cy < cMinY) cMinY = cy;
+      if (cy > cMaxY) cMaxY = cy;
+    }
+    nodeMinX[id] = bMinX;
+    nodeMaxX[id] = bMaxX;
+    nodeMinY[id] = bMinY;
+    nodeMaxY[id] = bMaxY;
+
+    const len = end - start;
+    if (len <= BVH_LEAF_SIZE || depth >= 24) {
+      nodeLeft[id] = ~start;
+      nodeRight[id] = len;
+      return id;
+    }
+
+    const spanX = cMaxX - cMinX;
+    const spanY = cMaxY - cMinY;
+    let split = start + (len >> 1);
+    if (spanX > 0 || spanY > 0) {
+      const coords = spanX >= spanY ? midX : midY;
+      const pivot =
+        spanX >= spanY ? (cMinX + cMaxX) * 0.5 : (cMinY + cMaxY) * 0.5;
+      let lo = start;
+      let hi = end - 1;
+      while (lo <= hi) {
+        if (coords[perm[lo]] < pivot) {
+          lo += 1;
+        } else {
+          const tmp = perm[lo];
+          perm[lo] = perm[hi];
+          perm[hi] = tmp;
+          hi -= 1;
+        }
+      }
+      if (lo > start && lo < end) {
+        split = lo;
+      }
+    }
+
+    nodeLeft[id] = buildNode(start, split, depth + 1);
+    nodeRight[id] = buildNode(split, end, depth + 1);
+    return id;
+  };
+
+  buildNode(0, count, 0);
+  subset.useBvh = true;
+  subset.nodeCount = nodeCount;
+
+  for (let i = 0; i < count; i += 1) {
+    const src = indices[perm[i]];
+    const x0 = segAx[src];
+    const y0 = segAy[src];
+    const sdx = segBx[src] - x0;
+    const sdy = segBy[src] - y0;
+    const sp = sdx * sdx + sdy * sdy;
+    ax[i] = x0;
+    ay[i] = y0;
+    dx[i] = sdx;
+    dy[i] = sdy;
+    invSpan[i] = sp === 0 ? 0 : 1 / sp;
+  }
+}
+
+function buildFlatSubsets(segments: FlatSegments): boolean {
+  const n = segments.count;
+  if (n < 3) {
+    const all: number[] = [];
+    for (let i = 0; i < n; i += 1) all.push(i);
+    populateSubsetData(subsetPool[0], segments, all);
+    return true;
+  }
+  const b0: number[] = [];
+  const b1: number[] = [];
+  const b2: number[] = [];
+  const buckets = [b0, b1, b2];
+  const wedge = (Math.PI * 2) / 3;
+  const segAx = segments.ax;
+  const segAy = segments.ay;
+  const segBx = segments.bx;
+  const segBy = segments.by;
+  for (let i = 0; i < n; i += 1) {
+    let angle = Math.atan2(segBy[i] - segAy[i], segBx[i] - segAx[i]);
+    if (angle < 0) {
+      angle += Math.PI * 2;
+    }
+    const bucket = Math.min(2, Math.floor(angle / wedge));
+    buckets[bucket].push(i);
+  }
+  let widest = 0;
+  if (b1.length > buckets[widest].length) widest = 1;
+  if (b2.length > buckets[widest].length) widest = 2;
+  const fallbackIdx = buckets[widest][0];
+  if (b0.length === 0) b0.push(fallbackIdx);
+  if (b1.length === 0) b1.push(fallbackIdx);
+  if (b2.length === 0) b2.push(fallbackIdx);
+  populateSubsetData(subsetPool[0], segments, b0);
+  populateSubsetData(subsetPool[1], segments, b1);
+  populateSubsetData(subsetPool[2], segments, b2);
+  return false;
+}
+
+function prepareSubsetRow(subset: SubsetData, py: number): void {
+  if (!subset.useBvh) return;
+  const nodeCount = subset.nodeCount;
+  const nMinY = subset.nodeMinY;
+  const nMaxY = subset.nodeMaxY;
+  const nEy2 = subset.nodeEy2;
+  for (let i = 0; i < nodeCount; i += 1) {
+    const lo = nMinY[i];
+    if (py < lo) {
+      const ey = lo - py;
+      nEy2[i] = ey * ey;
+    } else {
+      const hi = nMaxY[i];
+      if (py > hi) {
+        const ey = py - hi;
+        nEy2[i] = ey * ey;
+      } else {
+        nEy2[i] = 0;
+      }
     }
   }
-  return segments;
 }
 
-/** Whether a point sits inside the closed contours, by nonzero winding. */
-function pointIsInside(
+function evalSubsetDistance(
+  subset: SubsetData,
   px: number,
   py: number,
-  segments: readonly TexelSegment[],
-): boolean {
-  let winding = 0;
-  for (const segment of segments) {
-    const ay = segment.ay;
-    const by = segment.by;
-    if (ay <= py ? by <= py : by > py) {
-      continue;
-    }
-    const cross =
-      (segment.bx - segment.ax) * (py - ay) -
-      (segment.by - ay) * (px - segment.ax);
-    if (py < by && cross > 0) {
-      winding += 1;
-    } else if (py >= by && cross < 0) {
-      winding -= 1;
-    }
-  }
-  return winding !== 0;
-}
-
-/** Unsigned distance from a point to the nearest segment of one subset. */
-function subsetDistance(
-  px: number,
-  py: number,
-  subset: readonly TexelSegment[],
+  maxSquared: number,
 ): number {
-  let nearest = Infinity;
-  let nearestX = Infinity;
-  let nearestY = Infinity;
-  for (const { ax, ay, bx, by } of subset) {
-    const dx = bx - ax;
-    const dy = by - ay;
-    const span = dx * dx + dy * dy;
-    const along =
-      span === 0
-        ? 0
-        : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / span));
-    const offsetX = px - (ax + along * dx);
-    const offsetY = py - (ay + along * dy);
-    // Compare squares, because `Math.hypot` is slow.
-    const squared = offsetX * offsetX + offsetY * offsetY;
-    if (squared < nearest) {
-      nearest = squared;
-      nearestX = offsetX;
-      nearestY = offsetY;
+  const sAx = subset.ax;
+  const sAy = subset.ay;
+  const sDx = subset.dx;
+  const sDy = subset.dy;
+  const sInv = subset.invSpan;
+
+  if (!subset.useBvh) {
+    const count = subset.count;
+    let nearest = maxSquared;
+    for (let j = 0; j < count; j += 1) {
+      const ax = sAx[j];
+      const ay = sAy[j];
+      const dx = sDx[j];
+      const dy = sDy[j];
+      let along = ((px - ax) * dx + (py - ay) * dy) * sInv[j];
+      if (along < 0) along = 0;
+      else if (along > 1) along = 1;
+      const ox = px - (ax + along * dx);
+      const oy = py - (ay + along * dy);
+      const sq = ox * ox + oy * oy;
+      if (sq < nearest) nearest = sq;
     }
+    return nearest;
   }
-  return Math.hypot(nearestX, nearestY);
+
+  const nMinX = subset.nodeMinX;
+  const nMaxX = subset.nodeMaxX;
+  const nEy2 = subset.nodeEy2;
+  const nLeft = subset.nodeLeft;
+  const nRight = subset.nodeRight;
+
+  // Quick root reject when caller supplied an upper bound.
+  if (maxSquared < Infinity) {
+    const rootEy2 = nEy2[0];
+    if (rootEy2 > maxSquared) return maxSquared;
+    let ex = 0;
+    const lo = nMinX[0];
+    if (px < lo) ex = lo - px;
+    else {
+      const hi = nMaxX[0];
+      if (px > hi) ex = px - hi;
+    }
+    if (rootEy2 + ex * ex > maxSquared) return maxSquared;
+  }
+
+  // Seed with the previous texel's nearest segment for tight immediate pruning.
+  let best = subset.bestIdx;
+  const ax0 = sAx[best];
+  const ay0 = sAy[best];
+  const dx0 = sDx[best];
+  const dy0 = sDy[best];
+  let along0 = ((px - ax0) * dx0 + (py - ay0) * dy0) * sInv[best];
+  if (along0 < 0) along0 = 0;
+  else if (along0 > 1) along0 = 1;
+  const ox0 = px - (ax0 + along0 * dx0);
+  const oy0 = py - (ay0 + along0 * dy0);
+  const sq0 = ox0 * ox0 + oy0 * oy0;
+  let nearest = sq0 < maxSquared ? sq0 : maxSquared;
+  let limit = nearest * 1.000000000001 + 1e-12;
+
+  let node = 0;
+  let sp = 0;
+  for (;;) {
+    const left = nLeft[node];
+    if (left < 0) {
+      const start = ~left;
+      const end = start + nRight[node];
+      for (let j = start; j < end; j += 1) {
+        if (j === best) continue;
+        const ax = sAx[j];
+        const ay = sAy[j];
+        const dx = sDx[j];
+        const dy = sDy[j];
+        let along = ((px - ax) * dx + (py - ay) * dy) * sInv[j];
+        if (along < 0) along = 0;
+        else if (along > 1) along = 1;
+        const ox = px - (ax + along * dx);
+        const oy = py - (ay + along * dy);
+        const sq = ox * ox + oy * oy;
+        if (sq < nearest) {
+          nearest = sq;
+          limit = nearest * 1.000000000001 + 1e-12;
+          best = j;
+        }
+      }
+    } else {
+      const right = nRight[node];
+      const ey2L = nEy2[left];
+      let d2L = ey2L;
+      if (ey2L <= limit) {
+        const loL = nMinX[left];
+        if (px < loL) {
+          const ex = loL - px;
+          d2L = ey2L + ex * ex;
+        } else {
+          const hiL = nMaxX[left];
+          if (px > hiL) {
+            const ex = px - hiL;
+            d2L = ey2L + ex * ex;
+          }
+        }
+      }
+
+      const ey2R = nEy2[right];
+      let d2R = ey2R;
+      if (ey2R <= limit) {
+        const loR = nMinX[right];
+        if (px < loR) {
+          const ex = loR - px;
+          d2R = ey2R + ex * ex;
+        } else {
+          const hiR = nMaxX[right];
+          if (px > hiR) {
+            const ex = px - hiR;
+            d2R = ey2R + ex * ex;
+          }
+        }
+      }
+
+      if (d2L <= limit) {
+        if (d2R <= limit) {
+          if (d2L <= d2R) {
+            bvhStackNode[sp] = right;
+            bvhStackD2[sp] = d2R;
+            sp += 1;
+            node = left;
+            continue;
+          }
+          bvhStackNode[sp] = left;
+          bvhStackD2[sp] = d2L;
+          sp += 1;
+          node = right;
+          continue;
+        }
+        node = left;
+        continue;
+      }
+      if (d2R <= limit) {
+        node = right;
+        continue;
+      }
+    }
+    let found = false;
+    while (sp > 0) {
+      sp -= 1;
+      if (bvhStackD2[sp] <= limit) {
+        node = bvhStackNode[sp];
+        found = true;
+        break;
+      }
+    }
+    if (!found) break;
+  }
+
+  subset.bestIdx = best;
+  return nearest;
 }
 
 /**
- * The three channel values one texel stores: each channel's nearest-subset
- * signed distance, shifted so the median of the three reconstructs the exact
- * signed distance to the whole outline. This is the same subset-and-shift
- * construction `tests/browser/fixtures/msdf-text-expected.mjs` uses for its
- * fixture field, with the glyph's own edges as the subsets — so the renderer's
- * median combine is exact at every texel, corners included, while the channels
- * stay genuinely different wherever the edge subsets disagree.
+ * Rasterizes one glyph cell directly into the RGB Float32 signed-distance
+ * field. Uses scanline-active-edge nonzero winding, per-subset flat BVH
+ * distance queries, and exact 1-Lipschitz scanline skipping, preserving the
+ * exact subset-and-shift median field.
  */
-function channelField(
-  px: number,
-  py: number,
-  segments: readonly TexelSegment[],
-  subsets: readonly [
-    readonly TexelSegment[],
-    readonly TexelSegment[],
-    readonly TexelSegment[],
-  ],
-): [number, number, number] {
-  const sign = pointIsInside(px, py, segments) ? 1 : -1;
-  const unsigned = [
-    subsetDistance(px, py, subsets[0]),
-    subsetDistance(px, py, subsets[1]),
-    subsetDistance(px, py, subsets[2]),
-  ];
-  const exact = sign * Math.min(unsigned[0], unsigned[1], unsigned[2]);
-  const median = medianOfThree(
-    sign * unsigned[0],
-    sign * unsigned[1],
-    sign * unsigned[2],
-  );
-  const shift = exact - median;
-  return [
-    sign * unsigned[0] + shift,
-    sign * unsigned[1] + shift,
-    sign * unsigned[2] + shift,
-  ];
+function rasterizeCell(
+  field: Float32Array,
+  atlasWidth: number,
+  cellX: number,
+  cellY: number,
+  cellWidth: number,
+  cellHeight: number,
+  inkExtentLeft: number,
+  distanceRange: number,
+  segments: FlatSegments,
+): void {
+  const n = segments.count;
+  if (n === 0) return;
+
+  const segAx = segments.ax;
+  const segAy = segments.ay;
+  const segBx = segments.bx;
+  const segBy = segments.by;
+
+  ensureActiveScratch(n);
+  const actAx = scratchActAx;
+  const actDy = scratchActDy;
+  const actC = scratchActC;
+  const actDir = scratchActDir;
+
+  const sharedSubset = buildFlatSubsets(segments);
+  const sub0 = subsetPool[0];
+  const sub1 = subsetPool[1];
+  const sub2 = subsetPool[2];
+  const rangeSq = distanceRange * distanceRange;
+  const satPos = distanceRange + 1;
+  const skipThreshold = distanceRange + 1e-6;
+
+  for (let y = 0; y < cellHeight; y += 1) {
+    const py = y + 0.5;
+
+    // Collect only segments that straddle scanline `py`.
+    let activeCount = 0;
+    for (let i = 0; i < n; i += 1) {
+      const ay = segAy[i];
+      const by = segBy[i];
+      if (ay <= py ? by <= py : by > py) {
+        continue;
+      }
+      const ax = segAx[i];
+      actAx[activeCount] = ax;
+      actDy[activeCount] = by - ay;
+      actC[activeCount] = (segBx[i] - ax) * (py - ay);
+      actDir[activeCount] = py < by ? 1 : -1;
+      activeCount += 1;
+    }
+
+    prepareSubsetRow(sub0, py);
+    sub0.bestIdx = sub0.rowStartBest;
+    if (!sharedSubset) {
+      prepareSubsetRow(sub1, py);
+      prepareSubsetRow(sub2, py);
+      sub1.bestIdx = sub1.rowStartBest;
+      sub2.bestIdx = sub2.rowStartBest;
+    }
+
+    let rowBase = ((cellY + y) * atlasWidth + cellX) * 3;
+    for (let x = 0; x < cellWidth; x += 1) {
+      const px = inkExtentLeft + x + 0.5;
+      let sign = -1;
+      if (activeCount > 0) {
+        let winding = 0;
+        for (let a = 0; a < activeCount; a += 1) {
+          const cross = actC[a] - actDy[a] * (px - actAx[a]);
+          if (actDir[a] > 0) {
+            if (cross > 0) winding += 1;
+          } else if (cross < 0) {
+            winding -= 1;
+          }
+        }
+        if (winding !== 0) sign = 1;
+      }
+
+      if (sharedSubset) {
+        const u = Math.sqrt(evalSubsetDistance(sub0, px, py, Infinity));
+        if (x === 0) sub0.rowStartBest = sub0.bestIdx;
+        const d = sign * u;
+        field[rowBase] = d;
+        field[rowBase + 1] = d;
+        field[rowBase + 2] = d;
+        rowBase += 3;
+        const margin = u - skipThreshold;
+        if (margin >= 1) {
+          let skip = Math.floor(margin);
+          const rem = cellWidth - 1 - x;
+          if (skip > rem) skip = rem;
+          if (skip > 0) {
+            if (sign > 0) {
+              for (let k = 0; k < skip; k += 1) {
+                field[rowBase] = satPos;
+                field[rowBase + 1] = satPos;
+                field[rowBase + 2] = satPos;
+                rowBase += 3;
+              }
+            } else {
+              rowBase += skip * 3;
+            }
+            x += skip;
+          }
+        }
+      } else {
+        const d0Sq = evalSubsetDistance(sub0, px, py, Infinity);
+        const d1Sq = evalSubsetDistance(sub1, px, py, Infinity);
+        const lo01Sq = d0Sq < d1Sq ? d0Sq : d1Sq;
+        const hi01Sq = d0Sq > d1Sq ? d0Sq : d1Sq;
+        // When both u0 and u1 are at least distanceRange, any u2 >= max(u0, u1)
+        // is the maximum channel and saturates identically to sign * range,
+        // without affecting the other two channels.
+        const bound2 =
+          lo01Sq >= rangeSq ? hi01Sq * 1.000000000001 + 1e-12 : Infinity;
+        const d2Sq = evalSubsetDistance(sub2, px, py, bound2);
+        if (x === 0) {
+          sub0.rowStartBest = sub0.bestIdx;
+          sub1.rowStartBest = sub1.bestIdx;
+          sub2.rowStartBest = sub2.bestIdx;
+        }
+        const u0 = Math.sqrt(d0Sq);
+        const u1 = Math.sqrt(d1Sq);
+        const u2 = Math.sqrt(d2Sq);
+        const s0 = sign * u0;
+        const s1 = sign * u1;
+        const s2 = sign * u2;
+        // Sort u0, u1, u2 to get uMin (a) and uMed (b) for exact median + sphere-skip.
+        let uMin: number;
+        let uMed: number;
+        if (u0 <= u1) {
+          if (u2 <= u0) {
+            uMin = u2;
+            uMed = u0;
+          } else if (u2 <= u1) {
+            uMin = u0;
+            uMed = u2;
+          } else {
+            uMin = u0;
+            uMed = u1;
+          }
+        } else if (u2 <= u1) {
+          uMin = u2;
+          uMed = u1;
+        } else if (u2 <= u0) {
+          uMin = u1;
+          uMed = u2;
+        } else {
+          uMin = u1;
+          uMed = u0;
+        }
+        const shift = sign * (uMin - uMed);
+        const r = s0 + shift;
+        const g = s1 + shift;
+        const b = s2 + shift;
+        field[rowBase] = r;
+        field[rowBase + 1] = g;
+        field[rowBase + 2] = b;
+        rowBase += 3;
+
+        // Exact 1-Lipschitz sphere-skip along the scanline.
+        const margin1 = uMin - skipThreshold;
+        if (margin1 >= 1) {
+          const marginA = (2 * uMin - uMed - skipThreshold) / 3;
+          if (marginA >= 1) {
+            let skip = Math.floor(margin1 < marginA ? margin1 : marginA);
+            const rem = cellWidth - 1 - x;
+            if (skip > rem) skip = rem;
+            if (skip > 0) {
+              if (sign > 0) {
+                for (let k = 0; k < skip; k += 1) {
+                  field[rowBase] = satPos;
+                  field[rowBase + 1] = satPos;
+                  field[rowBase + 2] = satPos;
+                  rowBase += 3;
+                }
+              } else {
+                // Background field is already initialized to -(distanceRange + 1).
+                rowBase += skip * 3;
+              }
+              x += skip;
+            }
+          } else {
+            const marginB = (uMed - 2 * uMin - skipThreshold) / 3;
+            if (marginB >= 1) {
+              let skip = Math.floor(margin1 < marginB ? margin1 : marginB);
+              const rem = cellWidth - 1 - x;
+              if (skip > rem) skip = rem;
+              if (skip > 0) {
+                for (let k = 0; k < skip; k += 1) {
+                  field[rowBase] = r;
+                  field[rowBase + 1] = g;
+                  field[rowBase + 2] = b;
+                  rowBase += 3;
+                }
+                x += skip;
+              }
+            }
+          }
+        }
+      }
+    }
+  }
 }
 
 /**
@@ -708,23 +1351,21 @@ export function createOpenTypeMsdfAtlas(
         `OpenType atlas outlines exceed the ${MAXIMUM_ATLAS_SEGMENTS} segment limit (§85).`,
       );
     }
-    const contours = flattenOutline(
+    const segments = flattenOutlineSegments(
       commands,
       scale,
       descent,
       curveSubdivisions,
     );
-    for (const contour of contours) {
-      for (const point of contour) {
-        inkLeft = Math.min(inkLeft, point.x);
-        inkRight = Math.max(inkRight, point.x);
-      }
+    if (segments.count > 0) {
+      if (segments.minX < inkLeft) inkLeft = segments.minX;
+      if (segments.maxX > inkRight) inkRight = segments.maxX;
     }
     packed.push({
       char,
       glyphIndex: index,
       advance,
-      contours,
+      segments,
       atlasFontId: link.fontId,
       primaryFont: link.primaryFont,
     });
@@ -764,11 +1405,10 @@ export function createOpenTypeMsdfAtlas(
     );
   }
 
-  const segmentCount = packed.reduce(
-    (sum, { contours }) =>
-      contours.reduce((count, contour) => count + contour.length, sum),
-    0,
-  );
+  let segmentCount = 0;
+  for (let i = 0; i < packed.length; i += 1) {
+    segmentCount += packed[i].segments.count;
+  }
   if (segmentCount * cellWidth * cellHeight > maximumFieldWork) {
     throw new RangeError(
       `OpenType atlas needs ${segmentCount} segments × ${cellWidth * cellHeight} texels per cell, which exceeds the ${maximumFieldWork} step limit (§85).`,
@@ -808,29 +1448,24 @@ export function createOpenTypeMsdfAtlas(
     const glyph = packed[index];
     const cellX = padding + (index % columns) * strideX;
     const cellY = padding + Math.floor(index / columns) * strideY;
-    if (glyph.contours.length > 0) {
-      const segments = contourSegments(glyph.contours);
-      const subsets = edgeSubsets(segments);
-      for (let y = 0; y < cellHeight; y += 1) {
-        for (let x = 0; x < cellWidth; x += 1) {
-          const texel = ((cellY + y) * width + cellX + x) * 3;
-          const channels = channelField(
-            inkExtentLeft + x + 0.5,
-            y + 0.5,
-            segments,
-            subsets,
-          );
-          field[texel] = channels[0];
-          field[texel + 1] = channels[1];
-          field[texel + 2] = channels[2];
-        }
-      }
+    if (glyph.segments.count > 0) {
+      rasterizeCell(
+        field,
+        width,
+        cellX,
+        cellY,
+        cellWidth,
+        cellHeight,
+        inkExtentLeft,
+        distanceRange,
+        glyph.segments,
+      );
     }
     const entry = place(
       index,
       glyph.char,
       glyph.advance,
-      glyph.contours.length === 0,
+      glyph.segments.count === 0,
     );
     glyphs.set(glyph.char, entry);
     if (glyph.primaryFont) {
@@ -855,7 +1490,7 @@ export function createOpenTypeMsdfAtlas(
       Math.floor((Math.min(cellWidth, cellHeight) - 2 * inset - 1) / 2),
     ),
   );
-  const box = flattenOutline(
+  const boxSegments = flattenOutlineSegments(
     [
       {
         type: "M",
@@ -885,30 +1520,23 @@ export function createOpenTypeMsdfAtlas(
   const fallbackIndex = packed.length;
   const fallbackCellX = padding + (fallbackIndex % columns) * strideX;
   const fallbackCellY = padding + Math.floor(fallbackIndex / columns) * strideY;
-  {
-    const segments = contourSegments(box);
-    const subsets = edgeSubsets(segments);
-    for (let y = 0; y < cellHeight; y += 1) {
-      for (let x = 0; x < cellWidth; x += 1) {
-        const texel = ((fallbackCellY + y) * width + fallbackCellX + x) * 3;
-        const channels = channelField(
-          inkExtentLeft + x + 0.5,
-          y + 0.5,
-          segments,
-          subsets,
-        );
-        field[texel] = channels[0];
-        field[texel + 1] = channels[1];
-        field[texel + 2] = channels[2];
-      }
-    }
-  }
+  rasterizeCell(
+    field,
+    width,
+    fallbackCellX,
+    fallbackCellY,
+    cellWidth,
+    cellHeight,
+    inkExtentLeft,
+    distanceRange,
+    boxSegments,
+  );
   const fallback = place(fallbackIndex, "", cellWidth, false);
 
   const layout: GlyphAtlas = {
     width,
     height,
-    data: new Uint8Array(width * height * 4),
+    data: new Uint8Array(0),
     glyphs,
     glyphsById,
     glyphsByFontId: glyphsByFontId,

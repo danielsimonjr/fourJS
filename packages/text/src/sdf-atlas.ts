@@ -49,9 +49,19 @@ export function createSdfGlyphAtlas(
   if (distances.length !== layout.width * layout.height) {
     throw new RangeError("SDF requires one signed distance per atlas texel.");
   }
-  const data = new Uint8Array(distances.length * 4).fill(255);
-  for (let i = 0; i < distances.length; i++) {
-    data[i * 4 + 3] = encodeSignedDistanceByte(distances[i], distanceRange);
+  const data = new Uint8Array(distances.length * 4);
+  for (let i = 0, j = 0; i < distances.length; i += 1, j += 4) {
+    const d = distances[i];
+    if (!Number.isFinite(d)) {
+      throw new RangeError("SDF atlas contains a non-finite distance.");
+    }
+    const signed = d / distanceRange;
+    data[j] = 255;
+    data[j + 1] = 255;
+    data[j + 2] = 255;
+    data[j + 3] = Math.round(
+      ((signed < -1 ? -1 : signed > 1 ? 1 : signed) * 0.5 + 0.5) * 255,
+    );
   }
   return Object.freeze({ ...layout, data, distanceRange });
 }

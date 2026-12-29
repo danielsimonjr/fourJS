@@ -1,11 +1,13 @@
 import { matchContext } from "./contextual.js";
 import type { readGdefClasses } from "./gdef.js";
 import {
-  classValue,
+  cachedClassValue,
+  cachedCoverageIndex,
   coverageIndex,
   ignoredGlyph,
   type LayoutGlyph,
   type LayoutLookup,
+  type SubtableCache,
 } from "./layout.js";
 import type { WorkBudget } from "./work-budget.js";
 
@@ -72,14 +74,19 @@ function pair(
   i: number,
   j: number,
   budget: WorkBudget,
+  cache: SubtableCache,
 ): number {
-  const format = table.getUint16(0);
-  const a = table.getUint16(4);
-  const b = table.getUint16(6);
-  const firstSize = valueSize(a);
-  const width = firstSize + valueSize(b);
+  const format = cache.format;
+  let a: number;
+  let b: number;
+  let firstSize: number;
+  let width: number;
   let at: number;
   if (format === 1) {
+    a = table.getUint16(4);
+    b = table.getUint16(6);
+    firstSize = valueSize(a);
+    width = firstSize + valueSize(b);
     if (index >= table.getUint16(8))
       throw new Error("Invalid GPOS pair coverage index");
     const set = requiredOffset(table, 10 + 2 * index);
@@ -89,23 +96,58 @@ function pair(
     // PairValueRecords are sorted by second glyph id.
     let lo = 0,
       hi = count;
+    const secondId = glyphs[j].id;
     while (lo < hi) {
       budget.spend(1);
       const mid = (lo + hi) >>> 1;
-      if (table.getUint16(set + 2 + mid * stride) < glyphs[j].id) lo = mid + 1;
+      if (table.getUint16(set + 2 + mid * stride) < secondId) lo = mid + 1;
       else hi = mid;
     }
     const record = set + 2 + lo * stride;
-    if (lo === count || table.getUint16(record) !== glyphs[j].id) return 0;
+    if (lo === count || table.getUint16(record) !== secondId) return 0;
     at = record + 2;
   } else if (format === 2) {
-    const row = classValue(table, requiredOffset(table, 8), glyphs[i].id);
-    const col = classValue(table, requiredOffset(table, 10), glyphs[j].id);
-    const rows = table.getUint16(12),
-      cols = table.getUint16(14);
-    if (row >= rows || col >= cols) throw new Error("Invalid GPOS pair class");
-    requireRecords(table, 16, rows * cols * width);
-    at = 16 + (row * cols + col) * width;
+    if (cache.c1Cache === undefined) {
+      a = table.getUint16(4);
+      b = table.getUint16(6);
+      firstSize = valueSize(a);
+      width = firstSize + valueSize(b);
+      const classDef1 = requiredOffset(table, 8);
+      const classDef2 = requiredOffset(table, 10);
+      const rows = table.getUint16(12);
+      const cols = table.getUint16(14);
+      requireRecords(table, 16, rows * cols * width);
+      cache.pairA = a;
+      cache.pairB = b;
+      cache.pairFirstSize = firstSize;
+      cache.pairWidth = width;
+      cache.pairClassDef1 = classDef1;
+      cache.pairClassDef2 = classDef2;
+      cache.pairRows = rows;
+      cache.pairCols = cols;
+      cache.c1Cache = new Int32Array(128).fill(-1);
+      cache.c2Cache = new Int32Array(128).fill(-1);
+    } else {
+      a = cache.pairA!;
+      b = cache.pairB!;
+      firstSize = cache.pairFirstSize!;
+      width = cache.pairWidth!;
+    }
+    const row = cachedClassValue(
+      table,
+      cache.pairClassDef1!,
+      glyphs[i].id,
+      cache.c1Cache,
+    );
+    const col = cachedClassValue(
+      table,
+      cache.pairClassDef2!,
+      glyphs[j].id,
+      cache.c2Cache!,
+    );
+    if (row >= cache.pairRows! || col >= cache.pairCols!)
+      throw new Error("Invalid GPOS pair class");
+    at = 16 + (row * cache.pairCols! + col) * width;
   } else throw new Error("Invalid GPOS pair format");
   adjust(table, at, a, glyphs[i]);
   adjust(table, at + firstSize, b, glyphs[j]);
@@ -250,6 +292,8 @@ function cursive(
 
 /** Apply only at the selected glyph. A contextual action has its own flags
  * and never scans forward to find a more convenient target. */
+const EMPTY_CACHE = new Int32Array(0);
+
 function applyAt(
   pass: Pass,
   lookup: LayoutLookup,
@@ -261,14 +305,47 @@ function applyAt(
   const { type, flags, subtables } = lookup;
   const glyph = glyphs[i];
   if (ignoredGlyph(glyph, flags, gdef)) return i + 1;
-  for (const table of subtables) {
+  let caches = lookup._caches;
+  for (let s = 0; s < subtables.length; s += 1) {
+    const table = subtables[s];
     budget.spend(1);
+    let cache: SubtableCache | undefined = caches?.[s];
     if (type === 7 || type === 8) {
+      if (!cache) {
+        const format = table.getUint16(0);
+        if (format === 1 || format === 2) {
+          const covOff = table.getUint16(2);
+          if (!covOff) throw new Error("Missing OpenType sequence offset");
+          cache = {
+            format,
+            coverage: covOff,
+            covCache: new Int32Array(128).fill(-1),
+          };
+          if (!caches) {
+            caches = new Array(subtables.length);
+            lookup._caches = caches;
+          }
+          caches[s] = cache;
+        } else if (format === 3) {
+          cache = {
+            format,
+            coverage: 0,
+            covCache: EMPTY_CACHE,
+            fmt3CovCaches: new Map(),
+          };
+          if (!caches) {
+            caches = new Array(subtables.length);
+            lookup._caches = caches;
+          }
+          caches[s] = cache;
+        }
+      }
       const match = matchContext(
         { glyphs, gdef, budget, flags },
         table,
         i,
         type === 8,
+        cache,
       );
       if (!match) continue;
       const { count, records, positions } = match;
@@ -287,7 +364,26 @@ function applyAt(
       // Even a blocking rule with no actions consumes its matched input.
       return positions[positions.length - 1] + 1;
     }
-    const index = coverageIndex(table, requiredOffset(table, 2), glyph.id);
+    if (!cache) {
+      const format = table.getUint16(0);
+      const coverage = requiredOffset(table, 2);
+      cache = {
+        format,
+        coverage,
+        covCache: new Int32Array(128).fill(-1),
+      };
+      if (!caches) {
+        caches = new Array(subtables.length);
+        lookup._caches = caches;
+      }
+      caches[s] = cache;
+    }
+    const index = cachedCoverageIndex(
+      table,
+      cache.coverage,
+      glyph.id,
+      cache.covCache,
+    );
     if (index < 0) continue;
     if (type === 1) single(table, index, glyph);
     else if (type === 2) {
@@ -297,7 +393,7 @@ function applyAt(
         j++;
       }
       if (j === glyphs.length) break;
-      const next = pair(table, index, glyphs, i, j, budget);
+      const next = pair(table, index, glyphs, i, j, budget, cache);
       if (!next) continue;
       return next;
     } else if (type === 3) {
@@ -358,12 +454,50 @@ export function applyGpos(
   budget: WorkBudget,
   rtl: boolean,
 ): void {
-  const pass = { glyphs, gdef, budget, rtl };
-  for (const lookup of lookups) {
+  const pass: Pass = { glyphs, gdef, budget, rtl };
+  const len = glyphs.length;
+  for (let l = 0; l < lookups.length; l += 1) {
+    const lookup = lookups[l];
     budget.spend(1);
-    if (lookup.type < 1 || lookup.type > 8) continue;
-    budget.spend(glyphs.length);
-    for (let i = 0; i < glyphs.length;) i = applyAt(pass, lookup, i, 0);
+    const type = lookup.type;
+    if (type < 1 || type > 8) continue;
+    budget.spend(len);
+    const fastCache =
+      type <= 6 && lookup.subtables.length === 1
+        ? lookup._caches?.[0]
+        : undefined;
+    if (fastCache !== undefined) {
+      const table = lookup.subtables[0];
+      const covOff = fastCache.coverage;
+      const covCache = fastCache.covCache;
+      const flags = lookup.flags;
+      const hasSkipFlags = (flags & 0xff1e) !== 0 && gdef !== undefined;
+      for (let i = 0; i < len; ) {
+        const glyph = glyphs[i];
+        if (hasSkipFlags && ignoredGlyph(glyph, flags, gdef)) {
+          i += 1;
+          continue;
+        }
+        const id = glyph.id;
+        const slot = (id & 63) << 1;
+        let index: number;
+        if (covCache[slot] === id) {
+          index = covCache[slot + 1];
+        } else {
+          index = coverageIndex(table, covOff, id);
+          covCache[slot] = id;
+          covCache[slot + 1] = index;
+        }
+        if (index < 0) {
+          budget.spend(1);
+          i += 1;
+          continue;
+        }
+        i = applyAt(pass, lookup, i, 0);
+      }
+      continue;
+    }
+    for (let i = 0; i < len; ) i = applyAt(pass, lookup, i, 0);
   }
   resolveAttachments(pass);
 }

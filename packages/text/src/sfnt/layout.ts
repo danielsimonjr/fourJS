@@ -1,5 +1,10 @@
 import { countAt } from "./layout-coverage.js";
-export { classValue, coverageIndex } from "./layout-coverage.js";
+export {
+  cachedClassValue,
+  cachedCoverageIndex,
+  classValue,
+  coverageIndex,
+} from "./layout-coverage.js";
 import { slice } from "./cursor.js";
 import type { readGdefClasses } from "./gdef.js";
 import type { WorkBudget } from "./work-budget.js";
@@ -16,6 +21,25 @@ export interface LayoutGlyph {
   ligatureComponent?: number;
 }
 
+/** Lazily-populated direct-mapped caches for one subtable of a LayoutLookup. */
+export interface SubtableCache {
+  readonly format: number;
+  readonly coverage: number;
+  readonly covCache: Int32Array;
+  // Optional GPOS Pair Format 2 metadata + ClassDef caches:
+  pairA?: number;
+  pairB?: number;
+  pairFirstSize?: number;
+  pairWidth?: number;
+  pairClassDef1?: number;
+  pairClassDef2?: number;
+  pairRows?: number;
+  pairCols?: number;
+  c1Cache?: Int32Array;
+  c2Cache?: Int32Array;
+  fmt3CovCaches?: Map<number, Int32Array>;
+}
+
 /** One selected GSUB or GPOS lookup. Extension wrappers are removed. */
 export interface LayoutLookup {
   type: number;
@@ -27,6 +51,8 @@ export interface LayoutLookup {
   /** Resolve a contextual action by LookupList index, charging the current
    * shaping run for its subtable views. The caller bounds nesting depth. */
   resolve?: (index: number, budget: WorkBudget) => LayoutLookup;
+  /** Internal lazily-populated per-subtable lookup caches. */
+  _caches?: (SubtableCache | undefined)[];
 }
 
 type Gdef = ReturnType<typeof readGdefClasses>;
@@ -38,14 +64,21 @@ export function ignoredGlyph(
   flags: number,
   gdef: Gdef,
 ): boolean {
-  const kind = gdef?.glyphClass(glyph.id);
+  if ((flags & 0xff1e) === 0 || !gdef) return false;
+  const kind = gdef.glyphs
+    ? (gdef.glyphs[glyph.id] ?? 0)
+    : gdef.glyphClass(glyph.id);
   if (kind === 1) return (flags & 2) !== 0;
   if (kind === 2) return (flags & 4) !== 0;
-  if (kind !== 3 || !gdef) return false;
+  if (kind !== 3) return false;
   if (flags & 8) return true;
   if (flags & 16) return !gdef.inMarkSet(flags >>> 16, glyph.id);
   const attachment = (flags >>> 8) & 255;
-  return attachment !== 0 && attachment !== gdef.markAttachmentClass(glyph.id);
+  if (attachment === 0) return false;
+  const markClass = gdef.attachments
+    ? (gdef.attachments[glyph.id] ?? 0)
+    : gdef.markAttachmentClass(glyph.id);
+  return attachment !== markClass;
 }
 
 function tagAt(table: DataView, at: number): string {

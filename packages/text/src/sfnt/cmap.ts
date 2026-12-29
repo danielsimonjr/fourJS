@@ -18,6 +18,201 @@ function readFormat0(cmap: DataView, start: number, add: AddMapping): void {
   }
 }
 
+/**
+ * Compact `ReadonlyMap<number, number>` backed directly by validated Format 4
+ * segments (non-Macintosh). Avoids materializing thousands of Map entries when
+ * opening a font, with O(1) ASCII lookup and O(log segments) BMP lookup.
+ */
+class Format4Map implements ReadonlyMap<number, number> {
+  readonly #cmap: DataView;
+  readonly #glyphCount: number;
+  // Flat 5-tuples per kept segment: [lo, last, first, delta, arrayBase (0 if rangeOffset===0)]
+  readonly #segments: Int32Array;
+  readonly #count: number;
+  readonly #ascii: Uint16Array;
+  #size = -1;
+
+  constructor(cmap: DataView, start: number, glyphCount: number) {
+    this.#cmap = cmap;
+    this.#glyphCount = glyphCount;
+    const segmentCount = cmap.getUint16(start + 6) >> 1;
+    const ends = start + 14;
+    const starts = ends + segmentCount * 2 + 2;
+    const deltas = starts + segmentCount * 2;
+    const rangeOffsets = deltas + segmentCount * 2;
+    if (rangeOffsets + segmentCount * 2 > cmap.byteLength) {
+      throw new RangeError("Truncated cmap format 4 subtable");
+    }
+    const segs = new Int32Array(segmentCount * 5);
+    const ascii = new Uint16Array(128);
+    let kept = 0;
+    let next = 0;
+    for (let segment = 0; segment < segmentCount; segment += 1) {
+      const first = cmap.getUint16(starts + segment * 2);
+      const rawEnd = cmap.getUint16(ends + segment * 2);
+      const last = rawEnd < 0xfffe ? rawEnd : 0xfffe;
+      const delta = cmap.getUint16(deltas + segment * 2);
+      const rangeOffsetAt = rangeOffsets + segment * 2;
+      const rangeOffset = cmap.getUint16(rangeOffsetAt);
+      const lo = first > next ? first : next;
+      if (lo <= last) {
+        let arrayBase = 0;
+        if (rangeOffset !== 0) {
+          arrayBase = rangeOffsetAt + rangeOffset;
+          if (arrayBase + (last - first) * 2 + 2 > cmap.byteLength) {
+            throw new RangeError("Truncated cmap format 4 glyph array");
+          }
+        }
+        const base = kept * 5;
+        segs[base] = lo;
+        segs[base + 1] = last;
+        segs[base + 2] = first;
+        segs[base + 3] = delta;
+        segs[base + 4] = arrayBase;
+        kept += 1;
+        if (lo < 128) {
+          const asciiEnd = last < 127 ? last : 127;
+          if (arrayBase === 0) {
+            for (let code = lo; code <= asciiEnd; code += 1) {
+              const g = (code + delta) & 0xffff;
+              if (g > 0 && g < glyphCount) ascii[code] = g;
+            }
+          } else {
+            for (let code = lo; code <= asciiEnd; code += 1) {
+              const raw = cmap.getUint16(arrayBase + (code - first) * 2);
+              const g = raw === 0 ? 0 : (raw + delta) & 0xffff;
+              if (g > 0 && g < glyphCount) ascii[code] = g;
+            }
+          }
+        }
+      }
+      if (last + 1 > next) next = last + 1;
+    }
+    this.#segments = segs;
+    this.#count = kept;
+    this.#ascii = ascii;
+  }
+
+  get(code: number): number | undefined {
+    if (code >= 0 && code < 128 && (code | 0) === code) {
+      const g = this.#ascii[code];
+      return g === 0 ? undefined : g;
+    }
+    if (!Number.isInteger(code) || code < 0 || code > 0xfffe) return undefined;
+    const segs = this.#segments;
+    let lo = 0;
+    let hi = this.#count;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      const base = mid * 5;
+      if (code < segs[base]) {
+        hi = mid;
+      } else if (code > segs[base + 1]) {
+        lo = mid + 1;
+      } else {
+        const delta = segs[base + 3];
+        const arrayBase = segs[base + 4];
+        let g: number;
+        if (arrayBase === 0) {
+          g = (code + delta) & 0xffff;
+        } else {
+          const raw = this.#cmap.getUint16(arrayBase + (code - segs[base + 2]) * 2);
+          g = raw === 0 ? 0 : (raw + delta) & 0xffff;
+        }
+        return g === 0 || g >= this.#glyphCount ? undefined : g;
+      }
+    }
+    return undefined;
+  }
+
+  has(code: number): boolean {
+    return this.get(code) !== undefined;
+  }
+
+  get size(): number {
+    if (this.#size < 0) {
+      let count = 0;
+      const segs = this.#segments;
+      const cmap = this.#cmap;
+      const glyphCount = this.#glyphCount;
+      for (let i = 0; i < this.#count; i += 1) {
+        const base = i * 5;
+        const lo = segs[base];
+        const last = segs[base + 1];
+        const first = segs[base + 2];
+        const delta = segs[base + 3];
+        const arrayBase = segs[base + 4];
+        if (arrayBase === 0) {
+          for (let code = lo; code <= last; code += 1) {
+            const g = (code + delta) & 0xffff;
+            if (g > 0 && g < glyphCount) count += 1;
+          }
+        } else {
+          for (let code = lo; code <= last; code += 1) {
+            const raw = cmap.getUint16(arrayBase + (code - first) * 2);
+            if (raw !== 0) {
+              const g = (raw + delta) & 0xffff;
+              if (g > 0 && g < glyphCount) count += 1;
+            }
+          }
+        }
+      }
+      this.#size = count;
+    }
+    return this.#size;
+  }
+
+  *entries(): Generator<[number, number], undefined> {
+    const segs = this.#segments;
+    const cmap = this.#cmap;
+    const glyphCount = this.#glyphCount;
+    for (let i = 0; i < this.#count; i += 1) {
+      const base = i * 5;
+      const lo = segs[base];
+      const last = segs[base + 1];
+      const first = segs[base + 2];
+      const delta = segs[base + 3];
+      const arrayBase = segs[base + 4];
+      if (arrayBase === 0) {
+        for (let code = lo; code <= last; code += 1) {
+          const g = (code + delta) & 0xffff;
+          if (g > 0 && g < glyphCount) yield [code, g];
+        }
+      } else {
+        for (let code = lo; code <= last; code += 1) {
+          const raw = cmap.getUint16(arrayBase + (code - first) * 2);
+          if (raw !== 0) {
+            const g = (raw + delta) & 0xffff;
+            if (g > 0 && g < glyphCount) yield [code, g];
+          }
+        }
+      }
+    }
+  }
+
+  [Symbol.iterator]() {
+    return this.entries();
+  }
+  *keys(): Generator<number, undefined> {
+    for (const [code] of this.entries()) yield code;
+  }
+  *values(): Generator<number, undefined> {
+    for (const [, glyph] of this.entries()) yield glyph;
+  }
+  forEach(
+    callback: (
+      value: number,
+      key: number,
+      map: ReadonlyMap<number, number>,
+    ) => void,
+    thisArg?: unknown,
+  ) {
+    for (const [code, glyph] of this.entries()) {
+      callback.call(thisArg, glyph, code, this);
+    }
+  }
+}
+
 function readFormat4(cmap: DataView, start: number, add: AddMapping): void {
   const segmentCount = cmap.getUint16(start + 6) >> 1;
   const ends = start + 14;
@@ -228,6 +423,9 @@ export function readCharacterMap(
   }
   const { start, platform } = findSubtable(cmap);
   const format = cmap.getUint16(start);
+  if (format === 4 && platform !== 1) {
+    return new Format4Map(cmap, start, glyphCount);
+  }
   // Every 16-bit format has its language here, as a Macintosh code plus one.
   const language = cmap.getUint16(start + 4) - 1;
   const glyphs = new Map<number, number>();
