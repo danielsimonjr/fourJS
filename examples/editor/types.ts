@@ -1,3 +1,4 @@
+import type { MaterialFields } from "./material-options.js";
 /** Shapes offered in the Add menu. */
 export const primitives = [
   "Box",
@@ -6,28 +7,147 @@ export const primitives = [
   "Cone",
   "Torus",
   "Plane",
+  "Capsule",
+  "Circle",
+  "Dodecahedron",
+  "Icosahedron",
+  "Lathe",
+  "Octahedron",
+  "Ring",
+  "Tetrahedron",
+  "Text",
+  "Torus Knot",
+  "Tube",
+  "Sprite",
 ] as const;
-
+/** Light sources the scene can contain. */
+export const lights = [
+  "Ambient Light",
+  "Directional Light",
+  "Hemisphere Light",
+  "Point Light",
+  "Spot Light",
+] as const;
+/** Scene camera projections. */
+export const cameras = ["Perspective Camera", "Orthographic Camera"] as const;
 /** All supported item kinds, including the four rover assemblies. */
 export const kinds = [
   "Body",
   "Cabin",
   "Wheels",
   "Antenna",
+  "Group",
+  "Mesh",
   ...primitives,
+  ...lights,
+  ...cameras,
 ] as const;
-
-/** Geometry or assembly used to build a scene item. */
+/** Geometry, light, camera or assembly used to build a scene item. */
 export type Kind = (typeof kinds)[number];
-
 /** Three numeric components in X, Y, Z order. */
 export type Vec = [number, number, number];
-
 /** Selection and transform modes available in the viewport. */
 export type Tool = "select" | "translate" | "rotate" | "scale";
-
-/** Editable geometry, transform and finish. Rotation angles are in degrees. */
-export interface Item {
+/** Project rendering preferences. Snap values of zero disable snapping. */
+export interface ViewSettings {
+  cameraId?: string | null;
+  orthographic: boolean;
+  shading: "solid" | "normals" | "wireframe" | "material" | "realistic";
+  helpers: boolean;
+  cameraHelpers: boolean;
+  lightHelpers: boolean;
+  skeletonHelpers: boolean;
+  space: "world" | "local";
+  translationSnap: number;
+  rotationSnap: number;
+  scaleSnap: number;
+  background: string;
+  backgroundImage?: string;
+  backgroundMode?: "color" | "texture" | "equirectangular";
+  backgroundColorSpace: "none" | "linear" | "srgb";
+  backgroundBlur: number;
+  backgroundRotation: number;
+  backgroundIntensity: number;
+  environment:
+    "studio" | "none" | "room" | "outdoor" | "background" | "equirectangular";
+  environmentImage?: string;
+  environmentIntensity: number;
+  environmentRotation: number;
+  fog: "none" | "linear" | "exp2";
+  fogColor: string;
+  fogNear: number;
+  fogFar: number;
+  fogDensity: number;
+  exposure: number;
+  shadows: boolean;
+  shadowResolution: "256" | "512" | "1024" | "2048";
+  toneMapping:
+    "none" | "linear" | "reinhard" | "aces" | "cineon" | "agx" | "neutral";
+}
+/** Initial settings for new projects and existing version one documents. */
+export const defaults: ViewSettings = {
+  orthographic: false,
+  shading: "material",
+  helpers: true,
+  cameraHelpers: true,
+  lightHelpers: true,
+  skeletonHelpers: true,
+  space: "world",
+  translationSnap: 0,
+  rotationSnap: 0,
+  scaleSnap: 0,
+  background: "#e8e9f1",
+  backgroundColorSpace: "srgb",
+  backgroundBlur: 0,
+  backgroundRotation: 0,
+  backgroundIntensity: 1,
+  environment: "studio",
+  environmentIntensity: 1,
+  environmentRotation: 0,
+  fog: "none",
+  fogColor: "#e8e9f1",
+  fogNear: 4,
+  fogFar: 28,
+  fogDensity: 0.04,
+  exposure: 1,
+  shadows: true,
+  shadowResolution: "1024",
+  toneMapping: "none",
+};
+/** Triangle buffers stored in portable project files. */
+export interface MeshData {
+  mode?: "triangles" | "points" | "lines";
+  positions: number[];
+  indices?: number[];
+  normals?: number[];
+  tangents?: number[];
+  /** Four joint indices and weights per vertex, with one inverse bind matrix per bone. */
+  skin?: {
+    bones: string[];
+    inverseBindMatrices: number[];
+    joints: number[];
+    weights: number[];
+  };
+  uvs?: number[];
+  colors?: number[];
+  /** Absolute target buffers and editable blend weights. */
+  morphs?: {
+    name: string;
+    weight: number;
+    positions: number[];
+    normals?: number[];
+    tangents?: number[];
+  }[];
+}
+/** Local transform at a specific time, measured in seconds. */
+export interface Keyframe {
+  time: number;
+  position: Vec;
+  rotation: Vec;
+  scale: Vec;
+}
+/** Editable scene object. Angles are in degrees. */
+export interface Item extends MaterialFields {
   id: string;
   name: string;
   kind: Kind;
@@ -38,4 +158,66 @@ export interface Item {
   color: string;
   roughness: number;
   metalness: number;
+  parentId?: string;
+  geometryId?: string;
+  materialId?: string;
+  geometryName?: string;
+  geometryData?: Record<string, unknown>;
+  /** A group that can be used as a joint in a skinned mesh. */
+  bone?: boolean;
+  userData?: Record<string, unknown>;
+  renderOrder?: number;
+  castShadow?: boolean;
+  receiveShadow?: boolean;
+  frustumCulled?: boolean;
+  showNormals?: boolean;
+  geometry?: Record<string, string | number | boolean>;
+  mesh?: MeshData;
+  light?: {
+    intensity?: number;
+    distance?: number;
+    decay?: number;
+    angle?: number;
+    penumbra?: number;
+    groundColor?: string;
+    shadowIntensity?: number;
+    shadowBias?: number;
+    shadowNormalBias?: number;
+    shadowRadius?: number;
+  };
+  camera?: {
+    fov?: number;
+    near?: number;
+    far?: number;
+    zoom?: number;
+    size?: number;
+    customFrustum?: boolean;
+    left?: number;
+    right?: number;
+    top?: number;
+    bottom?: number;
+  };
+  keyframes?: Keyframe[];
+  scripts?: { name: string; source: string }[];
 }
+
+/** Persisted timeline and publication choices for this document. */
+export interface EditorSettings extends ViewSettings {
+  duration: number;
+  loop: boolean;
+  timeScale: number;
+  editable: boolean;
+}
+/** Rendering and playback defaults for legacy projects. */
+export const initialSettings: EditorSettings = {
+  ...defaults,
+  duration: 10,
+  loop: true,
+  timeScale: 1,
+  editable: false,
+};
+/** Interactive editing session shared across viewport, history and inspectors. */
+export type Session = import("fourJS/ui/editor").SceneEditorSession<
+  Item,
+  EditorSettings
+>;
