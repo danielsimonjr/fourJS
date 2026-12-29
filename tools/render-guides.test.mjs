@@ -33,6 +33,7 @@ test("the landing page links to exactly the demos built for Pages", () => {
     (match) => match[1],
   );
   assert.deepEqual(new Set(linked), new Set(deployed));
+  assert.match(landing, /href="\.\/editor\/"/);
 });
 
 test("heading IDs preserve existing links and disambiguate repeated titles", () => {

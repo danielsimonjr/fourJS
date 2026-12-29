@@ -154,6 +154,32 @@ The root now measures 800 × 450 logical pixels. Call `layoutDevicePixels` when 
 
 Unit tests are colocated in `tests/` per §92.
 
+## Scene editor sessions
+
+The [browser scene editor](https://danielsimonjr.com/fourJS/editor/) uses `SceneEditorSession` to keep its viewport, outliner and inspector in sync. A session can also run without a DOM or renderer.
+
+```ts
+import { SceneEditorSession } from "fourJS/ui/editor";
+
+const scene = new SceneEditorSession({
+  name: "Studio",
+  items: [{ id: "box", position: [0, 0, 0] }],
+});
+const subscription = scene.onDidChange(() => {
+  console.log(scene.name, scene.selected?.id, scene.canUndo);
+});
+
+scene.add({ id: "lamp", position: [1, 2, 3] });
+scene.update({ id: "lamp", position: [1, 3, 3] });
+scene.undo();
+subscription.dispose();
+scene.dispose();
+```
+
+Use unique, nonblank string IDs. The session copies the project’s item list and shares unchanged items across snapshots. Treat each item and its nested data as immutable. Pass a complete replacement to `update` when editing. The host owns rendering resources and handles file validation and storage.
+
+The first item starts selected. Call `select(id)` or `select(null)` to change or clear the selection without adding an undo step. Adding an item selects it. Removing the selection selects its next neighbor, or the previous one at the end of the list. Undo and redo restore the saved selection along with the project. Both `rename(name)` and `replace(project)` are undoable. The constructor’s second argument limits history to 100 edits by default. Pass zero to disable history.
+
 ## Code Editor and Diff Editor (Monaco-compatible API)
 
 Use `@fourjs/ui/editor` or `fourJS/ui/editor` in the workspace. The published entry points are `@danielsimonjr/fourjs-ui/editor` and `@danielsimonjr/fourjs/ui/editor`. Both provide the same editor classes and factories. Applications that import only the main UI entry point leave out the editor.

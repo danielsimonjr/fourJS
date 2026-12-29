@@ -1,11 +1,13 @@
 /**
- * `@fourjs/ui/editor` — Monaco-compatible code editor and diff editor
- * subsystem for fourJS.
+ * `@fourjs/ui/editor` — scene editing sessions and Monaco-compatible
+ * code and diff editors for fourJS.
  *
  * Organized into five internal layers (`model/`, `interaction/`, `view/`,
  * `language/`, `widgets/`) plus standalone `CodeEditor` and `DiffEditor`
  * widgets, all re-exported through this single public entry point.
  */
+
+export { SceneEditorSession, type SceneEditorProject } from "./scene-editor.js";
 
 export {
   Position,

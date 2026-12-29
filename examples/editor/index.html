@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#ffffff" />
+    <title>fourJS Editor</title>
+    <link rel="icon" href="./cube.svg" />
+    <link rel="stylesheet" href="./editor.css" />
+  </head>
+  <body>
+    <header>
+      <a id="brand" href="../" title="fourJS home"
+        ><img src="./cube.svg" alt="" width="31" height="31" /><span
+          >fourJS</span
+        ></a
+      >
+      <nav aria-label="Editor menus"></nav>
+      <div id="history"></div>
+      <button id="title" title="Rename project"><span></span></button>
+      <div id="status" role="status"></div>
+      <div id="exports"></div>
+    </header>
+    <main>
+      <section id="stage" aria-label="3D viewport">
+        <canvas
+          tabindex="0"
+          aria-label="Scene. Drag to orbit, right drag to pan, scroll to zoom."
+        ></canvas>
+        <div id="camera"></div>
+        <div id="tools" role="group" aria-label="Viewport tools"></div>
+        <div id="compass" role="group" aria-label="Camera direction"></div>
+        <div id="fallback" hidden></div>
+      </section>
+      <footer>
+        <div id="hints"></div>
+        <div id="stats"></div>
+      </footer>
+    </main>
+    <aside aria-label="Inspector">
+      <div id="tabs"></div>
+      <div id="panels">
+        <section id="scene" role="tabpanel" aria-label="Scene">
+          <div id="tree">
+            <div class="heading" id="root"></div>
+            <div id="items"></div>
+          </div>
+          <div id="properties"></div>
+        </section>
+        <section
+          id="project"
+          role="tabpanel"
+          aria-label="Project"
+          hidden
+        ></section>
+        <section
+          id="settings"
+          role="tabpanel"
+          aria-label="Settings"
+          hidden
+        ></section>
+      </div>
+    </aside>
+    <input id="file" type="file" accept=".json,application/json" hidden />
+    <dialog aria-labelledby="dialog-title">
+      <form method="dialog">
+        <h2 id="dialog-title"></h2>
+        <div id="content"></div>
+        <div class="actions">
+          <button type="button" id="cancel">Cancel</button
+          ><button value="ok" class="primary">OK</button>
+        </div>
+      </form>
+    </dialog>
+    <div role="status" id="toast" hidden></div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
