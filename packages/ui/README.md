@@ -156,7 +156,7 @@ Unit tests are colocated in `tests/` per §92.
 
 ## Scene editor sessions
 
-The [browser scene editor](../../examples/editor/) uses `SceneEditorSession` to keep its viewport, outliner and inspector in sync. A session can also run without a DOM or renderer.
+The [browser scene editor](https://danielsimonjr.com/fourJS/editor/) uses `SceneEditorSession` to keep its viewport, outliner and inspector in sync. A session can also run without a DOM or renderer.
 
 ```ts
 import { SceneEditorSession } from "fourJS/ui/editor";
