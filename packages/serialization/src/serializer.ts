@@ -1046,8 +1046,8 @@ function checkSceneCounts(
     if (level > MAXIMUM_SCENE_DEPTH) throw sceneDepthExceeded();
     for (const node of siblings) {
       checkSceneCount("maximumNodes", maximumNodes, ++nodes);
-      if (count) {
-        const n = count(node) ?? 0;
+      const n = count?.(node);
+      if (n !== undefined) {
         if (!Number.isSafeInteger(n) || n < 0)
           throw new FourError(
             "INVALID_APPLICATION_STATE",

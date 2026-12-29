@@ -277,11 +277,15 @@ belongs at the text boundary, which is where the untrusted content is.
 
 ### Limiting live nodes and authored points
 
-Set `maximumNodes` and `maximumPoints` on `instantiateScene` or
-`instantiateSceneNodes`. Both default to `Infinity` for compatibility.
-Choose nonnegative integer limits for your application. For example, a viewer
-could apply the following policy to a decoded JSON document or to the
-`document` returned by `decodeFourBinaryPackage`.
+For untrusted documents, set `maximumNodes` and `maximumPoints` on
+`instantiateScene` or `instantiateSceneNodes`. Each limit is inclusive and
+independent. Omitting either option or passing `Infinity` leaves that count
+unlimited, so existing applications can still open large drawings. Choose
+nonnegative safe integers based on the largest assets your application
+supports and the memory available on its target devices.
+
+For example, a viewer could apply these limits to a decoded JSON document
+or to the `document` returned by `decodeFourBinaryPackage`.
 
 ```ts
 import { registerSceneNodeTypes } from "fourJS";
@@ -298,9 +302,17 @@ const roots = instantiateSceneNodes(scene, io.components, {
 The [scene count tests](../../packages/fourjs/tests/scene-point-counts.test.ts)
 exercise these example limits with 100 polylines of 500 points each and 9,900
 groups. Reducing either limit by one rejects the document before the first
-factory call. The Periapsis and Skyreef example documents use 11 and 13 nodes
-respectively and no shape points. Choose limits from your own asset inventory
-and available memory. The counts alone do not bound frame time.
+factory call. A larger drawing with 100 polylines of 501 points each and
+9,901 groups loads with the defaults. Either viewer limit alone rejects it.
+The Periapsis and Skyreef examples use 11 and 13 nodes respectively and no
+shape points.
+
+Include many small shapes in your workload tests. In the
+[scene measurements](https://github.com/danielsimonjr/fourJS/issues/1806),
+10,000 five-point lines took over five times as long to instantiate on Node
+and Bun as the mix of 100 long lines and 9,900 groups. Both documents have
+exactly 10,000 nodes and 50,000 points. The counts alone cannot guarantee a
+frame budget.
 
 Every root and descendant counts once. The point total includes each polygon
 and polyline vertex, each path move or line endpoint, each quadratic or cubic
@@ -309,8 +321,10 @@ authored point. Generated geometry has separate work limits.
 
 A finite point limit requires the `pointCountOf` hook supplied by
 `registerSceneNodeTypes` or `registerShapeSerializers`. Custom node readers
-can supply a pure counter for their own payloads and return `undefined` for
-unrecognized types. Compose readers in priority order with `composeSceneNodeTypes`.
+can supply a pure counter for their own payloads. Return a nonnegative safe
+integer for a known type and `undefined` to let the next reader handle an
+unknown type. A `null` count raises `INVALID_APPLICATION_STATE`.
+Compose readers in priority order with `composeSceneNodeTypes`.
 
 The checks run after document decoding and before any node factory runs.
 Keep the text and depth limits above to bound parsing. An exceeded count

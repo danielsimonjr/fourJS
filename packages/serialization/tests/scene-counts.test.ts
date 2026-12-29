@@ -82,6 +82,18 @@ it("refuses invalid caller policies separately from oversized documents", () => 
   }
 });
 
+it("rejects a null point count from a JavaScript reader before construction", () => {
+  const nodeFactory = vi.fn(() => undefined);
+  expect(() =>
+    instantiateSceneNodes(doc, registry, {
+      maximumPoints: 0,
+      pointCountOf: () => null as unknown as number,
+      nodeFactory,
+    }),
+  ).toThrow(expect.objectContaining({ code: "INVALID_APPLICATION_STATE" }));
+  expect(nodeFactory).not.toHaveBeenCalled();
+});
+
 it("bounds the preflight depth even for unvalidated input", () => {
   let node: SceneNodeDocument = leaf;
   for (let i = 0; i < MAXIMUM_SCENE_DEPTH; i++)

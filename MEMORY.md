@@ -6923,3 +6923,7 @@ Build the WASM package before its consumers. The checked-in modules and embedded
 ### 2026-12-29 — Editor release review (#1867)
 
 Keep the editor behind the UI and umbrella editor subpaths. The browser fixture uses native HTML elements, and the release mapping test compiles and runs a consumer outside the workspace. Check the generated release PR against public npm versions before publishing. The publisher stages every package.
+
+### 2026-12-29 — Scene document limits (#1806, #1809)
+
+Keep node and point counts opt-in for fourJS 1.x. The viewer example uses 10,000 nodes and 50,000 points. Both limits exclude valid drawings, and the measurements in #1806 show that documents with identical totals can differ more than fivefold in construction time. A reader may return `undefined` for an unknown node. Reject a `null` result before calling any factory.
