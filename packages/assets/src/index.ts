@@ -144,6 +144,12 @@ export {
   createTextLoader,
 } from "./loaders.js";
 
+export {
+  readModelArchive,
+  writeModelArchive,
+  type ModelArchive,
+  type ModelArchiveEntry,
+} from "./model-archive.js";
 export { createGzipLoader } from "./gzip.js";
 export type { GzipDecodeLike, GzipLoaderOptions, GzipReader } from "./gzip.js";
 export {
@@ -237,9 +243,11 @@ export {
 } from "./vtk.js";
 export {
   createDracoLoader,
+  createDracoPrimitiveDecoder,
   type DracoFileAsset,
   type DracoFileDecoderModule,
 } from "./draco.js";
+export { limitWasmMemory } from "./wasm-memory.js";
 export { createStlLoader } from "./stl.js";
 export type { StlAsset, StlLoaderOptions, StlSolid } from "./stl.js";
 export type {

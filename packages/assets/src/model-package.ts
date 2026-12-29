@@ -33,6 +33,19 @@ const crcTable = Uint32Array.from({ length: 256 }, (_, i) => {
   return n >>> 0;
 });
 
+/** CRC-32 for ZIP readers and writers, calculated over the uncompressed payload. */
+export function modelPartCrc(bytes: Uint8Array): number {
+  let crc = 0xffffffff;
+  for (const b of bytes) crc = crcTable[(crc ^ b) & 255] ^ (crc >>> 8);
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+/** Maximum number of directory records accepted in one model ZIP. */
+export const maxModelEntries = 4096;
+
+/** Maximum UTF-8 length of a part name in a model ZIP. */
+export const maxPartNameBytes = 4096;
+
 /** Reserves UTF-16 storage before decoding XML and charges any expansion from a custom decoder. */
 export function decodeModelXml(
   buffer: ArrayBuffer,
@@ -115,7 +128,7 @@ export function packageReader(
     end = footer;
   } else if (u16(end + 4) !== 0 || u16(end + 6) !== 0 || u16(end + 8) !== count)
     reject("Multi-disk model ZIP is unsupported.");
-  if (count > 4096 || start + size !== end)
+  if (count > maxModelEntries || start + size !== end)
     reject("Invalid model ZIP directory.");
   const entries = new Map<
     string,
@@ -136,7 +149,7 @@ export function packageReader(
     if (
       next > end ||
       nameLength === 0 ||
-      nameLength > 4096 ||
+      nameLength > maxPartNameBytes ||
       u16(at + 34) ||
       u16(at + 8) & 1
     )
@@ -242,9 +255,7 @@ export function packageReader(
       }
       if (written !== e.size) reject("Truncated model deflate output.");
     } else reject("Unsupported ZIP compression method.");
-    let crc = 0xffffffff;
-    for (const b of output) crc = crcTable[(crc ^ b) & 255] ^ (crc >>> 8);
-    if ((crc ^ 0xffffffff) >>> 0 !== e.crc) reject("model ZIP CRC mismatch.");
+    if (modelPartCrc(output) !== e.crc) reject("model ZIP CRC mismatch.");
     return output;
   };
   return { read, names: [...entries.keys()] };

@@ -5,15 +5,23 @@ import {
 } from "./model/uri-events.js";
 
 /** A named, ordered collection of immutable scene items. */
-export interface SceneEditorProject<T extends { id: string }> {
+export interface SceneEditorProject<T extends { id: string }, S = unknown> {
   /** Project title shown by the host editor. */
   readonly name: string;
   /** Items in display order, each with a unique, nonblank ID. */
   readonly items: readonly T[];
+  /** Optional immutable, host-defined scene settings. */
+  readonly settings?: S;
 }
 
 /** History retains the selected item from its own version of the project. */
-interface Snapshot<T extends { id: string }> extends SceneEditorProject<T> {
+export interface SceneEditorSnapshot<
+  T extends { id: string },
+  S = unknown,
+> extends SceneEditorProject<T, S> {
+  /** Host-facing description of the change that produced this state. */
+  readonly label: string;
+  /** Item selected in this revision. */
   readonly selected: T | null;
 }
 
@@ -25,9 +33,11 @@ function checkId(id: string): void {
 }
 
 /** Take ownership of the item list while sharing immutable item values. */
-function openProject<T extends { id: string }>(
-  project: SceneEditorProject<T>,
-): Snapshot<T> {
+function openProject<T extends { id: string }, S>(
+  project: SceneEditorProject<T, S>,
+  label: string,
+  selectedId?: string | null,
+): SceneEditorSnapshot<T, S> {
   const items = Object.freeze([...project.items]);
   const ids = new Set<string>();
   for (const { id } of items) {
@@ -35,7 +45,20 @@ function openProject<T extends { id: string }>(
     if (ids.has(id)) throw new Error(`Duplicate scene item ID: ${id}`);
     ids.add(id);
   }
-  return { name: project.name, items, selected: items[0] ?? null };
+  const selected =
+    selectedId === undefined
+      ? (items[0] ?? null)
+      : selectedId === null
+        ? null
+        : items.find((item) => item.id === selectedId);
+  if (selected === undefined) throw new Error("Unknown scene selection");
+  return {
+    name: project.name,
+    items,
+    selected,
+    label,
+    settings: project.settings,
+  };
 }
 
 /**
@@ -47,10 +70,11 @@ function openProject<T extends { id: string }>(
  */
 export class SceneEditorSession<
   T extends { id: string },
+  S = unknown,
 > implements EditorDisposable {
   readonly #changes = new EventSignal<void>();
   readonly #historyLimit: number;
-  readonly #history: Snapshot<T>[];
+  readonly #history: SceneEditorSnapshot<T, S>[];
   #cursor = 0;
 
   /** Subscribe to completed edits, selection changes, undos and redos. */
@@ -60,12 +84,12 @@ export class SceneEditorSession<
    * Open a project with its first item selected. The history limit counts
    * undo steps in addition to the current state. Zero disables history.
    */
-  constructor(project: SceneEditorProject<T>, historyLimit = 100) {
+  constructor(project: SceneEditorProject<T, S>, historyLimit = 100) {
     if (!Number.isSafeInteger(historyLimit) || historyLimit < 0) {
       throw new RangeError("historyLimit must be a nonnegative safe integer.");
     }
     this.#historyLimit = historyLimit;
-    this.#history = [openProject(project)];
+    this.#history = [openProject(project, "Initial state")];
   }
 
   /** The current project name. */
@@ -81,6 +105,68 @@ export class SceneEditorSession<
   /** The current selection, or null when nothing is selected. */
   get selected(): T | null {
     return this.#current.selected;
+  }
+
+  /** Host settings in the current revision, shared until replaced. */
+  get settings(): S | undefined {
+    return this.#current.settings;
+  }
+
+  /** Current zero-based revision index within the retained history. */
+  get historyIndex(): number {
+    return this.#cursor;
+  }
+
+  /** Detached list of revisions for a history panel or storage adapter. */
+  get history(): readonly SceneEditorSnapshot<T, S>[] {
+    return this.#history.map((state) => ({ ...state }));
+  }
+
+  /** Jump directly to a retained revision and emit one change. */
+  goTo(index: number): void {
+    if (!Number.isInteger(index) || !this.#history[index])
+      throw new RangeError("Unknown scene revision");
+    if (index === this.#cursor) return;
+    this.#cursor = index;
+    this.#changes.fire();
+  }
+
+  /** Discard undo and redo steps, keeping current settings and selection. */
+  clearHistory(): void {
+    const current = this.#current;
+    this.#history.length = 1;
+    this.#history[0] = { ...current, label: "Initial state" };
+    this.#cursor = 0;
+    this.#changes.fire();
+  }
+
+  /** Restore validated revisions atomically. The host validates item payloads. */
+  restoreHistory(
+    revisions: readonly SceneEditorSnapshot<T, S>[],
+    index: number,
+  ): void {
+    if (!this.#history.length)
+      throw new Error("Scene editor session is disposed.");
+    if (
+      !Number.isInteger(index) ||
+      index < 0 ||
+      index >= revisions.length ||
+      revisions.length > this.#historyLimit + 1
+    )
+      throw new RangeError("Invalid scene history");
+    const states = Array.from(revisions, (state) =>
+      openProject(state, state.label, state.selected?.id ?? null),
+    );
+    this.#history.length = 0;
+    for (const state of states) this.#history.push(state);
+    this.#cursor = index;
+    this.#changes.fire();
+  }
+
+  /** Replace settings without changing the current selection. */
+  configure(settings: S, label = "Scene settings"): void {
+    if (settings !== this.settings)
+      this.#commit({ ...this.#current, settings, label });
   }
 
   /** Whether an earlier project snapshot is available. */
@@ -103,24 +189,27 @@ export class SceneEditorSession<
 
   /** Change the project name, keeping the current item list and selection. */
   rename(name: string): void {
-    if (name !== this.name) this.#commit({ ...this.#current, name });
+    if (name !== this.name)
+      this.#commit({ ...this.#current, name, label: "Rename project" });
   }
 
   /** Append an item with a new ID and select it. */
-  add(item: T): void {
+  add(item: T, label = "Add object"): void {
     checkId(item.id);
     if (this.items.some(({ id }) => id === item.id)) {
       throw new Error(`Duplicate scene item ID: ${item.id}`);
     }
     this.#commit({
       name: this.name,
+      settings: this.settings,
+      label,
       items: Object.freeze([...this.items, item]),
       selected: item,
     });
   }
 
   /** Replace one complete item by ID, keeping its position in the list. */
-  update(item: T): void {
+  update(item: T, label = "Edit object"): void {
     const index = this.#indexOf(item.id);
     const previous = this.items[index];
     if (item === previous) return;
@@ -128,18 +217,22 @@ export class SceneEditorSession<
     items[index] = item;
     this.#commit({
       name: this.name,
+      settings: this.settings,
+      label,
       items: Object.freeze(items),
       selected: this.selected === previous ? item : this.selected,
     });
   }
 
   /** Removing the selection selects its next neighbor, then its previous one if last. */
-  remove(id: string): void {
+  remove(id: string, label = "Remove object"): void {
     const index = this.#indexOf(id);
     const items = this.items.slice();
     const [removed] = items.splice(index, 1);
     this.#commit({
       name: this.name,
+      settings: this.settings,
+      label,
       items: Object.freeze(items),
       selected:
         this.selected === removed
@@ -149,8 +242,12 @@ export class SceneEditorSession<
   }
 
   /** Open another project as one undoable edit, selecting its first item. */
-  replace(project: SceneEditorProject<T>): void {
-    this.#commit(openProject(project));
+  replace(
+    project: SceneEditorProject<T, S>,
+    selectedId?: string | null,
+    label = "Open project",
+  ): void {
+    this.#commit(openProject(project, label, selectedId));
   }
 
   /** Restore the preceding project and selection when available. */
@@ -175,7 +272,7 @@ export class SceneEditorSession<
   }
 
   /** Reject access after releasing the project. */
-  get #current(): Snapshot<T> {
+  get #current(): SceneEditorSnapshot<T, S> {
     const current = this.#history[this.#cursor];
     if (!current) throw new Error("Scene editor session is disposed.");
     return current;
@@ -189,7 +286,7 @@ export class SceneEditorSession<
   }
 
   /** Drop any redo branch and retain at most the requested number of undo steps. */
-  #commit(next: Snapshot<T>): void {
+  #commit(next: SceneEditorSnapshot<T, S>): void {
     if (!this.#history.length)
       throw new Error("Scene editor session is disposed.");
     this.#history.length = this.#cursor + 1;

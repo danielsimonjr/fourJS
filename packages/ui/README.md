@@ -180,6 +180,10 @@ Use unique, nonblank string IDs. The session copies the project’s item list an
 
 The first item starts selected. Call `select(id)` or `select(null)` to change or clear the selection without adding an undo step. Adding an item selects it. Removing the selection selects its next neighbor, or the previous one at the end of the list. Undo and redo restore the saved selection along with the project. Both `rename(name)` and `replace(project)` are undoable. The constructor’s second argument limits history to 100 edits by default. Pass zero to disable history.
 
+A project can include immutable `settings`. Call `configure(settings, label)` for an undoable change. Use `replace(project, selectedId, label)` to apply a batch such as grouping or importing objects in one step. Pass `null` to deselect, or omit the ID to select the first item.
+
+Read `history` and `historyIndex` to present revisions, call `goTo(index)` to navigate, and use `clearHistory()` to keep only the current state. To resume a session, validate each stored project and its settings in the host before calling `restoreHistory(snapshots, index)`. The session checks the count against the configured limit, checks item IDs, and resolves each saved selection against its own item list before replacing any state.
+
 ## Code Editor and Diff Editor (Monaco-compatible API)
 
 Use `@fourjs/ui/editor` or `fourJS/ui/editor` in the workspace. The published entry points are `@danielsimonjr/fourjs-ui/editor` and `@danielsimonjr/fourjs/ui/editor`. Both provide the same editor classes and factories. Applications that import only the main UI entry point leave out the editor.
