@@ -147,7 +147,9 @@ export class ProgressIndicator extends Panel {
     const previous = this.#value;
     this.#value = clamped;
     this.notifyContentChange();
-    this.emit("uivaluechange", { widget: this, previous, current: clamped });
+    if (this.listenerCount("uivaluechange") > 0) {
+      this.emit("uivaluechange", { widget: this, previous, current: clamped });
+    }
   }
 
   /**

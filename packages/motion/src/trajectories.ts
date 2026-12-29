@@ -560,49 +560,56 @@ export class CubicBezierTrajectory implements Trajectory {
   samplePosition(time: number, out?: Vector3): Vector3 {
     const u = time / this.duration;
     const v = 1 - u;
-    const b0 = v * v * v;
-    const b1 = 3 * v * v * u;
-    const b2 = 3 * v * u * u;
-    const b3 = u * u * u;
-    return resultVector(out).set(
-      b0 * this.p0.x + b1 * this.p1.x + b2 * this.p2.x + b3 * this.p3.x,
-      b0 * this.p0.y + b1 * this.p1.y + b2 * this.p2.y + b3 * this.p3.y,
-      b0 * this.p0.z + b1 * this.p1.z + b2 * this.p2.z + b3 * this.p3.z,
+    const vv = v * v;
+    const uu = u * u;
+    const b0 = vv * v;
+    const b1 = 3 * vv * u;
+    const b2 = 3 * v * uu;
+    const b3 = uu * u;
+    const p0 = this.p0;
+    const p1 = this.p1;
+    const p2 = this.p2;
+    const p3 = this.p3;
+    return (out ?? new Vector3()).set(
+      b0 * p0.x + b1 * p1.x + b2 * p2.x + b3 * p3.x,
+      b0 * p0.y + b1 * p1.y + b2 * p2.y + b3 * p3.y,
+      b0 * p0.z + b1 * p1.z + b2 * p2.z + b3 * p3.z,
     );
   }
 
   sampleVelocity(time: number, out?: Vector3): Vector3 {
-    const u = time / this.duration;
+    const invDur = 1 / this.duration;
+    const u = time * invDur;
     const v = 1 - u;
-    const c0 = (3 * v * v) / this.duration;
-    const c1 = (6 * v * u) / this.duration;
-    const c2 = (3 * u * u) / this.duration;
-    return resultVector(out).set(
-      c0 * (this.p1.x - this.p0.x) +
-        c1 * (this.p2.x - this.p1.x) +
-        c2 * (this.p3.x - this.p2.x),
-      c0 * (this.p1.y - this.p0.y) +
-        c1 * (this.p2.y - this.p1.y) +
-        c2 * (this.p3.y - this.p2.y),
-      c0 * (this.p1.z - this.p0.z) +
-        c1 * (this.p2.z - this.p1.z) +
-        c2 * (this.p3.z - this.p2.z),
+    const c0 = 3 * v * v * invDur;
+    const c1 = 6 * v * u * invDur;
+    const c2 = 3 * u * u * invDur;
+    const p0 = this.p0;
+    const p1 = this.p1;
+    const p2 = this.p2;
+    const p3 = this.p3;
+    return (out ?? new Vector3()).set(
+      c0 * (p1.x - p0.x) + c1 * (p2.x - p1.x) + c2 * (p3.x - p2.x),
+      c0 * (p1.y - p0.y) + c1 * (p2.y - p1.y) + c2 * (p3.y - p2.y),
+      c0 * (p1.z - p0.z) + c1 * (p2.z - p1.z) + c2 * (p3.z - p2.z),
     );
   }
 
   sampleAcceleration(time: number, out?: Vector3): Vector3 {
-    const u = time / this.duration;
+    const invDur = 1 / this.duration;
+    const u = time * invDur;
     const v = 1 - u;
-    const scale = 6 / (this.duration * this.duration);
+    const scale = 6 * invDur * invDur;
     const c0 = scale * v;
     const c1 = scale * u;
-    return resultVector(out).set(
-      c0 * (this.p2.x - 2 * this.p1.x + this.p0.x) +
-        c1 * (this.p3.x - 2 * this.p2.x + this.p1.x),
-      c0 * (this.p2.y - 2 * this.p1.y + this.p0.y) +
-        c1 * (this.p3.y - 2 * this.p2.y + this.p1.y),
-      c0 * (this.p2.z - 2 * this.p1.z + this.p0.z) +
-        c1 * (this.p3.z - 2 * this.p2.z + this.p1.z),
+    const p0 = this.p0;
+    const p1 = this.p1;
+    const p2 = this.p2;
+    const p3 = this.p3;
+    return (out ?? new Vector3()).set(
+      c0 * (p2.x - 2 * p1.x + p0.x) + c1 * (p3.x - 2 * p2.x + p1.x),
+      c0 * (p2.y - 2 * p1.y + p0.y) + c1 * (p3.y - 2 * p2.y + p1.y),
+      c0 * (p2.z - 2 * p1.z + p0.z) + c1 * (p3.z - 2 * p2.z + p1.z),
     );
   }
 }
@@ -672,14 +679,24 @@ export class CatmullRomTrajectory implements Trajectory {
   /** Knot exponent: 0 uniform, 0.5 centripetal, 1 chordal. */
   readonly alpha: number;
 
-  /** Extended waypoint sequence providing both neighbours of every sampled segment. */
-  readonly #extended: readonly Vector3[];
+  /** Knot value per entry of the extended waypoint sequence. */
+  readonly #knots: Float64Array;
 
-  /** Knot value per entry of {@link CatmullRomTrajectory.#extended}. */
-  readonly #knots: readonly number[];
+  /** Number of polynomial segments (`extended.length - 3`). */
+  readonly #segmentCount: number;
 
-  /** `#knots[n] − #knots[1]`: the span covered by the real waypoints. */
-  readonly #span: number;
+  /**
+   * Precomputed per-segment cubic monomial coefficients and scales (14 doubles
+   * per segment): `[c3x, c2x, c1x, c0x, c3y, c2y, c1y, c0y, c3z, c2z, c1z, c0z,
+   * invSegment, scale]`.
+   */
+  readonly #coeffs: Float64Array;
+
+  /** `#knots[1]`: knot start of the real waypoints. */
+  readonly #knotStart: number;
+
+  /** `#span / duration`: affine knot rate per second. */
+  readonly #knotRate: number;
 
   constructor(options: CatmullRomTrajectoryOptions) {
     if (
@@ -709,105 +726,117 @@ export class CatmullRomTrajectory implements Trajectory {
           ...points,
           reflect(points[last], points[last - 1]),
         ];
-    const knots: number[] = [0];
+    const knots = new Float64Array(extended.length);
+    knots[0] = 0;
     for (let i = 1; i < extended.length; i += 1) {
-      knots.push(
-        knots[i - 1] + knotSpacing(extended[i - 1], extended[i], alpha),
-      );
+      knots[i] =
+        knots[i - 1] + knotSpacing(extended[i - 1], extended[i], alpha);
+    }
+
+    const knotStart = knots[1];
+    const span = knots[knots.length - 2] - knotStart;
+    const segCount = extended.length - 3;
+    const coeffs = new Float64Array(segCount * 14);
+    for (let seg = 0; seg < segCount; seg += 1) {
+      const j = seg + 1;
+      const t0 = knots[j - 1];
+      const t1 = knots[j];
+      const t2 = knots[j + 1];
+      const t3 = knots[j + 2];
+      const p0 = extended[j - 1];
+      const p1 = extended[j];
+      const p2 = extended[j + 1];
+      const p3 = extended[j + 2];
+      const segment = t2 - t1;
+      const m1x = segment * tangent(p0.x, p1.x, p2.x, t0, t1, t2);
+      const m1y = segment * tangent(p0.y, p1.y, p2.y, t0, t1, t2);
+      const m1z = segment * tangent(p0.z, p1.z, p2.z, t0, t1, t2);
+      const m2x = segment * tangent(p1.x, p2.x, p3.x, t1, t2, t3);
+      const m2y = segment * tangent(p1.y, p2.y, p3.y, t1, t2, t3);
+      const m2z = segment * tangent(p1.z, p2.z, p3.z, t1, t2, t3);
+      const o = seg * 14;
+      const dx = p2.x - p1.x;
+      const dy = p2.y - p1.y;
+      const dz = p2.z - p1.z;
+      coeffs[o] = -2 * dx + m1x + m2x;
+      coeffs[o + 1] = 3 * dx - 2 * m1x - m2x;
+      coeffs[o + 2] = m1x;
+      coeffs[o + 3] = p1.x;
+      coeffs[o + 4] = -2 * dy + m1y + m2y;
+      coeffs[o + 5] = 3 * dy - 2 * m1y - m2y;
+      coeffs[o + 6] = m1y;
+      coeffs[o + 7] = p1.y;
+      coeffs[o + 8] = -2 * dz + m1z + m2z;
+      coeffs[o + 9] = 3 * dz - 2 * m1z - m2z;
+      coeffs[o + 10] = m1z;
+      coeffs[o + 11] = p1.z;
+      coeffs[o + 12] = 1 / segment;
+      coeffs[o + 13] = span / (options.duration * segment);
     }
 
     this.points = points;
     this.duration = options.duration;
     this.alpha = alpha;
-    this.#extended = extended;
     this.#knots = knots;
-    this.#span = knots[knots.length - 2] - knots[1];
+    this.#segmentCount = segCount;
+    this.#coeffs = coeffs;
+    this.#knotStart = knotStart;
+    this.#knotRate = span / options.duration;
   }
 
   samplePosition(time: number, out?: Vector3): Vector3 {
-    return this.#sample(time, 0, resultVector(out));
+    const s = this.#knotStart + time * this.#knotRate;
+    const j = this.#findSegment(s);
+    const o = (j - 1) * 14;
+    const c = this.#coeffs;
+    const u = (s - this.#knots[j]) * c[o + 12];
+    return (out ?? new Vector3()).set(
+      ((c[o] * u + c[o + 1]) * u + c[o + 2]) * u + c[o + 3],
+      ((c[o + 4] * u + c[o + 5]) * u + c[o + 6]) * u + c[o + 7],
+      ((c[o + 8] * u + c[o + 9]) * u + c[o + 10]) * u + c[o + 11],
+    );
   }
 
   sampleVelocity(time: number, out?: Vector3): Vector3 {
-    return this.#sample(time, 1, resultVector(out));
+    const s = this.#knotStart + time * this.#knotRate;
+    const j = this.#findSegment(s);
+    const o = (j - 1) * 14;
+    const c = this.#coeffs;
+    const u = (s - this.#knots[j]) * c[o + 12];
+    const scale = c[o + 13];
+    return (out ?? new Vector3()).set(
+      ((3 * c[o] * u + 2 * c[o + 1]) * u + c[o + 2]) * scale,
+      ((3 * c[o + 4] * u + 2 * c[o + 5]) * u + c[o + 6]) * scale,
+      ((3 * c[o + 8] * u + 2 * c[o + 9]) * u + c[o + 10]) * scale,
+    );
   }
 
   sampleAcceleration(time: number, out?: Vector3): Vector3 {
-    return this.#sample(time, 2, resultVector(out));
+    const s = this.#knotStart + time * this.#knotRate;
+    const j = this.#findSegment(s);
+    const o = (j - 1) * 14;
+    const c = this.#coeffs;
+    const u = (s - this.#knots[j]) * c[o + 12];
+    const scale = c[o + 13];
+    const factor = scale * scale;
+    return (out ?? new Vector3()).set(
+      (6 * c[o] * u + 2 * c[o + 1]) * factor,
+      (6 * c[o + 4] * u + 2 * c[o + 5]) * factor,
+      (6 * c[o + 8] * u + 2 * c[o + 9]) * factor,
+    );
   }
 
-  /**
-   * Evaluates the `derivative`-th derivative (0, 1, or 2) at `time` into `out`.
-   *
-   * One routine for all three because segment lookup, the Hermite basis, and
-   * the tangents are shared; only the basis polynomials and the chain-rule
-   * factor differ.
-   */
-  #sample(time: number, derivative: number, out: Vector3): Vector3 {
+  /** Binary-searches the segment index `j ∈ [1, #segmentCount]` containing `s`. */
+  #findSegment(s: number): number {
     const knots = this.#knots;
-    const extended = this.#extended;
-    const s = knots[1] + (time / this.duration) * this.#span;
-
-    // Segment j spans extended[j] → extended[j+1]; clamp so out-of-range times
-    // extrapolate the end segments (module note).
     let j = 1;
-    let high = extended.length - 3;
+    let high = this.#segmentCount;
     while (j < high) {
-      const mid = Math.ceil((j + high) / 2);
+      const mid = (j + high + 1) >>> 1;
       if (s >= knots[mid]) j = mid;
       else high = mid - 1;
     }
-
-    const t0 = knots[j - 1];
-    const t1 = knots[j];
-    const t2 = knots[j + 1];
-    const t3 = knots[j + 2];
-    const p0 = extended[j - 1];
-    const p1 = extended[j];
-    const p2 = extended[j + 1];
-    const p3 = extended[j + 2];
-
-    const segment = t2 - t1;
-    const u = (s - t1) / segment;
-    // Hermite tangents in `u`: the Catmull-Rom finite differences at p1 and p2,
-    // each scaled by this segment's knot span.
-    const m1x = segment * tangent(p0.x, p1.x, p2.x, t0, t1, t2);
-    const m1y = segment * tangent(p0.y, p1.y, p2.y, t0, t1, t2);
-    const m1z = segment * tangent(p0.z, p1.z, p2.z, t0, t1, t2);
-    const m2x = segment * tangent(p1.x, p2.x, p3.x, t1, t2, t3);
-    const m2y = segment * tangent(p1.y, p2.y, p3.y, t1, t2, t3);
-    const m2z = segment * tangent(p1.z, p2.z, p3.z, t1, t2, t3);
-    // ds/dt is constant (affine map); du/ds = 1 / segment.
-    const scale = this.#span / (this.duration * segment);
-    const factor =
-      derivative === 0 ? 1 : derivative === 1 ? scale : scale * scale;
-
-    let h00: number;
-    let h10: number;
-    let h01: number;
-    let h11: number;
-    if (derivative === 0) {
-      h00 = 2 * u * u * u - 3 * u * u + 1;
-      h10 = u * u * u - 2 * u * u + u;
-      h01 = -2 * u * u * u + 3 * u * u;
-      h11 = u * u * u - u * u;
-    } else if (derivative === 1) {
-      h00 = 6 * u * u - 6 * u;
-      h10 = 3 * u * u - 4 * u + 1;
-      h01 = -6 * u * u + 6 * u;
-      h11 = 3 * u * u - 2 * u;
-    } else {
-      h00 = 12 * u - 6;
-      h10 = 6 * u - 4;
-      h01 = -12 * u + 6;
-      h11 = 6 * u - 2;
-    }
-
-    return out.set(
-      factor * (h00 * p1.x + h10 * m1x + h01 * p2.x + h11 * m2x),
-      factor * (h00 * p1.y + h10 * m1y + h01 * p2.y + h11 * m2y),
-      factor * (h00 * p1.z + h10 * m1z + h01 * p2.z + h11 * m2z),
-    );
+    return j;
   }
 }
 

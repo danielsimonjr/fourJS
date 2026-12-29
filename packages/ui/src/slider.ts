@@ -292,11 +292,13 @@ export class Slider extends Panel {
     const previous = this.#value;
     this.#value = resolved;
     this.notifyContentChange();
-    this.emit("uivaluechange", {
-      widget: this,
-      previous,
-      current: resolved,
-    });
+    if (this.listenerCount("uivaluechange") > 0) {
+      this.emit("uivaluechange", {
+        widget: this,
+        previous,
+        current: resolved,
+      });
+    }
   }
 
   /**

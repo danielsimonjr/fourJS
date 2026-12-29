@@ -18,7 +18,7 @@ import { RadioButton } from "./radio.js";
 import { OptionGroup, Tabs } from "./selection.js";
 import { Slider } from "./slider.js";
 import { uiTheme } from "./theme.js";
-import { focusedWidget, UIWidget } from "./widget.js";
+import { focusedWidget, singleDirtyUiChild, UIWidget } from "./widget.js";
 
 /** Pass a host HTMLElement. The package does not require global DOM types. */
 export interface BrowserHost {
@@ -120,7 +120,14 @@ const F_TABS = 1 << 15;
 const F_OPTION_GROUP = 1 << 16;
 const F_AWAIT = 1 << 17;
 
+const protoFlagsCache = new WeakMap<object, number>();
+
 function classifyFlags(w: UIWidget): number {
+  const proto = Object.getPrototypeOf(w) as object | null;
+  if (proto !== null) {
+    const cached = protoFlagsCache.get(proto);
+    if (cached !== undefined) return cached;
+  }
   let f = 0;
   if (w instanceof Panel) f |= F_PANEL;
   if (w instanceof Button) f |= F_BUTTON;
@@ -140,6 +147,9 @@ function classifyFlags(w: UIWidget): number {
   if (w instanceof Tabs) f |= F_TABS;
   if (w instanceof OptionGroup) f |= F_OPTION_GROUP;
   if (w instanceof Await) f |= F_AWAIT;
+  if (proto !== null) {
+    protoFlagsCache.set(proto, f);
+  }
   return f;
 }
 
@@ -419,98 +429,152 @@ function paint(w: UIWidget, binding: Binding): void {
   if (kind === "grip") positionGrip(el, binding, w.name);
 }
 
-function connect(w: UIWidget, el: Surface, signal: AbortSignal): void {
-  const listen = (type: string, fn: (e: HostEvent) => void) => {
+const POINTER_EVENT_TYPES: readonly ScenePointerEventType[] = [
+  "pointerenter",
+  "pointerleave",
+  "pointerdown",
+  "pointermove",
+  "pointerup",
+  "pointercancel",
+  "click",
+];
+
+function connect(
+  w: UIWidget,
+  el: Surface,
+  signal: AbortSignal,
+  flags: number,
+): void {
+  const opts = { signal };
+  el.addEventListener(
+    "focus",
+    (e) => {
+      if (e.target === el && !signal.aborted && !w.disposed) {
+        if (w.visible && w.enabled) w.focus();
+      }
+    },
+    opts,
+  );
+  el.addEventListener(
+    "blur",
+    (e) => {
+      if (e.target === el && !signal.aborted && !w.disposed) w.blur();
+    },
+    opts,
+  );
+  if (flags & F_TEXT_INPUT) {
+    const input = w as TextInput;
+    el.addEventListener(
+      "input",
+      (e) => {
+        if (e.target === el && !signal.aborted && !w.disposed) {
+          input.select(0, input.text.length);
+          input.insert(el.value);
+        }
+      },
+      opts,
+    );
+  }
+  if (flags & F_SLIDER) {
+    const slider = w as Slider;
+    el.addEventListener(
+      "input",
+      (e) => {
+        if (e.target === el && !signal.aborted && !w.disposed) {
+          slider.value = Number(el.value);
+        }
+      },
+      opts,
+    );
+  }
+  if (flags & F_SCROLL_VIEW) {
+    const scroll = w as ScrollView;
+    el.addEventListener(
+      "scroll",
+      (e) => {
+        if (e.target === el && !signal.aborted && !w.disposed) {
+          scroll.scrollBy(el.scrollTop - scroll.scrollTop);
+        }
+      },
+      opts,
+    );
+  }
+  el.addEventListener(
+    "keydown",
+    (e) => {
+      if (e.target !== el || signal.aborted || w.disposed || e.isComposing) {
+        return;
+      }
+      // A held activation key must not synthesize extra native clicks.
+      if (
+        flags & F_BUTTON &&
+        e.repeat &&
+        (e.key === "Enter" || e.key === " ")
+      ) {
+        e.preventDefault();
+        return;
+      }
+      // The native editor handles composition, selection and clipboard edits.
+      if (
+        flags & F_TEXT_INPUT &&
+        e.key !== "Enter" &&
+        e.key !== "Escape" &&
+        e.key !== "Tab" &&
+        e.key !== "ArrowUp" &&
+        e.key !== "ArrowDown"
+      ) {
+        return;
+      }
+      const key = new SceneKeyEvent({
+        type: "keydown",
+        target: w,
+        key: e.key,
+        code: e.code,
+        repeat: e.repeat,
+        modifiers: {
+          alt: e.altKey,
+          ctrl: e.ctrlKey,
+          meta: e.metaKey,
+          shift: e.shiftKey,
+        },
+      });
+      dispatchKeyEvent(key, buildPropagationPath(w));
+      if (key.defaultPrevented) e.preventDefault();
+    },
+    opts,
+  );
+  const isModal = (flags & F_MODAL) !== 0;
+  for (let i = 0; i < POINTER_EVENT_TYPES.length; i += 1) {
+    const type = POINTER_EVENT_TYPES[i];
     el.addEventListener(
       type,
       (e) => {
-        if (e.target === el && !signal.aborted && !w.disposed) fn(e);
-      },
-      { signal },
-    );
-  };
-  listen("focus", () => {
-    if (w.visible && w.enabled) w.focus();
-  });
-  listen("blur", () => w.blur());
-  if (w instanceof TextInput) {
-    listen("input", () => {
-      w.select(0, w.text.length);
-      w.insert(el.value);
-    });
-  }
-  if (w instanceof Slider) {
-    listen("input", () => {
-      w.value = Number(el.value);
-    });
-  }
-  if (w instanceof ScrollView) {
-    listen("scroll", () => w.scrollBy(el.scrollTop - w.scrollTop));
-  }
-  listen("keydown", (e) => {
-    if (e.isComposing) return;
-    // A held activation key must not synthesize extra native clicks.
-    if (w instanceof Button && e.repeat && ["Enter", " "].includes(e.key)) {
-      e.preventDefault();
-      return;
-    }
-    // The native editor handles composition, selection and clipboard edits.
-    if (
-      w instanceof TextInput &&
-      !["Enter", "Escape", "Tab", "ArrowUp", "ArrowDown"].includes(e.key)
-    ) {
-      return;
-    }
-    const key = new SceneKeyEvent({
-      type: "keydown",
-      target: w,
-      key: e.key,
-      code: e.code,
-      repeat: e.repeat,
-      modifiers: {
-        alt: e.altKey,
-        ctrl: e.ctrlKey,
-        meta: e.metaKey,
-        shift: e.shiftKey,
-      },
-    });
-    dispatchKeyEvent(key, buildPropagationPath(w));
-    if (key.defaultPrevented) e.preventDefault();
-  });
-  const types: ScenePointerEventType[] = [
-    "pointerenter",
-    "pointerleave",
-    "pointerdown",
-    "pointermove",
-    "pointerup",
-    "pointercancel",
-    "click",
-  ];
-  for (const type of types) {
-    listen(type, (e) => {
-      if (type === "pointerdown" && w instanceof Modal) e.preventDefault();
-      let frame: FloatingWindow | null = null;
-      for (let node = w.parent; node; node = node.parent) {
-        if (node instanceof FloatingWindow) {
-          frame = node;
-          break;
+        if (e.target !== el || signal.aborted || w.disposed) return;
+        if (type === "pointerdown" && isModal) e.preventDefault();
+        let frame: FloatingWindow | null = null;
+        for (let node = w.parent; node; node = node.parent) {
+          if (node instanceof FloatingWindow) {
+            frame = node;
+            break;
+          }
         }
-      }
-      const parent = frame?.parent;
-      const area = parent instanceof UIWidget ? parent : frame;
-      const pointer = new ScenePointerEvent({
-        type,
-        target: w,
-        pointerId: e.pointerId,
-        button: e.button,
-        ndcX: (2 * e.clientX) / (area?.measuredWidth || 1) - 1,
-        ndcY: 1 - (2 * e.clientY) / (area?.measuredHeight || 1),
-      });
-      dispatchPointerEvent(pointer, buildPropagationPath(w));
-      if (type === "pointerdown" && frame?.gesture) {
-        el.setPointerCapture(e.pointerId);
-      }
-    });
+        const parent = frame?.parent;
+        const area = parent instanceof UIWidget ? parent : frame;
+        const pointer = new ScenePointerEvent({
+          type,
+          target: w,
+          pointerId: e.pointerId,
+          button: e.button,
+          ndcX: (2 * e.clientX) / (area?.measuredWidth || 1) - 1,
+          ndcY: 1 - (2 * e.clientY) / (area?.measuredHeight || 1),
+        });
+        dispatchPointerEvent(pointer, buildPropagationPath(w));
+        if (type === "pointerdown" && frame?.gesture) {
+          el.setPointerCapture(e.pointerId);
+        }
+      },
+      opts,
+    );
   }
 }
 
@@ -616,7 +680,7 @@ export function mountUI(
       if (flags & F_BUTTON) el.setAttribute("type", "button");
       if (flags & F_SLIDER) el.setAttribute("type", "range");
       const controller = new AbortController();
-      connect(w, el, controller.signal);
+      connect(w, el, controller.signal, flags);
       binding = {
         el,
         controller,
@@ -671,16 +735,15 @@ export function mountUI(
     }
     binding.seen = generation;
     const el = binding.el;
-    const current = parent.children[index];
-    if (current !== el) parent.insertBefore(el, current ?? null);
+    if (markSeen || fresh) {
+      const current = parent.children[index];
+      if (current !== el) parent.insertBefore(el, current ?? null);
+    }
 
     const subtreeVersion = w.subtreeUiVersion;
     const hierarchyVersion = w.subtreeHierarchyVersion;
-    if (
-      !fresh &&
-      !forcePaintSelf &&
-      binding.subtreeUiVersion === subtreeVersion
-    ) {
+    const prevSubtreeVersion = binding.subtreeUiVersion;
+    if (!fresh && !forcePaintSelf && prevSubtreeVersion === subtreeVersion) {
       if (markSeen) {
         markSubtreeSeen(w);
       }
@@ -704,6 +767,20 @@ export function mountUI(
       const modalContent = isModal ? (w as Modal).content : null;
       const propagatePaint =
         selfDirty && (f & (F_OPTION_GROUP | F_FLOATING_WINDOW)) !== 0;
+      if (!markSeen && !fresh && !propagatePaint) {
+        const singleChild = singleDirtyUiChild(w, prevSubtreeVersion);
+        if (
+          singleChild !== null &&
+          singleChild.parent === w &&
+          !singleChild.disposed &&
+          (!isModal || singleChild === modalContent)
+        ) {
+          render(singleChild, el, 0, false, false, dt);
+          binding.subtreeUiVersion = subtreeVersion;
+          binding.subtreeHierarchyVersion = hierarchyVersion;
+          return;
+        }
+      }
       let i = 0;
       for (let c = 0; c < len; c += 1) {
         const child = children[c];

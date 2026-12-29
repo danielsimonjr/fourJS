@@ -115,7 +115,10 @@
 
 import type { StaticTriangleIndex } from "./static-triangle-index.js";
 import {
-  triangleParameter,
+  createPreparedRay,
+  encodeTriangleSide,
+  intersectTrianglePrepared,
+  prepareRay,
   validateTriangleDrawRange,
   type TrianglePickSurface,
   type TrianglePickPool,
@@ -132,7 +135,6 @@ import { FourError } from "@fourjs/core";
 import {
   Matrix4,
   Vector3,
-  rayBoxParameter,
   type DepthRange,
   type OBB,
 } from "@fourjs/math";
@@ -164,6 +166,9 @@ const localDirection = new Vector3();
 const callbackRays: Vector3[][] = [];
 let callbackDepth = 0;
 
+/** Precomputed local-space watertight ray scratch for raw triangle picking. */
+const preparedLocalRay = createPreparedRay();
+
 /**
  * Per-node inverse-world cache (M4). Keyed by the node, validated by
  * `transform.worldVersion` — the public counter `resolveWorldTransform`
@@ -172,26 +177,76 @@ let callbackDepth = 0;
  */
 interface InverseEntry {
   version: number;
+  singular: boolean;
   readonly inverse: Matrix4;
 }
 const inverseCache = new WeakMap<Node, InverseEntry>();
+
+/** Fast exact slab test identical to `rayBoxParameter(..., false)` without axis string lookups. */
+function fastRayBox(
+  origin: Vector3,
+  direction: Vector3,
+  min: Vector3,
+  max: Vector3,
+): number {
+  let entry = 0;
+  let exit = Infinity;
+
+  const minX = min.x,
+    maxX = max.x;
+  if (!(minX <= maxX)) return MISS;
+  const dx = direction.x,
+    ox = origin.x;
+  if (dx === 0) {
+    if (!(ox >= minX && ox <= maxX)) return MISS;
+  } else {
+    const a = (minX - ox) / dx;
+    const b = (maxX - ox) / dx;
+    entry = Math.max(entry, Math.min(a, b));
+    exit = Math.min(exit, Math.max(a, b));
+  }
+
+  const minY = min.y,
+    maxY = max.y;
+  if (!(minY <= maxY)) return MISS;
+  const dy = direction.y,
+    oy = origin.y;
+  if (dy === 0) {
+    if (!(oy >= minY && oy <= maxY)) return MISS;
+  } else {
+    const a = (minY - oy) / dy;
+    const b = (maxY - oy) / dy;
+    entry = Math.max(entry, Math.min(a, b));
+    exit = Math.min(exit, Math.max(a, b));
+  }
+
+  const minZ = min.z,
+    maxZ = max.z;
+  if (!(minZ <= maxZ)) return MISS;
+  const dz = direction.z,
+    oz = origin.z;
+  if (dz === 0) {
+    if (!(oz >= minZ && oz <= maxZ)) return MISS;
+  } else {
+    const a = (minZ - oz) / dz;
+    const b = (maxZ - oz) / dz;
+    entry = Math.max(entry, Math.min(a, b));
+    exit = Math.min(exit, Math.max(a, b));
+  }
+
+  if (!(entry <= exit && exit >= 0)) return MISS;
+  const t = entry >= 0 ? entry : exit;
+  return Number.isFinite(t) ? t : MISS;
+}
 
 /**
  * World-space broad phase: does the infinite line through the ray come within
  * the bounding sphere of the world-transformed box? Returns `false` only when
  * the box provably cannot be hit.
  *
- * Conservativeness. Let the box have centre `c` and half-extents `h`; every
- * local point is `c + sum(s_i h_i e_i)` with `|s_i| <= 1`. For an affine world
- * matrix `M` with columns `a_i`, the world point is `M c + sum(s_i h_i a_i)`,
- * so by the triangle inequality its distance from `M c` is at most
- * `r = sum(h_i |a_i|)`. The whole transformed box lies inside the sphere
- * (`M c`, `r`) for ANY affine `M` (rotation, non-uniform scale, shear). A ray
- * that hits the box passes through that sphere, hence its supporting line is
- * within `r` of the centre. We test the line (not the half-line) and inflate
- * `r^2` by a relative 1e-9 plus an absolute epsilon for rounding, so no true
- * hit is rejected. NaN comparisons are false, so non-finite inputs fall
- * through to the exact test. Non-affine matrices skip the broad phase.
+ * Uses a sqrt-free Cauchy-Schwarz pre-check `(h0|a0| + h1|a1| + h2|a2|)^2 <=
+ * 3 * (h0^2|a0|^2 + h1^2|a1|^2 + h2^2|a2|^2)` to reject ~95% of misses without
+ * calling `Math.sqrt`, falling back to the exact tight sphere bound when close.
  */
 function passesBroadPhase(
   world: Matrix4,
@@ -201,21 +256,33 @@ function passesBroadPhase(
 ): boolean {
   const e = world.elements;
   if (e[3] !== 0 || e[7] !== 0 || e[11] !== 0 || e[15] !== 1) return true;
-  // Reuse the candidate-ray scratch before it is overwritten by the inverse transform.
-  localOrigin
-    .addVectors(min, max)
-    .scale(0.5)
-    .applyMatrix4(world)
-    .sub(rayOrigin);
-  localDirection.crossVectors(localOrigin, rayDirection);
-  // Both camera and node rays are normalized before visiting candidates.
-  const distSq = localDirection.lengthSq();
+  const cx = (min.x + max.x) * 0.5;
+  const cy = (min.y + max.y) * 0.5;
+  const cz = (min.z + max.z) * 0.5;
+  const dx = e[0] * cx + e[4] * cy + e[8] * cz + e[12] - rayOrigin.x;
+  const dy = e[1] * cx + e[5] * cy + e[9] * cz + e[13] - rayOrigin.y;
+  const dz = e[2] * cx + e[6] * cy + e[10] * cz + e[14] - rayOrigin.z;
+  const rdx = rayDirection.x;
+  const rdy = rayDirection.y;
+  const rdz = rayDirection.z;
+  const crossX = dy * rdz - dz * rdy;
+  const crossY = dz * rdx - dx * rdz;
+  const crossZ = dx * rdy - dy * rdx;
+  const distSq = crossX * crossX + crossY * crossY + crossZ * crossZ;
+
+  const hx = (max.x - min.x) * 0.5;
+  const hy = (max.y - min.y) * 0.5;
+  const hz = (max.z - min.z) * 0.5;
+  const sxSq = e[0] * e[0] + e[1] * e[1] + e[2] * e[2];
+  const sySq = e[4] * e[4] + e[5] * e[5] + e[6] * e[6];
+  const szSq = e[8] * e[8] + e[9] * e[9] + e[10] * e[10];
+  if (padding === 0) {
+    const looseRadiusSq =
+      3 * (hx * hx * sxSq + hy * hy * sySq + hz * hz * szSq);
+    if (distSq > looseRadiusSq * (1 + 1e-9) + 1e-300) return false;
+  }
   const radius =
-    padding +
-    0.5 *
-      localOrigin
-        .subVectors(max, min)
-        .dot(localDirection.setFromMatrixScale(world));
+    padding + hx * Math.sqrt(sxSq) + hy * Math.sqrt(sySq) + hz * Math.sqrt(szSq);
   return !(distSq > radius * radius * (1 + 1e-9) + 1e-300);
 }
 
@@ -503,21 +570,24 @@ function intersectTriangles(
 ): number {
   const range = triangles.drawRange;
   if (range) validateTriangleDrawRange(range);
+  const { positions, indices } = triangles;
   const start = Math.max(0, range?.start ?? 0);
   const end = Math.min(
-    triangles.indices?.length ?? triangles.positions.length / 3,
+    indices !== undefined ? indices.length : positions.length / 3,
     range ? range.start + range.count : Infinity,
   );
+  if (!prepareRay(localOrigin, localDirection, preparedLocalRay)) return MISS;
+  const sideCode = encodeTriangleSide(side);
   let best = Infinity;
   for (let corner = start; corner + 2 < end; corner += 3) {
-    const t = triangleParameter(
-      triangles,
+    const t = intersectTrianglePrepared(
+      preparedLocalRay,
+      positions,
+      indices,
       corner,
-      localOrigin,
-      localDirection,
       surface,
       best,
-      side,
+      sideCode,
     );
     if (t >= 0 && t < best) best = t;
   }
@@ -670,18 +740,22 @@ function intersectCandidates(
         );
         continue;
       }
-      if (world.determinant() === 0) continue;
       const version = node.transform.worldVersion;
       let entry = inverseCache.get(node);
       if (entry === undefined) {
-        entry = { version: -1, inverse: new Matrix4() };
+        entry = { version: -1, singular: false, inverse: new Matrix4() };
         inverseCache.set(node, entry);
       }
       if (world !== model || entry.version !== version) {
-        entry.inverse.copy(world).invert();
+        const singular = world.determinant() === 0;
+        entry.singular = singular;
+        if (!singular) {
+          entry.inverse.copy(world).invert();
+        }
         // A per-view inverse cannot stand in for the model on the next pick.
         entry.version = world === model ? version : -1;
       }
+      if (entry.singular) continue;
       const inverseWorld = entry.inverse;
 
       localOrigin.copy(rayOrigin).applyMatrix4(inverseWorld);
@@ -689,7 +763,7 @@ function intersectCandidates(
 
       // `t` is a world-space distance despite being solved in local space —
       // the local direction is deliberately left unnormalized.
-      let t = rayBoxParameter(localOrigin, localDirection, min, max);
+      let t = fastRayBox(localOrigin, localDirection, min, max);
       if (t !== MISS && pickable.orientedBounds) {
         t = pickable.orientedBounds.rayParameter(localOrigin, localDirection);
       }

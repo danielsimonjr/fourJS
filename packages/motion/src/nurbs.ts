@@ -51,15 +51,16 @@ function validateAxis(
 
 function findSpan(
   p: number,
-  knots: readonly number[],
+  knots: ArrayLike<number>,
   count: number,
   u: number,
 ): number {
   let low = p,
     high = count;
-  const lookup = Math.max(knots[p], u);
+  const kp = knots[p];
+  const lookup = u > kp ? u : kp;
   while (high - low > 1) {
-    const mid = Math.floor((low + high) / 2);
+    const mid = (low + high) >>> 1;
     if (knots[mid] <= lookup) low = mid;
     else high = mid;
   }
@@ -110,7 +111,7 @@ export function rationalCurveDerivatives(
 export class NurbsTrajectory implements Trajectory {
   readonly duration: number;
   readonly #degree: number;
-  readonly #knots: readonly number[];
+  readonly #knots: Float64Array;
   readonly #points: Float64Array;
   #work: Float64Array;
   readonly #rate: number;
@@ -131,7 +132,7 @@ export class NurbsTrajectory implements Trajectory {
       throw new RangeError("NURBS duration must be positive and finite.");
     this.duration = duration;
     this.#degree = degree;
-    this.#knots = knots.slice();
+    this.#knots = Float64Array.from(knots);
     const [start, end] = knotRange ?? [degree, points.length];
     if (
       !Number.isInteger(start) ||
@@ -162,7 +163,7 @@ export class NurbsTrajectory implements Trajectory {
     return {
       degree: this.#degree,
       duration: this.duration,
-      knots: this.#knots.slice(),
+      knots: Array.from(this.#knots),
       knotRange: [...this.#knotRange],
       points: this.#controlPoints.map((point) => ({ ...point })),
     };
@@ -174,7 +175,7 @@ export class NurbsTrajectory implements Trajectory {
   }
 
   samplePosition(time: number, out = new Vector3()): Vector3 {
-    return this.#evaluate(time, 0, out);
+    return this.#evaluatePosition(time, out);
   }
   sampleVelocity(time: number, out = new Vector3()): Vector3 {
     return this.#evaluate(time, 1, out);
@@ -185,6 +186,7 @@ export class NurbsTrajectory implements Trajectory {
 
   /** Samples the specified time derivative. Order zero returns position, and higher orders use seconds as the time unit. */
   sampleDerivative(time: number, order: number, out = new Vector3()): Vector3 {
+    if (order === 0) return this.#evaluatePosition(time, out);
     return this.#evaluate(time, order, out);
   }
 
@@ -195,52 +197,123 @@ export class NurbsTrajectory implements Trajectory {
     return out.set(work[base], work[base + 1], work[base + 2], work[base + 3]);
   }
 
+  #evaluatePosition(time: number, out: Vector3): Vector3 {
+    const p = this.#degree;
+    const knots = this.#knots;
+    const points = this.#points;
+    const work = this.#work;
+    const count = points.length >>> 2;
+    const u =
+      time === this.duration ? this.#end : this.#start + time * this.#rate;
+    const low = findSpan(p, knots, count, u);
+    const startIdx = (low - p) << 2;
+    const copyLen = (p + 1) << 2;
+    for (let i = 0; i < copyLen; i += 4) {
+      const s = startIdx + i;
+      work[i] = points[s];
+      work[i + 1] = points[s + 1];
+      work[i + 2] = points[s + 2];
+      work[i + 3] = points[s + 3];
+    }
+    for (let level = 1; level <= p; level += 1) {
+      const spanOffset = p - level + 1;
+      for (let j = p; j >= level; j -= 1) {
+        const i = low - p + j;
+        const ki = knots[i];
+        const alpha = (u - ki) / (knots[i + spanOffset] - ki);
+        const oneMinusAlpha = 1 - alpha;
+        const b = j << 2;
+        const a = b - 4;
+        work[b] = oneMinusAlpha * work[a] + alpha * work[b];
+        work[b + 1] = oneMinusAlpha * work[a + 1] + alpha * work[b + 1];
+        work[b + 2] = oneMinusAlpha * work[a + 2] + alpha * work[b + 2];
+        work[b + 3] = oneMinusAlpha * work[a + 3] + alpha * work[b + 3];
+      }
+    }
+    const base = p << 2;
+    const weight = work[base + 3];
+    if (!Number.isFinite(weight) || weight === 0)
+      throw new RangeError(
+        "NURBS homogeneous weight is undefined at the sample time.",
+      );
+    return out.set(
+      work[base] / weight,
+      work[base + 1] / weight,
+      work[base + 2] / weight,
+    );
+  }
+
   #evaluateWeighted(time: number, order: number): number {
     if (!Number.isSafeInteger(order) || order < 0)
       throw new RangeError(
         "NURBS derivative order must be a nonnegative integer.",
       );
     const p = this.#degree,
-      knots = this.#knots;
+      knots = this.#knots,
+      points = this.#points;
     const stride = 4 * (order + 1);
     const length = stride * (p + 1);
     if (length > this.#work.length) this.#work = new Float64Array(length);
     const work = this.#work;
-    const count = this.#points.length / 4;
+    const count = points.length >>> 2;
     const u =
       time === this.duration ? this.#end : this.#start + time * this.#rate;
     // Choose the right-hand span at interior knots and extrapolate the end spans.
     const low = findSpan(p, knots, count, u);
     for (let j = 0; j <= p; j++) {
-      const src = 4 * (low - p + j),
+      const src = (low - p + j) << 2,
         dst = stride * j;
-      for (let k = 0; k < 4; k++) work[dst + k] = this.#points[src + k];
-      work.fill(0, dst + 4, dst + stride);
+      work[dst] = points[src];
+      work[dst + 1] = points[src + 1];
+      work[dst + 2] = points[src + 2];
+      work[dst + 3] = points[src + 3];
+      if (order > 0) {
+        work.fill(0, dst + 4, dst + stride);
+      }
     }
+    const rate = this.#rate;
     // Differentiate each affine blend in de Boor's recurrence before overwriting its inputs.
     for (let level = 1; level <= p; level++) {
+      const maxDeriv = order < level ? order : level;
+      const spanOffset = p - level + 1;
       for (let j = p; j >= level; j--) {
-        const i = low - p + j,
-          width = knots[i + p - level + 1] - knots[i];
-        const alpha = (u - knots[i]) / width,
-          slope = this.#rate / width;
-        for (let k = 0; k < 4; k++) {
-          const b = stride * j + k,
-            a = b - stride;
-          for (
-            let derivative = Math.min(order, level);
-            derivative >= 0;
-            derivative--
-          ) {
-            const d = 4 * derivative;
-            work[b + d] =
-              (1 - alpha) * work[a + d] +
-              alpha * work[b + d] +
-              (derivative
-                ? derivative * slope * (work[b + d - 4] - work[a + d - 4])
-                : 0);
-          }
+        const i = low - p + j;
+        const ki = knots[i];
+        const invWidth = 1 / (knots[i + spanOffset] - ki);
+        const alpha = (u - ki) * invWidth;
+        const oneMinusAlpha = 1 - alpha;
+        const slope = rate * invWidth;
+        const bBase = stride * j;
+        const aBase = bBase - stride;
+        for (let derivative = maxDeriv; derivative > 0; derivative--) {
+          const d = derivative << 2;
+          const ds = derivative * slope;
+          const b0 = bBase + d;
+          const a0 = aBase + d;
+          work[b0] =
+            oneMinusAlpha * work[a0] +
+            alpha * work[b0] +
+            ds * (work[b0 - 4] - work[a0 - 4]);
+          work[b0 + 1] =
+            oneMinusAlpha * work[a0 + 1] +
+            alpha * work[b0 + 1] +
+            ds * (work[b0 - 3] - work[a0 - 3]);
+          work[b0 + 2] =
+            oneMinusAlpha * work[a0 + 2] +
+            alpha * work[b0 + 2] +
+            ds * (work[b0 - 2] - work[a0 - 2]);
+          work[b0 + 3] =
+            oneMinusAlpha * work[a0 + 3] +
+            alpha * work[b0 + 3] +
+            ds * (work[b0 - 1] - work[a0 - 1]);
         }
+        work[bBase] = oneMinusAlpha * work[aBase] + alpha * work[bBase];
+        work[bBase + 1] =
+          oneMinusAlpha * work[aBase + 1] + alpha * work[bBase + 1];
+        work[bBase + 2] =
+          oneMinusAlpha * work[aBase + 2] + alpha * work[bBase + 2];
+        work[bBase + 3] =
+          oneMinusAlpha * work[aBase + 3] + alpha * work[bBase + 3];
       }
     }
     return stride * p;

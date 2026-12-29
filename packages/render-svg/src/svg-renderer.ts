@@ -134,6 +134,7 @@ class ProjectedDraw {
   opacityStr = "1";
   renderLayer = 0;
   renderOrder = 0;
+  isPath = false;
 }
 
 const quadIndices = [0, 1, 2, 0, 2, 3];
@@ -271,16 +272,21 @@ const FRAC_TABLE: string[] = Array.from({ length: 1000 }, (_, i) => {
       : "." + String(i);
 });
 
+const INT_TABLE: string[] = Array.from({ length: 4096 }, (_, i) => String(i));
+
 /** Deterministic, locale-free number text: 3 decimals, trailing zeros trimmed. */
 function num(value: number): string {
-  const abs = Math.abs(value);
+  const abs = value < 0 ? -value : value;
   if (abs < 1e9) {
     const scaled = Math.round(abs * 1000);
     if (scaled === 0) return "0";
     const intPart = Math.floor(scaled / 1000);
     const frac = scaled - intPart * 1000;
-    const prefix = value < 0 ? "-" : "";
-    return prefix + String(intPart) + FRAC_TABLE[frac];
+    const intStr = intPart < 4096 ? INT_TABLE[intPart] : String(intPart);
+    if (value < 0) {
+      return frac === 0 ? "-" + intStr : "-" + intStr + FRAC_TABLE[frac];
+    }
+    return frac === 0 ? intStr : intStr + FRAC_TABLE[frac];
   }
   const text = value.toFixed(3);
   return text.includes(".")
@@ -686,77 +692,6 @@ export class SvgRenderer implements Renderer {
           }
           lighting.normalMatrix.getNormalMatrix(item.worldMatrix);
         }
-        if (
-          (item.kind === "unlit" || item.kind === "standard") &&
-          item.geometry.mode === "points"
-        ) {
-          const material = item.material;
-          const size =
-            "size" in material && typeof material.size === "number"
-              ? material.size
-              : 1;
-          const pixelSized =
-            "sizeAttenuation" in material && material.sizeAttenuation === false;
-          const world = item.worldMatrix.elements;
-          const sx = Math.hypot(world[0], world[1], world[2]) * size;
-          const sy = Math.hypot(world[4], world[5], world[6]) * size;
-          const projection = camera.projectionMatrix.elements;
-          for (let t = start; t < end; t++) {
-            const vertex = idx?.[t] ?? t;
-            const k = vertex * 3;
-            const p = this.#vertices[0]
-              .set(pos[k], pos[k + 1], pos[k + 2], 1)
-              .applyMatrix4(this.#modelViewProjection);
-            if (!(p.w > 0) || p.z < -lowerW * p.w || p.z > p.w) continue;
-            const cx = vx + ((p.x / p.w + 1) * vw) / 2,
-              cy = top + ((1 - p.y / p.w) * vh) / 2;
-            const dx = pixelSized
-              ? size / 2
-              : (sx * Math.abs(projection[0] / p.w) * vw) / 4;
-            const dy = pixelSized
-              ? size / 2
-              : (sy * Math.abs(projection[5] / p.w) * vh) / 4;
-            const points = `${num(cx - dx)},${num(cy - dy)} ${num(cx + dx)},${num(cy - dy)} ${num(cx + dx)},${num(cy + dy)} ${num(cx - dx)},${num(cy + dy)}`;
-            const colors = material.vertexColors && item.geometry.colors;
-            const tint = colors
-              ? rgb3(
-                  color[0] * colors[4 * vertex],
-                  color[1] * colors[4 * vertex + 1],
-                  color[2] * colors[4 * vertex + 2],
-                )
-              : fill;
-            const ptOpacity = colors
-              ? opacity * colors[4 * vertex + 3]
-              : opacity;
-            this.#record(
-              drawCount++,
-              item,
-              points,
-              depthSign * (this.sortElements ? p.z / p.w : objectDepth),
-              tint,
-              ptOpacity,
-              colors ? num(unit(ptOpacity)) : opacityStr,
-            );
-            if (stats) stats.drawCalls++;
-          }
-          continue;
-        }
-        const isLine = item.geometry.mode === "lines";
-        const spriteQuad =
-          item.kind === "sprite" &&
-          start === 0 &&
-          end === 6 &&
-          isSpriteRectangle(pos, idx);
-        const size = isLine ? 2 : spriteQuad ? 4 : 3;
-        const stride = spriteQuad ? 6 : size;
-        const lineStyle = isLine
-          ? strokePaint(
-              fill,
-              opacity,
-              this.#lineStyles.get(item.material) ??
-                "stroke-width:1;stroke-linecap:round",
-            )
-          : "";
         const m0 = matrix[0],
           m1 = matrix[1],
           m2 = matrix[2],
@@ -778,6 +713,230 @@ export class SvgRenderer implements Renderer {
         const ox = vx + halfW;
         const oy = top + halfH;
         const sortElems = this.sortElements;
+
+        if (
+          (item.kind === "unlit" || item.kind === "standard") &&
+          item.geometry.mode === "points"
+        ) {
+          const material = item.material;
+          const size =
+            "size" in material && typeof material.size === "number"
+              ? material.size
+              : 1;
+          const pixelSized =
+            "sizeAttenuation" in material && material.sizeAttenuation === false;
+          const world = item.worldMatrix.elements;
+          const halfSize = size * 0.5;
+          const projection = camera.projectionMatrix.elements;
+          const scaleX = pixelSized
+            ? 0
+            : (Math.hypot(world[0], world[1], world[2]) *
+                size *
+                Math.abs(projection[0]) *
+                vw) *
+              0.25;
+          const scaleY = pixelSized
+            ? 0
+            : (Math.hypot(world[4], world[5], world[6]) *
+                size *
+                Math.abs(projection[5]) *
+                vh) *
+              0.25;
+          const colors = material.vertexColors && item.geometry.colors;
+          const colR = color[0],
+            colG = color[1],
+            colB = color[2];
+          this.#ensureDrawCapacity(drawCount + (end - start));
+          const drawDepth = this.#drawDepth;
+          const drawOrder = this.#drawOrder;
+          let drawnPts = 0;
+          for (let t = start; t < end; t++) {
+            const vertex = idx !== undefined ? idx[t] : t;
+            const k = vertex * 3;
+            const px = pos[k],
+              py = pos[k + 1],
+              pz = pos[k + 2];
+            const x = m0 * px + m4 * py + m8 * pz + m12;
+            const y = m1 * px + m5 * py + m9 * pz + m13;
+            const z = m2 * px + m6 * py + m10 * pz + m14;
+            const w = m3 * px + m7 * py + m11 * pz + m15;
+            if (!(w > 0) || z < -lowerW * w || z > w) continue;
+            const invW = 1 / w;
+            const cx = ox + x * invW * halfW;
+            const cy = oy - y * invW * halfH;
+            const dx = pixelSized ? halfSize : scaleX * invW;
+            const dy = pixelSized ? halfSize : scaleY * invW;
+            const x0s = num(cx - dx);
+            const x1s = num(cx + dx);
+            const y0s = num(cy - dy);
+            const y1s = num(cy + dy);
+            const points =
+              x0s +
+              "," +
+              y0s +
+              " " +
+              x1s +
+              "," +
+              y0s +
+              " " +
+              x1s +
+              "," +
+              y1s +
+              " " +
+              x0s +
+              "," +
+              y1s;
+            let tint = fill;
+            let ptOpacity = opacity;
+            let ptOpacityStr = opacityStr;
+            if (colors) {
+              const c4 = vertex << 2;
+              tint = rgb3(
+                colR * colors[c4],
+                colG * colors[c4 + 1],
+                colB * colors[c4 + 2],
+              );
+              ptOpacity = opacity * colors[c4 + 3];
+              ptOpacityStr = num(unit(ptOpacity));
+            }
+            const depth = depthSign * (sortElems ? z * invW : objectDepth);
+            let draw = draws[drawCount];
+            if (draw === undefined) {
+              draw = new ProjectedDraw(item);
+              draws[drawCount] = draw;
+            }
+            draw.item = item;
+            draw.coordinates = points;
+            draw.depth = depth;
+            draw.paint = tint;
+            draw.opacity = ptOpacity;
+            draw.opacityStr = ptOpacityStr;
+            draw.renderLayer = itemLayer;
+            draw.renderOrder = itemOrder;
+            draw.isPath = false;
+            drawDepth[drawCount] = depth;
+            drawOrder[drawCount] = drawCount;
+            drawCount += 1;
+            drawnPts += 1;
+          }
+          if (stats) stats.drawCalls += drawnPts;
+          continue;
+        }
+        const isLine = item.geometry.mode === "lines";
+        if (isLine) {
+          const lineStyle = strokePaint(
+            fill,
+            opacity,
+            this.#lineStyles.get(item.material) ??
+              "stroke-width:1;stroke-linecap:round",
+          );
+          this.#ensureDrawCapacity(drawCount + (((end - start) / 2) | 0));
+          const drawDepth = this.#drawDepth;
+          const drawOrder = this.#drawOrder;
+          let drawnLines = 0;
+          for (let t = start; t + 2 <= end; t += 2) {
+            const i0 = idx !== undefined ? idx[t] : t;
+            const i1 = idx !== undefined ? idx[t + 1] : t + 1;
+            const b0 = i0 * 3,
+              b1 = i1 * 3;
+            const p0x = pos[b0],
+              p0y = pos[b0 + 1],
+              p0z = pos[b0 + 2];
+            const p1x = pos[b1],
+              p1y = pos[b1 + 1],
+              p1z = pos[b1 + 2];
+            const ax = m0 * p0x + m4 * p0y + m8 * p0z + m12;
+            const ay = m1 * p0x + m5 * p0y + m9 * p0z + m13;
+            const az = m2 * p0x + m6 * p0y + m10 * p0z + m14;
+            const aw = m3 * p0x + m7 * p0y + m11 * p0z + m15;
+            const bx = m0 * p1x + m4 * p1y + m8 * p1z + m12;
+            const by = m1 * p1x + m5 * p1y + m9 * p1z + m13;
+            const bz = m2 * p1x + m6 * p1y + m10 * p1z + m14;
+            const bw = m3 * p1x + m7 * p1y + m11 * p1z + m15;
+            let x1: number, y1: number, z1: number;
+            let x2: number, y2: number, z2: number;
+            if (
+              aw > 0 &&
+              bw > 0 &&
+              az >= -lowerW * aw &&
+              az <= aw &&
+              bz >= -lowerW * bw &&
+              bz <= bw
+            ) {
+              const invA = 1 / aw;
+              const invB = 1 / bw;
+              x1 = ax * invA;
+              y1 = ay * invA;
+              z1 = az * invA;
+              x2 = bx * invB;
+              y2 = by * invB;
+              z2 = bz * invB;
+            } else {
+              const va = this.#vertices[0].set(ax, ay, az, aw);
+              const vb = this.#vertices[1].set(bx, by, bz, bw);
+              if (!clipLineDepth(va, vb, lowerW)) continue;
+              const invA = 1 / va.w;
+              const invB = 1 / vb.w;
+              x1 = va.x * invA;
+              y1 = va.y * invA;
+              z1 = va.z * invA;
+              x2 = vb.x * invB;
+              y2 = vb.y * invB;
+              z2 = vb.z * invB;
+            }
+            if (
+              (x1 < -1 && x2 < -1) ||
+              (x1 > 1 && x2 > 1) ||
+              (y1 < -1 && y2 < -1) ||
+              (y1 > 1 && y2 > 1)
+            ) {
+              continue;
+            }
+            const d =
+              "M" +
+              num(ox + x1 * halfW) +
+              "," +
+              num(oy - y1 * halfH) +
+              "L" +
+              num(ox + x2 * halfW) +
+              "," +
+              num(oy - y2 * halfH);
+            const depth = sortElems
+              ? Math.max(depthSign * z1, depthSign * z2)
+              : depthSign * objectDepth;
+            let draw = draws[drawCount];
+            if (draw === undefined) {
+              draw = new ProjectedDraw(item);
+              draws[drawCount] = draw;
+            }
+            draw.item = item;
+            draw.coordinates = d;
+            draw.depth = depth;
+            draw.paint = lineStyle;
+            draw.opacity = opacity;
+            draw.opacityStr = opacityStr;
+            draw.renderLayer = itemLayer;
+            draw.renderOrder = itemOrder;
+            draw.isPath = true;
+            drawDepth[drawCount] = depth;
+            drawOrder[drawCount] = drawCount;
+            drawCount += 1;
+            drawnLines += 1;
+          }
+          if (stats) stats.drawCalls += drawnLines;
+          continue;
+        }
+        const spriteQuad =
+          item.kind === "sprite" &&
+          start === 0 &&
+          end === 6 &&
+          isSpriteRectangle(pos, idx);
+        const wireframeStyle =
+          this.#hasWireframes &&
+          item.geometry.mode === "triangles" &&
+          item.material
+            ? this.#wireframes.get(item.material)
+            : undefined;
         const colors =
           (item.kind === "unlit" || item.kind === "standard") &&
           item.material.vertexColors &&
@@ -786,12 +945,7 @@ export class SvgRenderer implements Renderer {
           item.kind === "standard" ? item.material.emissive : undefined;
 
         const vCount = pos.length / 3;
-        if (
-          !isLine &&
-          !spriteQuad &&
-          idx !== undefined &&
-          vCount < end - start
-        ) {
+        if (!spriteQuad && idx !== undefined && vCount < end - start) {
           drawCount = this.#collectIndexedTriangles(
             item,
             itemLayer,
@@ -817,177 +971,58 @@ export class SvgRenderer implements Renderer {
             colors || undefined,
             emissive,
             lighting,
+            wireframeStyle,
             drawCount,
             stats,
           );
           continue;
         }
 
-        for (let t = start; t + stride <= end; t += stride) {
-          if (!isLine && !spriteQuad) {
-            const i0 = idx !== undefined ? idx[t] : t;
-            const i1 = idx !== undefined ? idx[t + 1] : t + 1;
-            const i2 = idx !== undefined ? idx[t + 2] : t + 2;
-            const b0 = i0 * 3,
-              b1 = i1 * 3,
-              b2 = i2 * 3;
-            const p0x = pos[b0],
-              p0y = pos[b0 + 1],
-              p0z = pos[b0 + 2];
-            const p1x = pos[b1],
-              p1y = pos[b1 + 1],
-              p1z = pos[b1 + 2];
-            const p2x = pos[b2],
-              p2y = pos[b2 + 1],
-              p2z = pos[b2 + 2];
-            const x0 = m0 * p0x + m4 * p0y + m8 * p0z + m12;
-            const y0 = m1 * p0x + m5 * p0y + m9 * p0z + m13;
-            const z0 = m2 * p0x + m6 * p0y + m10 * p0z + m14;
-            const w0 = m3 * p0x + m7 * p0y + m11 * p0z + m15;
-            const x1 = m0 * p1x + m4 * p1y + m8 * p1z + m12;
-            const y1 = m1 * p1x + m5 * p1y + m9 * p1z + m13;
-            const z1 = m2 * p1x + m6 * p1y + m10 * p1z + m14;
-            const w1 = m3 * p1x + m7 * p1y + m11 * p1z + m15;
-            const x2 = m0 * p2x + m4 * p2y + m8 * p2z + m12;
-            const y2 = m1 * p2x + m5 * p2y + m9 * p2z + m13;
-            const z2 = m2 * p2x + m6 * p2y + m10 * p2z + m14;
-            const w2 = m3 * p2x + m7 * p2y + m11 * p2z + m15;
-            const needsClip =
-              z0 < -lowerW * w0 ||
-              z0 > w0 ||
-              z1 < -lowerW * w1 ||
-              z1 > w1 ||
-              z2 < -lowerW * w2 ||
-              z2 > w2;
-            let points = "";
-            let depth = 0;
-            let triCount = 1;
-            if (!needsClip) {
-              if (!(w0 > 0) || !(w1 > 0) || !(w2 > 0)) continue;
-              const inv0 = 1 / w0,
-                inv1 = 1 / w1,
-                inv2 = 1 / w2;
-              points = `${num(ox + x0 * inv0 * halfW)},${num(oy - y0 * inv0 * halfH)} ${num(ox + x1 * inv1 * halfW)},${num(oy - y1 * inv1 * halfH)} ${num(ox + x2 * inv2 * halfW)},${num(oy - y2 * inv2 * halfH)}`;
-              depth =
-                depthSign *
-                (sortElems
-                  ? (z0 * inv0 + z1 * inv1 + z2 * inv2) / 3
-                  : objectDepth);
-            } else {
-              this.#vertices[0].set(x0, y0, z0, w0);
-              this.#vertices[1].set(x1, y1, z1, w1);
-              this.#vertices[2].set(x2, y2, z2, w2);
-              const lowerCount = clipDepthPlane(
-                this.#vertices,
-                3,
-                this.#lower,
-                1,
-                lowerW,
-              );
-              const count = clipDepthPlane(
-                this.#lower,
-                lowerCount,
-                this.#upper,
-                -1,
-                1,
-              );
-              if (count < 3) continue;
-              const polygon = this.#upper;
-              let depthSum = 0;
-              for (let k = 0; k < count; k++) {
-                const v = polygon[k];
-                const w = v.w;
-                if (!(w > 0)) {
-                  points = "";
-                  break;
-                }
-                const inv = 1 / w;
-                depthSum += v.z * inv;
-                points += `${k === 0 ? "" : " "}${num(ox + v.x * inv * halfW)},${num(oy - v.y * inv * halfH)}`;
-              }
-              if (!points) continue;
-              depth = depthSign * (sortElems ? depthSum / count : objectDepth);
-              triCount = count - 2;
-            }
-            const base = colors
-              ? [
-                  color[0] * colors[4 * i0],
-                  color[1] * colors[4 * i0 + 1],
-                  color[2] * colors[4 * i0 + 2],
-                ]
-              : color;
-            const faceFill = lighting
-              ? rgb(
-                  lighting.shade(
-                    pos,
-                    i0,
-                    i1,
-                    i2,
-                    item.worldMatrix,
-                    base,
-                    emissive,
-                  ),
-                )
-              : colors
-                ? rgb(base)
-                : fill;
-            this.#record(
-              drawCount++,
-              item,
-              points,
-              depth,
-              faceFill,
-              opacity,
-              opacityStr,
-            );
-            if (stats !== null) {
-              stats.drawCalls += 1;
-              stats.triangles += triCount;
-            }
-            continue;
-          }
+        if (!spriteQuad) {
+          drawCount = this.#collectTriangles(
+            item,
+            itemLayer,
+            itemOrder,
+            matrix,
+            objectDepth,
+            pos,
+            idx,
+            start,
+            end,
+            ox,
+            oy,
+            halfW,
+            halfH,
+            lowerW,
+            depthSign,
+            sortElems,
+            color,
+            fill,
+            opacity,
+            opacityStr,
+            colors || undefined,
+            emissive,
+            lighting,
+            wireframeStyle,
+            drawCount,
+            stats,
+          );
+          continue;
+        }
+
+        // Sprite quad path (4 vertices merged into 1 polygon).
+        {
           let needsClip = false;
-          for (let k = 0; k < size; k++) {
-            const base = (spriteQuad ? k : (idx?.[t + k] ?? t + k)) * 3;
+          for (let k = 0; k < 4; k++) {
+            const base = k * 3;
             const vertex = this.#vertices[k]
               .set(pos[base], pos[base + 1], pos[base + 2], 1)
               .applyMatrix4(this.#modelViewProjection);
             if (vertex.z < -lowerW * vertex.w || vertex.z > vertex.w)
               needsClip = true;
           }
-          if (isLine) {
-            const [a, b] = this.#vertices;
-            if (!clipLineDepth(a, b, lowerW)) continue;
-            const x1 = a.x / a.w,
-              y1 = a.y / a.w,
-              x2 = b.x / b.w,
-              y2 = b.y / b.w;
-            if (
-              Math.max(x1, x2) < -1 ||
-              Math.min(x1, x2) > 1 ||
-              Math.max(y1, y2) < -1 ||
-              Math.min(y1, y2) > 1
-            )
-              continue;
-
-            const d = `M${num(ox + x1 * halfW)},${num(oy - y1 * halfH)}L${num(ox + x2 * halfW)},${num(oy - y2 * halfH)}`;
-            const depth = sortElems
-              ? Math.max((depthSign * a.z) / a.w, (depthSign * b.z) / b.w)
-              : depthSign * objectDepth;
-            this.#record(
-              drawCount++,
-              item,
-              d,
-              depth,
-              lineStyle,
-              opacity,
-              opacityStr,
-            );
-            if (stats) stats.drawCalls++;
-            continue;
-          }
           let polygon = this.#vertices;
-          let count = size;
+          let count = 4;
           if (needsClip) {
             const lowerCount = clipDepthPlane(
               polygon,
@@ -1017,11 +1052,12 @@ export class SvgRenderer implements Renderer {
           this.#record(
             drawCount++,
             item,
-            points,
+            wireframeStyle ? `M${points.replaceAll(" ", "L")}z` : points,
             depth,
-            fill,
+            wireframeStyle ? strokePaint(fill, opacity, wireframeStyle) : fill,
             opacity,
             opacityStr,
+            wireframeStyle !== undefined,
           );
           if (stats !== null) {
             stats.drawCalls += 1;
@@ -1059,7 +1095,6 @@ export class SvgRenderer implements Renderer {
       if (this.sortElements)
         elements?.sort((a, b) => compareDepth(a, a.depth, b, b.depth));
       let elementIndex = 0;
-      const hasWireframes = this.#hasWireframes;
       const hasElements = elements !== undefined && elements.length > 0;
       const sortElementsFlag = this.sortElements;
       const slots = vs.items;
@@ -1078,13 +1113,7 @@ export class SvgRenderer implements Renderer {
             this.#sceneSlot(vs, used++, elements[elementIndex++]);
           }
         }
-        const line = draw.item.geometry.mode === "lines";
-        const wireframe =
-          hasWireframes &&
-          draw.item.geometry.mode === "triangles" &&
-          draw.item.material &&
-          this.#wireframes.get(draw.item.material);
-        if (!line && !wireframe) {
+        if (!draw.isPath) {
           let slot = slots[used] as Slot | undefined;
           if (slot === undefined || slot.tag !== "polygon") {
             slot = this.#slot(vs, used, "polygon");
@@ -1107,15 +1136,22 @@ export class SvgRenderer implements Renderer {
             slot.element.setAttribute("fill-opacity", o);
           }
         } else {
-          const slot = this.#slot(vs, used++, "path");
-          const d = wireframe
-            ? `M${draw.coordinates.replaceAll(" ", "L")}z`
-            : draw.coordinates;
-          const style = wireframe
-            ? strokePaint(draw.paint, draw.opacity, wireframe)
-            : draw.paint;
-          this.#write(slot, 0, "d", d);
-          this.#write(slot, 1, "style", style);
+          let slot = slots[used] as Slot | undefined;
+          if (slot === undefined || slot.tag !== "path") {
+            slot = this.#slot(vs, used, "path");
+          }
+          used += 1;
+          const v = slot.v;
+          const d = draw.coordinates;
+          if (v[0] !== d) {
+            v[0] = d;
+            slot.element.setAttribute("d", d);
+          }
+          const style = draw.paint;
+          if (v[1] !== style) {
+            v[1] = style;
+            slot.element.setAttribute("style", style);
+          }
         }
       }
       if (elements)
@@ -1160,6 +1196,7 @@ export class SvgRenderer implements Renderer {
     colors: Float32Array | undefined,
     emissive: ArrayLike<number> | undefined,
     lighting: FaceLighting | undefined,
+    wireframeStyle: string | undefined,
     drawCount: number,
     stats: RenderStatistics | null,
   ): number {
@@ -1213,6 +1250,11 @@ export class SvgRenderer implements Renderer {
       }
     }
 
+    const isWire = wireframeStyle !== undefined;
+    const wireSuffix = isWire
+      ? `;stroke-opacity:${opacityStr};${wireframeStyle}`
+      : "";
+    const solidPaint = isWire ? `fill:none;stroke:${fill}${wireSuffix}` : fill;
     const fastLighting =
       lighting !== undefined && lighting.lights.punctualCount === 0 && !colors;
     const nm = lighting !== undefined ? lighting.normalMatrix.elements : null;
@@ -1241,9 +1283,13 @@ export class SvgRenderer implements Renderer {
     const emR = emissive ? emissive[0] : 0;
     const emG = emissive ? emissive[1] : 0;
     const emB = emissive ? emissive[2] : 0;
-    const ambientFill = fastLighting
+    const ambientRgb = fastLighting
       ? rgb3(colR * ambR + emR, colG * ambG + emG, colB * ambB + emB)
       : "";
+    const ambientFill =
+      fastLighting && isWire
+        ? `fill:none;stroke:${ambientRgb}${wireSuffix}`
+        : ambientRgb;
     let lastRgbKey = -1;
     let lastRgbStr = "";
     const maxNewDraws = drawCount + (((end - start) / 3) | 0);
@@ -1261,7 +1307,9 @@ export class SvgRenderer implements Renderer {
       let depth = 0;
       let triCount = 1;
       if (flags === 0) {
-        points = projStr[i0] + " " + projStr[i1] + " " + projStr[i2];
+        points = isWire
+          ? "M" + projStr[i0] + "L" + projStr[i1] + "L" + projStr[i2] + "z"
+          : projStr[i0] + " " + projStr[i1] + " " + projStr[i2];
         depth =
           depthSign *
           (sortElems
@@ -1290,6 +1338,7 @@ export class SvgRenderer implements Renderer {
         if (count < 3) continue;
         const polygon = this.#upper;
         let depthSum = 0;
+        const sep = isWire ? "L" : " ";
         for (let k = 0; k < count; k++) {
           const v = polygon[k];
           const w = v.w;
@@ -1299,9 +1348,14 @@ export class SvgRenderer implements Renderer {
           }
           const inv = 1 / w;
           depthSum += v.z * inv;
-          points += `${k === 0 ? "" : " "}${num(ox + v.x * inv * halfW)},${num(oy - v.y * inv * halfH)}`;
+          points +=
+            (k === 0 ? (isWire ? "M" : "") : sep) +
+            num(ox + v.x * inv * halfW) +
+            "," +
+            num(oy - v.y * inv * halfH);
         }
         if (!points) continue;
+        if (isWire) points += "z";
         depth = depthSign * (sortElems ? depthSum / count : objectDepth);
         triCount = count - 2;
       }
@@ -1342,8 +1396,11 @@ export class SvgRenderer implements Renderer {
               faceFill = lastRgbStr;
             } else {
               lastRgbKey = key;
-              faceFill =
+              const rgbStr =
                 "rgb(" + INT256[cr] + "," + INT256[cg] + "," + INT256[cb] + ")";
+              faceFill = isWire
+                ? `fill:none;stroke:${rgbStr}${wireSuffix}`
+                : rgbStr;
               lastRgbStr = faceFill;
             }
           }
@@ -1356,17 +1413,19 @@ export class SvgRenderer implements Renderer {
               colB * colors[4 * i0 + 2],
             ]
           : color;
-        faceFill = rgb(
+        const rgbStr = rgb(
           lighting.shade(pos, i0, i1, i2, item.worldMatrix, base, emissive),
         );
+        faceFill = isWire ? `fill:none;stroke:${rgbStr}${wireSuffix}` : rgbStr;
       } else if (colors) {
-        faceFill = rgb3(
+        const rgbStr = rgb3(
           colR * colors[4 * i0],
           colG * colors[4 * i0 + 1],
           colB * colors[4 * i0 + 2],
         );
+        faceFill = isWire ? `fill:none;stroke:${rgbStr}${wireSuffix}` : rgbStr;
       } else {
-        faceFill = fill;
+        faceFill = solidPaint;
       }
 
       let draw = draws[drawCount];
@@ -1382,6 +1441,285 @@ export class SvgRenderer implements Renderer {
       draw.opacityStr = opacityStr;
       draw.renderLayer = itemLayer;
       draw.renderOrder = itemOrder;
+      draw.isPath = isWire;
+      drawDepth[drawCount] = depth;
+      drawOrder[drawCount] = drawCount;
+      drawCount += 1;
+      if (stats !== null) {
+        stats.drawCalls += 1;
+        stats.triangles += triCount;
+      }
+    }
+    return drawCount;
+  }
+
+  #collectTriangles(
+    item: RenderItem,
+    itemLayer: number,
+    itemOrder: number,
+    matrix: Float64Array,
+    objectDepth: number,
+    pos: Float32Array,
+    idx: Uint16Array | Uint32Array | undefined,
+    start: number,
+    end: number,
+    ox: number,
+    oy: number,
+    halfW: number,
+    halfH: number,
+    lowerW: number,
+    depthSign: number,
+    sortElems: boolean,
+    color: ArrayLike<number>,
+    fill: string,
+    opacity: number,
+    opacityStr: string,
+    colors: Float32Array | undefined,
+    emissive: ArrayLike<number> | undefined,
+    lighting: FaceLighting | undefined,
+    wireframeStyle: string | undefined,
+    drawCount: number,
+    stats: RenderStatistics | null,
+  ): number {
+    const m0 = matrix[0],
+      m1 = matrix[1],
+      m2 = matrix[2],
+      m3 = matrix[3];
+    const m4 = matrix[4],
+      m5 = matrix[5],
+      m6 = matrix[6],
+      m7 = matrix[7];
+    const m8 = matrix[8],
+      m9 = matrix[9],
+      m10 = matrix[10],
+      m11 = matrix[11];
+    const m12 = matrix[12],
+      m13 = matrix[13],
+      m14 = matrix[14],
+      m15 = matrix[15];
+
+    const isWire = wireframeStyle !== undefined;
+    const wireSuffix = isWire
+      ? `;stroke-opacity:${opacityStr};${wireframeStyle}`
+      : "";
+    const solidPaint = isWire ? `fill:none;stroke:${fill}${wireSuffix}` : fill;
+    const fastLighting =
+      lighting !== undefined && lighting.lights.punctualCount === 0 && !colors;
+    const nm = lighting !== undefined ? lighting.normalMatrix.elements : null;
+    const nm0 = nm ? nm[0] : 0,
+      nm1 = nm ? nm[1] : 0,
+      nm2 = nm ? nm[2] : 0;
+    const nm3 = nm ? nm[3] : 0,
+      nm4 = nm ? nm[4] : 0,
+      nm5 = nm ? nm[5] : 0;
+    const nm6 = nm ? nm[6] : 0,
+      nm7 = nm ? nm[7] : 0,
+      nm8 = nm ? nm[8] : 0;
+    const ambR = lighting ? lighting.lights.ambientColor[0] : 0;
+    const ambG = lighting ? lighting.lights.ambientColor[1] : 0;
+    const ambB = lighting ? lighting.lights.ambientColor[2] : 0;
+    const hasDir = lighting ? lighting.lights.hasDirectionalLight : false;
+    const dirX = lighting ? lighting.lights.direction.x : 0;
+    const dirY = lighting ? lighting.lights.direction.y : 0;
+    const dirZ = lighting ? lighting.lights.direction.z : 0;
+    const dirR = lighting ? lighting.lights.directionalColor[0] : 0;
+    const dirG = lighting ? lighting.lights.directionalColor[1] : 0;
+    const dirB = lighting ? lighting.lights.directionalColor[2] : 0;
+    const colR = color[0],
+      colG = color[1],
+      colB = color[2];
+    const emR = emissive ? emissive[0] : 0;
+    const emG = emissive ? emissive[1] : 0;
+    const emB = emissive ? emissive[2] : 0;
+    const ambientRgb = fastLighting
+      ? rgb3(colR * ambR + emR, colG * ambG + emG, colB * ambB + emB)
+      : "";
+    const ambientFill =
+      fastLighting && isWire
+        ? `fill:none;stroke:${ambientRgb}${wireSuffix}`
+        : ambientRgb;
+    let lastRgbKey = -1;
+    let lastRgbStr = "";
+    const maxNewDraws = drawCount + (((end - start) / 3) | 0);
+    this.#ensureDrawCapacity(maxNewDraws);
+    const draws = this.#draws;
+    const drawDepth = this.#drawDepth;
+    const drawOrder = this.#drawOrder;
+
+    for (let t = start; t + 3 <= end; t += 3) {
+      const i0 = idx !== undefined ? idx[t] : t;
+      const i1 = idx !== undefined ? idx[t + 1] : t + 1;
+      const i2 = idx !== undefined ? idx[t + 2] : t + 2;
+      const b0 = i0 * 3,
+        b1 = i1 * 3,
+        b2 = i2 * 3;
+      const p0x = pos[b0],
+        p0y = pos[b0 + 1],
+        p0z = pos[b0 + 2];
+      const p1x = pos[b1],
+        p1y = pos[b1 + 1],
+        p1z = pos[b1 + 2];
+      const p2x = pos[b2],
+        p2y = pos[b2 + 1],
+        p2z = pos[b2 + 2];
+      const x0 = m0 * p0x + m4 * p0y + m8 * p0z + m12;
+      const y0 = m1 * p0x + m5 * p0y + m9 * p0z + m13;
+      const z0 = m2 * p0x + m6 * p0y + m10 * p0z + m14;
+      const w0 = m3 * p0x + m7 * p0y + m11 * p0z + m15;
+      const x1 = m0 * p1x + m4 * p1y + m8 * p1z + m12;
+      const y1 = m1 * p1x + m5 * p1y + m9 * p1z + m13;
+      const z1 = m2 * p1x + m6 * p1y + m10 * p1z + m14;
+      const w1 = m3 * p1x + m7 * p1y + m11 * p1z + m15;
+      const x2 = m0 * p2x + m4 * p2y + m8 * p2z + m12;
+      const y2 = m1 * p2x + m5 * p2y + m9 * p2z + m13;
+      const z2 = m2 * p2x + m6 * p2y + m10 * p2z + m14;
+      const w2 = m3 * p2x + m7 * p2y + m11 * p2z + m15;
+      const needsClip =
+        z0 < -lowerW * w0 ||
+        z0 > w0 ||
+        z1 < -lowerW * w1 ||
+        z1 > w1 ||
+        z2 < -lowerW * w2 ||
+        z2 > w2;
+      let points = "";
+      let depth = 0;
+      let triCount = 1;
+      if (!needsClip) {
+        if (!(w0 > 0) || !(w1 > 0) || !(w2 > 0)) continue;
+        const inv0 = 1 / w0,
+          inv1 = 1 / w1,
+          inv2 = 1 / w2;
+        const s0 =
+          num(ox + x0 * inv0 * halfW) + "," + num(oy - y0 * inv0 * halfH);
+        const s1 =
+          num(ox + x1 * inv1 * halfW) + "," + num(oy - y1 * inv1 * halfH);
+        const s2 =
+          num(ox + x2 * inv2 * halfW) + "," + num(oy - y2 * inv2 * halfH);
+        points = isWire
+          ? "M" + s0 + "L" + s1 + "L" + s2 + "z"
+          : s0 + " " + s1 + " " + s2;
+        depth =
+          depthSign *
+          (sortElems ? (z0 * inv0 + z1 * inv1 + z2 * inv2) / 3 : objectDepth);
+      } else {
+        this.#vertices[0].set(x0, y0, z0, w0);
+        this.#vertices[1].set(x1, y1, z1, w1);
+        this.#vertices[2].set(x2, y2, z2, w2);
+        const lowerCount = clipDepthPlane(
+          this.#vertices,
+          3,
+          this.#lower,
+          1,
+          lowerW,
+        );
+        const count = clipDepthPlane(
+          this.#lower,
+          lowerCount,
+          this.#upper,
+          -1,
+          1,
+        );
+        if (count < 3) continue;
+        const polygon = this.#upper;
+        let depthSum = 0;
+        const sep = isWire ? "L" : " ";
+        for (let k = 0; k < count; k++) {
+          const v = polygon[k];
+          const w = v.w;
+          if (!(w > 0)) {
+            points = "";
+            break;
+          }
+          const inv = 1 / w;
+          depthSum += v.z * inv;
+          points +=
+            (k === 0 ? (isWire ? "M" : "") : sep) +
+            num(ox + v.x * inv * halfW) +
+            "," +
+            num(oy - v.y * inv * halfH);
+        }
+        if (!points) continue;
+        if (isWire) points += "z";
+        depth = depthSign * (sortElems ? depthSum / count : objectDepth);
+        triCount = count - 2;
+      }
+
+      let faceFill: string;
+      if (fastLighting) {
+        if (!hasDir) {
+          faceFill = ambientFill;
+        } else {
+          const abx = p1x - p0x,
+            aby = p1y - p0y,
+            abz = p1z - p0z;
+          const acx = p2x - p0x,
+            acy = p2y - p0y,
+            acz = p2z - p0z;
+          const fnx = aby * acz - abz * acy;
+          const fny = abz * acx - abx * acz;
+          const fnz = abx * acy - aby * acx;
+          const nx = nm0 * fnx + nm3 * fny + nm6 * fnz;
+          const ny = nm1 * fnx + nm4 * fny + nm7 * fnz;
+          const nz = nm2 * fnx + nm5 * fny + nm8 * fnz;
+          const rawDot = -(nx * dirX + ny * dirY + nz * dirZ);
+          if (rawDot <= 0) {
+            faceFill = ambientFill;
+          } else {
+            const dot = rawDot / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
+            const cr = channel(colR * (ambR + dirR * dot) + emR);
+            const cg = channel(colG * (ambG + dirG * dot) + emG);
+            const cb = channel(colB * (ambB + dirB * dot) + emB);
+            const key = (cr << 16) | (cg << 8) | cb;
+            if (key === lastRgbKey) {
+              faceFill = lastRgbStr;
+            } else {
+              lastRgbKey = key;
+              const rgbStr =
+                "rgb(" + INT256[cr] + "," + INT256[cg] + "," + INT256[cb] + ")";
+              faceFill = isWire
+                ? `fill:none;stroke:${rgbStr}${wireSuffix}`
+                : rgbStr;
+              lastRgbStr = faceFill;
+            }
+          }
+        }
+      } else if (lighting !== undefined) {
+        const base = colors
+          ? [
+              colR * colors[4 * i0],
+              colG * colors[4 * i0 + 1],
+              colB * colors[4 * i0 + 2],
+            ]
+          : color;
+        const rgbStr = rgb(
+          lighting.shade(pos, i0, i1, i2, item.worldMatrix, base, emissive),
+        );
+        faceFill = isWire ? `fill:none;stroke:${rgbStr}${wireSuffix}` : rgbStr;
+      } else if (colors) {
+        const rgbStr = rgb3(
+          colR * colors[4 * i0],
+          colG * colors[4 * i0 + 1],
+          colB * colors[4 * i0 + 2],
+        );
+        faceFill = isWire ? `fill:none;stroke:${rgbStr}${wireSuffix}` : rgbStr;
+      } else {
+        faceFill = solidPaint;
+      }
+
+      let draw = draws[drawCount];
+      if (draw === undefined) {
+        draw = new ProjectedDraw(item);
+        draws[drawCount] = draw;
+      }
+      draw.item = item;
+      draw.coordinates = points;
+      draw.depth = depth;
+      draw.paint = faceFill;
+      draw.opacity = opacity;
+      draw.opacityStr = opacityStr;
+      draw.renderLayer = itemLayer;
+      draw.renderOrder = itemOrder;
+      draw.isPath = isWire;
       drawDepth[drawCount] = depth;
       drawOrder[drawCount] = drawCount;
       drawCount += 1;
@@ -1426,6 +1764,7 @@ export class SvgRenderer implements Renderer {
     paint: string,
     opacity: number,
     opacityStr: string,
+    isPath = false,
   ): void {
     this.#ensureDrawCapacity(index + 1);
     const draw = (this.#draws[index] ??= new ProjectedDraw(item));
@@ -1437,6 +1776,7 @@ export class SvgRenderer implements Renderer {
     draw.opacityStr = opacityStr;
     draw.renderLayer = item.renderLayer;
     draw.renderOrder = item.renderOrder;
+    draw.isPath = isPath;
     this.#drawDepth[index] = depth;
     this.#drawOrder[index] = index;
   }
