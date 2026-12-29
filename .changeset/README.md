@@ -80,11 +80,18 @@ is unavailable to anonymous readers. Confirm access separately. Recheck after
 a version PR refresh or partial publication. The command cannot verify
 publisher access, reserve a version or attest to provenance.
 
-[The publisher](../tools/publish-packages.mjs) orders staged packages by their
-runtime dependencies before contacting npm. It publishes dependencies before
-their consumers and the umbrella package last. It stops on the first error.
-A partial run can leave earlier packages published. Check the registry and
-reconcile those versions before retrying.
+[The publisher](../tools/publish-packages.mjs) looks up the entire staged set
+before its first write. It skips exact versions already present on npm. Check
+that those rows correspond to unchanged packages or prior successful uploads
+from this release. Investigate an unexpected collision before merging the
+version PR. A missing public listing remains eligible for first publication,
+so confirm access to any new names during review. Network failures, other
+HTTP errors and incomplete metadata stop the run before any upload.
+
+The dependency order includes unchanged packages. Their dependencies still
+precede their consumers, and the umbrella package goes last. Publication
+stops at the first npm error. After a partial run, verify the uploaded
+tarballs and their provenance before retrying. A retry checks npm again.
 
 The pinned [Changesets action](https://github.com/changesets/action/blob/8e7ff653316c02f4d48119ea3c54515d9625d65a/src/run.ts)
 reads tag events from `CHANGESETS_OUTPUT`. The custom npm loop emits no such
