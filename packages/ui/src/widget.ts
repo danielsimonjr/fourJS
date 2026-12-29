@@ -1097,10 +1097,10 @@ export abstract class UIWidget extends Node implements Disposable {
   }
 
   static readonly #nodeFields = {
-    name: UIWidget.#trackedField("name"),
-    visible: UIWidget.#trackedField("visible"),
-    enabled: UIWidget.#trackedField("enabled"),
-    opacity: UIWidget.#trackedField("opacity"),
+    name: this.#trackedField("name"),
+    visible: this.#trackedField("visible"),
+    enabled: this.#trackedField("enabled"),
+    opacity: this.#trackedField("opacity"),
   };
 
   #observeNodeState(): void {

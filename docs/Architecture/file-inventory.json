@@ -16041,7 +16041,7 @@
       "package": "@fourjs/render",
       "area": "tests",
       "disposition": "test",
-      "loc": 87
+      "loc": 83
     },
     {
       "file": "packages/render/tests/glitch-pass.test.ts",
