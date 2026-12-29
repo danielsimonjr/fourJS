@@ -10109,7 +10109,7 @@
         ]
       },
       "packages/ui/src/editor/widgets/dom-markdown.ts": {
-        "description": "Safe, zero-`innerHTML` Markdown-to-DOM renderer for editor hover cards,",
+        "description": "Markdown renderer using DOM nodes for editor hover cards,",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [

@@ -1,5 +1,5 @@
 /**
- * Safe, zero-`innerHTML` Markdown-to-DOM renderer for editor hover cards,
+ * Markdown renderer using DOM nodes for editor hover cards,
  * suggest documentation panes, and signature help descriptions.
  *
  * Every text node is inserted strictly via `textContent`. Untrusted HTML tags
@@ -15,7 +15,7 @@ import type {
 
 const SAFE_LINK_SCHEME = /^(?:https?:|mailto:)/i;
 
-/** Removes all direct children of `parent` safely without touching `innerHTML`. */
+/** Removes all element and text children of `parent`. */
 export function clearElementChildren(parent: EditorDOMElementLike): void {
   while (parent.children.length > 0) {
     const last = parent.children[parent.children.length - 1];
@@ -155,7 +155,7 @@ function renderSingleMarkdownBlock(
 
 /**
  * Safely renders one or more {@link IMarkdownString} or plain text blocks into
- * `container` using `createElement` and `textContent` only (never `innerHTML`).
+ * `container` using `createElement` and `textContent` only.
  */
 export function renderMarkdownToElement(
   doc: EditorDOMDocumentLike,

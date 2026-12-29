@@ -5,7 +5,7 @@
  * - {@link RenameInputDOMView} (inline F2 symbol rename box)
  * - {@link CodeActionMenuDOMView} (quick-fix / refactoring menu)
  *
- * Strictly uses `createElement` + `textContent` (zero `innerHTML`).
+ * Builds the view using `createElement` and `textContent`.
  */
 
 import type { ModelRegistry } from "../model/model-registry.js";

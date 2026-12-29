@@ -5,7 +5,7 @@
  * - {@link SignatureHelpDOMView} (parameter hints with active param highlight
  *   and overload switcher)
  *
- * Strictly uses `createElement` + `textContent` (zero `innerHTML`).
+ * Builds the view using `createElement` and `textContent`.
  */
 
 import { CompletionItemKind } from "../language/provider-types.js";

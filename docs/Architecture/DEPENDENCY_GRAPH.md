@@ -4512,7 +4512,7 @@ graph LR
 
 ---
 
-### `packages/ui/src/editor/widgets/dom-markdown.ts` - Safe, zero-`innerHTML` Markdown-to-DOM renderer for editor hover cards,
+### `packages/ui/src/editor/widgets/dom-markdown.ts` - Markdown renderer using DOM nodes for editor hover cards,
 
 **Internal Dependencies:**
 
