@@ -322,7 +322,7 @@ jobs:
       superseded_1: ${{ steps.tip.outputs.superseded_1 }}
       superseded_2: ${{ steps.tip.outputs.superseded_2 }}
     name: Runtime tests (${{ matrix.shard }}/2)
-    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ github.event.pull_request.head.repo.full_name && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false

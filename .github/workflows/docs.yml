@@ -42,7 +42,7 @@ concurrency:
 jobs:
   build:
     name: Build the site
-    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ github.event.pull_request.head.repo.full_name && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || vars.CI_RUNNER || 'ubuntu-latest' }}
     # Measured 2026-09-16: five runs of this workflow end to end took 1m08s-2m31s, the build
     # job being the bulk of it. The multiple here (~6x) is deliberately looser than ci.yml's
     # 2.7x because the sample is a whole-workflow duration rather than a per-job one, and a
@@ -119,7 +119,7 @@ jobs:
   deploy:
     name: Deploy to Pages
     needs: build
-    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ github.event.pull_request.head.repo.full_name && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || vars.CI_RUNNER || 'ubuntu-latest' }}
     # Activation retains its ten-minute limit; optional cache work happens after the site is live.
     timeout-minutes: 16
     permissions:
