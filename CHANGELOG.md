@@ -12,6 +12,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - The UI editor can keep immutable scene settings in history, group edits into a named revision, jump to any retained revision, and clear or restore a history.
 
+### 2026-12-29 — Buy Me a Coffee links
+
+- Add a Buy Me a Coffee link to the homepage footer, opening in a new tab, and a `.github/FUNDING.yml` so the repository Sponsor button offers Buy Me a Coffee.
+
 ### 2026-12-29 — Path geometry and font atlas budgets
 
 - Read bounded ZIP entries and write aligned model packages with the public assets API.
