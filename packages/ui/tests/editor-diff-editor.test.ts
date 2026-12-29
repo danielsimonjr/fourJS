@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { CodeEditor } from "../src/editor/code-editor.js";
 import {
+  CodeEditor,
   DiffEditor,
   createDiffEditor,
   type DiffInlineDeletedZoneData,
   type DiffSpacerZoneData,
   type IDiffUpdateEvent,
-} from "../src/editor/diff-editor.js";
+} from "../src/editor/index.js";
 import { TextModel } from "../src/editor/index.js";
 import { ThemeService } from "../src/editor/index.js";
 import { OverviewRulerLane, Position, Range } from "../src/editor/index.js";

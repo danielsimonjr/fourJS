@@ -149,7 +149,7 @@ const SURFACE_META: Readonly<
  * editor popup/overlay surface.
  *
  * Applications hosting {@link CodeEditor} inside a fourJS WebGPU/WebGL/Canvas/
- * SVG scene can attach a {@link WidgetSkin} to any surface in
+ * SVG scene can attach a `WidgetSkin` to any surface in
  * `editor.widgetSurfaces` to draw suggest lists, hover cards, find bars,
  * command palettes, peek panels, and context menus natively in the scene graph.
  * When closed, `visible` and `enabled` are `false` so inactive popups never

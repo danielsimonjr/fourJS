@@ -662,7 +662,7 @@ export class EditorAccessibilityController implements EditorDisposable {
 
   /**
    * Returns `true` when reduced motion is active according to `@fourjs/ui`'s
-   * {@link prefersReducedMotion}.
+   * `prefersReducedMotion`.
    */
   isReducedMotion(): boolean {
     return prefersReducedMotion();

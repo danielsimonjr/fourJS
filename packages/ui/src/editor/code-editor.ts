@@ -4,7 +4,7 @@
  *
  * Original native TypeScript implementation for fourJS extending
  * {@link UIWidget} so code editors participate directly in the unified fourJS
- * scene graph, layout engine, focus/keyboard routing, and {@link WidgetSkin}
+ * scene graph, layout engine, focus/keyboard routing, and `WidgetSkin`
  * visual contract while wiring all Monaco-compatible editor subsystems.
  */
 
@@ -632,7 +632,7 @@ export class CodeEditor extends UIWidget implements IStandaloneCodeEditor {
 
   /**
    * FourJS scene-graph {@link EditorPopupSurfaceWidget} children for attaching
-   * custom {@link WidgetSkin}s to interactive editor popups (suggest, hover,
+   * custom `WidgetSkin` instances to interactive editor popups (suggest, hover,
    * signature help, find, command palette, peek, context menu, rename, code actions).
    */
   get widgetSurfaces(): EditorWidgetSurfaceMap {

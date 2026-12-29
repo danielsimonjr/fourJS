@@ -25,10 +25,12 @@ import {
   renderMarkdownToElement,
   type EditorDOMDocumentLike,
   type EditorDOMElementLike,
-  type EditorDOMHost,
   type EditorDOMStyleLike,
 } from "../src/editor/index.js";
-import { installAccessibilityMirror } from "../src/accessibility.js";
+import {
+  installAccessibilityMirror,
+  type DocumentLike,
+} from "../src/accessibility.js";
 import { Panel } from "../src/panel.js";
 import type { WidgetSkin } from "../src/widget.js";
 
@@ -61,12 +63,12 @@ class FakeDOMElement implements EditorDOMElementLike {
   constructor(tag: string, doc: FakeDOMDocument) {
     this.tagName = tag.toUpperCase();
     this.ownerDocument = doc;
-    const bag: Record<string, string | ((n: string, v: string) => void)> = {
+    const bag: EditorDOMStyleLike = {
       setProperty(name: string, val: string): void {
         bag[name] = val;
       },
     };
-    this.style = bag as EditorDOMStyleLike;
+    this.style = bag;
   }
 
   get children(): ArrayLike<FakeDOMElement> {
@@ -440,7 +442,7 @@ describe("CodeEditor default interactive browser widgets", () => {
     });
 
     const ed = createEditor(
-      host as unknown as EditorDOMHost,
+      host,
       {
         value: "obj.\nadd(1, 2)\n",
         language: "typescript",
@@ -523,7 +525,7 @@ describe("CodeEditor default interactive browser widgets", () => {
     const customSpy = vi.fn();
 
     const ed = createEditor(
-      host as unknown as EditorDOMHost,
+      host,
       {
         value: "foo bar\nFOO baz\nfoo qux",
         language: "plaintext",
@@ -670,11 +672,7 @@ describe("CodeEditor default interactive browser widgets", () => {
       },
     });
 
-    const ed = createEditor(
-      host as unknown as EditorDOMHost,
-      { model },
-      services,
-    );
+    const ed = createEditor(host, { model }, services);
     ed.layout({ width: 720, height: 360 });
     ed.setPosition(new Position(2, 12));
 
@@ -761,7 +759,7 @@ describe("CodeEditor default interactive browser widgets", () => {
     const services = createIsolatedServices();
 
     const ed = createEditor(
-      host as unknown as EditorDOMHost,
+      host,
       {
         value: "hello\nworld\n",
         language: "plaintext",
@@ -797,9 +795,7 @@ describe("CodeEditor default interactive browser widgets", () => {
     const rootPanel = new Panel({ width: 720, height: 360 });
     rootPanel.add(ed);
     const mirror = installAccessibilityMirror(rootPanel, {
-      document: doc as unknown as Parameters<
-        typeof installAccessibilityMirror
-      >[1]["document"],
+      document: doc as unknown as DocumentLike,
     });
     ed.commandPalette.open();
     mirror.syncAll();
@@ -884,7 +880,7 @@ describe("CodeEditor default interactive browser widgets", () => {
     );
 
     const diff = createDiffEditor(
-      host as unknown as EditorDOMHost,
+      host,
       { renderSideBySide: true, enableSplitViewResizing: true },
       services,
     );
@@ -1016,11 +1012,7 @@ describe("CodeEditor default interactive browser widgets", () => {
       },
     });
 
-    const ed = createEditor(
-      host as unknown as EditorDOMHost,
-      { model },
-      services,
-    );
+    const ed = createEditor(host, { model }, services);
     ed.layout({ width: 720, height: 360 });
 
     const rootEl = ed.domRenderer!.getRootElement() as FakeDOMElement;

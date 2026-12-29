@@ -9,7 +9,7 @@ import {
   type IConfigurationChangedEvent,
   type IEditorMouseEvent,
   type IModelChangedEvent,
-} from "../src/editor/code-editor.js";
+} from "../src/editor/index.js";
 import { MemoryClipboardAdapter } from "../src/editor/index.js";
 import { KeyCode, KeyMod, type KeyEventLike } from "../src/editor/index.js";
 import {
