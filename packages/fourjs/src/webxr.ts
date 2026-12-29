@@ -123,7 +123,7 @@ function createBaseLayer<Layer extends WebXRLayer>(
   });
 }
 
-const presenting = new WeakSet<object>();
+const presenting = /* @__PURE__ */ new WeakSet<object>();
 
 /**
  * Presents a scene on a session obtained from navigator.xr.requestSession().

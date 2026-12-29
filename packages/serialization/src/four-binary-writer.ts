@@ -164,7 +164,11 @@ export interface FourBinaryPackageInput {
 }
 
 /** UTF-8 codec for section payloads; a module constant so nothing allocates twice. */
-const encoder = new TextEncoder();
+const encoder = /* @__PURE__ */ new TextEncoder();
+let strictDecoder: TextDecoder | null = null;
+function getStrictDecoder(): TextDecoder {
+  return (strictDecoder ??= new TextDecoder("utf-8", { fatal: true }));
+}
 
 /**
  * Whether `text` is well-formed Unicode (no lone surrogate code units).
@@ -263,13 +267,12 @@ function refusedLimit(
   );
 }
 
-/** ASCII bytes of a four-character chunk id. */
-function idBytes(id: string): Uint8Array {
-  const bytes = new Uint8Array(id.length);
-  for (let i = 0; i < id.length; i += 1) {
-    bytes[i] = id.charCodeAt(i);
-  }
-  return bytes;
+/** Writes the four ASCII bytes of a chunk id directly into `target` at `offset`. */
+function writeIdBytes(target: Uint8Array, offset: number, id: string): void {
+  target[offset] = id.charCodeAt(0);
+  target[offset + 1] = id.charCodeAt(1);
+  target[offset + 2] = id.charCodeAt(2);
+  target[offset + 3] = id.charCodeAt(3);
 }
 
 /** Lexicographic order over UTF-8 bytes — the order the guide's canonical form names. */
@@ -414,7 +417,7 @@ function preservedManifestBytesMatchLive(
 ): boolean {
   let text: string;
   try {
-    text = new TextDecoder("utf-8", { fatal: true }).decode(payload);
+    text = getStrictDecoder().decode(payload);
   } catch {
     return false;
   }
@@ -435,19 +438,18 @@ function preservedManifestBytesMatchLive(
   }
 }
 
-/** A prepared `BLOB` chunk: its key bytes and its complete payload. */
+/** A prepared `BLOB` chunk: its key bytes and uncopied resource bytes. */
 interface PreparedBlob {
   readonly key: string;
-  readonly payload: Uint8Array;
+  readonly keyBytes: Uint8Array;
+  readonly data: Uint8Array;
+  readonly payloadLength: number;
 }
 
 /**
- * Validates the embedded resources and renders one payload per `BLOB` chunk,
- * in ascending key order.
- *
- * Each payload is the `u16` key length, the key's UTF-8 bytes, then the
- * resource bytes for the rest of it — the guide's layout, with no padding and
- * no terminator.
+ * Validates the embedded resources and prepares one record per `BLOB` chunk,
+ * in ascending key order, without copying the resource bytes into an
+ * intermediate buffer.
  */
 function prepareBlobs(
   blobs: readonly FourBinaryBlob[] | undefined,
@@ -474,7 +476,10 @@ function prepareBlobs(
   }
   const declared = new Set(manifest?.keys ?? []);
   const seen = new Set<string>();
-  const prepared = blobs.map((blob: FourBinaryBlob) => {
+  const list = blobs as readonly FourBinaryBlob[];
+  const prepared: PreparedBlob[] = [];
+  for (let i = 0; i < list.length; i += 1) {
+    const blob = list[i];
     if (typeof blob !== "object" || blob === null || Array.isArray(blob)) {
       throw refuse("A BLOB entry must be an object of { key, bytes }.");
     }
@@ -510,21 +515,24 @@ function prepareBlobs(
         { key },
       );
     }
-    const payload = new Uint8Array(2 + keyBytes.length + bytes.length);
-    new DataView(payload.buffer).setUint16(0, keyBytes.length, true);
-    payload.set(keyBytes, 2);
-    payload.set(bytes, 2 + keyBytes.length);
-    return { key, keyBytes, payload };
-  });
-  return prepared
-    .sort((a, b) => compareBytes(a.keyBytes, b.keyBytes))
-    .map(({ key, payload }) => ({ key, payload }));
+    prepared.push({
+      key,
+      keyBytes,
+      data: bytes,
+      payloadLength: 2 + keyBytes.length + bytes.length,
+    });
+  }
+  prepared.sort((a, b) => compareBytes(a.keyBytes, b.keyBytes));
+  return prepared;
 }
 
-/** One prepared section: its id, its payload, and the offset it starts at. */
+/** One prepared section: its id, its payload length, and either raw payload or direct BLOB parts. */
 interface PreparedChunk {
   readonly id: string;
-  readonly payload: Uint8Array;
+  readonly payloadLength: number;
+  readonly payload?: Uint8Array;
+  readonly keyBytes?: Uint8Array;
+  readonly data?: Uint8Array;
 }
 
 /**
@@ -615,10 +623,15 @@ function preparePreserved(
       );
     }
     const at = grouped.get(position);
+    const entry: PreparedChunk = {
+      id,
+      payloadLength: bytes.length,
+      payload: bytes,
+    };
     if (at === undefined) {
-      grouped.set(position, [{ id, payload: bytes }]);
+      grouped.set(position, [entry]);
     } else {
-      at.push({ id, payload: bytes });
+      at.push(entry);
     }
   }
   return grouped;
@@ -631,7 +644,7 @@ function packageByteLength(
 ): number {
   let total = headerBytes;
   for (const chunk of chunks) {
-    total += FOUR_BINARY_CHUNK_HEADER_BYTES + chunk.payload.length;
+    total += FOUR_BINARY_CHUNK_HEADER_BYTES + chunk.payloadLength;
   }
   return total;
 }
@@ -687,12 +700,23 @@ export function encodeFourBinaryPackage(
     }
   }
 
-  const written: PreparedChunk[] = [{ id: "SCEN", payload: scene }];
+  const written: PreparedChunk[] = [
+    { id: "SCEN", payloadLength: scene.length, payload: scene },
+  ];
   if (maniPayload !== null) {
-    written.push({ id: "MANI", payload: maniPayload });
+    written.push({
+      id: "MANI",
+      payloadLength: maniPayload.length,
+      payload: maniPayload,
+    });
   }
   for (const blob of blobs) {
-    written.push({ id: "BLOB", payload: blob.payload });
+    written.push({
+      id: "BLOB",
+      payloadLength: blob.payloadLength,
+      keyBytes: blob.keyBytes,
+      data: blob.data,
+    });
   }
   const preserved = preparePreserved(input.preserved, written.length);
 
@@ -740,10 +764,17 @@ export function encodeFourBinaryPackage(
 
   let offset = headerBytes;
   for (const chunk of chunks) {
-    bytes.set(idBytes(chunk.id), offset);
-    view.setUint32(offset + 4, chunk.payload.length, true);
-    bytes.set(chunk.payload, offset + FOUR_BINARY_CHUNK_HEADER_BYTES);
-    offset += FOUR_BINARY_CHUNK_HEADER_BYTES + chunk.payload.length;
+    writeIdBytes(bytes, offset, chunk.id);
+    view.setUint32(offset + 4, chunk.payloadLength, true);
+    const bodyOffset = offset + FOUR_BINARY_CHUNK_HEADER_BYTES;
+    if (chunk.payload !== undefined) {
+      bytes.set(chunk.payload, bodyOffset);
+    } else if (chunk.keyBytes !== undefined && chunk.data !== undefined) {
+      view.setUint16(bodyOffset, chunk.keyBytes.length, true);
+      bytes.set(chunk.keyBytes, bodyOffset + 2);
+      bytes.set(chunk.data, bodyOffset + 2 + chunk.keyBytes.length);
+    }
+    offset = bodyOffset + chunk.payloadLength;
   }
   return bytes;
 }

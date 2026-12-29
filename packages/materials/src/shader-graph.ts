@@ -71,7 +71,18 @@ export type ShaderPrecision = "low" | "medium" | "high";
 
 /** Recognizes the integer graph types that require bit-preserving transport. */
 export function isShaderIntegerType(type: string): type is ShaderIntegerType {
-  return type === "int" || type === "uint" || /^[iu]vec[234]$/.test(type);
+  if (type === "int" || type === "uint") return true;
+  if (type.length !== 5) return false;
+  const c0 = type.charCodeAt(0);
+  if (c0 !== 105 && c0 !== 117) return false;
+  const c4 = type.charCodeAt(4);
+  return (
+    type.charCodeAt(1) === 118 &&
+    type.charCodeAt(2) === 101 &&
+    type.charCodeAt(3) === 99 &&
+    c4 >= 50 &&
+    c4 <= 52
+  );
 }
 
 const packedSignatures = {
@@ -691,7 +702,8 @@ const IDENTIFIER_PATTERN = /^[A-Za-z][A-Za-z0-9_]*$/;
 const SWIZZLE_PATTERN = /^[xyzw]{1,4}$/;
 
 /** The component index each swizzle letter selects. */
-const SWIZZLE_INDEX: Readonly<Record<string, number>> = Object.freeze({
+const SWIZZLE_INDEX: Readonly<Record<string, number>> =
+  /* @__PURE__ */ Object.freeze({
   x: 0,
   y: 1,
   z: 2,
@@ -765,8 +777,8 @@ export function forEachShaderNodeReference(
       return;
     case "materialXNoise":
       visit(node.position, "position");
-      for (const [i, id] of node.parameters.entries())
-        visit(id, "parameters", i);
+      for (let i = 0; i < node.parameters.length; i += 1)
+        visit(node.parameters[i], "parameters", i);
       return;
     case "matcapUv":
       visit(node.position, "position");
@@ -781,14 +793,17 @@ export function forEachShaderNodeReference(
       if (node.level !== undefined) visit(node.level, "level");
       if (node.bias !== undefined) visit(node.bias, "bias");
       if (node.grad)
-        for (const [i, id] of node.grad.entries()) visit(id, "grad", i);
+        for (let i = 0; i < node.grad.length; i += 1)
+          visit(node.grad[i], "grad", i);
       return;
     case "arrayElement":
       visit(node.index, "index");
-      for (const [i, id] of node.elements.entries()) visit(id, "elements", i);
+      for (let i = 0; i < node.elements.length; i += 1)
+        visit(node.elements[i], "elements", i);
       return;
     case "compose":
-      for (const [i, id] of node.parts.entries()) visit(id, "parts", i);
+      for (let i = 0; i < node.parts.length; i += 1)
+        visit(node.parts[i], "parts", i);
       return;
     case "interpolate":
     case "bitcast":
@@ -803,7 +818,8 @@ export function forEachShaderNodeReference(
       visit(node.right, "right");
       return;
     case "ternary":
-      for (const [i, id] of node.inputs.entries()) visit(id, "inputs", i);
+      for (let i = 0; i < node.inputs.length; i += 1)
+        visit(node.inputs[i], "inputs", i);
       return;
     case "mix":
       visit(node.a, "a");
@@ -1044,8 +1060,149 @@ function unaryResultType(
  * construction (§85's setup-time stance — a backend never validates inside a
  * frame, §61), and `validateEffectRenderPass` runs it for a §70 graph effect.
  */
+const frozenGraphs = /* @__PURE__ */ new WeakSet<ShaderGraph>();
+const frozenAnalysisCache =
+  /* @__PURE__ */ new WeakMap<ShaderGraph, ShaderGraphAnalysis>();
+
 export function analyzeShaderGraph(graph: ShaderGraph): ShaderGraphAnalysis {
+  if (frozenGraphs.has(graph)) {
+    const cached = frozenAnalysisCache.get(graph);
+    if (cached !== undefined) {
+      return cached;
+    }
+    const analysis = analyzeGraph(graph, true);
+    frozenAnalysisCache.set(graph, analysis);
+    return analysis;
+  }
   return analyzeGraph(graph, true);
+}
+
+/**
+ * Validates and deeply freezes `graph` in one pass, caching its analysis for
+ * subsequent `analyzeShaderGraph` / `NodeMaterial` calls on the same graph.
+ * @internal
+ */
+export function analyzeAndFreezeShaderGraph(graph: ShaderGraph): {
+  readonly graph: ShaderGraph;
+  readonly analysis: ShaderGraphAnalysis;
+} {
+  if (frozenGraphs.has(graph)) {
+    let analysis = frozenAnalysisCache.get(graph);
+    if (analysis === undefined) {
+      analysis = analyzeGraph(graph, true);
+      frozenAnalysisCache.set(graph, analysis);
+    }
+    return { graph, analysis };
+  }
+  const analysis = analyzeGraph(graph, true);
+  const frozen = freezeShaderGraph(graph);
+  frozenAnalysisCache.set(frozen, analysis);
+  return { graph: frozen, analysis };
+}
+
+/**
+ * Incremental per-node type cache for append-only `ShaderGraphBuilder` graphs.
+ * Turns repeated `builder.typeOf()` calls from O(N^2) into O(N) total while
+ * falling back to full `analyzeShaderNodeType` whenever stage/reachability
+ * checks could reject a node.
+ * @internal
+ */
+export class ShaderNodeTypeCache {
+  readonly domain: ShaderDomain;
+  readonly #types: ShaderValueType[] = [];
+  readonly #uniformTypes = new Map<
+    string,
+    Extract<ShaderNode, { kind: "uniform" }>
+  >();
+  readonly #storageDeclarations = new Map<
+    string,
+    Extract<ShaderNode, { kind: "storage" }>
+  >();
+  readonly #textureBindings = new Map<string, string>();
+  readonly #customAttributes = new Map<string, ShaderCustomAttribute>();
+  readonly #storageNames = new Set<string>();
+  #complex = false;
+
+  constructor(domain: ShaderDomain) {
+    this.domain = domain;
+  }
+
+  typeOf(nodes: readonly ShaderNode[], nodeId: ShaderNodeId): ShaderValueType {
+    if (
+      this.#complex ||
+      nodes.length === 0 ||
+      nodes.length > MAX_SHADER_GRAPH_NODES ||
+      nodeId < 0 ||
+      nodeId >= nodes.length
+    ) {
+      return analyzeShaderNodeType(nodes, this.domain, nodeId);
+    }
+    const start = this.#types.length;
+    if (start < nodes.length) {
+      validateShaderNodeRange(
+        nodes,
+        this,
+        start,
+        this.#types,
+        this.#uniformTypes,
+        this.#storageDeclarations,
+      );
+      for (let i = start; i < nodes.length; i += 1) {
+        const node = nodes[i];
+        if (node.kind === "meshIndex" || node.kind === "interpolate") {
+          this.#complex = true;
+          break;
+        }
+        if (node.kind === "texture" || node.kind === "textureSize") {
+          const dimension = node.dimension ?? "2d";
+          const integer = node.kind === "texture" ? node.integer : undefined;
+          const binding = integer ?? dimension;
+          const prev = this.#textureBindings.get(node.name);
+          if (prev !== undefined) {
+            if (prev !== binding) {
+              this.#complex = true;
+              break;
+            }
+          } else {
+            this.#textureBindings.set(node.name, binding);
+            if (this.#textureBindings.size > MAX_SHADER_GRAPH_TEXTURES) {
+              this.#complex = true;
+              break;
+            }
+          }
+        } else if (node.kind === "customAttribute") {
+          const prev = this.#customAttributes.get(node.name);
+          if (prev !== undefined) {
+            if (
+              prev.type !== node.type ||
+              prev.rate !== node.rate ||
+              prev.vertexColor !== node.vertexColor
+            ) {
+              this.#complex = true;
+              break;
+            }
+          } else {
+            this.#customAttributes.set(node.name, {
+              name: node.name,
+              type: node.type,
+              rate: node.rate,
+              ...(node.vertexColor && { vertexColor: true }),
+            });
+          }
+        } else if (node.kind === "storage") {
+          this.#storageNames.add(node.name);
+          if (this.#storageNames.size > MAX_SHADER_GRAPH_STORAGE) {
+            this.#complex = true;
+            break;
+          }
+        }
+      }
+      if (this.#complex) {
+        return analyzeShaderNodeType(nodes, this.domain, nodeId);
+      }
+    }
+    return this.#types[nodeId];
+  }
 }
 
 /** Direct uses of each graph node in the emitted vertex and fragment stages, indexed by node ID. */
@@ -1136,12 +1293,33 @@ function analyzeGraph(
     Extract<ShaderNode, { kind: "storage" }>
   >();
 
-  for (let index = 0; index < nodes.length; index += 1) {
+  validateShaderNodeRange(
+    nodes,
+    graph,
+    0,
+    types,
+    uniformTypes,
+    storageDeclarations,
+  );
+  return finishAnalyzeGraph(graph, requireColor, counts, defines, types);
+}
+
+function validateShaderNodeRange(
+  nodes: readonly ShaderNode[],
+  graph: { readonly domain: ShaderDomain },
+  startIndex: number,
+  types: ShaderValueType[],
+  uniformTypes: Map<string, Extract<ShaderNode, { kind: "uniform" }>>,
+  storageDeclarations: Map<string, Extract<ShaderNode, { kind: "storage" }>>,
+): void {
+  for (let index = startIndex; index < nodes.length; index += 1) {
     const node = nodes[index];
     if (
       (node.kind === "constant" || node.kind === "uniform") &&
       node.precision !== undefined &&
-      !["low", "medium", "high"].includes(node.precision)
+      node.precision !== "low" &&
+      node.precision !== "medium" &&
+      node.precision !== "high"
     )
       refuse(index, "unknown shader input precision");
     switch (node.kind) {
@@ -1881,6 +2059,16 @@ function analyzeGraph(
         );
     }
   }
+}
+
+function finishAnalyzeGraph(
+  graph: ShaderGraph,
+  requireColor: boolean,
+  counts: { vertex: number[]; fragment: number[] } | undefined,
+  defines: Readonly<Record<string, boolean>> | undefined,
+  types: ShaderValueType[],
+): ShaderGraphAnalysis {
+  const nodes = graph.nodes;
 
   // The outputs.
   const color = graph.color;
@@ -2207,7 +2395,7 @@ function markReachable(
   varyings?: Map<ShaderNodeId, Set<ShaderInterpolation | undefined>>,
   counts?: number[],
 ): boolean[] {
-  const reachable = nodes.map(() => false);
+  const reachable = new Array<boolean>(nodes.length).fill(false);
   if (counts) {
     counts.length = nodes.length;
     counts.fill(0);
@@ -2216,8 +2404,13 @@ function markReachable(
     reachable[id] = true;
     if (counts) counts[id]++;
   }
-  for (const id of roots) mark(id);
-  for (let index = Math.max(-1, ...roots); index >= 0; index -= 1) {
+  let maxRoot = -1;
+  for (let i = 0; i < roots.length; i += 1) {
+    const id = roots[i];
+    if (id > maxRoot) maxRoot = id;
+    mark(id);
+  }
+  for (let index = maxRoot; index >= 0; index -= 1) {
     if (!reachable[index]) {
       continue;
     }
@@ -2283,13 +2476,31 @@ export function shaderDefineKey(
   if (defines === undefined) {
     return "";
   }
-  return Object.keys(defines)
-    .sort()
-    .map((name) => `${name}=${defines[name] ? "1" : "0"}`)
-    .join(",");
+  const names = Object.keys(defines);
+  const count = names.length;
+  if (count === 0) {
+    return "";
+  }
+  if (count === 1) {
+    const name = names[0];
+    return `${name}=${defines[name] ? "1" : "0"}`;
+  }
+  names.sort();
+  let key = `${names[0]}=${defines[names[0]] ? "1" : "0"}`;
+  for (let i = 1; i < count; i += 1) {
+    const name = names[i];
+    key += `,${name}=${defines[name] ? "1" : "0"}`;
+  }
+  return key;
 }
 
-const specializations = new WeakMap<ShaderGraph, Map<string, ShaderGraph>>();
+interface SpecializationEntry {
+  readonly used: ReadonlySet<string>;
+  readonly cache: Map<string, ShaderGraph>;
+}
+
+const specializations =
+  /* @__PURE__ */ new WeakMap<ShaderGraph, SpecializationEntry>();
 
 /**
  * Resolves a graph's compile-time defines: returns a frozen graph with
@@ -2303,36 +2514,63 @@ export function specializeShaderGraph(
   graph: ShaderGraph,
   overrides: Readonly<Record<string, boolean>>,
 ): ShaderGraph {
-  analyzeShaderGraph(graph);
-  freezeShaderGraph(graph);
-  const used = new Set<string>();
-  for (const node of graph.nodes) {
-    if (node.kind === "select") {
-      used.add(node.define);
+  let entry = specializations.get(graph);
+  if (entry === undefined) {
+    analyzeAndFreezeShaderGraph(graph);
+    const used = new Set<string>();
+    for (let i = 0; i < graph.nodes.length; i += 1) {
+      const node = graph.nodes[i];
+      if (node.kind === "select") {
+        used.add(node.define);
+      }
     }
+    entry = { used, cache: new Map() };
+    specializations.set(graph, entry);
   }
-  const merged: Record<string, boolean> = { ...graph.defines };
-  for (const name of Object.keys(overrides).sort()) {
-    if (!used.has(name)) {
+  const overrideNames = Object.keys(overrides);
+  if (overrideNames.length > 1) {
+    overrideNames.sort();
+  }
+  const merged: Record<string, boolean> =
+    graph.defines === undefined ? {} : { ...graph.defines };
+  for (let i = 0; i < overrideNames.length; i += 1) {
+    const name = overrideNames[i];
+    if (!entry.used.has(name)) {
       refuse(null, `define ${JSON.stringify(name)} is read by no select node`);
     }
-    merged[name] = overrides[name];
+    const val = overrides[name];
+    if (typeof val !== "boolean") {
+      refuse(null, `define ${JSON.stringify(name)} must be a boolean`);
+    }
+    merged[name] = val;
   }
-  validateDefines(merged);
-  const sorted: Record<string, boolean> = {};
-  for (const name of Object.keys(merged).sort()) {
-    sorted[name] = merged[name];
+  const mergedNames = Object.keys(merged);
+  if (mergedNames.length > MAX_SHADER_GRAPH_DEFINES) {
+    validateDefines(merged);
   }
-  const key = shaderDefineKey(sorted);
-  let cache = specializations.get(graph);
-  if (cache === undefined) {
-    cache = new Map();
-    specializations.set(graph, cache);
+  if (mergedNames.length > 1) {
+    mergedNames.sort();
   }
-  let result = cache.get(key);
+  let key = "";
+  for (let i = 0; i < mergedNames.length; i += 1) {
+    const name = mergedNames[i];
+    const part = `${name}=${merged[name] ? "1" : "0"}`;
+    key = i === 0 ? part : `${key},${part}`;
+  }
+  let result = entry.cache.get(key);
   if (result === undefined) {
-    result = freezeShaderGraph({ ...graph, defines: Object.freeze(sorted) });
-    cache.set(key, result);
+    validateDefines(merged);
+    const sorted: Record<string, boolean> = {};
+    for (let i = 0; i < mergedNames.length; i += 1) {
+      const name = mergedNames[i];
+      sorted[name] = merged[name];
+    }
+    // `graph` and every node inside `graph.nodes` are already deeply frozen.
+    const next: ShaderGraph = { ...graph, defines: Object.freeze(sorted) };
+    Object.freeze(next);
+    frozenGraphs.add(next);
+    entry.cache.set(key, next);
+    result = next;
   }
   return result;
 }
@@ -2347,6 +2585,9 @@ export function specializeShaderGraph(
  * on a counter that deliberately does not move).
  */
 export function freezeShaderGraph(graph: ShaderGraph): ShaderGraph {
+  if (frozenGraphs.has(graph)) {
+    return graph;
+  }
   for (const node of graph.nodes) {
     if (node.kind === "constant") {
       Object.freeze(node.value);
@@ -2371,10 +2612,12 @@ export function freezeShaderGraph(graph: ShaderGraph): ShaderGraph {
   if (graph.defines !== undefined) {
     Object.freeze(graph.defines);
   }
-  return Object.freeze(graph);
+  Object.freeze(graph);
+  frozenGraphs.add(graph);
+  return graph;
 }
 
-const tangentGraphs = new WeakMap<ShaderGraph, ShaderGraph>();
+const tangentGraphs = /* @__PURE__ */ new WeakMap<ShaderGraph, ShaderGraph>();
 /** Fragment output location by name, with the primary color at zero. Unknown names return -1. */
 export function shaderColorAttachmentIndex(
   graph: ShaderGraph,

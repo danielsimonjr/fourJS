@@ -20,30 +20,93 @@ export function expandDrawIndices(
     throw new RangeError("Invalid connected topology.");
   if (!Number.isSafeInteger(count) || count < 0)
     throw new RangeError("Invalid draw index count.");
-  if (source)
-    for (let i = 0; i < count; i++) {
-      const index = source[i];
-      if (!Number.isSafeInteger(index) || index < 0 || index >= vertexCount)
-        throw new RangeError("Draw index outside vertex stream.");
+  if (source) {
+    if (
+      source instanceof Uint16Array ||
+      source instanceof Uint32Array ||
+      source instanceof Uint8Array
+    ) {
+      for (let i = 0; i < count; i++) {
+        if (source[i] >= vertexCount)
+          throw new RangeError("Draw index outside vertex stream.");
+      }
+    } else {
+      for (let i = 0; i < count; i++) {
+        const index = source[i];
+        if (!Number.isSafeInteger(index) || index < 0 || index >= vertexCount)
+          throw new RangeError("Draw index outside vertex stream.");
+      }
     }
+  }
   const Index = vertexCount <= 65536 ? Uint16Array : Uint32Array;
   if (count < (lines ? 2 : 3)) return new Index(0);
-  const outputCount = lines
-    ? 2 * (mode === "line-loop" ? count : count - 1)
-    : 3 * (count - 2);
-  const output = new Index(outputCount);
-  const at = (index: number): number => (source ? source[index] : index);
   if (lines) {
-    for (let i = 0; i < outputCount / 2; i++) {
-      output[2 * i] = at(i);
-      output[2 * i + 1] = at((i + 1) % count);
+    const loop = mode === "line-loop";
+    const segments = loop ? count : count - 1;
+    const output = new Index(segments * 2);
+    const open = count - 1;
+    if (source) {
+      for (let i = 0, o = 0; i < open; i++, o += 2) {
+        output[o] = source[i];
+        output[o + 1] = source[i + 1];
+      }
+      if (loop) {
+        output[open * 2] = source[open];
+        output[open * 2 + 1] = source[0];
+      }
+    } else {
+      for (let i = 0, o = 0; i < open; i++, o += 2) {
+        output[o] = i;
+        output[o + 1] = i + 1;
+      }
+      if (loop) {
+        output[open * 2] = open;
+        output[open * 2 + 1] = 0;
+      }
+    }
+    return output;
+  }
+  const tris = count - 2;
+  const output = new Index(tris * 3);
+  if (mode === "triangle-fan") {
+    if (source) {
+      const root = source[0];
+      for (let i = 0, o = 0; i < tris; i++, o += 3) {
+        output[o] = root;
+        output[o + 1] = source[i + 1];
+        output[o + 2] = source[i + 2];
+      }
+    } else {
+      for (let i = 0, o = 0; i < tris; i++, o += 3) {
+        output[o] = 0;
+        output[o + 1] = i + 1;
+        output[o + 2] = i + 2;
+      }
+    }
+    return output;
+  }
+  // triangle-strip: alternate winding for odd triangles
+  if (source) {
+    for (let i = 0, o = 0; i < tris; i++, o += 3) {
+      if ((i & 1) !== 0) {
+        output[o] = source[i + 1];
+        output[o + 1] = source[i];
+      } else {
+        output[o] = source[i];
+        output[o + 1] = source[i + 1];
+      }
+      output[o + 2] = source[i + 2];
     }
   } else {
-    for (let i = 0; i < count - 2; i++) {
-      const odd = mode === "triangle-strip" && (i & 1) !== 0;
-      output[3 * i] = at(mode === "triangle-fan" ? 0 : odd ? i + 1 : i);
-      output[3 * i + 1] = at(odd ? i : i + 1);
-      output[3 * i + 2] = at(i + 2);
+    for (let i = 0, o = 0; i < tris; i++, o += 3) {
+      if ((i & 1) !== 0) {
+        output[o] = i + 1;
+        output[o + 1] = i;
+      } else {
+        output[o] = i;
+        output[o + 1] = i + 1;
+      }
+      output[o + 2] = i + 2;
     }
   }
   return output;

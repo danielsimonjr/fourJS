@@ -404,7 +404,7 @@ function customSolid(d: RecordData) {
   });
 }
 
-const primitives = new Map<string, (source: RecordData) => BufferGeometry>([
+const primitives = /* @__PURE__ */ new Map<string, (source: RecordData) => BufferGeometry>([
   ["TubeGeometry", tube],
   ["CylinderGeometry", tapered],
   ["ConeGeometry", tapered],

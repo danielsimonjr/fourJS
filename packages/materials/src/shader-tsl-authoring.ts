@@ -194,7 +194,7 @@ export function shaderNodeProxyConstructor<T extends object>(
   });
 }
 
-const methodChainRegistry = new Map<
+const methodChainRegistry = /* @__PURE__ */ new Map<
   string,
   (node: ShaderExpression, ...params: ShaderOperand[]) => ShaderExpression
 >();

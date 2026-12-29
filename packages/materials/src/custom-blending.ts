@@ -36,10 +36,15 @@ export interface CustomBlendOptions {
   dstAlpha?: BlendFactor;
   constant?: readonly [number, number, number, number];
 }
-const registered = new WeakSet<object>();
+let registered: WeakSet<object> | null = null;
 /** Tests whether a blend descriptor was validated by customBlending. */
 export function isCustomBlending(value: unknown): value is CustomBlendState {
-  return typeof value === "object" && value !== null && registered.has(value);
+  return (
+    registered !== null &&
+    typeof value === "object" &&
+    value !== null &&
+    registered.has(value)
+  );
 }
 function component(
   operation: BlendEquation,
@@ -137,6 +142,6 @@ export function customBlending(options: CustomBlendOptions = {}) {
       gpuFactor(alpha.dest),
     ].join(":"),
   });
-  registered.add(state);
+  (registered ??= new WeakSet<object>()).add(state);
   return state;
 }

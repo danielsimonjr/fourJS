@@ -45,9 +45,9 @@ export {
 } from "@fourjs/math";
 
 // Isolate convenience draws from explicit seededRandom sequences and simulation state.
-const random = createMulberry32(0x4a53);
-let stream = createMulberry32();
-const ids = createMulberry32(0x4f626a);
+const random = /* @__PURE__ */ createMulberry32(0x4a53);
+let stream = /* @__PURE__ */ createMulberry32();
+const ids = /* @__PURE__ */ createMulberry32(0x4f626a);
 export const MathUtils = {
   ...nativeMath,
   /** Sample an integer including both interval endpoints. */

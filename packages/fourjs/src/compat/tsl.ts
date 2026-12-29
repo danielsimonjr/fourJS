@@ -314,7 +314,7 @@ function operation(name: string): Operation | undefined {
   return undefined;
 }
 
-const authored = new WeakSet<TslNode>();
+const authored = /* @__PURE__ */ new WeakSet<TslNode>();
 
 function snapshot(input: TslInput): Build {
   if (typeof input === "number" || typeof input === "boolean")
@@ -333,7 +333,7 @@ class Scope {
     readonly replacements: ReadonlyMap<Build, ShaderExpression>,
   ) {}
 }
-const activeScopes = new WeakMap<ShaderGraphBuilder, Scope>();
+const activeScopes = /* @__PURE__ */ new WeakMap<ShaderGraphBuilder, Scope>();
 
 function scoped(source: Build, inherit: boolean, overrides?: Overrides): Build {
   const changes = Array.from(

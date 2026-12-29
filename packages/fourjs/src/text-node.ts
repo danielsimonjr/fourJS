@@ -159,10 +159,10 @@ const MAX_UINT16_INDEX = 65_535;
  * pivot, restated here because it is the whole reason a resizable derived
  * geometry can keep its id.
  */
-const EMPTY_POSITIONS = new Float32Array(0);
+const EMPTY_POSITIONS = /* @__PURE__ */ new Float32Array(0);
 
 /** See {@link EMPTY_POSITIONS}. */
-const EMPTY_INDICES = new Uint16Array(0);
+const EMPTY_INDICES = /* @__PURE__ */ new Uint16Array(0);
 
 /** The legal {@link TextAlign} values, in the §85 message's order. */
 const ALIGNMENTS: readonly TextAlign[] = ["left", "center", "right"];

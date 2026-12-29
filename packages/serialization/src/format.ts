@@ -459,7 +459,7 @@ export function asJsonObject(value: unknown, path: string): JsonObject {
 // --- document validation ----------------------------------------------------
 
 /** §42's authorities as a lookup, so validation states the vocabulary once. */
-const AUTHORITIES = new Set<string>(TRANSFORM_AUTHORITIES);
+const AUTHORITIES = /* @__PURE__ */ new Set<string>(TRANSFORM_AUTHORITIES);
 
 /**
  * The refusal for a document whose `children` nest past `@fourjs/scene`'s
@@ -496,7 +496,7 @@ export const SCENE_DOCUMENT_MAXIMUM_JSON_DEPTH = 2 * MAXIMUM_SCENE_DEPTH + 128;
  * document is deep-frozen, so {@link encodeSceneDocument} can serialize it
  * directly without re-running a second full-tree validation pass.
  */
-const validatedDocuments = new WeakSet<object>();
+const validatedDocuments = /* @__PURE__ */ new WeakSet<object>();
 
 /** @internal Marks a freshly constructed, deep-frozen canonical SceneDocument as validated. */
 export function markValidatedSceneDocument(doc: SceneDocument): SceneDocument {

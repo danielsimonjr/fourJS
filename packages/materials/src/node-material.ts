@@ -38,8 +38,7 @@
 import { Material, type MaterialOptions } from "./material.js";
 import {
   SHADER_VALUE_COMPONENTS,
-  analyzeShaderGraph,
-  freezeShaderGraph,
+  analyzeAndFreezeShaderGraph,
   type ShaderGraph,
   type ShaderReflection,
   type ShaderValueType,
@@ -131,8 +130,8 @@ export class NodeMaterial extends Material {
    */
   constructor(graph: ShaderGraph, options: NodeMaterialOptions = {}) {
     super("node-material", options);
-    const analysis = analyzeShaderGraph(graph);
-    this.graph = freezeShaderGraph(graph);
+    const { graph: frozen, analysis } = analyzeAndFreezeShaderGraph(graph);
+    this.graph = frozen;
     this.reflection = analysis.reflection;
     for (const uniform of analysis.reflection.uniforms) {
       this.#uniforms.set(uniform.name, {
@@ -216,7 +215,9 @@ export class NodeMaterial extends Material {
         );
       }
     }
-    target.set(value);
+    for (let i = 0; i < components; i++) {
+      target[i] = value[i];
+    }
     return this;
   }
 

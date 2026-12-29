@@ -176,7 +176,7 @@ type StoredGeometryInfo = Readonly<{
 }>;
 
 /** Per-batch capacity and texture IDs an imported r187 record authored; a native batch has none. */
-const batchSources = new WeakMap<
+const batchSources = /* @__PURE__ */ new WeakMap<
   object,
   {
     maxInstanceCount: number;

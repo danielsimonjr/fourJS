@@ -38,7 +38,7 @@ export function localSculptRay(mesh: Node, ray: Ray) {
   };
 }
 
-const frames = new WeakMap<
+const frames = /* @__PURE__ */ new WeakMap<
   BufferGeometry,
   { version: number; normals: Float32Array }
 >();

@@ -2587,7 +2587,7 @@ type ShapeClass = abstract new (...parameters: never[]) => Shape2D<Material>;
  * that every `Shape2D` subclass the umbrella exports is registered, which is the
  * mechanical guard §79 gets nothing else from.
  */
-const SHAPE_NODE_TYPES: ReadonlyMap<ShapeClass, string> = new Map<
+const SHAPE_NODE_TYPES: ReadonlyMap<ShapeClass, string> = /* @__PURE__ */ new Map<
   ShapeClass,
   string
 >([
@@ -2606,7 +2606,7 @@ const SHAPE_NODE_TYPES: ReadonlyMap<ShapeClass, string> = new Map<
 ]);
 
 /** The same twelve names, for the read half's one-lookup rejection. */
-const SHAPE_NODE_TYPE_NAMES: ReadonlySet<string> = new Set(
+const SHAPE_NODE_TYPE_NAMES: ReadonlySet<string> = /* @__PURE__ */ new Set(
   SHAPE_NODE_TYPES.values(),
 );
 
@@ -2615,7 +2615,7 @@ const SHAPE_NODE_TYPE_NAMES: ReadonlySet<string> = new Set(
  * defaults to `"none"` where every other shape's defaults to `"inherit"`, and
  * their `stroke` is required where every other shape's is optional.
  */
-const STROKE_ONLY_NODE_TYPES: ReadonlySet<string> = new Set([
+const STROKE_ONLY_NODE_TYPES: ReadonlySet<string> = /* @__PURE__ */ new Set([
   LINE_NODE_TYPE,
   POLYLINE_NODE_TYPE,
   ARC_NODE_TYPE,

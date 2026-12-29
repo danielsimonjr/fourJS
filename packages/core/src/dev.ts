@@ -116,7 +116,7 @@ export const DEV: boolean =
  * loaded content, so the set is also capped at
  * {@link MAXIMUM_REMEMBERED_WARNINGS}: past that the oldest key is forgotten.
  */
-const emittedWarnings = new Set<string>();
+let emittedWarnings: Set<string> | null = null;
 
 /**
  * How many {@link devWarnOnce} keys are remembered at once.
@@ -214,6 +214,7 @@ export function devWarnOnce(
   ...details: unknown[]
 ): boolean {
   if (!DEV) return false;
+  emittedWarnings ??= new Set<string>();
   if (emittedWarnings.has(key)) return false;
   if (emittedWarnings.size >= MAXIMUM_REMEMBERED_WARNINGS) {
     // A Set iterates in insertion order, so its first value is the oldest key.
@@ -235,7 +236,7 @@ export function devWarnOnce(
  * application is harmless and means "warn me about these again".
  */
 export function resetDevWarnings(): void {
-  emittedWarnings.clear();
+  emittedWarnings?.clear();
 }
 
 /**

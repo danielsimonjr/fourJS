@@ -7,7 +7,7 @@ interface Hook {
 function isMethod(value: unknown): value is Hook["invoke"] {
   return typeof value === "function";
 }
-const targets = new WeakMap<object, Map<string, Hook>>();
+const targets = /* @__PURE__ */ new WeakMap<object, Map<string, Hook>>();
 
 /** Records selected calls without replacing accessors or changing the original method's receiver. */
 export function observeInspectorMethods(

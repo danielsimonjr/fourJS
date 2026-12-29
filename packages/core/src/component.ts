@@ -97,9 +97,11 @@ function bindHost(component: Component, host: ComponentHost | null): void {
  * When no host is supplied the registry acts as its own host, which keeps it
  * usable standalone (and in tests).
  */
+const EMPTY_COMPONENTS: readonly Component[] = [];
+
 export class ComponentRegistry implements ComponentHost {
-  /** Keyed by `typeName`; `Map` preserves insertion order (ground rule 5). */
-  readonly #components = new Map<string, Component>();
+  /** Keyed by `typeName`; `Map` preserves insertion order (ground rule 5, lazy). */
+  #components: Map<string, Component> | null = null;
 
   readonly #host: ComponentHost;
 
@@ -109,12 +111,14 @@ export class ComponentRegistry implements ComponentHost {
 
   /** Live components in insertion order. */
   get components(): IterableIterator<Component> {
-    return this.#components.values();
+    return this.#components === null
+      ? (EMPTY_COMPONENTS[Symbol.iterator]() as IterableIterator<Component>)
+      : this.#components.values();
   }
 
   /** Number of attached components. */
   get size(): number {
-    return this.#components.size;
+    return this.#components?.size ?? 0;
   }
 
   /**
@@ -141,7 +145,8 @@ export class ComponentRegistry implements ComponentHost {
       );
     }
 
-    const existing = this.#components.get(typeName);
+    const components = (this.#components ??= new Map<string, Component>());
+    const existing = components.get(typeName);
     if (existing !== undefined) {
       if (existing === component) {
         return component;
@@ -162,7 +167,7 @@ export class ComponentRegistry implements ComponentHost {
       this.#detach(typeName, existing);
     }
 
-    this.#components.set(typeName, component);
+    components.set(typeName, component);
     bindHost(component, this.#host);
     component.onAttach?.(this.#host);
     return component;
@@ -170,15 +175,12 @@ export class ComponentRegistry implements ComponentHost {
 
   /** Returns the attached component of `type`, or `undefined`. */
   get<T extends Component>(type: ComponentType<T>): T | undefined {
-    const component = this.#components.get(type.typeName);
-    // Safe by construction: the map is keyed by the `typeName` of the
-    // component's own class, so a hit is an instance of `type`.
-    return component as T | undefined;
+    return this.#components?.get(type.typeName) as T | undefined;
   }
 
   /** True when a component of `type` is attached. */
   has<T extends Component>(type: ComponentType<T>): boolean {
-    return this.#components.has(type.typeName);
+    return this.#components?.has(type.typeName) ?? false;
   }
 
   /**
@@ -187,6 +189,9 @@ export class ComponentRegistry implements ComponentHost {
    * **not** dispose (§6a).
    */
   remove(component: Component): boolean {
+    if (this.#components === null) {
+      return false;
+    }
     const typeName = typeNameOf(component);
     if (typeName === undefined) {
       return false;
@@ -204,8 +209,12 @@ export class ComponentRegistry implements ComponentHost {
    * is empty afterwards.
    */
   disposeAll(): void {
-    const entries = [...this.#components.entries()].reverse();
-    this.#components.clear();
+    const components = this.#components;
+    if (components === null || components.size === 0) {
+      return;
+    }
+    const entries = [...components.entries()].reverse();
+    components.clear();
     for (const [typeName, component] of entries) {
       // Re-add nothing: the map is already cleared, so `#detach`'s delete is a
       // no-op and the lifecycle call order stays detach-then-dispose.
@@ -229,7 +238,7 @@ export class ComponentRegistry implements ComponentHost {
   }
 
   #detach(typeName: string, component: Component): void {
-    this.#components.delete(typeName);
+    this.#components?.delete(typeName);
     component.onDetach?.(this.#host);
     bindHost(component, null);
   }

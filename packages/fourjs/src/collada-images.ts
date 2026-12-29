@@ -30,7 +30,7 @@ function wrap(value: string | undefined): TextureWrap {
     ? "clamp-to-edge"
     : "repeat";
 }
-const filters = new Map<string, TextureMinFilter>([
+const filters = /* @__PURE__ */ new Map<string, TextureMinFilter>([
   ["NEAREST", "nearest"],
   ["LINEAR", "linear"],
   ["NEAREST_MIPMAP_NEAREST", "nearest-mipmap-nearest"],

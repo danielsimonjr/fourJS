@@ -275,7 +275,7 @@ type Token =
   | { readonly kind: "name"; readonly value: string; readonly at: number }
   | { readonly kind: "operator"; readonly value: string; readonly at: number };
 
-const RESERVED = new Set([
+const RESERVED = /* @__PURE__ */ new Set([
   "return",
   "if",
   "else",
@@ -287,7 +287,7 @@ const RESERVED = new Set([
   "switch",
 ]);
 
-const PRECISION = new Set(["highp", "mediump", "lowp"]);
+const PRECISION = /* @__PURE__ */ new Set(["highp", "mediump", "lowp"]);
 
 /** Splits source text into numbers, identifiers and single-character operators. */
 function tokenize(source: string): Token[] {

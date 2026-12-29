@@ -55,8 +55,8 @@ interface QueuedEvent {
  * header states the four rules.
  */
 export class EventEmitter<EventMap> {
-  /** Registration-ordered listener records, keyed by event type. */
-  readonly #listeners = new Map<PropertyKey, ListenerRecord[]>();
+  /** Registration-ordered listener records, keyed by event type (lazy). */
+  #listeners: Map<PropertyKey, ListenerRecord[]> | null = null;
 
   /** Active event type for the common non-nested dispatch (rule 4). */
   #activeType: PropertyKey | null = null;
@@ -64,8 +64,8 @@ export class EventEmitter<EventMap> {
   /** Additional event types with a nested dispatch in progress (rule 4, lazy). */
   #dispatching: Set<PropertyKey> | null = null;
 
-  /** Events deferred by rule 4, in emission order. */
-  readonly #deferred: QueuedEvent[] = [];
+  /** Events deferred by rule 4, in emission order (lazy). */
+  #deferred: QueuedEvent[] | null = null;
 
   /** Incremented when a listener is removed during an active dispatch. */
   #removalCounter = 0;
@@ -99,17 +99,17 @@ export class EventEmitter<EventMap> {
     type: K,
     listener: EventListener<EventMap[K]>,
   ): void {
-    const records = this.#listeners.get(type);
+    const records = this.#listeners?.get(type);
     if (records === undefined) {
       return;
     }
-    const index = records.findIndex(
-      (record) => !record.removed && record.listener === listener,
-    );
-    if (index === -1) {
-      return;
+    for (let i = 0; i < records.length; i += 1) {
+      const record = records[i];
+      if (!record.removed && record.listener === listener) {
+        this.#remove(type, record);
+        return;
+      }
     }
-    this.#remove(type, records[index]);
   }
 
   /**
@@ -118,39 +118,23 @@ export class EventEmitter<EventMap> {
    */
   emit<K extends keyof EventMap>(type: K, event: EventMap[K]): void {
     if (this.#activeType === null) {
-      const records = this.#listeners.get(type);
-      if (records === undefined || records.length === 0) {
-        if (this.#deferred.length === 0) {
-          return;
-        }
-      } else {
-        const length = records.length;
-        const removalsBefore = this.#removalCounter;
-        this.#activeType = type;
+      const listeners = this.#listeners;
+      if (listeners === null) {
+        return;
+      }
+      const records = listeners.get(type);
+      if (records !== undefined && records.length > 0) {
         let completed = false;
         try {
-          for (let i = 0; i < length; i += 1) {
-            const record = records[i];
-            if (record.removed) {
-              continue;
-            }
-            if (record.once) {
-              this.#remove(type, record);
-            }
-            (record.listener as EventListener<unknown>)(event);
-          }
+          this.#dispatch(type, event, records);
           completed = true;
         } finally {
-          this.#activeType = null;
-          if (this.#removalCounter !== removalsBefore) {
-            this.#compact(type);
-          }
-          if (!completed) {
+          if (!completed && this.#deferred !== null) {
             this.#deferred.length = 0;
           }
         }
       }
-      if (this.#deferred.length > 0) {
+      if (this.#deferred !== null && this.#deferred.length > 0) {
         let drained = false;
         try {
           this.#drain();
@@ -169,11 +153,14 @@ export class EventEmitter<EventMap> {
     }
 
     if (this.#isDispatching(type)) {
-      this.#deferred.push({ type, event });
+      (this.#deferred ??= []).push({ type, event });
       return;
     }
-    this.#dispatch(type, event);
-    if (this.#deferred.length > 0) {
+    const records = this.#listeners?.get(type);
+    if (records !== undefined && records.length > 0) {
+      this.#dispatch(type, event, records);
+    }
+    if (this.#deferred !== null && this.#deferred.length > 0) {
       this.#drain();
     }
   }
@@ -183,13 +170,8 @@ export class EventEmitter<EventMap> {
     type: K,
     listener?: EventListener<EventMap[K]>,
   ): number {
-    if (this.#listeners.size === 0) {
-      return 0;
-    }
-    const records = this.#listeners.get(type);
-    if (records === undefined) {
-      return 0;
-    }
+    const records = this.#listeners?.get(type);
+    if (records === undefined) return 0;
     let count = 0;
     for (const record of records) {
       if (
@@ -217,12 +199,11 @@ export class EventEmitter<EventMap> {
    * pins its subtree until those listeners are removed.
    */
   listenerCountAll(): number {
+    if (this.#listeners === null) return 0;
     let count = 0;
     for (const records of this.#listeners.values()) {
       for (const record of records) {
-        if (!record.removed) {
-          count += 1;
-        }
+        if (!record.removed) count += 1;
       }
     }
     return count;
@@ -233,25 +214,21 @@ export class EventEmitter<EventMap> {
    * paths that must not leave detached nodes retaining listeners (§83).
    */
   removeAllListeners<K extends keyof EventMap>(type?: K): void {
+    const listeners = this.#listeners;
     if (type === undefined) {
-      for (const records of this.#listeners.values()) {
-        for (const record of records) {
-          record.removed = true;
+      if (listeners !== null) {
+        for (const records of listeners.values()) {
+          for (const record of records) record.removed = true;
         }
+        listeners.clear();
       }
-      this.#listeners.clear();
-      // Teardown from inside a dispatch (a node disposed by its own handler)
-      // must also drop the events deferred by rule 4, or they are delivered
-      // to whatever registers next (2026-11-04 audit).
-      this.#deferred.length = 0;
+      if (this.#deferred !== null) this.#deferred.length = 0;
       return;
     }
-    const records = this.#listeners.get(type);
+    const records = listeners?.get(type);
     if (records !== undefined) {
-      for (const record of records) {
-        record.removed = true;
-      }
-      this.#listeners.delete(type);
+      for (const record of records) record.removed = true;
+      listeners!.delete(type);
     }
     this.#discardDeferred(type);
   }
@@ -259,6 +236,9 @@ export class EventEmitter<EventMap> {
   /** Drops the rule-4 queue entries of `type`, in place and allocation-free. */
   #discardDeferred(type: PropertyKey): void {
     const deferred = this.#deferred;
+    if (deferred === null || deferred.length === 0) {
+      return;
+    }
     let write = 0;
     for (let read = 0; read < deferred.length; read += 1) {
       const queued = deferred[read];
@@ -282,29 +262,18 @@ export class EventEmitter<EventMap> {
    * A listener that throws aborts the remaining listeners of this dispatch, but
    * the dispatch bookkeeping is always unwound so the emitter stays usable.
    */
-  #dispatch(type: PropertyKey, event: unknown): void {
-    const records = this.#listeners.get(type);
-    if (records === undefined || records.length === 0) {
-      return;
-    }
-    // No per-emit copy (2026-09-11): the loop captures `length` now, so a
-    // listener added during dispatch (pushed past it) is not delivered — rule
-    // 3 unchanged — and `#remove` defers its splice while `type` is being
-    // dispatched (see `#remove`), so indices stay stable; `removed` is the
-    // per-record skip either way. Physics emits each contact on two bodies,
-    // which made the old `slice()` hundreds of allocations per fixed step.
+  #dispatch(
+    type: PropertyKey,
+    event: unknown,
+    records: ListenerRecord[],
+  ): void {
     const length = records.length;
     const removalsBefore = this.#removalCounter;
     const useActiveSlot = this.#activeType === null;
     if (useActiveSlot) {
       this.#activeType = type;
     } else {
-      let set = this.#dispatching;
-      if (set === null) {
-        set = new Set<PropertyKey>();
-        this.#dispatching = set;
-      }
-      set.add(type);
+      (this.#dispatching ??= new Set<PropertyKey>()).add(type);
     }
     try {
       for (let i = 0; i < length; i += 1) {
@@ -313,8 +282,6 @@ export class EventEmitter<EventMap> {
           continue;
         }
         if (record.once) {
-          // Remove before delivery so a listener that re-emits (deferred) or
-          // inspects the emitter never observes a spent `once` registration.
           this.#remove(type, record);
         }
         (record.listener as EventListener<unknown>)(event);
@@ -333,7 +300,11 @@ export class EventEmitter<EventMap> {
 
   /** Drops the records `#remove` left in place during a dispatch of `type`. */
   #compact(type: PropertyKey): void {
-    const records = this.#listeners.get(type);
+    const listeners = this.#listeners;
+    if (listeners === null) {
+      return;
+    }
+    const records = listeners.get(type);
     if (records === undefined) {
       return;
     }
@@ -347,7 +318,7 @@ export class EventEmitter<EventMap> {
     }
     records.length = write;
     if (write === 0) {
-      this.#listeners.delete(type);
+      listeners.delete(type);
     }
   }
 
@@ -357,9 +328,13 @@ export class EventEmitter<EventMap> {
     once: boolean,
   ): Unsubscribe {
     const record: ListenerRecord = { listener, once, removed: false };
-    const records = this.#listeners.get(type);
+    const listeners = (this.#listeners ??= new Map<
+      PropertyKey,
+      ListenerRecord[]
+    >());
+    const records = listeners.get(type);
     if (records === undefined) {
-      this.#listeners.set(type, [record]);
+      listeners.set(type, [record]);
     } else {
       records.push(record);
     }
@@ -373,13 +348,15 @@ export class EventEmitter<EventMap> {
       return;
     }
     record.removed = true;
-    const records = this.#listeners.get(type);
+    const listeners = this.#listeners;
+    if (listeners === null) {
+      return;
+    }
+    const records = listeners.get(type);
     if (records === undefined) {
       return;
     }
     if (this.#isDispatching(type)) {
-      // Splicing under a live index loop would skip the next listener;
-      // `#dispatch` compacts once the loop is done.
       this.#removalCounter += 1;
       return;
     }
@@ -388,7 +365,7 @@ export class EventEmitter<EventMap> {
       records.splice(index, 1);
     }
     if (records.length === 0) {
-      this.#listeners.delete(type);
+      listeners.delete(type);
     }
   }
 
@@ -398,6 +375,9 @@ export class EventEmitter<EventMap> {
    */
   #drain(): void {
     const deferred = this.#deferred;
+    if (deferred === null) {
+      return;
+    }
     while (deferred.length > 0) {
       let index = -1;
       for (let i = 0; i < deferred.length; i += 1) {
@@ -410,7 +390,10 @@ export class EventEmitter<EventMap> {
         return;
       }
       const queued = deferred.splice(index, 1)[0];
-      this.#dispatch(queued.type, queued.event);
+      const records = this.#listeners?.get(queued.type);
+      if (records !== undefined && records.length > 0) {
+        this.#dispatch(queued.type, queued.event, records);
+      }
     }
   }
 }

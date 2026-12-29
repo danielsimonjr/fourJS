@@ -44,7 +44,7 @@ export function shaderTslConstant(
   return builder.constant(TSL_CONSTANTS[name]);
 }
 
-const MATH_UNARY = new Set([
+const MATH_UNARY = /* @__PURE__ */ new Set([
   "sin",
   "cos",
   "tan",
@@ -66,7 +66,7 @@ const MATH_UNARY = new Set([
   "countTrailingZeros",
 ]);
 
-const MATH_BINARY = new Set([
+const MATH_BINARY = /* @__PURE__ */ new Set([
   "dot",
   "cross",
   "distance",
@@ -78,7 +78,7 @@ const MATH_BINARY = new Set([
   "mod",
 ]);
 
-const MATH_TERNARY = new Set(["mix", "clamp", "smoothstep", "refract"]);
+const MATH_TERNARY = /* @__PURE__ */ new Set(["mix", "clamp", "smoothstep", "refract"]);
 
 /** Mirrors a `MathNode` (`method`, `aNode`, optional `bNode` / `cNode`). */
 export function shaderMathNode(

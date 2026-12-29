@@ -36,10 +36,10 @@ type TextureBinding = {
   transform?: TextureUvTransform;
 };
 type ResolveTexture = (uuid: string) => TextureBinding | undefined;
-const samplerCount = new WeakMap<ShaderGraphBuilder, number>();
+const samplerCount = /* @__PURE__ */ new WeakMap<ShaderGraphBuilder, number>();
 type Value = number | readonly number[];
-const uniformCount = new WeakMap<ShaderGraphBuilder, number>();
-const operators = new Map<string, ShaderBinaryOp>([
+const uniformCount = /* @__PURE__ */ new WeakMap<ShaderGraphBuilder, number>();
+const operators = /* @__PURE__ */ new Map<string, ShaderBinaryOp>([
   ["+", "add"],
   ["-", "subtract"],
   ["*", "multiply"],

@@ -35,8 +35,9 @@ import {
   MAX_SHADER_GRAPH_NODES,
   isShaderIntegerType,
   SHADER_VALUE_COMPONENTS,
+  ShaderNodeTypeCache,
+  analyzeAndFreezeShaderGraph,
   analyzeShaderGraph,
-  analyzeShaderNodeType,
   forEachShaderNodeReference,
   type ShaderAttributeName,
   type ShaderCustomAttribute,
@@ -809,6 +810,7 @@ export class ShaderGraphBuilder {
   readonly output: ShaderGraphOutput = new ShaderGraphOutput(this);
 
   readonly #nodes: ShaderNode[] = [];
+  #typeCache: ShaderNodeTypeCache | null = null;
   #tslFnMaterializeDepth = 0;
   /** Capture source locations for nodes authored while enabled. Traces stay outside the serialized graph. */
   captureStackTrace = false;
@@ -869,6 +871,30 @@ export class ShaderGraphBuilder {
    * breaks any §60 IR rule.
    */
   graph(): ShaderGraph {
+    const graph = this.#snapshotGraph();
+    try {
+      analyzeShaderGraph(graph);
+    } catch (error) {
+      this.#rethrowWithSource(error);
+    }
+    return graph;
+  }
+
+  /**
+   * Snapshots, validates, and deeply freezes the graph in a single pass for
+   * `NodeMaterialBuilder.build()`.
+   * @internal
+   */
+  protected frozenGraph(): ShaderGraph {
+    const graph = this.#snapshotGraph();
+    try {
+      return analyzeAndFreezeShaderGraph(graph).graph;
+    } catch (error) {
+      this.#rethrowWithSource(error);
+    }
+  }
+
+  #snapshotGraph(): ShaderGraph {
     const color = this.output.color;
     if (color === null) {
       throw new RangeError(
@@ -876,7 +902,7 @@ export class ShaderGraphBuilder {
       );
     }
     const offset = this.output.positionOffset;
-    const graph: ShaderGraph = {
+    return {
       domain: this.domain,
       ...(this.alphaDiscard && { alphaDiscard: { ...this.alphaDiscard } }),
       ...(this.#uniformBlock ? { uniformTransport: "std140" as const } : {}),
@@ -902,12 +928,6 @@ export class ShaderGraphBuilder {
         clipPosition: this.output.clipPosition.nodeId,
       }),
     };
-    try {
-      analyzeShaderGraph(graph);
-    } catch (error) {
-      this.#rethrowWithSource(error);
-    }
-    return graph;
   }
 
   /** Snapshot a scalar, vector or column-major matrix, optionally specifying its input type and precision. */
@@ -1866,7 +1886,8 @@ export class ShaderGraphBuilder {
   ): ShaderValueType {
     const id = this.own(expression).nodeId;
     try {
-      return analyzeShaderNodeType(this.#nodes, this.domain, id);
+      const cache = (this.#typeCache ??= new ShaderNodeTypeCache(this.domain));
+      return cache.typeOf(this.#nodes, id);
     } catch (error) {
       this.#rethrowWithSource(error);
     }
@@ -1926,7 +1947,7 @@ export class ShaderGraphBuilder {
     node: ShaderNode,
     values: readonly ShaderExpression[],
   ): ShaderExpression {
-    const copy = structuredClone(node);
+    const copy = cloneShaderNode(node);
     forEachShaderNodeReference(node, (id, field, element) => {
       const mapped = this.own(values[id]).nodeId;
       if (element === undefined) Reflect.set(copy, field, mapped);
@@ -1998,15 +2019,40 @@ export class ShaderGraphBuilder {
   }
 }
 
+/** Shallow-clones a shader node and any mutable array field faster than structuredClone. */
+function cloneShaderNode(node: ShaderNode): ShaderNode {
+  switch (node.kind) {
+    case "constant":
+      return { ...node, value: [...node.value] };
+    case "materialXNoise":
+      return { ...node, parameters: [...node.parameters] };
+    case "arrayElement":
+      return { ...node, elements: [...node.elements] };
+    case "compose":
+      return { ...node, parts: [...node.parts] };
+    case "ternary":
+      return { ...node, inputs: [node.inputs[0], node.inputs[1], node.inputs[2]] };
+    case "texture":
+      return {
+        ...node,
+        ...(node.grad && { grad: [node.grad[0], node.grad[1]] as const }),
+        ...(node.offset && { offset: [...node.offset] as ShaderTextureOffset }),
+      };
+    default:
+      return { ...node };
+  }
+}
+
 /** Component count → constant type, for {@link ShaderGraphBuilder.constant}. */
-const CONSTANT_TYPES: ReadonlyMap<number, ShaderValueType> = new Map([
-  [1, "float"],
-  [2, "vec2"],
-  [3, "vec3"],
-  [4, "vec4"],
-  [9, "mat3"],
-  [16, "mat4"],
-]);
+const CONSTANT_TYPES: ReadonlyMap<number, ShaderValueType> =
+  /* @__PURE__ */ new Map([
+    [1, "float"],
+    [2, "vec2"],
+    [3, "vec3"],
+    [4, "vec4"],
+    [9, "mat3"],
+    [16, "mat4"],
+  ]);
 
 /** Infers the unqualified float, vector or matrix type from a literal's component count. */
 export function shaderTypeForWidth(width: number): ShaderValueType | undefined {
@@ -2031,7 +2077,7 @@ export class NodeMaterialBuilder extends ShaderGraphBuilder {
    * `options.textures` entry wins over a collected one of the same name.
    */
   build(options: NodeMaterialOptions = {}): NodeMaterial {
-    return new NodeMaterial(this.graph(), {
+    return new NodeMaterial(this.frozenGraph(), {
       ...options,
       textures: { ...this.collectedTextures, ...options.textures },
     });

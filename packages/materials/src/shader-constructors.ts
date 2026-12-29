@@ -16,8 +16,8 @@ import {
   type ShaderValueType,
 } from "./shader-graph.js";
 
-const IDENTITY_MAT3 = Object.freeze(new Matrix3());
-const IDENTITY_MAT4 = Object.freeze(new Matrix4());
+const IDENTITY_MAT3 = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ new Matrix3());
+const IDENTITY_MAT4 = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ new Matrix4());
 
 /** Width-preserving conversions used by {@link shaderConvert}. */
 const INTEGER_TO_FLOAT: Partial<Record<ShaderIntegerType, ShaderValueType>> = {
