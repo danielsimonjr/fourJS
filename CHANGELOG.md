@@ -14,6 +14,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Added multiline `CursorController` (multi-cursor, column/box selection, grapheme-safe navigation, line/text editing commands), `KeybindingService` / `CommandRegistry` / `ActionRegistry` / `ContextKeyService` / `CommandPaletteModel`, and `ClipboardController` / `IMEController`.
 - Added editor options resolution (`resolveEditorOptions`, `mergeEditorOptions`, `diffComputedOptions`), virtualized `ViewportManager` with `WordWrapLayout` and sticky scroll, `MinimapModel` with overview ruler markers, headless `buildEditorViewSnapshot`, and duck-typed pooled `EditorDOMRenderer`.
 - Added `ThemeService` with built-in `vs`, `vs-dark`, `hc-black`, and `hc-light` themes (`defineTheme`, `setTheme`), `MonarchTokenizer` / `TokenizationController` with 10 built-in grammars (`plaintext`, `javascript`, `typescript`, `json`, `html`, `css`, `markdown`, `python`, `glsl`, `wgsl`) and `SemanticTokensController`, `FoldingController` (indent, `#region`, and provider ranges), and `BracketController` / `AutoClosingController` / `AutoIndentController`.
+- Added `FindController` (regex, capture groups, preserve-case replace, whole word, in-selection scope), `MarkerService` (`setModelMarkers`, `getModelMarkers`, `removeAllMarkers`, squiggle projection), and `LanguageRegistry` / `languages` facade with 22 language provider families and `SnippetController`.
 
 ### 2026-12-29 — JavaScript and WebAssembly performance
 
