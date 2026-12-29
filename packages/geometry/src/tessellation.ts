@@ -1168,7 +1168,22 @@ function updateTurn(probe: RingNode): void {
     ) <= 0;
   if (probe.reflex === reflex) return;
   probe.reflex = reflex;
-  if (probe.block) probe.block.reflexes += reflex ? 1 : -1;
+  const block = probe.block;
+  if (block) {
+    if (reflex) includeBlocker(block, probe);
+    else block.reflexes -= 1;
+  }
+}
+
+// Expand for every new blocker, including a neighbour whose turn changed.
+// A stale extremum can only make us walk extra probes. An empty block of
+// blockers skips the edge tests, so its initial infinities are never read.
+function includeBlocker(block: ProbeBlock, probe: RingNode): void {
+  block.reflexes += 1;
+  block.minX = Math.min(block.minX, probe.x);
+  block.maxX = Math.max(block.maxX, probe.x);
+  block.minY = Math.min(block.minY, probe.y);
+  block.maxY = Math.max(block.maxY, probe.y);
 }
 
 function indexProbes(ring: RingNode): void {
@@ -1179,22 +1194,18 @@ function indexProbes(ring: RingNode): void {
       last: probe,
       count: 0,
       reflexes: 0,
-      minX: probe.x,
-      maxX: probe.x,
-      minY: probe.y,
-      maxY: probe.y,
+      minX: Infinity,
+      maxX: -Infinity,
+      minY: Infinity,
+      maxY: -Infinity,
     };
     do {
       probe.block = block;
-      if (probe.reflex) block.reflexes += 1;
+      if (probe.reflex) includeBlocker(block, probe);
       block.last = probe;
       block.count += 1;
-      block.minX = Math.min(block.minX, probe.x);
-      block.maxX = Math.max(block.maxX, probe.x);
-      block.minY = Math.min(block.minY, probe.y);
-      block.maxY = Math.max(block.maxY, probe.y);
       probe = probe.next;
-    } while (probe !== ring && block.count < 32);
+    } while (probe !== ring && block.count < 64);
   } while (probe !== ring);
 }
 

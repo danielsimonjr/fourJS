@@ -46,13 +46,13 @@ for comparisons across hosts.
 
 ## Indexed ear probes
 
-For merged rings of at least 256 nodes, the clipper groups up to 32
-consecutive nodes into a block. Removing a node updates its block's live
-endpoints and count in constant time. The original bounds stay conservative.
+At `07bcceb` the clipper grouped up to 32 consecutive nodes into a block
+for merged rings of at least 256 nodes. Removing a node updates its block's
+live endpoints and count in constant time.
 The extra storage is linear in the number of merged nodes.
 
-At `07bcceb` the walk skipped a complete live block only when an edge of the candidate ear
-strictly excluded the entire block. For each directed edge the original
+The walk skipped a complete live block only when an edge of the candidate
+ear strictly excluded the entire block. For each directed edge the original
 orientation expression is monotone in each coordinate. Its maximum over
 the block's bounding box occurs at the corner selected by the signs of
 the edge components. A negative maximum excludes every probe. Otherwise
@@ -88,9 +88,10 @@ The notch fixture has 2,049 points at `(x, x²)` for integer `x` from 0 to
 The new test uses a smaller instance with two notch depths to check which
 clip first changes that point's turn.
 
-Against `6087dff`, the comparison alternated builds on shared Linux x64 and
-checked every index and the logical work total. Each build ran seven warmups
-and 31 timed calls. The table gives medians for the complete triangulation.
+The first version at `2af8d43` kept 32-node blocks with bounds over all
+vertices. The comparison against `6087dff` alternated builds on shared Linux
+x64 and checked every index and the logical work total. Each build ran seven
+warmups and 31 timed calls. The table gives medians for the complete call.
 A separate Node build counted orientation calls after entering `clipEars`.
 
 | Outline | Orientations before / after | Charged work in both | Node 22.22.3 before / after (ms) | Bun 1.4.2 before / after (ms) |
@@ -103,3 +104,31 @@ Caching helped most on the notch. The comb retains many reflex or collinear
 vertices and took longer on both runtimes. The star also slowed on Bun.
 Fewer orientation calls do not guarantee shorter elapsed time. A ring
 with blockers in every overlapping block can still require a quadratic walk.
+
+## Bounding only potential blockers
+
+A comb's convex tooth tips widened the old boxes even though they could
+never block an ear. The clipper now groups up to 64 nodes and builds each
+box from reflex and collinear vertices. When either neighbour becomes a
+potential blocker, the box expands to include it. When one becomes convex,
+the count drops but the box stays put. A stale box can only make the walk
+visit extra probes. The empty-count check runs before any edge test.
+
+With these tighter bounds, moving from 32 to 64 nodes reduced orientation
+calls from 208,834 to 167,842 on the comb and from 75,506 to 66,614 on
+the star. Both sizes used 7,169 calls on the notch. Larger blocks can
+increase the cost of walking partial spans.
+
+Each row below compares `6087dff`, the first turn cache at `2af8d43` and
+the 64-node version, in that order. Each runtime rotated the three builds
+on shared Linux x64 for nine warmups and 33 timed calls per build. Times
+are medians for the public call. All three builds returned the same indices
+and charged the same work. A separate build counted orientations.
+
+| Outline | Orientations (64 nodes) | Charged work |    Node 22.22.3 (ms) |       Bun 1.4.2 (ms) |
+| ------- | ----------------------: | -----------: | -------------------: | -------------------: |
+| Star    |                  66,614 |    4,188,163 | 10.41 / 10.08 / 7.98 | 12.80 / 11.17 / 9.22 |
+| Comb    |                 167,842 |    4,196,356 |   6.74 / 7.50 / 2.14 |   7.36 / 5.66 / 2.49 |
+| Notch   |                   7,169 |    4,192,258 |   3.07 / 2.18 / 1.47 |   5.30 / 2.35 / 1.75 |
+
+Compare times within each row. The host load changed between trials.
