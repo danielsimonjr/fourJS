@@ -259,6 +259,7 @@ interface GeometryCacheEntry {
   /** Version bumps seen; promotes the entry at {@link GEOMETRY_RING_PROMOTE_AFTER}. */
   refreshes: number;
   ring: GeometryRing | null;
+  ringUnavailable: boolean;
 }
 
 /** Presence bits (8..13) of the six extra-morph streams; 0 when none. */
@@ -280,7 +281,7 @@ function extraMorphMask(geometry: CacheableGeometry): number {
 /** Direct reads avoid dynamic-key iteration on every dirty acquisition. */
 function attributeMask(geometry: CacheableGeometry): number {
   // Typed arrays are truthy even at length zero. Pack presence, not length.
-  return (
+  let mask =
     +!!geometry.normals |
     (+!!geometry.uvs << 1) |
     (+!!geometry.colors << 2) |
@@ -290,9 +291,11 @@ function attributeMask(geometry: CacheableGeometry): number {
     (+!!geometry.normals1 << 6) |
     (+!!geometry.indices << 7) |
     (+!!geometry.uvs1 << 14) |
-    (+!!geometry.tangents << 15) |
-    extraMorphMask(geometry)
-  );
+    (+!!geometry.tangents << 15);
+  if (geometry.extraMorphTargets !== undefined) {
+    mask |= extraMorphMask(geometry);
+  }
+  return mask;
 }
 
 /** Maps §53's draw mode onto its GL enumerant. */
@@ -339,6 +342,7 @@ export class GeometryCache {
   }
 
   readonly #gl: WebglContext;
+  readonly #canSubData: boolean;
 
   /** Records by `BufferGeometry.id`; see the module header for eviction. */
   readonly #records = new Map<string, GeometryCacheEntry>();
@@ -355,6 +359,7 @@ export class GeometryCache {
 
   constructor(gl: WebglContext) {
     this.#gl = gl;
+    this.#canSubData = typeof (gl as SubDataContext).bufferSubData === "function";
   }
 
   /** Number of geometries currently uploaded. Diagnostics and tests (§83). */
@@ -409,21 +414,25 @@ export class GeometryCache {
         this.#lastVersion = existing.version;
         return existing;
       }
-      if (
-        geometry.drawCount !== 0 &&
-        entry.layout === attributeMask(geometry)
-      ) {
+      const layout = attributeMask(geometry);
+      if (geometry.drawCount !== 0 && entry.layout === layout) {
         entry.refreshes += 1;
         if (
           entry.ring === null &&
+          !entry.ringUnavailable &&
           entry.refreshes >= GEOMETRY_RING_PROMOTE_AFTER
         ) {
-          entry.ring = this.#promote(geometry, existing);
+          const promoted = this.#promote(geometry, existing);
+          if (promoted !== null) {
+            entry.ring = promoted;
+          } else {
+            entry.ringUnavailable = true;
+          }
         }
         const record =
           entry.ring === null
-            ? this.#refresh(geometry, existing)
-            : this.#refreshRing(geometry, existing, entry.ring);
+            ? this.#refresh(geometry, existing, layout)
+            : this.#refreshRing(geometry, existing, entry.ring, layout);
         entry.record = record;
         if (entry.geometry !== geometry) {
           this.#recordsByObject.delete(entry.geometry);
@@ -465,6 +474,7 @@ export class GeometryCache {
       layout: attributeMask(geometry),
       refreshes: 0,
       ring: null,
+      ringUnavailable: !this.#canSubData,
     };
     this.#records.set(geometry.id, created);
     this.#recordsByObject.set(geometry, created);
@@ -603,44 +613,130 @@ export class GeometryCache {
     geometry: CacheableGeometry,
     existing: GeometryRecord,
     ring: GeometryRing,
+    layout: number,
   ): GeometryRecord {
     const gl = this.#gl;
     const sub = gl as unknown as Required<SubDataContext>;
-    ring.cursor = (ring.cursor + 1) % GEOMETRY_RING_SLOTS;
+    const cursor = (ring.cursor + 1) % GEOMETRY_RING_SLOTS;
+    ring.cursor = cursor;
     // Mutate the cached record in place (§7b: no per-refresh allocation).
     const record: AllocatingGeometryRecord = existing;
     gl.bindVertexArray(existing.vertexArray);
-    for (let stream = 0; stream < RING_STREAMS.length; stream += 1) {
-      const row = ring.slots[stream];
-      if (row === null) continue;
-      const [key, field, location, components, type] = RING_STREAMS[stream];
-      const data = key === "uvs" ? this.#uvData(geometry) : geometry[key];
-      const buffer = row[ring.cursor];
+    const usage = geometry.webglUsage;
+    const uploadRingStream = (
+      stream: number,
+      data: Float32Array | Uint16Array | undefined,
+      location: number,
+      components: number,
+      type: number,
+      usageHint: number | undefined,
+    ): GlBuffer => {
+      const buffer = ring.slots[stream]![cursor];
       gl.bindBuffer(GL.ARRAY_BUFFER, buffer);
-      const sizes = ring.capacity[stream];
       if (data !== undefined) {
-        if (sizes[ring.cursor] === data.byteLength) {
+        const sizes = ring.capacity[stream];
+        if (sizes[cursor] === data.byteLength) {
           sub.bufferSubData(GL.ARRAY_BUFFER, 0, data);
         } else {
-          gl.bufferData(
-            GL.ARRAY_BUFFER,
-            data,
-            streamUsage(geometry, key) ?? DYNAMIC_DRAW,
-          );
-          sizes[ring.cursor] = data.byteLength;
+          gl.bufferData(GL.ARRAY_BUFFER, data, usageHint ?? DYNAMIC_DRAW);
+          sizes[cursor] = data.byteLength;
         }
       }
-      gl.vertexAttribPointer(
-        location,
-        key === "uvs" && geometry.uvs1 ? 4 : components,
-        type,
-        false,
-        0,
-        0,
-      );
-      record[field] = buffer;
+      gl.vertexAttribPointer(location, components, type, false, 0, 0);
+      return buffer;
+    };
+    record.positionBuffer = uploadRingStream(
+      0,
+      geometry.positions,
+      POSITION_ATTRIBUTE_LOCATION,
+      3,
+      GL.FLOAT,
+      usage?.positions,
+    );
+    if ((layout & ~128) !== 0) {
+      if (layout & 1) {
+        record.normalBuffer = uploadRingStream(
+          1,
+          geometry.normals,
+          NORMAL_ATTRIBUTE_LOCATION,
+          3,
+          GL.FLOAT,
+          usage?.normals,
+        );
+      }
+      if (layout & 16386) {
+        record.uvBuffer = uploadRingStream(
+          2,
+          geometry.uvs1 ? this.#uvData(geometry) : geometry.uvs,
+          UV_ATTRIBUTE_LOCATION,
+          geometry.uvs1 ? 4 : 2,
+          GL.FLOAT,
+          usage?.uvs,
+        );
+      }
+      if (layout & 4) {
+        record.colorBuffer = uploadRingStream(
+          3,
+          geometry.colors,
+          COLOR_ATTRIBUTE_LOCATION,
+          4,
+          GL.FLOAT,
+          usage?.colors,
+        );
+      }
+      if (layout & 8) {
+        record.jointBuffer = uploadRingStream(
+          4,
+          geometry.joints,
+          JOINTS_ATTRIBUTE_LOCATION,
+          4,
+          GL.UNSIGNED_SHORT,
+          usage?.joints,
+        );
+      }
+      if (layout & 16) {
+        record.weightBuffer = uploadRingStream(
+          5,
+          geometry.weights,
+          WEIGHTS_ATTRIBUTE_LOCATION,
+          4,
+          GL.FLOAT,
+          usage?.weights,
+        );
+      }
+      if (layout & 32) {
+        record.position1Buffer = uploadRingStream(
+          6,
+          geometry.positions1,
+          POSITION1_ATTRIBUTE_LOCATION,
+          3,
+          GL.FLOAT,
+          undefined,
+        );
+      }
+      if (layout & 64) {
+        record.normal1Buffer = uploadRingStream(
+          7,
+          geometry.normals1,
+          NORMAL1_ATTRIBUTE_LOCATION,
+          3,
+          GL.FLOAT,
+          undefined,
+        );
+      }
+      if (layout & 32768) {
+        record.tangentBuffer = uploadRingStream(
+          8,
+          geometry.tangents,
+          TANGENT_ATTRIBUTE_LOCATION,
+          4,
+          GL.FLOAT,
+          usage?.tangents,
+        );
+      }
     }
-    record.indexType = this.#writeIndices(geometry, existing.indexBuffer);
+    record.indexType =
+      layout & 128 ? this.#writeIndices(geometry, existing.indexBuffer) : null;
     gl.bindVertexArray(null);
     gl.bindBuffer(GL.ARRAY_BUFFER, null);
     record.version = geometry.version;
@@ -771,10 +867,127 @@ export class GeometryCache {
   #refresh(
     geometry: CacheableGeometry,
     existing: GeometryRecord,
+    layout: number,
   ): GeometryRecord {
-    const indexType = this.#writeGeometry(geometry, existing, false);
+    const gl = this.#gl;
+    const usage = geometry.webglUsage;
+    gl.bindVertexArray(existing.vertexArray);
+    gl.bindBuffer(GL.ARRAY_BUFFER, existing.positionBuffer);
+    gl.bufferData(
+      GL.ARRAY_BUFFER,
+      geometry.positions,
+      usage !== undefined ? (usage.positions ?? GL.STATIC_DRAW) : GL.STATIC_DRAW,
+    );
+    let indexType: number | null = null;
+    if (layout !== 0) {
+      if ((layout & ~128) !== 0) {
+        if (layout & 1) {
+          gl.bindBuffer(GL.ARRAY_BUFFER, existing.normalBuffer);
+          gl.bufferData(
+            GL.ARRAY_BUFFER,
+            geometry.normals!,
+            usage !== undefined
+              ? (usage.normals ?? GL.STATIC_DRAW)
+              : GL.STATIC_DRAW,
+          );
+        }
+        if (layout & 16386) {
+          const uvData = geometry.uvs1 ? this.#uvData(geometry)! : geometry.uvs!;
+          gl.bindBuffer(GL.ARRAY_BUFFER, existing.uvBuffer);
+          gl.bufferData(
+            GL.ARRAY_BUFFER,
+            uvData,
+            usage !== undefined
+              ? (usage.uvs ?? GL.STATIC_DRAW)
+              : GL.STATIC_DRAW,
+          );
+        }
+        if (layout & 4) {
+          gl.bindBuffer(GL.ARRAY_BUFFER, existing.colorBuffer);
+          gl.bufferData(
+            GL.ARRAY_BUFFER,
+            geometry.colors!,
+            usage !== undefined
+              ? (usage.colors ?? GL.STATIC_DRAW)
+              : GL.STATIC_DRAW,
+          );
+        }
+        if (layout & 8) {
+          gl.bindBuffer(GL.ARRAY_BUFFER, existing.jointBuffer);
+          gl.bufferData(
+            GL.ARRAY_BUFFER,
+            geometry.joints!,
+            usage !== undefined
+              ? (usage.joints ?? GL.STATIC_DRAW)
+              : GL.STATIC_DRAW,
+          );
+        }
+        if (layout & 16) {
+          gl.bindBuffer(GL.ARRAY_BUFFER, existing.weightBuffer);
+          gl.bufferData(
+            GL.ARRAY_BUFFER,
+            geometry.weights!,
+            usage !== undefined
+              ? (usage.weights ?? GL.STATIC_DRAW)
+              : GL.STATIC_DRAW,
+          );
+        }
+        if (layout & 32) {
+          gl.bindBuffer(GL.ARRAY_BUFFER, existing.position1Buffer);
+          gl.bufferData(GL.ARRAY_BUFFER, geometry.positions1!, GL.STATIC_DRAW);
+        }
+        if (layout & 64) {
+          gl.bindBuffer(GL.ARRAY_BUFFER, existing.normal1Buffer);
+          gl.bufferData(GL.ARRAY_BUFFER, geometry.normals1!, GL.STATIC_DRAW);
+        }
+        if (layout & 32768) {
+          gl.bindBuffer(GL.ARRAY_BUFFER, existing.tangentBuffer);
+          gl.bufferData(
+            GL.ARRAY_BUFFER,
+            geometry.tangents!,
+            usage !== undefined
+              ? (usage.tangents ?? GL.STATIC_DRAW)
+              : GL.STATIC_DRAW,
+          );
+        }
+        if (layout & 0x3f00) {
+          const extra = geometry.extraMorphTargets!;
+          const buffers = existing.extraMorphBuffers;
+          for (let j = 0; j < extra.length; j += 1) {
+            const pBuf = buffers[2 * j];
+            if (pBuf !== null) {
+              gl.bindBuffer(GL.ARRAY_BUFFER, pBuf);
+              gl.bufferData(GL.ARRAY_BUFFER, extra[j].positions, GL.STATIC_DRAW);
+            }
+            const nBuf = buffers[2 * j + 1];
+            const nData = extra[j].normals;
+            if (nBuf !== null && nData !== undefined) {
+              gl.bindBuffer(GL.ARRAY_BUFFER, nBuf);
+              gl.bufferData(GL.ARRAY_BUFFER, nData, GL.STATIC_DRAW);
+            }
+          }
+        }
+      }
+      if (layout & 128) {
+        indexType = this.#writeIndices(geometry, existing.indexBuffer);
+      }
+    }
+    gl.bindVertexArray(null);
+    gl.bindBuffer(GL.ARRAY_BUFFER, null);
     return {
-      ...existing,
+      vertexArray: existing.vertexArray,
+      tangentVertexArray: existing.tangentVertexArray,
+      tangentBuffer: existing.tangentBuffer,
+      positionBuffer: existing.positionBuffer,
+      normalBuffer: existing.normalBuffer,
+      uvBuffer: existing.uvBuffer,
+      colorBuffer: existing.colorBuffer,
+      jointBuffer: existing.jointBuffer,
+      weightBuffer: existing.weightBuffer,
+      position1Buffer: existing.position1Buffer,
+      normal1Buffer: existing.normal1Buffer,
+      extraMorphBuffers: existing.extraMorphBuffers,
+      indexBuffer: existing.indexBuffer,
       version: geometry.version,
       mode: glMode(geometry.mode),
       count: geometry.drawCount,

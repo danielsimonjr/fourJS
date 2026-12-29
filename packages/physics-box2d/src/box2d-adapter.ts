@@ -197,6 +197,7 @@ export const BOX2D_CAPABILITIES: PhysicsCapabilities = Object.freeze({
 
 interface BodyRecord {
   readonly id: number;
+  readonly owner: Box2dAdapter;
   /** Re-pointed by `restoreSnapshot`, which rebuilds the world under live handles. */
   body: b2Body;
   type: BodyType;
@@ -215,7 +216,9 @@ interface BodyRecord {
 
 interface ColliderRecord {
   readonly id: number;
+  readonly owner: Box2dAdapter;
   readonly bodyId: number;
+  bodyRecord: BodyRecord;
   fixtures: b2Fixture[];
   readonly sensor: boolean;
   alive: boolean;
@@ -244,6 +247,7 @@ type BoundJoint =
 
 interface JointRecord {
   readonly id: number;
+  readonly owner: Box2dAdapter;
   readonly type: ShippedJointType;
   readonly bodyA: BodyRecord;
   readonly bodyB: BodyRecord;
@@ -253,11 +257,15 @@ interface JointRecord {
 }
 
 interface PairRecord {
+  readonly key: number;
   readonly a: ColliderRecord;
   readonly b: ColliderRecord;
   trigger: boolean;
-  /** Touching Box2D contacts between the two colliders (capsules have several). */
-  readonly contacts: Set<b2Contact>;
+  /** Fast single-contact slot (avoids allocating a Set for single-fixture colliders). */
+  contact0: b2Contact | null;
+  /** Additional touching Box2D contacts when a capsule/compound pair has > 1 contact. */
+  extraContacts: Set<b2Contact> | null;
+  contactCount: number;
 }
 
 /** The `b2Body` members the snapshot reads and writes (private in the typings). */
@@ -502,12 +510,15 @@ export class Box2dAdapter
   #nextColliderId = 1;
   #nextJointId = 1;
   #sleepingEnabled = true;
+  #anyManualSleep = false;
   #velocityIterations = DEFAULT_VELOCITY_ITERATIONS;
   #stayEvents = true;
   #pendingEvents: PhysicsEvent[] = [];
   #suppressContactEvents = false;
 
   readonly #bodies = new Map<number, BodyRecord>();
+  readonly #bodyList: BodyRecord[] = [];
+  readonly #pendingTargets: BodyRecord[] = [];
   readonly #colliders = new Map<number, ColliderRecord>();
   readonly #joints = new Map<number, JointRecord>();
   readonly #recordByFixture = new Map<b2Fixture, ColliderRecord>();
@@ -520,6 +531,8 @@ export class Box2dAdapter
   readonly #scratchQuaternion = new Quaternion();
   readonly #worldManifold = new b2WorldManifold();
   readonly #scratchB2 = new b2Vec2();
+  readonly #scratchB2B = new b2Vec2();
+  readonly #scratchPoint = { x: 0, y: 0 };
 
   initialize(options: PhysicsWorldOptions): void {
     this.#assertNotDisposed();
@@ -605,6 +618,7 @@ export class Box2dAdapter
     });
     const record: BodyRecord = {
       id: this.#nextBodyId,
+      owner: this,
       body,
       type: desc.type,
       alive: true,
@@ -617,6 +631,7 @@ export class Box2dAdapter
     };
     this.#nextBodyId += 1;
     this.#bodies.set(record.id, record);
+    this.#bodyList.push(record);
     return record as unknown as PhysicsBodyHandle;
   }
 
@@ -636,7 +651,12 @@ export class Box2dAdapter
     this.#requireWorld().DestroyBody(record.body);
     this.#suppressContactEvents = false;
     record.alive = false;
+    record.target = undefined;
     this.#bodies.delete(record.id);
+    const idx = this.#bodyList.indexOf(record);
+    if (idx >= 0) {
+      this.#bodyList.splice(idx, 1);
+    }
   }
 
   createCollider(desc: ColliderDescriptor): PhysicsColliderHandle {
@@ -667,7 +687,9 @@ export class Box2dAdapter
     );
     const record: ColliderRecord = {
       id: this.#nextColliderId,
+      owner: this,
       bodyId: bodyRecord.id,
+      bodyRecord,
       fixtures,
       sensor,
       alive: true,
@@ -786,6 +808,7 @@ export class Box2dAdapter
     }
     const record: JointRecord = {
       id: this.#nextJointId,
+      owner: this,
       type: desc.type,
       bodyA,
       bodyB,
@@ -818,17 +841,18 @@ export class Box2dAdapter
     }
     this.#started.length = 0;
     this.#stopped.length = 0;
-    this.#startedKeys.clear();
-    this.#stoppedKeys.clear();
+    if (this.#startedKeys.size > 0) this.#startedKeys.clear();
+    if (this.#stoppedKeys.size > 0) this.#stoppedKeys.clear();
 
-    for (const record of this.#bodies.values()) {
-      if (record.target !== undefined) {
+    const targets = this.#pendingTargets;
+    if (targets.length > 0) {
+      for (let i = 0; i < targets.length; i += 1) {
+        const record = targets[i];
+        if (!record.alive || record.target === undefined) continue;
         const [x, y, angle] = record.target;
         const p = record.body.GetPosition();
-        record.body.SetLinearVelocity({
-          x: (x - p.x) / delta,
-          y: (y - p.y) / delta,
-        });
+        this.#scratchB2.Set((x - p.x) / delta, (y - p.y) / delta);
+        record.body.SetLinearVelocity(this.#scratchB2);
         record.body.SetAngularVelocity(
           wrapAngle(angle - record.body.GetAngle()) / delta,
         );
@@ -839,14 +863,18 @@ export class Box2dAdapter
       velocityIterations: this.#velocityIterations,
       positionIterations: POSITION_ITERATIONS,
     });
-    for (const record of this.#bodies.values()) {
-      if (record.target !== undefined) {
+    if (targets.length > 0) {
+      this.#scratchB2.Set(0, 0);
+      for (let i = 0; i < targets.length; i += 1) {
+        const record = targets[i];
+        if (!record.alive || record.target === undefined) continue;
         const [x, y, angle] = record.target;
         record.body.SetTransformXY(x, y, angle);
-        record.body.SetLinearVelocity({ x: 0, y: 0 });
+        record.body.SetLinearVelocity(this.#scratchB2);
         record.body.SetAngularVelocity(0);
         record.target = undefined;
       }
+      targets.length = 0;
     }
     this.#collectEvents();
   }
@@ -856,6 +884,9 @@ export class Box2dAdapter
   }
 
   drainEvents(): PhysicsEvent[] {
+    if (this.#pendingEvents.length === 0) {
+      return [];
+    }
     const drained = this.#pendingEvents;
     this.#pendingEvents = [];
     return drained;
@@ -1353,6 +1384,9 @@ export class Box2dAdapter
     const oldColliders = new Map(this.#colliders);
     const oldJoints = new Map(this.#joints);
     this.#bodies.clear();
+    this.#bodyList.length = 0;
+    this.#pendingTargets.length = 0;
+    this.#anyManualSleep = true;
     this.#colliders.clear();
     this.#joints.clear();
     this.#recordByFixture.clear();
@@ -1378,6 +1412,7 @@ export class Box2dAdapter
       if (record === undefined) {
         record = {
           id: d.id,
+          owner: this,
           body,
           type: d.type,
           alive: true,
@@ -1397,8 +1432,12 @@ export class Box2dAdapter
       record.authoredCenter = d.authoredCenter;
       record.authoredInertia = d.authoredInertia;
       record.target = d.target;
+      if (d.target !== undefined) {
+        this.#pendingTargets.push(record);
+      }
       record.colliders.length = 0;
       this.#bodies.set(d.id, record);
+      this.#bodyList.push(record);
     }
 
     for (const d of data.colliders) {
@@ -1422,12 +1461,15 @@ export class Box2dAdapter
       if (record === undefined || record.bodyId !== d.bodyId) {
         record = {
           id: d.id,
+          owner: this,
           bodyId: d.bodyId,
+          bodyRecord,
           fixtures,
           sensor: d.sensor,
           alive: true,
         };
       }
+      record.bodyRecord = bodyRecord;
       record.fixtures = fixtures;
       record.alive = true;
       (record as { sensor: boolean }).sensor = d.sensor;
@@ -1495,6 +1537,7 @@ export class Box2dAdapter
           ? old
           : {
               id: d.id,
+              owner: this,
               type: d.type,
               bodyA,
               bodyB,
@@ -1514,6 +1557,7 @@ export class Box2dAdapter
       return;
     }
     this.#disposed = true;
+    this.#anyManualSleep = false;
     for (const record of this.#bodies.values()) {
       record.alive = false;
     }
@@ -1521,6 +1565,8 @@ export class Box2dAdapter
       record.alive = false;
     }
     this.#bodies.clear();
+    this.#bodyList.length = 0;
+    this.#pendingTargets.length = 0;
     for (const record of this.#joints.values()) {
       record.alive = false;
     }
@@ -1580,7 +1626,8 @@ export class Box2dAdapter
     const { body } = this.#requireBody(handle);
     checkVector2("linearVelocity", linear);
     const wasAwake = body.IsAwake();
-    body.SetLinearVelocity({ x: linear.x, y: linear.y });
+    this.#scratchB2.Set(linear.x, linear.y);
+    body.SetLinearVelocity(this.#scratchB2);
     body.SetAngularVelocity(
       resolveAngularVelocity("2d", angular, this.#scratchVector3).z,
     );
@@ -1591,10 +1638,8 @@ export class Box2dAdapter
 
   applyForce(handle: PhysicsBodyHandle, force: Vector3Input): void {
     checkVector2("force", force);
-    this.#requireBody(handle).body.ApplyForceToCenter({
-      x: force.x,
-      y: force.y,
-    });
+    this.#scratchB2.Set(force.x, force.y);
+    this.#requireBody(handle).body.ApplyForceToCenter(this.#scratchB2);
   }
 
   applyForceAtPoint(
@@ -1604,10 +1649,9 @@ export class Box2dAdapter
   ): void {
     checkVector2("force", force);
     checkVector2("worldPoint", worldPoint);
-    this.#requireBody(handle).body.ApplyForce(
-      { x: force.x, y: force.y },
-      { x: worldPoint.x, y: worldPoint.y },
-    );
+    this.#scratchB2.Set(force.x, force.y);
+    this.#scratchB2B.Set(worldPoint.x, worldPoint.y);
+    this.#requireBody(handle).body.ApplyForce(this.#scratchB2, this.#scratchB2B);
   }
 
   applyTorque(handle: PhysicsBodyHandle, torque: AngularVelocityInput): void {
@@ -1618,10 +1662,8 @@ export class Box2dAdapter
 
   applyImpulse(handle: PhysicsBodyHandle, impulse: Vector3Input): void {
     checkVector2("impulse", impulse);
-    this.#requireBody(handle).body.ApplyLinearImpulseToCenter({
-      x: impulse.x,
-      y: impulse.y,
-    });
+    this.#scratchB2.Set(impulse.x, impulse.y);
+    this.#requireBody(handle).body.ApplyLinearImpulseToCenter(this.#scratchB2);
   }
 
   applyImpulseAtPoint(
@@ -1631,9 +1673,11 @@ export class Box2dAdapter
   ): void {
     checkVector2("impulse", impulse);
     checkVector2("worldPoint", worldPoint);
+    this.#scratchB2.Set(impulse.x, impulse.y);
+    this.#scratchB2B.Set(worldPoint.x, worldPoint.y);
     this.#requireBody(handle).body.ApplyLinearImpulse(
-      { x: impulse.x, y: impulse.y },
-      { x: worldPoint.x, y: worldPoint.y },
+      this.#scratchB2,
+      this.#scratchB2B,
     );
   }
 
@@ -1658,11 +1702,15 @@ export class Box2dAdapter
   ): void {
     const record = this.#requireBody(handle);
     checkVector2("position", position);
+    const hadTarget = record.target !== undefined;
     record.target = [
       position.x,
       position.y,
       rotation === undefined ? record.body.GetAngle() : this.#angleOf(rotation),
     ];
+    if (!hadTarget) {
+      this.#pendingTargets.push(record);
+    }
   }
 
   setBodyType(handle: PhysicsBodyHandle, type: BodyType, wake = true): void {
@@ -1681,6 +1729,7 @@ export class Box2dAdapter
   }
 
   sleepBody(handle: PhysicsBodyHandle): void {
+    this.#anyManualSleep = true;
     this.#requireBody(handle).body.SetAwake(false);
   }
 
@@ -2391,7 +2440,7 @@ export class Box2dAdapter
   #requireJoint(handle: PhysicsJointHandle): JointRecord {
     this.#requireWorld();
     const record = handle as unknown as JointRecord;
-    if (!record.alive || this.#joints.get(record.id) !== record) {
+    if (!record.alive || record.owner !== this) {
       rejectStalePhysicsHandle(
         "joint",
         String(record.id),
@@ -2518,11 +2567,21 @@ export class Box2dAdapter
       const key = this.#pairKey(a, b);
       let pair = this.#activePairs.get(key);
       if (pair === undefined) {
-        pair = { a, b, trigger: a.sensor || b.sensor, contacts: new Set() };
+        pair = {
+          key,
+          a,
+          b,
+          trigger: a.sensor || b.sensor,
+          contact0: contact,
+          extraContacts: null,
+          contactCount: 1,
+        };
         this.#activePairs.set(key, pair);
         this.#started.push(pair);
         this.#startedKeys.add(key);
-      } else if (pair.contacts.size === 0 && this.#stoppedKeys.has(key)) {
+        return;
+      }
+      if (pair.contactCount === 0 && this.#stoppedKeys.has(key)) {
         // Box2D can end one contact of a pair and begin another within the
         // same `Step` (bounce / re-touch). The pair is then continuous: cancel
         // the pending end so it is neither emitted nor dropped while a live
@@ -2530,7 +2589,20 @@ export class Box2dAdapter
         this.#stopped.splice(this.#stopped.indexOf(pair), 1);
         this.#stoppedKeys.delete(key);
       }
-      pair.contacts.add(contact);
+      if (pair.contact0 === null) {
+        pair.contact0 = contact;
+        pair.contactCount += 1;
+      } else if (pair.contact0 !== contact) {
+        let extra = pair.extraContacts;
+        if (extra === null) {
+          extra = new Set();
+          pair.extraContacts = extra;
+        }
+        if (!extra.has(contact)) {
+          extra.add(contact);
+          pair.contactCount += 1;
+        }
+      }
     };
     // Box2D calls EndContact while destroying a fixture or body; those pairs
     // were already dropped by `#dropCollider`, so those calls are ignored.
@@ -2542,8 +2614,18 @@ export class Box2dAdapter
       const b = this.#recordOf(contact.GetFixtureB());
       const key = this.#pairKey(a, b);
       const pair = this.#activePairs.get(key) as PairRecord;
-      pair.contacts.delete(contact);
-      if (pair.contacts.size === 0) {
+      if (pair.contact0 === contact) {
+        pair.contact0 = null;
+        pair.contactCount -= 1;
+        if (pair.extraContacts !== null && pair.extraContacts.size > 0) {
+          const next = pair.extraContacts.values().next().value as b2Contact;
+          pair.extraContacts.delete(next);
+          pair.contact0 = next;
+        }
+      } else if (pair.extraContacts?.delete(contact)) {
+        pair.contactCount -= 1;
+      }
+      if (pair.contactCount === 0) {
         this.#stopped.push(pair);
         this.#stoppedKeys.add(key);
       }
@@ -2552,7 +2634,9 @@ export class Box2dAdapter
   }
 
   #pairKey(a: ColliderRecord, b: ColliderRecord): number {
-    return Math.min(a.id, b.id) * 0x100000000 + Math.max(a.id, b.id);
+    const lo = a.id < b.id ? a.id : b.id;
+    const hi = a.id < b.id ? b.id : a.id;
+    return lo * 0x100000000 + hi;
   }
 
   /**
@@ -2562,33 +2646,50 @@ export class Box2dAdapter
    * both, and leaves `#activePairs` once its end is emitted.
    */
   #collectEvents(): void {
-    for (const pair of this.#started) {
-      this.#emitPair(pair, "start");
+    const started = this.#started;
+    for (let i = 0; i < started.length; i += 1) {
+      this.#emitPair(started[i], "start");
     }
-    if (this.#stayEvents) {
-      for (const [key, pair] of this.#activePairs) {
-        if (
-          pair.trigger ||
-          this.#startedKeys.has(key) ||
-          this.#stoppedKeys.has(key)
-        ) {
-          continue;
+    if (this.#stayEvents && this.#activePairs.size > 0) {
+      const hasStarted = this.#startedKeys.size > 0;
+      const hasStopped = this.#stoppedKeys.size > 0;
+      if (!hasStarted && !hasStopped) {
+        for (const pair of this.#activePairs.values()) {
+          if (!pair.trigger) {
+            this.#emitPair(pair, "stay");
+          }
         }
-        this.#emitPair(pair, "stay");
+      } else {
+        for (const [key, pair] of this.#activePairs) {
+          if (
+            pair.trigger ||
+            (hasStarted && this.#startedKeys.has(key)) ||
+            (hasStopped && this.#stoppedKeys.has(key))
+          ) {
+            continue;
+          }
+          this.#emitPair(pair, "stay");
+        }
       }
     }
-    for (const pair of this.#stopped) {
+    const stopped = this.#stopped;
+    for (let i = 0; i < stopped.length; i += 1) {
+      const pair = stopped[i];
       this.#emitPair(pair, "end");
-      this.#activePairs.delete(this.#pairKey(pair.a, pair.b));
+      this.#activePairs.delete(pair.key);
     }
-    for (const record of this.#bodies.values()) {
-      const sleeping = this.#isSleeping(record);
-      if (sleeping !== record.sleeping) {
-        record.sleeping = sleeping;
-        this.#pendingEvents.push({
-          type: sleeping ? "sleep" : "wake",
-          body: record as unknown as PhysicsBodyHandle,
-        });
+    if (this.#sleepingEnabled || this.#anyManualSleep) {
+      const bodies = this.#bodyList;
+      for (let i = 0, len = bodies.length; i < len; i += 1) {
+        const record = bodies[i];
+        const sleeping = this.#isSleeping(record);
+        if (sleeping !== record.sleeping) {
+          record.sleeping = sleeping;
+          this.#pendingEvents.push({
+            type: sleeping ? "sleep" : "wake",
+            body: record as unknown as PhysicsBodyHandle,
+          });
+        }
       }
     }
   }
@@ -2597,19 +2698,23 @@ export class Box2dAdapter
     const { a, b } = pair;
     if (pair.trigger) {
       const type = phase === "start" ? "triggerenter" : "triggerexit";
-      for (const [sensor, other] of [
-        [a, b],
-        [b, a],
-      ] as const) {
-        if (sensor.sensor) {
-          this.#pendingEvents.push({
-            type,
-            sensor: sensor as unknown as PhysicsColliderHandle,
-            sensorBody: this.#bodyHandleOf(sensor),
-            other: other as unknown as PhysicsColliderHandle,
-            otherBody: this.#bodyHandleOf(other),
-          });
-        }
+      if (a.sensor) {
+        this.#pendingEvents.push({
+          type,
+          sensor: a as unknown as PhysicsColliderHandle,
+          sensorBody: a.bodyRecord as unknown as PhysicsBodyHandle,
+          other: b as unknown as PhysicsColliderHandle,
+          otherBody: b.bodyRecord as unknown as PhysicsBodyHandle,
+        });
+      }
+      if (b.sensor) {
+        this.#pendingEvents.push({
+          type,
+          sensor: b as unknown as PhysicsColliderHandle,
+          sensorBody: b.bodyRecord as unknown as PhysicsBodyHandle,
+          other: a as unknown as PhysicsColliderHandle,
+          otherBody: a.bodyRecord as unknown as PhysicsBodyHandle,
+        });
       }
       return;
     }
@@ -2626,8 +2731,8 @@ export class Box2dAdapter
           : phase === "stay"
             ? "collisionstay"
             : "collisionend",
-      bodyA: this.#bodyHandleOf(a),
-      bodyB: this.#bodyHandleOf(b),
+      bodyA: a.bodyRecord as unknown as PhysicsBodyHandle,
+      bodyB: b.bodyRecord as unknown as PhysicsBodyHandle,
       colliderA: a as unknown as PhysicsColliderHandle,
       colliderB: b as unknown as PhysicsColliderHandle,
       contacts,
@@ -2651,24 +2756,31 @@ export class Box2dAdapter
     let impulseSum = 0;
     let normalX = 0;
     let normalY = 0;
-    for (const contact of pair.contacts) {
-      // Box2D orders a contact's fixtures by its own rule; a capsule's several
-      // fixtures can disagree, so orient each contact so A is always `pair.a`.
-      const sign =
-        1 - 2 * Number(this.#recordOf(contact.GetFixtureA()) !== pair.a);
-      contact.GetWorldManifold(this.#worldManifold);
+    const singleFixtureA =
+      pair.a.fixtures.length === 1 ? pair.a.fixtures[0] : null;
+    const worldManifold = this.#worldManifold;
+    if (pair.contact0 !== null) {
+      const contact = pair.contact0;
+      const fixA = contact.GetFixtureA();
+      const isA =
+        singleFixtureA !== null
+          ? fixA === singleFixtureA
+          : this.#recordOf(fixA) === pair.a;
+      const sign = isA ? 1 : -1;
+      contact.GetWorldManifold(worldManifold);
       const manifold = contact.GetManifold();
-      const n = this.#worldManifold.normal;
+      const n = worldManifold.normal;
       const nx = n.x * sign;
       const ny = n.y * sign;
       normalX = nx;
       normalY = ny;
-      for (let i = 0; i < manifold.pointCount; i += 1) {
-        const mid = this.#worldManifold.points[i];
-        const separation = this.#worldManifold.separations[i];
+      const count = manifold.pointCount;
+      for (let i = 0; i < count; i += 1) {
+        const mid = worldManifold.points[i];
+        const separation = worldManifold.separations[i];
         const impulse = manifold.points[i].normalImpulse;
         impulseSum += impulse;
-        const half = separation / 2;
+        const half = separation * 0.5;
         contacts.push({
           pointOnA: new Vector3(mid.x - nx * half, mid.y - ny * half, 0),
           pointOnB: new Vector3(mid.x + nx * half, mid.y + ny * half, 0),
@@ -2678,19 +2790,51 @@ export class Box2dAdapter
         });
       }
     }
+    if (pair.extraContacts !== null && pair.extraContacts.size > 0) {
+      for (const contact of pair.extraContacts) {
+        const fixA = contact.GetFixtureA();
+        const isA =
+          singleFixtureA !== null
+            ? fixA === singleFixtureA
+            : this.#recordOf(fixA) === pair.a;
+        const sign = isA ? 1 : -1;
+        contact.GetWorldManifold(worldManifold);
+        const manifold = contact.GetManifold();
+        const n = worldManifold.normal;
+        const nx = n.x * sign;
+        const ny = n.y * sign;
+        normalX = nx;
+        normalY = ny;
+        const count = manifold.pointCount;
+        for (let i = 0; i < count; i += 1) {
+          const mid = worldManifold.points[i];
+          const separation = worldManifold.separations[i];
+          const impulse = manifold.points[i].normalImpulse;
+          impulseSum += impulse;
+          const half = separation * 0.5;
+          contacts.push({
+            pointOnA: new Vector3(mid.x - nx * half, mid.y - ny * half, 0),
+            pointOnB: new Vector3(mid.x + nx * half, mid.y + ny * half, 0),
+            normal: new Vector3(nx, ny, 0),
+            separation,
+            impulse,
+          });
+        }
+      }
+    }
     totalImpulse.set(normalX * impulseSum, normalY * impulseSum, 0);
-    const bodyA = this.#bodies.get(pair.a.bodyId) as BodyRecord;
-    const bodyB = this.#bodies.get(pair.b.bodyId) as BodyRecord;
-    // At most one iteration: a pair whose contacts all ended within the step has none.
-    for (const first of contacts.slice(0, 1)) {
-      const point = { x: first.pointOnA.x, y: first.pointOnA.y };
-      const va = bodyA.body.GetLinearVelocityFromWorldPoint(
-        point,
-        new b2Vec2(),
+    if (contacts.length > 0) {
+      const first = contacts[0];
+      const pt = this.#scratchPoint;
+      pt.x = first.pointOnA.x;
+      pt.y = first.pointOnA.y;
+      const va = pair.a.bodyRecord.body.GetLinearVelocityFromWorldPoint(
+        pt,
+        this.#scratchB2,
       );
-      const vb = bodyB.body.GetLinearVelocityFromWorldPoint(
-        point,
-        new b2Vec2(),
+      const vb = pair.b.bodyRecord.body.GetLinearVelocityFromWorldPoint(
+        pt,
+        this.#scratchB2B,
       );
       relativeVelocity.set(va.x - vb.x, va.y - vb.y, 0);
     }
@@ -2702,7 +2846,7 @@ export class Box2dAdapter
   }
 
   #bodyHandleOf(record: ColliderRecord): PhysicsBodyHandle {
-    return this.#bodies.get(record.bodyId) as unknown as PhysicsBodyHandle;
+    return record.bodyRecord as unknown as PhysicsBodyHandle;
   }
 
   #assertNotDisposed(): void {
@@ -2730,7 +2874,7 @@ export class Box2dAdapter
   #requireBody(handle: PhysicsBodyHandle): BodyRecord {
     this.#requireWorld();
     const record = handle as unknown as BodyRecord;
-    if (!record.alive || this.#bodies.get(record.id) !== record) {
+    if (!record.alive || record.owner !== this) {
       rejectStalePhysicsHandle(
         "body",
         String(record.id),
@@ -2745,7 +2889,7 @@ export class Box2dAdapter
   #requireCollider(handle: PhysicsColliderHandle): ColliderRecord {
     this.#requireWorld();
     const record = handle as unknown as ColliderRecord;
-    if (!record.alive || this.#colliders.get(record.id) !== record) {
+    if (!record.alive || record.owner !== this) {
       rejectStalePhysicsHandle(
         "collider",
         String(record.id),

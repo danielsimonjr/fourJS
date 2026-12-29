@@ -258,7 +258,29 @@ export class TextureCache {
   readonly #gl: WebglContext;
 
   /** Records by `Texture.id`; see the module header for eviction. */
-  readonly #records = new Map<string, TextureRecord & { state: string }>();
+  readonly #records = new Map<
+    string,
+    TextureRecord & {
+      state: string;
+      sourceTexture?: CacheableTexture;
+      is2dFloat?: boolean;
+    }
+  >();
+  /** Fast-path lookup by texture object identity to avoid per-draw string hashing. */
+  readonly #recordsByObject = new Map<
+    CacheableTexture,
+    TextureRecord & {
+      state: string;
+      sourceTexture?: CacheableTexture;
+      is2dFloat?: boolean;
+    }
+  >();
+  /** One-entry MRU cache for consecutive draws sharing the same texture. */
+  #lastTexture: CacheableTexture | null = null;
+  #lastRecord: (TextureRecord & { state: string; is2dFloat?: boolean }) | null =
+    null;
+  #lastVersion = -1;
+  #lastAny = false;
 
   #disposed = false;
 
@@ -320,6 +342,25 @@ export class TextureCache {
   #acquire(texture: CacheableTexture, any: boolean): TextureRecord | null {
     if (this.#disposed) return null;
     if (
+      texture === this.#lastTexture &&
+      texture.version === this.#lastVersion &&
+      !texture.disposed &&
+      (any || !this.#lastAny)
+    ) {
+      return this.#lastRecord;
+    }
+    let existing = this.#recordsByObject.get(texture);
+    if (existing !== undefined) {
+      if (!texture.disposed && existing.version === texture.version) {
+        if (!any && !existing.is2dFloat) return null;
+        this.#lastTexture = texture;
+        this.#lastRecord = existing;
+        this.#lastVersion = existing.version;
+        this.#lastAny = any;
+        return existing;
+      }
+    }
+    if (
       !any &&
       (glTarget(texture.dimension) !== GL.TEXTURE_2D ||
         integerSampleType(texture.format))
@@ -328,9 +369,15 @@ export class TextureCache {
     const gl = this.#gl;
     if (texture.externalRecord)
       return texture.externalRecord(this.#gl) as TextureRecord | null;
-    const existing = this.#records.get(texture.id);
+    if (existing === undefined) {
+      existing = this.#records.get(texture.id);
+    }
     if (existing !== undefined) {
       if (!texture.disposed && existing.version === texture.version) {
+        this.#lastTexture = texture;
+        this.#lastRecord = existing;
+        this.#lastVersion = existing.version;
+        this.#lastAny = any;
         return existing;
       }
       if (
@@ -338,12 +385,36 @@ export class TextureCache {
         existing.state === textureState(texture) &&
         this.#patch(texture, existing)
       ) {
-        const updated = { ...existing, version: texture.version };
+        const updated = {
+          ...existing,
+          version: texture.version,
+          sourceTexture: texture,
+        };
+        if (
+          existing.sourceTexture !== undefined &&
+          existing.sourceTexture !== texture
+        ) {
+          this.#recordsByObject.delete(existing.sourceTexture);
+        }
         this.#records.set(texture.id, updated);
+        this.#recordsByObject.set(texture, updated);
+        this.#lastTexture = texture;
+        this.#lastRecord = updated;
+        this.#lastVersion = updated.version;
+        this.#lastAny = any;
         return updated;
       }
       gl.deleteTexture(existing.texture);
       this.#records.delete(texture.id);
+      if (existing.sourceTexture !== undefined) {
+        this.#recordsByObject.delete(existing.sourceTexture);
+      }
+      this.#recordsByObject.delete(texture);
+      if (this.#lastRecord === existing) {
+        this.#lastTexture = null;
+        this.#lastRecord = null;
+        this.#lastVersion = -1;
+      }
     }
 
     if (texture.disposed) {
@@ -379,8 +450,19 @@ export class TextureCache {
     if (record === null) {
       return null;
     }
-    this.#records.set(texture.id, record);
-    return record;
+    const stored = {
+      ...record,
+      sourceTexture: texture,
+      is2dFloat:
+        record.target === GL.TEXTURE_2D && !integerSampleType(texture.format),
+    };
+    this.#records.set(texture.id, stored);
+    this.#recordsByObject.set(texture, stored);
+    this.#lastTexture = texture;
+    this.#lastRecord = stored;
+    this.#lastVersion = stored.version;
+    this.#lastAny = any;
+    return stored;
   }
 
   /** Updates resident texels without replacing a compatible allocation. */
@@ -425,50 +507,72 @@ export class TextureCache {
         const bytesPerTexel = textureTexelBytes(texture.format);
         const format = integer ? 0x8d99 : externalFormat(bytesPerTexel),
           type = uploadType(texture.format);
-        const pixels = (bytes: Uint8Array) => uploadPixels(bytes, type);
         const data = texture.data;
-        withUnpackPremultiply(gl, texture.premultiplyAlpha, () =>
-          withTightRows(gl, bytesPerTexel, () => {
-            if (layers) {
-              for (const [layer, bytes] of layers)
-                gl.texSubImage3D!(
-                  target,
-                  0,
-                  0,
-                  0,
-                  layer,
-                  texture.width,
-                  texture.height,
-                  1,
-                  format,
-                  type,
-                  pixels(bytes),
-                );
+        const premultiply = texture.premultiplyAlpha === true;
+        const tightRows = bytesPerTexel < 4;
+        let priorPremultiply = 0;
+        let priorAlignment = 0;
+        if (premultiply) {
+          priorPremultiply = Number(gl.getParameter(UNPACK_PREMULTIPLY_ALPHA));
+          gl.pixelStorei!(UNPACK_PREMULTIPLY_ALPHA, 1);
+        }
+        if (tightRows) {
+          priorAlignment = Number(gl.getParameter(UNPACK_ALIGNMENT));
+          gl.pixelStorei!(UNPACK_ALIGNMENT, 1);
+        }
+        try {
+          if (layers) {
+            for (const [layer, bytes] of layers)
+              gl.texSubImage3D!(
+                target,
+                0,
+                0,
+                0,
+                layer,
+                texture.width,
+                texture.height,
+                1,
+                format,
+                type,
+                uploadPixels(bytes, type),
+              );
+          } else {
+            const { x, y, width, height } = region!;
+            const rowBytes = width * bytesPerTexel;
+            let regionBytes: Uint8Array;
+            if (x === 0 && width === texture.width) {
+              const offset = y * rowBytes;
+              regionBytes = data.subarray(offset, offset + rowBytes * height);
             } else {
-              const { x, y, width, height } = region!;
-              const rowBytes = width * bytesPerTexel;
               const packed = new Uint8Array(rowBytes * height);
+              const fullRowBytes = texture.width * bytesPerTexel;
+              const xBytes = x * bytesPerTexel;
               for (let row = 0; row < height; row++) {
-                const start = ((y + row) * texture.width + x) * bytesPerTexel;
+                const start = (y + row) * fullRowBytes + xBytes;
                 packed.set(
                   data.subarray(start, start + rowBytes),
                   row * rowBytes,
                 );
               }
-              gl.texSubImage2D!(
-                target,
-                0,
-                x,
-                y,
-                width,
-                height,
-                format,
-                type,
-                pixels(packed),
-              );
+              regionBytes = packed;
             }
-          }),
-        );
+            gl.texSubImage2D!(
+              target,
+              0,
+              x,
+              y,
+              width,
+              height,
+              format,
+              type,
+              uploadPixels(regionBytes, type),
+            );
+          }
+        } finally {
+          if (tightRows) gl.pixelStorei!(UNPACK_ALIGNMENT, priorAlignment);
+          if (premultiply)
+            gl.pixelStorei!(UNPACK_PREMULTIPLY_ALPHA, priorPremultiply);
+        }
         if (shouldGenerateMipmaps(texture)) gl.generateMipmap?.(target);
         return true;
       }
@@ -548,6 +652,12 @@ export class TextureCache {
         this.#records.get(texture.id) === record
       ) {
         this.#records.delete(texture.id);
+        this.#recordsByObject.delete(texture);
+        if (this.#lastRecord === record) {
+          this.#lastTexture = null;
+          this.#lastRecord = null;
+          this.#lastVersion = -1;
+        }
         gl.deleteTexture(record.texture);
       }
       throw error;
@@ -569,6 +679,10 @@ export class TextureCache {
     this.#maxAnisotropy = 0;
     this.#generation += 1;
     this.#records.clear();
+    this.#recordsByObject.clear();
+    this.#lastTexture = null;
+    this.#lastRecord = null;
+    this.#lastVersion = -1;
   }
 
   /**
@@ -588,6 +702,10 @@ export class TextureCache {
       this.#gl.deleteTexture(record.texture);
     }
     this.#records.clear();
+    this.#recordsByObject.clear();
+    this.#lastTexture = null;
+    this.#lastRecord = null;
+    this.#lastVersion = -1;
   }
 
   /**
@@ -720,111 +838,125 @@ export class TextureCache {
                     ? GL.SRGB8_ALPHA8
                     : GL.RGBA8;
     let blockFormat: number | undefined;
-    withUnpackPremultiply(gl, texture.premultiplyAlpha, () =>
-      withTightRows(gl, stride, () => {
-        if (compressedLevels !== null) {
-          // An authored chain can stop before 1x1. Clamp mip selection to its final level.
-          gl.texParameteri(
-            target,
-            0x813d /* TEXTURE_MAX_LEVEL */,
-            compressedLevels.length - 1,
-          );
-          const code =
-            texture.colorSpace === "srgb"
-              ? compressedEntry![4]
-              : compressedEntry![3];
-          if (target === GL.TEXTURE_2D_ARRAY) blockFormat = code;
-          compressedLevels.forEach((bytes, level) => {
-            const ctx = gl as CompressedUpload;
-            const width = Math.max(1, texture.width >> level),
-              height = Math.max(1, texture.height >> level);
-            if (target === GL.TEXTURE_2D_ARRAY) {
-              ctx.compressedTexImage3D!(
-                target,
-                level,
-                code,
-                width,
-                height,
-                texture.depth!,
-                0,
-                bytes,
-              );
-              return;
-            }
-            const cube = target === GL.TEXTURE_CUBE_MAP;
-            const faces = cube ? 6 : 1,
-              faceBytes = bytes.length / faces;
-            for (let face = 0; face < faces; face++)
-              ctx.compressedTexImage2D!(
-                cube ? GL.TEXTURE_CUBE_MAP_POSITIVE_X + face : target,
-                level,
-                code,
-                width,
-                height,
-                0,
-                cube
-                  ? bytes.subarray(face * faceBytes, (face + 1) * faceBytes)
-                  : bytes,
-              );
-          });
-        } else if (target === GL.TEXTURE_2D) {
-          gl.texImage2D(
-            GL.TEXTURE_2D,
-            0,
-            internal,
-            texture.width,
-            texture.height,
-            0,
-            external,
-            type,
-            data,
-          );
-          if (texture.drawable) uploadDrawable(gl, texture);
-        } else if (target === GL.TEXTURE_CUBE_MAP) {
-          // Six faces, +X -X +Y -Y +Z -Z, each a `width * height * 4` slice.
-          const mips = cubeMips;
-          for (let level = 0; level <= (mips?.length ?? 0); level++) {
-            const edge = Math.max(1, texture.width >> level),
-              faceComponents = edge * edge * (half ? 4 : stride);
-            const values =
-              level === 0
-                ? data
-                : half
-                  ? float16Words(mips![level - 1])
-                  : mips![level - 1];
-            for (let face = 0; face < 6; face++) {
-              gl.texImage2D(
-                GL.TEXTURE_CUBE_MAP_POSITIVE_X + face,
-                level,
-                internal,
-                edge,
-                edge,
-                0,
-                external,
-                type,
-                values?.subarray(
-                  face * faceComponents,
-                  (face + 1) * faceComponents,
-                ) ?? null,
-              );
-            }
+    const premultiply = texture.premultiplyAlpha === true;
+    const tightRows = stride < 4;
+    let priorPremultiply = 0;
+    let priorAlignment = 0;
+    if (premultiply) {
+      priorPremultiply = Number(gl.getParameter(UNPACK_PREMULTIPLY_ALPHA));
+      gl.pixelStorei!(UNPACK_PREMULTIPLY_ALPHA, 1);
+    }
+    if (tightRows) {
+      priorAlignment = Number(gl.getParameter(UNPACK_ALIGNMENT));
+      gl.pixelStorei!(UNPACK_ALIGNMENT, 1);
+    }
+    try {
+      if (compressedLevels !== null) {
+        // An authored chain can stop before 1x1. Clamp mip selection to its final level.
+        gl.texParameteri(
+          target,
+          0x813d /* TEXTURE_MAX_LEVEL */,
+          compressedLevels.length - 1,
+        );
+        const code =
+          texture.colorSpace === "srgb"
+            ? compressedEntry![4]
+            : compressedEntry![3];
+        if (target === GL.TEXTURE_2D_ARRAY) blockFormat = code;
+        compressedLevels.forEach((bytes, level) => {
+          const ctx = gl as CompressedUpload;
+          const width = Math.max(1, texture.width >> level),
+            height = Math.max(1, texture.height >> level);
+          if (target === GL.TEXTURE_2D_ARRAY) {
+            ctx.compressedTexImage3D!(
+              target,
+              level,
+              code,
+              width,
+              height,
+              texture.depth!,
+              0,
+              bytes,
+            );
+            return;
           }
-        } else {
-          gl.texImage3D?.(
-            target,
-            0,
-            internal,
-            texture.width,
-            texture.height,
-            texture.depth ?? 1,
-            0,
-            external,
-            type,
-            data,
-          );
+          const cube = target === GL.TEXTURE_CUBE_MAP;
+          const faces = cube ? 6 : 1,
+            faceBytes = bytes.length / faces;
+          for (let face = 0; face < faces; face++)
+            ctx.compressedTexImage2D!(
+              cube ? GL.TEXTURE_CUBE_MAP_POSITIVE_X + face : target,
+              level,
+              code,
+              width,
+              height,
+              0,
+              cube
+                ? bytes.subarray(face * faceBytes, (face + 1) * faceBytes)
+                : bytes,
+            );
+        });
+      } else if (target === GL.TEXTURE_2D) {
+        gl.texImage2D(
+          GL.TEXTURE_2D,
+          0,
+          internal,
+          texture.width,
+          texture.height,
+          0,
+          external,
+          type,
+          data,
+        );
+        if (texture.drawable) uploadDrawable(gl, texture);
+      } else if (target === GL.TEXTURE_CUBE_MAP) {
+        // Six faces, +X -X +Y -Y +Z -Z, each a `width * height * 4` slice.
+        const mips = cubeMips;
+        for (let level = 0; level <= (mips?.length ?? 0); level++) {
+          const edge = Math.max(1, texture.width >> level),
+            faceComponents = edge * edge * (half ? 4 : stride);
+          const values =
+            level === 0
+              ? data
+              : half
+                ? float16Words(mips![level - 1])
+                : mips![level - 1];
+          for (let face = 0; face < 6; face++) {
+            gl.texImage2D(
+              GL.TEXTURE_CUBE_MAP_POSITIVE_X + face,
+              level,
+              internal,
+              edge,
+              edge,
+              0,
+              external,
+              type,
+              values?.subarray(
+                face * faceComponents,
+                (face + 1) * faceComponents,
+              ) ?? null,
+            );
+          }
         }
-      }),
-    );
+      } else {
+        gl.texImage3D?.(
+          target,
+          0,
+          internal,
+          texture.width,
+          texture.height,
+          texture.depth ?? 1,
+          0,
+          external,
+          type,
+          data,
+        );
+      }
+    } finally {
+      if (tightRows) gl.pixelStorei!(UNPACK_ALIGNMENT, priorAlignment);
+      if (premultiply)
+        gl.pixelStorei!(UNPACK_PREMULTIPLY_ALPHA, priorPremultiply);
+    }
     // R-30: the arguments are the texture's own, defaulting to the pair this
     // module hard-coded before 2026-08-13 — the same four calls in the same
     // order with the same enums for every texture that names neither.
@@ -948,23 +1080,7 @@ export function queryMaxAnisotropy(gl: WebglContext): number {
 
 /** Storage and sampler identity; a metadata edit requires a full upload. */
 function textureState(texture: CacheableTexture): string {
-  return [
-    texture.width,
-    texture.height,
-    texture.dimension,
-    texture.format,
-    texture.depth,
-    texture.colorSpace,
-    texture.filter,
-    texture.minFilter,
-    texture.wrapS ?? texture.wrap,
-    texture.wrapT ?? texture.wrap,
-    texture.wrapR ?? texture.wrap,
-    texture.mipmaps,
-    texture.anisotropy,
-    texture.premultiplyAlpha === true,
-    texture.mipmapsAutoUpdate !== false,
-  ].join("|");
+  return `${texture.width}|${texture.height}|${texture.dimension ?? ""}|${texture.format ?? ""}|${texture.depth ?? ""}|${texture.colorSpace ?? ""}|${texture.filter ?? ""}|${texture.minFilter ?? ""}|${texture.wrapS ?? texture.wrap ?? ""}|${texture.wrapT ?? texture.wrap ?? ""}|${texture.wrapR ?? texture.wrap ?? ""}|${texture.mipmaps ?? ""}|${texture.anisotropy ?? ""}|${texture.premultiplyAlpha === true}|${texture.mipmapsAutoUpdate !== false}`;
 }
 
 /** Let the browser process GPU work between zero-timeout fence polls. */
@@ -983,47 +1099,10 @@ function externalFormat(stride: number): number {
 }
 
 const UNPACK_PREMULTIPLY_ALPHA = 0x9241;
+const UNPACK_ALIGNMENT = 0x0cf5;
 
 function shouldGenerateMipmaps(texture: CacheableTexture): boolean {
   return texture.mipmaps === true && texture.mipmapsAutoUpdate !== false;
-}
-
-function withUnpackPremultiply(
-  gl: WebglContext,
-  premultiply: boolean | undefined,
-  upload: () => void,
-): void {
-  if (premultiply !== true) {
-    upload();
-    return;
-  }
-  const previous = Number(gl.getParameter(UNPACK_PREMULTIPLY_ALPHA));
-  gl.pixelStorei!(UNPACK_PREMULTIPLY_ALPHA, 1);
-  try {
-    upload();
-  } finally {
-    gl.pixelStorei!(UNPACK_PREMULTIPLY_ALPHA, previous);
-  }
-}
-
-/** Tightly packed narrow rows do not carry WebGL's default four-byte padding. */
-function withTightRows(
-  gl: WebglContext,
-  stride: number,
-  upload: () => void,
-): void {
-  if (stride >= 4) {
-    upload();
-    return;
-  }
-  const alignment = 0x0cf5;
-  const previous = Number(gl.getParameter(alignment));
-  gl.pixelStorei!(alignment, 1);
-  try {
-    upload();
-  } finally {
-    gl.pixelStorei!(alignment, previous);
-  }
 }
 
 function uploadType(format?: string): number {

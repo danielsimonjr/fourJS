@@ -198,6 +198,7 @@ const BODY_TYPE_INDEX: Readonly<Record<BodyType, number>> = Object.freeze(
 
 interface BodyRecord {
   readonly id: number;
+  readonly owner: PhysJSAdapterBase;
   readonly handle: pj.BodyHandle;
   /** Index of the body's slot in PhysJS's struct-of-arrays store. */
   readonly slot: number;
@@ -211,6 +212,7 @@ interface BodyRecord {
   /** Persistent world force/torque, re-fed to PhysJS before every step. */
   readonly force: [number, number, number];
   readonly torque: [number, number, number];
+  hasAppliedForce: boolean;
   sleeping: boolean;
   ccdMode: CCDMode;
   /** Pending kinematic-position target for the next step. */
@@ -225,8 +227,10 @@ interface BodyRecord {
 
 interface ColliderRecord {
   readonly id: number;
+  readonly owner: PhysJSAdapterBase;
   readonly handle: pj.ColliderHandle;
   readonly bodyId: number;
+  bodyRecord: BodyRecord | undefined;
   alive: boolean;
   /** Density the engine asked for (0 = massless). */
   density: number;
@@ -236,6 +240,7 @@ interface ColliderRecord {
 
 interface JointEntry {
   readonly id: number;
+  readonly owner: PhysJSAdapterBase;
   readonly handle: pj.JointHandle;
   readonly type: JointDescriptor["type"];
   readonly bodyIdA: number;
@@ -583,11 +588,13 @@ abstract class PhysJSAdapterBase
   #initializeStarted = false;
   #disposed = false;
   #sleeping: SleepingConfig = resolveSleepingConfig();
+  #anyManualSleep = false;
   #stayEvents = true;
 
   #nextBodyId = 1;
   #nextColliderId = 1;
   readonly #bodies = new Map<number, BodyRecord>();
+  readonly #bodyList: BodyRecord[] = [];
   readonly #colliders = new Map<number, ColliderRecord>();
   readonly #collidersByHandle = new Map<pj.ColliderHandle, ColliderRecord>();
   readonly #activePairs = new Map<number, PairRecord>();
@@ -598,6 +605,7 @@ abstract class PhysJSAdapterBase
   readonly #driven: BodyRecord[] = [];
   readonly #started: ColliderRecord[] = [];
   readonly #stopped: ColliderRecord[] = [];
+  readonly #stoppedKeyList: number[] = [];
   readonly #stoppedKeys = new Set<number>();
   readonly #outA = new Float64Array(4);
   readonly #outB = new Float64Array(4);
@@ -672,18 +680,21 @@ abstract class PhysJSAdapterBase
       return;
     }
     this.#disposed = true;
+    this.#anyManualSleep = false;
     this.#world = undefined;
     for (const record of this.#bodies.values()) {
       record.alive = false;
     }
     for (const record of this.#colliders.values()) {
       record.alive = false;
+      record.bodyRecord = undefined;
     }
     for (const entry of this.#joints.values()) {
       entry.alive = false;
     }
     this.#joints.clear();
     this.#bodies.clear();
+    this.#bodyList.length = 0;
     this.#colliders.clear();
     this.#collidersByHandle.clear();
     this.#activePairs.clear();
@@ -733,6 +744,7 @@ abstract class PhysJSAdapterBase
 
     const record: BodyRecord = {
       id: this.#nextBodyId,
+      owner: this,
       handle,
       slot: handle % pj.MAX_BODIES,
       type: desc.type,
@@ -742,6 +754,7 @@ abstract class PhysJSAdapterBase
       authoredInertia: inertia,
       force: [0, 0, 0],
       torque: [0, 0, 0],
+      hasAppliedForce: false,
       sleeping: false,
       ccdMode,
       target: undefined,
@@ -750,6 +763,7 @@ abstract class PhysJSAdapterBase
     };
     this.#nextBodyId += 1;
     this.#bodies.set(record.id, record);
+    this.#bodyList.push(record);
     this.#recomputeMass(record);
     return record as unknown as PhysicsBodyHandle;
   }
@@ -772,6 +786,10 @@ abstract class PhysJSAdapterBase
     pj.removeBody(world, record.handle);
     record.alive = false;
     this.#bodies.delete(record.id);
+    const idx = this.#bodyList.indexOf(record);
+    if (idx >= 0) {
+      this.#bodyList.splice(idx, 1);
+    }
   }
 
   createCollider(desc: ColliderDescriptor): PhysicsColliderHandle {
@@ -823,8 +841,10 @@ abstract class PhysJSAdapterBase
     });
     const record: ColliderRecord = {
       id: this.#nextColliderId,
+      owner: this,
       handle,
       bodyId: body.id,
+      bodyRecord: body,
       alive: true,
       density,
       physDensity,
@@ -899,6 +919,7 @@ abstract class PhysJSAdapterBase
     const handle = pj.addJoint(world, descriptor);
     const entry: JointEntry = {
       id: this.#nextJointId,
+      owner: this,
       handle,
       type: desc.type,
       bodyIdA: bodyA.id,
@@ -1239,15 +1260,21 @@ abstract class PhysJSAdapterBase
       );
     }
     const fields = world.bodies.fields;
+    const sleepDisabled = !this.#sleeping.enabled;
+    const sleepTimer = fields.sleepTimer;
     const driven = this.#driven;
     driven.length = 0;
-    for (const record of this.#bodies.values()) {
+    const bodies = this.#bodyList;
+    for (let i = 0, len = bodies.length; i < len; i += 1) {
+      const record = bodies[i];
       record.kinValid = false;
-      if (!this.#sleeping.enabled) {
-        fields.sleepTimer[record.slot] = 0;
+      if (sleepDisabled) {
+        sleepTimer[record.slot] = 0;
       }
       if (record.type === "dynamic") {
-        this.#feedPersistentLoads(world, record);
+        if (record.hasAppliedForce) {
+          this.#feedPersistentLoads(world, record);
+        }
       } else if (
         record.type === "kinematic-position" &&
         record.target !== undefined
@@ -1260,9 +1287,9 @@ abstract class PhysJSAdapterBase
     pj.step(world, delta);
 
     // Events first: relativeVelocity must see the pusher's drive velocity.
-    this.#collectEvents();
-    for (const record of driven) {
-      this.#finishKinematic(world, record);
+    this.#collectEvents(world);
+    for (let i = 0; i < driven.length; i += 1) {
+      this.#finishKinematic(world, driven[i]);
     }
     driven.length = 0;
   }
@@ -1272,6 +1299,9 @@ abstract class PhysJSAdapterBase
   }
 
   drainEvents(): PhysicsEvent[] {
+    if (this.#pendingEvents.length === 0) {
+      return [];
+    }
     const drained = this.#pendingEvents;
     this.#pendingEvents = [];
     return drained;
@@ -1294,16 +1324,20 @@ abstract class PhysJSAdapterBase
     outPosition: Vector3,
     outRotation: Quaternion,
   ): void {
-    const record = this.#requireBody(handle);
     const world = this.#requireWorld();
-    const p = pj.getPosition(world, record.handle);
-    outPosition.set(p[0], p[1], this.#dims === 3 ? p[2] : 0);
-    const r = pj.getRotation(world, record.handle);
+    const record = this.#requireBody(handle);
+    const fields = world.bodies.fields;
+    const p3 = record.slot * 3;
+    const r4 = record.slot * 4;
+    const pos = fields.position;
+    const rot = fields.rotation;
     if (this.#dims === 2) {
-      const half = r[0] / 2;
+      outPosition.set(pos[p3], pos[p3 + 1], 0);
+      const half = Math.atan2(rot[r4 + 3], rot[r4]);
       outRotation.set(0, 0, Math.sin(half), Math.cos(half));
     } else {
-      outRotation.set(r[1], r[2], r[3], r[0]);
+      outPosition.set(pos[p3], pos[p3 + 1], pos[p3 + 2]);
+      outRotation.set(rot[r4 + 1], rot[r4 + 2], rot[r4 + 3], rot[r4]);
     }
   }
 
@@ -1315,7 +1349,7 @@ abstract class PhysJSAdapterBase
   ): void {
     const record = this.#requireBody(handle);
     const world = this.#requireWorld();
-    const wasSleeping = pj.isSleeping(world, record.handle);
+    const wasSleeping = world.bodies.fields.asleep[record.slot] === 1;
     pj.setPosition(world, record.handle, this.#toVector("position", position));
     pj.setRotation(world, record.handle, this.#toRotation(rotation));
     this.#restoreSleep(record, wasSleeping, wake);
@@ -1326,20 +1360,23 @@ abstract class PhysJSAdapterBase
     outLinear: Vector3,
     outAngular: Vector3,
   ): void {
-    const record = this.#requireBody(handle);
     const world = this.#requireWorld();
+    const record = this.#requireBody(handle);
     if (record.kinValid) {
       outLinear.set(record.kin[0], record.kin[1], record.kin[2]);
       outAngular.set(record.kin[3], record.kin[4], record.kin[5]);
       return;
     }
-    const v = pj.getLinearVelocity(world, record.handle, this.#outA);
-    outLinear.set(v[0], v[1], this.#dims === 3 ? v[2] : 0);
-    const w = pj.getAngularVelocity(world, record.handle, this.#outB);
+    const fields = world.bodies.fields;
+    const p3 = record.slot * 3;
+    const lv = fields.linearVelocity;
+    const av = fields.angularVelocity;
     if (this.#dims === 2) {
-      outAngular.set(0, 0, w[0]);
+      outLinear.set(lv[p3], lv[p3 + 1], 0);
+      outAngular.set(0, 0, av[p3 + 2]);
     } else {
-      outAngular.set(w[0], w[1], w[2]);
+      outLinear.set(lv[p3], lv[p3 + 1], lv[p3 + 2]);
+      outAngular.set(av[p3], av[p3 + 1], av[p3 + 2]);
     }
   }
 
@@ -1356,7 +1393,7 @@ abstract class PhysJSAdapterBase
     if (!integrates(record.type)) {
       return;
     }
-    const wasSleeping = pj.isSleeping(world, record.handle);
+    const wasSleeping = world.bodies.fields.asleep[record.slot] === 1;
     pj.setLinearVelocity(world, record.handle, lin);
     pj.setAngularVelocity(world, record.handle, ang);
     this.#restoreSleep(record, wasSleeping, wake);
@@ -1368,6 +1405,7 @@ abstract class PhysJSAdapterBase
     record.force[0] += f.x;
     record.force[1] += f.y;
     record.force[2] += f.z;
+    record.hasAppliedForce = true;
     this.#wakeDynamic(record);
   }
 
@@ -1385,6 +1423,7 @@ abstract class PhysJSAdapterBase
     record.torque[0] += r.y * f.z - r.z * f.y;
     record.torque[1] += r.z * f.x - r.x * f.z;
     record.torque[2] += r.x * f.y - r.y * f.x;
+    record.hasAppliedForce = true;
     this.#wakeDynamic(record);
   }
 
@@ -1394,6 +1433,7 @@ abstract class PhysJSAdapterBase
     record.torque[0] += t.x;
     record.torque[1] += t.y;
     record.torque[2] += t.z;
+    record.hasAppliedForce = true;
     this.#wakeDynamic(record);
   }
 
@@ -1432,8 +1472,16 @@ abstract class PhysJSAdapterBase
 
   resetForces(handle: PhysicsBodyHandle): void {
     const record = this.#requireBody(handle);
-    record.force.fill(0);
-    record.torque.fill(0);
+    if (!record.hasAppliedForce) {
+      return;
+    }
+    record.force[0] = 0;
+    record.force[1] = 0;
+    record.force[2] = 0;
+    record.torque[0] = 0;
+    record.torque[1] = 0;
+    record.torque[2] = 0;
+    record.hasAppliedForce = false;
   }
 
   setNextKinematicTransform(
@@ -1491,6 +1539,7 @@ abstract class PhysJSAdapterBase
     if (record.type !== "dynamic") {
       return;
     }
+    this.#anyManualSleep = true;
     pj.setLinearVelocity(world, record.handle, zeros(this.#dims));
     pj.setAngularVelocity(
       world,
@@ -1501,10 +1550,9 @@ abstract class PhysJSAdapterBase
   }
 
   isBodySleeping(handle: PhysicsBodyHandle): boolean {
-    return pj.isSleeping(
-      this.#requireWorld(),
-      this.#requireBody(handle).handle,
-    );
+    const world = this.#requireWorld();
+    const record = this.#requireBody(handle);
+    return world.bodies.fields.asleep[record.slot] === 1;
   }
 
   getBodyCcdMode(handle: PhysicsBodyHandle): CCDMode {
@@ -1665,7 +1713,7 @@ abstract class PhysJSAdapterBase
   #requireJoint(handle: PhysicsJointHandle): JointEntry {
     this.#requireWorld();
     const entry = handle as unknown as JointEntry;
-    if (!entry.alive || this.#joints.get(entry.id) !== entry) {
+    if (!entry.alive || entry.owner !== this) {
       rejectStalePhysicsHandle(
         "joint",
         String(entry.id),
@@ -1820,6 +1868,7 @@ abstract class PhysJSAdapterBase
    * working) and killing the rest.
    */
   #rebuildRegistry(meta: SnapshotMeta): void {
+    this.#anyManualSleep = true;
     const bodies = new Map<number, BodyRecord>();
     for (const e of meta.bodies) {
       const old = this.#bodies.get(e.id);
@@ -1828,6 +1877,7 @@ abstract class PhysJSAdapterBase
           ? old
           : {
               id: e.id,
+              owner: this,
               handle: e.handle as pj.BodyHandle,
               slot: e.handle % pj.MAX_BODIES,
               type: e.type,
@@ -1837,6 +1887,7 @@ abstract class PhysJSAdapterBase
               authoredInertia: undefined,
               force: [0, 0, 0],
               torque: [0, 0, 0],
+              hasAppliedForce: false,
               sleeping: false,
               ccdMode: e.ccd,
               target: undefined,
@@ -1860,6 +1911,13 @@ abstract class PhysJSAdapterBase
       record.torque[0] = e.torque[0];
       record.torque[1] = e.torque[1];
       record.torque[2] = e.torque[2];
+      record.hasAppliedForce =
+        e.force[0] !== 0 ||
+        e.force[1] !== 0 ||
+        e.force[2] !== 0 ||
+        e.torque[0] !== 0 ||
+        e.torque[1] !== 0 ||
+        e.torque[2] !== 0;
       record.sleeping = e.sleeping;
       record.ccdMode = e.ccd;
       record.colliderIds.length = 0;
@@ -1881,6 +1939,7 @@ abstract class PhysJSAdapterBase
     const byHandle = new Map<pj.ColliderHandle, ColliderRecord>();
     for (const [id, handle, bodyId, density, physDensity] of meta.colliders) {
       const old = this.#colliders.get(id);
+      const ownerBody = bodies.get(bodyId) as BodyRecord;
       const record: ColliderRecord =
         old !== undefined &&
         old.handle === handle &&
@@ -1889,16 +1948,19 @@ abstract class PhysJSAdapterBase
           ? old
           : {
               id,
+              owner: this,
               handle: handle as pj.ColliderHandle,
               bodyId,
+              bodyRecord: ownerBody,
               alive: true,
               density,
               physDensity,
             };
+      record.bodyRecord = ownerBody;
       record.density = density;
       colliders.set(id, record);
       byHandle.set(handle as pj.ColliderHandle, record);
-      (bodies.get(bodyId) as BodyRecord).colliderIds.push(id);
+      ownerBody.colliderIds.push(id);
     }
     const joints = new Map<number, JointEntry>();
     for (const [id, handle, type, bodyIdA, bodyIdB] of meta.joints) {
@@ -1909,6 +1971,7 @@ abstract class PhysJSAdapterBase
           ? old
           : {
               id,
+              owner: this,
               handle: handle as pj.JointHandle,
               type: type as JointEntry["type"],
               bodyIdA,
@@ -1927,8 +1990,10 @@ abstract class PhysJSAdapterBase
       old.alive = joints.get(old.id) === old;
     }
     this.#bodies.clear();
+    this.#bodyList.length = 0;
     for (const [id, record] of bodies) {
       this.#bodies.set(id, record);
+      this.#bodyList.push(record);
     }
     this.#colliders.clear();
     for (const [id, record] of colliders) {
@@ -1976,7 +2041,7 @@ abstract class PhysJSAdapterBase
   #requireBody(handle: PhysicsBodyHandle): BodyRecord {
     this.#requireWorld();
     const record = handle as unknown as BodyRecord;
-    if (!record.alive || this.#bodies.get(record.id) !== record) {
+    if (!record.alive || record.owner !== this) {
       rejectStalePhysicsHandle(
         "body",
         String(record.id),
@@ -1991,7 +2056,7 @@ abstract class PhysJSAdapterBase
   #requireCollider(handle: PhysicsColliderHandle): ColliderRecord {
     this.#requireWorld();
     const record = handle as unknown as ColliderRecord;
-    if (!record.alive || this.#colliders.get(record.id) !== record) {
+    if (!record.alive || record.owner !== this) {
       rejectStalePhysicsHandle(
         "collider",
         String(record.id),
@@ -2106,7 +2171,7 @@ abstract class PhysJSAdapterBase
   }
 
   #feedPersistentLoads(world: pj.World, record: BodyRecord): void {
-    if (pj.isSleeping(world, record.handle)) {
+    if (world.bodies.fields.asleep[record.slot] === 1) {
       return;
     }
     const [fx, fy, fz] = record.force;
@@ -2412,15 +2477,18 @@ abstract class PhysJSAdapterBase
     return area2 < 0 ? outline.reverse() : outline;
   }
 
-  #collectEvents(): void {
-    const world = this.#requireWorld();
+  #collectEvents(world: pj.World): void {
     const started = this.#started;
     const stopped = this.#stopped;
+    const stoppedKeyList = this.#stoppedKeyList;
     const stoppedKeys = this.#stoppedKeys;
     started.length = 0;
     stopped.length = 0;
-    stoppedKeys.clear();
-    for (const event of pj.drainEvents(world)) {
+    stoppedKeyList.length = 0;
+    if (stoppedKeys.size > 0) stoppedKeys.clear();
+    const rawEvents = pj.drainEvents(world);
+    for (let i = 0, len = rawEvents.length; i < len; i += 1) {
+      const event = rawEvents[i];
       if (event.type !== "contactBegin" && event.type !== "contactEnd") {
         continue;
       }
@@ -2433,65 +2501,80 @@ abstract class PhysJSAdapterBase
         started.push(a, b);
       } else {
         stopped.push(a, b);
-        stoppedKeys.add(pairKey(a, b));
+        const key = pairKey(a, b);
+        stoppedKeyList.push(key);
+        stoppedKeys.add(key);
       }
     }
 
+    const lv = world.bodies.fields.linearVelocity;
     for (let i = 0; i < started.length; i += 2) {
-      this.#emitPair(started[i], started[i + 1], "start");
+      this.#emitPair(lv, started[i], started[i + 1], "start");
     }
-    if (this.#stayEvents) {
-      for (const [key, pair] of this.#activePairs) {
-        if (!stoppedKeys.has(key)) {
-          this.#emitPair(pair.a, pair.b, "stay");
+    if (this.#stayEvents && this.#activePairs.size > 0) {
+      if (stoppedKeys.size === 0) {
+        for (const pair of this.#activePairs.values()) {
+          this.#emitPair(lv, pair.a, pair.b, "stay");
+        }
+      } else {
+        for (const [key, pair] of this.#activePairs) {
+          if (!stoppedKeys.has(key)) {
+            this.#emitPair(lv, pair.a, pair.b, "stay");
+          }
         }
       }
     }
     for (let i = 0; i < started.length; i += 2) {
-      const key = pairKey(started[i], started[i + 1]);
+      const a = started[i];
+      const b = started[i + 1];
+      const key = pairKey(a, b);
       if (!this.#activePairs.has(key)) {
-        this.#activePairs.set(key, { a: started[i], b: started[i + 1] });
+        this.#activePairs.set(key, { a, b });
       }
     }
-    for (let i = 0; i < stopped.length; i += 2) {
-      this.#emitPair(stopped[i], stopped[i + 1], "end");
-      this.#activePairs.delete(pairKey(stopped[i], stopped[i + 1]));
+    for (let i = 0, j = 0; i < stopped.length; i += 2, j += 1) {
+      this.#emitPair(lv, stopped[i], stopped[i + 1], "end");
+      this.#activePairs.delete(stoppedKeyList[j]);
     }
 
-    for (const record of this.#bodies.values()) {
-      const sleeping = pj.isSleeping(world, record.handle);
-      if (sleeping !== record.sleeping) {
-        record.sleeping = sleeping;
-        this.#pendingEvents.push({
-          type: sleeping ? "sleep" : "wake",
-          body: record as unknown as PhysicsBodyHandle,
-        });
+    if (this.#sleeping.enabled || this.#anyManualSleep) {
+      const asleep = world.bodies.fields.asleep;
+      const bodies = this.#bodyList;
+      for (let i = 0, len = bodies.length; i < len; i += 1) {
+        const record = bodies[i];
+        const sleeping = asleep[record.slot] === 1;
+        if (sleeping !== record.sleeping) {
+          record.sleeping = sleeping;
+          this.#pendingEvents.push({
+            type: sleeping ? "sleep" : "wake",
+            body: record as unknown as PhysicsBodyHandle,
+          });
+        }
       }
     }
   }
 
   #emitPair(
+    lv: Float64Array,
     a: ColliderRecord,
     b: ColliderRecord,
     phase: "start" | "stay" | "end",
   ): void {
-    const world = this.#requireWorld();
-    const bodyA = this.#bodies.get(a.bodyId);
-    const bodyB = this.#bodies.get(b.bodyId);
+    const bodyA = a.bodyRecord;
+    const bodyB = b.bodyRecord;
     if (bodyA === undefined || bodyB === undefined) {
       return;
     }
     const relativeVelocity = new Vector3();
     if (phase !== "end") {
-      const va = pj.getLinearVelocity(world, bodyA.handle, this.#outA);
-      const vb = pj.getLinearVelocity(world, bodyB.handle, this.#outB);
+      const pa = bodyA.slot * 3;
+      const pb = bodyB.slot * 3;
       relativeVelocity.set(
-        va[0] - vb[0],
-        va[1] - vb[1],
-        this.#dims === 3 ? va[2] - vb[2] : 0,
+        lv[pa] - lv[pb],
+        lv[pa + 1] - lv[pb + 1],
+        this.#dims === 3 ? lv[pa + 2] - lv[pb + 2] : 0,
       );
     }
-    const contacts = EMPTY_CONTACTS;
     this.#pendingEvents.push({
       type:
         phase === "start"
@@ -2503,7 +2586,7 @@ abstract class PhysJSAdapterBase
       bodyB: bodyB as unknown as PhysicsBodyHandle,
       colliderA: a as unknown as PhysicsColliderHandle,
       colliderB: b as unknown as PhysicsColliderHandle,
-      contacts,
+      contacts: EMPTY_CONTACTS,
       relativeVelocity,
       totalImpulse: new Vector3(),
     });

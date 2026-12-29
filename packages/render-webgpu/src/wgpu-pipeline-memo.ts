@@ -163,27 +163,13 @@ export class WgpuPipelineMemo {
     const wideParticles =
       request.kind === "particles" && request.wideParticles === true;
     const stencil = request.stencil;
-    // `stencilDescriptor`'s defaults, applied here so a record that spells
-    // `func: "always"` and one that omits it compare — and key — the same.
     const hasStencil = stencil !== null;
-    const stencilFunc = hasStencil ? (stencil.func ?? "always") : "";
-    const stencilReadMask = hasStencil
-      ? (stencil.readMask ?? STENCIL_ALL_BITS)
-      : 0;
-    const stencilWriteMask = hasStencil
-      ? (stencil.writeMask ?? STENCIL_ALL_BITS)
-      : 0;
-    const stencilFailOp = hasStencil ? (stencil.failOp ?? "keep") : "";
-    const stencilDepthFailOp = hasStencil
-      ? (stencil.depthFailOp ?? "keep")
-      : "";
-    const stencilPassOp = hasStencil ? (stencil.passOp ?? "keep") : "";
-
     if (
       this.#cache === cache &&
       this.#pipeline !== null &&
       !cache.disposed &&
       this.#kind === request.kind &&
+      this.#hasStencil === hasStencil &&
       this.#vertexColors === request.vertexColors &&
       this.#map === request.map &&
       this.#blend === request.blend &&
@@ -215,16 +201,29 @@ export class WgpuPipelineMemo {
       this.#wood === (request.wood === true) &&
       this.#uvTransform === (request.uvTransform === true) &&
       this.#environment === (request.environment === true) &&
-      this.#hasStencil === hasStencil &&
-      this.#stencilFunc === stencilFunc &&
-      this.#stencilReadMask === stencilReadMask &&
-      this.#stencilWriteMask === stencilWriteMask &&
-      this.#stencilFailOp === stencilFailOp &&
-      this.#stencilDepthFailOp === stencilDepthFailOp &&
-      this.#stencilPassOp === stencilPassOp
+      (!hasStencil ||
+        (this.#stencilFunc === (stencil.func ?? "always") &&
+          this.#stencilReadMask === (stencil.readMask ?? STENCIL_ALL_BITS) &&
+          this.#stencilWriteMask === (stencil.writeMask ?? STENCIL_ALL_BITS) &&
+          this.#stencilFailOp === (stencil.failOp ?? "keep") &&
+          this.#stencilDepthFailOp === (stencil.depthFailOp ?? "keep") &&
+          this.#stencilPassOp === (stencil.passOp ?? "keep")))
     ) {
       return this.#pipeline;
     }
+
+    const stencilFunc = hasStencil ? (stencil.func ?? "always") : "";
+    const stencilReadMask = hasStencil
+      ? (stencil.readMask ?? STENCIL_ALL_BITS)
+      : 0;
+    const stencilWriteMask = hasStencil
+      ? (stencil.writeMask ?? STENCIL_ALL_BITS)
+      : 0;
+    const stencilFailOp = hasStencil ? (stencil.failOp ?? "keep") : "";
+    const stencilDepthFailOp = hasStencil
+      ? (stencil.depthFailOp ?? "keep")
+      : "";
+    const stencilPassOp = hasStencil ? (stencil.passOp ?? "keep") : "";
 
     // A miss: the canonical path, with the descriptor spelled exactly as the
     // draw arms spelled it before the memo existed. `normals` is carried only
