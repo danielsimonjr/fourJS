@@ -4,8 +4,10 @@ import { Vector3 } from "@fourjs/math";
 
 import {
   ParticleEmitter,
+  ParticleRenderable,
   dragField,
   radialField,
+  springField,
   turbulenceField,
   uniformGravityField,
   volumeField,
@@ -210,8 +212,12 @@ describe("§27 batched field sampling is bit-identical (R-34)", () => {
     const velocities = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0, 0]);
     const count = 4;
     const fields = [
+      uniformGravityField(new Vector3(0.5, -9.81, 0.25)),
+      dragField(0.4),
+      windField(new Vector3(2, -1, 0.5), 0.3),
       radialField(new Vector3(0, 0, 0), 7),
       vortexField(new Vector3(0, 0, 0), new Vector3(0, 1, 0), 4),
+      turbulenceField(17, { scroll: new Vector3(1, -0.5, 0.25) }),
       volumeField(dragField(0.5), {
         shape: "sphere",
         center: new Vector3(0, 0, 0),
@@ -222,6 +228,7 @@ describe("§27 batched field sampling is bit-identical (R-34)", () => {
         shape: "box",
         center: new Vector3(0, 0, 0),
         extents: new Vector3(1, 1, 1),
+        falloff: 0.75,
       }),
     ];
 
@@ -285,5 +292,158 @@ describe("§27 batched field sampling is bit-identical (R-34)", () => {
     }
     const second = emitter.pool.positions.slice(0, emitter.pool.aliveCount * 3);
     expect(Array.from(second)).toEqual(Array.from(first));
+  });
+
+  it("fused simple stacks (drag, drag+vortex +Y and tilted) match scalar bit for bit with churn", () => {
+    const stacks: readonly (readonly ParticleForceField[])[] = [
+      [uniformGravityField(new Vector3(0, -9.81, 0)), dragField(0.3)],
+      [
+        uniformGravityField(new Vector3(0, -9.81, 0)),
+        dragField(0.2),
+        vortexField(new Vector3(0, 0, 0), new Vector3(0, 1, 0), 6, {
+          minDistance: 0.5,
+        }),
+      ],
+      [
+        uniformGravityField(new Vector3(0, -9.81, 0)),
+        dragField(0.2),
+        vortexField(new Vector3(0.5, 0, -0.5), new Vector3(1, 2, -1), 5, {
+          minDistance: 0.5,
+        }),
+      ],
+      [
+        dragField(0.2),
+        uniformGravityField(new Vector3(0.5, -2, 0.25)),
+        springField(new Vector3(1, 2, 0), 3, 0.4),
+        volumeField(
+          volumeField(windField(new Vector3(2, 0, -1), 0.5), {
+            shape: "box",
+            center: new Vector3(0, 0, 0),
+            extents: new Vector3(3, 3, 3),
+            falloff: 1,
+          }),
+          {
+            shape: "sphere",
+            center: new Vector3(0, 0, 0),
+            radius: 4,
+            falloff: 1.5,
+          },
+        ),
+      ],
+    ];
+
+    for (const fields of stacks) {
+      const make = (fs: readonly ParticleForceField[]): ParticleEmitter =>
+        new ParticleEmitter({
+          maxParticles: 200,
+          emissionRate: 180,
+          seed: 999,
+          lifetime: { min: 0.1, max: 0.35 },
+          initialSpeed: { min: 0, max: 3 },
+          spreadAngle: 0.9,
+          fields: fs,
+        });
+      const fast = make(fields);
+      const ref = make(fields.map(scalarOnly));
+      // Include one particle directly on the vortex axis / origin.
+      fast.emit(1);
+      ref.emit(1);
+      fast.pool.setPosition(0, 0, 0, 0);
+      ref.pool.setPosition(0, 0, 0, 0);
+      fast.pool.setVelocity(0, 0, 0, 0);
+      ref.pool.setVelocity(0, 0, 0, 0);
+      for (let step = 0; step < 30; step += 1) {
+        fast.step(1 / 60, step / 60);
+        ref.step(1 / 60, step / 60);
+      }
+      const n = fast.pool.aliveCount;
+      expect(n).toBe(ref.pool.aliveCount);
+      expect(n).toBeGreaterThan(0);
+      expect(Array.from(fast.pool.positions.slice(0, n * 3))).toEqual(
+        Array.from(ref.pool.positions.slice(0, n * 3)),
+      );
+      expect(Array.from(fast.pool.velocities.slice(0, n * 3))).toEqual(
+        Array.from(ref.pool.velocities.slice(0, n * 3)),
+      );
+    }
+  });
+
+  it("handles custom channels, depth-buffer kills, and trails across fused and mixed paths", () => {
+    const custom: ParticleForceField = {
+      sample: (p, _v, _t, out) => (out ?? new Vector3()).set(0, -1, p.x * 0.1),
+    };
+    const makeEmitter = (fields: readonly ParticleForceField[]): ParticleEmitter =>
+      new ParticleEmitter({
+        maxParticles: 64,
+        seed: 77,
+        emissionRate: 120,
+        lifetime: { min: 0.08, max: 0.25 },
+        initialSpeed: { min: 1, max: 3 },
+        spreadAngle: 0.8,
+        gravity: new Vector3(0, -9.81, 0),
+        collisions: "depth-buffer",
+        collisionPlaneY: -0.2,
+        trail: { length: 4 },
+        fields,
+      });
+
+    const mixed = makeEmitter([dragField(0.3), custom]);
+    const mixedScalar = makeEmitter([scalarOnly(dragField(0.3)), custom]);
+    const fused = makeEmitter([
+      dragField(0.3),
+      radialField(new Vector3(0, 0, 0), -2),
+    ]);
+    const fusedScalar = makeEmitter([
+      scalarOnly(dragField(0.3)),
+      scalarOnly(radialField(new Vector3(0, 0, 0), -2)),
+    ]);
+
+    const ch = fused.pool.channel("tag");
+    for (let step = 0; step < 25; step += 1) {
+      mixed.step(1 / 60, step / 60);
+      mixedScalar.step(1 / 60, step / 60);
+      fused.step(1 / 60, step / 60);
+      fusedScalar.step(1 / 60, step / 60);
+      for (let i = 0; i < fused.pool.aliveCount; i += 1) {
+        if (ch[i] === 0) ch[i] = step + 1;
+      }
+    }
+    expect(mixed.pool.aliveCount).toBe(mixedScalar.pool.aliveCount);
+    expect(
+      Array.from(mixed.pool.positions.slice(0, mixed.pool.aliveCount * 3)),
+    ).toEqual(
+      Array.from(
+        mixedScalar.pool.positions.slice(0, mixedScalar.pool.aliveCount * 3),
+      ),
+    );
+    expect(fused.pool.aliveCount).toBe(fusedScalar.pool.aliveCount);
+    expect(
+      Array.from(fused.pool.positions.slice(0, fused.pool.aliveCount * 3)),
+    ).toEqual(
+      Array.from(
+        fusedScalar.pool.positions.slice(0, fusedScalar.pool.aliveCount * 3),
+      ),
+    );
+
+    // Multi-stop ramp with wide instance stream on ParticleRenderable.
+    const wide = new ParticleEmitter({
+      maxParticles: 4,
+      alignToVelocity: true,
+      softness: 0.4,
+      size: { start: 1, end: 3, stops: [{ t: 0.5, value: 5 }] },
+      color: {
+        start: { r: 1, g: 0, b: 0, a: 1 },
+        end: { r: 0, g: 0, b: 1, a: 0 },
+        stops: [{ t: 0.5, value: { r: 0, g: 1, b: 0, a: 0.5 } }],
+      },
+    });
+    wide.emit(1);
+    wide.pool.setVelocity(0, 0, 2, 0);
+    wide.pool.setAge(0, 0.5);
+    const node = new ParticleRenderable(wide);
+    node.updateParticleInstances();
+    expect(node.particleInstances[3]).toBe(5);
+    expect(node.particleInstances[8]).toBeCloseTo(Math.atan2(2, 0), 6);
+    expect(node.particleInstances[9]).toBeCloseTo(0.4, 6);
   });
 });

@@ -89,6 +89,79 @@ import { Vector3 } from "@fourjs/math";
 import { SeededRandom } from "./random.js";
 import type { ParticleForceField, ParticleGpuVolume } from "./types.js";
 
+// ---------------------------------------------------------------------------
+// Package-internal fused-field descriptors (not re-exported from index.ts).
+// Every built-in §27 field carries a monomorphic descriptor via this symbol so
+// `ParticleEmitter.#simulate` can fuse field evaluation + Euler integration +
+// collision + ageing into one cache-friendly pass without allocating a 2.4 MB
+// accumulator array. Hand-written fields lack the symbol and safely stay on the
+// `sample` / `sampleAll` path.
+// ---------------------------------------------------------------------------
+
+/** Internal tag recognising genuine built-in §27 fields. */
+const BUILTIN_FIELD_DESC = Symbol("fourjs.particles.builtinField");
+
+export const FIELD_UNIFORM = 0;
+export const FIELD_DRAG = 1;
+export const FIELD_WIND = 2;
+export const FIELD_RADIAL = 3;
+export const FIELD_VORTEX = 4;
+export const FIELD_TURBULENCE = 5;
+export const FIELD_SPRING = 6;
+export const FIELD_VOLUME_SPHERE = 7;
+export const FIELD_VOLUME_BOX = 8;
+
+/**
+ * Monomorphic descriptor shared by all built-in §27 fields. Fixed property
+ * layout keeps field descriptor arrays monomorphic in JSC/V8.
+ */
+export interface BuiltinFieldDesc {
+  readonly kind: number;
+  readonly a: number;
+  readonly b: number;
+  readonly c: number;
+  readonly d: number;
+  readonly e: number;
+  readonly f: number;
+  readonly g: number;
+  readonly h: number;
+  readonly inner: BuiltinFieldDesc | null;
+}
+
+type TaggedForceField = ParticleForceField & {
+  [BUILTIN_FIELD_DESC]?: BuiltinFieldDesc;
+};
+
+function makeFieldDesc(
+  kind: number,
+  a = 0,
+  b = 0,
+  c = 0,
+  d = 0,
+  e = 0,
+  f = 0,
+  g = 0,
+  h = 0,
+  inner: BuiltinFieldDesc | null = null,
+): BuiltinFieldDesc {
+  return { kind, a, b, c, d, e, f, g, h, inner };
+}
+
+function tagField(
+  field: ParticleForceField,
+  desc: BuiltinFieldDesc,
+): ParticleForceField {
+  (field as TaggedForceField)[BUILTIN_FIELD_DESC] = desc;
+  return field;
+}
+
+/** Package-internal lookup of a built-in field's fused descriptor. */
+export function getBuiltinFieldDesc(
+  field: ParticleForceField,
+): BuiltinFieldDesc | undefined {
+  return (field as TaggedForceField)[BUILTIN_FIELD_DESC];
+}
+
 /**
  * Standard gravity in units/s², as a signed Y component: the default of
  * {@link uniformGravityField}. Appendix A pins `(0, −9.81, 0)` for 3D and
@@ -170,7 +243,7 @@ export function uniformGravityField(
       }
     },
   };
-  return field;
+  return tagField(field, makeFieldDesc(FIELD_UNIFORM, x, y, z));
 }
 
 /**
@@ -232,7 +305,7 @@ export function dragField(coefficient: number): ParticleForceField {
       }
     },
   };
-  return field;
+  return tagField(field, makeFieldDesc(FIELD_DRAG, c));
 }
 
 /**
@@ -295,7 +368,7 @@ export function windField(
       }
     },
   };
-  return field;
+  return tagField(field, makeFieldDesc(FIELD_WIND, wx, wy, wz, c));
 }
 
 /** Options of {@link radialField}. */
@@ -399,8 +472,8 @@ export function radialField(
         const rx = positions[base] - cx;
         const ry = positions[base + 1] - cy;
         const rz = positions[base + 2] - cz;
-        const distance = Math.sqrt(rx * rx + ry * ry + rz * rz);
-        if (distance === 0) {
+        const distSq = rx * rx + ry * ry + rz * rz;
+        if (distSq === 0) {
           // `+= 0`, not an early `continue`: `sample` adds an explicit zero
           // here, and adding a positive zero to a negative-zero accumulator is
           // not the same float as adding nothing. This path exists to be
@@ -410,6 +483,7 @@ export function radialField(
           out[base + 2] += 0;
           continue;
         }
+        const distance = Math.sqrt(distSq);
         const clamped = distance < minDistance ? minDistance : distance;
         const scale = s / (clamped * clamped * distance);
         out[base] += rx * scale;
@@ -418,7 +492,10 @@ export function radialField(
       }
     },
   };
-  return field;
+  return tagField(
+    field,
+    makeFieldDesc(FIELD_RADIAL, cx, cy, cz, s, minDistance),
+  );
 }
 
 /** Options of {@link vortexField}. */
@@ -542,8 +619,8 @@ export function vortexField(
         const tx = ay * rz - az * ry;
         const ty = az * rx - ax * rz;
         const tz = ax * ry - ay * rx;
-        const distance = Math.sqrt(tx * tx + ty * ty + tz * tz);
-        if (distance === 0) {
+        const distSq = tx * tx + ty * ty + tz * tz;
+        if (distSq === 0) {
           // See `radialField.sampleAll` on why this adds zero rather than
           // skipping.
           out[base] += 0;
@@ -551,6 +628,7 @@ export function vortexField(
           out[base + 2] += 0;
           continue;
         }
+        const distance = Math.sqrt(distSq);
         const clamped = distance < minDistance ? minDistance : distance;
         const scale = s / (clamped * distance);
         out[base] += tx * scale;
@@ -559,7 +637,10 @@ export function vortexField(
       }
     },
   };
-  return field;
+  return tagField(
+    field,
+    makeFieldDesc(FIELD_VORTEX, cx, cy, cz, ax, ay, az, s, minDistance),
+  );
 }
 
 /** Options of {@link turbulenceField}. */
@@ -719,7 +800,6 @@ export function turbulenceField(
   const saltY = random.nextUint32();
   const saltZ = random.nextUint32();
 
-  const step = TURBULENCE_DIFFERENCE_CELLS;
   const scale = amplitude / 4;
   const scratch = new Vector3();
 
@@ -736,68 +816,62 @@ export function turbulenceField(
       scrollZ,
     },
     sample(position, _velocity, time, out = scratch): Vector3 {
-      const sx = (position.x - scrollX * time) * frequency;
-      const sy = (position.y - scrollY * time) * frequency;
-      const sz = (position.z - scrollZ * time) * frequency;
-
-      const dzy =
-        valueNoise(sx, sy + step, sz, saltZ) -
-        valueNoise(sx, sy - step, sz, saltZ);
-      const dyz =
-        valueNoise(sx, sy, sz + step, saltY) -
-        valueNoise(sx, sy, sz - step, saltY);
-      const dxz =
-        valueNoise(sx, sy, sz + step, saltX) -
-        valueNoise(sx, sy, sz - step, saltX);
-      const dzx =
-        valueNoise(sx + step, sy, sz, saltZ) -
-        valueNoise(sx - step, sy, sz, saltZ);
-      const dyx =
-        valueNoise(sx + step, sy, sz, saltY) -
-        valueNoise(sx - step, sy, sz, saltY);
-      const dxy =
-        valueNoise(sx, sy + step, sz, saltX) -
-        valueNoise(sx, sy - step, sz, saltX);
-
-      return out.set(
-        scale * (dzy - dyz),
-        scale * (dxz - dzx),
-        scale * (dyx - dxy),
+      sampleTurbulenceInto(
+        position.x,
+        position.y,
+        position.z,
+        scrollX * time,
+        scrollY * time,
+        scrollZ * time,
+        frequency,
+        saltX,
+        saltY,
+        saltZ,
+        scale,
+        out,
       );
+      return out;
     },
     sampleAll(positions, _velocities, count, time, out): void {
+      const sxTime = scrollX * time;
+      const syTime = scrollY * time;
+      const szTime = scrollZ * time;
       for (let i = 0; i < count; i += 1) {
         const base = i * 3;
-        const sx = (positions[base] - scrollX * time) * frequency;
-        const sy = (positions[base + 1] - scrollY * time) * frequency;
-        const sz = (positions[base + 2] - scrollZ * time) * frequency;
-
-        const dzy =
-          valueNoise(sx, sy + step, sz, saltZ) -
-          valueNoise(sx, sy - step, sz, saltZ);
-        const dyz =
-          valueNoise(sx, sy, sz + step, saltY) -
-          valueNoise(sx, sy, sz - step, saltY);
-        const dxz =
-          valueNoise(sx, sy, sz + step, saltX) -
-          valueNoise(sx, sy, sz - step, saltX);
-        const dzx =
-          valueNoise(sx + step, sy, sz, saltZ) -
-          valueNoise(sx - step, sy, sz, saltZ);
-        const dyx =
-          valueNoise(sx + step, sy, sz, saltY) -
-          valueNoise(sx - step, sy, sz, saltY);
-        const dxy =
-          valueNoise(sx, sy + step, sz, saltX) -
-          valueNoise(sx, sy - step, sz, saltX);
-
-        out[base] += scale * (dzy - dyz);
-        out[base + 1] += scale * (dxz - dzx);
-        out[base + 2] += scale * (dyx - dxy);
+        sampleTurbulenceInto(
+          positions[base],
+          positions[base + 1],
+          positions[base + 2],
+          sxTime,
+          syTime,
+          szTime,
+          frequency,
+          saltX,
+          saltY,
+          saltZ,
+          scale,
+          turbulenceBatchOut,
+        );
+        out[base] += turbulenceBatchOut.x;
+        out[base + 1] += turbulenceBatchOut.y;
+        out[base + 2] += turbulenceBatchOut.z;
       }
     },
   };
-  return field;
+  return tagField(
+    field,
+    makeFieldDesc(
+      FIELD_TURBULENCE,
+      saltX,
+      saltY,
+      saltZ,
+      frequency,
+      scale,
+      scrollX,
+      scrollY,
+      scrollZ,
+    ),
+  );
 }
 
 /**
@@ -1030,6 +1104,37 @@ export function volumeField(
       }
     },
   };
+  const innerDesc = getBuiltinFieldDesc(inner);
+  if (innerDesc !== undefined) {
+    return tagField(
+      field,
+      isSphere
+        ? makeFieldDesc(
+            FIELD_VOLUME_SPHERE,
+            cx,
+            cy,
+            cz,
+            radius,
+            falloff,
+            0,
+            0,
+            0,
+            innerDesc,
+          )
+        : makeFieldDesc(
+            FIELD_VOLUME_BOX,
+            cx,
+            cy,
+            cz,
+            ex,
+            ey,
+            ez,
+            falloff,
+            0,
+            innerDesc,
+          ),
+    );
+  }
   return field;
 }
 
@@ -1083,25 +1188,30 @@ function fade(t: number): number {
 }
 
 /**
- * Trilinearly interpolated value noise at `(x, y, z)` in lattice space, in
- * `[−1, 1]`: eight hashed corner values blended with the quintic fade.
+ * Trilinearly interpolated value noise from precomputed integer cell indices
+ * and quintic fade weights, in `[−1, 1]`. Bit-identical to computing `floor`
+ * and `fade` per channel, while sharing them across the paired curl channels.
  */
-function valueNoise(x: number, y: number, z: number, salt: number): number {
-  const ix = Math.floor(x);
-  const iy = Math.floor(y);
-  const iz = Math.floor(z);
-  const ux = fade(x - ix);
-  const uy = fade(y - iy);
-  const uz = fade(z - iz);
-
+function valueNoiseAt(
+  ix: number,
+  iy: number,
+  iz: number,
+  ux: number,
+  uy: number,
+  uz: number,
+  salt: number,
+): number {
+  const ix1 = ix + 1;
+  const iy1 = iy + 1;
+  const iz1 = iz + 1;
   const c000 = cornerValue(ix, iy, iz, salt);
-  const c100 = cornerValue(ix + 1, iy, iz, salt);
-  const c010 = cornerValue(ix, iy + 1, iz, salt);
-  const c110 = cornerValue(ix + 1, iy + 1, iz, salt);
-  const c001 = cornerValue(ix, iy, iz + 1, salt);
-  const c101 = cornerValue(ix + 1, iy, iz + 1, salt);
-  const c011 = cornerValue(ix, iy + 1, iz + 1, salt);
-  const c111 = cornerValue(ix + 1, iy + 1, iz + 1, salt);
+  const c100 = cornerValue(ix1, iy, iz, salt);
+  const c010 = cornerValue(ix, iy1, iz, salt);
+  const c110 = cornerValue(ix1, iy1, iz, salt);
+  const c001 = cornerValue(ix, iy, iz1, salt);
+  const c101 = cornerValue(ix1, iy, iz1, salt);
+  const c011 = cornerValue(ix, iy1, iz1, salt);
+  const c111 = cornerValue(ix1, iy1, iz1, salt);
 
   const x00 = c000 + (c100 - c000) * ux;
   const x10 = c010 + (c110 - c010) * ux;
@@ -1110,6 +1220,241 @@ function valueNoise(x: number, y: number, z: number, salt: number): number {
   const y0 = x00 + (x10 - x00) * uy;
   const y1 = x01 + (x11 - x01) * uy;
   return y0 + (y1 - y0) * uz;
+}
+
+const turbulenceBatchOut = { x: 0, y: 0, z: 0 };
+
+/**
+ * Package-internal turbulence evaluator shared by `turbulenceField.sample`,
+ * `turbulenceField.sampleAll`, and `ParticleEmitter`'s fused loop. Evaluates
+ * `floor` and `fade` 9 times instead of 36 while remaining bit-identical.
+ */
+export function sampleTurbulenceInto(
+  px: number,
+  py: number,
+  pz: number,
+  scrollXTime: number,
+  scrollYTime: number,
+  scrollZTime: number,
+  frequency: number,
+  saltX: number,
+  saltY: number,
+  saltZ: number,
+  scale: number,
+  out: { x: number; y: number; z: number },
+): void {
+  const sx = (px - scrollXTime) * frequency;
+  const sy = (py - scrollYTime) * frequency;
+  const sz = (pz - scrollZTime) * frequency;
+  const step = TURBULENCE_DIFFERENCE_CELLS;
+
+  const ix = Math.floor(sx);
+  const iy = Math.floor(sy);
+  const iz = Math.floor(sz);
+  const ux = fade(sx - ix);
+  const uy = fade(sy - iy);
+  const uz = fade(sz - iz);
+
+  const sxP = sx + step;
+  const ixP = Math.floor(sxP);
+  const uxP = fade(sxP - ixP);
+  const sxM = sx - step;
+  const ixM = Math.floor(sxM);
+  const uxM = fade(sxM - ixM);
+
+  const syP = sy + step;
+  const iyP = Math.floor(syP);
+  const uyP = fade(syP - iyP);
+  const syM = sy - step;
+  const iyM = Math.floor(syM);
+  const uyM = fade(syM - iyM);
+
+  const szP = sz + step;
+  const izP = Math.floor(szP);
+  const uzP = fade(szP - izP);
+  const szM = sz - step;
+  const izM = Math.floor(szM);
+  const uzM = fade(szM - izM);
+
+  const dzy =
+    valueNoiseAt(ix, iyP, iz, ux, uyP, uz, saltZ) -
+    valueNoiseAt(ix, iyM, iz, ux, uyM, uz, saltZ);
+  const dyz =
+    valueNoiseAt(ix, iy, izP, ux, uy, uzP, saltY) -
+    valueNoiseAt(ix, iy, izM, ux, uy, uzM, saltY);
+  const dxz =
+    valueNoiseAt(ix, iy, izP, ux, uy, uzP, saltX) -
+    valueNoiseAt(ix, iy, izM, ux, uy, uzM, saltX);
+  const dzx =
+    valueNoiseAt(ixP, iy, iz, uxP, uy, uz, saltZ) -
+    valueNoiseAt(ixM, iy, iz, uxM, uy, uz, saltZ);
+  const dyx =
+    valueNoiseAt(ixP, iy, iz, uxP, uy, uz, saltY) -
+    valueNoiseAt(ixM, iy, iz, uxM, uy, uz, saltY);
+  const dxy =
+    valueNoiseAt(ix, iyP, iz, ux, uyP, uz, saltX) -
+    valueNoiseAt(ix, iyM, iz, ux, uyM, uz, saltX);
+
+  out.x = scale * (dzy - dyz);
+  out.y = scale * (dxz - dzx);
+  out.z = scale * (dyx - dxy);
+}
+
+/**
+ * Package-internal evaluator for any {@link BuiltinFieldDesc}, including
+ * arbitrarily nested volumes. Writes the field's contribution into `out`.
+ */
+export function evalBuiltinFieldInto(
+  fd: BuiltinFieldDesc,
+  px: number,
+  py: number,
+  pz: number,
+  vx: number,
+  vy: number,
+  vz: number,
+  time: number,
+  out: { x: number; y: number; z: number },
+): void {
+  switch (fd.kind) {
+    case FIELD_UNIFORM: {
+      out.x = fd.a;
+      out.y = fd.b;
+      out.z = fd.c;
+      return;
+    }
+    case FIELD_DRAG: {
+      const c = fd.a;
+      out.x = -c * vx;
+      out.y = -c * vy;
+      out.z = -c * vz;
+      return;
+    }
+    case FIELD_WIND: {
+      const c = fd.d;
+      out.x = c * (fd.a - vx);
+      out.y = c * (fd.b - vy);
+      out.z = c * (fd.c - vz);
+      return;
+    }
+    case FIELD_RADIAL: {
+      const rx = px - fd.a;
+      const ry = py - fd.b;
+      const rz = pz - fd.c;
+      const distSq = rx * rx + ry * ry + rz * rz;
+      if (distSq === 0) {
+        out.x = 0;
+        out.y = 0;
+        out.z = 0;
+        return;
+      }
+      const distance = Math.sqrt(distSq);
+      const minDist = fd.e;
+      const clamped = distance < minDist ? minDist : distance;
+      const scale = fd.d / (clamped * clamped * distance);
+      out.x = rx * scale;
+      out.y = ry * scale;
+      out.z = rz * scale;
+      return;
+    }
+    case FIELD_VORTEX: {
+      const rx = px - fd.a;
+      const ry = py - fd.b;
+      const rz = pz - fd.c;
+      const ax = fd.d;
+      const ay = fd.e;
+      const az = fd.f;
+      const tx = ay * rz - az * ry;
+      const ty = az * rx - ax * rz;
+      const tz = ax * ry - ay * rx;
+      const distSq = tx * tx + ty * ty + tz * tz;
+      if (distSq === 0) {
+        out.x = 0;
+        out.y = 0;
+        out.z = 0;
+        return;
+      }
+      const distance = Math.sqrt(distSq);
+      const minDist = fd.h;
+      const clamped = distance < minDist ? minDist : distance;
+      const scale = fd.g / (clamped * distance);
+      out.x = tx * scale;
+      out.y = ty * scale;
+      out.z = tz * scale;
+      return;
+    }
+    case FIELD_TURBULENCE: {
+      sampleTurbulenceInto(
+        px,
+        py,
+        pz,
+        fd.f * time,
+        fd.g * time,
+        fd.h * time,
+        fd.d,
+        fd.a,
+        fd.b,
+        fd.c,
+        fd.e,
+        out,
+      );
+      return;
+    }
+    case FIELD_SPRING: {
+      const k = fd.d;
+      const d = fd.e;
+      out.x = (fd.a - px) * k - vx * d;
+      out.y = (fd.b - py) * k - vy * d;
+      out.z = (fd.c - pz) * k - vz * d;
+      return;
+    }
+    case FIELD_VOLUME_SPHERE: {
+      const dx = px - fd.a;
+      const dy = py - fd.b;
+      const dz = pz - fd.c;
+      const depth = fd.d - Math.sqrt(dx * dx + dy * dy + dz * dz);
+      if (depth <= 0) {
+        out.x = 0;
+        out.y = 0;
+        out.z = 0;
+        return;
+      }
+      const falloff = fd.e;
+      let weight = 1;
+      if (falloff > 0 && depth < falloff) {
+        const t = depth / falloff;
+        weight = t * t * (3 - 2 * t);
+      }
+      evalBuiltinFieldInto(fd.inner!, px, py, pz, vx, vy, vz, time, out);
+      out.x *= weight;
+      out.y *= weight;
+      out.z *= weight;
+      return;
+    }
+    default: {
+      // FIELD_VOLUME_BOX
+      const dx = fd.d - Math.abs(px - fd.a);
+      const dy = fd.e - Math.abs(py - fd.b);
+      const dz = fd.f - Math.abs(pz - fd.c);
+      let depth = dx < dy ? dx : dy;
+      if (dz < depth) depth = dz;
+      if (depth <= 0) {
+        out.x = 0;
+        out.y = 0;
+        out.z = 0;
+        return;
+      }
+      const falloff = fd.g;
+      let weight = 1;
+      if (falloff > 0 && depth < falloff) {
+        const t = depth / falloff;
+        weight = t * t * (3 - 2 * t);
+      }
+      evalBuiltinFieldInto(fd.inner!, px, py, pz, vx, vy, vz, time, out);
+      out.x *= weight;
+      out.y *= weight;
+      out.z *= weight;
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1176,7 +1521,7 @@ export function springField(
   assertFiniteAtLeast(stiffness, 0, label, "stiffness");
   assertFiniteAtLeast(damping, 0, label, "damping");
   const scratch = new Vector3();
-  return {
+  const field: ParticleForceField = {
     sample(position, velocity, _time, out = scratch) {
       return out.set(
         (x - position.x) * stiffness - velocity.x * damping,
@@ -1185,4 +1530,8 @@ export function springField(
       );
     },
   };
+  return tagField(
+    field,
+    makeFieldDesc(FIELD_SPRING, x, y, z, stiffness, damping),
+  );
 }

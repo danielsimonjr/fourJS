@@ -60,7 +60,7 @@
 import { Vector3, Vector4 } from "@fourjs/math";
 import { Node } from "@fourjs/scene";
 
-import type { ParticleEmitter } from "./emitter.js";
+import { getEmitterRampInternals, type ParticleEmitter } from "./emitter.js";
 import type { ParticleTexture } from "./types.js";
 import { TRAIL_VERTEX_FLOATS, buildTrailRibbonMesh } from "./trail.js";
 
@@ -167,6 +167,10 @@ export class ParticleRenderable extends Node {
   /** Trail vertices written by the last repack. */
   #trailVertexCount = 0;
 
+  /** Cached ramp-stop flags for zero-overhead repacking and bounds. */
+  readonly #hasSizeStops: boolean;
+  readonly #hasColorStops: boolean;
+
   readonly #colorScratch = new Vector4();
 
   /**
@@ -185,6 +189,9 @@ export class ParticleRenderable extends Node {
   ) {
     super();
     this.emitter = emitter;
+    const rampInternals = getEmitterRampInternals(emitter);
+    this.#hasSizeStops = rampInternals.hasSizeStops;
+    this.#hasColorStops = rampInternals.hasColorStops;
     this.renderLayer = options.renderLayer ?? 0;
     this.renderOrder = options.renderOrder ?? 0;
     this.#instances = new Float32Array(
@@ -292,30 +299,70 @@ export class ParticleRenderable extends Node {
     const colors = pool.colors;
     const out = this.#instances;
     const stride = this.emitter.instanceFloats;
+    const isWide = stride === PARTICLE_WIDE_INSTANCE_FLOATS;
     const alignToVelocity = this.emitter.alignToVelocity;
     const softness = this.emitter.softness;
 
-    for (let i = 0; i < count; i += 1) {
-      const source = i * VECTOR_STRIDE;
-      const target = i * stride;
+    if (!this.#hasSizeStops && !this.#hasColorStops) {
+      let source = 0;
+      let sizeBase = 0;
+      let colorBase = 0;
+      let target = 0;
+      for (let i = 0; i < count; i += 1) {
+        const lifetime = lifetimes[i];
+        let t: number;
+        if (!(lifetime > 0)) {
+          t = 1;
+        } else {
+          const raw = ages[i] / lifetime;
+          t = raw < 0 ? 0 : raw > 1 ? 1 : raw;
+        }
+        out[target] = positions[source];
+        out[target + 1] = positions[source + 1];
+        out[target + 2] = positions[source + 2];
+        const s0 = sizes[sizeBase];
+        out[target + 3] = s0 + (sizes[sizeBase + 1] - s0) * t;
+        const r0 = colors[colorBase];
+        const g0 = colors[colorBase + 1];
+        const b0 = colors[colorBase + 2];
+        const a0 = colors[colorBase + 3];
+        out[target + 4] = r0 + (colors[colorBase + 4] - r0) * t;
+        out[target + 5] = g0 + (colors[colorBase + 5] - g0) * t;
+        out[target + 6] = b0 + (colors[colorBase + 6] - b0) * t;
+        out[target + 7] = a0 + (colors[colorBase + 7] - a0) * t;
+        if (isWide) {
+          out[target + PARTICLE_ROTATION_OFFSET] = alignToVelocity
+            ? Math.atan2(velocities[source + 1], velocities[source])
+            : 0;
+          out[target + PARTICLE_SOFTNESS_OFFSET] = softness;
+        }
+        source += VECTOR_STRIDE;
+        sizeBase += 2;
+        colorBase += 8;
+        target += stride;
+      }
+    } else {
+      for (let i = 0; i < count; i += 1) {
+        const source = i * VECTOR_STRIDE;
+        const target = i * stride;
 
-      out[target] = positions[source];
-      out[target + 1] = positions[source + 1];
-      out[target + 2] = positions[source + 2];
-      out[target + 3] = this.emitter.evaluateSize(i);
+        out[target] = positions[source];
+        out[target + 1] = positions[source + 1];
+        out[target + 2] = positions[source + 2];
+        out[target + 3] = this.emitter.evaluateSize(i);
 
-      this.emitter.evaluateColor(i, this.#colorScratch);
-      out[target + 4] = this.#colorScratch.x;
-      out[target + 5] = this.#colorScratch.y;
-      out[target + 6] = this.#colorScratch.z;
-      out[target + 7] = this.#colorScratch.w;
+        this.emitter.evaluateColor(i, this.#colorScratch);
+        out[target + 4] = this.#colorScratch.x;
+        out[target + 5] = this.#colorScratch.y;
+        out[target + 6] = this.#colorScratch.z;
+        out[target + 7] = this.#colorScratch.w;
 
-      if (stride === PARTICLE_WIDE_INSTANCE_FLOATS) {
-        const rotation = alignToVelocity
-          ? Math.atan2(velocities[source + 1], velocities[source])
-          : 0;
-        out[target + PARTICLE_ROTATION_OFFSET] = rotation;
-        out[target + PARTICLE_SOFTNESS_OFFSET] = softness;
+        if (isWide) {
+          out[target + PARTICLE_ROTATION_OFFSET] = alignToVelocity
+            ? Math.atan2(velocities[source + 1], velocities[source])
+            : 0;
+          out[target + PARTICLE_SOFTNESS_OFFSET] = softness;
+        }
       }
     }
 
@@ -376,6 +423,9 @@ export class ParticleRenderable extends Node {
     }
 
     const positions = pool.positions;
+    const ages = pool.ages;
+    const lifetimes = pool.lifetimes;
+    const sizes = pool.sizes;
     let minX = Number.POSITIVE_INFINITY;
     let minY = Number.POSITIVE_INFINITY;
     let minZ = Number.POSITIVE_INFINITY;
@@ -384,21 +434,53 @@ export class ParticleRenderable extends Node {
     let maxZ = Number.NEGATIVE_INFINITY;
     let maxSize = 0;
 
-    for (let i = 0; i < count; i += 1) {
-      const base = i * VECTOR_STRIDE;
-      const x = positions[base];
-      const y = positions[base + 1];
-      const z = positions[base + 2];
-      if (x < minX) minX = x;
-      if (y < minY) minY = y;
-      if (z < minZ) minZ = z;
-      if (x > maxX) maxX = x;
-      if (y > maxY) maxY = y;
-      if (z > maxZ) maxZ = z;
+    if (!this.#hasSizeStops) {
+      let base = 0;
+      let sizeBase = 0;
+      for (let i = 0; i < count; i += 1) {
+        const x = positions[base];
+        const y = positions[base + 1];
+        const z = positions[base + 2];
+        if (x < minX) minX = x;
+        if (y < minY) minY = y;
+        if (z < minZ) minZ = z;
+        if (x > maxX) maxX = x;
+        if (y > maxY) maxY = y;
+        if (z > maxZ) maxZ = z;
 
-      const size = Math.abs(this.emitter.evaluateSize(i));
-      if (size > maxSize) {
-        maxSize = size;
+        const lifetime = lifetimes[i];
+        let t: number;
+        if (!(lifetime > 0)) {
+          t = 1;
+        } else {
+          const raw = ages[i] / lifetime;
+          t = raw < 0 ? 0 : raw > 1 ? 1 : raw;
+        }
+        const s0 = sizes[sizeBase];
+        const size = Math.abs(s0 + (sizes[sizeBase + 1] - s0) * t);
+        if (size > maxSize) {
+          maxSize = size;
+        }
+        base += VECTOR_STRIDE;
+        sizeBase += 2;
+      }
+    } else {
+      for (let i = 0; i < count; i += 1) {
+        const base = i * VECTOR_STRIDE;
+        const x = positions[base];
+        const y = positions[base + 1];
+        const z = positions[base + 2];
+        if (x < minX) minX = x;
+        if (y < minY) minY = y;
+        if (z < minZ) minZ = z;
+        if (x > maxX) maxX = x;
+        if (y > maxY) maxY = y;
+        if (z > maxZ) maxZ = z;
+
+        const size = Math.abs(this.emitter.evaluateSize(i));
+        if (size > maxSize) {
+          maxSize = size;
+        }
       }
     }
 
